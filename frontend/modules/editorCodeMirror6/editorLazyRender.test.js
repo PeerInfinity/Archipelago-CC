@@ -1,5 +1,5 @@
 /**
- * ⛓ THE EDITOR RENDERS A LOADED FILE ONLY WHEN SHOWN (⚖ Robert 2026-11-30, "Lazy editor now; compacting later").
+ * ⛓ THE EDITOR RENDERS A LOADED FILE ONLY WHEN SHOWN (⚖ the maintainer 2026-11-30, "Lazy editor now; compacting later").
  * Measured before: every rules load re-stringified the whole rules.json (indent 2) and replaced the Editor panel's
  * document even while the panel sat in a hidden tab — ~3 s a load for a world that carries its own level set (~6 MB
  * of text). Now:

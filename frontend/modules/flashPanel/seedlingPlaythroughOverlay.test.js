@@ -544,7 +544,7 @@ describe('the charged doors and the completion condition', () => {
     });
 });
 
-// ⛓ tile-rules-automation-r-a5 (⚖ Robert 2026-11-11 "A now, C after A lands (Recommended)") — a grouped lock whose group's ONLY
+// ⛓ tile-rules-automation-r-a5 (⚖ the maintainer 2026-11-11 "A now, C after A lands (Recommended)") — a grouped lock whose group's ONLY
 // in-level opener is one in-room latching press costs that press, read off the group census, never listed. R-A4's keyed row
 // for L20 is retired: the rule gives it the same condition. (R-A4's pins, re-stated for the general rule.)
 describe('R-A5: a grouped lock whose only opener is one in-room press costs that press, derived', () => {

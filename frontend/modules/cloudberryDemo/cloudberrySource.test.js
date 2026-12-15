@@ -1,6 +1,6 @@
 /**
  * Source selection (cloudberrySource.js) and the controller's remember/forget behaviour
- * (buildController.js) — ⚖ Robert 2026-12-01: no automatic hosted/local fallback; stored ZIP is the
+ * (buildController.js) — ⚖ the maintainer 2026-12-01: no automatic hosted/local fallback; stored ZIP is the
  * default; URL / path options; an opt-in remember toggle (the settings-overrides system).
  */
 import { describe, expect, it } from 'vitest';

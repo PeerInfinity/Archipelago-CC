@@ -1,5 +1,5 @@
 /**
- * AN-ROLES-1: NO PERSON'S NAME IN OUR DATA (⚖ Robert 2026-12-10, "Roles everywhere": the names may stay in the game's
+ * AN-ROLES-1: NO PERSON'S NAME IN OUR DATA (⚖ the maintainer 2026-12-10, "Roles everywhere": the names may stay in the game's
  * own files and stories, never in what Archipelago-CC keeps, ids included).
  *
  * The names are read AT TEST TIME from the game submodule: every person (`kind: "person"`) of every case the game marks
@@ -213,7 +213,7 @@ export function textOf(rel) {
     return rel.endsWith('.archipelago') ? zlib.inflateSync(buf.subarray(1)).toString('latin1') : buf.toString('utf8');
 }
 
-describe('AN-ROLES-1: no person\'s name in our data (⚖ Robert 2026-12-10, "Roles everywhere")', () => {
+describe('AN-ROLES-1: no person\'s name in our data (⚖ the maintainer 2026-12-10, "Roles everywhere")', () => {
     const cases = hostedPeople();
     const tokens = nameTokens(cases);
 

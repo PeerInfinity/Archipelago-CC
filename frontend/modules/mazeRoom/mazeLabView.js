@@ -562,7 +562,7 @@ export function main() {
     let heldOverlay = null;
     let setSource = null;
     /**
-     * ⛓⛓ F2 lab-maze-derived-view-copy (⚖ Robert Q2; ⚖ js-35 (a)–(e)) — **THE ORIGINAL ROOM THE HOST SENT BESIDE THE
+     * ⛓⛓ F2 lab-maze-derived-view-copy (⚖ the maintainer Q2; ⚖ js-35 (a)–(e)) — **THE ORIGINAL ROOM THE HOST SENT BESIDE THE
      * DOCUMENT** (`procgenLab:load`'s optional `original`, `{region_id, playable_payload, map_document?}`): only a
      * VIEW-ONLY room 0's, and only the press reads it. ⛔ RUNTIME ONLY: never in the record, never filed, never
      * downloaded, never stored. `pendingOriginal` rides one host load into `holdLibrary`; every load — a host's without
@@ -876,7 +876,7 @@ export function main() {
         : state?.record ?? null);
 
     /**
-     * ⛓⛓ MAZE LINK WIRES (step 3, ⚖ Robert 2026-11-11 "Maze link overlay") — **THE WIRES OF THE ROOM ON THE CANVAS**,
+     * ⛓⛓ MAZE LINK WIRES (step 3, ⚖ the maintainer 2026-11-11 "Maze link overlay") — **THE WIRES OF THE ROOM ON THE CANVAS**,
      * `null` while no editor tool is mounted (the overlay is the tool's; outside EDIT, or the SET arm with no room
      * open, nothing draws them). Read off `canvasWorld()`, the same answer `draw` and `cellAt` use, so the wires and
      * the room cannot disagree about which room it is. `#labShowLinks` (default ON, as E2's `#genEditShowLinks`)
@@ -944,7 +944,7 @@ export function main() {
             tilePx: TILE_PX, playerPos: shownFrame()?.player ?? null, fogEnabled: false, isTileVisible: () => true,
             tileArt: labTileArt, tileKinds: labTileKinds ?? {},
         });
-        // ⛓ F2 lab-maze-derived-view-copy (⚖ Robert R5 "with every feature drawn") — the features `drawWorld` has no art
+        // ⛓ F2 lab-maze-derived-view-copy (⚖ the maintainer R5 "with every feature drawn") — the features `drawWorld` has no art
         //   for (entry gates, block sinks, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
         //   ⛔ Not in `drawWorld`: that is the panel's draw too. Draw only (⚖ design-13 D13-4).
         lastFeatureDraw = params.source === SOURCES.SET ? drawLabFeatures(ctx, w, { tilePx: TILE_PX }) : null;
@@ -2322,7 +2322,7 @@ export function main() {
      * ⛓⛓⛓ DOCUMENT LIBRARY B4 — **THE LAB SAVES BY ITSELF**, the Seedling lab's writer (`seedlingDemo/watchLibrary.js`)
      * with the maze profile (`mazeLibrary.js`). The mount's `onSetChange({why})` reaches it: a room CLOSE, a REPORT, a
      * download and the hand-over are numbered versions, an edit is the tab's rolling draft, a selection writes nothing
-     * (⚖ Robert Q1). ⛔ Imported DYNAMICALLY at the first save, so a page that never saves fetches nothing new, and
+     * (⚖ the maintainer Q1). ⛔ Imported DYNAMICALLY at the first save, so a page that never saves fetches nothing new, and
      * nothing restores on reload. ONE writer per SET-arm lifetime. A document loaded any other way starts a NEW lineage;
      * one opened from "Recent sets" continues ITS lineage (`libraryOrigin`, set only for that call).
      */
@@ -4115,7 +4115,7 @@ export function main() {
      * ══════════════════════════════════════════════════════════════════ */
 
     /**
-     * ⛓⛓ F2 lab-maze-derived-view-copy — **THE BANNER OVER AN OPEN SEEDLING ROOM** (⚖ Robert Q4, 2026-12-07):
+     * ⛓⛓ F2 lab-maze-derived-view-copy — **THE BANNER OVER AN OPEN SEEDLING ROOM** (⚖ the maintainer Q4, 2026-12-07):
      * `mazeDerivedCopy.derivedBannerOf`'s text, the Seedling link decided by `seedlingOriginOf` (from the host's map
      * when it sent one beside a derived room, from a copy's own `converted_from`, else the stated reason), and "Make an
      * editable copy" on a derived room only. Hidden for every other room, with no room open, and under a world.
@@ -4194,7 +4194,7 @@ export function main() {
     };
 
     /**
-     * ⛓⛓ F2 — **"MAKE AN EDITABLE COPY"** (⚖ Robert Q1 "Refuse, point to preset", Q2 "New Lab set, say where",
+     * ⛓⛓ F2 — **"MAKE AN EDITABLE COPY"** (⚖ the maintainer Q1 "Refuse, point to preset", Q2 "New Lab set, say where",
      * 2026-12-07). `mazeDerivedCopy.editableCopyPress` makes the copy from the ORIGINAL (the host's, beside the
      * document; or the held payload when it IS the room) or refuses by name (#2 / #3); the copy becomes a NEW one-room
      * Lab set (`fileAsNewLabSet`), named "<room> (editable copy)", and the lab says where it went. ⛔ HOSTED (a host is

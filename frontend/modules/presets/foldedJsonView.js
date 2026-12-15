@@ -1,5 +1,5 @@
 /**
- * presets/foldedJsonView — **A LOADED FILE'S JSON, BUILT ONLY WHEN ASKED** (⚖ Robert 2026-11-30, "Fold the Presets
+ * presets/foldedJsonView — **A LOADED FILE'S JSON, BUILT ONLY WHEN ASKED** (⚖ the maintainer 2026-11-30, "Fold the Presets
  * file view"). The Presets panel's "Loaded: <file>" view used to put the whole file, indented, in a `<pre>` on every
  * load. A rules.json that carries its own level set is ~6 MB of text that way, and every later layout of the page paid
  * for it (measured: the lab-sets row +8.5 s, all of it this `<pre>`). Now the JSON sits behind a CLOSED toggle; the

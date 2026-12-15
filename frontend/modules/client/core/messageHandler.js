@@ -723,7 +723,7 @@ export class MessageHandler {
 
   /**
    * Connect with the rules already loaded. When they are this room's exact seed and their
-   * goal is one this client reports (_preparePresetGoal; ⚖ Robert 2026-11-19: any document
+   * goal is one this client reports (_preparePresetGoal; ⚖ the maintainer 2026-11-19: any document
    * with the exact seed), a marked copy is loaded first: the loaded document is unmarked,
    * and its goal may already be auto-collected. Nothing is lost by the reload: Connected
    * replaces the checked locations and the inventory anyway. A document that already is the
@@ -839,7 +839,7 @@ export class MessageHandler {
       // slot: they are another game's, or another player's. A world that
       // sends its own rules (slot_data.worldgen_rules) is played with them;
       // otherwise the packets wait, logged in, until the player loads this
-      // room's rules (⚖ b1, Robert 2026-11-06; sdc-no-preset-refusal, Robert
+      // room's rules (⚖ b1, the maintainer 2026-11-06; sdc-no-preset-refusal, the maintainer
       // 2026-11-15: "Yes, fix it").
       // "Other seeds" only when none is this room's (several matching this
       // seed were named by _findPresetForRoom: the player picks one).
@@ -1021,7 +1021,7 @@ export class MessageHandler {
    * Connected and runtime-state packets (no checks are sent) until a document
    * of that game loads. A generated world's document is then overlaid as
    * usual; any other document of the game is used as it is.
-   * (⚖ b1, Robert 2026-11-06: this replaced holding Connect itself.)
+   * (⚖ b1, the maintainer 2026-11-06: this replaced holding Connect itself.)
    */
   _awaitLocalRules(build) {
     this._cancelRulesWait();
@@ -1379,7 +1379,7 @@ export class MessageHandler {
     return this.clientSlot !== null && this.clientSlot !== undefined;
   }
 
-  // ---- Offline progress (offlineProgress.js; sdc-offline-progress-op1, ⚖ Robert 2026-11-21) ----
+  // ---- Offline progress (offlineProgress.js; sdc-offline-progress-op1, ⚖ the maintainer 2026-11-21) ----
 
   /**
    * At RoomInfo, before the connect flow reloads anything: the loaded document's checked
@@ -1931,7 +1931,7 @@ export class MessageHandler {
   }
 
   /**
-   * ⚖ Robert, 2026-12-08: "the room data should take precedence over the preset, if the room has the rules"
+   * ⚖ the maintainer, 2026-12-08: "the room data should take precedence over the preset, if the room has the rules"
    * (supersedes 2026-11-06 (c) "exact preset first"). At Connected, when the rules connected with were matched
    * to the room by its exact seed and the room sends its own world (slot_data.worldgen_rules, readable and
    * passing the ID check) that is NOT the same world (roomRulesIdentity.js), one console warning names the
@@ -1979,9 +1979,9 @@ export class MessageHandler {
    * checked against the room first; the server's placements and slot_data are
    * then laid over it. null when there is no document at all (the caller
    * waits for one). A local document that fails the check throws, naming what
-   * differs. (⚖ order, Robert 2026-11-06: server doc → local doc → wait. An
+   * differs. (⚖ order, the maintainer 2026-11-06: server doc → local doc → wait. An
    * exact-seed preset or loaded document reaches here only when the room's own
-   * world differs from it: _roomRulesReplaceExactSeed, ⚖ Robert 2026-12-08.)
+   * world differs from it: _roomRulesReplaceExactSeed, ⚖ the maintainer 2026-12-08.)
    */
   _overlayRulesForSlot(build, connected) {
     const room = this._roomForWorldCheck(build.game, connected);
@@ -2501,7 +2501,7 @@ export class MessageHandler {
    * After a local check of an ID-less location went up to the state manager: when it is
    * the add-on goal, it was NOT checked before (`before`), and the state manager now
    * records it checked, note that THIS connection checked it, and report if complete.
-   * Whoever sent the check (design-upstream-goal-report; ⚖ Robert 2026-11-17).
+   * Whoever sent the check (design-upstream-goal-report; ⚖ the maintainer 2026-11-17).
    */
   async _noteUpstreamGoalCheck(locationName, before) {
     const record = this._upstreamGoalFor(locationName);
@@ -3464,7 +3464,7 @@ export async function handleUserLocationCheckForClient(
     // on a reconnect or a first connect). A check there had no slot and was LOST ("Client slot not defined" in
     // _internalSendLocationChecks; measured live, seeded, s1 + s2). The rules here are the ones the client chose to
     // connect with (anything else is pending, above), so the game's check AND the player's click are held with the
-    // same record and sent once after Connected, the click through the logic gate then (⚖ Robert 2026-12-03:
+    // same record and sent once after Connected, the click through the logic gate then (⚖ the maintainer 2026-12-03:
     // "Hold and send it", "Yes, cover both").
     if (eventData.locationName && !messageHandlerSingleton._isLoggedIn()) {
       const otherWorld = messageHandlerSingleton._gameCheckOtherWorld();

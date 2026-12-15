@@ -1,7 +1,7 @@
 /**
- * ⛓ tile-arrival-fix (⚖ Robert 2026-12-09 "Game's tile, 1 exception"): maze PLAY lands every cross-level crossing of
+ * ⛓ tile-arrival-fix (⚖ the maintainer 2026-12-09 "Game's tile, 1 exception"): maze PLAY lands every cross-level crossing of
  * `seedling_playthrough_maze` on the GAME's tile (the source exit's `arrivalTile` = the certifier's `atlasLandings`).
- * The named `ARRIVAL_TILE_EXCEPTIONS` (which would keep landing on the exit back) is EMPTY since tile-door-sink (⚖ Robert
+ * The named `ARRIVAL_TILE_EXCEPTIONS` (which would keep landing on the exit back) is EMPTY since tile-door-sink (⚖ the maintainer
  * 2026-12-10): the one crossing it held, L73 → L72 r0c11, lands at G (11,1) now that the door it used to land on is an
  * exit sink and the rows out of r0c11 are priced from (11,1). Reset Player in a shared level world goes back to the part
  * of the level the player is in.

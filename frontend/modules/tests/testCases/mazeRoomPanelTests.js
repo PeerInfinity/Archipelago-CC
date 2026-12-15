@@ -1,7 +1,7 @@
 /**
  * In-app rows for the Maze Room PANEL itself (not a mechanic in it).
  *
- * ⛓ maze-panel-bot-link-reopen (⚖ Robert 2026-12-04, "Reopen it"):
+ * ⛓ maze-panel-bot-link-reopen (⚖ the maintainer 2026-12-04, "Reopen it"):
  *
  *   maze-room-bot-link-reopens-closed-bot — the "Whole world: Playback Bot ▸" link in "Play this room" brings a
  *   CLOSED Playback Bot back, the way a Quick Launch button does, and focuses it. The row:

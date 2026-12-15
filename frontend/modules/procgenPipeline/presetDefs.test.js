@@ -112,7 +112,7 @@ describe('SHIPPED_PRESETS', () => {
         const p = getPresetById('shipped:maze-hazards-loop-demo');
         expect(p.state.mode).toBe('sphereGrowth');
         expect(p.state.substrateQuotas).toEqual({ maze: 99 });
-        // ⛓ CONTENT SETS HAZ-2: the world names the hazards pack under "what exists" and still asks for 3 (⚖ Robert
+        // ⛓ CONTENT SETS HAZ-2: the world names the hazards pack under "what exists" and still asks for 3 (⚖ the maintainer
         //   2026-12-06, "Reword to 'up to 3'"); the old switch is gone (⚖ 2026-12-05 Q2).
         expect(p.state.params).toMatchObject({
             exists: [HAZARDS_PACK_ID], hazardCount: 3, enableLoopMode: true, regionXpEffect: 'cost',

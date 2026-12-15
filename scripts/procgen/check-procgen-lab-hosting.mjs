@@ -1498,7 +1498,7 @@ try {
         + '"hand-off" alone no longer says which one a reader pressed', json(hubDoc?.source));
 
     /**
-     * ⛓⛓⛓ CLAIM 13 — THE REGION ATLAS CROSSES WITH THE RULES (lab-apworld-door-map, ⚖ Robert 2026-11-21, "Map via
+     * ⛓⛓⛓ CLAIM 13 — THE REGION ATLAS CROSSES WITH THE RULES (lab-apworld-door-map, ⚖ the maintainer 2026-11-21, "Map via
      * APWorld door"). The rules name their atlas by `region_atlas[p].atlas_id` and carry no body; the page now hands
      * the atlas its own `atlasAtDoor` gives for the REPORT it handed over, and the host lab panel files it in the app's
      * `procgenCore/atlasCache` BEFORE forwarding. ⛔ Read on the HOST: the frame has its own realm and its own cache,
@@ -1529,7 +1529,7 @@ try {
     '⛓ …and the lab panel SAYS it filed it, refusing nothing', json(panelNote));
 
     /**
-     * ⛓⛓⛓ CLAIM 14 — THE LEVEL SET CROSSES WITH THE RULES (lab-apworld-door-play, ⚖ Robert 2026-11-21, "Play via
+     * ⛓⛓⛓ CLAIM 14 — THE LEVEL SET CROSSES WITH THE RULES (lab-apworld-door-play, ⚖ the maintainer 2026-11-21, "Play via
      * APWorld door"). The rules name the set their rooms came from (`region_atlas[p].level_set = {set_id,
      * content_hash}`) and carry no body; the page now hands the `level-set` member of its own download beside them,
      * and the host lab panel HOLDS it in the app's `procgenCore/levelSetCache` — under the hash the HOST computes —

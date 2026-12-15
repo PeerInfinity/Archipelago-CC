@@ -559,7 +559,7 @@ function rulesIdentityOfLoaded() {
 
 export function initialize(moduleId, priorityIndex, initializationApi) {
   log('info', `[FlashPanel Module] Initializing with priority ${priorityIndex}...`);
-  // ⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08: "Just delete them") — the S3 checkpoint sets lived in
+  // ⛓ seedling-checkpoints-idb (⚖ the maintainer 2026-12-08: "Just delete them") — the S3 checkpoint sets lived in
   // localStorage (`seedlingCheckpoints_*`); they now live in IndexedDB only. Deleted here, once per boot (a no-op
   // after the first), not migrated.
   const purged = purgeLegacyCheckpointKeys();

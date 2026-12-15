@@ -1,5 +1,5 @@
 /**
- * nes-maze-rom S4b (⚖ Robert ad072db1 Q-A): a locked exit looks locked on the NES, and turns into an exit when it
+ * nes-maze-rom S4b (⚖ the maintainer ad072db1 Q-A): a locked exit looks locked on the NES, and turns into an exit when it
  * opens.
  *
  * The JS reference: mazeRoomRender drawWorld fills an exit cell that carries a CLOSED plain logic gate with
@@ -192,7 +192,7 @@ for (const P of WORLDS) {
 }
 
 /**
- * ⚖ Robert a319ab15 ("Red letter, fold into S4b"): a CLOSED plain rule gate on a LOCATION cell has the blocked fill
+ * ⚖ the maintainer a319ab15 ("Red letter, fold into S4b"): a CLOSED plain rule gate on a LOCATION cell has the blocked fill
  * (COLORS.locationBlocked) as its gate look, under the location's sprite. The sprite is a square of the item's colour
  * with its letter cut out (S3c), so the red shows through the letter only; the rest of the sprite is unchanged. Once
  * the gate opens the cell beneath is the floor (or the entrance), so the letter shows that. No outline is drawn.

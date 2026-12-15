@@ -1,4 +1,4 @@
-// ⛓ lab-edit-level-picker (⚖ Robert 2026-12-10 f9883018: "Same ◀ level ▶ box" + "Ask first"; 2026-12-11 594d8e4c:
+// ⛓ lab-edit-level-picker (⚖ the maintainer 2026-12-10 f9883018: "Same ◀ level ▶ box" + "Ask first"; 2026-12-11 594d8e4c:
 // "No, unless edited since") — the in-app row for the Seedling lab's EDIT-arm level box.
 //
 // The row SETS its own state (⚖): it makes sure a Seedling lab panel is on screen (the room-editor host's own opener),
@@ -9,7 +9,7 @@
 // Steps (each asserts the open level's BASE is the committed atlas, `__editorEdit.base`, and the box and `?level=`
 // name it):
 //   A  clean ▶ → the next atlas level opens, NO confirm, the URL updates;
-//   B  one PAINT edit, ▶ with Cancel → the confirm text is Robert's byte for byte; the level, its edit and the URL stay;
+//   B  one PAINT edit, ▶ with Cancel → the confirm text is the maintainer's byte for byte; the level, its edit and the URL stay;
 //   C  Download the PAYLOAD → ▶ → NO confirm (a room download keeps the edits, 594d8e4c);
 //   D  PAINT, Download the PAYLOAD, PAINT, UNDO (back to the downloaded list) → ▶ → NO confirm;
 //   E  PAINT, Download the PAYLOAD, PAINT (edited since) → ▶ with OK → confirm asked; level M opens clean (0 edits),
@@ -118,7 +118,7 @@ async function editLevelPicker(tc) {
     await tc.pollForValue(() => (asked.length > 0 ? true : null), 'B: the confirm was asked', 5000, 50);
     tc.assertEqual('B: ONE confirm was asked', 1, asked.length);
     const m = Number(/open level (\d+)\?$/.exec(asked[0] ?? '')?.[1]);
-    tc.assertEqual('B: the confirm text is Robert\'s, byte for byte', prompt(l2, m), asked[0] ?? null);
+    tc.assertEqual('B: the confirm text is the maintainer\'s, byte for byte', prompt(l2, m), asked[0] ?? null);
     tc.assertEqual('B: Cancel kept the level, its edit, the box and the URL', `atlas/${l2}/1/${l2}/${l2}`,
       `${ed()?.base?.kind}/${ed()?.base?.level}/${ed()?.edits}/${doc().getElementById('editLevel').value}/${urlLevel()}`);
 
@@ -151,7 +151,7 @@ async function editLevelPicker(tc) {
     const e = await press('editNext', l4, 'E: ▶ with OK opened the next level');
     tc.assertEqual('E: download → edit → switch asked ONE more confirm', 2, asked.length);
     const mE = Number(/open level (\d+)\?$/.exec(asked[1] ?? '')?.[1]);
-    tc.assertEqual('E: …with Robert\'s text', prompt(l4, mE), asked[1] ?? null);
+    tc.assertEqual('E: …with the maintainer\'s text', prompt(l4, mE), asked[1] ?? null);
     tc.reportCondition('E: OK discarded the edits and opened level M', !!e);
     if (e) {
       const l5 = opened(e, 'E');
@@ -171,7 +171,7 @@ async function editLevelPicker(tc) {
 registerTest({
   id: ROW_ID,
   name: 'Seedling lab: the EDIT arm\'s level box opens atlas levels, asks before dropping unsaved edits',
-  description: 'lab-edit-level-picker (⚖ Robert f9883018, 594d8e4c): on the hosted lab\'s EDIT arm, ▶ opens the next '
+  description: 'lab-edit-level-picker (⚖ the maintainer f9883018, 594d8e4c): on the hosted lab\'s EDIT arm, ▶ opens the next '
     + 'committed atlas level and writes ?level=; with an edit, ▶ asks "Level N has unsaved edits. Discard them and open '
     + 'level M?" — Cancel keeps the level, its edit and the URL, OK opens M clean; a room download keeps the edits '
     + '(no confirm after it, nor after an undo back to it; a confirm after an edit since).',

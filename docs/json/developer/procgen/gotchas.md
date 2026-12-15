@@ -217,7 +217,7 @@ On the maze lab page, a room opened from a region library draws on the same `#ca
 
 ### The Seedling maze rules are deliberately stricter than the game on 7 Rule K rows
 
-A weaponless player can walk them past the LavaRunners in the game, but the rules still charge the kill arm: the no-weapon D* term that would drop it is OFF by default (⚖ Robert 2026-12-08: costly accuracy goes behind a flag). `SEEDLING_RULE_K_DSTAR=on` (or `--rule-k-dstar`) turns it on, and an ON build differs from every committed artifact by design. A nightly check builds it ON. The rows, the witness, the cost and the check are in the Rule K bullet of `maze.md`.
+A weaponless player can walk them past the LavaRunners in the game, but the rules still charge the kill arm: the no-weapon D* term that would drop it is OFF by default (⚖ the maintainer 2026-12-08: costly accuracy goes behind a flag). `SEEDLING_RULE_K_DSTAR=on` (or `--rule-k-dstar`) turns it on, and an ON build differs from every committed artifact by design. A nightly check builds it ON. The rows, the witness, the cost and the check are in the Rule K bullet of `maze.md`.
 
 ## Formats and files
 

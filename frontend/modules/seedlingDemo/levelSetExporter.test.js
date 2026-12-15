@@ -946,7 +946,7 @@ describe('the vanilla xml set derives the SAME atlas as the map extract', () => 
         // ⛓ rules-ap-chest-solid latch: + L25's and L38's far-side re-entry (+2). ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): 523 -> 525.
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 525 -> 505 (rows per level: L61 1 -> 7,
         //   L71 5 -> 7, L75 45 -> 17: the L63/L72 door pockets split one-way, L75's four in-arc sub-regions dissolve).
-        // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): 505 -> 501, rule T gates L80's and L108's discs
+        // ⛓ tile-t-every-trap (⚖ the maintainer 2026-12-05 "Build: gate every trap"): 505 -> 501, rule T gates L80's and L108's discs
         //   (rows: L80 18 -> 12, its r8c4 and r13c3 dissolve; L108 6 -> 8, r11c8 splits off r14c8).
         // ⛓ tile-k-bprime-lure (K-b′, measured at the tip): 501 -> 524 — L40 7 -> 12 sub-regions, L54 + r20c6 (L54 +11 rows),
         //   L98 r2c4 <-> r3c3: the chasers' entry gates and their free sides.
@@ -963,7 +963,7 @@ describe('the vanilla xml set derives the SAME atlas as the map extract', () => 
             ['entrance_tile', 'exit_id', 'exit_tiles', 'kind']);
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 41ff82ac -> 71fd35e4, re-recorded from the producers.
         // ⛓ tile-t-every-trap (rule T gates every live disc: L80 and L108 too): 71fd35e4 -> b22a7784, re-recorded from the producers.
-        // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16 two-body
+        // ⛓ tile-k-arm-prime (⚖ the maintainer 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16 two-body
         //   pinch rows; b22a7784 -> b5341b18, re-recorded from the producers (no row added or removed).
         // ⛓ tile-k-bprime-main (K-b′ on main: the moving lure's enter gates split L40 r35c20/r51c46 and L98 r3c3): b5341b18 -> b8b02b00, re-recorded from the producers.
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them):

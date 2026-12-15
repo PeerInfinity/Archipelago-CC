@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * nightly-manual-summary.js — the morning read of the NIGHTLY manual-batch run
- * (.github/workflows/test-substrates-nightly.yml; ⚖ Robert 2026-11-11, option C:
+ * (.github/workflows/test-substrates-nightly.yml; ⚖ the maintainer 2026-11-11, option C:
  * "one nightly test-substrates-manual run with batch all at main … a SIGNAL only,
  * never landing evidence").
  *
@@ -19,14 +19,14 @@
  *   - nightly-manual-summary.json, the machine-readable form a planner reads
  *     in the morning: { runId, sha, ref, red, batches: { <batch>: {...} } }.
  *
- * It also folds in the `seedling-checks` job (⚖ Robert 2026-11-17, "Train tier +
+ * It also folds in the `seedling-checks` job (⚖ the maintainer 2026-11-17, "Train tier +
  * nightly": the wallflyer no-hit cross-check and the Seedling map extractor's
  * --check, run as their *.train.test.js files) off the same jobs.json: its
  * conclusion becomes `checks` in the JSON and one line under the table. The same for the
  * `hand-rules` job (lab slice F7: `verify-hand-rules.mjs --fixtures`, the maze hand-rule check):
  * `handRules` in the JSON, one line under the table.
  *
- * And the `rule-k-dstar-on` job (⚖ Robert 2026-12-08, "Flag, off; nightly check on": Rule K's
+ * And the `rule-k-dstar-on` job (⚖ the maintainer 2026-12-08, "Flag, off; nightly check on": Rule K's
  * no-weapon D* term, OFF by default, built ON and held against its committed rows and
  * pins): its conclusion becomes `dstar`, one line naming it a signal for the TILE ARC'S
  * OWNER, never landing evidence. `--only=` (the dispatch input) leaves a job the run

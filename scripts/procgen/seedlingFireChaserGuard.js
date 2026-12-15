@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ rules-fire-arm-chaser-guard — THE FIRE ARM DOES NOT COUNT WHERE A BODY FIRE CANNOT STOP GUARDS THE CROSSING.
- * ⚖ Robert 2026-11-16: "Build the general fix (Recommended)". The flame does no damage (`Player.as:178` `fireDamage = 0`;
+ * ⚖ the maintainer 2026-11-16: "Build the general fix (Recommended)". The flame does no damage (`Player.as:178` `fireDamage = 0`;
  * `Enemy.as:151` `if (hitByFire || t != "Fire")` — every other Fire hit is `knockback` only), so a crossing that a Fire
  * arm opens is hit-free only if no body can reach it that Fire cannot stop. A body BLOCKS a rock's Fire arm when all of:
  *

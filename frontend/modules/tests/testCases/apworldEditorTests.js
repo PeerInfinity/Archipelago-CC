@@ -14181,7 +14181,7 @@ import { LOSSY_BUILD_KEY, LOSSY_BUILD_SETTING, lossyBuildOn } from '../../apworl
 /**
  * ⛓ A made-up one-slot document with one helper call that has no body, so
  * world_generator strict-fails on it by name. It replaced the yachtdice preset
- * (removed 2026-11-29, js-helpers-removal; ⚖ Robert 2026-11-29T21:49:47Z
+ * (removed 2026-11-29, js-helpers-removal; ⚖ the maintainer 2026-11-29T21:49:47Z
  * "Small test fixture"). No committed preset strict-fails on a helper name any
  * more (raft, kh1 and kh2 measured then). test/test_world_generator_apworld.py
  * builds the same file. The helper and the game are read off the document,

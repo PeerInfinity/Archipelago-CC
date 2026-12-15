@@ -144,8 +144,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ rules-ap-chest-solid: an AP chest opens only from below (probe S); re-recorded from the producers (b856f0fc -> b156d8a1).
         // ⛓ rules-remerge-chest (the chest re-merged onto main e2403ea6b4): re-recorded from the producers (9a1b10db -> 41ff82ac).
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): re-recorded from the producers (41ff82ac -> 71fd35e4).
-        // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's and L108's discs; re-recorded from the producers (71fd35e4 -> b22a7784).
-        // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16 two-body
+        // ⛓ tile-t-every-trap (⚖ the maintainer 2026-12-05 "Build: gate every trap"): rule T gates L80's and L108's discs; re-recorded from the producers (71fd35e4 -> b22a7784).
+        // ⛓ tile-k-arm-prime (⚖ the maintainer 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16 two-body
         //   pinch rows; re-recorded from the producers (b22a7784 -> b5341b18).
         // ⛓ tile-k-bprime-main (K-b′ on main: the moving lure's enter gates split L40 r35c20/r51c46 and L98 r3c3): b5341b18 -> b8b02b00, re-recorded from the producers.
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; 8 dead members kept because the maze would project differently without them): b0493f5c -> 69f8ecdd,
@@ -217,7 +217,7 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
             //   dissolve: their Dark-Suit-and-arm rows go with them).
             // ⛓ tile-t-every-trap: 82 -> 80, both on L80 (rule T's re-cut: r12c4 -> r14c2 is the Suit alone now, the way it
             //   already cost through r13c3, which the gated disc absorbs).
-            // ⛓ tile-k-arm-prime (ARM', ⚖ Robert 2026-12-06 "Build + witness in parallel"): 80 -> 71, the 9 And(Suit, arm) rows of
+            // ⛓ tile-k-arm-prime (ARM', ⚖ the maintainer 2026-12-06 "Build + witness in parallel"): 80 -> 71, the 9 And(Suit, arm) rows of
             //   Rule K's 16 two-body pinch rows lose the Wand (L72 r11c6 -> r5c4, L74 r2c11 -> r2c2, L78 r0c2 -> r6c9 / r8c10,
             //   r3c9 / r4c2 / r5c6 / r6c9 -> r8c10, r8c8 -> r6c9); they are And(Suit, Or(Sword, Spear, Shield x2)) now (9 rows).
             // ⛓ tile-door-sink (door sinks): 71 -> 58. +1 L72 r0c11 <-> r6c17 (Dark Suit -> this rule: the door (11,0) is a

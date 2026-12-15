@@ -67,7 +67,7 @@ export const CHECK_SEEDLING_SOLVE_PROGRESS_LINE = Object.freeze({
                         doneTimeoutMs: 30000,
                     },
                 },
-                // ⛓ USE THE SAVE / CLEAR — no Seedling JS save from an earlier run (⚖ Robert 2026-11-19)
+                // ⛓ USE THE SAVE / CLEAR — no Seedling JS save from an earlier run (⚖ the maintainer 2026-11-19)
                 ...clearSeedlingJsSave('clear-save', { required: true }),
                 {
                     step: {

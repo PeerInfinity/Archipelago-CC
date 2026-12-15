@@ -1,12 +1,12 @@
 /**
  * ⛓⛓ tile-k-dstar-loosen — RULE K's NO-WEAPON TERM, NotC2 ∧ D* ≥ θ (`seedlingChaserPursuitGuard.js` § D*; the producer's
- * `applyChaserPinch` → `chaserDStarOfRow`). ⚖ Robert 2026-12-07: "A: clock-robust, 18 rows (Recommended)".
+ * `applyChaserPinch` → `chaserDStarOfRow`). ⚖ the maintainer 2026-12-07: "A: clock-robust, 18 rows (Recommended)".
  *
  * Unit rows on the pure half (each with a mutant that reds it) and on the producer's naked walk (`chaserNakedWalk`): θ from
  * the hitboxes, the clock phases from the scheduled hazards, the arrivals order-free, and the clock pins (a chain-free level
  * is clock-invariant; a chain level is not, which is why it is swept). The delivered 18-row set is pinned in
  * `seedlingChaserPinch.test.js`, beside ARM', on the same producer build.
- * ⛓ tile-k-dstar-flag: the term is OFF by default (⚖ Robert 2026-12-08 "Flag, off; nightly check on"), so the rows that walk
+ * ⛓ tile-k-dstar-flag: the term is OFF by default (⚖ the maintainer 2026-12-08 "Flag, off; nightly check on"), so the rows that walk
  * (the production walk below) run only with `SEEDLING_RULE_K_DSTAR=on`, as the nightly `probe-rule-k-dstar-on.mjs` runs
  * them; a push runs the pure rows, which import no producer.
  */

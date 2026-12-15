@@ -1,6 +1,6 @@
 /**
  * rom_id = SHA-1(utf8(game) ‖ 0x00 ‖ packed world data)[0..4], big-endian
- * (⚖ Robert 2026-12-08, "Hash of name + world data"; nes-maze-rom S1b).
+ * (⚖ the maintainer 2026-12-08, "Hash of name + world data"; nes-maze-rom S1b).
  * Distinct per world, independent of where the world came from, sensitive to
  * one wall bit, one gate rule and the game name, and carried by the AP header.
  */

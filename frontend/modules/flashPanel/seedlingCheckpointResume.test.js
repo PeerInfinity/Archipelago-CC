@@ -11,7 +11,7 @@
  *   - `resumeSeedlingCheckpoint` runs refuse → ap → items → arrival → events → report, and the restore comes only after
  *     the page holds the checkpoint's items.
  * The live witness is the in-app pair `seedling-js-runtime-checkpoint-resume{,-refusals}` (seedling-js batch).
- * The deep record (⚖ Robert 2026-12-07, "Retry until settled"): its sorted checks are not an accessible order, so the
+ * The deep record (⚖ the maintainer 2026-12-07, "Retry until settled"): its sorted checks are not an accessible order, so the
  * AP step re-sends in passes; live witness `seedling-js-runtime-checkpoint-deep-resume` (the L69 record, seedling-js batch).
  */
 import { readFileSync } from 'node:fs';
@@ -381,7 +381,7 @@ describe('resumeSeedlingCheckpoint — the order', () => {
 });
 
 /**
- * ⚖ Robert 2026-12-07 ("Retry until settled"): the record's `checked` is SORTED, so a deep checkpoint's order is not an
+ * ⚖ the maintainer 2026-12-07 ("Retry until settled"): the record's `checked` is SORTED, so a deep checkpoint's order is not an
  * accessible one. The L69 witness (hammer-l69-s2): four chests sorted before the checks that open them, rejected
  * `not_accessible`, and the single settle refused at 'ap'. The resume re-sends the still-missing names in passes.
  */

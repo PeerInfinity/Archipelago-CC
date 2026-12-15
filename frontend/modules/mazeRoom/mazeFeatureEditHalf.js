@@ -92,7 +92,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
         }],
         tile: 'cell', exports: ['getExitAt'], claimsCells: true, derivation: 'interior_exit', tools: 'F3',
         draw: byWorld,
-        /* ⛓ F1 lab-maze-interior-exits (⚖ Robert R3): the capture writes the count of side-null exits as
+        /* ⛓ F1 lab-maze-interior-exits (⚖ the maintainer R3): the capture writes the count of side-null exits as
          * `interior_exits` (edge sides only in `exit_sides`), the tile entry's content check holds it equal to the
          * payload, the library validator and `region-library.schema.json` declare it. The test resolves every name. */
         format: {

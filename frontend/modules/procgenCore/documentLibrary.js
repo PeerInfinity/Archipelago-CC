@@ -93,7 +93,7 @@ export const HOLD_STALE_MS = 10 * 60_000;
 export const HOLD_HEARTBEAT_MS = 10_000;
 /**
  * A DRAFT older than this, with no live hold, is deleted by the cleanup rule
- * (⚖ Robert, B2 Q2: "By hand + auto after 7 days"). A tab closed without a
+ * (⚖ the maintainer, B2 Q2: "By hand + auto after 7 days"). A tab closed without a
  * save point leaves its rolling draft behind; this is what removes it. A
  * NUMBERED version is never deleted for its age (⚖ Q3: last 10 + in use + head).
  */

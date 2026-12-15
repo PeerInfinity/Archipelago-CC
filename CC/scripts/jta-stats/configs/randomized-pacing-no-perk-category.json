@@ -2,7 +2,7 @@
   "name": "randomized-pacing-no-perk-category",
   "_source": {
     "rules": "frontend/presets/jta_loctest_roundtrip_worldgen/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-    "report": "../../../../tmp/claude-1000/-home-robert-CC-Archipelago-CC/59c1c152-428f-4784-972a-7410a206dbab/scratchpad/bp.json",
+    "report": "../../../../tmp/claude-1000/<project-memory-dir>/59c1c152-428f-4784-972a-7410a206dbab/scratchpad/bp.json",
     "seed": "14089154938208861744",
     "playerId": "1"
   },

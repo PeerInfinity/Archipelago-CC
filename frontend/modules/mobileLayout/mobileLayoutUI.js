@@ -1,5 +1,5 @@
 /**
- * The Mobile Layout panel (⚖ Robert 2026-12-10/11, liaison-12 uuids 3822ab60, cbab8746, a6381ff3, fb863981 Q2,
+ * The Mobile Layout panel (⚖ the maintainer 2026-12-10/11, liaison-12 uuids 3822ab60, cbab8746, a6381ff3, fb863981 Q2,
  * ebb14898 + 5c0d5f63; slice frontend-mobile-layout-panel). It edits the saved mobile arrangement
  * (app/layout/mobileArrangement.js): the number of tab groups (1–6), which group each panel is in and its order
  * there (select a panel, then ↑ ↓ ← →), the close (×) on the tabs (hidden by default), and Reset to the small default.
@@ -24,7 +24,7 @@ export const COMPONENT_TYPE = 'mobileLayoutPanel';
 export const PRESETS_URL = './layout-configs/layout_presets.json';
 
 /**
- * ⚑ EVERY user-visible string of the panel, in one place. ⚖ Approved by Robert 2026-12-11 (liaison uuid 79813004,
+ * ⚑ EVERY user-visible string of the panel, in one place. ⚖ Approved by the maintainer 2026-12-11 (liaison uuid 79813004,
  * relayed by js-39), pinned byte-exact in mobileLayoutUI.test.js. The module's title and description are in index.js's moduleInfo (the Quick Launch pins read them there).
  */
 export const TEXT = Object.freeze({
@@ -41,7 +41,7 @@ export const TEXT = Object.freeze({
     moveRight: 'Move to the next group',
     showClose: 'Show close (×) on tabs',
     reset: 'Reset to default',
-    // ⚖ Robert 5ec189a4 Q2 "ASK FIRST": Reset confirms in the panel before acting (wording 79813004).
+    // ⚖ the maintainer 5ec189a4 Q2 "ASK FIRST": Reset confirms in the panel before acting (wording 79813004).
     resetConfirm: 'Reset the mobile arrangement to the default groups and order? Your changes will be lost. The close (×) setting is kept.',
     resetConfirmYes: 'Reset',
     resetConfirmNo: 'Cancel',
@@ -49,7 +49,7 @@ export const TEXT = Object.freeze({
 });
 
 /**
- * THE DESKTOP SEAM (⚖ Robert 79813004: desktop editing KEPT). True: the desktop edits the saved
+ * THE DESKTOP SEAM (⚖ the maintainer 79813004: desktop editing KEPT). True: the desktop edits the saved
  * arrangement (this browser's storage only). False: the desktop shows `TEXT.desktop` and no controls. The one switch.
  */
 export const DESKTOP_EDITING = true;
@@ -199,7 +199,7 @@ export class MobileLayoutUI {
         this.resetEl.type = 'button';
         this.resetEl.addEventListener('click', () => this.askReset());
 
-        // ⚖ Robert 5ec189a4 Q2: an in-panel confirm (not window.confirm, so the in-app rows can drive it).
+        // ⚖ the maintainer 5ec189a4 Q2: an in-panel confirm (not window.confirm, so the in-app rows can drive it).
         this.confirmEl = el('div', 'mlp-reset-confirm');
         this.confirmEl.setAttribute('role', 'alertdialog');
         this.confirmEl.appendChild(el('p', 'mlp-reset-confirm-text', TEXT.resetConfirm));
@@ -343,7 +343,7 @@ export class MobileLayoutUI {
         this.save({ groups: this.arrangement.groups, showClose: on === true });
     }
 
-    /** Reset asks first (⚖ Robert 5ec189a4 Q2): the confirm shows; nothing changes yet. */
+    /** Reset asks first (⚖ the maintainer 5ec189a4 Q2): the confirm shows; nothing changes yet. */
     askReset() {
         if (!this.presetsReady) return;
         this.confirming = true;

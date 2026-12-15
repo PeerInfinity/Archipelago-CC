@@ -4,7 +4,7 @@
  * inventories that decide it, from the NATIVE engine (`nativeReachUnder`), every witness replayed on the
  * real `step`. The full certification (every sub-region pair, the whole lattice) is
  * `deriveLevelWorldLogic.slow.test.js`; the scripted tile definition on the sample is
- * `deriveLevelWorldLogic.train.test.js` (⚖ Robert 2026-11-02 CI manual-only P3).
+ * `deriveLevelWorldLogic.train.test.js` (⚖ the maintainer 2026-11-02 CI manual-only P3).
  *
  * The oracle (rules-block-path, `flashPanel/seedlingBlockPaths.js`): r1c5 → r1c9 = Or(weapon, Swim),
  * weapon = Progressive Sword | Ghost Spear — the atlas row the preset compiles.
@@ -227,7 +227,7 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
             'level_78__r0c2', // ⛓ tile-pixel-pull-disc: the pixel pull disc absorbs L78 r1c10 (12 -> 11 L78 sub-regions)
             'level_78__r4c2',
             'level_79__r0c4',
-            // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's discs: r8c4 and r13c3
+            // ⛓ tile-t-every-trap (⚖ the maintainer 2026-12-05 "Build: gate every trap"): rule T gates L80's discs: r8c4 and r13c3
             //   dissolve, r16c1 -> r17c2 (none freed)
             'level_79__r8c4', 'level_80__r12c4', 'level_80__r14c2', 'level_80__r17c2',
             'level_80__r9c5',

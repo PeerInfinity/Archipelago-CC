@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * probe-rule-k-dstar-on — the NIGHTLY CHECK of Rule K's no-weapon D* term, which is OFF by default (⚖ Robert 2026-12-08,
+ * probe-rule-k-dstar-on — the NIGHTLY CHECK of Rule K's no-weapon D* term, which is OFF by default (⚖ the maintainer 2026-12-08,
  * "Flag, off; nightly check on": costly accuracy goes behind a flag, and a check runs it on).
  *
  * Builds the playthrough atlas twice in one process, OFF then ON (`SEEDLING_RULE_K_DSTAR`), and asserts:

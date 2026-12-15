@@ -157,13 +157,13 @@ export function xpAdjustedCost(baseCost, regionId) {
  * false, so no leg resets — exactly as the loops' own out-of-mana resets
  * read the flag. Every leg that resets on `depleted` (the text adventure
  * wrapper, the maze, the JtA/omsi mirror router) gets it from here, in
- * both loop modes (⚖ Robert 2026-11-09, "Honour it everywhere", slice
+ * both loop modes (⚖ the maintainer 2026-11-09, "Honour it everywhere", slice
  * sdc-depletion-flag).
  *
  * ⚖ NOT a depletion: a reset the GAME asks for when its own run ends
  * (`substrate:resourceReset`, handled in index.js). JtA latches its run at
  * energy 0 and waits for that reset, so a JtA room still loop-resets with the
- * flag set: measured, and kept on purpose (⚖ Robert 2026-11-09, "Exempt JtA's
+ * flag set: measured, and kept on purpose (⚖ the maintainer 2026-11-09, "Exempt JtA's
  * own run end"). It is not a bug in this flag.
  *
  * @returns {{ charged: boolean, depleted: boolean }}

@@ -1,5 +1,5 @@
 /**
- * ⛓ FIXED RESTART DELAY (slice `seedling-solve-ahead`, ⚖ Robert 2026-12-02 "Fix the restart delay"): on the JS
+ * ⛓ FIXED RESTART DELAY (slice `seedling-solve-ahead`, ⚖ the maintainer 2026-12-02 "Fix the restart delay"): on the JS
  * page, the region glue's arrival teleport boots the arrived room on the tick right after the game's own crossing,
  * k = 0, on every run. Before the fix the teleport waited for the adapter's 100 ms push timer, so it landed k ∈ {0,1,2}
  * ticks later (wall-clock phase; measured on seedling_atlas), and the boot's `seam.time` could not be predicted.

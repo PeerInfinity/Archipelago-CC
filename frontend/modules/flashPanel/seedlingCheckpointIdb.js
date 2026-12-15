@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08: "just indexed db … both the saving and loading automatic, for the
+ * ⛓⛓ seedling-checkpoints-idb (⚖ the maintainer 2026-12-08: "just indexed db … both the saving and loading automatic, for the
  * full set"; Q1 "Keep both") — **THE CHECKPOINT DATABASE**: the IndexedDB backend of `seedlingCheckpointStore.js`.
  *
  *  · ONE DATABASE, `archipelago-cc-seedling-checkpoints` (v1), ONE OBJECT STORE `runs`. A row is ONE RUN of one room:

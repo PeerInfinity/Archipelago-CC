@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeAtlasDerivation — **THE EXPORT CALLS THE ENGINE'S OWN ANALYSIS** (lab-maze-export-derived-rules, step 2;
- * ⚖ Robert 0a1abd90 "Yes, right after Refuse now").
+ * ⚖ the maintainer 0a1abd90 "Yes, right after Refuse now").
  *
  * A room that carries a feature exports with the rules `extractPathsAndObstacles` → `compileRegion` price for it,
  * ANDed with the overlay's (the overlay only tightens), from its entrance AND from every arrival cell a link lands it
@@ -205,7 +205,7 @@ const REFUSED = Object.freeze([
     ['held door, no presser', 'held door, no presser (unpriced)', 'held_door (1 — unpriced room: refuse'],
     ['rope in path mode', 'rope, no action (unpriced)', 'rope (1 — unpriced room: refuse'],
     ['pole in path mode', 'pole, no action (unpriced)', 'light_pole (1 — unpriced room: refuse'],
-    /** ⚖ Robert a96041c3 Q3 + content-10: the room's own `hazards` stays a JUDGED container (HAZ-1 generates them).
+    /** ⚖ the maintainer a96041c3 Q3 + content-10: the room's own `hazards` stays a JUDGED container (HAZ-1 generates them).
      *  ⛓ HAZ-EXPORT-1: an UNPRICED hazard room derives a verified hazard rule (`mazeHazardRule.test.js`); priced refuses. */
     ['moving hazard (priced)', 'hazard on an item-action world', 'moving_hazard (1 — priced room: refuse'],
     /** ⛔ MUTANT: an unclaimed obstacleLib record allowed (fail closed: the census's `ruleObs` carries `kind: 'gate'`,
@@ -441,7 +441,7 @@ describe('⛓⛓ real preset rooms through the REAL compile', () => {
 /* ══════════════════════ GENERATED MOVING HAZARDS (HAZ-1, HAZ-EXPORT-1) ══════════════════════ */
 
 /**
- * ⚖ A GENERATED hazard room EXPORTS (Robert 2026-12-09, uuid 4fd6bb0a: "Yes, export them"). The generator keeps its
+ * ⚖ A GENERATED hazard room EXPORTS (the maintainer 2026-12-09, uuid 4fd6bb0a: "Yes, export them"). The generator keeps its
  * hazards harmless (⚖ 7ffa9308), so the verified hazard rule (`mazeHazardRule.js`) must add nothing there: each
  * room's exported rules equal the rules of the same room with its hazards removed, target by target. Red the day
  * the hazard conjunct tightens a neutral room. The world is the shipped hazards demo naming the `hazards` pack,

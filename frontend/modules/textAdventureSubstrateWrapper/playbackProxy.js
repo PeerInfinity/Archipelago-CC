@@ -37,7 +37,7 @@ export class PlaybackProxy {
         }
         this._eventBus = eventBus;
         this._controlEvent = controlEvent;
-        // ⛓ THE WALK IN PROGRESS, sent again when its frame (re)loads (⚖ Robert 2026-11-30: "when a game's frame
+        // ⛓ THE WALK IN PROGRESS, sent again when its frame (re)loads (⚖ the maintainer 2026-11-30: "when a game's frame
         // connects or reconnects, the bot's pending walk is sent again, so it is never lost").
         // A walkTo is fire-and-forget: published while the game's frame is not connected yet (a bundled boot starts
         // the bot ~2 s after load, before the frames have) or while that frame reloads, it reaches nobody

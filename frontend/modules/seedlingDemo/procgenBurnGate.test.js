@@ -68,7 +68,7 @@ describe('⛓⛓⛓ the BURN GATE head, its boot flag and its biomes (strategy s
         expect(BIOME_NAMES).toContain('post-fire');
     });
 
-    // ⛓ seedling-gen-post-swim-fix (⚖ Robert 2026-11-02, "Both, one re-record"): was "OPT-IN: in no
+    // ⛓ seedling-gen-post-swim-fix (⚖ the maintainer 2026-11-02, "Both, one re-record"): was "OPT-IN: in no
     // biome default". The head joins by its OWN item, as a last row, and only the fire's boots draw it.
     it('JOINED: the fold\'s last row is `hasFire` → burngate; every boot with the fire draws it, none without', () => {
         expect(BIOME_DEFAULT_FOLD.at(-1)).toEqual({ item: 'hasFire', heads: [{ name: 'burngate' }] });

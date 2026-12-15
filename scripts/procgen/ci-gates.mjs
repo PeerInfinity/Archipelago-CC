@@ -149,7 +149,7 @@ const { arms, shards, budgetMs, measuredAt, pricedFrom } = ciGatePlanFor({
  */
 const CHANGED = arg('changed');
 /**
- * ⚖ Robert 2026-11-02 CI manual-only P4 — `--push-scope=slice`: the workflow passes it on a push to a
+ * ⚖ the maintainer 2026-11-02 CI manual-only P4 — `--push-scope=slice`: the workflow passes it on a push to a
  * branch that is neither main nor a js-land/** train. A gate declaring `@ci-paths-slice declared`
  * (gateRoster.ciPathsIn) is then filtered by its DECLARED globs and its own file only — its derived
  * import closure is not consulted, so a change in that closure alone reaches it at the train. Every

@@ -17,7 +17,7 @@
  * `data_version` = CRC-32 of the canonical JSON (sorted keys, no whitespace) of
  * the six id tables (and S8's `tokens`, on a world with buttons).
  *
- * `rom_id` (⚖ Robert 2026-12-08, "Hash of name + world data") = the first 4
+ * `rom_id` (⚖ the maintainer 2026-12-08, "Hash of name + world data") = the first 4
  * bytes, read big-endian, of SHA-1 over the byte string
  *
  *     utf8(game name) ‖ 0x00 ‖ packed world data

@@ -1,5 +1,5 @@
 /**
- * mazeHazardRule — the lab export's VERIFIED hazard rule (⛓ CONTENT SETS HAZ-EXPORT-1; ⚖ Robert ebd669c7 Q2).
+ * mazeHazardRule — the lab export's VERIFIED hazard rule (⛓ CONTENT SETS HAZ-EXPORT-1; ⚖ the maintainer ebd669c7 Q2).
  *
  * Hand rooms through the REAL `rulesJsonOf` → `deriveExportAtlas` → `compileRegionAtlas`, the oracle's own semantics,
  * and every refusal that stays, by name. Each row names the mutant it catches; the as-built quotes the reds.

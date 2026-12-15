@@ -1,5 +1,5 @@
 /**
- * AN-HOURS-1: the case decides when a node's hours show (⚖ Robert 2026-12-06: "When its paper is held", "Say 'not
+ * AN-HOURS-1: the case decides when a node's hours show (⚖ the maintainer 2026-12-06: "When its paper is held", "Say 'not
  * now', no wait", "Hide 'after' reasons too"; label grouping "Decide later"). Display only (knownHours.js).
  *
  * The world here is the fixture `fixtures/learnt-box.json` over its export `fixtures/learnt-box.visits.json` (a neutral

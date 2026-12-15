@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ F3 lab-maze-exits-entry-gates — the lab's exit and entry-gate tools, and the four editor ops they build
- * (⚖ Robert dabab599-2448-46fd-a1c1-82c76ebb41ea: Q3 the export clause, Q4 the sentences #1–#7 and labels #8; ⚖ Robert
+ * (⚖ the maintainer dabab599-2448-46fd-a1c1-82c76ebb41ea: Q3 the export clause, Q4 the sentences #1–#7 and labels #8; ⚖ the maintainer
  * de1838e2 Q6: the seven success lines — all pinned by EXACT text).
  */
 import { describe, expect, it } from 'vitest';
@@ -95,7 +95,7 @@ describe('⛓ F3 — the refusals (#1–#7), by exact text', () => {
     });
 });
 
-describe('⛓ F3 — the success lines (⚖ Robert de1838e2 Q6 "OK as written"), by exact text', () => {
+describe('⛓ F3 — the success lines (⚖ the maintainer de1838e2 Q6 "OK as written"), by exact text', () => {
     it('place, move, already-there, delete; set (named / one-way), already-set, remove', () => {
         const w = fresh();
         const said = (op) => {

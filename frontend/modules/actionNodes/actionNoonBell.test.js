@@ -1,5 +1,5 @@
 /**
- * AN-REC-3: The Noon Bell, the first committed TYPED mystery world (`mystery.present: true`; ⚖ Robert 2026-12-03 Q1
+ * AN-REC-3: The Noon Bell, the first committed TYPED mystery world (`mystery.present: true`; ⚖ the maintainer 2026-12-03 Q1
  * "Use noon-bell"). The pins are `fixtures/typedWorldPins.js` (shared with The Closing Film, AN-REC-5): the graph held
  * to the case's export at the pinned game field by field, the compile byte-identical, the other committed worlds
  * untyped, and the runtime's record of two loops. This file gives the world's two inputs.

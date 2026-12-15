@@ -4,7 +4,7 @@
  * Pure: no DOM, no worker, no IndexedDB. The library and the member builder are injected, so every
  * rule here is a vitest row (`watchLibraryCore.test.js`):
  *
- *   · WHICH PRESS SAVES WHAT (⚖ Robert Q1, "Save points"): `setEditorView.js` notifies the page with
+ *   · WHICH PRESS SAVES WHAT (⚖ the maintainer Q1, "Save points"): `setEditorView.js` notifies the page with
  *     `onSetChange({why})`, `why` ∈ `SET_CHANGE_WHY`. A room CLOSE, a REPORT, a download and the
  *     hand-over to the app are SAVE POINTS (a numbered version); an edit (`op`) is the tab's rolling
  *     DRAFT; `select` and `room` (the selection moved, a room was opened) write nothing.

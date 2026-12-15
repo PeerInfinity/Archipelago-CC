@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ seedling-js-boot-rng-clock — a JS room boot DECLARES its random stream (the wasm arrival's shape) and CARRIES the
- * game clock across room boots (⚖ Robert 2026-11-28T02:08:21Z: *"Random stream + clock together"*).
+ * game clock across room boots (⚖ the maintainer 2026-11-28T02:08:21Z: *"Random stream + clock together"*).
  *
  * The page rows boot the real vanilla map (`setVanilla` + a host `new Game`), as `jsRuntimeSave.test.js` does.
  *

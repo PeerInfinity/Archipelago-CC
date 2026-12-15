@@ -1,9 +1,9 @@
 /**
- * AN-TIME-3: what led to each completion (⚖ Robert 2026-11-25, "the next step up"): the pure record
+ * AN-TIME-3: what led to each completion (⚖ the maintainer 2026-11-25, "the next step up"): the pure record
  * (`loopRecord.js`), the runtime that feeds it (what HAPPENED, inside and outside Loop mode), the v2 save and its v1
  * read, and the card/panel views. Over AN-TIME-1's harbour fixture, given the "Time"/"h" pool in a copy.
  *
- * The scenario every runtime pin uses (Robert's): loop 1 completes A (Walk the Harbour) then B (Watch the Ferry Come
+ * The scenario every runtime pin uses (the maintainer's): loop 1 completes A (Walk the Harbour) then B (Watch the Ferry Come
  * In, after a wait to its window); loop 2 completes B again. B's first record is loop 1's [A, wait, B]; its latest is
  * loop 2's [wait, B].
  */
@@ -67,7 +67,7 @@ function runtimeOf(rules, { storage = null } = {}) {
 const loopAct = (rt, nodeId) => rt.onActionCompleted({ actionName: ACT_ACTION, regionName: nodeId, params: { nodeId } });
 const loopWait = (rt, nodeId, units) => rt.onActionCompleted({ actionName: WAIT_ACTION, regionName: nodeId, params: { nodeId, units } });
 
-/** Robert's scenario: loop 1 A then (wait) B; loop 2 (wait) B again. Ends in loop 2. */
+/** The maintainer's scenario: loop 1 A then (wait) B; loop 2 (wait) B again. Ends in loop 2. */
 function scenario(rt) {
     expect(loopAct(rt, A).ok).toBe(true);
     loopWait(rt, B, rt.waitBefore(B));
@@ -135,7 +135,7 @@ describe('the pure record: logs, first/latest references, prefixes', () => {
     });
 });
 
-describe('the runtime records what happened (Robert\'s scenario)', () => {
+describe('the runtime records what happened (the maintainer\'s scenario)', () => {
     it('B\'s first record is loop 1\'s [A, wait, B]; its latest is loop 2\'s [wait, B]; A has no latest', () => {
         const rt = runtimeOf(RULES);
         scenario(rt);

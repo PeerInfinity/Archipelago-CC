@@ -2,7 +2,7 @@ name: Multiclient — nightly full sweep
 
 # ⛓ ONE NIGHTLY RUN OF THE FULL MULTICLIENT SWEEP, AT main.
 #
-# ⚖ Robert 2026-12-02 (slice sdc-multiclient-guard, "On push + nightly"): "A
+# ⚖ the maintainer 2026-12-02 (slice sdc-multiclient-guard, "On push + nightly"): "A
 # nightly run of the full multiclient sweep on main that pushes nothing, as a
 # drift signal like the existing nightly manual-batch run." Every template
 # test-all-templates.py takes by default (its `main` exclude list) is played at
@@ -57,7 +57,7 @@ permissions:
   contents: read
 
 # ⛔ EXCLUDED FROM THE NIGHTLY: Seedling Playthrough (seedling_playthrough).
-# ⚖ Robert 2026-12-03 (slice sdc-nightly-skip-seedling, "Skip it in the nightly
+# ⚖ the maintainer 2026-12-03 (slice sdc-nightly-skip-seedling, "Skip it in the nightly
 # (Recommended)"): Seedling cannot finish a single-client playthrough yet, and the
 # two-client test needs both pages to reach every location, so it could only be
 # red here (2026-12-03: client 1 4/92, client 2 0/92). PUT IT BACK once

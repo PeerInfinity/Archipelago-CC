@@ -25,7 +25,7 @@
  * and takes its state's styling (`data-state` = `nodeStates.js`'s state; the border colour). The state is the one
  * `runtime.nodeStates` computes: for the END of the Loops queue while it is planned, the live state while it runs.
  *
- * ⛓ THE BUTTON (AN-3b, ⚖ Robert 2026-11-17T21:35:22Z: "a separate button on the repeatable nodes to perform all
+ * ⛓ THE BUTTON (AN-3b, ⚖ the maintainer 2026-11-17T21:35:22Z: "a separate button on the repeatable nodes to perform all
  * remaining"): a node whose limit is greater than 1 gets ONE button, "Perform all remaining", in the reserved slot. It
  * calls the provider's `onPerformAll(nodeId)` (`nodeClickAction.performNode` with `times: 'remaining'`: the route,
  * then the remaining performances, capped by the end-of-queue state). Its answer (queued, performed, capped, or the
@@ -45,7 +45,7 @@ import { formatClock, poolAmountOf, poolNameOf, unitAmountOf } from './actionMod
 import { prefixLines } from './loopRecord.js';
 import { NOT_NOW, SHOWN } from './knownHours.js';
 
-/** The "completed before" marker's text (AN-TIME-2, ⚖ Robert's Q6: a tag naming the loop, not a grey card). */
+/** The "completed before" marker's text (AN-TIME-2, ⚖ the maintainer's Q6: a tag naming the loop, not a grey card). */
 export const completedBeforeText = (loop) => `completed before · loop ${loop}`;
 
 /** The text of a record whose steps were not kept (a v1 save, AN-TIME-3). */
@@ -93,7 +93,7 @@ export function windowText(model, window) {
     return 'any time';
 }
 
-/** The slot of the "perform all remaining" button (⚖ Robert 2026-11-17T21:35:22Z; AN-3a reserved it, AN-3b fills it). */
+/** The slot of the "perform all remaining" button (⚖ the maintainer 2026-11-17T21:35:22Z; AN-3a reserved it, AN-3b fills it). */
 export const PERFORM_ALL_SLOT = 'perform-all-remaining';
 export const PERFORM_ALL_LABEL = 'Perform all remaining';
 export const CHECK_MARK = '✓';

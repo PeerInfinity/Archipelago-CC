@@ -13,9 +13,9 @@
  *     bundle kind (`region-library` / `level-set`), `rules`, `atlas`.
  *   `set` is the arm's held document in both, so the lab's "Recent sets" opens either the same way.
  *
- * ⚖ Q2 (Robert, 2026-11-22: "Draft, marked won't play"): a save point that finds the set invalid, that compiles no
+ * ⚖ Q2 (the maintainer, 2026-11-22: "Draft, marked won't play"): a save point that finds the set invalid, that compiles no
  * rules saves a DRAFT with `wontPlay: '<why>'`, never a version.
- * ⛓ lab-maze-export-refuse-gates (⚖ Robert 5be4aa6b "Won't-play draft", a96041c3 "Name room + feature"): a set
+ * ⛓ lab-maze-export-refuse-gates (⚖ the maintainer 5be4aa6b "Won't-play draft", a96041c3 "Name room + feature"): a set
  *   holding a room the wall/open map cannot express (a lock, gate, rock, trap, pull, hazard) compiles no rules, so it
  *   saves a won't-play DRAFT whose `wontPlay` is the export refusal's sentence, naming the room and the feature.
  * ⛓ A DRAFT (an edit, `op`) holds the arm's documents stamped WITHOUT validation, and no rules.
@@ -135,7 +135,7 @@ export function librarySaveOf(record, kind, ctx = {}) {
     });
     if (kind === 'draft') return draftOf(null);
     /**
-     * ⛓ tile-d3-exit-pocket (⚖ Robert 2026-12-07, "Won't-play draft"): a maze room holding a target reachable only
+     * ⛓ tile-d3-exit-pocket (⚖ the maintainer 2026-12-07, "Won't-play draft"): a maze room holding a target reachable only
      * across another exit (`mazeExitPocket.js`) saves as a won't-play DRAFT naming the room, the target and the exit.
      * Asked FIRST, so the draft carries this sentence and not the download check's wrapper around it.
      */
@@ -161,7 +161,7 @@ export function librarySaveOf(record, kind, ctx = {}) {
     });
     if (!rep.download.rules.allowed || !rep.rules) {
         /**
-         * ⛓ ⚖ Robert a96041c3 ("Name room + feature"): a COMPILE refusal's draft carries the report's compile row — the
+         * ⛓ ⚖ the maintainer a96041c3 ("Name room + feature"): a COMPILE refusal's draft carries the report's compile row — the
          * export refusal's sentence naming the room and the feature (`mazeAtlasDerivation.exportRefusalSentence`) —
          * rather than the report's generic `why`, which is shared with the Seedling lab and stays as it is. Any other
          * refusal (validate, derive, reach) keeps its own `why`. Maze-only: `watchLibraryMembers.js` is untouched.

@@ -13,7 +13,7 @@
  *   1. the world has grid positions (`preset_sidecars` `grid_cell`) and Use grid positions is on → Procgen Grid;
  *   2. else the Direction-aware layout has something to work with (`directionLayoutSupported`) and the user has not
  *      picked a layout in this page session → Direction-aware;
- *      ⛓ an-boxes-followups (B; ⚖ Robert, session 84c8ab35, 2026-12-08T00:25:50.612Z, "Yes, I want to do these follow
+ *      ⛓ an-boxes-followups (B; ⚖ the maintainer, session 84c8ab35, 2026-12-08T00:25:50.612Z, "Yes, I want to do these follow
  *      ups."): OR the drawn graph has an ALWAYS-BOXED box (an ActionNodes box, `subRegionGroups.js` `isAlwaysBoxedNode`)
  *      — only the Direction-aware layout places those boxes as solid blocks (`floorGroups.js` `boxedDirectionLayout`),
  *      so a world with no exit directions but such boxes gets it too. A world with no such box: the rule as before;

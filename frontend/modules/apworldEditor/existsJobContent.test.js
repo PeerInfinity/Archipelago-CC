@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ CONTENT SETS HAZ-2 — **THE APWORLD EDITOR LOADS A WORLD'S "WHAT EXISTS" PACKS** (⚖ Robert 2026-12-06,
+ * ⛓⛓ CONTENT SETS HAZ-2 — **THE APWORLD EDITOR LOADS A WORLD'S "WHAT EXISTS" PACKS** (⚖ the maintainer 2026-12-06,
  * uuid ca7c5186, "Work like the pipeline": "The APWorld editor loads a world's 'what exists' packs, so the box places
  * hazards under the harmless rule there too, and every other 'what exists' pack works in the editor as well"; and
  * uuid c2bd8b47, "Yes, keep them": "The regenerated room keeps the world's packs (furniture, ledges, hazards)").

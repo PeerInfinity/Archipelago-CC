@@ -1,5 +1,5 @@
 /**
- * THE COMPACT REACH CACHE (session tile-l12-one-world; measured by tile-l12-level-world; ⚖ Robert 2026-11-04 "A: Build after R-A3
+ * THE COMPACT REACH CACHE (session tile-l12-one-world; measured by tile-l12-level-world; ⚖ the maintainer 2026-11-04 "A: Build after R-A3
  * (Recommended)"): a cached reach is the full reach minus the search's `seen` — the cells in BFS insertion order, `has` over the
  * grid, the cut keys, the exact `states` — and its LAZY plan (`planTo` / `planToCut`, a re-search of the same arrival and
  * inventory) is the original search's plan, byte for byte. Subjects: the first committed world with blocks and the first with

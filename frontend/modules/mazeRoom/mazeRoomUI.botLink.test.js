@@ -1,6 +1,6 @@
 /**
  * The Maze Room's "Whole world: Playback Bot ▸" link REOPENS a closed Playback Bot tab, then focuses it
- * (slice maze-panel-bot-link-reopen; ⚖ Robert 2026-12-04, "Reopen it").
+ * (slice maze-panel-bot-link-reopen; ⚖ the maintainer 2026-12-04, "Reopen it").
  *
  * Driven through the REAL `_activatePlaybackBotPanel` on a bare panel, with a fake Golden Layout instance
  * (`getAllContentItems`, as enableModule's own open-tab check reads it) and a fake `window.moduleManagerApi`.

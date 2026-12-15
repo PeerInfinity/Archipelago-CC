@@ -1,5 +1,5 @@
 /**
- * ⛓ LATCH SANDWICH — the SEARCH-COUNT pin (session tile-latch-prune; ⚖ Robert 2026-11-03 "B: Prune, then lay"). L40 with its three
+ * ⛓ LATCH SANDWICH — the SEARCH-COUNT pin (session tile-latch-prune; ⚖ the maintainer 2026-11-03 "B: Prune, then lay"). L40 with its three
  * latches laid — the COMMITTED preset since session tile-lay-l40-latches (the producer lays them from the rules' in-room press
  * events) — derived natively, prune ON: a later change that silently disables the prune turns this red on push. The "not laid"
  * arm is `unlayLatches` (every latch stripped; ≡ the pre-lay payload byte for byte). Measured at the slice's base (main 06fe11dea5), native derive pass over `level_40__r0c53`'s world:

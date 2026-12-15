@@ -1,4 +1,4 @@
-// ⚖ Robert 2026-11-02 CI manual-only P5: TRAIN tier (was the default-tier `hammerChooserPair.test.js`). Runs on js-land/** train
+// ⚖ the maintainer 2026-11-02 CI manual-only P5: TRAIN tier (was the default-tier `hammerChooserPair.test.js`). Runs on js-land/** train
 // pushes and on dispatch (`-f train=true`), NOT on a slice push. `npm run test:unit:train`.
 /**
  * seedlingDemo/hammerChooserPair.train.test — ⛓⛓ SEEDLING HAMMER-PHASE CPAIR: THE REMOVAL CHOOSER ANSWERS A CHASER PAIR
