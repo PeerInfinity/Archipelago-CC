@@ -118,6 +118,9 @@ export function expectL39(name, r) {
 if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
+    /**
+     * @own-argv `arg(name, null)` answers null; lib's arg answers the string "null"
+     */
     const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
         ?.slice(name.length + 3) ?? fallback);
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');

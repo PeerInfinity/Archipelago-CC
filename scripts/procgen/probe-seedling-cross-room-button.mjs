@@ -40,6 +40,7 @@ import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
 import { assertLogicOnlyChannel } from './seedlingChannel.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { crossRoomButtonsOf, persistenceEffect, poleKillsOf } from '../../frontend/modules/flashPanel/seedlingObstacleEvents.js';
 import { PERSISTENCE_RESPONSE, buildLevelWorld, combatCensusOf } from '../../frontend/modules/seedlingDemo/levelWorld.js';
 import { contactRect } from '../../frontend/modules/seedlingDemo/combat.js';
@@ -71,8 +72,6 @@ export function landingsInto(map, level) {
 if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?.slice(name.length + 3) ?? fallback);
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
     const TICKS = Number(arg('ticks', '240'));
     const only = arg('only', '') ? new Set(arg('only', '').split(',').map(Number)) : null;

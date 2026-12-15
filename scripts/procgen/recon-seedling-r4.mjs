@@ -90,6 +90,9 @@ const STATE_TO_NAME = new Map(
     Object.entries(HAZARD_STATES).map(([name, t]) => [t, name]),
 );
 
+/**
+ * @own-argv `arg(name, null)` answers null; lib's arg answers the string "null"
+ */
 const arg = (name, fallback) => {
     const found = process.argv.find((a) => a.startsWith(`--${name}=`));
     return found === undefined ? fallback : found.slice(name.length + 3);

@@ -31,6 +31,7 @@ import { chromium } from 'playwright';
 import { headlessWebgpuArgs } from './headlessChromium.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { parseTape } from '../../frontend/modules/seedlingDemo/tapeFormat.js';
 import { createTapeStepper } from '../../frontend/modules/seedlingDemo/tapeRunner.js';
 import { atlasLevelSource } from '../../frontend/modules/seedlingDemo/levelSource.js';
@@ -44,7 +45,6 @@ async function main() {
     takeBoxLockOrExit({ name: 'probe-seedling-inventory-menu.mjs', kind: 'browser' });
     const HERE = dirname(fileURLToPath(import.meta.url));
     const REPO = join(HERE, '..', '..');
-    const arg = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
     const PAGE_NAME = process.env.SEEDLING_PAGE || JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/wasm/builds.json'), 'utf8')).default
         || 'seedling_bot_ap_p4h';

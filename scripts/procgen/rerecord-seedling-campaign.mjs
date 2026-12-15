@@ -158,6 +158,9 @@ const ROOT = join(HERE, '..', '..');
 const MODULE = join(ROOT, 'frontend/modules/seedlingDemo');
 
 const STAGES = ['S0', 'S1', 'S2', 'S3', 'S4', 'S5'];
+/**
+ * @own-argv `arg(name, null)` answers null; lib's arg answers the string "null"
+ */
 const arg = (name, dflt) => {
     const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
     return hit === undefined ? dflt : hit.slice(name.length + 3);

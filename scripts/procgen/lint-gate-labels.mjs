@@ -69,12 +69,11 @@ import { maskComments } from './maskComments.js';
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
-const arg = (name, fallback) => (argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(name.length + 3);
 export const REPO = arg('root', join(HERE, '..', '..'));
 
 /**

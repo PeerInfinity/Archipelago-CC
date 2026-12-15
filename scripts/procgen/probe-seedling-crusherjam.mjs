@@ -185,6 +185,9 @@ export function compareCrusherJamSample(t, g, m) {
 if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
+    /**
+     * @own-argv `arg(name, null)` answers null (`arg('only', null)?.split(',')`); lib's arg answers the string "null"
+     */
     const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
         ?.slice(name.length + 3) ?? fallback);
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');

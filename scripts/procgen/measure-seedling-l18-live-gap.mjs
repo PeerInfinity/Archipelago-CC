@@ -28,8 +28,8 @@ const MODULE = join(HERE, '..', '..', 'frontend', 'modules', 'seedlingDemo');
 
 // ⚠ A bare import does nothing (`check-procgen-help`'s import door): the work is `main()`'s.
 async function main() {
-    const arg = process.argv.slice(2).find((x) => x.startsWith('--residues='));
-    const residues = (arg ? arg.slice('--residues='.length) : '40,41,42').split(',').map(Number);
+    const residuesArg = process.argv.slice(2).find((x) => x.startsWith('--residues='));
+    const residues = (residuesArg ? residuesArg.slice('--residues='.length) : '40,41,42').split(',').map(Number);
     const { loadTape } = await import(join(MODULE, 'fixtures', 'index.js'));
     const { stagingFromTape } = await import(join(MODULE, 'tapeRunner.js'));
     const { atlasLevelSource } = await import(join(MODULE, 'levelSource.js'));
