@@ -230,7 +230,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
             // ⛓ tile-dead-prune: 58 -> 21 (the rows naming a pruned sub-region go with it).
             // ⛓ tile-weapon-effect: the Wand leaves the arm (a LavaRunner's); 21 -> 24: the 2 pinch rows already
             //   without it (L72 r11c6 -> r5c4, L74 r2c11 -> r2c2) and L74 r1c7 -> r8c18 (the leash followed into lava).
-            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Progressive Shield, 2)))', count: 24 },
+            // ⛓ tile-base-walls: 24 -> 20, L72's four two-way rows past the chain bases (gone, each still composed through others).
+            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Progressive Shield, 2)))', count: 20 },
         ]);
         // ⛓ tile-dead-prune: 32 -> 11 (the rows naming a pruned sub-region go with it).
         expect(c.byRule.find((r) => r.rule === 'Has(Progressive Swim, 2)').count).toBe(11);
