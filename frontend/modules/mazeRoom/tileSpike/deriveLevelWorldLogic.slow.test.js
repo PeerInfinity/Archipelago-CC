@@ -57,7 +57,7 @@
 import { describe, it, expect } from 'vitest';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
-import { RULES, ATLAS, SAMPLE, OPEN_L63, OPEN_ARM_PRIME, PERMISSIVE } from './deriveLevelWorldLogic.fixture.js';
+import { RULES, ATLAS, SAMPLE, OPEN_L63, PERMISSIVE } from './deriveLevelWorldLogic.fixture.js';
 
 
 /** A copy of the preset with one AP exit's rule replaced — the closure comparison's mutant controls. */
@@ -74,8 +74,8 @@ describe('seedling_playthrough_maze — every region certified against the atlas
     it('native engine, every region', () => {
         const { problems, lines, accepted, skipped } = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, permissive: PERMISSIVE });
         // ⛓ tile-encounter-kill-arms: OPEN_L53 and OPEN_L60 closed (the fixture's CLOSED_* note says how).
-        // ⛓ tile-k-arm-prime: + the two Wand-only reaches ARM' (a row term) leaves in the tiles (OPEN_ARM_PRIME, explained).
-        expect(problems).toEqual([OPEN_L63, ...OPEN_ARM_PRIME]);
+        // ⛓ tile-weapon-effect: the last Wand-only reach (L77 r18c6 → r15c6) closed too (the fixture's OPEN_ARM_PRIME note).
+        expect(problems).toEqual([OPEN_L63]);
         expect(lines.length).toBeGreaterThan(0);
         expect(accepted.map((a) => `${a.label} | ${a.by}`).sort()).toEqual([
             'level_0__r2c13 → level_0__r1c6 | Progressive Swim',
@@ -271,7 +271,9 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_91 → level_89__r1c10 (landing 1,8) | 2/3',
             'level_91 → level_92__r4c2 (landing 1,8) | 2/3',
             'level_93__r5c7 → level_98__r3c3 (landing 7,6) | 4/12',
-            'level_99__r7c5 @ L99 flag 0: lock@80,96 cleared | 36/96 [own event]',
+            // ⛓ tile-weapon-effect: 36/96 → 18/48, the same half-and-half: L99's LavaRunner cells no longer name the Wand,
+            //   so the region's item set loses it.
+            'level_99__r7c5 @ L99 flag 0: lock@80,96 cleared | 18/48 [own event]',
             'level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared | 32/128 [own event]',
             'level_111 → level_112__r2c2 (landing 18,11) | 1/2',
             'level_111 → level_3__r0c4 (landing 18,11) | 1/2',

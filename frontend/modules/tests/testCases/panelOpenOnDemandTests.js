@@ -1092,6 +1092,68 @@ async function mobileLayoutDesktopEdit(tc) {
     return tc.getOverallResult();
 }
 
+// ---- procgen-lab-split: the two Procgen Labs on a phone --------------------------------------------------------------
+// ⚖ the maintainer 2026-12-14 (uuids e5d08213, 6452452f): "Seedling Procgen Lab" and "Maze Procgen Lab" as two panels,
+// both available in the mobile layout. Before the split they were ONE panel type: the phone had one "Procgen Lab" tab
+// (the maze), Quick Launch one card, and a Seedling room's Edit ▸ could not open its lab on a phone at all.
+const PROCGEN_LABS = Object.freeze([
+    { type: 'mazeProcgenLabPanel', title: 'Maze Procgen Lab', substrate: 'maze', page: 'modules/mazeRoom/lab.html' },
+    { type: 'seedlingProcgenLabPanel', title: 'Seedling Procgen Lab', substrate: 'seedling', page: 'modules/seedlingDemo/watch.html' },
+]);
+const labRootOf = (m, type) => m.panels.get(type)?.element?.querySelector?.('.procgen-lab-root') ?? null;
+
+async function mobileProcgenLabsTwoEntries(tc) {
+    hostIsFullAnyLayout(tc);
+    await withChildApp(tc, MOBILE_QUERY,
+        (w) => Boolean(mobileOf(w)?.activePanel && PROCGEN_LABS.every((l) => qlPanelButton(w, l.type))),
+        async (w) => {
+            const m = mobileOf(w);
+            tc.reportCondition('neither lab has a tab at boot (the small default has none)',
+                PROCGEN_LABS.every((l) => !m.isPanelOpen(l.type)));
+            tc.reportCondition('⛔ there is no single "procgenLabPanel" any more', !childModuleOf(w, 'procgenLabPanel'));
+            // Quick Launch: one card per lab, under its own name, and each opens ITS lab.
+            for (const lab of PROCGEN_LABS) {
+                const card = qlPanelButton(w, lab.type);
+                tc.reportCondition(`Quick Launch has a "${lab.title}" card`, (card?.textContent ?? '').includes(lab.title));
+                card.click();
+                const opened = await tc.pollForCondition(
+                    () => m.activePanel === lab.type && labRootOf(m, lab.type),
+                    `Quick Launch to open the ${lab.title} on the phone`, ACTION_TIMEOUT_MS, POLL_MS);
+                const root = labRootOf(m, lab.type);
+                const src = root?.querySelector('iframe')?.getAttribute('src') ?? '';
+                tc.log(`${lab.type}: substrate=${root?.dataset?.substrate} src=${src}`);
+                tc.reportCondition(`…it opened the ${lab.title}, showing the ${lab.substrate} page (${src.split('?')[0]})`,
+                    Boolean(opened) && root.dataset.substrate === lab.substrate && src.includes(lab.page));
+                tc.reportCondition(`…its tab is labelled "${lab.title}"`,
+                    (mobileTab(w, lab.type)?.querySelector('.mobile-tab-label')?.textContent ?? '') === lab.title);
+            }
+            tc.reportCondition('two lab tabs, in the middle group, each once',
+                PROCGEN_LABS.every((l) => m.columnOf(l.type) === Math.floor(m.columnCount / 2)
+                    && m.openPanelsOf(m.columnOf(l.type)).filter((t) => t === l.type).length === 1));
+            // Mobile Layout lists both, under their names.
+            if (!await openMobileLayoutPanel(tc, w, m)) return;
+            for (const lab of PROCGEN_LABS) {
+                const row = mlItem(w, lab.type)?.querySelector('.mlp-item-title')?.textContent ?? null;
+                tc.reportCondition(`Mobile Layout lists the ${lab.title} (${JSON.stringify(row)})`, row === lab.title);
+            }
+            // A Seedling room's Edit ▸: `regionEditors.ensureRoomEditorHost` calls enableModule on THAT page's lab
+            // module (unit-pinned in regionEditors.test.js). The same call here, on a phone, with the lab's tab closed.
+            const seedling = PROCGEN_LABS[1];
+            const first = m.panels.get(seedling.type)?.instance;
+            m.closePanel(seedling.type); // what the tab's × does
+            tc.reportCondition('premise: the Seedling lab has no tab', !m.isPanelOpen(seedling.type));
+            await w.moduleManagerApi.enableModule(childModuleOf(w, seedling.type));
+            const back = await tc.pollForCondition(
+                () => m.isPanelOpen(seedling.type) && m.activePanel === seedling.type
+                    && labRootOf(m, seedling.type)?.dataset?.substrate === 'seedling',
+                'the Edit ▸ call to show the Seedling lab on the phone', ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition('⛓ the Edit ▸ call opened the SEEDLING lab on the phone, and it is the panel showing',
+                Boolean(back));
+            tc.log(`same instance as before the close: ${m.panels.get(seedling.type)?.instance === first}`);
+        }, { ...PHONE, prepare: clearArrangement });
+    return tc.getOverallResult();
+}
+
 const TESTS = [
     ['panel-on-demand-reopens-closed-tab', 'Open on demand: ui:activatePanel reopens a closed tab',
         'Closes Events as its × does, publishes ui:activatePanel for it, and polls until it has a tab again: '
@@ -1196,6 +1258,12 @@ const TESTS = [
         + 'moves nothing on the desktop layout; "Open mobile view" is a new-tab link with layout=mobile and the other '
         + 'parameters; booted, that address shows the mobile layout with the move. Host layout and storages unchanged.',
         mobileLayoutDesktopEdit],
+    ['mobile-procgen-labs-two-entries', 'Mobile: the Maze and Seedling Procgen Labs are two panels, each with its own entry',
+        'On a phone-sized mobile iframe (small default): Quick Launch has a "Maze Procgen Lab" and a "Seedling Procgen '
+        + 'Lab" card and each opens its own lab page under a tab of that name; Mobile Layout lists both; with the '
+        + 'Seedling lab\'s tab closed, the Edit ▸ call (enable that lab\'s module) shows the Seedling lab. Host layout '
+        + 'and storages unchanged.',
+        mobileProcgenLabsTwoEntries],
 ];
 
 for (const [id, name, description, testFunction] of TESTS) {

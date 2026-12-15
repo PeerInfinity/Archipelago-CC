@@ -1,0 +1,71 @@
+/**
+ * ⛓ seedling-js-decline-idle-reask — `DECLINE_IDLE_REASK` with the REAL solver on the recorded L40 Totem Part asks (the
+ * contract with scripted answers is `declineIdleReask.test.js`). Work units are exact; a moved number is a solver change
+ * to look at, not a page one.
+ */
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { withDeclineIdleReask } from './declineIdleReask.js';
+import { budgetedAnswer, totemAsks, totemRig } from './declineIdleReaskRig.js';
+
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const { continuation, reArrival, levelSource } = totemAsks(ROOT);
+
+/** Two rows solve cold asks of up to ~80 s each: alone they fit the tier's 300 s, on a loaded machine they do not. */
+const SLOW = 600000;
+
+/** The goal's asks with the real solver: `[idle ticks since the first ask, budget, work, plan ticks or null, hits]`, and how it ended. `scripted(n)`: the n-th ask refuses without the solver. */
+function measure(enabled, ask, { scripted = () => false, ...options } = {}) {
+    return withDeclineIdleReask(enabled, () => {
+        const answers = [];
+        const rig = totemRig({ ask, levelSource, ...options, answer: (request, n) => {
+            const a = scripted(n) ? { result: { ok: false, kind: 'refusal', message: 'scripted', passes: [], work: 0 } } : budgetedAnswer(request, levelSource);
+            answers.push(a.result);
+            return a;
+        } });
+        const out = rig.settle();
+        const asks = rig.asked().map((a, i) => [a.ticks - rig.start, a.budgetWork, answers[i].work,
+            answers[i].ok ? answers[i].plan.solution.length : null, answers[i].ok ? answers[i].plan.modelHits.hits : null]);
+        return { rig, asks, out, first: answers[0], row: rig.solver.stats.idleReasks?.[0] ?? null };
+    });
+}
+
+describe('⛓ the recorded refusals', () => {
+    it('the continuation (5 idle ticks after flag 7): OFF refused at 204 and re-arrived; ON solves hitless at +32', () => {
+        const off = measure(false, continuation);
+        expect(off.asks).toEqual([[0, 640, 204, null, null]]);
+        expect(off.first.message).toContain('HAMMER_PHASE_RUNG');
+        expect(off.rig.reArrivals).toHaveLength(1);
+        const on = measure(true, continuation);
+        expect(on.asks[0]).toEqual(off.asks[0]);
+        expect(on.asks.map((a) => a[0])).toEqual([0, 8, 16, 24, 32]);
+        expect(on.asks.slice(1, -1).every((a) => a[3] === null)).toBe(true);
+        expect(on.asks.at(-1).slice(3)).toEqual([625, 0]);
+        expect(on.rig.solver.planning).toBe(true);
+        expect(on.rig.reArrivals).toEqual([]);
+        expect(on.row).toMatchObject({ kind: 'continuation', unheld: 5, end: 'solved' });
+    }, SLOW);
+
+    it('the re-arrival: OFF cut at 642, then the retry\'s refusal fails it by name; ON solves hitless at +24', () => {
+        // +8 and +16 are scripted: measured with the solver they refuse like the first ask, at 3203 units (~96 s) each
+        const on = measure(true, reArrival, { scripted: (n) => n === 2 || n === 3 });
+        // the first two asks are OFF's whole story (the same requests): cut, then a dashless refusal with the full pass cut
+        expect(on.asks.slice(0, 2)).toEqual([[0, 640, 642, null, null], [0, 2560, 2561, null, null]]);
+        expect(on.asks.filter((a) => a[1] === 640).map((a) => a[0])).toEqual([0, 8, 16, 24]);
+        expect(on.asks.at(-1)).toEqual([24, 2560, 2008, 1889, 0]);
+        expect(on.rig.solver.planning).toBe(true);
+        expect(on.row).toMatchObject({ kind: 'fresh', unheld: 0, end: 'solved' });
+    }, SLOW);
+
+    it('6 idle ticks after flag 7: +32 solves WITH a hit, so it is not played and the re-arrival follows', () => {
+        // the refusals before it are scripted (the continuation row asks five for real); only the last ask is the solver's
+        const on = measure(true, continuation, { idle: 6, scripted: (n) => n < 4 });
+        expect(on.asks.map((a) => a[0])).toEqual([0, 8, 16, 24, 32]);
+        expect(on.asks.at(-1)[3]).not.toBe(null);
+        expect(on.asks.at(-1)[4]).toBeGreaterThan(0);
+        expect(on.rig.solver.planning).toBe(false);
+        expect(on.rig.reArrivals).toHaveLength(1);
+    });
+});

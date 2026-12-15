@@ -92,9 +92,9 @@ describe('storage census — IndexedDB, both ways', () => {
             .toEqual({ unresolved: [], undeclared: [], unopened: [], staleAllowed: [] });
     });
 
-    it('each database is declared exactly once, as user data: the library by procgenLabPanel, the checkpoints by flashPanel', () => {
+    it('each database is declared exactly once, as user data: the library by procgenLab (the module the two Procgen Labs share), the checkpoints by flashPanel', () => {
         expect(idbDeclarations(declarations).map((d) => [d.moduleId, d.value, d.kind]).sort())
-            .toEqual([['flashPanel', 'archipelago-cc-seedling-checkpoints', 'user'], ['procgenLabPanel', 'archipelago-cc-document-library', 'user']]);
+            .toEqual([['flashPanel', 'archipelago-cc-seedling-checkpoints', 'user'], ['procgenLab', 'archipelago-cc-document-library', 'user']]);
     });
     it('no localStorage key of the old checkpoint sets is declared any more (they are deleted at boot)', () => {
         expect(ownerOf('seedlingCheckpoints_0123456789abcdef', declarations)).toBeFalsy();

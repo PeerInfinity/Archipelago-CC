@@ -170,9 +170,9 @@ export const substrateRegistryEntry = Object.freeze({
     /**
      * ⛓⛓⛓ EDITOR INTEGRATION W3 — **THE ROOM-EDITOR DECLARATION**
      * (the editor-integration plan §3.2). The maze's room editor is
-     * not a panel: it is `lab.html`'s SET arm, hosted in `procgenLabPanel`.
+     * not a panel: it is `lab.html`'s SET arm, hosted in `mazeProcgenLabPanel`.
      * `regionEditors.getRegionEditor('maze')` binds
-     * `procgenLabPanel/labRoomEditor` to this page and arm, and the whole
+     * `procgenLab/labRoomEditor` to this page and arm, and the whole
      * hand-off is the EXISTING `procgenLab:` vocabulary — a document in over
      * `load`, ONE room over `navigate ?source=set&room=n`, the folded document
      * out over `levelChanged`.

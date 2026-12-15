@@ -534,15 +534,13 @@
             },
             {
               "type": "component",
-              "componentType": "procgenLabPanel",
-              "componentState": { "substrate": "maze" },
-              "title": "Procgen Lab \u2014 maze"
+              "componentType": "mazeProcgenLabPanel",
+              "title": "Maze Procgen Lab"
             },
             {
               "type": "component",
-              "componentType": "procgenLabPanel",
-              "componentState": { "substrate": "seedling" },
-              "title": "Procgen Lab \u2014 Seedling"
+              "componentType": "seedlingProcgenLabPanel",
+              "title": "Seedling Procgen Lab"
             },
             {
               "type": "component",

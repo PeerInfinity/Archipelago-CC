@@ -16,8 +16,9 @@
  */
 import { PIPELINE, choosePreset, generatedSinceStep, look, openSection, resetPipeline, runAll } from '../steps/procgen.js';
 
-const LAB_TITLE = Object.freeze({ maze: 'Procgen Lab — maze', seedling: 'Procgen Lab — Seedling' });
-const lab = (page) => ({ panel: 'procgenLabPanel', title: LAB_TITLE[page] });
+// ⛓ procgen-lab-split: each lab is its own panel type, so no tab title is needed to tell them apart.
+const LAB_PANEL = Object.freeze({ maze: 'mazeProcgenLabPanel', seedling: 'seedlingProcgenLabPanel' });
+const lab = (page) => ({ panel: LAB_PANEL[page] });
 const inLab = (page, selector) => ({ ...lab(page), frame: 'iframe', selector });
 const HUB = { panel: 'apworldEditorPanel' };
 const pipelineMessage = { ...PIPELINE, selector: '.procgen-pipeline-message' };
@@ -166,7 +167,7 @@ const recompile = (id, text, extra = () => true) => ({
 export const CHECK_REGION_EDIT_MAZE_LAB_CLOSED = Object.freeze({
     id: 'region-edit-maze-lab-closed',
     title: 'Region editing: a maze room opens with its lab tab closed',
-    summary: 'Close the Procgen Lab — maze tab, press a maze region\'s Edit ▸ in the pipeline: the tab comes back with the room open; Save writes it back and Compile rechecks the oracle.',
+    summary: 'Close the Maze Procgen Lab tab, press a maze region\'s Edit ▸ in the pipeline: the tab comes back with the room open; Save writes it back and Compile rechecks the oracle.',
     status: 'ready',
     doc: null,
     intro: [],
@@ -188,15 +189,15 @@ export const CHECK_REGION_EDIT_MAZE_LAB_CLOSED = Object.freeze({
                 {
                     step: {
                         id: 'close-lab',
-                        text: 'Close the **Procgen Lab — maze** tab (its ×).',
+                        text: 'Close the **Maze Procgen Lab** tab (its ×).',
                         run: () => {
                             const items = globalThis.goldenLayoutInstance?.getAllContentItems?.() ?? [];
-                            for (const it of items) if (it.isComponent && it.title === LAB_TITLE.maze) it.remove();
+                            for (const it of items) if (it.isComponent && it.componentType === LAB_PANEL.maze) it.remove();
                         },
                         done: (ctx) => !ctx.exists(lab('maze')),
                     },
                 },
-                openPipelineRoom('edit-region', 'maze', 'maze', 'In the region list, press a maze region\'s **Edit ▸**. The **Procgen Lab — maze** tab comes back on its own, with that room open.'),
+                openPipelineRoom('edit-region', 'maze', 'maze', 'In the region list, press a maze region\'s **Edit ▸**. The **Maze Procgen Lab** tab comes back on its own, with that room open.'),
                 { prose: 'Change something in the room if you like — the room editor\'s tools are the lab\'s own.' },
                 closeRoom('save', 'maze', 'Press the lab\'s **CLOSE the open room** button: the room goes back into the pipeline\'s world, and the pipeline says so.',
                     (ctx) => ctx.text(pipelineMessage).startsWith('Saved edits')),
@@ -231,7 +232,7 @@ export const CHECK_REGION_EDIT_SEEDLING_GENERATED = Object.freeze({
             id: 'unedited',
             title: 'Open it, close it unedited',
             blocks: [
-                openPipelineRoom('edit-1', 'flash_seedling_gen', 'seedling', 'Press the generated room\'s **Edit ▸** (its substrate reads *Seedling (generated room)*). The **Procgen Lab — Seedling** tab shows the room open on its EDIT arm: its doors are teleporters and its locations AP items.'),
+                openPipelineRoom('edit-1', 'flash_seedling_gen', 'seedling', 'Press the generated room\'s **Edit ▸** (its substrate reads *Seedling (generated room)*). The **Seedling Procgen Lab** tab shows the room open on its EDIT arm: its doors are teleporters and its locations AP items.'),
                 closeRoom('close-1', 'seedling', 'Press the lab\'s **CLOSE the open room** without changing anything. The pipeline writes the room back; the row carries no flag.',
                     (ctx) => ctx.text(pipelineMessage).startsWith('Saved edits')
                         && !ctx.exists({ ...PIPELINE, selector: '.procgen-pipeline-edit-status' })),
@@ -349,7 +350,7 @@ const APWORLD_OPEN = Object.freeze([
     {
         step: {
             id: 'edit-room',
-            text: 'Press the generated room\'s **Edit ▸**. The **Procgen Lab — Seedling** tab opens the room, as from the pipeline.',
+            text: 'Press the generated room\'s **Edit ▸**. The **Seedling Procgen Lab** tab opens the room, as from the pipeline.',
             actions: [{ click: { ...HUB, selector: '.apworld-edit-room[data-substrate="flash_seedling_gen"]' } }],
             done: (ctx) => roomOpen(ctx, 'seedling'),
             failed: (ctx) => {

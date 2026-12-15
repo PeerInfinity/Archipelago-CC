@@ -458,7 +458,7 @@ const CENSUS = {
     'modules/omsiSubstrateWrapper/omsiSubstrateWrapperPanel.js': { focusOnly: 0, ensure: 2 },
     'modules/optionsPanel/optionsPanelUI.js': { focusOnly: 0, ensure: 1 },
     'modules/presets/presetUI.js': { focusOnly: 0, ensure: 1 },
-    'modules/procgenLabPanel/procgenLabPanelUI.js': { focusOnly: 0, ensure: 2 },
+    'modules/procgenLab/procgenLabPanelUI.js': { focusOnly: 0, ensure: 2 },
     'modules/procgenPipeline/procgenPipelineUI.js': { focusOnly: 0, ensure: 1 },
     'modules/regionMarkingTool/index.js': { focusOnly: 0, ensure: 1 },
     'modules/regionMarkingTool/regionMarkingToolUI.js': { focusOnly: 0, ensure: 1 },

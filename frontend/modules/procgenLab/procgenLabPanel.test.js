@@ -84,6 +84,7 @@ let nextLabIframeId;
 let standaloneUrlFrom;
 let LAB_EVENTS;
 let PAGE_TO_HOST;
+let labIndex;
 let moduleIndex;
 let eventBus;
 let atlasCache;
@@ -117,6 +118,10 @@ beforeEach(async () => {
     ({ levelSetCache } = await import('../procgenCore/levelSetCache.js'));
     ({ levelSetContentHash, heldLevelSetOf } = await import('../procgenCore/levelSetReference.js'));
     moduleIndex = await import('./index.js');
+    labIndex = {
+        maze: await import('../mazeProcgenLabPanel/index.js'),
+        seedling: await import('../seedlingProcgenLabPanel/index.js'),
+    };
 });
 
 afterEach(() => {
@@ -135,10 +140,14 @@ function recordingApi() {
     };
 }
 
-/** A panel wired to the real eventBus, with the publisher registrations made. */
+/**
+ * A panel wired to the real eventBus, with the publisher registrations made.
+ * ⛓ procgen-lab-split: mounted through ITS lab module's own class, with NO
+ * componentState, as the layout, a phone and the Modules panel's (+) mount it.
+ */
 function mountPanel(substrate) {
     const api = recordingApi();
-    moduleIndex.register(api);
+    labIndex[substrate].register(api);
     /**
      * ⛔ AND THEN REALLY REGISTER THEM. The recording api above measures WHAT
      * the module declares; the app's own `registrationApi` also forwards each
@@ -148,9 +157,10 @@ function mountPanel(substrate) {
      * and blame the panel.
      */
     for (const event of api.seen.publishers) {
-        eventBus.registerPublisher(event, 'procgenLabPanel');
+        eventBus.registerPublisher(event, labIndex[substrate].moduleInfo.name);
     }
-    return new ProcgenLabPanelUI({}, { substrate });
+    const [[, PanelClass]] = api.seen.panels;
+    return new PanelClass({}, {});
 }
 
 /**
@@ -171,18 +181,72 @@ function publishAs(event, data, who) {
  * REGISTRATION
  * ══════════════════════════════════════════════════════════════════════ */
 
-describe('procgenLabPanel — what the module declares', () => {
-    it('declares the panel component, allowMultipleInstances and the one requirement', () => {
-        expect(moduleIndex.moduleInfo.componentType).toBe('procgenLabPanel');
-        expect(moduleIndex.moduleInfo.allowMultipleInstances).toBe(true);
-        expect(moduleIndex.moduleInfo.requires).toEqual(['iframeAdapter']);
+describe('procgenLab — the shared module (procgen-lab-split)', () => {
+    it('⚖ 9ad7ee2c: its title and description, no panel, and the lab-sets database declared ONCE, here', () => {
+        const info = moduleIndex.moduleInfo;
+        expect(info.name).toBe('procgenLab');
+        expect(info.title).toBe('Procgen Labs (shared)');
+        expect(info.description).toBe('What the Maze and Seedling Procgen Labs share: their code and the lab sets '
+            + 'you save. It has no panel of its own.');
+        expect(info.componentType).toBeUndefined();
+        expect(info.storage.map((d) => d.idb)).toEqual(['archipelago-cc-document-library']);
+        for (const lab of Object.values(labIndex)) expect(lab.moduleInfo.storage).toBeUndefined();
     });
 
-    it('⛓ publishes the host→page events plus the reverse link\'s two, and subscribes '
-        + 'to the page→host ones plus iframe:appReady', () => {
+    it('⛔ registers NOTHING: a disabled module is never registered, so the labs must not lean on it', () => {
         const api = recordingApi();
         moduleIndex.register(api);
-        expect(api.seen.panels.map(([t]) => t)).toEqual(['procgenLabPanel']);
+        expect(api.seen).toEqual({ panels: [], publishers: [], subscriberIntents: [] });
+    });
+});
+
+describe('the two lab modules — what each declares', () => {
+    it.each([
+        ['maze', 'mazeProcgenLabPanel', 'Maze Procgen Lab',
+            'Shows the maze lab page in the app: send it a level, take its level back, or open it standalone.'],
+        ['seedling', 'seedlingProcgenLabPanel', 'Seedling Procgen Lab',
+            'Shows the Seedling lab page in the app: send it a level, take its level back, or open it standalone.'],
+    ])('%s: its own module, panel type, title (T1) and description (Q3); (+) kept (Q4); needs the shared module',
+        (substrate, id, title, description) => {
+            const info = labIndex[substrate].moduleInfo;
+            expect(info).toMatchObject({ name: id, componentType: id, title, description, column: 3, icon: '🧪',
+                category: 'Procgen Infrastructure Panels', docs: 'docs/json/user/modules/procgenLab.md' });
+            expect(info.allowMultipleInstances).toBe(true);
+            expect(info.requires).toEqual(['iframeAdapter', 'procgenLab']);
+            expect(LAB_PAGES[substrate].title).toBe(title);
+        });
+
+    it('⛓⛓ a lab\'s class MOUNTS ITS OWN PAGE with no componentState (what a phone and the (+) do)', () => {
+        for (const substrate of ['maze', 'seedling']) {
+            const api = recordingApi();
+            labIndex[substrate].register(api);
+            const [[type, PanelClass]] = api.seen.panels;
+            expect(type).toBe(labIndex[substrate].moduleInfo.componentType);
+            const panel = new PanelClass({}, undefined);
+            expect(panel.substrate).toBe(substrate);
+            expect(panel.rootElement.dataset.substrate).toBe(substrate);
+            expect(panel.moduleId).toBe(labIndex[substrate].moduleInfo.name);
+            const titles = [];
+            panel.onMount({ setTitle: (t) => titles.push(t) });
+            expect(titles).toEqual([labIndex[substrate].moduleInfo.title]);
+            panel.destroy();
+        }
+    });
+
+    it('⛓ raise() asks the layout for THIS lab\'s own panel type', () => {
+        const panel = mountPanel('seedling');
+        const seen = [];
+        eventBus.subscribe('ui:activatePanel', (d) => seen.push(d), 'test');
+        panel.raise();
+        expect(seen).toEqual([{ panelId: 'seedlingProcgenLabPanel' }]);
+        panel.destroy();
+    });
+
+    it.each(['maze', 'seedling'])('⛓ %s publishes the host→page events plus the reverse link\'s two, and subscribes '
+        + 'to the page→host ones plus iframe:appReady', (substrate) => {
+        const api = recordingApi();
+        labIndex[substrate].register(api);
+        expect(api.seen.panels.map(([t]) => t)).toEqual([`${substrate}ProcgenLabPanel`]);
         /**
          * ⛔ Stated literally rather than mapped off HOST_TO_PAGE: a test that
          * read the same table the code reads would pass whatever that table said.

@@ -313,7 +313,7 @@ Tests: `mazeRoom/mazeLibraryMembers.test.js` (members on both arms, save points,
 
 ## Hosted in the frontend
 
-The page also opens inside the frontend in a `procgenLabPanel` panel (`frontend/modules/procgenLabPanel/`), unchanged. The panel mounts
+The page also opens inside the frontend in the Maze Procgen Lab panel (`mazeProcgenLabPanel`, shared code in `frontend/modules/procgenLab/`), unchanged. The panel mounts
 
 ```
 ./modules/mazeRoom/lab.html?iframeId=procgenLab-maze-1&hostOrigin=<host origin>
@@ -338,7 +338,7 @@ The in-page half, `mazeLabBridge.js`, is imported dynamically only when `?iframe
 
 ### A loaded world's current room (the Maze Room panel's door)
 
-`mazeRoom/mazeLoadedRoomDoor.js` exports `openLoadedRoomInLab(panel)`. It opens the room the Maze Room panel is playing, a room of a loaded world, in this page's set arm, and on CLOSE it hands the edited room back to the panel. It uses the same door as the pipeline's Edit ▸ (`procgenLabPanel/labRoomEditor.js`, the registry entry's `roomEditor` page and arm). The document is the maze's own round trip (`mazeRegionRoundTrip.open`): a one-entry region library named `<region> (from the Maze Room panel)`, room 0. A shared-world alias opens the room that carries its world.
+`mazeRoom/mazeLoadedRoomDoor.js` exports `openLoadedRoomInLab(panel)`. It opens the room the Maze Room panel is playing, a room of a loaded world, in this page's set arm, and on CLOSE it hands the edited room back to the panel. It uses the same door as the pipeline's Edit ▸ (`procgenLab/labRoomEditor.js`, the registry entry's `roomEditor` page and arm). The document is the maze's own round trip (`mazeRegionRoundTrip.open`): a one-entry region library named `<region> (from the Maze Room panel)`, room 0. A shared-world alias opens the room that carries its world.
 
 - **What a close changes.** The same things the panel's own editor changes. The saved payload is deserialized with the registry's `deserializeWorld` and adopted in place on the world the door opened. That is the procgenPlayer warehouse's object, so the edit lasts for the session and every alias of a shared world sees it. Player, fog and inventory are untouched, and the rules readout and Verifier refresh. The round trip's derived exits and locations are dropped, so the world's rules, the state manager and every file stay as they were. An unedited close changes nothing. The panel's two hooks are `loadedRoomForLab()` and `adoptRoomFromLab(world, next)`.
 - **Three corrections.** The door puts the saved payload back in the room's own form wherever the edit did not decide: the room's own `longestShortestPath` (loop-mode mana per tile, which the panel's editor never recomputes either), no empty `itemLib` the room did not carry, and the room's own key order. `mazeRegionRoundTrip` itself is unchanged.

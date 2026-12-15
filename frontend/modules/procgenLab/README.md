@@ -1,12 +1,27 @@
-# `procgenLabPanel` — the frontend hosts the substrate lab pages
+# `procgenLab` — the frontend hosts the substrate lab pages
 
-A Golden Layout panel that mounts ONE procgen substrate's **standalone lab
-page** in an iframe and talks to it over the existing `iframeAdapter` bridge.
+Two panels, one per procgen substrate, each mounting that substrate's
+**standalone lab page** in an iframe and talking to it over the existing
+`iframeAdapter` bridge. Since slice `procgen-lab-split` (⚖ the maintainer
+2026-12-14) they are three modules:
 
-| substrate | the page it hosts | standalone URL |
-|---|---|---|
-| `maze` | `frontend/modules/mazeRoom/lab.html` | `…/frontend/modules/mazeRoom/lab.html?seed=3&count=4&run=1` |
-| `seedling` | `frontend/modules/seedlingDemo/watch.html` | `…/frontend/modules/seedlingDemo/watch.html?source=generate&seed=3` |
+| module | what it is | the page it hosts | standalone URL |
+|---|---|---|---|
+| `mazeProcgenLabPanel` | the **Maze Procgen Lab** panel | `frontend/modules/mazeRoom/lab.html` | `…/frontend/modules/mazeRoom/lab.html?seed=3&count=4&run=1` |
+| `seedlingProcgenLabPanel` | the **Seedling Procgen Lab** panel | `frontend/modules/seedlingDemo/watch.html` | `…/frontend/modules/seedlingDemo/watch.html?source=generate&seed=3` |
+| `procgenLab` (this directory) | **Procgen Labs (shared)**: the shared code and the lab-sets database; no panel, its Enabled box always on | — | — |
+
+Each lab module's `index.js` is a few lines: it registers the shared panel
+class with its substrate fixed (`registerLab.labPanelClass`) and its own bus
+declarations (`registerLab.registerLabBus`). ⛔ The shared module registers no
+bus event: a disabled module is never registered, and the labs must work
+whatever its box says. `labModules.js` is the one table from a substrate to its
+module id, panel type and title (the tab title, the phone tab, the refusals).
+
+Why two modules and not one opened twice: every catalogue in the app (Modules
+panel, Quick Launch, phone tabs, Mobile Layout, `ui:activatePanel`) is keyed by
+module or componentType, so a second instance of one module had no entry of its
+own, and on a phone the Seedling lab could not be opened at all.
 
 ⛔ **This module owns no page.** Both lab pages are complete standalone
 documents that work with no host at all, and they stay that way: the in-page
@@ -102,10 +117,9 @@ lab page this panel already hosts. Three moves, and **not one new
    `room` going *n* → `null` — the CLOSE as a **transition**, never a count of
    edits, because a close that folds a no-op room session moves no count at all.
 
-⛔ **`ui:activatePanel` CANNOT REACH ONE OF TWO LAB PANELS.** It matches on
-`componentType` and both instances are `procgenLabPanel`, so it can only ever
-raise the first — measured, and recorded in `check-procgen-lab-hosting.mjs`.
-Hence two things here: `ProcgenLabPanelUI.raise()` goes through Golden Layout's
+⛔ **`ui:activatePanel` RAISES THE FIRST PANEL OF A TYPE.** Each lab has its
+own type now, but a reader may still open a second lab of the same kind
+(`allowMultipleInstances`). Hence two things here: `ProcgenLabPanelUI.raise()` goes through Golden Layout's
 own API on the item CONTAINING *this* instance's root (with the event kept as a
 fallback), and `labRoomEditor` holds an INSTANCE registry the panel writes
 itself into per MOUNT and drops in `destroy()` — a remount that kept the old
@@ -121,13 +135,13 @@ zeros — an unraised lab is a canvas the page itself refuses to map a click ont
 ## Registering it (the two places)
 
 1. `frontend/module-configs/modules.json` — `moduleDefinitions` **and**
-   `loadPriority`.
-2. `frontend/layout-configs/layout_presets.json` — two entries in the default
-   preset's stack, each with `"componentState": {"substrate": "maze"|"seedling"}`.
+   `loadPriority`, all three modules (`procgenLab` first).
+2. `frontend/layout-configs/layout_presets.json` — one entry per lab in the
+   `full` preset's stack (`mazeProcgenLabPanel`, then `seedlingProcgenLabPanel`),
+   with no componentState: the lab's class carries its substrate.
 
-The title, icon, name and column the mobile layout shows come from the module's
-own `moduleInfo` in `index.js` (the old mobile fallback
-table is gone).
+The title, icon, name and column the mobile layout shows come from each lab
+module's own `moduleInfo` (`registerLab.labModuleInfo`).
 
 Plus `frontend/init-bundled.js` (`__BUNDLED_MODULES__` + the static import) —
 a module enabled in `modules.json` but missing there gets dynamically imported
@@ -137,7 +151,7 @@ in bundled mode and duplicates every singleton
 ## Gates
 
 ```bash
-npx vitest run frontend/modules/procgenLabPanel frontend/modules/procgenCore/labProtocol.test.js \
+npx vitest run frontend/modules/procgenLab frontend/modules/procgenCore/labProtocol.test.js \
                 frontend/modules/procgenCore/labRoomEnvelope.test.js
 node scripts/procgen/check-procgen-lab-hosting.mjs      # boots the frontend, both frames
 ```
