@@ -244,7 +244,7 @@ export class MobileLayoutUI {
         return info?.title || info?.name || type;
     }
 
-    /** A phone's open panels the arrangement does not list (they sit at the end of the middle group). */
+    /** A phone's open panels the arrangement does not list (each sits at the end of its declared column's group). */
     openExtras() {
         const live = this.live();
         if (!this.appliesLive()) return [];
@@ -256,7 +256,8 @@ export class MobileLayoutUI {
     render() {
         if (this.destroyed) return;
         this.arrangement = loadArrangement();
-        this.groups = effectiveGroups(this.arrangement.groups, this.baseGroups(), this.openExtras());
+        this.groups = effectiveGroups(this.arrangement.groups, this.baseGroups(), this.openExtras(),
+            (t) => this.live()?.panels?.get(t)?.column);
         const visible = (t) => this.isVisible(t);
         if (this.selected && !this.groups.flat().includes(this.selected)) this.selected = null;
 

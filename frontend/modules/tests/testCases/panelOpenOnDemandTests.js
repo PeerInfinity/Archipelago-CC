@@ -530,6 +530,8 @@ const SMALL_DEFAULT_TYPES = [
 ];
 const SMALL_DEFAULT_FRONT = ['quickLaunchPanel', 'clientPanel', 'regionsPanel'];
 const ON_DEMAND_TYPE = 'eventsPanel';
+/** A panel the small default does not list whose module declares the right column. */
+const RIGHT_TYPE = 'flashPanel';
 const CHILD_BOOT_TIMEOUT_MS = 45000;
 
 /** [[componentType…] per stack] and the front type per stack, of a GoldenLayout. */
@@ -823,12 +825,11 @@ async function mobileSmallDefaultBoot(tc) {
             const opened = await tc.pollForCondition(() => m.activePanel === ON_DEMAND_TYPE && m.isPanelOpen(ON_DEMAND_TYPE),
                 `Quick Launch to open ${ON_DEMAND_TYPE} on the mobile layout`, ACTION_TIMEOUT_MS, POLL_MS);
             tc.reportCondition(`Quick Launch opened ${ON_DEMAND_TYPE} and it is the panel showing`, opened);
-            const middle = Math.floor(m.columnCount / 2);
             const tabsNow = mobileTabs(w);
             tc.log(`tab bar after: ${tabsNow.join(', ')}`);
-            tc.reportCondition('its tab was built at the end of the middle group, once',
+            tc.reportCondition('its tab was built at the end of the left group (its declared column), once',
                 tabsNow.at(-1) === ON_DEMAND_TYPE && tabsNow.filter((t) => t === ON_DEMAND_TYPE).length === 1
-                && m.columnOf(ON_DEMAND_TYPE) === middle && mobileTab(w, ON_DEMAND_TYPE)?.classList.contains('active'));
+                && m.columnOf(ON_DEMAND_TYPE) === 0 && mobileTab(w, ON_DEMAND_TYPE)?.classList.contains('active'));
             const moduleId = childModuleOf(w, ON_DEMAND_TYPE);
             const replays = w.eventBus.stickyReplays.slice(replaysBefore).filter((r) => r.moduleName === moduleId);
             tc.log(`replays to ${moduleId}: ${JSON.stringify(replays)}`);
@@ -839,6 +840,17 @@ async function mobileSmallDefaultBoot(tc) {
             const dotOpen = await tc.pollForCondition(() => qlDot(w, ON_DEMAND_TYPE).includes('ql-open'),
                 'Quick Launch\'s dot to read "open"', ACTION_TIMEOUT_MS, POLL_MS);
             tc.reportCondition('Quick Launch\'s dot reads "open"', dotOpen);
+
+            // ⚖ the maintainer 2026-12-15: a right-column panel opens in the right-hand group (it opened in the middle).
+            qlPanelButton(w, RIGHT_TYPE).click();
+            const right = await tc.pollForCondition(() => m.activePanel === RIGHT_TYPE && m.isPanelOpen(RIGHT_TYPE),
+                `Quick Launch to open ${RIGHT_TYPE} on the mobile layout`, ACTION_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition(`Quick Launch opened ${RIGHT_TYPE} and it is the panel showing`, right);
+            const rightTabs = mobileTabs(w);
+            tc.log(`tab bar after ${RIGHT_TYPE}: ${rightTabs.join(', ')}`);
+            tc.reportCondition(`${RIGHT_TYPE}'s tab is at the end of the right-hand group, after its default tabs`,
+                m.columnOf(RIGHT_TYPE) === m.columnCount - 1
+                && JSON.stringify(rightTabs) === JSON.stringify([...SMALL_DEFAULT_TYPES.at(-1), RIGHT_TYPE]));
         }, { ...PHONE, prepare: clearArrangement });
     return tc.getOverallResult();
 }
@@ -1019,6 +1031,13 @@ async function mobileLayoutCloseOption(tc) {
 }
 
 const RESET_ROW_GROUPS = [['clientPanel', 'quickLaunchPanel', ML_TYPE], ['regionsPanel', 'inventoryPanel']];
+/**
+ * The default panels that save does not list, per group of the two: each joins its declared column's group (⚖ the
+ * maintainer 2026-12-15), and the small default lists every panel in its declared column. Left → the first group;
+ * middle and right → the second (of two groups, the middle is the last).
+ */
+const RESET_ROW_UNLISTED = [SMALL_DEFAULT_TYPES[0], [...SMALL_DEFAULT_TYPES[1], ...SMALL_DEFAULT_TYPES[2]]]
+    .map((types) => types.filter((t) => !RESET_ROW_GROUPS.flat().includes(t)));
 
 async function mobileLayoutReset(tc) {
     hostIsFullAnyLayout(tc);
@@ -1026,8 +1045,13 @@ async function mobileLayoutReset(tc) {
         async (w) => {
             const m = mobileOf(w);
             tc.log(`boot groups: ${JSON.stringify(openColumns(m))}`);
-            tc.reportCondition('the boot took the saved two groups',
-                m.columnCount === 2 && JSON.stringify(m.openPanelsOf(0)) === JSON.stringify(RESET_ROW_GROUPS[0]));
+            const booted = openColumns(m);
+            tc.reportCondition('the boot took the saved two groups: the saved panels first in each, in the saved order',
+                m.columnCount === 2 && RESET_ROW_GROUPS.every((g, i) => JSON.stringify(booted[i].slice(0, g.length)) === JSON.stringify(g)));
+            tc.reportCondition('each open panel the save does not list is after them, in its declared column\'s group',
+                RESET_ROW_UNLISTED.every((types) => types.length > 0)
+                && RESET_ROW_GROUPS.every((g, i) => JSON.stringify(booted[i].slice(g.length).sort())
+                    === JSON.stringify([...RESET_ROW_UNLISTED[i]].sort())));
             if (!await openMobileLayoutPanel(tc, w, m)) return;
             const before = w.localStorage.getItem(ARRANGEMENT_KEY);
             mlButton(w, 'mlp-reset').click();
@@ -1127,8 +1151,8 @@ async function mobileProcgenLabsTwoEntries(tc) {
                 tc.reportCondition(`…its tab is labelled "${lab.title}"`,
                     (mobileTab(w, lab.type)?.querySelector('.mobile-tab-label')?.textContent ?? '') === lab.title);
             }
-            tc.reportCondition('two lab tabs, in the middle group, each once',
-                PROCGEN_LABS.every((l) => m.columnOf(l.type) === Math.floor(m.columnCount / 2)
+            tc.reportCondition('two lab tabs, in the right group (their declared column), each once',
+                PROCGEN_LABS.every((l) => m.columnOf(l.type) === m.columnCount - 1
                     && m.openPanelsOf(m.columnOf(l.type)).filter((t) => t === l.type).length === 1));
             // Mobile Layout lists both, under their names.
             if (!await openMobileLayoutPanel(tc, w, m)) return;
@@ -1224,7 +1248,8 @@ const TESTS = [
     ['mobile-small-default-boot', 'Mobile: the phone opens the default panels; Quick Launch adds one late',
         'Boots ?layout=mobile&layoutPreset=default in a phone-sized off-screen iframe: exactly the default panels have a '
         + 'tab (and an instance), per column and in order, the Console shows first, each tab has its ×. Quick Launch '
-        + 'opens Events: its tab at the end of the middle group, shown, its boot setup replayed once. Host layout and '
+        + 'opens Events: its tab at the end of the left group, shown, its boot setup replayed once; then the '
+        + 'Flash Panel: its tab at the end of the right group. Host layout and '
         + 'storages unchanged.',
         mobileSmallDefaultBoot],
     ['mobile-close-reopen-modules-off', 'Mobile: × closes a tab, Quick Launch reopens it, Modules off takes it away',
