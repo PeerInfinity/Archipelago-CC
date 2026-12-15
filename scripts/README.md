@@ -258,7 +258,10 @@ These files are located in the `scripts/lib/` subdirectory to clearly separate l
 - **`build/generate_romless_patches.py`** - Snapshot the repo's already-patched romless worlds + infrastructure into `json_tools_patches/<version>/romless/` for the installer
   ```bash
   python scripts/build/generate_romless_patches.py
+  python scripts/build/generate_romless_patches.py --base-ref 0.6.8      # also record the upstream base in the manifest
+  python scripts/build/generate_romless_patches.py --check --version 0.6.8 --ref 0.6.8 [--base <upstream sha>]
   ```
+  `--check` writes nothing: it lists each shipped file whose upstream copy changed between the snapshot's base and `--ref` (exit 1 if any). A manifest written without `--base-ref` needs `--base`.
 
 ### Data Scripts (scripts/data/)
 
