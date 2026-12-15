@@ -400,15 +400,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   466 → 468  loops-play-clock-tail-charge (2026-12-03): flash.md's play clock → loop-recording.md#the-play-clock, and substrate-registry.md's `settlePlayClock` row → the same (`doc` 350 → 352).
          *   468 → 469  content sets C0 (2026-12-05): substrate-registry.md's `featureRealisations` row → concepts.md#features-and-edit-halves (`doc` 352 → 353).
          *   469 → 471  nes-maze-rom S4 (2026-12-10): pipeline-presets.md's concept_maze paragraph → concepts.md#the-maze-only-concept-world (`doc` 353 → 354), and that section → its own § Selection (`same-doc` 50 → 51).
+         *   471 → 472  mystery docs (2026-12-15): action-nodes.md's opening → its player guide, user/modules/actionNodes.md (`repo` 42 → 43).
          */
         expect(by).toEqual({
             'same-doc': 51,
             doc: 354,
             external: 24,
-            repo: 42,
+            repo: 43,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(471);
+        expect(CORPUS.length).toBe(472);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -444,7 +445,8 @@ describe('the corpus census — printed, then pinned', () => {
     it('sends every other repo path to GitHub, fragment kept', () => {
         const repo = RESOLVED.filter((r) => r.kind === 'repo');
         //   44 → 42: history repo H-AP1 — noiz2sa.md's two links to the cloud measurement report are external now.
-        expect(repo).toHaveLength(42);
+        //   42 → 43: mystery docs (2026-12-15) — action-nodes.md → its player guide, user/modules/actionNodes.md.
+        expect(repo).toHaveLength(43);
         for (const r of repo) expect(r.href.startsWith(`${REPO_URL}/`), r.href).toBe(true);
         /** ⛓ The four families the corpus actually names. */
         const tops = [...new Set(repo.map((r) => r.repoPath.split('/')[0]))].sort();
