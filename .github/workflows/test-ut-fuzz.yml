@@ -137,9 +137,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          # Delete ut-fuzz test results
-          git rm -f scripts/output/ut-fuzz/test-results-fixed-seed.json || true
-          git rm -f scripts/output/ut-fuzz/test-results-random-seed.json || true
+          # Delete ut-fuzz test results for the mode being run
+          PREFIX="${{ inputs.test_apworlds && 'apworlds-' || '' }}${{ inputs.ut_mode }}"
+          git rm -f "scripts/output/ut-fuzz/test-results-${PREFIX}-fixed-seed.json" || true
+          git rm -f "scripts/output/ut-fuzz/test-results-${PREFIX}-random-seed.json" || true
 
           # Commit if there are changes
           if ! git diff --staged --quiet; then
@@ -445,72 +446,10 @@ jobs:
         env:
           UT_VERSION: ${{ inputs.ut_mode }}
           WORLD_SOURCE: ${{ inputs.test_apworlds && 'apworlds' || 'bundled' }}
+          EXPECTED_SPLITS: ${{ inputs.debug_mode && 1 || 10 }}
         run: |
-          mkdir -p scripts/output/ut-fuzz
-
-          # Combine JSON files using Python
-          python3 << 'PYTHON_SCRIPT'
-          import json
-          import glob
-          import os
-          from datetime import datetime, timezone
-
-          ut_version = os.environ.get('UT_VERSION', 'worldgen')
-          world_source = os.environ.get('WORLD_SOURCE', 'bundled')
-
-          # Find all split result files (pattern matches both original and worldgen artifacts)
-          files = glob.glob("artifacts/test-results-*-ut-fuzz-split-*/test-results-*-split-*.json")
-          print(f"Found {len(files)} result files to combine")
-
-          if not files:
-              print("No result files found")
-              exit(0)
-
-          # Combine results
-          combined = {
-              "metadata": {
-                  "created": datetime.now(timezone.utc).isoformat(),
-                  "last_updated": datetime.now(timezone.utc).isoformat(),
-                  "script_version": "1.0.0",
-                  "combined_from": len(files)
-              },
-              "results": {}
-          }
-
-          # Merge all results
-          for f in sorted(files):
-              print(f"Processing: {f}")
-              with open(f) as fp:
-                  data = json.load(fp)
-
-              # Copy metadata from first file
-              if "seed_mode" not in combined["metadata"]:
-                  for key in ["ut_version", "prefer_native_ut", "world_source", "seed_mode", "starting_seed",
-                              "runs_per_game", "jobs", "timeout", "default_options", "disallow_options"]:
-                      if key in data.get("metadata", {}):
-                          combined["metadata"][key] = data["metadata"][key]
-
-              # Merge results
-              combined["results"].update(data.get("results", {}))
-
-          combined["metadata"]["total_templates"] = len(combined["results"])
-
-          # Determine output filename from world_source, ut_version and seed mode
-          ws = combined["metadata"].get("world_source", world_source)
-          ut_ver = combined["metadata"].get("ut_version", ut_version)
-          seed_mode = combined["metadata"].get("seed_mode", "fixed")
-
-          # For bundled worlds, use backwards compatible naming (no world_source prefix)
-          if ws == "bundled":
-              output_file = f"scripts/output/ut-fuzz/test-results-{ut_ver}-{seed_mode}-seed.json"
-          else:
-              output_file = f"scripts/output/ut-fuzz/test-results-{ws}-{ut_ver}-{seed_mode}-seed.json"
-
-          with open(output_file, "w") as fp:
-              json.dump(combined, fp, indent=2)
-
-          print(f"Combined {len(combined['results'])} results into {output_file}")
-          PYTHON_SCRIPT
+          python scripts/test/combine-fuzz-results.py combine --kind ut-fuzz \
+            --expected-splits "$EXPECTED_SPLITS" --world-source "$WORLD_SOURCE" --ut-version "$UT_VERSION"
 
       - name: Generate documentation
         run: |
@@ -551,3 +490,9 @@ jobs:
             "
             git push origin ${{ needs.setup-branch.outputs.branch_name }}
           fi
+
+      # Last on purpose: a partial result is saved above, then the run goes red
+      - name: Check that every split reported
+        env:
+          EXPECTED_SPLITS: ${{ inputs.debug_mode && 1 || 10 }}
+        run: python scripts/test/combine-fuzz-results.py check --expected-splits "$EXPECTED_SPLITS"

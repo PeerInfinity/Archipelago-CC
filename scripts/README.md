@@ -156,6 +156,12 @@ See [World Generator Test Guide](../docs/json/developer/tests/test-world-generat
     --output-file scripts/output/spoiler-minimal/test-results.json
   ```
 
+- **`test/combine-fuzz-results.py`** - Combine the split results of a UT or spoiler fuzz workflow run
+  ```bash
+  python scripts/test/combine-fuzz-results.py combine --kind ut-fuzz --expected-splits 10  # fails if there are no results
+  python scripts/test/combine-fuzz-results.py check --expected-splits 10                   # fails naming the missing splits
+  ```
+
 - **`test/compare-pickle-json-export.py`** - Compare pickle and JSON export formats
   ```bash
   python scripts/test/compare-pickle-json-export.py
