@@ -1,0 +1,127 @@
+{
+  "timing": {
+    "before": {
+      "samples": [
+        36618,
+        36147,
+        36711,
+        38084,
+        38161
+      ],
+      "median": 36711
+    },
+    "afterAuto": {
+      "choice": "direction-aware",
+      "supported": true,
+      "decideMs": 5,
+      "totalMs": 215,
+      "withDirection": 316
+    },
+    "after": {
+      "samples": [
+        30800,
+        31992,
+        31083,
+        31856,
+        32180
+      ],
+      "median": 31856
+    },
+    "deltaMedianMs": -4855
+  },
+  "shots": {
+    "seedling_playthrough-before": {
+      "nodes": 307,
+      "merged": 0,
+      "mapLook": false,
+      "layoutPreset": "cose",
+      "status": "",
+      "auto": null,
+      "meanAngleError": null,
+      "drawnBoxOverlaps": 0,
+      "tabToSettledMs": 4622
+    },
+    "seedling_playthrough-after": {
+      "nodes": 116,
+      "merged": 60,
+      "mapLook": true,
+      "layoutPreset": "direction-aware",
+      "status": "Ran automatically (this world has 316 exit directions): 116 nodes in 196 ms, 0 overlaps, mean direction error 39°, 16/83 nodes mixed",
+      "auto": {
+        "choice": "direction-aware",
+        "supported": true,
+        "decideMs": 4.800000011920929,
+        "totalMs": 195.8999999910593,
+        "withDirection": 316
+      },
+      "meanAngleError": 39.36716311044783,
+      "drawnBoxOverlaps": 0,
+      "tabToSettledMs": 4337
+    },
+    "controls": {
+      "useGridPositions": true,
+      "hint": "Generated worlds place each region on a grid. Off: ignore it and use the Direction-aware layout (when the world has exit directions).",
+      "subRegionView": "merged",
+      "nodeLook": "map",
+      "directionExits": "all",
+      "floorGrouping": "soft",
+      "status": "Ran automatically (this world has 316 exit directions): 116 nodes in 196 ms, 0 overlaps, mean direction error 39°, 16/83 nodes mixed"
+    },
+    "alttp-before": {
+      "nodes": 239,
+      "merged": 0,
+      "mapLook": false,
+      "layoutPreset": "cose",
+      "status": "",
+      "auto": null,
+      "meanAngleError": null,
+      "drawnBoxOverlaps": 0,
+      "tabToSettledMs": 4472
+    },
+    "alttp-after": {
+      "nodes": 239,
+      "merged": 0,
+      "mapLook": true,
+      "layoutPreset": "cose",
+      "status": "",
+      "auto": {
+        "choice": "auto",
+        "supported": false,
+        "decideMs": 0.29999999701976776
+      },
+      "meanAngleError": null,
+      "drawnBoxOverlaps": 7,
+      "tabToSettledMs": 5716
+    },
+    "phone": {
+      "nodes": 116,
+      "merged": 60,
+      "mapLook": true,
+      "layoutPreset": "direction-aware",
+      "status": "Ran automatically (this world has 316 exit directions): 116 nodes in 281 ms, 0 overlaps, mean direction error 39°, 16/83 nodes mixed",
+      "auto": {
+        "choice": "direction-aware",
+        "supported": true,
+        "decideMs": 8.5,
+        "totalMs": 280.5,
+        "withDirection": 316
+      },
+      "meanAngleError": 39.36716311044783,
+      "drawnBoxOverlaps": 0,
+      "tabToSettledMs": 2123,
+      "horizontalScroll": false
+    }
+  },
+  "errors": {
+    "seedling_playthrough-before": [],
+    "seedling_playthrough-after": [],
+    "alttp-before": [],
+    "alttp-after": [],
+    "phone": [
+      "SecurityError: Failed to read a named property from 'Window': Blocked a frame with origin \"http://localhost:8148\" from accessing a cross-origin frame.",
+      "SecurityError: Failed to read a named property from 'Window': Blocked a frame with origin \"http://localhost:8148\" from accessing a cross-origin frame.",
+      "SecurityError: Failed to read a named property from 'Window': Blocked a frame with origin \"http://localhost:8148\" from accessing a cross-origin frame.",
+      "SecurityError: Failed to read a named property from 'Window': Blocked a frame with origin \"http://localhost:8148\" from accessing a cross-origin frame."
+    ]
+  }
+}

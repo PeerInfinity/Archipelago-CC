@@ -8,9 +8,11 @@ process of converting a JSON rules file into an Archipelago world package.
 import json
 import logging
 from pathlib import Path
-from typing import List, Optional, Dict
+from typing import Any, List, Optional, Dict
 
-from .extractors import extract_all, apply_name_substitutions, ExtractedData, sanitize_identifier
+from ._embedded_rules import WORLDGEN_RULES_FILE, build_embedded_rules_doc, embedded_rules_file_bytes
+from ._unknown_kind import lossy_codegen, unobtainable_record
+from .extractors import extract_all, apply_name_substitutions, ExtractedData, sanitize_identifier, name_built_exits
 from .templates import (
     generate_items_py,
     generate_locations_py,
@@ -41,6 +43,8 @@ class WorldGenerator:
         canonical_seed: Optional[int] = None,
         player_id: str = '1',
         apply_name_substitutions: bool = False,
+        lossy: bool = False,
+        victory_location: bool = False,
     ):
         """
         Initialize the generator.
@@ -53,6 +57,9 @@ class WorldGenerator:
             canonical_seed: If set, generated world will place items in original locations when seed matches this value
             player_id: Player ID to extract from multiworld rules file (default: '1')
             apply_name_substitutions: If True, apply name_substitutions from the rules file (default: False)
+            lossy: If True, a rule kind with no codegen path, or a helper name with no definition,
+                becomes an always-true placeholder (recorded in ``lossy_placeholders``) instead of
+                raising UnknownRuleKindError / UnknownHelperNameError
         """
         self.json_path = Path(json_path)
         self.game_name_override = game_name
@@ -60,6 +67,16 @@ class WorldGenerator:
         self.canonical_seed = canonical_seed
         self.player_id = player_id
         self.apply_name_substitutions = apply_name_substitutions
+        self.lossy = lossy
+        # design-victory-location: the event goal becomes a pinned, ID-bearing Victory location
+        self.victory_location = victory_location
+        self.victory_location_changes: List[str] = []
+        # '<site>:<kind>' (or '<site>:helper <name>') -> count of always-true placeholders
+        # emitted (lossy mode only)
+        self.lossy_placeholders: Dict[str, int] = {}
+        # '<site>:<item>' -> count of Has rules on an item the world never creates, emitted as the
+        # exact False_() (both modes)
+        self.unobtainable_items: Dict[str, int] = {}
         self.data: Optional[ExtractedData] = None
         self._output_dir: Optional[Path] = Path(output_dir) if output_dir else None
 
@@ -88,6 +105,17 @@ class WorldGenerator:
         # Apply name substitutions if present (e.g. Metamath generic → meaningful names)
         if self.apply_name_substitutions:
             apply_name_substitutions(json_data, player_id=self.player_id)
+
+        if self.victory_location:
+            from ._victory_location import apply_victory_location
+            self.victory_location_changes = apply_victory_location(json_data, player_id=self.player_id)
+            for line in self.victory_location_changes:
+                logger.info(f"victory_location: {line}")
+
+        # The source after name substitution: the base of the package's embedded rules document
+        # (_embedded_rules.py; written by _generate once the rename below has fixed the identity).
+        import copy
+        self._substituted_json = copy.deepcopy(json_data)
 
         self.data = extract_all(json_data, player_id=self.player_id)
 
@@ -180,13 +208,66 @@ class WorldGenerator:
 
         logger.info(f"Renamed game from '{old_name}' to '{new_name}'")
 
+    def _exit_er_by_name(self, source_json: Dict[str, Any]) -> Dict[str, Any]:
+        """This slot's exits' `er` blocks, keyed by exit name, in document order.
+
+        The package's exits keep their source names unless two regions share
+        one (extractors.extract_regions prefixes `<region>__`); an `er` names
+        its reverse and the block's placements BY NAME, so an `er` on a
+        shared name is refused here, by name, rather than baked under a name
+        nothing refers to (the runtime loader refuses the same document).
+        """
+        regions = source_json.get('regions', {}).get(self.player_id, {}) or {}
+        counts: Dict[str, int] = {}
+        for region in regions.values():
+            for ex in region.get('exits', []) or []:
+                counts[ex.get('name', '')] = counts.get(ex.get('name', ''), 0) + 1
+        out: Dict[str, Any] = {}
+        for region_name, region in regions.items():
+            for ex in region.get('exits', []) or []:
+                if 'er' not in ex:
+                    continue
+                name = ex.get('name', '')
+                if counts.get(name, 0) > 1:
+                    raise ValueError(
+                        f"exit {name!r} (region {region_name!r}) carries `er`, but "
+                        f"{counts[name]} exits of player {self.player_id} share that name — "
+                        "an `er` reverse or placement names an exit by name, so it must be one exit"
+                    )
+                out[name] = ex['er']
+        return out
+
     def generate(self, dry_run: bool = False) -> None:
         """
         Generate all world files.
 
         Args:
             dry_run: If True, only show what would be generated without writing
+
+        Raises:
+            UnknownRuleKindError: a rule kind has no codegen path, or (UnknownHelperNameError) a
+                helper name has no definition (unless ``lossy``)
         """
+        if self.data is None:
+            self.load()
+        assert self.data is not None
+        with lossy_codegen(self.lossy, game=self.data.metadata.game_name) as record, \
+                unobtainable_record() as unobtainable:
+            self._generate(dry_run)
+        self.lossy_placeholders = dict(record)
+        self.unobtainable_items = dict(unobtainable)
+        if unobtainable:
+            logger.warning(
+                "UNOBTAINABLE: False_() for Has rules on items the rules file never creates (no item "
+                "definition, pool entry, placement or starting item): "
+                + ", ".join(f"{k} x{n}" for k, n in sorted(unobtainable.items())))
+        if record:
+            logger.warning(
+                "LOSSY: always-true placeholders for rule kinds with no codegen path "
+                "and helper names with no definition: "
+                + ", ".join(f"{k} x{n}" for k, n in sorted(record.items())))
+
+    def _generate(self, dry_run: bool) -> None:
         if self.data is None:
             self.load()
 
@@ -210,11 +291,37 @@ class WorldGenerator:
             '__init__.py': generate_init_py(self.data, canonical_seed=self.canonical_seed),
         }
 
+        # Vendored rule_builder compatibility package (_ext/): static template
+        # modules copied verbatim, plus a generated _game.py carrying the game
+        # name the ext rule classes register under (vanilla AP's per-game
+        # CustomRuleRegister mechanism). Generated code imports all
+        # rule-builder names from ._ext, which falls back from the fork's
+        # rule_builder to vanilla rule_builder.rules + these vendored modules.
+        ext_template_dir = Path(__file__).parent / 'ext_template'
+        for ext_file in ('__init__.py', 'extra_rules.py', 'world_mixin.py'):
+            files[f'_ext/{ext_file}'] = (ext_template_dir / ext_file).read_text(encoding='utf-8')
+        # The thin client for the optional Spoiler Export Hook apworld, verbatim: every copy in the
+        # repo is pinned byte-identical to worlds/spoiler_export_hook's (test_spoiler_export_hook.py).
+        files['_spoiler_hook_client.py'] = (ext_template_dir / '_spoiler_hook_client.py').read_text(encoding='utf-8')
+        files['_ext/_game.py'] = (
+            '"""Generated by world_generator.\n\n'
+            'The game name the vendored _ext rule classes register under.\n'
+            '"""\n'
+            f'GAME_NAME = {json.dumps(self.data.metadata.game_name)}\n'
+        )
+
         # Generate archipelago.json manifest for apworld packaging compatibility
+        # Generated worlds run on vanilla AP 0.6.7+ (the first release shipping
+        # rule_builder, which the vendored _ext package builds on). Don't pin
+        # the manifest to the exporting fork's version — AP refuses to load
+        # apworlds whose minimum exceeds the core version.
+        # NOTE: no 'compatible_version' here — per the apworld spec (and
+        # test_world_manifest), that's a container-level key that packing
+        # tools inject when writing an .apworld zip.
         manifest = {
             "game": self.data.metadata.game_name,
             "authors": ["World Generator"],
-            "minimum_ap_version": self.data.metadata.archipelago_version or "0.6.0",
+            "minimum_ap_version": "0.6.7",
             "world_version": "1.0.0",
         }
         manifest_path = output_dir / 'archipelago.json'
@@ -233,7 +340,9 @@ class WorldGenerator:
         source_world = source_json.get('world', {}).get(self.player_id, {})
         options_data = source_world.get('options', {})
 
-        if options_data:
+        # A canonical-seed package always ships the file (`{}` when the source has no options): its
+        # _load_canonical_options reads it with pkgutil.get_data and treats any failure as an error.
+        if options_data or self.canonical_seed is not None:
             options_path = output_dir / '_worldgen_options.json'
             if not dry_run:
                 options_path.write_text(json.dumps(options_data, indent=2), encoding='utf-8')
@@ -241,11 +350,14 @@ class WorldGenerator:
 
         # Preserve preset_sidecars (per-region playable payloads emitted
         # by the procgen pipeline) into a package-local JSON file. The
-        # generated __init__.py reads it back at export time and
-        # injects it into export_data so multiworld rules.json carries
-        # the sidecar through to every player's frontend. See
-        # NewDocs/plans/procedural-generation/substrate-pipeline-architecture.md
-        # §"Preset sidecars through the multiworld bridge".
+        # export handler (BaseGameExportHandler.preprocess_world_data)
+        # reads it back at export time and injects it into export_data so
+        # multiworld rules.json carries the sidecar through to every
+        # player's frontend. It does so for ANY package that ships the
+        # file, with or without a `_worldgen` module suffix (the
+        # seedling_playthrough package has none). See
+        # docs/json/developer/procgen/architecture.md §"The Python
+        # round-trip".
         sidecars_all = source_json.get('preset_sidecars', {})
         player_sidecars = sidecars_all.get(self.player_id, {})
         if player_sidecars:
@@ -259,12 +371,16 @@ class WorldGenerator:
             else:
                 logger.info(f"Would write: {sidecars_path}")
 
-        # Preserve procgen_metadata (driver, sphere_plan, ...) the same
-        # way. The export handler re-injects it into rules.json, so a
-        # world re-derived from an exported preset keeps procgen
-        # semantics — in particular honor_locked_placements, which keys
-        # on this field (see extractors.extract_all).
-        procgen_metadata = source_json.get('procgen_metadata')
+        # Preserve this player's procgen_metadata (driver, sphere_plan, ...)
+        # the same way — a per-player map since APWORLD SUBSTRATE CHANGE P1a
+        # (`{"<p>": block}`); the package holds its ONE slot's block. The
+        # export handler re-injects it under the exporting player, so a
+        # world re-derived from an exported preset keeps its procgen
+        # metadata (the frontend's procgen readers key on it). It no longer
+        # changes placement: always-place intent is the location's own
+        # `pinned` field (topdown-locked-items R1). A source with no
+        # entry for this player writes no file.
+        procgen_metadata = source_json.get('procgen_metadata', {}).get(self.player_id)
         if procgen_metadata:
             metadata_path = output_dir / '_worldgen_procgen_metadata.json'
             if not dry_run:
@@ -276,14 +392,14 @@ class WorldGenerator:
             else:
                 logger.info(f"Would write: {metadata_path}")
 
-        # Preserve loop_costs (per-region/per-location mana costs + the
-        # xpEffect mode the loops module reads). Top-level field of a
-        # loop-mode procgen rules.json. The export handler re-injects it,
-        # so a world re-derived from an exported preset keeps loop mode —
-        # the runtime loops module auto-enters loop mode whenever
-        # loop_costs is present. Without this, the export drops it and a
+        # Preserve this player's loop_costs (per-region/per-location mana
+        # costs + the xpEffect mode the loops module reads) — a per-player
+        # map since P1a. The export handler re-injects it under the exporting
+        # player, so a world re-derived from an exported preset keeps loop
+        # mode — the runtime loops module enters loop mode for a slot whose
+        # entry is present. Without this, the export drops it and a
         # round-tripped world silently loses loop mode.
-        loop_costs = source_json.get('loop_costs')
+        loop_costs = source_json.get('loop_costs', {}).get(self.player_id)
         if loop_costs:
             loop_costs_path = output_dir / '_worldgen_loop_costs.json'
             if not dry_run:
@@ -294,6 +410,63 @@ class WorldGenerator:
                 logger.info(f"Wrote loop costs to {loop_costs_path}")
             else:
                 logger.info(f"Would write: {loop_costs_path}")
+
+        # Preserve this player's flash_panel (which game page the flash
+        # panel boots) and region_atlas (the atlas id + map document the
+        # Seedling page and bot anchor on) the same way: both are per-player
+        # maps (`{"<p>": block}`), the package holds its ONE slot's block and
+        # the export handler re-injects it under the exporting player. Before
+        # this the round trip dropped both, so a Generate.py export of a
+        # Seedling world could not boot the wasm game. The source's
+        # `provenance` is NOT carried: it describes how the SOURCE document
+        # was made (no page reads it), so it would mislabel an export.
+        # `discovery_mode` (the world's Discovery-mode choice) rides the same
+        # way; a slot without one writes no file (the default). So does
+        # `entrance_randomization` (ENTRANCE RANDOMIZATION E2: the slot's
+        # shuffle block — how it was made and what moved).
+        for key, filename in (
+            ('flash_panel', '_worldgen_flash_panel.json'),
+            ('region_atlas', '_worldgen_region_atlas.json'),
+            ('discovery_mode', '_worldgen_discovery_mode.json'),
+            ('entrance_randomization', '_worldgen_entrance_randomization.json'),
+        ):
+            block = source_json.get(key, {}).get(self.player_id)
+            if not block:
+                continue
+            block_path = output_dir / filename
+            if not dry_run:
+                block_path.write_text(json.dumps(block, indent=2), encoding='utf-8')
+                logger.info(f"Wrote {key} to {block_path}")
+            else:
+                logger.info(f"Would write: {block_path}")
+
+        # ENTRANCE RANDOMIZATION E2: each exit's `er` (group, type, reverse,
+        # shuffle) is a property of the exit, which Regions.py does not carry,
+        # so this slot's are kept by exit name in `_worldgen_exit_er.json`;
+        # exporter/exporter.py re-attaches them to the exported exits by name
+        # (the handler's `get_worldgen_exit_er`). A slot with none writes no file.
+        exit_er = self._exit_er_by_name(source_json)
+        if exit_er:
+            exit_er_path = output_dir / '_worldgen_exit_er.json'
+            if not dry_run:
+                exit_er_path.write_text(json.dumps(exit_er, indent=2), encoding='utf-8')
+                logger.info(f"Wrote exit er to {exit_er_path}")
+            else:
+                logger.info(f"Would write: {exit_er_path}")
+
+        # The rules document the world sends in slot_data (`worldgen_rules`, _embedded_rules.py): the
+        # source after name substitution, with the built world's identity and no placement. Compact: the
+        # per-player cap (rules_in_slot_data_max_kb) measures these bytes.
+        rules_doc = build_embedded_rules_doc(self._substituted_json, self.player_id,
+                                             self.data.metadata.game_name, Path(output_dir).name)
+        # ...with its exits named as the built world names them (Regions.py), not as the source does.
+        name_built_exits(rules_doc, self.player_id)
+        rules_path = output_dir / WORLDGEN_RULES_FILE
+        if not dry_run:
+            rules_path.write_bytes(embedded_rules_file_bytes(rules_doc, self.player_id))
+            logger.info(f"Wrote embedded rules to {rules_path}")
+        else:
+            logger.info(f"Would write: {rules_path}")
 
         for filename, content in files.items():
             file_path = output_dir / filename
@@ -370,6 +543,7 @@ class WorldGenerator:
             return
 
         logger.info(f"Writing: {file_path}")
+        file_path.parent.mkdir(parents=True, exist_ok=True)
         file_path.write_text(content, encoding='utf-8')
 
     def validate(self) -> List[str]:

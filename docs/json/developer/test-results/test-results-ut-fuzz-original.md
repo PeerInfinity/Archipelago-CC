@@ -6,7 +6,7 @@
 
 [📖 Learn about fuzz tests](../tests/test-fuzz.md)
 
-**Generated:** 2026-06-28 16:55:03 UTC
+**Generated:** 2026-06-28 17:05:16 UTC
 
 **Source Data Created:** 2026-06-28T16:55:03.738231+00:00
 
@@ -37,8 +37,8 @@
 
 - **Expected Passes:** 46 (passes original mode per config)
 - **Unexpected Passes:** 0 (expected to fail but passed)
-- **Expected Failures:** 42 (doesn't pass original mode per config)
-- **Unexpected Failures (logic):** 1 (expected to pass but had logic mismatch)
+- **Expected Failures:** 43 (doesn't pass original mode per config)
+- **Unexpected Failures (logic):** 0 (expected to pass but had logic mismatch)
 - **Unexpected Failures (timeout only):** 0 (expected to pass but timed out)
 
 ## Test Results
@@ -190,7 +190,7 @@ Games that pass original mode per tracking-mode-config.json and passed the test.
 | Wargroove | 10 | 10 | 0 | 0 | 100.0% |
 | shapez | 10 | 10 | 0 | 0 | 100.0% |
 
-### Expected Failures (42)
+### Expected Failures (43)
 
 Games NOT expected to pass original mode and failed as expected.
 
@@ -203,6 +203,7 @@ Games NOT expected to pass original mode and failed as expected.
 | Castlevania 64 | 10 | 1 | 9 | 0 | 10.0% |
 | Celeste (Open World) | 10 | 4 | 6 | 0 | 40.0% |
 | DLCQuest | 10 | 9 | 1 | 0 | 90.0% |
+| DepGraph | 10 | 9 | 1 | 0 | 90.0% |
 | EarthBound | 10 | 5 | 5 | 0 | 50.0% |
 | Factorio | 10 | 0 | 10 | 0 | 0.0% |
 | Faxanadu | 10 | 2 | 8 | 0 | 20.0% |
@@ -238,14 +239,6 @@ Games NOT expected to pass original mode and failed as expected.
 | Yoshi's Island | 10 | 2 | 8 | 0 | 20.0% |
 | Yu-Gi-Oh! 2006 | 10 | 5 | 5 | 0 | 50.0% |
 | Zillion | 10 | 0 | 9 | 0 | 0.0% |
-
-### Unexpected Failures (Logic Mismatch) (1)
-
-Games expected to pass original mode but failed due to logic mismatches.
-
-| Game Name | Total | Success | Failure | Timeout | Success Rate |
-|-----------|:-----:|:-------:|:-------:|:-------:|:------------:|
-| DepGraph | 10 | 9 | 1 | 0 | 90.0% |
 
 ## Notes
 

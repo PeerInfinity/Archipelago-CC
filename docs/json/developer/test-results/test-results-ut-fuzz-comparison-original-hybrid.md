@@ -1,8 +1,8 @@
 # Universal Tracker Fuzz Test Comparison: Original vs Hybrid
 
-**Generated:** 2026-06-28 16:55:03 UTC
+**Generated:** 2026-06-28 17:05:16 UTC
 
-**Source Data Last Updated:** 2026-06-28T00:13:21
+**Source Data Last Updated:** 2026-06-28T16:55:03
 
 This report compares fuzz test results between the Original Universal Tracker (FarisTheAncient) and the Hybrid Universal Tracker (worldgen with native UT preference).
 
@@ -18,12 +18,12 @@ This report compares fuzz test results between the Original Universal Tracker (F
 ## Summary
 
 - **Total Games Tested:** 89
-- **Passing Both:** 40 (44.9%)
-- **Passing Original Only:** 6 (6.7%)
-- **Passing Hybrid Only:** 35 (39.3%)
-- **Passing Neither:** 8 (9.0%)
-- **Passing Hybrid with no custom code:** 45 (50.6%)
-- **Passing Hybrid Only with no custom code:** 17 (19.1%)
+- **Passing Both:** 46 (51.7%)
+- **Passing Original Only:** 0 (0.0%)
+- **Passing Hybrid Only:** 41 (46.1%)
+- **Passing Neither:** 2 (2.2%)
+- **Passing Hybrid with no custom code:** 46 (51.7%)
+- **Passing Hybrid Only with no custom code:** 18 (20.2%)
 
 ## Full Comparison
 
@@ -38,7 +38,7 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | Aquaria | ✅ | ✅ | 1.8KB | ✅ | 277.5KB |
 | Baking Adventure | ✅ | ✅ | ✅ | ✅ | 18.0KB |
 | Blasphemous | ✅ | ✅ | ✅ | ✅ | N/A |
-| Bomb Rush Cyberfunk | ✅ | ⚠️ 9/10 | 1.4KB | 40.3KB | 325.3KB |
+| Bomb Rush Cyberfunk | ✅ | ✅ | 1.4KB | 40.3KB | 325.3KB |
 | Bumper Stickers | ✅ | ✅ | ✅ | ✅ | 50.5KB |
 | Castlevania - Circle of the Moon | ✅ | ✅ | 4.0KB | ✅ | 93.9KB |
 | Castlevania 64 | ❌ 1/10 | ✅ | ✅ | ✅ | 137.9KB |
@@ -62,10 +62,10 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | Hollow Knight | ❌ | ✅ | ✅ | ✅ | N/A |
 | Hylics 2 | ✅ | ✅ | ✅ | ✅ | 100.4KB |
 | Inscryption | ✅ | ✅ | 8.0KB | ✅ | 84.6KB |
-| Jak and Daxter: The Precursor Legacy | ❌ 3/10 | ⚠️ 7/10 | 21.7KB | 4.6KB | 258.5KB |
+| Jak and Daxter: The Precursor Legacy | ❌ 3/10 | ✅ | 21.7KB | 4.6KB | 258.5KB |
 | Journey to Ascension | ✅ | ✅ | ✅ | ✅ | 48.4KB |
-| Kingdom Hearts | ❌ 4/10 | ❌ 4/10 | ✅ | ✅ | 748.9KB |
-| Kingdom Hearts 2 | ✅ | ⚠️ 6/7 | 20.4KB | ✅ | 1631.0KB |
+| Kingdom Hearts | ❌ 4/10 | ✅ | ✅ | ✅ | 748.9KB |
+| Kingdom Hearts 2 | ✅ | ✅ | 20.4KB | ✅ | 1631.0KB |
 | Kirby's Dream Land 3 | ❌ | ✅ | 10.1KB | ✅ | 528.8KB |
 | Landstalker - The Treasures of King Nole | ❌ 1/10 | ✅ | 3.6KB | ✅ | 209.2KB |
 | Lingo | ✅ | ✅ | 38.2KB | 10.7KB | 940.0KB |
@@ -84,18 +84,18 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | Overcooked! 2 | ❌ | ✅ | 28.5KB | ✅ | 488.6KB |
 | Paint | ✅ | ✅ | 2.7KB | ✅ | 123.5KB |
 | Pokemon Emerald | ⚠️ 5/7 | ✅ | 5.2KB | 8.7KB | N/A |
-| Pokemon Red and Blue | ❌ | ❌ | 12.2KB | 13.0KB | 1270.3KB |
-| Raft | ✅ | ⚠️ 9/10 | 6.5KB | ✅ | 198.4KB |
+| Pokemon Red and Blue | ❌ | ✅ | 12.2KB | 13.0KB | 1270.3KB |
+| Raft | ✅ | ✅ | 6.5KB | ✅ | 198.4KB |
 | Risk of Rain 2 | ✅ | ✅ | ✅ | ✅ | 131.4KB |
-| SMZ3 | ❌ | ❌ | 54.2KB | 51.3KB | 1890.8KB |
+| SMZ3 | ❌ | ✅ | 54.2KB | 51.3KB | 1890.8KB |
 | Satisfactory | ❌ | ✅ | 41.8KB | ✅ | 1624.0KB |
 | Saving Princess | ❌ 3/10 | ✅ | ✅ | ✅ | 33.7KB |
-| Secret of Evermore | ✅ | ⚠️ 9/10 | 5.6KB | 7.5KB | 415.0KB |
+| Secret of Evermore | ✅ | ✅ | 5.6KB | 7.5KB | 415.0KB |
 | Seedling | ✅ | ✅ | ✅ | ✅ | 156.9KB |
 | Shivers | ❌ | ✅ | ✅ | ✅ | 150.1KB |
 | Sonic Adventure 2 Battle | ❌ 1/10 | ✅ | ✅ | ✅ | 262.4KB |
 | Starcraft 2 | ✅ | ✅ | 29.3KB | 90.1KB | 1084.5KB |
-| Stardew Valley | ❌ 1/10 | ❌ 4/10 | 20.0KB | 9.8KB | 2558.8KB |
+| Stardew Valley | ❌ 1/10 | ⚠️ 5/10 | 20.0KB | 9.8KB | 2558.8KB |
 | Subnautica | ❌ 1/10 | ✅ | 2.2KB | ✅ | 205.5KB |
 | Super Mario 64 | ❌ | ✅ | ✅ | ✅ | 101.3KB |
 | Super Mario Land 2 | ⚠️ 9/10 | ✅ | 96.3KB | ✅ | 920.0KB |
@@ -103,23 +103,23 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | Super Metroid | ❌ | ✅ | 61.0KB | 119.4KB | 625.1KB |
 | TOEM original | ✅ | ✅ | 0.6KB | ✅ | 99.7KB |
 | TOEM rule builder | ✅ | ✅ | 0.5KB | ✅ | 99.8KB |
-| TUNIC | ✅ | ⚠️ 9/10 | 3.1KB | ✅ | 649.4KB |
+| TUNIC | ✅ | ✅ | 3.1KB | ✅ | 649.4KB |
 | Terraria | ✅ | ✅ | 16.9KB | ✅ | 279.5KB |
 | The Legend of Zelda | ✅ | ✅ | ✅ | ✅ | 558.4KB |
 | The Messenger | ❌ 1/10 | ✅ | 15.2KB | ✅ | 211.0KB |
 | The Wind Waker | ❌ | ✅ | 7.0KB | ✅ | 250.3KB |
-| The Witness | ✅ | ⚠️ 9/10 | 14.6KB | ✅ | 408.0KB |
+| The Witness | ✅ | ✅ | 14.6KB | ✅ | 408.0KB |
 | Timespinner | ❌ | ✅ | 2.2KB | ✅ | 263.1KB |
 | Undertale | ✅ | ✅ | ✅ | ✅ | 56.3KB |
 | VVVVVV | ⚠️ 8/10 | ✅ | 3.8KB | ✅ | 22.7KB |
 | Wargroove | ✅ | ✅ | ✅ | ✅ | 44.3KB |
-| Yacht Dice | ❌ | ❌ | 0.9KB | 285.0KB | 248.5KB |
+| Yacht Dice | ❌ | ✅ | 0.9KB | 285.0KB | 248.5KB |
 | Yoshi's Island | ❌ 2/10 | ✅ | 9.2KB | ✅ | 295.8KB |
-| Yu-Gi-Oh! 2006 | ⚠️ 5/10 | ⚠️ 5/10 | 1.3KB | 21.4KB | 644.2KB |
+| Yu-Gi-Oh! 2006 | ⚠️ 5/10 | ✅ | 1.3KB | 21.4KB | 644.2KB |
 | Zillion | ❌ | ❌ | ✅ | ✅ | 321.2KB |
 | shapez | ✅ | ✅ | ✅ | ✅ | 153.9KB |
 
-## Games Passing Both (40)
+## Games Passing Both (46)
 
 These games have 100% success rate in both Universal Tracker versions.
 
@@ -130,6 +130,7 @@ These games have 100% success rate in both Universal Tracker versions.
 | Aquaria | 1.8KB | ✅ | 277.5KB |
 | Baking Adventure | ✅ | ✅ | 18.0KB |
 | Blasphemous | ✅ | ✅ | N/A |
+| Bomb Rush Cyberfunk | 1.4KB | 40.3KB | 325.3KB |
 | Bumper Stickers | ✅ | ✅ | 50.5KB |
 | Castlevania - Circle of the Moon | 4.0KB | ✅ | 93.9KB |
 | Celeste 64 | 4.1KB | ✅ | 53.8KB |
@@ -146,6 +147,7 @@ These games have 100% success rate in both Universal Tracker versions.
 | Hylics 2 | ✅ | ✅ | 100.4KB |
 | Inscryption | 8.0KB | ✅ | 84.6KB |
 | Journey to Ascension | ✅ | ✅ | 48.4KB |
+| Kingdom Hearts 2 | 20.4KB | ✅ | 1631.0KB |
 | Lingo | 38.2KB | 10.7KB | 940.0KB |
 | Lufia II Ancient Cave | ✅ | ✅ | 122.8KB |
 | Mario & Luigi Superstar Saga | ✅ | ✅ | 395.5KB |
@@ -155,31 +157,22 @@ These games have 100% success rate in both Universal Tracker versions.
 | Noita | ✅ | ✅ | 74.0KB |
 | Old School Runescape | 1.0KB | ✅ | 305.2KB |
 | Paint | 2.7KB | ✅ | 123.5KB |
+| Raft | 6.5KB | ✅ | 198.4KB |
 | Risk of Rain 2 | ✅ | ✅ | 131.4KB |
+| Secret of Evermore | 5.6KB | 7.5KB | 415.0KB |
 | Seedling | ✅ | ✅ | 156.9KB |
 | Starcraft 2 | 29.3KB | 90.1KB | 1084.5KB |
 | TOEM original | 0.6KB | ✅ | 99.7KB |
 | TOEM rule builder | 0.5KB | ✅ | 99.8KB |
+| TUNIC | 3.1KB | ✅ | 649.4KB |
 | Terraria | 16.9KB | ✅ | 279.5KB |
 | The Legend of Zelda | ✅ | ✅ | 558.4KB |
+| The Witness | 14.6KB | ✅ | 408.0KB |
 | Undertale | ✅ | ✅ | 56.3KB |
 | Wargroove | ✅ | ✅ | 44.3KB |
 | shapez | ✅ | ✅ | 153.9KB |
 
-## Games Passing Original Only (6)
-
-These games pass in the Original UT but fail in the Hybrid UT.
-
-| Game Name | Exporter | GameLogic | Rules Size |
-|-----------|:--------:|:---------:|:----------:|
-| Bomb Rush Cyberfunk | 1.4KB | 40.3KB | 325.3KB |
-| Kingdom Hearts 2 | 20.4KB | ✅ | 1631.0KB |
-| Raft | 6.5KB | ✅ | 198.4KB |
-| Secret of Evermore | 5.6KB | 7.5KB | 415.0KB |
-| TUNIC | 3.1KB | ✅ | 649.4KB |
-| The Witness | 14.6KB | ✅ | 408.0KB |
-
-## Games Passing Hybrid Only (35)
+## Games Passing Hybrid Only (41)
 
 These games pass in the Hybrid UT but fail in the Original UT.
 
@@ -197,6 +190,8 @@ These games pass in the Hybrid UT but fail in the Original UT.
 | Factorio | 8.8KB | ✅ | 290.8KB |
 | Faxanadu | ✅ | ✅ | 68.2KB |
 | Hollow Knight | ✅ | ✅ | N/A |
+| Jak and Daxter: The Precursor Legacy | 21.7KB | 4.6KB | 258.5KB |
+| Kingdom Hearts | ✅ | ✅ | 748.9KB |
 | Kirby's Dream Land 3 | 10.1KB | ✅ | 528.8KB |
 | Landstalker - The Treasures of King Nole | 3.6KB | ✅ | 209.2KB |
 | Links Awakening DX | 7.3KB | ✅ | 705.1KB |
@@ -206,6 +201,8 @@ These games pass in the Hybrid UT but fail in the Original UT.
 | Ocarina of Time | ✅ | ✅ | N/A |
 | Overcooked! 2 | 28.5KB | ✅ | 488.6KB |
 | Pokemon Emerald | 5.2KB | 8.7KB | N/A |
+| Pokemon Red and Blue | 12.2KB | 13.0KB | 1270.3KB |
+| SMZ3 | 54.2KB | 51.3KB | 1890.8KB |
 | Satisfactory | 41.8KB | ✅ | 1624.0KB |
 | Saving Princess | ✅ | ✅ | 33.7KB |
 | Shivers | ✅ | ✅ | 150.1KB |
@@ -219,21 +216,17 @@ These games pass in the Hybrid UT but fail in the Original UT.
 | The Wind Waker | 7.0KB | ✅ | 250.3KB |
 | Timespinner | 2.2KB | ✅ | 263.1KB |
 | VVVVVV | 3.8KB | ✅ | 22.7KB |
+| Yacht Dice | 0.9KB | 285.0KB | 248.5KB |
 | Yoshi's Island | 9.2KB | ✅ | 295.8KB |
+| Yu-Gi-Oh! 2006 | 1.3KB | 21.4KB | 644.2KB |
 
-## Games Passing Neither (8)
+## Games Passing Neither (2)
 
 These games fail in both Universal Tracker versions.
 
 | Game Name | Exporter | GameLogic | Rules Size |
 |-----------|:--------:|:---------:|:----------:|
-| Jak and Daxter: The Precursor Legacy | 21.7KB | 4.6KB | 258.5KB |
-| Kingdom Hearts | ✅ | ✅ | 748.9KB |
-| Pokemon Red and Blue | 12.2KB | 13.0KB | 1270.3KB |
-| SMZ3 | 54.2KB | 51.3KB | 1890.8KB |
 | Stardew Valley | 20.0KB | 9.8KB | 2558.8KB |
-| Yacht Dice | 0.9KB | 285.0KB | 248.5KB |
-| Yu-Gi-Oh! 2006 | 1.3KB | 21.4KB | 644.2KB |
 | Zillion | ✅ | ✅ | 321.2KB |
 
 ## Notes

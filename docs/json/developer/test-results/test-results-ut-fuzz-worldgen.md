@@ -6,11 +6,11 @@
 
 [📖 Learn about fuzz tests](../tests/test-fuzz.md)
 
-**Generated:** 2026-06-28 16:55:03 UTC
+**Generated:** 2026-06-28 17:05:16 UTC
 
-**Source Data Created:** 2026-06-27T23:55:16.192370+00:00
+**Source Data Created:** 2026-06-28T16:56:10.434319+00:00
 
-**Source Data Last Updated:** 2026-06-27T23:55:16.192378+00:00
+**Source Data Last Updated:** 2026-06-28T16:56:10.434330+00:00
 
 **Universal Tracker Version:** Worldgen (regenerates world from rules.json)
 
@@ -28,8 +28,8 @@
 - **Games with 100% Pass Rate:** 69 (77.5%)
 - **Games with Failures:** 20 (22.5%)
 - **Total Fuzz Runs:** 890
-- **Successful Runs:** 664 (74.6%)
-- **Failed Runs:** 160
+- **Successful Runs:** 666 (74.8%)
+- **Failed Runs:** 158
 - **Timed Out Runs:** 2
 - **Ignored Runs:** 64
 
@@ -46,10 +46,10 @@
 - **Games with Explain Stats:** 87
 - **Games with 100% Explain Coverage:** 77
 - **Games with No Explain Support:** 0
-- **Locations with Explain Support:** 12,413
-- **Locations without Explain Support:** 584
-- **Locations with Default Rule:** 22,799
-- **Overall Explain Coverage:** 95.5%
+- **Locations with Explain Support:** 12,167
+- **Locations without Explain Support:** 594
+- **Locations with Default Rule:** 23,036
+- **Overall Explain Coverage:** 95.3%
 
 ### Generic Exporter/Logic Statistics
 
@@ -135,7 +135,7 @@ Of the 69 games with 100% pass rate:
 | Shivers | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 150.1KB |
 | Sonic Adventure 2 Battle | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 262.4KB |
 | *Starcraft 2* | ✅ | 10 | 0 | 0 | 0 | 10 | ❌ 0.0% | 29.3KB | 90.1KB | 1084.5KB |
-| *Stardew Valley* | ❌ | 10 | 1 | 8 | 1 | 0 | ❌ 10.0% | 20.0KB | 9.8KB | 2558.8KB |
+| *Stardew Valley* | ❌ | 10 | 3 | 7 | 0 | 0 | ❌ 30.0% | 20.0KB | 9.8KB | 2558.8KB |
 | Subnautica | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 2.2KB | ✅ | 205.5KB |
 | Super Mario 64 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 101.3KB |
 | Super Mario Land 2 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 96.3KB | ✅ | 920.0KB |
@@ -156,7 +156,7 @@ Of the 69 games with 100% pass rate:
 | *Yacht Dice* | ❌ | 10 | 0 | 10 | 0 | 0 | ❌ 0.0% | 0.9KB | 285.0KB | 248.5KB |
 | Yoshi's Island | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 9.2KB | ✅ | 295.8KB |
 | Yu-Gi-Oh! 2006 | ❌ | 10 | 0 | 10 | 0 | 0 | ❌ 0.0% | 1.3KB | 21.4KB | 644.2KB |
-| Zillion | ❌ | 10 | 0 | 8 | 1 | 1 | ❌ 0.0% | ✅ | ✅ | 321.2KB |
+| Zillion | ❌ | 10 | 0 | 7 | 2 | 1 | ❌ 0.0% | ✅ | ✅ | 321.2KB |
 | shapez | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 153.9KB |
 
 ## Results Breakdown
@@ -256,13 +256,13 @@ Games NOT expected to pass worldgen mode and failed as expected.
 | Raft | 10 | 0 | 10 | 0 | 0.0% |
 | SMZ3 | 10 | 0 | 10 | 0 | 0.0% |
 | Secret of Evermore | 10 | 0 | 10 | 0 | 0.0% |
-| Stardew Valley | 10 | 1 | 8 | 1 | 10.0% |
+| Stardew Valley | 10 | 3 | 7 | 0 | 30.0% |
 | Super Metroid | 10 | 0 | 5 | 0 | 0.0% |
 | TUNIC | 10 | 6 | 4 | 0 | 60.0% |
 | The Witness | 10 | 1 | 9 | 0 | 10.0% |
 | Yacht Dice | 10 | 0 | 10 | 0 | 0.0% |
 | Yu-Gi-Oh! 2006 | 10 | 0 | 10 | 0 | 0.0% |
-| Zillion | 10 | 0 | 8 | 1 | 0.0% |
+| Zillion | 10 | 0 | 7 | 2 | 0.0% |
 
 ## Explain Support Details
 
@@ -270,26 +270,26 @@ This section shows which games have rules that support the `explain_json()` meth
 
 | Game Name | Total Locs | With Explain | Without Explain | Default Rule | Coverage |
 |-----------|:----------:|:------------:|:---------------:|:------------:|:--------:|
-| Timespinner | 720 | 182 | 434 | 104 | 🔶 30% |
+| Timespinner | 725 | 178 | 447 | 100 | 🔶 28% |
 | Pokemon Red and Blue | 280 | 79 | 58 | 143 | ⚠️ 58% |
 | Kingdom Hearts 2 | 669 | 46 | 30 | 593 | ⚠️ 61% |
-| A Link to the Past | 270 | 133 | 30 | 107 | ⚠️ 82% |
+| A Link to the Past | 226 | 114 | 27 | 85 | ⚠️ 81% |
 | Super Mario 64 | 164 | 36 | 7 | 121 | ⚠️ 84% |
 | The Wind Waker | 228 | 173 | 16 | 39 | ⚠️ 92% |
 | Kirby's Dream Land 3 | 832 | 118 | 5 | 709 | ⚠️ 96% |
 | The Messenger | 136 | 52 | 2 | 82 | ⚠️ 96% |
 | Mega Man 2 | 44 | 29 | 1 | 14 | ⚠️ 97% |
-| Blasphemous | 304 | 122 | 1 | 181 | ⚠️ 99% |
+| Blasphemous | 305 | 123 | 1 | 181 | ⚠️ 99% |
 | A Hat in Time | 279 | 104 | 0 | 175 | ✅ 100% |
 | A Short Hike | 131 | 82 | 0 | 49 | ✅ 100% |
 | APCalc | 224 | 0 | 0 | 224 | ✅ 100% |
-| APQuest | 7 | 1 | 0 | 6 | ✅ 100% |
-| Adventure | 24 | 3 | 0 | 21 | ✅ 100% |
+| APQuest | 6 | 1 | 0 | 5 | ✅ 100% |
+| Adventure | 21 | 0 | 0 | 21 | ✅ 100% |
 | Aquaria | 219 | 36 | 0 | 183 | ✅ 100% |
 | Baking Adventure | 15 | 8 | 0 | 7 | ✅ 100% |
 | Bomb Rush Cyberfunk | 247 | 136 | 0 | 111 | ✅ 100% |
 | Bumper Stickers | 100 | 38 | 0 | 62 | ✅ 100% |
-| Castlevania - Circle of the Moon | 123 | 45 | 0 | 78 | ✅ 100% |
+| Castlevania - Circle of the Moon | 124 | 46 | 0 | 78 | ✅ 100% |
 | Castlevania 64 | 294 | 0 | 0 | 294 | ✅ 100% |
 | Celeste (Open World) | 1035 | 123 | 0 | 912 | ✅ 100% |
 | Celeste 64 | 42 | 21 | 0 | 21 | ✅ 100% |
@@ -299,7 +299,7 @@ This section shows which games have rules that support the `explain_json()` meth
 | Coding Adventure | 61 | 43 | 0 | 18 | ✅ 100% |
 | DLCQuest | 29 | 20 | 0 | 9 | ✅ 100% |
 | DOOM 1993 | 474 | 0 | 0 | 474 | ✅ 100% |
-| DOOM II | 479 | 0 | 0 | 479 | ✅ 100% |
+| DOOM II | 453 | 0 | 0 | 453 | ✅ 100% |
 | Dark Souls III | 1190 | 208 | 0 | 982 | ✅ 100% |
 | DepGraph | 10 | 0 | 0 | 10 | ✅ 100% |
 | EarthBound | 250 | 38 | 0 | 212 | ✅ 100% |
@@ -313,10 +313,10 @@ This section shows which games have rules that support the `explain_json()` meth
 | Inscryption | 100 | 65 | 0 | 35 | ✅ 100% |
 | Jak and Daxter: The Precursor Legacy | 439 | 309 | 0 | 130 | ✅ 100% |
 | Kingdom Hearts | 523 | 464 | 0 | 59 | ✅ 100% |
-| Landstalker - The Treasures of King Nole | 291 | 1 | 0 | 290 | ✅ 100% |
+| Landstalker - The Treasures of King Nole | 249 | 1 | 0 | 248 | ✅ 100% |
 | Lingo | 800 | 800 | 0 | 0 | ✅ 100% |
 | Links Awakening DX | 220 | 0 | 0 | 220 | ✅ 100% |
-| Lufia II Ancient Cave | 77 | 72 | 0 | 5 | ✅ 100% |
+| Lufia II Ancient Cave | 97 | 92 | 0 | 5 | ✅ 100% |
 | Mario & Luigi Superstar Saga | 598 | 372 | 0 | 226 | ✅ 100% |
 | Mega Man 3 | 64 | 22 | 0 | 42 | ✅ 100% |
 | MegaMan Battle Network 3 | 263 | 80 | 0 | 183 | ✅ 100% |
@@ -324,11 +324,11 @@ This section shows which games have rules that support the `explain_json()` meth
 | Metamath | 5 | 0 | 0 | 5 | ✅ 100% |
 | Muse Dash | 606 | 606 | 0 | 0 | ✅ 100% |
 | Noita | 376 | 0 | 0 | 376 | ✅ 100% |
-| Ocarina of Time | 434 | 58 | 0 | 376 | ✅ 100% |
+| Ocarina of Time | 524 | 9 | 0 | 515 | ✅ 100% |
 | Old School Runescape | 76 | 67 | 0 | 9 | ✅ 100% |
 | Overcooked! 2 | 43 | 9 | 0 | 34 | ✅ 100% |
 | Paint | 167 | 167 | 0 | 0 | ✅ 100% |
-| Pokemon Emerald | 967 | 312 | 0 | 655 | ✅ 100% |
+| Pokemon Emerald | 946 | 291 | 0 | 655 | ✅ 100% |
 | Raft | 154 | 141 | 0 | 13 | ✅ 100% |
 | Risk of Rain 2 | 324 | 324 | 0 | 0 | ✅ 100% |
 | SMZ3 | 316 | 316 | 0 | 0 | ✅ 100% |
@@ -338,17 +338,17 @@ This section shows which games have rules that support the `explain_json()` meth
 | Seedling | 47 | 44 | 0 | 3 | ✅ 100% |
 | Shivers | 76 | 22 | 0 | 54 | ✅ 100% |
 | Sonic Adventure 2 Battle | 1046 | 227 | 0 | 819 | ✅ 100% |
-| Stardew Valley | 1649 | 1585 | 0 | 64 | ✅ 100% |
+| Stardew Valley | 1609 | 1535 | 0 | 74 | ✅ 100% |
 | Subnautica | 161 | 161 | 0 | 0 | ✅ 100% |
 | Super Mario Land 2 | 59 | 35 | 0 | 24 | ✅ 100% |
 | Super Mario World | 743 | 396 | 0 | 347 | ✅ 100% |
 | Super Metroid | 91 | 91 | 0 | 0 | ✅ 100% |
-| TOEM original | 191 | 4 | 0 | 187 | ✅ 100% |
-| TOEM rule builder | 191 | 4 | 0 | 187 | ✅ 100% |
+| TOEM original | 214 | 4 | 0 | 210 | ✅ 100% |
+| TOEM rule builder | 214 | 4 | 0 | 210 | ✅ 100% |
 | TUNIC | 6804 | 528 | 0 | 6276 | ✅ 100% |
 | Terraria | 128 | 92 | 0 | 36 | ✅ 100% |
 | The Legend of Zelda | 155 | 151 | 0 | 4 | ✅ 100% |
-| The Witness | 268 | 254 | 0 | 14 | ✅ 100% |
+| The Witness | 283 | 132 | 0 | 151 | ✅ 100% |
 | Undertale | 106 | 95 | 0 | 11 | ✅ 100% |
 | VVVVVV | 20 | 2 | 0 | 18 | ✅ 100% |
 | Wargroove | 38 | 28 | 0 | 10 | ✅ 100% |

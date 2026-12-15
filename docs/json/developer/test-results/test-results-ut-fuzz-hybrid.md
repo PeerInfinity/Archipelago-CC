@@ -6,11 +6,11 @@
 
 [📖 Learn about fuzz tests](../tests/test-fuzz.md)
 
-**Generated:** 2026-06-28 16:55:03 UTC
+**Generated:** 2026-06-28 17:05:16 UTC
 
-**Source Data Created:** 2026-06-28T00:13:21.532370+00:00
+**Source Data Created:** 2026-06-28T17:04:24.397957+00:00
 
-**Source Data Last Updated:** 2026-06-28T00:13:21.532379+00:00
+**Source Data Last Updated:** 2026-06-28T17:04:24.397966+00:00
 
 **Universal Tracker Version:** Hybrid (worldgen with native UT preference)
 
@@ -25,39 +25,39 @@
 ## Summary
 
 - **Total Games:** 89
-- **Games with 100% Pass Rate:** 75 (84.3%)
-- **Games with Failures:** 14 (15.7%)
+- **Games with 100% Pass Rate:** 87 (97.8%)
+- **Games with Failures:** 2 (2.2%)
 - **Total Fuzz Runs:** 890
-- **Successful Runs:** 762 (85.6%)
-- **Failed Runs:** 63
-- **Timed Out Runs:** 0
-- **Ignored Runs:** 65
+- **Successful Runs:** 812 (91.2%)
+- **Failed Runs:** 12
+- **Timed Out Runs:** 2
+- **Ignored Runs:** 64
 
 ### Expected vs Unexpected Results (based on tracking-mode-config.json)
 
-- **Expected Passes:** 75 (passes hybrid mode per config)
+- **Expected Passes:** 87 (passes hybrid mode per config)
 - **Unexpected Passes:** 0 (expected to fail but passed)
-- **Expected Failures:** 8 (doesn't pass hybrid mode per config)
-- **Unexpected Failures (logic):** 6 (expected to pass but had logic mismatch)
+- **Expected Failures:** 2 (doesn't pass hybrid mode per config)
+- **Unexpected Failures (logic):** 0 (expected to pass but had logic mismatch)
 - **Unexpected Failures (timeout only):** 0 (expected to pass but timed out)
 
 ### Explain Support Summary
 
-- **Games with Explain Stats:** 81
-- **Games with 100% Explain Coverage:** 72
+- **Games with Explain Stats:** 69
+- **Games with 100% Explain Coverage:** 62
 - **Games with No Explain Support:** 0
-- **Locations with Explain Support:** 7,736
-- **Locations without Explain Support:** 524
-- **Locations with Default Rule:** 15,187
-- **Overall Explain Coverage:** 93.7%
+- **Locations with Explain Support:** 6,095
+- **Locations without Explain Support:** 492
+- **Locations with Default Rule:** 13,838
+- **Overall Explain Coverage:** 92.5%
 
 ### Generic Exporter/Logic Statistics
 
-Of the 75 games with 100% pass rate:
+Of the 87 games with 100% pass rate:
 
-- **Passing with Generic Exporter:** 45/75 (60.0%)
-- **Passing with Generic Logic:** 71/75 (94.7%)
-- **Passing with Both Generic:** 45/75 (60.0%)
+- **Passing with Generic Exporter:** 46/87 (52.9%)
+- **Passing with Generic Logic:** 76/87 (87.4%)
+- **Passing with Both Generic:** 46/87 (52.9%)
 
 **Combined Custom Code Size:**
 
@@ -78,7 +78,7 @@ Of the 75 games with 100% pass rate:
 | Aquaria | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 1.8KB | ✅ | 277.5KB |
 | Baking Adventure | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 18.0KB |
 | Blasphemous | ✅ | 10 | 4 | 0 | 0 | 6 | ❌ 40.0% | ✅ | ✅ | N/A |
-| *Bomb Rush Cyberfunk* | ❌ | 10 | 9 | 1 | 0 | 0 | 90.0% | 1.4KB | 40.3KB | 325.3KB |
+| *Bomb Rush Cyberfunk* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 1.4KB | 40.3KB | 325.3KB |
 | Bumper Stickers | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 50.5KB |
 | Castlevania - Circle of the Moon | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 4.0KB | ✅ | 93.9KB |
 | Castlevania 64 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 137.9KB |
@@ -102,10 +102,10 @@ Of the 75 games with 100% pass rate:
 | Hollow Knight | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | N/A |
 | Hylics 2 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 100.4KB |
 | Inscryption | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 8.0KB | ✅ | 84.6KB |
-| Jak and Daxter: The Precursor Legacy | ❌ | 10 | 7 | 3 | 0 | 0 | ⚠️ 70.0% | 21.7KB | 4.6KB | 258.5KB |
+| Jak and Daxter: The Precursor Legacy | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 21.7KB | 4.6KB | 258.5KB |
 | *Journey to Ascension* | ✅ | 10 | 0 | 0 | 0 | 10 | ❌ 0.0% | ✅ | ✅ | 48.4KB |
-| *Kingdom Hearts* | ❌ | 10 | 4 | 6 | 0 | 0 | ❌ 40.0% | ✅ | ✅ | 748.9KB |
-| *Kingdom Hearts 2* | ❌ | 10 | 6 | 1 | 0 | 3 | ⚠️ 60.0% | 20.4KB | ✅ | 1631.0KB |
+| *Kingdom Hearts* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 748.9KB |
+| *Kingdom Hearts 2* | ✅ | 10 | 7 | 0 | 0 | 3 | ⚠️ 70.0% | 20.4KB | ✅ | 1631.0KB |
 | *Kirby's Dream Land 3* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 10.1KB | ✅ | 528.8KB |
 | Landstalker - The Treasures of King Nole | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 3.6KB | ✅ | 209.2KB |
 | *Lingo* | ✅ | 10 | 3 | 0 | 0 | 7 | ❌ 30.0% | 38.2KB | 10.7KB | 940.0KB |
@@ -124,44 +124,44 @@ Of the 75 games with 100% pass rate:
 | Overcooked! 2 | ✅ | 10 | 5 | 0 | 0 | 5 | ⚠️ 50.0% | 28.5KB | ✅ | 488.6KB |
 | *Paint* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 2.7KB | ✅ | 123.5KB |
 | Pokemon Emerald | ✅ | 10 | 7 | 0 | 0 | 3 | ⚠️ 70.0% | 5.2KB | 8.7KB | N/A |
-| Pokemon Red and Blue | ❌ | 10 | 0 | 8 | 0 | 2 | ❌ 0.0% | 12.2KB | 13.0KB | 1270.3KB |
-| *Raft* | ❌ | 10 | 9 | 1 | 0 | 0 | 90.0% | 6.5KB | ✅ | 198.4KB |
+| Pokemon Red and Blue | ✅ | 10 | 8 | 0 | 0 | 2 | ⚠️ 80.0% | 12.2KB | 13.0KB | 1270.3KB |
+| *Raft* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 6.5KB | ✅ | 198.4KB |
 | Risk of Rain 2 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 131.4KB |
-| SMZ3 | ❌ | 10 | 0 | 10 | 0 | 0 | ❌ 0.0% | 54.2KB | 51.3KB | 1890.8KB |
+| SMZ3 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 54.2KB | 51.3KB | 1890.8KB |
 | *Satisfactory* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 41.8KB | ✅ | 1624.0KB |
 | Saving Princess | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 33.7KB |
-| *Secret of Evermore* | ❌ | 10 | 9 | 1 | 0 | 0 | 90.0% | 5.6KB | 7.5KB | 415.0KB |
+| *Secret of Evermore* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 5.6KB | 7.5KB | 415.0KB |
 | *Seedling* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 156.9KB |
 | Shivers | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 150.1KB |
 | Sonic Adventure 2 Battle | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 262.4KB |
 | *Starcraft 2* | ✅ | 10 | 0 | 0 | 0 | 10 | ❌ 0.0% | 29.3KB | 90.1KB | 1084.5KB |
-| *Stardew Valley* | ❌ | 10 | 4 | 6 | 0 | 0 | ❌ 40.0% | 20.0KB | 9.8KB | 2558.8KB |
+| *Stardew Valley* | ❌ | 10 | 5 | 5 | 0 | 0 | ⚠️ 50.0% | 20.0KB | 9.8KB | 2558.8KB |
 | Subnautica | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 2.2KB | ✅ | 205.5KB |
 | Super Mario 64 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 101.3KB |
 | Super Mario Land 2 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 96.3KB | ✅ | 920.0KB |
 | Super Mario World | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 177.9KB |
-| *Super Metroid* | ✅ | 10 | 4 | 0 | 0 | 6 | ❌ 40.0% | 61.0KB | 119.4KB | 625.1KB |
+| *Super Metroid* | ✅ | 10 | 5 | 0 | 0 | 5 | ⚠️ 50.0% | 61.0KB | 119.4KB | 625.1KB |
 | TOEM original | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 0.6KB | ✅ | 99.7KB |
 | TOEM rule builder | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 0.5KB | ✅ | 99.8KB |
-| *TUNIC* | ❌ | 10 | 9 | 1 | 0 | 0 | 90.0% | 3.1KB | ✅ | 649.4KB |
+| *TUNIC* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 3.1KB | ✅ | 649.4KB |
 | Terraria | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 16.9KB | ✅ | 279.5KB |
 | The Legend of Zelda | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 558.4KB |
 | The Messenger | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 15.2KB | ✅ | 211.0KB |
 | The Wind Waker | ✅ | 10 | 5 | 0 | 0 | 5 | ⚠️ 50.0% | 7.0KB | ✅ | 250.3KB |
-| *The Witness* | ❌ | 10 | 9 | 1 | 0 | 0 | 90.0% | 14.6KB | ✅ | 408.0KB |
+| *The Witness* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 14.6KB | ✅ | 408.0KB |
 | Timespinner | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 2.2KB | ✅ | 263.1KB |
 | Undertale | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 56.3KB |
 | VVVVVV | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 3.8KB | ✅ | 22.7KB |
 | Wargroove | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 44.3KB |
-| *Yacht Dice* | ❌ | 10 | 0 | 10 | 0 | 0 | ❌ 0.0% | 0.9KB | 285.0KB | 248.5KB |
+| *Yacht Dice* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 0.9KB | 285.0KB | 248.5KB |
 | Yoshi's Island | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 9.2KB | ✅ | 295.8KB |
-| Yu-Gi-Oh! 2006 | ❌ | 10 | 5 | 5 | 0 | 0 | ⚠️ 50.0% | 1.3KB | 21.4KB | 644.2KB |
-| Zillion | ❌ | 10 | 0 | 9 | 0 | 1 | ❌ 0.0% | ✅ | ✅ | 321.2KB |
+| Yu-Gi-Oh! 2006 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 1.3KB | 21.4KB | 644.2KB |
+| Zillion | ❌ | 10 | 0 | 7 | 2 | 1 | ❌ 0.0% | ✅ | ✅ | 321.2KB |
 | shapez | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 153.9KB |
 
 ## Results Breakdown
 
-### Expected Passes (75)
+### Expected Passes (87)
 
 Games that pass hybrid mode per tracking-mode-config.json and passed the test.
 
@@ -176,6 +176,7 @@ Games that pass hybrid mode per tracking-mode-config.json and passed the test.
 | Aquaria | 10 | 10 | 0 | 0 | 100.0% |
 | Baking Adventure | 10 | 10 | 0 | 0 | 100.0% |
 | Blasphemous | 10 | 4 | 0 | 0 | 40.0% |
+| Bomb Rush Cyberfunk | 10 | 10 | 0 | 0 | 100.0% |
 | Bumper Stickers | 10 | 10 | 0 | 0 | 100.0% |
 | Castlevania - Circle of the Moon | 10 | 10 | 0 | 0 | 100.0% |
 | Castlevania 64 | 10 | 10 | 0 | 0 | 100.0% |
@@ -199,7 +200,10 @@ Games that pass hybrid mode per tracking-mode-config.json and passed the test.
 | Hollow Knight | 10 | 10 | 0 | 0 | 100.0% |
 | Hylics 2 | 10 | 10 | 0 | 0 | 100.0% |
 | Inscryption | 10 | 10 | 0 | 0 | 100.0% |
+| Jak and Daxter: The Precursor Legacy | 10 | 10 | 0 | 0 | 100.0% |
 | Journey to Ascension | 10 | 0 | 0 | 0 | 0.0% |
+| Kingdom Hearts | 10 | 10 | 0 | 0 | 100.0% |
+| Kingdom Hearts 2 | 10 | 7 | 0 | 0 | 70.0% |
 | Kirby's Dream Land 3 | 10 | 10 | 0 | 0 | 100.0% |
 | Landstalker - The Treasures of King Nole | 10 | 10 | 0 | 0 | 100.0% |
 | Lingo | 10 | 3 | 0 | 0 | 30.0% |
@@ -218,9 +222,13 @@ Games that pass hybrid mode per tracking-mode-config.json and passed the test.
 | Overcooked! 2 | 10 | 5 | 0 | 0 | 50.0% |
 | Paint | 10 | 10 | 0 | 0 | 100.0% |
 | Pokemon Emerald | 10 | 7 | 0 | 0 | 70.0% |
+| Pokemon Red and Blue | 10 | 8 | 0 | 0 | 80.0% |
+| Raft | 10 | 10 | 0 | 0 | 100.0% |
 | Risk of Rain 2 | 10 | 10 | 0 | 0 | 100.0% |
+| SMZ3 | 10 | 10 | 0 | 0 | 100.0% |
 | Satisfactory | 10 | 10 | 0 | 0 | 100.0% |
 | Saving Princess | 10 | 10 | 0 | 0 | 100.0% |
+| Secret of Evermore | 10 | 10 | 0 | 0 | 100.0% |
 | Seedling | 10 | 10 | 0 | 0 | 100.0% |
 | Shivers | 10 | 10 | 0 | 0 | 100.0% |
 | Sonic Adventure 2 Battle | 10 | 10 | 0 | 0 | 100.0% |
@@ -229,47 +237,32 @@ Games that pass hybrid mode per tracking-mode-config.json and passed the test.
 | Super Mario 64 | 10 | 10 | 0 | 0 | 100.0% |
 | Super Mario Land 2 | 10 | 10 | 0 | 0 | 100.0% |
 | Super Mario World | 10 | 10 | 0 | 0 | 100.0% |
-| Super Metroid | 10 | 4 | 0 | 0 | 40.0% |
+| Super Metroid | 10 | 5 | 0 | 0 | 50.0% |
 | TOEM original | 10 | 10 | 0 | 0 | 100.0% |
 | TOEM rule builder | 10 | 10 | 0 | 0 | 100.0% |
+| TUNIC | 10 | 10 | 0 | 0 | 100.0% |
 | Terraria | 10 | 10 | 0 | 0 | 100.0% |
 | The Legend of Zelda | 10 | 10 | 0 | 0 | 100.0% |
 | The Messenger | 10 | 10 | 0 | 0 | 100.0% |
 | The Wind Waker | 10 | 5 | 0 | 0 | 50.0% |
+| The Witness | 10 | 10 | 0 | 0 | 100.0% |
 | Timespinner | 10 | 10 | 0 | 0 | 100.0% |
 | Undertale | 10 | 10 | 0 | 0 | 100.0% |
 | VVVVVV | 10 | 10 | 0 | 0 | 100.0% |
 | Wargroove | 10 | 10 | 0 | 0 | 100.0% |
+| Yacht Dice | 10 | 10 | 0 | 0 | 100.0% |
 | Yoshi's Island | 10 | 10 | 0 | 0 | 100.0% |
+| Yu-Gi-Oh! 2006 | 10 | 10 | 0 | 0 | 100.0% |
 | shapez | 10 | 10 | 0 | 0 | 100.0% |
 
-### Expected Failures (8)
+### Expected Failures (2)
 
 Games NOT expected to pass hybrid mode and failed as expected.
 
 | Game Name | Total | Success | Failure | Timeout | Success Rate |
 |-----------|:-----:|:-------:|:-------:|:-------:|:------------:|
-| Jak and Daxter: The Precursor Legacy | 10 | 7 | 3 | 0 | 70.0% |
-| Kingdom Hearts | 10 | 4 | 6 | 0 | 40.0% |
-| Pokemon Red and Blue | 10 | 0 | 8 | 0 | 0.0% |
-| SMZ3 | 10 | 0 | 10 | 0 | 0.0% |
-| Stardew Valley | 10 | 4 | 6 | 0 | 40.0% |
-| Yacht Dice | 10 | 0 | 10 | 0 | 0.0% |
-| Yu-Gi-Oh! 2006 | 10 | 5 | 5 | 0 | 50.0% |
-| Zillion | 10 | 0 | 9 | 0 | 0.0% |
-
-### Unexpected Failures (Logic Mismatch) (6)
-
-Games expected to pass hybrid mode but failed due to logic mismatches.
-
-| Game Name | Total | Success | Failure | Timeout | Success Rate |
-|-----------|:-----:|:-------:|:-------:|:-------:|:------------:|
-| Bomb Rush Cyberfunk | 10 | 9 | 1 | 0 | 90.0% |
-| Kingdom Hearts 2 | 10 | 6 | 1 | 0 | 60.0% |
-| Raft | 10 | 9 | 1 | 0 | 90.0% |
-| Secret of Evermore | 10 | 9 | 1 | 0 | 90.0% |
-| TUNIC | 10 | 9 | 1 | 0 | 90.0% |
-| The Witness | 10 | 9 | 1 | 0 | 90.0% |
+| Stardew Valley | 10 | 5 | 5 | 0 | 50.0% |
+| Zillion | 10 | 0 | 7 | 2 | 0.0% |
 
 ## Explain Support Details
 
@@ -278,10 +271,8 @@ This section shows which games have rules that support the `explain_json()` meth
 | Game Name | Total Locs | With Explain | Without Explain | Default Rule | Coverage |
 |-----------|:----------:|:------------:|:---------------:|:------------:|:--------:|
 | Timespinner | 720 | 182 | 434 | 104 | 🔶 30% |
-| Kingdom Hearts 2 | 643 | 46 | 30 | 567 | ⚠️ 61% |
-| Pokemon Red and Blue | 161 | 16 | 5 | 140 | ⚠️ 76% |
 | A Link to the Past | 226 | 114 | 27 | 85 | ⚠️ 81% |
-| Super Mario 64 | 164 | 30 | 4 | 130 | ⚠️ 88% |
+| Super Mario 64 | 164 | 36 | 7 | 121 | ⚠️ 84% |
 | The Wind Waker | 228 | 173 | 16 | 39 | ⚠️ 92% |
 | Kirby's Dream Land 3 | 832 | 118 | 5 | 709 | ⚠️ 96% |
 | The Messenger | 136 | 52 | 2 | 82 | ⚠️ 96% |
@@ -293,7 +284,6 @@ This section shows which games have rules that support the `explain_json()` meth
 | Adventure | 24 | 3 | 0 | 21 | ✅ 100% |
 | Aquaria | 219 | 36 | 0 | 183 | ✅ 100% |
 | Baking Adventure | 15 | 8 | 0 | 7 | ✅ 100% |
-| Bomb Rush Cyberfunk | 247 | 136 | 0 | 111 | ✅ 100% |
 | Bumper Stickers | 100 | 38 | 0 | 62 | ✅ 100% |
 | Castlevania - Circle of the Moon | 124 | 46 | 0 | 78 | ✅ 100% |
 | Castlevania 64 | 294 | 0 | 0 | 294 | ✅ 100% |
@@ -302,9 +292,9 @@ This section shows which games have rules that support the `explain_json()` meth
 | Choo-Choo Charles | 691 | 64 | 0 | 627 | ✅ 100% |
 | Civilization VI | 270 | 91 | 0 | 179 | ✅ 100% |
 | Coding Adventure | 61 | 43 | 0 | 18 | ✅ 100% |
-| DLCQuest | 31 | 22 | 0 | 9 | ✅ 100% |
+| DLCQuest | 29 | 16 | 0 | 13 | ✅ 100% |
 | DOOM 1993 | 474 | 0 | 0 | 474 | ✅ 100% |
-| DOOM II | 453 | 0 | 0 | 453 | ✅ 100% |
+| DOOM II | 479 | 0 | 0 | 479 | ✅ 100% |
 | Dark Souls III | 1190 | 208 | 0 | 982 | ✅ 100% |
 | DepGraph | 10 | 0 | 0 | 10 | ✅ 100% |
 | EarthBound | 250 | 38 | 0 | 212 | ✅ 100% |
@@ -315,13 +305,11 @@ This section shows which games have rules that support the `explain_json()` meth
 | Heretic | 691 | 0 | 0 | 691 | ✅ 100% |
 | Hylics 2 | 166 | 88 | 0 | 78 | ✅ 100% |
 | Inscryption | 100 | 65 | 0 | 35 | ✅ 100% |
-| Jak and Daxter: The Precursor Legacy | 239 | 109 | 0 | 130 | ✅ 100% |
-| Kingdom Hearts | 511 | 373 | 0 | 138 | ✅ 100% |
 | Landstalker - The Treasures of King Nole | 291 | 1 | 0 | 290 | ✅ 100% |
 | Links Awakening DX | 220 | 0 | 0 | 220 | ✅ 100% |
-| Lufia II Ancient Cave | 97 | 92 | 0 | 5 | ✅ 100% |
+| Lufia II Ancient Cave | 77 | 72 | 0 | 5 | ✅ 100% |
 | Mario & Luigi Superstar Saga | 598 | 372 | 0 | 226 | ✅ 100% |
-| Mega Man 3 | 64 | 22 | 0 | 42 | ✅ 100% |
+| Mega Man 3 | 137 | 43 | 0 | 94 | ✅ 100% |
 | MegaMan Battle Network 3 | 263 | 80 | 0 | 183 | ✅ 100% |
 | Meritous | 104 | 0 | 0 | 104 | ✅ 100% |
 | Metamath | 5 | 0 | 0 | 5 | ✅ 100% |
@@ -331,31 +319,24 @@ This section shows which games have rules that support the `explain_json()` meth
 | Overcooked! 2 | 43 | 9 | 0 | 34 | ✅ 100% |
 | Paint | 167 | 167 | 0 | 0 | ✅ 100% |
 | Pokemon Emerald | 946 | 291 | 0 | 655 | ✅ 100% |
-| Raft | 154 | 141 | 0 | 13 | ✅ 100% |
-| Risk of Rain 2 | 204 | 180 | 0 | 24 | ✅ 100% |
-| SMZ3 | 316 | 316 | 0 | 0 | ✅ 100% |
+| Risk of Rain 2 | 324 | 324 | 0 | 0 | ✅ 100% |
 | Satisfactory | 549 | 104 | 0 | 445 | ✅ 100% |
 | Saving Princess | 36 | 16 | 0 | 20 | ✅ 100% |
-| Secret of Evermore | 339 | 282 | 0 | 57 | ✅ 100% |
 | Seedling | 47 | 44 | 0 | 3 | ✅ 100% |
 | Shivers | 76 | 22 | 0 | 54 | ✅ 100% |
 | Sonic Adventure 2 Battle | 1046 | 227 | 0 | 819 | ✅ 100% |
 | Stardew Valley | 472 | 364 | 0 | 108 | ✅ 100% |
-| Subnautica | 161 | 161 | 0 | 0 | ✅ 100% |
+| Subnautica | 136 | 136 | 0 | 0 | ✅ 100% |
 | Super Mario Land 2 | 59 | 35 | 0 | 24 | ✅ 100% |
 | Super Mario World | 743 | 396 | 0 | 347 | ✅ 100% |
-| TOEM original | 191 | 4 | 0 | 187 | ✅ 100% |
+| TOEM original | 214 | 4 | 0 | 210 | ✅ 100% |
 | TOEM rule builder | 214 | 4 | 0 | 210 | ✅ 100% |
-| TUNIC | 302 | 87 | 0 | 215 | ✅ 100% |
 | Terraria | 128 | 92 | 0 | 36 | ✅ 100% |
 | The Legend of Zelda | 155 | 151 | 0 | 4 | ✅ 100% |
-| The Witness | 132 | 103 | 0 | 29 | ✅ 100% |
 | Undertale | 106 | 95 | 0 | 11 | ✅ 100% |
 | VVVVVV | 20 | 2 | 0 | 18 | ✅ 100% |
 | Wargroove | 38 | 28 | 0 | 10 | ✅ 100% |
-| Yacht Dice | 89 | 89 | 0 | 0 | ✅ 100% |
 | Yoshi's Island | 221 | 121 | 0 | 100 | ✅ 100% |
-| Yu-Gi-Oh! 2006 | 84 | 63 | 0 | 21 | ✅ 100% |
 | Zillion | 147 | 147 | 0 | 0 | ✅ 100% |
 | shapez | 2870 | 25 | 0 | 2845 | ✅ 100% |
 

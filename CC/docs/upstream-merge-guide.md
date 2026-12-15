@@ -37,7 +37,7 @@ These files are only modified in the fork. Upstream hasn't touched them, so ther
 | File | Fork change |
 |------|------------|
 | `.gitattributes` | Added `merge=ours` strategy |
-| `.github/workflows/codeql-analysis.yml` | Added explicit permissions |
+| `.github/workflows/codeql-analysis.yml` | Added explicit permissions; since 2026-10-21 no `push`/`pull_request` trigger (weekly cron + `workflow_dispatch` only) |
 | `pytest.ini` | Added `test_json` to testpaths |
 | `settings.py` | `skip_required_files` support |
 
@@ -46,6 +46,11 @@ If upstream does touch any of these in a future merge, use the diff files to und
 - `diff-files/core-files.diff` covers `settings.py`
 
 **Action:** Nothing — these files won't conflict.
+
+**Upstream workflows the fork customises, which upstream DOES edit** (expect a conflict there and keep both sides):
+`.github/workflows/unittests.yml` carries three fork additions, each marked `Fork addition` / `Fork change` in the
+file: the *Python tests needed?* guard job and the branch-push `concurrency` group (2026-10-10, F1/F3), and the
+Windows/macOS `include` legs moved behind `pull_request` or a `full_matrix` dispatch (2026-10-21).
 
 ### Category 3: World bug/determinism fixes (verify upstream hasn't fixed independently)
 
@@ -133,8 +138,12 @@ cp rule_builder/__init__.py rule_builder/__init__.py.fork-backup
 
 ### Step 3: Attempt the merge
 
+Merge the upstream **release tag**, not `upstream/main` (the fork syncs once per
+upstream release; see [release-checklist-autonomous.md §1.0](release-checklist-autonomous.md#10-release-cadence-one-sync-per-upstream-release-at-the-tag)):
+
 ```bash
-git merge upstream/main
+git fetch upstream --tags
+git merge <X.Y.Z>        # e.g. 0.6.8
 ```
 
 ### Step 4: Resolve conflicts
@@ -175,6 +184,20 @@ pytest test/general/test_rule_builder.py
 python scripts/test/test-all-templates.py --include-list "Adventure.yaml" -p
 ```
 
+### Step 8: The Upstream Rules Add-on's pins
+
+The add-on (`apworlds/upstream_rules_addon.apworld`, host guide `docs/json/features/upstream-rules-addon.md`)
+carries a copy of `exporter/`, and `.github/workflows/upstream-rules-addon.yml` generates rooms with it on
+pristine upstream at pinned refs: today the `0.6.8` tag and upstream main `3745641196` (Utils 0.6.9; upstream had
+no 0.6.9 tag when the add-on was built).
+
+1. Re-pack after the merge: `python scripts/build/pack_upstream_rules_addon.py` (its freshness test fails otherwise).
+2. In the workflow's matrix, add the release tag this sync is at. When that tag is the version the main-SHA row
+   stood in for (0.6.9 today), replace that row with the tag. Keep the oldest supported tag.
+3. Dispatch it: `gh workflow run upstream-rules-addon.yml -R PeerInfinity/Archipelago-CC --ref <branch>`.
+4. If the oldest tag is dropped, raise `minimum_ap_version` in `worlds/upstream_rules_addon/archipelago.json` to
+   the oldest ref still in the matrix, and bump `world_version` with `__version__`.
+
 ## Diff Files Reference
 
 All diff files are in `docs/json/developer/diffs/diff-files/`:
@@ -182,7 +205,7 @@ All diff files are in `docs/json/developer/diffs/diff-files/`:
 | File | Lines | Contents |
 |------|-------|----------|
 | `core-files.diff` | 41 | `settings.py` modifications |
-| `config-files.diff` | ~413 | `.gitattributes`, `.gitignore`, `.github/` configs, `pytest.ini`, `README.md` |
+| `config-files.diff` | 727 | `.gitattributes`, `.gitignore`, `.github/` configs, `pytest.ini`, `README.md` |
 | `alttp-bunny-rules.diff` | 25 | `worlds/alttp/Rules.py` bug fix |
 | `world-minor-fixes.diff` | 22 | `worlds/lufia2ac/Options.py`, `worlds/landstalker/Hints.py` |
 | `test-files.diff` | 62 | `test/general/test_implemented.py`, `test_items.py`, `test_reachability.py` |

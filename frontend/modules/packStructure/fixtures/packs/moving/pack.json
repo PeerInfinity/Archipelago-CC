@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "id": "moving",
+  "title": "A test fixture: two moving hazards a hazard entry declares (content sets HAZ-1)",
+  "licence": "test fixture",
+  "layers": {
+    "structure": "structure/manifest.json"
+  }
+}

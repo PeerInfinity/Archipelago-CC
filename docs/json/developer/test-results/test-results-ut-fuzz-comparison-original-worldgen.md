@@ -1,8 +1,8 @@
 # Universal Tracker Fuzz Test Comparison: Original vs Worldgen
 
-**Generated:** 2026-06-28 16:55:03 UTC
+**Generated:** 2026-06-28 17:05:16 UTC
 
-**Source Data Last Updated:** 2026-06-27T23:55:16
+**Source Data Last Updated:** 2026-06-28T16:55:03
 
 This report compares fuzz test results between the Original Universal Tracker (FarisTheAncient) and the Worldgen Universal Tracker (regenerates world from rules.json).
 
@@ -95,7 +95,7 @@ This report compares fuzz test results between the Original Universal Tracker (F
 | Shivers | ❌ | ✅ | ✅ | ✅ | 150.1KB |
 | Sonic Adventure 2 Battle | ❌ 1/10 | ✅ | ✅ | ✅ | 262.4KB |
 | Starcraft 2 | ✅ | ✅ | 29.3KB | 90.1KB | 1084.5KB |
-| Stardew Valley | ❌ 1/10 | ❌ 1/9 | 20.0KB | 9.8KB | 2558.8KB |
+| Stardew Valley | ❌ 1/10 | ❌ 3/10 | 20.0KB | 9.8KB | 2558.8KB |
 | Subnautica | ❌ 1/10 | ✅ | 2.2KB | ✅ | 205.5KB |
 | Super Mario 64 | ❌ | ✅ | ✅ | ✅ | 101.3KB |
 | Super Mario Land 2 | ⚠️ 9/10 | ✅ | 96.3KB | ✅ | 920.0KB |

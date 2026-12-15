@@ -1,0 +1,9 @@
+{
+  "slots": 169,
+  "refused": 2,
+  "rooms": 9748,
+  "grownRooms": 11,
+  "exact": 9731,
+  "exitGrown": 2,
+  "histogram": { "0": 9731, "1": 14, "2": 1, "-1": 2 }
+}

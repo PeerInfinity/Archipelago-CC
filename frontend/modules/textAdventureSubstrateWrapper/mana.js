@@ -16,12 +16,42 @@
  *      gameState. Gated against loop mode — when loop mode is active,
  *      loops' _processFrame handles deduction and we'd otherwise
  *      double-bill.
+ *
+ * ⛓ WHICH REGIONS THE DEDUCTION OWNS. This module is wired whatever the
+ * world contains, so `manaEnabled` alone says nothing about who bills a
+ * region. Two kinds of region are never charged here (`notChargedHere`):
+ *   - another substrate that declares `sharing.mana` bills the pool itself
+ *     (maze per tile, jta and omsi by mirroring their native resource);
+ *   - a substrate that loop mode prices by its own play, a SUMMARY recording
+ *     (`loopSupport.summaryRecording`) or its reported game clock
+ *     (`loopSupport.playClock`), costs nothing with loop mode off: the flat
+ *     location and move defaults here were never its price (Cloudberry,
+ *     Noiz2sa, Bounce, flash_seedling, flash_seedling_gen; ⚖ Robert
+ *     2026-11-09, "Remove the charge" and "Free too, as a follow-up").
+ * Any other substrate stays on this leg. The display half is unaffected.
+ *
+ * Depletion resets the loop unless `gameState.noManaDepletionReset` is set:
+ * `chargeMana` then reports no depletion and the pool runs negative. A move
+ * into a JtA room on a negative pool can still loop-reset, from JtA's own run
+ * end, which is exempt from the flag (⚖ Robert 2026-11-09; see chargeMana).
  */
 
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
-import { applyRegionXpCostEffect } from '../loops/xpFormulas.js';
+import {
+    xpAdjustedCost,
+    chargeMana,
+    fireLoopResetTeleport,
+    isManaDeclarer,
+} from '../resourceChannels/resourceChannelsLibrary.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { captureShapeOf, CAPTURE_SHAPES } from '../procgenCore/substratePredicates.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
+
+// Registry id shared with the in-process textAdventureSubstrate (both
+// register the same entry id, guarded; the sharing.mana declaration
+// rides whichever wins).
+const SUBSTRATE_ID = 'text_adventure';
 
 const HEADER_INFO_EVENT = 'textAdventureSubstrateWrapper:headerInfo';
 
@@ -112,7 +142,8 @@ function handleRegionChanged(data) {
     // region and loop mode is inactive. Resolve manaEnabled for the
     // old region (the cached _currentRegionHasMana applied to it,
     // since it was the current region at the time the event fired).
-    if (!fromReset && oldRegion && _currentRegionHasMana && !_isLoopModeActive) {
+    if (!fromReset && oldRegion && _currentRegionHasMana && !_isLoopModeActive
+        && !notChargedHere(oldRegion)) {
         deductRegionMoveMana(oldRegion);
     }
 
@@ -122,7 +153,26 @@ function handleRegionChanged(data) {
 }
 
 function _shouldDeductMana() {
-    return _currentRegionHasMana && !_isLoopModeActive;
+    return _currentRegionHasMana && !_isLoopModeActive
+        && !notChargedHere(_currentRegionId);
+}
+
+/**
+ * True when a charge from here would be wrong: the region's substrate bills
+ * the shared pool itself, or loop mode prices its regions by its own play (see
+ * the header). Read from the registry at charge time: this module can
+ * initialize before the region's substrate has registered.
+ */
+function notChargedHere(regionName) {
+    const substrate = resolveRegionInfo(regionName)?.substrate;
+    if (!substrate || substrate === SUBSTRATE_ID) return false;
+    return isManaDeclarer(substrate) || pricedByItsOwnPlay(substrate);
+}
+
+function pricedByItsOwnPlay(substrateId) {
+    const entry = substrateRegistry.get(substrateId);
+    return !!entry && (entry.loopSupport?.playClock === true
+        || captureShapeOf(entry) === CAPTURE_SHAPES.SUMMARY);
 }
 
 function resolveRegionInfo(regionName) {
@@ -167,15 +217,14 @@ function getRegionMoveCost(name) {
 function deductLocationCheckMana(names) {
     const gs = getGameStateSingleton?.();
     if (!gs) return;
-    const cdm = getCostDataManager();
     for (const name of names) {
-        const baseCost = getLocationCost(name);
-        const xpData = _currentRegionId ? gs.getRegionXP?.(_currentRegionId) : null;
-        const effect = _currentRegionId ? cdm?.getRegionXpEffect?.(_currentRegionId) : undefined;
-        const cost = applyRegionXpCostEffect(baseCost, xpData?.level ?? 0, effect);
-        gs.deductMana(cost);
-        if (_currentRegionId) gs.addRegionXP?.(_currentRegionId, cost);
-        if (gs.getCurrentMana?.() <= 0) {
+        const cost = xpAdjustedCost(getLocationCost(name), _currentRegionId);
+        const { depleted } = chargeMana({
+            substrateId: SUBSTRATE_ID,
+            amount: cost,
+            regionId: _currentRegionId,
+        });
+        if (depleted) {
             fireLoopReset();
             return;
         }
@@ -185,38 +234,24 @@ function deductLocationCheckMana(names) {
 function deductRegionMoveMana(regionName) {
     const gs = getGameStateSingleton?.();
     if (!gs) return;
-    const cdm = getCostDataManager();
-    const baseCost = getRegionMoveCost(regionName);
-    const xpData = gs.getRegionXP?.(regionName);
-    const effect = cdm?.getRegionXpEffect?.(regionName);
-    const cost = applyRegionXpCostEffect(baseCost, xpData?.level ?? 0, effect);
-    gs.deductMana(cost);
-    gs.addRegionXP?.(regionName, cost);
-    if (gs.getCurrentMana?.() <= 0) fireLoopReset();
+    const cost = xpAdjustedCost(getRegionMoveCost(regionName), regionName);
+    const { depleted } = chargeMana({
+        substrateId: SUBSTRATE_ID,
+        amount: cost,
+        regionId: regionName,
+    });
+    if (depleted) fireLoopReset();
 }
 
 function fireLoopReset() {
-    const gs = getGameStateSingleton?.();
-    if (!gs) return;
-    const sourceRegion = _currentRegionId;
-    gs.triggerLoopReset?.();
-    // Resolve the start region via procgenPlayer if available; fall
-    // back to leaving the move undispatched if we can't determine one.
-    let startRegion = null;
-    try {
-        const fn = centralRegistry.getPublicFunction?.('procgenPlayer', 'getResolvedStartRegion');
-        startRegion = fn?.() ?? null;
-    } catch {
-        startRegion = null;
-    }
-    if (startRegion && _dispatcher?.publish) {
-        _dispatcher.publish('user:regionMove', {
-            sourceRegion,
-            targetRegion: startRegion,
-            fromReset: true,
-            updatePath: false,
-        });
-    }
+    // No declared-start fallback here: this leg historically resolves
+    // the teleport target via procgenPlayer only, and leaves the move
+    // undispatched otherwise (the reset itself still fires).
+    fireLoopResetTeleport({
+        sourceRegion: _currentRegionId,
+        dispatcher: _dispatcher,
+        fallbackToDeclaredStart: false,
+    });
 }
 
 function publishHeaderInfo() {

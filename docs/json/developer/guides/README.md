@@ -1,5 +1,7 @@
 # Developer Guides
 
+<!-- quick-launch-help: order=110 audience=developer -->
+
 This directory contains in-depth guides covering specific architectural components and development workflows for the Archipelago JSON Export Tools project.
 
 ## Core Architecture Guides
@@ -19,7 +21,7 @@ Practical guides for common development tasks:
 - **[Creating Modules](./creating-modules.md)**: Step-by-step guide to building a new frontend module
 - **[External Module Security](./external-module-security.md)**: Trust model and security hardening for iframe/window-hosted external modules
 - **[Testing Pipeline](./testing-pipeline.md)**: How the automated testing system validates game logic accuracy
-- **[Test Results](./test-results.md)**: Understanding and generating test result reports
+- **[Test Results](../test-results/test-results-summary.md)**: Current template test result charts
 - **[Fuzzer Debugging](./fuzzer-debugging.md)**: Running the UT fuzzer and debugging logic mismatches
 
 ## Conversion Tools
@@ -28,6 +30,7 @@ Tools for converting between formats and generating code:
 
 - **[Rule Format Converter](./format-converter.md)**: Bidirectional conversion between Archipelago-CC and Rule Builder JSON formats
 - **[World Generator](./world-generator.md)**: Generate complete Archipelago world packages from JSON rules files
+- **[Spoiler Export Hook](./spoiler-export-hook.md)**: How a world sends its sphere order in slot_data through the optional hook, and where the client reads it
 
 ## Reference Documents
 

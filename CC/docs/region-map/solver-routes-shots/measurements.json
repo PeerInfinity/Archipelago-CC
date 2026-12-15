@@ -1,0 +1,146 @@
+{
+  "desktop": {
+    "setUp": {
+      "mapShown": true
+    },
+    "walks": [
+      {
+        "room": "level_7",
+        "level": 7,
+        "store": [
+          7
+        ]
+      },
+      {
+        "room": "level_5__r1c5",
+        "level": 5,
+        "store": [
+          5,
+          7
+        ]
+      },
+      {
+        "room": "level_6",
+        "level": 6,
+        "store": [
+          5,
+          6,
+          7
+        ]
+      }
+    ],
+    "zoom": {
+      "box": {
+        "x0": -1112,
+        "y0": 2536,
+        "x1": 1144,
+        "y1": 3952
+      },
+      "camera": {
+        "x": 16,
+        "y": 3244,
+        "zoom": 0.21453900709219859
+      },
+      "cells": 3
+    },
+    "liveShot": true,
+    "livePaint": {
+      "routes": 2,
+      "liveRoutes": 1,
+      "routeKeys": [
+        "level_5",
+        "level_6"
+      ]
+    },
+    "mapPaint": {
+      "routes": 2,
+      "liveRoutes": 0,
+      "routeKeys": [
+        "level_5",
+        "level_6"
+      ]
+    },
+    "graph": {
+      "routes": 3,
+      "routeKeys": [
+        "level_5",
+        "level_6",
+        "level_7"
+      ],
+      "consumer": {
+        "events": 11,
+        "paintsAsked": 2,
+        "deferred": 11,
+        "wants": 1
+      }
+    },
+    "botPlan": {
+      "marked": [
+        "level_6",
+        "level_7",
+        "level_6-level_7"
+      ]
+    },
+    "off": {
+      "routes": 0,
+      "enabled": false
+    }
+  },
+  "phone": {
+    "setUp": {
+      "mapShown": false
+    },
+    "walks": [
+      {
+        "room": "level_7",
+        "level": 7,
+        "store": [
+          7
+        ]
+      },
+      {
+        "room": "level_5__r1c5",
+        "level": 5,
+        "store": [
+          5,
+          7
+        ]
+      },
+      {
+        "room": "level_6",
+        "level": 6,
+        "store": [
+          5,
+          6,
+          7
+        ]
+      }
+    ],
+    "zoom": {
+      "box": {
+        "x0": -1112,
+        "y0": 2536,
+        "x1": 1144,
+        "y1": 3952
+      },
+      "camera": {
+        "x": 16,
+        "y": 3244,
+        "zoom": 0.1320921985815603
+      },
+      "cells": 3
+    },
+    "mapPaint": {
+      "routes": 2,
+      "liveRoutes": 0,
+      "routeKeys": [
+        "level_5",
+        "level_6"
+      ]
+    },
+    "scroll": {
+      "scrollWidth": 390,
+      "innerWidth": 390
+    }
+  }
+}

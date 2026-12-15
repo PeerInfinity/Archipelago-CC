@@ -1,4 +1,5 @@
 // loopUI.js - UI for the Loop mode
+import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js'; // <<< Re-added import
 import loopState from './loopStateSingleton.js';
 import commonUI from '../commonUI/index.js';
@@ -10,9 +11,18 @@ import {
   proposedLinearReduction,
   applyRegionXpCostEffect,
 } from './xpFormulas.js';
+import {
+  DEFAULT_REGION_COST,
+  DEFAULT_LOCATION_COST,
+} from './costDataManager.js';
+import {
+  START_REGION_MOVE_COST,
+} from '../shared/procgen/loopCostGenerator.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { DisplaySettingsManager } from './displaySettingsManager.js';
+import { customActionBaseCost, customActionDefaultCost, customActionLabel, customActionXpDiscounts } from '../shared/procgen/loopCustomActions.js';
+import { poolOfWorld, poolWord, queueProgressText } from '../resourceChannels/poolName.js';
 import { ExpansionStateManager } from './expansionStateManager.js';
 import { LoopRenderer } from './loopRenderer.js';
 import { EventCoordinator } from './eventCoordinator.js';
@@ -20,6 +30,7 @@ import { LoopBlockBuilder } from './loopBlockBuilder.js';
 import { getGameStateAPI, getLoopsModuleDispatcher, getCostDataManager, getModuleEventBus } from './index.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice } from '../commonUI/rulesPendingNotice.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -120,7 +131,8 @@ export class LoopUI {
       this.initialize(); // This will call buildInitialStructure and attachInternalListeners
       this.eventBus.unsubscribe('app:readyForUiDataLoad', readyHandler);
     };
-    this.eventBus.subscribe('app:readyForUiDataLoad', readyHandler);
+    // ⛓ late-panel-setup: a panel created after boot gets the payload it missed, once.
+    subscribeWithReplay(this.eventBus, 'app:readyForUiDataLoad', readyHandler);
 
     this.container.on('destroy', () => {
       // ADDED: Ensure cleanup
@@ -149,6 +161,19 @@ export class LoopUI {
           if (key === 'moduleSettings.loops.keepFocused' || key === '*') {
             const v = this.displaySettings.getSetting('keepFocused');
             if (v !== undefined) loopState.keepFocused = !!v;
+          }
+          // Mirror defaultBlockMode so getBlockMode reflects changes made
+          // via the global settings panel (the inline select pushes
+          // through its own handler).
+          if (key === 'moduleSettings.loops.defaultBlockMode' || key === '*') {
+            const v = this.displaySettings.getSetting('defaultBlockMode');
+            if (v !== undefined) loopState.defaultBlockMode = v;
+          }
+          // Mirror autoSwitchToPlaybackAfterRecord onto loopState (the
+          // Record finalize path reads it directly).
+          if (key === 'moduleSettings.loops.autoSwitchToPlaybackAfterRecord' || key === '*') {
+            const v = this.displaySettings.getSetting('autoSwitchToPlaybackAfterRecord');
+            if (v !== undefined) loopState.autoSwitchToPlaybackAfterRecord = !!v;
           }
           this.renderLoopPanel(); // Re-render panel when setting changes
         }
@@ -228,17 +253,48 @@ export class LoopUI {
                   <option value="rebuildPath">Rebuild path (advanced)</option>
                 </select></label>
               </div>
+              <!--
+                Procgen-only group. Every control below drives the per-block
+                mode system (see docs/json/developer/procgen/loop-recording.md),
+                which only exists where a region has a substrate: an AP-native
+                region offers no mode row at all (loopBlockBuilder.getModeOffers),
+                so these are inert in a plain world. Kept contiguous under one
+                id so a later redesign can hide the whole group with one
+                predicate — do NOT move controls in or out without checking
+                that they're genuinely block-mode-only.
+              -->
+              <div id="loops-procgen-controls" class="loops-procgen-controls" style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; padding-top: 6px; border-top: 1px solid #555;">
+                <span class="procgen-controls-header" style="font-weight: bold; margin-right: 4px;" title="These controls apply to procgen worlds with block recording">Block recording (procgen worlds):</span>
+                <label class="default-block-mode-label" title="Mode given to a region block that has no mode set yet. Record parks it for hand-play and captures what you do (then auto-switches to Playback); Manual parks it without capturing; Playback runs it automatically. A substrate that can't record falls back to Manual.">Default block mode: <select id="loop-ui-default-block-mode">
+                  <option value="record">Record</option>
+                  <option value="playback">Playback</option>
+                  <option value="manual">Manual</option>
+                </select></label>
+                <label class="set-all-mode-label" title="Set every current block that supports it to this mode.">Set all blocks: <select id="loop-ui-set-all-mode">
+                  <option value="">—</option>
+                  <option value="manual">Manual</option>
+                  <option value="record">Record</option>
+                  <option value="playback">Playback</option>
+                  <option value="bot">Bot</option>
+                </select></label>
+                <label class="set-all-instant-label" title="Turn the Instant toggle on or off for every current block whose substrate supports it. Instant runs a Playback/Bot block headlessly in one frame.">Set all Instant: <select id="loop-ui-set-all-instant">
+                  <option value="">—</option>
+                  <option value="on">On</option>
+                  <option value="off">Off</option>
+                </select></label>
+                <label class="auto-switch-playback-label" title="After a block is recorded (exited through its expected exit), switch it to Playback so the next loop replays the fresh recording."><input type="checkbox" id="loop-ui-auto-switch-playback" /> Auto-switch to Playback after recording</label>
+              </div>
               <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;">
                 <button id="loop-ui-save-state" class="button" title="Save the current game state to local storage">Save Game</button>
                 <button id="loop-ui-load-state" class="button" title="Load the previously saved game state from local storage">Load Game</button>
                 <button id="loop-ui-export-state" class="button" title="Download the current game state as a JSON file">Export</button>
                 <label for="loop-ui-state-import" class="button" title="Load a game state from a JSON file">Import</label>
                 <input type="file" id="loop-ui-state-import" class="hidden" accept=".json" />
-                <button id="loop-ui-hard-reset" class="button" title="Clear all progress: queue, mana, XP, and discovery (asks to confirm)">Hard Reset</button>
+                <button id="loop-ui-hard-reset" class="button" data-pool-title="Clear all progress: queue, {pool}, XP, and discovery (asks to confirm)" title="Clear all progress: queue, mana, XP, and discovery (asks to confirm)">Hard Reset</button>
                 <button id="loop-ui-toggle-loop-mode" class="button" title="Enter or exit Loop mode">Enter Loop Mode</button>
               </div>
               <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px;">
-                <button id="loop-ui-toggle-restart" class="button" disabled title="Restart the queue from the beginning, refill mana, and run">Restart</button>
+                <button id="loop-ui-toggle-restart" class="button" disabled data-pool-title="Restart the queue from the beginning, refill {pool}, and run" title="Restart the queue from the beginning, refill mana, and run">Restart</button>
                 <button id="loop-ui-clear-explore" class="button" title="Remove all explore actions from the queue">Clear Explore Actions</button>
               </div>
             </div>
@@ -451,7 +507,7 @@ export class LoopUI {
         showStateBanner(
           manualRegion
             ? `Manual region — play ${regionName} by hand; ${exitText} (any other exit pauses the queue until reset).`
-            : `Manual mode — finish in the ${regionName} panel (run out of mana or cross an exit).`,
+            : `Manual mode — finish in the ${regionName} panel (run out of ${poolWord()} or cross an exit).`,
           'info',
         );
       };
@@ -465,13 +521,26 @@ export class LoopUI {
             ? `the bot-driven player ended up in ${actualRegion ?? 'an unexpected region'}, but the queue expected ${expectedRegion ?? 'a different region'}`
             : 'an unexpected state was reached';
         showStateBanner(
-          `Loop queue paused — ${reasonText}. Reset the loop (or wait for it to reset on mana zero) to resume.`,
+          `Loop queue paused — ${reasonText}. Reset the loop (or wait for it to reset on ${poolWord()} zero) to resume.`,
           'warn',
         );
       };
       const onLoopReset = () => {
         hideStateBanner();
       };
+      // ActionNodes design §3: a start-gate refusal stops the queue; say
+      // which entry and why. The next loop reset clears it.
+      const onActionRefused = ({ label, region, reason }) => {
+        showStateBanner(
+          `Loop queue stopped — ${label ?? 'an action'} in ${region ?? 'this region'} was refused: ${reason ?? 'no reason given'}. `
+          + 'Fix the queue (or reset the loop) and press Start.',
+          'warn',
+        );
+      };
+      this.eventBus.subscribe('loops:actionRefused', onActionRefused);
+      this._stateBannerUnsubscribes.push(
+        () => this.eventBus.unsubscribe?.('loops:actionRefused', onActionRefused),
+      );
       this.eventBus.subscribe('loopState:manualEntered', onManualEntered);
       this.eventBus.subscribe('loopState:manualResumed', onManualResumed);
       this.eventBus.subscribe('loopState:queuePausedUntilReset', onQueuePaused);
@@ -489,15 +558,41 @@ export class LoopUI {
     // doesn't match the loops queue's current end region.
     if (!this._clickIgnoredUnsubscribe) {
       const bannerEl = querySelector('#loop-feedback-banner');
-      const handler = ({ kind, regionName, expectedRegion }) => {
+      const handler = ({ kind, regionName, expectedRegion, reason }) => {
         if (!bannerEl) return;
-        const kindLabel = kind === 'exit' ? 'exit click' : 'location check';
-        const expectedText = expectedRegion
-          ? `the queue ends in ${expectedRegion}`
-          : 'the queue has no region yet';
-        bannerEl.textContent =
-          `Ignored ${kindLabel}: clicked in ${regionName}, but ${expectedText}. ` +
-          `Queue a regionMove to ${regionName} first, or set Click-to-queue to "Rebuild path" in Controls.`;
+        const kindLabel = {
+          exit: 'exit click',
+          location: 'location check',
+          move: 'region move',
+          explore: 'explore',
+        }[kind] ?? 'action';
+        let message;
+        if (reason && reason !== 'wrongRegion') {
+          // M3b strict action gate: performing is only possible while the
+          // queue is parked on a matching Manual/Record block. Hint at the
+          // authoring path (planning clicks) for the empty-queue bootstrap.
+          const reasonText = {
+            emptyQueue: 'the queue is empty',
+            notStarted: 'the queue is not running',
+            queueCompleted: 'the queue has completed',
+            paused: 'the queue is paused',
+            hardPause: 'the queue is paused until the next loop reset',
+          }[reason] ?? 'no Manual/Record block is parked here';
+          message =
+            `Blocked ${kindLabel} in ${regionName}: ${reasonText}. ` +
+            `In loop mode you can act only while parked on a Manual or Record block — ` +
+            `build the queue with planning clicks (region graph / Click-to-queue) and press Start.`;
+        } else {
+          const expectedText = expectedRegion
+            ? (reason === 'wrongRegion'
+              ? `the parked block is in ${expectedRegion}`
+              : `the queue ends in ${expectedRegion}`)
+            : 'the queue has no region yet';
+          message =
+            `Ignored ${kindLabel}: clicked in ${regionName}, but ${expectedText}. ` +
+            `Queue a regionMove to ${regionName} first, or set Click-to-queue to "Rebuild path" in Controls.`;
+        }
+        bannerEl.textContent = message;
         bannerEl.style.display = 'block';
         clearTimeout(this._clickIgnoredHideTimeout);
         this._clickIgnoredHideTimeout = setTimeout(() => {
@@ -626,6 +721,61 @@ export class LoopUI {
       });
     }
 
+    // Default-block-mode select — the mode a new block inherits when it
+    // has no stored mode. Mirrored into loopState so getBlockMode reads
+    // the fresh value; persisted through settingsManager.
+    const defaultBlockModeSelect = querySelector('#loop-ui-default-block-mode');
+    if (defaultBlockModeSelect) {
+      defaultBlockModeSelect.value = loopState.defaultBlockMode || 'record';
+      defaultBlockModeSelect.addEventListener('change', async () => {
+        const mode = defaultBlockModeSelect.value || 'record';
+        loopState.defaultBlockMode = mode;
+        await this.displaySettings.setSetting('defaultBlockMode', mode, true);
+        // Re-render so blocks relying on the default reflect it.
+        this.renderLoopPanel();
+      });
+    }
+
+    // Set-all-blocks select — applies a mode to every current block that
+    // supports it, then snaps back to the placeholder (it's an action,
+    // not a persisted choice).
+    const setAllModeSelect = querySelector('#loop-ui-set-all-mode');
+    if (setAllModeSelect) {
+      setAllModeSelect.addEventListener('change', () => {
+        const mode = setAllModeSelect.value;
+        setAllModeSelect.value = '';
+        if (!mode) return;
+        loopState.setAllBlockModes(mode);
+        this.renderLoopPanel();
+      });
+    }
+
+    // Set-all Instant (M3): one-shot action mirroring set-all-mode. Applies
+    // the flag to every current block whose substrate declares instant, then
+    // snaps back to the placeholder.
+    const setAllInstantSelect = querySelector('#loop-ui-set-all-instant');
+    if (setAllInstantSelect) {
+      setAllInstantSelect.addEventListener('change', () => {
+        const choice = setAllInstantSelect.value;
+        setAllInstantSelect.value = '';
+        if (!choice) return;
+        loopState.setAllBlockInstant(choice === 'on');
+        this.renderLoopPanel();
+      });
+    }
+
+    // Auto-switch-to-Playback-after-record checkbox (default ON). Mirrored
+    // into loopState (the Record finalize path reads it directly).
+    const autoSwitchCheckbox = querySelector('#loop-ui-auto-switch-playback');
+    if (autoSwitchCheckbox) {
+      autoSwitchCheckbox.checked = loopState.autoSwitchToPlaybackAfterRecord !== false;
+      autoSwitchCheckbox.addEventListener('change', async () => {
+        const on = !!autoSwitchCheckbox.checked;
+        loopState.autoSwitchToPlaybackAfterRecord = on;
+        await this.displaySettings.setSetting('autoSwitchToPlaybackAfterRecord', on, true);
+      });
+    }
+
     log('info', 'LoopUI: Internal listeners attached.');
   }
 
@@ -693,9 +843,17 @@ export class LoopUI {
       // Reset loopState properties
       const gs = this.gameStateAPI?.getState?.();
       if (gs) gs.regionXP = new Map();
-      // Clear the action queue using gameState API
-      if (this.gameStateAPI?.trimPath) {
-        this.gameStateAPI.trimPath(1); // Keep only Menu
+      // Clear the path outright.
+      //
+      // ⛔ This was `trimPath(1)` — and `trimPath(regionName, instanceNumber)`
+      // takes a region NAME first, so the literal 1 was read as a region called
+      // "1", matched nothing, was not a start region, and the method warned
+      // "[GameState] Region 1 instance 1 not found in path" and returned with
+      // the path UNTOUCHED. Driven in node before the fix: a 2-entry path stayed
+      // 2 entries; `clearPath()` takes it to 0. A Hard Reset that left the whole
+      // queue standing is exactly what the button promises not to do.
+      if (this.gameStateAPI?.clearPath) {
+        this.gameStateAPI.clearPath();
       }
       loopState.currentAction = null;
       loopState.currentActionIndex = 0;
@@ -757,6 +915,7 @@ export class LoopUI {
     const acceptBtn = this.rootElement.querySelector('#loop-ui-accept-defaults');
 
     if (progressContainer) progressContainer.style.display = 'block';
+    if (progressLabel) progressLabel.style.color = ''; // clear a previous refusal
     if (generateBtn) generateBtn.disabled = true;
     if (acceptBtn) acceptBtn.disabled = true;
 
@@ -764,7 +923,16 @@ export class LoopUI {
       // Load sphere log into planner
       costPlanner.reset();
       const loadResult = costPlanner.loadSphereLog(sphereLog);
-      log('info', `Loaded sphere log: ${loadResult.entryCount} entries`);
+      log('info', `Loaded sphere log: ${loadResult.entryCount} entries for player ${loadResult.playerId}`);
+
+      // A log with no slice for this player plans zero entries and still yields
+      // a full defaults-only cost set — indistinguishable from a real one once
+      // it is in the store. Refuse before planning rather than stamp it.
+      const earlyRejection = costPlanner.getPlanRejectionReason();
+      if (earlyRejection) {
+        this._reportCostGenerationRefusal(earlyRejection);
+        return;
+      }
 
       // Plan all steps, updating progress by sphere
       const totalEntries = costPlanner.getTotalEntries();
@@ -789,8 +957,18 @@ export class LoopUI {
         }
       }
 
+      // Re-check after planning: the foreign-location count is only known once
+      // the entries have been walked.
+      const rejection = costPlanner.getPlanRejectionReason();
+      if (rejection) {
+        this._reportCostGenerationRefusal(rejection);
+        return;
+      }
+
       // Get generated cost data and load it into costDataManager
-      const costData = costPlanner.getCostData();
+      // ⛓ An AUTHORED substrate's regions (ActionNodes) keep the entries of the
+      // block already loaded: the planner never re-prices them.
+      const costData = costPlanner.getCostData({ authoredBlock: costDataManager.getCostData?.() ?? null });
       if (costData) {
         costDataManager.setCostData(costData, 'costPlanner');
         log('info', `Costs generated: ${Object.keys(costData.regions).length} regions, ${Object.keys(costData.locations).length} locations`);
@@ -810,6 +988,37 @@ export class LoopUI {
       if (acceptBtn) acceptBtn.disabled = false;
       if (progressContainer) progressContainer.style.display = 'none';
     }
+  }
+
+  /**
+   * Refuse to stamp a cost set the planner says is a player/seed mismatch.
+   * Leaves the "no cost data" prompt usable (Accept Defaults still works) and
+   * says WHY instead of silently installing a defaults-only cost set.
+   * @param {string} reason - Human-readable cause from CostPlanner
+   */
+  _reportCostGenerationRefusal(reason) {
+    log('error', `Cost generation refused: ${reason}`);
+
+    // The auto-generate path (eventCoordinator, entering loop mode) can run
+    // before the prompt exists — render it so the refusal has somewhere to go.
+    if (!this.rootElement.querySelector('#loop-ui-cost-progress')) {
+      this.renderLoopPanel();
+    }
+
+    const progressContainer = this.rootElement.querySelector('#loop-ui-cost-progress');
+    const progressLabel = this.rootElement.querySelector('#loop-ui-cost-progress-label');
+    const progressBar = this.rootElement.querySelector('#loop-ui-cost-progress-bar');
+    const generateBtn = this.rootElement.querySelector('#loop-ui-generate-costs-inline');
+    const acceptBtn = this.rootElement.querySelector('#loop-ui-accept-defaults');
+
+    if (progressBar) progressBar.style.width = '0%';
+    if (progressLabel) {
+      progressLabel.textContent = `Cost generation refused: ${reason}`;
+      progressLabel.style.color = '#e06c6c';
+    }
+    if (progressContainer) progressContainer.style.display = 'block';
+    if (generateBtn) generateBtn.disabled = false;
+    if (acceptBtn) acceptBtn.disabled = false;
   }
 
   /**
@@ -836,8 +1045,8 @@ export class LoopUI {
       generatedFrom: 'defaults',
       regions,
       locations: {},
-      defaultRegionCost: 50,
-      defaultLocationCost: 100,
+      defaultRegionCost: DEFAULT_REGION_COST,
+      defaultLocationCost: DEFAULT_LOCATION_COST,
     };
 
     costDataManager.setCostData(costData, 'defaults');
@@ -931,6 +1140,14 @@ export class LoopUI {
     const keepFocused = this.displaySettings.getSetting('keepFocused');
     if (keepFocused !== undefined) {
       loopState.keepFocused = !!keepFocused;
+    }
+    const defaultBlockMode = this.displaySettings.getSetting('defaultBlockMode');
+    if (defaultBlockMode !== undefined) {
+      loopState.defaultBlockMode = defaultBlockMode;
+    }
+    const autoSwitch = this.displaySettings.getSetting('autoSwitchToPlaybackAfterRecord');
+    if (autoSwitch !== undefined) {
+      loopState.autoSwitchToPlaybackAfterRecord = !!autoSwitch;
     }
 
     // Get and set the gameState API
@@ -1034,7 +1251,7 @@ export class LoopUI {
       </div>
       <div class="loop-resources">
         <div class="mana-container">
-          <div class="resource-label">Mana:</div>
+          <div class="resource-label" data-pool-label="1">Mana:</div>
           <div class="mana-bar-container">
             <div class="mana-bar-fill"></div>
             <span class="mana-text">0/0</span>
@@ -1449,7 +1666,7 @@ export class LoopUI {
       stepBtn.disabled = mode === 'disabled';
       if (mode === 'reset') {
         stepBtn.textContent = 'Reset';
-        stepBtn.title = 'Return to the start of the queue, refill mana, and stay paused';
+        stepBtn.title = `Return to the start of the queue, refill ${poolWord()}, and stay paused`;
       } else {
         stepBtn.textContent = 'Step';
         stepBtn.title = 'Run the next queued action, then pause';
@@ -1470,7 +1687,17 @@ export class LoopUI {
           completed: 'Queue complete',
           waiting: 'Queue waiting for new actions',
         };
-        const msg = statusMessages[processingState];
+        let msg = statusMessages[processingState];
+        // A completion that came from the free-pass guard (auto-restart on,
+        // but the whole pass cost no mana) says so — otherwise "Queue
+        // complete" with the auto-restart box ticked reads as a bug.
+        if (
+          msg &&
+          (processingState === 'completed' || processingState === 'waiting') &&
+          loopState._queueCompletedReason === 'zeroCostPass'
+        ) {
+          msg = 'Queue complete — auto-restart paused: this path costs no mana';
+        }
         if (msg) {
           actionContainer.innerHTML = `<div class="no-action-message">${msg}</div>`;
         }
@@ -1577,7 +1804,7 @@ export class LoopUI {
    */
   _updateRegionXPDisplay(regionName) {
     const regionBlock = this.rootElement?.querySelector(
-      `.loop-region-block[data-region="${regionName}"]`
+      `.loop-region-block[data-region="${CSS.escape(regionName)}"]`
     );
     if (!regionBlock) return;
 
@@ -1939,7 +2166,28 @@ export class LoopUI {
    * Render the loop panel
    * Delegates to LoopRenderer
    */
+  /**
+   * AN-TIME-2 (ActionNodes design §4): the static texts that name the pool read the loaded world's name for it
+   * (`resourceChannels/poolName.js`, "Mana" by default): the pool label and the `data-pool-title` tooltips.
+   */
+  _applyPoolName() {
+    if (!this.rootElement) return;
+    const pool = poolOfWorld();
+    for (const e of this.rootElement.querySelectorAll('[data-pool-label]')) e.textContent = `${pool.name}:`;
+    for (const e of this.rootElement.querySelectorAll('[data-pool-title]')) {
+      e.title = e.getAttribute('data-pool-title').replace('{pool}', poolWord(pool));
+    }
+  }
+
   renderLoopPanel() {
+    // While this slot's rules are pending (sdc-waiting-screen-3) the loaded rules' blocks, queue, mana and controls
+    // are not this slot's: every child of the panel is hidden under the notice; the clear restores exactly those.
+    if (this.rootElement && getSlotRulesPending()) {
+      showRulesPendingNotice(this.rootElement, { hide: [...this.rootElement.children] });
+      return;
+    }
+    if (this.rootElement) clearRulesPendingNotice(this.rootElement);
+    this._applyPoolName();
     if (!this.loopRenderer) {
       log('error', 'LoopRenderer not initialized');
       return;
@@ -2003,7 +2251,7 @@ export class LoopUI {
     let actionName = '';
     switch (action.type) {
       case 'customAction':
-        actionName = `Explore ${action.sourceRegion}`;
+        actionName = customActionLabel(action);
         break;
       case 'locationCheck':
         actionName = `Check ${action.locationName}`;
@@ -2057,9 +2305,7 @@ export class LoopUI {
           }%"></div>
           <span class="action-progress-value">Action ${
             actionIndex + 1 // Now always display the actual queue position
-          } of ${actionQueue.length}, Progress: ${Math.floor(
-      manaCostSoFar
-    )} of ${parseFloat(actionCost.toFixed(1))} mana</span>
+          } of ${actionQueue.length}, ${queueProgressText(manaCostSoFar, actionCost)}</span>
         </div>
         <button class="remove-action-btn">✖</button>
       </div>
@@ -2149,7 +2395,18 @@ export class LoopUI {
   }
 
   /**
-   * Estimate the mana cost of an action based on the formulas in loopState
+   * Estimate the mana cost of an action based on the formulas in loopState.
+   *
+   * ⚠ **THE THIRD COPY OF THE FALLBACK SWITCH, AND IT IS A DISPLAY ESTIMATE.**
+   * `loopState._calculateActionCost` is what actually CHARGES; this one prices
+   * an action for RENDERING (the per-entry cost badge in the queue list) at a
+   * point where the loop state may not be reachable — the panel renders from
+   * `getCostDataManager()` alone. It deliberately omits the substrate-aware
+   * branches (`_summaryBaseCost`, `manual`/`customQueue`/`timeDrain` = 0) that
+   * the charging path has, so its answer is a generic-model estimate, never the
+   * authority. It reads the same exported defaults so the two cannot disagree
+   * about a NUMBER, only about which branches exist.
+   *
    * @param {Object} action - The action to estimate
    * @returns {number} - Estimated mana cost
    */
@@ -2159,7 +2416,13 @@ export class LoopUI {
     const costDataManager = getCostDataManager();
     let baseCost;
 
-    if (costDataManager?.isLoaded()) {
+    // ⚖ 2026-09-06, model (A) — the start-region move is FREE BY RULE, in both
+    // branches. The display estimate must not disagree with what
+    // `loopState._calculateActionCost` charges about a NUMBER, and they read
+    // the same `START_REGION_MOVE_COST` so they cannot.
+    if (action.type === 'regionMove' && loopState.isStartRegion(action.sourceRegion)) {
+      baseCost = START_REGION_MOVE_COST;
+    } else if (costDataManager?.isLoaded()) {
       switch (action.type) {
         case 'regionMove':
           baseCost = costDataManager.getRegionCost(action.sourceRegion);
@@ -2168,30 +2431,32 @@ export class LoopUI {
           baseCost = costDataManager.getLocationCost(action.locationName);
           break;
         case 'customAction':
-          baseCost = costDataManager.getRegionCost(action.sourceRegion) * 2;
+          baseCost = customActionBaseCost(action, costDataManager);
           break;
         default:
-          baseCost = 50;
+          baseCost = DEFAULT_REGION_COST;
       }
     } else {
       switch (action.type) {
         case 'customAction':
-          baseCost = 50;
+          // A row that states its own cost (a wait) keeps it with no cost data.
+          baseCost = customActionDefaultCost(action);
           break;
         case 'locationCheck':
-          baseCost = 100;
+          baseCost = DEFAULT_LOCATION_COST;
           break;
         case 'regionMove':
-          baseCost = 50;
+          baseCost = DEFAULT_REGION_COST;
           break;
         default:
-          baseCost = 50;
+          baseCost = DEFAULT_REGION_COST;
       }
     }
 
     // Apply region XP reduction if applicable, gated by the per-region
-    // xpEffect from the loop_costs sidecar (defaults to 'cost').
-    if (action.sourceRegion) {
+    // xpEffect from the loop_costs sidecar (defaults to 'cost'). A custom
+    // action whose row says `xpDiscount: false` (a wait) is never discounted.
+    if (action.sourceRegion && customActionXpDiscounts(action)) {
       const xpData = loopState.getRegionXP(action.sourceRegion);
       const cdm = getCostDataManager();
       const effect = cdm?.getRegionXpEffect?.(action.sourceRegion);
@@ -2367,7 +2632,7 @@ export class LoopUI {
     if (!action) return '';
     switch (action.type) {
       case 'customAction':
-        return `Explore ${action.sourceRegion}`;
+        return customActionLabel(action);
       case 'locationCheck':
         return `Check ${action.locationName}`;
       case 'regionMove':

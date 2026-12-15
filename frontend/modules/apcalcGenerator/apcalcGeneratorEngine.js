@@ -7,11 +7,26 @@
  */
 
 import { createRng } from '../shared/rng.js';
-import { makeHasRule, makeAndRule, makeOrRule } from '../shared/rulesJsonBuilder.js';
+import { makeHasRule, makeAndRule, makeOrRule, makeExit, makeTrueRule } from '../shared/rulesJsonBuilder.js';
 
 const OPERATIONS = ['+', '-', '*', '/'];
 const OPERATION_ORDER = ['+', '-', '*', '/'];
 const TRASH_ITEM = 'Junk';
+
+// Whole-generation retry (see `generate`), mirrored from generator.py
+// (GENERATION_ATTEMPTS, RETRY_SEED_STEP, retry_seed). Attempt 0 is the seed itself,
+// so a seed that succeeds first time gives exactly the puzzle it always gave.
+export const GENERATION_ATTEMPTS = 8;
+export const RETRY_SEED_STEP = 0x9E3779B9; // 2654435769, the 32-bit golden-ratio constant
+
+/** The seed of generation attempt `attempt` (0 = the config's own seed). */
+export function retrySeed(seed, attempt) {
+    // attempt 0 hands the seed through untouched (createRng sees exactly what it always saw)
+    return attempt ? Number(seed) + attempt * RETRY_SEED_STEP : seed;
+}
+
+/** A sphere could not place a chain: this attempt is a dead end (generate() retries it). */
+export class ChainGenerationError extends Error {}
 
 // --- Counter helpers ---
 function counterSubtract(a, b) {
@@ -336,7 +351,7 @@ function generateChain(sphere, nodes, edges, nodeLookup, outgoingCounts,
         }
     }
 
-    throw new Error(`Failed to generate chain for sphere ${sphere} after ${maxAttempts} attempts.`);
+    throw new ChainGenerationError(`Failed to generate chain for sphere ${sphere} after ${maxAttempts} attempts.`);
 }
 
 function generateChainPartial(sphere, nodes, edges, nodeLookup, outgoingCounts,
@@ -664,8 +679,31 @@ function ensureDivisiblePaths(nodes, edges, nodeLookup, outgoingCounts,
 
 // --- Main generation (async for UI responsiveness) ---
 
+/**
+ * Generate a puzzle. About 1 seed in 2,500 at the default options dead-ends (when
+ * spheres 4 and 5 both award '/', every path holds one '+', '-' and '*', and sphere 6
+ * finds no chain whose values are new); such a seed is generated again from
+ * `retrySeed(seed, 1)`, then 2, ..., up to GENERATION_ATTEMPTS. The retry runs only
+ * after a failure, so a seed that succeeded before is unchanged.
+ */
 export async function generate(config, log) {
-    const rng = createRng(config.seed);
+    for (let attempt = 0; attempt < GENERATION_ATTEMPTS; attempt++) {
+        const seed = retrySeed(config.seed, attempt);
+        if (attempt) log(`\n=== Retry ${attempt}/${GENERATION_ATTEMPTS - 1}: seed ${seed} ===`);
+        try {
+            const result = await generateAttempt(config, createRng(seed), log);
+            result.generationAttempt = attempt;
+            return result;
+        } catch (error) {
+            if (!(error instanceof ChainGenerationError)) throw error;
+            log(`  Dead end: ${error.message}`);
+            if (attempt === GENERATION_ATTEMPTS - 1) throw error;
+        }
+    }
+}
+
+/** One generation attempt from one RNG; throws ChainGenerationError on a dead end. */
+async function generateAttempt(config, rng, log) {
 
     const nodes = [];
     const edges = [];
@@ -862,7 +900,7 @@ function pathCostToRule(pathCost) {
 }
 
 function pathCostsToRule(pathCosts) {
-    if (!pathCosts.length) return { rule: 'True_' };
+    if (!pathCosts.length) return makeTrueRule();
     if (pathCosts.length === 1) return pathCostToRule(pathCosts[0]);
 
     const seen = new Set();
@@ -875,8 +913,70 @@ function pathCostsToRule(pathCosts) {
     return makeOrRule(unique.map(pc => pathCostToRule(pc)));
 }
 
+/**
+ * The generator's output version, hashed into every puzzle name (`puzzleIdentity`)
+ * so that one name never means two different puzzles. BUMP IT whenever `generate`
+ * gives a different puzzle for the same seed + params. The place that notices is
+ * the JS<->Python parity test (worlds/apcalc/test/test_generator_parity.py): it
+ * pins a digest of the puzzles it generates against this version, and goes red
+ * when the output moves without a bump.
+ * History: 1 = the first versioned engine (2026-11-04, sdc-apcalc-parity; adds
+ * the whole-generation retry, which changes only seeds that used to fail).
+ */
+export const APCALC_GENERATOR_VERSION = 1;
+
+/**
+ * The generation params that shape a puzzle besides its seed, in a fixed
+ * order. The hash in a puzzle's name is taken over these, after the
+ * generator version.
+ */
+export const PUZZLE_PARAM_KEYS = Object.freeze([
+    'numSpheres', 'opsPerSphere', 'numsPerSphere', 'trashPerSphere', 'maxBranches', 'reuseAttempts',
+]);
+
+/** FNV-1a, 32-bit, over a string's UTF-16 code units; 8 lowercase hex digits. */
+function fnv1aHex(text) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(16).padStart(8, '0');
+}
+
+/**
+ * The AP identity of a browser-built puzzle: game "APCalc Puzzle <seed>-<hash>",
+ * directory `apcalc_puzzle_<seed>_<hash>`, class `APCalcPuzzle<seed><hash>World`.
+ *
+ * It must differ from `worlds/apcalc` ("APCalc"): AP keys a world by game name and
+ * an apworld by directory, so a puzzle named "APCalc" shadows the real world, and
+ * two puzzles shadow each other. The seed alone does not name a puzzle (the same
+ * seed with other params is another map), so the name carries a short hash of the
+ * params. The hash is ALWAYS present, never only when the params differ from the
+ * defaults: the name is then a function of the puzzle alone, and does not change
+ * meaning when the panel's defaults change (`DEFAULT_PARAMS` in the UI and the
+ * Python world's option defaults already differ). The generator version is hashed
+ * too (APCALC_GENERATOR_VERSION), so a generator change that alters the puzzle
+ * renames it.
+ * @param {object} config generation config (`seed` plus PUZZLE_PARAM_KEYS)
+ */
+export function puzzleIdentity(config) {
+    const params = [`v=${APCALC_GENERATOR_VERSION}`,
+        ...PUZZLE_PARAM_KEYS.map(k => `${k}=${Number(config[k]) || 0}`)].join(';');
+    const hash = fnv1aHex(params).slice(0, 6);
+    const seed = String(config.seed);
+    const seedId = seed.replace(/[^0-9a-zA-Z]/g, '_');
+    return {
+        gameName: `APCalc Puzzle ${seed}-${hash}`,
+        gameDirectory: `apcalc_puzzle_${seedId}_${hash}`,
+        worldClassName: `APCalcPuzzle${seedId.replace(/_/g, '')}${hash}World`,
+        hash,
+    };
+}
+
 export function exportRulesJson(gameData) {
     const { nodes, edges, startingButtons, config } = gameData;
+    const identity = puzzleIdentity(config);
 
     const allButtonLabels = new Set();
     let trashCount = 0;
@@ -910,11 +1010,8 @@ export function exportRulesJson(gameData) {
     const menuExits = [];
     for (const edge of (edgesBySource['null'] || [])) {
         const target = nodes[edge.targetIndex];
-        menuExits.push({
-            name: `C to ${target.regionName}`,
-            connected_region: target.regionName,
-            access_rule: pathCostsToRule(edge.pathCosts),
-        });
+        menuExits.push(makeExit(`C to ${target.regionName}`, target.regionName,
+            pathCostsToRule(edge.pathCosts)));
     }
     regions['C'] = { name: 'C', exits: menuExits, locations: [] };
 
@@ -932,11 +1029,8 @@ export function exportRulesJson(gameData) {
             const target = nodes[targetIdx];
             const allCosts = [];
             for (const te of tedges) allCosts.push(...te.pathCosts);
-            exits.push({
-                name: `${node.regionName} to ${target.regionName}`,
-                connected_region: target.regionName,
-                access_rule: pathCostsToRule(allCosts),
-            });
+            exits.push(makeExit(`${node.regionName} to ${target.regionName}`,
+                target.regionName, pathCostsToRule(allCosts)));
         }
 
         const isTrash = node.item === TRASH_ITEM;
@@ -998,7 +1092,16 @@ export function exportRulesJson(gameData) {
         classification: 'progression', event: true, type: 'Event', max_count: 1,
     };
 
+    // The exporter's contract: itempool_counts = precollected + placed
+    // (exporter/games/base/world_data.py get_itempool_counts), and
+    // world_generator's pool = itempool_counts − starting_items − locked events
+    // (_template_init.py). So the starting buttons are pooled here too, or
+    // world_generator subtracts copies that were never in the pool.
     const itemPoolCounts = { ...poolCounts };
+    for (const [label, count] of Object.entries(startingButtons)) {
+        const name = buttonItemName(label);
+        itemPoolCounts[name] = (itemPoolCounts[name] || 0) + count;
+    }
     for (const evt of allCheckedEvents) itemPoolCounts[evt] = 1;
     itemPoolCounts['Victory'] = 1;
 
@@ -1027,8 +1130,8 @@ export function exportRulesJson(gameData) {
 
     return {
         schema_version: 3,
-        game_name: 'APCalc',
-        game_directory: 'apcalc',
+        game_name: identity.gameName,
+        game_directory: identity.gameDirectory,
         archipelago_version: '0.6.7',
         generation_seed: config.seed,
         seed_name: String(config.seed),
@@ -1043,9 +1146,16 @@ export function exportRulesJson(gameData) {
         starting_items: { '1': startingItemsList },
         world: {
             '1': {
-                game: 'APCalc',
-                world_class_name: 'APCalcWorld',
-                options: {}, option_definitions: {},
+                game: identity.gameName,
+                world_class_name: identity.worldClassName,
+                // The options world_generator gives every world it builds, at their
+                // defaults. `use_canonical_options` also marks this document as a
+                // generated world's, so a room of it takes its logic from here and
+                // only its placements from the server (client/core/localRulesOverlay.js).
+                // The browser build has no canonical seed, so its _worldgen_options.json
+                // is never read: the built world is the same as with `options: {}`.
+                options: { randomize_items: true, use_canonical_options: true },
+                option_definitions: {},
                 world_description: 'APCalc is a calculator-themed puzzle game. '
                     + 'Collect number and operation buttons, then budget your presses '
                     + 'to navigate a graph of target numbers.',
@@ -1068,7 +1178,7 @@ export function exportRulesJson(gameData) {
                         authors: ['PeerInfinity'],
                     }],
                 },
-                world_directory: 'apcalc',
+                world_directory: identity.gameDirectory,
             },
         },
         exporter: {},

@@ -8,9 +8,15 @@
 import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './textAdventureSubstrateWrapperLibrary.js';
 
 export const PANEL_SHOWN_EVENT = 'textAdventureSubstrateWrapper:panelShown';
+
+// Published by index.js with the host-side snapshot the bridge boots from.
+// Declared here rather than imported because index.js imports THIS module —
+// the same direction PANEL_SHOWN_EVENT already travels.
+export const INITIAL_STATE_EVENT = 'textAdventureSubstrateWrapper:initialState';
 
 // Unique iframeId so multiple wrapper panels each get their own slot
 // in iframeAdapterCore.iframes — without this, the in-iframe
@@ -33,11 +39,19 @@ export class TextAdventureSubstrateWrapperPanel {
         this._inactiveOverlay = null;
         this._activeSubstrate = null;
         this._isLoopModeActive = false;
+        // Whether the loaded rules.json is a PROCGEN world (it carries
+        // preset_sidecars). False means standalone play, where the overlay
+        // must stay out of the way — see _updateInactiveOverlay.
+        this._procgenMode = false;
         this._unsubActiveSubstrate = null;
         this._unsubLoopMode = null;
+        this._unsubInitialState = null;
+        this._unsubRulesPending = null;
         this._initializeUI();
         this._subscribeToActiveSubstrate();
         this._subscribeToLoopMode();
+        this._subscribeToProcgenMode();
+        this._subscribeToRulesPending();
     }
 
     getRootElement() {
@@ -46,12 +60,14 @@ export class TextAdventureSubstrateWrapperPanel {
 
     onMount(container) {
         if (container && typeof container.setTitle === 'function') {
-            container.setTitle('Text Adventure (wrapper)');
+            container.setTitle('Text Adventure Substrate');
         }
+        // A panel (re)mounted mid-wait is right at once.
+        this._applyRulesPending();
     }
 
     /**
-     * Called by panelManager when this panel becomes the active tab
+     * Called (via panelManager's `wirePanelLifecycle`) when this panel becomes the active tab
      * in its Golden Layout stack. Used to refocus the engine's
      * command input across the iframe boundary — the iframe content
      * stays alive when GL hides the tab (CSS display:none), but
@@ -60,7 +76,12 @@ export class TextAdventureSubstrateWrapperPanel {
      * returns.
      */
     onShow() {
-        eventBus.publish(PANEL_SHOWN_EVENT, {});
+        // sdc-frame-cover-input: not while this slot's rules are pending — the engine would refocus its input under
+        // the cover (measured live: a tab re-show gave the hidden game the keyboard). The clear refocuses instead.
+        if (getSlotRulesPending()) return;
+        // ⛓ T4: named, as this file's other publishes are. Unnamed, publish()
+        // throws — invisible until T4, because nothing called onShow.
+        eventBus.publish(PANEL_SHOWN_EVENT, {}, 'textAdventureSubstrateWrapper');
     }
 
     _initializeUI() {
@@ -73,7 +94,7 @@ export class TextAdventureSubstrateWrapperPanel {
         this.iframe = document.createElement('iframe');
         this.iframe.className = 'tasw-iframe';
         this.iframe.src = IFRAME_SRC;
-        this.iframe.setAttribute('title', 'Text Adventure (wrapper)');
+        this.iframe.setAttribute('title', 'Text Adventure Substrate');
         // No sandbox attribute: this iframe loads first-party, same-origin
         // content that must run bridge.js AND fetch its own ES module graph.
         // Both needs force `allow-scripts allow-same-origin` (verified
@@ -118,6 +139,53 @@ export class TextAdventureSubstrateWrapperPanel {
             eventBus.unsubscribe?.('gameState:loopModeChanged', handler, 'textAdventureSubstrateWrapper');
     }
 
+    /**
+     * Track whether we are in a procgen world. index.js republishes the
+     * initial-state snapshot on every rules load, so this arrives before any
+     * region does — and it is the only signal that distinguishes "standalone
+     * preset" from "procgen world whose current region isn't mine".
+     * `procgen:activeSubstrateChanged` cannot: it is null in BOTH cases.
+     */
+    _subscribeToProcgenMode() {
+        if (!eventBus?.subscribe) return;
+        const handler = (payload) => {
+            this._procgenMode = !!payload?.procgenMode;
+            this._updateInactiveOverlay();
+        };
+        eventBus.subscribe(INITIAL_STATE_EVENT, handler, 'textAdventureSubstrateWrapper');
+        this._unsubInitialState = () =>
+            eventBus.unsubscribe?.(INITIAL_STATE_EVENT, handler, 'textAdventureSubstrateWrapper');
+    }
+
+    /**
+     * sdc-waiting-screen-3: while this slot's rules are pending, the game is covered (visibility: the iframe keeps
+     * its box and keeps running; nothing is posted into it) under the rules-pending notice; cleared, it shows again.
+     * The inactive-substrate overlay (display) is a separate switch and is left alone.
+     */
+    _subscribeToRulesPending() {
+        if (!eventBus?.subscribe) return;
+        const handler = () => this._applyRulesPending();
+        for (const ev of RULES_PENDING_EVENTS) eventBus.subscribe(ev, handler, 'textAdventureSubstrateWrapper');
+        this._unsubRulesPending = () => {
+            for (const ev of RULES_PENDING_EVENTS) eventBus.unsubscribe?.(ev, handler, 'textAdventureSubstrateWrapper');
+        };
+        this._applyRulesPending();
+    }
+
+    _applyRulesPending() {
+        if (!this.rootElement) return;
+        if (getSlotRulesPending()) {
+            // sdc-frame-cover-input: and it takes no keys (focus leaves it; its window swallows keys while pending).
+            // At the clear the engine's input gets focus back the way a tab re-show gives it (onShow).
+            showRulesPendingNotice(this.rootElement, {
+                cover: [this.iframe], overlay: true, block: [this.iframe],
+                refocus: () => eventBus.publish(PANEL_SHOWN_EVENT, {}, 'textAdventureSubstrateWrapper'),
+            });
+        } else {
+            clearRulesPendingNotice(this.rootElement);
+        }
+    }
+
     _activateCurrentSubstratePanel() {
         const target = this._activeSubstrate?.componentType;
         if (target && eventBus?.publish) {
@@ -136,6 +204,21 @@ export class TextAdventureSubstrateWrapperPanel {
         const myComponent = substrateRegistryEntry.panelComponentType;
         const active = this._activeSubstrate;
         const isActiveForMe = !!(active && active.componentType === myComponent);
+
+        // STANDALONE PLAY. The overlay answers "some OTHER substrate owns the
+        // current region", which is only a meaningful question inside a procgen
+        // world. Without one there is no substrate routing at all: the bridge
+        // builds the engine's world from the whole staticData region set and
+        // follows gameState:regionChanged, so the engine has something to show
+        // for every region. Overlaying it there hid a working text adventure
+        // behind "No procgen substrate is active for the current region" — the
+        // sole reason ?mode=textadventure could not migrate off the deprecated
+        // direct-panel module.
+        if (!this._procgenMode) {
+            this._inactiveOverlay.setVisible(false);
+            this.iframe.style.display = '';
+            return;
+        }
 
         if (isActiveForMe) {
             this._inactiveOverlay.setVisible(false);
@@ -156,6 +239,10 @@ export class TextAdventureSubstrateWrapperPanel {
     destroy() {
         if (this._unsubActiveSubstrate) { this._unsubActiveSubstrate(); this._unsubActiveSubstrate = null; }
         if (this._unsubLoopMode) { this._unsubLoopMode(); this._unsubLoopMode = null; }
+        if (this._unsubInitialState) { this._unsubInitialState(); this._unsubInitialState = null; }
+        if (this._unsubRulesPending) { this._unsubRulesPending(); this._unsubRulesPending = null; }
+        // A torn-down mount leaves nothing covered behind it.
+        clearRulesPendingNotice(this.rootElement);
         if (this.iframe) {
             this.iframe.src = 'about:blank';
             this.iframe = null;

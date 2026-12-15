@@ -222,6 +222,10 @@ import { profiler } from '../shared/profiler.js';
 // Import worker-side spoiler test runner
 import { WorkerSpoilerTest } from './core/workerSpoilerTest.js';
 
+import { slotGameName } from './core/statePersistence.js';
+
+import { loadRulesOrReport } from './core/rulesLoadFailure.js';
+
 // Initialize worker logger with basic settings
 initializeWorkerLogger({
   defaultLevel: 'WARN',
@@ -557,11 +561,17 @@ async function handleMessage(message) {
         const rulesData = message.payload.rulesData;
         const playerId = String(message.payload.playerInfo.playerId);
 
-        await stateManagerInstance.loadFromJSON(rulesData, playerId);
-        const initialSnapshot = stateManagerInstance.getSnapshot();
-
-        // Use the getStaticGameData method to get all static data including game_name and game_directory
-        const workerStaticGameData = stateManagerInstance.getStaticGameData();
+        // loadFromJSON, then getSnapshot and getStaticGameData (the latter gets all static data
+        // including game_name and game_directory). A throw in any of them posts rulesLoadFailed
+        // (game, player, phase, message), so the proxy settles the load instead of waiting
+        // forever, then rethrows into the catch below, which still posts workerError.
+        const { initialSnapshot, workerStaticGameData } = await loadRulesOrReport(
+          stateManagerInstance,
+          rulesData,
+          playerId,
+          message.payload.loadSeq,
+          (failure) => self.postMessage(failure)
+        );
 
         log(
           'info',
@@ -597,8 +607,10 @@ async function handleMessage(message) {
         );
         self.postMessage({
           type: 'rulesLoadedConfirmation',
+          loadSeq: message.payload.loadSeq, // echoed: lets the proxy drop an overtaken load
           initialSnapshot: initialSnapshot,
-          gameName: stateManagerInstance.rules?.game_name,
+          // The loaded SLOT's game (rules F4), not the document label.
+          gameName: slotGameName(stateManagerInstance),
           playerId: playerId,
           newStaticData: workerStaticGameData, // Send the entire new static data object
         });
@@ -1116,7 +1128,7 @@ async function handleMessage(message) {
                 '[SMW APPLY_TEST] Using itempool_counts for base inventory (respecting exclusions and required items).'
               );
               Object.entries(itemPool).forEach(([itemName, count]) => {
-                if (itemName.startsWith('__')) return; // Skip special config values like __max_progressive_bottle
+                if (itemName.startsWith('__')) return; // Skip special config keys (none are exported today; pool limits live in world[p])
                 if (combinedExclusions.includes(itemName)) return; // Skip excluded items AND required items
                 if (
                   itemName.includes('Bottle') &&

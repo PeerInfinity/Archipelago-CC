@@ -1,8 +1,8 @@
 # Universal Tracker Fuzz Test Comparison: Original vs Pickle
 
-**Generated:** 2026-06-28 16:55:03 UTC
+**Generated:** 2026-06-28 17:05:16 UTC
 
-**Source Data Last Updated:** 2026-06-27T23:54:33
+**Source Data Last Updated:** 2026-06-28T16:54:54
 
 This report compares fuzz test results between the Original Universal Tracker (FarisTheAncient) and the Pickle-based Universal Tracker (loads serialized multiworld).
 
@@ -18,148 +18,139 @@ This report compares fuzz test results between the Original Universal Tracker (F
 ## Summary
 
 - **Total Games Tested:** 89
-- **Passing Both:** 13 (14.6%)
-- **Passing Original Only:** 33 (37.1%)
-- **Passing Pickle Only:** 7 (7.9%)
-- **Passing Neither:** 36 (40.4%)
+- **Passing Both:** 46 (51.7%)
+- **Passing Original Only:** 0 (0.0%)
+- **Passing Pickle Only:** 38 (42.7%)
+- **Passing Neither:** 5 (5.6%)
 
 ## Full Comparison
 
 | Game Name | Original Result | Pickle Result |
 |-----------|:---------------------:|:---------------------:|
-| A Hat in Time | ❌ 1/10 | ⚠️ 7/10 |
-| A Link to the Past | ❌ | ⚠️ 4/6 |
-| A Short Hike | ✅ | ⚠️ 7/10 |
-| APCalc | ❌ | ⚠️ 7/10 |
-| APQuest | ✅ | ⚠️ 9/10 |
-| Adventure | ⚠️ 9/10 | ⚠️ 8/10 |
-| Aquaria | ✅ | ⚠️ 9/10 |
+| A Hat in Time | ❌ 1/10 | ✅ |
+| A Link to the Past | ❌ | ✅ |
+| A Short Hike | ✅ | ✅ |
+| APCalc | ❌ | ✅ |
+| APQuest | ✅ | ✅ |
+| Adventure | ⚠️ 9/10 | ✅ |
+| Aquaria | ✅ | ✅ |
 | Baking Adventure | ✅ | ✅ |
 | Blasphemous | ✅ | ✅ |
-| Bomb Rush Cyberfunk | ✅ | ⚠️ 9/10 |
+| Bomb Rush Cyberfunk | ✅ | ✅ |
 | Bumper Stickers | ✅ | ✅ |
-| Castlevania - Circle of the Moon | ✅ | ⚠️ 9/10 |
-| Castlevania 64 | ❌ 1/10 | ⚠️ 9/10 |
+| Castlevania - Circle of the Moon | ✅ | ✅ |
+| Castlevania 64 | ❌ 1/10 | ✅ |
 | Celeste (Open World) | ❌ 4/10 | ✅ |
-| Celeste 64 | ✅ | ⚠️ 9/10 |
+| Celeste 64 | ✅ | ✅ |
 | ChecksFinder | ✅ | ✅ |
 | Choo-Choo Charles | ✅ | ✅ |
-| Civilization VI | ✅ | ⚠️ 9/10 |
+| Civilization VI | ✅ | ✅ |
 | Coding Adventure | ✅ | ✅ |
-| DLCQuest | ⚠️ 9/10 | ⚠️ 9/10 |
-| DOOM 1993 | ✅ | ⚠️ 9/10 |
-| DOOM II | ✅ | ⚠️ 9/10 |
-| Dark Souls III | ✅ | ⚠️ 9/10 |
-| DepGraph | ⚠️ 9/10 | ❌ |
-| EarthBound | ⚠️ 5/10 | ⚠️ 9/10 |
-| Factorio | ❌ | ⚠️ 9/10 |
-| Faxanadu | ❌ 2/10 | ⚠️ 9/10 |
+| DLCQuest | ⚠️ 9/10 | ✅ |
+| DOOM 1993 | ✅ | ✅ |
+| DOOM II | ✅ | ✅ |
+| Dark Souls III | ✅ | ✅ |
+| DepGraph | ⚠️ 9/10 | ✅ |
+| EarthBound | ⚠️ 5/10 | ✅ |
+| Factorio | ❌ | ✅ |
+| Faxanadu | ❌ 2/10 | ✅ |
 | Final Fantasy | ✅ | ✅ |
-| Final Fantasy Mystic Quest | ✅ | ⚠️ 8/9 |
-| Heretic | ✅ | ⚠️ 9/10 |
+| Final Fantasy Mystic Quest | ✅ | ✅ |
+| Heretic | ✅ | ✅ |
 | Hollow Knight | ❌ | ✅ |
-| Hylics 2 | ✅ | ⚠️ 9/10 |
-| Inscryption | ✅ | ⚠️ 9/10 |
-| Jak and Daxter: The Precursor Legacy | ❌ 3/10 | ⚠️ 9/10 |
+| Hylics 2 | ✅ | ✅ |
+| Inscryption | ✅ | ✅ |
+| Jak and Daxter: The Precursor Legacy | ❌ 3/10 | ✅ |
 | Journey to Ascension | ✅ | ✅ |
-| Kingdom Hearts | ❌ 4/10 | ⚠️ 9/10 |
-| Kingdom Hearts 2 | ✅ | ⚠️ 6/7 |
-| Kirby's Dream Land 3 | ❌ | ⚠️ 9/10 |
-| Landstalker - The Treasures of King Nole | ❌ 1/10 | ⚠️ 9/10 |
+| Kingdom Hearts | ❌ 4/10 | ✅ |
+| Kingdom Hearts 2 | ✅ | ✅ |
+| Kirby's Dream Land 3 | ❌ | ✅ |
+| Landstalker - The Treasures of King Nole | ❌ 1/10 | ✅ |
 | Lingo | ✅ | ✅ |
 | Links Awakening DX | ❌ 1/10 | ❌ 1/10 |
-| Lufia II Ancient Cave | ✅ | ⚠️ 9/10 |
-| Mario & Luigi Superstar Saga | ✅ | ⚠️ 9/10 |
-| Mega Man 2 | ⚠️ 9/10 | ⚠️ 9/10 |
-| Mega Man 3 | ❌ | ⚠️ 9/10 |
+| Lufia II Ancient Cave | ✅ | ✅ |
+| Mario & Luigi Superstar Saga | ✅ | ✅ |
+| Mega Man 2 | ⚠️ 9/10 | ✅ |
+| Mega Man 3 | ❌ | ✅ |
 | MegaMan Battle Network 3 | ✅ | ✅ |
 | Meritous | ✅ | ✅ |
-| Metamath | ✅ | ❌ 2/10 |
-| Muse Dash | ❌ | ⚠️ 9/10 |
-| Noita | ✅ | ⚠️ 9/10 |
+| Metamath | ✅ | ✅ |
+| Muse Dash | ❌ | ✅ |
+| Noita | ✅ | ✅ |
 | Ocarina of Time | ❌ | ✅ |
-| Old School Runescape | ✅ | ⚠️ 9/10 |
-| Overcooked! 2 | ❌ | ⚠️ 4/5 |
-| Paint | ✅ | ⚠️ 9/10 |
+| Old School Runescape | ✅ | ✅ |
+| Overcooked! 2 | ❌ | ✅ |
+| Paint | ✅ | ✅ |
 | Pokemon Emerald | ⚠️ 5/7 | ✅ |
-| Pokemon Red and Blue | ❌ | ⚠️ 7/8 |
-| Raft | ✅ | ⚠️ 9/10 |
-| Risk of Rain 2 | ✅ | ⚠️ 9/10 |
-| SMZ3 | ❌ | ⚠️ 9/10 |
+| Pokemon Red and Blue | ❌ | ✅ |
+| Raft | ✅ | ✅ |
+| Risk of Rain 2 | ✅ | ✅ |
+| SMZ3 | ❌ | ✅ |
 | Satisfactory | ❌ | ❌ |
 | Saving Princess | ❌ 3/10 | ✅ |
-| Secret of Evermore | ✅ | ⚠️ 9/10 |
-| Seedling | ✅ | ⚠️ 9/10 |
-| Shivers | ❌ | ⚠️ 9/10 |
-| Sonic Adventure 2 Battle | ❌ 1/10 | ⚠️ 9/10 |
+| Secret of Evermore | ✅ | ✅ |
+| Seedling | ✅ | ✅ |
+| Shivers | ❌ | ✅ |
+| Sonic Adventure 2 Battle | ❌ 1/10 | ✅ |
 | Starcraft 2 | ✅ | ✅ |
-| Stardew Valley | ❌ 1/10 | ❌ 4/10 |
-| Subnautica | ❌ 1/10 | ⚠️ 9/10 |
-| Super Mario 64 | ❌ | ⚠️ 9/10 |
-| Super Mario Land 2 | ⚠️ 9/10 | ⚠️ 9/10 |
-| Super Mario World | ⚠️ 7/10 | ⚠️ 9/10 |
+| Stardew Valley | ❌ 1/10 | ❌ 3/10 |
+| Subnautica | ❌ 1/10 | ✅ |
+| Super Mario 64 | ❌ | ✅ |
+| Super Mario Land 2 | ⚠️ 9/10 | ✅ |
+| Super Mario World | ⚠️ 7/10 | ✅ |
 | Super Metroid | ❌ | ✅ |
-| TOEM original | ✅ | ⚠️ 9/10 |
-| TOEM rule builder | ✅ | ⚠️ 9/10 |
-| TUNIC | ✅ | ⚠️ 9/10 |
-| Terraria | ✅ | ⚠️ 9/10 |
-| The Legend of Zelda | ✅ | ⚠️ 9/10 |
-| The Messenger | ❌ 1/10 | ⚠️ 8/10 |
+| TOEM original | ✅ | ✅ |
+| TOEM rule builder | ✅ | ✅ |
+| TUNIC | ✅ | ✅ |
+| Terraria | ✅ | ✅ |
+| The Legend of Zelda | ✅ | ✅ |
+| The Messenger | ❌ 1/10 | ⚠️ 9/10 |
 | The Wind Waker | ❌ | ✅ |
-| The Witness | ✅ | ⚠️ 9/10 |
-| Timespinner | ❌ | ⚠️ 9/10 |
-| Undertale | ✅ | ⚠️ 9/10 |
-| VVVVVV | ⚠️ 8/10 | ⚠️ 9/10 |
+| The Witness | ✅ | ✅ |
+| Timespinner | ❌ | ✅ |
+| Undertale | ✅ | ✅ |
+| VVVVVV | ⚠️ 8/10 | ✅ |
 | Wargroove | ✅ | ✅ |
-| Yacht Dice | ❌ | ⚠️ 9/10 |
-| Yoshi's Island | ❌ 2/10 | ⚠️ 9/10 |
-| Yu-Gi-Oh! 2006 | ⚠️ 5/10 | ⚠️ 9/10 |
-| Zillion | ❌ | ⚠️ 7/8 |
-| shapez | ✅ | ⚠️ 9/10 |
+| Yacht Dice | ❌ | ✅ |
+| Yoshi's Island | ❌ 2/10 | ✅ |
+| Yu-Gi-Oh! 2006 | ⚠️ 5/10 | ✅ |
+| Zillion | ❌ | ✅ |
+| shapez | ✅ | ✅ |
 
-## Games Passing Both (13)
+## Games Passing Both (46)
 
 These games have 100% success rate in both Universal Tracker versions.
-
-| Game Name |
-|-----------|
-| Baking Adventure |
-| Blasphemous |
-| Bumper Stickers |
-| ChecksFinder |
-| Choo-Choo Charles |
-| Coding Adventure |
-| Final Fantasy |
-| Journey to Ascension |
-| Lingo |
-| MegaMan Battle Network 3 |
-| Meritous |
-| Starcraft 2 |
-| Wargroove |
-
-## Games Passing Original Only (33)
-
-These games pass in the Original UT but fail in the Pickle UT.
 
 | Game Name |
 |-----------|
 | A Short Hike |
 | APQuest |
 | Aquaria |
+| Baking Adventure |
+| Blasphemous |
 | Bomb Rush Cyberfunk |
+| Bumper Stickers |
 | Castlevania - Circle of the Moon |
 | Celeste 64 |
+| ChecksFinder |
+| Choo-Choo Charles |
 | Civilization VI |
+| Coding Adventure |
 | DOOM 1993 |
 | DOOM II |
 | Dark Souls III |
+| Final Fantasy |
 | Final Fantasy Mystic Quest |
 | Heretic |
 | Hylics 2 |
 | Inscryption |
+| Journey to Ascension |
 | Kingdom Hearts 2 |
+| Lingo |
 | Lufia II Ancient Cave |
 | Mario & Luigi Superstar Saga |
+| MegaMan Battle Network 3 |
+| Meritous |
 | Metamath |
 | Noita |
 | Old School Runescape |
@@ -168,6 +159,7 @@ These games pass in the Original UT but fail in the Pickle UT.
 | Risk of Rain 2 |
 | Secret of Evermore |
 | Seedling |
+| Starcraft 2 |
 | TOEM original |
 | TOEM rule builder |
 | TUNIC |
@@ -175,25 +167,12 @@ These games pass in the Original UT but fail in the Pickle UT.
 | The Legend of Zelda |
 | The Witness |
 | Undertale |
+| Wargroove |
 | shapez |
 
-## Games Passing Pickle Only (7)
+## Games Passing Pickle Only (38)
 
 These games pass in the Pickle UT but fail in the Original UT.
-
-| Game Name |
-|-----------|
-| Celeste (Open World) |
-| Hollow Knight |
-| Ocarina of Time |
-| Pokemon Emerald |
-| Saving Princess |
-| Super Metroid |
-| The Wind Waker |
-
-## Games Passing Neither (36)
-
-These games fail in both Universal Tracker versions.
 
 | Game Name |
 |-----------|
@@ -202,36 +181,50 @@ These games fail in both Universal Tracker versions.
 | APCalc |
 | Adventure |
 | Castlevania 64 |
+| Celeste (Open World) |
 | DLCQuest |
 | DepGraph |
 | EarthBound |
 | Factorio |
 | Faxanadu |
+| Hollow Knight |
 | Jak and Daxter: The Precursor Legacy |
 | Kingdom Hearts |
 | Kirby's Dream Land 3 |
 | Landstalker - The Treasures of King Nole |
-| Links Awakening DX |
 | Mega Man 2 |
 | Mega Man 3 |
 | Muse Dash |
+| Ocarina of Time |
 | Overcooked! 2 |
+| Pokemon Emerald |
 | Pokemon Red and Blue |
 | SMZ3 |
-| Satisfactory |
+| Saving Princess |
 | Shivers |
 | Sonic Adventure 2 Battle |
-| Stardew Valley |
 | Subnautica |
 | Super Mario 64 |
 | Super Mario Land 2 |
 | Super Mario World |
-| The Messenger |
+| Super Metroid |
+| The Wind Waker |
 | Timespinner |
 | VVVVVV |
 | Yacht Dice |
 | Yoshi's Island |
 | Yu-Gi-Oh! 2006 |
+
+## Games Passing Neither (5)
+
+These games fail in both Universal Tracker versions.
+
+| Game Name |
+|-----------|
+| Links Awakening DX |
+| Satisfactory |
+| Stardew Valley |
+| The Messenger |
 | Zillion |
 
 ## Notes

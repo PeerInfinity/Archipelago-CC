@@ -11,14 +11,16 @@
  *   - The zone region routes through top-down's bidirectional back-exit
  *     pass WITHOUT throwing — the entrance-leak fix (assembleZoneRegion
  *     used to omit playable_payload.entrance, so getRegionEntrance
- *     returned undefined and entranceTile.x threw).
+ *     returned undefined and entranceTile.x threw). Since PRESET SIDECARS
+ *     G1 bounce is SIDES-only: it carries no entrance tile, and the pass
+ *     asks `regionGeometry` instead of reading one.
  *   - Exits are keyed by the SOURCE exit_id (not synthesised exit_<side>),
  *     so cross-substrate stitching + back-exit copying resolve.
  *   - A physics ability gate ("Blue platforms") on a bounce exit is
  *     realised as winnable geometry: the realised graph's item spheres
  *     match the source's.
  *
- * See NewDocs/plans/procedural-generation/topdown-bounce-obstacle-refactor.md.
+ * See the obstacles-along-paths refactor plan.
  */
 
 import { describe, it, expect, vi } from 'vitest';
@@ -26,8 +28,9 @@ import { describe, it, expect, vi } from 'vitest';
 // Side-effect: register the maze + bounce substrates.
 import '../mazeRoom/mazeRoomLibrary.js';
 import '../bounceDemo/bounceDemoLibrary.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import {
-    topDownFromRulesJson, buildRulesJson, getRegionEntrance,
+    REGION_GEOMETRY, collectUsedFreeItems, topDownFromRulesJson, buildRulesJson, geometryOf, getRegionEntrance,
 } from './procgenPipelineEngine.js';
 import { computeItemSpheres } from './spherePlanner.js';
 
@@ -39,7 +42,7 @@ import { computeItemSpheres } from './spherePlanner.js';
 function mixedSource() {
     return {
         start_regions: { '1': { default: ['Menu'] } },
-        assume_bidirectional_exits: true,
+        exporter: { '1': { assume_bidirectional_exits: true } },
         regions: {
             '1': {
                 Menu: {
@@ -92,7 +95,7 @@ function fourExitBounceSource() {
     });
     return {
         start_regions: { '1': { default: ['Menu'] } },
-        assume_bidirectional_exits: true,
+        exporter: { '1': { assume_bidirectional_exits: true } },
         regions: {
             '1': {
                 Menu: {
@@ -161,6 +164,21 @@ describe('top-down — bounce region with surplus arrowless exits (free-arrow dr
         expect(computeItemSpheres(out)).toEqual(computeItemSpheres(source));
     });
 
+    it('⛓ P5d — the drift RECORDS the free items it leaned on (only those are granted), nothing else', () => {
+        const free = ['Left arrow', 'Right arrow', 'Springs'];
+        const { used } = collectUsedFreeItems(() => topDownFromRulesJson(fourExitBounceSource(), { ...OPTS, freeItems: free }));
+        // mutant: no noteFreeItemUsed at the drift → [] (the grant would drop the arrows the Hub's geometry needs)
+        expect(used.length).toBeGreaterThan(0);
+        expect(used.every((n) => ['Left arrow', 'Right arrow'].includes(n))).toBe(true);
+        // a candidate no drift used is not recorded (Springs is free, never drifted onto)
+        expect(used).not.toContain('Springs');
+        // no surplus exits → no drift → nothing recorded
+        const plain = collectUsedFreeItems(() => topDownFromRulesJson(mixedSource(), {
+            gridDims: { width: 6, height: 6 }, seed: 1, substrateByRegion: { BounceZone: 'bounce', Hub: 'maze', End: 'maze' }, freeItems: free,
+        }));
+        expect(plain.used).toEqual([]);
+    });
+
     it('drifts surplus exits whose gate is a non-substrate authored lock', () => {
         // The Adventure shape: each Hub exit is gated on a plain item (a
         // key, NOT a bounce ability, and NOT free). Its PHYSICS core is
@@ -171,7 +189,7 @@ describe('top-down — bounce region with surplus arrowless exits (free-arrow dr
         const dirs = ['N', 'E', 'W', 'S'];
         const source = {
             start_regions: { '1': { default: ['Menu'] } },
-            assume_bidirectional_exits: true,
+            exporter: { '1': { assume_bidirectional_exits: true } },
             regions: {
                 '1': {
                     Menu: {
@@ -284,12 +302,18 @@ describe('top-down — mixed maze + bounce (unified generateRegion contract)', (
         const bounce = grid.allRegions().find((r) => r.region_id === 'BounceZone');
         expect(bounce).toBeTruthy();
         expect(bounce.substrate).toBe('bounce');
-        // The leak fix: zone regions now carry an entrance, so the
-        // bidirectional back-exit pass could read it instead of throwing.
+        // The leak fix: zone regions carried an entrance so the bidirectional
+        // back-exit pass could read it instead of throwing. ⛓ PRESET SIDECARS
+        // G1: bounce declares `regionGeometry: 'sides'`, so the region stamps an
+        // entrance tile iff its geometry is tiles — and the back-exit pass asks
+        // the same law rather than reading one (the no-throw above is the pin).
         const entrance = getRegionEntrance(bounce);
-        expect(entrance).toBeTruthy();
-        expect(typeof entrance.x).toBe('number');
-        expect(typeof entrance.y).toBe('number');
+        const tiles = geometryOf(substrateRegistry.get('bounce')) === REGION_GEOMETRY.TILES;
+        expect(entrance !== undefined).toBe(tiles);
+        if (tiles) {
+            expect(typeof entrance.x).toBe('number');
+            expect(typeof entrance.y).toBe('number');
+        }
     });
 
     it('keys bounce exits by the source exit_id and resolves every target', () => {
