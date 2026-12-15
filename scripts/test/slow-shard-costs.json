@@ -50,6 +50,7 @@
     "frontend/modules/seedlingDemo/fidelityWandKillBlast.slow.test.js": 49,
     "frontend/modules/seedlingDemo/fidelityLights.slow.test.js": 47,
     "frontend/modules/seedlingDemo/fidelityWandChaserKill.slow.test.js": 43,
+    "frontend/modules/nesRom/romBlocksExhaustive.slow.test.js": 41,
     "frontend/modules/seedlingDemo/hammerW58ApChest.slow.test.js": 38,
     "frontend/modules/seedlingDemo/hammerDashShape.slow.test.js": 36,
     "frontend/modules/seedlingDemo/seedlingGenGoalChestPipeline.slow.test.js": 36,
@@ -77,6 +78,7 @@
     "frontend/modules/seedlingDemo/seedlingGenBiomes.slow.test.js": 12,
     "frontend/modules/seedlingDemo/seedlingGenNewBiomes.slow.test.js": 12,
     "frontend/modules/seedlingDemo/seedlingGenTerrains.slow.test.js": 12,
+    "frontend/modules/nesRom/sharedWorldLevels.slow.test.js": 10,
     "frontend/modules/actionNodes/actionEffects.slow.test.js": 9,
     "frontend/modules/seedlingDemo/lightsRolloutShare.slow.test.js": 7,
     "frontend/modules/bounceDemo/generator.slow.test.js": 5,
@@ -123,6 +125,24 @@
         43.2
       ],
       "note": "new in W75; one serial slow-tier per-file line, from the W75 harvest tip 5465d9f6f2 push run"
+    },
+    "frontend/modules/nesRom/romBlocksExhaustive.slow.test.js": {
+      "runs": [
+        49359580079
+      ],
+      "samplesSeconds": [
+        41
+      ],
+      "note": "new in nes-maze-rom S8 (train 414, af56609ee0); one serial slow-tier per-file line, from the S8 tip af56609ee0 push run"
+    },
+    "frontend/modules/nesRom/sharedWorldLevels.slow.test.js": {
+      "runs": [
+        49400403509
+      ],
+      "samplesSeconds": [
+        10.1
+      ],
+      "note": "new in nes-maze-rom S9; one serial slow-tier per-file line, from the S9 push run at a02d973e51"
     }
   }
 }

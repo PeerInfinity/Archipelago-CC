@@ -22,6 +22,7 @@ import { describe, expect, it } from 'vitest';
 import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
 import { loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
 import { sidecarFieldsOf } from '../procgenCore/sidecarFields.js';
+import { describeSubstrateIdUses } from '../../../scripts/test/substrateIdUses.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { capabilityRows, cardOf, cardText } from '../procgenCore/substrateCapabilities.js';
 import {
@@ -366,10 +367,11 @@ describe('⛓⛓ the "re-derives nothing" sentence names THIS entry\'s derived f
 });
 
 describe('⛔ the module names no substrate', () => {
-    it('no registered id appears in its source as a string literal', () => {
+    it('its source uses no registered substrate id (the plain word is free)', () => {
         const src = readFileSync(join(HERE, 'sidecarForm.js'), 'utf8');
-        for (const { id } of substrateRegistry.getAll()) {
-            expect(src.includes(`'${id}'`) || src.includes(`"${id}"`), id).toBe(false);
-        }
+        const ids = substrateRegistry.getAll().map((e) => e.id);
+        expect(ids.length).toBeGreaterThan(0);
+        // ⛓ a USE of an id, not the word: substrateIdUses.js says which
+        expect(describeSubstrateIdUses(src, ids)).toEqual([]);
     });
 });

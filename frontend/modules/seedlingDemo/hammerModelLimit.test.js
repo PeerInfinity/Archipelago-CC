@@ -33,6 +33,7 @@ import { MODEL_LIMIT_REFUSAL, MODEL_LIMIT_REFUSAL_DEFAULT, SolverRefusal, withMo
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging } from './tapeRunner.js';
+import { withWalkBladeArm } from './walkBladeArm.js';
 import { kindTotals } from '../flashPanel/seedlingSolveProgress.js';
 import { wandTrapTape } from '../../../scripts/procgen/probe-seedling-wandtrapbodies.mjs';
 
@@ -54,12 +55,16 @@ const L63_BODIES = ['grenade@128,128', 'darktrap@64,96', 'darktrap@80,64', 'dark
 const stagingOf = (row) => solveStaging(buildArrivalStaging({ level: row.level, arrival: row.arrival,
     inventory: row.inventory, primary: row.primary, time: row.time, levelSource: SOURCE }).staging);
 
-/** Solve the row under the progress hook: `{answer, err, done}` (`done` = the last snapshot, the segment's outcome). */
+/**
+ * Solve the row under the progress hook: `{answer, err, done}` (`done` = the last snapshot, the segment's outcome).
+ * ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON, the walk selects the held
+ * sword at t0, no wand is pressed and both witnesses SOLVE hitless (A 227 t, B 5 t), so the limit is not reached.
+ */
 function solveRow(row, on) {
     const staging = stagingOf(row);
     let done = null;
     let err = null;
-    const answer = withContactFidelity(row.contactFidelity, () => withModelLimitRefusal(on, () => withSolveProgress(
+    const answer = withWalkBladeArm(false, () => withContactFidelity(row.contactFidelity, () => withModelLimitRefusal(on, () => withSolveProgress(
         (site, peek) => { if (site === 'done') done = peek(); },
         () => settleSolve(() => {
             const shadow = replayTape({ staging, perTick: [], levelSource: SOURCE });
@@ -70,7 +75,7 @@ function solveRow(row, on) {
                 err = e;
                 throw e;
             }
-        }), { pass: 'full' })));
+        }), { pass: 'full' }))));
     return { answer, err, done };
 }
 

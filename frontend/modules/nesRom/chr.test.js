@@ -12,7 +12,7 @@ import { NES } from 'jsnes';
 import {
     FIXED_LOOKS, FONT_CELL, LOOK_PX, MAX_SUB_PALETTES, NES_CANDIDATES, NES_MASTER_RGB, NesArtError, SUB_PALETTE_COLOURS,
     ROOM_MAX_HEIGHT, MENU_SLOTS, TRANSPARENT, allocatePalettes, buildArt, checkRoomHeight, checkMenuCapacity, checkSpriteBudget, cie76, flatColourMap, glyphInk, lookRecipes,
-    parseCssColour, quantise, renderLook, rgbOfNes, tileBytes, writeChr,
+    parseCssColour, quantise, renderLook, rgbOfNes, tileBytes, writeChr, LIVE_MARKER, liveMarkerPixels,
 } from './chr.js';
 import { COLORS } from '../mazeRoom/mazeRoomRender.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
@@ -319,5 +319,49 @@ describe('the CHR writer and the sprite budget', () => {
         const names = new Map(Array.from({ length: MENU_SLOTS + 2 }, (_, i) => [i + 1, `it${i + 1}`]));
         expect(() => checkMenuCapacity(over, names))
             .toThrow(new RegExp(`${MENU_SLOTS + 1} items have a look, the menu has ${MENU_SLOTS} slots\\. Would not show \\(1\\): it${MENU_SLOTS + 2}$`));
+    });
+});
+
+describe('S8: the block and button looks are the maze painter\'s shapes (⚖ the maintainer 2026-12-14 31a25dc5 Q-S8-2)', () => {
+    it('LIVE_MARKER equals what drawLiveMarkers draws (its recorded ops at 16 px), and the pixels follow it', async () => {
+        const { recordingContext } = await import('../mazeRoom/drawOpRecorder.js');
+        const { drawLiveMarkers, plainView } = await import('../mazeRoom/mazeRoomRender.js');
+        const { deserializeMazeWorld } = await import('../mazeRoom/mazeRoomEngine.js');
+        const { blockPayload, GADGET } = await import('./blockWorld.testkit.js');
+        const w = deserializeMazeWorld(blockPayload(GADGET));
+        const ctx = recordingContext();
+        const px = LOOK_PX;
+        drawLiveMarkers(ctx, w, plainView({ tilePx: px, playerPos: null, inventory: new Set(), blocks: null }), null);
+        const log = ctx.__log;
+        const nums = (op) => op.slice(op.indexOf('(') + 1, -1).split(',').map(Number);
+        // every block square: inset × px from its cell's corner, side × px; filled and stroked; every ring: radius × px
+        const rects = log.filter((op) => op.startsWith('fillRect('));
+        expect(rects.length).toBe([...w.blocks.keys()].length);
+        for (const op of rects) {
+            const [x, y, sw, sh] = nums(op);
+            expect(x % px).toBeCloseTo(px * LIVE_MARKER.blockInset, 9);
+            expect(y % px).toBeCloseTo(px * LIVE_MARKER.blockInset, 9);
+            expect(sw).toBeCloseTo(px * LIVE_MARKER.blockSide, 9);
+            expect(sh).toBeCloseTo(px * LIVE_MARKER.blockSide, 9);
+            expect(log).toContain(op.replace('fillRect(', 'strokeRect('));
+        }
+        const arcs = log.filter((op) => op.startsWith('arc('));
+        expect(arcs.length).toBe(w.buttons.size);
+        for (const op of arcs) expect(nums(op)[2]).toBeCloseTo(px * LIVE_MARKER.buttonRadius, 9);
+        expect(log).toContain(`lineWidth=${LIVE_MARKER.lineWidth}`);
+        expect(log).toContain(`fillStyle="${COLORS.block}"`);
+        expect(log).toContain(`fillStyle="${COLORS.blockStruck}"`);
+        expect(log).toContain(`strokeStyle="${COLORS.blockEdge}"`);
+        expect(log).toContain(`strokeStyle="${COLORS.button}"`);
+        // the pixels: a block is its fill inside, its edge around; a ring has no fill, a down button does
+        const block = liveMarkerPixels('block'), up = liveMarkerPixels('button'), down = liveMarkerPixels('buttonDown');
+        expect(block.fill.length).toBeGreaterThan(0);
+        expect(block.edge.length).toBeGreaterThan(0);
+        expect(up.fill).toEqual([]);
+        expect(up.edge.length).toBeGreaterThan(0);
+        expect(down.edge).toEqual(up.edge);
+        expect(down.fill.length).toBeGreaterThan(0);
+        const inside = (p, [x, y]) => p.some(([a, b]) => a === x && b === y);
+        expect(block.fill.every((c) => !inside(block.edge, c))).toBe(true);
     });
 });

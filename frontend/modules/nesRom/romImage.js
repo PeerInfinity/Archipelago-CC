@@ -61,7 +61,18 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // Select: the next usable one), rocks a use breaks (per visit), a refused move turns the player; a 14-tall room
     // scrolled up 8 px. The mirror gains facing, sel_action, broken and room_actions (0x154..0x15A). A 0.6.0 release
     // reads data format 2 and has no item actions: refused.
-    engine_version: ['0.7.0'],
+    // 0.8.0 (S8, ⚖ the maintainer 2026-12-14 31a25dc5): BLOCKS, SINKS AND BUTTONS, data format 4: walk and struck
+    // blocks, sinks that consume a block, hold and latch buttons whose tokens open gates (ROM-evaluated in both gate
+    // modes), per visit; their looks; a press during a push's redraw held and applied after the last cell. The mirror
+    // gains blocks, latched and push_hold (0x15B..0x16F); PRG-RAM gains the engine's state block. A 0.7.0 release
+    // reads data format 3 and has no blocks: refused.
+    // 0.9.0 (S9, ⚖ the maintainer 2026-12-14 bc3ffd02 + 31a25dc5; planner rulings 2026-12-14 Q1–Q5): the SHARED LEVEL
+    // WORLD, ENTRY GATES, DOORS and LATCH EVENTS, data format 5: a level's regions share one world (one room record, one
+    // visit; an owner map per cell); walking onto a cell another region owns is a crossing (CROSS_TAKEN, answered
+    // ARRIVE / STAY, a press meanwhile held: ⚖ the maintainer 2026-12-14 2400afbb); entry gates refuse a move by its
+    // direction; a latch's event item (sent by the host) keeps it down. The mirror gains pending_cross and cross_hold.
+    // A 0.8.0 release reads data format 4 and has none of these: refused.
+    engine_version: ['0.9.0'],
     mapper: [4],
 });
 
