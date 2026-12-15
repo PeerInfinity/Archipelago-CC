@@ -541,7 +541,7 @@ export function withHitAvoidPlanPass(enabled, fn) {
  * from `passes[0]` (or names no pass of the list); ON otherwise `[the plan's pass, passes[0]]`.
  */
 export function hitAvoidPassesFor(passes, plan, enabled = HIT_AVOID_PLAN_PASS.enabled) {
-    const first = passes[0];
+    const first = cheapestPass(passes);
     if (!enabled) return [first];
     const own = passes.find((p) => p.pass === plan?.pass) ?? null;
     return own === null || own === first ? [first] : [own, first];
@@ -932,7 +932,7 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
                 }
             }
         } else {
-            const avoid = hitAvoidPass({ tape, pass: passes[0], budgetWork, windowWork, work, clock });
+            const avoid = hitAvoidPass({ tape, pass: cheapestPass(passes), budgetWork, windowWork, work, clock });
             rows.push(avoid.row);
             if (avoid.answer && betterAnswer(best, avoid.answer)) best = avoid.answer;
         }
@@ -940,7 +940,7 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     // ⛓ hammer-phase CHASER-STAND (`HIT_AVOID_STAND_BOMBS`, OFF): the plan still bills a hit — the first pass again,
     // the strike's stand asking the lobber.
     if (HIT_AVOID_STAND_BOMBS.enabled && best?.ok === true && best.kind !== 'divergence' && planTakesHit(best.plan) === true) {
-        const sb = standBombsPass({ tape, pass: passes[0], budgetWork, work, clock });
+        const sb = standBombsPass({ tape, pass: cheapestPass(passes), budgetWork, work, clock });
         rows.push(sb.row);
         HIT_AVOID_STAND_BOMBS_COUNTS.tried += 1;
         if (sb.answer && betterAnswer(best, sb.answer)) {
@@ -955,7 +955,7 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         if (best?.ok === false && best.kind === 'refusal') REFUSAL_STAND_BOMBS_COUNTS.refusals += 1;
         if (best?.ok === false && best.kind === 'refusal' && lobberSeen === 0) REFUSAL_STAND_BOMBS_COUNTS.noLobber += 1;
         if (refusalStandBombsAsks(best, rows, lobberSeen)) {
-            const rb = refusalStandBombsPass({ tape, pass: passes[passes.length - 1], budgetWork, work, clock });
+            const rb = refusalStandBombsPass({ tape, pass: widestPass(passes), budgetWork, work, clock });
             rows.push(rb.row);
             REFUSAL_STAND_BOMBS_COUNTS.tried += 1;
             if (rb.answer && betterAnswer(best, rb.answer)) {
@@ -1028,6 +1028,59 @@ export const budgetCut = (answer) => (answer?.passes ?? answer?.plan?.passes ?? 
 
 /** ⛓ ANYTIME — the passes not yet answered when a solve was cut (`answered` = how many landed). */
 export const passesAfter = (passes, answered) => passes.slice(Math.max(0, answered | 0));
+
+/**
+ * ⛓⛓ seedling-js-held-retry-full-first — **THE HELD RETRY RUNS THE FULL PASS FIRST WHEN THE CHEAP ONE ATE THE BUDGET**
+ * (`HELD_RETRY_FULL_FIRST`, OFF; `SEEDLING_HELD_RETRY_FULL_FIRST=1`, `withHeldRetryFullFirst(enabled, fn)`). ⚖ The
+ * maintainer, 2026-12-15: *"P1 now, P2 measured later (Recommended)"*.
+ *
+ * MEASURED (L63's exit, S1's captured arrival after 54, 60 or 66 idle ticks): the 640 ask is cut in its dashless pass;
+ * the 2560 retry runs that pass first again, spends the whole budget on its refusal, and leaves the full pass 1 unit of
+ * the 288 it solves in (497 t, hitless).
+ *
+ * ON: when the cut attempt's FIRST pass is the one the budget cut (its row's `limit` is 'budget'), `retryHeld` sends the
+ * same passes in reverse order, the fullest first, at the same budget. Every other retry keeps today's order. What a
+ * reversed list changes inside `solveAnytime`: the full pass has no plan in hand, so no upgrade window; a tie on ticks
+ * keeps the full pass's plan; with a plan in hand the dashless pass still runs (to its end or the budget) before the
+ * page plays; `GOAL_START_WAIT`'s waits stay the LAST pass's (now the dashless one); two uncut refusals leave the
+ * dashless one's text and obstacle. The hit-avoid try still asks the cheapest pass (`cheapestPass`). ⚠ A full pass that
+ * spends the whole retry leaves the dashless pass nothing. OFF: today's request, byte for byte.
+ *
+ * ⛓ THE THREAD: `retryHeld` runs on the page's MAIN thread, which has no `process`, so the read also asks the page URL's
+ * own `?seedlingSolverEnv=` (`pageSolverEnvSwitchOn`), as `pitLandingPickMapperOn` does. The JS page only: the wasm
+ * page's `retrySolve` does not read it.
+ */
+export const HELD_RETRY_FULL_FIRST = { enabled: globalThis.process?.env?.SEEDLING_HELD_RETRY_FULL_FIRST === '1' };
+export const HELD_RETRY_FULL_FIRST_DEFAULT = false;
+
+/** Run `fn` with `HELD_RETRY_FULL_FIRST` set to `enabled`, restoring the previous value. */
+export function withHeldRetryFullFirst(enabled, fn) {
+    const was = HELD_RETRY_FULL_FIRST.enabled;
+    HELD_RETRY_FULL_FIRST.enabled = enabled === true;
+    try { return fn(); } finally { HELD_RETRY_FULL_FIRST.enabled = was; }
+}
+
+/**
+ * ⛓ `HELD_RETRY_FULL_FIRST` — the order a held retry asks `passes` in after the attempt that answered `cut`: the same
+ * list (the same array) unless the switch is ON and the budget cut that attempt's first pass.
+ */
+export function heldRetryPasses(passes, cut, scope = globalThis) {
+    if (!HELD_RETRY_FULL_FIRST.enabled && !pageSolverEnvSwitchOn('SEEDLING_HELD_RETRY_FULL_FIRST', scope)) return passes;
+    const first = (cut?.passes ?? cut?.plan?.passes ?? [])[0];
+    return first?.limit === 'budget' ? [...passes].reverse() : passes;
+}
+
+/**
+ * ⛓ seedling-js-held-retry-full-first — the CHEAPEST and the WIDEST pass of a request's list by `ANYTIME_PASSES`' own
+ * order, so the tries after the ladder ask the same search whichever order the passes ran in. A list in the ladder's
+ * order answers its first / last entry, as does a list holding a pass the ladder does not name.
+ */
+export const cheapestPass = (passes) => ladderOrder(passes)[0];
+export const widestPass = (passes) => ladderOrder(passes).at(-1);
+function ladderOrder(passes) {
+    const rank = (p) => ANYTIME_PASSES.findIndex((q) => q.pass === p?.pass);
+    return passes.some((p) => rank(p) === -1) ? passes : [...passes].sort((a, b) => rank(a) - rank(b));
+}
 
 /** ⛓ ANYTIME — how a plan's pass reads in a note: `dashless` / `full`, and why when it was not the last word. */
 export function passNote(plan, { expired = false } = {}) {
@@ -1840,7 +1893,8 @@ export function createRuntimeSolver({
      */
     function retryHeld(p, cut) {
         if (!budgetLimited(p.budget)) return false;
-        const passes = passesAfter(p.request.passes ?? ANYTIME_PASSES, p.handle.answered ?? 0);
+        // ⛓ seedling-js-held-retry-full-first (`HELD_RETRY_FULL_FIRST`, OFF ⇒ the same list): the fullest pass first
+        const passes = heldRetryPasses(passesAfter(p.request.passes ?? ANYTIME_PASSES, p.handle.answered ?? 0), cut);
         if (passes.length === 0) return false;
         const next = p.budget * SOLVE_RETRY_BUDGET_FACTOR;
         const request = { ...p.request, passes, budgetWork: next };

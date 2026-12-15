@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
+import { describeSubstrateIdUses } from '../../../scripts/test/substrateIdUses.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { createEditSession } from '../procgenCore/editCore.js';
 import { linkIsAdjacentOnSide } from '../procgenPipeline/procgenPipelineEngine.js';
@@ -554,10 +555,11 @@ describe('the map\'s size when a move empties its last row or column', () => {
 });
 
 describe('the module', () => {
-    it('no registered substrate id appears in its source as a string literal', () => {
+    it('its source uses no registered substrate id (the plain word is free)', () => {
         const src = readFileSync(join(HERE, 'regionLayout.js'), 'utf8');
-        for (const { id } of substrateRegistry.getAll()) {
-            expect(src.includes(`'${id}'`) || src.includes(`"${id}"`), id).toBe(false);
-        }
+        const ids = substrateRegistry.getAll().map((e) => e.id);
+        expect(ids.length).toBeGreaterThan(0);
+        // ⛓ a USE of an id, not the word: substrateIdUses.js says which
+        expect(describeSubstrateIdUses(src, ids)).toEqual([]);
     });
 });

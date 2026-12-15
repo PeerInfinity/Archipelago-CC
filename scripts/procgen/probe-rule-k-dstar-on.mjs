@@ -11,6 +11,9 @@
  *   (c) the OFF build walked nothing (no D* record) and each changed row is a D* record that loosened;
  *   (d) each `reach` entry of the expected file: the location is reachable inside its level from `from` with only
  *       `items` exactly when the expectation says (`off` / `on`), so Darkshield via the Dark Suit alone is held by name.
+ *   (e) tile-dead-prune: every D* record the dead prune dropped (`deadDroppedDStar`, ON) names a pruned endpoint (a
+ *       `deadSubRegions` member) and is a row the ON atlas no longer has, and the dropped records that LOOSENED are EXACTLY
+ *       the expected file's `prunedRows`, by name, in both directions: a row may be missing ON only for a pruned endpoint.
  * The walk's own unit rows (`seedlingChaserDStar.test.js`, `seedlingChaserPinch.test.js` with the flag on) and the ON
  * probes are separate steps of the same nightly job (test-substrates-nightly.yml `rule-k-dstar-on`).
  *
@@ -111,6 +114,8 @@ async function main() {
     try { on = P.buildPlaythroughAtlas(); } catch (err) { fail(`(a) the ON build threw: ${err.message}`); }
     const onMs = Date.now() - t;
     const records = [...P.playthroughChaserDStar];
+    const droppedByPrune = [...P.deadDroppedDStar];
+    const deadNames = new Set(P.deadSubRegions.map((d) => d.name));
     if (prior === undefined) delete process.env[ENV]; else process.env[ENV] = prior;
     let changed = [];
     if (on) {
@@ -137,6 +142,21 @@ async function main() {
         const off_ = (r) => r.theta !== expected.theta;
         for (const r of records.filter(off_)) fail(`(c) ${r.region} ${r.pair}: theta ${r.theta}, expected ${expected.theta}`);
         if (!unexplained.length && !unapplied.length && !records.some(off_)) console.log(`PASS: (c) every changed row is a loosened D* row at theta ${expected.theta}, and OFF walked nothing`);
+
+        const failedBeforeE = failed;
+        const dropped = [...new Set(droppedByPrune.filter((r) => r.loosen).map((r) => `${r.region} ${r.pair}`))].sort();
+        const rowsOn = new Set();
+        for (const g of on.regions ?? []) for (const e of g.subgraph?.internal_exits ?? []) rowsOn.add(exitKey(g.region_id, e));
+        const pe = compareToExpected(dropped, expected.prunedRows ?? []);
+        for (const k of pe.extra) fail(`(e) the prune dropped a loosened D* row the expected prunedRows lack: ${k}`);
+        for (const k of pe.missing) fail(`(e) a listed prunedRows row is no longer a loosened row the prune dropped: ${k}`);
+        for (const r of droppedByPrune) {
+            const [from, to] = r.pair.split('->');
+            const k = `${r.region} ${r.pair}`;
+            if (!deadNames.has(`${r.region}__${from}`) && !deadNames.has(`${r.region}__${to}`)) fail(`(e) ${k}: dropped, but neither endpoint is a pruned sub-region`);
+            if (rowsOn.has(k)) fail(`(e) ${k}: dropped as pruned, but the ON atlas still has the row`);
+        }
+        if (failed === failedBeforeE) console.log(`PASS: (e) the prune dropped ${droppedByPrune.length} D* record(s), each for a pruned endpoint; the ${dropped.length} loosened are exactly prunedRows`);
 
         for (const r of expected.reach ?? []) {
             const got = { off: reachesLocation(off, r), on: reachesLocation(on, r) };

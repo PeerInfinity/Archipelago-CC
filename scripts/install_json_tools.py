@@ -8,7 +8,8 @@ a fresh Archipelago clone and that the resulting installation works correctly.
 
 Steps:
 
-1. Clones the official Archipelago repository
+1. Clones the official Archipelago repository at --ap-ref (default: the release
+   the JSON Tools source is synced to; see --ap-ref)
 2. Creates a virtual environment and installs dependencies
 3. Downloads and installs the JSON Tools Installer apworld
 4. Runs the installer to download, patch, and optionally apply ROM-less patches
@@ -34,6 +35,11 @@ Usage:
     # Skip tests
     python scripts/install_json_tools.py --skip-tests
 
+    # Clone upstream's development branch, or its newest release, instead of
+    # the release JSON Tools is synced to
+    python scripts/install_json_tools.py --dev --ap-ref main
+    python scripts/install_json_tools.py --dev --ap-ref latest
+
     # Verify apworld requirements auto-install (MetaMath's metamath-py)
     python scripts/install_json_tools.py --test-apworld-deps
 
@@ -48,6 +54,11 @@ Options:
     --romless           Install and apply ROM-less patches (enables ALTTP testing)
     --patch-mode MODE   Patching mode: monkey (default) or none
     --fresh             Delete existing target directory before cloning
+    --ap-ref REF        Archipelago ref to clone: a tag, branch or commit; "latest"
+                        (the newest ArchipelagoMW release); "synced" (default:
+                        the tag named by Utils.__version__ in the repo/branch the
+                        apworld is downloaded from; refused by name if upstream
+                        has no such tag). "main" reproduces the old behaviour.
     --target-dir DIR    Install to specified directory (default: ./archipelago-json-tools)
     --test MODE         Test mode: auto (default), adventure, alttp, or none
     --skip-tests        Same as --test none
@@ -64,6 +75,7 @@ Options:
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -81,6 +93,7 @@ SCRIPT_REPO_ROOT = Path(__file__).resolve().parents[1]
 
 # Repository configuration
 OFFICIAL_ARCHIPELAGO_REPO = "https://github.com/ArchipelagoMW/Archipelago.git"
+LATEST_RELEASE_API = "https://api.github.com/repos/ArchipelagoMW/Archipelago/releases/latest"
 
 # JSON Tools sources
 STABLE_REPO = "PeerInfinity/Archipelago"
@@ -170,8 +183,70 @@ def get_pip_executable(venv_path: Path) -> Path:
     return venv_path / "bin" / "pip"
 
 
-def clone_archipelago(target_dir: Path, fresh: bool = False, dry_run: bool = False) -> bool:
-    """Clone the official Archipelago repository."""
+def source_repo_branch(version: str) -> Tuple[str, str]:
+    """The repo and branch the JSON Tools apworld (and its source) come from."""
+    return (DEV_REPO, DEV_BRANCH) if version == "dev" else (STABLE_REPO, STABLE_BRANCH)
+
+
+def _http_get(url: str) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "json-tools-install-test"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.read()
+
+
+def parse_ap_version(utils_source: str) -> Optional[str]:
+    """The __version__ string assigned in an Archipelago Utils.py source."""
+    match = re.search(r'^__version__\s*=\s*["\']([^"\']+)["\']', utils_source, re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def upstream_tag_exists(tag: str) -> bool:
+    proc = subprocess.run(
+        ["git", "ls-remote", "--tags", OFFICIAL_ARCHIPELAGO_REPO, f"refs/tags/{tag}"],
+        capture_output=True, text=True, stdin=subprocess.DEVNULL,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"git ls-remote failed: {proc.stderr.strip()}")
+    return bool(proc.stdout.strip())
+
+
+def resolve_ap_ref(ap_ref: str, version: str) -> Tuple[Optional[str], str]:
+    """Resolve --ap-ref to the ref to clone. Returns (ref, explanation); ref is
+    None when it cannot be resolved, and the explanation then says why."""
+    if ap_ref == "latest":
+        try:
+            tag = json.loads(_http_get(LATEST_RELEASE_API)).get("tag_name")
+        except Exception as e:
+            return None, f"could not read the latest Archipelago release ({e})"
+        if not tag:
+            return None, "the latest Archipelago release has no tag name"
+        return tag, f"latest Archipelago release {tag}"
+    if ap_ref != "synced":
+        return ap_ref, "given with --ap-ref"
+
+    repo, branch = source_repo_branch(version)
+    utils_url = f"https://github.com/{repo}/raw/{branch}/Utils.py"
+    try:
+        synced = parse_ap_version(_http_get(utils_url).decode("utf-8", "replace"))
+    except Exception as e:
+        return None, f"could not read {utils_url} ({e})"
+    if not synced:
+        return None, f"no __version__ in {utils_url}"
+    try:
+        exists = upstream_tag_exists(synced)
+    except RuntimeError as e:
+        return None, str(e)
+    if not exists:
+        return None, (
+            f"{repo} @ {branch} is synced to Archipelago {synced}, but "
+            f"ArchipelagoMW/Archipelago has no tag {synced}. Pass --ap-ref "
+            f"(a tag, branch or commit, or \"latest\") to clone something else")
+    return synced, f"Archipelago {synced}, the release {repo} @ {branch} is synced to"
+
+
+def clone_archipelago(target_dir: Path, ap_ref: Optional[str] = None,
+                      fresh: bool = False, dry_run: bool = False) -> bool:
+    """Clone the official Archipelago repository at ``ap_ref``."""
     print_header("Cloning Official Archipelago Repository")
 
     if fresh and target_dir.exists():
@@ -186,6 +261,8 @@ def clone_archipelago(target_dir: Path, fresh: bool = False, dry_run: bool = Fal
         # Check if it's a git repository
         if (target_dir / ".git").exists():
             print("  [OK] Existing git repository found")
+            print(f"  [WARN] Using it as it is: --ap-ref ({ap_ref}) applies only to a new "
+                  f"clone (pass --fresh to re-clone)")
             return True
         else:
             print("  [WARN] Directory exists but is not a git repository")
@@ -193,13 +270,19 @@ def clone_archipelago(target_dir: Path, fresh: bool = False, dry_run: bool = Fal
             return False
 
     if dry_run:
-        print(f"  [DRY RUN] Would clone {OFFICIAL_ARCHIPELAGO_REPO} to {target_dir}")
+        print(f"  [DRY RUN] Would clone {OFFICIAL_ARCHIPELAGO_REPO} @ {ap_ref} to {target_dir}")
         return True
 
-    success, _, _ = run_command(
-        ["git", "clone", OFFICIAL_ARCHIPELAGO_REPO, str(target_dir)],
-        f"Clone Archipelago to {target_dir}",
-    )
+    is_commit = ap_ref is not None and re.fullmatch(r"[0-9a-f]{7,40}", ap_ref) is not None
+    cmd = ["git", "clone", OFFICIAL_ARCHIPELAGO_REPO, str(target_dir)]
+    if ap_ref and not is_commit:
+        cmd[2:2] = ["--branch", ap_ref]  # a tag or a branch
+    success, _, _ = run_command(cmd, f"Clone Archipelago @ {ap_ref} to {target_dir}")
+    if success and is_commit:
+        success, _, _ = run_command(
+            ["git", "-C", str(target_dir), "checkout", "-q", ap_ref],
+            f"Check out {ap_ref}",
+        )
     return success
 
 
@@ -254,12 +337,7 @@ def download_apworld(version: str, target_dir: Path, dry_run: bool = False) -> O
     """Download the JSON Tools Installer apworld file."""
     print_header(f"Downloading JSON Tools Installer APWorld ({version})")
 
-    if version == "dev":
-        repo = DEV_REPO
-        branch = DEV_BRANCH
-    else:
-        repo = STABLE_REPO
-        branch = STABLE_BRANCH
+    repo, branch = source_repo_branch(version)
 
     url = f"https://github.com/{repo}/raw/{branch}/apworlds/json_tools_installer.apworld"
     print(f"  Source: {repo} @ {branch}")
@@ -746,6 +824,15 @@ def main():
         help="Delete existing target directory before cloning",
     )
     parser.add_argument(
+        "--ap-ref",
+        default="synced",
+        help='Archipelago ref to clone: a tag, branch or commit; "latest" (the '
+             'newest ArchipelagoMW release); or "synced" (default: the tag named '
+             "by Utils.__version__ in the repo/branch the apworld comes from, "
+             'refused by name if upstream has no such tag). "main" gives the '
+             "old behaviour",
+    )
+    parser.add_argument(
         "--test",
         choices=["auto", "adventure", "alttp", "none"],
         default=None,  # Will be set to "auto" below
@@ -801,13 +888,22 @@ def main():
     print(f"  Install all: {args.all}")
     print(f"  Patch mode: {args.patch_mode}")
     print(f"  ROM-less patches: {args.romless}")
+    print(f"  AP ref (requested): {args.ap_ref}")
     print(f"  Test: {args.test}")
     if args.dry_run:
         print("  Mode: DRY RUN")
 
-    # Step 1: Clone Archipelago
+    # Step 1: Clone Archipelago at the resolved ref
     if not args.skip_clone:
-        if not clone_archipelago(target_dir, args.fresh, args.dry_run):
+        ap_ref = args.ap_ref
+        will_clone = args.fresh or not target_dir.exists()
+        if will_clone:
+            ap_ref, why = resolve_ap_ref(args.ap_ref, version)
+            if ap_ref is None:
+                print(f"\n[FAIL] Cannot resolve --ap-ref {args.ap_ref}: {why}")
+                return 1
+            print(f"\n  Cloning AP ref: {ap_ref} ({why})")
+        if not clone_archipelago(target_dir, ap_ref, args.fresh, args.dry_run):
             print("\n[FAIL] Failed to clone Archipelago repository")
             return 1
     else:

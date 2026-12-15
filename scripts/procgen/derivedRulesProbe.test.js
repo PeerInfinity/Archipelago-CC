@@ -141,7 +141,7 @@ describe('the explained problems (OPEN_L63 is path-vs-edge, block-state framing;
         expect(EXPLAINED_PROBLEMS.map((x) => [x.label, x.as])).toEqual([
             ['level_63__r6c9 → level_63__r0c1', 'path-vs-edge'],
             ['level_77__r18c6 → level_77__r15c6', 'path-vs-edge'],
-            ['level_78__r0c16 → level_78__r8c8', 'path-vs-edge'],
+            // ⛓ tile-dead-prune: 'level_78__r0c16 → level_78__r8c8' left with r8c8, a dead sub-region (pruned; empty, adds no path).
         ]);
         expect(OPEN_L63.startsWith(`${EXPLAINED_PROBLEMS[0].label} holding`)).toBe(true);
     });

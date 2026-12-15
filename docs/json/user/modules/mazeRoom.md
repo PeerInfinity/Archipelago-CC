@@ -104,9 +104,22 @@ The NES screen is at the top of the panel. Under it are three sections you can f
     - the other items you hold.
   - A **>** marks the selected action in the menu. The arrows move it, and moving it selects. A does nothing in the menu.
   - In a room without item actions, A waits, as before.
+- **Blocks and buttons**:
+  - Walk into a block to push it one cell, if the cell beyond is free. A block that only an item moves (a spear block, for example) moves when you use that item with the block in its reach.
+  - A block pushed into water or a pit that takes blocks is gone.
+  - A button is down while you or a block stand on it. A latching button stays down from the first press until you leave the room. A door a button opens is open while its button is down.
+  - Blocks and latches are set up again each time you enter the room, as in the JS view.
+  - A block is a square in the block colour (a block only an item moves has its own colour). A button is a ring, filled while it is down.
+  - After a push, the two cells are drawn again over the next frame or two. A button you press in that time is not lost: it acts right after.
+  - Some latching buttons set an event, as in Seedling. Once the AP state holds the event, the button stays down every time you enter the room. A door it opens stays open.
+- **Levels with several regions**: a Seedling level can be one room split between several AP regions.
+  - Walking into another region's part of the room asks the app, as an exit does. If the app moves you (in loop mode it may refuse), the ROM carries on in that region. If it refuses, you go back to the cell you came from.
+  - A location on the cell you walked onto counts only once the app has moved you there.
+  - A button you press while the app answers is not lost: it acts right after.
+  - Some cells can be entered from one side only, or only with an item (for example Swim from above). Blocks cannot be pushed onto them either.
 - Items arrive one per frame, in the order the AP state gave them. Opening an exit asks the app where you go: the ROM follows only when the app moved you.
 - A room up to 15 cells wide and 14 tall fits. A Seedling room is drawn in the plain look: coloured squares with letters, not Seedling's pictures.
-- A world the ROM cannot hold shows the JS view instead, with one line naming the room and the feature. Examples: a room bigger than one screen, or a mechanism the ROM does not have yet, such as blocks, buttons or a world shared between levels.
+- A world the ROM cannot hold shows the JS view instead, with one line naming the room and the feature. Examples: a room bigger than one screen (a level that scrolls), or a mechanism the ROM does not have yet, such as pulsers or arrow traps.
 - When the ROM reaches its goal it says **Goal reached.** Your goal is still counted from the AP state, as it is in the JS view.
 
 To go back, pick **JS** in **Runtime**. The canvas returns at the next region load.
