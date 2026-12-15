@@ -150,7 +150,9 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ tile-k-bprime-main (K-b′ on main: the moving lure's enter gates split L40 r35c20/r51c46 and L98 r3c3): b5341b18 -> b8b02b00, re-recorded from the producers.
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; 8 dead members kept because the maze would project differently without them): b0493f5c -> 69f8ecdd,
         //   re-recorded from the producers.
-        expect(c.atlasId).toBe('seedling-69f8ecdd');
+        // ⛓ tile-weapon-effect (a LavaRunner's cut costs no Wand arm; the leash followed into lava):
+        //   69f8ecdd -> 02902c68, re-recorded from the producers.
+        expect(c.atlasId).toBe('seedling-02902c68');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -223,7 +225,9 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
             //   -13 SPELLING ONLY (L73 r2c3/r4c4 <-> r8c2, L75 ×9, L80 r0c2 <-> r6c5 and r14c2 <-> r9c5): the same And with its
             //   children in the other order (the sinks change the crossing search order); each AP row is truth-table EQUAL.
             // ⛓ tile-dead-prune: 58 -> 21 (the rows naming a pruned sub-region go with it).
-            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Wand), Has(Progressive Shield, 2)))', count: 21 },
+            // ⛓ tile-weapon-effect: the Wand leaves the arm (a LavaRunner's); 21 -> 24: the 2 pinch rows already
+            //   without it (L72 r11c6 -> r5c4, L74 r2c11 -> r2c2) and L74 r1c7 -> r8c18 (the leash followed into lava).
+            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Progressive Shield, 2)))', count: 24 },
         ]);
         // ⛓ tile-dead-prune: 32 -> 11 (the rows naming a pruned sub-region go with it).
         expect(c.byRule.find((r) => r.rule === 'Has(Progressive Swim, 2)').count).toBe(11);

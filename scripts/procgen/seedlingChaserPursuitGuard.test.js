@@ -15,6 +15,7 @@ import {
     chaserGuardCells, killArmOf, measureChaser, measureHopper, measurePlayer, playerSpeedOn, bodySpeedOn, playerTerrain,
     pursuitFaster, stampChaserGuards, SWIM_TILES,
 } from './seedlingChaserPursuitGuard.js';
+import { WITNESS_COUNTEREXAMPLES, weaponArmOf } from './seedlingWeaponEffect.js';
 import { stampOccupancy } from './seedlingTrapTongueGuard.js';
 import * as HP from './seedlingHolderParking.js';
 import { PLAYTHROUGH_MAP, playthroughGridFor, playthroughChaserGuards, playthroughChaserBottlenecks } from './make-seedling-playthrough-rules.mjs';
@@ -24,7 +25,8 @@ import * as PP from '../../frontend/modules/seedlingDemo/playerPhysicsV1.js';
 import { KILL_ARM_CONDITION, KILL_LOCK_BODY_CLASSES } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
 
 const key = (c) => JSON.stringify(c);
-const ARM = key(KILL_ARM_CONDITION);
+// the arm K stamps for its guards, all LavaRunners: the kill arm less the Wand (tile-weapon-effect)
+const ARM = key(weaponArmOf(killArmOf)('lavarunner').arm);
 const FLOOR = null; // a floor cell carries no tile type in `tileTypesOf` (only water, pit and lava do)
 const LAVA = HP.TERRAIN_TILE.lava;
 
@@ -274,6 +276,13 @@ describe('K-b′ on the delivered set (through the producer)', () => {
             'L74 bulb@48,112': 'out: dropDeath (CHASERS[tag].dropDeath)',
             'L98 jellyfish@56,48': { '(4,3) S': 'GATED unless Shield×1', '(4,3) N': 'FREE (standing lure)', '(4,3) E': 'FREE (standing lure)' },
         });
+        // tile-weapon-effect: K-b′'s site does not read the weapon-effect table. Every charge keeps the full kill arm, so the
+        // weapons the game passes on (WITNESS_COUNTEREXAMPLES) stay in it.
+        const charges = (n, b) => playthroughChaserBottlenecks.get(n).find((x) => x.body === b).gates.filter((g) => g.charge).map((g) => g.charge);
+        for (const c of WITNESS_COUNTEREXAMPLES) {
+            expect(charges(c.level, c.body).length, c.body).toBeGreaterThan(0);
+            for (const ch of charges(c.level, c.body)) expect(ch.any, `L${c.level} ${c.body}`).toContainEqual({ flag: c.flag });
+        }
     }, 300_000);
 });
 
@@ -341,6 +350,41 @@ describe('rules-k-exempt-fix: entering the leash at an exempt cell is charged; a
         const out = stampChaserGuards({ grid: g0, tileTypes: r.tileTypes, bodies: [b], centreOf, exempt: new Set() });
         expect(walks(out.grid, [20, 1], [3, 1], [key(lock)])).toBe(false);
         expect(walks(out.grid, [20, 1], [3, 1], [key(lock), ARM])).toBe(true);
+    });
+});
+
+// tile-weapon-effect (b′): `runRange` is measured from where the body IS (`Bob.as:59`), so its leash follows it out of the zone.
+describe('the leash follows the body: the step off an exempt zone cell straight out of the zone, into lava', () => {
+    const at = (x) => 30 + x;
+    const edge = (ch, tag = 'lavarunner') => {
+        const r = neck(ch);
+        const b = body(tag, 14, 1);
+        const opts = { grid: r.grid, tileTypes: r.tileTypes, centre: centreOf(b) };
+        const west = Math.min(...chaserGuardCells(b, opts).zone); // the zone's west end, made the landing
+        return { r, b, west, exempt: new Set([west]), v: chaserGuardCells(b, { ...opts, exempt: new Set([west]) }) };
+    };
+    it('in lava the LavaRunner swims after the player: the cell outside is charged', () => {
+        const { r, b, west, exempt, v } = edge('~');
+        expect(west).toBeGreaterThan(at(1));
+        expect([...v.leashStep]).toEqual([west - 1]);
+        expect(v.zone.has(west - 1)).toBe(false);
+        const out = stampChaserGuards({ ...r, bodies: [b], centreOf, exempt });
+        const from = [west - at(0), 1];
+        expect(walks(out.grid, from, [0, 1])).toBe(false);
+        expect(walks(out.grid, from, [0, 1], [ARM])).toBe(true);
+        // mutant: without the term the step out crosses no cut
+        const before = new Set([...v.cut].filter((i) => !v.leashStep.has(i)));
+        expect(walks(stampOccupancy(r.grid, before, KILL_ARM_CONDITION), from, [0, 1])).toBe(true);
+    });
+    it('on floor nothing is added', () => {
+        expect(edge('.').v.leashStep.size).toBe(0);
+    });
+    it('the delivered set: L72, L74 (twice) and L80 gain one cell each, and L74 r1c7 -> r8c18 now costs the arm', () => {
+        for (const n of [72, 74, 80]) playthroughGridFor(PLAYTHROUGH_MAP.levels.find((l) => l.level === n));
+        const got = Object.fromEntries([...playthroughChaserGuards].flatMap(([n, g]) => g.guards.filter((x) => x.leashStep)
+            .map((x) => [`L${n} ${x.body}`, x.leashStep])));
+        expect(got).toEqual({ 'L72 lavarunner@80,216': [[0, 17]], 'L74 lavarunner@24,56': [[0, 9]], 'L74 lavarunner@208,96': [[19, 8]],
+            'L80 lavarunner@0,96': [[6, 6]] });
     });
 });
 

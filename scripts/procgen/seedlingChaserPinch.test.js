@@ -4,7 +4,8 @@
  *
  * Unit rows on the pure half (each with a mutant that reds it), then the delivered set through the producer: exactly the 16
  * rows the report slices rules-k-wand-rows-witness / rules-k-arms-witness priced as C2 (≥ 2 LavaRunners reach the lane
- * within `hitsTimerMax`) lose the Wand, and no other row of the 165 that carry K's arm moves.
+ * within `hitsTimerMax`) are pinches, among the 165 that carry K's arm. Since tile-weapon-effect K stamps a LavaRunner's arm
+ * without the Wand, so every one of the 165 lacks it, pinch or not.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -72,8 +73,10 @@ describe('ARM\' on the delivered set (the producer)', async () => {
     const pinch = rows.filter((r) => r.pinch).map((r) => `${r.region.split('__')[0]} ${r.pair}`).sort();
     // ⛓ tile-door-sink 165 -> 164: door sinks drop L73 r0c4 -> r8c2 (the GONE pair) and r0c4 -> r4c4 (now Sword|Spear, no arm
     // term), and L72 r0c11 -> r6c17 now carries the arm (Dark Suit AND a weapon, STRICTER than Dark Suit alone). No pinch moves.
-    it('prices the 164 rows that carry K\'s arm and narrows exactly the 16 C2 rows the witnesses priced', () => {
-        expect(rows.length).toBe(164);
+    // ⛓ tile-weapon-effect 164 -> 165: L74 r1c7 -> r8c18 now carries the arm (the leash follows the body into lava). The arm is
+    // matched as K stamped it (a LavaRunner's has no Wand), so a pinch row has nothing left to lose; the 16 verdicts stand.
+    it('prices the 165 rows that carry K\'s arm; the 16 C2 rows the witnesses priced are the pinches', () => {
+        expect(rows.length).toBe(165);
         expect(pinch).toEqual([
             'level_72 r11c6->r5c4', 'level_74 r2c11->r2c2', 'level_77 r15c6->r18c6',
             'level_78 r0c2->r6c9', 'level_78 r0c2->r8c10', 'level_78 r3c9->r8c10', 'level_78 r3c9->r8c8', 'level_78 r4c2->r8c10',
@@ -81,9 +84,16 @@ describe('ARM\' on the delivered set (the producer)', async () => {
             'level_78 r6c9->r8c8', 'level_78 r8c10->r8c8', 'level_78 r8c8->r6c9',
         ]);
     });
-    it('L74 r2c11 -> r8c18 (the single-body exposure row) is NOT a pinch: it stays a named LOOSER row', () => {
+    it('L74 r2c11 -> r8c18 (the single-body exposure row) is NOT a pinch: it keeps the arm, less the Wand', () => {
         const r = rows.find((x) => x.region.startsWith('level_74') && x.pair === 'r2c11->r8c18');
         expect(r?.pinch).toBe(false);
+    });
+    it('no row that carries K\'s arm names the Wand', () => {
+        // the rows still in the atlas (the dead prune removed some after the pinch pass): all LavaRunner levels
+        const left = rows.map((x) => [x, doc.regions.find((g) => g.region_id === x.region)?.subgraph.internal_exits
+            .find((e) => `${e.from}->${e.to}` === x.pair)]).filter(([, e]) => e);
+        expect(left.length).toBeGreaterThan(0);
+        expect(left.filter(([, e]) => /"Wand"/.test(JSON.stringify(e.access_rule))).map(([x]) => `${x.region} ${x.pair}`)).toEqual([]);
     });
     it('a narrowed row keeps the other three arms and loses only the Wand', () => {
         const ex = doc.regions.find((g) => g.region_id === 'level_77').subgraph.internal_exits.find((e) => e.from === 'r15c6' && e.to === 'r18c6');
