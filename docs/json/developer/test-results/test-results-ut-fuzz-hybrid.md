@@ -6,11 +6,11 @@
 
 [📖 Learn about fuzz tests](../tests/test-fuzz.md)
 
-**Generated:** 2026-06-28 17:05:16 UTC
+**Generated:** 2026-12-15 02:38:06 UTC
 
-**Source Data Created:** 2026-06-28T17:04:24.397957+00:00
+**Source Data Created:** 2026-12-15T02:38:06.514877+00:00
 
-**Source Data Last Updated:** 2026-06-28T17:04:24.397966+00:00
+**Source Data Last Updated:** 2026-12-15T02:38:06.514885+00:00
 
 **Universal Tracker Version:** Hybrid (worldgen with native UT preference)
 
@@ -24,61 +24,62 @@
 
 ## Summary
 
-- **Total Games:** 89
-- **Games with 100% Pass Rate:** 87 (97.8%)
-- **Games with Failures:** 2 (2.2%)
-- **Total Fuzz Runs:** 890
-- **Successful Runs:** 812 (91.2%)
-- **Failed Runs:** 12
-- **Timed Out Runs:** 2
-- **Ignored Runs:** 64
+- **Total Games:** 93
+- **Games with 100% Pass Rate:** 86 (92.5%)
+- **Games with Failures:** 7 (7.5%)
+- **Total Fuzz Runs:** 930
+- **Successful Runs:** 837 (90.0%)
+- **Failed Runs:** 25
+- **Timed Out Runs:** 0
+- **Ignored Runs:** 68
 
 ### Expected vs Unexpected Results (based on tracking-mode-config.json)
 
-- **Expected Passes:** 87 (passes hybrid mode per config)
-- **Unexpected Passes:** 0 (expected to fail but passed)
-- **Expected Failures:** 2 (doesn't pass hybrid mode per config)
-- **Unexpected Failures (logic):** 0 (expected to pass but had logic mismatch)
+- **Expected Passes:** 84 (passes hybrid mode per config)
+- **Unexpected Passes:** 2 (expected to fail but passed)
+- **Expected Failures:** 5 (doesn't pass hybrid mode per config)
+- **Unexpected Failures (logic):** 2 (expected to pass but had logic mismatch)
 - **Unexpected Failures (timeout only):** 0 (expected to pass but timed out)
 
 ### Explain Support Summary
 
-- **Games with Explain Stats:** 69
-- **Games with 100% Explain Coverage:** 62
+- **Games with Explain Stats:** 72
+- **Games with 100% Explain Coverage:** 63
 - **Games with No Explain Support:** 0
-- **Locations with Explain Support:** 6,095
-- **Locations without Explain Support:** 492
-- **Locations with Default Rule:** 13,838
-- **Overall Explain Coverage:** 92.5%
+- **Locations with Explain Support:** 5,656
+- **Locations without Explain Support:** 529
+- **Locations with Default Rule:** 13,994
+- **Overall Explain Coverage:** 91.4%
 
 ### Generic Exporter/Logic Statistics
 
-Of the 87 games with 100% pass rate:
+Of the 86 games with 100% pass rate:
 
-- **Passing with Generic Exporter:** 46/87 (52.9%)
-- **Passing with Generic Logic:** 76/87 (87.4%)
-- **Passing with Both Generic:** 46/87 (52.9%)
+- **Passing with Generic Exporter:** 57/86 (66.3%)
+- **Passing with Generic Logic:** 86/86 (100.0%)
+- **Passing with Both Generic:** 57/86 (66.3%)
 
 **Combined Custom Code Size:**
 
-- **Total Exporter Code:** 618.3KB
-- **Total Game Logic Code:** 662.0KB
-- **Combined Total:** 1280.3KB
+- **Total Exporter Code:** 385.5KB
+- **Total Game Logic Code:** 0.0KB
+- **Combined Total:** 385.5KB
 
 ## Test Results
 
 | Game Name | Result | Total | Success | Failure | Timeout | Ignored | Success Rate | Exporter | GameLogic | Rules Size |
 |-----------|:------:|:-----:|:-------:|:-------:|:-------:|:-------:|:------------:|:--------:|:---------:|:----------:|
-| A Hat in Time | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 18.2KB | ✅ | 230.4KB |
-| A Link to the Past | ✅ | 10 | 6 | 0 | 0 | 4 | ⚠️ 60.0% | 14.0KB | ✅ | 664.5KB |
+| A Hat in Time | ❌ | 10 | 6 | 4 | 0 | 0 | ⚠️ 60.0% | 18.2KB | ✅ | 230.4KB |
+| A Link to the Past | ✅ | 10 | 9 | 0 | 0 | 1 | 90.0% | 14.0KB | ✅ | 663.8KB |
 | A Short Hike | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 74.4KB |
-| APCalc | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 317.5KB |
+| *APCalc* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 352.4KB |
 | APQuest | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 11.1KB |
+| APQuest ServerData | ❌ | 10 | 9 | 1 | 0 | 0 | 90.0% | ✅ | ✅ | 11.1KB |
 | Adventure | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 25.8KB |
 | Aquaria | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 1.8KB | ✅ | 277.5KB |
 | Baking Adventure | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 18.0KB |
 | Blasphemous | ✅ | 10 | 4 | 0 | 0 | 6 | ❌ 40.0% | ✅ | ✅ | N/A |
-| *Bomb Rush Cyberfunk* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 1.4KB | 40.3KB | 325.3KB |
+| *Bomb Rush Cyberfunk* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | N/A |
 | Bumper Stickers | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 50.5KB |
 | Castlevania - Circle of the Moon | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 4.0KB | ✅ | 93.9KB |
 | Castlevania 64 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 137.9KB |
@@ -87,29 +88,30 @@ Of the 87 games with 100% pass rate:
 | ChecksFinder | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 16.6KB |
 | Choo-Choo Charles | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 281.4KB |
 | Civilization VI | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 163.1KB |
-| Coding Adventure | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 54.2KB |
-| DLCQuest | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 1.2KB | ✅ | 49.9KB |
+| Coding Adventure | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 54.3KB |
+| DLCQuest | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 1.2KB | ✅ | 49.8KB |
 | *DOOM 1993* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 282.1KB |
 | *DOOM II* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 327.8KB |
-| Dark Souls III | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 1034.5KB |
-| DepGraph | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 410.5KB |
+| Dark Souls III | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 1034.4KB |
+| DepGraph | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 410.6KB |
 | EarthBound | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 337.7KB |
 | Factorio | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 8.8KB | ✅ | 290.8KB |
 | Faxanadu | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 68.2KB |
 | Final Fantasy | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 50.3KB |
 | Final Fantasy Mystic Quest | ✅ | 10 | 9 | 0 | 0 | 1 | 90.0% | 14.0KB | ✅ | 549.4KB |
 | *Heretic* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 367.8KB |
+| Hero Core | ❌ | 10 | 8 | 1 | 0 | 1 | ⚠️ 80.0% | 4.2KB | ✅ | 111.9KB |
 | Hollow Knight | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | N/A |
 | Hylics 2 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 100.4KB |
 | Inscryption | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 8.0KB | ✅ | 84.6KB |
-| Jak and Daxter: The Precursor Legacy | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 21.7KB | 4.6KB | 258.5KB |
+| *Jak and Daxter: The Precursor Legacy* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | N/A |
 | *Journey to Ascension* | ✅ | 10 | 0 | 0 | 0 | 10 | ❌ 0.0% | ✅ | ✅ | 48.4KB |
 | *Kingdom Hearts* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 748.9KB |
-| *Kingdom Hearts 2* | ✅ | 10 | 7 | 0 | 0 | 3 | ⚠️ 70.0% | 20.4KB | ✅ | 1631.0KB |
+| *Kingdom Hearts 2* | ✅ | 10 | 7 | 0 | 0 | 3 | ⚠️ 70.0% | 20.4KB | ✅ | 1630.7KB |
 | *Kirby's Dream Land 3* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 10.1KB | ✅ | 528.8KB |
 | Landstalker - The Treasures of King Nole | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 3.6KB | ✅ | 209.2KB |
-| *Lingo* | ✅ | 10 | 3 | 0 | 0 | 7 | ❌ 30.0% | 38.2KB | 10.7KB | 940.0KB |
-| Links Awakening DX | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 7.3KB | ✅ | 705.1KB |
+| *Lingo* | ✅ | 10 | 3 | 0 | 0 | 7 | ❌ 30.0% | ✅ | ✅ | N/A |
+| *Links Awakening DX* | ❌ | 10 | 7 | 3 | 0 | 0 | ⚠️ 70.0% | 7.3KB | ✅ | 705.1KB |
 | Lufia II Ancient Cave | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 122.8KB |
 | Mario & Luigi Superstar Saga | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 395.5KB |
 | Mega Man 2 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 51.8KB |
@@ -118,57 +120,58 @@ Of the 87 games with 100% pass rate:
 | Meritous | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 57.0KB |
 | Metamath | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 56.1KB |
 | *Muse Dash* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 229.8KB |
-| Noita | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 74.0KB |
+| Mystery - The Fire at the Custom House | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 27.8KB |
+| Noita | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 73.9KB |
 | Ocarina of Time | ✅ | 10 | 8 | 0 | 0 | 2 | ⚠️ 80.0% | ✅ | ✅ | N/A |
 | Old School Runescape | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 1.0KB | ✅ | 305.2KB |
 | Overcooked! 2 | ✅ | 10 | 5 | 0 | 0 | 5 | ⚠️ 50.0% | 28.5KB | ✅ | 488.6KB |
 | *Paint* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 2.7KB | ✅ | 123.5KB |
-| Pokemon Emerald | ✅ | 10 | 7 | 0 | 0 | 3 | ⚠️ 70.0% | 5.2KB | 8.7KB | N/A |
-| Pokemon Red and Blue | ✅ | 10 | 8 | 0 | 0 | 2 | ⚠️ 80.0% | 12.2KB | 13.0KB | 1270.3KB |
-| *Raft* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 6.5KB | ✅ | 198.4KB |
+| *Pokemon Emerald* | ✅ | 10 | 7 | 0 | 0 | 3 | ⚠️ 70.0% | ✅ | ✅ | N/A |
+| *Pokemon Red and Blue* | ✅ | 10 | 8 | 0 | 0 | 2 | ⚠️ 80.0% | ✅ | ✅ | N/A |
+| *Raft* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 6.5KB | ✅ | 195.1KB |
 | Risk of Rain 2 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 131.4KB |
-| SMZ3 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 54.2KB | 51.3KB | 1890.8KB |
+| Rule Builder Test | ❌ | 10 | 5 | 1 | 0 | 4 | ⚠️ 50.0% | ✅ | ✅ | 24.3KB |
 | *Satisfactory* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 41.8KB | ✅ | 1624.0KB |
 | Saving Princess | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 33.7KB |
-| *Secret of Evermore* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 5.6KB | 7.5KB | 415.0KB |
-| *Seedling* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 156.9KB |
+| *Secret of Evermore* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | N/A |
+| *Seedling* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 1.7KB | ✅ | 157.0KB |
+| Seedling Playthrough | ✅ | 10 | 8 | 0 | 0 | 2 | ⚠️ 80.0% | ✅ | ✅ | 1167.9KB |
 | Shivers | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 150.1KB |
 | Sonic Adventure 2 Battle | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 262.4KB |
-| *Starcraft 2* | ✅ | 10 | 0 | 0 | 0 | 10 | ❌ 0.0% | 29.3KB | 90.1KB | 1084.5KB |
-| *Stardew Valley* | ❌ | 10 | 5 | 5 | 0 | 0 | ⚠️ 50.0% | 20.0KB | 9.8KB | 2558.8KB |
+| *Starcraft 2* | ✅ | 10 | 0 | 0 | 0 | 10 | ❌ 0.0% | ✅ | ✅ | N/A |
+| *Stardew Valley* | ❌ | 10 | 4 | 6 | 0 | 0 | ❌ 40.0% | ✅ | ✅ | N/A |
 | Subnautica | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 2.2KB | ✅ | 205.5KB |
 | Super Mario 64 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 101.3KB |
 | Super Mario Land 2 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 96.3KB | ✅ | 920.0KB |
 | Super Mario World | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 177.9KB |
-| *Super Metroid* | ✅ | 10 | 5 | 0 | 0 | 5 | ⚠️ 50.0% | 61.0KB | 119.4KB | 625.1KB |
-| TOEM original | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 0.6KB | ✅ | 99.7KB |
-| TOEM rule builder | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 0.5KB | ✅ | 99.8KB |
+| *Super Metroid* | ✅ | 10 | 5 | 0 | 0 | 5 | ⚠️ 50.0% | ✅ | ✅ | N/A |
+| TOEM original | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 0.6KB | ✅ | 99.6KB |
+| TOEM rule builder | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 0.5KB | ✅ | 99.7KB |
 | *TUNIC* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 3.1KB | ✅ | 649.4KB |
-| Terraria | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 16.9KB | ✅ | 279.5KB |
+| Terraria | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 16.9KB | ✅ | 279.4KB |
 | The Legend of Zelda | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 558.4KB |
 | The Messenger | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 15.2KB | ✅ | 211.0KB |
 | The Wind Waker | ✅ | 10 | 5 | 0 | 0 | 5 | ⚠️ 50.0% | 7.0KB | ✅ | 250.3KB |
-| *The Witness* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 14.6KB | ✅ | 408.0KB |
+| *The Witness* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 26.9KB | ✅ | 415.3KB |
 | Timespinner | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 2.2KB | ✅ | 263.1KB |
 | Undertale | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 56.3KB |
 | VVVVVV | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 3.8KB | ✅ | 22.7KB |
 | Wargroove | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 44.3KB |
-| *Yacht Dice* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 0.9KB | 285.0KB | 248.5KB |
+| *Yacht Dice* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | N/A |
 | Yoshi's Island | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 9.2KB | ✅ | 295.8KB |
-| Yu-Gi-Oh! 2006 | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | 1.3KB | 21.4KB | 644.2KB |
-| Zillion | ❌ | 10 | 0 | 7 | 2 | 1 | ❌ 0.0% | ✅ | ✅ | 321.2KB |
-| shapez | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 153.9KB |
+| *Yu-Gi-Oh! 2006* | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | N/A |
+| Zillion | ❌ | 10 | 0 | 9 | 0 | 1 | ❌ 0.0% | ✅ | ✅ | N/A |
+| shapez | ✅ | 10 | 10 | 0 | 0 | 0 | **100.0%** | ✅ | ✅ | 153.8KB |
 
 ## Results Breakdown
 
-### Expected Passes (87)
+### Expected Passes (84)
 
 Games that pass hybrid mode per tracking-mode-config.json and passed the test.
 
 | Game Name | Total | Success | Failure | Timeout | Success Rate |
 |-----------|:-----:|:-------:|:-------:|:-------:|:------------:|
-| A Hat in Time | 10 | 10 | 0 | 0 | 100.0% |
-| A Link to the Past | 10 | 6 | 0 | 0 | 60.0% |
+| A Link to the Past | 10 | 9 | 0 | 0 | 90.0% |
 | A Short Hike | 10 | 10 | 0 | 0 | 100.0% |
 | APCalc | 10 | 10 | 0 | 0 | 100.0% |
 | APQuest | 10 | 10 | 0 | 0 | 100.0% |
@@ -207,7 +210,6 @@ Games that pass hybrid mode per tracking-mode-config.json and passed the test.
 | Kirby's Dream Land 3 | 10 | 10 | 0 | 0 | 100.0% |
 | Landstalker - The Treasures of King Nole | 10 | 10 | 0 | 0 | 100.0% |
 | Lingo | 10 | 3 | 0 | 0 | 30.0% |
-| Links Awakening DX | 10 | 10 | 0 | 0 | 100.0% |
 | Lufia II Ancient Cave | 10 | 10 | 0 | 0 | 100.0% |
 | Mario & Luigi Superstar Saga | 10 | 10 | 0 | 0 | 100.0% |
 | Mega Man 2 | 10 | 10 | 0 | 0 | 100.0% |
@@ -225,7 +227,6 @@ Games that pass hybrid mode per tracking-mode-config.json and passed the test.
 | Pokemon Red and Blue | 10 | 8 | 0 | 0 | 80.0% |
 | Raft | 10 | 10 | 0 | 0 | 100.0% |
 | Risk of Rain 2 | 10 | 10 | 0 | 0 | 100.0% |
-| SMZ3 | 10 | 10 | 0 | 0 | 100.0% |
 | Satisfactory | 10 | 10 | 0 | 0 | 100.0% |
 | Saving Princess | 10 | 10 | 0 | 0 | 100.0% |
 | Secret of Evermore | 10 | 10 | 0 | 0 | 100.0% |
@@ -255,14 +256,35 @@ Games that pass hybrid mode per tracking-mode-config.json and passed the test.
 | Yu-Gi-Oh! 2006 | 10 | 10 | 0 | 0 | 100.0% |
 | shapez | 10 | 10 | 0 | 0 | 100.0% |
 
-### Expected Failures (2)
+### Unexpected Passes (2)
+
+Games NOT expected to pass hybrid mode (not in config or mode not listed) but passed anyway.
+
+| Game Name | Total | Success | Failure | Timeout | Success Rate |
+|-----------|:-----:|:-------:|:-------:|:-------:|:------------:|
+| Mystery - The Fire at the Custom House | 10 | 10 | 0 | 0 | 100.0% |
+| Seedling Playthrough | 10 | 8 | 0 | 0 | 80.0% |
+
+### Expected Failures (5)
 
 Games NOT expected to pass hybrid mode and failed as expected.
 
 | Game Name | Total | Success | Failure | Timeout | Success Rate |
 |-----------|:-----:|:-------:|:-------:|:-------:|:------------:|
-| Stardew Valley | 10 | 5 | 5 | 0 | 50.0% |
-| Zillion | 10 | 0 | 7 | 2 | 0.0% |
+| APQuest ServerData | 10 | 9 | 1 | 0 | 90.0% |
+| Hero Core | 10 | 8 | 1 | 0 | 80.0% |
+| Rule Builder Test | 10 | 5 | 1 | 0 | 50.0% |
+| Stardew Valley | 10 | 4 | 6 | 0 | 40.0% |
+| Zillion | 10 | 0 | 9 | 0 | 0.0% |
+
+### Unexpected Failures (Logic Mismatch) (2)
+
+Games expected to pass hybrid mode but failed due to logic mismatches.
+
+| Game Name | Total | Success | Failure | Timeout | Success Rate |
+|-----------|:-----:|:-------:|:-------:|:-------:|:------------:|
+| A Hat in Time | 10 | 6 | 4 | 0 | 60.0% |
+| Links Awakening DX | 10 | 7 | 3 | 0 | 70.0% |
 
 ## Explain Support Details
 
@@ -270,20 +292,23 @@ This section shows which games have rules that support the `explain_json()` meth
 
 | Game Name | Total Locs | With Explain | Without Explain | Default Rule | Coverage |
 |-----------|:----------:|:------------:|:---------------:|:------------:|:--------:|
-| Timespinner | 720 | 182 | 434 | 104 | 🔶 30% |
+| Timespinner | 725 | 178 | 447 | 100 | 🔶 28% |
+| Terraria | 128 | 69 | 23 | 36 | ⚠️ 75% |
 | A Link to the Past | 226 | 114 | 27 | 85 | ⚠️ 81% |
 | Super Mario 64 | 164 | 36 | 7 | 121 | ⚠️ 84% |
 | The Wind Waker | 228 | 173 | 16 | 39 | ⚠️ 92% |
+| Rule Builder Test | 27 | 11 | 1 | 15 | ⚠️ 92% |
 | Kirby's Dream Land 3 | 832 | 118 | 5 | 709 | ⚠️ 96% |
 | The Messenger | 136 | 52 | 2 | 82 | ⚠️ 96% |
 | Mega Man 2 | 44 | 29 | 1 | 14 | ⚠️ 97% |
-| A Hat in Time | 279 | 104 | 0 | 175 | ✅ 100% |
+| A Hat in Time | 303 | 89 | 0 | 214 | ✅ 100% |
 | A Short Hike | 131 | 82 | 0 | 49 | ✅ 100% |
-| APCalc | 224 | 0 | 0 | 224 | ✅ 100% |
-| APQuest | 7 | 1 | 0 | 6 | ✅ 100% |
+| APCalc | 303 | 1 | 0 | 302 | ✅ 100% |
+| APQuest | 6 | 1 | 0 | 5 | ✅ 100% |
+| APQuest ServerData | 6 | 1 | 0 | 5 | ✅ 100% |
 | Adventure | 24 | 3 | 0 | 21 | ✅ 100% |
-| Aquaria | 219 | 36 | 0 | 183 | ✅ 100% |
-| Baking Adventure | 15 | 8 | 0 | 7 | ✅ 100% |
+| Aquaria | 219 | 26 | 0 | 193 | ✅ 100% |
+| Baking Adventure | 16 | 9 | 0 | 7 | ✅ 100% |
 | Bumper Stickers | 100 | 38 | 0 | 62 | ✅ 100% |
 | Castlevania - Circle of the Moon | 124 | 46 | 0 | 78 | ✅ 100% |
 | Castlevania 64 | 294 | 0 | 0 | 294 | ✅ 100% |
@@ -291,53 +316,53 @@ This section shows which games have rules that support the `explain_json()` meth
 | ChecksFinder | 25 | 20 | 0 | 5 | ✅ 100% |
 | Choo-Choo Charles | 691 | 64 | 0 | 627 | ✅ 100% |
 | Civilization VI | 270 | 91 | 0 | 179 | ✅ 100% |
-| Coding Adventure | 61 | 43 | 0 | 18 | ✅ 100% |
-| DLCQuest | 29 | 16 | 0 | 13 | ✅ 100% |
+| Coding Adventure | 62 | 43 | 0 | 19 | ✅ 100% |
+| DLCQuest | 31 | 22 | 0 | 9 | ✅ 100% |
 | DOOM 1993 | 474 | 0 | 0 | 474 | ✅ 100% |
-| DOOM II | 479 | 0 | 0 | 479 | ✅ 100% |
+| DOOM II | 453 | 0 | 0 | 453 | ✅ 100% |
 | Dark Souls III | 1190 | 208 | 0 | 982 | ✅ 100% |
-| DepGraph | 10 | 0 | 0 | 10 | ✅ 100% |
-| EarthBound | 250 | 38 | 0 | 212 | ✅ 100% |
+| DepGraph | 300 | 0 | 0 | 300 | ✅ 100% |
+| EarthBound | 251 | 44 | 0 | 207 | ✅ 100% |
 | Factorio | 309 | 288 | 0 | 21 | ✅ 100% |
 | Faxanadu | 110 | 25 | 0 | 85 | ✅ 100% |
 | Final Fantasy | 0 | 0 | 0 | 0 | ✅ 100% |
 | Final Fantasy Mystic Quest | 251 | 61 | 0 | 190 | ✅ 100% |
 | Heretic | 691 | 0 | 0 | 691 | ✅ 100% |
+| Hero Core | 40 | 1 | 0 | 39 | ✅ 100% |
 | Hylics 2 | 166 | 88 | 0 | 78 | ✅ 100% |
 | Inscryption | 100 | 65 | 0 | 35 | ✅ 100% |
 | Landstalker - The Treasures of King Nole | 291 | 1 | 0 | 290 | ✅ 100% |
 | Links Awakening DX | 220 | 0 | 0 | 220 | ✅ 100% |
-| Lufia II Ancient Cave | 77 | 72 | 0 | 5 | ✅ 100% |
+| Lufia II Ancient Cave | 66 | 61 | 0 | 5 | ✅ 100% |
 | Mario & Luigi Superstar Saga | 598 | 372 | 0 | 226 | ✅ 100% |
-| Mega Man 3 | 137 | 43 | 0 | 94 | ✅ 100% |
+| Mega Man 3 | 64 | 22 | 0 | 42 | ✅ 100% |
 | MegaMan Battle Network 3 | 263 | 80 | 0 | 183 | ✅ 100% |
 | Meritous | 104 | 0 | 0 | 104 | ✅ 100% |
-| Metamath | 5 | 0 | 0 | 5 | ✅ 100% |
+| Metamath | 11 | 0 | 0 | 11 | ✅ 100% |
 | Muse Dash | 606 | 606 | 0 | 0 | ✅ 100% |
-| Noita | 376 | 0 | 0 | 376 | ✅ 100% |
+| Mystery - The Fire at the Custom House | 25 | 21 | 0 | 4 | ✅ 100% |
+| Noita | 303 | 0 | 0 | 303 | ✅ 100% |
 | Old School Runescape | 76 | 67 | 0 | 9 | ✅ 100% |
 | Overcooked! 2 | 43 | 9 | 0 | 34 | ✅ 100% |
 | Paint | 167 | 167 | 0 | 0 | ✅ 100% |
-| Pokemon Emerald | 946 | 291 | 0 | 655 | ✅ 100% |
+| Pokemon Emerald | 967 | 312 | 0 | 655 | ✅ 100% |
 | Risk of Rain 2 | 324 | 324 | 0 | 0 | ✅ 100% |
 | Satisfactory | 549 | 104 | 0 | 445 | ✅ 100% |
 | Saving Princess | 36 | 16 | 0 | 20 | ✅ 100% |
 | Seedling | 47 | 44 | 0 | 3 | ✅ 100% |
+| Seedling Playthrough | 48 | 14 | 0 | 34 | ✅ 100% |
 | Shivers | 76 | 22 | 0 | 54 | ✅ 100% |
 | Sonic Adventure 2 Battle | 1046 | 227 | 0 | 819 | ✅ 100% |
-| Stardew Valley | 472 | 364 | 0 | 108 | ✅ 100% |
-| Subnautica | 136 | 136 | 0 | 0 | ✅ 100% |
+| Subnautica | 161 | 161 | 0 | 0 | ✅ 100% |
 | Super Mario Land 2 | 59 | 35 | 0 | 24 | ✅ 100% |
 | Super Mario World | 743 | 396 | 0 | 347 | ✅ 100% |
-| TOEM original | 214 | 4 | 0 | 210 | ✅ 100% |
+| TOEM original | 156 | 4 | 0 | 152 | ✅ 100% |
 | TOEM rule builder | 214 | 4 | 0 | 210 | ✅ 100% |
-| Terraria | 128 | 92 | 0 | 36 | ✅ 100% |
 | The Legend of Zelda | 155 | 151 | 0 | 4 | ✅ 100% |
 | Undertale | 106 | 95 | 0 | 11 | ✅ 100% |
 | VVVVVV | 20 | 2 | 0 | 18 | ✅ 100% |
 | Wargroove | 38 | 28 | 0 | 10 | ✅ 100% |
-| Yoshi's Island | 221 | 121 | 0 | 100 | ✅ 100% |
-| Zillion | 147 | 147 | 0 | 0 | ✅ 100% |
+| Yoshi's Island | 235 | 169 | 0 | 66 | ✅ 100% |
 | shapez | 2870 | 25 | 0 | 2845 | ✅ 100% |
 
 ## Notes
@@ -379,31 +404,40 @@ These templates are excluded from testing:
 
 | Template | Reason |
 |----------|--------|
+| APCalc.yaml | Ruled out (user, 2026-10-31): apcalc_worldgen was deleted and must not be regenerated, by generate-presets.yml or by test-world-generator.py. worlds/apcalc is procedural (its rules.json is one seed's puzzle), so a worldgen round trip of it tests nothing the frontend-built APCalc Puzzle .apworld does not; the whitelist entry was removed in the same slice (sdc-apcalc-rename). |
 | APWorld Manager.yaml | Not a game. |
 | Archipelago.yaml | Not a game. |
-| Bomb Rush Cyberfunk.yaml | Temporarily excluded. Supporting this game through WorldGen might not be possible. |
+| Bomb Rush Cyberfunk.yaml | Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling). |
 | Celeste (Open World).yaml | Temporarily excluded. Supporting this game through WorldGen might not be possible. |
 | DOOM 1993.yaml | Temporarily excluded. Helper references original module data (Maps.map_names, self.all_boss_levels, self.included_episodes, Locations.location_table) causing NameError. |
 | DOOM II.yaml | Temporarily excluded. Same pattern as DOOM 1993 — helper references original module data (Maps.map_names) causing NameError. |
 | Heretic.yaml | Temporarily excluded. Same pattern as DOOM 1993 — helper references original module data (Maps.map_names) causing NameError. |
 | JSON Tools Installer.yaml | Not a game. |
+| Jak and Daxter The Precursor Legacy.yaml | Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling). |
 | Journey to Ascension.yaml | JtA is not compatible with WorldGen. |
 | Kingdom Hearts 2.yaml | Temporarily excluded. Supporting this game through WorldGen might not be possible. |
 | Kingdom Hearts.yaml | Temporarily excluded. Supporting this game through WorldGen might not be possible. |
 | Kirby's Dream Land 3.yaml | Temporarily excluded. Supporting this game through WorldGen might not be possible. |
-| Lingo.yaml | Temporarily excluded. Supporting this game through WorldGen might not be possible. |
+| Lingo.yaml | Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling). |
+| Links Awakening DX.yaml | Temporarily excluded. Same mode as Mega Man 3: the WorldGen variant intermittently fails test/general/test_items.py::test_item_links with 'Fill.FillError: No more spots to place 270 items' on certain pytest seeds (CI run 31572464285, 2026-08-12; green on the next run with no change). worlds/ladx_worldgen is still committed, so ladx_worldgen is ALSO parked in conftest.py's KNOWN_FLAKY_WORLDS until a regeneration run removes the directory. |
 | Mega Man 3.yaml | Temporarily excluded. WorldGen variant intermittently fails test_explicit_indirect_conditions_spheres with Fill.FillError on certain pytest seeds (e.g. 57516062135983689099). |
 | Muse Dash.yaml | Temporarily excluded. Block-bodied helper inlined into expression context causes SyntaxError. |
 | Paint.yaml | Temporarily excluded. Helper paint_percent_available not in JSON helpers dict causing NameError (calculate_paint_percent_available is present but referenced under wrong name). |
-| Raft.yaml | Temporarily excluded. The WorldGen spoiler test times out at 300 seconds. |
+| Pokemon Emerald.yaml | Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling). |
+| Pokemon Red and Blue.yaml | Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling). |
+| Raft.yaml | Temporarily excluded. The WorldGen spoiler test times out at 300 seconds. (Strict world_generator generates it since 2026-10-24: the exporter now reads a LogicMixin's self.has(item, player) as an item check, not a helper named has.) |
+| SMZ3.yaml | Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling). |
 | Satisfactory.yaml | Temporarily excluded. Calls self.state_logic.can_produce_all() which resolves to state.has_all() but is not exported, causing AttributeError. |
-| Secret of Evermore.yaml | Temporarily excluded. Supporting this game through WorldGen might not be possible. |
+| Secret of Evermore.yaml | Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling). |
 | Seedling.yaml | WorldGen variant generation produces a broken world (worlds/seedling_worldgen missing Items.py, causing ModuleNotFoundError on load). |
-| Starcraft 2.yaml | Temporarily excluded. Supporting this game through WorldGen might not be possible. |
-| Stardew Valley.yaml | Temporarily excluded. Supporting this game through WorldGen might not be possible. |
-| Super Metroid.yaml | Temporarily excluded. Supporting this game through WorldGen might not be possible. |
+| Spoiler Export Hook.yaml | Not a game. A helper apworld that refuses to be played. |
+| Starcraft 2.yaml | Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling). |
+| Stardew Valley.yaml | Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling). |
+| Super Metroid.yaml | Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling). |
 | TUNIC.yaml | Temporarily excluded. Supporting this game through WorldGen might not be possible. |
 | The Witness.yaml | Temporarily excluded. The WorldGen spoiler test takes 261 seconds. |
 | UT Pickle Mode.yaml | Not a game. Universal Tracker pickle-mode meta-template, not a playable world (its worldgen variant fails with AttributeError in ut_pickle_worldgen._place_original_items). |
 | Universal Tracker.yaml | Not a game. |
-| Yacht Dice.yaml | Temporarily excluded. Supporting this game through WorldGen might not be possible. |
+| Upstream Rules Addon.yaml | Not a game. A helper apworld for hosts (sends upstream worlds' rules in slot_data) that refuses to be played. |
+| Yacht Dice.yaml | Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling). |
+| Yu-Gi-Oh! 2006.yaml | Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (Robert's ruling). |
