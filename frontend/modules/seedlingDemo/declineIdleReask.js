@@ -22,7 +22,8 @@
  *
  * ⛓ THE THREAD: `createRuntimeSolver` (the one reader) runs on the page's MAIN thread, which has no `process`, so the
  * read also asks the page URL's `?seedlingSolverEnv=` (`pageSolverEnvSwitchOn`). ⛔ The JS page only: the wasm page
- * does not read it. OFF: nothing here runs.
+ * does not read it. OFF: no request, tick or outcome
+ * changes; `createRuntimeSolver` still notes where the last plan tick was (`planTickEnd`), which only the cap reads.
  */
 import { pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 
