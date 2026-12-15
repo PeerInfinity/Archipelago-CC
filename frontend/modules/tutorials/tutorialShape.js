@@ -95,8 +95,8 @@
  *   skipped instead of failing — "unfold the section if it is folded", where
  *   the selector names the FOLDED state.
  *
- *   `title` is only for a componentType that has more than one tab (the two
- *   `procgenLabPanel`s). ⛔ No selector names Golden Layout markup: tabs and
+ *   `title` is only for a componentType that has more than one tab (a panel with
+ *   `allowMultipleInstances` opened twice). ⛔ No selector names Golden Layout markup: tabs and
  *   the overflow dropdown are the executor's business.
  *
  * ⛔ THE CONTENT MODULES IMPORT NOTHING FROM THE APP. The guide generator

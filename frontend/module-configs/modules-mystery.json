@@ -276,8 +276,16 @@
       "path": "./modules/mazeRoom/index.js",
       "enabled": false
     },
-    "procgenLabPanel": {
-      "path": "./modules/procgenLabPanel/index.js",
+    "procgenLab": {
+      "path": "./modules/procgenLab/index.js",
+      "enabled": false
+    },
+    "mazeProcgenLabPanel": {
+      "path": "./modules/mazeProcgenLabPanel/index.js",
+      "enabled": false
+    },
+    "seedlingProcgenLabPanel": {
+      "path": "./modules/seedlingProcgenLabPanel/index.js",
       "enabled": false
     },
     "substrateRegistryPanel": {
@@ -415,7 +423,9 @@
     "apcalcGenerator",
     "apworldEditor",
     "mazeRoom",
-    "procgenLabPanel",
+    "procgenLab",
+    "mazeProcgenLabPanel",
+    "seedlingProcgenLabPanel",
     "substrateRegistryPanel",
     "textAdventureSubstrateWrapper",
     "actionNodes",

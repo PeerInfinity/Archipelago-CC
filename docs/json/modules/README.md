@@ -94,7 +94,9 @@ Documented in depth in the [procgen developer docs](../developer/procgen/README.
 
 - **Procgen Pipeline** (`procgenPipeline`) — the world-generation panel and its layout drivers. See [Architecture](../developer/procgen/architecture.md) and [The Stepped Pipeline](../developer/procgen/stepped-pipeline.md).
 - **Procgen Player** (`procgenPlayer`) — headless coordinator that recognizes a procgen `rules.json` and routes region loads to substrate panels. See [Architecture](../developer/procgen/architecture.md).
-- **Procgen Lab** (`procgenLabPanel`) — hosts one substrate's standalone lab page (the maze `lab.html` or Seedling `watch.html`) inside the app. See its [README](../../../frontend/modules/procgenLabPanel/README.md).
+- **Maze Procgen Lab** (`mazeProcgenLabPanel`) — hosts one substrate's standalone lab page (the maze `lab.html`) inside the app. See its [README](../../../frontend/modules/procgenLab/README.md).
+- **Seedling Procgen Lab** (`seedlingProcgenLabPanel`) — hosts one substrate's standalone lab page (the Seedling `watch.html`) inside the app. See its [README](../../../frontend/modules/procgenLab/README.md).
+- **Procgen Labs (shared)** (`procgenLab`) — what the Maze and Seedling Procgen Labs share: their code and the lab sets you save. It has no panel of its own. See its [README](../../../frontend/modules/procgenLab/README.md).
 - **Substrate Registry** (`substrateRegistryPanel`) — the live `substrateRegistry` in the running app: every entry and field, the playback-controller and shared item-type answers, and drift against the checked-in registry snapshot; a Matrix mode (features × entries, ✓ / ✗ / number) and a Detail mode (one block per entry).
 - [APWorld Editor](./apworldEditor.md) (`apworldEditor`) — the HUB over a rules.json: GUI editing of regions, exits, locations, access rules and items, a schema-derived Document tab over every top-level key, a player selector, and links to every other editor that owns part of the document.
 - **Bounce Region Editor** (`bounceRegionEditor`) — edits one bounce region's geometry from the pipeline's Edit ▸ flow. See [The Stepped Pipeline](../developer/procgen/stepped-pipeline.md).

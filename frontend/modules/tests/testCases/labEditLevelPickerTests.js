@@ -18,7 +18,7 @@
 //   confirm called when clean → A/C/D red; the URL not written → every step's URL check reds; a download that does not
 //   mark → C/D red.
 import { registerTest } from '../testRegistry.js';
-import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
+import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 import { ensureRoomEditorHost } from '../../procgenPipeline/regionEditors.js';
 import { freshLabPage } from './labEditPlayItTests.js';
 

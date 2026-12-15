@@ -7969,7 +7969,7 @@ level-payload upload box**: `?gen=` is the only reconstruction path a generated
 payload has ever had (the textareas are for TAPES and for boot BLOCKS), so a
 host `load` hands the payload object to `runGenerate` where the fetch would have
 produced it and the whole `?gen=` comparison runs unchanged. Panel README:
-`frontend/modules/procgenLabPanel/README.md`.
+`frontend/modules/procgenLab/README.md`.
 
 ### Slice 5 — the CARVED SKELETON KINDS, and `?skeleton=`
 

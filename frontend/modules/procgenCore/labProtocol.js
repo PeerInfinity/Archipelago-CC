@@ -6,7 +6,7 @@
  * CONSTRUCTIVE-MODE arc, slice 4 (the constructive-mode kickoff
  * §3.5, ⚖ ruling 6). Imported by BOTH in-page bridges
  * (`mazeRoom/mazeLabBridge.js`, `seedlingDemo/watchBridge.js`) AND by the host
- * panel (`procgenLabPanel/`), which is the whole reason it is a file: the
+ * panel (`procgenLab/`), which is the whole reason it is a file: the
  * failure mode this arc keeps paying for is TWO SPELLINGS OF ONE SETTING, and
  * a host that publishes `{payload}` to a page reading `{level}` fails SILENTLY
  * — `eventBus.publish` has no receiver-side contract and `iframeAdapterCore`

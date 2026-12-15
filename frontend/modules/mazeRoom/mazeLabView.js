@@ -174,10 +174,10 @@ import { createWorldSetAdapter, partAt, worldRecord } from '../procgenCore/world
 /**
  * ⛓⛓⛓ EDITOR INTEGRATION W4 (§9.6 #1) — **THE ROOM-EDITOR CONTRACT'S HOST
  * HALF, WITH A PAGE FOR A HOST.** `openLabRoomEditor` resolves a mounted
- * `procgenLabPanel` INSTANCE by default and there is none inside `lab.html`;
+ * lab panel INSTANCE by default and there is none inside `lab.html`;
  * `createPageLabTransport` is the panel-shaped object that replaces it.
  */
-import { createPageLabTransport, openLabRoomEditor } from '../procgenLabPanel/labRoomEditor.js';
+import { createPageLabTransport, openLabRoomEditor } from '../procgenLab/labRoomEditor.js';
 /**
  * ⛓ …and the DECLARATIONS come off the substrate entries themselves — `page`
  * and `arm` are the registry's words (W3 §9.2) and this file must not be the
@@ -270,7 +270,7 @@ const ROOM_EDITOR_DECLARATIONS = Object.freeze({
 
 /**
  * ⛓ …and where each lab page's HTML is, relative to `frontend/`. ⛔ Not
- * `procgenLabPanel.LAB_PAGES`, whose paths are relative to `index.html` and
+ * `procgenLabPanelUI.LAB_PAGES`, whose paths are relative to `index.html` and
  * whose import would pull the Golden Layout panel into a standalone page.
  */
 const LAB_PAGE_DIRS = Object.freeze({
@@ -2634,8 +2634,8 @@ export function main() {
         const transport = createPageLabTransport({
             page: decl.page,
             /**
-             * ⛓ THE FRAME BOOTS ON THE ARM IT WILL BE ASKED FOR. `procgenLabPanel`
-             * gives its Seedling frame `?source=generate` because a panel is a
+             * ⛓ THE FRAME BOOTS ON THE ARM IT WILL BE ASKED FOR. the Seedling lab
+             * panel gives its frame `?source=generate` because a panel is a
              * general host; this one is opening ONE ROOM of ONE document, so it
              * boots on that document's arm and the contract's `navigate` then
              * only has to add the room. ⛔ The word is the registry ENTRY's

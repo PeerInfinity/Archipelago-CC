@@ -18,7 +18,7 @@ import { buildContext } from '../../tutorials/tutorialContext.js';
 import { getLastRawJsonData } from '../../stateManager/index.js';
 import { getPanelInstances } from '../../regionMap/index.js';
 import { getPanelInstance as mazePanelInstance } from '../../mazeRoom/index.js';
-import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
+import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 import { atlasCache } from '../../procgenCore/atlasCache.js';
 import { closeRegionMap, regionMapStats, restoreWorld } from './labApworldDoorTests.js';
 import { clearCaches, dbNameOf, endRowDb, startRowDb, withLibrary } from './labLibraryPlayTests.js';

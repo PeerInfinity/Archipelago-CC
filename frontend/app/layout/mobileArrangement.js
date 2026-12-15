@@ -229,8 +229,8 @@ export function movePanel(groups, type, direction, visible = () => true) {
  * (isValidGroups) for 1–6 groups.
  */
 export function effectiveGroups(saved, base, extra = []) {
-    // A panel listed twice (`full` lists procgenLabPanel twice: two titled tabs of one type) is kept at its FIRST
-    // place only, so what the panel shows is always a valid arrangement and a move is never dropped by the save's
+    // A panel listed twice (no built-in preset does since procgen-lab-split gave each Procgen Lab its own type, but a
+    // base or a save may) is kept at its FIRST place only, so what the panel shows is always a valid arrangement and a move is never dropped by the save's
     // validation.
     const seen = new Set();
     const groups = copy(saved ?? base ?? [[]]).map((g) => g.filter((t) => !seen.has(t) && seen.add(t)));

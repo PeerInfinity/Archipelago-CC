@@ -1,5 +1,5 @@
 /**
- * procgenLabPanel/procgenLabPanelUI — **THE HOST HALF.** A Golden Layout panel
+ * procgenLab/procgenLabPanelUI — **THE HOST HALF.** A Golden Layout panel
  * that mounts ONE substrate's lab page in an iframe and speaks
  * `procgenCore/labProtocol.js` to it.
  *
@@ -53,6 +53,7 @@ import { classifyDocument } from '../presets/documentBundle.js';
 import {
     registerAppEventBus, registerLabPanelInstance, unregisterLabPanelInstance,
 } from './labRoomEditor.js';
+import { LAB_MODULES, SHARED_LAB_MODULE_ID } from './labModules.js';
 
 /**
  * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE APP'S BUS, REGISTERED WHERE IT IS ALREADY
@@ -66,7 +67,11 @@ import {
  */
 registerAppEventBus(eventBus);
 
-const MODULE_ID = 'procgenLabPanel';
+/**
+ * ⛓ The bus publisher name when the panel has no lab of its own (a test that
+ * constructs the base class). A lab panel publishes as its own module.
+ */
+const MODULE_ID = SHARED_LAB_MODULE_ID;
 
 /**
  * ⛓ THE TWO NAMES THE REVERSE LINK PUBLISHES UNDER (H4c), spelled here rather
@@ -90,11 +95,11 @@ const APWORLD_EDITOR_PANEL_ID = 'apworldEditorPanel';
  * spend the reader's first seconds on a level nobody asked for.
  */
 export const LAB_PAGES = Object.freeze({
-    maze: { path: './modules/mazeRoom/lab.html', query: '', title: 'Procgen Lab — maze' },
+    maze: { path: './modules/mazeRoom/lab.html', query: '', title: LAB_MODULES.maze.title },
     seedling: {
         path: './modules/seedlingDemo/watch.html',
         query: 'source=generate',
-        title: 'Procgen Lab — Seedling',
+        title: LAB_MODULES.seedling.title,
     },
 });
 
@@ -146,8 +151,16 @@ export class ProcgenLabPanelUI {
          * alternative — defaulting to the maze — would mount a page the layout
          * did not ask for and report its state under the other one's name.
          */
-        this.substrate = this.componentState.substrate ?? SUBSTRATES[0];
+        /**
+         * ⛓ procgen-lab-split: a LAB panel's class carries its substrate
+         * (`registerLab.labPanelClass`), so the layout, the phone and the
+         * Modules panel's (+) all get the right page with no componentState.
+         * `componentState.substrate` is read only for the base class.
+         */
+        this.substrate = new.target.substrate ?? this.componentState.substrate ?? SUBSTRATES[0];
         this.page = LAB_PAGES[this.substrate] ?? null;
+        this.lab = LAB_MODULES[this.substrate] ?? null;
+        this.moduleId = this.lab?.moduleId ?? MODULE_ID;
         this.iframeId = nextLabIframeId(this.substrate);
 
         this.connected = false;
@@ -173,9 +186,8 @@ export class ProcgenLabPanelUI {
         /**
          * ⛓⛓ EDITOR INTEGRATION W3 — **THIS MOUNT IS REACHABLE BY SUBSTRATE.**
          * `labRoomEditor` needs *the maze one* and `ui:activatePanel` cannot
-         * give it that (it matches on `componentType`, and both lab panels are
-         * `procgenLabPanel` — `check-procgen-lab-hosting.mjs` measured it and
-         * raises the Seedling tab through Golden Layout's API instead). ⛔ Per
+         * give it that (it matches on `componentType`, which raises the FIRST
+         * panel of a type, and a reader may open two maze labs). ⛔ Per
          * MOUNT and dropped in `destroy()`: a remounted panel that kept the old
          * entry would hand a caller an iframe that is already `about:blank`.
          */
@@ -196,9 +208,10 @@ export class ProcgenLabPanelUI {
     /**
      * ⛓⛓ BRING THIS PANEL'S TAB FORWARD. ⛔ Through Golden Layout's OWN API and
      * matched on THIS instance's root element, because `ui:activatePanel` takes
-     * a `panelId` and both lab panels are `procgenLabPanel` — it can only ever
-     * raise the first. `ui:activatePanel` is still published as the fallback
-     * for a layout that is not a GL stack.
+     * a `panelId` (the componentType) and raises the first panel of that type,
+     * and a reader may open a second lab of the same kind. `ui:activatePanel`
+     * is still published, naming this lab's own type: it is what raises the tab
+     * on a phone, where there is no GL stack.
      *
      * ⚠ IT MATTERS BEYOND TIDINESS: Golden Layout hides a non-active stack
      * member with `display: none`, and `getBoundingClientRect()` on a hidden
@@ -208,7 +221,7 @@ export class ProcgenLabPanelUI {
      * @returns {boolean} whether a GL stack item was actually activated
      */
     raise() {
-        eventBus.publish('ui:activatePanel', { panelId: 'procgenLabPanel' }, MODULE_ID);
+        if (this.lab) eventBus.publish('ui:activatePanel', { panelId: this.lab.componentType }, this.moduleId);
         const gl = typeof window !== 'undefined' ? window.goldenLayoutInstance : null;
         const items = gl?.getAllContentItems?.() ?? [];
         const item = items.find((it) => it.isComponent
@@ -318,11 +331,11 @@ export class ProcgenLabPanelUI {
      * ══════════════════════════════════════════════════════════════════ */
 
     _on(event, handler) {
-        eventBus.subscribe(event, handler, MODULE_ID);
+        eventBus.subscribe(event, handler, this.moduleId);
         // ⛔ TRAP 259's HOST-SIDE TWIN: every subscription is recorded here at
         // registration, so `destroy()` cannot forget one. A hand-written
         // unsubscribe list beside the subscribe calls is the shape that drifts.
-        this._unsubs.push(() => eventBus.unsubscribe?.(event, handler, MODULE_ID));
+        this._unsubs.push(() => eventBus.unsubscribe?.(event, handler, this.moduleId));
     }
 
     _subscribe() {
@@ -410,9 +423,9 @@ export class ProcgenLabPanelUI {
             const atlasNote = this._fileAtlases(data);
             const setNote = this._fileLevelSets(data);
             eventBus.publish(APWORLD_EDITOR_LOAD_RULES,
-                { jsonData: data.rules, source: data.source }, MODULE_ID);
+                { jsonData: data.rules, source: data.source }, this.moduleId);
             eventBus.publish('ui:activatePanel',
-                { panelId: APWORLD_EDITOR_PANEL_ID }, MODULE_ID);
+                { panelId: APWORLD_EDITOR_PANEL_ID }, this.moduleId);
             this._note(`opened in the APWorld editor — ${data.source}${atlasNote}${setNote}`,
                 this.lastAtlasHandover.refused.length > 0 || this.lastLevelSetHandover.refused.length > 0);
             this._render();
@@ -486,7 +499,7 @@ export class ProcgenLabPanelUI {
 
     _publish(event, payload, assert) {
         assert(payload);
-        eventBus.publish(event, payload, MODULE_ID);
+        eventBus.publish(event, payload, this.moduleId);
     }
 
     _address() { return { substrate: this.substrate, iframeId: this.iframeId }; }

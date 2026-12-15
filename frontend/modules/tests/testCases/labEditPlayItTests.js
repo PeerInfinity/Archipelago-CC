@@ -18,7 +18,7 @@ import settingsManager from '../../../app/core/settingsManager.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getActivePanelInstance } from '../../flashPanel/index.js';
 import { LAB_EVENTS } from '../../procgenCore/labProtocol.js';
-import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
+import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 import { openRoomEditor } from '../../procgenPipeline/regionEditors.js';
 import { restoreWorld } from './labApworldDoorTests.js';
 import { clearCaches, dbNameOf, endRowDb, labWriter, playLoad, startRowDb, stopAndMeasure, withLibrary } from './labLibraryPlayTests.js';

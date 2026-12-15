@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import './mazeRoomLibrary.js'; // registers the maze substrate (its `deserializeWorld` and `roomEditor`)
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { createPageLabBus } from '../procgenLabPanel/labRoomEditor.js';
+import { createPageLabBus } from '../procgenLab/labRoomEditor.js';
 import { LAB_EVENTS } from '../procgenCore/labProtocol.js';
 import { makeSetRecordEnvelope } from '../procgenCore/labRoomEnvelope.js';
 import { createEditSession } from '../procgenCore/editCore.js';
@@ -544,6 +544,6 @@ describe('⛔ the door refuses — a sentence, never a throw', () => {
         const panel = panelOn(rules, region);
         const res = openLoadedRoomInLab(panel, { bus: createPageLabBus() });
         expect(res.ok).toBe(false);
-        expect(res.why).toMatch(/no Procgen Lab panel is mounted/);
+        expect(res.why).toMatch(/no Maze Procgen Lab panel is mounted/);
     });
 });

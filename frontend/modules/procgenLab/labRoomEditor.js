@@ -1,5 +1,5 @@
 /**
- * procgenLabPanel/labRoomEditor — **THE HOST SIDE OF THE ROOM-EDITOR CONTRACT
+ * procgenLab/labRoomEditor — **THE HOST SIDE OF THE ROOM-EDITOR CONTRACT
  * FOR SUBSTRATES WHOSE EDITOR IS A LAB PAGE.**
  *
  * EDITOR INTEGRATION arc, slice W3 (the editor-integration plan §3.2,
@@ -7,7 +7,8 @@
  * `roomEditor.kind` is `'lab'` to this module's `openLabRoomEditor`, bound to
  * the entry's own `page` and `arm`. The maze and Seedling substrates therefore
  * get an `Edit ▸`-shaped door with NO second editor written for either: the
- * door is the lab page the arc already built, hosted in `procgenLabPanel`.
+ * door is the lab page the arc already built, hosted in that substrate's lab panel
+ * (`mazeProcgenLabPanel` / `seedlingProcgenLabPanel`, `labModules.js`).
  *
  * ── ⛓⛓⛓ THREE MOVES, AND NOT ONE NEW PROTOCOL FIELD ──────────────────
  *
@@ -36,11 +37,10 @@
  *
  * ── ⛓ WHY THE PANEL INSTANCES ARE REGISTERED HERE ────────────────────
  *
- * `ui:activatePanel` matches on `componentType`, and BOTH lab panels are
- * `procgenLabPanel` — measured by `check-procgen-lab-hosting.mjs`, which
- * records that the event *"can only ever raise the first"* and raises the
- * Seedling tab through Golden Layout's own API instead. So a host that needs
- * *the maze one* cannot ask the layout by name; it needs the INSTANCE. The
+ * `ui:activatePanel` matches on `componentType` and raises the FIRST panel of
+ * that type. Since procgen-lab-split each lab has its own type, but a reader may
+ * still open two labs of one kind (`allowMultipleInstances`), so a host that
+ * needs a particular mount cannot ask the layout by name; it needs the INSTANCE. The
  * panel registers itself on mount and drops itself on `destroy()` — per mount,
  * because a remounted panel that kept the old mount's entry would hand a
  * caller an iframe that is already `about:blank`.
@@ -53,6 +53,7 @@
 
 import { LAB_EVENTS, SUBSTRATES, addressedTo } from '../procgenCore/labProtocol.js';
 import { openRoomOf } from '../procgenCore/labRoomEnvelope.js';
+import { LAB_MODULES } from './labModules.js';
 /**
  * ⛓ EDITOR INTEGRATION W4 — **THE WIRE FORMAT, FROM THE ONE PLACE IT LIVES.**
  * `shared/communicationProtocol.js` is what `AdapterClient` speaks, so a
@@ -224,7 +225,7 @@ export function openLabRoomEditor({
 
     /**
      * ⛓⛓⛓ EDITOR INTEGRATION W4 (§9.6 #1) — **A TRANSPORT WHOSE HOST IS A
-     * PAGE.** `findLabPanel` resolves a mounted `procgenLabPanel` INSTANCE,
+     * PAGE.** `findLabPanel` resolves a mounted lab panel INSTANCE,
      * which exists in the app and does NOT exist inside `lab.html` — and ⚖ Q4
      * ruled `lab.html` is the world editor's page, so a world strip opening a
      * Seedling room has no panel to find. An injected transport is a
@@ -235,8 +236,9 @@ export function openLabRoomEditor({
      */
     const panel = transport ?? findLabPanel(page);
     if (!panel) {
-        return refuse(`labRoomEditor: no Procgen Lab panel is mounted for ${JSON.stringify(page)}. `
-            + 'Open "Procgen Lab — ' + page + '" first. ⛔ Said rather than opened: this '
+        const name = LAB_MODULES[page].title;
+        return refuse(`labRoomEditor: no ${name} panel is mounted. `
+            + `Open "${name}" first. ⛔ Said rather than opened: this `
             + 'module holds no layout and a host that added a panel behind the reader would '
             + 'be a second thing deciding what is on screen.');
     }
@@ -244,7 +246,7 @@ export function openLabRoomEditor({
     // ⛓ Best-effort, and the row does not depend on it: a hidden Golden Layout
     //   tab has a ZERO-sized canvas, so an unraised panel is a room nobody can
     //   click. `raise()` goes through GL's own API because `ui:activatePanel`
-    //   matches on componentType and both lab panels share one.
+    //   raises the FIRST panel of a type, and a reader may open two of one lab.
     try { panel.raise?.(); } catch { /* the layout may be mid-teardown */ }
 
     let sent;
