@@ -193,14 +193,21 @@ describe('MessageHandler: a check between RoomInfo and Connected (seeded) is hel
       handler.clientSlotName = 'Questy';
       dropSocket();
       await toGap();
-      await login({ ...connected(), slot: 1 });
+      // The loaded game is tried for Questy first and refused, then APQuest is accepted (848cad4b).
+      handler.processMessage({ cmd: 'ConnectionRefused', errors: ['InvalidGame'] });
+      await login({ ...connected({ slot: 1 }) });
+      expect(sentConnects().at(-1)).toMatchObject({ name: 'Questy', game: 'APQuest' });
+      expect(sentChecks()).toEqual([]);
+      // Questy's rules load (the wait for them ends), and the held checks are looked at.
+      handler._cancelServerBuild();
+      handler._cancelRulesWait();
+      await handler._replayHeldGameChecks();
       expect(sentChecks()).toEqual([]);
       expect(handler._heldGameChecks).toEqual([]);
-      // (The game named is the Connect's: this fixture's Questy is reached through the game prompt.)
       expect(lines(bus).some((m) => m.startsWith(
         `Not sent: 2 check(s) made while the client was logging in to this room ("${GAME_LOC.name}", "${CLICK_LOC.name}"); ` +
           'the slot is Questy ('
-      ) && m.endsWith(') now, not Berry.'))).toBe(true);
+      ) && m.endsWith('(APQuest) now, not Berry.'))).toBe(true);
     });
 
     it(`${shape}: a Disconnect drops both with a line; nothing is sent at the next login`, async () => {
