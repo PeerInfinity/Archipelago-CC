@@ -163,7 +163,7 @@ export const SINCE_BEGIN_CAPABILITY = 'sincebegin';
 export const BOSS_REPORT_CAPABILITY = 'bossreport';
 
 /**
- * ⛓ RE3 (i) (slice sdc-wasm-save-host, ⚖ Robert 2026-11-22 "Same setting and Clear"): THE SAVE IS KEPT. A build
+ * ⛓ RE3 (i) (slice sdc-wasm-save-host, ⚖ the maintainer 2026-11-22 "Same setting and Clear"): THE SAVE IS KEPT. A build
  * declaring `sosave` carries the SWFRecomp-CC SharedObject host hook (master 746c39489: `Module.swfSharedObjectHost`,
  * the exports `avm2_so_reload` / `avm2_so_flush_all`), so the panel can keep the game's `shrumsave` per room
  * (`seedlingWasmSave.js`). The panel offers "Use the save" and "Clear this room's save" on wasm only for such a build:
@@ -280,7 +280,7 @@ export function entranceShuffleRefusal(rules, slot, why) {
 }
 
 /**
- * ⛓⛓ SLICE G — **A REGION ATLAS THIS PAGE DOES NOT SERVE IS A CUSTOM SET** (⚖ Robert 2026-11-20, Q1 "G + S1", Q3
+ * ⛓⛓ SLICE G — **A REGION ATLAS THIS PAGE DOES NOT SERVE IS A CUSTOM SET** (⚖ the maintainer 2026-11-20, Q1 "G + S1", Q3
  * "Stay empty, say why"). Neither the vanilla arm nor the atlas arm delivers a set's OWN rooms: the vanilla arm
  * rewrites the committed 116 (`exporter.vanillaRecordSet(embed, mapDoc)`), and a `flash_seedling` sidecar is a
  * reference into an atlas, not a room. So rules that name an atlas the served index (`atlas_files.json`) does not

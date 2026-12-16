@@ -108,7 +108,7 @@ export function readMazeCell(world, x, y, { tileKinds = null } = {}) {
     const tileKind = world.tileKinds?.get(`${x},${y}`);
     if (tileKind) parts.tileKind = tileKind;
     // ⛓ LEDGE-1 — a one-way kind placed at a turn other than its base carries that turn's dirs, so a paste keeps it
-    //   (⚖ Robert 2026-12-01, Q2). Only with the declared kinds in hand, and only for an allowed turn: every other
+    //   (⚖ the maintainer 2026-12-01, Q2). Only with the declared kinds in hand, and only for an allowed turn: every other
     //   descriptor is unchanged.
     const turned = tileKind ? placedTurnDirs(world, x, y, tileKinds?.[tileKind]) : null;
     if (turned) parts.tileKindDirs = turned;

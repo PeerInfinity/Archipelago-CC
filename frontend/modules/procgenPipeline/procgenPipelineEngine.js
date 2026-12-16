@@ -4049,7 +4049,7 @@ export function generateRegion(spec) {
     return r.value;
 }
 
-// --- Free items a realise LEANED ON (P5d, ⚖ Robert 2026-11-05) ---
+// --- Free items a realise LEANED ON (P5d, ⚖ the maintainer 2026-11-05) ---
 //
 // A top-down caller hands the realiser `freeItems` (the slot's starting items +
 // the target's library items the source does not define, `grantedLibraryItems`).
@@ -7854,7 +7854,7 @@ export function priceSubstrateRegions(scaffold, { playerId = '1', params = null 
  * their own opts: `item_groups`, `starting_items`, `exporter`'s
  * `assume_bidirectional_exits`. `game_info`: the compile writes its own, but an
  * `item_check` completion condition of the source is carried onto it when the
- * compiled world holds that item (`sourceGoalItemOf`; ⚖ Robert 2026-12-08 —
+ * compiled world holds that item (`sourceGoalItemOf`; ⚖ the maintainer 2026-12-08 —
  * Adventure/APCalc complete on `Victory`, ALttP on `Triforce`); a goal item the
  * layout did not place, or a non-item goal, keeps the scaffold's constant-true.
  * The rest of `exporter` (alttp's
@@ -8092,7 +8092,7 @@ export function buildRulesJson(grid, opts = {}) {
         for (const name of scaffold.starting_items[playerId]) pool[name] = (pool[name] || 0) + 1;
     }
 
-    // A top-down compile completes on its SOURCE's goal item (⚖ Robert 2026-12-08), written only now that the
+    // A top-down compile completes on its SOURCE's goal item (⚖ the maintainer 2026-12-08), written only now that the
     // compiled regions and starting items are on the scaffold, so `unplacedGoalSentence` can tell whether this
     // world holds it. Not held (a partial layout cut it off) → the scaffold's constant-true stands, as before.
     // An explicit `completionConditionItem` (grid growth) was written above and is never overridden here.

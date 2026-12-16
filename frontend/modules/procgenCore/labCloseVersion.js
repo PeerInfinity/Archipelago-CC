@@ -1,6 +1,6 @@
 /**
  * procgenCore/labCloseVersion — **WHICH LIBRARY VERSION A ROOM CLOSE SAVED, AND WHAT THE APP SAYS ABOUT IT**
- * (document library B7, trimmed: ⚖ Robert 2026-12-02 "Just the 'Play it' button").
+ * (document library B7, trimmed: ⚖ the maintainer 2026-12-02 "Just the 'Play it' button").
  *
  * Pure: no DOM, no IndexedDB. A game panel's Edit ▸ hands a room to a lab; the lab's close comes back as the
  * folded RECORD only (`labRoomEditor.js`: `onSave(record)`), and the lab's own writer files the close as a numbered

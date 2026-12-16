@@ -111,7 +111,7 @@ describe('composites probe D — L3\'s pocket with the Sword (STEPOFF2 D3: a bre
 describe('composites probe X — L88 declines BY NAME beside the live drill (fidelity TERRAIN W3, wave 6)', () => {
     const L88 = LEGS.X.filter((l) => l.goal.level === 88);
     // ⛓ planning-10's DRILL flip (⚖ user licence 2026-10-22): L28 crosses with its drills stepped (was the exact repeat).
-    // ⛓ L88 CROSS (⚖ Robert 2026-11-14, SHA-bound via fidelity-20): at the stack defaults the two L88 legs cross.
+    // ⛓ L88 CROSS (⚖ the maintainer 2026-11-14, SHA-bound via fidelity-20): at the stack defaults the two L88 legs cross.
     it('the X legs: L28 crosses (DRILL), L30 crosses (wave 8), L45 declines, the two L88 legs cross (DRILL_EXIT_PASS)', () => {
         expect(LEGS.X.map((l) => [l.name, l.expect])).toEqual([
             ['residue L28', 'cross'], ['L30 past the BobSoldier', 'cross'], ['residue L45', 'declined'],
@@ -138,7 +138,7 @@ describe('composites probe X — L88 declines BY NAME beside the live drill (fid
         });
     }
     // ⛓ hammer stack (DRILL_EXIT_PASS default ON × CORRIDORFLIP): at the stack defaults both L88 legs CROSS to L87 (verbs
-    //   ["forced-hit"], 246/258 t, a fresh-run replay bills no hit — measured hammer-planning-8). ⚖ Robert "witness first"
+    //   ["forced-hit"], 246/258 t, a fresh-run replay bills no hit — measured hammer-planning-8). ⚖ the maintainer "witness first"
     //   (via fidelity-20, 2026-11-14): until the wasm game answers that crossing, these decline rows name the drill-exit-OFF
     //   world (withDrillExitPass(false)). The witness answered 0 hits, so the stack default is the 'cross' rows above.
     for (const leg of L88) {

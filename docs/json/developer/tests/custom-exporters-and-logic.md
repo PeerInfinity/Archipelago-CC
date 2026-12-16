@@ -83,7 +83,7 @@ The **game logic** is JavaScript code that runs in the frontend to evaluate whet
 
 ### There is no per-game JavaScript logic now
 
-The 12 games that had a per-game module were dropped on 2026-11-29 (js-helpers-removal, Robert's ruling): Bomb
+The 12 games that had a per-game module were dropped on 2026-11-29 (js-helpers-removal, the maintainer's ruling): Bomb
 Rush Cyberfunk, Jak and Daxter, Lingo, Pokemon Red and Blue, Pokemon Emerald, Secret of Evermore, SMZ3,
 Starcraft 2, Stardew Valley, Super Metroid, Yacht Dice and Yu-Gi-Oh! 2006. Their JS module, their committed
 preset and their custom Python exporter were removed, with no port. They are on `generation_exclude_list`,

@@ -1,4 +1,4 @@
-// ⚖ Robert 2026-11-02 CI manual-only P1: TRAIN tier. Runs on js-land/** train pushes and on dispatch (`-f train=true`),
+// ⚖ the maintainer 2026-11-02 CI manual-only P1: TRAIN tier. Runs on js-land/** train pushes and on dispatch (`-f train=true`),
 // NOT on a slice push. `npm run test:unit:train`.
 /**
  * ⛓⛓ SEEDLING HAMMER-PHASE SPINNER-CORNER — `HAMMER_BODY_GATE`'s solve rows (the fast ones: `hammerBodyGate.test.js`).

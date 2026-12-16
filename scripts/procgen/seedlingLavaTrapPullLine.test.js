@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ rules-lavatrap-pull-line (⚖ Robert 2026-11-20 "Fix pull disc, then K"): A LAVATRAP'S PULL DISC TAKES THE GAME'S
+ * ⛓⛓ rules-lavatrap-pull-line (⚖ the maintainer 2026-11-20 "Fix pull disc, then K"): A LAVATRAP'S PULL DISC TAKES THE GAME'S
  * CLEAR-LINE TEST, ONCE, AND RULE T READS THAT DISC.
  *
  * `LavaTrap.as:81-90`: the tongue launches when `int(FP.distance) <= chompRange` AND `!collideLine("Solid", trap, player)`.
@@ -8,7 +8,7 @@
  * Rows: the disc == the tongue disc on every committed level with a LavaTrap; the cuts by name; a wall cuts, a clear line
  * and a pit keep; the line test dropped (the mutant) reds the equality row; an omitted `solid` is refused.
  *
- * ⛓⛓ tile-pixel-pull-disc (⚖ Robert 2026-11-21 "Hybrid + direction check"): the disc is now PER PIXEL — a tile is in it
+ * ⛓⛓ tile-pixel-pull-disc (⚖ the maintainer 2026-11-21 "Hybrid + direction check"): the disc is now PER PIXEL — a tile is in it
  * when SOME origin the player can stand on in it passes the game's per-frame test (`pullsOrigin`: the range on the real
  * origin, `pullLineClear` = `World.collideLine`'s DDA on the int origin). The row re-derives that from the grid, cell by
  * cell of each tile's stand box, independently of `lavaTrapPulls`' own loop (`pullClass`).

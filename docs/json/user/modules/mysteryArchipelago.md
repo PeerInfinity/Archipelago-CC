@@ -36,7 +36,9 @@ While you are away from the office the game's page greys what is locked and says
 
 In loop mode the office counts only while the Loops queue is parked on it for you to play by hand. The Playback Bot can play a case's region: for each question it asks the page's own careful reader to solve it, so the timeline, links and answers are made on the page as you would make them. With Play the reader works at a pace you can watch; with Instant it solves each question in one burst.
 
-The Playback Bot also works in the `?mode=mystery` links. In the Action Nodes cases it asks the page's reader to solve the questions too. Custom House Fire opened by its link is a world of its own, not a region beside others: there the bot checks the questions' locations directly, so the papers arrive but the page does not show the questions as solved.
+The Playback Bot also works in the `?mode=mystery` links. In the Action Nodes cases it asks the page's reader to solve the questions too. Custom House Fire opened by its link is a world of its own, not a region beside others. There too the page's reader solves each question, and its check is sent when the page shows it solved. Once the goal is reached, the bot has the reader finish the case: the questions that are left, and the story to its end. At the pace you can watch, the whole case takes about a quarter of an hour; with the bot's **Instant** box ticked, under a minute.
+
+If you click on the page while the bot is playing, the reader stops and the bot says so. Press Stop and then Play to go on. On a server, papers may still be with other players when the bot is done: it then says that the case still needs them, and you can press Play again later.
 
 ## Setting
 

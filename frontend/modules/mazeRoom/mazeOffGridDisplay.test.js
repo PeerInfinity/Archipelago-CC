@@ -1,5 +1,5 @@
 /**
- * mazeOffGridDisplay — slice tile-offgrid-display (⚖ Robert 2026-12-09 "Draw the 28 at true spots"), in node over the
+ * mazeOffGridDisplay — slice tile-offgrid-display (⚖ the maintainer 2026-12-09 "Draw the 28 at true spots"), in node over the
  * COMMITTED map, packs and playthrough preset (no pixels). Display only: the Seedling-art mode draws the off-grid doors,
  * landings and pickups where the game has them; play, rules and presets are unchanged.
  *

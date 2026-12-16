@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ B7 — **EDIT ▸ CLOSE → "saved as version N — Play it"** (⚖ Robert 2026-12-02 "Just the 'Play it' button"). Driven
+ * ⛓⛓ B7 — **EDIT ▸ CLOSE → "saved as version N — Play it"** (⚖ the maintainer 2026-12-02 "Just the 'Play it' button"). Driven
  * on a bare panel (`flashPanelHeldSet.test.js`'s pattern). The library is the LAB'S OWN WRITER (`watchLibraryEngine`,
  * the B3 member builder) over the memory backend, so "the version this close saved" is found exactly as the app
  * finds it: by the content hash of the lab's ONE stamp (`stampedSetOf`) against the set member the writer filed.
@@ -265,7 +265,7 @@ const { readFileSync } = await import('node:fs');
 const RULES = JSON.parse(readFileSync(new URL('../../presets/seedling_atlas/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
 
 /**
- * ⛓⛓ F3 (lab-edit-version-lineage, ⚖ Robert 2026-12-03 "Versions, then maze fix") — **A LAB SETS VERSION'S EDIT ▸
+ * ⛓⛓ F3 (lab-edit-version-lineage, ⚖ the maintainer 2026-12-03 "Versions, then maze fix") — **A LAB SETS VERSION'S EDIT ▸
  * CONTINUES ITS LINEAGE.** The Presets module's REAL record (`intakeLibraryVersion` with an origin; `labOriginOf`) is
  * what Edit ▸ asks; the hand-over carries `library: {lineageId, parent}` only when it answers, and the lab's writer,
  * started on it, files the close as version N+1 of that lineage, which the offer names. MUTANTS: the panel sends a

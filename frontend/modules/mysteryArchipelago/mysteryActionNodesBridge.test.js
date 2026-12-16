@@ -1,5 +1,5 @@
 // The mystery page's bridge for an ActionNodes world (AN-MYST-1), against the committed The Same Monday preset's own
-// slot_data: the papers held from the received items, `loop` from the world's loop runtime, and (AN-MYST-2, ⚖ Robert
+// slot_data: the papers held from the received items, `loop` from the world's loop runtime, and (AN-MYST-2, ⚖ the maintainer
 // 2026-11-26 Q1 "Page questions only") the goal: the page's questionSolved checks the goal question's location.
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
@@ -112,7 +112,7 @@ describe('The Same Monday as a mystery world (its committed slot_data)', () => {
   });
 });
 
-// ⚖ Robert 2026-12-03 (Mystery loop records, Q2): "For now, let's just keep every loop." The runtime's
+// ⚖ the maintainer 2026-12-03 (Mystery loop records, Q2): "For now, let's just keep every loop." The runtime's
 // `mysteryRecord()` gives every loop played for a world whose case has a typed present, null for any other.
 describe('`record`: every loop played, for a case with a typed present', () => {
   const twoLoops = () => [

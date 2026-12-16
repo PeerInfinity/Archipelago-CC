@@ -1,6 +1,6 @@
 /**
  * ⛓ CONTENT SETS GEN-2 — **THE `furniture` PACK: THE FIRST COMMITTED "WHAT EXISTS" PACK WHOSE KINDS THE GENERATOR
- * PLACES** (`frontend/packs/furniture/`, ⚖ Robert 2026-11-22 Q2: "a new small pack that a demo world names under what
+ * PLACES** (`frontend/packs/furniture/`, ⚖ the maintainer 2026-11-22 Q2: "a new small pack that a demo world names under what
  * exists"). Every expectation is read off the pack on disk, never spelled twice:
  *
  *   1. The pack parses, is registered in `packs.json`, ships no image file, and is NO theme (no `content` stack names

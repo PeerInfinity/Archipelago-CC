@@ -272,7 +272,7 @@ export function grantedLibraryItems(source, playerId, substrateIds, { avoidIds =
 }
 
 /**
- * ⛓⛓ P5d (⚖ Robert 2026-11-05: *"Only what was used"*, scope *"Both"*) — **THE
+ * ⛓⛓ P5d (⚖ the maintainer 2026-11-05: *"Only what was used"*, scope *"Both"*) — **THE
  * GRANT NARROWED TO WHAT THE BUILT ROOMS LEAN ON.** `grantedLibraryItems` is the
  * CANDIDATE list: what the realiser is handed free (unchanged, so the geometry is
  * unchanged). Two things lean on a candidate, and only those candidates are granted:

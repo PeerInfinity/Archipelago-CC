@@ -25,7 +25,7 @@
  * (`context.continueFrom`) and appends that to the queue (`_continuation`). Every other world plans exactly as before.
  *
  * ⛓ A TERMINAL FAILURE (AN-MYST-3). ⚖ The user, 2026-10-11: "it never gives up (a loop that cannot run waits and
- * retries; the user stops it)". ⚖ Robert, 2026-11-28 (the AN-MYST-3 launch): "a real 'failed' state when the page's
+ * retries; the user stops it)". ⚖ the maintainer, 2026-11-28 (the AN-MYST-3 launch): "a real 'failed' state when the page's
  * solve fails (today the bot waits, showing a named reason)". So a plan of kind `failed` (its `reason` names what
  * failed) ENDS the run: the status reads `failed — <reason>`, the runner stops, and `deps.onFailed(plan)` is told.
  * Only a substrate's own plan produces it (today ActionNodes' mystery page glue, once waiting on a page solve that

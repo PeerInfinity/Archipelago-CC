@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeHazardsGen — **THE GENERATOR PLACES THE HAZARDS A "WHAT EXISTS" PACK DECLARES** (⛓ CONTENT SETS HAZ-1;
- * ⚖ Robert 2026-12-05, Q1 "Hazard kinds in a pack": "a world gets hazards only by naming that pack").
+ * ⚖ the maintainer 2026-12-05, Q1 "Hazard kinds in a pack": "a world gets hazards only by naming that pack").
  *
  * A world that names a pack under `exists` whose structure holds `hazard` entries with `generate: true`
  * (`packStructure.generatedHazardShapes`; the committed one is `frontend/packs/hazards/`) gets hazards in each

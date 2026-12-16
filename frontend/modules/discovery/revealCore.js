@@ -1,5 +1,5 @@
 /**
- * discovery/revealCore — **REVEALING WITHOUT EXPLORING** (ActionNodes AN-1b; ⚖ Robert 2026-11-16T19:59:48Z).
+ * discovery/revealCore — **REVEALING WITHOUT EXPLORING** (ActionNodes AN-1b; ⚖ the maintainer 2026-11-16T19:59:48Z).
  *
  * The ruling, as the planner numbered it: D1 the start node starts fully discovered; D2 the nodes connected to it
  * start showing all their contents; D3 a visible node not yet completed on any loop shows how many exits it has and

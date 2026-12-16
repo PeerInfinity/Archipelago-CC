@@ -1,7 +1,7 @@
 /**
  * ⛓⛓ rules-lavatrap-neck — RULE T: A TRAP WHOSE TONGUE KILLS COSTS `Or(Dark Suit, <a weapon that kills it from outside
- * its reach>)` TO STAND IN ITS REACH. ⚖ Robert 2026-11-17 (direct): "T wired + K measured, 2 parallel" — this is the wired
- * T. Seedling's AP logic must match the game and never expects the player to take a hit (⚖ Robert). Before this rule the
+ * its reach>)` TO STAND IN ITS REACH. ⚖ the maintainer 2026-11-17 (direct): "T wired + K measured, 2 parallel" — this is the wired
+ * T. Seedling's AP logic must match the game and never expects the player to take a hit (⚖ the maintainer). Before this rule the
  * playthrough rules let a player with no Dark Suit cross L77 (`lavatrap@96,192`) and L78 (`lavatrap@96,80`), and the game
  * kills that player (`LavaTrap.as:56-73`; witnessed GAME NO: rules-chaser-arrival-killarm t32, rules-l77-trap-chase-witness).
  * The pure halves of the disc and the stamp are rules-chaser-arrival-killarm's T (`de4b4d08db`); K is out of scope.
@@ -435,7 +435,7 @@ export function stampTrapTongues({ grid, exempt = new Set(), pulls = [], killArm
     const traps = [];
     const live = pulls.filter((p) => tongueKills(p.tag ?? LAVATRAP_PULL.tag))
         .map((pull) => ({ pull, disc: trapTongueCells(pull, { grid, exempt }) })).filter((t) => t.disc.size > 0);
-    // ⛓⛓ tile-t-every-trap — ⚖ Robert 2026-12-05 "Build: gate every trap": EVERY live disc is stamped, as the header says.
+    // ⛓⛓ tile-t-every-trap — ⚖ the maintainer 2026-12-05 "Build: gate every trap": EVERY live disc is stamped, as the header says.
     // The seal test (`discsSeal`) no longer decides: it is a DIAGNOSTIC, still computed when `passable` is given and still
     // reported as `sealed` (`[]` = no anchor pair is cut, which says nothing about a cell's price). It used to skip a room
     // whose discs cut no anchor pair (L80, L108), and that left L80's (5,8), 32 px from lavatrap (5,6), priced by rule K's

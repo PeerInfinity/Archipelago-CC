@@ -11,7 +11,7 @@
  *   loop whose record has that visit begun at that unit; never: null.
  * - any other fact `f`: its reference is `given_at`, else (unless `basis` is 'inferable') `para`; a reference into a visit's
  *   file takes that visit's loop; any other reference, or none, is loop 1.
- * - `{doubted: f}`: as the fact (the loop the statement was heard in; Robert, finding 185).
+ * - `{doubted: f}`: as the fact (the loop the statement was heard in; the maintainer, finding 185).
  * - `{solved: q}`: the loop the page solved q in (`solvedLoops`, the caller's to measure).
  * - `{any: [...]}`: the earliest non-null; `{reasoned, premises, of}`: the latest of all, null if any is null (or none).
  * - an observation: the latest of its `from`, null if any is null or `from` is empty.
@@ -190,7 +190,7 @@ export function firstLoopMismatches(expected, page) {
 }
 
 /**
- * AN-ROLES-1 (⚖ Robert 2026-12-10, "Roles everywhere"): the host speaks the case's EXPORT ids (the game's
+ * AN-ROLES-1 (⚖ the maintainer 2026-12-10, "Roles everywhere"): the host speaks the case's EXPORT ids (the game's
  * `engine/export-ids.js`; the page turns them back at its bridge), so the expected is built in them. The rule stays the
  * game's, over the case's own files read at test time (case.json, facts.json, observations.json and the present
  * entries; mpa-4's ruling (A): the export's `observations` block cannot stand in for it, a present entry needs its unit

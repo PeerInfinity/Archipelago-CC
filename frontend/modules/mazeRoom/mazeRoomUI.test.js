@@ -1560,7 +1560,7 @@ describe('MazeRoomUI — loop-mode mana hooks (Phase 3)', () => {
         }
     });
 
-    // ⚖ Robert 2026-11-09, "Honour it everywhere": noManaDepletionReset holds
+    // ⚖ the maintainer 2026-11-09, "Honour it everywhere": noManaDepletionReset holds
     // for the maze's own charge in both loop modes (chargeMana reports no
     // depletion with the flag set), as the loops' own resets read it.
     describe.each([

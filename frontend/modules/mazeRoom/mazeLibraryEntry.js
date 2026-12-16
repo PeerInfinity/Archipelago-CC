@@ -29,7 +29,7 @@ function sideOf(exit) {
 }
 
 /**
- * ⛓⛓ F1 lab-maze-interior-exits (⚖ Robert R3, 2026-12-05 "Allow interior exits") — an exit whose `side` is `null` is an
+ * ⛓⛓ F1 lab-maze-interior-exits (⚖ the maintainer R3, 2026-12-05 "Allow interior exits") — an exit whose `side` is `null` is an
  * INTERIOR exit (a teleporter, door or seam; ⚖ design-11 condition 1: never "unknown, pick one"). It is not an edge side:
  * `exit_sides` lists EDGE sides only, and the interior exits are COUNTED in `interior_exits`, written only when > 0, so
  * every entry without one is byte-identical to before (no committed library or preset byte moves).
@@ -550,7 +550,7 @@ export function validateTileGridLibraryEntry(entry, deps) {
     if (entry.location_slots !== world.items.size) {
         errors.push(`location_slots ${entry.location_slots} contradicts payload slot count ${world.items.size}`);
     }
-    // ⛓ tile-d3-exit-pocket (⚖ Robert 2026-12-07): no target reachable only across another exit (mazeExitPocket.js).
+    // ⛓ tile-d3-exit-pocket (⚖ the maintainer 2026-12-07): no target reachable only across another exit (mazeExitPocket.js).
     for (const p of exitPocketsOf(world)) errors.push(exitPocketSentence(p));
     return { errors };
 }

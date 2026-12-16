@@ -1203,7 +1203,7 @@ describe('⛓⛓⛓ DEDUP M11 — "another room is open", ONE rule for both open
 
 /* ══════════════════════════════════════════════════════════════════════
  * F1 lab-maze-interior-exits — A SET HOLDING A ROOM WITH INTERIOR EXITS DOES NOT EXPORT
- * (⚖ Robert 920710cc-753b-46a7-8568-2d2444cb1dee, 2026-12-06, STOP A "Refuse by name")
+ * (⚖ the maintainer 920710cc-753b-46a7-8568-2d2444cb1dee, 2026-12-06, STOP A "Refuse by name")
  * ══════════════════════════════════════════════════════════════════════ */
 describe('⛔⛔ F1 — a set with a Seedling-derived room is refused BY NAME at the export, and nothing else moves', () => {
     const PACK = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)),

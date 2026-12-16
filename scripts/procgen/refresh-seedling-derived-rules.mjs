@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * refresh-seedling-derived-rules — **THE DERIVED-RULE TABLE'S REFRESH, AS ONE COMMAND: DISPATCH → FETCH → COPY → CHAIN →
- * COUNT CHECK** (slice rule-table-doc-command; ⚖ Robert 2026-11-17 "Rule-table doc + command (Recommended)").
+ * COUNT CHECK** (slice rule-table-doc-command; ⚖ the maintainer 2026-11-17 "Rule-table doc + command (Recommended)").
  *
  * `frontend/modules/flashPanel/atlases/seedling-playthrough-derived-rules.json` is made on CI by
  * `probe-seedling-derived-rules.mjs` (through `seedling-probe.yml`, manual dispatch only) and only READ by the producers

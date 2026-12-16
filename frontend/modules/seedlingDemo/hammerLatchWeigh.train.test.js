@@ -1,4 +1,4 @@
-// ⚖ Robert 2026-11-02 CI manual-only P1: TRAIN tier (was `hammerLatchWeigh.slow.test.js`). Runs on js-land/** train pushes and
+// ⚖ the maintainer 2026-11-02 CI manual-only P1: TRAIN tier (was `hammerLatchWeigh.slow.test.js`). Runs on js-land/** train pushes and
 // on dispatch (`-f train=true`), NOT on a slice push — a solver change that moves this pin reds at the train,
 // unless the slice dispatches the train tier first (js-16's packet rule). `npm run test:unit:train`.
 /**

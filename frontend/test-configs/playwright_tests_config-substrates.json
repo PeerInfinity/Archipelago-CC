@@ -61,7 +61,7 @@
             "id": "an-click-performs-once",
             "enabled": true,
             "category": "ActionNodes",
-            "_comment": "AN-3b: the click action actionNodes.act performs ONCE (Robert 2026-11-17T21:35:22Z): a card click on a ready node queues the route then one act (Loop mode), again one act, blocked/done refused by name; the Region Map the same; Loop mode off performs at once. The card body click is the node's click (planner ruling 2026-11-20)."
+            "_comment": "AN-3b: the click action actionNodes.act performs ONCE (the maintainer 2026-11-17T21:35:22Z): a card click on a ready node queues the route then one act (Loop mode), again one act, blocked/done refused by name; the Region Map the same; Loop mode off performs at once. The card body click is the node's click (planner ruling 2026-11-20)."
         },
         {
             "id": "an-perform-all-button",
@@ -91,7 +91,7 @@
             "id": "an-time-completed-before",
             "enabled": true,
             "category": "ActionNodes",
-            "_comment": "AN-TIME-2 (Robert's Q6, minimal form): a node performed in loop 1 is marked 'completed before · loop 1' in loop 2 (not in loop 1), the panel lists the set, saved per world."
+            "_comment": "AN-TIME-2 (the maintainer's Q6, minimal form): a node performed in loop 1 is marked 'completed before · loop 1' in loop 2 (not in loop 1), the panel lists the set, saved per world."
         },
         {
             "id": "an-time-loop-record",
@@ -853,7 +853,7 @@
             "id": "seedling-js-solver-routes-on-tiles-playthrough",
             "enabled": true,
             "category": "Seedling solver walks: on request",
-            "_comment": "region-tiles-solver-path (⚖ the user 2026-11-30T02:26:21.441Z: the solver path on the tiles of the Region Map and the Region Graph). Runtime js, solver mode on, seedling_playthrough: the solver walks three real rooms; the route store keeps one final route per room on the room's own (payload) level; the Region Map draws them on exactly those cells, the hidden Region Graph (merged, map look) on its show; each toggle OFF draws none; both off = the tap closed. feature-checks batch (manual + nightly; ⚖ Robert 2026-12-01T16:30:00.818Z: ~36 s, moved off the seedling-js-solver push; not bot-walks, which read 73 % with it)."
+            "_comment": "region-tiles-solver-path (⚖ the user 2026-11-30T02:26:21.441Z: the solver path on the tiles of the Region Map and the Region Graph). Runtime js, solver mode on, seedling_playthrough: the solver walks three real rooms; the route store keeps one final route per room on the room's own (payload) level; the Region Map draws them on exactly those cells, the hidden Region Graph (merged, map look) on its show; each toggle OFF draws none; both off = the tap closed. feature-checks batch (manual + nightly; ⚖ the maintainer 2026-12-01T16:30:00.818Z: ~36 s, moved off the seedling-js-solver push; not bot-walks, which read 73 % with it)."
         },
         {
             "id": "seedling-js-solver-routes-on-tiles-generated",
@@ -883,7 +883,7 @@
             "id": "seedling-wasm-solve-ahead-adopt",
             "enabled": true,
             "category": "Seedling wasm solve ahead",
-            "_comment": "SOLVE AHEAD on wasm (option 2: rng.seed skipped only in rooms with no gameplay draw). The js adopt row on the wasm engine: an exact arrival ADOPTS. Manual batch seedling-wasm-solve-ahead (WebGPU; the nightly runs it), moved off the seedling-wasm push 2026-12-02 (Robert: nightly)."
+            "_comment": "SOLVE AHEAD on wasm (option 2: rng.seed skipped only in rooms with no gameplay draw). The js adopt row on the wasm engine: an exact arrival ADOPTS. Manual batch seedling-wasm-solve-ahead (WebGPU; the nightly runs it), moved off the seedling-wasm push 2026-12-02 (the maintainer: nightly)."
         },
         {
             "id": "seedling-wasm-solve-ahead-mismatch",
@@ -991,7 +991,7 @@
             "id": "seedling-js-runtime-held-solve-readout",
             "enabled": true,
             "category": "Seedling JS solver",
-            "_comment": "SHOW THE HOLD (Robert 2026-12-04: show the hold). Runtime js + the solver mode ON on seedling_atlas, both limits at their defaults; the ROW holds the solve in flight (a wrapped page worker that starts and never answers) and the Playback Bot walks the Starting House chest. The bot's status reads 'solving… m:ss · limit 5:00 · budget N work units' with a Stop beside it; the elapsed time advances 2 s on the page's clock and the hold is logged once; the bot's Stop (the controller's stopSolve, the panel's Stop) terminates the worker, the goal FAILS BY NAME and Stop goes."
+            "_comment": "SHOW THE HOLD (the maintainer 2026-12-04: show the hold). Runtime js + the solver mode ON on seedling_atlas, both limits at their defaults; the ROW holds the solve in flight (a wrapped page worker that starts and never answers) and the Playback Bot walks the Starting House chest. The bot's status reads 'solving… m:ss · limit 5:00 · budget N work units' with a Stop beside it; the elapsed time advances 2 s on the page's clock and the hold is logged once; the bot's Stop (the controller's stopSolve, the panel's Stop) terminates the worker, the goal FAILS BY NAME and Stop goes."
         },
         {
             "id": "seedling-js-runtime-solver-limits-off",
@@ -1063,19 +1063,19 @@
             "id": "seedling-wasm-runtime-lab-apworld-door-set-plays-held-rooms",
             "enabled": true,
             "category": "Seedling wasm runtime",
-            "_comment": "lab-apworld-door-play (⚖ Robert 2026-11-21, 'Play via APWorld door'). The wasm twin of seedling-js-runtime-lab-apworld-door-set-plays-held-rooms (WebGPU): door A WITH the tree set's level set, EMPTY levelSetCache → the lab panel holds it under the rules' hash → Apply → ▶ Start → the wasm game is delivered the held set (room 10 has the tree, botLevelSet.active = its id, mount key names it). Stops the game and closes the Flash panel at the end (J4)."
+            "_comment": "lab-apworld-door-play (⚖ the maintainer 2026-11-21, 'Play via APWorld door'). The wasm twin of seedling-js-runtime-lab-apworld-door-set-plays-held-rooms (WebGPU): door A WITH the tree set's level set, EMPTY levelSetCache → the lab panel holds it under the rules' hash → Apply → ▶ Start → the wasm game is delivered the held set (room 10 has the tree, botLevelSet.active = its id, mount key names it). Stops the game and closes the Flash panel at the end (J4)."
         },
         {
             "id": "seedling-wasm-runtime-lab-library-plays-saved-version",
             "enabled": true,
             "category": "Seedling wasm runtime",
-            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). The wasm twin of seedling-js-runtime-lab-library-plays-saved-version (WebGPU; ▶ Start): an EMPTY front, v1 filled from the library and played, never v2; refused delete while held; deleted → G. Flash panel closed (J4)."
+            "_comment": "document library B5 (⚖ the maintainer 2026-11-23, 'B5: app plays from library'). The wasm twin of seedling-js-runtime-lab-library-plays-saved-version (WebGPU; ▶ Start): an EMPTY front, v1 filled from the library and played, never v2; refused delete while held; deleted → G. Flash panel closed (J4)."
         },
         {
             "id": "seedling-wasm-runtime-lab-library-running-version-held",
             "enabled": true,
             "category": "Seedling wasm runtime",
-            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). The wasm twin of seedling-js-runtime-lab-library-running-version-held (WebGPU): no swap on a new save, never pushed out by five puts, re-load/Edit ▸ held, heartbeat. Flash panel closed (J4)."
+            "_comment": "document library B5 (⚖ the maintainer 2026-11-23, 'B5: app plays from library'). The wasm twin of seedling-js-runtime-lab-library-running-version-held (WebGPU): no swap on a new save, never pushed out by five puts, re-load/Edit ▸ held, heartbeat. Flash panel closed (J4)."
         },
         {
             "id": "seedling-wasm-runtime-lab-library-save-path-byte-identical",
@@ -1087,13 +1087,13 @@
             "id": "seedling-wasm-runtime-lab-sets-list-loads-version",
             "enabled": true,
             "category": "Seedling wasm runtime",
-            "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). The wasm twin of seedling-js-runtime-lab-sets-list-loads-version (WebGPU; ▶ Start). Own database (asserted absent = an EMPTY library); Region Map closed if opened; Flash panel closed (J4)."
+            "_comment": "document library B6 (⚖ the maintainer 2026-11-29, 'Hang fix, then B6, then replan'). The wasm twin of seedling-js-runtime-lab-sets-list-loads-version (WebGPU; ▶ Start). Own database (asserted absent = an EMPTY library); Region Map closed if opened; Flash panel closed (J4)."
         },
         {
             "id": "seedling-wasm-runtime-lab-rules-alone-plays",
             "enabled": true,
             "category": "Seedling wasm runtime",
-            "_comment": "SC, the self-contained lab set (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7' + 'Play first, map next'). The wasm twin of seedling-js-runtime-lab-rules-alone-plays (WebGPU; ▶ Start): EMPTY caches + library (own database, asserted absent); ONE lab rules.json through the Presets file door plays the lab set from the rules' own set and atlas; the library is never made and the atlas cache stays empty; the Region Map draws every room unsized (its reader is SC2's); control: the same world as a bundle delivers the same set and room 10, every cell sized. Region Map closed if opened; Flash panel closed (J4)."
+            "_comment": "SC, the self-contained lab set (⚖ the maintainer 2026-11-29, 'Self-contained lab Seedling, then B4/B7' + 'Play first, map next'). The wasm twin of seedling-js-runtime-lab-rules-alone-plays (WebGPU; ▶ Start): EMPTY caches + library (own database, asserted absent); ONE lab rules.json through the Presets file door plays the lab set from the rules' own set and atlas; the library is never made and the atlas cache stays empty; the Region Map draws every room unsized (its reader is SC2's); control: the same world as a bundle delivers the same set and room 10, every cell sized. Region Map closed if opened; Flash panel closed (J4)."
         },
         {
             "id": "seedling-wasm-runtime-solver-stop-button",
@@ -1135,13 +1135,13 @@
             "id": "seedling-js-runtime-same-wiring-switch-loads-new-rooms",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "⚖ Robert 2026-11-02 (same-wiring re-mount). Runtime js: seedling_atlas_location booted and running, then seedling_atlas (the SAME flash_panel wiring, the same runtime): the panel re-mounts (a fresh adapter; flashPanelUI._mountedRoomsDiffer on seedlingMountKey), the AP load binds the atlas rooms, and the Playback Bot walks overworld_start__r8c0 -> owls_nest_entrance (an exit only those rooms have) into the owl's nest. Before the fix the switch re-mounted nothing and the controller refused that exit."
+            "_comment": "⚖ the maintainer 2026-11-02 (same-wiring re-mount). Runtime js: seedling_atlas_location booted and running, then seedling_atlas (the SAME flash_panel wiring, the same runtime): the panel re-mounts (a fresh adapter; flashPanelUI._mountedRoomsDiffer on seedlingMountKey), the AP load binds the atlas rooms, and the Playback Bot walks overworld_start__r8c0 -> owls_nest_entrance (an exit only those rooms have) into the owl's nest. Before the fix the switch re-mounted nothing and the controller refused that exit."
         },
         {
             "id": "seedling-js-runtime-custom-set-with-flash-panel-starts-no-game",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "Slice G (⚖ Robert 2026-11-20, Q3 'Stay empty, say why'). Runtime js: seedling_atlas with region_atlas naming seedling-lab-2730489e (not in atlas_files.json), its flash_panel block and the vanilla map_document kept — the study's p5 hazard, which loaded ELIGIBLE and played the original rooms. The panel starts no game (no adapter, no iframe) and shows \"This set can't be played yet\" + the named reason (flashPanelUI._customSetRefusal)."
+            "_comment": "Slice G (⚖ the maintainer 2026-11-20, Q3 'Stay empty, say why'). Runtime js: seedling_atlas with region_atlas naming seedling-lab-2730489e (not in atlas_files.json), its flash_panel block and the vanilla map_document kept — the study's p5 hazard, which loaded ELIGIBLE and played the original rooms. The panel starts no game (no adapter, no iframe) and shows \"This set can't be played yet\" + the named reason (flashPanelUI._customSetRefusal)."
         },
         {
             "id": "seedling-js-runtime-custom-set-without-flash-panel-starts-no-game",
@@ -1153,97 +1153,97 @@
             "id": "seedling-js-runtime-held-custom-set-plays-its-rooms",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "S4 seedling-custom-set-arm (⚖ Robert 2026-11-20, 'Make lab sets playable'). The inverse of the study's probe p5 in the app: the watch page's bundle of the vanilla 116 + one tree in room 10 (rules + region-atlas + level-set members) loaded through the Presets panel's file door; the host holds the set, so the JS AP load delivers ITS rooms: the delivered room 10 and the JS page's mounted room 10 have the tree, botLevelSet.active = the delivered set, Edit ▸ offered."
+            "_comment": "S4 seedling-custom-set-arm (⚖ the maintainer 2026-11-20, 'Make lab sets playable'). The inverse of the study's probe p5 in the app: the watch page's bundle of the vanilla 116 + one tree in room 10 (rules + region-atlas + level-set members) loaded through the Presets panel's file door; the host holds the set, so the JS AP load delivers ITS rooms: the delivered room 10 and the JS page's mounted room 10 have the tree, botLevelSet.active = the delivered set, Edit ▸ offered."
         },
         {
             "id": "seedling-js-runtime-held-custom-set-edit-opens-room-in-lab",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "S4 seedling-custom-set-arm (⚖ Robert Q4 'Open back in the lab'; lab-7's claim (d)). The held tree set on the JS runtime, the game teleported to room 10, Edit ▸ pressed: the lab's own announce (procgenLab:levelChanged) names room 10 open, the handed set_id, and room 10's record has the tree."
+            "_comment": "S4 seedling-custom-set-arm (⚖ the maintainer Q4 'Open back in the lab'; lab-7's claim (d)). The held tree set on the JS runtime, the game teleported to room 10, Edit ▸ pressed: the lab's own announce (procgenLab:levelChanged) names room 10 open, the handed set_id, and room 10's record has the tree."
         },
         {
             "id": "seedling-js-runtime-lab-apworld-door-set-starts-no-game",
             "enabled": true,
             "category": "Seedling JS lab",
-            "_comment": "lab-apworld-door-map (⚖ Robert 2026-11-21, 'Map via APWorld door'), updated by lab-apworld-door-play. The watch page's tree set handed over 'Open in APWorld Editor' (procgenLab:openInApworldEditor WITH its stamped atlas, to the Seedling lab panel), applied in the APWorld Editor, on an EMPTY levelSetCache, (i) carrying NO level set, (ii) carrying one tampered after its stamp (the host computes its hash, refuses it by name, holds nothing): the atlas is cached, and the JS Flash panel shows G's \"This set can't be played yet\" and starts nothing, both legs."
+            "_comment": "lab-apworld-door-map (⚖ the maintainer 2026-11-21, 'Map via APWorld door'), updated by lab-apworld-door-play. The watch page's tree set handed over 'Open in APWorld Editor' (procgenLab:openInApworldEditor WITH its stamped atlas, to the Seedling lab panel), applied in the APWorld Editor, on an EMPTY levelSetCache, (i) carrying NO level set, (ii) carrying one tampered after its stamp (the host computes its hash, refuses it by name, holds nothing): the atlas is cached, and the JS Flash panel shows G's \"This set can't be played yet\" and starts nothing, both legs."
         },
         {
             "id": "seedling-js-runtime-lab-apworld-door-set-plays-held-rooms",
             "enabled": true,
             "category": "Seedling JS lab",
-            "_comment": "lab-apworld-door-play (⚖ Robert 2026-11-21, 'Play via APWorld door'). The tree set handed over door A WITH its atlas and its level set, EMPTY levelSetCache: the lab panel holds the set under the rules' content hash before the rules go over, Apply, and the JS Flash panel is delivered THAT set (its id, room 10's tree, the JS page's mounted room 10, the mount key names it); Edit ▸ then opens room 10 back in the lab with the same set id. Stops the game and closes the Flash panel at the end (J4)."
+            "_comment": "lab-apworld-door-play (⚖ the maintainer 2026-11-21, 'Play via APWorld door'). The tree set handed over door A WITH its atlas and its level set, EMPTY levelSetCache: the lab panel holds the set under the rules' content hash before the rules go over, Apply, and the JS Flash panel is delivered THAT set (its id, room 10's tree, the JS page's mounted room 10, the mount key names it); Edit ▸ then opens room 10 back in the lab with the same set id. Stops the game and closes the Flash panel at the end (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-library-plays-saved-version",
             "enabled": true,
             "category": "Seedling JS lab",
-            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). Study pin 5: the lab's own writer saves v1 then v2 into the row's own database; door A hands over v1's rules with NO set (an EMPTY front); the JS Flash panel fills the front from the library by fingerprint and plays v1 (room 10's tree count is v1's, not v2's); deleting v1 is refused while it plays; stopped + deleted → G's named refusal, never vanilla, never v2. Database asserted absent at start, deleted at end; Flash panel closed (J4)."
+            "_comment": "document library B5 (⚖ the maintainer 2026-11-23, 'B5: app plays from library'). Study pin 5: the lab's own writer saves v1 then v2 into the row's own database; door A hands over v1's rules with NO set (an EMPTY front); the JS Flash panel fills the front from the library by fingerprint and plays v1 (room 10's tree count is v1's, not v2's); deleting v1 is refused while it plays; stopped + deleted → G's named refusal, never vanilla, never v2. Database asserted absent at start, deleted at end; Flash panel closed (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-library-running-version-held",
             "enabled": true,
             "category": "Seedling JS lab",
-            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). J2 retired + js-23 (d): v1 plays from the library; a NEW version saved while it runs changes nothing (same adapter, AP load, mount key, rooms); five other puts leave v1 served; a re-load and Edit ▸ still answer held; the holder heartbeats its library hold. Flash panel closed (J4)."
+            "_comment": "document library B5 (⚖ the maintainer 2026-11-23, 'B5: app plays from library'). J2 retired + js-23 (d): v1 plays from the library; a NEW version saved while it runs changes nothing (same adapter, AP load, mount key, rooms); five other puts leave v1 served; a re-load and Edit ▸ still answer held; the holder heartbeats its library hold. Flash panel closed (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-sets-list-loads-version",
             "enabled": true,
             "category": "Seedling JS lab",
-            "_comment": "document library B6 (⚖ Robert 2026-11-29, 'Hang fix, then B6, then replan'). Study §7's gate: from an EMPTY library (the row's own database, asserted absent) the lab's writer saves v1, v2 and a won't-play draft; the Presets panel's Lab sets section lists them newest first, the draft marked and its Load disabled with the reason; Load v1 plays v1 (set id, room 10's trees) and the Region Map draws v1's atlas (by atlas_id, which v2's lacks); Load v2, pressed while v1 plays, then plays v2 and the map draws v2's. Region Map closed if opened; Flash panel closed (J4)."
+            "_comment": "document library B6 (⚖ the maintainer 2026-11-29, 'Hang fix, then B6, then replan'). Study §7's gate: from an EMPTY library (the row's own database, asserted absent) the lab's writer saves v1, v2 and a won't-play draft; the Presets panel's Lab sets section lists them newest first, the draft marked and its Load disabled with the reason; Load v1 plays v1 (set id, room 10's trees) and the Region Map draws v1's atlas (by atlas_id, which v2's lacks); Load v2, pressed while v1 plays, then plays v2 and the map draws v2's. Region Map closed if opened; Flash panel closed (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-rules-alone-plays",
             "enabled": true,
             "category": "Seedling JS lab",
-            "_comment": "SC, the self-contained lab set (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7' + 'Play first, map next'). The headline: EMPTY levelSetCache, atlasCache and library (own database, asserted absent); ONE lab rules.json (region_atlas[1].level_set_document + atlas_document) through the Presets file door, no bundle, no library: the Flash panel's log says the rules' own copy filled the set, the JS game plays the lab set (its id, room 10's tree), the library database is never made, the atlas cache stays empty, and the Region Map draws every room unsized (its reader of atlas_document is SC2's). Control: the same world as a bundle — the panel never says the rules' copy filled it, the same set and room 10, every cell sized. Region Map closed if opened; Flash panel closed (J4)."
+            "_comment": "SC, the self-contained lab set (⚖ the maintainer 2026-11-29, 'Self-contained lab Seedling, then B4/B7' + 'Play first, map next'). The headline: EMPTY levelSetCache, atlasCache and library (own database, asserted absent); ONE lab rules.json (region_atlas[1].level_set_document + atlas_document) through the Presets file door, no bundle, no library: the Flash panel's log says the rules' own copy filled the set, the JS game plays the lab set (its id, room 10's tree), the library database is never made, the atlas cache stays empty, and the Region Map draws every room unsized (its reader of atlas_document is SC2's). Control: the same world as a bundle — the panel never says the rules' copy filled it, the same set and room 10, every cell sized. Region Map closed if opened; Flash panel closed (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-editor-folds-documents",
             "enabled": true,
             "category": "Seedling JS lab",
-            "_comment": "lab-editor-fold-documents (⚖ Robert 2026-11-30, 'Yes, fold them by default'). ONE lab rules.json through the Presets file door, the Editor (CodeMirror) panel shown on its rules: the folds are exactly region_atlas[1].level_set_document and atlas_document (brace to brace), the visible height far below the line count; a click on a placeholder opens it; the document stays byte-equal to the loaded text and the Editor service; CONTROL: a preset the row loads itself (the starting world if a preset, else the lab door rows' default) shows no fold. No game is started."
+            "_comment": "lab-editor-fold-documents (⚖ the maintainer 2026-11-30, 'Yes, fold them by default'). ONE lab rules.json through the Presets file door, the Editor (CodeMirror) panel shown on its rules: the folds are exactly region_atlas[1].level_set_document and atlas_document (brace to brace), the visible height far below the line count; a click on a placeholder opens it; the document stays byte-equal to the loaded text and the Editor service; CONTROL: a preset the row loads itself (the starting world if a preset, else the lab door rows' default) shows no fold. No game is started."
         },
         {
             "id": "seedling-lab-library-leave-warning-navigation",
             "enabled": true,
             "category": "Seedling JS lab",
-            "_comment": "document library B5 (⚖ Robert 2026-11-23, 'B5: app plays from library'). ⚖ Q2 + js-23 M3: the hosted Seedling lab on the row's own database: a clean tab has no beforeunload handler; a pending draft arms it; the committed draft disarms it; a frame navigation with it armed completes (the harness does not hang). Logs persist()'s answer at the first save (⚖ Q3)."
+            "_comment": "document library B5 (⚖ the maintainer 2026-11-23, 'B5: app plays from library'). ⚖ Q2 + js-23 M3: the hosted Seedling lab on the row's own database: a clean tab has no beforeunload handler; a pending draft arms it; the committed draft disarms it; a frame navigation with it armed completes (the harness does not hang). Logs persist()'s answer at the first save (⚖ Q3)."
         },
         {
             "id": "maze-lab-sets-two-versions",
             "enabled": true,
             "category": "Lab sets: maze",
-            "_comment": "document library B4 (⚖ Robert 2026-11-29, 'Self-contained lab Seedling, then B4/B7'). The hosted maze lab, reloaded on the row's own database (asserted absent), saves v1 (the demo pack ringed, REPORT) and v2 (one wall of room 0 opened, room CLOSE) in one lineage; the Lab sets list shows both; Load v2 then Load v1: the rules and the maze player's room 0 are v1's, both stamped atlases are cached (different ids, same regions), and the Region Map names v1's atlas with v2's cells and extents. Frame put back; Region Map closed if opened; database deleted. Batch playback-bot (on push)."
+            "_comment": "document library B4 (⚖ the maintainer 2026-11-29, 'Self-contained lab Seedling, then B4/B7'). The hosted maze lab, reloaded on the row's own database (asserted absent), saves v1 (the demo pack ringed, REPORT) and v2 (one wall of room 0 opened, room CLOSE) in one lineage; the Lab sets list shows both; Load v2 then Load v1: the rules and the maze player's room 0 are v1's, both stamped atlases are cached (different ids, same regions), and the Region Map names v1's atlas with v2's cells and extents. Frame put back; Region Map closed if opened; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-loaded-room-lab-door",
             "enabled": true,
             "category": "Lab sets: maze",
-            "_comment": "maze panel redesign S4 (lab-maze-loaded-room-door). procgen_maze AP_1 loaded, the maze panel in its first room; openLoadedRoomInLab(panel) hands that room to the hosted maze lab (reloaded on the row's own library database, asserted absent), one wall painted, room CLOSE; the panel's world (the same object) has exactly that tile changed, the player unmoved, the Verifier re-run; the lab filed the close in the row's database (⚖ Robert 2026-12-04 (A), 'like every lab door'; a lone room is filed as a won't-play draft under '<region> (from the Maze Room panel)'). Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+            "_comment": "maze panel redesign S4 (lab-maze-loaded-room-door). procgen_maze AP_1 loaded, the maze panel in its first room; openLoadedRoomInLab(panel) hands that room to the hosted maze lab (reloaded on the row's own library database, asserted absent), one wall painted, room CLOSE; the panel's world (the same object) has exactly that tile changed, the player unmoved, the Verifier re-run; the lab filed the close in the row's database (⚖ the maintainer 2026-12-04 (A), 'like every lab door'; a lone room is filed as a won't-play draft under '<region> (from the Maze Room panel)'). Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-loaded-room-lab-door-counted-room",
             "enabled": true,
             "category": "Lab sets: maze",
-            "_comment": "lab-maze-refused-rooms-fix (⚖ Robert 2026-12-04; ⚖ lab-14 2026-12-05 refuse-by-name). seedling_playthrough_maze AP_1 loaded, the maze panel in level_53__r2c2 (a Has('Progressive Shield', 2) gate + a fire rock's struck_from; its exits have no boundary side, like every Seedling-derived room). openLoadedRoomInLab(panel) REFUSES it by name with the hosted lab's own validateRegionLibrary sentence (at base S4 answered ok and the lab never held the room: a silent refusal); the lab is handed nothing; the panel's tiles/obstacleLib/actionLib/player and the loaded rules are unchanged; its Verifier still refuses the count with the engine's sentence (parity). Frame reloaded on the row's own library database (asserted absent) and put back; world reloaded; database deleted. Batch playback-bot (on push)."
+            "_comment": "lab-maze-refused-rooms-fix (⚖ the maintainer 2026-12-04; ⚖ lab-14 2026-12-05 refuse-by-name). seedling_playthrough_maze AP_1 loaded, the maze panel in level_53__r2c2 (a Has('Progressive Shield', 2) gate + a fire rock's struck_from; its exits have no boundary side, like every Seedling-derived room). openLoadedRoomInLab(panel) REFUSES it by name with the hosted lab's own validateRegionLibrary sentence (at base S4 answered ok and the lab never held the room: a silent refusal); the lab is handed nothing; the panel's tiles/obstacleLib/actionLib/player and the loaded rules are unchanged; its Verifier still refuses the count with the engine's sentence (parity). Frame reloaded on the row's own library database (asserted absent) and put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-derived-room-editable-copy",
             "enabled": true,
             "category": "Lab sets: maze",
-            "_comment": "F2 lab-maze-derived-view-copy (⚖ Robert Q1 'Refuse, point to preset', Q2 'New Lab set, say where', Q4 'Proposed wording', 2026-12-07; ⚖ js-35 (a)-(f)). seedling_playthrough_maze AP_1 in the APWorld editor; Edit ▸ on level_4 opens it VIEW-ONLY in the hosted maze lab (reloaded on the row's own library database, asserted absent), the room's original sent beside the document. The banner (exact text), the Seedling link (level 4) and 'Make an editable copy' are shown; two presses file two new Lab sets (own lineages, won't-play drafts, 'level_4 (editable copy)') and say where by exact text; the held room is untouched, the unedited close is No change, the committed payload byte-equal; the filed sets hold the copy alone (no original, no instance identity). Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+            "_comment": "F2 lab-maze-derived-view-copy (⚖ the maintainer Q1 'Refuse, point to preset', Q2 'New Lab set, say where', Q4 'Proposed wording', 2026-12-07; ⚖ js-35 (a)-(f)). seedling_playthrough_maze AP_1 in the APWorld editor; Edit ▸ on level_4 opens it VIEW-ONLY in the hosted maze lab (reloaded on the row's own library database, asserted absent), the room's original sent beside the document. The banner (exact text), the Seedling link (level 4) and 'Make an editable copy' are shown; two presses file two new Lab sets (own lineages, won't-play drafts, 'level_4 (editable copy)') and say where by exact text; the held room is untouched, the unedited close is No change, the committed payload byte-equal; the filed sets hold the copy alone (no original, no instance identity). Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-authored-exit-and-gate",
             "enabled": true,
             "category": "Lab sets: maze",
-            "_comment": "F3 lab-maze-exits-entry-gates (⚖ Robert dabab599 Q3/Q4, de1838e2 Q6). The hosted maze lab on the row's own library database (asserted absent). The demo pack, ringed: room 0 takes an interior exit (Exit (interior) tool) and a one-way entry gate (Entry gate tool); CLOSE marks it maze_native; the exit is linked to room 2; REPORT refuses the compile by name with Q3's clause and saves a won't-play draft holding the marked room, the side-null exit, the gate and the link. Room 2's east exit gated door_red with the tool: REPORT saves a version, and rules.json's regions equal the same gate pasted in the payload. Frame put back; world reloaded; databases deleted. Batch playback-bot (on push)."
+            "_comment": "F3 lab-maze-exits-entry-gates (⚖ the maintainer dabab599 Q3/Q4, de1838e2 Q6). The hosted maze lab on the row's own library database (asserted absent). The demo pack, ringed: room 0 takes an interior exit (Exit (interior) tool) and a one-way entry gate (Entry gate tool); CLOSE marks it maze_native; the exit is linked to room 2; REPORT refuses the compile by name with Q3's clause and saves a won't-play draft holding the marked room, the side-null exit, the gate and the link. Room 2's east exit gated door_red with the tool: REPORT saves a version, and rules.json's regions equal the same gate pasted in the payload. Frame put back; world reloaded; databases deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-capture-keeps-blocks-buttons",
             "enabled": true,
             "category": "Lab sets: maze",
-            "_comment": "lab-maze-capture-complete (⚖ Robert 02b836f8 'Capture fix first'). The hosted maze lab on the row's own library database (asserted absent). The demo pack's room 0 (edge exits only) with blocks, block_lib, buttons, buttonLib and action_lib in its payload, pasted as a one-room library: REPORT writes rules.json; room 0 opened and closed unedited (the capture runs), REPORT's rules.json regions equal the file's; the saved library read back from the database holds the five fields byte-equal; pasted back, it exports the same. At base the close dropped all five. Frame put back; world reloaded; databases deleted. Batch playback-bot (on push)."
+            "_comment": "lab-maze-capture-complete (⚖ the maintainer 02b836f8 'Capture fix first'). The hosted maze lab on the row's own library database (asserted absent). The demo pack's room 0 (edge exits only) with blocks, block_lib, buttons, buttonLib and action_lib in its payload, pasted as a one-room library: REPORT writes rules.json; room 0 opened and closed unedited (the capture runs), REPORT's rules.json regions equal the file's; the saved library read back from the database holds the five fields byte-equal; pasted back, it exports the same. At base the close dropped all five. Frame put back; world reloaded; databases deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-hand-rule-trap",
@@ -1261,31 +1261,31 @@
             "id": "maze-lab-set-gated-room-derived",
             "enabled": true,
             "category": "Lab sets: maze",
-            "_comment": "lab-maze-export-derived-rules (step 2; ⚖ Robert 0a1abd90, on top of refuse-gates 5c184d5c / 5be4aa6b / a96041c3). The hosted maze lab, reloaded on the row's own database (asserted absent), holds the demo pack with one key door added to room 2, ringed: REPORT compiles, rules.json is enabled and the downloaded document carries the door's key_red gate (the engine's own rule; at refuse-gates' base the export refused it, before that every door was free), and the save is a version. The same cell as a never-silenced arrow trap in a path-mode room: REPORT's compile row names the room, the kind, the mode and the verdict, rules.json is disabled, and the save is a won't-play draft whose note is the same sentence. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+            "_comment": "lab-maze-export-derived-rules (step 2; ⚖ the maintainer 0a1abd90, on top of refuse-gates 5c184d5c / 5be4aa6b / a96041c3). The hosted maze lab, reloaded on the row's own database (asserted absent), holds the demo pack with one key door added to room 2, ringed: REPORT compiles, rules.json is enabled and the downloaded document carries the door's key_red gate (the engine's own rule; at refuse-gates' base the export refused it, before that every door was free), and the save is a version. The same cell as a never-silenced arrow trap in a path-mode room: REPORT's compile row names the room, the kind, the mode and the verdict, rules.json is disabled, and the save is a won't-play draft whose note is the same sentence. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-set-exit-pocket-opens",
             "enabled": true,
             "category": "Lab sets: maze",
-            "_comment": "tile-d3-exit-pocket (⚖ Robert 2026-12-07 'Repair pack + validator', 'Won't-play draft'; ⚖ design-13 ruling (C)). The hosted maze lab, reloaded on the row's own database (asserted absent): the demo pack as it was before its repair (demo-maze-pack-3dd25239, rebuilt and re-stamped) is pasted and LOADS (not NOT LOADED) with a note naming its 4 exit pockets; ringed, REPORT saves a won't-play draft naming room, target and exit. The repaired pack, pasted and ringed: no pocket in the note, REPORT saves a version. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+            "_comment": "tile-d3-exit-pocket (⚖ the maintainer 2026-12-07 'Repair pack + validator', 'Won't-play draft'; ⚖ design-13 ruling (C)). The hosted maze lab, reloaded on the row's own database (asserted absent): the demo pack as it was before its repair (demo-maze-pack-3dd25239, rebuilt and re-stamped) is pasted and LOADS (not NOT LOADED) with a note naming its 4 exit pockets; ringed, REPORT saves a won't-play draft naming room, target and exit. The repaired pack, pasted and ringed: no pocket in the note, REPORT saves a version. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "seedling-js-runtime-lab-edit-play-it",
             "enabled": true,
             "category": "Seedling JS lab",
-            "_comment": "document library B7, trimmed (⚖ Robert 2026-12-02, 'Just the Play it button'). From an EMPTY library (the row's own database, asserted absent): a lab set plays (the lab writer's v1 through the Lab sets Load); Edit ▸ room 10 in the hosted Seedling lab (the real opener, the row's database appended to its navigate); one PAINT click, CLOSE; the Flash panel offers 'saved as version 1 of … — Play it' and nothing swaps; the press plays that version (content hash, room 10's edited tiles, mounted by the JS page); the Lab sets list shows v1, saved: room-close. Lab frame back to its boot query; Flash panel closed (J4)."
+            "_comment": "document library B7, trimmed (⚖ the maintainer 2026-12-02, 'Just the Play it button'). From an EMPTY library (the row's own database, asserted absent): a lab set plays (the lab writer's v1 through the Lab sets Load); Edit ▸ room 10 in the hosted Seedling lab (the real opener, the row's database appended to its navigate); one PAINT click, CLOSE; the Flash panel offers 'saved as version 1 of … — Play it' and nothing swaps; the press plays that version (content hash, room 10's edited tiles, mounted by the JS page); the Lab sets list shows v1, saved: room-close. Lab frame back to its boot query; Flash panel closed (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-edit-version-lineage",
             "enabled": true,
             "category": "Seedling JS lab",
-            "_comment": "F3, lab-edit-version-lineage (⚖ Robert 2026-12-03, 'Versions, then maze fix'). From an EMPTY library (the row's own database, asserted absent): a lab set's v1 plays through the Lab sets Load; the hosted lab reloaded on its boot query with the row's database; Edit ▸ room 10 names that version, and the lab confirms it in its own library and says so; one PAINT click, CLOSE; the Flash panel offers 'saved as version 2 of …' and nothing swaps; the Lab sets list shows v1 and v2 under ONE lineage; Play it plays v2 with the edited tile and the Presets module then names v2. CONTROL: v1's members as a bundle (the zip door, the same content as a library version): Edit ▸ names no lineage, the close is version 1 of a NEW lineage. Lab frame back to its boot query; Flash panel closed (J4)."
+            "_comment": "F3, lab-edit-version-lineage (⚖ the maintainer 2026-12-03, 'Versions, then maze fix'). From an EMPTY library (the row's own database, asserted absent): a lab set's v1 plays through the Lab sets Load; the hosted lab reloaded on its boot query with the row's database; Edit ▸ room 10 names that version, and the lab confirms it in its own library and says so; one PAINT click, CLOSE; the Flash panel offers 'saved as version 2 of …' and nothing swaps; the Lab sets list shows v1 and v2 under ONE lineage; Play it plays v2 with the edited tile and the Presets module then names v2. CONTROL: v1's members as a bundle (the zip door, the same content as a library version): Edit ▸ names no lineage, the close is version 1 of a NEW lineage. Lab frame back to its boot query; Flash panel closed (J4)."
         },
         {
             "id": "seedling-js-runtime-lab-edit-level-picker",
             "enabled": true,
             "category": "Seedling JS lab",
-            "_comment": "lab-edit-level-picker (⚖ Robert 2026-12-10 f9883018, 2026-12-11 594d8e4c). The hosted Seedling lab's EDIT arm at ?source=edit&level=1, the frame's confirm stubbed: a clean ▶ opens the next ATLAS level with no confirm and writes ?level=; an edit + ▶ asks Robert's text and Cancel keeps the level, its edit and the URL; a room download keeps the edits (no confirm after it, nor after an undo back to it); an edit since the download asks, and OK opens level M clean. No game started; the lab frame back to its boot query."
+            "_comment": "lab-edit-level-picker (⚖ the maintainer 2026-12-10 f9883018, 2026-12-11 594d8e4c). The hosted Seedling lab's EDIT arm at ?source=edit&level=1, the frame's confirm stubbed: a clean ▶ opens the next ATLAS level with no confirm and writes ?level=; an edit + ▶ asks the maintainer's text and Cancel keeps the level, its edit and the URL; a room download keeps the edits (no confirm after it, nor after an undo back to it); an edit since the download asks, and OK opens level M clean. No game started; the lab frame back to its boot query."
         },
         {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",
@@ -1297,7 +1297,7 @@
             "id": "seedling-wasm-runtime-same-wiring-switch-loads-new-rooms",
             "enabled": true,
             "category": "Seedling wasm runtime",
-            "_comment": "The JS row's same-wiring switch on the WASM runtime (WebGPU): the house preset's game started (▶ Start), the atlas preset loaded with the same wiring and runtime, the game re-mounted (▶ Start again — the visible restart Robert accepted), the stairs walked by the controller."
+            "_comment": "The JS row's same-wiring switch on the WASM runtime (WebGPU): the house preset's game started (▶ Start), the atlas preset loaded with the same wiring and runtime, the game re-mounted (▶ Start again — the visible restart the maintainer accepted), the stairs walked by the controller."
         },
         {
             "id": "seedling-flash-runtime-loop-bot-block-names-its-stop",
@@ -2306,7 +2306,7 @@
             "id": "feature-check-seedling-load-vanilla-after-handover",
             "enabled": true,
             "category": "Feature checks",
-            "_comment": "LOAD VANILLA AFTER A HANDOVER (slice seedling-load-vanilla-fix, ⚖ Robert 2026-11-15: 'Fix the LOAD VANILLA refusal'). The walk row of feature check seedling-load-vanilla-after-handover, listed right after region-edit-apworld-editor: it does its own handover (the generated-host world in the APWorld Editor; a generated region's Edit ▸; one harmless paint; CLOSE), then presses the Seedling lab's LOAD the VANILLA 116 and needs a set loaded (rooms count read off the page) with no refusal. Manual batch feature-checks."
+            "_comment": "LOAD VANILLA AFTER A HANDOVER (slice seedling-load-vanilla-fix, ⚖ the maintainer 2026-11-15: 'Fix the LOAD VANILLA refusal'). The walk row of feature check seedling-load-vanilla-after-handover, listed right after region-edit-apworld-editor: it does its own handover (the generated-host world in the APWorld Editor; a generated region's Edit ▸; one harmless paint; CLOSE), then presses the Seedling lab's LOAD the VANILLA 116 and needs a set loaded (rooms count read off the page) with no refusal. Manual batch feature-checks."
         },
         {
             "id": "feature-check-seedling-set-map",
@@ -2330,7 +2330,7 @@
             "id": "feature-check-an-mystery-before-the-poll",
             "enabled": true,
             "category": "Feature checks",
-            "_comment": "AN-MYST-4 (Robert 2026-11-30 'Yes, ask mystery-template-forms'; the walk is 'Load + bot plays to Victory'). The walk row of feature check an-mystery-before-the-poll, the mystery walk form (mysteryWalkCheck; written for the Same Monday check, dropped by test audit c3, Robert 2026-12-03 Q5 'Keep only before the poll', its on-push instant twin an-mystery-goal-by-page staying) over Before the Poll: three questions in a requires chain, which the bot asks the page for one at a time at the visible pace, the two before the goal bringing items, the last holding Victory. Manual batch feature-checks."
+            "_comment": "AN-MYST-4 (the maintainer 2026-11-30 'Yes, ask mystery-template-forms'; the walk is 'Load + bot plays to Victory'). The walk row of feature check an-mystery-before-the-poll, the mystery walk form (mysteryWalkCheck; written for the Same Monday check, dropped by test audit c3, the maintainer 2026-12-03 Q5 'Keep only before the poll', its on-push instant twin an-mystery-goal-by-page staying) over Before the Poll: three questions in a requires chain, which the bot asks the page for one at a time at the visible pace, the two before the goal bringing items, the last holding Victory. Manual batch feature-checks."
         },
         {
             "id": "feature-check-nes-maze-view",
@@ -2498,13 +2498,13 @@
             "id": "region-map-lab-apworld-door-seedling-set",
             "enabled": true,
             "category": "Region Map: Seedling",
-            "_comment": "lab-apworld-door-map (⚖ Robert 2026-11-21, 'Map via APWorld door'): the watch page's compile of the vanilla rooms + overlay handed over door A (procgenLab:openInApworldEditor to the Seedling lab panel) and applied in the APWorld Editor. Control first (no atlas: the hook layout, no cell sized), then WITH the atlas: the lab panel files it in atlasCache before forwarding, and the Region Map shows real extents in every cell and N/N squares on their tiles. Batch playback-bot (on push). Counts derived at run time. Reloads the world loaded before."
+            "_comment": "lab-apworld-door-map (⚖ the maintainer 2026-11-21, 'Map via APWorld door'): the watch page's compile of the vanilla rooms + overlay handed over door A (procgenLab:openInApworldEditor to the Seedling lab panel) and applied in the APWorld Editor. Control first (no atlas: the hook layout, no cell sized), then WITH the atlas: the lab panel files it in atlasCache before forwarding, and the Region Map shows real extents in every cell and N/N squares on their tiles. Batch playback-bot (on push). Counts derived at run time. Reloads the world loaded before."
         },
         {
             "id": "region-map-lab-rules-alone-seedling-set",
             "enabled": true,
             "category": "Region Map: Seedling",
-            "_comment": "SC2, the self-contained lab map (⚖ Robert 2026-11-29, 'Play first, map next'). EMPTY atlasCache and levelSetCache, the Region Map open; ONE lab rules.json through the Presets file door (no bundle): every cell sized from the rules' own atlas_document (atlasCache.hookCtxFor's fallback on a cache miss, atlasFallbackWhy = embedded), and the atlas cache still empty after the map drew. Control: the same world as a bundle reads the cache and draws the same map. Batch playback-bot (on push); no Flash panel. Counts derived at run time. Reloads the world loaded before."
+            "_comment": "SC2, the self-contained lab map (⚖ the maintainer 2026-11-29, 'Play first, map next'). EMPTY atlasCache and levelSetCache, the Region Map open; ONE lab rules.json through the Presets file door (no bundle): every cell sized from the rules' own atlas_document (atlasCache.hookCtxFor's fallback on a cache miss, atlasFallbackWhy = embedded), and the atlas cache still empty after the map drew. Control: the same world as a bundle reads the cache and draws the same map. Batch playback-bot (on push); no Flash panel. Counts derived at run time. Reloads the world loaded before."
         },
         {
             "id": "region-map-discovery",
@@ -2907,7 +2907,7 @@
             "id": "an-mystery-question-by-page",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "AN-MYST-3 (⚖ Robert 2026-11-28, the pool decision 'Real item + hidden marker' and the launch 'a real failed state'): a fixture world compiled in the page (The Same Monday, its real question declared as a NON-goal question, plus a fixture goal that requires it). Half 1: the real page solves the real question, its location is checked and brings its pool item and its 'Solved:' event, and the goal is never asked before that check. Half 2: the fixture goal is a question the case does not have, so the page fails it and the Loops run ENDS as failed, by name."
+            "_comment": "AN-MYST-3 (⚖ the maintainer 2026-11-28, the pool decision 'Real item + hidden marker' and the launch 'a real failed state'): a fixture world compiled in the page (The Same Monday, its real question declared as a NON-goal question, plus a fixture goal that requires it). Half 1: the real page solves the real question, its location is checked and brings its pool item and its 'Solved:' event, and the goal is never asked before that check. Half 2: the fixture goal is a question the case does not have, so the page fails it and the Loops run ENDS as failed, by name."
         },
         {
             "id": "an-mystery-solve-failed-ends-run",
@@ -2919,31 +2919,31 @@
             "id": "an-mystery-poll-by-page",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "AN-MYST-4 (⚖ Robert 2026-11-30 'Yes, ask mystery-template-forms'): the committed Before the Poll preset, a real visits case with three questions in a requires chain and a visit gated on the first being solved (requires.solved). The real page solves each question, each asked and checked only after the questions it requires; each non-goal question brings its pool item; the gated visit is never made before its 'Solved:' event; Victory only through the page."
+            "_comment": "AN-MYST-4 (⚖ the maintainer 2026-11-30 'Yes, ask mystery-template-forms'): the committed Before the Poll preset, a real visits case with three questions in a requires chain and a visit gated on the first being solved (requires.solved). The real page solves each question, each asked and checked only after the questions it requires; each non-goal question brings its pool item; the gated visit is never made before its 'Solved:' event; Victory only through the page."
         },
         {
             "id": "an-mystery-noon-bell-record",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "AN-REC-3 (⚖ Robert 2026-12-03 Q1 'Use noon-bell', Q2 keep every loop): the committed The Noon Bell preset, the first typed mystery world (mystery.present). The bot plays it to Victory through the real page; the record sent holds every loop in order, each act at its start (waits included, inside its window), the page's __loops.record() is that record, its tabs and its observations' first loops follow from it. AN-REC-4 (⚖ Robert 2026-12-04 'Noon-bell 18/18 test'): every observation the case declares (its world/observations.json, the count never a literal) is placed, in 1..present. AN-REC-6: and each visit's and observation's first loop on the page is the one derived from the record and the case's data (fixtures/mysteryFirstLoops.js, the game's rule), exact, nulls included, after one stepped loop and at the end; a {solved} source within [ask loop .. questionSolved loop]."
+            "_comment": "AN-REC-3 (⚖ the maintainer 2026-12-03 Q1 'Use noon-bell', Q2 keep every loop): the committed The Noon Bell preset, the first typed mystery world (mystery.present). The bot plays it to Victory through the real page; the record sent holds every loop in order, each act at its start (waits included, inside its window), the page's __loops.record() is that record, its tabs and its observations' first loops follow from it. AN-REC-4 (⚖ the maintainer 2026-12-04 'Noon-bell 18/18 test'): every observation the case declares (its world/observations.json, the count never a literal) is placed, in 1..present. AN-REC-6: and each visit's and observation's first loop on the page is the one derived from the record and the case's data (fixtures/mysteryFirstLoops.js, the game's rule), exact, nulls included, after one stepped loop and at the end; a {solved} source within [ask loop .. questionSolved loop]."
         },
         {
             "id": "an-mystery-closing-film-record",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "AN-REC-5 (⚖ Robert 2026-12-04 'A new world, at least the size of The Noon Bell, and told with a modern voice'; 2026-12-05 'I agree with this plan'): the committed The Closing Film preset, the second typed mystery world (mystery.present), played as an-mystery-noon-bell-record plays The Noon Bell (the same row function over its own preset). The record sent holds every loop in order, each act at its start, inside its window; the page's __loops.record() is that record; every observation the case declares (its world/observations.json, the count never a literal) is placed, in 1..present. AN-REC-6: each first loop is the one derived from the record, as for The Noon Bell (o.empty: L4)."
+            "_comment": "AN-REC-5 (⚖ the maintainer 2026-12-04 'A new world, at least the size of The Noon Bell, and told with a modern voice'; 2026-12-05 'I agree with this plan'): the committed The Closing Film preset, the second typed mystery world (mystery.present), played as an-mystery-noon-bell-record plays The Noon Bell (the same row function over its own preset). The record sent holds every loop in order, each act at its start, inside its window; the page's __loops.record() is that record; every observation the case declares (its world/observations.json, the count never a literal) is placed, in 1..present. AN-REC-6: each first loop is the one derived from the record, as for The Noon Bell (o.empty: L4)."
         },
         {
             "id": "an-mystery-last-tide-record",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "AN-REGIONS-2 (⚖ Robert 2026-12-07 'Also host Last Tide', 'Two steps (Recommended)'; names 'Yes, use them (Recommended)'): the committed The Last Tide preset, the third typed mystery world and the first with regions, played as an-mystery-closing-film-record plays The Closing Film (the same row function over its own preset). AN-EXITS-1: each move is an act of its own on its exit node, recorded {move, at} as the game records one; some loop made a move, every move is on the cheapest path to the next visit (fixtures/exitPath.js, the game's rule), and no move is a visit; every observation the case declares is placed, in 1..present; then on the page: Resources' 'You are at …', a card in another region at its own price with no way there, an exit node's card (its label and its cost), and the Region Graph's AN region boxes (per group, exit nodes in the box they leave), every word regionWords.js's."
+            "_comment": "AN-REGIONS-2 (⚖ the maintainer 2026-12-07 'Also host Last Tide', 'Two steps (Recommended)'; names 'Yes, use them (Recommended)'): the committed The Last Tide preset, the third typed mystery world and the first with regions, played as an-mystery-closing-film-record plays The Closing Film (the same row function over its own preset). AN-EXITS-1: each move is an act of its own on its exit node, recorded {move, at} as the game records one; some loop made a move, every move is on the cheapest path to the next visit (fixtures/exitPath.js, the game's rule), and no move is a visit; every observation the case declares is placed, in 1..present; then on the page: Resources' 'You are at …', a card in another region at its own price with no way there, an exit node's card (its label and its cost), and the Region Graph's AN region boxes (per group, exit nodes in the box they leave), every word regionWords.js's."
         },
         {
             "id": "an-mystery-count-at-ten-record",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "AN-COUNTTEN-1 (⚖ Robert 2026-12-07 'Host Count at Ten (Recommended)'; names 'Yes, use them (Recommended)' and shared labels 'Yes, numbered (Recommended)', 2026-12-08): the committed Count at Ten preset, the fourth typed mystery world (half hours, effects, a learnt box, no regions), played as an-mystery-closing-film-record plays The Closing Film (the same row function over its own preset): at least two loops, every loop in the record in order, each act's `at` its start, every observation the case declares placed in 1..present."
+            "_comment": "AN-COUNTTEN-1 (⚖ the maintainer 2026-12-07 'Host Count at Ten (Recommended)'; names 'Yes, use them (Recommended)' and shared labels 'Yes, numbered (Recommended)', 2026-12-08): the committed Count at Ten preset, the fourth typed mystery world (half hours, effects, a learnt box, no regions), played as an-mystery-closing-film-record plays The Closing Film (the same row function over its own preset): at least two loops, every loop in the record in order, each act's `at` its start, every observation the case declares placed in 1..present."
         },
         {
             "id": "playback-bot-loop-mode-maze",
@@ -3183,7 +3183,7 @@
             "id": "seedling-js-runtime-checkpoint-resume",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "seedling-checkpoint-resume (S2 of the Seedling checkpoints plan, Robert 2026-12-04). seedling_atlas on js, solver on: record at the owl's nest arrival of a real walk (the bot: the chest, out of the house, down the stairs), a fresh game, then resumeSeedlingCheckpoint: AP region = game room, checked set, staging digest, first solve request identity and first bot target equal the recorded ones. Batch seedling-js."
+            "_comment": "seedling-checkpoint-resume (S2 of the Seedling checkpoints plan, the maintainer 2026-12-04). seedling_atlas on js, solver on: record at the owl's nest arrival of a real walk (the bot: the chest, out of the house, down the stairs), a fresh game, then resumeSeedlingCheckpoint: AP region = game room, checked set, staging digest, first solve request identity and first bot target equal the recorded ones. Batch seedling-js."
         },
         {
             "id": "seedling-js-runtime-checkpoint-resume-refusals",
@@ -3195,7 +3195,7 @@
             "id": "seedling-js-runtime-checkpoints-record-resume",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "seedling-checkpoints-panel (S3 of the Seedling checkpoints plan, Robert 2026-12-04). seedling_atlas on js, solver on, Record on: one Playback Bot walk (start -> owl's nest -> dungeon) records 2 arrivals (each after the glue's arrival boot, with its first solve request and first bot target); a fresh game (a new recorder: the in-app stand-in for a page reload) reads the run from IndexedDB, lists it and applies nothing; Resume #1 with a walk in flight stops+resets it, the same walk again: staging, first request and first target all match, and the resumed walk is a NEW run (#1 copied + its own #2) with the old run's IndexedDB row byte-identical (seedling-checkpoints-idb, Q1 Keep both); Resume #1 with then-press-Play: Play pressed once after ok, the walk goes on past #1. Batch seedling-js."
+            "_comment": "seedling-checkpoints-panel (S3 of the Seedling checkpoints plan, the maintainer 2026-12-04). seedling_atlas on js, solver on, Record on: one Playback Bot walk (start -> owl's nest -> dungeon) records 2 arrivals (each after the glue's arrival boot, with its first solve request and first bot target); a fresh game (a new recorder: the in-app stand-in for a page reload) reads the run from IndexedDB, lists it and applies nothing; Resume #1 with a walk in flight stops+resets it, the same walk again: staging, first request and first target all match, and the resumed walk is a NEW run (#1 copied + its own #2) with the old run's IndexedDB row byte-identical (seedling-checkpoints-idb, Q1 Keep both); Resume #1 with then-press-Play: Play pressed once after ok, the walk goes on past #1. Batch seedling-js."
         },
         {
             "id": "seedling-js-runtime-checkpoints-export-import",
@@ -3207,7 +3207,7 @@
             "id": "seedling-js-runtime-checkpoints-limits",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "seedling-checkpoints-limits (Robert 2026-12-10: runs kept per room and rooms kept, default 3, 0 = no limit; each run collapsible, collapsed by default). seedling_atlas on js, runs kept 3 / rooms kept 3 (restored after): one recorded arrival is the live run, three imports of its export make 4 runs; the oldest import is deleted in memory and IndexedDB, the live run stays though its id is the oldest, the message line reads '1 older run deleted (limit 3)'; every run header is collapsed, a click shows its row and Resume. Batch seedling-js."
+            "_comment": "seedling-checkpoints-limits (the maintainer 2026-12-10: runs kept per room and rooms kept, default 3, 0 = no limit; each run collapsible, collapsed by default). seedling_atlas on js, runs kept 3 / rooms kept 3 (restored after): one recorded arrival is the live run, three imports of its export make 4 runs; the oldest import is deleted in memory and IndexedDB, the live run stays though its id is the oldest, the message line reads '1 older run deleted (limit 3)'; every run header is collapsed, a click shows its row and Resume. Batch seedling-js."
         },
         {
             "id": "seedling-js-runtime-checkpoints-open-state",
@@ -3219,13 +3219,13 @@
             "id": "seedling-js-runtime-checkpoints-storage-panel-clear",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "seedling-checkpoints-idb (Robert 2026-12-08, 'add indexed db to the storage panel'). seedling_atlas on js: one recorded arrival is one IndexedDB run; the Storage panel draws the checkpoint database under Your data (Flash Panel's group, its summary, a Clear); Clear (confirmed) deletes the database and the Checkpoints table empties on the app bus's storagePanel:databaseCleared. Registered after the S3 rows, before deep-resume. Batch seedling-js."
+            "_comment": "seedling-checkpoints-idb (the maintainer 2026-12-08, 'add indexed db to the storage panel'). seedling_atlas on js: one recorded arrival is one IndexedDB run; the Storage panel draws the checkpoint database under Your data (Flash Panel's group, its summary, a Clear); Clear (confirmed) deletes the database and the Checkpoints table empties on the app bus's storagePanel:databaseCleared. Registered after the S3 rows, before deep-resume. Batch seedling-js."
         },
         {
             "id": "seedling-js-runtime-checkpoint-deep-resume",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "seedling-checkpoint-deep-resume (Robert 2026-12-07, 'Retry until settled'). seedling_playthrough seed 1 on js: the L69 pit-arrival checkpoint record (hammer-l69-s2; fixture frontend/modules/flashPanel/fixtures/seedling-checkpoint-l69-record.json, mount key by sha256) resumed on a FRESH page. Its sorted checks put 4 chests (L12/L15/L46/L48) before what opens them; the resume re-sends the rejected ones in passes and takes all six steps. Registered after the S3 rows. Batch seedling-js."
+            "_comment": "seedling-checkpoint-deep-resume (the maintainer 2026-12-07, 'Retry until settled'). seedling_playthrough seed 1 on js: the L69 pit-arrival checkpoint record (hammer-l69-s2; fixture frontend/modules/flashPanel/fixtures/seedling-checkpoint-l69-record.json, mount key by sha256) resumed on a FRESH page. Its sorted checks put 4 chests (L12/L15/L46/L48) before what opens them; the resume re-sends the rejected ones in passes and takes all six steps. Registered after the S3 rows. Batch seedling-js."
         },
         {
             "id": "seedling-wasm-runtime-tools-restart-teleport",
@@ -3243,13 +3243,13 @@
             "id": "seedling-wasm-runtime-p4h-candidate-smoke",
             "enabled": true,
             "category": "Seedling wasm runtime",
-            "_comment": "seedling-p4h-beside (P1, ⚖ Robert 2026-11-22). The row on seedling_bot_ap_p4h (pinned beside p4g as a candidate; the DEFAULT since P2, p4g a control): its standalone page boots, botStatus reads, botActivators() answers, and r9-l6-sword-dash-hit (L6, outside L57/L112) drains byte-identically on p4h and on p4g. Batch seedling-wasm (WebGPU)."
+            "_comment": "seedling-p4h-beside (P1, ⚖ the maintainer 2026-11-22). The row on seedling_bot_ap_p4h (pinned beside p4g as a candidate; the DEFAULT since P2, p4g a control): its standalone page boots, botStatus reads, botActivators() answers, and r9-l6-sword-dash-hit (L6, outside L57/L112) drains byte-identically on p4h and on p4g. Batch seedling-wasm (WebGPU)."
         },
         {
             "id": "seedling-wasm-runtime-p4h-model-build",
             "enabled": true,
             "category": "Seedling wasm runtime",
-            "_comment": "seedling-p4h-capability-plumbing (rides P2, ⚖ Robert 2026-11-23). The panel → controller → engine path tells the model which build runs: the atlas preset booted on p4h (the default since P2; its flash_panel.wasm rewritten) answers modelCapabilities = p4h's manifest row and engine.modelBuild().bossDraws true; booted on the p4g control it answers P4G's row and false. Batch seedling-wasm (WebGPU)."
+            "_comment": "seedling-p4h-capability-plumbing (rides P2, ⚖ the maintainer 2026-11-23). The panel → controller → engine path tells the model which build runs: the atlas preset booted on p4h (the default since P2; its flash_panel.wasm rewritten) answers modelCapabilities = p4h's manifest row and engine.modelBuild().bossDraws true; booted on the p4g control it answers P4G's row and false. Batch seedling-wasm (WebGPU)."
         },
         {
             "id": "seedling-wasm-runtime-restart-no-walk-hand-walk",

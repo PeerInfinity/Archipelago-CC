@@ -1,7 +1,7 @@
 /**
  * procgenCore/elements/burnGate — **THE BURN GATE: a BURNABLE TREE on a
  * main-path cut, opened only by FIRE** (strategy switch r2, the design's D3;
- * ⚖ Robert 2026-11-01, "(a) Burn gate").
+ * ⚖ the maintainer 2026-11-01, "(a) Burn gate").
  *
  * The rock gate's search (`soloDoor.buildSoloDoor`'s cut law over
  * `roomDoor.doorCandidates`, the wall grown by `roomDoor.growWall`, ONE draw)

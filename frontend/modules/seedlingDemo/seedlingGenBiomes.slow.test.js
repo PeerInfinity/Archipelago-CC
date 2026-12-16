@@ -26,7 +26,7 @@ const payloadOf = (seedlingGen, seed) => serializeGenRoom(generateGenRoom({
 
 /**
  * Measured at base 9c0f904549 and on this slice: identical. ⛓ RE-RECORDED by
- * `seedling-gen-post-swim-fix` (⚖ Robert 2026-11-02, "Both, one re-record"): post-swim 2
+ * `seedling-gen-post-swim-fix` (⚖ the maintainer 2026-11-02, "Both, one re-record"): post-swim 2
  * and post-feather 2 moved, both because their boots now hold the fire and so draw from a
  * list one head longer (`+burngate`); the boot fix alone moved none of the 15.
  */

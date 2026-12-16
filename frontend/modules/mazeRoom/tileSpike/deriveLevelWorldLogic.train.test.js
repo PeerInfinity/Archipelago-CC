@@ -2,7 +2,7 @@
  * The SCRIPTED tile definition (`scriptedStep` + the helper bodies) on the fixed `SAMPLE` of `seedling_playthrough_maze`
  * regions, which must agree line for line with the NATIVE engine on the same regions.
  *
- * ⚖ Robert 2026-11-02 CI manual-only P3: TRAIN tier — moved out of `deriveLevelWorldLogic.slow.test.js`, which runs on
+ * ⚖ the maintainer 2026-11-02 CI manual-only P3: TRAIN tier — moved out of `deriveLevelWorldLogic.slow.test.js`, which runs on
  * every push. This SUPERSEDES the 2026-10-21 ruling "Native all + scripted sample" for push: it runs on js-land/** train
  * pushes and on dispatch (`-f train=true`). design-2's rule: a slice that touches tileStep.js, maze_tiles.helpers.json,
  * maze_tiles.py or an engine primitive runs it (CI dispatch or cloud, not the box) before designer review, and reports it.

@@ -634,7 +634,7 @@ function collidingCrossings(planned) {
  * @returns {{ sidecars: object, notes: Array, analysis: object }}
  */
 export function projectRegionToMaze(region, grid, ctx) {
-    // ⛓⛓ THE INPUT/OUTPUT SPLIT (session tile-rules-automation-r-a2, ⚖ Robert 2026-11-03 "3: Both at once"). A caller may
+    // ⛓⛓ THE INPUT/OUTPUT SPLIT (session tile-rules-automation-r-a2, ⚖ the maintainer 2026-11-03 "3: Both at once"). A caller may
     // hand the worlds a different view of the region than the one its AP layer compiles: `projectionRegion(region)` → the
     // same geometry (sub-regions, tiles, exits, locations) carrying only the rules the world may COPY. Seedling's compile
     // passes the overlay's hand terms alone, so a charge the rules producer COMPOSED from the grid is derived here by walking
@@ -756,7 +756,7 @@ export function projectRegionToMaze(region, grid, ctx) {
         });
         return world;
     }
-    // ⛓ A PLAIN LEVEL AS ONE LEVEL WORLD (session tile-rules-automation-r-a2, ⚖ Robert 2026-11-03 "3: Both at once"). Per
+    // ⛓ A PLAIN LEVEL AS ONE LEVEL WORLD (session tile-rules-automation-r-a2, ⚖ the maintainer 2026-11-03 "3: Both at once"). Per
     // sub-region, each crossing is a tile carrying its atlas row's rule: copied, so the derivation reads it back (an echo).
     // A caller that supplies `plainLevelWorldFits(world)` asks for the level world instead, whose crossings are WALKED over
     // the grid, and keeps it when the test says it fits (Seedling's: its item axis fits the certifier's lattice bound,

@@ -1,5 +1,5 @@
 /**
- * AN-COUNTTEN-1 (Robert 20abbdf8, "Allow it; fix the test"): `fixtures/skippedVisits.js`, the typed record rows'
+ * AN-COUNTTEN-1 (the maintainer 20abbdf8, "Allow it; fix the test"): `fixtures/skippedVisits.js`, the typed record rows'
  * verdict on a visit the run never made. Allowed only when the case was won in the last loop played; a run that skips a
  * visit without being won, or plays on past the win, is refused. The row reads the won-at loop from the run (the goal's
  * questionSolved), never a literal.

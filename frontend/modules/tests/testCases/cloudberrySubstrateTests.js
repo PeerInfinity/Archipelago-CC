@@ -2,7 +2,7 @@
  * In-app tests for the Cloudberry Kingdom substrate (`cloudberry`, frontend/modules/cloudberryDemo/).
  *
  * The game page is NOT in this repository (⚖ R18): the rows play the build the run is given
- * (`--cloudberry-zip=<your build ZIP>`, ⚖ Robert 2026-12-01), dropped on the panel by
+ * (`--cloudberry-zip=<your build ZIP>`, ⚖ the maintainer 2026-12-01), dropped on the panel by
  * cloudberryTestBuild.js. With none every row REFUSES BY NAME (a failed condition naming the fix) —
  * never a pass — and run-tests.js refuses the batch before it starts. That is why they run in the
  * manual, LOCAL `cloudberry` batch (testBatches.js); no CI job has a build.
@@ -126,7 +126,7 @@ async function botWalkToGate(tc, target, label) {
 }
 
 /**
- * The same pre-P7b walk, for a leg that only needs the player AT a door (⚖ test audit a10, Robert 2026-12-03,
+ * The same pre-P7b walk, for a leg that only needs the player AT a door (⚖ test audit a10, the maintainer 2026-12-03,
  * "Cloudberry trims"): the bot respawns at the goal's piece instead of playing the whole level from its start (884
  * steps = 14.7 s on region_2_2, against ~6 s from checkpoint 1). The whole walk and the ladder stay covered by
  * `cloudberry-bot-plays-on` and `cloudberry-bot-walks-the-ladder`. On an older page (no botContinuous) every walk
@@ -305,7 +305,7 @@ registerTest({
     enabled: false,
 });
 
-// ── 3. (the bot leaves by the end door) — folded into row 11, cloudberry-bot-plays-on (⚖ test audit c1, Robert
+// ── 3. (the bot leaves by the end door) — folded into row 11, cloudberry-bot-plays-on (⚖ test audit c1, the maintainer
 // 2026-12-03, "Cloudberry trims"): its two checks that row lacked, no exit sent while the gate walk fails and the exit's
 // east / end door, are there now. Lost: a run on a page without features.botContinuous (only such pages are played now).
 
@@ -1079,7 +1079,7 @@ async function botWalksTheLadder(tc) {
                 + '(no __cloudberryEmbed.features.ladderWalk) — the Cloudberry branch p7c-ladder-crosser adds it.', 'warn');
             return tc.getOverallResult();
         }
-        // The plan is made at configure (⚖ Robert 2026-11-07: no mid-play planning): region_2_2's one ladder is walkable.
+        // The plan is made at configure (⚖ the maintainer 2026-11-07: no mid-play planning): region_2_2's one ladder is walkable.
         const plan = app()?.ladderPlan;
         tc.log(`ladder planning at configure: ${JSON.stringify(plan)}`);
         tc.reportCondition(`the page planned region_2_2's ladder at configure: 1 ladder, walkable (${JSON.stringify(plan)})`,

@@ -267,7 +267,7 @@ describe('the playthrough\'s obstacle events', () => {
         // ⛓ RULES l63-pole-crossings: in = the event OR the Ghost Sword swing from the landing (`POLE_GHOST_ARM`).
         const GHOST = { rule: 'And', children: ['Ghost Sword Fusion', 'Ghost Spear', 'Progressive Sword'].map((n) => ({ rule: 'Has', args: { item_name: n } })) };
         const swing = (id) => ({ rule: 'Or', children: [has(id), GHOST] });
-        // ⛓ rules-sharedbinding-witnesses (⚖ Robert 2026-11-06 "Accept reorder"): this exit is a derived-rule TABLE row
+        // ⛓ rules-sharedbinding-witnesses (⚖ the maintainer 2026-11-06 "Accept reorder"): this exit is a derived-rule TABLE row
         // (L63 flag 6 is game-witnessed), so AP_1 carries the derivation's And order — truth-table equal to GHOST.
         const GHOST_DERIVED = { rule: 'And', children: ['Ghost Spear', 'Ghost Sword Fusion', 'Progressive Sword'].map((n) => ({ rule: 'Has', args: { item_name: n } })) };
         expect(exit('level_65__r0c2', 'level_63__r10c2')).toEqual([{ rule: 'Or', children: [has('flag:L63:6'), GHOST_DERIVED] }]);

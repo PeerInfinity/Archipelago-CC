@@ -1,5 +1,5 @@
 /**
- * ⛓ FULL REASONS (⚖ Robert 2026-11-20, "Show the full reasons"; display only) — a ladder-EXHAUSTED refusal's
+ * ⛓ FULL REASONS (⚖ the maintainer 2026-11-20, "Show the full reasons"; display only) — a ladder-EXHAUSTED refusal's
  * `  rung: why` lines reach the Playback Bot's status and the walk instrument's `[MEASURE end]` line WHOLE, and the
  * whole-game walk's summary still parses that line.
  *

@@ -1,6 +1,6 @@
 # js-env-and-rung-reasons: solver switches reach the JS frame, and refusals show every rung's reason
 
-## Summary for Robert
+## Summary for the maintainer
 
 Two small changes, both within your rulings of 2026-11-20. Nothing about the solver, the model, a survey or a default changed. Part 1 only carries a URL parameter, and Part 3 only changes what is displayed.
 
@@ -74,7 +74,7 @@ The plain decline passes `res.message` whole (`the solver declined … (<kind>):
 
 ## Gates
 
-- **Worktree:** `/home/robert/CC/Archipelago-CC-wt-js-env-and-rung-reasons` (created with `new-worktree.sh js-env-and-rung-reasons --with-wasm`), branch `js-env-and-rung-reasons`.
+- **Worktree:** `~/CC/Archipelago-CC-wt-js-env-and-rung-reasons` (created with `new-worktree.sh js-env-and-rung-reasons --with-wasm`), branch `js-env-and-rung-reasons`.
 - **Base:** `git merge-base HEAD origin/main` = `11ca7efeca6fe33b74e6645ee2e4bcf67dbc8117`. At packet time, `git merge origin/main` reported "Already up to date", so the gate SHA is the tip.
 - **Bounded vitest (⚖ 52):** every test that imports a touched file (`grep -a -l` on `flashPanelUI|seedlingSolverEnvCarry|wasmPlayback|tutorialTests|walkMeasureLine|walk-seedling-whole-game`), plus `moduleImportOrder.test.js`, `bundledTestCases.test.js` and `solverEnvChannel.test.js`. Result: **30 files, 691 tests, all passed**.
 - **Acceptance:** `batch-seedling-acceptance.mjs | md5sum` = `391322d681b7aa0229d94b3f6906d024` (unchanged).

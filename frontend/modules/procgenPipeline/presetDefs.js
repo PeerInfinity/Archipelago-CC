@@ -495,9 +495,9 @@ export const SEEDLING_ATLAS_LOCATION_STATE = Object.freeze({
  *   knobs and the pool. maze-hazards-loop-demo is the one hazards preset (⚖
  *   user 2026-09-16, Q5: "hazards are only relevant to the maze substrate").
  *   ⛓ CONTENT SETS HAZ-2: it names the `hazards` pack under "what exists"
- *   (⚖ Robert 2026-12-05 Q1; the old `enableHazards` switch is gone, Q2) and
+ *   (⚖ the maintainer 2026-12-05 Q1; the old `enableHazards` switch is gone, Q2) and
  *   still asks for 3 per region; each hazard is kept only where every exit and
- *   item stays reachable by waiting (Q3), so some rooms get fewer (⚖ Robert
+ *   item stays reachable by waiting (Q3), so some rooms get fewer (⚖ the maintainer
  *   2026-12-06, "Reword to 'up to 3'").
  *
  * - The shuffled-spiral and top-down presets (PROCGEN PIPELINE PRESETS P2):

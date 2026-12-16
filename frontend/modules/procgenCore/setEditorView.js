@@ -1677,7 +1677,7 @@ export function mountSetEditor({
 
     let lastReport = null;
     /**
-     * ⛓⛓⛓ (lab-stale-handover; ⚖ Robert 2026-11-20, *"Fix stale hand-over"*) **THE RECORD THE LAST REPORT RAN OVER**,
+     * ⛓⛓⛓ (lab-stale-handover; ⚖ the maintainer 2026-11-20, *"Fix stale hand-over"*) **THE RECORD THE LAST REPORT RAN OVER**,
      * and the rule every door reads it by. Every op is copy-on-write, so ANY change to the set — an edit, a CLOSE, an
      * undo, a paste, another set loaded into this session — makes `record()` a different object: the SAME signal the
      * unreachable marks' stale rule (`reportMarks.record`) already reads, not a parallel one.
@@ -2117,7 +2117,7 @@ export function mountSetEditor({
      * ⛓⛓ `rules.json` — through `stringifyLabRulesJson` (`./labRulesText.js`): the MARKING TOOL's own writer,
      * `stringifyRulesJson`, so the bytes this page hands a person are the bytes `region-atlas-compile` would have
      * written for that atlas — except inside the documents a lab world carries (`region_atlas[p]`'s level set and
-     * atlas), whose primitive arrays and tile layers go on one line (⚖ Robert 2026-12-03; same data).
+     * atlas), whose primitive arrays and tile layers go on one line (⚖ the maintainer 2026-12-03; same data).
      *
      * ⛔ AND IT IS DISABLED WITH ITS REASON PRINTED while the graph does not
      * close or the set is invalid — "refuse before export" (§16.4). ⚠ The set

@@ -1,5 +1,5 @@
 /**
- * ⛓ THE EDITOR OPENS A RULES TEXT WITH ITS EMBEDDED DOCUMENTS FOLDED (⚖ Robert 2026-11-30 "Yes, fold them by
+ * ⛓ THE EDITOR OPENS A RULES TEXT WITH ITS EMBEDDED DOCUMENTS FOLDED (⚖ the maintainer 2026-11-30 "Yes, fold them by
  * default") — the panel glue, over a fake view that keeps a fold set the way CodeMirror's does (a fold is an effect;
  * replacing the whole document drops every fold; an unfold removes one).
  *

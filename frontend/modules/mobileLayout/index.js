@@ -1,6 +1,6 @@
 /**
  * mobileLayout — the Mobile Layout panel (mobileLayoutUI.js): the saved arrangement of the mobile layout's tabs.
- * ⚖ Robert 2026-12-10/11 (liaison-12 uuids 3822ab60, cbab8746, a6381ff3, fb863981 Q2, ebb14898 + 5c0d5f63):
+ * ⚖ the maintainer 2026-12-10/11 (liaison-12 uuids 3822ab60, cbab8746, a6381ff3, fb863981 Q2, ebb14898 + 5c0d5f63):
  * 1–6 groups, ↑ ↓ ← → moves, the close (×) on the tabs (hidden by default), Reset to the small default; one
  * arrangement for every mode; edited from the desktop too. The last panel of the small default's first column.
  */

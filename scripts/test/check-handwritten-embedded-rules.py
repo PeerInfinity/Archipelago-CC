@@ -5,7 +5,7 @@ ITS PYTHON EXPORTS?
 A hand-written world (Baking Adventure, Coding Adventure) can carry its own rules document and send it
 in slot_data as ``worldgen_rules`` (the channel world_generator packages use; the client lays the room's
 placements over it, frontend/modules/client/core/localRulesOverlay.js). A room of that world then plays
-with no preset file, on plain upstream Archipelago too (slice sdc-embed-handwritten-rules, ⚖ Robert
+with no preset file, on plain upstream Archipelago too (slice sdc-embed-handwritten-rules, ⚖ the maintainer
 2026-11-15: "Embed their rules").
 
 The document is generator output, so it can go stale: change the world's Python and the shipped document

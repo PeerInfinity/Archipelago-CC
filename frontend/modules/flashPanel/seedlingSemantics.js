@@ -1377,7 +1377,7 @@ export function buildSeedlingRegionGrid(bounds, level, options = {}) {
     // do by opening it from the probe side: it is open behind them (`check()` removes an opened one on a later entry). The
     // re-closing locks' far-side rule above, for a lock that never re-closes. Without `arrivalTiles` every side is assumed
     // to have another way in, and stays walled. A cell another claim gave `enter` gates to is left as it is.
-    // ⛓⛓ rules-ap-chest-solid (⚖ Robert 2026-11-22 "Make it exact") — **AND A SIDE THAT HOLDS A LANDING IS LATCHED**, when the
+    // ⛓⛓ rules-ap-chest-solid (⚖ the maintainer 2026-11-22 "Make it exact") — **AND A SIDE THAT HOLDS A LANDING IS LATCHED**, when the
     // row `persists` (the opened chest stays open: `APChest.as:92` clears its slot, `:66-68` removes it on a later entry).
     // Only such a side: the cell is `latch`ed exactly when some walled entry comes from a standable neighbour whose side
     // reaches a landing (the same test that keeps it walled), so a chest whose every far side is a pocket mints nothing.

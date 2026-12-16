@@ -86,7 +86,7 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
             expect(GRAPH.nodes[GRAPH.start].kind).toBe('start');
         });
         // Visits that share a label are one line of the game's box (case-format.md); AN's node names are its location
-        // names, one each, so such a visit's node is its label numbered " (n)" in the case's file order (Robert's ruling
+        // names, one each, so such a visit's node is its label numbered " (n)" in the case's file order (the maintainer's ruling
         // "Separate, numbered", 2026-12-07); a label used once is the name as it stands.
         const sameLabel = (v) => EXPORT.visits.filter((o) => o.label === v.label);
         const sharedLabel = (v) => sameLabel(v).length > 1;

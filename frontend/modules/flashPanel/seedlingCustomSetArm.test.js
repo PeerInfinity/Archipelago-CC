@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ S4 (seedling-custom-set-arm) — **A HELD CUSTOM SET PLAYS ITS OWN ROOMS; ANY OTHER CUSTOM SET IS STILL REFUSED.**
- * (⚖ Robert 2026-11-20, "Make lab sets playable": "the player delivers THOSE rooms on both runtimes (no rebuild)".)
+ * (⚖ the maintainer 2026-11-20, "Make lab sets playable": "the player delivers THOSE rooms on both runtimes (no rebuild)".)
  *
  * ⛓ THE INVERSE OF THE STUDY'S PROBE p5, built through the WATCH PAGE'S OWN compile (`watchSetIdentity.js`'s
  * `labSetIdentity` over `seedlingSetAdapter.rulesJsonOf`, the doors' recipe): the vanilla 116 with ONE tree added

@@ -25,11 +25,11 @@ export const CLOUDBERRY_HAZARD_UPGRADES = Object.freeze([
 ]);
 
 /**
- * P5b — the Hero Factory's physics sliders as world settings (⚖ Robert 2026-11-04: the proposed ranges, per world +
+ * P5b — the Hero Factory's physics sliders as world settings (⚖ the maintainer 2026-11-04: the proposed ranges, per world +
  * a variation knob, on ability levels too). `phsx` = the generator's `heroCustom.phsx` name; `def` = the game's own
  * default hero (the Hero Factory's slider default); `min`/`max` = the RULED range (narrower than the game's bounds
  * table where P5b measured trouble — replay/reroll: numjumps 2–4, jumplength2 ≤ 1.35; crossing the fixed ladder between
- * pieces as often as the default hero (⚖ Robert's rulings A then A3): gravity ≤ 1.5, jumplength ≥ 0.85, jumpaccel ≥ 0.9,
+ * pieces as often as the default hero (⚖ the maintainer's rulings A then A3): gravity ≤ 1.5, jumplength ≥ 0.85, jumpaccel ≥ 0.9,
  * friction ≥ 0.5, size ≥ 0.8 (also ≥ the 0.5 the replay needs)); `levels` = which levels the
  * slider acts on ('all', 'double' = Double Jump-hero levels, 'jetpack' = Jetpack-hero levels). ORDER IS LOAD-BEARING:
  * the variation draw (draw order (5)) takes one rng number per applicable slider in this order.
@@ -105,7 +105,7 @@ const READ_FROM_REQUEST = new Set(['cloudberryDifficulty', 'cloudberryPieceLengt
     ...CLOUDBERRY_HERO_PHYSICS.map((h) => h.key)]);
 
 /**
- * ⛓⛓ P5d (⚖ Robert 2026-11-05, "Save it") — **THE KNOBS A PAYLOAD RECORDS BESIDE ITS
+ * ⛓⛓ P5d (⚖ the maintainer 2026-11-05, "Save it") — **THE KNOBS A PAYLOAD RECORDS BESIDE ITS
  * REQUEST**: every Cloudberry knob the request does not spell (checks per piece, the
  * minimum pieces, hazards, the ability chances, the Jump level, retries), so a
  * Regenerate reads back what the region was built with. Not the hero variation: its draw

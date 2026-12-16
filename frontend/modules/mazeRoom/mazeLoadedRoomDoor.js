@@ -37,10 +37,10 @@
  * room even with 0 edits — `setEditorView`'s `editRoomClose`) → save → the corrections. A room whose baseline is not
  * byte-equal to the payload it started from — or whose document the hosted lab would not LOAD (below) — is REFUSED BY
  * NAME. MEASURED at lab-maze-refused-rooms-fix: 1,066 committed rooms open; 126 are refused, every one Seedling-derived,
- * for its sideless exits (S4 counted 1,179 / 13 without the lab's load check). F1 lab-maze-interior-exits (⚖ Robert R3,
+ * for its sideless exits (S4 counted 1,179 / 13 without the lab's load check). F1 lab-maze-interior-exits (⚖ the maintainer R3,
  * "Allow interior exits"): the format takes interior exits, and **all 1,192 open** — the 126 VIEW-ONLY (next block).
  *
- * ── ⛓⛓ THE 13 S4 REFUSED: THEIR ROUND TRIP IS FIXED (lab-maze-refused-rooms-fix, ⚖ Robert 2026-12-04) ──────────
+ * ── ⛓⛓ THE 13 S4 REFUSED: THEIR ROUND TRIP IS FIXED (lab-maze-refused-rooms-fix, ⚖ the maintainer 2026-12-04) ──────────
  * The door opens through the LAB's capture deps (`mazeLabCapture.LAB_CAPTURE_DEPS`, passed to
  * `mazeRegionRoundTrip.open`; the lab's own close uses them through `MAZE_CAPTURE_DEPS`): ten rock / pole rooms keep the
  * `action_lib` their strike obstacles name, and three Dark Shield rooms (`Has('Progressive Shield', count: 2)`, which
@@ -60,7 +60,7 @@
  * N/E/S/W that agrees with the payload's exits). So the baseline runs the SAME validator on the SAME document first and
  * refuses with its sentences. ⛔ The validator is not loosened and no side is invented (⚖ lab-14 / design-11).
  *
- * ── ⛓⛓ F1 lab-maze-interior-exits: THE 126 OPEN, VIEW-ONLY (⚖ Robert R3; ⚖ design-13 STOP B, 2026-12-06) ─────────
+ * ── ⛓⛓ F1 lab-maze-interior-exits: THE 126 OPEN, VIEW-ONLY (⚖ the maintainer R3; ⚖ design-13 STOP B, 2026-12-06) ─────────
  * A region library now declares an INTERIOR exit (`side: null`, a teleporter / door / seam): `exit_sides` lists edge
  * sides only and `interior_exits` counts the rest (`mazeLibraryEntry.captureTileGridLibraryEntry`), and the validator
  * takes `exit_sides: []` when interior exits exist. So the lab LOADS every Seedling-derived room. Until F2 ("Make an
@@ -102,7 +102,7 @@ const refuse = (why) => ({ ok: false, why, close() {} });
 
 /**
  * ⛓ THE DOCUMENT'S OWN NAME. `mazeRegionRoundTrip.open` names its library for the APWorld editor ("… (from the
- * APWorld editor)"), and the hosted lab's writer files every close under that name in Lab sets (⚖ Robert 2026-12-04
+ * APWorld editor)"), and the hosted lab's writer files every close under that name in Lab sets (⚖ the maintainer 2026-12-04
  * (A): "like every lab door"). So the door re-stamps the same one-entry library as the panel's: same entry, its own
  * name and `library_id` (`maze-room-<region>-<hash>`). `save` reads `library.entries[0].payload` only, so nothing
  * about the round trip moves.

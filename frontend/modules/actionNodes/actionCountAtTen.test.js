@@ -1,6 +1,6 @@
 /**
  * AN-COUNTTEN-1: Count at Ten, the fourth committed TYPED mystery world (`mystery.present: true`), timed and without
- * regions (⚖ Robert 2026-12-07 "Host Count at Ten (Recommended)"; its names OK'd 2026-12-08 "Yes, use them
+ * regions (⚖ the maintainer 2026-12-07 "Host Count at Ten (Recommended)"; its names OK'd 2026-12-08 "Yes, use them
  * (Recommended)", and its shared labels "Yes, numbered (Recommended)"). The pins are `fixtures/typedWorldPins.js`, as
  * The Last Tide's: the graph held to the case's export at the pinned game field by field (the numbered labels, the
  * effects' links and `shuts` included), the compile byte-identical, the other committed worlds untyped, and the
@@ -32,8 +32,8 @@ const CASE_DIR = join(GAME_SUBMODULE_PATH, GRAPH.mystery.case);
 const EXPORT = JSON.parse(text(join(CASE_DIR, 'visits.json')));
 const PRESET_OUT = 'frontend/presets/action_nodes_count_at_ten/AP_1/AP_1_rules.json';
 
-describe('Count at Ten: the shared labels, numbered as Robert ruled ("Yes, numbered (Recommended)")', () => {
-    // The two groups exactly as they were put to Robert: each label's visits, in the case's file order.
+describe('Count at Ten: the shared labels, numbered as the maintainer ruled ("Yes, numbered (Recommended)")', () => {
+    // The two groups exactly as they were put to the maintainer: each label's visits, in the case's file order.
     const RULED = [
         ['watch_safe', 'watch_warned', 'watch'],
         ['found', 'found_locked', 'treasurer_no'],
@@ -50,10 +50,10 @@ describe('Count at Ten: the shared labels, numbered as Robert ruled ("Yes, numbe
 });
 
 describe('Count at Ten: no effect label is published', () => {
-    // AN-COUNTTEN-1 held here that only the names Robert OK'd ("Yes, use them (Recommended)") were published. AN-ROLES-1
-    // (⚖ Robert 2026-12-10, "Roles everywhere") replaced that: no person's name may stand in our data at all, and
+    // AN-COUNTTEN-1 held here that only the names the maintainer OK'd ("Yes, use them (Recommended)") were published. AN-ROLES-1
+    // (⚖ the maintainer 2026-12-10, "Roles everywhere") replaced that: no person's name may stand in our data at all, and
     // `mysteryArchipelago/noPersonNamesInOurData.test.js` holds it for every hosted case, by the game's own rule. What
-    // stays here: an effect label was never put to Robert, so none may reach the graph, the preset, the docs or the
+    // stays here: an effect label was never put to the maintainer, so none may reach the graph, the preset, the docs or the
     // in-app row. Read from the case, so no such label is written here.
     const effectLabels = (EXPORT.effects ?? []).map((e) => e.label);
     const FILES = [
