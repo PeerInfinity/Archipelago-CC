@@ -81,6 +81,7 @@
     "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.train.test.js": 73,
     "frontend/modules/seedlingDemo/hammerWallLaneLeashStall.train.test.js": 63,
     "frontend/modules/seedlingDemo/hammerKeylockTurretArrival.train.test.js": 60,
+    "frontend/modules/seedlingDemo/hammerShoveBound.train.test.js": 60,
     "frontend/modules/seedlingDemo/hammerEntry37Wall.train.test.js": 55,
     "frontend/modules/seedlingDemo/hammerFlipblockWitness.train.test.js": 51,
     "frontend/modules/seedlingDemo/hammerL98L99.train.test.js": 50,

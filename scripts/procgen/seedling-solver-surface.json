@@ -1071,14 +1071,14 @@
         "arrivalSolid.js": 1,
         "arrowLaneCrossing.js": 2,
         "botDriverV2.js": 33,
-        "bulbShove.js": 3,
+        "bulbShove.js": 4,
         "dangerMap.js": 14,
         "director.js": 1,
         "solveProgress.js": 2,
         "solverBot.js": 145,
         "wandChaserWindow.js": 2
       },
-      "sites": 203,
+      "sites": 204,
       "seen": "both",
       "via": [
         "direct",
@@ -1574,13 +1574,13 @@
         "beamWallLane.js": 1,
         "botDriverV2.js": 3,
         "bulbPlacement.js": 1,
-        "bulbShove.js": 3,
+        "bulbShove.js": 4,
         "dangerMap.js": 13,
         "lightsVerb.js": 7,
         "solverBot.js": 170,
         "wandChaserWindow.js": 2
       },
-      "sites": 200,
+      "sites": 201,
       "seen": "both",
       "via": [
         "direct",

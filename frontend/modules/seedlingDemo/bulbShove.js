@@ -49,15 +49,28 @@ export const PROGRAMS = Object.freeze([
 
 const NO_KEYS = new Set();
 
-/** The instrument (counts only where the rung is asked): `asked`, `previews`, `kept`, `driven`, and the last 32 decisions. */
-export const BULB_SHOVE_COUNTS = { asked: 0, previews: 0, kept: 0, driven: 0, rows: [] };
+/**
+ * The instrument (counts only where the rung is asked): `asked`, `previews`, `kept`, `driven`; `threw` the throws a
+ * preview raised that refused its program (a crossed door into a level the request's atlas lacks, a model limit, a
+ * plain bug — counted so a real bug stays visible); `deadline` the asks a stopped fork ended; and the last 32 decisions.
+ */
+export const BULB_SHOVE_COUNTS = { asked: 0, previews: 0, kept: 0, driven: 0, threw: 0, deadline: 0, rows: [] };
 
 export function resetBulbShoveCounts() {
     BULB_SHOVE_COUNTS.asked = 0;
     BULB_SHOVE_COUNTS.previews = 0;
     BULB_SHOVE_COUNTS.kept = 0;
     BULB_SHOVE_COUNTS.driven = 0;
+    BULB_SHOVE_COUNTS.threw = 0;
+    BULB_SHOVE_COUNTS.deadline = 0;
     BULB_SHOVE_COUNTS.rows.length = 0;
+}
+
+/** A caught preview throw's text, as a refusal carries it (its first line, bounded). */
+function threwWhy(e) {
+    BULB_SHOVE_COUNTS.threw += 1;
+    const m = String(e?.message ?? e).split('\n')[0].slice(0, 160);
+    return `the preview threw (${e?.name ?? 'Error'}: ${m})`;
 }
 
 function note(row) {
@@ -178,9 +191,17 @@ export function shoveStances(run, body, standable) {
  * The rung's derivation (ON only; the caller asks): `{keys, ticks, outcome, program, stance, why}` for the shortest
  * kept program, or `{keys: null, why}`. `inventory` the run's held items; `fork()` builds a fork at the live tick; `approach(f, stance)` walks the fork
  * there without striking (`{ok, keys}` | `{ok: false, why}`); `corridorFrom(run)` plans the goal; `standable(x, y)`.
+ *
+ * ⛓ SHOVE BOUND (slice `seedling-hammer-shove-bound`) — the two ways a preview used to end the whole solve:
+ *   - `fork()` answers null once the pass's deadline has tripped (the caller asks the deadline first, as every fork
+ *     caller in solverBot does, and the fork's own replay stops on it). Then the rung stops at once and answers
+ *     `{keys: null, deadline: true, why}`: the caller ends the pass as a deadline, not as a plain refusal.
+ *   - a throw inside a preview (the approach's walk, the program's advance, `corridorFrom`) refuses THAT program, its
+ *     text in the refusal, counted in `threw` — unless `mayCatch(e)` says no: the caller's test that the throw is the
+ *     pass's own deadline or a stop, which goes through. With no `mayCatch` nothing is caught (the rung as before).
  */
 export function deriveHazardShove(run, body, {
-    inventory, fork, knocksBack, terrainKills, corridorFrom, approach, standable,
+    inventory, fork, knocksBack, terrainKills, corridorFrom, approach, standable, mayCatch = () => false,
 }) {
     BULB_SHOVE_COUNTS.asked += 1;
     const no = shoveInapplicable(run, body, { inventory, knocksBack, terrainKills });
@@ -191,17 +212,43 @@ export function deriveHazardShove(run, body, {
     if (typeof fork !== 'function') return { keys: null, why: 'the segment has no fork to preview a shove on' };
     let best = null;
     const refused = [];
+    let previews = 0;
+    const stopped = () => {
+        BULB_SHOVE_COUNTS.deadline += 1;
+        const why = `the deadline: a fork stopped after ${previews} preview(s) of ${body.id}`;
+        note({ t: run.ticksCompleted, level: run.level, id: body.id, refused: why, deadline: true });
+        return { keys: null, deadline: true, why };
+    };
+    const caught = (e) => {
+        if (!mayCatch(e)) throw e;
+        return threwWhy(e);
+    };
     for (const stance of shoveStances(run, body, standable)) {
         let pre = [];
         if (stance !== null) {
-            const a = approach(fork(), stance);
+            const f0 = fork();
+            if (f0 === null) return stopped();
+            let a;
+            try {
+                a = approach(f0, stance);
+            } catch (e) {
+                a = { ok: false, why: caught(e) };
+            }
             if (!a.ok) { refused.push(`stance (${stance.x},${stance.y}): ${a.why}`); continue; }
             pre = a.keys;
         }
         const at = stance === null ? 'here' : `(${stance.x},${stance.y})`;
         for (const program of PROGRAMS) {
             BULB_SHOVE_COUNTS.previews += 1;
-            const p = previewProgram(fork(), body.id, pre, new Set(program), corridorFrom);
+            const f1 = fork();
+            if (f1 === null) return stopped();
+            previews += 1;
+            let p;
+            try {
+                p = previewProgram(f1, body.id, pre, new Set(program), corridorFrom);
+            } catch (e) {
+                p = { why: caught(e) };
+            }
             if (p.keys) {
                 if (best === null || p.ticks < best.ticks) best = { ...p, program, stance };
             } else {

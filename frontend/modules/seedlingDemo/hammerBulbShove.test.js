@@ -22,8 +22,8 @@ import { levelSourceFromAtlas } from './atlasSource.js';
 import { withRewindCarryDropKill } from './bulbPlacement.js';
 import { l25Sets } from './fidelityL25ApItem.js';
 import {
-    BULB_SHOVE, BULB_SHOVE_COUNTS, BULB_SHOVE_DEFAULT, PROGRAMS, resetBulbShoveCounts, shoveInapplicable,
-    withBulbShove,
+    BULB_SHOVE, BULB_SHOVE_COUNTS, BULB_SHOVE_DEFAULT, deriveHazardShove, PROGRAMS, resetBulbShoveCounts,
+    shoveInapplicable, withBulbShove,
 } from './bulbShove.js';
 import { patchedMapDocument } from './seedlingSetPatches.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
@@ -102,6 +102,45 @@ describe('hammer-phase BULB SHOVE — the switch', () => {
             terrainKills: lava })).toMatch(/no tile within 2/);
         expect(shoveInapplicable(runAt(), body, { inventory: { hasDarkShield: true }, knocksBack: true,
             terrainKills: lava })).toBeNull();
+    });
+});
+
+describe('hammer-phase SHOVE BOUND — a stopped fork and a preview\'s throw (slice `seedling-hammer-shove-bound`)', () => {
+    // One body on tile (0,0), a killing tile beside it, no admitted stance: the rung previews the 8 programs from "here".
+    const ID = 'b@0,0';
+    const world = { walkableTiles: [{ tx: 0, ty: 0, t: 16 }, { tx: 1, ty: 0, t: 17 }] };
+    const run = { world, level: 7, ticksCompleted: 0, entities: () => [{ id: ID, x: 8, y: 8 }] };
+    const ask = (fork, mayCatch) => deriveHazardShove(run, { id: ID, tag: 'bulb' }, {
+        inventory: { hasShield: true }, fork, knocksBack: true, terrainKills: (t) => t === 17,
+        corridorFrom: () => true, approach: () => ({ ok: true, keys: [] }), standable: () => false,
+        ...(mayCatch ? { mayCatch } : {}),
+    });
+    /** A fork whose first advance throws what a preview through a door into a level the atlas lacks throws. */
+    const throwingFork = () => ({ world: { tileWrites: new Map() }, ledger: () => [], entities: () => [{ id: ID, x: 8, y: 8 }],
+        advance: () => { throw new Error('seedling atlas has no level 39 (it has 2 levels)'); } });
+
+    it('a null fork (the deadline tripped) ends the rung as a deadline at once, not as a refused program', () => {
+        let forks = 0;
+        const out = ask(() => { forks += 1; return null; }, () => true);
+        expect(out).toMatchObject({ keys: null, deadline: true });
+        expect(out.why).toMatch(/^the deadline: a fork stopped after 0 preview\(s\) of b@0,0$/);
+        expect(forks).toBe(1);
+        expect(BULB_SHOVE_COUNTS.deadline).toBe(1);
+    });
+
+    it('a throw inside a preview refuses that program with its text, and is counted', () => {
+        const out = ask(throwingFork, () => true);
+        expect(out.keys).toBeNull();
+        expect(out.deadline).toBeUndefined();
+        expect(out.why).toContain('here [left] the preview threw (Error: seedling atlas has no level 39 (it has 2 levels))');
+        expect(BULB_SHOVE_COUNTS.threw).toBe(PROGRAMS.length);
+        expect(BULB_SHOVE_COUNTS.previews).toBe(PROGRAMS.length);
+    });
+
+    it('a throw the caller marks as its deadline or a stop (`mayCatch` false) goes through, as with no `mayCatch`', () => {
+        expect(() => ask(throwingFork, () => false)).toThrow(/no level 39/);
+        expect(() => ask(throwingFork, null)).toThrow(/no level 39/);
+        expect(BULB_SHOVE_COUNTS.threw).toBe(0);
     });
 });
 

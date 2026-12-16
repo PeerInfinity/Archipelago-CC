@@ -35221,7 +35221,10 @@ function solveSegmentUnder({
         if (BULB_SHOVE.enabled && body && body.stepped !== false) {
             const shove = deriveHazardShove(run, body, {
                 inventory: run.progress('inventory'),
-                fork,
+                // ⛓ SHOVE BOUND: the deadline is asked before each fork, as every fork caller here does; null = tripped
+                fork: fork === null ? null : () => (fineDeadlineReached('crusher-fork') ? null : fork()),
+                // a preview's throw refuses its program, unless the pass's deadline has tripped: that goes through
+                mayCatch: () => !(activeDeadline !== null && activeDeadline.first !== null),
                 knocksBack: (() => { try { return chaserKnocksBack(body.tag); } catch { return false; } })(),
                 terrainKills: (t) => terrainKillsTag(body.tag, t),
                 corridorFrom: (f) => {
@@ -35253,6 +35256,8 @@ function solveSegmentUnder({
                     return { ok: true, keys };
                 },
             });
+            // ⛓ SHOVE BOUND: a fork stopped by the deadline ends the pass as a deadline (`withSolveDeadline` names it)
+            if (shove.deadline) refuse(`${what}: the shove rung (shove-hazard): ${shove.why}`, { goal });
             if (shove.keys) {
                 rowFor('shove-hazard', refused, { target: body.id, program: shove.program.join('+') });
                 const rec = driveHazardShove(run, perTick, body, shove, (m) => refuse(`${what}: ${m}`, { goal }));
