@@ -69,7 +69,8 @@ describe('the engine facts the exceptions rest on', () => {
         const payload = byName('water sinks it whatever is carried');
         const w = deserializeMazeWorld(payload);
         const run = (items) => ['TURN_E', `USE:${S}`].reduce((s, i) => step(w, s, i), Object.assign(createState(w), { inventory: new Set(items) }));
-        expect(run([S]).blocks).toEqual([]);
+        // ⛓ with and without the item that opens the cell: `forcedPushesOf` skips sink cells because of this
+        for (const items of [[S], [S, 'swim']]) expect(run(items).blocks).toEqual([]);
         expect(truthCells(w, new Set([S])).cells.has('3,2')).toBe(false);
         expect(truthCells(w, new Set([S, 'swim'])).cells.has('3,2')).toBe(true);
     });
