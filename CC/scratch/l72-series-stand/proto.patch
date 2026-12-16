@@ -1,0 +1,59 @@
+diff --git a/frontend/modules/seedlingDemo/phaseSeriesPartial.js b/frontend/modules/seedlingDemo/phaseSeriesPartial.js
+index 38759f0502..9107b21d25 100644
+--- a/frontend/modules/seedlingDemo/phaseSeriesPartial.js
++++ b/frontend/modules/seedlingDemo/phaseSeriesPartial.js
+@@ -83,7 +83,8 @@ export function withPhaseSeriesPartial(enabled, fn) {
+  * `{partial, cleared, upto}` — the stopping danger's ids, the other hazards whose reach the walk crossed, and how many
+  * samples to drive (through the LAST such gap sample, so the next climb starts past the cleared hazard) — or null.
+  */
+-export function phaseSeriesPartialOf({ walk, at, ticks, stopSources, reachOf }) {
++export function phaseSeriesPartialOf({ walk, at, ticks, stopSources, reachOf, standOk = null }) {
++    const ROOM = Number(globalThis.process?.env?.PROTO_ROOM ?? 0);
+     if (!walk || walk.truncated?.kind !== 'stopped') return null;
+     const sm = walk.samples ?? [];
+     const stop = sm.length - 1;
+@@ -92,8 +93,21 @@ export function phaseSeriesPartialOf({ walk, at, ticks, stopSources, reachOf })
+     if (!stopSources.every((s) => s.phase)) return null;
+     const stopIds = new Set(stopSources.map((s) => s.id));
+     let gap = -1;
+-    for (let i = stop - 1; i >= at + ticks - 1 && i >= 0; i -= 1) {
+-        if (reachOf(sm[i]).length === 0) { gap = i; break; }
++    const FIRST = globalThis.process?.env?.PROTO_FIRST === '1'; let crossed = false;
++    if (FIRST) for (let i = Math.max(0, at); i < at + ticks; i += 1) if (reachOf(sm[i]).some((id) => !stopIds.has(id))) crossed = true;
++    const lo = Math.max(0, at + ticks - 1);
++    for (let k = 0; k <= stop - 1 - lo; k += 1) {
++        const i = FIRST ? lo + k : stop - 1 - k;
++        if (FIRST && reachOf(sm[i]).some((id) => !stopIds.has(id))) crossed = true;
++        if (FIRST && !crossed) continue;
++        if (reachOf(sm[i]).length !== 0) continue;
++        if (ROOM > 0) {
++            let free = true;
++            for (let j = i + 1; j <= i + ROOM && free; j += 1) if (j >= stop || reachOf(sm[j]).length !== 0) free = false;
++            if (!free) continue;
++            if (standOk && !standOk(sm[i])) continue;
++        }
++        gap = i; break;
+     }
+     if (gap < 0) return null;
+     const cleared = new Set();
+diff --git a/frontend/modules/seedlingDemo/solverBot.js b/frontend/modules/seedlingDemo/solverBot.js
+index a9cc77526e..94adfca9a1 100644
+--- a/frontend/modules/seedlingDemo/solverBot.js
++++ b/frontend/modules/seedlingDemo/solverBot.js
+@@ -34493,7 +34493,7 @@ function solveSegmentUnder({
+                     if (seriesKeep && partial === null && walk.truncated?.kind === 'stopped') {
+                         const next = probeSamples(walk.samples.slice(-1), dangerExcept);
+                         const keep = next && phaseSeriesPartialOf({ walk, at, ticks, stopSources: next.sources,
+-                            reachOf: phaseReachOf });
++                            reachOf: phaseReachOf, standOk: (sm) => plannerObstacleAt(run.world, sm.x, sm.y, null, solverPlanOpts(run, new Set(), {})) === null });
+                         if (keep && probeSamples(walk.samples.slice(0, keep.upto), dangerExcept) === null) {
+                             partial = { at, ticks, walk, door, wps, partial: keep.partial, series: true, upto: keep.upto };
+                             PHASE_SERIES_PARTIAL_COUNTS.kept += 1;
+@@ -34792,6 +34792,7 @@ function solveSegmentUnder({
+                     if (driveGuard && next && (run.state.x !== next.x || run.state.y !== next.y)) {
+                         phaseDriveLeft.push({ tick: run.ticksCompleted, what, lane: Boolean(dodge.lane), at: i + 1,
+                             preview: { x: next.x, y: next.y }, run: { x: run.state.x, y: run.state.y } });
++ if (globalThis.process?.env?.PROTO_LOG) console.error('LEFT',JSON.stringify({series:!!dodge.series,at:dodge.at,ticks:dodge.ticks,upto,i:i+1,t:run.ticksCompleted,preview:[next.x,next.y],prev:[dodge.walk.samples[i].x,dodge.walk.samples[i].y],run:[run.state.x,run.state.y],v:[run.state.vx,run.state.vy],lvl:run.level,hits:run.ledger('playerHits').slice(-2)}));
+                         return { escalations };
+                     }
+                 }
