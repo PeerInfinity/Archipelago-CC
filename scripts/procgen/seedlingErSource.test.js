@@ -8,7 +8,9 @@
  *   - the MAZE PRODUCER'S SOURCE (`make-seedling-playthrough-maze.mjs` `buildPlaythroughMaze({source})`): the ER maze compile
  *     skips BY NAME exactly the derived-rule rows of the moved exits (the rules producer's own set on the same doc); its AP
  *     exit names per atlas endpoint are the ER rules preset's (both compile the same graph); a `--source` run never names the
- *     vanilla preset's file; the permissive bound read off the compile's own layer equals vanilla's;
+ *     vanilla preset's file; the permissive bound read off the compile's own layer equals vanilla's — empty on today's
+ *     levels, so a GADGET binding (a test-side seam over the producer's own build, no producer change) shows the `source`
+ *     path reporting the same NON-EMPTY bound, red if that path skips or loses its build's list;
  *   - ONLY THE CONNECTIONS MAY DIFFER (design review of E4c): the exempt fields are exactly what `applyPlacements` and its
  *     restamp change, and each other difference (an edited, added, removed or reordered room, a connection removed or doubled
  *     or changed beyond its landing, any other field) is a named `SourceRoomsError` mutant;
@@ -19,11 +21,32 @@
  *     the vanilla compile; an envelope of PUBLIC fields only, another mode's, or one whose atlas is not this tree's build,
  *     is refused by name.
  */
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
+
+/**
+ * ⛓ rules-empty-checks — THE GADGET SEAM for "the permissive bound …" below. The rules producer's own bound
+ * (`permissiveBindings`) is EMPTY on today's levels, so the source-path equality was vacuous. The producer takes no input a
+ * test could hand it a permissive binding through, so the seam is HERE, test-side, and changes no producer code: the maze
+ * module's `buildPlaythroughAtlas` is the real one, plus — only while `GADGET.binding` is set — one more entry pushed onto
+ * the producer's OWN `permissiveBindings` array (the same array object `playthroughPermissiveLocations` reads), as a
+ * binding the analysis left uncharged would be. With it unset (every other case in this file) the build is untouched.
+ */
+const GADGET = { binding: null, builds: 0 };
+vi.mock('./make-seedling-playthrough-rules.mjs', async (importOriginal) => {
+    const real = await importOriginal();
+    return {
+        ...real,
+        buildPlaythroughAtlas: (...a) => {
+            const doc = real.buildPlaythroughAtlas(...a);
+            if (GADGET.binding) { real.permissiveBindings.push(GADGET.binding); GADGET.builds += 1; }
+            return doc;
+        },
+    };
+});
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
@@ -37,6 +60,7 @@ const { EnvelopeStampError } = await imp('frontend/modules/procgenPipeline/stepp
 const { publicEnvelope, parseEntranceStepArgs } = await import('./entrance-step.js');
 const TBL = await import('./seedlingDerivedRuleTable.js');
 const MAZE = await import('./make-seedling-playthrough-maze.mjs');
+const RULES = await import('./make-seedling-playthrough-rules.mjs');
 const { seedlingEntranceShuffleHooks } = await import('./seedlingEntranceShuffleHooks.mjs');
 const { seedlingErState, SEEDLING_ER_PRESET } = await import('./make-seedling-er-preset.mjs');
 const { buildEntranceRun } = await imp('frontend/modules/procgenPipeline/presetRun.js');
@@ -175,11 +199,42 @@ describe('the maze producer over the shuffled atlas (buildPlaythroughMaze({sourc
     it('the permissive bound is read off the compile\'s own layer and equals vanilla\'s (the bindings are the rooms build\'s)', () => {
         const er = MAZE.playthroughPermissiveLocations({ source: { atlas, roomsAtlas: env.pool.atlas } });
         const vanilla = MAZE.playthroughPermissiveLocations();
-        // ⛓ tile-door-sink: the bound is EMPTY in both since L66's binding is whole (was the one row, L66's Yellow Key door), so
-        // this equality is vacuous until a permissive binding comes back; `playthroughPermissiveLocations()`'s own pin is
+        // ⛓ tile-door-sink: the producer's bound is EMPTY on today's levels (L66's binding became whole; it was the one row,
+        // L66's Yellow Key door), so these two say only that: both sources report the empty bound. They do NOT show that the
+        // `source` path reads the compile's own layer — an empty list cannot tell a read from a skipped one. The case below
+        // does, with a binding that exists (rules-empty-checks). `playthroughPermissiveLocations()`'s own pin is
         // certifyInternalOnly's.
         expect(vanilla).toEqual([]);
         expect(er).toEqual(vanilla);
+    }, 300_000);
+    it('GADGET: with a permissive binding that EXISTS, the ER source reports the same non-empty bound as vanilla', () => {
+        // The binding: a real departure of the rooms atlas (derived, not typed), in the producer's own `<region>/<binding>` form.
+        const region = env.pool.atlas.regions.find((r) => (r.exits ?? []).some((e) => e.exit_id.startsWith('out_')));
+        const binding = `${region.region_id}/${region.exits.find((e) => e.exit_id.startsWith('out_')).exit_id}`;
+        // A source the producer has NOT compiled in this process (a new atlas id; `atlas_id` is a SOURCE_EXEMPT identity
+        // field), so the `source` path must build its own layer rather than find one cached by the cases above.
+        const gadget = { ...structuredClone(atlas), atlas_id: `${atlas.atlas_id}-gadget` };
+        const before = MAZE.playthroughPermissiveLocations();
+        expect(before).toEqual([]);
+        const saved = [...RULES.permissiveBindings];
+        GADGET.binding = binding;
+        GADGET.builds = 0;
+        let er;
+        let vanilla;
+        try {
+            er = MAZE.playthroughPermissiveLocations({ source: { atlas: gadget, roomsAtlas: env.pool.atlas } });
+            vanilla = MAZE.playthroughPermissiveLocations();
+        } finally {
+            // the producer's array back to what the real build left: the cases after this one read the same array
+            GADGET.binding = null;
+            RULES.permissiveBindings.splice(0, RULES.permissiveBindings.length, ...saved);
+        }
+        // the source path ran the producer (the gadget build happened) and reported what that build left
+        expect(GADGET.builds).toBeGreaterThan(0);
+        expect(er).toEqual([binding]);
+        expect(er).toEqual(vanilla);
+        // ⛓ MUTANT (run by hand, recorded in the rules-empty-checks report): a `source` path that skips the build, or
+        // answers from a copy taken before it, returns [] here and this case goes red; the vacuous case above stays green.
     }, 300_000);
     it('the CLI never writes the vanilla preset from a --source run', () => {
         expect(() => MAZE.parseMazeArgs(['node', 'x', '--source=a.json'])).toThrow(/--source needs --out/);
