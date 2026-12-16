@@ -4,8 +4,8 @@
  *
  * Pinned: the stored shape and its round trip; every unreadable value → the default, never a throw; the × hidden by
  * default; Reset (no saved groups); the four arrows at every edge; the group count 1–6 (lowering → the END of the
- * LAST remaining group, in order; raising → empty groups); the middle group per count (floor(n/2)); a new panel → the
- * middle group's end; a missing panel keeps its saved place; one arrangement for every mode's preset.
+ * LAST remaining group, in order; raising → empty groups); the middle group per count (floor(n/2)); a new panel → its
+ * declared column's group's end (none declared: the middle); a missing panel keeps its saved place; one arrangement for every mode's preset.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ import {
     ARRANGEMENT_STORAGE_KEY, ARRANGEMENT_VERSION, MAX_GROUPS, MIN_GROUPS, MOVES, SHOW_CLOSE_DEFAULT, canMove,
     defaultArrangement, effectiveGroups, getLiveMobileLayout, insertAtSavedPlace, isValidGroups, loadArrangement,
     middleGroupIndex, movePanel, onArrangementSaved, parseArrangement, presetGroups, saveArrangement,
-    serializeArrangement, setGroupCount, setLiveMobileLayout,
+    serializeArrangement, setGroupCount, setLiveMobileLayout, declaredGroupIndex,
 } from './mobileArrangement.js';
 
 const presets = JSON.parse(readFileSync(new URL('../../layout-configs/layout_presets.json', import.meta.url), 'utf8'));
@@ -198,7 +198,28 @@ describe('the middle group and a new panel', () => {
         expect(middleGroupIndex(n)).toBe(middle);
     });
 
-    it.each([1, 2, 3, 4, 5, 6])('%i groups: a panel not in the arrangement goes to the end of the middle group', (n) => {
+    it.each([1, 2, 3, 4, 5, 6])('%i groups: declared column 1 → the first, 2 → the middle, 3 → the last; anything else → the middle', (n) => {
+        expect(declaredGroupIndex(1, n)).toBe(0);
+        expect(declaredGroupIndex(2, n)).toBe(middleGroupIndex(n));
+        expect(declaredGroupIndex(3, n)).toBe(n - 1);
+        for (const other of [undefined, null, 0, 4, -1, '3', NaN]) expect(declaredGroupIndex(other, n)).toBe(middleGroupIndex(n));
+    });
+
+    it.each([1, 2, 3, 4, 5, 6])('%i groups: effectiveGroups puts each extra at the end of its declared column\'s group', (n) => {
+        const groups = Array.from({ length: n }, (_, i) => [`p${i}`]);
+        const columns = { left: 1, mid: 2, right: 3, p0: 3 };
+        const out = effectiveGroups(groups, null, ['left', 'mid', 'right', 'none', 'p0'], (t) => columns[t]);
+        const expected = groups.map((g) => [...g]);
+        expected[0].push('left');
+        expected[middleGroupIndex(n)].push('mid');
+        expected[n - 1].push('right');
+        expected[middleGroupIndex(n)].push('none');
+        // p0 is listed: it keeps its place whatever its column says.
+        expect(out).toEqual(expected);
+        expect(isValidGroups(out)).toBe(true);
+    });
+
+    it.each([1, 2, 3, 4, 5, 6])('%i groups: an undeclared panel not in the arrangement goes to the end of the middle group', (n) => {
         const groups = Array.from({ length: n }, (_, i) => [`p${i}`]);
         const out = effectiveGroups(groups, null, ['p0', 'new1', 'new2']);
         expect(out[middleGroupIndex(n)].slice(-2)).toEqual(['new1', 'new2']);

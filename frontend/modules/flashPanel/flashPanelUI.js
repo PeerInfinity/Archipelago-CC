@@ -5,11 +5,12 @@ import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import {
   getDispatcher, getModuleEventBus, setActivePanelInstance, getSeedlingRegionGlue, getSeedlingWasmSolveServices,
-  getSeedlingWasmAheadServices, getSeedlingWasmLiveLevel,
+  getSeedlingWasmAheadChains, getSeedlingWasmAheadServices, getSeedlingWasmLiveLevel,
 } from './index.js';
 // ⛓ SOLVE PROGRESS — DOM + model only (it imports no solver: the stream arrives as plain snapshots).
 import { SolveProgressLine, SolveProgressView } from './seedlingSolveProgressView.js';
 import { SolveWatchView } from './seedlingSolveWatchView.js';
+import { createRoomSketch } from './seedlingRoomSketch.js';
 import { AP_ITEM_FOUND_EVENT, RULES_RELOADED_IN_PLACE_EVENT } from './seedlingRegionGlue.js';
 import {
   CUSTOM_SET_NOT_PLAYABLE, RANDOMIZER_ARMS, entranceShuffleRefusal, seedlingRandomizerEligibility, servedRegionAtlas,
@@ -889,6 +890,48 @@ export class FlashPanelUI {
     return null;
   }
 
+  /**
+   * ⛓ FOLLOW THE SOLVER (slice `seedling-solver-follow-ui`) — the running page's solve-ahead chain (`createSolveAhead`'s
+   * api: the JS page's, else the wasm engine's that holds a route), or null (the Flash version, a page without workers).
+   */
+  _aheadChain() {
+    try {
+      const s = this.seedlingPlaybackSurface?.() ?? null;
+      if (s?.transport === 'js') return s.jsRuntime?.solveAhead ?? null;
+      if (s?.transport === 'wasm') {
+        const chains = getSeedlingWasmAheadChains().map((c) => c.api);
+        return chains.find((a) => a.goals.length > 0) ?? chains[0] ?? null;
+      }
+    } catch { /* the page is not up */ }
+    return null;
+  }
+
+  /** ⛓ FOLLOW THE SOLVER — the facts the Solver section reads on every draw (`seedlingSolveHandover.js`; read only). */
+  _solverFacts() {
+    const a = this._aheadChain();
+    const live = this._solveServices();
+    return {
+      chain: a ? { goals: a.goals, entries: a.entries, state: a.state, stopReason: a.stopReason } : null,
+      liveBusy: anySolving(live),
+      liveSolveId: live.find((s) => s.busy === true)?.currentSolveId ?? null,
+      aheadBusy: a?.aheadService?.busy === true,
+      aheadSolveId: a?.aheadService?.currentSolveId ?? null,
+      roomLevel: this._roomLevel(),
+    };
+  }
+
+  /** ⛓ FOLLOW THE SOLVER — the world of `level` for the map: the page's own when it is there, else built from its record. */
+  _solverRoom(level) {
+    const rt = this.seedlingPlaybackSurface?.()?.jsRuntime ?? null;
+    const v = rt?.view?.() ?? null;
+    if (v && v.level === level) return v.world ?? null;
+    this._roomSketch ??= createRoomSketch({
+      load: () => import(/* @vite-ignore */ new URL('modules/seedlingDemo/levelWorld.js', document.baseURI).href),
+      onReady: () => this._solveWatchView?._invalidate(),
+    });
+    return this._roomSketch.get(rt?.roomRecord?.(level) ?? null);
+  }
+
   /** ⛓ UI HANDOVER — a solve-ahead chain's event (`flashPanel/index.js` relays it): the Solver section's handover. */
   onSolveAheadEvent(e) {
     try { this._solveProgressView?.onAheadEvent(e); } catch { /* display only: never the walk's failure */ }
@@ -1255,12 +1298,17 @@ export class FlashPanelUI {
 
     // ⛓ SOLVE PROGRESS — the view fills the Solver section; ⛓ PANEL LAYOUT: the section's state is its mode (open =
     // `always`, closed = `listen`), and the progress line under the game hears every note either way.
-    this._solveProgressLine = new SolveProgressLine();
+    this._solveProgressLine = new SolveProgressLine({ getAhead: () => this._solveProgressView?.position()?.short ?? '' });
     this._solveProgressView = new SolveProgressView({
       // ⛓ UI HANDOVER (slice `seedling-solve-ahead-ui-handover`) — the live services AND the ahead ones: an ahead solve's
       // progress is asked at its start, so the section listens before the room is reached (Stop still reads `_solveServices`)
       getServices: () => this._solveFeedServices(),
-      onState: (state, handover) => { this._solveProgressLine.update(state); this._solveWatchView?.update(state, handover); },
+      // ⛓ FOLLOW THE SOLVER — the section shows the solve running now, or the bot's room's (its button); the line under
+      // the game always follows the solver
+      getFacts: () => this._solverFacts(),
+      onState: (state) => this._solveWatchView?.update(state),
+      onSolver: (state) => this._solveProgressLine.update(state),
+      onObserve: (state) => this._solveWatchView?.observe(state),
       // ⛓ SHOW THE HOLD — the progress line's "last update N s ago" advances between the solver's checkpoints;
       // ⛓ UI HANDOVER — and the line above the headline follows the room the bot is in
       onTick: () => { this._solveProgressLine.tick(); this._solveWatchView?.tick(); },
@@ -1270,11 +1318,11 @@ export class FlashPanelUI {
     // that level; none on the wasm path). The view above goes, unchanged, under its "Developer details".
     this._solveWatchView = new SolveWatchView({
       details: this._solveProgressView.element,
-      getRoom: (level) => {
-        const v = this.seedlingPlaybackSurface?.()?.jsRuntime?.view?.() ?? null;
-        return v && v.level === level ? v.world ?? null : null;
-      },
+      getRoom: (level) => this._solverRoom(level),
       getRoomLevel: () => this._roomLevel(),
+      getLine: () => this._solveProgressView.lineText(),
+      getPosition: () => this._solveProgressView.position(),
+      onHold: (held) => this._solveProgressView.setHeld(held),
     });
     this.stageElement.after(this._solveProgressLine.element);
     // ⛓ SOLVER LIMIT OFF — the Solver section's first row: Stop (enabled only while a solve is in flight), "No work

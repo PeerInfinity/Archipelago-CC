@@ -71,24 +71,26 @@ class ResolveApRef(unittest.TestCase):
 
 
 class CloneCommand(unittest.TestCase):
+    TARGET = Path("/nonexistent/target-x")  # str() of it has backslashes on Windows
+
     def _clone(self, ref):
         calls = []
         with mock.patch.object(harness, "run_command",
                                lambda cmd, desc, **k: (calls.append(cmd), (True, "", ""))[1]):
-            ok = harness.clone_archipelago(Path("/nonexistent/target-x"), ref)
+            ok = harness.clone_archipelago(self.TARGET, ref)
         self.assertTrue(ok)
         return calls
 
     def test_tag_or_branch_clones_with_branch(self):
         calls = self._clone("0.6.8")
         self.assertEqual(calls, [["git", "clone", "--branch", "0.6.8",
-                                  harness.OFFICIAL_ARCHIPELAGO_REPO, "/nonexistent/target-x"]])
+                                  harness.OFFICIAL_ARCHIPELAGO_REPO, str(self.TARGET)]])
 
     def test_commit_is_checked_out_after_cloning(self):
         calls = self._clone("54803be064")
         self.assertEqual(calls[0], ["git", "clone", harness.OFFICIAL_ARCHIPELAGO_REPO,
-                                    "/nonexistent/target-x"])
-        self.assertEqual(calls[1], ["git", "-C", "/nonexistent/target-x", "checkout", "-q",
+                                    str(self.TARGET)])
+        self.assertEqual(calls[1], ["git", "-C", str(self.TARGET), "checkout", "-q",
                                     "54803be064"])
 
 

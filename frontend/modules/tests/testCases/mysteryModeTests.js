@@ -7,6 +7,9 @@
  * Action Nodes preset carries loop_costs, and the Loops module enters loop mode on such rules and leaves it on rules
  * without).
  *
+ * MYSTERY-MODE-2 (⚖ the maintainer 2026-12-15, 57e95a4f-6f14-446f-b23f-33031e7ab1c6): the Playback Bot plays in these
+ * links. Its steps are the world's sphere log, which the `sphereState` module loads (no panel of its own).
+ *
  * Each row boots the app in off-screen iframes, as the player's link does (no `reset=true`), and puts both storages
  * and the host layout back at the end. The case table is app/mode/mysteryCases.js (pinned against the presets by
  * mysteryCases.test.js). Runs in the `fast` batch of test-substrates: its category is one no other batch claims.
@@ -22,6 +25,8 @@ const SETTLE_TIMEOUT_MS = 20000;
 const POLL_MS = 100;
 /** How long Loop mode is watched for staying OFF (the world without loop_costs). */
 const LOOP_OFF_QUIET_MS = 1500;
+/** How long the bot has, after Play, to make its first check (measured: about 0.6 s). */
+const BOT_FIRST_STEP_MS = 20000;
 const DEFAULT_CASE = 'custom-house-fire';
 
 /** The ruled panels: their tabs are the layout, exactly. */
@@ -247,6 +252,58 @@ async function defaultAndUnknown(tc) {
     return tc.getOverallResult();
 }
 
+// ─── 4. The Playback Bot plays through a case link ──────────────────────────
+
+const checkedOf = (w) => [...(w.stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations ?? [])];
+const nodeCounts = (w) => new Map((anRuntime(w)?.snapshot?.()?.nodes ?? []).map((n) => [n.id, n.count]));
+const botText = (w, part) => w.document.querySelector(`.playback-bot-${part}`)?.textContent ?? '(none)';
+
+/**
+ * Open the case's link with empty storages (no bot setting, mode save or page save left by an earlier row), press the
+ * bot's own ▶ Play, and require a step that changed the world: a location checked that was not checked just before
+ * Play and, in an Action Nodes case, a node performed more times than just before Play. What the bot checks the
+ * Custom House Fire's questions WITH is not claimed: there it checks them directly, not through the game's page.
+ */
+async function botPlays(tc, id) {
+    await withChildApps(tc, async (boot) => {
+        localStorage.clear();
+        sessionStorage.clear();
+        const w = await boot(`mode=mystery&case=${id}`);
+        if (!w || !await checkCase(tc, w, id)) return;
+        w.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' }, 'tests');
+        const play = await tc.pollForValue(() => w.document.querySelector('.playback-bot .playback-control-bar-button-play'),
+            `[${id}] the bot's Play button`, SETTLE_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition(`[${id}] the bot has a Play button`, !!play);
+        if (!play) return;
+        const loaded = await tc.pollForCondition(() => /^Sphere log loaded: [1-9]/.test(botText(w, 'status')),
+            `[${id}] the bot to have its steps`, SETTLE_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition(`[${id}] the bot has its steps ("${botText(w, 'status')}")`, loaded);
+
+        const checkedBefore = new Set(checkedOf(w));
+        const countsBefore = nodeCounts(w);
+        const newChecks = () => checkedOf(w).filter((n) => !checkedBefore.has(n));
+        const performed = new Set();
+        const watchNodes = () => {
+            for (const [node, count] of nodeCounts(w)) if (count > (countsBefore.get(node) ?? 0)) performed.add(node);
+            return performed.size > 0;
+        };
+        play.click();
+        const needsNode = isActionNodesCase(id);
+        await tc.pollForCondition(() => { watchNodes(); return newChecks().length > 0 && (!needsNode || performed.size > 0); },
+            `[${id}] the bot's first step`, BOT_FIRST_STEP_MS, POLL_MS);
+        tc.reportCondition(`[${id}] Play checked a location (${checkedBefore.size} checked before; new: [${
+            newChecks().slice(0, 3).join(' | ')}]; the bot says "${botText(w, 'status')}")`, newChecks().length > 0);
+        if (needsNode) {
+            tc.reportCondition(`[${id}] Play performed a node ([${[...performed].join(', ')}])`, performed.size > 0);
+        }
+        w.document.querySelector('.playback-bot .playback-control-bar-button-stop')?.click();
+        const missing = [...new Set(w.__missingModuleCalls ?? [])];
+        tc.reportCondition(`[${id}] while the bot played, no call to a module that is off ([${missing.join(' | ')}])`,
+            missing.length === 0);
+    });
+    return tc.getOverallResult();
+}
+
 const TESTS = [
     ['mystery-mode-cases', 'Mystery mode: each case link opens its world, the ruled panels, its Loop state and its case',
         'Boots ?mode=mystery&case=<id> for each of the 7 cases in an off-screen iframe: mode mystery, layout "mystery", the '
@@ -263,6 +320,14 @@ const TESTS = [
         'After last-tide: ?case=no-such-case maps to nothing and opens Custom House Fire (not the restored world); '
         + '?mode=mystery alone opens it too. Storages and host layout put back.',
         defaultAndUnknown],
+    ['mystery-mode-bot-custom-house-fire', 'Mystery mode: the Playback Bot plays the Custom House Fire link',
+        'Opens ?mode=mystery&case=custom-house-fire with empty storages and presses the bot\'s Play: a location that was '
+        + 'not checked just before Play is checked. Storages and host layout put back.',
+        (tc) => botPlays(tc, 'custom-house-fire')],
+    ['mystery-mode-bot-same-monday', 'Mystery mode: the Playback Bot plays a time-loop case link (The Same Monday)',
+        'Opens ?mode=mystery&case=same-monday with empty storages and presses the bot\'s Play: a location that was not '
+        + 'checked just before Play is checked, and a node is performed. Storages and host layout put back.',
+        (tc) => botPlays(tc, 'same-monday')],
 ];
 
 for (const [id, name, description, testFunction] of TESTS) {

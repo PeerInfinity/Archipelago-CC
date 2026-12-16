@@ -344,7 +344,8 @@ describe('⛓ the links the render emits', () => {
         //   466 → 468: loops-play-clock-tail-charge (2026-12-03): flash.md's play clock → loop-recording.md#the-play-clock, and substrate-registry.md's `settlePlayClock` row → the same (2 doc).
         //   468 → 469: content sets C0 (2026-12-05): substrate-registry.md's `featureRealisations` row → concepts.md#features-and-edit-halves (1 doc).
         //   469 → 471: nes-maze-rom S4 (2026-12-10): pipeline-presets.md → concepts.md#the-maze-only-concept-world (1 doc), and that section → § Selection (1 same-doc).
-        expect(checked).toBe(471);
+        //   471 → 472: mystery docs (2026-12-15): action-nodes.md → its player guide (1 repo).
+        expect(checked).toBe(472);
     });
 
     it('tags each link with the kind that produced it', () => {

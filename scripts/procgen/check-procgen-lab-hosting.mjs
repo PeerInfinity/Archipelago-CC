@@ -1377,6 +1377,14 @@ try {
     /** ⛓ The button's state in a frame, read after that frame's own REPORT. */
     const apworldButtonOf = async (frame, why) => {
         await frame.evaluate(() => document.getElementById('editSetReport').click());
+        // ⛓ lab-maze-export-worker: the maze lab works its export out in a worker, and a REPORT pressed before the result
+        //   prints a pending row (its own why on the doors) and runs again by itself; read the FINISHED report
+        await settledFrame(frame, () => {
+            const s = window.__mazeLab?.set;
+            if (!s) return true;
+            if (s.exportWorker?.running) return false;
+            return !(s.report?.rows ?? []).some((r) => r.startsWith("[compile] Working out the export's rules in the background."));
+        }, `the HOSTED ${why}'s REPORT to settle (no export run going, no pending row)`);
         await settledFrame(frame, () => {
             const b = document.getElementById('editOpenApworldEditor');
             return Boolean(b) && b.hidden === false;
@@ -1395,6 +1403,11 @@ try {
         json(mazeApworld));
     const mazeWhy = await mazeFrame.evaluate(
         () => document.getElementById('editSetReportNote')?.textContent ?? '');
+    // ⛔ js-40 (lab-maze-export-worker): the note compared below is the finished report's, never the export's pending
+    //   or post-Cancel why — so a REPORT read too early can never satisfy CLAIM 12
+    check(!mazeWhy.includes("The export's rules are still being worked out.")
+        && !mazeWhy.includes("Stopped: the export's rules were not worked out"),
+    '⛔ …and the note it is compared with is the FINISHED report\'s, not the export\'s pending or stopped why', mazeWhy);
     check(mazeApworld.disabled === true && mazeApworld.title === mazeWhy,
         '⛔ …and on a document whose graph does NOT close it is DISABLED with `reportOver`\'s '
         + 'OWN sentence — the same refusal that disables `Download rules.json` beside it, not '

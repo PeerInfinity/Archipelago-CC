@@ -189,3 +189,31 @@ export function oneRoomLibrary(name, payload) {
         }],
     };
 }
+
+/**
+ * A PRICED open room (one pushable block), W×H, nine vertical walls each with a one-cell gap holding a rule gate (gate 0
+ * counted: `Has(Key 0, 2)`, refused in a priced room), every gate covered by its own hand rule: axis 9, 768 inventories.
+ * ⛓ lab-maze-export-worker: shared by `mazeHandRule.slow.test.js` and the in-app export-worker row (its export runs
+ * long enough — seconds — to press REPORT and Cancel while it runs).
+ */
+export function heavyHandRuleRoom(W = 24, H = 16) {
+    const tiles = new Array(W * H).fill(0);
+    const obstacles = [];
+    const obstacleLib = {};
+    for (let k = 0; k < 9; k++) {
+        const x = Math.floor(((k + 1) * W) / 11);
+        for (let y = 0; y < H; y++) tiles[y * W + x] = 1;
+        const gy = (k * 3) % H;
+        tiles[gy * W + x] = 0;
+        const id = `gate_${k}`;
+        obstacles.push({ x, y: gy, id });
+        obstacleLib[id] = { id, name: id, color: '#888888', clear_set_type: 'rule',
+            clear_rule: { rule: 'Has', args: k === 0 ? { item_name: 'Key 0', count: 2 } : { item_name: `Key ${k}` } } };
+    }
+    return {
+        width: W, height: H, tiles, entrance: { x: 0, y: 0 }, exits: [{ exit_id: 'exit_0', x: W - 1, y: H - 1, side: 'S' }],
+        obstacles, obstacleLib, items: [{ x: W - 2, y: 0, id: 'loc_0' }], blocks: [{ x: 1, y: H - 2 }],
+        hand_rules: obstacles.map((o, k) => ({ id: `gate_rule_${k}`, at: { x: o.x, y: o.y }, opens_from: null,
+            covers: [{ lib: 'obstacleLib', id: o.id }], rule: obstacleLib[o.id].clear_rule })),
+    };
+}

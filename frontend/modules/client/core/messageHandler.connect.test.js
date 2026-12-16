@@ -10,7 +10,8 @@
  * Connect flow (server-data arc, connect flow part A): rules for a game the
  * room doesn't have are not used. The client then loads the room's own preset
  * (by RoomInfo.seed_name + slot name + the room's games), or connects as the
- * game the player picked, or the room's only game, or waits for a pick. A
+ * game the player picked, or the room's only game, or tries the room's games in
+ * turn (848cad4b) and waits for a pick only when the server accepts none. A
  * seed_name mismatch with usable rules warns and connects anyway.
  *
  * Rules loaded for another player (the slot name isn't their player's name)
@@ -186,6 +187,15 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
     connectionMock.send.mock.calls.map(([packets]) => packets[0]).filter((p) => p?.cmd === 'Connect');
 
   const refuse = (...errors) => handler._handleConnectionRefused({ cmd: 'ConnectionRefused', errors });
+  const games = () => connects().map((p) => p.game);
+  /** Refuse the games tried for the slot until the client asks the player. */
+  async function refuseUntilAsked() {
+    for (let i = 0; i < 12 && !handler.isAwaitingGameChoice(); i++) {
+      refuse('InvalidGame');
+      await flush();
+    }
+    expect(handler.isAwaitingGameChoice()).toBe(true);
+  }
   const refusalsShown = () => bus.published.filter((p) => p.event === 'network:connectionRefused');
 
   /** fetch: preset_files.json is `index` (or 404), every other URL 404 unless in `files`. */
@@ -257,13 +267,13 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
       expect(consoleLines().some((l) => l.message.includes('which this room does not have'))).toBe(true);
     });
 
-    it('waits for a pick in a multi-game room, then connects as the picked game', async () => {
+    it('no game of the room fits: waits for a pick, then connects as the picked game', async () => {
       await handler._handleRoomInfo({
         cmd: 'RoomInfo', games: ['Archipelago', 'APQuest', 'A Short Hike'], seed_name: SEED,
       });
-
-      expect(connects()).toEqual([]);
-      expect(handler.isAwaitingGameChoice()).toBe(true);
+      await refuseUntilAsked();
+      expect(games()).toEqual(['APQuest', 'A Short Hike']);
+      connectionMock.send.mockClear();
       const ask = bus.published.find((p) => p.event === 'client:gameChoiceNeeded');
       expect(ask.data.games).toEqual(['APQuest', 'A Short Hike']);
 
@@ -398,14 +408,15 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
       expect(consoleLines().some((l) => l.message.includes('for Player1, not Player2'))).toBe(true);
     });
 
-    it("asks for the game in a multi-game room with no preset; the loaded game isn't sent", async () => {
+    it("a multi-game room with no preset: the room's games are tried, the loaded one first, then the question", async () => {
       loadPlayer('Adventure', 'Player1');
       handler.clientSlotName = 'Player2';
 
       await handler._handleRoomInfo(room());
+      await refuseUntilAsked();
 
-      expect(connects()).toEqual([]);
-      expect(handler.isAwaitingGameChoice()).toBe(true);
+      expect(games()).toEqual(['Adventure', 'A Hat in Time', 'A Link to the Past', 'A Short Hike']);
+      expect(refusalsShown()).toHaveLength(0);
     });
 
     it('a matching slot name changes nothing: no preset lookup, the loaded game is sent', async () => {
@@ -428,9 +439,10 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
       loadMultiworld('2');
       handler.clientSlotName = 'Player3';
       await handler._handleRoomInfo(room());
-      // Player3 is in the document, but the Connect would carry Player2's game.
-      expect(connects()).toEqual([]);
-      expect(handler.isAwaitingGameChoice()).toBe(true);
+      // Player3 is in the document, but the loaded game is Player2's: tried, not taken as the slot's.
+      expect(handler._gameTries?.current).toBe('A Link to the Past');
+      refuse('InvalidGame');
+      expect(games()).toEqual(['A Link to the Past', 'A Hat in Time']);
     });
 
     it.each([
@@ -477,8 +489,8 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
 
         await handler._handleRoomInfo(BUILDER_ROOM);
 
-        expect(connects()).toEqual([]);
-        expect(handler.isAwaitingGameChoice()).toBe(true);
+        expect(handler._serverBuild).toBeNull(); // nothing is built for a game only tried
+        await refuseUntilAsked();
       });
 
       it("another name still builds in the game's own single-game room", async () => {
@@ -526,8 +538,8 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
 
         await handler._handleRoomInfo({ cmd: 'RoomInfo', games: ['Archipelago', 'Cloudberry', 'APQuest'], seed_name: SEED });
 
-        expect(connects()).toEqual([]);
-        expect(handler.isAwaitingGameChoice()).toBe(true);
+        expect(handler._serverBuild).toBeNull();
+        await refuseUntilAsked();
       });
 
       it('at another seed, InvalidGame for the overlay drops it and asks for the game', async () => {
@@ -537,10 +549,11 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
         expect(handler._serverBuild?.mode).toBe('overlay');
 
         refuse('InvalidGame');
-        await vi.waitFor(() => expect(handler.isAwaitingGameChoice()).toBe(true));
+        await vi.waitFor(() => expect(games()).toEqual(['Cloudberry', 'APQuest']));
+        await refuseUntilAsked();
 
         expect(handler._serverBuild).toBeNull();
-        expect(connects()).toHaveLength(1);
+        expect(connects()).toHaveLength(2);
         expect(refusalsShown()).toHaveLength(0);
       });
     });
@@ -570,13 +583,14 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
         expect(consoleLines().filter((l) => l.type === 'error')).toEqual([]);
       });
 
-      it('with no preset, asks for the game on the open socket', async () => {
+      it('with no preset, tries the other games on the open socket (never the refused one again), then asks', async () => {
         await connectAsLoadedAdventure();
 
         refuse('InvalidGame');
-        await vi.waitFor(() => expect(handler.isAwaitingGameChoice()).toBe(true));
+        await vi.waitFor(() => expect(connects()).toHaveLength(2));
+        await refuseUntilAsked();
 
-        expect(connects()).toHaveLength(1);
+        expect(games()).toEqual(['Adventure', 'A Hat in Time', 'A Link to the Past', 'A Short Hike']);
         expect(refusalsShown()).toHaveLength(0);
       });
 
@@ -600,18 +614,18 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
       it('a reconnect gets no second retry: a server that refuses and hangs up cannot loop it', async () => {
         await connectAsLoadedAdventure();
         refuse('InvalidGame');
-        await vi.waitFor(() => expect(handler.isAwaitingGameChoice()).toBe(true));
+        await vi.waitFor(() => expect(connects()).toHaveLength(2));
 
         // What the reconnect timer produces after the socket dropped.
         bus.publish('connection:close', {});
         bus.publish('connection:open', {});
         await handler._handleRoomInfo(room());
-        expect(connects()).toHaveLength(2);
+        expect(connects()).toHaveLength(3);
 
         refuse('InvalidGame');
         await flush();
 
-        expect(connects()).toHaveLength(2);
+        expect(connects()).toHaveLength(3);
         expect(refusalsShown()).toHaveLength(1);
       });
 
@@ -635,9 +649,9 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
         const shown = refusalsShown().length;
 
         await handler._handleRoomInfo(room());
+        const before = connects().length;
         refuse('InvalidGame');
-        await vi.waitFor(() => expect(handler.isAwaitingGameChoice()).toBe(true));
-
+        await vi.waitFor(() => expect(connects()).toHaveLength(before + 1)); // its own retry: the next game
         expect(refusalsShown()).toHaveLength(shown);
       });
 
@@ -673,14 +687,16 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
       it("a pick made at the retry's question is shown when refused, not overridden", async () => {
         await connectAsLoadedAdventure();
         refuse('InvalidGame');
-        await vi.waitFor(() => expect(handler.isAwaitingGameChoice()).toBe(true));
-        handler.chooseGame('A Short Hike');
         await vi.waitFor(() => expect(connects()).toHaveLength(2));
+        await refuseUntilAsked();
+        connectionMock.send.mockClear();
+        handler.chooseGame('A Short Hike');
+        await vi.waitFor(() => expect(connects()).toHaveLength(1));
 
         refuse('InvalidGame');
         await flush();
 
-        expect(connects()).toHaveLength(2);
+        expect(connects()).toHaveLength(1);
         expect(refusalsShown()).toHaveLength(1);
       });
 
@@ -717,10 +733,11 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
           expect(handler._serverBuild?.game).toBe('Metamath');
 
           refuse('InvalidGame');
-          await vi.waitFor(() => expect(handler.isAwaitingGameChoice()).toBe(true));
-
+          await vi.waitFor(() => expect(games()).toEqual(['Metamath', 'APQuest']));
           expect(handler._serverBuild).toBeNull();
-          expect(connects()).toHaveLength(1);
+          await refuseUntilAsked();
+
+          expect(connects()).toHaveLength(2);
           expect(refusalsShown()).toHaveLength(0);
         });
 
@@ -736,6 +753,182 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
           expect(refusalsShown()).toHaveLength(1);
         });
       });
+    });
+  });
+
+  // ⚖ the maintainer 2026-12-15 (848cad4b): "Find it, for every game". The client tries the room's games until the
+  // server accepts one, instead of asking.
+  describe("finding the slot's game in a room of several", () => {
+    const THREE = ['Archipelago', 'A Hat in Time', 'A Short Hike', 'APQuest'];
+    const room = (list = THREE) => ({ cmd: 'RoomInfo', games: list, seed_name: SEED });
+    const CONNECTED = {
+      cmd: 'Connected', slot: 2, team: 0, players: [], slot_data: {}, checked_locations: [], missing_locations: [],
+      slot_info: { 2: { name: 'Player1', game: 'A Short Hike', type: 1 } },
+    };
+    const reconnect = async (info = room()) => {
+      bus.publish('connection:open', {});
+      await handler._handleRoomInfo(info);
+    };
+
+    it("connects without asking, no mystery in the room: a refused game gives way to the next, and nothing is shown", async () => {
+      await handler._handleRoomInfo(room());
+      expect(games()).toEqual(['A Hat in Time']);
+      refuse('InvalidGame');
+      expect(games()).toEqual(['A Hat in Time', 'A Short Hike']);
+      handler.processMessage(CONNECTED);
+      await flush();
+
+      // Logged in once, and from here on it is the flow of a picked game: the wait for its rules.
+      expect(games()).toEqual(['A Hat in Time', 'A Short Hike']);
+      expect(handler._gameTries).toBeNull();
+      expect(handler._serverBuild).toMatchObject({ game: 'A Short Hike', mode: 'overlay' });
+      expect(handler._serverBuild.connected).toMatchObject({ slot: 2 });
+      expect(bus.published.some((p) => p.event === 'client:gameChoiceNeeded')).toBe(false);
+      expect(refusalsShown()).toHaveLength(0);
+      const said = consoleLines().map((l) => l.message).join('\n');
+      expect(said).not.toContain('A Hat in Time'); // not a word about a game only tried
+      expect(said).not.toContain('Choose yours');
+    });
+
+    it("the accepted game's packets wait, in order, until its rules are looked up", async () => {
+      await handler._handleRoomInfo(room());
+      let found;
+      handler._connectAsGame = vi.fn(async (game) => {
+        await new Promise((resolve) => { found = resolve; });
+        handler._sendConnect(game);
+      });
+      const seen = [];
+      handler.processMessage(CONNECTED);
+      handler.processMessage({ cmd: 'ReceivedItems', index: 0, items: [] });
+      handler._handleConnected = vi.fn(async () => { seen.push('Connected'); });
+      handler._handleReceivedItems = vi.fn(async () => { seen.push('ReceivedItems'); });
+      await flush();
+      expect(seen).toEqual([]);
+      found();
+      await flush();
+      expect(seen).toEqual(['Connected', 'ReceivedItems']);
+      expect(connects()).toHaveLength(1); // never logged in a second time
+    });
+
+    it("the loaded rules' game goes first when the room has it", async () => {
+      loadRules('APQuest', SEED);
+      stateManagerMock.staticData.player_names = { 1: 'Somebody else' };
+      await handler._handleRoomInfo(room());
+      refuse('InvalidGame');
+      refuse('InvalidGame');
+      expect(games()).toEqual(['APQuest', 'A Hat in Time', 'A Short Hike']);
+    });
+
+    it('a room of one game connects as it did: one Connect, its refusal shown', async () => {
+      await handler._handleRoomInfo(room(['Archipelago', 'APQuest']));
+      expect(games()).toEqual(['APQuest']);
+      expect(handler._gameTries).toBeNull();
+      refuse('InvalidGame');
+      expect(refusalsShown()).toHaveLength(1);
+    });
+
+    it.each([
+      ['a wrong slot name', ['InvalidSlot'], ['InvalidSlot']],
+      ['a wrong password', ['InvalidPassword'], ['InvalidPassword']],
+      ["a wrong password on a wrong game (the game was the client's guess)", ['InvalidGame', 'InvalidPassword'], ['InvalidPassword']],
+    ])('%s stops at the first refusal, shown as today', async (_label, errors, shown) => {
+      await handler._handleRoomInfo(room());
+      refuse(...errors);
+      await flush();
+      expect(connects()).toHaveLength(1);
+      expect(handler._gameTries).toBeNull();
+      expect(handler.isAwaitingGameChoice()).toBe(false);
+      expect(refusalsShown().map((p) => p.data.errors)).toEqual([shown]);
+      expect(consoleLines().at(-1).message).toBe(`Connection refused: ${shown.join(', ')}`);
+    });
+
+    it('no game fits: the question, as today', async () => {
+      await handler._handleRoomInfo(room());
+      await refuseUntilAsked();
+      expect(games()).toEqual(['A Hat in Time', 'A Short Hike', 'APQuest']);
+      expect(bus.published.find((p) => p.event === 'client:gameChoiceNeeded').data.games).toEqual(THREE.slice(1));
+      expect(consoleLines().at(-1).message).toBe(
+        'This room has several games (A Hat in Time, A Short Hike, APQuest). Choose yours in the Game field to connect.'
+      );
+      expect(refusalsShown()).toHaveLength(0);
+    });
+
+    it('a server that lists no games: the question, nothing tried', async () => {
+      await handler._handleRoomInfo({ cmd: 'RoomInfo', seed_name: SEED });
+      expect(connects()).toEqual([]);
+      expect(handler.isAwaitingGameChoice()).toBe(true);
+    });
+
+    it('a game typed while the tries run is used once they have all been refused', async () => {
+      await handler._handleRoomInfo(room());
+      handler.chooseGame('Unlisted Game');
+      expect(connects()).toHaveLength(1);
+      for (let i = 0; i < 3; i++) refuse('InvalidGame');
+      await vi.waitFor(() => expect(games().at(-1)).toBe('Unlisted Game'));
+      refuse('InvalidGame');
+      expect(refusalsShown()).toHaveLength(1);
+    });
+
+    it('a reload connects without asking: a fresh client does the same again', async () => {
+      for (let i = 0; i < 2; i++) {
+        connectionMock.send.mockClear();
+        handler = new MessageHandler();
+        handler.setEventBus(bus);
+        handler._requestDataPackage = vi.fn();
+        handler.clientSlotName = 'Player1';
+        await handler._handleRoomInfo(room());
+        handler._handleConnectionRefused({ errors: ['InvalidGame'] });
+        expect(games()).toEqual(['A Hat in Time', 'A Short Hike']);
+        expect(handler.isAwaitingGameChoice()).toBe(false);
+      }
+    });
+
+    it.each([
+      ['the player disconnects', { requested: true }],
+      ['the socket drops', {}],
+    ])('%s mid-way: the tries stop, and the next connect starts from the first game', async (_label, close) => {
+      await handler._handleRoomInfo(room());
+      refuse('InvalidGame');
+      expect(games()).toEqual(['A Hat in Time', 'A Short Hike']);
+      bus.publish('connection:close', close);
+      expect(handler._gameTries).toBeNull();
+      await flush();
+      expect(connects()).toHaveLength(2);
+
+      connectionMock.send.mockClear();
+      await reconnect();
+      expect(games()).toEqual(['A Hat in Time']);
+      expect(refusalsShown()).toHaveLength(0);
+    });
+
+    it('a drop while the preset index is read: that lookup sends nothing into the next connection', async () => {
+      let answer;
+      fetchMock.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+      const first = handler._handleRoomInfo(room());
+      bus.publish('connection:close', {});
+      bus.publish('connection:open', {});
+      answer({ ok: false, status: 404 });
+      await first;
+      expect(connects()).toEqual([]);
+    });
+
+    it('a drop after the server accepted: its held packets are dropped, never applied to the next connection', async () => {
+      await handler._handleRoomInfo(room());
+      handler._connectAsGame = vi.fn(() => new Promise(() => {}));
+      handler.processMessage(CONNECTED);
+      bus.publish('connection:close', {});
+      expect(handler._gameTries).toBeNull();
+      expect(handler.clientSlot).toBeNull();
+    });
+
+    it('a server that hangs up on each refusal is asked about, not tried on every reconnect', async () => {
+      await handler._handleRoomInfo(room());
+      for (let i = 0; i < 2; i++) {
+        bus.publish('connection:close', {});
+        await reconnect();
+      }
+      expect(handler.isAwaitingGameChoice()).toBe(true);
+      expect(connects()).toHaveLength(2);
     });
   });
 });
