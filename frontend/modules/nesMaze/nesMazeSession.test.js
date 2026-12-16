@@ -51,6 +51,7 @@ function fakeAp(rules, { refuseMoves = false } = {}) {
                 ap.deliver();
             },
             moveRegion: (m) => { ap.moves.push(m); if (!refuseMoves) ap.region = m.targetRegion; return ap.region; },
+            collectEvent: (name) => ap.app.checkLocation({ locationName: name }),
             goal: () => { ap.goals += 1; },
         },
         regionOf,
@@ -325,7 +326,7 @@ describe('nesMazeSession: an opened obstacle stays open', () => {
     }
     /** Over the latch to the lock's stand cell: the lock opens; then through it, out by C's exit, back in and up to its far side. */
     const openLock = (w) => { w.go(RIGHT, RIGHT, RIGHT, RIGHT); expect(w.collected).toContain(LOCK_EVENT); };
-    const aroundToFarSide = (w) => { w.go(RIGHT, RIGHT, DOWN, DOWN, DOWN, LEFT, UP, UP, UP); expect(w.at()).toEqual([7, 1]); };
+    const aroundToFarSide = (w) => { w.go(RIGHT, RIGHT, DOWN, DOWN, DOWN, RIGHT, LEFT, UP, UP, UP); expect(w.at()).toEqual([7, 1]); };
 
     it('an opening goes to the collector once, never to the AP check; after leaving and coming back the lock is open from its far side', () => {
         const w = setup();
@@ -406,7 +407,7 @@ describe('nesMazeSession: an opened obstacle stays open', () => {
         let frames = 0;
         while (!w.s.host.acked() && frames < 30) { w.s.emu.frame(); frames += 1; if (w.s.host.locChecked(id)) break; }
         expect(frames).toBeGreaterThan(0);
-        expect(w.s.host.locChecked(id)).toBe(true); // an ack seen first would have ended the loop with this false
+        expect(w.s.host.locChecked(id)).toBe(1); // an ack seen first would have ended the loop with this false
     });
 
     it('Reset or Load state on every frame from the answer to after the report: collected once, whichever frame', () => {
@@ -439,6 +440,6 @@ describe('nesMazeSession: an opened obstacle stays open', () => {
     it('a world that reports openings needs the collector: refused by name without it', () => {
         const rules = rememberRules();
         const built = builtOf(rules);
-        expect(() => createNesMazeSession({ rom: built.bytes, built, app: fakeAp(rules).app })).toThrow(/collectEvent/);
+        expect(() => createNesMazeSession({ rom: built.bytes, built, app: { ...fakeAp(rules).app, collectEvent: undefined } })).toThrow(/collectEvent/);
     });
 });

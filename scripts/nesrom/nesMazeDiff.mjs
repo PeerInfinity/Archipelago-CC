@@ -194,6 +194,9 @@ export function createRig(world, o = {}) {
     const stableMirror = () => (dbg(DBF.seq) & 1) === 0;
 
     const gateBits = new Uint8Array(Math.max(1, (t.gateCount + 7) >> 3));
+    // the host's answer with nothing held: an always-open gate (a chest, S11) is open before the first item
+    const none = new Uint8Array(t.itemCount + 1);
+    for (let g = 1; g <= t.gateCount; g++) if (gateOpen(t, g, none)) gateBits[(g - 1) >> 3] |= 1 << ((g - 1) & 7);
     const model = createEngine(t, vanilla);
     const host = vanilla ? null : createApnesHost({ mem: emu, header: H, gateMode, gateBits });
     const rig = {

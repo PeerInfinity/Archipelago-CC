@@ -58,7 +58,7 @@ describe('S11 on the ROM: openings are reported as the maze reports them', () =>
         s.go(E, E, E, E); // over the latch to the lock's stand cell
         expect(s.checked(LOCK_EVENT)).toBe(true);
         s.go(E, E, S, S, S); // through the lock into B, then onto C's exit: Out
-        s.go(W); // back by the exit: a new visit, and the lock's event item has not come back
+        s.go(E, W); // off Out's exit and onto it again: a new visit, and the lock's event item has not come back
         s.go(N, N, N, W);
         expect(s.at()).toEqual([7, 1]); // shut from this side
         s.grant(LOCK_EVENT);
