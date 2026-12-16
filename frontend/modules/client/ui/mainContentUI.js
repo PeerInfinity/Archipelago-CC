@@ -28,6 +28,17 @@ function log(level, message, ...data) {
 }
 
 
+/**
+ * How the room password box shows dots. A text box with CSS dots, NOT type="password": with that, Chrome asks to save
+ * the room password after the login, and nothing is to be saved in the browser (⚖ the maintainer 2026-12-16,
+ * fed5202d-0139-404a-99dd-c185e7f07e19). A browser without the CSS property would show the text, so it gets type="password".
+ */
+function passwordDots() {
+  return globalThis.CSS?.supports?.('-webkit-text-security', 'disc')
+    ? { type: 'type="text"', style: '-webkit-text-security: disc; ' }
+    : { type: 'type="password"', style: '' };
+}
+
 class MainContentUI {
   constructor(container, componentState) {
     this.container = container;
@@ -231,6 +242,7 @@ class MainContentUI {
       this.rootElement.style.padding = '10px';
       this.rootElement.style.boxSizing = 'border-box';
 
+      const dots = passwordDots();
       this.rootElement.innerHTML = `
         <div style="margin-bottom: 10px; border-bottom: 1px solid #666; padding-bottom: 5px;">
           <h3 style="margin: 0 0 10px 0;">Console & Status</h3>
@@ -246,7 +258,7 @@ class MainContentUI {
             </div>
             <div id="client-password-row" style="display: none; align-items: center; gap: 5px; width: 100%; justify-content: flex-end;">
               <label for="client-password">Room password:</label>
-              <input id="client-password" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-bwignore data-lpignore="true" style="background-color: #333; color: #eee; border: 1px solid #555; padding: 4px;" />
+              <input id="client-password" ${dots.type} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-bwignore data-lpignore="true" style="${dots.style}background-color: #333; color: #eee; border: 1px solid #555; padding: 4px;" />
             </div>
             <div id="client-game-picker" style="display: none; align-items: center; gap: 5px; width: 100%; justify-content: flex-end;">
               <label for="client-game" title="Used when the loaded rules are not for a game in this room">Game:</label>

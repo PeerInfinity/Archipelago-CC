@@ -184,17 +184,36 @@ beforeEach(() => {
 afterEach(() => { app?.client.disconnect(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('the four approved texts (⚖ fed5202d-0139-404a-99dd-c185e7f07e19)', () => {
-  it('the label, dots for what is typed, and the two status lines', async () => {
+  it('the label and the two status lines', async () => {
     host(HERE, { password: 'sesame' });
     await open();
     expect(app.ui.rootElement.innerHTML).toContain('<label for="client-password">Room password:</label>');
-    expect(app.ui.rootElement.innerHTML).toMatch(/<input id="client-password" type="password" autocomplete="off"(?![^>]* name=)/);
     address().value = HERE;
     await pressConnect();
     expect(status()).toBe('This room needs a password.');
     type('nope');
     await pressConnect();
     expect(status()).toBe('Wrong password.');
+  });
+
+  // A text box without the dots style would show the password; type="password" where CSS dots work makes Chrome offer to save it.
+  it.each([
+    ['CSS dots where the browser has them, so that it does not offer to save the password', true, 'text'],
+    ['a password box where it does not', false, 'password'],
+    ['a password box where it cannot be asked', undefined, 'password'],
+  ])('what is typed shows as dots: %s', async (_label, supported, expected) => {
+    const supports = vi.fn((property, value) => supported && property === '-webkit-text-security' && value === 'disc');
+    vi.stubGlobal('CSS', supported === undefined ? undefined : { supports });
+    await open();
+    const [box] = app.ui.rootElement.innerHTML.match(/<input id="client-password"[^>]*>/);
+    expect(box).toContain(` type="${expected}" `);
+    expect(/ style="-webkit-text-security: disc; /.test(box), 'the dots style').toBe(expected === 'text');
+    for (const off of ['autocomplete="off"', 'autocapitalize="off"', 'autocorrect="off"', 'spellcheck="false"', 'data-1p-ignore', 'data-bwignore', 'data-lpignore="true"']) {
+      expect(box).toContain(off);
+    }
+    expect(box).not.toMatch(/ name=/);
+    expect(app.ui.rootElement.innerHTML).not.toContain('<form');
+    expect(app.ui.passwordInput.value).toBe('');
   });
 
   it("the guide's line", () => {

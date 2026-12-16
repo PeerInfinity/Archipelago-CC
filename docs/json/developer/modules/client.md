@@ -99,6 +99,7 @@ Most interactions go through the `eventDispatcher`. Among the public functions:
 
 -   **Where it lives.** Only in `apClient`'s memory, with the exact address it was typed for. The app's own reconnect uses it, and so does a Connect after a Disconnect. It is forgotten when the server refuses it, when the client connects to another address, and when the page closes. It is never written to storage, a log line, an event or the URL.
 -   **Where it is sent.** Only in `Connect`, only when `RoomInfo` says the room has a password, and only on a socket whose URL is the one asked for. Otherwise `password` is `null`.
+-   **The box** is a text box with CSS dots (`-webkit-text-security`), not `type="password"`: with that, Chrome offers to save the password. A browser without the property gets `type="password"`.
 -   **The slot name** is not asked again when only the password was missing or wrong and the address is the same.
 
 #### Connecting from a script

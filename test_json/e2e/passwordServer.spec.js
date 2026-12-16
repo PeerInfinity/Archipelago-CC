@@ -64,8 +64,18 @@ test.describe('A room with a password on a real server', () => {
     await expect(status).toHaveText('This room needs a password.', { timeout: 60000 });
     await expect(box).toBeVisible();
     await expect(box).toBeFocused();
-    await expect(box).toHaveAttribute('type', 'password');
+    // Dots drawn by CSS on a text box: Chrome offers to save what is typed in a password box.
+    await expect(box).toHaveAttribute('type', 'text');
+    await expect(box).toHaveCSS('-webkit-text-security', 'disc');
     await expect(page.locator('#server-address')).toHaveValue(address);
+    expect(serverLog, 'nothing was sent without a password').not.toMatch(/connection was refused|has joined/);
+
+    // Typed, then the page reloaded: the text is gone.
+    await box.fill(PASSWORD);
+    await page.reload();
+    await expect(status).toHaveText('This room needs a password.', { timeout: 60000 });
+    await expect(box).toBeVisible();
+    await expect(box).toHaveValue('');
     expect(serverLog, 'nothing was sent without a password').not.toMatch(/connection was refused|has joined/);
 
     await box.fill(WRONG);
