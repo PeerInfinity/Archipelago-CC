@@ -214,12 +214,12 @@ class TestWhatIsNotRecognised:
         assert helpers['reassigns']['params'] == ['o', 'name']
 
     def test_callers_variable_of_the_same_name_is_not_the_parameter(self):
-        """`thing` holds the options in the lambda, but passes_on gets another object as `thing`."""
+        """`thing` holds the options in the lambda, but passes_on gets an unresolved value as `thing`."""
         world, player = MadeUpWorld(1), 1
-        thing, other = world.options, MadeUpWorld(2).options
+        thing, others = world.options, [MadeUpWorld(2).options]
 
         def rule(state):
-            return thing.progressive and passes_on(state, player, thing, other, "Sword")
+            return thing.progressive and passes_on(state, player, thing, others[0], "Sword")
         _, helpers = export(world, rule)
         assert helpers['passes_on']['params'] == ['thing', 'name']
         assert helpers['reads_thing']['params'] == ['thing', 'name']
@@ -257,6 +257,21 @@ class TestCallsThatDisagree:
         assert first['type'] == 'helper' and len(first['args']) == 2
         assert second == {'type': 'and', 'conditions': [
             {'type': 'option_value', 'option': 'progressive'}, {'type': 'item_check', 'item': "Shield"}]}
+
+    def test_the_copy_is_not_reused_for_a_later_call_that_agrees(self):
+        world, player = MadeUpWorld(1, warping=1), 1
+        mine, other = world.options, MadeUpWorld(2, warping=0).options
+
+        def nested(state, p, settings):
+            return state.has("Key", p, settings.warping.value)
+        (first, copy, again), helpers = export(
+            world, lambda state: nested(state, player, mine),
+            lambda state: nested(state, player, other),
+            lambda state: nested(state, player, mine) or state.has("Sword", player))
+        assert first == {'type': 'helper', 'name': 'nested'}
+        assert copy['count'] == constant(0)
+        assert first in again['conditions']
+        assert helpers['nested']['count'] == constant(1)
 
     def test_argument_without_a_value_is_unknown_not_open(self):
         world = MadeUpWorld()
