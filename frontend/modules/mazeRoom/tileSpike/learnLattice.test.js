@@ -195,7 +195,8 @@ describe('the HYBRID: rank walk ≤ RANK_WALK_MAX_POINTS < learning walk ≤ LEV
             return [name, latticeSize(latticeAxis(regionItems(w), regionLevels(w)))];
         });
         const over = sizes.filter(([, n]) => n > RANK_WALK_MAX_POINTS);
-        expect(over).toEqual([['level_12__r0c19', 32768]]);
+        // ⛓ tile-maze-obstacle-memory: 32,768 → 65,536 — L12's remembered chest adds its own name to the axis.
+        expect(over).toEqual([['level_12__r0c19', 65536]]);
         const rest = sizes.filter(([, n]) => n <= RANK_WALK_MAX_POINTS).map(([, n]) => n);
         // ⛓ tile-k-bprime-lure (row 22): 768 → 3,072 = L40, whose moving-lure gates (K-b′) add Wand and Shield 0/1/2 to its axis
         //   (512 → 3,072). Still under RANK_WALK_MAX_POINTS (4,096): L40 keeps the rank walk; the gate quotient (M2) is a memo key,
