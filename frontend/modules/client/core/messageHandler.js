@@ -330,6 +330,16 @@ export class MessageHandler {
     // A build of rules from server data in progress (see _beginServerBuild):
     // { game, connected, held, timer }. Null when none.
     this._serverBuild = null;
+    // One state update per connect (⚖ the maintainer 2026-12-16): the item list the server sends with Connected goes
+    // to the state manager in the SAME call, so nothing sees the reset inventory without its items.
+    // `_connectRecord` ({ items }) is open from _handleConnected's first line until it builds that call;
+    // `_mergedItems` maps each packet whose items went in it to its item details (_handleReceivedItems then
+    // skips its own state update and does the rest of its work as ever).
+    this._connectRecord = null;
+    this._mergedItems = new WeakMap();
+    // Set while a finished build's "rules not loaded yet" notice waits for that update to be applied
+    // (_clearNoticeWhenApplied). Dropped by anything that decides the notice anew.
+    this._noticeHold = null;
     // Checks a GAME made (reportedByGame, or system:) while this slot's rules
     // were pending: { eventData, eventName, seedName }. Replayed through the
     // normal path once a Connected is applied (_replayHeldGameChecks); a game
@@ -1291,9 +1301,16 @@ export class MessageHandler {
    * @param {boolean} [options.scout=true] - Scout every location afterwards.
    *   False after a build from server data, which already has the scouts;
    *   they are re-announced instead, for the panels of the new rules.
+   * @param {Object|null} [options.heldItems] - The item list held with this Connected (_heldItemList). Without one,
+   *   the list is the one that arrives in the same server message, if any.
+   * @param {Object|null} [options.noticeHold] - This build's hold on the waiting notice (_clearNoticeWhenApplied).
    */
-  async _handleConnected(data, { scout = true } = {}) {
+  async _handleConnected(data, { scout = true, heldItems = null, noticeHold = null } = {}) {
     log('info', '[MessageHandler] _handleConnected called with data:', data);
+    // Before the first await. The packets of one server message are dispatched in one synchronous loop, so when this
+    // function goes on after that await, a ReceivedItems sent with this Connected is already in the record.
+    const record = { items: null };
+    this._connectRecord = record;
 
     // Re-arm goal reporting for this connection. If the proof/game is already
     // complete (reconnecting after finishing), the downstream snapshot sync
@@ -1411,12 +1428,27 @@ export class MessageHandler {
       }
     }
 
+    const itemList = heldItems ?? record.items;
+    if (this._connectRecord === record) this._connectRecord = null;
+    let itemDetails = null;
+    if (itemList) {
+      try {
+        itemDetails = this._receivedItemDetails(itemList, stateManager);
+      } catch (error) {
+        // The list is not marked as merged, so _handleReceivedItems applies it in an update of its own.
+        log('error', '[MessageHandler _handleConnected] Could not prepare the item list sent with Connected:', error);
+      }
+    }
+    // No `rederiveIdlessLocations`: nothing was collected from the server's state before this call, and the flag
+    // would read the checked locations this call replaces.
     stateManager.applyRuntimeStateData({
       serverCheckedLocationNames: serverCheckedLocationNames,
       serverUncheckedLocationNames: serverUncheckedLocationNames,
       // ID-bearing starting items arrive in ReceivedItems (location -2).
       startingItemsFromServer: true,
+      ...(itemDetails ? { receivedItemsForProcessing: itemDetails } : {}),
     });
+    if (itemDetails) this._mergedItems.set(itemList, itemDetails);
     // RE1 (reconnect): the Connected state is now APPLIED (queued to the state manager's worker, which runs its
     // commands in order). `game:connected` above comes BEFORE the reset, so a module that must re-apply something
     // the reset wiped (the Seedling glue's game-state events) listens here instead.
@@ -1428,8 +1460,37 @@ export class MessageHandler {
     } else if (this.scoutedLocations.size > 0) {
       this.eventBus?.publish('game:locationsScouted', { locations: this.getScoutedLocations() });
     }
+    // Before the replay: a check is held again while the notice is up.
+    if (noticeHold) await this._clearNoticeWhenApplied(noticeHold);
     await this._replayHeldGameChecks();
     await this._offerOfflineProgress();
+  }
+
+  /** The item list to apply with a held Connected: the first held ReceivedItems, when it is the full list (index 0). */
+  _heldItemList(held) {
+    const first = held.find((command) => command.cmd === 'ReceivedItems');
+    return first?.index === 0 ? first : null;
+  }
+
+  /**
+   * End the "rules not loaded yet" notice of a finished build once the state manager has applied the connect's
+   * update: the worker answers in order, so its answer to a ping comes after that update's snapshot. A ping that
+   * fails or runs into its own limit ends the notice too, and a disconnect or a new room ends or replaces it at
+   * once (_cancelServerBuild, _setServerBuild), which drops the hold.
+   */
+  async _clearNoticeWhenApplied(hold) {
+    try {
+      await this.stateManager?.pingWorker?.('client:connectApplied');
+    } catch {
+      // no answer: the panels show what there is
+    }
+    this._releaseNotice(hold);
+  }
+
+  _releaseNotice(hold) {
+    if (this._noticeHold !== hold) return;
+    this._noticeHold = null;
+    this._publishSlotRulesPending();
   }
 
   /**
@@ -1881,11 +1942,18 @@ export class MessageHandler {
         'error'
       );
     }
-    this._setServerBuild(null);
+    // The build is over, but its notice stays until the connect's update is applied (_clearNoticeWhenApplied).
+    const noticeHold = {};
+    this._serverBuild = null;
+    this._noticeHold = noticeHold;
     // A seedless room's rules loaded: recorded, so a reconnect to the same room keeps them (sdc-seedless-reconnect).
-    this._seedlessRoom = error ? null : this._recordSeedlessRoom(build, data, loadedDoc);
-    if (this.dataPackage) initializeMappingsFromDataPackage(this.dataPackage, build.game);
-    await this._handleConnected(data, { scout: false });
+    try {
+      this._seedlessRoom = error ? null : this._recordSeedlessRoom(build, data, loadedDoc);
+      if (this.dataPackage) initializeMappingsFromDataPackage(this.dataPackage, build.game);
+      await this._handleConnected(data, { scout: false, heldItems: this._heldItemList(build.held), noticeHold });
+    } finally {
+      this._releaseNotice(noticeHold); // a throw on the way must not leave the notice up
+    }
     for (const command of build.held) this.processMessage(command);
   }
 
@@ -1971,7 +2039,7 @@ export class MessageHandler {
     clearTimeout(verify.timer);
     this._seedlessVerify = null;
     this._printToConsole(`The same ${verify.record.game} room as before; the loaded rules are kept.`, 'info');
-    await this._handleConnected(verify.connected, { scout: false });
+    await this._handleConnected(verify.connected, { scout: false, heldItems: this._heldItemList(verify.held) });
     for (const command of verify.held) this.processMessage(command);
   }
 
@@ -2228,6 +2296,7 @@ export class MessageHandler {
    */
   _cancelServerBuild({ carry = false } = {}) {
     const build = this._serverBuild;
+    this._noticeHold = null;
     if (build) {
       clearTimeout(build.timer);
       clearTimeout(build.groups?.timer);
@@ -2247,6 +2316,7 @@ export class MessageHandler {
    */
   _setServerBuild(build) {
     this._serverBuild = build;
+    this._noticeHold = null;
     this._publishSlotRulesPending();
   }
 
@@ -2387,10 +2457,63 @@ export class MessageHandler {
   }
 
   /**
+   * The item details the state manager takes ({ itemName, locationNameToMark, senderSlot }), one per item of a
+   * ReceivedItems packet whose name is known.
+   */
+  _receivedItemDetails(data, stateManager) {
+    const details = [];
+    // Process each item from the server to collect details
+    for (const item of data.items) {
+      let itemName = 'unknown'; // Default for logging in case of issues
+      try {
+        itemName = getItemNameFromServerId(item.item, stateManager);
+        if (!itemName) {
+          log('warn',
+            `[MessageHandler _handleReceivedItems] Could not find matching item name for server ID: ${item.item}`
+          );
+          continue; // Skip this item if name not found
+        }
+
+        const locationNameToMark =
+          item.location !== null && typeof item.location !== 'undefined'
+            ? getLocationNameFromServerId(item.location, stateManager)
+            : null;
+
+        if (
+          item.location !== null &&
+          typeof item.location !== 'undefined' &&
+          !locationNameToMark
+        ) {
+          this._logDebug(
+            `[MessageHandler _handleReceivedItems] Could not map server location ID ${item.location} to a name for item ${itemName}. Item will be added without marking this specific location.`
+          );
+        }
+
+        details.push({ itemName, locationNameToMark, senderSlot: item.player ?? null });
+        this._logDebug(
+          `[MessageHandler _handleReceivedItems] Collected for batch: Item ${itemName}, Location to mark: ${
+            locationNameToMark || 'None'
+          }`
+        );
+      } catch (error) {
+        // Catch errors from processing a single item (e.g., getting itemName or locationName)
+        log('error',
+          `[MessageHandler _handleReceivedItems] Error preparing item ID ${item.item} (current item name context: ${itemName}):`,
+          error
+        );
+      }
+    }
+    return details;
+  }
+
+  /**
    * Process received items from server
    * @param {Object} data - The ReceivedItems packet from server
    */
   async _handleReceivedItems(data) {
+    // The full list sent with a Connected: for that Connected's own state update (_handleConnected). Before the first
+    // await, which would let _handleConnected go on without it.
+    if (data.index === 0 && this._connectRecord && !this._connectRecord.items) this._connectRecord.items = data;
     // Get stateManager
     const stateManager = await this._getStateManager();
     if (!stateManager) {
@@ -2404,56 +2527,20 @@ export class MessageHandler {
       `[MessageHandler _handleReceivedItems] Processing ${data.items.length} items from server (index: ${data.index})`
     );
 
-    const processedItemDetails = []; // Array to hold { itemName, locationNameToMark }
+    // Its items are in the state manager already: they went in with the Connected.
+    const merged = this._mergedItems.get(data) ?? null;
+    const processedItemDetails = merged ? [...merged] : []; // { itemName, locationNameToMark, senderSlot }
 
     try {
-      // Process each item from the server to collect details
-      for (const item of data.items) {
-        let itemName = 'unknown'; // Default for logging in case of issues
-        try {
-          itemName = getItemNameFromServerId(item.item, stateManager);
-          if (!itemName) {
-            log('warn',
-              `[MessageHandler _handleReceivedItems] Could not find matching item name for server ID: ${item.item}`
-            );
-            continue; // Skip this item if name not found
-          }
-
-          const locationNameToMark =
-            item.location !== null && typeof item.location !== 'undefined'
-              ? getLocationNameFromServerId(item.location, stateManager)
-              : null;
-
-          if (
-            item.location !== null &&
-            typeof item.location !== 'undefined' &&
-            !locationNameToMark
-          ) {
-            this._logDebug(
-              `[MessageHandler _handleReceivedItems] Could not map server location ID ${item.location} to a name for item ${itemName}. Item will be added without marking this specific location.`
-            );
-          }
-
-          processedItemDetails.push({ itemName, locationNameToMark, senderSlot: item.player ?? null });
-          this._logDebug(
-            `[MessageHandler _handleReceivedItems] Collected for batch: Item ${itemName}, Location to mark: ${
-              locationNameToMark || 'None'
-            }`
-          );
-        } catch (error) {
-          // Catch errors from processing a single item (e.g., getting itemName or locationName)
-          log('error',
-            `[MessageHandler _handleReceivedItems] Error preparing item ID ${item.item} (current item name context: ${itemName}):`,
-            error
-          );
-        }
-      }
+      if (!merged) processedItemDetails.push(...this._receivedItemDetails(data, stateManager));
 
       // ReceivedItems is the authoritative message for item additions.
       // index 0 is a resync from the start (Connect, /sync): it REPLACES the
       // inventory. The reset keeps the checked locations, re-adds the ID-less
       // starting items from the loaded rules and re-derives the events.
-      if (data.index === 0) {
+      if (merged) {
+        this._logDebug('[MessageHandler _handleReceivedItems] Items applied with the Connected; no second update.');
+      } else if (data.index === 0) {
         this._logDebug(
           `[MessageHandler _handleReceivedItems] Full inventory sync (index=0): replacing the inventory with ${processedItemDetails.length} items.`
         );
@@ -2489,7 +2576,8 @@ export class MessageHandler {
       );
     }
 
-    applyReceivedItems(this._serverItems, data.index, processedItemDetails.map((d) => d.itemName));
+    // A merged list adds to the counts _handleConnected cleared: an item that came in while a held list waited stays.
+    applyReceivedItems(this._serverItems, merged ? null : data.index, processedItemDetails.map((d) => d.itemName));
     this._reportGoalIfMet();
     // Items can put kept offline checks in logic (our own come back from the push): another pass.
     if (this._activeOfflineRecord()) this._queueOfflinePass();
