@@ -13,7 +13,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
-    DSTAR_LANE_FLAGS, NAKED_WALK, SCHEDULE_PERIOD, contactGapOf, crossingTilesAllWays, dStarOf, dstarClocksFor, dstarThetaFor,
+    DSTAR_LANE_FLAGS, NAKED_WALK, SCHEDULE_PERIOD, contactGapOf, crossingTilesAllWays, dStarOf, dstarClocksFor, dstarMayLoosen, dstarThetaFor,
     lanePath, nakedArrivals, nakedWalkScore, walkableCells,
 } from './seedlingChaserPursuitGuard.js';
 import { KILL_ARM_ITEMS } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
@@ -89,6 +89,12 @@ describe('D* — the score', () => {
         expect(dStarOf([[w(10), w(30)], [{ tEnd: null, minD: 50 }]])).toBe(0);
         expect([...DSTAR_LANE_FLAGS].sort()).toEqual(Object.keys(KILL_ARM_ITEMS).sort());
         expect(NAKED_WALK).toEqual({ maxTicks: 900, perCell: 120, tol: 0.75, afterContact: 240 });
+    });
+    it('tile-base-walls: a row that still asks for the Dark Suit is never loosened; a naked row may be', () => {
+        // mutant: `dstarMayLoosen = () => true` loosens L72 r11c11 -> r5c4 to the Dark Suit alone once the chain bases are
+        // walls (the nightly probe names it as an extra row)
+        expect(dstarMayLoosen({ suit: true })).toBe(false);
+        expect(dstarMayLoosen({ suit: false })).toBe(true);
     });
     it('the lane is the first BFS path over the walkable cells', () => {
         const grid = { width: 3, cells: [{ kind: 'open' }, { kind: 'gated', conditions: [{ flag: 'hasSword' }] }, { kind: 'open' },

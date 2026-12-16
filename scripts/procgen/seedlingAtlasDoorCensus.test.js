@@ -152,7 +152,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         //   re-recorded from the producers.
         // ⛓ tile-weapon-effect (a LavaRunner's cut costs no Wand arm; the leash followed into lava):
         //   69f8ecdd -> 02902c68, re-recorded from the producers.
-        expect(c.atlasId).toBe('seedling-02902c68');
+        // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 02902c68 -> 90cd68d6, re-recorded from the producers.
+        expect(c.atlasId).toBe('seedling-90cd68d6');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -198,7 +199,9 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; 8 dead members kept because the maze would project differently without them):
         //   267 -> 208 sub-regions, 522 -> 240 internal exits and 218 -> 64 swim rows, every row gone naming a pruned
         //   sub-region. Regions and the ones with a subgraph hold (a level left with one sub-region keeps its subgraph).
-        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 208, 240, 64]);
+        // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 208 -> 210 sub-regions (L40 + r8c10, r8c12), 240 -> 238
+        //   internal exits (L40 +2, L72 -4). Swim rows unmoved.
+        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 210, 238, 64]);
         // ⛓ tile-dead-prune: 24 -> 22, L30 and L45 have no swim row left (every one named a pruned sub-region).
         expect(c.swimLevels).toHaveLength(22);
         // ⛓ rules-k-pursuit-resume: the second most common internal rule is now K's lava crossing, the Dark Suit AND the
@@ -227,7 +230,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
             // ⛓ tile-dead-prune: 58 -> 21 (the rows naming a pruned sub-region go with it).
             // ⛓ tile-weapon-effect: the Wand leaves the arm (a LavaRunner's); 21 -> 24: the 2 pinch rows already
             //   without it (L72 r11c6 -> r5c4, L74 r2c11 -> r2c2) and L74 r1c7 -> r8c18 (the leash followed into lava).
-            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Progressive Shield, 2)))', count: 24 },
+            // ⛓ tile-base-walls: 24 -> 20, L72's four two-way rows past the chain bases (gone, each still composed through others).
+            { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Progressive Shield, 2)))', count: 20 },
         ]);
         // ⛓ tile-dead-prune: 32 -> 11 (the rows naming a pruned sub-region go with it).
         expect(c.byRule.find((r) => r.rule === 'Has(Progressive Swim, 2)').count).toBe(11);

@@ -405,6 +405,14 @@ export const nakedWalkScore = (w) => (!w || w.error || w.refused || w.tEnd === n
 /** D* of a row: per direction the BEST arrival's score, and the WORSE direction. `dirs` = `[[walk…]…]`, one list per direction. */
 export const dStarOf = (dirs) => (dirs.length === 0 ? 0 : Math.min(...dirs.map((ws) => Math.max(0, ...ws.map(nakedWalkScore)))));
 
+/**
+ * ⛓ tile-base-walls: may D* drop the arm of a row at all? NEVER on a row that still asks for the Dark Suit once the arm is
+ * dropped (`suit`): no suit row can be loosened by D*, however clean its walk. ⚖ the maintainer 2026-12-10: "A human player
+ * isn't expected to get through L72 hitless without a weapon, even if they have the dark suit."; ⚖ 2026-12-15 "Include the
+ * guard (Recommended)". A suit ALTERNATIVE to the arm (`Or(Dark Suit, ARM)`) walks naked, so it is not a suit row.
+ */
+export const dstarMayLoosen = ({ suit }) => !suit;
+
 /** The lane's cells are those a holder of K's arm may enter (the cut under test is crossed): the arm's own flags. */
 export const DSTAR_LANE_FLAGS = Object.freeze((KILL_ARM_CONDITION.any ?? [KILL_ARM_CONDITION]).map((c) => c.flag));
 /** The Dark Suit: walked with when the row's rule asks for it (`And(Dark Suit, ARM)`). */

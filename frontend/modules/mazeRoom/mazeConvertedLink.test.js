@@ -86,7 +86,8 @@ describe('maze converted link — the resolver over the real preset', () => {
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): viaHolder 196 -> 203 — +7 sidecars, all room-less regions of a shared level world: L40 + r30c10, r31c8, r35c20, r48c46, r51c46; L54 + r20c6; L98's one room `level_98` -> level_98__r2c4 (the room) + level_98__r3c3.
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them):
         //   every pruned one was a room-less region, so viaHolder 203 -> 144 and every room stays.
-        expect(counts).toEqual({ self: 116, viaHolder: 144 });
+        // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): viaHolder 144 -> 146 — L40 + r8c10, r8c12 (the pusher plugs the corridor), both room-less.
+        expect(counts).toEqual({ self: 116, viaHolder: 146 });
         // ⛓ rules-k-pursuit-resume: 56 -> 59, L72, L74 and L75 are shared level worlds now (rule K splits each).
         // ⛓ rules-ap-chest-solid: 59 -> 61, L11 and L38 are shared level worlds now (each split by its one-sided chest).
         // ⛓ tile-k-bprime-lure (K-b′; measured at the tip): 61 -> 62, L98 is a shared level world now (split at its jellyfish's gate).

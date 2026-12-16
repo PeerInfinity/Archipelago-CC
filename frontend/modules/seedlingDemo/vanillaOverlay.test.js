@@ -516,7 +516,10 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ tile-weapon-effect (a LavaRunner's cut costs no Wand arm; the leash followed into lava):
             //   re-recorded from the producers (7d6aecae -> 765f71dd; atlas id 69f8ecdd -> 02902c68). One location rule moves
             //   (Level 080 - Chest loses the Wand), so the overlay fixture is rebuilt with it.
-            .toBe('765f71dd00c60d2952625a12210638f2');
+            // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): re-recorded from the
+            //   producers (765f71dd -> 56993094; atlas id 02902c68 -> 90cd68d6). No location rule moves (the event L40 flag 1 moves
+            //   from r4c4 to r8c10).
+            .toBe('56993094effb5aba7e6896a7844a3bae');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

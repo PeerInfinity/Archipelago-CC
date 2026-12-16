@@ -190,9 +190,11 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
         // ⛓ tile-rules-automation-r-a5: + L40's r4c4 and r26c13 (its wand locks split L40; every L40 region stays weapon-gated here).
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): + L40's r30c10, r31c8, r35c20, r48c46, r51c46 (K-b′ cuts L40 at its chasers' entry gates; every L40 region
         //   stays weapon-gated here).
+        // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): + L40's r8c10 and r8c12 (the pusher
+        //   plugs the corridor; both stay weapon-gated here).
         const SPHERE53_WEAPON_GATED = ['level_39__r0c9', 'level_39__r2c11', 'level_40__r0c53', 'level_40__r23c29', 'level_40__r26c13',
             'level_40__r30c10', 'level_40__r31c8', 'level_40__r35c20', 'level_40__r48c46', 'level_40__r51c46',
-            'level_40__r32c36', 'level_40__r36c35', 'level_40__r48c54', 'level_40__r4c4', 'level_43__r13c7', 'level_43__r3c8', 'level_43__r8c7'];
+            'level_40__r32c36', 'level_40__r36c35', 'level_40__r48c54', 'level_40__r4c4', 'level_40__r8c10', 'level_40__r8c12', 'level_43__r13c7', 'level_43__r3c8', 'level_43__r8c7'];
         // ⛓ rules-ap-chest-solid: - level_63__r5c14 and (below) level_80__r8c1, the AP chests' own one-tile sub-regions (each chest cell
         //   is a one-sided crossing now, its location bound beside the open side); nothing else moves.
         const SPHERE56_WEAPON_GATED = ['level_50', 'level_51__r14c6', 'level_51__r2c6', 'level_51__r3c10', 'level_52__r0c7',

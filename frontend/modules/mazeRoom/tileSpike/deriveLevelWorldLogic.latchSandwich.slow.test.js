@@ -26,11 +26,14 @@ const L40 = (rules) => deserializeMazeWorld(rules.preset_sidecars['1'].level_40_
  * The cause is K-b′'s moving-lure gates on L40: they add Wand and Shield 0/1/2 to L40's item axis, 512 → 3,072 points and
  * 9,504 searches; the gate quotient (`gateQuotient.js`, M2) brings that back to 2,731 with the same answer. Mutants as before:
  * the prune removed (29,986 at the tip, measured locally) and the quotient off (9,504) both trip it.
+ * ⛓ tile-base-walls: BombPusher wall adds 2 live L40 regions, 2,731 → 4,443. 3,400 → 5,509 = round(1.24 × the 4,443 searches
+ * measured on CI at 22f2027d2b), the same headroom. Both mutants still trip it (measured locally): the prune removed 35,992, the
+ * quotient off 15,757.
  */
-const L40_LAID_SEARCH_CEILING = 3_400;
+const L40_LAID_SEARCH_CEILING = 5_509;
 
 describe('latch sandwich — L40 laid, native: the search count', () => {
-    it(`the prune holds L40 laid to ≤ ${L40_LAID_SEARCH_CEILING} engine searches (measured 2,731 at tile-k-bprime-lure; prune removed: 29,986)`, () => {
+    it(`the prune holds L40 laid to ≤ ${L40_LAID_SEARCH_CEILING} engine searches (measured 4,443 at tile-base-walls)`, () => {
         const { engine } = deriveLevelWorldLogic(L40(RULES), HELPERS, { native: true });
         expect(engine.searches).toBeLessThanOrEqual(L40_LAID_SEARCH_CEILING);
         expect(engine.skipped).toBeGreaterThan(0);
@@ -48,10 +51,11 @@ describe('latch sandwich — L40 laid, native: the search count', () => {
         const entries = L40_REGIONS.map((r) => [r, deriveEntryLogic(w, r, HELPERS, { native: true })]);
         const presses = entries.flatMap(([r, e]) => e.targets.filter((t) => t.event && t.event !== 'L40 flag 8: bosslock@480,352 cleared')
             .map((t) => [r, t.event, t.minimal, t.unreachable]));
-        // ⛓ tile-rules-automation-r-a5: flag 1's press stands in r4c4 (its own wand locks now wall it off r0c53).
+        // ⛓ tile-rules-automation-r-a5: flag 1's press stood in r4c4 (its own wand locks wall it off r0c53).
+        // ⛓ tile-base-walls: it stands in r8c10 now, the button's pocket behind the rocks (the BombPusher plugs the corridor to r4c4).
         expect(presses).toEqual([
             ['level_40__r0c53', 'L40 flag 7: wandlock@208,128 cleared', [[]], false],
-            ['level_40__r4c4', 'L40 flag 1: wandlock@176,80 cleared', [[]], false],
+            ['level_40__r8c10', 'L40 flag 1: wandlock@176,80 cleared', [[]], false],
             ['level_40__r48c54', 'L40 flag 12: wandlock@480,560 cleared', [[]], false],
         ]);
         expect(entries.map(([, e]) => e.engine.ownEvent)).toEqual(L40_REGIONS.map(() => 0));

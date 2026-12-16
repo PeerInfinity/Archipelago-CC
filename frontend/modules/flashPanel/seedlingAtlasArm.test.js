@@ -148,7 +148,8 @@ describe('the sixth fact — `atlas`, decided by (iii)\'s own count', () => {
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 312 -> 319 — L40 + r30c10, r31c8, r35c20, r48c46, r51c46; L54 + r20c6; L98 level_98 -> r2c4 + r3c3.
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; 8 dead members kept because the maze would
         //   project differently without them): 319 -> 260, the preset's sidecar count (mazeConvertedLoad.test.js measures it).
-        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(260);
+        // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 260 -> 262 — L40 + r8c10, r8c12 (the pusher plugs the corridor).
+        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(262);
         expect(atlasRoomRegions(rulesOf('seedling'))).toHaveLength(0);
         expect(atlasRoomRegions(rulesOf('seedling_generated_room'))).toHaveLength(0);
     });

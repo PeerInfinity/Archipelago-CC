@@ -230,6 +230,27 @@ describe('the trap rooms, and the L40 ruling', () => {
     });
 });
 
+// ⛓ tile-base-walls — the stationary BASES of the LavaChain and the BombPusher are walls, as BeamTower's and Pulser's are.
+describe('the hazard bases are walls, and L40\'s west room is priced round the pusher', () => {
+    it('each base is a WALL whose reason cites the source lines that make it a Solid', () => {
+        expect(PLAYTHROUGH_ENTITY_OVERLAY.lavachain).toMatchObject({ kind: 'wall', cite: expect.stringMatching(/^Puzzlements\/LavaChain\.as:44-45/) });
+        expect(PLAYTHROUGH_ENTITY_OVERLAY.bombpusher).toMatchObject({ kind: 'wall', cite: expect.stringMatching(/^Enemies\/BombPusher\.as:28-31/) });
+    });
+    it('L40: flag 7 alone no longer opens r4c4; the way is flag 7, a broken rock, the button\'s flag 1', () => {
+        // mutant: `bombpusher: OPEN` again merges r8c12 and r8c10 back, and r0c53 <-> r4c4 is `flag 1 OR flag 7`
+        const { regions } = JSON.parse(readFileSync(fileURLToPath(new URL('../../presets/seedling_playthrough/AP_1/AP_1_rules.json', import.meta.url)), 'utf8'));
+        const R = regions['1'];
+        const items = (from, to) => [...new Set([...JSON.stringify(R[from].exits.find((e) => e.connected_region === to)?.access_rule ?? null)
+            .matchAll(/"item_name":"([^"]+)"/g)].map((m) => m[1]))].sort();
+        const [F1, F7] = ['L40 flag 1: wandlock@176,80 cleared', 'L40 flag 7: wandlock@208,128 cleared'];
+        for (const [a, b, want] of [['r0c53', 'r4c4', [F1]], ['r0c53', 'r8c12', [F7]], ['r8c12', 'r8c10', ['Ghost Spear', 'Progressive Sword']]]) {
+            expect(items(`level_40__${a}`, `level_40__${b}`), `${a} -> ${b}`).toEqual(want);
+            expect(items(`level_40__${b}`, `level_40__${a}`), `${b} -> ${a}`).toEqual(want);
+        }
+        expect(R.level_40__r8c10.locations.map((l) => l.name)).toContain(F1);
+    });
+});
+
 describe('the refutation log — the mechanism, built before it is needed', () => {
     // ⛓ SWIM T4's entry: the analyzer SAW this wall and paid it in both directions.
     it('carries the L30 one-sided bosslock refutation, well-formed and cited to the probe line', () => {

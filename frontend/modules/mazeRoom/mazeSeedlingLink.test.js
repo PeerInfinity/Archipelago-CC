@@ -123,7 +123,8 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): roomless 196 -> 203 — +7 sidecars, all room-less regions of a shared level world: L40 + r30c10, r31c8, r35c20, r48c46, r51c46; L54 + r20c6; L98's one room `level_98` -> level_98__r2c4 (the room) + level_98__r3c3.
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them):
         //   every pruned one was a room-less region, roomless 203 -> 144.
-        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 144 });
+        // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): roomless 144 -> 146 — L40 + r8c10, r8c12 (the pusher plugs the corridor).
+        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 146 });
     });
 
     it('a level split across several maze rooms: every one links to the same level, and says how many share it', () => {
