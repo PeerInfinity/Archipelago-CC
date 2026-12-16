@@ -1,0 +1,48 @@
+// Scratch: one captured request through the page's ladder with its arrival clock (`staging.seam.time`) shifted by d.
+// usage: node phase.mjs <repo> <request.json|fixture.json[.gz]> <off|on> <d,d,...> <out.jsonl> <tag>
+import { readFileSync, appendFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+const [repo, file, arm, ds, out, tag] = process.argv.slice(2);
+const M = (p) => import(join(repo, p));
+const solver = await M('frontend/modules/seedlingDemo/jsRuntimeSolver.js');
+const bot = await M('frontend/modules/seedlingDemo/solverBot.js');
+const rows = await M('frontend/modules/seedlingDemo/hammerHitPlanRetryRows.js');
+const { levelSourceFromAtlas } = await M('frontend/modules/seedlingDemo/atlasSource.js');
+const { atlasLevelSource } = await M('frontend/modules/seedlingDemo/levelSource.js');
+const { restoreRequest } = await M('scripts/procgen/seedlingSolveRequestCodec.js');
+const sha = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12);
+const raw = readFileSync(file);
+const fx = JSON.parse((file.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8'));
+for (const d of ds.split(',').map(Number)) {
+    const { passes = solver.ANYTIME_PASSES, source = null, ...tape } = restoreRequest(fx.request);
+    let levelSource;
+    if (source) levelSource = levelSourceFromAtlas(source.records);
+    else { const base = atlasLevelSource(); const own = new Map(fx.levels.map(([l, r]) => [l, restoreRequest(r)])); levelSource = (l) => own.get(l) ?? base(l); }
+    tape.staging = { ...tape.staging, seam: { ...tape.staging.seam, time: tape.staging.seam.time + d } };
+    bot.resetApitemStartWaitCounts();
+    const t0 = Date.now();
+    const solve = (budgetWork, ps) => solver.solveAnytime({ ...tape, ...(source ? { source } : {}), levelSource, budgetWork }, { passes: ps });
+    let row;
+    try {
+        const r = bot.withApitemStartWait(arm !== 'off', () => rows.pageLadder(solve, { budgetWork: tape.budgetWork, passes }));
+        const res = r.res;
+        let fresh = null;
+        if (res.ok) {
+            const run = solver.replayTape({ staging: tape.staging, perTick: tape.perTick ?? [], levelSource, equips: tape.equips ?? null,
+                scratchPersistence: tape.scratchPersistence === true, capabilities: tape.capabilities ?? null });
+            const h0 = run.playerHits.length; const d0 = run.playerDeaths.length;
+            for (const [i, held] of res.plan.solution.entries()) { const slot = res.plan.equipsAt?.get(i); if (slot !== undefined) run.equipNow(slot); run.advance(held); }
+            fresh = { hits: run.playerHits.length - h0, deaths: run.playerDeaths.length - d0, level: run.level };
+        }
+        const c = bot.APITEM_START_WAIT_COUNTS;
+        row = { tag, arm, d, seam: tape.staging.seam.time, outcome: r.outcome, ok: res.ok === true, ticks: res.ok ? res.plan.solution.length : null,
+            hits: res.ok ? res.plan.modelHits?.hits ?? null : null, fresh,
+            answer: res.ok ? sha(JSON.stringify(res.plan.solution.map((k) => [...k]))) : sha(String(res.message ?? '')),
+            attempts: r.attempts.map((a) => [a.budget, a.passes.map((p) => [p.pass, p.ok, p.work ?? null])]),
+            tries: c.tries.map((t) => [t.wait, t.ok]), fallbacks: c.fallbacks, units: (c.units ?? []).map((u) => u.steps), capped: c.capped ?? null,
+            ms: Date.now() - t0 };
+    } catch (e) { row = { tag, arm, d, error: String(e?.stack ?? e).slice(0, 400) }; }
+    appendFileSync(out, JSON.stringify(row) + '\n');
+}

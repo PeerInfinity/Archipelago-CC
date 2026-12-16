@@ -1,0 +1,9 @@
+import { join } from 'node:path';
+const [repo, arm] = process.argv.slice(2);
+const bot = await import(join(repo, 'frontend/modules/seedlingDemo/solverBot.js'));
+const { solveCapturedL71Chest } = await import(join(repo, 'frontend/modules/seedlingDemo/hammerApitemStartWaitRows.js'));
+bot.resetApitemStartWaitCounts();
+const t0 = Date.now();
+const out = bot.withApitemStartWait(arm !== 'off', () => solveCapturedL71Chest());
+const c = bot.APITEM_START_WAIT_COUNTS;
+console.log(JSON.stringify({ arm, ...out, message: out.message?.slice(0, 200), counts: { asked: c.asked, deferred: c.deferred, tries: c.tries, fallbacks: c.fallbacks, units: c.units, capped: c.capped }, ms: Date.now() - t0 }));

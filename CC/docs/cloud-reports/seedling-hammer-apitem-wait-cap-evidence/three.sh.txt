@@ -1,0 +1,7 @@
+#!/bin/bash
+# usage: three.sh <tag> [env...]  — the three rows + the train witness under APITEM ON with the given env
+R=$SCRATCH; tag=$1; shift
+cd $REPO
+env "$@" ONLYKEY='level_40__r4c4 <- in_L41_0_160 ~> level_40__r0c53 -> location:Level 040 - Totem Part 64,144|level_71__r0c6 <- in_L72_0_256 -> location:Level 071 - Chest' node $R/tools/lad.mjs $PWD $R/sweep on 0 99999 $R/out/three-$tag.jsonl > $R/out/three-$tag.log 2>&1
+env "$@" node $R/tools/train.mjs $PWD on > $R/out/train-$tag.json 2>>$R/out/three-$tag.log
+echo done > $R/out/three-$tag.done

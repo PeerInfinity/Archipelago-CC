@@ -1,0 +1,19 @@
+import re,sys
+def steps(f):
+    d={}
+    for l in open(f,errors='replace'):
+        m=re.match(r'^== step (\d+) — (.*)$',l.rstrip())
+        if m:
+            s=m.group(2)
+            s=re.sub(r' — \d+ ms$','',s)
+            d[int(m.group(1))]=s
+    return d
+a,b=steps(sys.argv[1]),steps(sys.argv[2])
+print('steps', len(a), len(b))
+for k in sorted(set(a)|set(b)):
+    if a.get(k)!=b.get(k): print('MOVER', k, '\n  OFF', a.get(k), '\n  ON ', b.get(k))
+import collections
+for n,x in (('OFF',a),('ON',b)):
+    c=collections.Counter(('SOLVED' if 'SOLVED' in v else 'REFUSED' if 'REFUS' in v else v.split('...')[-1].strip()[:20]) for v in x.values())
+    hits=sum(int(m.group(1)) for v in x.values() for m in [re.search(r'(\d+) hit\(s\)',v)] if m)
+    print(n, dict(c), 'hits', hits)

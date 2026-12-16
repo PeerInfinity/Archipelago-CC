@@ -1,0 +1,37 @@
+import json,sys
+R='$SCRATCH/out/'
+def load(f):
+    d={}
+    for l in open(R+f):
+        x=json.loads(l); d[(x['key'],x['i'])]=x
+    return d
+A={a:load(f'all-{a}.jsonl') for a in ['off','onbefore','onnew']}
+keys=sorted(set(A['off'])&set(A['onbefore'])&set(A['onnew']))
+def s(x):
+    if 'error' in x: return 'ERROR'
+    fh = x['fresh']['hits'] if x.get('fresh') else None
+    return f"{x['outcome']} {'%s/%s'%(x['ticks'],x['hits']) if x['ok'] else 'refusal'} fresh={fh} work={'+'.join(str(a['work']) for a in x['attempts'])}"
+def tup(x): return (x.get('outcome'), x.get('ok'), x.get('ticks'), x.get('hits'), (x.get('fresh') or {}).get('hits'), x.get('answer'))
+print('rows', len(keys))
+stat={}
+for a in A:
+    xs=[A[a][k] for k in keys]
+    stat[a]=dict(solved=sum(1 for x in xs if x.get('ok')), giveup=sum(1 for x in xs if x.get('outcome')=='give-up'), retried=sum(1 for x in xs if x.get('outcome')=='retried'),
+       prov=sum(1 for x in xs if x.get('outcome')=='provisional'), hits=sum((x.get('hits') or 0) for x in xs if x.get('ok')), freshhits=sum(((x.get('fresh') or {}).get('hits') or 0) for x in xs if x.get('ok')),
+       errors=sum(1 for x in xs if 'error' in x), work=sum(sum(a2['work'] for a2 in x.get('attempts',[])) for x in xs),
+       asked=sum(1 for x in xs if x.get('apitem',{}).get('asked',0)>0), capped=sum(1 for x in xs if x.get('apitem',{}).get('cap')))
+    print(a, stat[a])
+both=[k for k in keys if A['off'][k].get('ok') and A['onnew'][k].get('ok')]
+print('ticks over rows solved OFF and ONnew', sum(A['off'][k]['ticks'] for k in both), sum(A['onnew'][k]['ticks'] for k in both), len(both))
+print('\nMOVERS (any arm differs from OFF):')
+for k in keys:
+    t=[tup(A[a][k]) for a in A]
+    if t[0]!=t[1] or t[0]!=t[2]:
+        print(f"{k[0]} #{k[1]}\n   OFF  {s(A['off'][k])}\n   ONB  {s(A['onbefore'][k])}  tries={len(A['onbefore'][k].get('apitem',{}).get('tries',[]))}\n   ONN  {s(A['onnew'][k])}  tries={len(A['onnew'][k].get('apitem',{}).get('tries',[]))} cap={A['onnew'][k].get('apitem',{}).get('cap')}")
+print('\nONN vs ONB differ:')
+for k in keys:
+    if tup(A['onbefore'][k])!=tup(A['onnew'][k]): print(' ',k[0][:90],'#',k[1])
+print('\nasked rows (ONN): key, units steps, cap')
+for k in keys:
+    ap=A['onnew'][k].get('apitem',{})
+    if ap.get('asked'): print(' ',k[0][:80],'#',k[1],'|',[u['steps'] for u in ap.get('units',[])],'| cap',ap.get('cap'))

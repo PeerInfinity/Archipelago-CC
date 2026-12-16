@@ -1,0 +1,39 @@
+== l71chest
+  d=-30  OFF: answered 181 t/0 hits fresh 0 work 2351  |  ON: answered 181 t/0 hits fresh 0 work 2351 waits - capped 1
+  d=-20  OFF: answered 181 t/0 hits fresh 0 work 2351  |  ON: answered 181 t/0 hits fresh 0 work 2351 waits - capped 1
+  d=-10  OFF: answered 181 t/0 hits fresh 0 work 2351  |  ON: answered 181 t/0 hits fresh 0 work 2351 waits - capped 1
+  d=-5  OFF: answered 181 t/0 hits fresh 0 work 2351  |  ON: answered 181 t/0 hits fresh 0 work 2351 waits - capped 1
+  d=-2  OFF: answered 181 t/0 hits fresh 0 work 2351  |  ON: answered 181 t/0 hits fresh 0 work 2351 waits - capped 1
+  d=-1  OFF: answered 181 t/0 hits fresh 0 work 2351  |  ON: answered 181 t/0 hits fresh 0 work 2351 waits - capped 1
+  d=+1  OFF: answered 181 t/0 hits fresh 0 work 2351  |  ON: answered 181 t/0 hits fresh 0 work 2351 waits - capped 1
+  d=+2  OFF: answered 181 t/0 hits fresh 0 work 2351  |  ON: answered 181 t/0 hits fresh 0 work 2351 waits - capped 1
+  d=+5  OFF: answered 181 t/0 hits fresh 0 work 2351  |  ON: answered 181 t/0 hits fresh 0 work 2351 waits - capped 1
+  d=+10  OFF: answered 181 t/0 hits fresh 0 work 2351  |  ON: answered 181 t/0 hits fresh 0 work 2351 waits - capped 1
+  d=+20  OFF: answered 181 t/0 hits fresh 0 work 2351  |  ON: answered 181 t/0 hits fresh 0 work 2351 waits - capped 1
+  d=+30  OFF: answered 181 t/0 hits fresh 0 work 2351  |  ON: answered 181 t/0 hits fresh 0 work 2351 waits - capped 1
+== l40page
+  d=-30  OFF: answered refusal work 38  |  ON: answered 1616 t/0 hits fresh 0 work 531 waits [400, 400] capped 0
+  d=-20  OFF: answered refusal work 38  |  ON: answered 1616 t/0 hits fresh 0 work 531 waits [400, 400] capped 0
+  d=-10  OFF: answered refusal work 38  |  ON: answered 1616 t/0 hits fresh 0 work 531 waits [400, 400] capped 0
+  d=-5  OFF: answered refusal work 38  |  ON: answered 1616 t/0 hits fresh 0 work 531 waits [400, 400] capped 0
+  d=-2  OFF: answered refusal work 38  |  ON: answered 1616 t/0 hits fresh 0 work 531 waits [400, 400] capped 0
+  d=-1  OFF: answered refusal work 38  |  ON: answered 1616 t/0 hits fresh 0 work 531 waits [400, 400] capped 0
+  d=+1  OFF: answered refusal work 38  |  ON: answered 1616 t/0 hits fresh 0 work 531 waits [400, 400] capped 0
+  d=+2  OFF: answered refusal work 38  |  ON: answered 1616 t/0 hits fresh 0 work 531 waits [400, 400] capped 0
+  d=+5  OFF: answered refusal work 38  |  ON: answered 1616 t/0 hits fresh 0 work 531 waits [400, 400] capped 0
+  d=+10  OFF: answered refusal work 38  |  ON: answered 1616 t/0 hits fresh 0 work 531 waits [400, 400] capped 0
+  d=+20  OFF: answered refusal work 38  |  ON: answered 1616 t/0 hits fresh 0 work 531 waits [400, 400] capped 0
+  d=+30  OFF: answered refusal work 38  |  ON: answered 1616 t/0 hits fresh 0 work 531 waits [400, 400] capped 0
+== l40train
+  d=-30  OFF: answered 1889 t/0 hits fresh 0 work 2561  |  ON: answered 1889 t/0 hits fresh 0 work 2561 waits - capped 0
+  d=-20  OFF: answered 1889 t/0 hits fresh 0 work 2561  |  ON: answered 1889 t/0 hits fresh 0 work 2561 waits - capped 0
+  d=-10  OFF: retried 1747 t/0 hits fresh 0 work 2561+2194  |  ON: retried 1747 t/0 hits fresh 0 work 2561+2194 waits - capped 0
+  d=-5  OFF: retried 1747 t/0 hits fresh 0 work 2561+2194  |  ON: retried 1747 t/0 hits fresh 0 work 2561+2194 waits - capped 0
+  d=-2  OFF: answered 2136 t/0 hits fresh 0 work 2561  |  ON: answered 2136 t/0 hits fresh 0 work 2561 waits - capped 0
+  d=-1  OFF: answered 2136 t/0 hits fresh 0 work 2561  |  ON: answered 2136 t/0 hits fresh 0 work 2561 waits - capped 0
+  d=+1  OFF: retried 1747 t/0 hits fresh 0 work 2561+2194  |  ON: retried 1747 t/0 hits fresh 0 work 2561+2194 waits - capped 0
+  d=+2  OFF: retried 1747 t/0 hits fresh 0 work 2561+2194  |  ON: retried 1747 t/0 hits fresh 0 work 2561+2194 waits - capped 0
+  d=+5  OFF: answered 1889 t/0 hits fresh 0 work 2561  |  ON: answered 1889 t/0 hits fresh 0 work 2561 waits - capped 0
+  d=+10  OFF: answered 1889 t/0 hits fresh 0 work 2561  |  ON: answered 1889 t/0 hits fresh 0 work 2561 waits - capped 0
+  d=+20  OFF: answered 1889 t/0 hits fresh 0 work 2561  |  ON: answered 1889 t/0 hits fresh 0 work 2561 waits - capped 0
+  d=+30  OFF: answered 1889 t/0 hits fresh 0 work 2561  |  ON: answered 1889 t/0 hits fresh 0 work 2561 waits - capped 0
