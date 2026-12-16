@@ -38,9 +38,10 @@ const MYSTERY_PANELS = Object.freeze([
 ]);
 /**
  * Modules the ruled panels need that register a panel of their own, never opened here: the framed page's iframe
- * panel, the mana ledger, and the Menu module (Loops and procgenPlayer read its "skip the menu" setting, default on).
+ * panel, the mana ledger, the Menu module (Loops and procgenPlayer read its "skip the menu" setting, default on), and
+ * the cost debugger (the Loops panel's Generate Costs runs its planner; ⚖ the maintainer 2026-12-16).
  */
-const HELPER_PANEL_MODULES = Object.freeze(['iframePanel', 'resourceChannels', 'menuPanel']);
+const HELPER_PANEL_MODULES = Object.freeze(['iframePanel', 'resourceChannels', 'menuPanel', 'loopsCostDebugger']);
 /** centralRegistry's line for a public function of a module that is not on. */
 const MISSING_MODULE_RE = /not found for module/;
 
@@ -360,6 +361,37 @@ async function botPlaysOnThePage(tc, id) {
     return tc.getOverallResult();
 }
 
+// ─── 5. Generate Costs in the case whose world has no loop_costs ─────────────
+
+async function generateCosts(tc) {
+    const id = DEFAULT_CASE;
+    await withChildApps(tc, async (boot) => {
+        localStorage.clear();
+        sessionStorage.clear();
+        const w = await boot(`mode=mystery&case=${id}`);
+        if (!w || !await checkCase(tc, w, id)) return;
+        const alerts = [];
+        w.alert = (text) => { alerts.push(String(text)); };
+        w.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' }, 'tests');
+        const button = await tc.pollForValue(() => w.document.querySelector('#loop-ui-generate-costs-inline'),
+            `[${id}] the Generate Costs button`, SETTLE_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition(`[${id}] the Loops panel offers Generate Costs`, !!button);
+        if (!button) return;
+        const hasLog = await tc.pollForCondition(
+            () => (w.centralRegistry.getPublicFunction('sphereState', 'getSphereData')?.() ?? []).length > 0,
+            `[${id}] the sphere log to load`, SETTLE_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition(`[${id}] the world's sphere log is loaded`, hasLog);
+        button.click();
+        await tc.pollForCondition(() => loopModeOf(w) || alerts.length > 0, `[${id}] the costs to be generated`, SETTLE_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition(`[${id}] no message refused it ([${alerts.join(' | ')}])`, alerts.length === 0);
+        tc.reportCondition(`[${id}] the costs are in: Loop mode is on`, loopModeOf(w));
+        tc.reportCondition(`[${id}] the panel no longer says there is no cost data`, !w.document.querySelector('.loop-no-costs-message'));
+        const costs = w.centralRegistry.getPublicFunction('loops', 'getCostDataManager')?.()?.getCostData?.();
+        tc.reportCondition(`[${id}] the costs come from the planner (${costs?.generatedFrom ?? 'no source'})`, !!costs && JSON.stringify(costs).includes('Question 01'));
+    });
+    return tc.getOverallResult();
+}
+
 const TESTS = [
     ['mystery-mode-cases', 'Mystery mode: each case link opens its world, the ruled panels, its Loop state and its case',
         'Boots ?mode=mystery&case=<id> for each of the 7 cases in an off-screen iframe: mode mystery, layout "mystery", the '
@@ -385,6 +417,10 @@ const TESTS = [
         'Opens ?mode=mystery&case=same-monday with empty storages and presses the bot\'s Play: a location that was not '
         + 'checked just before Play is checked, and a node is performed. Storages and host layout put back.',
         (tc) => botPlays(tc, 'same-monday')],
+    ['mystery-mode-generate-costs', 'Mystery mode: Generate Costs works in Custom House Fire',
+        'Opens ?mode=mystery&case=custom-house-fire with empty storages and presses the Loops panel\'s Generate Costs: no '
+        + 'message refuses it, the case\'s locations get costs and Loop mode turns on. Storages and host layout put back.',
+        generateCosts],
 ];
 
 for (const [id, name, description, testFunction] of TESTS) {

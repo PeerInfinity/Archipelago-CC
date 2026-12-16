@@ -3410,6 +3410,11 @@
             "id": "mystery-mode-bot-same-monday",
             "enabled": true,
             "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-generate-costs",
+            "enabled": true,
+            "category": "Mystery mode"
         }
     ]
 }
