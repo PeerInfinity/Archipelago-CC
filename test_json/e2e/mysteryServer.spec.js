@@ -92,6 +92,18 @@ test.describe('A mystery case on a real server', () => {
       && window.centralRegistry?.getPublicFunction('actionNodes', 'getRuntime')?.()?.isLoaded?.(), GAME, { timeout: 90000 });
     expect(inRoom, 'the server took the slot').toBeTruthy();
 
+    // Each question the game solves while its location is still open.
+    await page.evaluate(() => {
+      const proxy = window.stateManagerProxy;
+      const { locations } = Object.values(proxy.getStaticData().world).find((w) => w.slot_data?.mystery).slot_data.mystery;
+      const locationOf = Object.fromEntries(Object.entries(locations).map(([name, question]) => [question, name]));
+      window.solvedLocations = new Set();
+      window.eventBus.subscribe('mystery:questionSolved', ({ questionId }) => {
+        const name = locationOf[questionId];
+        if (name && !proxy.getLatestStateSnapshot().checkedLocations.includes(name)) window.solvedLocations.add(name);
+      }, 'mysteryArchipelago');
+    });
+
     await page.evaluate(async () => {
       const settings = (await import('/frontend/app/core/settingsManager.js')).default;
       const { startAppBotTestSpeed } = await import('/frontend/modules/tests/botTestSpeed.js');
@@ -109,6 +121,20 @@ test.describe('A mystery case on a real server', () => {
     const checks = sent.filter((m) => m.cmd === 'LocationChecks').flatMap((m) => m.locations);
     expect(checks.length, 'checks were sent').toBeGreaterThan(0);
     expect(checks.length, `each location is sent once: ${checks}`).toBe(new Set(checks).size);
+    // What the GAME checked (its visits, its solved questions), not the page's checked list: connected, that list is the
+    // server's own answer, so a check lost on the way is not in it. The rest the server releases after the goal.
+    const { made, names } = await page.evaluate(() => {
+      const data = window.stateManagerProxy.getStaticData();
+      return {
+        made: [...window.centralRegistry.getPublicFunction('actionNodes', 'getRuntime')().sentChecks, ...window.solvedLocations],
+        names: [...data.locations.values()].filter((l) => l.id).map((l) => [l.id, l.name]),
+      };
+    });
+    expect(names.length, 'the case has locations').toBe(inRoom.missing_locations.length);
+    expect(made, 'the game solved the goal question').toContain('Where is the ledger now?');
+    const unsent = names.filter(([id]) => !checks.includes(id)).map(([, name]) => name);
+    expect(unsent.filter((name) => made.includes(name)), 'every check the game made was sent').toEqual([]);
+    console.log(`left to the server's release: ${unsent.join(', ') || 'nothing'}`);
     console.log(`connected trying: ${sent.filter((m) => m.cmd === 'Connect').map((m) => m.game).join(', ')}; ${checks.length} checks`);
     console.log(serverLog.split('\n').filter((l) => /goal|released/i.test(l)).join('\n'));
   });
