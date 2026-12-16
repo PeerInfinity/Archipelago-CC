@@ -28481,4 +28481,6 @@ reads `SEEDLING_<NAME> !== '0'`. Two reporting fixes land with it and solve noth
 rung's refusal before it replaces it, and a press on a tick with no facing (the tick after a hit) is refused by name
 (`PRESS_NO_FACING`, caller `drive`) instead of the run's raw `slashRect` throw. Four recorded BEFORE rows are pinned
 with the pair OFF (`hammerAxePartialHitPlan`, `hammerAxeTurnSide`, `hammerDashShape`). The node measures, the game
-witnesses and the open ends are in the report `seedling-hammer-l74-l75.md`.
+witnesses and the open ends are in the report `seedling-hammer-l74-l75.md`. ⚠ Open at the slice's end: `BULB_SHOVE`
+loses 4 of 12 recorded L40 page requests. A shove preview that walks into a level outside a trimmed atlas throws and
+ends the solve, and a null fork at the deadline crashes it. Its previews also take budget from the rungs that solve.
