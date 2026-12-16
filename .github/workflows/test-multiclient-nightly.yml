@@ -162,6 +162,7 @@ jobs:
       # tracked docs, which nothing here would keep. The template files are
       # still generated above: test-all-templates.py walks Players/Templates.
       - name: Multiclient sweep (shard ${{ matrix.split_num }}/4)
+        id: sweep
         env:
           PYTHONUNBUFFERED: "1"
           SPLIT: ${{ matrix.split_num }}
@@ -178,6 +179,22 @@ jobs:
             --skip-first $(( SPLIT - 1 )) \
             --output-file "scripts/output/multiclient/test-results-split-$SPLIT.json" \
             --no-backup
+
+      # Once a night, on shard 1 (its red is the shard job's, not a row of the summary): the path filter of
+      # test-templates.yml does not see worlds/, world_generator/ or exporter/.
+      # A mystery case in a multiworld: The Last Tide + APQuest, generated here (in a folder of its own),
+      # hosted on a real MultiServer, joined by slot name only, played to its goal by the Playback Bot.
+      - name: Mystery server test (The Last Tide)
+        if: ${{ !cancelled() && (matrix.split_num == 1 && steps.sweep.outcome != 'skipped') }}
+        env:
+          PYTHON_PATH: .venv/bin/python3
+        run: |
+          start=$(date +%s)
+          set +e
+          npx playwright test test_json/e2e/mysteryServer.spec.js
+          rc=$?
+          echo "Mystery server test (The Last Tide): rc=$rc in $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $rc
 
       - name: Upload shard results
         if: ${{ always() }}

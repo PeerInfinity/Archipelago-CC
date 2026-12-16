@@ -130,6 +130,9 @@ export const WALL_WARN_AT = 0.8;
 const WORKFLOW = '.github/workflows/seedling-probe.yml';
 const WORKFLOW_JOB = 'probe';
 
+/**
+ * @own-argv an absent flag answers undefined; lib's arg answers the string "undefined"
+ */
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
 const list = (s) => (s ? s.split(',').map((x) => x.trim()).filter(Boolean) : []);
 let fails = 0;

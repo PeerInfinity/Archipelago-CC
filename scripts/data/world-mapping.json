@@ -747,6 +747,17 @@
     "template_file": "Mystery - The Fire at the Custom House.yaml",
     "world_directory": "mystery_custom_house_fire"
   },
+  "Mystery - The Last Tide": {
+    "exporter_path": null,
+    "exporter_size": 0,
+    "game_logic_path": null,
+    "game_logic_size": 0,
+    "game_name": "Mystery - The Last Tide",
+    "has_custom_exporter": false,
+    "has_custom_game_logic": false,
+    "template_file": "Mystery - The Last Tide.yaml",
+    "world_directory": "mystery_last_tide"
+  },
   "Noita": {
     "exporter_path": null,
     "exporter_size": 0,

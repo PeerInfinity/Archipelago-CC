@@ -1,0 +1,141 @@
+import { test, expect } from '@playwright/test';
+import fs from 'fs';
+import net from 'net';
+import os from 'os';
+import path from 'path';
+import { execFileSync, spawn } from 'child_process';
+import { TEST_BASE_URL, TEST_FRONTEND_URL } from '../../scripts/test/testServer.js';
+
+/**
+ * A time-loop mystery case played in a multiworld: The Last Tide and APQuest, generated here, hosted on a real
+ * MultiServer, joined by slot name only (no game named, no rules loaded), and played to its goal by the Playback Bot.
+ * The other player is a bare connection that checks every APQuest location, so the case's items arrive.
+ *
+ * Run: npx playwright test test_json/e2e/mysteryServer.spec.js (takes the dev server of testServer.js).
+ */
+const GAME = 'Mystery - The Last Tide';
+const SEED = '7';
+const python = process.env.PYTHON_PATH ? path.resolve(process.env.PYTHON_PATH)
+  : fs.existsSync('.venv/bin/python3') ? path.resolve('.venv/bin/python3') : 'python3';
+
+const freePort = () => new Promise((resolve, reject) => {
+  const s = net.createServer();
+  s.on('error', reject);
+  s.listen(0, 'localhost', () => { const { port } = s.address(); s.close(() => resolve(port)); });
+});
+
+test.describe('A mystery case on a real server', () => {
+  test.setTimeout(300000);
+  let dir; let server; let serverLog = '';
+
+  test.afterEach(() => {
+    server?.kill();
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('The Last Tide: joined by slot only, played to its goal, each check sent once', async ({ browser }) => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mystery-server-'));
+    const home = path.join(dir, 'Archipelago');
+    const env = { ...process.env };
+    delete env.DISPLAY; // nothing here may open a window
+    const py = (args, cwd) => execFileSync(python, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 180000 });
+
+    py(['scripts/test/player_folder.py', home], process.cwd());
+    fs.writeFileSync(path.join(home, 'Players', 'one.yaml'), 'name: Friend\ngame: APQuest\nAPQuest: {}\n');
+    // The bot plays from the slot's own spoiler data; a player has no use for it.
+    fs.writeFileSync(path.join(home, 'Players', 'two.yaml'), JSON.stringify(
+      { name: 'Detective', game: GAME, [GAME]: { spoiler_data_in_slot_data: 'own_slot' } }));
+    py(['Generate.py', '--seed', SEED], home);
+    const room = fs.readdirSync(path.join(home, 'output')).find((f) => f.endsWith('.zip'));
+    expect(room, 'Generate.py wrote a room').toBeTruthy();
+
+    const port = await freePort();
+    server = spawn(python, ['MultiServer.py', '--host', 'localhost', '--port', String(port), '--disable_save',
+      path.join('output', room)], { cwd: home, env, stdio: ['pipe', 'pipe', 'pipe'] });
+    for (const out of [server.stdout, server.stderr]) out.on('data', (d) => { serverLog += d; });
+    await expect.poll(() => server.exitCode !== null ? `exited\n${serverLog}` : /server listening/i.test(serverLog),
+      { timeout: 120000 }).toBe(true);
+
+    const context = await browser.newContext({ viewport: { width: 1600, height: 950 } });
+    // The other player.
+    const friend = await context.newPage();
+    await friend.goto(`${TEST_BASE_URL}/frontend/modes.json`);
+    await friend.evaluate((p) => new Promise((resolve, reject) => {
+      const ws = new WebSocket(`ws://localhost:${p}`);
+      ws.onerror = () => reject(new Error('the friend cannot reach the server'));
+      ws.onopen = () => ws.send(JSON.stringify([{ cmd: 'Connect', password: null, name: 'Friend', game: 'APQuest',
+        uuid: 'friend', version: { major: 0, minor: 6, build: 8, class: 'Version' }, items_handling: 7, tags: [], slot_data: false }]));
+      ws.onmessage = (e) => {
+        for (const m of JSON.parse(e.data)) {
+          if (m.cmd === 'ConnectionRefused') reject(new Error(`friend refused: ${m.errors}`));
+          if (m.cmd === 'Connected') {
+            ws.send(JSON.stringify([{ cmd: 'LocationChecks', locations: m.missing_locations }]));
+            resolve();
+          }
+        }
+      };
+    }), port);
+
+    const page = await context.newPage();
+    const sent = [];
+    let inRoom = null;
+    page.on('websocket', (ws) => {
+      ws.on('framesent', (f) => { try { sent.push(...JSON.parse(f.payload)); } catch { /* not ours */ } });
+      ws.on('framereceived', (f) => {
+        try { inRoom = JSON.parse(f.payload).find((m) => m.cmd === 'Connected') ?? inRoom; } catch { /* not ours */ }
+      });
+    });
+    await page.goto(`${TEST_FRONTEND_URL}?autoConnect=true&server=ws://localhost:${port}&playerName=Detective`);
+
+    // The case is on screen: its game found, its rules from the server.
+    await page.waitForFunction((game) => window.stateManagerProxy?.getGameName?.() === game
+      && window.centralRegistry?.getPublicFunction('actionNodes', 'getRuntime')?.()?.isLoaded?.(), GAME, { timeout: 90000 });
+    expect(inRoom, 'the server took the slot').toBeTruthy();
+
+    // Each question the game solves while its location is still open.
+    await page.evaluate(() => {
+      const proxy = window.stateManagerProxy;
+      const { locations } = Object.values(proxy.getStaticData().world).find((w) => w.slot_data?.mystery).slot_data.mystery;
+      const locationOf = Object.fromEntries(Object.entries(locations).map(([name, question]) => [question, name]));
+      window.solvedLocations = new Set();
+      window.eventBus.subscribe('mystery:questionSolved', ({ questionId }) => {
+        const name = locationOf[questionId];
+        if (name && !proxy.getLatestStateSnapshot().checkedLocations.includes(name)) window.solvedLocations.add(name);
+      }, 'mysteryArchipelago');
+    });
+
+    await page.evaluate(async () => {
+      const settings = (await import('/frontend/app/core/settingsManager.js')).default;
+      const { startAppBotTestSpeed } = await import('/frontend/modules/tests/botTestSpeed.js');
+      const bot = await import('/frontend/modules/playbackBot/index.js');
+      await settings.updateSetting('moduleSettings.mysteryArchipelago.botSolvePace', 'instant', { persist: false });
+      await startAppBotTestSpeed();
+      window.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' }, 'playbackBot');
+      for (let i = 0; i < 100 && !bot.getActivePanel()?.getBot?.(); i++) await new Promise((r) => setTimeout(r, 100));
+      window.testBot = bot.getActivePanel().getBot();
+      await window.testBot.play();
+    });
+    await expect.poll(() => page.evaluate(() => window.testBot.getStatus()), { timeout: 90000 }).toMatch(/^finished/);
+    await expect.poll(() => serverLog, { timeout: 15000 }).toMatch(/Detective \(Team #1\) has completed their goal/);
+
+    const checks = sent.filter((m) => m.cmd === 'LocationChecks').flatMap((m) => m.locations);
+    expect(checks.length, 'checks were sent').toBeGreaterThan(0);
+    expect(checks.length, `each location is sent once: ${checks}`).toBe(new Set(checks).size);
+    // What the GAME checked (its visits, its solved questions), not the page's checked list: connected, that list is the
+    // server's own answer, so a check lost on the way is not in it. The rest the server releases after the goal.
+    const { made, names } = await page.evaluate(() => {
+      const data = window.stateManagerProxy.getStaticData();
+      return {
+        made: [...window.centralRegistry.getPublicFunction('actionNodes', 'getRuntime')().sentChecks, ...window.solvedLocations],
+        names: [...data.locations.values()].filter((l) => l.id).map((l) => [l.id, l.name]),
+      };
+    });
+    expect(names.length, 'the case has locations').toBe(inRoom.missing_locations.length);
+    expect(made, 'the game solved the goal question').toContain('Where is the ledger now?');
+    const unsent = names.filter(([id]) => !checks.includes(id)).map(([, name]) => name);
+    expect(unsent.filter((name) => made.includes(name)), 'every check the game made was sent').toEqual([]);
+    console.log(`left to the server's release: ${unsent.join(', ') || 'nothing'}`);
+    console.log(`connected trying: ${sent.filter((m) => m.cmd === 'Connect').map((m) => m.game).join(', ')}; ${checks.length} checks`);
+    console.log(serverLog.split('\n').filter((l) => /goal|released/i.test(l)).join('\n'));
+  });
+});

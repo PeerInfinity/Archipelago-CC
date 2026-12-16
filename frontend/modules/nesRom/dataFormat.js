@@ -1,5 +1,5 @@
 /**
- * nesRom/dataFormat — the constants of the packed data layout (format version 5),
+ * nesRom/dataFormat — the constants of the packed data layout (format version 6),
  * in a leaf module so the packed stepper needs no import of the maze engine.
  * The layout itself is documented in packWorld.js.
  *
@@ -27,12 +27,21 @@
  * bytes (one world, one visit). An ENTRY overlay entry (kind 5) refuses entering its cell by a move its arg2 names
  * unless its gate is open (arg 0: never). A latch button's event item (v4's byte, 0 until now) names a local item
  * after the AP items (manifest `event`), carried from the AP state through the ring.
+ *
+ * Version 6 (slice S10) holds rooms over one screen. A cell index is a u16 (block, button, rock and stance cells); a
+ * room's overlay is a list of RUNS, equal entries on consecutive cells of one row (a Seedling gate covers many cells:
+ * one entry a cell went past the list's one-byte count), each naming its row and column; and the metatile table is
+ * stored by column (all the top-left tiles, then all the top-right ones, ...), which the engine indexes by look id
+ * with no multiply. The header and the other tables are version 5's.
  */
 export const DATA_MAGIC = 'APMZ';
-export const DATA_FORMAT_VERSION = 5;
+export const DATA_FORMAT_VERSION = 6;
 export const HEADER_BYTES = 72; // v5: 64 + off_shared (0x40) + 6 reserved
 export const ROOM_ENTRY_BYTES = 8;
-export const OVERLAY_ENTRY_BYTES = 6;
+/** v6: one overlay run: u8 y, u8 x, u8 length, u8 kind, u16 arg, u16 arg2. */
+export const OVERLAY_ENTRY_BYTES = 8;
+/** v6: the most cells of a room the engine's per-cell tables hold (features.js `ROOM_LIMIT` is the smaller, supported size). */
+export const ENGINE_MAX_CELLS = 4096;
 export const ENTRANCE_ENTRY_BYTES = 4;
 export const PALETTE_BYTES = 32;
 export const METATILE_ENTRY_BYTES = 5;
@@ -59,14 +68,14 @@ export const MAX_ROOM_ROCKS = 32;
 
 /** v4: the per-room block/button record (header 0x3C off_room_blocks): u16 off_blocks, u16 off_buttons, u16 off_sinks (0 = none). */
 export const ROOM_BLOCKS_BYTES = 6;
-/** v4: one block of a room's list: u8 cell, u8 flags (bit 0 = walk-pushed), u8 push_mask (bit k: the room's action k pushes it, facing). */
-export const BLOCK_ENTRY_BYTES = 3;
+/** v4: one block of a room's list: u16 cell, u8 flags (bit 0 = walk-pushed), u8 push_mask (bit k: the room's action k pushes it, facing). */
+export const BLOCK_ENTRY_BYTES = 4;
 export const BLOCK_WALK = 1;
-/** v4: one button of a room's list: u8 cell, u8 token (1-based), u8 flags (bit 0 = latch), u8 event item id (0 = none). */
-export const BUTTON_ENTRY_BYTES = 4;
+/** v4: one button of a room's list: u16 cell, u8 token (1-based), u8 flags (bit 0 = latch), u8 event item id (0 = none). */
+export const BUTTON_ENTRY_BYTES = 5;
 export const BUTTON_LATCH = 1;
 /** v4: the most blocks and buttons a room may carry (the engine's per-visit state; packWorld refuses more, by name). */
 export const MAX_ROOM_BLOCKS = 16;
 export const MAX_ROOM_BUTTONS = 32;
 /** v4: a block cell that is gone (sunk this visit). */
-export const NO_CELL = 0xFF;
+export const NO_CELL = 0xFFFF;

@@ -792,6 +792,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "Ten minutes, nothing to install, no server to set up — everything below runs in the live demo in your browser. (New to Archipelago itself? Read the Introduction to Archipelago first; this tour…"
     },
     {
+        "path": "docs/json/user/modules/actionNodes.md",
+        "title": "Action Nodes",
+        "section": "user/modules",
+        "summary": "Action Nodes is a puzzle played in loops. The world is a map of actions, each with a price, and a loop gives you only so much to spend. When it is spent the loop begins again, and you try a better…"
+    },
+    {
         "path": "docs/json/user/modules/apworldEditor.md",
         "title": "APWorld Editor Panel",
         "section": "user/modules",
@@ -1074,6 +1080,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "The Window panel displays the connection status of a separate browser window opened via the Window Manager. It's the in-app counterpart to an external window."
     },
     {
+        "path": "docs/json/user/mystery-multiworld.md",
+        "title": "Play a mystery case in a multiworld",
+        "section": "user",
+        "summary": "This guide sets up one case of the mystery clue game as one player's game in an Archipelago multiworld. The other players can play any Archipelago games."
+    },
+    {
         "path": "docs/json/user/overview.md",
         "title": "Overview: What Is This?",
         "section": "user",
@@ -1262,6 +1274,7 @@ export const HELP_SECTIONS = Object.freeze([
         "order": 0,
         "audience": "panel",
         "docs": [
+            "docs/json/user/modules/actionNodes.md",
             "docs/json/user/modules/apworldEditor.md",
             "docs/json/user/modules/bounceDemo.md",
             "docs/json/user/modules/bounceRegionEditor.md",
@@ -1332,6 +1345,7 @@ export const HELP_SECTIONS = Object.freeze([
         "audience": "user",
         "docs": [
             "docs/json/user/guided-tour.md",
+            "docs/json/user/mystery-multiworld.md",
             "docs/json/user/overview.md",
             "docs/json/user/quick-start.md",
             "docs/json/user/standard-client.md",

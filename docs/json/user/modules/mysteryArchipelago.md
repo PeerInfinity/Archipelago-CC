@@ -9,9 +9,11 @@ Open **Mystery Game** from Quick Launch.
 - If the loaded world is a mystery case, the panel shows that case.
 - If it is any other world, the panel says so and shows nothing. Load or connect to a mystery world and the case opens.
 
-A link of the form `?mode=mystery&case=<case>` opens one hosted case in the mystery mode, which shows only Mystery Game, Action Nodes, Loops, Inventory, Locations, Console, Playback Bot and Region Graph. The cases are `custom-house-fire`, `noon-bell`, `closing-film`, `same-monday`, `before-the-poll`, `last-tide` and `count-at-ten`. Loop mode is on for the cases played on Action Nodes and off for Custom House Fire.
+A link of the form `?mode=mystery&case=<case>` opens one hosted case in the mystery mode, which shows only Mystery Game, Action Nodes, Loops, Inventory, Locations, Console, Playback Bot and Region Graph. The cases are `custom-house-fire`, `noon-bell`, `closing-film`, `same-monday`, `before-the-poll`, `last-tide` and `count-at-ten`. Loop mode is on for the cases played on [Action Nodes](actionNodes.md) and off for Custom House Fire.
 
 ## Playing in a multiworld
+
+For step-by-step instructions, from generating to connecting, see [Play a mystery case in a multiworld](../mystery-multiworld.md).
 
 - Each question of the case is a location. When you solve a question in the game, its check is sent.
 - Each paper of the case is an item. Papers you have received appear in the game; papers still out in the multiworld do not.
@@ -33,6 +35,8 @@ A generated world can hold the case as one region, its office, beside other regi
 While you are away from the office the game's page greys what is locked and says so in a line at its top. Under the rule that also locks new reading, a paper you have not begun stays shut until you are back.
 
 In loop mode the office counts only while the Loops queue is parked on it for you to play by hand. The Playback Bot can play a case's region: for each question it asks the page's own careful reader to solve it, so the timeline, links and answers are made on the page as you would make them. With Play the reader works at a pace you can watch; with Instant it solves each question in one burst.
+
+The Playback Bot also works in the `?mode=mystery` links. In the Action Nodes cases it asks the page's reader to solve the questions too. Custom House Fire opened by its link is a world of its own, not a region beside others: there the bot checks the questions' locations directly, so the papers arrive but the page does not show the questions as solved.
 
 ## Setting
 

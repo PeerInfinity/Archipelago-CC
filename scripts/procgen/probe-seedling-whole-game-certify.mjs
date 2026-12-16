@@ -56,6 +56,9 @@ export const OLD_FRAMING_HOOK = 'const internalOnly = (world, name) => {';
 
 /** The probe's flags. Exported for the unit rows. */
 export function parseArgs(argv) {
+    /**
+     * @own-argv an absent flag answers undefined; lib's arg answers the string "undefined"
+     */
     const arg = (k, d) => argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
     const shards = Number(arg('shards', '4'));
     if (!Number.isInteger(shards) || shards < 1) throw new Error(`--shards must be a positive integer, got ${arg('shards')}`);

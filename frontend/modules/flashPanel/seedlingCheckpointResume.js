@@ -41,6 +41,8 @@
  * state as usual (the plan's §4: the resume overrides the restored save); the RE2 format is untouched.
  */
 
+import { stagingForCompare } from '../seedlingDemo/stagingCompareOrder.js';
+
 /** The record's own kind and version (S3 inherits them). */
 export const CHECKPOINT_RECORD_KIND = 'seedling-checkpoint-record';
 export const CHECKPOINT_RECORD_VERSION = 1;
@@ -195,13 +197,15 @@ export function itemMismatches(cp, flags, snap) {
  * solver is asked FROM and FOR — the staging, the goal, the request's settings. `perTick` and `live` are left out ON
  * PURPOSE: they are the ticks the page ran between the arrival boot and the ask, which is wall-clock (the JS page runs
  * at 30 × speed ticks a second whether or not a goal has come), so the same resume asked 30 ms later differs there and
- * nowhere else. A recorder logs their lengths beside the digest.
+ * nowhere else. A recorder logs their lengths beside the digest. The staging is read through `stagingForCompare`, as the
+ * arrival's digest reads it: the order the slots were cleared in is not part of the identity.
  */
 export function solveRequestIdentity(request) {
     if (!request) return null;
     const { staging = null, solverGoal = null, name = null, capabilities = null, scratchPersistence = null,
         equips = null, budgetWork = null, upgradeWindowWork = null } = request;
-    return { staging, solverGoal, name, capabilities, scratchPersistence, equips, budgetWork, upgradeWindowWork };
+    return { staging: stagingForCompare(staging), solverGoal, name, capabilities, scratchPersistence, equips, budgetWork,
+        upgradeWindowWork };
 }
 
 /** Poll `cond` on the event loop until true or `ms` passes. */

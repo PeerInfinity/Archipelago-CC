@@ -5,7 +5,7 @@
     "canonical_seed). The freshness check (scripts/test/check-worldgen-package-freshness.py, pinned by",
     "test/test_worldgen_package_freshness.py) regenerates each into a temp dir and fails on any byte difference.",
     "procgen_maze_worldgen is the one package built WITHOUT --canonical-seed (measured 2026-10-15: with it, __init__.py differs).",
-    "\"victory_location\": true (the 8 event-goal packages, design-victory-location, Robert 2026-11-11): the event goal becomes a pinned, ID-bearing Victory location (world_generator/_victory_location.py)."
+    "\"victory_location\": true (the event-goal packages, design-victory-location, the maintainer 2026-11-11): the event goal becomes a pinned, ID-bearing Victory location (world_generator/_victory_location.py)."
   ],
   "packages": {
     "alttp_vanilla_worldgen": {
@@ -104,6 +104,12 @@
     "mystery_custom_house_fire": {
       "source": "frontend/presets/mystery_custom_house_fire/AP_14089154938208861744/AP_14089154938208861744_rules.json",
       "game_name": "Mystery - The Fire at the Custom House",
+      "canonical_seed": 1,
+      "victory_location": true
+    },
+    "mystery_last_tide": {
+      "source": "frontend/presets/action_nodes_last_tide/AP_1/AP_1_rules.json",
+      "game_name": "Mystery - The Last Tide",
       "canonical_seed": 1,
       "victory_location": true
     }

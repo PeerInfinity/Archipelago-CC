@@ -87,6 +87,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'probe-seedling-swim-sound.mjs',
@@ -98,10 +99,6 @@ const PAGE_NAME = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
 const PAGE_URL = `http://localhost:8000/frontend/modules/flashPanel/wasm/${PAGE_NAME}/game.html`;
 const OUT = process.env.PROBE_OUT ?? '/tmp';
 
-const arg = (name, fallback) => {
-    const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
-    return hit === undefined ? fallback : hit.slice(name.length + 3);
-};
 const TICKS = Number(arg('ticks', '110'));
 const RUNS = Number(arg('runs', '2'));
 

@@ -809,6 +809,28 @@ const load = async (query, pred, why) => {
 
 const read = () => page.evaluate(() => window.__mazeLab);
 
+/**
+ * ⛓ lab-maze-export-worker: REPORT, then wait for the report to SETTLE. The set's export is worked out in the lab's
+ * worker (`mazeExportDerivations.js`); a REPORT pressed before the result arrives prints the pending row and runs again
+ * by itself when the run settles. Every claim reads the finished report, so every press waits for no run going and no
+ * pending row (a held world, or a set whose result is cached, settles at once).
+ */
+const pressReport = async () => {
+    await page.click('#editSetReport');
+    await settled(() => {
+        const s = window.__mazeLab?.set;
+        if (!s) return true;
+        if (s.exportWorker?.running) return false;
+        return !(s.report?.rows ?? []).some((r) => r.startsWith("[compile] Working out the export's rules in the background."));
+    }, 'the REPORT to settle (the export worker finished and the report re-ran)');
+    // ⛔ js-40: a pending or stopped report can never satisfy a claim that reads it
+    const rows = (await read())?.set?.report?.rows ?? [];
+    const waiting = rows.filter((r) => r.startsWith("[compile] Working out the export's rules in the background.")
+        || r.startsWith("[compile] Stopped: the export's rules were not worked out"));
+    check(waiting.length === 0, '⛓ the REPORT a claim reads is the FINISHED one — no pending or stopped row (lab-maze-export-worker)',
+        json(waiting));
+};
+
 try {
     /* ── CLAIM 0b: the page loads clean ────────────────────────────── */
     const web = await load(`seed=${SUBJECT.seed}&count=${SUBJECT.count}&run=1`,
@@ -3245,7 +3267,7 @@ try {
         + 'enough to write a true one (§30.8)',
         `readout ${json(openedRead.set.identity?.slice(-60))}`);
     await page.evaluate(() => document.getElementById('editSetOverview').focus());
-    await page.click('#editSetReport');
+    await pressReport();
     await load(setUrl, () => window.__mazeLab?.set?.mounted === true, 'the SET arm, fresh');
     await page.click(`#editSetRowOpen_${ROOM}`);
     await settled(`window.__mazeLab?.set?.openRoom === ${ROOM}`, `room ${ROOM} to open`);
@@ -3514,7 +3536,7 @@ try {
     await clickMapAt(...midOf(m0.cells, 1, 2));
     await settled(() => window.__mazeLab?.set?.links === 2, 'the map\'s DISCONNECT (second click)');
     await page.keyboard.press('Escape');
-    await page.click('#editSetReport');
+    await pressReport();
     await settled(() => window.__mazeLab?.set?.map?.unreachableReport === 'current', 'REPORT over the cut chain');
     const m1 = (await read()).set.map;
     const legend1 = await page.textContent('#editSetMapUnreachable');
@@ -3537,7 +3559,7 @@ try {
         && /changed since the last REPORT/.test(await page.textContent('#editSetMapUnreachable')),
     '⛓⛓ **CLAIM 19f — AN EDIT MAKES THE MARKS STALE** — after the undo (which reconnects) nothing is marked and '
         + 'the legend says to run REPORT again', m2.unreachableReport);
-    await page.click('#editSetReport');
+    await pressReport();
     await settled(() => window.__mazeLab?.set?.map?.unreachableReport === 'current', 'REPORT over the whole chain');
     const m3 = (await read()).set.map;
     check(json(m3.unreachable) === json([]) && (await unreachInk(m3.cells[3])) === 0
@@ -3560,7 +3582,7 @@ try {
     await load(setUrl, () => window.__mazeLab?.set?.mounted === true, 'the SET arm for ADD ROOM');
     await pasteSet(overlayOf(4), () => window.__mazeLab?.set?.links === 4,
         'the 4-link RING, whose graph CLOSES');
-    await page.click('#editSetReport');
+    await pressReport();
     await settled(() => document.getElementById('editDownloadRules')?.disabled === false,
         'the REPORT to ALLOW the ring BEFORE the add');
     /**
@@ -3624,7 +3646,7 @@ try {
      * region nobody can get to. ⛓ This is the row that makes the ADD honest:
      * the arm hands a person a blank room AND tells them it is not finished.
      */
-    await page.click('#editSetReport');
+    await pressReport();
     await settled(() => document.getElementById('editDownloadRules')?.disabled === true,
         'the REPORT to REFUSE the export while room 4 is unreached');
     const unreached = await reportOf();
@@ -3700,7 +3722,7 @@ try {
         '⛓ **`set.report` IS `null` BEFORE ANY REPORT PRESS** — it is `setUi.report()`, the '
         + 'mount\'s own last verdict, and not a second authority that re-derives one',
         json(beforeReport.set.report));
-    await page.click('#editSetReport');
+    await pressReport();
     await settled(() => document.querySelectorAll('#editSetReportOut li').length > 0,
         'the REPORT over the chain to paint its rows');
     const chain = await reportOf();
@@ -3714,7 +3736,7 @@ try {
         '⛓ …and §1 of the verdict is about a REGION LIBRARY — the document\'s own kind, on a '
         + 'substrate that has no level set at all', json(chain.rows.slice(0, 2)));
     await pasteSet(overlayOf(4), () => window.__mazeLab?.set?.links === 4, 'the 4-link RING');
-    await page.click('#editSetReport');
+    await pressReport();
     await settled(() => document.getElementById('editDownloadRules')?.disabled === false,
         'the REPORT to ALLOW the ring');
     const ring = await reportOf();
@@ -3853,7 +3875,7 @@ try {
         json(staleNow.note));
     await pressDownload('#editDownloadRules', '__editorSetRulesPresses', { settleOn: '__editorSetRulesBytes' });
     const staleDoor = await page.evaluate(() => window.__editorSetRulesBytes ?? null);
-    await page.click('#editSetReport');
+    await pressReport();
     await settled((stale) => document.getElementById('editSetReportNote')?.textContent !== stale,
         'the fresh REPORT to replace the out-of-date note', STALE_REPORT_NOTE);
     await pressDownload('#editDownloadRules', '__editorSetRulesPresses', { settleOn: '__editorSetRulesBytes' });
@@ -4601,7 +4623,7 @@ try {
         '⛓⛓ …and the maze room the crossing arrives at now reads ONE MORE inbound link — a '
         + 'fact NO PART can see, because a world link is not in either document',
         `${json(fresh.set.strip.linkedFrom)} → ${json(crossed.set.strip.linkedFrom)}`);
-    await page.click('#editSetReport');
+    await pressReport();
     await settled(() => window.__mazeLab?.set?.report != null, 'the world REPORT to run');
     const withDoor = await read();
     check(withDoor.set.report.rulesAllowed === true,
@@ -4621,7 +4643,7 @@ try {
     /* ── CLAIM 21f: the NEGATIVE — no door, no export ─────────────────── */
     const island = await load(worldUrl, () => window.__mazeLab?.set?.world != null,
         'a world with NO crossing, for the negative');
-    await page.click('#editSetReport');
+    await pressReport();
     await settled(() => window.__mazeLab?.set?.report != null, 'the REPORT of an uncrossed world');
     const noDoor = await read();
     check(noDoor.set.report.rulesAllowed === false
@@ -4664,7 +4686,7 @@ try {
     await page.click('#labDoorConnect');
     await settled(() => (window.__mazeLab?.set?.world?.crossings ?? []).length === 1,
         'the crossing to land again, for the download');
-    await page.click('#editSetReport');
+    await pressReport();
     await settled(() => window.__mazeLab?.set?.report?.rulesAllowed === true,
         'the REPORT to allow the export');
     await pressDownload('#editDownloadBundle', '__editorSetBundlePresses',

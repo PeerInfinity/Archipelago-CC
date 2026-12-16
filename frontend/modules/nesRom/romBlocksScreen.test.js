@@ -169,7 +169,8 @@ describe('the push redraw holds a press and applies it once, right after the las
         expect(frames[last + 1].inputs).toBe(2);
         for (let f = last + 1; f < frames.length; f++) expect(frames[f].inputs).toBe(2);
         // the pushed cells were on screen by the frame the held press was applied, not before the last cell
-        expect(frames[last].drawn).toBe(false);
+        // (S10: the block's new cell is redrawn first; its old one is under the player)
+        expect(frames[last - 1].drawn).toBe(false);
         expect(frames[last + 1].drawn).toBe(true);
         // the held RIGHT bumped the wall: the ROM equals the model that took the push and the bump
         expect(engineInput(s.t, s.rig.model, E)).toBe(null);

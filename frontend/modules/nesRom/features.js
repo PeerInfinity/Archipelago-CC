@@ -15,15 +15,23 @@
 export const ENGINE_FEATURES_V1 = Object.freeze(['walls', 'moves', 'rule_gates', 'items_locations', 'exits']);
 
 /**
- * The largest room the NES engine shows, in 16 px cells, with no scrolling. The screen is 16 cells wide, but the
+ * The largest room one NES screen shows, in 16 px cells, with no scrolling. The screen is 16 cells wide, but the
  * engine draws a room from tile x = 2 and an emulator or TV crops the outer 8 px, so the 16th column would be lost:
  * a room is at most 15 cells wide (⚖ the maintainer 2026-12-13 469f982b, "Cap at 15; wider waits for scrolling";
  * before S6 this allowed 16 and the engine clipped the last column). At most 14 tall (⚖ the maintainer 2026-12-14
  * 181d7db6 Q3 "Raise to 14 in S7": (30 − 2) / 2; until S7 chr.js kept rooms to 11, for the S3d hud strip). The
  * engine draws a 14-tall room 8 px higher (a vertical scroll), so all 14 rows show inside the TV crop. A wider or
- * taller room is refused as needing `scrolling`, which the NES engine does not support yet.
+ * taller room needs `scrolling` (engine 0.10.0, S10), up to `ROOM_LIMIT`.
  */
 export const SCREEN_CELLS = Object.freeze({ width: 15, height: 14 });
+
+/**
+ * The largest room the NES plays at all (⚖ the maintainer 2026-12-15 92620a11 Q-S10-2: "up to 1,200 cells and 64 a side,
+ * bigger rooms refused by name"; the largest Seedling rooms are a later slice's goal). Not a property of the data format
+ * (`ENGINE_MAX_CELLS`): in a 40×60 room the engine ran over its frame (S10, measured). A bigger room needs `room_size`,
+ * a feature no engine lists.
+ */
+export const ROOM_LIMIT = Object.freeze({ cells: 1200, side: 64 });
 
 /**
  * Payload key → feature. `null` = inert for the ROM (drawing or loop-mode
@@ -166,7 +174,10 @@ export function worldFeatures(sidecars) {
         }
         if (Number.isInteger(p.width) && Number.isInteger(p.height)
             && (p.width > SCREEN_CELLS.width || p.height > SCREEN_CELLS.height)) {
-            add('scrolling', `${p.width}×${p.height} is over one screen (at most ${SCREEN_CELLS.width} wide and ${SCREEN_CELLS.height} tall); a room that needs scrolling is not supported on the NES`);
+            add('scrolling', `${p.width}×${p.height} is over one screen (at most ${SCREEN_CELLS.width} wide and ${SCREEN_CELLS.height} tall)`);
+            if (p.width * p.height > ROOM_LIMIT.cells || p.width > ROOM_LIMIT.side || p.height > ROOM_LIMIT.side) {
+                add('room_size', `${p.width}×${p.height} is ${p.width * p.height} cells, too big for the NES (at most ${ROOM_LIMIT.cells} cells and ${ROOM_LIMIT.side} a side)`);
+            }
         }
         for (const [id, entry] of Object.entries(p.obstacleLib ?? {})) {
             for (const k of Object.keys(entry ?? {})) {

@@ -29,9 +29,11 @@ import { deserializeMazeWorld, extractPathsAndObstacles } from './mazeRoomEngine
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { C0_ROOMS, ROOMS, axisOf, census, derive, inventories, room } from './mazeDerivationStatus.fixture.js';
 import {
-    DERIVATION_BUDGET_MS, DERIVED_FEATURE_CONTAINERS, EXPRESSIBLE_PAYLOAD_FIELDS, MazeAtlasDerivationError,
-    deriveAtlasOf, deriveExportAtlas, emptyMazeOverlay, rulesJsonOf,
+    DERIVED_FEATURE_CONTAINERS, EXPRESSIBLE_PAYLOAD_FIELDS, MazeAtlasDerivationError,
+    deriveAtlasOf, deriveExportAtlas, emptyMazeOverlay, engineRulesOf, exportVerdictsOf, rulesJsonOf,
 } from './mazeAtlasDerivation.js';
+import { derivedRoomCopyOf } from './mazeDerivedCopy.js';
+import { mazeSetBindings } from './mazeSetLab.js';
 
 const read = (rel) => JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -333,31 +335,76 @@ describe('⛓⛓ S2: the rule holds from EVERY arrival cell, not only the entran
     });
 });
 
-/* ══════════════════════ D4: TIME (js-33) ══════════════════════ */
+/* ══════════════════════ D4: NO CLOCK, (b′) LIFTED (lab-maze-export-worker) ══════════════════════ */
 
-describe('⛔⛔ D4: the analysis is bounded on the main thread', () => {
-    /** ⛔ MUTANT "(b′) dropped": a priced room with a linked arrival runs every origin, unbounded (L40: 404 s). */
-    it('⛔ (b′) a priced room with linked arrivals refuses BEFORE any analysis runs', () => {
+describe('⛓⛓ D4 (lab-maze-export-worker; ⚖ the maintainer da13fd05, 49d38b7b): no clock, and (b′) lifted', () => {
+    /** ⛔ MUTANT "(b′) kept": the room refuses by its former sentence instead of exporting. */
+    it('⛓ (b′) LIFTED: a priced room with a linked arrival exports, its rules held from the entrance AND the arrival', () => {
         const rooms = [byName('rock struck by sword'), CORRIDOR()];
         const overlay = { ...markAll(rooms), start: 0, links: [{ from: [0, 'exit_0'], to: [1, 'exit_0'], one_way: false }] };
-        const msg = refusalOf(() => rulesJsonOf(sessionOf(libraryOf(rooms), overlay), {}, { compileRegionAtlas }));
-        expect(msg).toContain('the room "r0" cannot be exported: it carries analysis (1 at [');
-        expect(msg).toContain('— priced room with linked arrivals: analysis not bounded)');
+        const out = rulesJsonOf(sessionOf(libraryOf(rooms), overlay), {}, { compileRegionAtlas });
+        expect(out.derivation.rooms.find((r) => r.room === 'r0')?.mode).toBe('priced');
+        // the exported rules are the engine's from {entrance, the arrival}, ANDed — never the entrance's alone
+        const exit0 = deserializeMazeWorld(clone(rooms[0])).exits.get('exit_0') ?? [...deserializeMazeWorld(clone(rooms[0])).exits.values()].find((e) => e.exit_id === 'exit_0');
+        const engine = engineRulesOf(clone(rooms[0]), { room: 'r0', origins: [{ x: exit0.x, y: exit0.y }] });
+        const region = out.atlas.regions.find((r) => r.region_id === 'r0');
+        for (const e of region.exits) expect(e.access_rule ?? TRUE, e.exit_id).toEqual(engine.exits.get(e.exit_id));
     });
 
     it('⛓ the same priced room, unlinked, exports (one call from its entrance)', () => {
         expect(exportOne(byName('rock struck by sword')).derivation.rooms[0].mode).toBe('priced');
     });
 
-    /** ⛔ MUTANT: the budget never checked. */
-    it(`⛔ past ${DERIVATION_BUDGET_MS / 1000} s of analysis the export refuses by name`, () => {
+    /** ⛔ MUTANT "a clock kept": an option `now` would be honoured silently. */
+    it('⛔ no clock: an option other than `ignoreStamps` refuses by name, for every caller', () => {
         const sc = byName('door');
         const library = libraryOf([sc]);
         const atlas = deriveAtlasOf({ library, overlay: markAll([sc]) }).atlas;
-        let t = 0;
-        const now = () => { t += DERIVATION_BUDGET_MS + 1; return t; };
-        expect(refusalOf(() => deriveExportAtlas(atlas, library.entries, markAll([sc]), { now })))
-            .toContain(`analysis (1 — the analysis of the set exceeded ${DERIVATION_BUDGET_MS / 1000} s at this room)`);
+        expect(refusalOf(() => deriveExportAtlas(atlas, library.entries, markAll([sc]), { now: () => 0 })))
+            .toBe('deriveExportAtlas: unknown option(s) "now" — the export has no clock and takes only "ignoreStamps", "onProgress"');
+    });
+
+    /**
+     * ⛔⛔ design-16 C3 — THE GUARD for the lifted (b′) (its former refusal: "priced room with linked arrivals: analysis
+     * not bounded"). With (b′) gone, nothing but the EARLIER refusals keeps the committed priced rooms out of an export
+     * from their arrivals: `shared_world`, `rule_gate` (counted rules in a priced room) and interior exits (E5). Every
+     * committed derived room whose editable copy is priced is linked here into a two-room set and must still REFUSE by
+     * one of those (or by a floor the derivation cannot read as one room), both at the derivation and through the
+     * lab's binding. A slice that lifts any of them for priced
+     * rooms turns this red — and owes the re-measure first: real arrivals, the stranding check and the never-looser
+     * comparison (⚖ the maintainer 49d38b7b, with design-16's commitment).
+     */
+    it('⛔ C3 guard: no committed priced room with a linked arrival exports without an earlier refusal', () => {
+        const rules = read('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json');
+        const seen = new Set();
+        const priced = [];
+        for (const sc of Object.values(rules.preset_sidecars ?? {})) {
+            for (const [region, s] of Object.entries(sc ?? {})) {
+                if (s?.substrate !== 'maze' || !Number.isInteger(s.playable_payload?.level)) continue;
+                const k = JSON.stringify(s.playable_payload);
+                if (seen.has(k)) continue;
+                seen.add(k);
+                const copy = derivedRoomCopyOf(s.playable_payload, { regionId: region });
+                expect(copy.ok, region).toBe(true);
+                if (exportVerdictsOf(copy.entry.payload).priced) priced.push([region, copy.entry]);
+            }
+        }
+        expect(priced).toHaveLength(27); // ⛓ measured at 6e7b2f3f62 (Phase 0 § 4)
+        // ⛓ the earlier refusals, by their own sentences: shared_world / rule_gate (the export's verdicts), or a floor the
+        //   derivation cannot read as one room (a split level world); through the lab, interior exits (E5) come first
+        const EARLIER = /cannot be exported: it carries .*(shared_world|rule_gate)|floor splits into more than one component/s;
+        const EARLIER_OR_INTERIOR = new RegExp(`cannot be exported: it carries interior exits|${EARLIER.source}`, 's');
+        const bind = mazeSetBindings({});
+        for (const [region, entry] of priced) {
+            const corridor = CORRIDOR();
+            const rooms = [entry.payload, corridor];
+            const library = { ...libraryOf(rooms), entries: [{ ...entry, entry_id: 'r0' }, libraryOf(rooms).entries[1]] };
+            const overlay = { ...emptyMazeOverlay(), start: 1, links: [{ from: [0, entry.payload.exits[0].exit_id], to: [1, 'exit_0'], one_way: false }] };
+            const derived = refusalOf(() => rulesJsonOf(sessionOf(library, overlay), {}, { compileRegionAtlas }));
+            expect(derived, `${region}: derivation`).toMatch(EARLIER);
+            const viaLab = refusalOf(() => bind.adapterFns.rulesJsonOf(sessionOf(library, overlay), {}, { compileRegionAtlas }));
+            expect(viaLab, `${region}: the lab's binding`).toMatch(EARLIER_OR_INTERIOR);
+        }
     });
 });
 

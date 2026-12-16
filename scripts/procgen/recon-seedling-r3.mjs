@@ -47,6 +47,7 @@ import { fileURLToPath } from 'node:url';
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -120,10 +121,6 @@ function reachability(clears, rooms) {
     };
 }
 
-const arg = (name, fallback) => {
-    const found = process.argv.find((a) => a.startsWith(`--${name}=`));
-    return found === undefined ? fallback : found.slice(name.length + 3);
-};
 
 // ── the known-answer control ──────────────────────────────────────────
 if (process.argv.includes('--control')) {

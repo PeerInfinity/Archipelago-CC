@@ -41,6 +41,9 @@ if (isEntryPoint(import.meta.url)) await main();
 async function main() {
     takeBoxLockOrExit({ name: 'probe-cloudberry-touch-up.mjs', kind: 'browser' });
     const argv = process.argv.slice(2);
+    /**
+     * @own-argv an absent flag answers undefined; lib's arg answers the string "undefined"; it also reads the space-separated form (`--name value`)
+     */
     const arg = (name) => {
         const eq = argv.find((a) => a.startsWith(`${name}=`));
         if (eq) return eq.slice(name.length + 1);

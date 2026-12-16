@@ -353,7 +353,7 @@ const refuseInterior = (entries) => {
 };
 
 export function mazeSetBindings({
-    rulesSchema = null, drawRoomStill = null, blankSize = null,
+    rulesSchema = null, drawRoomStill = null, blankSize = null, exportDerivations = null,
 } = {}) {
     return {
         adapterFns: {
@@ -363,11 +363,14 @@ export function mazeSetBindings({
             bounds: (record) => ({ w: (record?.library?.entries ?? []).length, h: 1 }),
             validateForDownload: withExitPockets(validateForDownload),
             // ⛓ lab-maze-export-derived-rules: the report's atlas IS the export's (the engine's rules on its rooms).
-            deriveAtlasOf: deriveExportAtlasOf,
+            // ⛓ lab-maze-export-worker: on the page, `exportDerivations` (`mazeExportDerivations.js`) serves the result its
+            //   worker worked out, or the pending state; without it (vitest, the CLIs) the derivation runs here, as before.
+            deriveAtlasOf: exportDerivations
+                ? (record, d) => exportDerivations.deriveAtlasOf(record, d) : deriveExportAtlasOf,
             // ⛓ F1 (⚖ Robert 920710cc): a set holding a room with interior exits is refused BY NAME before the compile
             rulesJsonOf: (session, d, o) => {
                 refuseInterior(session.record()?.library?.entries);
-                return rulesJsonOf(session, d, o);
+                return exportDerivations ? exportDerivations.rulesJsonOf(session, d, o) : rulesJsonOf(session, d, o);
             },
             closeRoomSession,
             download: (session) => {

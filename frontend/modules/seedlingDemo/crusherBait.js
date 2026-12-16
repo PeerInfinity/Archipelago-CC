@@ -50,7 +50,7 @@ import { plannerObstacleAt } from './botDriverV2.js';
 import {
     CONTACT_FIDELITY, CRUSHER, DIRECTIONS, TILE_SIZE, crusherRect, playerBoxAt, scanCrusher,
 } from './solverView.js';
-// ⛓ fidelity CRUSHERJAM (`crusherJamAware`, OFF): the model's pushers, for the jam's window.
+// ⛓ fidelity CRUSHERJAM (`crusherJamAware`): the model's pushers, for the jam's window.
 import {
     DESTROYING_TILE_TYPES, PULSER, PUSHABLE_SPEED, hitPushableFromPoint, newPushable,
 } from './solverView.js';
@@ -141,7 +141,7 @@ export function crusherSightDanger(run, box, point, solidsFor, jam = null) {
         const solids = solidsFor(id);
         const scan = scanCrusher({ x: c.x, y: c.y }, box, point, solids);
         if (scan.dir !== null) {
-            // ⛓ fidelity CRUSHERJAM (`crusherJamAware`, OFF): only a caller that hands the window asks (`dangerMap`).
+            // ⛓ fidelity CRUSHERJAM (`crusherJamAware`): only a caller that hands the window asks (`dangerMap`).
             if (jam && CONTACT_FIDELITY.crusherJamAware
                 && crusherChargeJam(run, c, scan.dir, solids, jam.window).jammed) continue;
             out.push({ kind: 'crusher', id, why: `trigger lane ${scan.dir} with a clear sight line (LIVE centre ${c.x},${c.y})` });
@@ -214,7 +214,7 @@ export function crusherLaneJammedNoSight(run, id, c, box, point, window) {
 }
 
 /**
- * ⛓⛓ fidelity CRUSHERJAM (wave 76, `CONTACT_FIDELITY.crusherJamAware`, OFF) — **A CHARGE THAT CANNOT TAKE ITS FIRST STEP
+ * ⛓⛓ fidelity CRUSHERJAM (wave 76, `CONTACT_FIDELITY.crusherJamAware`, ON by default) — **A CHARGE THAT CANNOT TAKE ITS FIRST STEP
  * IS NOT A TRIGGER, WHILE NOTHING CAN MOVE WHAT JAMS IT.**
  *
  * `crusher.stepCrusher` (the run's `Crusher.update`, `Crusher.as:63-90`): at rest the crusher snaps to the grid, scans,

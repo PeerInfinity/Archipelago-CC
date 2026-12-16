@@ -329,6 +329,17 @@ describe('on a phone (a live mobile layout on a small preset)', () => {
         expect(item(ui, 'clientPanel').textContent).toBe('L:clientPanel');
         expect(groupsShown(ui)[1].at(-1)).toBe('eventsPanel');
     });
+
+    it('an open panel the arrangement does not list is shown in its declared column\'s group, as its live tab is', async () => {
+        const live = fakeLive({ open: [...presetGroups('default').flat(), 'eventsPanel', 'flashPanel'] });
+        live.panels.get('eventsPanel').column = 1;
+        live.panels.get('flashPanel').column = 3;
+        live.columns[0] = [...live.columns[0], 'eventsPanel'];
+        live.columns[2] = [...live.columns[2], 'flashPanel'];
+        setLiveMobileLayout(live);
+        const ui = await desktopPanel();
+        expect(groupsShown(ui)).toEqual(live.columns);
+    });
 });
 
 describe('until the presets load (⚖ the maintainer 2026-12-13, "Yes, fix it"; slice mobile-layout-presets-wait)', () => {

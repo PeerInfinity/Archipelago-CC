@@ -45,7 +45,7 @@ import {
     engineMenuMove, enginePad, enginePlayable, gateOpen, IN_WAIT, NO_FACING, RS_EXIT_PENDING,
 } from '../../frontend/modules/nesRom/packedStepper.js';
 import { ruleItemCounts, OP_AND, OP_HAS, OP_OR, OP_TRUE } from '../../frontend/modules/nesRom/ruleBytecode.js';
-import { KIND_GATE } from '../../frontend/modules/nesRom/dataFormat.js';
+import { KIND_GATE, NO_CELL } from '../../frontend/modules/nesRom/dataFormat.js';
 import { createApnesHost, MB as MBF } from '../../frontend/modules/nesRom/apnesHost.js';
 import { entranceName } from '../../frontend/modules/nesRom/exitTable.js';
 import { mazeSpawn } from '../../frontend/modules/mazeRoom/mazeArrival.js';
@@ -292,7 +292,7 @@ export function createRig(world, o = {}) {
             broken: [0, 1, 2, 3].map((b) => dbg(DBF.broken + b)).join(','),
             room_actions: dbg(DBF.room_actions),
             // S8 (0.8.0): the room's block cells and the latched buttons, per visit
-            ...(m0.room ? { blocks: [...Array(16).keys()].map((i) => dbg(DBF.blocks + i)).join(','),
+            ...(m0.room ? { blocks: [...Array(16).keys()].map((i) => dbg16(DBF.blocks + 2 * i)).join(','),
                 latched: [0, 1, 2, 3].map((b) => dbg(DBF.latched + b)).join(','), push_hold: dbg(DBF.push_hold) } : {}),
             // S9 (0.9.0): the crossing in flight
             pending_cross: dbg16(DBF.pending_cross),
@@ -348,7 +348,7 @@ export function createRig(world, o = {}) {
             if (m.room && js.state.blocks !== undefined) {
                 const room = t.rooms[m.room - 1], w = worldOf(js.room).width;
                 const key = (c) => `${c % w},${Math.floor(c / w)}`;
-                const blocks = [...m.blocks].filter((c, i) => i < room.blocks.length && c !== 0xFF).map(key).sort();
+                const blocks = [...m.blocks].filter((c, i) => i < room.blocks.length && c !== NO_CELL).map(key).sort();
                 if (blocks.join('|') !== [...js.state.blocks].sort().join('|')) bad.push('step:blocks');
                 const latched = room.buttons.filter((_, i) => (m.latched[i >> 3] >> (i & 7)) & 1).map((b) => key(b.cell)).sort();
                 if (latched.join('|') !== [...(js.state.latched ?? [])].sort().join('|')) bad.push('step:latched');
@@ -437,7 +437,7 @@ export function createRig(world, o = {}) {
         rig.until(() => dbg(DBF.push_hold) === 0 && stableMirror(), 40, `push redraw ${rig.tally.moves}`);
         if (r && blocksBefore !== null && blocksBefore !== [...model.blocks].join(',')) {
             rig.tally.pushes = (rig.tally.pushes ?? 0) + 1;
-            if ([...model.blocks].filter((c) => c === 0xFF).length > blocksBefore.split(',').filter((c) => c === '255').length) rig.tally.sinks = (rig.tally.sinks ?? 0) + 1;
+            if ([...model.blocks].filter((c) => c === NO_CELL).length > blocksBefore.split(',').filter((c) => c === String(NO_CELL)).length) rig.tally.sinks = (rig.tally.sinks ?? 0) + 1;
         }
         if (r && latchedBefore !== null && latchedBefore !== [...model.latched].join(',')) rig.tally.latches = (rig.tally.latches ?? 0) + 1;
         if (input === IN_WAIT) rig.tally.waits += 1;
@@ -633,7 +633,8 @@ export function runDifferential(o) {
     const SEED = o.seed ?? 1;
     const gateItems = new Map();
     for (const g of pk.manifest.gates) ruleItemCounts(g.rule, 'nesMazeDiff', gateItems);
-    const latticeItems = [...gateItems.entries()].map(([name, max]) => ({ name, id: pk.ids.items.get(name), max })).sort((a, b) => a.id - b.id);
+    const latticeItems = [...gateItems.entries()].map(([name, max]) => ({ name, id: pk.ids.items.get(name), max })).filter((i) => i.id !== undefined) // S10: an item the world lacks is never held
+        .sort((a, b) => a.id - b.id);
     const inventories = [];
     (function walk(i, acc) {
         if (i === latticeItems.length) { inventories.push([...acc]); return; }

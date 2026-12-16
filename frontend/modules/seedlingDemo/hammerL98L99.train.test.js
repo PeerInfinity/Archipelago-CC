@@ -28,7 +28,7 @@ afterAll(() => { __SAF_HOLD.enabled = __safWas; });
 
 import { deliveredChestDocument } from './apChestDelivery.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
-import { CONTACT_FIDELITY } from './contactFidelity.js';
+import { CONTACT_FIDELITY, withContactFidelity } from './contactFidelity.js';
 import {
     DRIVE_DEATH_REFUSED_COUNTS, KILLLOCK_STANDOUT_GUARD_COUNTS, resetDriveDeathRefusedCounts,
     resetKillLockStandOutGuardCounts, withDriveDeathRefused, withKillLockLineStance, withKillLockStandOutGuard,
@@ -139,7 +139,9 @@ describe('hammer-phase L98-L99 — survey step 228 (L99, the L100 stairs)', () =
     // ⛓ BEFORE pin: recorded with `PHASE_PARTIAL_PREFIX` OFF (it ships ON since the PHASE_PARTIAL_PREFIX flip). OFF, the
     // PHASE arm keeps a partial stall that walks into `lavachain@80,64` and the run dies at t484; ON, that stall is refused
     // before it is driven (the next row). The flip's own effect is measured by its sweeps and survey.
-    it('LINE_STANCE OFF: the reboot band refuses at t496; DRIVE_DEATH_REFUSED names the death at t484 instead', () => withPhasePartialPrefix(false, async () => {
+    // ⛓ `partialDodgeReprobe` (ON since the reprobe + jam flip) is pinned OFF too: ON, the rest after the stall is re-probed.
+    it('LINE_STANCE OFF: the reboot band refuses at t496; DRIVE_DEATH_REFUSED names the death at t484 instead', () => withContactFidelity({ partialDodgeReprobe: false },
+        () => withPhasePartialPrefix(false, async () => {
         const off = await solveStep(228);
         expect(off.ok).toBe(false);
         expect(off.message).toMatch(/whether lavarunner lavarunner@176,64 is on screen at tick 496 depends on where inside/);
@@ -149,7 +151,7 @@ describe('hammer-phase L98-L99 — survey step 228 (L99, the L100 stairs)', () =
             + 'lavachain@80,64 at t394, lavachain@80,64 at t414, lavachain@80,64 at t484)');
         expect(death.obstacle).toEqual({ kind: 'death', id: 'lavachain@80,64' });
         expect(death.deaths).toHaveLength(1);
-    }), 120000);
+    })), 120000);
 
     it('LINE_STANCE OFF at the defaults (PHASE_PARTIAL_PREFIX ON): the lavachain stall is refused before it is driven, '
         + 'so the ladder refuses by name with no death', async () => {

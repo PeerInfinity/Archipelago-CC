@@ -177,8 +177,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity SPINNINGAXE D1: `spinningAxePlayerHit` (a spinning axe bills the player) ships OFF.
             // ⛓ planning-9's axe flip (⚖ user "Axe flip", 2026-10-18) turns it ON.
             spinningAxePlayerHit: true,
-            // ⛓ fidelity SPINNINGAXE D2: `partialDodgeReprobe` (a phase dodge's partial stall re-probed) ships OFF.
-            partialDodgeReprobe: false,
+            // ⛓ fidelity SPINNINGAXE D2: `partialDodgeReprobe` (a phase dodge's partial stall re-probed) ships ON since the reprobe + jam flip.
+            partialDodgeReprobe: true,
 
             // ⛓ fidelity L40CONTACT D1: `chaserSpinnerWalls` (a live spinner walls a chaser whose list holds "Enemy") — ON since the BOBIFRAME flip (⚖ user 2026-11-11).
             chaserSpinnerWalls: true,
@@ -474,8 +474,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             itemPressHeldBySlash: false, drillSightLineGame: false,
             // ⛓ fidelity WANDKILL (wave 71): the plain wand's sixth landed hit kills with the class's own death — OFF.
             wandShotKill: false, wandKillBlastBodies: false, wandShotChaserKill: false,
-            // ⛓ fidelity CRUSHERJAM (wave 76): a crusher charge jammed by a pinned Solid is not a trigger — OFF.
-            crusherJamAware: false });
+            // ⛓ fidelity CRUSHERJAM (wave 76): a crusher charge jammed by a pinned Solid is not a trigger — ON since the reprobe + jam flip.
+            crusherJamAware: true });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

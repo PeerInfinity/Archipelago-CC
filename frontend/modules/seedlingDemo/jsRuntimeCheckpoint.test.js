@@ -26,6 +26,9 @@ import { planLevelSetChunks } from './levelSetValidator.js';
 import { cellOf, routeWalker, tileRoute } from './jsRuntimeTestWalk.js';
 import { WALK_STATES } from './jsRuntimeWalker.js';
 import { atlasEventGoal, runtimeEventsOf } from '../flashPanel/seedlingPlaybackController.js';
+import { matchVerdict } from '../flashPanel/seedlingCheckpointRecorder.js';
+import { solveRequestIdentity } from '../flashPanel/seedlingCheckpointResume.js';
+import { canonicalDigestText, digestOfText } from './levelRun.js';
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 const GAME_CONFIG = readJson('../flashPanel/games/seedling.json');
@@ -37,6 +40,8 @@ const PT = readJson('../../presets/seedling_playthrough/AP_1/AP_1_rules.json');
 const ROCK = runtimeEventsOf(PT).events.find((e) => e.eventId === 'flag:L0:1');
 const ROCK_ROOM = PT.preset_sidecars['1'][ROCK.side].playable_payload;
 const ROCK_GOAL = atlasEventGoal(ROCK, ROCK_ROOM.level);
+// another L0 rock, still standing once the first is broken
+const NEXT_GOAL = atlasEventGoal(runtimeEventsOf(PT).events.find((e) => e.eventId === 'flag:L0:4'), 0);
 const ROCK_SPAWN = ROCK_ROOM.exits.find((x) => x.entrance_spawn).entrance_spawn;
 const START = [0, 80, 128];   // `Main.as:51`
 
@@ -64,8 +69,8 @@ function generatedPage() {
 }
 
 /** A fresh page on the vanilla map, at `at` (the host's start teleport). */
-function vanillaPage(at = START) {
-    const rt = createJsRuntime();
+function vanillaPage(at = START, options = {}) {
+    const rt = createJsRuntime(options);
     rt.game.configure(FULL_CONFIG);
     rt.setVanilla(MAP);
     rt.queueItems([{ class: 'game', property: 'menu', value: false }, teleport(at)]);
@@ -153,6 +158,67 @@ describe('⛓⛓ seedling-checkpoint-core — the arrival checkpoint', () => {
         const { digest: _d, ...again } = b.exportCheckpoint();
         const { digest: _e, ...recorded } = cp;
         expect(again).toEqual(recorded);
+    }, 120_000);
+
+    it('⛓ seedling-checkpoint-order-compare — clears the GAME made out of sorted order: the resumed page matches, staging and first request', () => {
+        // a solve service that only records what it is asked (the recorder's tap), and never answers
+        const asked = [];
+        const recording = { start: (request) => { asked.push(structuredClone(request)); return { poll: () => null, cancel() {} }; } };
+        const askNext = (rt) => {
+            asked.length = 0;
+            rt.playback.setSolverWalk(true);
+            expect(rt.playback.walkTo(NEXT_GOAL)).toEqual({ ok: true });
+            rt.playback.play();
+            for (let t = 0; t < 600 && !asked.length; t += 1) rt.tick();
+            expect(asked.length, 'the first solve request').toBeGreaterThan(0);
+            return asked[0];
+        };
+        const requestDigest = (r) => digestOfText(canonicalDigestText(solveRequestIdentity(r)));
+        const at = [ROCK_ROOM.level, ROCK_SPAWN.x, ROCK_SPAWN.y];
+
+        // the page already carries a level-12 clear; the run then breaks the L0 rock, so the game's own list ends in 0:1
+        const a = vanillaPage(at);
+        a.queueItems([flag('hasFire')]);
+        a.tick();
+        expect(a.restoreSave({ ...a.exportSave(), carried: [[12, 3]] })).toEqual({ ok: true });
+        idle(a, 3);
+        a.playback.setSolverWalk(true);
+        expect(a.playback.walkTo(ROCK_GOAL)).toEqual({ ok: true });
+        a.playback.play();
+        for (let t = 0; t < 4000 && ![WALK_STATES.DONE, WALK_STATES.FAILED].includes(a.playback.state); t += 1) a.tick();
+        a.playback.stop();
+        a.queueItems([teleport(at)]);
+        a.tick();
+        const played = [{ level: 12, tag: 3 }, { level: 0, tag: 1 }];
+        expect(a.session.staging.persistence, 'the game lists them as it cleared them').toEqual(played);
+        const cp = a.exportCheckpoint();
+        expect(cp.carried, 'the checkpoint lists them sorted').toEqual([[0, 1], [12, 3]]);
+        expect(a.session.staging.persistence, 'hashing reorders nothing the run uses').toEqual(played);
+
+        // the first request from that arrival, on a page whose arrival staged the same two clears in the PLAYED order
+        const arriveWith = (carried) => {
+            const rt = vanillaPage(at, { solveService: recording });
+            rt.queueItems([flag('hasFire')]);
+            rt.tick();
+            expect(rt.restoreCheckpoint(reloaded({ ...cp, carried }))).toMatchObject({ ok: true });
+            return rt;
+        };
+        const live = arriveWith([[12, 3], [0, 1]]);
+        expect(live.session.staging).toEqual(a.session.staging);
+        const recorded = askNext(live);
+        expect(recorded.staging.persistence).toEqual(played);
+
+        const b = arriveWith(cp.carried);
+        expect(b.session.staging.persistence, 'the restore lists them sorted').toEqual([...played].reverse());
+        expect(b.arrivalStagingDigest()).toBe(cp.digest);
+        const seen = askNext(b);
+        expect(seen.staging.persistence).toEqual([...played].reverse());
+        expect(matchVerdict(requestDigest(recorded), requestDigest(seen))).toBe(true);
+
+        // a clear the recorded game did not have is still a difference, in both
+        const c = arriveWith([...cp.carried, [12, 4]]);
+        expect(c.arrivalStagingDigest()).not.toBe(cp.digest);
+        expect(matchVerdict(requestDigest(recorded), requestDigest(askNext(c)))).toBe(false);
     }, 120_000);
 
     it('a restore over a PLAYED page drops its run: a clear it made in play is not banked into the restored ledgers', () => {

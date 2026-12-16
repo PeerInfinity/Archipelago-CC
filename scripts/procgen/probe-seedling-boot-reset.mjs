@@ -70,12 +70,12 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 takeBoxLockOrExit({ name: 'probe-seedling-boot-reset.mjs', kind: 'browser' });
 
 const args = process.argv.slice(2);
-const arg = (n, d) => (args.find((a) => a.startsWith(`--${n}=`)) || `=${d}`).split('=').slice(1).join('=');
 const HOST = arg('host', 'http://localhost:8000');
 const PAGE_NAME = process.env.SEEDLING_PAGE || arg('page', 'seedling_bot_ap_p4h');
 const EXPECT = arg('expect', '');

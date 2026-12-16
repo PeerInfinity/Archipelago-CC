@@ -20,7 +20,8 @@
  *         solve). The chain takes the live solve of `goals[0]` (its request and plan), PREDICTS the next room's request
  *         (`predict(prev, plan, goal)`), solves it on `ahead`, and so on to the last goal — the whole path, no cap.
  *         A route that is a SUFFIX of the one in hand (the bot shrinks its plan as hops land) keeps the chain; any
- *         other route cancels it and starts again. A refusal stops the chain at that hop (that room solves live).
+ *         other route cancels it and starts again. A refusal stops the chain at that hop (that room solves live);
+ *         a stopped chain starts again at the bot's next live solve (RESUME, in `start`).
  *       · `cancel(why)` — stop/reset/source change/new world/runtime swap.
  *   - `gameplayDrawRoom(record)` — STRUCTURAL: does the room hold an entity whose model reads the gameplay draw stream
  *     (`rng.seed`)? Read off the record's entity types, never off a switch (fid-30's condition (a)).
@@ -288,7 +289,7 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
     let chainState = null;
     let stopReason = null;
     const stats = { routes: 0, restarts: 0, kept: 0, aheadSolves: 0, adopted: 0, mismatched: 0, notReady: 0, liveSolves: 0,
-        refusals: 0, cancels: 0, mismatchFields: {}, ignoredSeed: 0, adoptedInFlight: 0, reasked: 0, kindSkipped: 0, reheaded: 0 };
+        refusals: 0, cancels: 0, mismatchFields: {}, ignoredSeed: 0, adoptedInFlight: 0, reasked: 0, kindSkipped: 0, reheaded: 0, resumed: 0 };
 
     const listeners = new Set();
     const emit = (e) => {
@@ -504,6 +505,19 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
             stopReason = null;
             stats.reheaded += 1;
             emit({ type: 're-headed', level: goals[0].level });
+        }
+        // ⛓ RESUME (slice `seedling-js-chain-resume`, ⚖ the maintainer 2026-12-15): a STOPPED chain starts again from this
+        // solve, when it is a first ask in the room the bot is in (goals[0]) with rooms still to come. Not while a finished
+        // plan is still unused: that plan is adopted or discarded at its room's ask, or dropped when the bot passes the
+        // room, and the next ask resumes then (a CONTINUATION ask here must not cost the arrival its plan). Nothing to
+        // cancel: no entry of a stopped chain is still being solved. At most one resume per ask, never from the timer.
+        if (chainState === 'stopped' && retry === 0 && goals.length > 1 && requestLevel(request) === goals[0].level
+            && !entries.some((e) => !e.live && e.status === 'ready')) {
+            entries = [];
+            chainState = 'waiting-live';
+            stopReason = null;
+            stats.resumed += 1;
+            emit({ type: 'resumed', level: goals[0].level });
         }
         // ⛔ a held retry keeps the attempt-0 request (its passes and budget are the retry's): the chain predicts from that
         const level = requestLevel(request);

@@ -52,6 +52,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -65,8 +66,6 @@ const {
 } = await M('mazeRoom/mazeLab.js');
 const { enumerateValues } = await M('procgenCore/templateContract.js');
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const KINDS = arg('kinds', SKELETON_KIND_NAMES.join(',')).split(',').filter(Boolean);
 const SEEDS = (() => {

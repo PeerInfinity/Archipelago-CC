@@ -2105,13 +2105,16 @@ class BaseGameExportHandler(
         Generate.py export of a Seedling world cannot drive the wasm game.
         `_worldgen_discovery_mode.json` (the world's Discovery-mode choice,
         `{"enabled": bool}`) re-injects the same way, and so does
-        `_worldgen_entrance_randomization.json` (the slot's ER block).
+        `_worldgen_entrance_randomization.json` (the slot's ER block) and
+        `_worldgen_action_nodes.json` (the slot's Action Nodes world: the block
+        its runtime loads).
         """
         for key, filename in (
             ('flash_panel', '_worldgen_flash_panel.json'),
             ('region_atlas', '_worldgen_region_atlas.json'),
             ('discovery_mode', '_worldgen_discovery_mode.json'),
             ('entrance_randomization', '_worldgen_entrance_randomization.json'),
+            ('action_nodes', '_worldgen_action_nodes.json'),
         ):
             block = self._read_worldgen_package_json(world, filename, f'worldgen {key}')
             if block is not None:
