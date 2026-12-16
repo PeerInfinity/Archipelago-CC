@@ -2,7 +2,7 @@
  * The Cloudberry panel's build: the user's choice (settings), the stored build (zipBuild/buildStore.js)
  * and the panel's picker (buildPicker.js) meet here. `cloudberrySource.js` decides; this module acts.
  *
- * "Remember the choice" (⚖ Robert 2026-12-01: an opt-in toggle) uses the settings-overrides system:
+ * "Remember the choice" (⚖ the maintainer 2026-12-01: an opt-in toggle) uses the settings-overrides system:
  *   - remember OFF → the choice is a session override (`updateSetting(…, { persist: false })`): it
  *     holds until the page reloads, and the saved value is emptied;
  *   - remember ON  → the choice is saved (`persist: true`) and comes back after a reload.

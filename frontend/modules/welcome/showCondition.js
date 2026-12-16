@@ -3,7 +3,7 @@
  * (S3 frontend first load, design check §3 variant A1.) Imports nothing, so a
  * vitest can hand it every input as a fixture.
  *
- * ⚖ Robert 2026-12-08 (liaison-12 uuid d25ebfe1, "Overlay, Adventure behind"):
+ * ⚖ the maintainer 2026-12-08 (liaison-12 uuid d25ebfe1, "Overlay, Adventure behind"):
  * it never shows for test modes, tutorial links or addresses that name a
  * game. It shows only when ALL of these hold:
  *   - the effective mode is `default`;
@@ -12,7 +12,7 @@
  *   - the setting `generalSettings.showWelcome` is on.
  * `?welcome=1` forces it and `?welcome=0` suppresses it, ahead of everything else.
  *
- * Each clause is its own branch and its own reason. ⚖ Robert 2026-12-10 (uuid
+ * Each clause is its own branch and its own reason. ⚖ the maintainer 2026-12-10 (uuid
  * bac6b7b0): "Off under automation" (navigator.webdriver → no card; ?welcome=1
  * still forces it) and "Broad list" (SUPPRESSING_PARAMS below, plus a framed
  * page; a plain ?reset=true still shows the card).

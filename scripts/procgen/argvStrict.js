@@ -1,6 +1,6 @@
 /**
  * argvStrict — **AN INSTRUMENT THAT DOES NOT KNOW A FLAG REFUSES IT, BY NAME,
- * BEFORE IT STARTS ANYTHING** (HOST-CLEANUP-1, ⚖ Robert 2026-12-10: "Finish the
+ * BEFORE IT STARTS ANYTHING** (HOST-CLEANUP-1, ⚖ the maintainer 2026-12-10: "Finish the
  * --host cleanup").
  *
  * ── ⛔ WHY ─────────────────────────────────────────────────────────────

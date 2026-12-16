@@ -1472,7 +1472,7 @@ export const CONTACT_FIDELITY = {
      * the chest verb and refused *"NEVER OPENED"*. ON: such a chest is open in `openChests` from the build, its flag is
      * banked like `open()`'s, and a `collect-placement` at it is satisfied (`arm: 'seal-removed'`). OFF:
      * byte-identical. `SEEDLING_CHEST_SEAL_REMOVAL=0|1`.
-     * ⛓ THE LIVE HALF (seedling-js-item-live-delivery, ⚖ Robert 2026-11-18; no new key): the sixteenth seal can also
+     * ⛓ THE LIVE HALF (seedling-js-item-live-delivery, ⚖ the maintainer 2026-11-18; no new key): the sixteenth seal can also
      * ARRIVE mid-visit from the host (`levelRun.deliver`). `Chest.update`'s own `checkBySeal()` (`Chest.as:59-61`)
      * then writes the flag on the next frame (banked the same way) and its `FP.world.remove` lands at that frame's
      * `updateLists()` (`Engine.as:69-76`): a wall to the Player that frame, gone from the next (`levelRun`'s
@@ -2397,7 +2397,7 @@ export const CONTACT_FIDELITY = {
      * count); the one-a-tick rule on LIVE ticks (the solver's and the JS page's, not a freeze's); the wand's approach
      * fade. Needs no other key; composes with `nestedRockCeremony` (its union's T is this key's T site),
      * `freezeSpanUpdates`, `freezeReleaseTick`, `pickupTickFreeze` and `dialogueFrameFreeze`. OFF: byte-identical.
-     * `SEEDLING_PLAIN_PICKUP_IN_FREEZE=0|1`. ON by default since the 2026-11-27 flip (Robert's GO in fidelity-planning-26: "GO, build both flips"; 0 legs, acceptance md5 391322d6 unchanged).
+     * `SEEDLING_PLAIN_PICKUP_IN_FREEZE=0|1`. ON by default since the 2026-11-27 flip (the maintainer's GO in fidelity-planning-26: "GO, build both flips"; 0 legs, acceptance md5 391322d6 unchanged).
      */
     plainPickupInFreeze: true,
     /**
@@ -2423,7 +2423,7 @@ export const CONTACT_FIDELITY = {
      * no field written, byte-identical. Not modelled, named (hand-overs): a `PushableBlock*` (`:2382-2384`) also
      * updates before every responder and the model reads the current set for it (`pushableCtx`); a Spinner's read is
      * `spinnerLockLag`'s (opens only). Needs no other key; composes with every key (one read of one gate).
-     * `SEEDLING_CHEST_COVER_FENCEPOST=0|1`. ON by default since the 2026-11-27 flip (Robert's GO in fidelity-planning-26: "GO, build both flips"; 0 legs, acceptance md5 391322d6 unchanged).
+     * `SEEDLING_CHEST_COVER_FENCEPOST=0|1`. ON by default since the 2026-11-27 flip (the maintainer's GO in fidelity-planning-26: "GO, build both flips"; 0 legs, acceptance md5 391322d6 unchanged).
      */
     chestCoverFencepost: true,
     /**
@@ -2617,7 +2617,7 @@ export const CONTACT_FIDELITY = {
      * (L28, L88, L91), IceTrap (L45, L46, L53, L54), LavaTrap (L77, L78, L80, L108), SandTrap (L6, L8, L16, L36), Turret
      * (L29, L59, L62, L65), WallFlyer (L22, L25, L27).
      * Needs `darkTrapLight` for the darktraps; composes with every key. `SEEDLING_WAND_SHOT_TRAP_BODIES=0|1`.
-     * ON by default in the flip candidate `fidelity-flip/wandtrapbodies` (⚖ Robert 2026-12-04: "Prepare the flip"; it
+     * ON by default in the flip candidate `fidelity-flip/wandtrapbodies` (⚖ the maintainer 2026-12-04: "Prepare the flip"; it
      * lands only on his SHA-bound OK).
      */
     wandShotTrapBodies: true,

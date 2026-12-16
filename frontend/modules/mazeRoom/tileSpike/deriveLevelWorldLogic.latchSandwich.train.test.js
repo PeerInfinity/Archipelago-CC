@@ -1,6 +1,6 @@
 /**
- * ⛓ LATCH SANDWICH — prune ON ≡ prune OFF on L40 with its latches LAID (the committed preset since session tile-lay-l40-latches) (session tile-latch-prune; ⚖ Robert 2026-11-03 "B: Prune, then
- * lay"). TRAIN tier (⚖ Robert 2026-11-02 P3): the prune-off native pass is ~38 s on CI and the scripted pass ~130 s, too heavy for push.
+ * ⛓ LATCH SANDWICH — prune ON ≡ prune OFF on L40 with its latches LAID (the committed preset since session tile-lay-l40-latches) (session tile-latch-prune; ⚖ the maintainer 2026-11-03 "B: Prune, then
+ * lay"). TRAIN tier (⚖ the maintainer 2026-11-02 P3): the prune-off native pass is ~38 s on CI and the scripted pass ~130 s, too heavy for push.
  * Byte for byte: the derive pass over `level_40__r0c53`'s world (items, levels, every pair's minimal sets and witness plans) and the
  * entry pricing of its regions (`L40_REGIONS`, read off the atlas; seven since R-A5) (every target's minimal sets, witnesses,
  * unreachable flag).

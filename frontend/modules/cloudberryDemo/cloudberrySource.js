@@ -2,7 +2,7 @@
  * Which Cloudberry build the panel plays — pure (no DOM, no storage): `buildController.js` feeds it
  * the user's choice and the stored build's record, and it answers where the game page is.
  *
- * ⚖ Robert 2026-12-01 (Q2 + its clarification): there is NO automatic fallback to a hosted site or a
+ * ⚖ the maintainer 2026-12-01 (Q2 + its clarification): there is NO automatic fallback to a hosted site or a
  * local copy. The sources are
  *   - `stored`: the build the user gave this browser (a dropped ZIP, a picked folder, or a build
  *     copied in from another site), served by zipBuild/sw.js — the default whenever one is stored;

@@ -12,7 +12,7 @@
  * breaks any of these is refused here by name, so the search never has to check (`gotchas.md` § A minimal-set
  * search over an item lattice assumes monotonicity).
  *
- * ⛓ TIME WINDOWS KEEP IT (AN-TIME-1; design `actionnodes-time-design` §1–§2, ⚖ Robert 2026-11-25 Q1–Q4). A node's
+ * ⛓ TIME WINDOWS KEEP IT (AN-TIME-1; design `actionnodes-time-design` §1–§2, ⚖ the maintainer 2026-11-25 Q1–Q4). A node's
  * `window: {from?, until?}` is read against the time SPENT this loop (waits included): a performance may START at
  * most at `until`, and one started before `from` first WAITS until `from`, the wait paid from the pool. Items never
  * move that clock (an item's time lengthens the loop at its END), so a plan that works with some items works
@@ -88,7 +88,7 @@ export const ACTION_GRAPH_REFUSALS = Object.freeze({
     BAD_CLOCK: 'bad-clock',
     // The pool's display name (AN-TIME-2, design §4): `pool: {name, unit?}`.
     BAD_POOL: 'bad-pool',
-    // ⚖ Robert 2026-11-25 (Q4): an item may add time at the END of the day, never move its start — an earlier start
+    // ⚖ the maintainer 2026-11-25 (Q4): an item may add time at the END of the day, never move its start — an earlier start
     // makes the minimal-set logic unsound (design §1: 107 of 1,000 random graphs). Refused by name so a graph that
     // wants it says so.
     EARLIER_START: 'unsupported-earlier-start',
@@ -166,7 +166,7 @@ const MYSTERY_QUESTION_FIELDS = Object.freeze(['name']);
 export const MYSTERY_CASE_REGION = 'Case';
 
 /**
- * ⚖ Robert 2026-11-26 (Q1 "Page questions only"): the goal of a graph linked to a mystery case is the case's goal
+ * ⚖ the maintainer 2026-11-26 (Q1 "Page questions only"): the goal of a graph linked to a mystery case is the case's goal
  * QUESTION, a location only the mystery page's solve checks, and the graph has no goal node. True when the graph's
  * `mystery` block names one (`mystery.goal`); such a graph's model has `goalIndex === -1`.
  */
@@ -175,7 +175,7 @@ export const goalIsMysteryQuestion = (graph) => typeof graph?.mystery?.goal === 
 /** The graph-wide settings a graph may leave out, and their values (design §8). */
 export const DEFAULT_GRAPH_SETTINGS = Object.freeze({ xpGainScale: 1, xpEffect: 'cost' });
 /**
- * What a TIMED graph (one that declares a `clock`) defaults differently (⚖ Robert 2026-11-25, Q5: region XP off, so
+ * What a TIMED graph (one that declares a `clock`) defaults differently (⚖ the maintainer 2026-11-25, Q5: region XP off, so
  * an hour always costs an hour and the clock matches the pool). A graph's own `settings` still win. Data, not a
  * branch: a later default for timed graphs is one more key here.
  */
@@ -187,7 +187,7 @@ export const knowledgeItemNameOf = (name) => `Knows: ${name}`;
 export const knowledgeLocationNameOf = (nodeName, flagName) => `${nodeName} (learns ${flagName})`;
 /**
  * The name of the EVENT location, and of its locked event item, that stands for "mystery question `name` is solved"
- * (AN-MYST-3, ⚖ Robert 2026-11-28 "Real item + hidden marker"): what another question's `requires` tests.
+ * (AN-MYST-3, ⚖ the maintainer 2026-11-28 "Real item + hidden marker"): what another question's `requires` tests.
  */
 export const mysterySolvedNameOf = (name) => `Solved: ${name}`;
 /**
@@ -515,7 +515,7 @@ export function validateActionGraph(graph) {
     if (typeof graph.start === 'string' && nodes[graph.start]?.kind !== 'start') {
         err(R.START_NOT_ONE, 'start', `'${graph.start}' is not the start node`);
     }
-    // A graph whose goal is a mystery question has NO goal node (⚖ Robert 2026-11-26, Q1); any other has exactly one.
+    // A graph whose goal is a mystery question has NO goal node (⚖ the maintainer 2026-11-26, Q1); any other has exactly one.
     const wantGoals = goalIsMysteryQuestion(graph) ? 0 : 1;
     if (goals !== wantGoals) {
         err(R.GOAL_NOT_ONE, 'nodes', wantGoals ? `exactly one goal node (found ${goals})`
@@ -590,7 +590,7 @@ export function exitIdOf(from, to) {
 }
 
 /**
- * ⛓ REGIONS AND EXITS (AN-REGIONS-1; AN-EXITS-1, ⚖ Robert 2026-12-11: "List each direction", "No direct way" for an
+ * ⛓ REGIONS AND EXITS (AN-REGIONS-1; AN-EXITS-1, ⚖ the maintainer 2026-12-11: "List each direction", "No direct way" for an
  * unlisted pair, "The cost and the label for the moves belong with each exit"). Any graph may declare
  * `regions: {<id>: {name}}` and `travel: {start, exits: [{from, to, cost, label?}]}`, and then every node but the start
  * names its `region`. A loop begins in `travel.start`. A node is performed only in its region; moving is an act of its
@@ -687,10 +687,10 @@ function validateRegions(graph, nodes, err, warn) {
 /**
  * `mystery`: the mystery case this graph is the visits of (AN-MYST-1). `story`, `version` and `case` are the case
  * export's own (`<case>/visits.json` in the mystery game; mysteryPin.test.js holds them equal at the pinned game);
- * `papers` maps each paper boon to the case's paper id. AN-MYST-2 (⚖ Robert 2026-11-26, Q1): `questions` declares the
+ * `papers` maps each paper boon to the case's paper id. AN-MYST-2 (⚖ the maintainer 2026-11-26, Q1): `questions` declares the
  * case's questions as locations (`{<question id>: {name}}`, the name being the location's) and `goal` names the one
  * that holds Victory; the graph then has no goal node. What a question needs is NOT here: it is the case's own logic,
- * read from the export (`mysteryCaseLogic.js`). AN-MYST-3 (⚖ Robert 2026-11-28, "Real item + hidden marker"): every
+ * read from the export (`mysteryCaseLogic.js`). AN-MYST-3 (⚖ the maintainer 2026-11-28, "Real item + hidden marker"): every
  * other declared question is a real check holding a pool item, so it counts toward the pool like a check node.
  * The compiler turns the block into `slot_data.mystery` (actionGraphCompiler.js `mysterySlotDataOf`).
  * AN-REC-1: `present: true` marks a case with a typed present; the compiler checks it against the export

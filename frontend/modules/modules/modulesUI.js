@@ -107,7 +107,7 @@ export const CORE_MODULES = Object.freeze(new Set(['stateManager', 'modules', 'p
 
 /**
  * Modules whose Enabled box is greyed WHILE THEY ARE ON.
- * ⚖ Robert 2026-12-09 (Q4 "Lock it", uuid 1d16b061, refined 512327e7: "When the
+ * ⚖ the maintainer 2026-12-09 (Q4 "Lock it", uuid 1d16b061, refined 512327e7: "When the
  * quick launch panel is open, I don't want it to be closeable, but I still want
  * modes to be able to not include quick launch"): Quick Launch, once on, cannot
  * be unticked (its tab has no × either); a mode that leaves it off boots without it.

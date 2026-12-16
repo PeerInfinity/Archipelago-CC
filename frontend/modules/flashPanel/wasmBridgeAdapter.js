@@ -53,7 +53,7 @@ export class WasmBridgeAdapter extends FlashBridgeAdapter {
     this._pushTimer = null;
     // ⛓ GAME SPEED — the JS runtime at 2×/4× pushes as often in game ticks as at 1× (`setPushIntervalMs`).
     this._pushIntervalMs = opts?.pushIntervalMs > 0 ? opts.pushIntervalMs : PUSH_INTERVAL_MS;
-    // ⛓ FIXED RESTART DELAY (slice seedling-solve-ahead, ⚖ Robert 2026-12-02 "Fix the restart delay") — the JS
+    // ⛓ FIXED RESTART DELAY (slice seedling-solve-ahead, ⚖ the maintainer 2026-12-02 "Fix the restart delay") — the JS
     // page only: the glue's arrival teleport is pushed in the very turn it is queued (`pushArrival`).
     this._pushArrivalNow = opts?.pushArrivalNow === true;
     // Stable hook identity so installStateHook can detect (and survive)

@@ -1,7 +1,7 @@
 /**
  * actionNodes/mysteryCaseLogic — **THE MYSTERY CASE'S OWN LOGIC, IN WORLD TERMS** (AN-MYST-2).
  *
- * ⚖ Robert 2026-11-26 (Q1 "Page questions only", Q5 "Full: papers + requires"): in an ActionNodes world linked to a
+ * ⚖ the maintainer 2026-11-26 (Q1 "Page questions only", Q5 "Full: papers + requires"): in an ActionNodes world linked to a
  * mystery case, each question of the case is a location that only the mystery page's solve checks, and the case's
  * final question is the goal. What a question needs comes from the case's own logic (the mystery game's
  * `engine/delivery.js` `caseLogic`), exported into `<case>/visits.json` by the game's `scripts/export-visits.mjs`: per
@@ -14,7 +14,7 @@
  *     location name, whether it is the goal, and each way as the paper BOON ids it needs (`mystery.papers`, inverted)
  *     and the question ids it requires. Refused by name when the two do not fit.
  *
- * ⚖ Robert 2026-11-28 (the pool decision, "Real item + hidden marker"; AN-MYST-3): a question other than the goal is a
+ * ⚖ the maintainer 2026-11-28 (the pool decision, "Real item + hidden marker"; AN-MYST-3): a question other than the goal is a
  * real check holding a pool item, and a question another one `requires` gets an automatic "Solved: <question>" event
  * under its own rule, which is what the `requires` tests (actionGraphCompiler.js). `solvedRequiredOf` names them.
  *
@@ -315,7 +315,7 @@ export function refuseUnmodelled(visits) {
 }
 
 /**
- * AN-REGIONS-1 / AN-EXITS-1 (⚖ Robert 2026-12-07, "General feature": the mystery export's `travel` maps onto the
+ * AN-REGIONS-1 / AN-EXITS-1 (⚖ the maintainer 2026-12-07, "General feature": the mystery export's `travel` maps onto the
  * graph's regions): the export's regions in the graph's terms, or null for an export without `travel`:
  * `{regions: {<id>: {name: <label>}}, travel: {start, exits: [{from, to, cost, label?}]}, nodeRegions: {<visit id>:
  * <region id>}}`, the exits in the export's ORDER (part of the path's tie chain). The node ids are the visit ids (a

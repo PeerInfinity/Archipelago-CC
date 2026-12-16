@@ -1,6 +1,6 @@
 """`json_tools.sphere_log_per_player`: one filtered sphere log per player, beside the combined one.
 
-Robert (2026-11-09): "an option for it to only include the entries from other worlds that give items to the current
+The maintainer (2026-11-09): "an option for it to only include the entries from other worlds that give items to the current
 world", off by default and in every preset. For player P the file holds P's own entries, plus, on a line where another
 world Q's location gives P an item, Q's entry limited to those locations with empty deltas. The combined file must not
 change at all, so these run the real logger on a real three-slot multiworld and compare against it.

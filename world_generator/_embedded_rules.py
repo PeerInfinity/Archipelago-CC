@@ -90,7 +90,7 @@ def strip_placements(doc: Dict[str, Any]) -> Dict[str, Any]:
     ``regions[p][r].locations[].item`` of every ID-bearing location (an ID-less event keeps its
     fixed item: the world places it, not the seed); top-level and ``world[p].canonical_placements``;
     ``preset_sidecars[p][r].playable_payload.items[].id`` (a procgen pickup's item, beside its
-    ``locationName``) and ``.locations[].item``. ``procgen_metadata.sphere_plan`` is KEPT (⚖ Robert
+    ``locationName``) and ``.locations[].item``. ``procgen_metadata.sphere_plan`` is KEPT (⚖ the maintainer
     2026-11-06): it names items per sphere, not per location; an Action Nodes world's
     ``procgen_metadata[p].action_logic`` loses ``ACTION_LOGIC_FILL_KEYS``.
     """

@@ -1,4 +1,4 @@
-// Document library B7, trimmed (⚖ Robert 2026-12-02 "Just the 'Play it' button") — the in-app row for EDIT ▸ CLOSE →
+// Document library B7, trimmed (⚖ the maintainer 2026-12-02 "Just the 'Play it' button") — the in-app row for EDIT ▸ CLOSE →
 // "saved as version N — Play it". A lab set plays (the Seedling lab's own writer files v1 into the row's OWN database,
 // asserted absent at the start, and the Lab sets list's Load plays it); Edit ▸ opens room 10 in the hosted Seedling lab;
 // ONE tile is changed there with the lab's own PAINT tool, and the room is closed with the lab's own CLOSE. The Flash panel
@@ -267,7 +267,7 @@ export async function explainNoOffer(tc, dbName, setHash, tCloseWall, doc) {
 registerTest({
   id: ROW_ID,
   name: 'Seedling JS runtime: Edit ▸, one tile changed and the room closed in the lab — the panel offers "Play it", and the press plays that version',
-  description: 'document library B7 (trimmed, ⚖ Robert 2026-12-02): a lab set plays (the lab writer\'s v1, loaded by the '
+  description: 'document library B7 (trimmed, ⚖ the maintainer 2026-12-02): a lab set plays (the lab writer\'s v1, loaded by the '
     + 'Lab sets Load); Edit ▸ room 10 → the hosted Seedling lab on the row\'s database; one PAINT click, CLOSE; the Flash '
     + 'panel says "saved as version 1 of … — Play it" and nothing swaps; the press plays that version (its content hash, '
     + 'room 10\'s edited tiles, mounted by the JS page); the Lab sets list shows v1, saved: room-close.',

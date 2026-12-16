@@ -278,7 +278,7 @@ describe('check-seedling-source-pin', () => {
     });
 
     // ── row (iv): swfrecomp-browser's release is STAMPED; it is held equal to NO build's recompiler ──
-    // ⚖ Robert 2026-11-30 (slice pin-row-iv-relax): "Drop the match, keep the records". Until then (⚖ js-6) the
+    // ⚖ the maintainer 2026-11-30 (slice pin-row-iv-relax): "Drop the match, keep the records". Until then (⚖ js-6) the
     // release's source.commit had to EQUAL the default build's source.recompiler; these rows pin that it no longer does.
 
     const row = (res, tag) => res.rows.find((r) => r.msg.startsWith(`(${tag}) `));

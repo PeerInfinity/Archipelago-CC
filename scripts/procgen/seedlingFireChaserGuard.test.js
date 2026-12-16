@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ rules-fire-arm-chaser-guard — THE FIRE ARM DOES NOT COUNT WHERE A BODY FIRE CANNOT STOP GUARDS THE CROSSING.
- * ⚖ Robert 2026-11-16: "Build the general fix (Recommended)". The guard's three terms (`seedlingFireChaserGuard`), on the
+ * ⚖ the maintainer 2026-11-16: "Build the general fix (Recommended)". The guard's three terms (`seedlingFireChaserGuard`), on the
  * delivered rooms' real bodies and on synthetic ones, its composition with the holder narrowing, and the producer's map.
  *
  * MUTATIONS (each reds the named row):

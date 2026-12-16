@@ -1707,7 +1707,7 @@ describe('buildPresetSidecars', () => {
     });
 
     // ⛓ CONTENT SETS HAZ-2 — a maze room gets hazards only when its world names the hazards pack under "what exists"
-    //   (⚖ Robert 2026-12-05 Q1); the old `enableHazards` switch is gone with no compatibility code (Q2).
+    //   (⚖ the maintainer 2026-12-05 Q1); the old `enableHazards` switch is gone with no compatibility code (Q2).
     const HAZARD_EXISTS = Object.freeze(['hazards']);
     const hazardRegionParams = async () => {
         const set = await loadContentSet(effectiveContentStack({ substrateIds: ['maze'], exists: HAZARD_EXISTS }),

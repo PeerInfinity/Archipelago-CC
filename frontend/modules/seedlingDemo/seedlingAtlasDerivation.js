@@ -85,7 +85,7 @@ import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
  * (`mazeSetLab.test.js`, `watchSetIdentity.test.js`). It lives HERE, on the
  * Seedling side, because it is a fact about Seedling; the maze lab re-exports
  * it and the watch page's set adapter reads it (lab-set-seedling-identity,
- * ⚖ Robert 2026-11-19: "a lab set is Seedling, with its own fingerprint").
+ * ⚖ the maintainer 2026-11-19: "a lab set is Seedling, with its own fingerprint").
  * It is also this derivation's own default `game`.
  */
 export const SEEDLING_ATLAS_GAME = 'seedling';

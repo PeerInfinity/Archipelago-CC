@@ -1,6 +1,6 @@
 /**
  * ⛓ CONTENT SETS HAZ-1 — **THE `hazards` PACK: MOVING HAZARDS A WORLD GETS ONLY BY NAMING IT, KEPT ONLY WHERE HARMLESS**
- * (`frontend/packs/hazards/`; ⚖ Robert 2026-12-05, Q1 "Hazard kinds in a pack", Q3 "Only harmless placements").
+ * (`frontend/packs/hazards/`; ⚖ the maintainer 2026-12-05, Q1 "Hazard kinds in a pack", Q3 "Only harmless placements").
  * Every expectation is read off the pack on disk or the modules, never spelled twice:
  *
  *   1. The pack parses, is registered in `packs.json`, ships no image file, is NO theme and is not the maze's default.
@@ -349,7 +349,7 @@ describe('HAZ-1/HAZ-2 — a whole world naming the pack (the shipped hazards def
 
     // ⛓ HAZ-2 — the shipped definition AS SHIPPED (no override): hazards kept per maze room, seeds 1–20. Measured at
     //   HAZ-2's Phase A; identical, room for room, to HAZ-1's pack arm (`enableHazards: false, exists: [hazards]`)
-    //   on the same seeds. It asks 3 per room ("up to 3", ⚖ Robert 2026-12-06): 240 asked, 121 kept.
+    //   on the same seeds. It asks 3 per room ("up to 3", ⚖ the maintainer 2026-12-06): 240 asked, 121 kept.
     const SHIPPED_KEPT = [
         [0, 3, 0, 3], [0, 0, 3, 3], [0, 0, 3, 3], [0, 0, 3, 3], [1, 0, 3, 3], [1, 0, 3, 3], [0, 3, 3, 3], [0, 3, 3, 3],
         [0, 3, 0, 3], [1, 0, 3, 3], [0, 0, 3, 3], [0, 0, 0, 3], [0, 1, 3, 3], [0, 0, 3, 3], [0, 0, 0, 3], [0, 0, 0, 3],

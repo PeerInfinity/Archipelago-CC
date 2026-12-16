@@ -2,7 +2,7 @@
  * welcome — the welcome card shown over the first screen (S3 frontend first load, design check
  * §3 variant A1).
  *
- * ⚖ Robert 2026-12-08 (liaison-12 uuid d25ebfe1): "Overlay, Adventure behind". The card is an
+ * ⚖ the maintainer 2026-12-08 (liaison-12 uuid d25ebfe1): "Overlay, Adventure behind". The card is an
  * overlay, not a panel and not a mode. Adventure keeps loading behind it exactly as before: this
  * module touches no loader, boot event or default rules. It decides once, after
  * `app:activeModeDetermined` (the boot is over and the mode and data sources are known), whether to

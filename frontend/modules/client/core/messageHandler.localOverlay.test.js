@@ -582,9 +582,9 @@ describe('MessageHandler: local generated-world rules + server placements', () =
 
 /**
  * The rules a world_generator world SENDS (slot_data.worldgen_rules, sdc-embedded-rules E3).
- * ⚖ (Robert, 2026-11-06): server doc → local doc → wait; a refused server doc (format stamp, a retired
+ * ⚖ (the maintainer, 2026-11-06): server doc → local doc → wait; a refused server doc (format stamp, a retired
  * shape, the ID check) falls back to the local doc with a console line. Exact-seed rules of the SAME world are
- * kept; of another world, the room's doc wins (⚖ Robert 2026-12-08, superseding "exact preset first":
+ * kept; of another world, the room's doc wins (⚖ the maintainer 2026-12-08, superseding "exact preset first":
  * messageHandler.roomRulesFirst.test.js).
  */
 describe('MessageHandler: the rules the server sends (worldgen_rules)', () => {

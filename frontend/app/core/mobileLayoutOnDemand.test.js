@@ -1,5 +1,5 @@
 /**
- * frontend-mobile-basics (⚖ Robert 2026-12-10, liaison-12 uuids cbab8746, fb863981, 457ffd2f; js-39 rulings): the
+ * frontend-mobile-basics (⚖ the maintainer 2026-12-10, liaison-12 uuids cbab8746, fb863981, 457ffd2f; js-39 rulings): the
  * mobile layout starts with the small preset's panels, opens the rest on demand, closes a tab with its ×, and the
  * Modules checkbox takes a panel away and brings it back.
  *
@@ -440,7 +440,7 @@ describe('an unlisted panel goes to its declared column\'s group (⚖ the mainta
 });
 
 describe('× closes a tab: keep and hide (⚖ S2, js-39 item 3a)', () => {
-    it('the × is HIDDEN by default (⚖ Robert ebb14898 + 5c0d5f63): no tab renders one', () => {
+    it('the × is HIDDEN by default (⚖ the maintainer ebb14898 + 5c0d5f63): no tab renders one', () => {
         const { m } = boot('default');
         expect(m.tabBar.children.length).toBeGreaterThan(0);
         for (const tab of m.tabBar.children) expect(closeOf(tab)).toBeNull();
@@ -561,7 +561,7 @@ describe('wiring in the source', () => {
 });
 
 // ---- frontend-mobile-layout-panel: the saved arrangement on the live layout ------------------------------------
-// ⚖ Robert 3822ab60, cbab8746, a6381ff3 (js-39 design OK): one arrangement for every mode; a small preset only (tests
+// ⚖ the maintainer 3822ab60, cbab8746, a6381ff3 (js-39 design OK): one arrangement for every mode; a small preset only (tests
 // and automation boot `full` and ignore it); a new panel → after its mobileAfter anchor, else the middle group's end;
 // a missing panel keeps its place; on a phone a change applies at once (no instance made or destroyed).
 const SAVED = [

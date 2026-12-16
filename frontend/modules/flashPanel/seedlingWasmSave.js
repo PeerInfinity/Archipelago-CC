@@ -1,7 +1,7 @@
 /**
  * ⛓⛓ RE3 (i) — **THE SEEDLING WASM RUNTIME'S SAVE, ONE localStorage KEY PER ROOM** (slice sdc-wasm-save-host; the
  * host half of the SWFRecomp-CC SharedObject host hook, `SWFRecompDocs/guides/avm2-sharedobject-host-hook.md`, master
- * 746c39489). ⚖ Robert 2026-11-22: "Same setting and Clear" — the JS save's switch (`flashPanel.seedlingJsSave`) and
+ * 746c39489). ⚖ the maintainer 2026-11-22: "Same setting and Clear" — the JS save's switch (`flashPanel.seedlingJsSave`) and
  * its "Clear this room's save" button act on this save too; the two saves keep separate keys (their formats differ).
  * RE2's rulings carry: damage is not restored ("a fresh life" — Seedling's save holds `hitsMax`, never the current
  * hits) and the saved position is not used (the AP start is the host's reset, `runSeedlingRandomizerLoad`).

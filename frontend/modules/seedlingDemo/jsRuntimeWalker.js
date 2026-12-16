@@ -73,14 +73,14 @@ import { SOLVER_RETRY_AFTER_TICKS, SOLVER_RETRY_MAX } from './jsRuntimeSolver.js
 /** ⛓ WAVE-6 CONSUMER — fidelity ARRIVAL's `SolverRefusal.obstacle.kind` for a box arrived inside a solid. */
 export const ARRIVAL_INSIDE_SOLID = 'arrival-inside-solid';
 /**
- * ⛓ FALLBACK HONESTY (R1, ⚖ Robert 2026-11-15) — the `SolverRefusal.obstacle.kind` of a refusal that names a PRICED
+ * ⛓ FALLBACK HONESTY (R1, ⚖ the maintainer 2026-11-15) — the `SolverRefusal.obstacle.kind` of a refusal that names a PRICED
  * DANGER (the solver's `dangerObstacleOf` and its CORRIDOR refusals). Logic never expects tanking a hit (⚖ the no-hit
  * rule), so walking instead through a danger the solver priced is a failure in itself: such a decline FAILS the goal at
  * once, by the solver's own reason. Every other decline (no obstacle, a budget or deadline, `proximity-hazard`) walks.
  */
 export const PRICED_DANGER = 'danger';
 /**
- * ⛓ SHOW THE HOLD (slice `seedling-js-show-the-hold`, ⚖ Robert 2026-12-04 "Show the hold") — the status while the room
+ * ⛓ SHOW THE HOLD (slice `seedling-js-show-the-hold`, ⚖ the maintainer 2026-12-04 "Show the hold") — the status while the room
  * is HELD for a worker solve: `solving… 1:52 · limit 5:00 · budget 640 work units`. The elapsed time and the limit are
  * the solver's (`solver.hold`: its own clock, its effective backstop — 0 = off reads `no limit`, never a stale 5:00);
  * the walker stays clock-free and only formats them. It changes once a second, so the note ticks at ~1 Hz with the

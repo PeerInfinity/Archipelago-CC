@@ -6,7 +6,7 @@
  *
  *   · THE ROWS (`labSetRowsOf`): one per lineage, NEWEST FIRST (by its newest entry's `saved_at`), each with ALL its
  *     entries, newest first — numbered versions and drafts alike. A draft is marked; a won't-play draft carries its
- *     reason (⚖ Robert, study Q5 "drafts visible"). Built from `inventory()` + `entriesOf()` — the same two reads
+ *     reason (⚖ the maintainer, study Q5 "drafts visible"). Built from `inventory()` + `entriesOf()` — the same two reads
  *     the lab's own "Recent sets" makes; B3's row builder (`recentRowsOf`) keeps only a lineage's NEWEST version,
  *     and this list shows every version, so it is a second builder over the same reads, not a copy of that one.
  *   · LOADABLE OR NOT (`loadBlockOf`): a won't-play draft, or an entry with no rules member (every draft holds the

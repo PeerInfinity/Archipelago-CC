@@ -22,7 +22,7 @@
         "session": "actionnodes-rec5",
         "note": "The case as a timed, typed ActionNodes world (slice AN-REC-5), in The Noon Bell's form. Node ids are the visit ids (the typed present: `mystery.present`), plus the start. A visit made is a check; the eleven papers are the items, shuffled across the eleven visits and the three questions other than the goal, with copies of a filler note making up the pool. `needs.read` becomes holding that paper (a boon giving its stat); `needs.solved` becomes `requires.solved`; `after` is the case's own (an empty one is the start); each window `{from, to}` becomes `{from, until: to - 1}` (the case's 'from <= u < to' against AN's 'starts at most at until'). The clock starts at one in the afternoon (the case's first time, read by hand). Region XP off (a timed world).",
         "approved": {
-          "by": "planner concept-library-content-planning-9 (Robert's 2026-12-04 ruling 'A new world, at least the size of The Noon Bell, and told with a modern voice', and 2026-12-05 'I agree with this plan', which OKs its names)",
+          "by": "planner concept-library-content-planning-9 (the maintainer's 2026-12-04 ruling 'A new world, at least the size of The Noon Bell, and told with a modern voice', and 2026-12-05 'I agree with this plan', which OKs its names)",
           "date": "2026-12-05",
           "ruling": "closing-film built as the second typed mystery world"
         }

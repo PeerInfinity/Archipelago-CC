@@ -1,7 +1,7 @@
 /**
  * Play a Seedling JS test row at a faster GAME SPEED, and put the setting back after.
  *
- * ⚖ (Robert, 2026-12-03, the test-audit questions, Q1 "Yes"), NARROWED by measurement (slice test-audit-seedling-pace,
+ * ⚖ (the maintainer, 2026-12-03, the test-audit questions, Q1 "Yes"), NARROWED by measurement (slice test-audit-seedling-pace,
  * W0; ruled by seedling-js-planning-31): only rows whose page EVENTS are identical at 1× and 4× play at 4× —
  * `seedling-js-runtime-solver-limits-off` and `seedling-js-runtime-solver-fights-bob-encounter`. Rows that wait on the
  * host by WALL time (the bot's legs, deliveries, the Loops play clock) took different events at 4× and stay at 1×:

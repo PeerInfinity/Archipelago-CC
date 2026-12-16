@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ tile-k-arm-prime — ARM', RULE K's PINCH TERM (`seedlingChaserPursuitGuard.js` § ARM'; the producer's
- * `applyChaserPinch`). ⚖ Robert 2026-12-06: "Build + witness in parallel (Recommended)".
+ * `applyChaserPinch`). ⚖ the maintainer 2026-12-06: "Build + witness in parallel (Recommended)".
  *
  * Unit rows on the pure half (each with a mutant that reds it), then the delivered set through the producer: exactly the 16
  * rows the report slices rules-k-wand-rows-witness / rules-k-arms-witness priced as C2 (≥ 2 LavaRunners reach the lane
@@ -106,11 +106,11 @@ describe('ARM\' on the delivered set (the producer)', async () => {
 });
 
 /**
- * ⛓⛓ tile-k-dstar-loosen — the no-weapon term NotC2 ∧ D* ≥ θ on the delivered set (⚖ Robert 2026-12-07 "A: clock-robust,
+ * ⛓⛓ tile-k-dstar-loosen — the no-weapon term NotC2 ∧ D* ≥ θ on the delivered set (⚖ the maintainer 2026-12-07 "A: clock-robust,
  * 18 rows"): exactly these 18 rows drop K's arm, every one bidirectional; L74 r2c11 → r8c18 (GAME NO) stays strict; the
  * three rows that need timing around a LavaChain fail at some clock phase. The pure rows are in `seedlingChaserDStar.test.js`.
  * ⛓ tile-dead-prune: 11 of the 18 (and one LavaChain row) lost an endpoint to the dead prune; 7 remain, read off the probe's list.
- * ⛓ tile-k-dstar-flag: OFF by default (⚖ Robert 2026-12-08 "Flag, off; nightly check on"), so these rows run only with
+ * ⛓ tile-k-dstar-flag: OFF by default (⚖ the maintainer 2026-12-08 "Flag, off; nightly check on"), so these rows run only with
  * `SEEDLING_RULE_K_DSTAR=on` (the nightly `probe-rule-k-dstar-on.mjs`); OFF, the build records no D* row at all.
  */
 describe('D* is OFF by default: the build walks nothing and records no row', async () => {

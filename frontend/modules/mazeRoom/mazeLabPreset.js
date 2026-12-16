@@ -1,5 +1,5 @@
 /**
- * mazeLabPreset — **A LINK THAT OPENS A PRESET'S MAZE ROOM** (maze converted rooms, step 2 of 3; ⚖ Robert 2026-11-12
+ * mazeLabPreset — **A LINK THAT OPENS A PRESET'S MAZE ROOM** (maze converted rooms, step 2 of 3; ⚖ the maintainer 2026-11-12
  * "Build it properly").
  *
  * `lab.html?source=edit&preset=<preset id>&region=<region name>` names a committed preset and one region of it; the

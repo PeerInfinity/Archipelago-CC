@@ -309,21 +309,21 @@
       "enabled": true,
       "order": 34,
       "category": "Quick Launch",
-      "_comment": "S2 (⚖ Robert 2026-12-09, Q3/Q4): Quick Launch cannot be closed (no ×) and its Modules box is greyed; the Modules tab closes and Quick Launch reopens it. Enrolled here (defaultEnabledState is false, so enabled:true is what runs it)."
+      "_comment": "S2 (⚖ the maintainer 2026-12-09, Q3/Q4): Quick Launch cannot be closed (no ×) and its Modules box is greyed; the Modules tab closes and Quick Launch reopens it. Enrolled here (defaultEnabledState is false, so enabled:true is what runs it)."
     },
     {
       "id": "quick-launch-modules-checkbox-locked",
       "enabled": true,
       "order": 35,
       "category": "Quick Launch",
-      "_comment": "S2 (⚖ Robert 2026-12-09, Q3/Q4): Quick Launch cannot be closed (no ×) and its Modules box is greyed; the Modules tab closes and Quick Launch reopens it. Enrolled here (defaultEnabledState is false, so enabled:true is what runs it)."
+      "_comment": "S2 (⚖ the maintainer 2026-12-09, Q3/Q4): Quick Launch cannot be closed (no ×) and its Modules box is greyed; the Modules tab closes and Quick Launch reopens it. Enrolled here (defaultEnabledState is false, so enabled:true is what runs it)."
     },
     {
       "id": "quick-launch-reopens-closed-modules-panel",
       "enabled": true,
       "order": 36,
       "category": "Quick Launch",
-      "_comment": "S2 (⚖ Robert 2026-12-09, Q3/Q4): Quick Launch cannot be closed (no ×) and its Modules box is greyed; the Modules tab closes and Quick Launch reopens it. Enrolled here (defaultEnabledState is false, so enabled:true is what runs it)."
+      "_comment": "S2 (⚖ the maintainer 2026-12-09, Q3/Q4): Quick Launch cannot be closed (no ×) and its Modules box is greyed; the Modules tab closes and Quick Launch reopens it. Enrolled here (defaultEnabledState is false, so enabled:true is what runs it)."
     },
     {
       "id": "quick-launch-doc-links-resolve-to-index",

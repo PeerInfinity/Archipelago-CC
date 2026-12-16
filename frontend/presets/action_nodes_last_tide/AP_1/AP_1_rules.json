@@ -2158,7 +2158,7 @@
             "session": "actionnodes-regions2",
             "note": "The case as a timed, typed ActionNodes world with regions (slice AN-REGIONS-2), in The Closing Film's form. Node ids are the visit ids (the typed present: `mystery.present`), plus the start. A visit made is a check; the nine papers are the items, shuffled across the nine visits and the two questions other than the goal, with copies of a filler note making up the pool. `needs.read` becomes holding that paper (a boon giving its stat); `after` and `shuts` are the case's links (`visitLinksOf`: an empty `after` is the start, crossed with each `needs.caused` effect's causers); each window `{from, to}` becomes `{from, until: to - 1}` (the case's 'from <= u < to' against AN's 'starts at most at until'); the export's `travel` is the graph's `regions` and `travel`, and each visit's `region` its node's (`caseTravelOf`). One unit is half an hour; the clock starts at noon (the case's first time, read by hand). Region XP off (a timed world).",
             "approved": {
-              "by": "planner concept-library-content-planning-11 (Robert's 2026-12-07 rulings 'Also host Last Tide' and 'Two steps (Recommended)', and 'Yes, use them (Recommended)', which OKs its names)",
+              "by": "planner concept-library-content-planning-11 (the maintainer's 2026-12-07 rulings 'Also host Last Tide' and 'Two steps (Recommended)', and 'Yes, use them (Recommended)', which OKs its names)",
               "date": "2026-12-07",
               "ruling": "last-tide hosted as the first ActionNodes world with regions"
             }

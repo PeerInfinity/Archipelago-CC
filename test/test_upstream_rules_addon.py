@@ -296,7 +296,7 @@ def test_off_or_excluded_does_no_work(room, recipe):
 
 
 def test_a_race_room_gets_its_docs_too(room, recipe):
-    """Robert, 2026-11-16: "Strip, and send in race". The doc holds no placements."""
+    """the maintainer, 2026-11-16: "Strip, and send in race". The doc holds no placements."""
     room.is_race = True
     try:
         result = _export(room)

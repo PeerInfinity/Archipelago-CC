@@ -1,5 +1,5 @@
 /**
- * ⛓ THE DERIVED-RULES TABLE (session tile-rules-automation-r-a1, ⚖ Robert 2026-11-02: "Route A, R-A1 first (Recommended)").
+ * ⛓ THE DERIVED-RULES TABLE (session tile-rules-automation-r-a1, ⚖ the maintainer 2026-11-02: "Route A, R-A1 first (Recommended)").
  * The certifier's returned rows (`certifyPlaythroughMaze(…, {rows: true})`) become one ELEMENT ROW per AP element per
  * arrival — an AP exit, a location, or an in-world pair — each carrying its derived rule, today's rule and ONE label:
  *
@@ -283,7 +283,7 @@ export function summarizeDerivedRows({ elements, regions, unpriced = [] }) {
 }
 
 /**
- * ⛓⛓ THE DERIVED-RULE TABLE (session tile-rules-automation-r-a3, ⚖ Robert 2026-11-02 "Route A, R-A1 first (Recommended)",
+ * ⛓⛓ THE DERIVED-RULE TABLE (session tile-rules-automation-r-a3, ⚖ the maintainer 2026-11-02 "Route A, R-A1 first (Recommended)",
  * 2026-11-04 "A + B now, C after B (Recommended)"; designer GO, rules-4 PASS). The rows the rules producers OVERRIDE with
  * their derived rule: every EXACT element (`labelDerivedRows`) that carries no `sharedBinding` and is not in `exclusions`.
  * Each row names its AP element, its atlas address (the level and the exit's `atlas_exit_id`, or the location) and its

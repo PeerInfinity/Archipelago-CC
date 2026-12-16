@@ -1,5 +1,5 @@
 /**
- * sdc-loop-start-region-queue (Robert 2026-11-18T03:05:41.891Z): a location
+ * sdc-loop-start-region-queue (the maintainer 2026-11-18T03:05:41.891Z): a location
  * in the START region can be queued in Loop mode when the path has no
  * synthesized start hop (an AP-native / add-on doc such as APQuest).
  *

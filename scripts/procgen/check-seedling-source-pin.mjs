@@ -40,7 +40,7 @@
  *         `source.commit` names, as a FULL SHA, the SWFRecomp-CC commit its
  *         built files came from. A release present but UNSTAMPED is a named
  *         FAIL; an uninitialised submodule (or no `release.json`) is a `SKIP:`
- *         by name. ⚖ Robert 2026-11-30 (slice pin-row-iv-relax): "what matters
+ *         by name. ⚖ the maintainer 2026-11-30 (slice pin-row-iv-relax): "what matters
  *         is knowing which commit of SWFRecomp-CC was used for the wasm build"
  *         — "Drop the match, keep the records". So the release's commit need
  *         NOT equal any build's `source.recompiler`, and moving the wasm build
@@ -246,7 +246,7 @@ function sourceRows({ repo, builds, pinning, row }) {
 
 /**
  * Row (iv) and its offline sub-row (iv-b): the in-browser recompiler release names its own SWFRecomp-CC commit; and
- * row (iv-r): every build names its recompiler. ⚖ Robert 2026-11-30 (slice pin-row-iv-relax): the two records are
+ * row (iv-r): every build names its recompiler. ⚖ the maintainer 2026-11-30 (slice pin-row-iv-relax): the two records are
  * KEPT, the equality between them is DROPPED.
  */
 function recompilerRows({ repo, builds, row }) {

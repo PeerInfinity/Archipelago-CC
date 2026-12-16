@@ -192,7 +192,7 @@ const setBrand = new WeakSet();
 
 function freezeContentSet(ids, concepts, text, structure = null, structureIds = []) {
     // ⛓ GEN-1 — `structure`: the LOGIC layer of the world's "what exists" packs only (`structureIds`), never a theme's
-    //   (⚖ Robert 2026-11-22, Q4; Z.1). Null when the world names none: the words setting never reads it.
+    //   (⚖ the maintainer 2026-11-22, Q4; Z.1). Null when the world names none: the words setting never reads it.
     const set = { ids: Object.freeze([...ids]), concepts, text, structure, structureIds: Object.freeze([...structureIds]) };
     // A saved envelope drops the set (its readers are functions) and keeps the ids it came from.
     Object.defineProperty(set, 'toJSON', { value: () => undefined, enumerable: false });
@@ -574,7 +574,7 @@ export function recordedWorldSettingsOf(meta) {
 }
 
 /**
- * ⛓ CONTENT SETS HAZ-2 (⚖ Robert 2026-12-06, "Yes, keep them") — **A REBUILT ROOM'S "WHAT EXISTS"**: the
+ * ⛓ CONTENT SETS HAZ-2 (⚖ the maintainer 2026-12-06, "Yes, keep them") — **A REBUILT ROOM'S "WHAT EXISTS"**: the
  * regionParams' own `exists` when they carry the key, else the list the DOCUMENT records for player `p`
  * (`procgen_metadata[p].exists`; `[]` when none). The APWorld editor's regenerate reads it, so a room rebuilt in a
  * world that names packs (furniture, ledges, hazards) keeps them.

@@ -4,7 +4,7 @@
  * `mana_per_item_default` (10): each `Solved:` stretched every later loop's day by ten units (The Noon Bell, in-app:
  * the pool went 4 → 14 → 24, and a visit was made after the typed day had ended).
  *
- * AN-GOALMANA-1 (⚖ Robert 2026-12-08, "Victory gives 0 mana"): the goal item keeps NO row (so no Resources-panel row),
+ * AN-GOALMANA-1 (⚖ the maintainer 2026-12-08, "Victory gives 0 mana"): the goal item keeps NO row (so no Resources-panel row),
  * but the runtime's per-item mana table gives it 0. Before, a world won while visits remained (Count at Ten's seed 1:
  * the goal's paper on a question slot) took the default 10, and the loop's starting mana went 8 → 18 mid-loop.
  */

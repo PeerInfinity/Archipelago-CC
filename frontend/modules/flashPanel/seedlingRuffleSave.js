@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ USE THE SAVE / CLEAR — **THE FLASH (RUFFLE) SEEDLING SAVE, `…/shrumsave`** (slice `ruffle-save-toggle-clear`,
- * ⚖ Robert 2026-11-19: "Same toggle + clear for Ruffle"). The JS runtime's switch and button (`seedlingJsSave.js`,
+ * ⚖ the maintainer 2026-11-19: "Same toggle + clear for Ruffle"). The JS runtime's switch and button (`seedlingJsSave.js`,
  * slice `js-save-toggle-clear`) for the save the Flash runtime's game keeps through Ruffle.
  *
  * ⛓ WHAT RUFFLE DOES (measured on the pinned Ruffle 0.7.1, `ruffleCdn.js`, with a probe SWF that does what Seedling's

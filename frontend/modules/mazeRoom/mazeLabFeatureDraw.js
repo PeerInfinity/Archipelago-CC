@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeLabFeatureDraw — **THE MAZE LAB DRAWS EVERY SEEDLING FEATURE A ROOM CARRIES** (slice F2
- * lab-maze-derived-view-copy; ⚖ Robert R5 "the lab opens them view-only with every feature drawn").
+ * lab-maze-derived-view-copy; ⚖ the maintainer R5 "the lab opens them view-only with every feature drawn").
  *
  * ── THE TABLE, KEYED BY C0's REALISATION IDS ─────────────────────────────────────────────────────────────────────
  * `FEATURE_DRAW` holds one row per maze feature realisation (`mazeFeatureEditHalf.MAZE_FEATURE_REALISATIONS`), and the

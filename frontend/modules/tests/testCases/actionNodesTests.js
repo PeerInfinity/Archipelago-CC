@@ -6,7 +6,7 @@
  * preset, never typed here.
  *
  * ⛓ AN-1b: the compiled example has TWO-WAY edges (a forward exit per `after` edge and an ungated reverse exit back),
- * so a route may move back to any node reached this loop for 0 (⚖ Robert 2026-11-16T17:41:55Z); there is no explore
+ * so a route may move back to any node reached this loop for 0 (⚖ the maintainer 2026-11-16T17:41:55Z); there is no explore
  * in ActionNodes (D6); and discovery follows the world's `actionNodes` bundle (19:59:48Z).
  */
 
@@ -1583,7 +1583,7 @@ const ROWS = [
     ['an-time-knowledge-gate', 'ActionNodes time: the knowledge gate refuses, then passes after the teaching node',
         'AN-TIME-2 over the visits fixture: before Visit A is performed the app does NOT hold its Knows: flag and the gate refuses Visit D ("needs to know Paper A"); a click on A then D queues both; after they run the app holds both flags; the next loop the gate passes from its start.', knowledgeGate],
     ['an-time-completed-before', 'ActionNodes time: "completed before" in loop 2, tagged loop 1',
-        'AN-TIME-2 (Robert\'s Q6, minimal form): a node performed in loop 1 shows no mark in loop 1 and "completed before · loop 1" in loop 2; no other card is marked; the panel lists the set tagged by loop; it is saved per world under the declared prefix.', completedBeforeRow],
+        'AN-TIME-2 (the maintainer\'s Q6, minimal form): a node performed in loop 1 shows no mark in loop 1 and "completed before · loop 1" in loop 2; no other card is marked; the panel lists the set tagged by loop; it is saved per world under the declared prefix.', completedBeforeRow],
     ['an-time-loop-record', 'ActionNodes time: what led to a completion, in its first and its latest loop',
         'AN-TIME-3 over the harbour fixture: loop 1 performs A then B (after a wait), loop 2 B again; B\'s first record is loop 1\'s [A, wait, B] and its latest loop 2\'s [wait, B] (pure == live against the planned queue); the card\'s tag opens a height-capped box listing both, the same as the panel\'s; a reload keeps the record; a v1 save loads (its set, no records) and is left untouched.', loopRecordRow],
     ['an-same-monday-clock', 'ActionNodes time: The Same Monday preset loads with its day as the pool and the clock line',

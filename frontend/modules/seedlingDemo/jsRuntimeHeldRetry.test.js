@@ -1,5 +1,5 @@
 /**
- * ⛓ seedling-js-held-retry (⚖ Robert 2026-11-27: "Fix the retry only" → "Include the fallback") — the wasm page's two
+ * ⛓ seedling-js-held-retry (⚖ the maintainer 2026-11-27: "Fix the retry only" → "Include the fallback") — the wasm page's two
  * solve policies on the JS page (`jsRuntimeSolver.createRuntimeSolver`, `jsRuntimeCore`'s `reArrive`):
  *   (a) THE HELD RETRY — a budget CUT whose answer is a refusal with a pass left unanswered is asked ONCE more, the room
  *       held, with the SAME request at `budget × SOLVE_RETRY_BUDGET_FACTOR`, resuming at the passes after; a second cut

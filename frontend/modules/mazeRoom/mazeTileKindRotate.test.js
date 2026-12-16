@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ CONTENT SETS LEDGE-1 — **A ONE-WAY TILE KIND TURNS PER PLACEMENT** (`rotate`; ⚖ Robert 2026-12-01: Q1 "A per-spot
+ * ⛓⛓ CONTENT SETS LEDGE-1 — **A ONE-WAY TILE KIND TURNS PER PLACEMENT** (`rotate`; ⚖ the maintainer 2026-12-01: Q1 "A per-spot
  * pick", Q2 "Keep its direction", Q3 "Launch LEDGE-1"; ⚖ planner: `rotate: "quarter" | "half"` over the base `dirs`).
  *
  * The pins, each red under the mutation named on it:

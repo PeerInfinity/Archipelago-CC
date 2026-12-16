@@ -169,7 +169,7 @@ describe('⛓⛓⛓ `blankTileGridLibraryEntry` — a PAYLOAD, doorless and one 
 });
 
 /**
- * ⛓⛓ F1 lab-maze-interior-exits (⚖ Robert R3) — the capture and the capability check on a room with INTERIOR exits
+ * ⛓⛓ F1 lab-maze-interior-exits (⚖ the maintainer R3) — the capture and the capability check on a room with INTERIOR exits
  * (`side: null`: teleporters, doors, seams). `exit_sides` lists EDGE sides only; `interior_exits` counts the rest and
  * is written only when > 0; the capability check holds both to the payload.
  */

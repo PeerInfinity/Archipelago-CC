@@ -1,6 +1,6 @@
 /**
  * gateHostFlag — **EVERY BROWSER GATE CAN BE POINTED AT ANOTHER SERVER BY THE
- * ROSTER** (HOSTFLAG-1, ⚖ Robert 2026-12-10: "Test plumbing (--host)").
+ * ROSTER** (HOSTFLAG-1, ⚖ the maintainer 2026-12-10: "Test plumbing (--host)").
  *
  * `standing-values --write --host=` and CI's `ci-gates.mjs --host=` reach a
  * gate only through `argvFor`, and `argvFor` adds `--host=` only to a gate

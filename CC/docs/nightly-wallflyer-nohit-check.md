@@ -2,7 +2,7 @@
 
 Slice `nightly-wallflyer-nohit-check`, 2026-11-17, base `origin/main` = `9b481972d1` (train 140).
 
-⚖ Robert 2026-11-17: **"Train tier + nightly"** for the wallflyer no-hit cross-check, and **"Extractor check"** with the
+⚖ the maintainer 2026-11-17: **"Train tier + nightly"** for the wallflyer no-hit cross-check, and **"Extractor check"** with the
 same home for `extract-seedling-map.mjs`. Both run on the train (js-land/** pushes, a main push whose SHA has no
 train-green run, `train` / `train_only` dispatches) and nightly. They **never** run on an ordinary slice push.
 
@@ -67,6 +67,6 @@ If `checks.red` is true, read the `Seedling train checks` job log with
 - A no-hit failure quotes `FAIL: L<n> … table …, derived …`. That is a question for the rules owner, never a reason
   to edit the table to match.
 - An extractor failure quotes `first difference: levels[N] (…).<field>`. The root artifact has drifted from the pinned
-  source, and re-recording it is Robert's call.
+  source, and re-recording it is the maintainer's call.
 
 To re-run the checks alone, dispatch `gh workflow run test-substrates-nightly.yml -R PeerInfinity/Archipelago-CC --ref <branch> -f only=seedling-checks`.

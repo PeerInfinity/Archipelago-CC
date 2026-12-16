@@ -102,7 +102,7 @@ const REFRESH_EVENTS = ['module:stateChanged', 'app:readyForUiDataLoad', 'settin
     'ui:panelManuallyClosed', 'ui:panelReady'];
 
 /**
- * ⚖ Robert 2026-12-09 (Q1 "Three states", uuid 4fd6bb0a): a panel row's dot.
+ * ⚖ the maintainer 2026-12-09 (Q1 "Three states", uuid 4fd6bb0a): a panel row's dot.
  * off = its module is switched off (the Modules checkbox); open = it has a tab;
  * running = it is on with no tab (its tab was closed, or a saved layout left it out).
  */

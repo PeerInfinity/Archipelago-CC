@@ -1,7 +1,7 @@
 /**
  * actionNodes/regionWords — **EVERY PLAYER-VISIBLE WORD OF REGIONS AND MOVES** (AN-REGIONS-1, AN-EXITS-1), in one place.
  *
- * ⚖ Robert 2026-12-11 (AN-EXITS-1): moving is an act of its own, an exit node per direction ("Go to" by default, or
+ * ⚖ the maintainer 2026-12-11 (AN-EXITS-1): moving is an act of its own, an exit node per direction ("Go to" by default, or
  * the data's own `label`); an action elsewhere asks before it goes there (the route dialog: "{Region} is not where
  * you are.", a line per move, the action, "Total: …", Accept / Cancel; no way: "There is no open way to {region}
  * yet." OK). A region's own name (`regions[id].name`, a mystery export's region `label`) is the world's, used

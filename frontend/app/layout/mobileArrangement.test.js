@@ -1,5 +1,5 @@
 /**
- * frontend-mobile-layout-panel (⚖ Robert 2026-12-10/11, liaison-12 uuids 3822ab60, cbab8746, a6381ff3, fb863981 Q2,
+ * frontend-mobile-layout-panel (⚖ the maintainer 2026-12-10/11, liaison-12 uuids 3822ab60, cbab8746, a6381ff3, fb863981 Q2,
  * ebb14898 + 5c0d5f63; design OK js-39): the saved mobile arrangement, pure (no DOM).
  *
  * Pinned: the stored shape and its round trip; every unreadable value → the default, never a throw; the × hidden by
