@@ -109,7 +109,7 @@ const sentIds = () => frames('LocationChecks').flatMap((f) => f.locations);
 const goalFrames = () => frames('StatusUpdate').filter((f) => f.status === 30);
 const published = (name) => busEvents.filter((e) => e.name === name).map((e) => e.data);
 const consoleLines = () => published('ui:printToConsole').map((d) => d.message);
-const sentLines = () => consoleLines().filter((l) => /^(Sent|Sending the rest)/.test(l));
+const sentLines = () => consoleLines().filter((l) => /^(Sent|Sending the rest|None of your)/.test(l));
 
 /** Offline play on the loaded doc: what the state manager holds when RoomInfo arrives. */
 const playOffline = (doc, player, checked, reach = {}) => {
@@ -205,6 +205,7 @@ beforeEach(() => {
   messageHandler._offlineGameReported = new Set();
   messageHandler._offlinePassChain = Promise.resolve();
   messageHandler._offlinePassWaiting = false;
+  messageHandler._offlineCountSaid = false;
   messageHandler._offlineStepTimeoutMs = 50;
   messageHandler._clientRulesSources = new Set();
   messageHandler._goalReportedRooms = new Set();
@@ -337,6 +338,32 @@ describe('the send: passes through the ordinary path, never out of logic', () =>
     for (let i = 1; i <= 3; i += 1) await received(i, [{ item: 8, location: -1, player: 2 }]);
     expect(sentIds()).toEqual([]);
     expect(messageHandler._offlineRecords.size).toBe(1); // still kept for this session
+  });
+
+  it('nothing in logic at connect: one line says so, once per connect, not at every pass that sends nothing', async () => {
+    const none = (n) =>
+      `None of your ${n} offline check(s) is in logic yet; kept, and sent once the items you receive put them in logic (until the page is reloaded).`;
+    playOffline(questDoc(), 1, ['Bottom Left Chest', 'Top Middle Chest'], { 'Bottom Left Chest': 'unreachable', 'Top Middle Chest': 'unreachable' });
+    roomInfo();
+    await connected({ slot: 1 });
+    expect(sentLines()).toEqual([none(2)]);
+    await received(1, [{ item: 8, location: -1, player: 2 }]);
+    await received(2, [{ item: 8, location: -1, player: 2 }]);
+    expect(sentLines()).toEqual([none(2)]);
+    smState.checked = [];
+    roomInfo();
+    await connected({ slot: 1 }); // the next connect says it again
+    expect(sentLines()).toEqual([none(2), 'Sending the rest of your offline checks (2).', none(2)]);
+    expect(sentIds()).toEqual([]);
+  });
+
+  it('a pass that sends nothing after one that sent some adds no line', async () => {
+    playOffline(questDoc(), 1, ['Bottom Left Chest', 'Top Middle Chest'], { 'Bottom Left Chest': 'reachable', 'Top Middle Chest': 'unreachable' });
+    roomInfo();
+    await connected({ slot: 1 });
+    await received(1, [{ item: 8, location: -1, player: 2 }]);
+    expect(sentLines()).toHaveLength(1);
+    expect(sentLines()[0]).toMatch(/^Sent 1 offline check\(s\)\. Still out of logic: 1;/);
   });
 
   it('a burst of deliveries asks for many passes; at most one runs and one waits (live: MW-P3 crawled otherwise)', async () => {

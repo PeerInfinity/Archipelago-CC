@@ -369,6 +369,7 @@ export class MessageHandler {
     this._offlineRecords = new Map();
     this._offlineGameReported = new Set();
     this._offlineInFlight = new Set();
+    this._offlineCountSaid = false; // whether this connection's passes have told the player a count yet
     this._roomCheckedIds = new Set();
     // The ids of the connected slot's locations, as the server listed them in Connected (missing_locations ∪
     // checked_locations; sdc-multiclient-osrs); null before a Connected, or when the server sent neither list.
@@ -1302,6 +1303,7 @@ export class MessageHandler {
     this._serverItems.clear();
     this._connectionSeq += 1;
     this._offlineInFlight = new Set();
+    this._offlineCountSaid = false;
     this._roomCheckedIds = new Set(data.checked_locations || []);
 
     // Get stateManager
@@ -1657,7 +1659,16 @@ export class MessageHandler {
     }
     // Cut off by the connection: what is left was not judged, so nothing is said about its logic.
     const waiting = sameConnection() ? pending.filter((e) => !inFlight.has(e.name)).length : 0;
+    if (batch.length === 0 && waiting > 0 && !this._offlineCountSaid) {
+      // Once per connect: later passes that send nothing stay silent.
+      this._offlineCountSaid = true;
+      this._printToConsole(
+        `None of your ${waiting} offline check(s) is in logic yet; kept, and sent once the items you receive put them in logic (until the page is reloaded).`,
+        'info'
+      );
+    }
     if (sent > 0) {
+      this._offlineCountSaid = true;
       this._printToConsole(
         `Sent ${sent} offline check(s).` +
           (waiting > 0
