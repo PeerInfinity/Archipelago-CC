@@ -3305,7 +3305,7 @@ export function isLadderExhausted(e) {
 }
 
 /**
- * ⛓ hammer-phase L40 TOTEM (`APITEM_START_WAIT`, OFF) — **AN `apitem` CONTACT WALK THAT REFUSES IS ASKED AGAIN AFTER
+ * ⛓ hammer-phase L40 TOTEM (`APITEM_START_WAIT`, ON by default) — **AN `apitem` CONTACT WALK THAT REFUSES IS ASKED AGAIN AFTER
  * THE PLAYER IDLES WHERE THE GOAL BEGAN, AND THE FORCED-HIT PROOF WAITS BEHIND THOSE IDLES.**
  *
  * `GOAL_START_WAIT` re-asks a CLEAR-TAG goal after an idle at its first tick; the `apitem` verb's contact walk had no
@@ -3329,13 +3329,15 @@ export function isLadderExhausted(e) {
  * the budget the proof spent. Any other first refusal (no deferral fired, not EXHAUSTED: the ask was OFF's own) is
  * re-thrown unchanged — measured: the L71 chest capture's kill-count refusal, which waits only turned into a deadline.
  * Nothing reads a level, a coordinate or an enemy class. No rewind → OFF's ask.
- * OFF: never asked (`apitemStartWaitDefersForcedHit` is false). `SEEDLING_APITEM_START_WAIT=1` /
- * `withApitemStartWait(enabled, fn)`. Worker thread (the solve).
+ * ON by default since the speed-pit flip (⚖ the maintainer 2026-12-16, slice `seedling-hammer-flip-speed-pit`).
+ * OFF: never asked (`apitemStartWaitDefersForcedHit` is false). `SEEDLING_APITEM_START_WAIT=0` opts a node process out,
+ * `?seedlingSolverEnv=SEEDLING_APITEM_START_WAIT=0` the page's solve worker; `withApitemStartWait(enabled, fn)`. Worker
+ * thread (the solve); no main-thread reader.
  */
-export const APITEM_START_WAIT = { enabled: globalThis.process?.env?.SEEDLING_APITEM_START_WAIT === '1',
+export const APITEM_START_WAIT = { enabled: globalThis.process?.env?.SEEDLING_APITEM_START_WAIT !== '0',
     /** The idles tried, in order (ticks): GOAL_START_WAIT's schedule with its half first. */
     waits: [25, 50, 100, 200, 400, 800] };
-export const APITEM_START_WAIT_DEFAULT = false;
+export const APITEM_START_WAIT_DEFAULT = true;
 /** Per-run counts (ON only): `asked` walks, `deferred` rung-6 entries skipped, `tries` `{t, wait, ok, why}`, `fallbacks`. */
 export const APITEM_START_WAIT_COUNTS = { asked: 0, deferred: 0, tries: [], fallbacks: 0 };
 /** Zero `APITEM_START_WAIT_COUNTS`. */
@@ -38790,7 +38792,7 @@ function solveSegmentUnder({
     };
 
     /**
-     * ⛓ hammer-phase L40 TOTEM (`APITEM_START_WAIT`, OFF) — the `apitem` contact walk under the switch's schedule
+     * ⛓ hammer-phase L40 TOTEM (`APITEM_START_WAIT`, ON by default) — the `apitem` contact walk under the switch's schedule
      * (`apitemStartWaitSchedule`): the rewind and the per-goal cut-back are `execClearTagWaiting`'s.
      */
     const execApitemContactWaiting = (walk) => {
