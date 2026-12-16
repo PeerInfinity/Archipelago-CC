@@ -219,7 +219,7 @@ import { SPEAR_PRESS_GATE_WAIT, waitSpearPressGate } from './spearPressGateWait.
 // ⛓ hammer-phase ENTRY-38 STEP 2: a push chain's glide wait leans toward the next stance (`PRESS_GLIDE_FOLLOW`, a family file, OFF).
 import { PRESS_GLIDE_FOLLOW, blockSettledOn, pressGlideFollowHook } from './pressGlideFollow.js';
 import { PRESS_WAIT_HIT_REFUSED, pressWaitHitRefusal } from './pressWaitHitRefused.js';
-// ⛓ hammer-phase L40 CHEST RACE: the rung's stall search shares its stall prefix (`HAMMER_RUNG_STALL_SHARE`, a family file, OFF).
+// ⛓ hammer-phase L40 CHEST RACE: the rung's stall search shares its stall prefix (`HAMMER_RUNG_STALL_SHARE`, a family file, ON by default).
 import { HAMMER_RUNG_STALL_SHARE, stallShareSearch } from './hammerRungStallShare.js';
 import { STAGED_HUNT_SCAN_MEMO_COUNTS, newStagedHuntScanMemo, stagedScanEntry } from './stagedHuntScanMemo.js';
 import { OPP_PRESS_FALLBACK, OPP_PRESS_FALLBACK_COUNTS, oppPressFallbackSentence } from './oppPressFallback.js';
@@ -17473,7 +17473,7 @@ function previewPressApproach(run, { index, hitsTimer, lastPressAt, strike, stal
     let hold = null;
     for (let o = from; o < limit; o += 1) {
         if (trail) trail[o] = st;
-        // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE` ON only; OFF `known` is null): a state this tick
+        // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE` ON only, the default; OFF `known` is null): a state this tick
         // that an earlier walk of the same rung ask walked into a corner from
         if (known) { const c = known(o, st); if (c !== null) return { end: 'corner', at: c }; }
         const bodies = o === 0 ? live.map((b) => b.rect) : rows[o - 1];
@@ -17586,7 +17586,7 @@ function hammerPhaseRung(run, { index, hitsTimer, lastPressAt, strike, alternati
     const ahead = clearAhead(run, { index, hitsTimer, lastPressAt, strike, alternatives }, cache);
     if (ahead.end !== 'corner') return { fired: false };
     const corner = ahead.at;
-    // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE`, OFF ⇒ not reached): the same search, the stall walked once
+    // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE`, ON by default; `=0` ⇒ not reached): the same search, the stall walked once
     if (HAMMER_RUNG_STALL_SHARE.enabled) {
         return stallShareSearch({ corner, rung: HAMMER_PHASE_RUNG, start: (at) => cache.last.trail[at],
             walk: (w) => previewPressApproach(run, { index, hitsTimer, lastPressAt, strike, alternatives, ...w }) });
