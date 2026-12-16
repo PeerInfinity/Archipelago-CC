@@ -2763,6 +2763,7 @@ DESIRED_KEY_ORDER = [
     'preset_sidecars',
     'procgen_metadata',
     'loop_costs',
+    'action_nodes',
     'discovery_mode',
     'entrance_randomization',
     'world',
@@ -2784,6 +2785,8 @@ PLAYER_SPECIFIC_KEYS = [
     # APWORLD SUBSTRATE CHANGE P1a: both blocks are per-player maps now
     # (`{"<p>": block}`), so a per-player export slices them like the rest.
     'procgen_metadata', 'loop_costs',
+    # the slot's Action Nodes world (`{"<p>": block}`).
+    'action_nodes',
     # the world's Discovery-mode choice (`{"<p>": {"enabled": bool}}`).
     'discovery_mode',
     # ENTRANCE RANDOMIZATION E2: the slot's shuffle block (`{"<p>": block}`).

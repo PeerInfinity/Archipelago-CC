@@ -16,7 +16,8 @@ name: Test ALTTP Spoiler & Frontend Regression
 #     substrates-bundled-incremental: the same for `incremental` (2026-12-01).
 #   - multiclient-adventure: the multiclient spec (one MultiServer, two pages on
 #     one slot) for Adventure seed 1 — slice sdc-multiclient-guard (2026-12-02).
-#     Its full sweep runs nightly in test-multiclient-nightly.yml.
+#     Its full sweep runs nightly in test-multiclient-nightly.yml. The same job
+#     then plays a mystery case on a real server (mysteryServer.spec.js).
 #   Manual batches run in test-substrates-manual.yml.
 
 on:
@@ -252,6 +253,7 @@ jobs:
       # (scripts/lib/test_runner.py). Playwright's webServer serves the
       # frontend; the spec starts and stops its own MultiServer on :38281.
       - name: Multiclient test (Adventure, seed 1)
+        id: multiclient
         env:
           TEST_GAME: adventure
           TEST_SEED: '1'
@@ -263,6 +265,20 @@ jobs:
           npx playwright test test_json/e2e/multiclient.spec.js -g "multiclient timer test"
           rc=$?
           echo "Multiclient test (Adventure seed 1): rc=$rc in $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
+      # A mystery case in a multiworld: The Last Tide + APQuest, generated here (in a folder of its own),
+      # hosted on a real MultiServer, joined by slot name only, played to its goal by the Playback Bot.
+      - name: Mystery server test (The Last Tide)
+        if: ${{ !cancelled() && (steps.multiclient.outcome != 'skipped') }}
+        env:
+          PYTHON_PATH: .venv/bin/python3
+        run: |
+          start=$(date +%s)
+          set +e
+          npx playwright test test_json/e2e/mysteryServer.spec.js
+          rc=$?
+          echo "Mystery server test (The Last Tide): rc=$rc in $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
           exit $rc
 
       - name: Upload multiclient logs

@@ -66,6 +66,22 @@ WORLDGEN_OPTION_DEFINITIONS: Dict[str, Dict[str, Any]] = {
 }
 
 
+#: ``procgen_metadata[p].action_logic`` keys that describe the SOURCE seed's fill, not the world's logic
+#: (the Action Nodes compiler's report): ``placements`` pairs each location with its item, and ``a6`` lists
+#: the spheres and picks those placements gave.
+ACTION_LOGIC_FILL_KEYS = ('placements', 'a6')
+
+
+def strip_source_fill(metadata: Any) -> Any:
+    """Remove (in place) what one slot's ``procgen_metadata`` block says of its source seed's placements.
+    Returns ``metadata``."""
+    logic = metadata.get('action_logic') if isinstance(metadata, dict) else None
+    if isinstance(logic, dict):
+        for key in ACTION_LOGIC_FILL_KEYS:
+            logic.pop(key, None)
+    return metadata
+
+
 def strip_placements(doc: Dict[str, Any]) -> Dict[str, Any]:
     """Remove (in place) every field of ``doc`` that pairs a location with its placed item, and the seed
     and export keys. Returns ``doc``.
@@ -75,7 +91,8 @@ def strip_placements(doc: Dict[str, Any]) -> Dict[str, Any]:
     fixed item: the world places it, not the seed); top-level and ``world[p].canonical_placements``;
     ``preset_sidecars[p][r].playable_payload.items[].id`` (a procgen pickup's item, beside its
     ``locationName``) and ``.locations[].item``. ``procgen_metadata.sphere_plan`` is KEPT (⚖ Robert
-    2026-11-06): it names items per sphere, not per location.
+    2026-11-06): it names items per sphere, not per location; an Action Nodes world's
+    ``procgen_metadata[p].action_logic`` loses ``ACTION_LOGIC_FILL_KEYS``.
     """
     for key in SEED_KEYS:
         doc.pop(key, None)
@@ -92,6 +109,8 @@ def strip_placements(doc: Dict[str, Any]) -> Dict[str, Any]:
                 # the location with no item (sdc-connected-events). Only ID-bearing items are stripped.
                 if isinstance(location, dict) and location.get('id') is not None:
                     location.pop('item', None)
+    for metadata in (doc.get('procgen_metadata') or {}).values():
+        strip_source_fill(metadata)
     for sidecars in (doc.get('preset_sidecars') or {}).values():
         for sidecar in (sidecars.values() if isinstance(sidecars, dict) else []):
             payload = (sidecar or {}).get('playable_payload') if isinstance(sidecar, dict) else None

@@ -655,7 +655,7 @@
     },
     "action_nodes": {
       "type": "object",
-      "description": "Each slot's ActionNodes world: what the runtime reads that the per-node `preset_sidecars` payloads do not say, keyed by player slot ID (string) — the shape `loop_costs` and `region_atlas` use. Producer: frontend/modules/actionNodes/actionGraphCompiler.js `compileActionGraph` (`actionNodesBlockOf`), via scripts/procgen/action-nodes-compile.mjs. Consumer: the ActionNodes runtime (slice 2); nothing reads it yet.",
+      "description": "Each slot's ActionNodes world: what the runtime reads that the per-node `preset_sidecars` payloads do not say, keyed by player slot ID (string) — the shape `loop_costs` and `region_atlas` use. Producer: frontend/modules/actionNodes/actionGraphCompiler.js `compileActionGraph` (`actionNodesBlockOf`), via scripts/procgen/action-nodes-compile.mjs. Consumer: the ActionNodes runtime (frontend/modules/actionNodes/actionNodesRuntime.js). A world package carries it as `_worldgen_action_nodes.json`.",
       "patternProperties": {
         "^[0-9]+$": {
           "type": "object",

@@ -1,0 +1,194 @@
+{
+  "driver": "action-graph-compiler",
+  "graph_id": "last-tide",
+  "graph_path": "frontend/modules/actionNodes/graphs/last-tide.json",
+  "region_count": 18,
+  "action_logic": {
+    "search": {
+      "item_combinations": 1024,
+      "max_states_per_combination": 35,
+      "state_budget": 200000
+    },
+    "targets": {
+      "Ask the harbour clerk for a look at the key book": {
+        "node": "keybook",
+        "kind": "check",
+        "rule": "True",
+        "witnesses": [
+          {
+            "items": {},
+            "plan": "Ask the harbour clerk for a look at the key book",
+            "steps": [
+              "keybook"
+            ],
+            "mana_left": 11
+          }
+        ]
+      },
+      "Ask the secretary what she knows about the ledger": {
+        "node": "ask_secretary",
+        "kind": "check",
+        "rule": "True",
+        "witnesses": [
+          {
+            "items": {},
+            "plan": "Ask the secretary what she knows about the ledger",
+            "steps": [
+              "ask_secretary"
+            ],
+            "mana_left": 10
+          }
+        ]
+      },
+      "Watch the office from the net loft at three (1)": {
+        "node": "watch_warned",
+        "kind": "check",
+        "rule": "True",
+        "witnesses": [
+          {
+            "items": {},
+            "plan": "Ask the secretary what she knows about the ledger \u2192 Watch the office from the net loft at three (1)",
+            "steps": [
+              "ask_secretary",
+              "watch_warned"
+            ],
+            "mana_left": 5
+          }
+        ]
+      },
+      "Watch the office from the net loft at three (2)": {
+        "node": "watch",
+        "kind": "check",
+        "rule": "True",
+        "witnesses": [
+          {
+            "items": {},
+            "plan": "Watch the office from the net loft at three (2)",
+            "steps": [
+              "watch"
+            ],
+            "mana_left": 5
+          }
+        ]
+      },
+      "Call on the chairman at Hill House (1)": {
+        "node": "chairman",
+        "kind": "check",
+        "rule": "Has(The boatyard shed)",
+        "witnesses": [
+          {
+            "items": {
+              "The boatyard shed": 1
+            },
+            "plan": "Ask the harbour clerk for a look at the key book \u2192 Call on the chairman at Hill House (1)",
+            "steps": [
+              "keybook",
+              "chairman"
+            ],
+            "mana_left": 5
+          }
+        ]
+      },
+      "Call on the chairman at Hill House (2)": {
+        "node": "chairman_no",
+        "kind": "check",
+        "rule": "True",
+        "witnesses": [
+          {
+            "items": {},
+            "plan": "Call on the chairman at Hill House (2)",
+            "steps": [
+              "chairman_no"
+            ],
+            "mana_left": 5
+          }
+        ]
+      },
+      "Ask the foreman at the boatyard what has come across the water (1)": {
+        "node": "yard_warned",
+        "kind": "check",
+        "rule": "True",
+        "witnesses": [
+          {
+            "items": {},
+            "plan": "Ask the secretary what she knows about the ledger \u2192 Ask the foreman at the boatyard what has come across the water (1)",
+            "steps": [
+              "ask_secretary",
+              "yard_warned"
+            ],
+            "mana_left": 1
+          }
+        ]
+      },
+      "Ask the foreman at the boatyard what has come across the water (2)": {
+        "node": "found",
+        "kind": "check",
+        "rule": "Has(The boatyard shed)",
+        "witnesses": [
+          {
+            "items": {
+              "The boatyard shed": 1
+            },
+            "plan": "Ask the harbour clerk for a look at the key book \u2192 Call on the chairman at Hill House (1) \u2192 Ask the foreman at the boatyard what has come across the water (2)",
+            "steps": [
+              "keybook",
+              "chairman",
+              "found"
+            ],
+            "mana_left": 1
+          }
+        ]
+      },
+      "Ask the foreman at the boatyard what has come across the water (3)": {
+        "node": "yard_no",
+        "kind": "check",
+        "rule": "True",
+        "witnesses": [
+          {
+            "items": {},
+            "plan": "Ask the foreman at the boatyard what has come across the water (3)",
+            "steps": [
+              "yard_no"
+            ],
+            "mana_left": 1
+          }
+        ]
+      },
+      "Who took the ledger?": {
+        "question": "q.who",
+        "kind": "question",
+        "rule": "Has(The net loft)",
+        "checked_by": "the mystery page (mystery:questionSolved)",
+        "solved_event": "Solved: Who took the ledger?"
+      },
+      "When was the ledger taken?": {
+        "question": "q.when",
+        "kind": "question",
+        "rule": "Has(The net loft)",
+        "checked_by": "the mystery page (mystery:questionSolved)"
+      },
+      "Where is the ledger now?": {
+        "question": "q.where",
+        "kind": "goal",
+        "rule": "Has(The Curlew) & Has(Solved: Who took the ledger?)",
+        "checked_by": "the mystery page (mystery:questionSolved)"
+      }
+    },
+    "exits": {
+      "noon -> keybook": "True",
+      "noon -> ask_secretary": "True",
+      "ask_secretary -> watch_warned": "True",
+      "noon -> watch": "True",
+      "keybook -> chairman": "True",
+      "noon -> chairman_no": "True",
+      "ask_secretary -> yard_warned": "True",
+      "chairman -> found": "Has(The boatyard shed)",
+      "noon -> yard_no": "True"
+    },
+    "progression_items": [
+      "The Curlew",
+      "The boatyard shed",
+      "The net loft"
+    ]
+  }
+}

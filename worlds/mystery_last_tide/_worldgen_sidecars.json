@@ -1,0 +1,743 @@
+{
+  "noon": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "noon",
+      "name": "Thursday, noon",
+      "kind": "start",
+      "time": 0,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [],
+      "exits": [
+        {
+          "exit_id": "keybook",
+          "exitName": "noon -> keybook",
+          "targetRegion": "keybook"
+        },
+        {
+          "exit_id": "ask_secretary",
+          "exitName": "noon -> ask_secretary",
+          "targetRegion": "ask_secretary"
+        },
+        {
+          "exit_id": "watch",
+          "exitName": "noon -> watch",
+          "targetRegion": "watch"
+        },
+        {
+          "exit_id": "chairman_no",
+          "exitName": "noon -> chairman_no",
+          "targetRegion": "chairman_no"
+        },
+        {
+          "exit_id": "yard_no",
+          "exitName": "noon -> yard_no",
+          "targetRegion": "yard_no"
+        },
+        {
+          "exit_id": "go_quay_town",
+          "exitName": "noon -> go_quay_town",
+          "targetRegion": "go_quay_town"
+        },
+        {
+          "exit_id": "go_town_quay",
+          "exitName": "noon -> go_town_quay",
+          "targetRegion": "go_town_quay"
+        },
+        {
+          "exit_id": "go_quay_yard",
+          "exitName": "noon -> go_quay_yard",
+          "targetRegion": "go_quay_yard"
+        },
+        {
+          "exit_id": "go_yard_quay",
+          "exitName": "noon -> go_yard_quay",
+          "targetRegion": "go_yard_quay"
+        },
+        {
+          "exit_id": "go_town_yard",
+          "exitName": "noon -> go_town_yard",
+          "targetRegion": "go_town_yard"
+        },
+        {
+          "exit_id": "go_yard_town",
+          "exitName": "noon -> go_yard_town",
+          "targetRegion": "go_yard_town"
+        }
+      ],
+      "region": "quay",
+      "region_name": "the quay"
+    }
+  },
+  "keybook": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "keybook",
+      "name": "Ask the harbour clerk for a look at the key book",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [
+        [
+          "noon"
+        ]
+      ],
+      "exits": [
+        {
+          "exit_id": "chairman",
+          "exitName": "keybook -> chairman",
+          "targetRegion": "chairman"
+        },
+        {
+          "exit_id": "noon",
+          "exitName": "keybook -> noon",
+          "targetRegion": "noon",
+          "reverse": true
+        }
+      ],
+      "window": {
+        "from": 0,
+        "until": 2
+      },
+      "location": "Ask the harbour clerk for a look at the key book",
+      "region": "quay",
+      "region_name": "the quay"
+    }
+  },
+  "ask_secretary": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "ask_secretary",
+      "name": "Ask the secretary what she knows about the ledger",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [
+        [
+          "noon"
+        ]
+      ],
+      "exits": [
+        {
+          "exit_id": "watch_warned",
+          "exitName": "ask_secretary -> watch_warned",
+          "targetRegion": "watch_warned"
+        },
+        {
+          "exit_id": "yard_warned",
+          "exitName": "ask_secretary -> yard_warned",
+          "targetRegion": "yard_warned"
+        },
+        {
+          "exit_id": "noon",
+          "exitName": "ask_secretary -> noon",
+          "targetRegion": "noon",
+          "reverse": true
+        }
+      ],
+      "window": {
+        "from": 0,
+        "until": 4
+      },
+      "shuts": [
+        "watch",
+        "found",
+        "yard_no"
+      ],
+      "location": "Ask the secretary what she knows about the ledger",
+      "region": "town",
+      "region_name": "the upper town"
+    }
+  },
+  "watch_warned": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "watch_warned",
+      "name": "Watch the office from the net loft at three (1)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [
+        [
+          "ask_secretary"
+        ]
+      ],
+      "exits": [
+        {
+          "exit_id": "ask_secretary",
+          "exitName": "watch_warned -> ask_secretary",
+          "targetRegion": "ask_secretary",
+          "reverse": true
+        }
+      ],
+      "window": {
+        "from": 6,
+        "until": 6
+      },
+      "location": "Watch the office from the net loft at three (1)",
+      "region": "quay",
+      "region_name": "the quay"
+    }
+  },
+  "watch": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "watch",
+      "name": "Watch the office from the net loft at three (2)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [
+        [
+          "noon"
+        ]
+      ],
+      "exits": [
+        {
+          "exit_id": "noon",
+          "exitName": "watch -> noon",
+          "targetRegion": "noon",
+          "reverse": true
+        }
+      ],
+      "window": {
+        "from": 6,
+        "until": 6
+      },
+      "location": "Watch the office from the net loft at three (2)",
+      "region": "quay",
+      "region_name": "the quay"
+    }
+  },
+  "chairman": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "chairman",
+      "name": "Call on the chairman at Hill House (1)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "requires": {
+        "stats": {
+          "yard_no": {
+            "name": "Read: The boatyard shed",
+            "amount": 1
+          }
+        },
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [
+        [
+          "keybook"
+        ]
+      ],
+      "exits": [
+        {
+          "exit_id": "found",
+          "exitName": "chairman -> found",
+          "targetRegion": "found"
+        },
+        {
+          "exit_id": "keybook",
+          "exitName": "chairman -> keybook",
+          "targetRegion": "keybook",
+          "reverse": true
+        }
+      ],
+      "window": {
+        "from": 6,
+        "until": 7
+      },
+      "location": "Call on the chairman at Hill House (1)",
+      "region": "town",
+      "region_name": "the upper town"
+    }
+  },
+  "chairman_no": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "chairman_no",
+      "name": "Call on the chairman at Hill House (2)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [
+        [
+          "noon"
+        ]
+      ],
+      "exits": [
+        {
+          "exit_id": "noon",
+          "exitName": "chairman_no -> noon",
+          "targetRegion": "noon",
+          "reverse": true
+        }
+      ],
+      "window": {
+        "from": 6,
+        "until": 7
+      },
+      "location": "Call on the chairman at Hill House (2)",
+      "region": "town",
+      "region_name": "the upper town"
+    }
+  },
+  "yard_warned": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "yard_warned",
+      "name": "Ask the foreman at the boatyard what has come across the water (1)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [
+        [
+          "ask_secretary"
+        ]
+      ],
+      "exits": [
+        {
+          "exit_id": "ask_secretary",
+          "exitName": "yard_warned -> ask_secretary",
+          "targetRegion": "ask_secretary",
+          "reverse": true
+        }
+      ],
+      "window": {
+        "from": 10,
+        "until": 11
+      },
+      "location": "Ask the foreman at the boatyard what has come across the water (1)",
+      "region": "yard",
+      "region_name": "the boatyard"
+    }
+  },
+  "found": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "found",
+      "name": "Ask the foreman at the boatyard what has come across the water (2)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [
+        [
+          "chairman"
+        ]
+      ],
+      "exits": [
+        {
+          "exit_id": "chairman",
+          "exitName": "found -> chairman",
+          "targetRegion": "chairman",
+          "reverse": true
+        }
+      ],
+      "window": {
+        "from": 10,
+        "until": 11
+      },
+      "location": "Ask the foreman at the boatyard what has come across the water (2)",
+      "region": "yard",
+      "region_name": "the boatyard"
+    }
+  },
+  "yard_no": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "yard_no",
+      "name": "Ask the foreman at the boatyard what has come across the water (3)",
+      "kind": "check",
+      "time": 1,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [
+        [
+          "noon"
+        ]
+      ],
+      "exits": [
+        {
+          "exit_id": "noon",
+          "exitName": "yard_no -> noon",
+          "targetRegion": "noon",
+          "reverse": true
+        }
+      ],
+      "window": {
+        "from": 10,
+        "until": 11
+      },
+      "location": "Ask the foreman at the boatyard what has come across the water (3)",
+      "region": "yard",
+      "region_name": "the boatyard"
+    }
+  },
+  "go_quay_town": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "go_quay_town",
+      "name": "Go to the upper town",
+      "kind": "exit",
+      "time": 1,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [],
+      "from": "quay",
+      "to": "town",
+      "to_name": "the upper town",
+      "region": "quay",
+      "region_name": "the quay",
+      "exits": [
+        {
+          "exit_id": "noon",
+          "exitName": "go_quay_town -> noon",
+          "targetRegion": "noon",
+          "reverse": true
+        }
+      ]
+    }
+  },
+  "go_town_quay": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "go_town_quay",
+      "name": "Go to the quay",
+      "kind": "exit",
+      "time": 1,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [],
+      "from": "town",
+      "to": "quay",
+      "to_name": "the quay",
+      "region": "town",
+      "region_name": "the upper town",
+      "exits": [
+        {
+          "exit_id": "noon",
+          "exitName": "go_town_quay -> noon",
+          "targetRegion": "noon",
+          "reverse": true
+        }
+      ]
+    }
+  },
+  "go_quay_yard": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "go_quay_yard",
+      "name": "Go to the boatyard",
+      "kind": "exit",
+      "time": 2,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [],
+      "from": "quay",
+      "to": "yard",
+      "to_name": "the boatyard",
+      "region": "quay",
+      "region_name": "the quay",
+      "exits": [
+        {
+          "exit_id": "noon",
+          "exitName": "go_quay_yard -> noon",
+          "targetRegion": "noon",
+          "reverse": true
+        }
+      ]
+    }
+  },
+  "go_yard_quay": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "go_yard_quay",
+      "name": "Go to the quay",
+      "kind": "exit",
+      "time": 2,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [],
+      "from": "yard",
+      "to": "quay",
+      "to_name": "the quay",
+      "region": "yard",
+      "region_name": "the boatyard",
+      "exits": [
+        {
+          "exit_id": "noon",
+          "exitName": "go_yard_quay -> noon",
+          "targetRegion": "noon",
+          "reverse": true
+        }
+      ]
+    }
+  },
+  "go_town_yard": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "go_town_yard",
+      "name": "Go to the boatyard",
+      "kind": "exit",
+      "time": 3,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [],
+      "from": "town",
+      "to": "yard",
+      "to_name": "the boatyard",
+      "region": "town",
+      "region_name": "the upper town",
+      "exits": [
+        {
+          "exit_id": "noon",
+          "exitName": "go_town_yard -> noon",
+          "targetRegion": "noon",
+          "reverse": true
+        }
+      ]
+    }
+  },
+  "go_yard_town": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "go_yard_town",
+      "name": "Go to the upper town",
+      "kind": "exit",
+      "time": 3,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [],
+      "from": "yard",
+      "to": "town",
+      "to_name": "the upper town",
+      "region": "yard",
+      "region_name": "the boatyard",
+      "exits": [
+        {
+          "exit_id": "noon",
+          "exitName": "go_yard_town -> noon",
+          "targetRegion": "noon",
+          "reverse": true
+        }
+      ]
+    }
+  },
+  "Case": {
+    "substrate": "action_nodes",
+    "render_hint": "action_nodes",
+    "playable_payload": {
+      "node_id": "Case",
+      "name": "Case",
+      "kind": "case",
+      "time": 0,
+      "limit": 1,
+      "requires": {
+        "stats": {},
+        "resources": {}
+      },
+      "results": {
+        "stats": {},
+        "resources": {},
+        "mana": 0
+      },
+      "after": [],
+      "story": "last-tide",
+      "questions": [
+        {
+          "question": "q.who",
+          "location": "Who took the ledger?",
+          "goal": false,
+          "ways": [
+            {
+              "items": [
+                "The net loft"
+              ],
+              "requires": []
+            }
+          ],
+          "solved_event": "Solved: Who took the ledger?"
+        },
+        {
+          "question": "q.when",
+          "location": "When was the ledger taken?",
+          "goal": false,
+          "ways": [
+            {
+              "items": [
+                "The net loft"
+              ],
+              "requires": []
+            }
+          ]
+        },
+        {
+          "question": "q.where",
+          "location": "Where is the ledger now?",
+          "goal": true,
+          "ways": [
+            {
+              "items": [
+                "The Curlew"
+              ],
+              "requires": [
+                "q.who"
+              ]
+            }
+          ]
+        }
+      ],
+      "exits": []
+    }
+  }
+}
