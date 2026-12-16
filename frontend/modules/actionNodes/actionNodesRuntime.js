@@ -908,7 +908,9 @@ export class ActionNodesRuntime {
         if (node.location && !this.sentChecks.has(node.location) && !this.checked.has(node.location)) {
             this.sentChecks.add(node.location);
             checkSent = node.location;
-            this.env.dispatch?.('user:locationCheck', { locationName: node.location, regionName: nodeId, fromLoop }, { initialTarget: 'bottom' });
+            // `fromVisit`: the finished visit made this check, nobody clicked the location, so the Playback Bot's "Route
+            // clicks to bot" lets it through, whoever made the visit (⚖ the maintainer 2026-12-16, 80a6b2ca).
+            this.env.dispatch?.('user:locationCheck', { locationName: node.location, regionName: nodeId, fromLoop, fromVisit: true }, { initialTarget: 'bottom' });
         }
         this._changed(`act:${nodeId}`);
         return { ok: true, cleared, checkSent, learned, wait };

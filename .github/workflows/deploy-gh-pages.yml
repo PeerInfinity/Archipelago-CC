@@ -78,10 +78,69 @@ jobs:
         uses: actions/configure-pages@v6.0.0
 
       - name: Upload artifact
+        id: upload
         uses: actions/upload-pages-artifact@v5.0.0
         with:
           # Upload only the frontend directory
           path: './frontend'
+
+      # `deploy-pages` asks once for the run's artifacts and fails if the one just
+      # uploaded is not listed yet, which happens now and then. So poll the SAME
+      # listing it asks (the internal ArtifactService, not the REST API; only an
+      # action step gets its token) until this attempt's artifact ID shows up in
+      # three answers in a row. Match the ID, not just the name: a re-run still
+      # lists the earlier attempt's artifact.
+      # ⛔ This step never fails the job: at the limit it warns, and
+      # `deploy-pages` decides.
+      - name: Wait until the uploaded artifact is listed
+        id: wait
+        continue-on-error: true
+        uses: actions/github-script@v9.0.0
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+          ARTIFACT_NAME: github-pages
+          WAIT_SECONDS: '120'
+        with:
+          script: |
+            const { ARTIFACT_ID: id, ARTIFACT_NAME: name } = process.env;
+            const limit = Number(process.env.WAIT_SECONDS) || 120;
+            const start = Date.now();
+            const elapsed = () => Math.round((Date.now() - start) / 1000);
+            let seen = 0;
+            let last = '';
+            while (true) {
+              try {
+                const token = process.env.ACTIONS_RUNTIME_TOKEN;
+                const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
+                const [, run, job] = claims.scp.split(' ')
+                  .find((s) => s.startsWith('Actions.Results:')).split(':');
+                const url = new URL(
+                  '/twirp/github.actions.results.api.v1.ArtifactService/ListArtifacts',
+                  process.env.ACTIONS_RESULTS_URL);
+                const res = await fetch(url, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ workflow_run_backend_id: run, workflow_job_run_backend_id: job }),
+                  signal: AbortSignal.timeout(10000),
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const artifacts = (await res.json()).artifacts ?? [];
+                const hit = artifacts.some((a) => a.name === name
+                  && String(a.database_id ?? a.databaseId) === id);
+                seen = hit ? seen + 1 : 0;
+                last = `${artifacts.length} artifact(s) listed`;
+              } catch (e) {
+                seen = 0;
+                last = `listing failed: ${e.message}`;
+              }
+              core.info(`${elapsed()}s: ${last}; "${name}" (ID ${id}) seen ${seen} time(s) in a row`);
+              if (seen >= 3) return;
+              if (elapsed() >= limit) {
+                core.warning(`The uploaded artifact "${name}" (ID ${id}) was not listed by GitHub within ${limit}s (last answer: ${last}). If the deploy below fails, start a fresh run of this workflow; do not re-run this one.`);
+                return;
+              }
+              await new Promise((r) => setTimeout(r, seen ? 1000 : 3000));
+            }
 
       - name: Deploy to GitHub Pages
         id: deployment

@@ -91,6 +91,7 @@ import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_ST
 // (`expiryAction` reads `MAX_SOLVE_RETRIES`) and the named failure. ⚠ An import CYCLE (wasmPlayback → wasmArrival →
 // this module): every name below is read inside `createRuntimeSolver`'s closures only, never at module top level.
 import { expiryAction, expiryFailure, SOLVE_RETRY_BUDGET_FACTOR } from './wasmPlayback.js';
+import { takeHeldRetry } from './solveAheadCore.js';
 // ⛓ PIT HITLESS COST (inside `PIT_LANDING_PICK`, ON by default): a pass whose pit rung was starved by its share is a budget cut
 import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS } from './pitLandingPick.js';
 
@@ -2072,7 +2073,10 @@ export function createRuntimeSolver({
             refute('the run was re-booted while the solver thought (an item flag or a host teleport) — its answer is stale');
             return null;
         }
-        if (!p.handle.settled) {
+        const settled = p.handle.settled;
+        // ⛓ SOLVE AHEAD, RETRY — an adopted ahead solve may have sent its held retry already: this solve is that retry
+        if (takeHeldRetry(p, p.handle)) { p.askedAt = now; p.startedAt = null; }
+        if (!settled) {
             // ⛓ DETERMINISTIC BUDGET — the page WAITS for the worker's answer: its budget is work, bounded in
             // the worker (`passShouldStop`). The wall clock is only a BACKSTOP, and it never picks an answer —
             // past it the goal FAILS by name, and a plan already in hand is NOT played.
