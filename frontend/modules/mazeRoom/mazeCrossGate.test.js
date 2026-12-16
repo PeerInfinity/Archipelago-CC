@@ -17,7 +17,7 @@ import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { createState, deserializeMazeWorld } from './mazeRoomEngine.js';
 import { projectActions } from './mazeQueueExecutor.js';
-import { CHEST_EVENT, ITEM_LOCATION, KEY, LANE, LATCH_EVENT, crossGatePayload } from './crossGateWorld.testkit.js';
+import { CHEST_EVENT, ITEM_LOCATION, KEY, LANE, LATCH_EVENT, crossGatePayload, crossGateRules } from './crossGateWorld.testkit.js';
 
 beforeAll(installRafShim);
 afterAll(uninstallRafShim);
@@ -58,6 +58,12 @@ function setUp({ mutate = null, outShared = false } = {}) {
     const payload = crossGatePayload();
     mutate?.(payload);
     const world = deserializeMazeWorld(payload);
+    // a real world: what the step still does after the exit has loaded it must run, not crash
+    const outPayload = structuredClone(crossGateRules().preset_sidecars[1].Out.playable_payload);
+    if (outShared) {
+        outPayload.shared_world = { key: 'out', regions: ['Out'], rows: ['....', '.AA.', '....'], entrances: { Out: { x: 2, y: 1 } }, links: {} };
+    }
+    const outWorld = deserializeMazeWorld(outPayload);
     panel = new MazeRoomUI(null, {});
     panel.render = () => {};
     panel.world = world;
@@ -79,10 +85,7 @@ function setUp({ mutate = null, outShared = false } = {}) {
                 }
                 published.push({ event, data });
                 gs.setCurrentRegion(data.targetRegion);
-                if (data.targetRegion === 'Out') {
-                    panel.world = { width: 3, height: 3, ...(outShared ? { sharedWorld: { regions: ['Out'], links: {} } } : {}) };
-                    panel.currentRegionId = 'Out';
-                }
+                if (data.targetRegion === 'Out') panel.applyLoadedRegion({ region_id: 'Out', world: outWorld, arrivedFrom: { sourceRegion: 'B', exitName: 'B -> Out' } });
                 else panel.applyLoadedRegion({ region_id: data.targetRegion, world, sameWorld: true });
             },
         },
