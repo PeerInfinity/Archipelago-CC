@@ -239,3 +239,41 @@ describe('a plain block that became a walked one (⚖ 3e17f274 Q4) is the same b
         expect(seen.size).toBeGreaterThan(10);
     });
 });
+
+describe('two strike items on one thing (⚖ the maintainer 0a8311ba, 2026-12-16): either opens it, never looser', () => {
+    // ⛓ the thing at (3,3) stands between the hall and the south exit, struck from (3,2) or (3,3)'s far side (3,4)
+    const ROWS = ['#######', 'X.P...X', '#.....#', '###.###', '#.....#', '###X###'];
+    const author = (feature, ops = []) => {
+        const w = deserializeMazeWorld(room(ROWS, {}, {}));
+        for (const op of [
+            { op: 'setStruck', x: 3, y: 3, feature, action: 'strike_1', item: 'Sword', key: null },
+            { op: 'setStruckBy', x: 3, y: 3, action: 'strike_2', on: true, item: 'Fire', key: null }, ...ops,
+        ]) { const r = applyEditOp(w, op); expect(r.ok, r.description).toBe(true); }
+        return JSON.parse(JSON.stringify(serializeMazeLevel(w)));
+    };
+    const stance = (x, y, dir) => ({ op: 'setStance', x, y, dir, of: '3,3', action: 'strike_2' });
+    const everywhere = (pp) => pp.tiles.flatMap((t, i) => (t === TILE_WALL ? [] : [{ x: i % pp.width, y: Math.floor(i / pp.width) }]))
+        .filter((s) => !(s.x === 3 && s.y === 3));
+    const south = (pp, from) => {
+        const at = { ...structuredClone(pp), entrance: from };
+        const rule = engineRulesOf(at).exits.get(pp.exits.find((e) => e.y === 5).exit_id);
+        return subsets(['Sword', 'Fire']).filter((list) => evaluateRuleAgainstInventory(rule, new Set(list)));
+    };
+    const EITHER = [['Sword'], ['Fire'], ['Sword', 'Fire']];
+
+    it.each(['rock', 'pole', 'rope'])('%s, from any side: exact from every tile', (feature) => {
+        const pp = author(feature);
+        expect(refuses(pp)).toEqual([]);
+        expect(compare(pp, ['Sword', 'Fire'], everywhere(pp))).toEqual({ looser: [], stricter: [] });
+        expect(south(pp, pp.entrance)).toEqual(EITHER);
+    });
+    it.each(['rock', 'pole'])('%s, the second item from one stance only: exact from every tile', (feature) => {
+        const near = author(feature, [stance(3, 2, 'S')]);
+        expect(compare(near, ['Sword', 'Fire'], everywhere(near))).toEqual({ looser: [], stricter: [] });
+        expect(south(near, near.entrance)).toEqual(EITHER);
+        // ⛓ the far side: from the entrance the second item cannot be used, so the rules ask for the first
+        const far = author(feature, [stance(3, 4, 'N')]);
+        expect(compare(far, ['Sword', 'Fire'], everywhere(far))).toEqual({ looser: [], stricter: [] });
+        expect(south(far, far.entrance)).toEqual([['Sword'], ['Sword', 'Fire']]);
+    });
+});

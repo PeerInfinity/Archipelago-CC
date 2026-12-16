@@ -89,7 +89,7 @@ import {
     FEATURE_TOOLS, FEATURE_TOOL_LABELS, GATE_DIRS, createLabFeatureTool, featurePocketWarning, gateChoicesOf,
 } from './mazeLabFeatureTools.js';
 import {
-    STRIKE_FACINGS, STRIKE_KEYS, STRIKE_TOOLS, STRIKE_TOOL_LABELS, drawStrikeStances, signalChoices, strikeItemChoices, strikeLinesAfter,
+    STRIKE_FACINGS, STRIKE_KEYS, STRIKE_TOOLS, STRIKE_TOOL_LABELS, addedItemChoices, drawStrikeStances, signalChoices, strikeItemChoices, strikeLinesAfter,
 } from './mazeLabStrikeTools.js';
 import { strikeItemText } from './mazeStrikeFeatures.js';
 import {
@@ -989,7 +989,8 @@ export function main() {
                 drawSelectedExit(ctx, struck, { tilePx: TILE_PX });
                 lastToolDraw = {
                     armed: feat.armed, selectedExit: sel?.exit_id ?? null, gatesDrawn: gates,
-                    selected: struck ? `${struck.x},${struck.y}` : null, stancesDrawn: drawStrikeStances(ctx, w, struck, { tilePx: TILE_PX }),
+                    selected: struck ? `${struck.x},${struck.y}` : null,
+                    stancesDrawn: drawStrikeStances(ctx, w, struck, { tilePx: TILE_PX, action: feat.strike.stanceActionIn(w) }),
                 };
             }
         }
@@ -1388,11 +1389,13 @@ export function main() {
             return b;
         };
         const applyHere = (op) => {
-            if (!op) return;
+            if (!op) return null;
+            if (op.refused) { say(op.refused, true); return null; }
             const res = apply(op);
             say(res.description, !res.ok);
             sayPocket(current(), res);
             render();
+            return res;
         };
         for (const f of FEATURE_TOOLS) box.appendChild(toolButton(f));
         const del = el('button', 'toolBtn', FEATURE_TOOL_LABELS.deleteExit);
@@ -1434,7 +1437,9 @@ export function main() {
 
     /**
      * ⛓ F4 lab-maze-strike-family — the armed strike tool's form. With nothing selected it says what the next click
-     * places; with a rock, pole, rope or struck block selected it edits the strike item that thing uses, everywhere.
+     * places; with a rock, pole, rope or struck block selected it edits the strike item that thing uses, everywhere, and
+     * gives a rock, pole or rope one more or one fewer. With the Strike stance tool, `Strike item` only picks which of the
+     * thing's items the stances are for (⚖ the maintainer fb4e95e6).
      */
     const renderStrikeForm = (box, strike, current, apply) => {
         if (strike.armed === null) return;
@@ -1454,44 +1459,70 @@ export function main() {
             return sel;
         };
         /** A strike item select with `Other item…`, which opens a text box for a name the room does not have. */
-        const itemField = (choices, value, pick, disabled = false) => {
-            const sel = field('strikeItem', STRIKE_TOOL_LABELS.item, [...choices, { value: OTHER, label: STRIKE_TOOL_LABELS.otherItem }],
+        const itemField = (name, choices, value, pick, disabled = false) => {
+            const sel = field(name, STRIKE_TOOL_LABELS.item, [...choices, { value: OTHER, label: STRIKE_TOOL_LABELS.otherItem }],
                 value, (v) => { if (v === OTHER) { other.hidden = false; other.focus(); } else pick(v); }, disabled);
             const other = document.createElement('input');
             other.type = 'text';
             other.hidden = true;
-            other.dataset.feature = 'strikeItemOther';
+            other.dataset.feature = `${name}Other`;
             lifetimes.current().on(other, 'change', () => { if (other.value.trim()) pick(other.value.trim()); });
             sel.parentNode.appendChild(other);
         };
         const OTHER = Symbol('other');
+        /** An item and key row that writes nothing to the room: `picked` and `key` are the tool's until a press uses them. */
+        const pickFields = ([itemName, keyName], offered, picked, key, pick, setKey) => {
+            const choices = [{ value: null, label: '' }, ...offered.map((c) => ({ ...c, value: c.action ?? c.item }))];
+            const held = world?.actionLib?.[picked?.action];
+            const value = held ? picked.action : picked?.action === null ? picked.item : null;
+            if (value && !choices.some((c) => c.value === value)) {
+                choices.push({ value, action: held ? value : null, item: held ? held.item ?? null : value, label: held ? strikeItemText(held) : value });
+            }
+            itemField(itemName, choices, value, (v) => {
+                const c = choices.find((o) => o.value === v);
+                pick(v === null ? null : { action: c?.action ?? null, item: c ? c.item : v });
+                render();
+            });
+            // an item the room already strikes with keeps its key: select the thing to change it
+            field(keyName, STRIKE_TOOL_LABELS.key, STRIKE_KEYS, held ? held.key?.toLowerCase() ?? null : key, setKey, held !== undefined);
+        };
+        const button = (name, label, press) => {
+            const b = el('button', 'toolBtn', label);
+            b.dataset.feature = name;
+            lifetimes.current().on(b, 'click', press);
+            box.appendChild(b);
+        };
         if (strike.armed === 'block') {
             field('blockKind', '', [{ value: false, label: STRIKE_TOOL_LABELS.walked }, { value: true, label: STRIKE_TOOL_LABELS.struck }],
                 strike.struckBlock, (v) => { strike.struckBlock = v; strike.selected = null; render(); });
         }
-        if (on) {
+        if (on && strike.armed === 'stance') {
+            field('strikeItem', STRIKE_TOOL_LABELS.item, on.actions.map((a) => ({ value: a, label: strikeItemText(world.actionLib?.[a]) })),
+                strike.stanceActionIn(world), (a) => { strike.stanceItem = a; render(); });
+        } else if (on) {
             for (const action of on.actions) {
                 const entry = world.actionLib?.[action];
                 const locked = !entry || entry.rule !== undefined;
                 const names = [...new Set([entry?.item, ...strikeItemChoices(world).filter((c) => c.action === null).map((c) => c.item)])].filter(Boolean);
                 const choices = locked ? [{ value: entry?.item, label: strikeItemText(entry) }] : names.map((n) => ({ value: n, label: n }));
-                itemField(choices, entry?.item, (item) => apply(strike.strikeItemOp(current(), action, { item })), locked);
+                itemField('strikeItem', choices, entry?.item, (item) => apply(strike.strikeItemOp(current(), action, { item })), locked);
                 field('strikeKey', STRIKE_TOOL_LABELS.key, STRIKE_KEYS, entry?.key?.toLowerCase() ?? null,
                     (key) => apply(strike.strikeItemOp(current(), action, { key })), locked);
+                if (on.kind !== 'block') {
+                    button('removeStrikeItem', STRIKE_TOOL_LABELS.removeItem, () => apply(strike.removeItemOp(current(), action)));
+                }
+            }
+            if (on.kind !== 'block') {
+                pickFields(['addStrikeItem', 'addStrikeKey'], addedItemChoices(world, on.actions), strike.added, strike.addedKey,
+                    (s) => strike.pickAdded(current(), s), (key) => { strike.addedKey = key; });
+                button('addStrikeItemButton', STRIKE_TOOL_LABELS.addItem, () => {
+                    // ⛓ refused (a taken key, a signal's name): the row keeps what was chosen
+                    if (apply(strike.addItemOp(current()))?.ok) { strike.pickAdded(current(), null); render(); }
+                });
             }
         } else if (strike.armed !== 'stance' && (strike.armed !== 'block' || strike.struckBlock)) {
-            const choices = [{ value: null, label: '' }, ...strikeItemChoices(world).map((c) => ({ ...c, value: c.action ?? c.item }))];
-            const typed = strike.strike && strike.strike.action === null ? strike.strike.item : null;
-            if (typed && !choices.some((c) => c.value === typed)) choices.push({ value: typed, action: null, item: typed, label: typed });
-            const held = world?.actionLib?.[strike.strike?.action];
-            itemField(choices, held ? strike.strike.action : typed, (v) => {
-                const c = choices.find((o) => o.value === v);
-                strike.pick(v === null ? null : { action: c?.action ?? null, item: c ? c.item : v });
-                render();
-            });
-            // an item the room already strikes with keeps its key: select the thing to change it
-            field('strikeKey', STRIKE_TOOL_LABELS.key, STRIKE_KEYS, held ? held.key?.toLowerCase() ?? null : strike.key,
-                (key) => { strike.key = key; }, held !== undefined);
+            pickFields(['strikeItem', 'strikeKey'], strikeItemChoices(world), strike.strike, strike.key,
+                (s) => strike.pick(s), (key) => { strike.key = key; });
         }
         if (strike.armed === 'stance') {
             field('strikeFacing', STRIKE_TOOL_LABELS.facing, STRIKE_FACINGS.map((d) => ({ value: d, label: d })), strike.dir, (d) => { strike.dir = d; });
