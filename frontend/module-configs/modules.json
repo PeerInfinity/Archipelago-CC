@@ -4,8 +4,32 @@
       "path": "./modules/modules/index.js",
       "enabled": true
     },
+    "quickLaunch": {
+      "path": "./modules/quickLaunch/index.js",
+      "enabled": true
+    },
+    "mobileLayout": {
+      "path": "./modules/mobileLayout/index.js",
+      "enabled": true
+    },
+    "miniPanels": {
+      "path": "./modules/miniPanels/index.js",
+      "enabled": true
+    },
+    "checksPanel": {
+      "path": "./modules/checksPanel/index.js",
+      "enabled": false
+    },
+    "tutorials": {
+      "path": "./modules/tutorials/index.js",
+      "enabled": true
+    },
     "json": {
       "path": "./modules/json/index.js",
+      "enabled": true
+    },
+    "storagePanel": {
+      "path": "./modules/storagePanel/index.js",
       "enabled": true
     },
     "events": {
@@ -23,10 +47,6 @@
     "timer": {
       "path": "./modules/timer/index.js",
       "enabled": true
-    },
-    "timerPanel": {
-      "path": "./modules/timerPanel/index.js",
-      "enabled": false
     },
     "inventory": {
       "path": "./modules/inventory/index.js",
@@ -88,6 +108,10 @@
       "path": "./modules/regionGraph/index.js",
       "enabled": true
     },
+    "regionMap": {
+      "path": "./modules/regionMap/index.js",
+      "enabled": true
+    },
     "discovery": {
       "path": "./modules/discovery/index.js",
       "enabled": true
@@ -98,6 +122,10 @@
     },
     "gameState": {
       "path": "./modules/gameState/index.js",
+      "enabled": true
+    },
+    "resourceChannels": {
+      "path": "./modules/resourceChannels/index.js",
       "enabled": true
     },
     "gameStatePanel": {
@@ -138,26 +166,34 @@
     },
     "progressBar": {
       "path": "./modules/progressBar/index.js",
-      "enabled": true
+      "enabled": false
     },
     "progressBarPanel": {
       "path": "./modules/progressBarPanel/index.js",
-      "enabled": true
+      "enabled": false
     },
     "metaGame": {
       "path": "./modules/metaGame/index.js",
-      "enabled": true
+      "enabled": false
     },
     "metaGamePanel": {
       "path": "./modules/metaGamePanel/index.js",
+      "enabled": false
+    },
+    "swfRecompilerPanel": {
+      "path": "./modules/swfRecompilerPanel/index.js",
       "enabled": true
     },
     "flashPanel": {
       "path": "./modules/flashPanel/index.js",
-      "enabled": false
+      "enabled": true
     },
     "tileMapAnalyzer": {
       "path": "./modules/tileMapAnalyzer/index.js",
+      "enabled": false
+    },
+    "regionMarkingTool": {
+      "path": "./modules/regionMarkingTool/index.js",
       "enabled": false
     },
     "iframeAdapter": {
@@ -170,10 +206,6 @@
     },
     "iframeManagerPanel": {
       "path": "./modules/iframeManagerPanel/index.js",
-      "enabled": true
-    },
-    "mazeGameDataPanel": {
-      "path": "./modules/mazeGameDataPanel/index.js",
       "enabled": true
     },
     "jtaGameDataPanel": {
@@ -210,7 +242,7 @@
     },
     "jtaQueueEngine": {
       "path": "./modules/jtaQueueEngine/index.js",
-      "enabled": false
+      "enabled": true
     },
     "jtaActionQueue": {
       "path": "./modules/jtaActionQueue/index.js",
@@ -220,12 +252,20 @@
       "path": "./modules/jtaArchipelago/index.js",
       "enabled": false
     },
+    "mysteryArchipelago": {
+      "path": "./modules/mysteryArchipelago/index.js",
+      "enabled": true
+    },
     "vibeCodingSim": {
       "path": "./modules/vibeCodingSim/index.js",
       "enabled": false
     },
     "apcalc": {
       "path": "./modules/apcalc/index.js",
+      "enabled": false
+    },
+    "apcalcGenerator": {
+      "path": "./modules/apcalcGenerator/index.js",
       "enabled": false
     },
     "apworldEditor": {
@@ -236,16 +276,40 @@
       "path": "./modules/mazeRoom/index.js",
       "enabled": true
     },
-    "textAdventureSubstrate": {
-      "path": "./modules/textAdventureSubstrate/index.js",
-      "enabled": false
+    "procgenLab": {
+      "path": "./modules/procgenLab/index.js",
+      "enabled": true
+    },
+    "mazeProcgenLabPanel": {
+      "path": "./modules/mazeProcgenLabPanel/index.js",
+      "enabled": true
+    },
+    "seedlingProcgenLabPanel": {
+      "path": "./modules/seedlingProcgenLabPanel/index.js",
+      "enabled": true
+    },
+    "substrateRegistryPanel": {
+      "path": "./modules/substrateRegistryPanel/index.js",
+      "enabled": true
     },
     "textAdventureSubstrateWrapper": {
       "path": "./modules/textAdventureSubstrateWrapper/index.js",
       "enabled": true
     },
+    "actionNodes": {
+      "path": "./modules/actionNodes/index.js",
+      "enabled": true
+    },
     "jtaSubstrateWrapper": {
       "path": "./modules/jtaSubstrateWrapper/index.js",
+      "enabled": true
+    },
+    "omsiSubstrateWrapper": {
+      "path": "./modules/omsiSubstrateWrapper/index.js",
+      "enabled": true
+    },
+    "jtaBalance": {
+      "path": "./modules/jtaBalance/index.js",
       "enabled": true
     },
     "flashSubstrate": {
@@ -254,6 +318,14 @@
     },
     "bounceDemo": {
       "path": "./modules/bounceDemo/index.js",
+      "enabled": true
+    },
+    "cloudberryDemo": {
+      "path": "./modules/cloudberryDemo/index.js",
+      "enabled": true
+    },
+    "noiz2saSubstrate": {
+      "path": "./modules/noiz2saSubstrate/index.js",
       "enabled": true
     },
     "procgenPipeline": {
@@ -268,19 +340,32 @@
       "path": "./modules/procgenPlayer/index.js",
       "enabled": true
     },
+    "menuPanel": {
+      "path": "./modules/menuPanel/index.js",
+      "enabled": true
+    },
     "playbackBot": {
       "path": "./modules/playbackBot/index.js",
+      "enabled": true
+    },
+    "welcome": {
+      "path": "./modules/welcome/index.js",
       "enabled": true
     }
   },
   "loadPriority": [
     "modules",
+    "quickLaunch",
+    "mobileLayout",
+    "miniPanels",
+    "checksPanel",
+    "tutorials",
     "json",
+    "storagePanel",
     "events",
     "stateManager",
     "client",
     "timer",
-    "timerPanel",
     "inventory",
     "editorCore",
     "editor",
@@ -296,9 +381,11 @@
     "helpers",
     "dungeons",
     "regionGraph",
+    "regionMap",
     "discovery",
     "discoveryPanel",
     "gameState",
+    "resourceChannels",
     "gameStatePanel",
     "loops",
     "loopStats",
@@ -313,11 +400,12 @@
     "metaGame",
     "metaGamePanel",
     "flashPanel",
+    "swfRecompilerPanel",
     "tileMapAnalyzer",
+    "regionMarkingTool",
     "iframeAdapter",
     "iframePanel",
     "iframeManagerPanel",
-    "mazeGameDataPanel",
     "jtaGameDataPanel",
     "jtaCostDebugger",
     "windowAdapter",
@@ -329,18 +417,30 @@
     "jtaQueueEngine",
     "jtaActionQueue",
     "jtaArchipelago",
+    "mysteryArchipelago",
     "vibeCodingSim",
     "apcalc",
+    "apcalcGenerator",
     "apworldEditor",
     "mazeRoom",
-    "textAdventureSubstrate",
+    "procgenLab",
+    "mazeProcgenLabPanel",
+    "seedlingProcgenLabPanel",
+    "substrateRegistryPanel",
     "textAdventureSubstrateWrapper",
+    "actionNodes",
     "jtaSubstrateWrapper",
+    "omsiSubstrateWrapper",
     "flashSubstrate",
     "bounceDemo",
+    "cloudberryDemo",
+    "noiz2saSubstrate",
     "procgenPipeline",
     "bounceRegionEditor",
     "procgenPlayer",
-    "playbackBot"
+    "menuPanel",
+    "jtaBalance",
+    "playbackBot",
+    "welcome"
   ]
 }

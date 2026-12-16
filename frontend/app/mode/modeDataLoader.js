@@ -5,6 +5,9 @@ import { LOCAL_STORAGE_MODE_PREFIX, LOCAL_STORAGE_LAST_ACTIVE_MODE_KEY } from '.
 import { loadAndMergeJsonFiles, getConfigPaths } from '../../utils/settingsMerger.js';
 import { resolveFirstPresetPath } from '../../utils/presetResolver.js';
 import { FALLBACK_RULES } from '../../data/fallbackRules.js';
+import { restoreLastWorld } from '../../modules/stateManager/worldPersistence.js';
+import { AUTO_LOAD_MODE_DEFAULT } from './modePersistenceDefaults.js';
+import { CASE_PARAM, presetForCase, unknownCaseMessage } from './mysteryCases.js';
 
 /**
  * Reads the autoLoadMode setting to determine if localStorage data should be loaded.
@@ -14,7 +17,7 @@ import { FALLBACK_RULES } from '../../data/fallbackRules.js';
  * @param {Object} logger - Logger instance
  * @returns {Promise<boolean>}
  */
-async function shouldLoadFromLocalStorage(fetchJson, logger) {
+export async function shouldLoadFromLocalStorage(fetchJson, logger) {
   try {
     // First, try to get settings from localStorage mode data
     const lastActiveMode = localStorage.getItem(LOCAL_STORAGE_LAST_ACTIVE_MODE_KEY);
@@ -40,11 +43,104 @@ async function shouldLoadFromLocalStorage(fetchJson, logger) {
       return settingsJson.generalSettings.autoLoadMode;
     }
   } catch (error) {
-    logger.warn('init', 'Error reading autoLoadMode setting, defaulting to false:', error);
+    logger.warn('init', `Error reading autoLoadMode setting, defaulting to ${AUTO_LOAD_MODE_DEFAULT}:`, error);
   }
 
-  // Default to false (don't auto-load from localStorage)
+  // Absent everywhere → the shared default (the one the schema declares).
+  return AUTO_LOAD_MODE_DEFAULT;
+}
+
+/**
+ * Reads the restoreLastWorld setting during early boot (before settingsManager
+ * is initialized), mirroring shouldLoadFromLocalStorage's read chain but
+ * defaulting to FALSE when the key is absent everywhere. The feature is opt-in
+ * (schema default false); absent is the common case (settings.json ships
+ * generalSettings: {}), so absent → off is the behavior we want. This is why
+ * the restore gate is read raw here rather than via settingsManager.getSetting
+ * — settingsManager is not yet up at this boot phase.
+ *
+ * @param {Function} fetchJson - Function to fetch JSON files
+ * @param {Object} logger - Logger instance
+ * @returns {Promise<boolean>}
+ */
+async function isRestoreLastWorldEnabled(fetchJson, logger) {
+  try {
+    const lastActiveMode = localStorage.getItem(LOCAL_STORAGE_LAST_ACTIVE_MODE_KEY);
+    const modesToCheck = lastActiveMode ? [lastActiveMode, 'default'] : ['default'];
+    for (const modeName of modesToCheck) {
+      const storedData = localStorage.getItem(`${LOCAL_STORAGE_MODE_PREFIX}${modeName}`);
+      if (storedData) {
+        try {
+          const modeData = JSON.parse(storedData);
+          const v = modeData.userSettings?.generalSettings?.restoreLastWorld;
+          if (v !== undefined) return v;
+        } catch (parseError) {
+          logger.warn('init', `Failed to parse stored mode data for "${modeName}":`, parseError);
+        }
+      }
+    }
+    const settingsJson = await fetchJson(
+      './settings/settings.json',
+      'Error loading settings.json for restoreLastWorld check'
+    );
+    if (settingsJson?.generalSettings?.restoreLastWorld !== undefined) {
+      return settingsJson.generalSettings.restoreLastWorld;
+    }
+  } catch (error) {
+    logger.warn('init', 'Error reading restoreLastWorld setting, defaulting to false:', error);
+  }
+  // Schema default is false (opt-in feature).
   return false;
+}
+
+/**
+ * Restore the last user-loaded world (sessionStorage) into baseCombinedData
+ * ahead of the default-preset file load. Called only when there is no
+ * ?rules=/?game= URL override and no mode-blob rulesConfig, so this preserves
+ * the design precedence: URL override > mode blob > sessionStorage > default
+ * preset. Gated by generalSettings.restoreLastWorld (default false — opt-in).
+ * No-op on any failure (worldPersistence.restoreLastWorld self-clears a
+ * corrupt/unfetchable record), leaving the default-preset ladder to run.
+ *
+ * @param {Object} params
+ * @param {Object} params.baseCombinedData
+ * @param {Object} params.dataSources
+ * @param {Function} params.fetchJson
+ * @param {Object} params.logger
+ */
+async function maybeRestoreLastWorld({ baseCombinedData, dataSources, fetchJson, logger }) {
+  let enabled;
+  try {
+    enabled = await isRestoreLastWorldEnabled(fetchJson, logger);
+  } catch {
+    enabled = false;
+  }
+  if (!enabled) return false;
+
+  let restored = null;
+  try {
+    restored = await restoreLastWorld();
+  } catch (error) {
+    logger.warn('init', 'Last-world restore failed; falling back to default preset:', error);
+    return false;
+  }
+  if (!restored || !restored.rulesConfig) return false;
+
+  baseCombinedData.rulesConfig = restored.rulesConfig;
+  if (
+    restored.selectedPlayerId !== undefined &&
+    restored.selectedPlayerId !== null &&
+    baseCombinedData.playerId === undefined
+  ) {
+    baseCombinedData.playerId = String(restored.selectedPlayerId);
+  }
+  dataSources.rulesConfig = {
+    source: 'sessionRestore',
+    timestamp: new Date().toISOString(),
+    details: `Restored last world: ${restored.sourceName}`,
+  };
+  logger.info('init', `Restored last world from ${restored.sourceName} (sessionStorage).`);
+  return true;
 }
 
 /**
@@ -176,12 +272,30 @@ export async function loadCombinedModeData(options) {
   baseCombinedData.modeName = currentActiveMode;
 
   // Handle rules override from URL parameters
-  const { rulesOverride, playerId } = await resolveRulesOverride(urlParams, fetchJson, logger);
+  const { rulesOverride, playerId, caseRequested } = await resolveRulesOverride(urlParams, fetchJson, logger);
 
   // Store playerId for later use by stateManager initialization
   if (playerId !== null) {
     baseCombinedData.playerId = playerId;
     logger.info('init', `Player ID from URL parameter: ${playerId}`);
+  }
+
+  // Restore the last user-loaded world (sessionStorage) ahead of the default
+  // preset — survives a full host-page reload / mobile-Chrome tab discard.
+  // Skipped when a ?rules=/?game= URL override is present (rulesOverride) or a
+  // mode blob already populated rulesConfig (autoLoadMode) — both outrank the
+  // restore. When it fires, loadConfigKey below sees rulesConfig present and
+  // skips the default-preset file load. Reset flows clear the sessionStorage
+  // record (see modeManager), so those correctly fall through to the default.
+  let rulesConfigRestored = false;
+  // A `?case=` the table does not know skips it too: the mode's default rules load (mysteryCases.js).
+  if (!rulesOverride && !caseRequested && !baseCombinedData.rulesConfig) {
+    rulesConfigRestored = await maybeRestoreLastWorld({
+      baseCombinedData,
+      dataSources,
+      fetchJson,
+      logger,
+    });
   }
 
   // Load config files for the current mode
@@ -207,6 +321,7 @@ export async function loadCombinedModeData(options) {
         baseCombinedData,
         dataSources,
         rulesOverride,
+        rulesConfigRestored,
         skipLocalStorageLoad: shouldSkipLocalStorage,
         fetchJson,
         logger,
@@ -231,6 +346,8 @@ export async function loadCombinedModeData(options) {
   // Prepare module_configs for StateManager
   prepareStateManagerConfig(baseCombinedData, dataSources, log);
 
+  reflectAutoLoadOff(baseCombinedData, { autoLoadModeEnabled, skipLocalStorageLoad });
+
   // Add the dataSources to the combined data
   baseCombinedData.dataSources = dataSources;
 
@@ -244,14 +361,51 @@ export async function loadCombinedModeData(options) {
 }
 
 /**
+ * When the boot skipped the stored blob because Auto-load Mode is switched
+ * OFF (a stored `false` found by shouldLoadFromLocalStorage), the page's
+ * settings come from settings.json, which does not carry the switch — so the
+ * page would resolve the schema default (ON) and the Options panel would show
+ * Yes in an OFF session. Put the value the boot applied into the in-memory
+ * settings. Memory only: it IS the stored value, and nothing marks it for
+ * saving. A value the files set explicitly is left alone.
+ *
+ * @param {Object} combinedModeData - the combined data (its userSettings is edited in place)
+ * @param {{autoLoadModeEnabled: boolean, skipLocalStorageLoad: boolean}} decision
+ */
+export function reflectAutoLoadOff(combinedModeData, { autoLoadModeEnabled, skipLocalStorageLoad }) {
+  if (autoLoadModeEnabled || skipLocalStorageLoad) return;
+  const us = combinedModeData?.userSettings;
+  if (!us || typeof us !== 'object') return;
+  if (!us.generalSettings || typeof us.generalSettings !== 'object') us.generalSettings = {};
+  if (us.generalSettings.autoLoadMode === undefined) us.generalSettings.autoLoadMode = false;
+}
+
+/**
  * Resolves rules override from URL parameters
  * @returns {Object} Object with rulesOverride and playerId properties
  */
-async function resolveRulesOverride(urlParams, fetchJson, logger) {
+export async function resolveRulesOverride(urlParams, fetchJson, logger) {
   let rulesOverride = urlParams.get('rules');
 
   // Check for game and seed parameters as an alternative way to specify rules
-  const gameParam = urlParams.get('game');
+  let gameParam = urlParams.get('game');
+
+  // `?case=<mystery case id>` names a committed preset (mysteryCases.js), after `rules=` and `game=`. An id the
+  // table does not know is a console error, and the mode's default rules load.
+  const caseParam = urlParams.get(CASE_PARAM);
+  let caseRequested = false;
+  if (caseParam && !rulesOverride && !gameParam) {
+    const presetDir = presetForCase(caseParam);
+    if (presetDir) {
+      gameParam = presetDir;
+      logger.info('init', `Mystery case "${caseParam}" → preset ${presetDir}`);
+    } else {
+      console.error(unknownCaseMessage(caseParam));
+    }
+    caseRequested = true;
+    // What the boot made of it, for the in-app rows (the console line is not readable from another frame).
+    if (typeof window !== 'undefined') window.G_mysteryCaseChoice = { id: caseParam, preset: presetDir };
+  }
   const seedParam = urlParams.get('seed') || '1'; // Default seed is 1
   const playerParam = urlParams.get('player'); // Player number or name for multiworld
 
@@ -296,7 +450,8 @@ async function resolveRulesOverride(urlParams, fetchJson, logger) {
   // Return both rulesOverride and playerId for use by stateManager initialization
   return {
     rulesOverride,
-    playerId: playerParam ? parseInt(playerParam, 10) : null
+    playerId: playerParam ? parseInt(playerParam, 10) : null,
+    caseRequested,
   };
 }
 
@@ -312,7 +467,7 @@ async function resolveRulesOverride(urlParams, fetchJson, logger) {
  *   - playerParam is ignored for non-multiworld games
  *
  */
-function findRulesFileFromGameSeed(presetFiles, gameParam, seedParam, playerParam, logger) {
+export function findRulesFileFromGameSeed(presetFiles, gameParam, seedParam, playerParam, logger) {
   let gameEntry = null;
   let gameKey = null;
 
@@ -441,10 +596,19 @@ async function loadConfigKey(params) {
     baseCombinedData,
     dataSources,
     rulesOverride,
+    rulesConfigRestored,
     skipLocalStorageLoad,
     fetchJson,
     logger,
   } = params;
+
+  // A restored last-world (sessionStorage) already populated rulesConfig +
+  // dataSources.rulesConfig — do NOT reload the default preset over it. This
+  // matters on a normal boot, where skipLocalStorageLoad is true and would
+  // otherwise force a file load regardless of the existing value.
+  if (configKey === 'rulesConfig' && rulesConfigRestored) {
+    return;
+  }
 
   // Determine which config entry to use (current mode or fallback to default)
   let configEntry = null;
@@ -775,6 +939,11 @@ function prepareStateManagerConfig(baseCombinedData, dataSources, log) {
       }
     } else if (dataSources.rulesConfig.source === 'alphabeticalFallback') {
       const match = dataSources.rulesConfig.details.match(/^Loaded from first alphabetical preset \(default not found\): (.+)$/);
+      if (match) {
+        sourcePath = match[1];
+      }
+    } else if (dataSources.rulesConfig.source === 'sessionRestore') {
+      const match = dataSources.rulesConfig.details.match(/^Restored last world: (.+)$/);
       if (match) {
         sourcePath = match[1];
       }

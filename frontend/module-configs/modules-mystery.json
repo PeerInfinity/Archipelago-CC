@@ -1,0 +1,446 @@
+{
+  "moduleDefinitions": {
+    "modules": {
+      "path": "./modules/modules/index.js",
+      "enabled": false
+    },
+    "quickLaunch": {
+      "path": "./modules/quickLaunch/index.js",
+      "enabled": false
+    },
+    "mobileLayout": {
+      "path": "./modules/mobileLayout/index.js",
+      "enabled": false
+    },
+    "miniPanels": {
+      "path": "./modules/miniPanels/index.js",
+      "enabled": true
+    },
+    "checksPanel": {
+      "path": "./modules/checksPanel/index.js",
+      "enabled": false
+    },
+    "tutorials": {
+      "path": "./modules/tutorials/index.js",
+      "enabled": false
+    },
+    "json": {
+      "path": "./modules/json/index.js",
+      "enabled": false
+    },
+    "storagePanel": {
+      "path": "./modules/storagePanel/index.js",
+      "enabled": false
+    },
+    "events": {
+      "path": "./modules/events/index.js",
+      "enabled": false
+    },
+    "stateManager": {
+      "path": "./modules/stateManager/index.js",
+      "enabled": true
+    },
+    "client": {
+      "path": "./modules/client/index.js",
+      "enabled": true
+    },
+    "timer": {
+      "path": "./modules/timer/index.js",
+      "enabled": true
+    },
+    "inventory": {
+      "path": "./modules/inventory/index.js",
+      "enabled": true
+    },
+    "editorCore": {
+      "path": "./modules/editorCore/index.js",
+      "enabled": false
+    },
+    "editor": {
+      "path": "./modules/editor/index.js",
+      "enabled": false
+    },
+    "editorCodeMirror6": {
+      "path": "./modules/editorCodeMirror6/index.js",
+      "enabled": false
+    },
+    "settings": {
+      "path": "./modules/settings/index.js",
+      "enabled": false
+    },
+    "optionsPanel": {
+      "path": "./modules/optionsPanel/index.js",
+      "enabled": false
+    },
+    "commonUI": {
+      "path": "./modules/commonUI/index.js",
+      "enabled": true
+    },
+    "locations": {
+      "path": "./modules/locations/index.js",
+      "enabled": true
+    },
+    "exits": {
+      "path": "./modules/exits/index.js",
+      "enabled": false
+    },
+    "pathAnalyzer": {
+      "path": "./modules/pathAnalyzer/index.js",
+      "enabled": false
+    },
+    "pathAnalyzerPanel": {
+      "path": "./modules/pathAnalyzerPanel/index.js",
+      "enabled": false
+    },
+    "regions": {
+      "path": "./modules/regions/index.js",
+      "enabled": false
+    },
+    "helpers": {
+      "path": "./modules/helpers/index.js",
+      "enabled": false
+    },
+    "dungeons": {
+      "path": "./modules/dungeons/index.js",
+      "enabled": false
+    },
+    "regionGraph": {
+      "path": "./modules/regionGraph/index.js",
+      "enabled": true
+    },
+    "regionMap": {
+      "path": "./modules/regionMap/index.js",
+      "enabled": false
+    },
+    "discovery": {
+      "path": "./modules/discovery/index.js",
+      "enabled": true
+    },
+    "discoveryPanel": {
+      "path": "./modules/discoveryPanel/index.js",
+      "enabled": false
+    },
+    "gameState": {
+      "path": "./modules/gameState/index.js",
+      "enabled": true
+    },
+    "resourceChannels": {
+      "path": "./modules/resourceChannels/index.js",
+      "enabled": true
+    },
+    "gameStatePanel": {
+      "path": "./modules/gameStatePanel/index.js",
+      "enabled": false
+    },
+    "loops": {
+      "path": "./modules/loops/index.js",
+      "enabled": true
+    },
+    "loopStats": {
+      "path": "./modules/loopStats/index.js",
+      "enabled": false
+    },
+    "loopsCostDebugger": {
+      "path": "./modules/loopsCostDebugger/index.js",
+      "enabled": false
+    },
+    "presets": {
+      "path": "./modules/presets/index.js",
+      "enabled": false
+    },
+    "spoilerTest": {
+      "path": "./modules/spoilerTest/index.js",
+      "enabled": false
+    },
+    "sphereState": {
+      "path": "./modules/sphereState/index.js",
+      "enabled": true
+    },
+    "spoilerChecklist": {
+      "path": "./modules/spoilerChecklist/index.js",
+      "enabled": false
+    },
+    "tests": {
+      "path": "./modules/tests/index.js",
+      "enabled": false
+    },
+    "progressBar": {
+      "path": "./modules/progressBar/index.js",
+      "enabled": false
+    },
+    "progressBarPanel": {
+      "path": "./modules/progressBarPanel/index.js",
+      "enabled": false
+    },
+    "metaGame": {
+      "path": "./modules/metaGame/index.js",
+      "enabled": false
+    },
+    "metaGamePanel": {
+      "path": "./modules/metaGamePanel/index.js",
+      "enabled": false
+    },
+    "swfRecompilerPanel": {
+      "path": "./modules/swfRecompilerPanel/index.js",
+      "enabled": false
+    },
+    "flashPanel": {
+      "path": "./modules/flashPanel/index.js",
+      "enabled": false
+    },
+    "tileMapAnalyzer": {
+      "path": "./modules/tileMapAnalyzer/index.js",
+      "enabled": false
+    },
+    "regionMarkingTool": {
+      "path": "./modules/regionMarkingTool/index.js",
+      "enabled": false
+    },
+    "iframeAdapter": {
+      "path": "./modules/iframeAdapter/index.js",
+      "enabled": true
+    },
+    "iframePanel": {
+      "path": "./modules/iframePanel/index.js",
+      "enabled": true
+    },
+    "iframeManagerPanel": {
+      "path": "./modules/iframeManagerPanel/index.js",
+      "enabled": false
+    },
+    "jtaGameDataPanel": {
+      "path": "./modules/jtaGameDataPanel/index.js",
+      "enabled": false
+    },
+    "jtaCostDebugger": {
+      "path": "./modules/jtaCostDebugger/index.js",
+      "enabled": false
+    },
+    "windowAdapter": {
+      "path": "./modules/windowAdapter/index.js",
+      "enabled": false
+    },
+    "windowPanel": {
+      "path": "./modules/windowPanel/index.js",
+      "enabled": false
+    },
+    "windowManagerPanel": {
+      "path": "./modules/windowManagerPanel/index.js",
+      "enabled": false
+    },
+    "ruleConverter": {
+      "path": "./modules/ruleConverter/index.js",
+      "enabled": false
+    },
+    "proofQueue": {
+      "path": "./modules/proofQueue/index.js",
+      "enabled": false
+    },
+    "proofGraph": {
+      "path": "./modules/proofGraph/index.js",
+      "enabled": false
+    },
+    "jtaQueueEngine": {
+      "path": "./modules/jtaQueueEngine/index.js",
+      "enabled": false
+    },
+    "jtaActionQueue": {
+      "path": "./modules/jtaActionQueue/index.js",
+      "enabled": false
+    },
+    "jtaArchipelago": {
+      "path": "./modules/jtaArchipelago/index.js",
+      "enabled": false
+    },
+    "mysteryArchipelago": {
+      "path": "./modules/mysteryArchipelago/index.js",
+      "enabled": true
+    },
+    "vibeCodingSim": {
+      "path": "./modules/vibeCodingSim/index.js",
+      "enabled": false
+    },
+    "apcalc": {
+      "path": "./modules/apcalc/index.js",
+      "enabled": false
+    },
+    "apcalcGenerator": {
+      "path": "./modules/apcalcGenerator/index.js",
+      "enabled": false
+    },
+    "apworldEditor": {
+      "path": "./modules/apworldEditor/index.js",
+      "enabled": false
+    },
+    "mazeRoom": {
+      "path": "./modules/mazeRoom/index.js",
+      "enabled": false
+    },
+    "procgenLab": {
+      "path": "./modules/procgenLab/index.js",
+      "enabled": false
+    },
+    "mazeProcgenLabPanel": {
+      "path": "./modules/mazeProcgenLabPanel/index.js",
+      "enabled": false
+    },
+    "seedlingProcgenLabPanel": {
+      "path": "./modules/seedlingProcgenLabPanel/index.js",
+      "enabled": false
+    },
+    "substrateRegistryPanel": {
+      "path": "./modules/substrateRegistryPanel/index.js",
+      "enabled": false
+    },
+    "textAdventureSubstrateWrapper": {
+      "path": "./modules/textAdventureSubstrateWrapper/index.js",
+      "enabled": false
+    },
+    "actionNodes": {
+      "path": "./modules/actionNodes/index.js",
+      "enabled": true
+    },
+    "jtaSubstrateWrapper": {
+      "path": "./modules/jtaSubstrateWrapper/index.js",
+      "enabled": false
+    },
+    "omsiSubstrateWrapper": {
+      "path": "./modules/omsiSubstrateWrapper/index.js",
+      "enabled": false
+    },
+    "jtaBalance": {
+      "path": "./modules/jtaBalance/index.js",
+      "enabled": false
+    },
+    "flashSubstrate": {
+      "path": "./modules/flashSubstrate/index.js",
+      "enabled": false
+    },
+    "bounceDemo": {
+      "path": "./modules/bounceDemo/index.js",
+      "enabled": false
+    },
+    "cloudberryDemo": {
+      "path": "./modules/cloudberryDemo/index.js",
+      "enabled": false
+    },
+    "noiz2saSubstrate": {
+      "path": "./modules/noiz2saSubstrate/index.js",
+      "enabled": false
+    },
+    "procgenPipeline": {
+      "path": "./modules/procgenPipeline/index.js",
+      "enabled": false
+    },
+    "bounceRegionEditor": {
+      "path": "./modules/bounceRegionEditor/index.js",
+      "enabled": false
+    },
+    "procgenPlayer": {
+      "path": "./modules/procgenPlayer/index.js",
+      "enabled": true
+    },
+    "menuPanel": {
+      "path": "./modules/menuPanel/index.js",
+      "enabled": true
+    },
+    "playbackBot": {
+      "path": "./modules/playbackBot/index.js",
+      "enabled": true
+    },
+    "welcome": {
+      "path": "./modules/welcome/index.js",
+      "enabled": false
+    }
+  },
+  "loadPriority": [
+    "modules",
+    "quickLaunch",
+    "mobileLayout",
+    "miniPanels",
+    "checksPanel",
+    "tutorials",
+    "json",
+    "storagePanel",
+    "events",
+    "stateManager",
+    "client",
+    "timer",
+    "inventory",
+    "editorCore",
+    "editor",
+    "editorCodeMirror6",
+    "settings",
+    "optionsPanel",
+    "commonUI",
+    "locations",
+    "exits",
+    "pathAnalyzer",
+    "pathAnalyzerPanel",
+    "regions",
+    "helpers",
+    "dungeons",
+    "regionGraph",
+    "regionMap",
+    "discovery",
+    "discoveryPanel",
+    "gameState",
+    "resourceChannels",
+    "gameStatePanel",
+    "loops",
+    "loopStats",
+    "loopsCostDebugger",
+    "presets",
+    "spoilerTest",
+    "sphereState",
+    "spoilerChecklist",
+    "tests",
+    "progressBar",
+    "progressBarPanel",
+    "metaGame",
+    "metaGamePanel",
+    "flashPanel",
+    "swfRecompilerPanel",
+    "tileMapAnalyzer",
+    "regionMarkingTool",
+    "iframeAdapter",
+    "iframePanel",
+    "iframeManagerPanel",
+    "jtaGameDataPanel",
+    "jtaCostDebugger",
+    "windowAdapter",
+    "windowPanel",
+    "windowManagerPanel",
+    "ruleConverter",
+    "proofQueue",
+    "proofGraph",
+    "jtaQueueEngine",
+    "jtaActionQueue",
+    "jtaArchipelago",
+    "mysteryArchipelago",
+    "vibeCodingSim",
+    "apcalc",
+    "apcalcGenerator",
+    "apworldEditor",
+    "mazeRoom",
+    "procgenLab",
+    "mazeProcgenLabPanel",
+    "seedlingProcgenLabPanel",
+    "substrateRegistryPanel",
+    "textAdventureSubstrateWrapper",
+    "actionNodes",
+    "jtaSubstrateWrapper",
+    "omsiSubstrateWrapper",
+    "flashSubstrate",
+    "bounceDemo",
+    "cloudberryDemo",
+    "noiz2saSubstrate",
+    "procgenPipeline",
+    "bounceRegionEditor",
+    "procgenPlayer",
+    "menuPanel",
+    "jtaBalance",
+    "playbackBot",
+    "welcome"
+  ]
+}

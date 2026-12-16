@@ -32,20 +32,26 @@ Review the output in `docs/json/developer/diffs/` — verify the file lists and 
 
 ### 1.2 Merge from upstream
 
-Merge the latest upstream Archipelago changes into the dev repository. See the **[Upstream Merge Guide](upstream-merge-guide.md)** for the detailed process, including per-file merge strategies and diff file references.
+Merge the latest upstream Archipelago **release** into the dev repository. See the **[Upstream Merge Guide](upstream-merge-guide.md)** for the detailed process, including per-file merge strategies and diff file references.
+
+**Merge the release tag, not `upstream/main`** (policy adopted 2026-09-22; see [release-checklist-autonomous.md §1.0](release-checklist-autonomous.md#10-release-cadence-one-sync-per-upstream-release-at-the-tag)): the fork syncs once per upstream release, and there are no `upstream/main` merges in between. The first release-aligned sync is `0.6.8`.
 
 ```bash
-git fetch upstream
-git merge upstream/main
+git fetch upstream --tags
+git merge <X.Y.Z>        # the upstream release tag, e.g. 0.6.8
 ```
 
 The merge guide categorizes each fork-modified file and explains how to handle conflicts. Key points:
-- **Rule Builder** (`rule_builder/`) — now the clean upstream base + overlay files (re-based 2026-06-25, commits `3b523b214`→`010200be9`); **keep ours** for any conflicts. If `git rev-list --count <RB_BASE>..upstream/main -- rule_builder/` is 0, no manual re-apply is needed. See the merge guide's Category 6.
-- **Romless world patches** (11 `__init__.py` files) — accept upstream, reapply from `world-init-files.diff`
+- **Rule Builder** (`rule_builder/`) — now the clean upstream base + overlay files (re-based 2026-06-25, commits `3b523b214`→`010200be9`); **keep ours** for any conflicts, then fold in the upstream rule_builder commits. If `git rev-list --count <RB_BASE>..<X.Y.Z> -- rule_builder/` is 0, no manual re-apply is needed (at 0.6.8 it is 2). See the merge guide's Category 6.
+- **Romless world patches** (9 `__init__.py` files, the merge guide's Category 4) — accept upstream, reapply from `world-init-files.diff`
+- **`README.md` / `.gitignore`** — resolve to ours by hand: `.gitattributes` says `merge=ours`, but no clone configures that driver (merge guide Category 1)
+- **`conftest.py`** — add/add with upstream's own root conftest since 0.6.8 (merge guide Category 7)
 - **Test files** — accept upstream, reapply from `test-files.diff` and `test-rule-builder-fork.diff`
 - **Bug fixes** (`alttp/Rules.py`, `landstalker/Hints.py`, `lufia2ac/Options.py`) — check if upstream fixed independently; if not, reapply from diff files
 - **`settings.py`** — must keep fork modifications (`skip_required_files`)
-- **`BaseClasses.py`, `Main.py`, `Utils.py`** — should match upstream (monkey patches handle fork functionality)
+- **`BaseClasses.py`, `Utils.py`** — should match upstream (monkey patches handle fork functionality)
+- **`Main.py`** — carries two fork fixes (`core-files.diff`): stable sphere order, and JSON Tools artifacts kept out of the hostable `.zip`
+- **Requirement bumps** — upgrade the shared venv when the merge lands (merge guide Step 4b)
 
 Commit the merge.
 
@@ -120,7 +126,7 @@ The workflow generates presets on the `generated-presets` branch. Key inputs:
 - `generate_extra_seeds`: true (seeds 2 and 3)
 - `generate_vanilla_seeds`: true
 - `generate_worldgen`: true
-- `generate_worldgen2`: true
+- `generate_worldgen2`: false (the default since 2026-08-30)
 - `update_preset_files`: true
 - `sync_mode`: merge or reset
 
@@ -132,12 +138,9 @@ The workflow generates presets on the `generated-presets` branch. Key inputs:
 
 The workflow also rebuilds the world mapping (`scripts/data/world-mapping.json`) and updates the preset files index (`frontend/presets/preset_files.json`).
 
-After the workflow completes, merge the `generated-presets` branch into `main`:
-
-```bash
-git fetch origin generated-presets
-git merge origin/generated-presets
-```
+After the workflow completes, bring the result onto `main` with the tag-then-squash procedure in
+[release-checklist-autonomous.md §2.4–2.6](release-checklist-autonomous.md#24-tag-then-squash-the-result-onto-main),
+not a plain `git merge origin/generated-presets`.
 
 ---
 
@@ -169,8 +172,11 @@ These are also run by workflows in Phase 5 (`unittests.yml` and `unittests_front
 
 ```bash
 pytest                    # Python unit tests (test/, test_json/, worlds/)
-npm run test:unit         # JavaScript unit tests (Vitest)
 ```
+
+Do not run the unfiltered vitest locally (ruling 52, CLAUDE.md § *JS unit tests*): run `npx vitest run <paths>` for
+the files you touched, and read the suite result from CI at the pushed SHA
+(`node scripts/procgen/ci-vitest-summary.mjs <sha>`).
 
 ### 4.2 Run documentation and coverage checks (optional)
 
@@ -307,9 +313,11 @@ If new docs were generated but aren't reachable from any entry point, add links 
 python scripts/build/pack_json_tools_installer.py    # → apworlds/json_tools_installer.apworld
 python scripts/build/pack_apworld.py metamath          # → apworlds/metamath.apworld
 python scripts/build/pack_apworld.py depgraph          # → apworlds/depgraph.apworld
-python scripts/build/pack_apworld.py jta               # → apworlds/jta.apworld
 python scripts/build/pack_apworld.py bakingadventure   # → apworlds/bakingadventure.apworld
 python scripts/build/pack_apworld.py codingadventure   # → apworlds/codingadventure.apworld
+python scripts/build/pack_apworld.py spoiler_export_hook  # → apworlds/spoiler_export_hook.apworld
+python scripts/build/pack_apworld.py ut_pickle         # → apworlds/ut_pickle.apworld
+python scripts/build/pack_upstream_rules_addon.py      # → apworlds/upstream_rules_addon.apworld
 ```
 
 ### 7.2 Test the installer against the dev repository

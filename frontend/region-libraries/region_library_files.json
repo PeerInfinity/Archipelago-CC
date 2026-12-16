@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "libraries": [
+    {
+      "file": "demo-maze-pack.json",
+      "library_id": "demo-maze-pack-a5a4a62d",
+      "name": "Demo Maze Pack",
+      "description": "Four 11x11 maze rooms (all four exit sides, 2-3 slots each).",
+      "entry_count": 4,
+      "substrates": [
+        "maze"
+      ]
+    },
+    {
+      "file": "demo-bounce-pack.json",
+      "library_id": "demo-bounce-pack-22aec231",
+      "name": "Demo Bounce Pack",
+      "description": "Three 8x6 bounce zone rooms (four re-keyable sides, 1–2 slots each).",
+      "entry_count": 3,
+      "substrates": [
+        "bounce"
+      ]
+    },
+    {
+      "file": "demo-cloudberry-pack.json",
+      "library_id": "demo-cloudberry-pack-b3bdb6d9",
+      "name": "Demo Cloudberry Pack",
+      "description": "7 Cloudberry Kingdom levels (four exit sides, check coins per piece).",
+      "entry_count": 7,
+      "substrates": [
+        "cloudberry"
+      ]
+    }
+  ]
+}

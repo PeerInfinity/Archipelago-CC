@@ -57,12 +57,6 @@
       "enabled": true
     }
   },
-  "test-tasw": {
-    "testsConfig": {
-      "path": "./test-configs/playwright_tests_config-tasw.json",
-      "enabled": true
-    }
-  },
   "test-substrates": {
     "moduleConfig": {
       "path": "./module-configs/modules.json",
@@ -148,6 +142,27 @@
       "enabled": true
     }
   },
+  "mystery": {
+    "moduleConfig": {
+      "path": "./module-configs/modules-mystery.json",
+      "enabled": true
+    },
+    "rulesConfig": {
+      "path": "./presets/mystery_custom_house_fire/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+      "enabled": true
+    },
+    "layoutConfig": {
+      "path": "./layout-configs/layout_presets.json",
+      "enabled": true
+    },
+    "userSettings": {
+      "paths": [
+        "./settings/settings.json",
+        "./settings/settings-mystery.json"
+      ],
+      "enabled": true
+    }
+  },
   "vibecoding": {
     "moduleConfig": {
       "path": "./module-configs/modules-vibecoding.json",
@@ -186,23 +201,6 @@
       "enabled": true
     }
   },
-  "jta": {
-    "moduleConfig": {
-      "path": "./module-configs/modules-jta.json",
-      "enabled": true
-    },
-    "rulesConfig": {
-      "path": "./presets/jta_vanilla/AP_14089154938208861744/AP_14089154938208861744_rules.json",
-      "enabled": true
-    },
-    "userSettings": {
-      "paths": [
-        "./settings/settings.json",
-        "./settings/settings-jta.json"
-      ],
-      "enabled": true
-    }
-  },
   "discovery-entrance": {
     "userSettings": {
       "paths": [
@@ -236,19 +234,6 @@
         "./settings/settings.json",
         "./settings/settings-loops.json"
       ],
-      "enabled": true
-    }
-  },
-  "test-loops": {
-    "userSettings": {
-      "paths": [
-        "./settings/settings.json",
-        "./settings/settings-loops.json"
-      ],
-      "enabled": true
-    },
-    "testsConfig": {
-      "path": "./test-configs/playwright_tests_config.json",
       "enabled": true
     }
   },

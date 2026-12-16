@@ -1,0 +1,82 @@
+/* The Cloudberry panel's build bar and picker (buildPicker.js). The app's theme is dark; the tokens on
+   .cbk-bar / .cbk-picker are the only colours. The picker sits above the substrate's inactive overlay
+   (z-index 10), so a build can be given before any Cloudberry region is played. */
+
+.cbk-bar, .cbk-picker {
+    --cbk-bg: #252526;
+    --cbk-fg: #d4d4d4;
+    --cbk-dim: #8c8c8c;
+    --cbk-border: #3a3a3a;
+    --cbk-accent: #6fa8dc;
+    --cbk-danger: #e07a6a;
+    font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--cbk-fg);
+}
+.cbk-bar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 6px;
+    background: var(--cbk-bg);
+    border-bottom: 1px solid var(--cbk-border);
+    min-width: 0;
+}
+.cbk-bar-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cbk-dim); }
+.cbk-bar.is-none .cbk-bar-text { color: var(--cbk-fg); }
+.cbk-picker {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    overflow-y: auto;
+    background: #1e1e1e;
+    box-sizing: border-box;
+    padding: 12px 16px;
+}
+.cbk-picker[hidden] { display: none; }
+.cbk-picker-inner { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.cbk-title { font-size: 15px; font-weight: 600; }
+.cbk-drop {
+    border: 2px dashed var(--cbk-border);
+    border-radius: 8px;
+    padding: 20px 12px;
+    text-align: center;
+    cursor: pointer;
+    background: var(--cbk-bg);
+}
+.cbk-drop:focus-visible, .cbk-drop.is-over { border-color: var(--cbk-accent); outline: none; }
+.cbk-drop-big { font-size: 14px; }
+.cbk-drop-small { color: var(--cbk-dim); margin-top: 4px; }
+.cbk-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.cbk-field { display: flex; flex-direction: column; gap: 2px; }
+.cbk-check { display: flex; gap: 6px; align-items: center; }
+.cbk-input {
+    flex: 1 1 200px;
+    min-width: 0;
+    background: var(--cbk-bg);
+    color: var(--cbk-fg);
+    border: 1px solid var(--cbk-border);
+    border-radius: 4px;
+    padding: 3px 6px;
+    font: inherit;
+}
+.cbk-btn {
+    background: var(--cbk-bg);
+    color: var(--cbk-fg);
+    border: 1px solid var(--cbk-border);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font: inherit;
+    cursor: pointer;
+}
+.cbk-btn:hover:not(:disabled) { border-color: var(--cbk-accent); }
+.cbk-btn:disabled { opacity: 0.5; cursor: default; }
+.cbk-btn[hidden] { display: none; }
+.cbk-danger { color: var(--cbk-danger); }
+.cbk-progress { width: 100%; }
+.cbk-progress[hidden] { display: none; }
+.cbk-status { color: var(--cbk-dim); min-height: 1em; }
+.cbk-error { color: var(--cbk-danger); white-space: pre-wrap; }
+.cbk-error:empty, .cbk-status:empty { display: none; }
+.cbk-howto { color: var(--cbk-dim); }
+.cbk-howto pre { white-space: pre-wrap; word-break: break-word; color: var(--cbk-fg); background: var(--cbk-bg); padding: 6px; border-radius: 4px; }

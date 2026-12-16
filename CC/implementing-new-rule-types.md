@@ -1,5 +1,8 @@
 # Implementing New Rule Types
 
+> **Historic (2026-11-29).** The per-game JavaScript modules this note refers to (`frontend/modules/shared/gameLogic/<game>/`), and those games' presets and custom exporters, were removed by js-helpers-removal (`gameLogicRegistry.js` registers Generic only). Paths below may not exist.
+
+
 This guide explains how to identify missing rule types and implement support for them in both the Python analyzer and JavaScript frontend.
 
 ## When to Implement a New Rule Type
@@ -288,6 +291,8 @@ case 'max': {
 ```
 
 ### Example 5: `setting_value` Pattern Detection (commit 52fe9b0a)
+
+> **Historical.** `setting_value` (and its Rule Builder forms `SettingValue` / `AST_setting_value`) is retired (rules S7, 2026-10): the same pattern now emits `option_value` (an option) or `world_attribute` (a top-level world attribute), and the schema refuses the old node. The example is kept for the technique.
 
 **Problem:** Helpers accessing world options like `state.multiworld.worlds[player].options.bombless_start` produced verbose, deeply nested attribute chains in the exported rules that the frontend couldn't evaluate.
 

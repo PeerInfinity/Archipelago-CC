@@ -1,0 +1,248 @@
+/**
+ * nesRom/features — what a world needs vs what the engine implements
+ * (plan §2 "Feature check", README § Features).
+ *
+ * Every key of every room's payload, every obstacle library entry's keys and
+ * every room's size map to ONE feature name. The engine declares a feature list
+ * (S2's `engine.layout.json`; S1 uses `ENGINE_FEATURES_V1`, a placeholder). A
+ * world that needs a feature the engine lacks is REFUSED BY NAME, room and
+ * feature together, never half-played. A payload key nobody classified is a
+ * feature too (`payload:<key>`), so a new maze mechanism is refused until
+ * somebody decides what it means here: default deny.
+ */
+
+/** S1's placeholder engine feature list: the v1 features (plan §4). S2's layout JSON replaces it. */
+export const ENGINE_FEATURES_V1 = Object.freeze(['walls', 'moves', 'rule_gates', 'items_locations', 'exits']);
+
+/**
+ * The largest room one NES screen shows, in 16 px cells, with no scrolling. The screen is 16 cells wide, but the
+ * engine draws a room from tile x = 2 and an emulator or TV crops the outer 8 px, so the 16th column would be lost:
+ * a room is at most 15 cells wide (⚖ the maintainer 2026-12-13 469f982b, "Cap at 15; wider waits for scrolling";
+ * before S6 this allowed 16 and the engine clipped the last column). At most 14 tall (⚖ the maintainer 2026-12-14
+ * 181d7db6 Q3 "Raise to 14 in S7": (30 − 2) / 2; until S7 chr.js kept rooms to 11, for the S3d hud strip). The
+ * engine draws a 14-tall room 8 px higher (a vertical scroll), so all 14 rows show inside the TV crop. A wider or
+ * taller room needs `scrolling` (engine 0.10.0, S10), up to `ROOM_LIMIT`.
+ */
+export const SCREEN_CELLS = Object.freeze({ width: 15, height: 14 });
+
+/**
+ * The largest room the NES plays at all (⚖ the maintainer 2026-12-15 92620a11 Q-S10-2: "up to 1,200 cells and 64 a side,
+ * bigger rooms refused by name"; the largest Seedling rooms are a later slice's goal). Not a property of the data format
+ * (`ENGINE_MAX_CELLS`): in a 40×60 room the engine ran over its frame (S10, measured). A bigger room needs `room_size`,
+ * a feature no engine lists.
+ */
+export const ROOM_LIMIT = Object.freeze({ cells: 1200, side: 64 });
+
+/**
+ * Payload key → feature. `null` = inert for the ROM (drawing or loop-mode
+ * metadata nothing in `step` reads). Every other maze mechanism is named so
+ * its refusal says what it is.
+ */
+export const PAYLOAD_FEATURES = Object.freeze({
+    width: 'walls',
+    height: 'walls',
+    tiles: 'walls',
+    entrance: 'moves',
+    exits: 'exits',
+    exit: 'exits', // the legacy single-exit shorthand `deserializeMazeWorld` still reads
+    arrival: 'exits', // read by `resolveMazeArrival` (exitTable.js), so it only moves an entrance cell
+    obstacles: 'rule_gates',
+    obstacleLib: 'rule_gates',
+    items: 'items_locations',
+    itemLib: 'items_locations',
+    longestShortestPath: null, // loop-mode cost metadata: no move reads it
+    fogEnabled: null, // a drawing flag of the maze panel
+    // ── maze mechanisms the v1 engine does not implement ──
+    // S8 (engine 0.8.0): blocks, sinks and buttons. Their library entries are read key by key below (`BLOCK_KIND_KEYS`,
+    // `BUTTON_KEYS`); the retired `block_strike` stays a feature of its own (deserializeMazeWorld refuses it by name).
+    blocks: 'blocks',
+    block_lib: 'blocks',
+    block_strike: 'block_strike',
+    block_sinks: 'block_sinks',
+    buttons: 'buttons',
+    buttonLib: 'buttons',
+    action_lib: 'item_actions',
+    traps: 'arrow_traps',
+    trapLib: 'arrow_traps',
+    pulls: 'pulls',
+    pulsers: 'pulsers',
+    // S9 (engine 0.9.0): a shared level world (the carrier's `shared_world`: members, owner map, links) and entry gates
+    shared_world: 'shared_world',
+    hazards: 'hazards',
+    consumableTiles: 'consumables',
+    manaTiles: 'mana',
+    manaEnabled: 'mana',
+    entry_gates: 'entry_gates',
+    things: 'things',
+    // the atlas provenance a Seedling maze carries (its room is painted from Seedling art in the JS view). Inert for
+    // the ROM: ⚖ the maintainer 2026-12-14 181d7db6 Q2 "Plain look for now": a Seedling room converts with the plain
+    // look (colour + letter, as a procgen maze room); Seedling art and CHR banking come later. Until S7: `atlas_art`.
+    level: null,
+    tile_size: null,
+    origin: null,
+    atlas_region: null,
+    atlas_sub_region: null,
+});
+
+/**
+ * ⛓ ITEM ACTIONS (S7, engine 0.7.0): the obstacle library keys of a STRUCK obstacle. `struck_by`, `struck_from` and
+ * `at` are the strike (the maze's `strikeTargets`); `kind` is read only as `rock`, the one struck kind the engine
+ * plays (a rope `activates` a token, a pole kills dark traps, a door or a pull is another mechanism): any other kind is
+ * refused as `obstacle:kind=<kind>`.
+ */
+const OBSTACLE_ITEM_ACTION_KEYS = new Set(['struck_by', 'struck_from', 'at']);
+export const STRUCK_KINDS = Object.freeze(['rock']);
+
+/**
+ * The `action_lib` entry keys the engine reads (packWorld `roomItemActions`): `item` / `rule` (what the use needs),
+ * `primitive` (`strike`, the only one the maze models), `footprint`. `condition` names the scripted step's helper and
+ * `key` the JS panel's keyboard key: neither changes `step`. `push` (S8): how a use moves a struck block; `'facing'`
+ * (the spear's, also the default) is played, `'away'` (Fire's `awayDelta`) is refused as `action:push=away`. Any other
+ * key is refused as `action:<key>`.
+ */
+const ACTION_KEYS = new Set(['item', 'rule', 'primitive', 'condition', 'key', 'footprint']);
+export const PUSH_MODES_PLAYED = Object.freeze(['facing']);
+
+/**
+ * ⛓ BLOCKS (S8, engine 0.8.0; the planner's Q-A ruling: as S7 played kind=rock only). A `block_lib` kind's keys:
+ * `walk` (pushed by walking into it) and `struck_by` (the room actions that push it, facing) are played; `pulsed`
+ * (a pulser pushes it) and `wake` (a use turns it into another kind) are refused as `block:pulsed` / `block:wake`.
+ * A `pulsed: false` is no mechanism.
+ */
+const BLOCK_KIND_KEYS = new Set(['walk', 'struck_by']);
+
+/**
+ * ⛓ BUTTONS (S8): a `buttonLib` entry's keys. `kind` and `holds` (the token a pressed button derives) are played;
+ * `latch` is played per visit (`state.latched`). A latch's `event` (a press carried as an AP event item from an earlier
+ * visit) is refused as `buttons:latch_event` while LATCH_EVENT_PLAYED is false (⚖ the maintainer 2026-12-14 31a25dc5
+ * Q-S8-1 "Per-visit now": latches last one visit; the event moves to S9). Any other key is refused as `button:<key>`.
+ */
+const BUTTON_KEYS = new Set(['kind', 'holds', 'latch']);
+/**
+ * S9 (engine 0.9.0; ⚖ the maintainer 2026-12-14 31a25dc5 moved it here, planner ruling 2026-12-14 Q2 (a)): a latch's
+ * `event` is played as the maze plays it: the button is down while the event item is carried (the AP state carries it
+ * by name; the host sends it through the ring as a local item, manifest `event`). It needs the engine's `latch_event`.
+ */
+export const LATCH_EVENT_PLAYED = true;
+
+/**
+ * S9: obstacle kinds that are a plain gate for the ROM: a `door` (the atlas lock a button's token opens) is a
+ * clear_set gate like any other; `step` never reads its kind.
+ */
+export const GATE_KINDS = Object.freeze(['door']);
+
+/**
+ * Obstacle library entry keys the v1 engine reads or may ignore (presentation). Any other key is a mechanism.
+ * `concept` and `placement` are a concept gate's provenance (`mazeConcepts.conceptGateFor`: which concept, which of
+ * its placements was selected); the gate is a SKIN over the rule gate (tier `skin`), so `step` reads neither, only
+ * `clear_rule` (nes-maze-rom S4: the first maze-only concept world, `concept_maze`).
+ */
+const OBSTACLE_KEYS_V1 = new Set(['id', 'name', 'clear_set_type', 'clear_set', 'clear_rule',
+    'color', 'symbol', 'feature', 'display', 'concept', 'placement']);
+
+/** The sidecar (around `playable_payload`) keys a maze room may carry. */
+const SIDECAR_KEYS = new Set(['substrate', 'render_hint', 'grid_cell', 'playable_payload', 'biome', 'grow_telemetry']);
+
+/**
+ * Every feature each room of a world needs: `[{ room, feature, detail }]`, in
+ * room order then key order. `sidecars` is `{ roomName: sidecar }` (a rules.json
+ * `preset_sidecars[player]`).
+ */
+export function worldFeatures(sidecars) {
+    const out = [];
+    for (const [room, sidecar] of Object.entries(sidecars)) {
+        const add = (feature, detail) => out.push({ room, feature, detail });
+        if (sidecar?.substrate !== 'maze') { add(`substrate:${sidecar?.substrate}`, 'not a maze room'); continue; }
+        for (const k of Object.keys(sidecar)) {
+            if (SIDECAR_KEYS.has(k)) continue;
+            // S9: a member of a shared level world (`shared_world: <key>`, no payload of its own) plays in its carrier's
+            if (k === 'shared_world' && typeof sidecar.shared_world === 'string') { add('shared_world', `member of shared world "${sidecar.shared_world}"`); continue; }
+            add(`sidecar:${k}`, `sidecar key "${k}"`);
+        }
+        if (sidecar.playable_payload === undefined && typeof sidecar.shared_world === 'string') continue;
+        const p = sidecar.playable_payload ?? {};
+        for (const k of Object.keys(p)) {
+            if (!Object.hasOwn(PAYLOAD_FEATURES, k)) { add(`payload:${k}`, `unclassified payload key "${k}"`); continue; }
+            const f = PAYLOAD_FEATURES[k];
+            if (f === null) continue;
+            // an empty mechanism list is no mechanism (the serializer omits most, a few ride as [] / {})
+            const v = p[k];
+            const empty = v === undefined || (Array.isArray(v) && v.length === 0)
+                || (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0);
+            if (empty && !ENGINE_FEATURES_V1.includes(f)) continue;
+            add(f, `payload key "${k}"`);
+        }
+        if (Number.isInteger(p.width) && Number.isInteger(p.height)
+            && (p.width > SCREEN_CELLS.width || p.height > SCREEN_CELLS.height)) {
+            add('scrolling', `${p.width}×${p.height} is over one screen (at most ${SCREEN_CELLS.width} wide and ${SCREEN_CELLS.height} tall)`);
+            if (p.width * p.height > ROOM_LIMIT.cells || p.width > ROOM_LIMIT.side || p.height > ROOM_LIMIT.side) {
+                add('room_size', `${p.width}×${p.height} is ${p.width * p.height} cells, too big for the NES (at most ${ROOM_LIMIT.cells} cells and ${ROOM_LIMIT.side} a side)`);
+            }
+        }
+        for (const [id, entry] of Object.entries(p.obstacleLib ?? {})) {
+            for (const k of Object.keys(entry ?? {})) {
+                if (OBSTACLE_KEYS_V1.has(k)) continue;
+                if (OBSTACLE_ITEM_ACTION_KEYS.has(k)) { add('item_actions', `obstacle ${id} key "${k}"`); continue; }
+                if (k === 'kind') {
+                    if (STRUCK_KINDS.includes(entry.kind)) add('item_actions', `obstacle ${id} kind "${entry.kind}"`);
+                    else if (GATE_KINDS.includes(entry.kind)) add('rule_gates', `obstacle ${id} kind "${entry.kind}"`);
+                    else add(`obstacle:kind=${entry.kind}`, `obstacle ${id} kind "${entry.kind}"`);
+                    continue;
+                }
+                add(`obstacle:${k}`, `obstacle ${id} key "${k}"`);
+            }
+        }
+        for (const [id, entry] of Object.entries(p.action_lib ?? {})) {
+            for (const k of Object.keys(entry ?? {})) {
+                if (k === 'push') {
+                    if (!PUSH_MODES_PLAYED.includes(entry.push)) add(`action:push=${entry.push}`, `action ${id} push "${entry.push}"`);
+                    continue;
+                }
+                if (!ACTION_KEYS.has(k)) add(`action:${k}`, `action ${id} key "${k}"`);
+            }
+        }
+        for (const [kind, entry] of Object.entries(p.block_lib ?? {})) {
+            for (const k of Object.keys(entry ?? {})) {
+                if (BLOCK_KIND_KEYS.has(k) || (k === 'pulsed' && entry.pulsed === false)) continue;
+                add(`block:${k}`, `block kind ${kind} key "${k}"`);
+            }
+        }
+        for (const [id, entry] of Object.entries(p.buttonLib ?? {})) {
+            for (const k of Object.keys(entry ?? {})) {
+                if (!BUTTON_KEYS.has(k)) { add(`button:${k}`, `button ${id} key "${k}"`); continue; }
+                if (k === 'latch' && entry.latch?.event !== undefined) {
+                    if (LATCH_EVENT_PLAYED) add('latch_event', `button ${id} latch event "${entry.latch.event}"`);
+                    else add('buttons:latch_event', `button ${id} latch event "${entry.latch.event}" (a press carried from an earlier visit)`);
+                }
+            }
+        }
+    }
+    return out;
+}
+
+/** The distinct features of a world, sorted. */
+export function featureSet(sidecars) {
+    return [...new Set(worldFeatures(sidecars).map((f) => f.feature))].sort();
+}
+
+/**
+ * Refuse a world that needs a feature the engine lacks. Throws one Error naming
+ * every (room, feature) pair; returns the feature set when all are implemented.
+ */
+export function checkWorldFeatures(sidecars, engineFeatures = ENGINE_FEATURES_V1, engineName = 'engine v1 (placeholder)') {
+    const have = new Set(engineFeatures);
+    const missing = worldFeatures(sidecars).filter((f) => !have.has(f.feature));
+    if (missing.length > 0) {
+        const grouped = new Map();
+        for (const m of missing) {
+            const k = `room ${m.room} uses ${m.feature}`;
+            if (!grouped.has(k)) grouped.set(k, []);
+            grouped.get(k).push(m.detail);
+        }
+        const lines = [...grouped].map(([k, details]) => `${k} (${details.join('; ')})`);
+        const err = new Error(`nesRom features: ${engineName} does not implement what this world needs:\n  ${lines.join('\n  ')}`);
+        err.missing = missing;
+        throw err;
+    }
+    return featureSet(sidecars);
+}

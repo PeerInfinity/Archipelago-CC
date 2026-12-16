@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "generated_by": "scripts/procgen/extract-seedling-art-packs.mjs — do not edit; regenerate and --check",
+  "provenance": {
+    "sources": {
+      "seedling-fork": {
+        "type": "game",
+        "name": "Seedling (the PeerInfinity fork's AP item pickup)",
+        "repo": "PeerInfinity/Seedling",
+        "commit": "169247c4c4ca0d1958b95c6ebe2d5f43f7ca9692",
+        "files": [
+          "assets/graphics/ArchipelagoLogo.png"
+        ],
+        "credit": "the Archipelago application icon, downscaled to 16x16 by the Seedling fork (src/Pickups/APItem.as:67-73)",
+        "licence": "MIT",
+        "extracted_by": "scripts/procgen/extract-seedling-art-packs.mjs --check"
+      },
+      "logo64": {
+        "type": "derived",
+        "from": [
+          "archipelago-icon"
+        ],
+        "by": "scripts/procgen/archipelagoLogoArt.mjs",
+        "licence": "MIT",
+        "note": "data/icon.png (512x512) by an 8x8 box filter"
+      },
+      "archipelago-icon": {
+        "type": "game",
+        "name": "Archipelago (the application icon)",
+        "path": "data/icon.png",
+        "licence": "MIT"
+      }
+    },
+    "default": "seedling-fork",
+    "groups": {
+      "archipelago:pickup/item-64": "logo64"
+    }
+  },
+  "clocks": {
+    "world": {
+      "ticksPerFrame": 45,
+      "as3": "Game.as:488 timePerFrame; Game.as:1962 worldFrame(n, loops)"
+    }
+  },
+  "sheets": {
+    "ArchipelagoLogo": {
+      "file": "sheets/ArchipelagoLogo.png",
+      "w": 16,
+      "h": 16
+    },
+    "ArchipelagoLogo64": {
+      "file": "sheets/ArchipelagoLogo64.png",
+      "w": 64,
+      "h": 64,
+      "authored": "scripts/procgen/archipelagoLogoArt.mjs — data/icon.png (512x512, MIT) by an 8x8 box filter"
+    }
+  },
+  "sprites": {
+    "archipelago:pickup/item": {
+      "sheet": "ArchipelagoLogo",
+      "fw": 16,
+      "fh": 16,
+      "frames": 1,
+      "origin": [
+        8,
+        8
+      ],
+      "as3": "Pickups/APItem.as:74 imgAP; APItem(x+8, y+8) with a centred Image"
+    },
+    "archipelago:pickup/item-64": {
+      "sheet": "ArchipelagoLogo64",
+      "fw": 64,
+      "fh": 64,
+      "frames": 1,
+      "origin": [
+        32,
+        32
+      ],
+      "as3": "not drawn by Seedling (it draws archipelago:pickup/item); the Cloudberry page's check coins (check-look.js)"
+    }
+  }
+}

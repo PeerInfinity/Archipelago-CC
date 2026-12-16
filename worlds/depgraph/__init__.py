@@ -1,6 +1,7 @@
 from typing import Any, Dict, Set
 from BaseClasses import Item, ItemClassification, Region, Tutorial
 from worlds.AutoWorld import WebWorld, World
+from . import _spoiler_hook_client
 from .Items import DepGraphItem, item_table, item_groups, node_item_name, event_item_name
 from .Locations import DepGraphLocation, location_table, node_location_name
 from .Options import DepGraphOptions, depgraph_option_groups
@@ -111,9 +112,11 @@ class DepGraphWorld(World):
             self.starting_node_set = {1}
             remaining = num_starting - 1
             if remaining > 0:
-                import random
                 candidates = list(range(2, self.num_nodes))  # exclude final node
-                random.shuffle(candidates)
+                # self.random (seeded per slot from the multiworld seed), never
+                # module-level random: other players' weighted yamls draw from
+                # module random while rolling, which changed these picks.
+                self.random.shuffle(candidates)
                 self.starting_node_set.update(candidates[:remaining])
 
         # Build canonical placements (exclude final node)
@@ -299,6 +302,11 @@ class DepGraphWorld(World):
             self.player
         )
 
+    @classmethod
+    def stage_pre_output(cls, multiworld) -> None:
+        """Spoiler data for slot_data, from the optional Spoiler Export Hook apworld (one walk per seed)."""
+        _spoiler_hook_client.prepare(cls, multiworld)
+
     def fill_slot_data(self) -> Dict[str, Any]:
         """Data to send to the client for this world."""
         return {
@@ -315,4 +323,9 @@ class DepGraphWorld(World):
             "title": self.graph_structure.title,
             "randomize_items": self.options.randomize_items.value,
             "vanilla_placement": self.options.vanilla_placement.value,
+            # The client rebuilds the rules from graph_structure, so it needs
+            # the rule mode (see set_depgraph_rules) and the graph's option key.
+            "entrance_rule_mode": self.options.entrance_rule_mode.value,
+            "graph_file": self.options.graph_file.current_key,
+            **_spoiler_hook_client.slot_data(self),
         }

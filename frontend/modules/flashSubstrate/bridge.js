@@ -24,6 +24,12 @@
  *     after configure and on every state change — the same cadence as
  *     pollItems. The game stays Archipelago-naive: it only ever sees
  *     booleans, and renders locked goals visibly locked.
+ *   - Play clock (optional): when the game calls
+ *     __swfBridge.setPlayClock(running[, stats]), relay `substrate:playClock`
+ *     {region, running[, stats]} to the host eventBus — loops' time drain
+ *     skips a region whose clock is reported stopped (opt-in per substrate
+ *     via loopSupport.playClock); a `stats.gameSeconds` makes it charge per
+ *     game second played instead of per wall second.
  *   - Playback bot (optional): when the iframe URL carries a
  *     `playbackControlEvent` query param, subscribe to that event and
  *     execute PlaybackController commands published by the host-side
@@ -32,11 +38,42 @@
  *     and are translated to game-local goal ids (ap_locations inverted
  *     for pickups; exits → side → params.sidePortals for portals)
  *     before being handed to the game via the optional
- *     __swfBridge.botWalkTo contract method. A target that doesn't
+ *     __swfBridge.botWalkTo(goal, options) contract method (`options` is
+ *     the walkTo's optional second argument, passed through untouched: a
+ *     substrate's own host proxy may send its bot settings there). A
+ *     region whose `params.walkToExits` is 'byName' resolves an exit to
+ *     {kind: 'portal', id: exitName} (exits with no side). A target that doesn't
  *     resolve yet (the bot's walkTo can outrun the region's loadRegion
  *     after a transition) is held pending and re-applied after
  *     configure. The game plays itself through its real physics — the
  *     bridge never simulates anything.
+ *   - Host state (optional, N4b): a `hostState` command on the same
+ *     playback-control event is handed to the game as
+ *     __swfBridge.setHostState(state), untouched — whatever the substrate's
+ *     own host module tells its page (Noiz2sa: loop mode and the visit's
+ *     bot options). The last one is re-applied after every configure, so
+ *     the order of the two does not matter. A game without setHostState
+ *     ignores it; a substrate whose host sends none never sees it.
+ *     The other way, a game may call __swfBridge.requestHost(request): the
+ *     bridge relays the eventBus event `substrate:hostRequest`
+ *     {region, request} for the active region, and the substrate's own host
+ *     module answers it (Noiz2sa: the player chose the exit to leave by).
+ *   - Bot reports (optional, P7a): a game may call __swfBridge.botStatus(event)
+ *     for what its bot did (Cloudberry: a ladder skipped, a restart after a
+ *     death, a walk's result). The bridge relays the eventBus event
+ *     `substrate:botStatus` {region, event} for the active region, the event
+ *     copied untouched; the host's status strip shows it. A game that never
+ *     calls it is unchanged.
+ *   - Checked locations (optional): a game with
+ *     __swfBridge.setCheckedLocations(flashNames) is handed the region's
+ *     checked objective ids (the host's checked snapshot, through
+ *     ap_locations) after configure and on every snapshot change, so it can
+ *     redraw a collected objective as checked (Cloudberry: the check coin's
+ *     outline). configure's `checkedLocations` seeds the same set at load.
+ *   - A late game side: a page that creates __swfBridge.configure only after
+ *     it has booted (Cloudberry's .NET runtime takes seconds) is waited for —
+ *     a loadRegion that arrives first is held and applied once configure
+ *     exists (polled; given up on loudly after LATE_GAME_SIDE_MS).
  *
  * The loadRegion event name is read from the iframe URL's
  * `loadRegionEvent` query param (set by the panel's iframeSrc), so
@@ -57,6 +94,8 @@
 
 import { IframeClient } from '../iframe-base/iframeClient.js';
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
+import { createLocationReportLedger } from './locationReportLedger.js';
+import { createCheckedSeedVerifier } from './checkedSeedVerifier.js';
 
 function log(level, ...args) {
     const fn = console[level] || console.log;
@@ -86,9 +125,22 @@ let _currentRegionId = null;
 let _world = null;                          // From deserializeWorld in the substrate registry
 let _isActive = false;                      // True when this substrate is the current region's
 
-// AP location names we've already reported this region, so a repeated
-// sendLocation (or a re-poll) doesn't double-dispatch.
-const _reportedLocationNames = new Set();
+// Which of this region's AP location names may be dispatched: one the
+// host ACCEPTED (its checked snapshot has it) never again, one in flight
+// not twice, and one the host REFUSED (the loop-mode action gate swallowed
+// it) again on the same visit. See locationReportLedger.js.
+const _locationReports = createLocationReportLedger();
+
+/** The host's checked location names, from the relayed snapshot (any of its shapes). */
+function _hostCheckedNames() {
+    const checked = _client?.getStateSnapshot?.()?.checkedLocations;
+    if (checked instanceof Set) return checked;
+    if (Array.isArray(checked)) return new Set(checked);
+    if (checked && typeof checked === 'object') {
+        return new Set(Object.keys(checked).filter((k) => checked[k]));
+    }
+    return new Set();
+}
 
 // ────────────────────────────────────────────────────────────────
 // Capabilities (integration axis — Option B, payload-carried)
@@ -178,15 +230,14 @@ function _onSendLocation(flashName) {
         log('warn', `sendLocation('${flashName}') has no ap_locations mapping — ignored`);
         return;
     }
-    if (_reportedLocationNames.has(locationName)) return;
-    _reportedLocationNames.add(locationName);
-
     if (!_client) return;
+    if (!_locationReports.shouldDispatch(locationName, _hostCheckedNames())) return;
     // stateManager's user:locationCheck handler reads `locationName`.
     _client.publishEventDispatcher('user:locationCheck', {
         locationName,
         regionName: _currentRegionId,
         originator: 'flashSubstrate',
+        reportedByGame: true, // the game reported the objective: physical, never logic-gated (client/core/checkGate.js)
     }, { initialTarget: 'bottom' });
     log('debug', `objective '${flashName}' -> user:locationCheck (locationName=${locationName})`);
 }
@@ -224,6 +275,43 @@ function _onSendExit(portalId, side) {
     }, { initialTarget: 'bottom' });
     log('debug', `exit '${portalId}' (side=${side}) -> user:regionMove `
         + `(${_currentRegionId} -> ${exit.targetRegion ?? '?'})`);
+}
+
+/**
+ * The game's play-clock report (optional contract method): whether the
+ * game's own clock is advancing for the active region. Relayed as the
+ * host eventBus event `substrate:playClock` {region, running}; loops'
+ * time drain charges a region whose substrate declares
+ * `loopSupport.playClock` only while its last report says running. A
+ * game that never calls this is drained exactly as before. The report
+ * says nothing about WHO drives the input (player, injected tape, bot).
+ */
+function _onSetPlayClock(running, stats) {
+    if (!_isActive || !_currentRegionId || typeof running !== 'boolean') return;
+    if (!_client) return;
+    const report = { region: _currentRegionId, running };
+    // Optional (N4): what the game played on this visit so far, e.g.
+    // {gameSeconds, score}. `gameSeconds` turns the drain into game time.
+    if (stats && typeof stats === 'object') report.stats = { ...stats };
+    _client.publishEventBus('substrate:playClock', report);
+}
+
+/**
+ * The game's request to its host module (optional, N4b): relayed as the
+ * eventBus event `substrate:hostRequest` {region, request}. Only the
+ * substrate's own host module listens (it checks the region is its own).
+ */
+function _onRequestHost(request) {
+    if (!_isActive || !_currentRegionId || !request || typeof request !== 'object') return;
+    if (!_client) return;
+    _client.publishEventBus('substrate:hostRequest', { region: _currentRegionId, request: { ...request } });
+}
+
+/** The game's bot report (optional, P7a): relayed as `substrate:botStatus` {region, event}. */
+function _onBotStatus(event) {
+    if (!_isActive || !_currentRegionId || !event || typeof event !== 'object') return;
+    if (!_client) return;
+    _client.publishEventBus('substrate:botStatus', { region: _currentRegionId, event: { ...event } });
 }
 
 /**
@@ -299,8 +387,21 @@ function _pushGateStates() {
 // The bot's walkTo for a region can arrive BEFORE that region's
 // loadRegion (both ride the same eventBus relay, published by
 // different host modules during the same region transition). Held
-// here and re-applied after configure; last write wins.
+// here ({target, options}) and re-applied after configure; last write wins.
 let _pendingWalkTo = null;
+
+// The last `hostState` command (see the header), re-applied after configure.
+let _hostState = null;
+
+function _applyHostState() {
+    const b = _bridge();
+    if (!_hostState || !b || typeof b.setHostState !== 'function') return;
+    try {
+        b.setHostState(_hostState);
+    } catch (err) {
+        log('error', 'setHostState threw:', err);
+    }
+}
 
 /**
  * Translate an AP-vocabulary walkTo target into a game-local goal.
@@ -330,6 +431,10 @@ function _translateWalkTo(target) {
             || (prefix && (target.name === `${prefix}${e?.exitName}`
                 || target.name === `${prefix}${e?.exit_id}`)));
         if (!exit) return null;
+        if (_world.params?.walkToExits === 'byName') {
+            const id = exit.exitName ?? exit.exit_id ?? null;
+            return id ? { kind: 'portal', id } : null;
+        }
         const portalId = _world.params?.sidePortals?.[exit.side];
         return portalId ? { kind: 'portal', id: portalId } : null;
     }
@@ -337,13 +442,15 @@ function _translateWalkTo(target) {
 }
 
 /** Resolve + hand the target to the game. False = keep it pending. */
-function _applyWalkTo(target) {
-    if (!_isActive) return false;
+function _applyWalkTo(pending) {
+    if (!_isActive || !pending) return false;
+    const { target, options } = pending;
     const b = _bridge();
     if (!b || typeof b.botWalkTo !== 'function') return false;
     const goal = _translateWalkTo(target);
     if (!goal) return false;
-    b.botWalkTo(goal);
+    if (options === null || options === undefined) b.botWalkTo(goal);
+    else b.botWalkTo(goal, options);
     log('debug', `walkTo ${target.kind} '${target.name}' -> bot goal`, goal);
     return true;
 }
@@ -354,7 +461,7 @@ function _handlePlaybackControl(payload) {
     const b = _bridge();
     switch (method) {
         case 'walkTo': {
-            _pendingWalkTo = args[0] ?? null;
+            _pendingWalkTo = args[0] ? { target: args[0], options: args[1] ?? null } : null;
             if (_applyWalkTo(_pendingWalkTo)) _pendingWalkTo = null;
             return;
         }
@@ -376,6 +483,10 @@ function _handlePlaybackControl(payload) {
             return;
         case 'setRate':
             return; // no scriptable clock to retune
+        case 'hostState':
+            _hostState = args[0] && typeof args[0] === 'object' ? args[0] : null;
+            _applyHostState();
+            return;
         default:
             log('warn', 'playback control: unknown method', method);
     }
@@ -385,7 +496,72 @@ function _handlePlaybackControl(payload) {
 // Region loading
 // ────────────────────────────────────────────────────────────────
 
-function _handleLoadRegion(payload) {
+// A loadRegion that arrived before the game created __swfBridge.configure
+// (see the header): held, and re-applied by a poll once configure exists.
+const LATE_GAME_SIDE_MS = 180000;
+
+// A configure is SEEDED with the host's checked locations from this iframe's cached
+// snapshot, which after a rules (re)load can still be the PREVIOUS world's; the first
+// snapshot heard after the configure decides whether to configure again (once). The
+// rule and why it needs no clock: checkedSeedVerifier.js.
+const _seedVerifier = createCheckedSeedVerifier();
+
+const LATE_GAME_SIDE_POLL_MS = 200;
+let _pendingLoad = null;
+let _pendingLoadTimer = null;
+
+function _awaitGameSide(payload) {
+    _pendingLoad = payload;
+    if (_pendingLoadTimer) return;
+    const since = Date.now();
+    log('info', `__swfBridge.configure not there yet; holding region ${payload.region_id} until it is`);
+    _pendingLoadTimer = setInterval(() => {
+        if (!_pendingLoad) { clearInterval(_pendingLoadTimer); _pendingLoadTimer = null; return; }
+        if (typeof _bridge()?.configure === 'function') {
+            clearInterval(_pendingLoadTimer);
+            _pendingLoadTimer = null;
+            const held = _pendingLoad;
+            _pendingLoad = null;
+            _handleLoadRegion(held);
+        } else if (Date.now() - since > LATE_GAME_SIDE_MS) {
+            clearInterval(_pendingLoadTimer);
+            _pendingLoadTimer = null;
+            log('warn', '__swfBridge.configure never appeared; game not configured for region', _pendingLoad.region_id);
+            _pendingLoad = null;
+        }
+    }, LATE_GAME_SIDE_POLL_MS);
+}
+
+/** The active region's objective ids the host has checked (ap_locations inverted). */
+function _checkedFlashNames() {
+    const checked = _hostCheckedNames();
+    return Object.entries(_world?.ap_locations ?? {})
+        .filter(([, apName]) => checked.has(apName))
+        .map(([flashName]) => flashName);
+}
+
+/** Hand the game the checked objective ids (optional contract method). */
+function _pushCheckedLocations() {
+    const b = _bridge();
+    if (!b || typeof b.setCheckedLocations !== 'function') return;
+    try {
+        b.setCheckedLocations(_checkedFlashNames());
+    } catch (err) {
+        log('error', 'setCheckedLocations threw:', err);
+    }
+}
+
+/** The first snapshot after a configure: was it seeded with checks the host does not have? Then configure again, once. */
+function _reseedIfStale() {
+    const verdict = _seedVerifier.snapshot(_hostCheckedNames());
+    if (!verdict) return false;
+    log('info', `region ${_currentRegionId}: configured with checks the host does not have `
+        + `(${verdict.stale.join(', ')}; a snapshot from the previous world) — configuring again`);
+    _handleLoadRegion(verdict.payload, { reconfigure: true });
+    return true;
+}
+
+function _handleLoadRegion(payload, { reconfigure = false } = {}) {
     if (!payload || !payload.region_id) {
         log('warn', `${LOAD_REGION_EVENT} with no region_id`, payload);
         return;
@@ -398,26 +574,28 @@ function _handleLoadRegion(payload) {
     _isActive = true;
 
     // Locations of THIS region the host already has checked (region
-    // revisits): re-seed the dedupe set with their AP names so a
+    // revisits): seed the ledger with their AP names as accepted so a
     // re-fired objective never double-dispatches, and hand the game
     // their in-game ids so it can mark them collected up front instead
     // of re-offering them.
-    _reportedLocationNames.clear();
-    const checkedNames = new Set(
-        _client?.getStateSnapshot?.()?.checkedLocations ?? []);
+    const checkedNames = _hostCheckedNames();
     const checkedFlashNames = [];
+    const acceptedNames = [];
     for (const [flashName, apName] of Object.entries(world.ap_locations ?? {})) {
         if (checkedNames.has(apName)) {
-            _reportedLocationNames.add(apName);
+            acceptedNames.push(apName);
             checkedFlashNames.push(flashName);
         }
     }
+    _locationReports.reset(acceptedNames);
+    _seedVerifier.configured(payload, acceptedNames, { reconfigure });
 
     const b = _bridge();
     if (!b || typeof b.configure !== 'function') {
-        log('warn', '__swfBridge.configure missing; game not configured for region', regionId);
+        _awaitGameSide(payload);
         return;
     }
+    _pendingLoad = null;
     try {
         b.configure({
             gameId: world.gameId ?? null,
@@ -427,6 +605,10 @@ function _handleLoadRegion(payload) {
             flashCapabilities: _capabilities(),
             regionId,
             checkedLocations: checkedFlashNames,
+            // How the player arrived (procgenPlayer's {exit_id, source_region}), or
+            // null: a game with a way back of its own offers that side (cloudberry's
+            // start door). Games that do not read it ignore it.
+            arrivedFrom: payload.arrivedFrom ?? null,
         });
     } catch (err) {
         log('error', 'configure threw:', err);
@@ -442,6 +624,7 @@ function _handleLoadRegion(payload) {
     // states for any rule-gated portals/pickups.
     _pollItemsIntoGame();
     _pushGateStates();
+    _pushCheckedLocations();
     // STARTING items are applied to the worker at world load — BEFORE this
     // iframe subscribed — so, unlike location-checked items, they fire no
     // stateManager:snapshotUpdated this bridge can hear, and the cached
@@ -450,6 +633,8 @@ function _handleLoadRegion(payload) {
     // response fires snapshotUpdated, which re-polls items + gate states
     // with the real inventory — the same proven path location checks use.
     _client?.requestStateSnapshot?.();
+    // The host's state for its page (hostState), whichever came first.
+    _applyHostState();
     // A bot walkTo that outran this loadRegion resolves now.
     if (_pendingWalkTo && _applyWalkTo(_pendingWalkTo)) _pendingWalkTo = null;
     log('debug', `loaded region ${regionId} (gameId=${world.gameId ?? '?'})`);
@@ -476,9 +661,12 @@ async function main() {
     if (!_w.__swfBridge) _w.__swfBridge = {};
     _w.__swfBridge.sendLocation = _onSendLocation;
     _w.__swfBridge.sendExit = _onSendExit;
+    _w.__swfBridge.setPlayClock = _onSetPlayClock;
+    _w.__swfBridge.requestHost = _onRequestHost;
+    _w.__swfBridge.botStatus = _onBotStatus;
 
     // Step 3: subscribe to host events.
-    _client.subscribeEventBus(LOAD_REGION_EVENT, _handleLoadRegion);
+    _client.subscribeEventBus(LOAD_REGION_EVENT, (payload) => _handleLoadRegion(payload));
 
     // Playback-bot control channel (only when the embedding panel
     // declared one via the iframe URL — see header).
@@ -491,21 +679,53 @@ async function main() {
     // authored gate rules (a new key may open a locked portal/pickup).
     _client.subscribeEventBus('stateManager:snapshotUpdated', () => {
         if (_isActive) {
+            if (_reseedIfStale()) return;
+            // An in-flight check the host now has is accepted (never resent).
+            _locationReports.noteHostChecked(_hostCheckedNames());
             _pollItemsIntoGame();
             _pushGateStates();
+            _pushCheckedLocations();
         }
     });
 
-    // If we move away from this region, go inactive.
+    // The loop-mode action gate swallowed a check (e.g. a clear while the
+    // queue is not parked on this region): the host refused it, so the
+    // game's next report of it may be sent again on this visit.
+    _client.subscribeEventBus('loops:clickIgnored', (data) => {
+        if (data?.kind !== 'location') return;
+        const name = data?.payload?.locationName;
+        if (typeof name === 'string') _locationReports.noteRefused(name);
+    });
+
+    // If we move away from this region, go inactive. A `resync` is not a move: gameState and the
+    // iframe adapter publish one to EVERY iframe whenever ANY iframe connects or announces ready
+    // ("tells the newly connected page where the player is"), so it says nothing about this page's
+    // region; a real move always arrives as a regionChanged without it. Reading a resync as a move
+    // silenced a page configured with a region the host is not in (cloudberry P4a: the demo-pack
+    // row's injected region, when another iframe panel finished booting mid-row — walkTo held
+    // forever, pollItems stopped).
     _client.subscribeEventBus('gameState:regionChanged', (data) => {
+        if (data?.resync === true) return;
         if (data?.newRegion && data.newRegion !== _currentRegionId) {
             _isActive = false;
         }
     });
 
     // Re-request static data whenever rules (re)load (mirrors JtA).
+    // rulesLoaded carries the new world's snapshot (the client caches it): it can be the
+    // first snapshot after a configure that loadRegion's subscriber order put ahead of it.
     _client.subscribeEventBus('stateManager:rulesLoaded', () => {
+        if (_isActive) _reseedIfStale();
         _client?.requestStaticData?.();
+    });
+
+    // A read-only view of the bridge's state, for a test's failure message (never read by a game).
+    _w.__swfBridgeHostState = () => ({
+        regionId: _currentRegionId,
+        active: _isActive,
+        pendingWalkTo: _pendingWalkTo ? { ..._pendingWalkTo } : null,
+        pendingLoad: _pendingLoad?.region_id ?? null,
+        iframeId: _client?.iframeId ?? null,
     });
 
     // Step 4: announce ready.

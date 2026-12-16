@@ -1,0 +1,184 @@
+{
+  "_comment": "apworld-build-lossy-toggle / test_strict_is_the_default_and_lossy_returns_its_record (rule-node R2c). A made-up one-slot document, not a game. 'Blacksmith Reward' is gated on a helper call with no body in `helpers`, so world_generator has no codegen for it: strict fails naming the helper and this game, and lossy keeps an always-true placeholder. It replaced the yachtdice preset (removed 2026-11-29, js-helpers-removal; Robert's ruling 2026-11-29T21:49:47Z 'Small test fixture').",
+  "schema_version": 3,
+  "game_name": "Lossy Fixture",
+  "game_directory": "lossy_fixture",
+  "archipelago_version": "0.0.0",
+  "generation_seed": 1,
+  "player_names": {
+    "1": "Player1"
+  },
+  "regions": {
+    "1": {
+      "Menu": {
+        "name": "Menu",
+        "locations": [],
+        "exits": [
+          {
+            "name": "Enter Village",
+            "connected_region": "Village",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ]
+      },
+      "Village": {
+        "name": "Village",
+        "exits": [
+          {
+            "name": "Cave Door",
+            "connected_region": "Cave",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Lantern"
+              }
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Village Chest",
+            "id": 1,
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "Blacksmith Reward",
+            "id": 2,
+            "access_rule": {
+              "rule": "fixture_helper_without_body",
+              "_original_ast_type": "helper",
+              "_converted_from_ast": true,
+              "args": []
+            }
+          }
+        ]
+      },
+      "Cave": {
+        "name": "Cave",
+        "exits": [],
+        "locations": [
+          {
+            "name": "Cave Chest",
+            "id": 3,
+            "access_rule": {
+              "rule": "True_"
+            }
+          },
+          {
+            "name": "Cave Boss",
+            "id": 4,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Sword"
+              }
+            }
+          },
+          {
+            "name": "Victory",
+            "id": null,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Sword"
+              }
+            },
+            "item": {
+              "name": "Victory",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true
+          }
+        ]
+      }
+    }
+  },
+  "start_regions": {
+    "1": {
+      "default": [
+        "Menu"
+      ],
+      "available": []
+    }
+  },
+  "items": {
+    "1": {
+      "Lantern": {
+        "name": "Lantern",
+        "id": 1,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Iron Ore": {
+        "name": "Iron Ore",
+        "id": 2,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Sword": {
+        "name": "Sword",
+        "id": 3,
+        "groups": [],
+        "classification": "progression",
+        "type": null,
+        "max_count": 1
+      },
+      "Gold": {
+        "name": "Gold",
+        "id": 4,
+        "groups": [],
+        "classification": "filler",
+        "type": null,
+        "max_count": 1
+      },
+      "Victory": {
+        "name": "Victory",
+        "id": null,
+        "groups": [],
+        "classification": "progression",
+        "type": "Event",
+        "max_count": 1
+      }
+    }
+  },
+  "item_groups": {
+    "1": []
+  },
+  "itempool_counts": {
+    "1": {
+      "Lantern": 1,
+      "Iron Ore": 1,
+      "Sword": 1,
+      "Gold": 1
+    }
+  },
+  "world": {
+    "1": {
+      "game": "Lossy Fixture"
+    }
+  },
+  "game_info": {
+    "1": {
+      "completion_condition": {
+        "rule": "Has",
+        "args": {
+          "item_name": "Victory"
+        }
+      }
+    }
+  },
+  "helpers": {
+    "1": {}
+  }
+}

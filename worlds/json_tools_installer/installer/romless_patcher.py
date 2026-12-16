@@ -10,7 +10,9 @@ romless world patches depend on.
 
 import hashlib
 import json
+import re
 import shutil
+import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -36,13 +38,20 @@ ROMLESS_WORLDS = [
     "yoshisisland",
 ]
 
-# Infrastructure files required by romless world patches.
-# These are installed alongside the world patches.
+# Additional files installed alongside the world __init__.py patches. Carried by
+# repo-relative path (backed up / reverted via "romless:" config keys).
 # - settings.py: adds skip_required_files support
 # - worlds/RomlessUtils.py: provides check_rom_available() helper
+# - worlds/alttp/EnemyShuffle.py: world-specific romless patch — skips the
+#   enemizer base-ROM read during item generation when the ROM is absent
+#   (otherwise random enemy_shuffle seeds crash with FileNotFoundError).
+# NOTE: general upstream bug fixes (e.g. the ALttP bunny-rules fix in
+# worlds/alttp/Rules.py) are NOT romless concerns — they ship via the separate
+# "upstream_fixes" component (see upstream_fixes.py).
 ROMLESS_INFRASTRUCTURE_FILES = [
     "settings.py",
     "worlds/RomlessUtils.py",
+    "worlds/alttp/EnemyShuffle.py",
 ]
 
 
@@ -65,6 +74,9 @@ class RomlessPatchResult:
     patched_worlds: List[str] = field(default_factory=list)
     errors: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    # True when no ROM-less patch set exists for the AP version: the install
+    # must fail by name rather than continue without the patches.
+    missing_snapshot: bool = False
 
 
 def get_file_hash(filepath: Path) -> str:
@@ -74,6 +86,21 @@ def get_file_hash(filepath: Path) -> str:
         for chunk in iter(lambda: f.read(8192), b""):
             sha256.update(chunk)
     return sha256.hexdigest()
+
+
+def detect_ap_version() -> str:
+    """Detect the installed AP base version (e.g. '0.6.8').
+
+    The romless patch snapshot is version-specific. Defaulting to a hardcoded
+    version silently serves stale patches to a newer AP (e.g. a 0.6.7 snapshot
+    applied to 0.6.8 reintroduces a removed ``check_enemizer`` import and
+    de-registers alttp). Always resolve the version from the running AP.
+    """
+    try:
+        from Utils import __version__
+        return __version__.split("-")[0]
+    except Exception:
+        return "0.6.7"
 
 
 def get_romless_patches_dir(version: str) -> Optional[Path]:
@@ -102,6 +129,55 @@ def get_romless_patches_dir(version: str) -> Optional[Path]:
     return None
 
 
+def _sorted_versions(versions) -> List[str]:
+    def key(v: str):
+        return tuple(int(x) if x.isdigit() else -1 for x in v.split("-")[0].split("."))
+    return sorted(set(versions), key=key)
+
+
+def available_romless_versions() -> List[str]:
+    """AP versions this install has ROM-less patch sets for, oldest first."""
+    patches_root = Path(local_path()) / "json_tools_patches"
+    if not patches_root.exists():
+        return []
+    return _sorted_versions(p.name for p in patches_root.iterdir()
+                            if p.is_dir() and (p / "romless").is_dir())
+
+
+_ARCHIVE_PATCH_SET = re.compile(r"(?:^|/)json_tools_patches/([^/]+)/romless/")
+
+
+def romless_versions_in_archive(archive_path) -> List[str]:
+    """AP versions a downloaded JSON Tools archive carries ROM-less patch sets for.
+
+    The install extracts only the detected version's patch set, so the archive,
+    not the installed tree, is where the other versions can be named."""
+    try:
+        with zipfile.ZipFile(archive_path) as zf:
+            names = zf.namelist()
+    except (OSError, zipfile.BadZipFile):
+        return []
+    return _sorted_versions(m.group(1) for m in map(_ARCHIVE_PATCH_SET.search, names) if m)
+
+
+def missing_romless_patches_message(version: str,
+                                    available: Optional[List[str]] = None) -> str:
+    """The refusal shown when no ROM-less patch set exists for ``version``.
+
+    ``available``: the versions the release has patch sets for (from the
+    downloaded archive); default, the ones present in this install."""
+    if available is None:
+        available = available_romless_versions()
+    listed = ", ".join(available) if available else "none"
+    return (
+        f"No ROM-less patches for Archipelago {version}. "
+        f"This JSON Tools release has ROM-less patches for: {listed}. "
+        f"ROM-less patches are made for one Archipelago version, and another "
+        f"version's patches would break worlds, so none were applied. Use an "
+        f"Archipelago version listed here, or install without ROM-less patches."
+    )
+
+
 def load_romless_manifest(patches_dir: Path) -> Optional[Dict]:
     """Load the ROM-less patches manifest."""
     manifest_path = patches_dir / "manifest.json"
@@ -122,7 +198,7 @@ def _is_romless_backup(backup: BackupInfo) -> bool:
 
 def check_romless_patch_status(
     config: Optional[InstallerConfig] = None,
-    version: str = "0.6.7"
+    version: Optional[str] = None
 ) -> Dict[str, RomlessPatchStatus]:
     """
     Check the current ROM-less patch status of all supported worlds.
@@ -136,6 +212,8 @@ def check_romless_patch_status(
     """
     if config is None:
         config = load_config()
+    if version is None:
+        version = detect_ap_version()
 
     root = Path(local_path())
     status = {}
@@ -337,8 +415,9 @@ def _backup_infrastructure_file(
 
 def apply_romless_patches(
     config: Optional[InstallerConfig] = None,
-    version: str = "0.6.7",
+    version: Optional[str] = None,
     force: bool = False,
+    available_versions: Optional[List[str]] = None,
 ) -> RomlessPatchResult:
     """
     Apply ROM-less patches to world files and install infrastructure files.
@@ -358,18 +437,33 @@ def apply_romless_patches(
     """
     if config is None:
         config = load_config()
+    if version is None:
+        version = detect_ap_version()
 
     result = RomlessPatchResult(success=True)
+
+    # Frozen (compiled) installs run their worlds from lib/worlds/*.apworld
+    # and lib/library.zip — file patches written to the root worlds/
+    # directory would never be loaded. Fail honestly instead of reporting
+    # success while changing nothing.
+    from Utils import is_frozen
+    if is_frozen():
+        result.success = False
+        result.errors.append(
+            "ROM-less patches are not supported on compiled Archipelago "
+            "installs: the bundled worlds run from lib/worlds/*.apworld, "
+            "which file patches cannot reach."
+        )
+        return result
+
     root = Path(local_path())
 
     # Find downloaded patches for this version
     patches_dir = get_romless_patches_dir(version)
     if patches_dir is None:
         result.success = False
-        result.errors.append(
-            f"ROM-less patches not found for AP version {version}. "
-            f"Install the 'ROM-less Generation Patches' component first."
-        )
+        result.missing_snapshot = True
+        result.errors.append(missing_romless_patches_message(version, available_versions))
         return result
 
     # Load manifest
@@ -553,7 +647,7 @@ def revert_romless_patches(
 
 def get_romless_patch_summary(
     config: Optional[InstallerConfig] = None,
-    version: str = "0.6.7"
+    version: Optional[str] = None
 ) -> Dict:
     """
     Get a summary of the current ROM-less patch state.

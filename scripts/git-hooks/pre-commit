@@ -1,0 +1,8 @@
+#!/usr/bin/env node
+// 1. Refuse a commit under another process's box lock on THIS tree (boxLockCommit.js).
+// 2. Refuse a commit that ADDS personal info (personalInfoGuard.js).
+// Install per clone/worktree: git config core.hooksPath scripts/git-hooks
+import { main as boxLock } from './boxLockCommit.js';
+import { main as personalInfo } from './personalInfoGuard.js';
+
+process.exitCode = boxLock() || personalInfo('pre-commit');

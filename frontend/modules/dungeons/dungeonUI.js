@@ -3,6 +3,7 @@ import commonUI, { renderLogicTree } from '../commonUI/index.js';
 import { getModuleEventBus } from './index.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { debounce } from '../commonUI/index.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 
 function log(level, message, ...data) {
@@ -11,6 +12,14 @@ function log(level, message, ...data) {
   } else {
     console.log(`[DungeonUI] ${message}`, ...data);
   }
+}
+
+// The proxy's static data holds dungeons as a Map (stateManagerProxy.js
+// converts the worker's array); Object.values of a Map is [] — the panel
+// listed no dungeons at all until 2026-10-10.
+function dungeonList(staticData) {
+  const d = staticData.dungeons;
+  return d instanceof Map ? [...d.values()] : Object.values(d);
 }
 
 export class DungeonUI {
@@ -78,6 +87,9 @@ export class DungeonUI {
     this.eventBus.subscribe('stateManager:snapshotUpdated', debouncedUpdate);
     this.eventBus.subscribe('stateManager:rulesLoaded', () => this.update());
     this.eventBus.subscribe('ui:navigateToDungeon', navigateToDungeonHandler);
+    // sdc-waiting-screen: the waiting state comes and goes with this slot's pending rules.
+    const rulesPendingHandler = () => this.update();
+    for (const eventName of RULES_PENDING_EVENTS) this.eventBus.subscribe(eventName, rulesPendingHandler);
 
     // Store handlers for cleanup
     this.unsubscribeHandles.push(
@@ -85,7 +97,8 @@ export class DungeonUI {
       () =>
         this.eventBus.unsubscribe('stateManager:snapshotUpdated', debouncedUpdate),
       () =>
-        this.eventBus.unsubscribe('ui:navigateToDungeon', navigateToDungeonHandler)
+        this.eventBus.unsubscribe('ui:navigateToDungeon', navigateToDungeonHandler),
+      ...RULES_PENDING_EVENTS.map((eventName) => () => this.eventBus.unsubscribe(eventName, rulesPendingHandler))
     );
   }
 
@@ -136,7 +149,7 @@ export class DungeonUI {
           : 'Expand All';
         const staticData = stateManager.getStaticData();
         if (staticData && staticData.dungeons) {
-          Object.values(staticData.dungeons).forEach((dungeon) => {
+          dungeonList(staticData).forEach((dungeon) => {
             this.dungeonStates[dungeon.name] = { expanded: isExpand };
           });
         }
@@ -154,6 +167,12 @@ export class DungeonUI {
   }
 
   renderAllDungeons() {
+    // sdc-waiting-screen: while this slot's rules are pending, the loaded rules are not this slot's: no list.
+    if (getSlotRulesPending()) {
+      showRulesPendingNotice(this.dungeonsContainer, { empty: [this.dungeonsContainer] });
+      return;
+    }
+    clearRulesPendingNotice(this.dungeonsContainer);
     const staticData = stateManager.getStaticData();
     const snapshot = stateManager.getLatestStateSnapshot();
 
@@ -172,7 +191,7 @@ export class DungeonUI {
       .querySelector('#dungeon-search')
       .value.toLowerCase();
 
-    const dungeons = Object.values(staticData.dungeons).filter((dungeon) =>
+    const dungeons = dungeonList(staticData).filter((dungeon) =>
       dungeon.name.toLowerCase().includes(searchTerm)
     );
 

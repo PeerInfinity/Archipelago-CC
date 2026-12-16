@@ -53,15 +53,38 @@ export function resolveLabel(entry) {
 /**
  * Coerce a raw input string to a number per the spec's type.
  * Rejects empty / NaN. Truncates for `integer`.
- * @returns {{ok:true, value:number} | {ok:false}}
+ * ⛓ seedling-checkpoints-leftovers (⚖ the maintainer 2026-12-13) — then CLAMPS to the spec's `minimum` / `maximum`
+ * (each only when it is a finite number): an entry below the minimum is the minimum, above the maximum the maximum.
+ * `clamped` says the value differs from the (truncated) entry, so the control can show what is stored.
+ * @returns {{ok:true, value:number, clamped:boolean} | {ok:false}}
  */
 export function coerceNumber(spec, raw) {
   const s = String(raw ?? '').trim();
   if (s === '') return { ok: false };
-  const n = Number(s);
+  let n = Number(s);
   if (Number.isNaN(n)) return { ok: false };
-  if (spec && spec.type === 'integer') return { ok: true, value: Math.trunc(n) };
-  return { ok: true, value: n };
+  if (spec && spec.type === 'integer') n = Math.trunc(n);
+  const { minimum: lo, maximum: hi } = numberBounds(spec);
+  let value = n;
+  if (lo !== null && value < lo) value = lo;
+  if (hi !== null && value > hi) value = hi;
+  return { ok: true, value, clamped: value !== n };
+}
+
+/** A spec's `minimum` / `maximum` as the Options panel enforces them: each a finite number, else null (no bound). */
+export function numberBounds(spec) {
+  const fin = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  return { minimum: fin(spec?.minimum), maximum: fin(spec?.maximum) };
+}
+
+/**
+ * The schema entries whose Options control is a number box with a bound (`minimum` and/or `maximum`) — the fields
+ * `coerceNumber` clamps. DERIVED from whatever is registered (`centralRegistry.getAllSettingSchemas()`), never a list.
+ * @param {Array<{key:string, spec:object}>} entries
+ */
+export function boundedNumberEntries(entries) {
+  return (entries ?? []).filter((e) => chooseControlType(e?.spec) === 'number'
+    && (numberBounds(e.spec).minimum !== null || numberBounds(e.spec).maximum !== null));
 }
 
 /**
