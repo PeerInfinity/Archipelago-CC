@@ -10,9 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import {
-    INPUT_E, createState, detectStepEvents, isExit, latchCells, mazeVisitedKey, sharedWorldOwnerAt, sidedOpeners, step, worldInputs,
+    INPUT_E, createState, deserializeMazeWorld, detectStepEvents, isExit, latchCells, mazeVisitedKey, sharedWorldOwnerAt, sidedOpeners, step, worldInputs,
 } from './mazeRoomEngine.js';
 import { inputsToEntries } from './mazeAutopather.js';
+import { createLabStrikeTool } from './mazeLabStrikeTools.js';
+import { room } from './mazeDerivationStatus.fixture.js';
+import { applyEditOp } from './mazeRoomEditor.js';
 import { projectActions } from './mazeQueueExecutor.js';
 import { createObstacleEventCollector, obstacleEventsOpened, snapshotHoldsEvent } from './mazeObstacleEvents.js';
 import { RULES, WAREHOUSE } from './tileArrival.fixture.js';
@@ -245,6 +248,52 @@ describe('what is not reported', () => {
         }
         expect(seen).toBeGreaterThan(0);
     });
+});
+
+describe('a rock, pole or rope made in the lab has no event: it opens, reports nothing, and is shut on the next visit', () => {
+    const SWORD = 'Progressive Sword';
+    const inventory = new Map([[SWORD, 1]]);
+    /** The inputs that break (3,1) from the entrance beside it, found with the engine. */
+    const strikeOf = (world) => {
+        let layer = [{ state: createState(world), inputs: [] }];
+        for (let depth = 0; depth < 3; depth++) {
+            const next = [];
+            for (const { state, inputs } of layer) {
+                for (const input of worldInputs(world)) {
+                    const after = step(world, state, input, inventory);
+                    if (!after) continue;
+                    if (after.broken?.includes('3,1')) return { before: state, after, inputs: [...inputs, input] };
+                    next.push({ state: after, inputs: [...inputs, input] });
+                }
+            }
+            layer = next;
+        }
+        return null;
+    };
+    const entersFrom2 = (world, state) => step(world, { ...state, player_pos: { x: 2, y: 1 } }, INPUT_E, new Map()) !== null;
+
+    for (const kind of ['rock', 'pole', 'rope']) {
+        it.each(Object.keys(DRIVES))(`${kind}, %s`, async (drive) => {
+            const world = deserializeMazeWorld(room(['#######', '#.P...X', '#######']));
+            const tool = createLabStrikeTool();
+            tool.arm(kind);
+            tool.pick({ action: null, item: SWORD });
+            expect(applyEditOp(world, tool.opAt(world, 3, 1)).ok).toBe(true);
+            const opening = strikeOf(world);
+            expect(opening, 'the strike opens it').not.toBeNull();
+            expect(obstacleEventsOpened(world, opening.before, opening.after)).toEqual([]);
+
+            const panel = panelAt(world, 'lab_room', world.entrance, inventory);
+            DRIVES[drive](panel, opening.inputs);
+            await settle();
+            const played = drive === 'visualizer' ? panel._visualizer.state ?? panel._visualizer._state : panel.state;
+            expect(played.broken).toContain('3,1');
+            expect(log.filter(([what]) => what === 'check')).toEqual([]);
+
+            expect(entersFrom2(world, played)).toBe(true);
+            expect(entersFrom2(world, createState(world))).toBe(false);
+        });
+    }
 });
 
 describe('order and shape', () => {
