@@ -39,11 +39,22 @@ function page(service, step = () => {}, ticks = 30) {
     return { state: rt.playback.state, reason: rt.playback.reason, solves: s.solves, declines: s.declines,
         keys: s.lastSolve?.keys ?? null, pass: s.lastSolve?.pass ?? null, expired: s.lastSolve?.expired ?? null };
 }
-/** A service that answers at once, `script[k]` the k-th ask. */
-function scripted(script) {
+/**
+ * A service that answers at once: `script[k]` the k-th ask at the room's arrival (`arrival` ticks in; by default its
+ * first ask). The idle plan never leaves the room, so the page asks again later: those asks are refused by name,
+ * whichever service took the arrival's asks.
+ */
+function scripted(script, arrival = null) {
     const s = heldService();
     const start = s.start.bind(s);
-    s.start = (request, opts) => { const h = start(request, opts); s.release(script[Math.min(s.asked.length, script.length) - 1]); return h; };
+    let at = arrival;
+    s.start = (request, opts) => {
+        at ??= request.perTick.length;
+        const h = start(request, opts);
+        const nth = s.asked.filter((x) => x.request.perTick.length === at).length;
+        s.release(request.perTick.length === at ? script[Math.min(nth, script.length) - 1] : namedRefusal('a later ask (stub)'));
+        return h;
+    };
     return s;
 }
 const budgets = (s) => s.asked.map((x) => x.request.budgetWork);
@@ -68,7 +79,7 @@ describe('⛓ an ahead solve whose plan asks for the pit retry, adopted by its r
                     const length = own.asked[0].request.perTick.length;
                     expect(atArrival(own, length)).toEqual([640, 2560]);
                     if (keys) expect(expected.keys).toBe(keys);
-                    const live = scripted([STARVED, answer]);
+                    const live = scripted([STARVED, answer], length);
                     const a = adoptAt({ live, answers: [STARVED, answer], moment, retry: createAheadRetry({ orderPasses: heldRetryPasses }) });
                     expect(page(a.service, a.releaseNext)).toEqual(expected);
                     expect(budgets(a.ahead)).toEqual([640, 2560]);
@@ -85,7 +96,7 @@ describe('⛓ an ahead solve whose plan asks for the pit retry, adopted by its r
             const own = scripted([STARVED]);
             const expected = page(own);
             expect(expected.keys).toBe(9);
-            const a = adoptAt({ live: scripted([STARVED]), answers: [STARVED], moment: 'the retry in flight',
+            const a = adoptAt({ live: scripted([STARVED], own.asked[0].request.perTick.length), answers: [STARVED], moment: 'the retry in flight',
                 retry: createAheadRetry({ orderPasses: heldRetryPasses }) });
             expect(page(a.service, a.releaseNext)).toEqual(expected);
             expect(budgets(a.ahead)).toEqual([640]);
