@@ -6,7 +6,7 @@ import { _testOnly_resetModuleState } from './index.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
 import { mazeObstacleMemory } from './mazeObstacleMemory.js';
 import { deserializeMazeWorld, isFloor } from './mazeRoomEngine.js';
-import { moveEntry } from './mazeKeys.js';
+import { moveEntry, turnEntry, useEntry } from './mazeKeys.js';
 
 const RULES = JSON.parse(readFileSync(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
 const world = (region) => deserializeMazeWorld(RULES.preset_sidecars['1'][region].playable_payload);
@@ -130,6 +130,25 @@ describe('MazeRoomUI: obstacle memory', () => {
         expect(panel._refuseReplayPreconditions(rec)).toBeNull();
         expect(panel._replaySavedActions(rec.actions, { instant: true, recording: rec })).toBe(true);
         expect(panel.state.player_pos).toEqual({ x: 8, y: 1 });
+    });
+    it('a recording that strikes a rock open with a held item replays while that item is held', () => {
+        const held = new Map([['Progressive Sword', 1]]); // the app's inventory: item → count
+        const start = () => {
+            enter(L16);
+            panel.externalInventory = held;
+            panel.state = { ...panel.state, player_pos: { x: 8, y: 5 } };
+        };
+        start();
+        panel._noteVisitStart();
+        for (const entry of [turnEntry('W'), useEntry('sword')]) { panel._appendEntries([entry]); panel._mazeQueue.stepOne(panel._runEntry); }
+        expect(mazeObstacleMemory.list()).toEqual(['level_16|7,5']);
+        panel._finalizeVisitOnExit('x');
+        const rec = panel._takeLastRecording();
+        expect(rec.actions).toHaveLength(2);
+        mazeObstacleMemory.load({ ...mazeObstacleMemory.save(), open: [] });
+        start();
+        expect(panel._replaySavedActions(rec.actions, { instant: true, recording: rec })).toBe(true);
+        expect(panel.state.broken).toEqual(['7,5']);
     });
     it('a recording says which rocks were open when it began, and nothing when none were', () => {
         const record = () => { enter(L16); panel._finalizeVisitOnExit('x'); return panel._takeLastRecording(); };
