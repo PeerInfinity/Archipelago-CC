@@ -289,7 +289,8 @@ describe('⛓⛓ the key (design-16 E2, js-40 E4)', () => {
         expect(EXPORT_CODE_VERSION).toBe(`d${MAZE_EXPORT_DERIVATION_VERSION}.h${HAND_RULE_VERIFIER_VERSION}.${HAND_RULE_ENGINE_MD5}`);
         const record = demoRecord();
         expect(exportKeyOf(record)).toBe(`${EXPORT_CODE_VERSION}:${fnv1a32(canonicalBytesOf(record))}`);
-        for (const other of [`d${MAZE_EXPORT_DERIVATION_VERSION + 1}.h${HAND_RULE_VERIFIER_VERSION}.${HAND_RULE_ENGINE_MD5}`,
+        for (const other of [`d${MAZE_EXPORT_DERIVATION_VERSION - 1}.h${HAND_RULE_VERIFIER_VERSION}.${HAND_RULE_ENGINE_MD5}`,
+            `d${MAZE_EXPORT_DERIVATION_VERSION + 1}.h${HAND_RULE_VERIFIER_VERSION}.${HAND_RULE_ENGINE_MD5}`,
             `d${MAZE_EXPORT_DERIVATION_VERSION}.h${HAND_RULE_VERIFIER_VERSION + 1}.${HAND_RULE_ENGINE_MD5}`,
             `d${MAZE_EXPORT_DERIVATION_VERSION}.h${HAND_RULE_VERIFIER_VERSION}.0000`]) {
             expect(exportKeyOf(record, { codeVersion: other })).not.toBe(exportKeyOf(record));

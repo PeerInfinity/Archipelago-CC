@@ -264,6 +264,13 @@ const byName = (n) => {
   return r.sc;
 };
 
+/** ⛓ F4 — a corridor under an arrow trap (armed while `T` is sent), a red door on the way round, a rope or pole sending `T`. */
+export const ARMING = (kind, names, trap = { active: 'T', fires: 'while_active' }) => room(['########', '#P....X#', '#.####.#', '#s.R...#', '########'],
+  { R: { obstacle: 'door_red' }, s: { obstacle: 'o' } }, {
+    action_lib: SWORD_LIB, obstacleLib: { o: { id: 'o', kind, clear_set: [['T']], struck_by: ['sword'], activates: 'T', at: '1,3', ...names } },
+    trapLib: { t: { kind: 'arrow_trap', ...trap } }, traps: [{ x: 3, y: 0, id: 't', lane: [{ x: 3, y: 1 }, { x: 4, y: 1 }] }],
+  });
+
 export const C0_ROOMS = [
   { name: 'rule obstacle (priced)', sc: forcePriced(byName('rule obstacle')) },
   { name: 'entry gate null (one-way) + door loop (priced)', sc: forcePriced(byName('entry gate null (one-way) + door loop')) },
@@ -278,6 +285,12 @@ export const C0_ROOMS = [
   { name: 'rock, no action (unpriced)', sc: room(['P.r.L.X', '#######'], { r: { obstacle: 'rock' } }, { obstacleLib: { rock: { kind: 'rock', clear_set: [], struck_by: ['sword'] } } }) },
   { name: 'rope, no action (unpriced)', sc: room(['P.r.L.X', '#######'], { r: { obstacle: 'rope' } }, { obstacleLib: { rope: { id: 'rope', kind: 'rope', clear_set: [], struck_by: ['sword'], activates: 'sw_T', event: 'rope_cut' } } }) },
   { name: 'pole, no action (unpriced)', sc: room(['P.o.L.X', '#######'], { o: { obstacle: 'pole' } }, { obstacleLib: { pole: { id: 'pole', kind: 'pole', clear_set: [], struck_by: ['sword'], activates: 'lit', event: 'pole_lit' } } }) },
+  // ⛓ F4 lab-maze-strike-family — a rope and a pole already open on arrival (they carry a name) whose signal arms the trap
+  //   over the corridor; and the two that carry no name.
+  { name: 'rope, carried name arms a trap', sc: ARMING('rope', { event: 'was_cut' }) },
+  { name: 'pole, carried name arms a trap', sc: ARMING('pole', { opened_by: 'was_lit' }) },
+  { name: 'rope, no name, arms a trap', sc: ARMING('rope', {}) },
+  { name: 'pole, no name, arms a trap', sc: ARMING('pole', {}) },
   { name: 'hazard (moving, cyclic) (priced)', sc: forcePriced(byName('hazard (moving, cyclic)')) },
   { name: 'hazard on an item-action world', sc: room(['P.r.L.X', '#######'], { r: { obstacle: 'rock' } }, { action_lib: SWORD_LIB, obstacleLib: { rock: { kind: 'rock', clear_set: [], struck_by: ['sword'] } }, hazards: [{ shape: 'linear', length: 2, tiles: [{ x: 3, y: 0 }, { x: 4, y: 0 }], cycleLength: 2 }] }) },
 ];
@@ -314,9 +327,9 @@ export const PINS = {
   'rock struck by sword': [['breakable_rock'], ['strike_action']],
   'rock: strike OR swim': [['breakable_rock'], ['strike_action']],
   'two rocks + key door': [['breakable_rock'], ['strike_action'], ['door']],
-  'pole struck from a stance lights a door': [['light_pole'], ['held_door'], ['strike_action']],
+  'pole struck from a stance lights a door': [['light_pole', { arms: false, uncredited: true }], ['held_door'], ['strike_action']],
   'spear block (struck kind)': [['block_kind'], ['strike_action']],
-  'rope silences an arrow lane': [['rope'], ['arrow_trap']],
+  'rope silences an arrow lane': [['rope', { arms: false, uncredited: true }], ['arrow_trap']],
   'arrow trap, no source (always armed) — path mode': [['arrow_trap']],
   'arrow trap silenced by a held button': [['arrow_trap'], ['button']],
   'arrow trap while_active armed by a button': [['arrow_trap'], ['button']],
@@ -348,6 +361,10 @@ export const PINS = {
   'held door, no presser (unpriced)': [['held_door']],
   'sink, no block (unpriced)': [['block_sink']],
   'rock, no action (unpriced)': [['breakable_rock']],
+  'rope, carried name arms a trap': [['rope', { arms: true, uncredited: true }], ['arrow_trap'], ['door'], ['strike_action']],
+  'pole, carried name arms a trap': [['light_pole', { arms: true, uncredited: false }], ['arrow_trap'], ['door'], ['strike_action']],
+  'rope, no name, arms a trap': [['rope', { arms: false, uncredited: false }], ['arrow_trap'], ['door'], ['strike_action']],
+  'pole, no name, arms a trap': [['light_pole', { arms: false, uncredited: false }], ['arrow_trap'], ['door'], ['strike_action']],
   'rope, no action (unpriced)': [['rope']],
   'pole, no action (unpriced)': [['light_pole']],
   'hazard (moving, cyclic) (priced)': [['moving_hazard']],
