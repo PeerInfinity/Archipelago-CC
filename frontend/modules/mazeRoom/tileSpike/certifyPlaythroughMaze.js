@@ -220,7 +220,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
     const lines = [];
     const accepted = [];
     const skipped = [];
-    // ⛓ DERIVED ROWS (session tile-rules-automation-r-a1, ⚖ Robert 2026-11-02 "Route A, R-A1 first"): with `rows`, every
+    // ⛓ DERIVED ROWS (session tile-rules-automation-r-a1, ⚖ the maintainer 2026-11-02 "Route A, R-A1 first"): with `rows`, every
     // compared row is also RETURNED — its derived rule, the AP rule it was compared with, its arrival and its verdict — so a
     // consumer (the derived-rules probe, `derivedRuleRows.js`) reads the rows instead of patching this file. Off by default:
     // the result is then exactly what it was.

@@ -72,7 +72,7 @@ export const INPUTS = [INPUT_N, INPUT_S, INPUT_E, INPUT_W];
 // world stay byte-identical (the blocks precedent, ⚖ arc 2 ruling 5).
 export const TURN_PREFIX = 'TURN_';
 export const USE_PREFIX = 'USE:';
-// ⛓⛓ PULL PASSES — THE HYBRID (slice tile-pixel-pull-disc, ⚖ Robert 2026-11-21 "Hybrid + direction check"). A move into
+// ⛓⛓ PULL PASSES — THE HYBRID (slice tile-pixel-pull-disc, ⚖ the maintainer 2026-11-21 "Hybrid + direction check"). A move into
 // a PARTIAL pull cell across an edge the producer names in the trap's `passes` (the game has an unpulled path that way)
 // is NOT reeled: the player stands there with the trap ARMED (`state.pullArmed`). Any other move into the disc is reeled
 // as before (an ALWAYS cell always is). A WAIT while ARMED in a cell of that trap's disc is reeled (`LavaTrap.as:81-97`
@@ -1844,7 +1844,7 @@ function ruleNamesItem(rule, item) {
 }
 
 /**
- * ⛓⛓ SIDED LATCHING OPENERS (session tile-rules-automation-r-a4b; ⚖ Robert 2026-11-08 "A: R-A4b sided openers (Recommended)").
+ * ⛓⛓ SIDED LATCHING OPENERS (session tile-rules-automation-r-a4b; ⚖ the maintainer 2026-11-08 "A: R-A4b sided openers (Recommended)").
  * A ShieldLock opens only for a player on its west face (`ShieldLock.as:32`) and a BossLock only from the row below it
  * (`BossLock.as:62`), and once opened neither closes again for the visit: nothing resets `activate` (a ShieldLock's group is
  * -2, a BossLock's -1, and no presser in any level file has either). So within ONE walk a lock opened from its side is open
