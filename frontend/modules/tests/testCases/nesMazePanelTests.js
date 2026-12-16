@@ -32,6 +32,15 @@
  *     panel's own keys until the view has moved both ways. Every step waits for data-rom-ready before its press. The
  *     cell the app reads (data-x / data-y) is the packed stepper's after every step; the canvas at the end is the
  *     canvas at the start moved by the view's own move, and the player is drawn on the cell the app reads.
+ *
+ * Slice S11 (obstacles that stay open; ⚖ the maintainer 2026-12-16 248d671d). No committed world the ROM can hold has an
+ * obstacle that remembers (the Seedling playthrough does, and the NES refuses it as a whole), so both rows make a small
+ * shared world in memory (`nesRom/openedWorld.testkit.js`) and load it through the production path. The same presses are
+ * made in the JS view and in the NES view, and the AP state must come out the same:
+ *   nes-maze-opened-stays-open — a latch, a key-side lock and a chest are opened (the chest by the step that crosses into
+ *     the next region), the player leaves by an exit and comes back, and the lock lets them through from its far side.
+ *   nes-maze-opened-in-loop-mode — loop mode on, the queue parked on a Manual block: the crossing the gate accepts opens
+ *     the chest; what the AP state holds, and where the app has the player, are the JS view's.
  */
 import { registerTest } from '../testRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
@@ -43,6 +52,8 @@ import { romFileName, fetchEngineRelease, checkNesBuildable, NesRomRefusal } fro
 import { evaluateRuleWithInventory } from '../../shared/procgen/library.js';
 import { unpackWorld } from '../../nesRom/packWorld.js';
 import { arrive, stepPacked } from '../../nesRom/packedStepper.js';
+import { CHEST_EVENT, KEY, LOCK_EVENT, rememberRules } from '../../nesRom/openedWorld.testkit.js';
+import { EVENT as LATCH_EVENT } from '../../nesRom/sharedWorld.testkit.js';
 
 const AP3 = './presets/procgen_maze/AP_3/AP_3_rules.json';
 const AP1 = './presets/procgen_maze/AP_1/AP_1_rules.json';
@@ -66,7 +77,7 @@ async function withView(tc, view, body) {
 
 /** Load a preset fresh through the production path (so the catch-up raw JSON is this document) and open the Maze panel. */
 async function loadFresh(tc, path, source) {
-    const doc = await (await fetch(path, { cache: 'no-store' })).json();
+    const doc = typeof path === 'string' ? await (await fetch(path, { cache: 'no-store' })).json() : path; // a world made in memory
     const { getGameStateSingleton } = await import('../../gameState/singleton.js');
     const gs = getGameStateSingleton();
     if (gs?.isLoopModeActive) gs.setLoopModeActive(false);
@@ -469,6 +480,154 @@ async function scrollingRoom(tc) {
     return tc.getOverallResult();
 }
 
+const EVENTS = [LATCH_EVENT, LOCK_EVENT, CHEST_EVENT];
+
+/** The shared gadget with obstacles that remember; its chest is on the cell where A crosses into B. */
+function openedWorld() {
+    const rules = rememberRules({ chestAt: { x: 7, y: 1 } });
+    for (const name of EVENTS) { // an event item as the Seedling playthrough's rules.json lists it
+        rules.items['1'][name] = { name, id: null, groups: ['Event'], classification: 'progression', event: true, type: 'Event', max_count: 1 };
+        rules.itempool_counts['1'][name] = 1;
+    }
+    return rules;
+}
+
+/** Where the view in front of the player has them: the JS panel's state, or what the ROM reports. */
+function placeIn(panel) {
+    const data = panel?._nesView?.rootElement?.dataset;
+    if (data) return data.romReady === String(PLAYING) && data.romState === String(PLAYING) ? `${data.x},${data.y}` : null;
+    const p = panel?.state?.player_pos;
+    return p ? `${p.x},${p.y}` : null;
+}
+
+/** Press one key and wait until the player stands on `to`. */
+async function pressTo(tc, key, to) {
+    const panel = getPanelInstance();
+    if (!await tc.pollForCondition(() => placeIn(getPanelInstance()) !== null, `the view takes input before ${key}`, 10000, 20)) return false;
+    panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    const landed = await tc.pollForCondition(() => placeIn(getPanelInstance()) === to, `${key} lands on ${to}`, 10000, 20);
+    panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+    return !!landed;
+}
+
+const [RIGHT, LEFT, UP, DOWN] = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'];
+/** A's latch (3,1), the lock's key side (5,1), through the lock, and onto the chest: that step crosses into B. */
+const OPEN_ALL = [[RIGHT, '2,1'], [RIGHT, '3,1'], [RIGHT, '4,1'], [RIGHT, '5,1'], [RIGHT, '6,1'], [RIGHT, '7,1']];
+
+/** What the AP state says about the three openings, and where the app has the player. */
+async function apSays(tc) {
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const snap = snapshotOf(tc);
+    const c = checkedSet(snap);
+    return JSON.stringify({ region: getGameStateSingleton()?.getCurrentRegion?.() ?? null,
+        events: EVENTS.map((n) => [n, c.has(n), Number(snap?.inventory?.[n] ?? 0)]) });
+}
+const allOpened = (tc) => { const c = checkedSet(snapshotOf(tc)); return EVENTS.every((n) => c.has(n) && Number(snapshotOf(tc)?.inventory?.[n] ?? 0) === 1); };
+
+/** Load the made world in `view` with the Key held, standing on the start. Returns the panel, or null. */
+async function enterOpenedWorld(tc, view, source) {
+    const rules = openedWorld();
+    await loadFresh(tc, rules, source);
+    const c = checkedSet(snapshotOf(tc));
+    tc.reportCondition(`${view}: nothing is opened at the start`, EVENTS.every((n) => !c.has(n)));
+    const panel = view === 'nes' ? await nesViewFor(tc, rules.game_name) : await tc.pollForValue(() => {
+        const p = getPanelInstance();
+        return p && !p._nesView && p.world && p.currentRegionId === 'A' ? p : null;
+    }, 'the JS view stands in A', 20000, 100);
+    tc.reportCondition(`${view}: the view is up`, !!panel);
+    if (!panel) return null;
+    await tc.stateManager.addItemToInventory(KEY, 1);
+    await tc.stateManager.pingWorker('after-key', 5000);
+    const id = panel._nesView?.session?.tables?.itemId?.get(KEY);
+    const ready = await tc.pollForCondition(() => placeIn(getPanelInstance()) === '1,1'
+        && (view === 'nes' ? panel._nesView.session.given.get(id) === 1 : getPanelInstance().externalInventory?.has(KEY)),
+    `${view}: the player stands on the start with the Key`, 15000, 50);
+    return ready ? panel : null;
+}
+
+/** Make the presses; false (reported) at the first that does not land. */
+async function walkKeys(tc, view, what, presses) {
+    for (const [key, to] of presses) {
+        if (!await pressTo(tc, key, to)) {
+            tc.reportCondition(`${view}: ${what}: ${key} lands on ${to} (the player is at ${placeIn(getPanelInstance())})`, false);
+            return false;
+        }
+    }
+    tc.reportCondition(`${view}: ${what}`, true);
+    return true;
+}
+
+async function openedStaysOpen(tc) {
+    const said = {};
+    for (const view of ['js', 'nes']) {
+        await withView(tc, view, async () => {
+            if (!await enterOpenedWorld(tc, view, `nes-maze-opened-stays-open-${view}`)) return;
+            if (!await walkKeys(tc, view, 'opens the latch, the lock and the chest', OPEN_ALL)) return;
+            await tc.pollForCondition(() => allOpened(tc), `${view}: the AP state holds the three events`, 10000, 50);
+            const opened = await apSays(tc);
+            // C's exit, Out, and back by its exit: a new visit
+            if (!await walkKeys(tc, view, 'leaves by the exit', [[DOWN, '7,2'], [DOWN, '7,3'], [DOWN, '2,1']])) return;
+            const away = await apSays(tc);
+            if (!await walkKeys(tc, view, 'comes back', [[LEFT, '7,4']])) return;
+            if (!await walkKeys(tc, view, 'goes through the lock from its far side', [[UP, '7,3'], [UP, '7,2'], [UP, '7,1'], [LEFT, '6,1'], [LEFT, '5,1']])) return;
+            said[view] = [opened, away, await apSays(tc)];
+            if (view === 'nes') {
+                const sent = getPanelInstance()._nesView.session.published.filter((n) => EVENTS.includes(n));
+                tc.reportCondition(`nes: each opening is reported once (${sent.length})`, sent.length === EVENTS.length && new Set(sent).size === EVENTS.length);
+            }
+        });
+    }
+    tc.reportCondition(`the AP state holds the three events once each (${said.nes?.[0]})`, !!said.nes && EVENTS.every((n) => said.nes[0].includes(`["${n}",true,1]`)));
+    tc.reportCondition(`the AP state is the JS view's at each of the three points (js ${JSON.stringify(said.js)}; nes ${JSON.stringify(said.nes)})`,
+        !!said.js && JSON.stringify(said.js) === JSON.stringify(said.nes));
+    return tc.getOverallResult();
+}
+
+async function openedInLoopMode(tc) {
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const loops = (await import('../../loops/loopStateSingleton.js')).default;
+    const { resolveQueueBlocks } = await import('../../loops/blockIdentity.js');
+    const gs = getGameStateSingleton();
+    const saved = { noReset: gs.noManaDepletionReset, speed: loops.gameSpeed };
+    const said = {};
+    try {
+        for (const view of ['js', 'nes']) {
+            await withView(tc, view, async () => {
+                if (!await enterOpenedWorld(tc, view, `nes-maze-opened-in-loop-mode-${view}`)) return;
+                gs.noManaDepletionReset = true;
+                gs.setLoopModeActive(true);
+                gs.refillMana?.();
+                gs.updatePath('B', 'A -> B', 'A');
+                const visit = [...resolveQueueBlocks(loops.getActionQueue()).visits].reverse().find((v) => v.name === 'A');
+                tc.reportCondition(`${view}: the queue has a block for A`, !!visit);
+                if (!visit) return;
+                loops.setBlockMode('A', visit.instance, 'manual');
+                loops.setGameSpeed(10000);
+                loops.startProcessing();
+                const parked = await tc.pollForCondition(() => loops.livePlayRegion() === 'A', `${view}: the queue parks on A's Manual block`, 10000, 50);
+                tc.reportCondition(`${view}: the queue is parked on A's Manual block`, !!parked);
+                if (!parked) return;
+                if (!await walkKeys(tc, view, 'loop mode, parked: opens the latch, the lock and, crossing, the chest', OPEN_ALL)) return;
+                await tc.pollForCondition(() => allOpened(tc), `${view}: the AP state holds the three events`, 10000, 50);
+                said[view] = await apSays(tc);
+                if (view === 'nes') {
+                    const last = getPanelInstance()._nesView.session.exitsAnswered.at(-1);
+                    tc.reportCondition(`nes: the crossing was answered ARRIVE (${JSON.stringify(last)})`, last?.answer === 'ARRIVE' && last.targetRegion === 'B');
+                }
+            });
+            loops.stopProcessing?.();
+            gs.setLoopModeActive(false);
+        }
+    } finally {
+        gs.noManaDepletionReset = saved.noReset;
+        loops.setGameSpeed(saved.speed);
+        gs.setLoopModeActive(false);
+    }
+    tc.reportCondition(`the AP state after the accepted crossing is the JS view's (js ${said.js}; nes ${said.nes})`, !!said.js && said.js === said.nes);
+    tc.reportCondition('and it holds the event of the chest the crossing opened', !!said.nes && said.nes.includes(`["${CHEST_EVENT}",true,1]`));
+    return tc.getOverallResult();
+}
+
 const ROWS = [
     ['nes-maze-ap3-tape-victory', 'Maze NES view: procgen_maze AP_3 played to victory from its tape, items from the AP state', ap3TapeVictory,
         'view = nes; loads procgen_maze AP_3 fresh; the Maze panel builds its ROM in the browser and replays the committed sphere tape '
@@ -489,6 +648,11 @@ const ROWS = [
     ['nes-maze-scrolling-room', 'Maze NES view: a room bigger than the screen scrolls with the player', scrollingRoom,
         'view = nes; loads seedling_atlas_maze AP_1 and walks its start room with the panel\'s keys until the view has moved both ways: the cell the '
         + 'app reads is the packed stepper\'s after every step, the canvas is the start\'s picture moved by the view\'s move, the player on its cell.'],
+    ['nes-maze-opened-stays-open', 'Maze NES view: an opened latch, lock and chest stay open after leaving and coming back', openedStaysOpen,
+        'The same presses in the JS view and in the NES view, on a small world made in memory: opens all three, leaves by an exit, comes back and '
+        + 'goes through the lock from its far side; the AP state is the same in both views at each point.'],
+    ['nes-maze-opened-in-loop-mode', 'Maze NES view: in loop mode, a crossing that opens a chest leaves the AP state the JS view leaves', openedInLoopMode,
+        'Loop mode on, the queue parked on a Manual block: the accepted crossing opens a chest; the AP state and the player\'s region equal the JS view\'s.'],
 ];
 for (const [id, name, testFunction, description] of ROWS) {
     registerTest({ id, name, description, testFunction, category: 'NES Maze view', enabled: false });

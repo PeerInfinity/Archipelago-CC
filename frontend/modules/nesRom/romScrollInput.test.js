@@ -8,8 +8,8 @@
  *     never stall the main loop.
  */
 import { describe, expect, it } from 'vitest';
-import { bigRoom, DIR_BUTTONS, pictureRules, scrollRig, worstRoom } from './scroll.testkit.js';
-import { KEY } from './blockWorld.testkit.js';
+import { bigRoom, DIR_BUTTONS, pictureRules, scrollRig } from './scroll.testkit.js';
+import { KEY, worstRoom } from './blockWorld.testkit.js';
 import { MAX_ITEM_WAIT } from './itemWait.testkit.js';
 
 const [E, S] = [1, 2];

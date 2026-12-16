@@ -2,9 +2,8 @@
  * Test helper (not a test; nes-maze-rom S11): the shared gadget with obstacles that remember, as a rules.json made in
  * memory. Nothing here is committed data.
  */
-import { blockPayload, KEY as BLOCK_KEY } from './blockWorld.testkit.js';
+import { blockPayload, KEY as BLOCK_KEY, worstRoom } from './blockWorld.testkit.js';
 import { oneRoomRules } from './itemActionWorld.testkit.js';
-import { worstRoom } from './scroll.testkit.js';
 import { EVENT, sharedGadgetRules } from './sharedWorld.testkit.js';
 
 export const KEY = 'Key';
