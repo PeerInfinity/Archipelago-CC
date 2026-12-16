@@ -39,9 +39,10 @@ export const HAND_RULE_SEEDLING_REFUSAL = 'Seedling-derived rooms cannot carry h
 /** ⛓ S16: the list's heading, its button and the button's hint. */
 export const HAND_RULES_HEADING = 'Hand rules';
 export const FULL_CHECK_LABEL = 'Full check';
-export const FULL_CHECK_HINT = 'Full check runs without the time limit, in the background.';
-/** ⛓ The Full check's options: the export's own path with no time budget and no trusted stamp (`verify-hand-rules`). */
-export const FULL_CHECK_OPTIONS = Object.freeze({ handBudgetMs: Infinity, ignoreStamps: true });
+/** ⛓ ⚖ the maintainer f452a2bf Q-A "Reword it" (lab-maze-export-worker: the time limit is gone). */
+export const FULL_CHECK_HINT = 'Full check re-checks every hand rule from scratch, ignoring saved results, in the background.';
+/** ⛓ The Full check's options: the export's own path with no trusted stamp (`verify-hand-rules`); the export has no clock. */
+export const FULL_CHECK_OPTIONS = Object.freeze({ ignoreStamps: true });
 /** The rule a new hand rule starts with: the strictest one (nothing crosses until the author says what does). */
 export const NEW_HAND_RULE_RULE = Object.freeze({ rule: 'False_' });
 

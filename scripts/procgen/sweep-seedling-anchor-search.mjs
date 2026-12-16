@@ -15,6 +15,7 @@
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 process.stderr.write(
@@ -88,8 +89,6 @@ const {
 const { seedlingModel, seedlingOracle } = await M('procgenSeedling.js');
 const { rngFor } = await M('procgenRng.js');
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const SEEDS = Number(arg('seeds', 12));
 const ONLY = arg('only', 'wall-gap-block');

@@ -40,6 +40,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { censusAtlasDoors, swimWitnesses, SWIM_ITEM, ruleItems } from './seedlingAtlasDoorCensus.js';
 
 argvHelp(import.meta.url);
@@ -53,8 +54,6 @@ async function main() {
     const ATLAS_DIR = join(REPO, 'frontend/modules/flashPanel/atlases');
     const TAPE_DIR = join(REPO, 'frontend/modules/seedlingDemo/fixtures/tapes');
     const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
     const INDEX = readJson(join(ATLAS_DIR, 'atlas_files.json'));
     const PLAYTHROUGH = INDEX.atlases.find((a) => a.file === 'seedling-playthrough.json').atlas_id;

@@ -140,6 +140,7 @@ import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
 import { assertLogicOnlyChannel } from './seedlingChannel.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 import { canonicalSolverEnv, SOLVER_ENV_PARAM } from '../../frontend/modules/seedlingDemo/solverEnvChannel.js';
 import { FLASH_PANEL, clickPanelTab, createRoomPlay, slotBlockOf, withSlotBlock } from './seedlingRoomPlay.js';
 import { legSelectors, pickLegs } from './seedling-divergence-legs.mjs';
@@ -427,7 +428,6 @@ if (isEntryPoint(import.meta.url)) await main();
 async function main() {
     const HERE = dirname(fileURLToPath(import.meta.url));
     const REPO = join(HERE, '..', '..');
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback);
     const PLAN = arg('shard-plan', '');
     if (PLAN) {
         // the plan job: no browser, no box — the partition and the leg count, for the matrix and the merge

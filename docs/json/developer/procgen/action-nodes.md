@@ -4,6 +4,8 @@ The ActionNodes substrate (id `action_nodes`) is a puzzle played in loops: one r
 
 The module is `frontend/modules/actionNodes/`. Nothing in it touches a generator or the maze engine.
 
+To play an Action Nodes world, see the [player guide](../../user/modules/actionNodes.md).
+
 ## The graph document
 
 One JSON document, kind `action-graph`, schema version 1, validated by `actionGraph.js` (`validateActionGraph`, `assertActionGraph`). Every refusal has a name in `ACTION_GRAPH_REFUSALS`; tests assert the name, never the wording. The field names (`requires`, `results`, `limit`, `after`) are the shared task shape's, so a later pack resolver can produce exactly this document and the compiler does not change.

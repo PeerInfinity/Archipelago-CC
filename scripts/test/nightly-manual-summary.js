@@ -34,12 +34,17 @@
  * D* jobs read `not run`, under `only=hand-rules` the train checks and D* do, and under
  * `only=rule-k-dstar-on` the train checks and the hand-rule job do.
  *
+ * And the BUNDLED legs (⚖ the maintainer 2026-12-13, Q2 "Add a bundled nightly run": the playback-bot batch on the
+ * bundled boot, a signal only): `--bundled-batches='["playback-bot"]'` grades each named batch off its
+ * `test-results-<batch>-bundled` artifact (the newest BUNDLED, non-solo file) and its `… batch (bundled boot)` job,
+ * as its own row, `<batch> (bundled)`, beside the unbundled ones.
+ *
  * Exit 1 when any batch is red, or a checks job concluded other than success, so the nightly run itself reads red in the
  * Actions list; exit 0 otherwise.
  *
  * Usage:
  *   node scripts/test/nightly-manual-summary.js --artifacts=<dir> --batches='["a","b"]' \
- *     [--jobs=<jobs.json>] [--run-id=<id>] [--sha=<sha>] [--ref=<ref>] [--only=all|seedling-checks|hand-rules|rule-k-dstar-on] \
+ *     [--bundled-batches='["c"]'] [--jobs=<jobs.json>] [--run-id=<id>] [--sha=<sha>] [--ref=<ref>] [--only=all|seedling-checks|hand-rules|rule-k-dstar-on] \
  *     [--out=nightly-manual-summary.json] [--md=<file>]
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync, appendFileSync } from 'node:fs';
@@ -48,8 +53,10 @@ import { pathToFileURL } from 'node:url';
 import { assessRun, defaultBudgetMs, unfinishedRows } from './check-batch-headroom.js';
 
 const MODE = 'test-substrates';
-/** The job name test-substrates-manual.yml gives a batch job (a caller prefixes "<job> / "). */
-const JOB_NAME = /Substrate tests — (\S+) batch/;
+/** The job name test-substrates-manual.yml gives a batch job (a caller prefixes "<job> / "); bundled adds a suffix. */
+const JOB_NAME = /Substrate tests — (\S+) batch( \(bundled boot\))?/;
+/** A bundled leg's row key: the batch, named as bundled. */
+export const bundledKey = (batch) => `${batch} (bundled)`;
 /** The nightly's train-checks job (test-substrates-nightly.yml `seedling-checks`; rename both together). */
 export const CHECKS_JOB_NAME = 'Seedling train checks';
 /** The nightly's maze hand-rule job (test-substrates-nightly.yml `hand-rules`; rename both together). */
@@ -64,26 +71,27 @@ const RUNS = {
     'rule-k-dstar-on': [DSTAR_JOB_NAME],
 };
 
-/** The newest graded results file of one batch inside its artifact, or null. */
-export function newestResults(artifactsDir, batch) {
-    const dir = path.join(artifactsDir, `test-results-${batch}`, 'test-results', 'in-app-tests');
+/** The newest graded results file of one batch inside its artifact (of that flavour), or null. */
+export function newestResults(artifactsDir, batch, flavour = 'unbundled') {
+    const artifact = `test-results-${batch}${flavour === 'bundled' ? '-bundled' : ''}`;
+    const dir = path.join(artifactsDir, artifact, 'test-results', 'in-app-tests');
     if (!existsSync(dir)) return null;
     let pick = null;
     for (const f of readdirSync(dir).filter((n) => n.startsWith('test-results-') && n.endsWith('.json')).sort()) {
         const data = JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
-        if (data.mode !== MODE || (data.flavour || 'unbundled') !== 'unbundled' || data.testIds) continue;
+        if (data.mode !== MODE || (data.flavour || 'unbundled') !== flavour || data.testIds) continue;
         if (data.batch !== batch) continue;
         pick = { file: f, data };
     }
     return pick;
 }
 
-/** batch → the conclusion of its job, off a `gh api …/jobs` payload. */
+/** batch (a bundled job: `bundledKey(batch)`) → the conclusion of its job, off a `gh api …/jobs` payload. */
 export function jobConclusions(jobsPayload) {
     const out = {};
     for (const j of (jobsPayload && jobsPayload.jobs) || []) {
         const m = JOB_NAME.exec(j.name || '');
-        if (m) out[m[1]] = j.conclusion || j.status || 'unknown';
+        if (m) out[m[2] ? bundledKey(m[1]) : m[1]] = j.conclusion || j.status || 'unknown';
     }
     return out;
 }
@@ -126,10 +134,14 @@ export function summarizeBatch(batch, picked, jobConclusion, budgetFallbackMs) {
     };
 }
 
-export function buildSummary({ batches, artifactsDir, jobs, runId, sha, ref, budgetFallbackMs, only = 'all' }) {
+export function buildSummary({ batches, bundledBatches = [], artifactsDir, jobs, runId, sha, ref, budgetFallbackMs, only = 'all' }) {
     const conclusions = jobConclusions(jobs);
     const out = {};
     for (const b of batches) out[b] = summarizeBatch(b, newestResults(artifactsDir, b), conclusions[b], budgetFallbackMs);
+    for (const b of bundledBatches) {
+        const key = bundledKey(b);
+        out[key] = { ...summarizeBatch(key, newestResults(artifactsDir, b, 'bundled'), conclusions[key], budgetFallbackMs), flavour: 'bundled' };
+    }
     const checks = checksEntry(jobs, { only });
     const handRules = checksEntry(jobs, { name: HAND_RULES_JOB_NAME, only });
     const dstar = checksEntry(jobs, { name: DSTAR_JOB_NAME, only });
@@ -206,7 +218,7 @@ function main() {
     if (!args.artifacts || !args.batches) throw new Error('nightly-manual-summary: --artifacts and --batches are required');
     const jobs = args.jobs && existsSync(args.jobs) ? JSON.parse(readFileSync(args.jobs, 'utf8')) : null;
     const summary = buildSummary({
-        batches: JSON.parse(args.batches), artifactsDir: args.artifacts, jobs,
+        batches: JSON.parse(args.batches), bundledBatches: JSON.parse(args['bundled-batches'] || '[]'), artifactsDir: args.artifacts, jobs,
         runId: args['run-id'], sha: args.sha, ref: args.ref, budgetFallbackMs: defaultBudgetMs(), only: args.only || 'all',
     });
     writeFileSync(args.out || 'nightly-manual-summary.json', `${JSON.stringify(summary, null, 2)}\n`);

@@ -54,8 +54,8 @@ const REPO = join(HERE, '..', '..');
 const TARGET = join(REPO, 'frontend', 'modules', 'seedlingDemo', 'enemyDamage.js');
 const REL = relative(REPO, TARGET);
 
-const arg = (process.argv.find((a) => a.startsWith('--rows=')) ?? '').slice(7);
-const ROWS = (arg || 'Bob,SandTrap').split(',').filter(Boolean);
+const rowsArg = (process.argv.find((a) => a.startsWith('--rows=')) ?? '').slice(7);
+const ROWS = (rowsArg || 'Bob,SandTrap').split(',').filter(Boolean);
 
 /** The gates a policy row could conceivably move, with their bounds. */
 const GATES = [

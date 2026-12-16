@@ -33,6 +33,7 @@ import { HEADLESS_LOGIC_ONLY_ARGS } from './headlessChromium.js';
 import { assertLogicOnlyChannel } from './seedlingChannel.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
@@ -51,8 +52,6 @@ export const APPROACHES = Object.freeze([
 if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-        ?.slice(name.length + 3) ?? fallback);
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
     const TICKS = Number(arg('ticks', '240'));
     const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';

@@ -52,6 +52,7 @@ import { writeFileSync } from 'node:fs';
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -59,8 +60,6 @@ const REPO = resolve(join(HERE, '..', '..'));
 const M = (p) => import(join(REPO, 'frontend/modules/seedlingDemo', p));
 const CORE = (p) => import(join(REPO, 'frontend/modules/procgenCore', p));
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 const typed = (name) => process.argv.some((a) => a.startsWith(`--${name}=`));
 const say = (line = '') => process.stdout.write(`${line}\n`);
 const note = (line) => process.stderr.write(`${line}\n`);

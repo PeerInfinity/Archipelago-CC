@@ -5,7 +5,7 @@
  *
  * - The start set per mode: `default`, `default+loops`, `default+flash` open only their panels; a test mode and
  *   automation (`full`) open every registered panel, as before.
- * - A late add: into its place (the middle column's tail, or after its `mobileAfter` anchor), its tab built, shown,
+ * - A late add: into its place (its declared column's tail, the middle's when it declares none, or after its `mobileAfter` anchor), its tab built, shown,
  *   the late-panel replay delivered once.
  * - × then Quick Launch: keep and hide — one instance, no second subscription, the module stays enabled.
  * - Modules off → the panel is DESTROYED (its container's 'destroy' runs its teardown), the tab goes; on → a new
@@ -21,7 +21,7 @@ import eventBus, { subscribeWithReplay } from './eventBus.js';
 import { centralRegistry } from './centralRegistry.js';
 import { resolveLayoutPresetId } from '../layout/layoutPresetChoice.js';
 import {
-    ARRANGEMENT_STORAGE_KEY, getLiveMobileLayout, saveArrangement, serializeArrangement, setLiveMobileLayout,
+    ARRANGEMENT_STORAGE_KEY, effectiveGroups, getLiveMobileLayout, presetGroups, saveArrangement, serializeArrangement, setLiveMobileLayout,
 } from '../layout/mobileArrangement.js';
 
 const presets = JSON.parse(readFileSync(new URL('../../layout-configs/layout_presets.json', import.meta.url), 'utf8'));
@@ -284,7 +284,7 @@ describe('the mobile start set, per mode (the preset resolves as on the desktop)
 });
 
 describe('a late add (ensurePanel on a panel outside the start set)', () => {
-    it('goes to the end of the middle group, gets its tab, is shown at once, and gets the replay ONCE', async () => {
+    it('(no declared column) goes to the end of the middle group, gets its tab, is shown at once, and gets the replay ONCE', async () => {
         const { m, created } = boot('default');
         eventBus.publish('app:readyForUiDataLoad', {}, 'boot');
         const middle = Math.floor(m.columnCount / 2);
@@ -346,6 +346,96 @@ describe('a late add (ensurePanel on a panel outside the start set)', () => {
         expect(m.isPanelOpen('eventsPanel')).toBe(true);
         expect(m.activePanel).toBe('eventsPanel');
         expect(instancesOf(created, 'eventsPanel')).toHaveLength(1);
+    });
+});
+
+/** The `column` a module's `export const moduleInfo` declares, read as text (importing the module needs a browser). */
+function declaredColumn(dir) {
+    const text = readFileSync(new URL(`../../modules/${dir}/index.js`, import.meta.url), 'utf8');
+    const start = text.indexOf('export const moduleInfo');
+    const column = text.slice(start, text.indexOf('\n};', start)).match(/^\s*column\s*:\s*(\d+)/m);
+    if (start === -1 || !column) throw new Error(`${dir}: no declared column`);
+    return Number(column[1]);
+}
+
+describe('an unlisted panel goes to its declared column\'s group (⚖ the maintainer 2026-12-15, "Mobile uses declared column")', () => {
+    const SIX = {
+        flashPanel: 'flashPanel', tileMapAnalyzer: 'tileMapAnalyzer', regionMarkingTool: 'regionMarkingTool',
+        loopsCostDebuggerPanel: 'loopsCostDebugger', spoilerChecklistPanel: 'spoilerChecklist', vibeCodingSimPanel: 'vibeCodingSim',
+    };
+    const types = Object.keys(SIX);
+    const extraInfo = Object.fromEntries(types.map((t) => [t, { column: declaredColumn(SIX[t]) }]));
+    const options = { unlisted: ['eventsPanel', 'regionMapPanel', 'vibeCodingSimPanel'], extraInfo };
+    /** Five saved groups: the small default's three, then two more. */
+    const FIVE = [...presetGroups(presets.default), ['storagePanel'], ['jsonPanel']];
+    const sideOf = (m, t) => (extraInfo[t].column === 1 ? 0 : m.columnCount - 1);
+
+    it('premise: the six declare the left or the right column', () => {
+        for (const t of types) expect([1, 3]).toContain(extraInfo[t].column);
+        expect(extraInfo.flashPanel.column).toBe(3);
+    });
+
+    it.each([[3, null], [5, FIVE]])('%i groups: the Flash Panel opens at the end of the last group; the other five on their side', async (n, groups) => {
+        store({ groups, showClose: false });
+        const { m } = boot('default', options);
+        expect(m.columnCount).toBe(n);
+        await panelManager.ensurePanel('flashPanel');
+        expect(m.columnOf('flashPanel')).toBe(n - 1);
+        expect(m.currentColumn).toBe(n - 1);
+        expect(tabTypes(m).at(-1)).toBe('flashPanel');
+        for (const t of types) expect([t, m.columnOf(t)]).toEqual([t, sideOf(m, t)]);
+    });
+
+    it('a saved place wins over the declared column', async () => {
+        const groups = presetGroups(presets.default);
+        groups[0].splice(1, 0, 'flashPanel');
+        store({ groups, showClose: false });
+        const { m } = boot('default', options);
+        await panelManager.ensurePanel('flashPanel');
+        expect(m.columnOf('flashPanel')).toBe(0);
+        expect(m.openPanelsOf(0).indexOf('flashPanel')).toBe(1);
+    });
+
+    it('a mode\'s own panels a save from another mode does not list go to the groups the mode\'s preset gives them', () => {
+        const modes = { 'default+loops': [['loopStats', 'loopStatsPanel'], ['loops', 'loopsPanel'], ['menuPanel', 'menuPanel']],
+            'default+flash': ['flashPanel', 'tileMapAnalyzer', 'regionMarkingTool'].map((t) => [t, t]) };
+        for (const [id, extras] of Object.entries(modes)) {
+            store({ groups: presetGroups(presets.default), showClose: false });
+            const { m } = boot(id, { extraInfo: Object.fromEntries(extras.map(([dir, t]) => [t, { column: declaredColumn(dir) }])) });
+            for (const [, t] of extras) {
+                expect(presetGroups(presets.default).flat()).not.toContain(t);
+                expect(m.isPanelOpen(t)).toBe(true);
+                expect([t, m.columnOf(t)]).toEqual([t, presetGroups(presets[id]).findIndex((g) => g.includes(t))]);
+            }
+        }
+    });
+
+    it('a placed mobileAfter anchor wins over the declared column; without the anchor the column decides', () => {
+        const after = (anchor) => boot('default', { ...options, extraInfo: { ...extraInfo, flashPanel: { column: 3, mobileAfter: anchor } } }).m;
+        const anchored = after('regionGraphPanel');
+        const column = anchored.columnPanels[anchored.columnOf('regionGraphPanel')];
+        expect(column[column.indexOf('regionGraphPanel') + 1]).toBe('flashPanel');
+        const loose = after('notRegisteredPanel');
+        expect(loose.columnOf('flashPanel')).toBe(loose.columnCount - 1);
+    });
+
+    it('a panel registered after boot goes to the same group', async () => {
+        const { m } = boot('default', { ...options, notImported: types });
+        for (const t of types) expect(m.panels.has(t)).toBe(false);
+        for (const t of types) {
+            await panelManager.ensurePanel(t, { moduleId: `m_${t}`, allowDisabled: true });
+            expect([t, m.columnOf(t)]).toEqual([t, sideOf(m, t)]);
+            expect(m.columnPanels[m.columnOf(t)].at(-1)).toBe(t);
+        }
+    });
+
+    it.each([['no saved groups', null], ['five saved groups', FIVE]])('%s: the Mobile Layout panel\'s groups are the live tabs\' groups', async (_, groups) => {
+        store({ groups, showClose: false });
+        const { m } = boot('default', options);
+        for (const t of [...types, 'eventsPanel']) await panelManager.ensurePanel(t);
+        const live = [...Array(m.columnCount).keys()].map((i) => m.openPanelsOf(i));
+        const shown = effectiveGroups(groups, presetGroups(presets.default), live.flat(), (t) => m.panels.get(t)?.column);
+        expect(shown.map((g) => g.filter((t) => m.isPanelOpen(t)))).toEqual(live);
     });
 });
 

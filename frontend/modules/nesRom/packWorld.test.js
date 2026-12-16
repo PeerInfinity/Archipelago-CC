@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
 import { canonicalJson } from './hash.js';
 import { clearanceRule } from './ruleBytecode.js';
-import { DATA_FORMAT_VERSION, describeUnpacked, packWorld, unpackWorld } from './packWorld.js';
+import { DATA_FORMAT_VERSION, describeUnpacked, packWorld, unpackWorld, KIND_GATE, KIND_LOCATION, KIND_ROCK, overlayRuns } from './packWorld.js';
 import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
 
 /** packWorld with the world's own art sources (S3c: format 2 carries the art). */
@@ -73,5 +73,22 @@ describe('packWorld round trip (acceptance 2)', () => {
         const kinds = [];
         for (let i = 0; i < room.overlay.n; i++) if (room.overlay.cell[i] === at) kinds.push(room.overlay.kind[i]);
         expect(kinds).toEqual([1, 2]);
+    });
+
+    it('format 6: equal overlay entries along a row are one run; locations, other rows and neighbouring rocks stay apart', () => {
+        const W = 10;
+        const gate = (c, arg = 1) => [c, KIND_GATE, arg, 7];
+        const runs = (entries) => overlayRuns(entries, W).map((r) => [r.y, r.x, r.len, r.kind, r.arg]);
+        expect(runs([gate(12), gate(13), gate(14)])).toEqual([[1, 2, 3, KIND_GATE, 1]]);
+        expect(runs([gate(18), gate(19), gate(20)])).toEqual([[1, 8, 2, KIND_GATE, 1], [2, 0, 1, KIND_GATE, 1]]); // a row ends
+        expect(runs([gate(12), gate(14)])).toEqual([[1, 2, 1, KIND_GATE, 1], [1, 4, 1, KIND_GATE, 1]]);
+        expect(runs([gate(12, 1), gate(13, 2)])).toEqual([[1, 2, 1, KIND_GATE, 1], [1, 3, 1, KIND_GATE, 2]]);
+        expect(runs([[12, KIND_LOCATION, 4, 1], [13, KIND_LOCATION, 4, 1]])).toEqual([[1, 2, 1, KIND_LOCATION, 4], [1, 3, 1, KIND_LOCATION, 4]]);
+        // two gates on each cell: both runs, the first gate of a cell still first
+        expect(runs([gate(12, 1), gate(12, 2), gate(13, 1), gate(13, 2)])).toEqual([[1, 2, 2, KIND_GATE, 1], [1, 2, 2, KIND_GATE, 2]]);
+        // rocks 0 and 1 side by side behind the same rule and look: a run would open both when one breaks
+        const rock = (c, i) => [c, KIND_ROCK, i, 0];
+        expect(runs([gate(12), rock(12, 0), gate(13), rock(13, 1)]).filter((r) => r[3] === KIND_GATE)).toEqual([[1, 2, 1, KIND_GATE, 1], [1, 3, 1, KIND_GATE, 1]]);
+        expect(runs([gate(12), rock(12, 0), gate(13), rock(13, 0)]).filter((r) => r[3] === KIND_GATE)).toEqual([[1, 2, 2, KIND_GATE, 1]]);
     });
 });

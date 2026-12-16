@@ -65,7 +65,7 @@ export function localMultiworld({ idPrefix = 'mw', gameName, apworldFile, slot =
         {
             step: {
                 id: id('connect'),
-                text: `Open the **Console** tab, check the **Server Address** says \`${LOCAL_SERVER}\`, and press **Connect**. When it asks for your slot name, type **${slot}**. The status turns to *Connected*.`,
+                text: `Open the **Console** tab, check the **Server Address** says \`${LOCAL_SERVER}\`, and press **Connect**. When it asks for your slot name, type **${slot}**. If the browser asks to let this site reach your local network, choose **Allow**. The status turns to *Connected*.`,
                 actions: [
                     { fill: { ...CLIENT, selector: '#server-address', value: LOCAL_SERVER } },
                     { click: { ...CLIENT, selector: '.connect-button', text: 'Connect' } },

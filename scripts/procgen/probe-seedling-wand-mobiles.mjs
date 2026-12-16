@@ -41,6 +41,9 @@ argvHelp(import.meta.url);
 if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
+    /**
+     * @own-argv an absent flag with no fallback answers null; lib's arg answers the string "undefined"
+     */
     const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? null;
     const HERE = dirname(fileURLToPath(import.meta.url));
     const REPO = join(HERE, '..', '..');

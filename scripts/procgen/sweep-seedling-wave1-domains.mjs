@@ -85,6 +85,7 @@ import { fileURLToPath } from 'node:url';
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -98,8 +99,6 @@ const { seedlingModel, seedlingOracle } = await M('procgenSeedling.js');
 const { rngFor } = await M('procgenRng.js');
 const { parseSkeleton } = await import(join(REPO, 'frontend/modules/procgenCore/skeletonKinds.js'));
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const SEEDS = Number(arg('seeds', 12));
 const ONLY = arg('only', '');

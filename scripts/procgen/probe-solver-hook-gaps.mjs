@@ -33,10 +33,10 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback);
 const nowMs = () => Number(process.hrtime.bigint()) / 1e6;
 const md5 = (text) => createHash('md5').update(text).digest('hex');
 /** The profiler's worker thread (`startProfiler`). */

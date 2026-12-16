@@ -61,6 +61,9 @@ export function siteRecorder({ budget = Infinity, deny = [], gap = 2000, now = D
 }
 
 async function main() {
+    /**
+     * @own-argv `arg(name, null)` answers null; lib's arg answers the string "null"
+     */
     const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback);
     const step = arg('step', null);
     const view = arg('view', step ? join(REPO, '.cache', 'seedling-survey', 'through-end', 'views', `step-${step}-boot.json`) : null);

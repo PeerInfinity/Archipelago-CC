@@ -48,6 +48,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -55,8 +56,6 @@ const SELF = join(HERE, 'census-seedling-density.mjs');
 const REPO = join(HERE, '..', '..');
 const M = (p) => import(join(REPO, 'frontend/modules', p));
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 const has = (name) => process.argv.includes(`--${name}`);
 const say = (t) => process.stdout.write(`${t}\n`);
 const note = (t) => process.stderr.write(`${t}\n`);
