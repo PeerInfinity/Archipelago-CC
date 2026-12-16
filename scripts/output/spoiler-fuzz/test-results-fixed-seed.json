@@ -1,0 +1,39 @@
+{
+  "metadata": {
+    "created": "2026-12-16T04:08:24.950879+00:00",
+    "last_updated": "2026-12-16T04:08:24.950879+00:00",
+    "script_version": "1.0.0",
+    "combined_from": 1,
+    "test_type": "spoiler_fuzz",
+    "seed_mode": "fixed",
+    "starting_seed": 1,
+    "runs_per_game": 1,
+    "generation_timeout": 300,
+    "test_timeout": 120,
+    "total_templates": 1
+  },
+  "results": {
+    "Adventure.yaml": {
+      "spoiler_fuzz": {
+        "passed": true,
+        "total": 1,
+        "success": 1,
+        "generation_failure": 0,
+        "ignored": 0,
+        "test_failure": 0,
+        "timeout": 0,
+        "errors": [],
+        "failing_seeds": {
+          "generation_failure": [],
+          "test_failure": [],
+          "timeout": []
+        }
+      },
+      "world_info": {
+        "game_name": "Adventure",
+        "world_directory": "adventure"
+      },
+      "timestamp": "2026-12-16T04:07:57.027767+00:00"
+    }
+  }
+}
