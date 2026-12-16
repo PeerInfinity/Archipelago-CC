@@ -1,0 +1,30 @@
+{
+ "kind": "l103",
+ "sel": "0:0",
+ "budget": 2560,
+ "prefix": 0,
+ "plan": 706,
+ "modelHits": {
+  "hits": 0,
+  "deaths": 0
+ },
+ "status": {
+  "level": 104,
+  "x": 136,
+  "y": 136,
+  "finished": true,
+  "tick": 706,
+  "hits": 0
+ },
+ "modelEnd": {
+  "t": 706,
+  "level": 104,
+  "x": 136,
+  "y": 136,
+  "hits": 0
+ },
+ "modelHitsTotal": 0,
+ "compared": 706,
+ "ticks": 706,
+ "firstPlayerDiff": null
+}

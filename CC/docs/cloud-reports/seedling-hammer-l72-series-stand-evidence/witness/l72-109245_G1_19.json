@@ -1,0 +1,30 @@
+{
+ "kind": "asks",
+ "sel": "109245/G1/19",
+ "budget": 2560,
+ "prefix": 19,
+ "plan": 691,
+ "modelHits": {
+  "hits": 0,
+  "deaths": 0
+ },
+ "status": {
+  "level": 73,
+  "x": 40,
+  "y": 136,
+  "finished": true,
+  "tick": 710,
+  "hits": 0
+ },
+ "modelEnd": {
+  "t": 710,
+  "level": 73,
+  "x": 40,
+  "y": 136,
+  "hits": 0
+ },
+ "modelHitsTotal": 0,
+ "compared": 710,
+ "ticks": 710,
+ "firstPlayerDiff": null
+}
