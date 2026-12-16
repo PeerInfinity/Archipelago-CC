@@ -6,6 +6,8 @@
  * and each row holds one thing that such a step would change:
  *   P  entrance (A)      B  a block, pushed on by the step      c  a chest: an obstacle anybody can step onto, with an event
  *   i  an item (a location of B)      X  an exit B -> Out      D  a door that needs the Key      L  a latching button with an event
+ * `staggered`: row 1 belongs to A one column further (x = 1..5), holds no block, and is where A is entered, at (5, 1). The
+ * walk W S E from there crosses A -> B, and the same three steps can also be made from where it ends, (5, 2).
  * The world has an item action, so the player has a facing: walking down column 4 leaves them facing S.
  */
 import { makeRulesJsonScaffold } from '../shared/rulesJsonBuilder.js';
@@ -29,14 +31,15 @@ export const ITEM_LOCATION = 'Spot in B';
 export const KEY = 'Key';
 export const GAME_NAME = 'Cross Gate';
 
-export function crossGatePayload() {
+export function crossGatePayload({ staggered = false } = {}) {
     const at = (ch) => CROSS_GATE_ROWS.flatMap((r, y) => [...r].flatMap((c, x) => (c === ch ? [{ x, y }] : [])));
     const inside = (y) => y > 0 && y < CROSS_GATE_ROWS.length - 1;
+    const entrance = staggered ? { x: 5, y: 1 } : at('P')[0];
     return {
         width: CROSS_GATE_ROWS[0].length,
         height: CROSS_GATE_ROWS.length,
         tiles: CROSS_GATE_ROWS.flatMap((r) => [...r].map((c) => (c === '#' ? 1 : 0))),
-        entrance: at('P')[0],
+        entrance,
         exits: at('X').map((c) => ({ exit_id: 'B -> Out', exitName: 'B -> Out', targetRegion: 'Out', ...c })),
         obstacles: [...at('c').map((c) => ({ ...c, id: 'chest' })), ...at('D').map((c) => ({ ...c, id: 'door' }))],
         obstacleLib: {
@@ -45,22 +48,22 @@ export function crossGatePayload() {
         },
         items: at('i').map((c) => ({ ...c, id: KEY, locationName: ITEM_LOCATION })),
         itemLib: { [KEY]: { kind: 'item' } },
-        blocks: at('B'),
+        blocks: staggered ? [] : at('B'),
         buttons: at('L').map((c) => ({ ...c, id: 'latch' })),
         buttonLib: { latch: { kind: 'button', holds: 'sw_L', latch: { event: LATCH_EVENT } } },
         action_lib: structuredClone(SWORD_ACTION_LIB),
         shared_world: {
             key: 'cross-gate',
             regions: ['A', 'B'],
-            rows: CROSS_GATE_ROWS.map((r, y) => (inside(y) ? '.AAAABBB.' : '.'.repeat(r.length))),
-            entrances: { A: { x: 1, y: 1 }, B: { x: 7, y: 1 } },
+            rows: CROSS_GATE_ROWS.map((r, y) => (!inside(y) ? '.'.repeat(r.length) : staggered && y === 1 ? '.AAAAABB.' : '.AAAABBB.')),
+            entrances: { A: entrance, B: { x: 7, y: 1 } },
             links: { 'A>B': 'A -> B', 'B>A': 'B -> A' },
         },
     };
 }
 
 /** The world as a rules.json: Menu -> A; A and B share the level (carrier A); Out is a plain room with an exit back. */
-export function crossGateRules() {
+export function crossGateRules(options = {}) {
     const out = makeRulesJsonScaffold({ gameName: GAME_NAME, gameDirectory: 'cross_gate', worldClassName: 'CrossGate' });
     const event = (name) => ({ name, id: null, event_kind: 'game_state', item: { name, player: 1 } });
     out.regions['1'] = {
@@ -79,7 +82,7 @@ export function crossGateRules() {
     out.game_info['1'].completion_condition = { type: 'item_check', item: KEY };
     out.preset_sidecars = {
         1: {
-            A: { substrate: 'maze', shared_world: 'cross-gate', playable_payload: crossGatePayload() },
+            A: { substrate: 'maze', shared_world: 'cross-gate', playable_payload: crossGatePayload(options) },
             B: { substrate: 'maze', shared_world: 'cross-gate' },
             Out: {
                 substrate: 'maze',

@@ -417,6 +417,9 @@ export class MazeRoomUI {
         // can cancel it cleanly.
         this._replayDriver = null;
         this._replayTickMs = 200;
+        // The entries of the replay the LOOPS module started (a Playback block, a custom-queue entry): its crossings are
+        // not hand play, so they do not ask the loop-mode gate. Emptied whenever a replay stops, however it stops.
+        this._loopsReplayEntries = new WeakSet();
 
         // Last seen visualizer turn counter — used by
         // _onVisualizerChange to detect waits (ticks that advance
@@ -2687,7 +2690,7 @@ export class MazeRoomUI {
         if (hasActions) {
             // A recording is run-length COMPRESSED (`loops: n`); the live
             // queue is one entry per turn, so expand before adding.
-            this._appendEntries(expandEntries(actions));
+            this._appendEntries(expandEntries(actions), this._loopsReplayEntries);
             if (instant) {
                 // Instant (M3): drain the whole interior synchronously (no
                 // animation clock), then cross the departure in the same
@@ -2701,18 +2704,22 @@ export class MazeRoomUI {
                 // exit.
                 let guard = this._mazeQueue.length + 1;
                 let refused = false;
-                while (!this._mazeQueue.isExhausted() && guard-- > 0) {
-                    const index = this._mazeQueue.cursor;
-                    const out = this._mazeQueue.stepOne(this._runEntry);
-                    // R2: same rule as the ticked driver — the first refused
-                    // entry stops the drain and the departure is NOT crossed,
-                    // so the loops block stays parked instead of reporting a
-                    // walk it did not make.
-                    if (out?.state === ActionState.FAILED) {
-                        this._abortReplay(index, out);
-                        refused = true;
-                        break;
+                try {
+                    while (!this._mazeQueue.isExhausted() && guard-- > 0) {
+                        const index = this._mazeQueue.cursor;
+                        const out = this._mazeQueue.stepOne(this._runEntry);
+                        // R2: same rule as the ticked driver — the first refused
+                        // entry stops the drain and the departure is NOT crossed,
+                        // so the loops block stays parked instead of reporting a
+                        // walk it did not make.
+                        if (out?.state === ActionState.FAILED) {
+                            this._abortReplay(index, out);
+                            refused = true;
+                            break;
+                        }
                     }
+                } finally {
+                    this._loopsReplayEntries = new WeakSet();
                 }
                 if (!refused) onReplayComplete();
             } else {
@@ -4756,10 +4763,14 @@ export class MazeRoomUI {
      * Add already-expanded entries at the tail without executing any of them.
      * (`ActionQueue` has no `appendAll`; a batch of `add`s is one emit each,
      * which the panel does not subscribe to — it re-renders explicitly.)
+     * `into`: a set that remembers the queue's own objects for these entries.
      */
-    _appendEntries(entries) {
+    _appendEntries(entries, into = null) {
         if (!Array.isArray(entries) || entries.length === 0) return 0;
-        for (const entry of entries) this._mazeQueue.add(entry);
+        for (const entry of entries) {
+            const added = this._mazeQueue.add(entry);
+            into?.add(added);
+        }
         return entries.length;
     }
 
@@ -4818,6 +4829,7 @@ export class MazeRoomUI {
     }
 
     _stopReplay({ fireCompletion = false } = {}) {
+        this._loopsReplayEntries = new WeakSet();
         if (this._replayDriver) {
             clearInterval(this._replayDriver);
             this._replayDriver = null;
@@ -5000,26 +5012,26 @@ export class MazeRoomUI {
         }
         // A cross recorded as REFUSED that the engine accepts here was refused by the loop-mode gate, so the replay
         // refuses it too, whatever the gate would say now (the executor asks the gate only of a step that would run).
-        const gate = isRefused(entry) ? () => 'it was refused when it was recorded' : this._crossGate();
+        // The entries of a replay the loops module started do not ask: the app refuses their region moves (a Playback
+        // block is not live play) and the panel walks on to the recorded exit, which finishes the block.
+        let gate;
+        if (isRefused(entry)) gate = () => 'it was refused when it was recorded';
+        else if (!this._loopsReplayEntries.has(entry)) gate = this._crossGate();
         const world = this.world;
-        let announced = false;
-        const announce = () => {
-            // The step itself can take the player to another world (a loop reset): no crossing to tell then.
-            if (announced || this.world !== world) return;
-            announced = true;
-            this._visualizer?.setRegion?.(p.targetRegion);
-            this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(p), { initialTarget: 'bottom' });
-        };
         // Region FIRST, so the step's own events (a check on the boundary
         // cell) are filed under the region the player arrives in; a refused
         // step puts it back.
         this.currentRegionId = p.targetRegion;
-        const reason = this._executeMoveAction(entry, { gate, beforeExit: announce });
+        const reason = this._executeMoveAction(entry, { gate });
         if (reason !== null) {
             this.currentRegionId = p.sourceRegion;
             return reason;
         }
-        announce();
+        // The step itself can take the player to another world (an exit on the same cell, a loop reset): no crossing to
+        // tell then.
+        if (this.world !== world) return null;
+        this._visualizer?.setRegion?.(p.targetRegion);
+        this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(p), { initialTarget: 'bottom' });
         return null;
     }
 
@@ -5066,13 +5078,9 @@ export class MazeRoomUI {
      * being marked done and forgotten.
      *
      * @param {object} entry - a `move` queue entry; `actionId` is the direction
-     * @param {object} [opts]
-     * @param {Function} [opts.gate] - a crossing's loop-mode gate (`executeMazeEntry`)
-     * @param {Function} [opts.beforeExit] - called right before the step's own
-     *   exit is published: a crossing that lands on an exit is told first
      * @returns {string|null} the refusal reason, or null when the move ran
      */
-    _executeMoveAction(entry, { gate, beforeExit } = {}) {
+    _executeMoveAction(entry, { gate } = {}) {
         const dir = entry?.actionId;
         if (!this.world || !this.state) return 'no world or state loaded';
         // In playback mode (externalInventory non-null) the snapshot is
@@ -5131,7 +5139,7 @@ export class MazeRoomUI {
                     if (this.world?.manaEnabled && !this._loopsDrivenAction) {
                         this._directWalkCost += cost;
                     }
-                    this._publishPlaybackEvents(oldPos, next.player_pos, { beforeExit });
+                    this._publishPlaybackEvents(oldPos, next.player_pos);
                 }
                 // Fog of war: expand the seen-set with the new
                 // position's visibility (the new tile + 4-coord-
@@ -5410,7 +5418,7 @@ export class MazeRoomUI {
      * an exit cross — both can be null when the sidecar didn't have
      * them, e.g. unstitched grid-edge exits).
      */
-    _publishPlaybackEvents(oldPos, newPos, { beforeExit } = {}) {
+    _publishPlaybackEvents(oldPos, newPos) {
         if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         const dispatcher = this.apis?.dispatcher;
         if (!dispatcher?.publish) return;
@@ -5471,7 +5479,6 @@ export class MazeRoomUI {
             } else if (ev.type === 'exit_cross') {
                 const exit = this.world.exits.get(ev.exit_id);
                 if (!exit?.targetRegion) continue;
-                beforeExit?.();
                 // Finalize the saved-queue recording for the
                 // departing region BEFORE publishing user:regionMove
                 // — the publish triggers _adoptLoadedRegion, which

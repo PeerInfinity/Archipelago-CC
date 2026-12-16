@@ -94,6 +94,7 @@ afterEach(() => {
     MazeRoomUI.moduleApis = undefined;
     centralRegistry.publicFunctions.get('loops')?.delete('gateSubstrateAction');
     centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
+    vi.useRealTimers();
     vi.restoreAllMocks();
 });
 
@@ -196,10 +197,10 @@ describe('a crossing the gate allows runs as before', () => {
         });
     }
 
-    it('one step that crosses AND lands on an exit: the crossing is told first, then the exit', () => {
+    it('one step that crosses AND lands on an exit: both stand in the exit\'s room (the crossing itself is not told, as before)', () => {
         standAt(LANE.exit);
         key('ArrowRight');
-        expect(moves()).toEqual([MOVE_AB, { sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' }]);
+        expect(moves()).toEqual([{ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' }]);
         expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['Out', 'Out']);
     });
 
@@ -227,14 +228,96 @@ describe('replays', () => {
         expect(moves()).toEqual([{ ...MOVE_AB, fromLoop: true }]);
     });
 
-    it('a replayed crossing the gate refuses stops the replay where the player stands', () => {
+    /** The picker's replay (a player's click), run to its end. */
+    const pick = (actions) => {
+        vi.spyOn(panel, '_lookupSavedQueueByRecordedAt').mockReturnValue({ actions });
+        panel._replayBestPath('1');
+    };
+
+    it('a crossing the PICKER replays asks the gate: refused, the replay stops where the player stands', () => {
+        vi.useFakeTimers();
         vi.spyOn(console, 'warn').mockImplementation(() => {});
         gs.setLoopModeActive(true);
         standAt(LANE.block);
         const before = all();
-        panel._replaySavedActions([cross()], { instant: true });
+        pick([cross()]);
+        vi.advanceTimersByTime(1000);
         expect(panel.message).toMatch(/^Replay stopped at action 0 .*gated/);
         expect(all()).toEqual(before);
+    });
+
+    for (const instant of [false, true]) {
+        it(`a replay the loops module starts does not ask, and crosses its recorded exit${instant ? ' (Instant)' : ''}`, () => {
+            vi.useFakeTimers();
+            gs.setLoopModeActive(true);
+            standAt(LANE.chest);
+            panel._replaySavedActions([{ ...cross(), params: { ...cross().params, boundary: `5,${LANE.chest}` } }],
+                { instant, departureExitId: 'B -> Out' });
+            vi.advanceTimersByTime(1000);
+            expect(gateAsked).toEqual([]);
+            // the app refuses the crossing itself, as it did before the panel asked by name; the exit is the queue's own
+            expect(swallowed).toEqual([MOVE_AB]);
+            expect(moves()).toEqual([{ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out', fromLoop: true }]);
+        });
+    }
+
+    /** Ways a loops replay ends with one crossing still in the queue. */
+    const ENDS = {
+        'an entry the engine refuses': () => { vi.advanceTimersByTime(250); },
+        'a hand press': () => { key('ArrowUp'); },
+        'a stop': () => { panel._stopReplay(); },
+        'an error in the step': () => { vi.spyOn(panel, '_executeQueueAction').mockImplementationOnce(() => { throw new Error('boom'); }); vi.advanceTimersByTime(250); },
+    };
+    for (const [how, end] of Object.entries(ENDS)) {
+        it(`after ${how}, the entries left over ask the gate like any other`, () => {
+            vi.useFakeTimers();
+            vi.spyOn(console, 'warn').mockImplementation(() => {});
+            gs.setLoopModeActive(true);
+            standAt(LANE.block);
+            const bump = { actionType: 'cross', actionId: 'N', substrate: 'maze', params: { boundary: '4,0', sourceRegion: 'A', targetRegion: 'B' } };
+            panel._replaySavedActions([bump, cross()], {});
+            end();
+            expect(panel._replayDriver).toBeNull();
+            vi.clearAllMocks();
+            const left = panel._mazeQueue.getEntries().find((e) => e.actionId === 'E');
+            expect(left).toBeTruthy();
+            const before = all();
+            expect(panel._executeQueueAction(left)).toMatch(/gated/);
+            expect(all()).toEqual(before);
+        });
+    }
+
+    it('an Instant replay that ran to its end leaves no entry exempt', () => {
+        gs.setLoopModeActive(true);
+        standAt(LANE.chest);
+        expect(panel._replaySavedActions([{ ...cross(), params: { ...cross().params, boundary: `5,${LANE.chest}` } }], { instant: true })).toBe(true);
+        const ran = panel._mazeQueue.getEntries();
+        expect(ran.length).toBe(1);
+        expect(ran.some((e) => panel._loopsReplayEntries.has(e))).toBe(false);
+    });
+
+    it('a new world ends it too', () => {
+        vi.useFakeTimers();
+        panel._replaySavedActions([cross()], {});
+        const left = panel._mazeQueue.getEntries()[0];
+        expect(panel._loopsReplayEntries.has(left)).toBe(true);
+        panel.applyLoadedRegion({ region_id: 'A', world: deserializeMazeWorld(crossGatePayload()), arrivedFrom: null });
+        expect(panel._loopsReplayEntries.has(left)).toBe(false);
+    });
+
+    it('during a loops replay, a hand press and a visualizer walk still ask', () => {
+        vi.useFakeTimers();
+        gs.setLoopModeActive(true);
+        standAt(LANE.block);
+        panel._replaySavedActions([{ actionType: 'wait', substrate: 'maze' }, cross()], {});
+        expect(panel._crossGate()(MOVE_AB)).toBe('the loop-mode action gate refused it');
+        // a hand press's own entry, while the replay is still going
+        expect(panel._executeQueueAction({ actionType: 'move', actionId: 'E', substrate: 'maze' })).toMatch(/gated/);
+        const v = panel._visualizer;
+        v.setWorld(panel.world, 'A', { spawnAt: { x: 4, y: LANE.block } });
+        v.walkToTile({ x: 5, y: LANE.block });
+        v.step();
+        expect(v.isStuck()).toBe(true);
     });
 
     it('a crossing recorded as refused stays refused when the gate would now allow it', () => {
@@ -246,9 +329,24 @@ describe('replays', () => {
         expect(recorded).toEqual([{ ...cross({ refused: true }), loops: 1 }]);
         gs.setLoopModeActive(false);
         const before = all();
-        panel._replaySavedActions(recorded, { instant: true });
+        panel._replaySavedActions(recorded, { instant: true }); // and a replay the loops module starts refuses it too
         expect(all()).toEqual(before);
         expect(moves()).toEqual([]);
+    });
+});
+
+describe('hazards', () => {
+    it('a refused crossing passes one turn for them, like a bump into a wall', () => {
+        const phaseAfter = (k) => {
+            setUp();
+            gs.setLoopModeActive(true);
+            standAt(LANE.block);
+            const tiles = [{ x: 1, y: 6 }, { x: 2, y: 6 }, { x: 3, y: 6 }];
+            panel.world.hazards = [{ id: 'h', shape: 'linear', tiles, cycleLength: 4, phase: 0 }];
+            key(k);
+            return panel.world.hazards[0].phase;
+        };
+        expect([phaseAfter('ArrowRight'), phaseAfter('ArrowUp')]).toEqual([1, 1]); // the gate; the wall at (4,0)
     });
 });
 

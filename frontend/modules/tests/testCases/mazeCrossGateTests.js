@@ -7,11 +7,17 @@
  *     loop mode on with nothing parked, the step that would push a block, open a chest, press a latch, pick up an item or
  *     take an exit on the far side is refused, and the player, their facing, the block, the AP state and the mana are as
  *     before; a bot-style walk over the same boundary stops at it. Parked on A's Manual block, and with loop mode off,
- *     the same press crosses and does all of it. One step that crosses and lands on an exit is told as two moves, in order.
+ *     the same press crosses and does all of it.
+ *   maze-cross-gate-loops-replay — a visit that crosses A -> B is recorded in loop mode (B's recording holds A's moves and
+ *     the crossing), then B's block plays it back while A is walked by hand: as a Playback block, with Instant, and as a
+ *     custom-queue entry. Where the recorded moves can be made from B's side too, the block finishes: the replay is the
+ *     queue's own, not hand play, so its crossings are not stopped at the gate.
  *
- * The row loads its own world and puts loop mode, the speed, the mana flag and the view setting back.
+ * The rows load their own world and put loop mode, the speed, the mana flag, the view setting and the recordings back.
  */
 import { registerTest } from '../testRegistry.js';
+import { hashRulesData } from '../../shared/rulesHash.js';
+import { clearForRegion, getSavedQueues } from '../../loops/savedQueueStore.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
@@ -125,13 +131,6 @@ async function refusedChangesNothing(tc) {
                 loops.stopProcessing?.();
             }
         }
-
-        if (!await standAt(LANE.exit, 'crossing onto an exit')) return tc.getOverallResult();
-        press('ArrowRight');
-        await tc.pollForCondition(() => getPanelInstance().currentRegionId === 'Out' && gs.getCurrentRegion() === 'Out', 'the player is in Out', 10000, 50);
-        const hops = gs.getPath().filter((e) => e.type === 'regionMove').slice(-2).map((e) => e.destinationRegion);
-        tc.assertEqual('one step that crosses and takes an exit: the app has both moves, in order', 'B,Out', hops.join(','));
-        tc.assertEqual('and both stand in Out', 'Out,Out', [getPanelInstance().currentRegionId, gs.getCurrentRegion()].join(','));
     } finally {
         loops.stopProcessing?.();
         gs.setLoopModeActive(false);
@@ -148,6 +147,112 @@ registerTest({
     description: 'Loop mode on, nothing parked: a step into the next region of the same level is refused, and the player, their facing, the '
         + 'block, the chest, the latch, the item and the mana are as before; parked on a Manual block, or with loop mode off, it crosses.',
     testFunction: refusedChangesNothing,
+    category: 'Maze crossing gate',
+    enabled: false,
+});
+
+const KEY_OF = Object.freeze({ N: 'ArrowUp', S: 'ArrowDown', E: 'ArrowRight', W: 'ArrowLeft' });
+
+async function loopsReplay(tc) {
+    const gs = getGameStateSingleton();
+    const hand = (dirs) => { for (const d of dirs) getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: KEY_OF[d], bubbles: true })); };
+    const where = () => [getPanelInstance()?.currentRegionId ?? null, gs.getCurrentRegion()].join(',');
+    const instanceOf = (region) => [...resolveQueueBlocks(loops.getActionQueue()).visits].reverse().find((v) => v.name === region)?.instance;
+    const parkedOn = (region, what) => tc.pollForCondition(() => loops.livePlayRegion() === region && where() === `${region},${region}`,
+        `${what}: the queue is parked on ${region}`, 10000, 50);
+
+    /** Record A -> B -> Out by hand, then play B's block back as `how`; what came of it, or null (reported). */
+    const recordAndReplay = async ({ staggered, how, toB, tail }) => {
+        const what = `${staggered ? 'staggered' : 'plain'} border, ${how}`;
+        loops.stopProcessing?.();
+        if (gs.isLoopModeActive) gs.setLoopModeActive(false);
+        const old = getPanelInstance()?.world ?? null;
+        const rulesLoaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: crossGateRules({ staggered }), selectedPlayerId: '1', sourceName: 'maze-cross-gate-replay' });
+        await rulesLoaded;
+        await tc.stateManager.pingWorker('after-rules-load', 5000);
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+        const up = await tc.pollForCondition(() => getPanelInstance()?.world?.sharedWorld && getPanelInstance().world !== old && where() === 'A,A'
+            && getPanelInstance().externalInventory !== null, `${what}: the panel stands in A`, 20000, 50);
+        if (!up) { tc.reportCondition(`${what}: the panel stands in A`, false); return null; }
+        const hash = hashRulesData(loops._cachedRulesData);
+        const forget = () => { for (const r of ['A', 'B', 'Out']) clearForRegion(hash, r, 'maze'); };
+        forget();
+        try {
+            gs.noManaDepletionReset = true;
+            gs.setLoopModeActive(true);
+            gs.refillMana?.();
+            gs.updatePath('B', 'A -> B', 'A');
+            gs.updatePath('Out', 'B -> Out', 'B');
+            loops.setBlockMode('A', instanceOf('A'), 'manual');
+            loops.setBlockMode('B', instanceOf('B'), 'record');
+            loops.setGameSpeed(10000);
+            loops.startProcessing();
+            if (!await parkedOn('A', what)) { tc.reportCondition(`${what}: recording, parked on A (${where()})`, false); return null; }
+            hand(toB);
+            if (!await parkedOn('B', what)) { tc.reportCondition(`${what}: recording, parked on B (${where()})`, false); return null; }
+            hand(tail);
+            const left = await tc.pollForCondition(() => where() === 'Out,Out' && getSavedQueues(hash, 'B', 'maze').length === 1, `${what}: the visit is recorded`, 10000, 50);
+            const [recording] = getSavedQueues(hash, 'B', 'maze');
+            const crossings = (recording?.actions ?? []).filter((a) => a.actionType === 'cross').length;
+            if (!left || crossings !== 1) { tc.reportCondition(`${what}: B's recording holds the crossing (${where()}; ${crossings})`, false); return null; }
+
+            loops.stopProcessing?.();
+            loops.setBlockMode('B', instanceOf('B'), 'playback');
+            loops.setBlockInstant('B', instanceOf('B'), how === 'Instant');
+            if (how === 'custom queue') {
+                const path = gs.getPath().slice();
+                gs.addCustomQueueAction('B', { recordedAt: recording.recordedAt }, 'replay');
+                const added = gs.path.pop(); // it belongs before the exit that leaves B
+                gs.path = [...path.slice(0, -1), added, ...path.slice(-1)];
+                gs.emitPathUpdated();
+            }
+            loops.startProcessing();
+            if (!await parkedOn('A', what)) { tc.reportCondition(`${what}: replaying, parked on A (${where()})`, false); return null; }
+            hand(toB);
+            await tc.pollForCondition(() => where() === 'Out,Out' || /^Replay stopped/.test(getPanelInstance().message ?? ''), `${what}: the replay ends`, 15000, 50);
+            return { where: where(), message: getPanelInstance().message, parked: loops._manualActionEntered === true };
+        } finally {
+            loops.stopProcessing?.();
+            getPanelInstance()?._stopReplay?.();
+            forget();
+        }
+    };
+
+    const saved = { noReset: gs.noManaDepletionReset, speed: loops.gameSpeed };
+    let view = 'js';
+    try { view = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
+    try {
+        await settingsManager.updateSetting(MAZE_VIEW_SETTING, 'js', { persist: false });
+        await getPanelInstance()?.syncView?.();
+        for (const how of ['Playback', 'Instant', 'custom queue']) {
+            const end = await recordAndReplay({ staggered: true, how, toB: 'WSE', tail: 'SS' });
+            if (!end) return tc.getOverallResult();
+            tc.reportCondition(`${how}: the block finishes, panel and app both in Out (${JSON.stringify(end)})`, end.where === 'Out,Out' && !end.parked);
+        }
+        // ⚠ A KNOWN PROBLEM, not the wanted behaviour: B's recording starts with A's moves, so from B's side they usually run
+        // into something and the block stays parked. Pinned only so that a change here is seen.
+        const end = await recordAndReplay({ staggered: false, how: 'Playback', toB: 'ESEEE', tail: 'EWSS' });
+        if (end) {
+            tc.reportCondition(`known problem, as before: an ordinary recording stops at a wall and the block stays parked (${JSON.stringify(end)})`,
+                end.where === 'B,B' && end.parked && /^Replay stopped .*wall/.test(end.message ?? ''));
+        }
+    } finally {
+        loops.stopProcessing?.();
+        gs.setLoopModeActive(false);
+        gs.noManaDepletionReset = saved.noReset;
+        loops.setGameSpeed(saved.speed);
+        try { await settingsManager.updateSetting(MAZE_VIEW_SETTING, view, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'maze-cross-gate-loops-replay',
+    name: 'Maze: a loops replay of a visit with an in-world crossing still finishes its block',
+    description: 'Records A -> B -> Out in loop mode and plays B\'s block back (Playback, Instant, custom queue): where the recorded moves can be '
+        + 'made, the block finishes; the loop-mode gate does not stop the crossings of the queue\'s own replay.',
+    testFunction: loopsReplay,
     category: 'Maze crossing gate',
     enabled: false,
 });
