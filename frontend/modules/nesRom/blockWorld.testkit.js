@@ -14,7 +14,7 @@
  */
 import { oneRoomRules } from './itemActionWorld.testkit.js';
 import { NO_CELL } from './packWorld.js';
-import { posKey } from '../mazeRoom/mazeRoomEngine.js';
+import { posKey, sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
 
 /** The engine features S8 plays (engine 0.8.0's list, the world half). */
 export const S8_FEATURES = ['walls', 'moves', 'rule_gates', 'items_locations', 'exits', 'item_actions', 'blocks', 'block_sinks', 'buttons'];
@@ -224,6 +224,9 @@ export function mazeView(world, room, s) {
     }
     const latched = [];
     room.buttons.forEach((b, i) => { if ((s.latched[i >> 3] >> (i & 7)) & 1) latched.push(keyOf(room, b.cell)); });
+    // S11: a key-side lock opened this visit: its bit follows the buttons', its name is its own cell (the maze's order)
+    const sided = sidedOpeners(world);
+    room.openers.forEach((_, i) => { const n = room.buttons.length + i; if ((s.latched[n >> 3] >> (n & 7)) & 1) latched.push(sided[i].key); });
     const broken = [];
     room.rocks.forEach((r, i) => { if ((s.broken[i >> 3] >> (i & 7)) & 1) broken.push(keyOf(room, r.atCell)); });
     return { blocks: blocks.sort(), blockKinds, latched: latched.sort(), broken: broken.sort() };

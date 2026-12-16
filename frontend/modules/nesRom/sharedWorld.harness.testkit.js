@@ -15,6 +15,8 @@ import {
     arrive, CMD_ARRIVE, CMD_PARK, CMD_STAY, createEngine, engineApplyItem, engineArrive, engineCommand, engineInput,
     IN_E, IN_N, IN_S, IN_TURN, IN_USE, IN_W, IN_WAIT, RS_EXIT_PENDING, RS_PLAYING, stepPacked,
 } from './packedStepper.js';
+import { obstacleEventsOpened } from '../mazeRoom/mazeObstacleEvents.js';
+import { openEvents } from './manifest.js';
 import { mazeView, S8_FEATURES } from './blockWorld.testkit.js';
 import { checkWorldFeatures } from './features.js';
 import { EVENT, levelRules, payloadItemCounts, sharedGadgetRules } from './sharedWorld.testkit.js';
@@ -24,14 +26,21 @@ import {
 } from '../../../scripts/nesrom/jsReference.mjs';
 
 export const S9_FEATURES = [...S8_FEATURES, 'shared_world', 'entry_gates', 'latch_event'];
-export const packS9 = (rules) => packWorld(rules, { art: nesArtSourcesSync(rules), engineFeatures: S9_FEATURES });
+export const packS9 = (rules, engineFeatures = S9_FEATURES) => packWorld(rules, { art: nesArtSourcesSync(rules), engineFeatures });
+/** S10's scrolling, then S11's opened obstacles. */
+export const S10_FEATURES = [...S9_FEATURES, 'scrolling'];
+export const S11_FEATURES = [...S10_FEATURES, 'obstacle_events'];
+export const packS11 = (rules) => packS9(rules, S11_FEATURES);
 
 const PLAYTHROUGH = fileURLToPath(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url));
 let playthrough = null;
 export const playthroughRules = () => (playthrough ??= JSON.parse(readFileSync(PLAYTHROUGH, 'utf8')));
 
 /** The Seedling levels S9 makes playable: every room's features in the S9 list, not all in S8's (derived, not listed). */
-export function s9Levels(rules = playthroughRules()) {
+export const s9Levels = (rules) => newLevels(S9_FEATURES, S8_FEATURES, rules);
+/** The levels remembering opened obstacles makes playable (S11). One may still not PACK (a sprite limit). */
+export const s11Levels = (rules) => newLevels(S11_FEATURES, S10_FEATURES, rules);
+function newLevels(have, had, rules = playthroughRules()) {
     const sc = rules.preset_sidecars['1'];
     const levels = [...new Set(Object.keys(sc).map((n) => n.split('__')[0]))];
     const passes = (names, f) => {
@@ -40,7 +49,7 @@ export function s9Levels(rules = playthroughRules()) {
     const out = [];
     for (const L of levels) {
         const names = Object.keys(sc).filter((n) => n === L || n.startsWith(`${L}__`));
-        if (passes(names, S9_FEATURES) && !passes(names, S8_FEATURES)) out.push(L);
+        if (passes(names, have) && !passes(names, had)) out.push(L);
     }
     return out;
 }
@@ -118,11 +127,12 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
     const t = withMemberEntrances(unpackWorld(bytes), input, ids);
     const regionName = new Map([...ids.regions].map(([n, id]) => [id, n]));
     const divergences = [];
-    const n = { states: 0, transitions: 0, refusals: 0, crossings: 0, nullLinkCrossings: 0, entryRefusals: 0, latches: 0, pushes: 0, subsets: 0 };
+    const n = { states: 0, transitions: 0, refusals: 0, crossings: 0, nullLinkCrossings: 0, entryRefusals: 0, opens: 0, latches: 0, pushes: 0, subsets: 0 };
+    const checkName = new Map([...ids.locations].map(([nm, id]) => [id, nm]));
     for (const [carrier, world] of input.rooms) {
         const inputs = worldInputs(world);
         const mech = payloadItemCounts(packed.rules?.preset_sidecars?.['1']?.[carrier]?.playable_payload ?? {});
-        for (const ev of latchEventsOf(world)) if (!mech.has(ev)) mech.set(ev, 1);
+        for (const ev of openEvents(new Map([[carrier, world]]))) if (!mech.has(ev)) mech.set(ev, 1);
         const maxes = [...mech].filter(([nm]) => ids.items.has(nm)).sort(([a], [b]) => (a < b ? -1 : 1));
         const entrances = [];
         for (let id = 1; id <= t.entranceCount; id++) {
@@ -170,6 +180,11 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
                         divergences.push(`${where}: step → ${mazeFields(world, js)} t${js.turn}, packed → ${packedFields(world, room, pk)} t${pk.turn}`);
                         continue;
                     }
+                    // S11: what the step opened, as names: the maze's own answer (nothing held is left out on either side)
+                    const jsOpens = obstacleEventsOpened(world, jsS, js).sort().join('|');
+                    const pkOpens = pk.opens.map((id) => checkName.get(id)).sort().join('|');
+                    if (jsOpens !== pkOpens) { divergences.push(`${where}: step opens [${jsOpens}], packed [${pkOpens}]`); continue; }
+                    if (jsOpens) n.opens++;
                     // the crossing: the panel asks it of the intended tile; a taken move lands on it
                     const c = pkIn <= IN_W && world.sharedWorld
                         ? sharedWorldCrossing(world, region, s.x + DXY[pkIn][0], s.y + DXY[pkIn][1]) : null;
@@ -185,15 +200,6 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
         }
     }
     return { n, divergences, capped: false };
-}
-
-function latchEventsOf(world) {
-    const out = [];
-    for (const id of new Set(world.buttons?.values() ?? [])) {
-        const ev = world.buttonLib?.[id]?.latch?.event;
-        if (ev) out.push(ev);
-    }
-    return out;
 }
 
 // ── the engine loop ─────────────────────────────────────────────────────────────────────────────────────────────────
