@@ -32,6 +32,9 @@
  *     entry's handle reads `settled` only once it is decided (no retry, or the retry answered), so a room waiting on it
  *     never sees the cut answer of a solve that is about to be retried. `heldRetry` on the handle is what the live path
  *     would hold after its own retry; it takes it over (`takeHeldRetry`) and so never sends a second one.
+ *     A room asked after a failed retry answered but before the chain's next poll (`pollMs`) is still waiting on that solve:
+ *     it takes the refusal, the one its own retry would reach on the same request. Once the chain has polled, the entry is
+ *     refused and the room solves live from the start.
  *   - `gameplayDrawRoom(record)` — STRUCTURAL: does the room hold an entity whose model reads the gameplay draw stream
  *     (`rng.seed`)? Read off the record's entity types, never off a switch (fid-30's condition (a)).
  *
