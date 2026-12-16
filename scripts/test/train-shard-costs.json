@@ -1,5 +1,5 @@
 {
-  "_about": "Per-file cost of the train Vitest tier, in whole seconds: the median of the four runs below, read from each train shard job's vitest per-file line (`✓ file (n tests) Xms`). Every file collected at the time had a line in every run; the rows named in measuredFrom.singleRun came later and are each from the one job given there. scripts/test/trainShardPlan.js packs these longest-first into the train shards; a file with no row is still run (see that module). Only balance depends on these numbers.",
+  "_about": "Per-file cost of the train Vitest tier, in whole seconds: the median of the four runs below, read from each train shard job's vitest per-file line (`✓ file (n tests) Xms`). Every file collected at the time had a line in every run; the rows named in measuredFrom.singleRun came later and are each from the one job given there; a row named in measuredFrom.local is a local run's time rounded up, until a CI job measures it. scripts/test/trainShardPlan.js packs these longest-first into the train shards; a file with no row is still run (see that module). Only balance depends on these numbers.",
   "measuredFrom": {
     "runs": [
       49081705081,
@@ -28,6 +28,12 @@
         "run": 49132803786,
         "job": 151139638584,
         "ms": 78378
+      }
+    },
+    "local": {
+      "frontend/modules/seedlingDemo/hammerApitemStartWaitBound.train.test.js": {
+        "where": "a cloud session box (4 cores), --maxWorkers=1, slice seedling-hammer-apitem-wait-cap; no CI run yet",
+        "ms": 23740
       }
     }
   },
@@ -75,6 +81,7 @@
     "scripts/procgen/seedlingPitHitlessCostWitness.train.test.js": 111,
     "frontend/modules/seedlingDemo/hammerLatchedHoldMove.train.test.js": 87,
     "frontend/modules/seedlingDemo/hammerApitemStartWait.train.test.js": 86,
+    "frontend/modules/seedlingDemo/hammerApitemStartWaitBound.train.test.js": 30,
     "frontend/modules/seedlingDemo/hammerWallFlyerDrillKill.train.test.js": 81,
     "frontend/modules/seedlingDemo/hammerOpportunisticStrike.train.test.js": 80,
     "frontend/modules/seedlingDemo/pitHitlessCostReplay.train.test.js": 78,

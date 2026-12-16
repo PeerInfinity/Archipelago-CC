@@ -11,12 +11,18 @@ import {
 } from './solverBot.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 
-/** A stub segment: `answers` is what each ask does in turn (`'ok'`, `'refuse'`, `'throw'`, `'deadline'`). */
-function stub(answers, { idleWhy = () => null, canRewind = true } = {}) {
+/**
+ * A stub segment: `answers` is what each ask does in turn (`'ok'`, `'refuse'`, `'throw'`, `'deadline'`). With `budget`
+ * (a pass deadline's units), ask k spends `prices[k]` of it and `unitsLeft` reads what is left; `later`: a later pass
+ * follows.
+ */
+function stub(answers, { idleWhy = () => null, canRewind = true, budget = null, prices = [], later = false } = {}) {
     const log = [];
     let stop = false;
     let k = 0;
+    let left = budget;
     const ask = () => {
+        if (left !== null) left -= prices[k] ?? 0;
         const a = answers[k++];
         // `named`: a refusal reached without entering rung 6 (the deferral is never consulted), not EXHAUSTED
         if (a === 'named') { log.push('ask:unconsulted'); throw new SolverRefusal(`named ${k}`); }
@@ -29,7 +35,8 @@ function stub(answers, { idleWhy = () => null, canRewind = true } = {}) {
         throw new SolverRefusal(`refused ${k}`);
     };
     const out = { log };
-    out.run = () => apitemStartWaitSchedule({ t0: 7, ask, canRewind, stopped: () => stop,
+    out.run = () => apitemStartWaitSchedule({ t0: 7, ask, canRewind, stopped: () => stop, later,
+        unitsLeft: () => (left === null ? null : Math.max(0, left)),
         rewindTo: (t) => log.push(`rewind:${t}`), idle: (w) => { log.push(`idle:${w}`); return idleWhy(w); } });
     return out;
 }
@@ -115,5 +122,63 @@ describe('APITEM_START_WAIT — the schedule', () => {
         const p = stub(['ok'], { canRewind: false });
         expect(p.run()).toBe('plan1');
         expect(p.log).toEqual(['ask:open']);
+    });
+});
+
+describe('APITEM_START_WAIT — the bound (a later pass keeps what one more ask would spend)', () => {
+    const n = APITEM_START_WAIT.waits.length;
+    const refuseAll = () => [...Array(n + 1).fill('refuse'), 'ok'];
+
+    it('a later pass follows and the pass has less than the first ask\'s price left: the FIRST refusal, no idle', () => {
+        resetApitemStartWaitCounts();
+        // the L71 Chest shape: the first ask spends 2253 of 2560, 307 left < 2253
+        const s = stub(refuseAll(), { budget: 2560, prices: [2253, 307], later: true });
+        expect(() => s.run()).toThrow('refused 1');
+        expect(s.log).toEqual(['ask:deferred']);
+        expect(APITEM_START_WAIT_COUNTS.capped).toEqual([{ t: 7, at: 25, price: 2253, left: 307 }]);
+        expect(APITEM_START_WAIT_COUNTS.units).toEqual([{ t: 7, left: 2560, steps: [['first', 2253]] }]);
+        expect(APITEM_START_WAIT_COUNTS).toMatchObject({ tries: [], fallbacks: 0 });
+    });
+
+    it('the bound is read before EVERY ask: waits run while the price is left, then the first refusal', () => {
+        resetApitemStartWaitCounts();
+        // price 100 of 350: 250 left → wait 25 (100) → 150 left → wait 50 (100) → 50 left < 100: stop
+        const s = stub(refuseAll(), { budget: 350, prices: [100, 100, 100], later: true });
+        expect(() => s.run()).toThrow('refused 1');
+        expect(s.log).toEqual(['ask:deferred', 'rewind:7', 'idle:25', 'ask:deferred', 'rewind:7', 'idle:50', 'ask:deferred']);
+        expect(APITEM_START_WAIT_COUNTS.capped).toEqual([{ t: 7, at: 100, price: 100, left: 50 }]);
+        expect(APITEM_START_WAIT_COUNTS.units[0].steps).toEqual([['first', 100], ['wait 25', 100], ['wait 50', 100]]);
+    });
+
+    it('the closing OFF ask is bounded the same way', () => {
+        resetApitemStartWaitCounts();
+        const prices = [10, ...Array(n).fill(10)];
+        const s = stub(refuseAll(), { budget: 10 * (n + 1) + 5, prices, later: true });
+        expect(() => s.run()).toThrow('refused 1');
+        expect(s.log.at(-1)).toBe('ask:deferred');
+        expect(APITEM_START_WAIT_COUNTS.capped).toEqual([{ t: 7, at: 'closing', price: 10, left: 5 }]);
+        expect(APITEM_START_WAIT_COUNTS.fallbacks).toBe(0);
+    });
+
+    it('the price left: the waits run as before (the train witness shape: 1094, then 1466 left, the wait solves)', () => {
+        resetApitemStartWaitCounts();
+        const s = stub(['refuse', 'ok'], { budget: 2560, prices: [1094, 929], later: true });
+        expect(s.run()).toBe('plan2');
+        expect(APITEM_START_WAIT_COUNTS.capped).toEqual([]);
+        expect(APITEM_START_WAIT_COUNTS.units[0].steps).toEqual([['first', 1094], ['wait 25', 929]]);
+    });
+
+    it('the last pass, or no deadline that says what is left: unbounded, exactly as before', () => {
+        resetApitemStartWaitCounts();
+        const last = stub(refuseAll(), { budget: 2560, prices: [2253, 307], later: false });
+        expect(last.run()).toBe(`plan${n + 2}`);
+        expect(APITEM_START_WAIT_COUNTS.capped).toEqual([]);
+        expect(APITEM_START_WAIT_COUNTS.fallbacks).toBe(1);
+        resetApitemStartWaitCounts();
+        const none = stub(refuseAll(), { later: true });
+        expect(none.run()).toBe(`plan${n + 2}`);
+        expect(APITEM_START_WAIT_COUNTS.capped).toEqual([]);
+        expect(APITEM_START_WAIT_COUNTS.units[0]).toEqual({ t: 7, left: null, steps: expect.any(Array) });
+        expect(APITEM_START_WAIT_COUNTS.units[0].steps[0]).toEqual(['first', null]);
     });
 });
