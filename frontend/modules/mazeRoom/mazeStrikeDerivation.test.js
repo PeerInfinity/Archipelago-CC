@@ -3,9 +3,8 @@
  * from every cell a player can arrive at: the exported rules are never LOOSER (⚖ the maintainer 9696ab76: stricter,
  * never looser), and a room where they would be refuses.
  *
- * ⛔ WHY NOT `census()`: its axis leaves out every name that is also an in-room signal, a trap's `active` or a pulser's
- *   `token` (`axisOf`), because a button press is not something a player carries. So it cannot see a rope that is ALREADY
- *   open on arrival setting off a trap named after it. Here each item list is written out.
+ * ⛔ WHY NOT `census()`: its axis (`axisOf`) is worked out from the room, so a name it fails to think of is a name it never
+ *   tries, and an item of another room is in no room's data. Here each item list is written out.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -54,8 +53,8 @@ describe('a rope or pole already open on arrival, and a trap or pulser that wait
 
     it.each(CASES)('$kind carrying $carried, trap $fires on $active: looser only where it refuses', ({ kind, carried, active, fires }) => {
         const pp = ARMING(kind, NAMES[carried], { active, fires });
-        // ⛓ only names this record carries: a trap named after some OTHER carried thing is looser with no rope at all, and
-        //   is the arrow trap's own condition to come, not this one's.
+        // ⛓ only names this record carries: a trap named after some OTHER carried thing is the arrow trap's own condition
+        //   (`mazeCarriedArms.test.js`), not this one's.
         // ⛓ from the entrance, from inside the trap's lane, and from the far side, as linked exits would put the player there
         const starts = [pp.entrance, { x: 3, y: 1 }, { x: 4, y: 1 }, { x: 5, y: 1 }, { x: 6, y: 3 }];
         const { looser } = compare(pp, [SWORD, 'key_red', ...Object.values(NAMES[carried])], starts);
@@ -75,10 +74,11 @@ describe('a rope or pole already open on arrival, and a trap or pulser that wait
     });
 
     // ⛓ the whole path, two LINKED rooms: a corridor, then the trap room, entered at either of its two exits
-    const linkedExport = (trapRoom, arrival) => {
-        const payloads = [room(['P...X', '#####']), trapRoom];
+    const linkedExport = (trapRoom, arrival, item = 'Gem') => {
+        const payloads = [room(['P.L.X', '#####']), trapRoom];
         const library = { library_id: 'f4', name: 'f4', entries: payloads.map((payload, i) => ({ entry_id: `r${i}`, substrate: 'maze', payload })) };
-        const overlay = { ...emptyMazeOverlay(), start: 0, links: [{ from: [0, 'exit_0'], to: [1, arrival], one_way: false }] };
+        const overlay = { ...emptyMazeOverlay(), start: 0, links: [{ from: [0, 'exit_0'], to: [1, arrival], one_way: false }],
+            rooms: { 0: { locations: [{ item: 0, name: 'the only check', vanilla_item: item }] } } };
         return rulesJsonOf({ record: () => ({ library, overlay }), ops: () => [] }, {}, { compileRegionAtlas });
     };
     it.each(['rope', 'pole'].flatMap((kind) => ['exit_0', 'exit_1'].map((arrival) => ({ kind, arrival }))))(
@@ -100,12 +100,14 @@ describe('a rope or pole already open on arrival, and a trap or pulser that wait
             const looser = (payload, names) => subsets(names).filter((list) => evaluateRuleAgainstInventory(rule, new Set(list))
                 && !truthCells(deserializeMazeWorld(payload), new Set(list)).cells.has(`${target.x},${target.y}`));
             expect(looser(at, [SWORD, 'key_red'])).toEqual([]);
-            // ⚠ KNOWN GAP: an ITEM called `T`, the name the trap waits for, makes the rules looser, and just the same with the
-            //   rope or pole taken away: it is the trap's own gap, not this feature's. When such a room refuses at export,
-            //   REPLACE this assertion by that refusal.
-            const held = looser(at, [SWORD, 'key_red', 'T']);
-            expect(held).toEqual([['T'], [SWORD, 'T']]);
-            expect(looser({ ...at, obstacles: at.obstacles.filter((o) => o.id !== 'o') }, [SWORD, 'key_red', 'T'])).toEqual(held);
+            // ⛓ tile-carried-arms: an ITEM called `T`, the name the trap waits for, placed in the OTHER room, is the trap's own
+            //   cause, with or without the rope or pole: the export refuses by the trap's line.
+            for (const trapRoom of [pp, { ...pp, obstacles: pp.obstacles.filter((o) => o.id !== 'o') }]) {
+                let why = null;
+                try { linkedExport(trapRoom, arrival, 'T'); } catch (e) { why = e.message; }
+                expect(why).toContain('arrow_trap (1 — priced room: refuse — something the player brings into the room could set it off, and the exported rules cannot describe that)');
+            }
+            expect(looser(at, [SWORD, 'key_red', 'T'])).toEqual([['T'], [SWORD, 'T']]); // …and the refusal is needed
             // not empty by refusing everything: the rule can be met
             expect(evaluateRuleAgainstInventory(rule, new Set([SWORD, 'key_red']))).toBe(true);
         },
