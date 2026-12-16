@@ -149,6 +149,12 @@ See [World Generator Test Guide](../docs/json/developer/tests/test-world-generat
 
 #### Comparison and Export Scripts
 
+- **`test/check-apworld-results.py`** - Fail an apworld run in which an installed or allowlisted game has no result
+  ```bash
+  python scripts/test/check-apworld-results.py --custom-worlds custom_worlds \
+    --results scripts/output/spoiler-minimal-apworld/test-results.json
+  ```
+
 - **`test/combine-test-results.py`** - Combine parallel test results
   ```bash
   python scripts/test/combine-test-results.py \

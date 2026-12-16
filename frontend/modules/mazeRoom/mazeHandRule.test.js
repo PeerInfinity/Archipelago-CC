@@ -378,7 +378,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
      */
     const REPO = join(HERE, '../../..');
     const F7 = [
-        'frontend/modules/mazeRoom/mazeAtlasDerivation.js', 'frontend/modules/mazeRoom/mazeFeatureEditHalf.js',
+        'frontend/modules/mazeRoom/mazeAtlasDerivation.js', 'frontend/modules/mazeRoom/mazeCarriedArms.test.js', 'frontend/modules/mazeRoom/mazeFeatureEditHalf.js',
         'frontend/modules/mazeRoom/mazeFeatureEditHalf.test.js', 'frontend/modules/mazeRoom/mazeHandRule.fixtures.js',
         'frontend/modules/mazeRoom/mazeHandRule.js', 'frontend/modules/mazeRoom/mazeHandRule.slow.test.js', 'frontend/modules/mazeRoom/mazeHandRule.test.js',
         'frontend/modules/mazeRoom/mazeHandRuleTool.js', 'frontend/modules/mazeRoom/mazeHandRuleTool.test.js',
@@ -426,8 +426,9 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * those outputs owes the bump.
  * ⛓ pi-clean-engine (2026-12-16): RE-RECORDED WITHOUT A BUMP — a comment-only change (plus the HAND_RULE_ENGINE_MD5
  * value) re-records this md5 and owes no bump: the check's code is token-identical.
+ * ⛓ tile-carried-arms (2026-12-16): version 2 — the check tries the carried names that fire a trap or start a pulser.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 1, md5: '6c0c16cf311b1dfd72c621dffbba8063' });
+const VERIFIER_SOURCE = Object.freeze({ version: 2, md5: '442b40e93f8a4580025c4e4658505ea7' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
 const BASE_FIXTURE_CHECKS = Object.freeze({

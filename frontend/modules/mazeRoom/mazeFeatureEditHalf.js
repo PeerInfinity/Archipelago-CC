@@ -153,6 +153,8 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     one_sided_lock: half({
         fields: [{
             lib: 'obstacleLib',
+            /* ⛓ each entry `{name, side, probe?, opens_from?, rule?, local?}`; `local`: a placed library room's own name, no
+             * AP event (`mazeLibraryEntry.withoutEventNames`). */
             keys: ['events'],
             match: (e) => Array.isArray(e.events) && e.events.some((ev) => ev?.probe !== undefined || ev?.opens_from !== undefined),
         }],
