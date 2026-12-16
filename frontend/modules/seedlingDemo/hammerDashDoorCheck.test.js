@@ -1,6 +1,7 @@
 /**
  * ⛓ SEEDLING HAMMER-PHASE L12-DOOR (`seedling-hammer-l12-door`; ⚖ the user 2026-12-06: *"L12 wrong-door dash
- * crossing"*) — `DASH_DOOR_CHECK`, OFF.
+ * crossing"*) — `DASH_DOOR_CHECK`, ON by default since the speed-pit flip (⚖ the maintainer 2026-12-16); every row
+ * below names its arm with `withDashDoorCheck` (and `withDashWindowRefill`).
  *
  * MEASURED: `planSwordDash` compared crossed with not-crossed only. On
  * `level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_0_80` the unwindowed scan certifies a window at walk-offset
@@ -9,7 +10,7 @@
  * (152 u). ON, that candidate is a `wrong-door` row and the scan continues.
  *
  * Rows:
- *  1. the switch ships OFF, toggles, and is carried by the env channel once;
+ *  1. the switch ships ON, toggles, and is carried by the env channel once;
  *  2. THE WITNESS (leg 130's capture) under the unwindowed scan (window = budget): OFF the full pass refuses and the
  *     dashless 544 t ships; ON the full pass ships 316 t, hits 0, no accepted wrong-door window;
  *  3. the same leg at the request's own window with `DASH_WINDOW_REFILL` ON: OFF the refill refuses and 371 t ships;
@@ -54,11 +55,11 @@ function legAt(F, on, { refill = false, w = null } = {}) {
 }
 
 describe('DASH_DOOR_CHECK — the switch', () => {
-    it.skipIf(ENV.SEEDLING_DASH_DOOR_CHECK !== undefined)('ships OFF and toggles', () => {
-        expect(DASH_DOOR_CHECK_DEFAULT).toBe(false);
-        expect(DASH_DOOR_CHECK.enabled).toBe(false);
-        expect(withDashDoorCheck(true, () => DASH_DOOR_CHECK.enabled)).toBe(true);
-        expect(DASH_DOOR_CHECK.enabled).toBe(false);
+    it.skipIf(ENV.SEEDLING_DASH_DOOR_CHECK !== undefined)('ships ON and toggles', () => {
+        expect(DASH_DOOR_CHECK_DEFAULT).toBe(true);
+        expect(DASH_DOOR_CHECK.enabled).toBe(true);
+        expect(withDashDoorCheck(false, () => DASH_DOOR_CHECK.enabled)).toBe(false);
+        expect(DASH_DOOR_CHECK.enabled).toBe(true);
     });
 
     it('the env channel carries it, once', async () => {

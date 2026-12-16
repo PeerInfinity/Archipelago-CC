@@ -36,7 +36,7 @@ import { createJsRuntime } from './jsRuntimeCore.js';
 import { ANYTIME_PASSES, dashRefillPassOf, liveOf, solveAnytime, SOLVER_BUDGET_WORK, SOLVER_UPGRADE_WINDOW_WORK } from './jsRuntimeSolver.js';
 import { withDashOnlyWindow } from './dashOnlyWindowHook.js';
 import { indexLevels, levelSourceFromAtlas } from './atlasSource.js';
-import { DASH_WINDOW_REFILL, DASH_WINDOW_REFILL_DEFAULT, withDashWindowRefill } from './solverBot.js';
+import { DASH_WINDOW_REFILL, DASH_WINDOW_REFILL_DEFAULT, withDashDoorCheck, withDashWindowRefill } from './solverBot.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
@@ -50,11 +50,16 @@ const LEG101 = fixture('hammer-l12-dash', 'leg101-l12-request.json.gz');
 const LEG108 = fixture('hammer-dashwin', 'leg108-l12-request.json.gz');
 const LEG130 = fixture('hammer-l12-dash', 'leg130-l12-request.json.gz');
 
-/** A captured leg solved under the refill switch `on` (window `w`; null = the request's own 85). */
+/**
+ * A captured leg solved under the refill switch `on` (window `w`; null = the request's own 85). ⛓ These rows were
+ * recorded before `DASH_DOOR_CHECK` (ON by default since the speed-pit flip, ⚖ the maintainer 2026-12-16), so they run
+ * with it OFF and keep their values; ON, leg 130's refill pass ships 316 t (`hammerDashDoorCheck.test.js` row 3).
+ */
 function legAt(F, on, w = null) {
     const { passes = ANYTIME_PASSES, source, ...tape } = restoreRequest(F.requests[0].request);
-    const a = withDashWindowRefill(on, () => solveAnytime({ ...tape, source, levelSource: levelSourceFromAtlas(source.records),
-        ...(w === null ? {} : { upgradeWindowWork: w }) }, { passes, clock: counter() }));
+    const a = withDashDoorCheck(false, () => withDashWindowRefill(on, () => solveAnytime({ ...tape, source,
+        levelSource: levelSourceFromAtlas(source.records), ...(w === null ? {} : { upgradeWindowWork: w }) },
+    { passes, clock: counter() })));
     return { ticks: a.plan.solution.length, pass: a.plan.pass, keys: JSON.stringify(a.plan.solution.map((k) => [...k])),
         passes: a.passes.map(({ ms, ...r }) => r), work: a.work, window: tape.upgradeWindowWork };
 }

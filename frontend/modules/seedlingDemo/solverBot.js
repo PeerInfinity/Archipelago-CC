@@ -8545,8 +8545,10 @@ export const dashWindowAcceptCount = () => dashWindowAccepts;
 
 /**
  * ⛓ SEEDLING HAMMER-PHASE L12-DOOR (`seedling-hammer-l12-door`; ⚖ the user 2026-12-06: *"L12 wrong-door dash
- * crossing"*) — **A DASHED CORRIDOR MUST LEAVE THROUGH THE DOOR THE UNDASHED ONE LEAVES THROUGH.** OFF by default.
- *  - OFF (today): `planSwordDash`'s crossing check compares crossed with not-crossed (`truncated.kind`) only. A dash
+ * crossing"*) — **A DASHED CORRIDOR MUST LEAVE THROUGH THE DOOR THE UNDASHED ONE LEAVES THROUGH.** ON by default
+ * (⚖ the maintainer 2026-12-16, flip slice `seedling-hammer-flip-speed-pit`); `SEEDLING_DASH_DOOR_CHECK=0` opts a node
+ * process out, and `?seedlingSolverEnv=SEEDLING_DASH_DOOR_CHECK=0` the page's solve worker (no main-thread reader).
+ *  - OFF (the opt-out): `planSwordDash`'s crossing check compares crossed with not-crossed (`truncated.kind`) only. A dash
  *    that carries the player through ANOTHER door certifies on its shorter length, and the drive arrives in the
  *    wrong level (MEASURED: `level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_0_80`, the unwindowed scan's
  *    window at walk-offset 251 crosses to level 35, the undashed walk to level 0; the re-planned corridor stalls).
@@ -8556,8 +8558,8 @@ export const dashWindowAcceptCount = () => dashWindowAccepts;
  * beside `truncated` in a WeakMap so `truncated`'s shape is unchanged for its other readers. Worker thread (the
  * solver; node).
  */
-export const DASH_DOOR_CHECK = { enabled: globalThis.process?.env?.SEEDLING_DASH_DOOR_CHECK === '1' };
-export const DASH_DOOR_CHECK_DEFAULT = false;
+export const DASH_DOOR_CHECK = { enabled: globalThis.process?.env?.SEEDLING_DASH_DOOR_CHECK !== '0' };
+export const DASH_DOOR_CHECK_DEFAULT = true;
 
 /** Run `fn` with `DASH_DOOR_CHECK` set to `enabled`, restoring the previous value (also on a throw). */
 export function withDashDoorCheck(enabled, fn) {
@@ -9150,7 +9152,7 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
                     + 'the player past the trigger, so its length is about a different journey'
                 : 'the dashed corridor crosses where the undashed one did not';
         } else if (wrongDoor && DASH_DOOR_CHECK.enabled) {
-            // ⛓ L12-DOOR (`DASH_DOOR_CHECK`, OFF ⇒ not taken)
+            // ⛓ L12-DOOR (`DASH_DOOR_CHECK`, ON by default; `=0` ⇒ not taken)
             DASH_DOOR_CHECK_COUNTS.rejected += 1;
             const d = crossedDoorOf(walk);
             row.kind = 'wrong-door';
