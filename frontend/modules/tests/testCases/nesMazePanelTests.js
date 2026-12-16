@@ -41,6 +41,9 @@
  *     the next region), the player leaves by an exit and comes back, and the lock lets them through from its far side.
  *   nes-maze-opened-in-loop-mode — loop mode on, the queue parked on a Manual block: the crossing the gate accepts opens
  *     the chest; what the AP state holds, and where the app has the player, are the JS view's.
+ *   nes-maze-refused-crossing-puts-block-back — loop mode on with nothing parked, so the gate refuses the crossing that
+ *     pushes a block: the block is where it was in both views (⚖ the maintainer 2026-12-16 59d4df8d); with loop mode off
+ *     the same press crosses and pushes it one cell.
  */
 import { registerTest } from '../testRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
@@ -52,7 +55,7 @@ import { romFileName, fetchEngineRelease, checkNesBuildable, NesRomRefusal } fro
 import { evaluateRuleWithInventory } from '../../shared/procgen/library.js';
 import { unpackWorld } from '../../nesRom/packWorld.js';
 import { arrive, stepPacked } from '../../nesRom/packedStepper.js';
-import { CHEST_EVENT, KEY, LOCK_EVENT, rememberRules } from '../../nesRom/openedWorld.testkit.js';
+import { CHEST_EVENT, KEY, LOCK_EVENT, pushCrossRules, rememberRules } from '../../nesRom/openedWorld.testkit.js';
 import { EVENT as LATCH_EVENT } from '../../nesRom/sharedWorld.testkit.js';
 
 const AP3 = './presets/procgen_maze/AP_3/AP_3_rules.json';
@@ -628,6 +631,65 @@ async function openedInLoopMode(tc) {
     return tc.getOverallResult();
 }
 
+/** The cells the blocks stand on, "x,y" sorted: the JS panel's state, or the ROM's debug mirror. */
+function blocksIn(panel) {
+    const view = panel._nesView;
+    if (!view) return [...(panel.state?.blocks ?? [])].map(String).sort().join(' ');
+    const num = (v) => (typeof v === 'string' ? parseInt(v, 16) : v);
+    const { space, offset, fields } = view.release.layout.debug_mirror;
+    const read = (i) => view.session.emu.readMem(space, num(offset) + num(fields.blocks) + i);
+    const width = unpackWorld(view.rom.built.packed.bytes).rooms[0].width;
+    return Array.from({ length: 16 }, (_, i) => read(2 * i) | (read(2 * i + 1) << 8)).filter((c) => c !== 0xFFFF)
+        .map((c) => `${c % width},${Math.floor(c / width)}`).sort().join(' ');
+}
+
+async function refusedCrossing(tc) {
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const loops = (await import('../../loops/loopStateSingleton.js')).default;
+    const gs = getGameStateSingleton();
+    const said = {};
+    for (const view of ['js', 'nes']) {
+        try {
+            await withView(tc, view, async () => {
+                const rules = pushCrossRules({ sink: false });
+                await loadFresh(tc, rules, `nes-maze-refused-crossing-${view}`);
+                if (view === 'nes') await nesViewFor(tc, rules.game_name);
+                const up = await tc.pollForCondition(() => {
+                    const p = getPanelInstance();
+                    return !!p?._nesView === (view === 'nes') && placeIn(p) === '1,1';
+                }, `${view}: the player stands on the start`, 20000, 50);
+                tc.reportCondition(`${view}: the view is up`, !!up);
+                if (!up || !await walkKeys(tc, view, 'walks up to the block', OPEN_ALL.slice(0, 3))) return;
+                const panel = getPanelInstance();
+                const before = blocksIn(panel);
+                gs.setLoopModeActive(true);
+                tc.reportCondition(`${view}: loop mode is on and nothing is parked`, gs.isLoopModeActive && loops.livePlayRegion() === null);
+                const session = panel._nesView?.session;
+                const answers = session?.exitsAnswered.length ?? 0;
+                panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: RIGHT, bubbles: true }));
+                const refused = await tc.pollForCondition(() => (session
+                    ? session.exitsAnswered.length > answers && session.exitsAnswered.at(-1).answer === 'STAY' && placeIn(panel) !== null
+                    : !!panel._queueRefusal), `${view}: the crossing is refused`, 10000, 20);
+                panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: RIGHT, bubbles: true }));
+                tc.reportCondition(`${view}: the gate refuses the crossing`, !!refused);
+                await tc.pollForCondition(() => blocksIn(panel) === before, `${view}: the block is back`, 3000, 50);
+                const after = [placeIn(panel), blocksIn(panel), gs.getCurrentRegion()];
+                tc.reportCondition(`${view}: the player has not moved and the block is where it was (${before} / ${after.join(' / ')})`,
+                    after[0] === '4,1' && after[1] === before && after[2] === 'A');
+                gs.setLoopModeActive(false);
+                if (!await walkKeys(tc, view, 'loop mode off: the same press crosses', [[RIGHT, '5,1']])) return;
+                const pushed = blocksIn(getPanelInstance());
+                tc.reportCondition(`${view}: and pushes the block (${pushed})`, pushed !== before);
+                said[view] = JSON.stringify([before, after, pushed, gs.getCurrentRegion()]);
+            });
+        } finally {
+            gs.setLoopModeActive(false);
+        }
+    }
+    tc.reportCondition(`both views say the same (js ${said.js}; nes ${said.nes})`, !!said.js && said.js === said.nes);
+    return tc.getOverallResult();
+}
+
 const ROWS = [
     ['nes-maze-ap3-tape-victory', 'Maze NES view: procgen_maze AP_3 played to victory from its tape, items from the AP state', ap3TapeVictory,
         'view = nes; loads procgen_maze AP_3 fresh; the Maze panel builds its ROM in the browser and replays the committed sphere tape '
@@ -653,6 +715,9 @@ const ROWS = [
         + 'goes through the lock from its far side; the AP state is the same in both views at each point.'],
     ['nes-maze-opened-in-loop-mode', 'Maze NES view: in loop mode, a crossing that opens a chest leaves the AP state the JS view leaves', openedInLoopMode,
         'Loop mode on, the queue parked on a Manual block: the accepted crossing opens a chest; the AP state and the player\'s region equal the JS view\'s.'],
+    ['nes-maze-refused-crossing-puts-block-back', 'Maze NES view: a crossing the loop-mode gate refuses leaves the block it would push where it was', refusedCrossing,
+        'Loop mode on, nothing parked: the gate refuses a crossing that pushes a block; player and block stand where they were in both views, and with '
+        + 'loop mode off the same press crosses and pushes it.'],
 ];
 for (const [id, name, testFunction, description] of ROWS) {
     registerTest({ id, name, description, testFunction, category: 'NES Maze view', enabled: false });
