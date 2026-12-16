@@ -20,9 +20,18 @@
  *         solve). The chain takes the live solve of `goals[0]` (its request and plan), PREDICTS the next room's request
  *         (`predict(prev, plan, goal)`), solves it on `ahead`, and so on to the last goal — the whole path, no cap.
  *         A route that is a SUFFIX of the one in hand (the bot shrinks its plan as hops land) keeps the chain; any
- *         other route cancels it and starts again. A refusal stops the chain at that hop (that room solves live);
+ *         other route cancels it and starts again. A solve cut at its work limit is asked once more at the live held
+ *         retry's larger limit (RETRY, below). A refusal stops the chain at that hop (that room solves live);
  *         a stopped chain starts again at the bot's next live solve (RESUME, in `start`).
  *       · `cancel(why)` — stop/reset/source change/new world/runtime swap.
+ *   - RETRY (slice `seedling-ahead-retry`, ⚖ the maintainer 2026-12-16) — with a `retry` policy (`solveAheadRetry.js`: the
+ *     live path's own), an ahead solve the live path would retry is retried here, once, on the same service. Solved → the
+ *     chain goes on from that plan. Not solved → the chain stops as for any refusal, and the problem is REMEMBERED
+ *     (`sameProblem`; in memory only): asked again, it is not retried. A cancelled or stopped retry is not remembered.
+ *     The entry keeps its attempt-0 request: adoption, the re-ask and the next prediction compare against that. The
+ *     entry's handle reads `settled` only once it is decided (no retry, or the retry answered), so a room waiting on it
+ *     never sees the cut answer of a solve that is about to be retried. `heldRetry` on the handle is what the live path
+ *     would hold after its own retry; it takes it over (`takeHeldRetry`) and so never sends a second one.
  *   - `gameplayDrawRoom(record)` — STRUCTURAL: does the room hold an entity whose model reads the gameplay draw stream
  *     (`rng.seed`)? Read off the record's entity types, never off a switch (fid-30's condition (a)).
  *
@@ -123,6 +132,32 @@ export function requestDiff(a, b, { ignore = [] } = {}) {
     return out;
 }
 
+/** The request paths `sameProblem` skips. It decides only whether a retry is SPENT; adoption never reads it. */
+const SAME_PROBLEM_IGNORES = [];
+
+/** Is `b` the problem `a` was: would retrying it repeat a retry that failed? */
+export const sameProblem = (a, b) => requestLevel(a) === requestLevel(b)
+    && requestDiff(a, b, { ignore: SAME_PROBLEM_IGNORES }).length === 0;
+
+/** How many failed problems are remembered (the oldest goes first). */
+export const FAILED_PROBLEMS_KEPT = 64;
+
+/**
+ * The live path's pending solve `p` (`{request, budget, budgets, retries, best}`) takes over the held retry an adopted
+ * ahead handle has already sent (`handle.heldRetry`): from here `p` is what the live path's own retry would have made it.
+ * True when it changed `p` (the caller restarts its wait clock, as its own retry does). Read `handle.settled` first.
+ */
+export function takeHeldRetry(p, handle) {
+    const held = handle?.heldRetry ?? null;
+    if (!held || p.retries >= held.retries) return false;
+    p.request = { ...p.request, passes: held.passes, budgetWork: held.budget };
+    p.budget = held.budget;
+    p.budgets = [...held.budgets];
+    p.retries = held.retries;
+    p.best = held.best;
+    return true;
+}
+
 /** A goal's identity for the suffix rule: its kind, level and name (or tag). */
 /**
  * An ARRIVAL request: its session booted in the request's own room (no prefix, or a prefix played in that room since
@@ -166,11 +201,15 @@ export function snapshotRequest(request) {
     return out;
 }
 
+/** What a settled handle's solve came to: an ahead handle's `answer` (its retry weighed in), else the service's result. */
+const answerOf = (handle) => handle.answer ?? handle.result;
+
 /** An adopted handle: the ahead answer, settled, in the shape every runtime polls. */
 function adoptedHandle(src, clock, entry) {
     const h = {
         id: `ahead-${src.id ?? 0}`,
         settled: true, started: true, startedAt: clock(), result: src.result,
+        answer: answerOf(src), heldRetry: src.heldRetry ?? null,
         answered: src.answered ?? 0, provisional: src.provisional ?? null, passes: [...(src.passes ?? [])],
         adopted: true, aheadIndex: entry.index,
         cancel() {},
@@ -237,6 +276,8 @@ function followHandle(src, entry) {
         get started() { return src.started; },
         get startedAt() { return src.startedAt; },
         get result() { return src.result; },
+        get answer() { return answerOf(src); },
+        get heldRetry() { return src.heldRetry ?? null; },
         get answered() { return src.answered ?? 0; },
         get provisional() { return src.provisional ?? null; },
         get passes() { return src.passes ?? []; },
@@ -262,12 +303,14 @@ function handover(handle, fromLevel) {
  * @param {(prev: object, plan: object, goal: object, ctx: object) => ({request: object}|{stop: string})} o.predict
  *        the next room's request from the room before's request and plan (`solveAheadPredict.js`)
  * @param {(request: object, entry: object) => string[]} [o.ignoreFor]  paths the adopt check skips (default none)
+ * @param {{plan: Function, outcome: Function, switches: Function}} [o.retry]  the held-retry policy
+ *        (`solveAheadRetry.createAheadRetry`); absent = an ahead solve is never retried
  * @param {(e: object) => void} [o.onEvent]
  * @param {{setTimeout: Function, clearTimeout: Function}} [o.timers]
  * @param {() => number} [o.clock]
  * @param {number} [o.pollMs]
  */
-export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], onEvent = () => {},
+export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], retry: retryPolicy = null, onEvent = () => {},
     timers = { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (h) => clearTimeout(h) },
     clock = () => Date.now(), pollMs = 50 } = {}) {
     if (!live || typeof live.start !== 'function') throw new Error('createSolveAhead: `live` must be a solve service');
@@ -289,7 +332,8 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
     let chainState = null;
     let stopReason = null;
     const stats = { routes: 0, restarts: 0, kept: 0, aheadSolves: 0, adopted: 0, mismatched: 0, notReady: 0, liveSolves: 0,
-        refusals: 0, cancels: 0, mismatchFields: {}, ignoredSeed: 0, adoptedInFlight: 0, reasked: 0, kindSkipped: 0, reheaded: 0, resumed: 0 };
+        refusals: 0, cancels: 0, mismatchFields: {}, ignoredSeed: 0, adoptedInFlight: 0, reasked: 0, kindSkipped: 0, reheaded: 0, resumed: 0,
+        retries: 0, retriesSolved: 0, retriesFailed: 0, retriesSkipped: 0 };
 
     const listeners = new Set();
     const emit = (e) => {
@@ -297,13 +341,92 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
         for (const fn of [...listeners]) { try { fn(e); } catch { /* a listener's bug is not the solve's */ } }
     };
 
+    /** The problems whose retry failed: `{request, switches}`, oldest first. Never saved. */
+    let failedProblems = [];
+
+    /** Was this problem's retry spent already? Another world's or other switches' failures are forgotten here. */
+    function alreadyFailed(request) {
+        const switches = retryPolicy.switches();
+        failedProblems = failedProblems.filter((f) => f.switches === switches && f.request.levelSource === request.levelSource
+            && f.request.source?.records === request.source?.records);
+        return failedProblems.some((f) => sameProblem(f.request, request));
+    }
+
+    /**
+     * One room's ahead solve as ONE handle: attempt 0 and, when the policy asks it, its held retry. `settled` takes the
+     * step from a cut attempt 0 to the retry itself, so whoever polls first (the chain or the waiting room) starts it.
+     */
+    function solveAhead(request) {
+        const budgets = Number.isFinite(request.budgetWork) && request.budgetWork > 0 ? [request.budgetWork] : [];
+        let h = ahead.start(request, { attempt: { retry: 0, budgets } });
+        let held = null;
+        let answer = null;
+        let decided = false;
+
+        function decide() {
+            if (decided || !h.settled) return;
+            if (held) {
+                decided = true;
+                const out = retryPolicy.outcome(held, h.result);
+                answer = out.answer;
+                if (answer?.ok) stats.retriesSolved += 1;
+                if (out.failed) {
+                    stats.retriesFailed += 1;
+                    failedProblems = [...failedProblems, { request, switches: retryPolicy.switches() }].slice(-FAILED_PROBLEMS_KEPT);
+                }
+                return;
+            }
+            const next = retryPolicy?.plan(request, h) ?? null;
+            if (next && !alreadyFailed(request)) {
+                held = next.held;
+                stats.retries += 1;
+                h = ahead.start(next.request, { attempt: { retry: held.retries, budgets: [...held.budgets] } });
+                announceRetry(handle);
+                return;
+            }
+            if (next) stats.retriesSkipped += 1;
+            decided = true;
+        }
+
+        const handle = {
+            get id() { return h.id; },
+            get settled() { decide(); return decided; },
+            get started() { return h.started; },
+            get startedAt() { return h.startedAt; },
+            get result() { return h.result; },
+            get answer() { return answer ?? h.result; },
+            get answered() { return h.answered; },
+            get provisional() { return h.provisional; },
+            get passes() { return h.passes; },
+            get heldRetry() { return held; },
+            /** Ends the solve, whichever attempt runs; no retry follows and nothing is remembered. */
+            cancel() { if (decided) return; decided = true; if (!h.settled) h.cancel(); },
+            stop(why) { return typeof h.stop === 'function' ? h.stop(why) : false; },
+        };
+        return handle;
+    }
+
+    /** A retry is a new solve of the same room: the chain's events name it, so the Solver section follows it. */
+    function announceRetry(handle) {
+        const e = entries.find((x) => x.handle === handle);
+        if (!e) return;
+        emit({ type: 'solving', index: e.index, level: e.goal.level, ...handover(handle, e.fromLevel) });
+        // the room already waits for this solve
+        if (e.status === 'consumed') emit({ type: 'reasked', index: e.index, level: e.goal.level, inFlight: true, ...handover(handle, e.fromLevel) });
+    }
+
+    /** End the ahead solves of `list` that still run (reading `settled` here would start a retry only to end it). */
+    function cancelSolves(list) {
+        for (const e of list) if (!e.live) { try { e.handle.cancel(); } catch { /* gone */ } }
+    }
+
     function stopTimer() { if (timer !== null) { timers.clearTimeout(timer); timer = null; } }
     function schedule() { if (timer === null) timer = timers.setTimeout(() => { timer = null; pump(); }, pollMs); }
 
     function cancelChain(why) {
         generation += 1;
         stopTimer();
-        for (const e of entries) if (e.handle && !e.handle.settled) { try { e.handle.cancel(); } catch { /* gone */ } }
+        cancelSolves(entries);
         const had = entries.length > 0 || chainState !== null;
         entries = [];
         chainState = null;
@@ -322,8 +445,9 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
     /** The request and plan the NEXT prediction starts from: the chain's last entry once it has a plan, else null. */
     function chainTail() {
         const e = entries[entries.length - 1];
-        if (!e || !e.answered || !e.handle.result?.ok) return null;
-        return { request: e.request, plan: e.handle.result.plan, index: e.index };
+        const r = e?.answered ? answerOf(e.handle) : null;
+        if (!r?.ok) return null;
+        return { request: e.request, plan: r.plan, index: e.index };
     }
 
     /** Drive the chain one step: head from the live solve, then one ahead solve at a time. */
@@ -335,7 +459,7 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
             const head = lastLive;
             if (!head || head.level !== goals[0]?.level) { schedule(); return; }
             if (!head.handle.settled) { schedule(); return; }
-            const r = head.handle.result;
+            const r = answerOf(head.handle);
             if (!r?.ok || !r.plan) { stats.refusals += 1; stopChain(`the live solve of level ${head.level} did not answer a plan`); return; }
             entries.push({ index: 0, goal: goals[0], request: head.request, handle: head.handle, status: 'ready', live: true, answered: true });
             chainState = 'solving';
@@ -344,7 +468,7 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
         const solving = entries.find((e) => !e.answered);
         if (solving) {
             if (!solving.handle.settled) { schedule(); return; }
-            const r = solving.handle.result;
+            const r = answerOf(solving.handle);
             solving.answered = true;
             if (!r?.ok || !r.plan) {
                 if (solving.status === 'solving') solving.status = 'refused';
@@ -370,7 +494,7 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
         if (gen !== generation) return;
         if (!predicted?.request) { stopChain(`hop ${next} (level ${goals[next]?.level}): ${predicted?.stop ?? 'no prediction'}`); return; }
         stats.aheadSolves += 1;
-        const handle = ahead.start(predicted.request, { attempt: { retry: 0, budgets: Number.isFinite(predicted.request.budgetWork) && predicted.request.budgetWork > 0 ? [predicted.request.budgetWork] : [] } });
+        const handle = solveAhead(predicted.request);
         // ⛓ UI HANDOVER — `fromLevel`: the room the bot is in while this ahead solve starts (goals[0], the live head)
         const fromLevel = goals[0]?.level ?? null;
         entries.push({ index: next, goal: goals[next], request: predicted.request, handle, status: 'solving', fromLevel });
@@ -384,7 +508,7 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
         if (level === null) return null;
         for (const e of [...entries].reverse()) {
             if (e.live || e.status !== 'consumed' || requestLevel(e.request) !== level) continue;
-            if (e.handle.settled && !e.handle.result?.ok) continue;
+            if (e.handle.settled && !answerOf(e.handle)?.ok) continue;
             if (requestDiff(e.request, request, { ignore: ignoreFor(request, e) ?? [] }).length === 0) return { entry: e };
         }
         return null;
@@ -460,7 +584,7 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
                 if (inFlight) stats.adoptedInFlight += 1;
                 if (ignore.includes('staging.rng.seed')) stats.ignoredSeed += 1;
                 const h = inFlight ? followHandle(entry.handle, entry) : adoptedHandle(entry.handle, clock, entry);
-                const adoptedPlan = inFlight ? null : entry.handle.result?.plan ?? null;
+                const adoptedPlan = inFlight ? null : answerOf(entry.handle)?.plan ?? null;
                 emit({ type: 'adopted', index: entry.index, level: entry.goal.level, inFlight, ignored: [...ignore],
                     ...handover(entry.handle, entry.fromLevel),
                     ...(adoptedPlan ? { ticks: adoptedPlan.solution?.length ?? null, keysDigest: keysDigest(adoptedPlan.solution),
@@ -482,7 +606,7 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
             }
             // discarded: this room and everything after it was predicted from a state the game is not in
             const at = entries.indexOf(entry);
-            for (const e of entries.slice(at)) if (e.handle && !e.handle.settled) { try { e.handle.cancel(); } catch { /* gone */ } }
+            cancelSolves(entries.slice(at));
             entries = entries.slice(0, at);
             if (goals.length) {
                 // re-chain from the live solve of THIS room
@@ -499,7 +623,7 @@ export function createSolveAhead({ live, ahead, predict, ignoreFor = () => [], o
         const head = entries[0];
         if (retry === 0 && head?.live && goals.length > 1 && requestLevel(request) === goals[0].level
             && !isArrival(head.request) && isArrival(request) && requestDiff(head.request, request).length > 0) {
-            for (const e of entries) if (!e.live && e.handle && !e.handle.settled) { try { e.handle.cancel(); } catch { /* gone */ } }
+            cancelSolves(entries);
             entries = [];
             chainState = 'waiting-live';
             stopReason = null;
