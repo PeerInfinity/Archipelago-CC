@@ -308,6 +308,22 @@ class TestMissingGameCheck(TempDirTest):
         self.assertEqual(self.check(rows, mapping, [{"name": "Iji.yaml", "reason": "Because."}]), 0)
         self.assertIn("Excluded: Iji (iji.apworld): Because.", self.printed)
 
+    def test_allowlisted_games_on_the_real_exclude_list_do_not_fail(self):
+        reasons = {item["name"]: item["reason"]
+                   for item in check_script.load_template_exclude_list(include_reasons=True, test_type="main")}
+        games = {key: entry["game"] for key, entry in self.allowlist.items() if f"{entry['game']}.yaml" in reasons}
+        self.assertTrue(games, "no allowlisted game is on the exclude list: this test checks nothing")
+        rows = {f"{key}.yaml": self.row(name) for key, name in self.files.items() if key not in games}
+        mapping = {game: {"apworld_path": f"custom_worlds/{self.files[key]}", "template_file": f"{game}.yaml"}
+                   for key, game in games.items()}
+        excluded = [{"name": name, "reason": reason} for name, reason in reasons.items()]
+        self.assertEqual(self.check(rows, mapping, excluded), 0)
+        for key, game in games.items():
+            self.assertIn(f"Excluded: {game} ({self.files[key]}): {reasons[f'{game}.yaml']}", self.printed)
+        # With the test-specific exclusions ignored these games are run, so a missing row counts again
+        permanent = check_script.load_template_exclude_list(include_reasons=True, test_type="permanent")
+        self.assertEqual(self.check(rows, mapping, permanent, ["--ignore-exclude-list"]), 1)
+
     def test_a_row_with_only_an_error_counts_by_its_template_name(self):
         rows = self.all_rows()
         del rows["iji.yaml"]
