@@ -288,6 +288,7 @@ describe('inside a loop', () => {
         expect(app.now()).toEqual(totals(EXAMPLE, [app.itemAt[location]], { loop: mine }));
     });
 
+    // ⚖ the maintainer 2026-12-16 (298030fa-e503-4213-87d0-97cacb0c0d06): the wait or move is kept.
     it.each(['a move', 'a wait'])('%s before the first snapshot, nothing performed yet: clock, place and mana stay', (what) => {
         const app = makeApp(TRAVEL);
         const start = { clock: app.rt.clock, at: app.rt.at, mana: app.gs.getCurrentMana() };
