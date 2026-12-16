@@ -5018,20 +5018,24 @@ export class MazeRoomUI {
         if (isRefused(entry)) gate = () => 'it was refused when it was recorded';
         else if (!this._loopsReplayEntries.has(entry)) gate = this._crossGate();
         const world = this.world;
+        let announced = false;
+        const announce = () => {
+            // The step itself can take the player to another world (a loop reset): no crossing to tell then.
+            if (announced || this.world !== world) return;
+            announced = true;
+            this._visualizer?.setRegion?.(p.targetRegion);
+            this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(p), { initialTarget: 'bottom' });
+        };
         // Region FIRST, so the step's own events (a check on the boundary
         // cell) are filed under the region the player arrives in; a refused
         // step puts it back.
         this.currentRegionId = p.targetRegion;
-        const reason = this._executeMoveAction(entry, { gate });
+        const reason = this._executeMoveAction(entry, { gate, beforeExit: announce });
         if (reason !== null) {
             this.currentRegionId = p.sourceRegion;
             return reason;
         }
-        // The step itself can take the player to another world (an exit on the same cell, a loop reset): no crossing to
-        // tell then.
-        if (this.world !== world) return null;
-        this._visualizer?.setRegion?.(p.targetRegion);
-        this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(p), { initialTarget: 'bottom' });
+        announce();
         return null;
     }
 
@@ -5078,9 +5082,13 @@ export class MazeRoomUI {
      * being marked done and forgotten.
      *
      * @param {object} entry - a `move` queue entry; `actionId` is the direction
+     * @param {object} [opts]
+     * @param {Function} [opts.gate] - a crossing's loop-mode gate (`executeMazeEntry`)
+     * @param {Function} [opts.beforeExit] - called right before the step's own
+     *   exit is published: a crossing that lands on an exit is told first
      * @returns {string|null} the refusal reason, or null when the move ran
      */
-    _executeMoveAction(entry, { gate } = {}) {
+    _executeMoveAction(entry, { gate, beforeExit } = {}) {
         const dir = entry?.actionId;
         if (!this.world || !this.state) return 'no world or state loaded';
         // In playback mode (externalInventory non-null) the snapshot is
@@ -5139,7 +5147,7 @@ export class MazeRoomUI {
                     if (this.world?.manaEnabled && !this._loopsDrivenAction) {
                         this._directWalkCost += cost;
                     }
-                    this._publishPlaybackEvents(oldPos, next.player_pos);
+                    this._publishPlaybackEvents(oldPos, next.player_pos, { beforeExit });
                 }
                 // Fog of war: expand the seen-set with the new
                 // position's visibility (the new tile + 4-coord-
@@ -5418,7 +5426,7 @@ export class MazeRoomUI {
      * an exit cross — both can be null when the sidecar didn't have
      * them, e.g. unstitched grid-edge exits).
      */
-    _publishPlaybackEvents(oldPos, newPos) {
+    _publishPlaybackEvents(oldPos, newPos, { beforeExit } = {}) {
         if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         const dispatcher = this.apis?.dispatcher;
         if (!dispatcher?.publish) return;
@@ -5479,6 +5487,7 @@ export class MazeRoomUI {
             } else if (ev.type === 'exit_cross') {
                 const exit = this.world.exits.get(ev.exit_id);
                 if (!exit?.targetRegion) continue;
+                beforeExit?.();
                 // Finalize the saved-queue recording for the
                 // departing region BEFORE publishing user:regionMove
                 // — the publish triggers _adoptLoadedRegion, which

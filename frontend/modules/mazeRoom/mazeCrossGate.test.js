@@ -197,10 +197,10 @@ describe('a crossing the gate allows runs as before', () => {
         });
     }
 
-    it('one step that crosses AND lands on an exit: both stand in the exit\'s room (the crossing itself is not told, as before)', () => {
+    it('one step that crosses AND lands on an exit: the crossing is told first, then the exit', () => {
         standAt(LANE.exit);
         key('ArrowRight');
-        expect(moves()).toEqual([{ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' }]);
+        expect(moves()).toEqual([MOVE_AB, { sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' }]);
         expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['Out', 'Out']);
     });
 
