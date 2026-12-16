@@ -1,10 +1,10 @@
 # Slice G: the Seedling player refuses a custom set by name
 
-Session `seedling-unserved-atlas-guard` (Opus), 2026-11-19/20, licensed by Robert's Q1 *"G + S1, then replan"* and
+Session `seedling-unserved-atlas-guard` (Opus), 2026-11-19/20, licensed by the maintainer's Q1 *"G + S1, then replan"* and
 Q3 *"Stay empty, say why"*. Branch `seedling-unserved-atlas-guard`. The base is origin/main `3a1909b2dc`, merged
 up to `03872f77c0` before gating.
 
-## Summary for Robert
+## Summary for the maintainer
 
 - **The hazard.** A Seedling set whose rooms are not the original game's could load as **eligible** and silently
   play the **original** rooms under the set's own rules. The study measured this with probe p5: one tree added to

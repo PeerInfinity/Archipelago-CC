@@ -1,5 +1,5 @@
 /**
- * ⛓ LATCH SANDWICH (session tile-latch-prune; ⚖ Robert 2026-11-03 "B: Prune, then lay") — the push-tier pins of the prune in
+ * ⛓ LATCH SANDWICH (session tile-latch-prune; ⚖ the maintainer 2026-11-03 "B: Prune, then lay") — the push-tier pins of the prune in
  * `deriveLevelWorldLogic.js`: a lattice point is skipped when its upper probe U = Q ∪ {latch events} takes no uncovered target.
  *   - On GADGET ROOMS (memory `feedback_no_single_game_code_for_a_test`): prune on ≡ prune off, native and scripted, and the
  *     prune really skips there (a pin that never skips proves nothing). Mutant MEASURED red by this file: the own-event

@@ -528,7 +528,7 @@ export const ELEMENT_TABLE = Object.freeze({
         meetsRequire: false,
     }),
     /**
-     * ⛓⛓⛓ **THE BURN GATE** (strategy switch r2, the design's D3; ⚖ Robert
+     * ⛓⛓⛓ **THE BURN GATE** (strategy switch r2, the design's D3; ⚖ the maintainer
      * 2026-11-01). A `burnabletree` — 2x2 tiles, `Tree`'s 32 px hitbox — on a
      * main-path cut, its wall grown to seal the room, burned from its start side
      * by FIRE. Measured on vanilla before it was built: L24 and L44 both REFUSE
@@ -540,7 +540,7 @@ export const ELEMENT_TABLE = Object.freeze({
      * without it. ⛓ `needsStrategy: ['burn']`: `require:['strategy:burn']`.
      *
      * Placed LAST so no head moves in `ELEMENT_NAMES`. It shipped OPT-IN; since
-     * `seedling-gen-post-swim-fix` (⚖ Robert 2026-11-02) it is in every biome
+     * `seedling-gen-post-swim-fix` (⚖ the maintainer 2026-11-02) it is in every biome
      * default whose boot holds the fire (`BIOME_DEFAULT_FOLD`'s `hasFire` row).
      */
     burngate: Object.freeze({

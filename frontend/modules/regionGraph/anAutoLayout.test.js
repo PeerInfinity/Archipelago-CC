@@ -1,7 +1,7 @@
 /**
  * ⛓ an-boxes-followups (B): a world with ActionNodes boxes gets the Direction-aware layout by the AUTOMATIC choice, even
  * with no exit directions (`autoLayout.js` `automaticLayoutChoice`'s `alwaysBoxed`, counted in `layoutControlsManager.js`
- * `automaticChoice`). ⚖ Robert, session 84c8ab35, 2026-12-08T00:25:50.612Z: "Yes, I want to do these follow ups." (the
+ * `automaticChoice`). ⚖ the maintainer, session 84c8ab35, 2026-12-08T00:25:50.612Z: "Yes, I want to do these follow ups." (the
  * second: "World with only ActionNodes: its boxes still overlap badly, because it uses a different layout"); the fix that
  * changes WHICH layout such a world gets (archipelago-cc-23), so it reuses the landed block step (`boxedDirectionLayout`).
  * Through the panel's real `runLayout` on a headless Cytoscape (as `defaultsAutolayout.test.js` loads a world):

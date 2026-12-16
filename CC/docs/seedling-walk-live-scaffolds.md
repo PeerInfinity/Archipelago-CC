@@ -1,6 +1,6 @@
 # seedling-walk-live-scaffolds: a whole-game walk command and a live-server test scaffold
 
-Session `seedling-walk-live-scaffolds` (Opus), launched and reviewed by `seedling-js-planning-21`. Licence: Robert,
+Session `seedling-walk-live-scaffolds` (Opus), launched and reviewed by `seedling-js-planning-21`. Licence: the maintainer,
 2026-11-17 ("Walk + live-server scaffolds": *"A main-branch whole-game walk command that prints N/48 and where it
 stopped, plus a scaffold of the live-server test command. Real passes wait for the playthrough."*). Two commands and
 their docs. No solver, bot or game change, and no new CI job.
@@ -81,7 +81,7 @@ hand (`touch -d "2026-11-11 07:39"`). The script now restores mtimes itself.
 - Sprout is always slot 1. It has no reconnect, no release or collect modes, and one room per run.
 - `custom_worlds/` in the upstream tree is shared. The script sets aside and restores what was there, but a concurrent
   upstream generation in that tree during a run would see this tree's packed apworld.
-- It is not a CI job and is in no batch (Robert: no new per-push checks).
+- It is not a CI job and is in no batch (the maintainer: no new per-push checks).
 
 ## Gates
 

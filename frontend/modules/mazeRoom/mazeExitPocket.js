@@ -1,12 +1,12 @@
 /**
- * mazeRoom/mazeExitPocket — **AN EXIT POCKET, FOUND BY NAME** (tile-d3-exit-pocket; ⚖ Robert 2026-12-07: "Repair pack +
+ * mazeRoom/mazeExitPocket — **AN EXIT POCKET, FOUND BY NAME** (tile-d3-exit-pocket; ⚖ the maintainer 2026-12-07: "Repair pack +
  * validator", "Won't-play draft").
  *
  * In play, stepping onto a maze exit tile IS the crossing (`detectStepEvents` → `exit_cross`). So a target (an exit
  * tile or a location cell) that the entrance reaches ONLY across another exit's tile cannot be reached in the room
  * without leaving it and finding a way back in. The generator has refused to carve one since 7379b019dc
  * (`mazeRoomEngine.isDeadEndExit`); this is the same rule for a room nobody generated, a region-library entry or a
- * room drawn in the Maze Lab. ⚖ Robert: *"it would be better to avoid generating levels where this tr[ic]k is
+ * room drawn in the Maze Lab. ⚖ the maintainer: *"it would be better to avoid generating levels where this tr[ic]k is
  * necessary."*
  *
  * ⛓ THE MEASURE IS THE PLANNER'S OWN: `mazeAutopather.findPath` from the entrance, once with exits passable and once

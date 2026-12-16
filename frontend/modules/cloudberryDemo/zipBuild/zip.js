@@ -1,6 +1,6 @@
 // Copied from PeerInfinity/cloudberry-kingdom-fna-revival, branch `browser`, commit 9bbf8ba (loader/zip.js,
 // authored in that fork, 7ce5ea6; no upstream FNA/Pwnee code). Unchanged below this header except this note.
-// ⚖ Robert 2026-12-01 (Q1 "A: inside AP-CC"): the Cloudberry panel reads a dropped build ZIP itself.
+// ⚖ the maintainer 2026-12-01 (Q1 "A: inside AP-CC"): the Cloudberry panel reads a dropped build ZIP itself.
 // zip.js: a minimal ZIP reader for the loader (stored and deflated entries; no ZIP64, no encryption).
 // readZip(blob) -> [{ name, size, data(): Promise<Uint8Array> }], directories left out.
 export async function readZip(blob) {

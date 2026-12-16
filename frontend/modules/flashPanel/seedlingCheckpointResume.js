@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ seedling-checkpoint-resume (S2 of the Seedling checkpoints plan; ⚖ Robert 2026-12-04: "Recorded first",
+ * ⛓⛓ seedling-checkpoint-resume (S2 of the Seedling checkpoints plan; ⚖ the maintainer 2026-12-04: "Recorded first",
  * "JS now, wasm later"; the parked RE2 follow-up "AP start = saved position", ⚖ "Progress now, position next")
  * — RESUME A JS CHECKPOINT WITH THE AP SIDE AND THE REGION BINDING FOLLOWING. DORMANT in the UI: no button calls it
  * yet (S3 adds the Checkpoints section and the recorder); the in-app rows drive it.
@@ -23,7 +23,7 @@
  *                game's own report, so a connected client sends them and a local one applies them, and the items they
  *                hold reach the game through the adapter's inventory queue — the path every delivery takes, no grant);
  *                event locations through the glue's local event check. Waited on: the snapshot holds every one.
- *                IN PASSES, until settled (⚖ Robert 2026-12-07, "Retry until settled"): the record's `checked` is
+ *                IN PASSES, until settled (⚖ the maintainer 2026-12-07, "Retry until settled"): the record's `checked` is
  *                SORTED, not an accessible order, so a check whose gating event/item sorts later is rejected
  *                `not_accessible` on a fresh page. Each pass sends the names still missing from the snapshot (never one
  *                already checked), pings the worker, and waits until a new name lands or all have (ceiling

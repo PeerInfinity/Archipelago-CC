@@ -106,7 +106,7 @@ try {
   process.exit(2);
 }
 
-// The Cloudberry rows play the user's own build (⚖ Robert 2026-12-01): a run that needs one and has
+// The Cloudberry rows play the user's own build (⚖ the maintainer 2026-12-01): a run that needs one and has
 // none is REFUSED here, by name, before the lock — never a green run with no build.
 {
   const refusal = refusalIfNoZip({ batch: config.batch, testBatches, zip: config.cloudberryZip });

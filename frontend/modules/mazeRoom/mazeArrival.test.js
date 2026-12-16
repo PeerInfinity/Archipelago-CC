@@ -122,7 +122,7 @@ describe('resolveMazeArrival — zone or region', () => {
 });
 
 /**
- * ⛓ tile-arrival-fix (⚖ Robert 2026-12-09 "Game's tile, 1 exception"): the game's tile first; in a shared world the exit
+ * ⛓ tile-arrival-fix (⚖ the maintainer 2026-12-09 "Game's tile, 1 exception"): the game's tile first; in a shared world the exit
  * back the ENTERED sub-region owns; the named exception keeps the exit back. The committed preset's pins are in
  * `tileArrival.test.js`; these are the arms on a toy world.
  */

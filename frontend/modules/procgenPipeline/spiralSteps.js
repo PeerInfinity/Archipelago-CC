@@ -264,7 +264,7 @@ const listNames = (names) => (names.length <= REFUSAL_NAME_CAP ? names.join(', '
     : `${names.slice(0, REFUSAL_NAME_CAP).join(', ')} and ${names.length - REFUSAL_NAME_CAP} more`);
 
 /**
- * ⛓ BOUNCE-1 — **A SPIRAL WORLD NOBODY CAN FINISH IS REFUSED AT COMPILE** (⚖ Robert 2026-12-07). The all-state
+ * ⛓ BOUNCE-1 — **A SPIRAL WORLD NOBODY CAN FINISH IS REFUSED AT COMPILE** (⚖ the maintainer 2026-12-07). The all-state
  * reach (`makeRulesDocReach`: every pool and starting item held, events swept — Generate.py's full-accessibility
  * check, measured equal to its `Missing` list) over the compiled document, with no shufflable exits. `null` when
  * every location is reachable; otherwise one sentence naming the unreachable locations, the items the rules gate

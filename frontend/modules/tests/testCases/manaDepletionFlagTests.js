@@ -1,5 +1,5 @@
 /**
- * ⚖ Robert 2026-11-09, "Honour it everywhere" (slice sdc-depletion-flag):
+ * ⚖ the maintainer 2026-11-09, "Honour it everywhere" (slice sdc-depletion-flag):
  * `gameState.noManaDepletionReset` holds in every room type that charges the
  * shared pool, with loop mode OFF — the maze's per-tile charge, the JtA and
  * omsi mirrored drains, and the text adventure wrapper's move charge. Before

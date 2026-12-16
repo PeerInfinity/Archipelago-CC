@@ -156,7 +156,7 @@ async function l20(on) {
  * A generated post-feather level (`dump-seedling-kind-pairs`' `carved pairs c4` row: count 4) with `DASH_STAND_WHOLE`
  * at `on`: its skeleton and final ticks, and the audit of its first skeleton solve's stand-tail corridors.
  *
- * ⛓ seedling-gen-post-swim-fix (⚖ Robert 2026-11-02, "Both, one re-record") — THE ELEMENT LIST IS NAMED. These rooms
+ * ⛓ seedling-gen-post-swim-fix (⚖ the maintainer 2026-11-02, "Both, one re-record") — THE ELEMENT LIST IS NAMED. These rooms
  * were drawn from post-feather's DEFAULT list, and that list gained `+burngate` when the boot gained the fire, so the
  * default now draws a different head at seed 9 (the `+` list's one `pick` indexes a list one longer) and builds a
  * different room. `POST_FEATHER_PRE_FIRE` spells the default as it stood before the join, so the SAME two rooms are

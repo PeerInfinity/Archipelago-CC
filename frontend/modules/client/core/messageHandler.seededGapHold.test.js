@@ -1,5 +1,5 @@
 /**
- * sdc-seeded-gap-hold (design accepted by planning-11; ⚖ Robert 2026-12-03T16:37:03Z: the click "Hold and send it",
+ * sdc-seeded-gap-hold (design accepted by planning-11; ⚖ the maintainer 2026-12-03T16:37:03Z: the click "Hold and send it",
  * the offline window "Keep the offer", a first connect "Yes, cover both"). Between RoomInfo and Connected the socket
  * is open but the server has not logged the slot in: a check there had no slot and was LOST, game check and click
  * alike, with no line ("Client slot not defined"; measured live at main, a seeded TA room, s1 + s2, the slice's

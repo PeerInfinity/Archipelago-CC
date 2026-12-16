@@ -1,5 +1,5 @@
 /**
- * THE PIXEL PULL DISC (slice tile-pixel-pull-disc, ⚖ Robert 2026-11-21 "Hybrid + direction check"). The game decides a
+ * THE PIXEL PULL DISC (slice tile-pixel-pull-disc, ⚖ the maintainer 2026-11-21 "Hybrid + direction check"). The game decides a
  * LavaTrap launch per FRAME on the player's origin (`LavaTrap.as:81-88`): `int(FP.distance(trap, player)) <= chompRange`
  * on the REAL origin (`FP.as:264` takes `Number`s), and `World.collideLine("Solid", …)` from the trap to the origin
  * truncated to int (`World.as:411`), the game's own DDA. `lavaTrapPulls` classifies each tile over its standable origins:

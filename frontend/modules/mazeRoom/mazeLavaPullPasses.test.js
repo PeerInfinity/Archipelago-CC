@@ -1,5 +1,5 @@
 /**
- * PULL PASSES — THE HYBRID (slice tile-pixel-pull-disc, ⚖ Robert 2026-11-21 "Hybrid + direction check"): an ALWAYS cell
+ * PULL PASSES — THE HYBRID (slice tile-pixel-pull-disc, ⚖ the maintainer 2026-11-21 "Hybrid + direction check"): an ALWAYS cell
  * reels on entry; a move into a PARTIAL cell passes ARMED only across a crossing the pull's `passes` names (the game has an
  * unpulled path that way), and otherwise reels; a WAIT while armed in the trap's disc reels (`LavaTrap.as:81-97` re-tests
  * every frame); a fresh state, a landing or a reel is never armed (`wait` starts TRUE and a reel sets it, `:26`, `:68`);

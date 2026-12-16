@@ -1,5 +1,5 @@
 /**
- * procgenCore/labRulesText — ⚖ Robert 2026-12-03, "Tile rows on one line, lab side". The lab's rules.json writer puts
+ * procgenCore/labRulesText — ⚖ the maintainer 2026-12-03, "Tile rows on one line, lab side". The lab's rules.json writer puts
  * the arrays inside the documents a world carries (a level set's tile layers, every primitive array) on one line;
  * TEXT LAYOUT ONLY.
  *

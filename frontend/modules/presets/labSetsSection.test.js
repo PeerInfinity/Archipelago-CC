@@ -282,7 +282,7 @@ describe('B7: presets.loadLabVersion — the public function', () => {
 });
 
 /**
- * ⛓⛓ F3 (lab-edit-version-lineage, ⚖ Robert 2026-12-03 "Versions, then maze fix") — **WHICH LAB SETS VERSION IS
+ * ⛓⛓ F3 (lab-edit-version-lineage, ⚖ the maintainer 2026-12-03 "Versions, then maze fix") — **WHICH LAB SETS VERSION IS
  * PLAYING**: a Lab sets Load records `{lineage_id, entry_id}` beside the very rules object it handed over, and
  * `labOriginOf` answers only for that object and that version's set. Any other load is another object, or (a bundle)
  * clears the record outright. MUTANTS: the clear in `intakeBundleMembers` removed AND the identity check removed (a

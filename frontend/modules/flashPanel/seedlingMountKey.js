@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ **THE MOUNT KEY — WHAT THE AP LOAD MOUNTS FROM, AS ONE STRING** (⚖ Robert, 2026-11-02: a same-wiring Seedling
+ * ⛓⛓ **THE MOUNT KEY — WHAT THE AP LOAD MOUNTS FROM, AS ONE STRING** (⚖ the maintainer, 2026-11-02: a same-wiring Seedling
  * preset switch while the game runs loads the NEW preset's rooms — "Fix it", a visible restart accepted).
  *
  * `flashPanelUI._onRulesLoaded` re-mounts on a change of the `flash_panel` WIRING. `seedling_atlas` and

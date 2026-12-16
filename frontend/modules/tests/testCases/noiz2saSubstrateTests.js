@@ -464,7 +464,7 @@ async function noiz2saBotBlockTrains(testController) {
 
     try {
         const runs = [];
-        // ⚖ Test audit a9 (Robert 2026-12-03, "noiz2sa speeds"): the two speeds are 2× and 4×, not 1× and 2×. The
+        // ⚖ Test audit a9 (the maintainer 2026-12-03, "noiz2sa speeds"): the two speeds are 2× and 4×, not 1× and 2×. The
         // claims below need only two DIFFERENT speeds (same mana, less wall clock at the faster); the 1× visit alone
         // was 16 s. noiz2sa-assist-key stays at 1× as the bot's real-time coverage.
         const SPEEDS = [2, 4];
@@ -965,7 +965,7 @@ async function assistedRecordVisit(testController, mod, gs, label) {
  */
 async function noiz2saBotSeedPerVisit(testController) {
     return withTrainer(testController, async (mod, service, gs) => {
-        // ⚖ Test audit a11 (Robert 2026-12-03, "noiz2sa speeds"): the bot plays at the check rows' tracks
+        // ⚖ Test audit a11 (the maintainer 2026-12-03, "noiz2sa speeds"): the bot plays at the check rows' tracks
         // (CHECK_TRACKS), not tracks 0. The seeds stay UNPINNED (that is the claim), and at tracks 0 the beginner
         // sometimes died on a drawn seed, each death replaying the region (14–35 s across 5 nightlies). Nothing here
         // reads the tracks: the claims are a fresh seed per visit, carried in the summary, and its exact replay.

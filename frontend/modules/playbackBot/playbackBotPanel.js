@@ -34,6 +34,8 @@ import { blockKeyOf, resolveQueueBlocks } from '../loops/blockIdentity.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { substrateLoopPlannerOf } from './substrateLoopPlanner.js';
 import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';
+import { mysteryBlockOf } from '../mysteryArchipelago/mysteryArchipelagoLogic.js';
+import { MYSTERY_WALK_REFUSALS } from '../mysteryArchipelago/mysteryPlaybackController.js';
 import { mountChecksLine } from '../commonUI/checksLine.js';
 import { MINI_BUTTON_CLASS, MINI_BUTTON_TEXT, MINI_BUTTON_TITLE } from './miniButton.js';
 import {
@@ -335,7 +337,27 @@ export class PlaybackBotPanel {
             isConnected: () => !!centralRegistry.getPublicFunction?.('client', 'isConnected')?.(),
             // ⛓ BOT PLAN — the plan the bot holds, for the Region Graph (display only).
             publishPlan: (payload) => eventBus.publish(PLAN_UPDATED_EVENT, payload, 'playbackBot'),
+            mysteryPage: this._mysteryPageDeps(),
         });
+    }
+
+    /**
+     * ⛓ THE MYSTERY PAGE — the loaded slot's case, and the mystery module's one driver of its page. A request answers
+     * true, or the words of its refusal.
+     */
+    _mysteryPageDeps() {
+        const api = (fn) => centralRegistry.getPublicFunction?.('mysteryArchipelago', fn) ?? null;
+        const ask = (fn) => (request) => {
+            const send = api(fn);
+            if (typeof send !== 'function') return MYSTERY_WALK_REFUSALS.NO_MODULE;
+            return send(request) ? true : MYSTERY_WALK_REFUSALS.NO_QUESTION;
+        };
+        return {
+            caseOf: () => mysteryBlockOf(stateManager?.getStaticData?.() ?? null),
+            solveQuestion: ask('solveQuestion'),
+            finishCase: ask('finishCase'),
+            stopSolving: () => api('stopSolving')?.(),
+        };
     }
 
     /**

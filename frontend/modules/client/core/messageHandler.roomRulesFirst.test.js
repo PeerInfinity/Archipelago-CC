@@ -1,5 +1,5 @@
 /**
- * sdc-room-rules-first. ⚖ Robert, 2026-12-08: "the room data should take precedence over the preset, if the room
+ * sdc-room-rules-first. ⚖ the maintainer, 2026-12-08: "the room data should take precedence over the preset, if the room
  * has the rules." This supersedes 2026-11-06 (c), "exact preset first". Rules matched to the room by its exact seed
  * (a committed preset, or rules already loaded) are still loaded before Connect, as before. At Connected, a room that
  * sends its own world (slot_data.worldgen_rules, readable, passing the ID check) that is NOT the same world
@@ -388,7 +388,7 @@ describe('MessageHandler: the room\'s own rules win over exact-seed rules of ano
     });
   });
 
-  // FLIPPED by sdc-worldgen-exit-names (⚖ Robert 2026-12-08, Q3 "Accept + fix the generator"). These rows pinned a
+  // FLIPPED by sdc-worldgen-exit-names (⚖ the maintainer 2026-12-08, Q3 "Accept + fix the generator"). These rows pinned a
   // known defect: the procgen_maze_worldgen package shipped a document whose two exits were named `exit_1`, while its
   // Regions.py and the committed multiworld seed-4 preset name them `region_1_0__exit_1` / `region_1_1__exit_1`, so a
   // seed-4 room at slot 1 or 2 loaded the room's document with a stale line blaming a correct preset. world_generator

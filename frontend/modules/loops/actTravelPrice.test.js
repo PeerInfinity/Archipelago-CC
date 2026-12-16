@@ -1,6 +1,6 @@
 /**
  * AN-REGIONS-1: an `act` entry's stated travel (`params.travel`) in Loops — ONE entry whose base price is the act's
- * units PLUS the way there, and the region-XP discount applies to the whole (⚖ Robert 2026-12-07: "Added to the
+ * units PLUS the way there, and the region-XP discount applies to the whole (⚖ the maintainer 2026-12-07: "Added to the
  * visit's price … as ONE action"; "Keep the current formula. I don't want a special case for this").
  *
  * ⛓ The no-travel identity: an entry that states no travel (every world without regions, every other substrate's

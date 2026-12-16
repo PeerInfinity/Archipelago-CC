@@ -330,8 +330,8 @@ export const RECLOSING_LOCK = Object.freeze({
  * Ruled OPEN, the analyzer folds the alcove into the room and AP takes **Level
  * 020 - Shield at sphere 0.4 for free**, through a wall. Until R-A4 a keyed row
  * charged `hasShield` (the presser's reach); R-A4 made it the press itself
- * (⚖ Robert 2026-11-04 "Yes, in R-A4 (Recommended)"; the Shield term was
- * redundant: the press room's one entrance is the ShieldLock). ⛓ R-A5 (⚖ Robert
+ * (⚖ the maintainer 2026-11-04 "Yes, in R-A4 (Recommended)"; the Shield term was
+ * redundant: the press room's one entrance is the ShieldLock). ⛓ R-A5 (⚖ the maintainer
  * 2026-11-11 "A now, C after A lands (Recommended)") retires that keyed row,
  * `GROUPED_LOCK_EXCEPTIONS['20:lock@32,80']`: this rule gives L20 the same
  * condition, and every producer output is byte-identical without the row
@@ -776,7 +776,7 @@ export const PLAYTHROUGH_ENTITY_OVERLAY = Object.freeze({
     // --- choreography: free in logic, per the ruled policy --------------------
     cover: OPEN('Puzzlements/Cover.as:20,34,48',
         'a Cover clears while something sits under it — choreography, no item.'),
-    // ⛓ rules-ap-chest-solid (⚖ Robert 2026-10-27/10-30/11-11, launched 2026-11-22): a playthrough chest is delivered as
+    // ⛓ rules-ap-chest-solid (⚖ the maintainer 2026-10-27/10-30/11-11, launched 2026-11-22): a playthrough chest is delivered as
     // `<apitem kind="chest">` (`apPlacementRewriter.apItemAttrs`), which the p4h build constructs as `Pickups/APChest`:
     // `type = "Solid"` + `setHitbox(16, 16, 8, 8)` (`APChest.as:57-58`, as `Chest.as:29-30`), opened only for a player on
     // the one-pixel line under its bottom edge while no other Solid overlaps it (`APChest.as:75` = `Chest.as:62-63`), then
@@ -802,8 +802,14 @@ export const PLAYTHROUGH_ENTITY_OVERLAY = Object.freeze({
     // only its pulse grows and shrinks round it, so its own tile is a wall, as BeamTower's.
     pulser: WALL('Puzzlements/Pulser.as:47-48', 'the PULSER itself is a stationary Solid; only its pulse moves.'),
     spinningaxe: OPEN('Puzzlements/SpinningAxe.as', 'a moving hazard, as Crusher.'),
-    lavachain: OPEN('Puzzlements/LavaChain.as', 'a moving hazard, as Crusher.'),
-    bombpusher: OPEN('Puzzlements/BombPusher.as', 'a moving hazard, as Crusher.'),
+    // ⛓ tile-base-walls: the BASE of each is a Solid that never moves; only the chain's arm and the pusher's bombs do, and
+    // those stay a matter of timing. The rounding law (`entitySealedTiles`) walls only the tiles a hitbox covers whole, so
+    // L72's lavachain@240,152 (half of two tiles) walls none.
+    lavachain: WALL('Puzzlements/LavaChain.as:44-45',
+        'the chain\'s BASE is a stationary Solid (`type = "Solid"`, `setHitbox(16, 16, 8, 8)`); only its arm moves.'),
+    bombpusher: WALL('Enemies/BombPusher.as:28-31',
+        'the PUSHER is a stationary 48x48 Solid (`setHitbox(48, 48, 24, 24)`, `type = "Solid"`; `hit` and `knockback` '
+        + 'are empty); only its bombs move.'),
     beamtower: WALL('Puzzlements/BeamTower.as', 'the TOWER itself is a stationary Solid; only its beam moves.'),
 
     // --- rocks that are not there yet ----------------------------------------
@@ -935,7 +941,7 @@ export const PIXEL_MASK_TAGS = Object.freeze([
  */
 export const ROCK_FIRE_CONDITION = anyOf(flag('hasSword'), flag('hasSpear'), flag('hasFire'));
 /**
- * ⛓⛓ tile-fire-breaks-rocks §4 — A ROCK'S OWN CLEARED EVENT, WHERE IT IS MINTED. ⚖ Robert 2026-11-12, via the liaison:
+ * ⛓⛓ tile-fire-breaks-rocks §4 — A ROCK'S OWN CLEARED EVENT, WHERE IT IS MINTED. ⚖ the maintainer 2026-11-12, via the liaison:
  * "Credit where created (Recommended)"; shape ruled by rules-6. A tagged rock is gone once its flag is cleared
  * (`BreakableRock.check`, `BreakableRock.as:47-54`), so holding its event the rock is no obstacle from any side. Where
  * the producer MINTS that event (`ctx.mintedEvents`, the names its own event layer makes: `obstacleEventNames`), every
@@ -1196,7 +1202,7 @@ export const CHARGED_DOORS = Object.freeze([
 ]);
 
 /**
- * ⛓⛓ THE HAND EXIT TERMS (session tile-rules-automation-r-a2, ⚖ Robert 2026-11-03 "3: Both at once"; the designer's GO:
+ * ⛓⛓ THE HAND EXIT TERMS (session tile-rules-automation-r-a2, ⚖ the maintainer 2026-11-03 "3: Both at once"; the designer's GO:
  * "a pure hand-terms function in seedlingPlaythroughOverlay.js, called by applyHandRulings … and the maze"). The exit
  * rules this overlay AUTHORS, as terms: every `CHARGED_DOORS` row, then every connection into or out of a
  * `DEATH_EXIT_ARENAS` level (the L82 precedent: gated both ways), in that order. Nothing here is composed from the
@@ -1548,7 +1554,7 @@ export const LAVATRAP_PULL = Object.freeze({
  * measure (`LavaTrap.as:29` centres the entity in its tile, `:81` uses
  * `FP.distance` on the two centres, and `:83` compares with `<=`).
  *
- * ⛓⛓ rules-lavatrap-pull-line — THE LINE TEST (⚖ Robert 2026-11-20 "Fix pull disc, then K"). The tongue launches
+ * ⛓⛓ rules-lavatrap-pull-line — THE LINE TEST (⚖ the maintainer 2026-11-20 "Fix pull disc, then K"). The tongue launches
  * only on a clear line (`:86-88` `!FP.world.collideLine("Solid", x, y, player.x, player.y)`), so a tile is in the disc
  * only where the centre-to-centre segment to the trap crosses no tile `solid(x, y)` names (`pullLineClear`, sampled per
  * px; the two end tiles never count). `solid` is REQUIRED, the caller's stand-in for `"Solid"`: the rules producer passes
@@ -1588,7 +1594,7 @@ export function lavaTrapPulls(level, tileSize = 16, options = {}) {
         const always = [];
         const partial = [];
         const range = [];
-        // ⛓⛓ THE PIXEL DISC (slice tile-pixel-pull-disc, ⚖ Robert 2026-11-21 "Hybrid + direction check"): per tile, over
+        // ⛓⛓ THE PIXEL DISC (slice tile-pixel-pull-disc, ⚖ the maintainer 2026-11-21 "Hybrid + direction check"): per tile, over
         // the player ORIGINS that stand in it (`pullStandBox`), is it pulled everywhere, somewhere, or nowhere
         // (`pullClass`)? `from` = somewhere (always + partial). `range` = the tiles with SOME standable origin within
         // range, line or no line (where an armed trap stays armed, `LavaTrap.as:99-102`; the maze's disarm).

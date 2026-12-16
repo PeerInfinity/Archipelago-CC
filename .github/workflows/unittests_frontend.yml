@@ -133,7 +133,7 @@ on:
       - '.github/workflows/unittests_frontend.yml'
   workflow_dispatch:
     inputs:
-      # ⚖ Robert 2026-11-02 CI manual-only P1–P3, P5 — run the TRAIN Vitest tier on this ref too.
+      # ⚖ the maintainer 2026-11-02 CI manual-only P1–P3, P5 — run the TRAIN Vitest tier on this ref too.
       # A slice touching the solver bot, hammer, fidelity, the generator or tileStep owes its packet
       # one such run at its tip: `gh workflow run unittests_frontend.yml -R PeerInfinity/Archipelago-CC
       # --ref <branch> -f train=true`.
@@ -141,7 +141,7 @@ on:
         description: 'Also run the train Vitest tier (npm run test:unit:train)'
         type: boolean
         default: false
-      # ⚖ Robert 2026-11-08 — ONLY the train shards: the default tier, the slow tier and every gate
+      # ⚖ the maintainer 2026-11-08 — ONLY the train shards: the default tier, the slow tier and every gate
       # job skip, because a slice's dispatch usually sits beside a push run doing that work at the same
       # SHA. ⛔ Such a run concludes `success` with its suite SKIPPED; the already-green guard must not
       # read it as "suite passed" (`ciSummary.decideAlreadyGreen`).
@@ -180,7 +180,7 @@ jobs:
   # ⛓ FAIL-OPEN: an API error, a dispatch, a branch push and a run with no
   # earlier green run all run the suite.
   # ⛔ "Green" is decided per JOB, not from the run's conclusion
-  # (`ciSummary.decideAlreadyGreen`, ⚖ Robert 2026-11-08): a `train_only` dispatch,
+  # (`ciSummary.decideAlreadyGreen`, ⚖ the maintainer 2026-11-08): a `train_only` dispatch,
   # or an earlier skipped main run, concludes `success` with the suite SKIPPED.
   # ══════════════════════════════════════════════════════════════════════
   already-green:
@@ -193,7 +193,7 @@ jobs:
       contents: read
     outputs:
       green: ${{ steps.q.outputs.green }}
-      # ⚖ Robert 2026-11-02 CI manual-only — did an earlier run at this SHA also PASS the train tier,
+      # ⚖ the maintainer 2026-11-02 CI manual-only — did an earlier run at this SHA also PASS the train tier,
       # in ALL of its shards? A slice-branch run skips it, so "already green" alone does not say so.
       train_green: ${{ steps.q.outputs.train_green }}
     steps:
@@ -332,7 +332,7 @@ jobs:
         run: node scripts/test/run-slow-shard.mjs --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # ══════════════════════════════════════════════════════════════════════
-  # ⚖ Robert 2026-11-02 CI manual-only P1, P2, P3, P5 — THE TRAIN TIER
+  # ⚖ the maintainer 2026-11-02 CI manual-only P1, P2, P3, P5 — THE TRAIN TIER
   # (*.train.test.js, vitest.train.config.js): the Seedling solver behaviour
   # pins, the generator-capacity census, the maze certifier's scripted sample
   # and two heavy hammer pins, moved off the slice push. It RUNS on:
@@ -343,7 +343,7 @@ jobs:
   # It SKIPS on every other push (slice branches), PRs and plain dispatches.
   # ⛔ What a slice push no longer catches: a behaviour change those pins hold,
   # caught at the train (js-16's packet rule asks the slice to dispatch first).
-  # ⚖ Robert 2026-11-08: serial jobs, planned; ⚖ the maintainer 2026-12-13: FIVE ("Refresh + 5
+  # ⚖ the maintainer 2026-11-08: serial jobs, planned; ⚖ the maintainer 2026-12-13: FIVE ("Refresh + 5
   # shards", was three). N is the matrix length, typed once; the
   # partition is `scripts/test/trainShardPlan.js`, longest-first off the committed
   # cost table, recomputed by each shard. The guard's `train_green` needs every k/N.
@@ -714,7 +714,7 @@ jobs:
             n=$(printf '%s\n' "$files" | grep -c . || true)
             if [ "$n" -ge 300 ]; then echo "run: $n changed files (list may be truncated)" >&2; echo true; return; fi
             echo "$n changed file(s) in $base...$SHA:" >&2; printf '%s\n' "$files" | sed 's/^/  /' >&2
-            # ⚖ Robert 2026-11-02 CI manual-only P4 — main and a js-land/** TRAIN push keep `ALL`, so every
+            # ⚖ the maintainer 2026-11-02 CI manual-only P4 — main and a js-land/** TRAIN push keep `ALL`, so every
             # path-filtered shard (seedling-wasm-ship) runs there whatever the change list says.
             if [ "$REF" = "refs/heads/main" ]; then
               echo "run: main always runs the browser shards, path-filtered ones included" >&2; echo true; return
@@ -734,7 +734,7 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           set -o pipefail
-          # ⚖ Robert 2026-11-02 CI manual-only P4 — a push to a SLICE branch (not main, not js-land/**)
+          # ⚖ the maintainer 2026-11-02 CI manual-only P4 — a push to a SLICE branch (not main, not js-land/**)
           # is `--push-scope=slice`: a gate declaring `@ci-paths-slice declared` is then filtered by its
           # declared globs alone, not its import closure (ci-gates.mjs, gateRoster.ciPathsIn).
           SCOPE=full

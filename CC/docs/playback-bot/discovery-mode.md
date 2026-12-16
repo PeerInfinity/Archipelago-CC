@@ -177,7 +177,7 @@ There was no `error:` status.
 ## Follow-ups
 
 - **`bot-plan-path`**: publish `getDiscoveryPlan().hops` as the bot's planned path. The shape is ready.
-- **An `explore` goal, if one is ruled for outside Loop mode** (Robert is undecided, 2026-11-30, between this and the
+- **An `explore` goal, if one is ruled for outside Loop mode** (the maintainer is undecided, 2026-11-30, between this and the
   walk-to-reveal settings). It slots in between steps 1 and 2 of `planDiscoveryGoal` with no reshaping:
   `{kind:'explore', regionName, cost, hops, reason}`, for the nearest reached region whose contents are not all
   revealed and that offers an explore action.

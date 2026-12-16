@@ -913,7 +913,7 @@ describe('⛓⛓⛓ a maze ROOM session closes into the library as ONE `replace-
 });
 
 /* ══════════════════════════════════════════════════════════════════════
- * F1 lab-maze-interior-exits — a room with INTERIOR exits (⚖ Robert R3; ⚖ design-13 STOP B)
+ * F1 lab-maze-interior-exits — a room with INTERIOR exits (⚖ the maintainer R3; ⚖ design-13 STOP B)
  * ══════════════════════════════════════════════════════════════════════ */
 describe('⛓⛓ F1 — a Seedling-derived room in a library: interior exits, view-only until F2', () => {
     const SPM = JSON.parse(readFileSync(fileURLToPath(new URL(

@@ -1,6 +1,6 @@
 /**
  * nes-maze-rom S3c acceptance 3: the pixels. The procgen_maze/AP_3 ROM, built on demand in memory
- * (buildRomImage over the engine release; ROMs are never committed, ⚖ Robert 2026-12-09), boots in
+ * (buildRomImage over the engine release; ROMs are never committed, ⚖ the maintainer 2026-12-09), boots in
  * headless jsnes with no host, falls back to VANILLA and draws its start room. For every cell of that room:
  *   - the colour on screen equals the colour decoded INDEPENDENTLY from the ROM file's own bytes: the
  *     data header's art offsets, the palette bytes, the metatile table and the 2bpp CHR are read here from

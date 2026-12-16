@@ -1,6 +1,6 @@
 /**
  * flashPanel/seedlingSolverEnvCarry — **THE HOST PAGE'S `?seedlingSolverEnv=` RIDES INTO THE JS RUNTIME FRAME**
- * (measurement only; ⚖ Robert 2026-11-20, "Pass them to JS too").
+ * (measurement only; ⚖ the maintainer 2026-11-20, "Pass them to JS too").
  *
  * The wasm runtime's solves run in the HOST page's solve worker (`jsRuntimeSolveService`'s default worker reads
  * `globalThis.location.search`), so `?seedlingSolverEnv=` on the app's URL already reaches it. The JS runtime's solves

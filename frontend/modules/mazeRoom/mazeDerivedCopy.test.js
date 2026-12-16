@@ -3,7 +3,7 @@
  * payload, holds every field of it, drops the derived marker (`level`) and keeps `converted_from` as provenance only.
  * Driven over EVERY committed derived room (the 126 rooms whose `playable_payload.level` is an integer), through the
  * REAL loader (`parseRegionLibrary` with the registry's capability check) and the real set adapter.
- * (⚖ Robert R5; ⚖ design-13 D13-1..6 and Q2; ⚖ js-35 Q1/Q4 and items 1–9, 2026-12-07.)
+ * (⚖ the maintainer R5; ⚖ design-13 D13-1..6 and Q2; ⚖ js-35 Q1/Q4 and items 1–9, 2026-12-07.)
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -329,7 +329,7 @@ describe('⛔ F2 — the 1,066 non-derived rooms\' library ids are unchanged (me
 });
 
 /* ══════════════════════════════════════════════════════════════════════
- * ⛓⛓ F2 — THE SENTENCES, THE BANNER AND THE PRESS (⚖ Robert Q1–Q4, 2026-12-07; ⚖ js-35 (a)–(f))
+ * ⛓⛓ F2 — THE SENTENCES, THE BANNER AND THE PRESS (⚖ the maintainer Q1–Q4, 2026-12-07; ⚖ js-35 (a)–(f))
  * ══════════════════════════════════════════════════════════════════════ */
 describe('⛓⛓ F2 — the press: a copy from the ORIGINAL the host sent beside the document, else refused by name', () => {
     const SPM_RULES = JSON.parse(readFileSync(fileURLToPath(new URL(

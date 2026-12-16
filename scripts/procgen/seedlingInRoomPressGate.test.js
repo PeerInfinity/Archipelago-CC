@@ -1,4 +1,4 @@
-// ⛓ tile-rules-automation-r-a4 (⚖ Robert 2026-11-04 "Yes, in R-A4 (Recommended)"; rules-4's rewrite) — L20's lock@32,80
+// ⛓ tile-rules-automation-r-a4 (⚖ the maintainer 2026-11-04 "Yes, in R-A4 (Recommended)"; rules-4's rewrite) — L20's lock@32,80
 // costs exactly its own press (item-free). ⛓ tile-rules-automation-r-a5: no longer a keyed row — the general rule
 // `IN_ROOM_PRESS_LOCK` (a grouped lock whose only opener is one in-room press costs that press) prices it, and every output is
 // byte-identical to the row's. Two things are pinned here:

@@ -1,5 +1,5 @@
 /**
- * AN-EXITS-1: the click on a node in another region (⚖ Robert 2026-12-11: "Visible, clickable, and clicking it searches
+ * AN-EXITS-1: the click on a node in another region (⚖ the maintainer 2026-12-11: "Visible, clickable, and clicking it searches
  * for a path there, reports the cost of the path, and asks the player if they accept it"; the dialog "As described").
  * Driven through the module (`performNode` with the dialog answered by `deps.askRoute`) over the compiled regions toy
  * (`fixtures/regions-toy.json`: the town, the quay 1 away, the yard), a real runtime and a fake gameState / queue /

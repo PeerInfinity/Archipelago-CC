@@ -2,7 +2,7 @@
 
 Baking Adventure and Coding Adventure carry ``_embedded_rules.json`` (their seed-1 export, stripped of every
 placement) and send it as ``worldgen_rules``, so a web client with no preset for the room plays it
-(⚖ Robert 2026-11-15: "Embed their rules"). These rows hold:
+(⚖ the maintainer 2026-11-15: "Embed their rules"). These rows hold:
 
 - freshness: the committed file is byte for byte what ``scripts/test/check-handwritten-embedded-rules.py``
   rebuilds from the world's current Python, and the check goes red on a stale file;

@@ -12,8 +12,8 @@ EXITS 0: the add-on never fails generation.
 
 Scenarios (ChecksFinder and TUNIC: no ROM, quick to export):
   present    ChecksFinder s1 + TUNIC s2: both get an envelope; strips, IDs and the per-player cut hold
-  er         TUNIC with entrance_rando on: the doc is sent (Robert, 2026-11-16: "Send them")
-  race       the present room with --race: still sent (Robert, 2026-11-16: "send in race")
+  er         TUNIC with entrance_rando on: the doc is sent (the maintainer, 2026-11-16: "Send them")
+  race       the present room with --race: still sent (the maintainer, 2026-11-16: "send in race")
   over_cap   max_kb 1: both slots get worldgen_rules_omitted reason over_cap
   disabled   enabled false: nothing is added
   excluded   exclude_games [ChecksFinder]: only TUNIC is sent

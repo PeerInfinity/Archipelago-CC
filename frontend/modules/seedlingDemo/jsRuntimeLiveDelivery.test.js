@@ -1,11 +1,11 @@
 /**
  * ⛓⛓ seedling-js-item-live-delivery — A HOST DELIVERY IS WRITTEN INTO THE LIVE RUN; NOTHING IS REBUILT
- * (⚖ Robert 2026-11-18T01:41Z, "Live apply, no rebuild"; cure A of the diagnosis
+ * (⚖ the maintainer 2026-11-18T01:41Z, "Live apply, no rebuild"; cure A of the diagnosis
  * `CC/docs/cloud-reports/seedling-js-item-reboot-diagnosis.md`, reviewed by seedling-fidelity-planning-22).
  *
  * Until this slice an item flag, a key, a totem part or a seal part from the host REBOOTED the JS run where the
  * player stood (`jsRuntimeCore.rebootInPlace`): every killed enemy and pushed block came back and the respawn point
- * moved to the pickup. Robert's two reports were that, measured: L40 (the Red Key echo of the chest brings the
+ * moved to the pickup. The maintainer's two reports were that, measured: L40 (the Red Key echo of the chest brings the
  * bobsoldier back under the chest, which is now the respawn point: a death every 52 ticks) and L39 (the Seal echo of
  * the totem resets the three fire blocks, so the three shaft locks shut again). Here the game's setters are what
  * they are — a save write (`Main.as:187-212`) read live — and these rows pin it.
@@ -67,7 +67,7 @@ const deliveryNotes = (rt) => rt.events.filter((e) => e.type === 'delivery');
 const cleared = (rt, level, tag) => JSON.parse(rt.game.botStatus()).persistence_cleared.some((c) => c.level === level && c.tag === tag);
 const pendingCheck = (rt) => JSON.parse(rt.game.readState()).pendingCheck;
 
-describe('⛓ L40 — the chest\'s Red Key echo (Robert\'s death loop): no boot, the bobsoldier stays dead, no respawn at the chest', () => {
+describe('⛓ L40 — the chest\'s Red Key echo (the maintainer\'s death loop): no boot, the bobsoldier stays dead, no respawn at the chest', () => {
     // The diagnosis' `probe-reboot.mjs l40`: `new Game(40, 864, 848)` (restartLevel's own constructor), the bosslock
     // key staged before the boot; kill the bobsoldier, open the chest from below, the host echoes `hasKeySet(0, true)`.
     function toTheChest() {
@@ -112,7 +112,7 @@ describe('⛓ L40 — the chest\'s Red Key echo (Robert\'s death loop): no boot,
     }, 60_000);
 });
 
-describe('⛓ L39 — the totem\'s Seal echo (Robert\'s "some lock blocks reappear"): the three shaft locks stay open', () => {
+describe('⛓ L39 — the totem\'s Seal echo (the maintainer\'s "some lock blocks reappear"): the three shaft locks stay open', () => {
     it('after tape r5-shaft holds the three locks open, the Seal is written live: same run, blocks and buttons kept, locks open 600 ticks on', () => {
         const rt = page(39, 144, 608);
         expect(rt.game.botLoadTape(TAPE_R5_SHAFT)).toMatch(/^ok/);

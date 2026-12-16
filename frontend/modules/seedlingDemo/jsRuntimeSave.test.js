@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ RE2 — THE JS RUNTIME'S SAVE SURVIVES A PAGE RELOAD (slice `seedling-js-save-localstorage`; ⚖ Robert 2026-11-14:
+ * ⛓⛓ RE2 — THE JS RUNTIME'S SAVE SURVIVES A PAGE RELOAD (slice `seedling-js-save-localstorage`; ⚖ the maintainer 2026-11-14:
  * "Progress now, position next"; damage: "No, a fresh life"). A reload is modelled as what it is: a SECOND, fresh core
  * (the page's memory is gone), booted the way the host boots it (the vanilla map, the start teleport, or the same set
  * delivered), handed the first core's `exportSave()` through JSON (what localStorage holds) by `restoreSave`.
@@ -287,7 +287,7 @@ describe('⛓⛓ RE2 — the host keeps the save: one localStorage key per room 
     });
 });
 
-describe('⛓ sdc-js-save-day-clock — the JS save brings back the time of day (⚖ Robert 2026-11-22: "Keep it, and make JS match")', () => {
+describe('⛓ sdc-js-save-day-clock — the JS save brings back the time of day (⚖ the maintainer 2026-11-22: "Keep it, and make JS match")', () => {
     /** Play `n` ticks standing still (the clock runs one `Game.time` a tick). */
     const idle = (rt, n) => { for (let i = 0; i < n; i += 1) rt.tick(); };
     /** What a fresh page's clock reads above `PAGE_BOOT_TIME` once booted (the pre-swap frame + the room fade). */
@@ -376,7 +376,7 @@ describe('⛓ sdc-js-save-day-clock — the JS save brings back the time of day 
         }
     });
 
-    // ⛓ seedling-js-boot-rng-clock — RE-RECORDED (⚖ Robert 2026-11-28: "Random stream + clock together"): this row
+    // ⛓ seedling-js-boot-rng-clock — RE-RECORDED (⚖ the maintainer 2026-11-28: "Random stream + clock together"): this row
     // pinned "a teleport (a new Game) boots the default clock, as before this slice". A JS room boot now CARRIES the
     // run's clock (`Game.time` is `Main.time`, a static `new Game` keeps), so the teleport stages the run's gameTime.
     it('with no restore the clock runs on: two fresh pages agree, and a teleport (a new Game) carries the run\'s clock', () => {

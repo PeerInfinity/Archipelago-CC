@@ -1,7 +1,7 @@
 /**
  * actionNodes/knownHours — **THE CASE DECIDES WHEN A NODE'S HOURS SHOW** (slice AN-HOURS-1). Display only.
  *
- * ⚖ Robert 2026-12-06: *"I would like to set up a way for the case data to decide if and when to show the hours for
+ * ⚖ the maintainer 2026-12-06: *"I would like to set up a way for the case data to decide if and when to show the hours for
  * each node."* Ruled: show a window's hours once the paper that states them is held ("When its paper is held"); before
  * that, a node outside its window is refused as "not now", with no reason, and the click does not wait for it ("Say
  * 'not now', no wait"); an `after` reason is hidden the same way ("Hide 'after' reasons too"). Label grouping was
@@ -25,7 +25,7 @@
  * Pure: no registry, no DOM, no I/O.
  */
 
-/** The one new player-visible text (Robert's "not now"), and its refusal code. */
+/** The one new player-visible text (the maintainer's "not now"), and its refusal code. */
 export const NOT_NOW = Object.freeze({ code: 'not-now', text: 'not now' });
 
 /** Nothing hidden: the answer for every node of a world without a learnt box. */

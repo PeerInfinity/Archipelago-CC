@@ -3,7 +3,7 @@
  *
  * These 43 files were session evidence under `CC/docs/cloud-reports/` that code reads at run time, so they stayed
  * tracked there when the reports moved to PeerInfinity/Archipelago-CC-history (the retired `STAYS_FOR_READERS` list
- * in `scripts/test/noHistoryInMain.test.js`). On 2026-12-02 (⚖ Robert) they moved BYTE-IDENTICAL into this module's
+ * in `scripts/test/noHistoryInMain.test.js`). On 2026-12-02 (⚖ the maintainer) they moved BYTE-IDENTICAL into this module's
  * `fixtures/`, and their readers (fourteen test files and `probe-seedling-l107-lane.mjs`'s default `--capture`) were
  * repointed. The history repo keeps its copy at the old relative path.
  *
@@ -41,18 +41,18 @@ export const MOVED_EVIDENCE = Object.freeze([
     ['lapsecost-evidence/d2/tape-773-on.json', 'seedling-fidelity-lapsecost-evidence/d2/tape-773-on.json', '442cd36980c0113705a6c4c5ef3d6ea26fcd5232'],
     ['p4h-witness-evidence/owl/owl-exit-p4h.json', 'seedling-fidelity-p4h-witness-evidence/owl/owl-exit-p4h.json', '90062e88a6f0f89eba4a52aef1b3a8a893c56ea0'],
     ['p4h-witness-evidence/owl/owl-judge-p4h.json', 'seedling-fidelity-p4h-witness-evidence/owl/owl-judge-p4h.json', '06fa6cb341a3996d0dd466a06dc817f38dc63de8'],
-    ['p4h-witness-evidence/tb-recordings/tb-death-s3.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-death-s3.json', '28741b15a0c1e3e9e88307a1bc736a9586bacd23'],
-    ['p4h-witness-evidence/tb-recordings/tb-enter-cleared.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-enter-cleared.json', '0a5a5b29093846203dc1ab9f4f6542aff5a8ca4c'],
-    ['p4h-witness-evidence/tb-recordings/tb-hitless-door.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-door.json', '56db4a4caf3ae05266cbb5993c72828a417465e3'],
-    ['p4h-witness-evidence/tb-recordings/tb-hitless-door-p4h.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-door-p4h.json', '9ec7aa75e8eff4203b14a9d1361846deabaa159b'],
-    ['p4h-witness-evidence/tb-recordings/tb-hitless-pit.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-pit.json', 'bdc3db26373163da5263fef2e02443c294a7c5f6'],
-    ['p4h-witness-evidence/tb-recordings/tb-hitless-pit-p4h.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-pit-p4h.json', 'c8d2df1463145a4ddcecff8b106707c0bcf42f4b'],
-    ['p4h-witness-evidence/tb-recordings/tb-hitless-s2.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-s2.json', '185bbb8bb354c5d257623444164dade0d12c6b5a'],
-    ['p4h-witness-evidence/tb-recordings/tb-hitless-s2-p4h.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-s2-p4h.json', '765eb86926ac841fdf7de4cfb1b56ef7023ebebf'],
-    ['p4h-witness-evidence/tb-recordings/tb-idle-s1.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-idle-s1.json', 'bd5bf2c2f7f2138700c396504be72b29095ea3a1'],
-    ['p4h-witness-evidence/tb-recordings/tb-policy-s2.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-policy-s2.json', 'e08d28be85d6274524e2a6ab4b3f0f5067249dc4'],
-    ['p4h-witness-evidence/tb-recordings/tb-solve-s2.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-solve-s2.json', 'bf952039c8a5ff9055bbdb7a0cf57a7bbc8b3b7d'],
-    ['p4h-witness-evidence/tb-recordings/whirlpool-drown-s15.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/whirlpool-drown-s15.json', 'c53caed7a1c076581343564abb85f118419b4c23'],
+    ['p4h-witness-evidence/tb-recordings/tb-death-s3.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-death-s3.json', '1a057bbdf8371496ea31cf35f256d5b944e4d31b'],
+    ['p4h-witness-evidence/tb-recordings/tb-enter-cleared.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-enter-cleared.json', 'fbafa9540f3224303f3dc17494f988feebf7700b'],
+    ['p4h-witness-evidence/tb-recordings/tb-hitless-door.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-door.json', 'f717250191d933ddd6227947239b428171158e77'],
+    ['p4h-witness-evidence/tb-recordings/tb-hitless-door-p4h.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-door-p4h.json', '82e1cbe7b315172da69e520862686969dbf12924'],
+    ['p4h-witness-evidence/tb-recordings/tb-hitless-pit.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-pit.json', 'e547ee13dfb22a732f2f49df51f8444b6282c807'],
+    ['p4h-witness-evidence/tb-recordings/tb-hitless-pit-p4h.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-pit-p4h.json', '1b89c607d595fa77f6e0eb523ab9ffd4c7091b57'],
+    ['p4h-witness-evidence/tb-recordings/tb-hitless-s2.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-s2.json', '668b87eef136531909edf4b3ba420cd28af1f49a'],
+    ['p4h-witness-evidence/tb-recordings/tb-hitless-s2-p4h.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-hitless-s2-p4h.json', 'a937eb4f4f1639fabf18e612c0aa568bf76b4671'],
+    ['p4h-witness-evidence/tb-recordings/tb-idle-s1.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-idle-s1.json', '473017beac6b5760576d86edbdfd308ad5b8474a'],
+    ['p4h-witness-evidence/tb-recordings/tb-policy-s2.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-policy-s2.json', 'f98ac10ec1823eeac51dbad4fc99e9f2f438a06d'],
+    ['p4h-witness-evidence/tb-recordings/tb-solve-s2.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/tb-solve-s2.json', 'f6340227a0edca4c0e51d36666feb44914492d90'],
+    ['p4h-witness-evidence/tb-recordings/whirlpool-drown-s15.json', 'seedling-fidelity-p4h-witness-evidence/tb-recordings/whirlpool-drown-s15.json', 'a5b517e6097fcbc1dfb31186642635fac891ea88'],
     ['presserloop-evidence/d3/witness-p4g.json', 'seedling-fidelity-presserloop-evidence/d3/witness-p4g.json', '7ee20bc9859aebf994ac36d62f0f162413d0212c'],
     ['readerorder-evidence/d3/witness-p4g-b1r124.json', 'seedling-fidelity-readerorder-evidence/d3/witness-p4g-b1r124.json', '046ff6d942f4a42f5e854d084283262f8cac9050'],
     ['readerorder-evidence/d3/witness-p4g.json', 'seedling-fidelity-readerorder-evidence/d3/witness-p4g.json', '07e7d279df10e7a99da9d26949d70a1afaafff65'],

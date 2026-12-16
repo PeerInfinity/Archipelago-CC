@@ -1,5 +1,5 @@
 /**
- * A connected event collect, on the document the SERVER sends (sdc-connected-events, ⚖ Robert 2026-11-12).
+ * A connected event collect, on the document the SERVER sends (sdc-connected-events, ⚖ the maintainer 2026-11-12).
  *
  * The room's rules are `slot_data.worldgen_rules` = the package's `_worldgen_rules.json`. Its event locations
  * used to carry no item (world_generator's strip took every location's item), so a connected event collect
@@ -79,7 +79,7 @@ describe('Seedling: a connected event collect on the server-sent document', () =
 });
 
 /**
- * RE1 (reconnect events, ⚖ Robert 2026-11-14): a reconnect's `Connected` reset drops a locally collected event
+ * RE1 (reconnect events, ⚖ the maintainer 2026-11-14): a reconnect's `Connected` reset drops a locally collected event
  * (measured on upstream 0.6.9 at slots 1 and 2); the glue then re-applies it through the same forced local check
  * (`client:connectedStateApplied`, after the reset). On the REAL state manager, at slot 1 AND slot 2 (the server
  * document overlaid for the room's slot, as `messageHandler._overlayRulesForSlot` does): the event comes back with

@@ -1,5 +1,5 @@
 /**
- * AN-EXITS-1: a move in the mystery record (⚖ Robert 2026-12-11, finding 208: a move is an act of its own; the game
+ * AN-EXITS-1: a move in the mystery record (⚖ the maintainer 2026-12-11, finding 208: a move is an act of its own; the game
  * records it `{move: <region>, at}`). The runtime keeps the moves apart from the visits (`mysteryMoves`, each after
  * `k` visits of its loop) and `loopRecord.mysteryRecordOf` merges them in act order; `mysteryVisits` and the papers
  * stay visits-only.

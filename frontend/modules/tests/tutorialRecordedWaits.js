@@ -1,7 +1,7 @@
 /**
  * tutorialRecordedWaits.js — the walk rows that need not sit out their RECORDED step's whole done-wait.
  *
- * ⚖ Robert, 2026-12-03 (test audit a3, "Yes, all of them"): an in-progress tutorial's walk passes only when it
+ * ⚖ the maintainer, 2026-12-03 (test audit a3, "Yes, all of them"): an in-progress tutorial's walk passes only when it
  * fails at its recorded `firstFailingStep` (tutorialWalk.js). For the steps named here the walk can do nothing
  * that makes `done` hold (a by-hand step, or an action whose dialog the test page never answers), so every green
  * run waited out the step's full `doneTimeoutMs` (60 s, or the 15 s default) for an answer that never comes.
@@ -15,7 +15,7 @@
  *      entry stops matching, so every step gets its full wait back; `staleRecordedWaits` (pinned by
  *      tutorialRecordedWaits.test.js) fails then, until the entry is removed or moved too.
  *   3. A `failed` state still ends the wait at once, as before.
- * The loss, as Robert's Q2 put it: a fix whose `done` needs longer than RECORDED_STEP_WAIT_MS would read "in
+ * The loss, as the maintainer's Q2 put it: a fix whose `done` needs longer than RECORDED_STEP_WAIT_MS would read "in
  * progress, as recorded" until whoever lands it moves the record.
  *
  * ⛔ No other tutorial is listed: the whole-game walk's 180 s bot-plays wait (audit a1) was not approved.

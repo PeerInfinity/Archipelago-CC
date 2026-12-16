@@ -1,5 +1,5 @@
 /**
- * ⛓ USE THE SAVE / CLEAR FOR THE FLASH (RUFFLE) SAVE (slice `ruffle-save-toggle-clear`, ⚖ Robert 2026-11-19: "Same
+ * ⛓ USE THE SAVE / CLEAR FOR THE FLASH (RUFFLE) SAVE (slice `ruffle-save-toggle-clear`, ⚖ the maintainer 2026-11-19: "Same
  * toggle + clear for Ruffle"). `flashPanel.seedlingRuffleSave`, default OFF: OFF = the SWF finds no save at its boot
  * and nothing it saves is seen by a later boot; ON = untouched. "Clear the Flash save" removes exactly this page's
  * `…/shrumsave` key and its aside key.
@@ -271,7 +271,7 @@ describe('⛓ USE THE SAVE (Flash) — the panel (a bare panel, the prototype\'s
     });
 });
 
-/* ── ⛓ SAVE HINT (slice `js-smalls-1`, ⚖ Robert 2026-11-26: "Leave it, note it in the UI") ── a switch changed during a
+/* ── ⛓ SAVE HINT (slice `js-smalls-1`, ⚖ the maintainer 2026-11-26: "Leave it, note it in the UI") ── a switch changed during a
  * run never rewinds a game that already read its save, so both "Use the save" rows carry a muted hint saying when the
  * switch acts. Pinned on the RENDERED Settings section (a minimal fake document: no jsdom in this repo). */
 function fakeEl(tag) {

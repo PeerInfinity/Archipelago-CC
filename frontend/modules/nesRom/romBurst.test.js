@@ -1,5 +1,5 @@
 /**
- * nes-maze-rom S4b (⚖ Robert 1a2d2931, "Fix it in S4b now"): a BURST of items no longer overruns the frame.
+ * nes-maze-rom S4b (⚖ the maintainer 1a2d2931, "Fix it in S4b now"): a BURST of items no longer overruns the frame.
  *
  * A burst = every item handed to the host in one poll (a reconnect's refill of the items received while offline, a
  * co-op release): the host fills the ring with all of them at once (spec §6.3). Engine 0.4.0 applied every pending

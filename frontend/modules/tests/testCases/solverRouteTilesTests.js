@@ -2,7 +2,7 @@
  * ⛓ SOLVER ROUTES ON THE TILES — the seedling_playthrough row (slice region-tiles-solver-path; its body is
  * `solverRoutesOnTiles` in seedlingJsRuntimeTests.js, beside the generated-world and wasm rows).
  *
- * ⚖ Robert 2026-12-01T16:30:00.818Z ("Move long test"): ~36 s, so it runs on request and nightly (the feature-checks
+ * ⚖ the maintainer 2026-12-01T16:30:00.818Z ("Move long test"): ~36 s, so it runs on request and nightly (the feature-checks
  * batch, category 'Seedling solver walks: on request'), not on push.
  *
  * REGISTERED IN ITS OWN FILE, LAST IN DISCOVERY (testDiscovery.js and init-bundled.js), on purpose: rows run in

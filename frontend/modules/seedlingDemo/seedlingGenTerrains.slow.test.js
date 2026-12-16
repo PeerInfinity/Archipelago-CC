@@ -46,7 +46,7 @@ describe('C3 — the `terrains` knob is absent by default', () => {
 });
 
 /**
- * ⛓ seedling-gen-post-swim-fix (⚖ Robert 2026-11-02): WIDENED 1–3 → 1–4, the clause kept. With
+ * ⛓ seedling-gen-post-swim-fix (⚖ the maintainer 2026-11-02): WIDENED 1–3 → 1–4, the clause kept. With
  * the `hasFire` fold row, post-dark-suit and endgame paint lava first at seed 4 and the
  * ghoststep+stairs room paints ghoststep first at seed 4 (measured over seeds 1–8: 56/56
  * certified; lava at s4–s8 except endgame s7, ghoststep at s4–s8).

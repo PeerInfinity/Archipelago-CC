@@ -1,5 +1,5 @@
 /**
- * ⛓ AN-1b discovery on the compiled ActionNodes example (⚖ Robert 2026-11-16T19:59:48Z, D1–D4, D6): the real
+ * ⛓ AN-1b discovery on the compiled ActionNodes example (⚖ the maintainer 2026-11-16T19:59:48Z, D1–D4, D6): the real
  * DiscoveryState, the compiled world's regions, `revealCore`'s reveals. Every name is read from the compiled world.
  */
 import { describe, expect, it } from 'vitest';

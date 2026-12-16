@@ -1,5 +1,5 @@
 /**
- * In-app tests for the Cloudberry panel's BUILD (⚖ Robert 2026-12-01): a dropped ZIP plays, a reload
+ * In-app tests for the Cloudberry panel's BUILD (⚖ the maintainer 2026-12-01): a dropped ZIP plays, a reload
  * keeps it, Forget brings the drop zone back, a picked folder plays, a URL plays a served build, the
  * service worker updates without losing the build, and with no build the panel says so in words.
  *

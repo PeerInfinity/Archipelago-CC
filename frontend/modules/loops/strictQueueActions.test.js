@@ -1,5 +1,5 @@
 /**
- * ⛓ AN-1b (⚖ D6, Robert 2026-11-16T19:59:48Z: "I don't want explore actions to be available in ActionNodes"):
+ * ⛓ AN-1b (⚖ D6, the maintainer 2026-11-16T19:59:48Z: "I don't want explore actions to be available in ActionNodes"):
  * a substrate's `queueActions` is ENFORCED only where its entry opts in with `strictQueueActions`. The rule, the
  * queue-time guard in gameState, and the pin that no other substrate changes.
  */

@@ -3,7 +3,7 @@
  * upgraded `ui:activatePanel` handler: a panel that is asked for opens if it is
  * closed.
  *
- * ⚖ Robert 2026-12-08: "All in order, tests full" (liaison-12 uuid d25ebfe1);
+ * ⚖ the maintainer 2026-12-08: "All in order, tests full" (liaison-12 uuid d25ebfe1);
  * "Yes, respect Modules off" (uuid e82a9cbf): a module switched off in the
  * Modules panel stays off when another panel asks for it. js-36's ruling on the
  * §4.3 measurement: the BACKGROUND publishers (substrate self-raise on a region
@@ -296,7 +296,7 @@ describe('afterPanelOpen (the activate-then-navigate pairs)', () => {
     });
 });
 
-describe('panelOpenRefusalFor (⚖ Robert e82a9cbf: Modules off stays off)', () => {
+describe('panelOpenRefusalFor (⚖ the maintainer e82a9cbf: Modules off stays off)', () => {
     const def = { enabled: true };
     it.each([
         { label: 'enabled', definition: def, state: { enabled: true }, expected: null },
@@ -370,7 +370,7 @@ describe('wiring in the app (source rows on the real files)', () => {
 });
 
 /**
- * ⚖ Robert 2026-12-08 (S2, liaison-12 uuid d25ebfe1): closing a tab only hides
+ * ⚖ the maintainer 2026-12-08 (S2, liaison-12 uuid d25ebfe1): closing a tab only hides
  * it; ONLY the Modules checkbox disables a module. The real PanelManager hears
  * the fake GL's itemDestroyed and publishes ui:panelManuallyClosed on the real
  * bus; the real EventDispatcher reads the same module states the app's does.

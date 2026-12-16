@@ -214,7 +214,7 @@ describe('the six buttons', () => {
         expect(opened).toEqual(['tutorialPanel']);
     });
 
-    it('a click on the dimmed backdrop closes the card (Robert bac6b7b0)', () => {
+    it('a click on the dimmed backdrop closes the card (the maintainer bac6b7b0)', () => {
         expect(BACKDROP_CLICK_CLOSES).toBe(true);
     });
 

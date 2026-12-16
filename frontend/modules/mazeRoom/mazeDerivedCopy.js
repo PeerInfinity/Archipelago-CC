@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeDerivedCopy — **A SEEDLING-DERIVED ROOM, AND ITS EDITABLE COPY** (slice F2 lab-maze-derived-view-copy;
- * ⚖ Robert R5, 2026-12-05: "derived rooms stay derived … the lab opens them view-only … Make an editable copy: the copy
+ * ⚖ the maintainer R5, 2026-12-05: "derived rooms stay derived … the lab opens them view-only … Make an editable copy: the copy
  * drops the derived marker (`level`), keeps `converted_from` as provenance only, and is a maze-native room from then on").
  *
  * Pure: no DOM, no storage. Three things live here, once:
@@ -246,7 +246,7 @@ export function derivationViewOf(record) {
 }
 
 /* ══════════════════════════════════════════════════════════════════════
- * ⛓⛓ THE SENTENCES AND THE PRESS (⚖ Robert Q1 "Refuse, point to preset", Q2 "New Lab set, say where", 2026-12-07)
+ * ⛓⛓ THE SENTENCES AND THE PRESS (⚖ the maintainer Q1 "Refuse, point to preset", Q2 "New Lab set, say where", 2026-12-07)
  * ══════════════════════════════════════════════════════════════════════ */
 
 /** ⛓ The press's own name, spelled once. */
@@ -257,7 +257,7 @@ export const COPY_NAME_SUFFIX = ' (editable copy)';
 const roomLabel = (entry) => entry?.name ?? entry?.entry_id;
 
 /**
- * ⛓ Why the lab opens this room VIEW-ONLY, by name (§ 5.4 #4, ⚖ Robert Q1), or null for an editable room.
+ * ⛓ Why the lab opens this room VIEW-ONLY, by name (§ 5.4 #4, ⚖ the maintainer Q1), or null for an editable room.
  *   · derived (its payload names its Seedling level): edit the level in the Seedling editor, or copy it;
  *   · interior (a capture that names no level and is not a copy): it can be copied only from its preset.
  */
@@ -365,7 +365,7 @@ export function editableCopyPress({ entry, room, original = null }) {
 export const seedlingLinkLabel = (level) => `open level ${level} in the Seedling editor ↗`;
 
 /**
- * ⛓⛓ THE BANNER over the open room (phase0 § 4, ⚖ Robert Q4 "Proposed wording", 2026-12-07), or null for any other
+ * ⛓⛓ THE BANNER over the open room (phase0 § 4, ⚖ the maintainer Q4 "Proposed wording", 2026-12-07), or null for any other
  * room (an F1-era capture with no level says why in its status sentence, and has no banner).
  *   · derived: the Seedling link and "Make an editable copy";
  *   · an editable copy: the link only.

@@ -457,7 +457,7 @@ export async function initializeApplication(dependencies) {
     moduleManagerApi.syncModuleStatesToLayout(payload ?? {});
   }, 'core');
 
-  // ⚖ Robert 2026-12-08 (S2, liaison-12 uuid d25ebfe1): closing a panel's TAB
+  // ⚖ the maintainer 2026-12-08 (S2, liaison-12 uuid d25ebfe1): closing a panel's TAB
   // only hides it. The module stays ENABLED, so the dispatcher keeps delivering
   // its handlers (client checks, regions moves, loops, flashPanel, playbackBot).
   // ONLY the Modules checkbox disables a module (disableModule). There is no
@@ -1203,7 +1203,7 @@ function createModuleManagerApi(options) {
 
   /**
    * Why `panelManager.ensurePanel` must NOT open `moduleId`'s panel, or null.
-   * ⚖ Robert 2026-12-08 (S1, liaison-12 uuid e82a9cbf): a module switched off
+   * ⚖ the maintainer 2026-12-08 (S1, liaison-12 uuid e82a9cbf): a module switched off
    * in the Modules panel stays off when another panel asks for it. Opens: an
    * enabled module (closing a tab leaves it enabled, S2); one never loaded
    * whose definition is enabled.

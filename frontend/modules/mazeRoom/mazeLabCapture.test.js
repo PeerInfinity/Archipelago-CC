@@ -1,5 +1,5 @@
 /**
- * mazeLabCapture — the Maze Lab's capture deps (lab-maze-refused-rooms-fix, ⚖ Robert 2026-12-04), and the hub's
+ * mazeLabCapture — the Maze Lab's capture deps (lab-maze-refused-rooms-fix, ⚖ the maintainer 2026-12-04), and the hub's
  * `mazeRegionRoundTrip` behaviour they must NOT move (⚖ js-32: the APWorld editor still refuses what the engine refuses;
  * `save` = `savePayload` + the derivation, same bytes). The whole-corpus pins are in `mazeLoadedRoomDoor.slow.test.js`.
  */
@@ -334,7 +334,7 @@ describe('⛓⛓ F3 (4) — an authored entry gate on a room WITHOUT interior ex
 });
 
 /* ══════════════════════════════════════════════════════════════════════
- * ⛓⛓ lab-maze-capture-complete — (5) A ROOM'S BLOCKS, BUTTONS, BUTTON ACTIONS AND TRAPS ARE KEPT (⚖ Robert 02b836f8, b397e2bd)
+ * ⛓⛓ lab-maze-capture-complete — (5) A ROOM'S BLOCKS, BUTTONS, BUTTON ACTIONS AND TRAPS ARE KEPT (⚖ the maintainer 02b836f8, b397e2bd)
  * ══════════════════════════════════════════════════════════════════════ */
 
 const SPEAR_ACTION = { spear: { item: 'Spear', primitive: 'strike', condition: 'strikes' } };
@@ -521,7 +521,7 @@ describe('⛓⛓ (5) — a room WITHOUT interior exits keeps its blocks, buttons
 });
 
 /* ══════════════════════════════════════════════════════════════════════
- * ⛓⛓ lab-maze-capture-complete — (6) AN EXIT'S LANDING TILE IS KEPT (⚖ Robert b773b462)
+ * ⛓⛓ lab-maze-capture-complete — (6) AN EXIT'S LANDING TILE IS KEPT (⚖ the maintainer b773b462)
  * ══════════════════════════════════════════════════════════════════════ */
 
 /** Seedling-derived rooms whose exits carry landing tiles (the whole corpus: `mazeLoadedRoomDoor.slow`'s `captureMoves`). */

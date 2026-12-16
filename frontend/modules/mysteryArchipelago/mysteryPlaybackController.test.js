@@ -195,6 +195,129 @@ describe('the mystery playback controller: a question', () => {
     });
 });
 
+// MYSTERY-BOT-PAGE-2: one request on the page at a time, through a stop too.
+describe('the mystery playback controller: while the page is still ending a request', () => {
+    const Q1 = { kind: 'location', name: 'Question 01' };
+    it('a walk begun after a stop waits for the page\'s last word, and is then asked', () => {
+        const env = setup();
+        env.controller.walkTo(Q2);
+        env.fire(STATUS, { question: 'q.b', state: 'running' });
+        env.controller.stop();
+        env.controller.walkTo(Q2);
+        expect(env.asks()).toEqual([{ story: 's', question: 'q.b' }, { story: 's', question: 'q.b', stop: true }]);
+        env.fire(STATUS, { question: 'q.b', state: 'stopped' });
+        expect(env.asks().slice(2)).toEqual([{ story: 's', question: 'q.b' }]);
+        env.fire(STATUS, { question: 'q.b', state: 'done' });
+        expect([env.controller.walking(), env.failures()]).toEqual([null, []]);
+    });
+
+    it('the old request solved its question while it ended: the same question is not asked again', () => {
+        const env = setup();
+        env.controller.walkTo(Q2);
+        env.controller.stop();
+        env.controller.walkTo(Q2);
+        env.fire(STATUS, { question: 'q.b', state: 'done' });
+        expect(env.asks().filter((a) => !a.stop)).toHaveLength(1);
+        expect([env.controller.walking(), env.failures()]).toEqual([null, []]);
+    });
+
+    it('a later target takes the waiting one\'s place: the one nobody wants any more is never asked', () => {
+        const env = setup();
+        env.controller.walkTo(Q2);
+        env.controller.stop();
+        env.controller.walkTo(Q2);
+        env.controller.walkTo(Q1);
+        env.fire(STATUS, { question: 'q.b', state: 'stopped' });
+        expect(env.asks().filter((a) => !a.stop).map((a) => a.question)).toEqual(['q.b', 'q.a']);
+    });
+
+    it('it waits for a time only: then the walk ends by name', () => {
+        const env = setup();
+        env.controller.walkTo(Q2);
+        env.controller.stop();
+        env.controller.walkTo(Q2);
+        env.tick(TIMINGS.closingMs - 1);
+        expect(env.failures()).toEqual([]);
+        env.tick(1);
+        expect(env.failures()).toEqual([{ substrate: 'mystery', target: Q2, reason: FAILURES.NO_ANSWER }]);
+    });
+
+    it('a page that is gone says no last word: the next one is opened and asked', () => {
+        const env = setup();
+        env.controller.walkTo(Q2);
+        env.controller.stop();
+        env.pageAsked = false;
+        env.controller.pageGone();
+        env.controller.walkTo(Q2);
+        expect(env.opened).toBe(1);
+        env.fire('mystery:requestState', { story: 's' });
+        expect(env.asks().filter((a) => !a.stop)).toHaveLength(2);
+    });
+
+    it('answering() is the bot\'s request only: from the ask to the page\'s last word', () => {
+        const env = setup();
+        expect(env.controller.answering()).toBe(false);
+        env.controller.walkTo(Q2);
+        expect(env.controller.answering()).toBe(true);
+        env.controller.stop();
+        expect(env.controller.answering()).toBe(true);      // told to stop, still ending
+        env.fire(STATUS, { question: 'q.b', state: 'stopped' });
+        expect(env.controller.answering()).toBe(false);
+    });
+
+    it('a failure is of the question the bot is on, not of the solved one whose request was still closing', () => {
+        const env = setup();
+        env.controller.walkTo(Q2);
+        env.controller.walkTo(Q1);  // Question 02's check landed; its `done` is still to come
+        env.fire(STATUS, { question: 'q.b', state: 'stopped' });
+        expect(env.failures()).toEqual([{ substrate: 'mystery', target: Q1, reason: FAILURES.PAGE_STOPPED }]);
+    });
+});
+
+describe('the mystery playback controller: finishCase', () => {
+    const whole = (ends, extra = {}) => ({ story: 's', onEnd: ({ question, ...o }) => ends.push(o), ...extra });
+    it('asks for the whole case (no question), and the caller hears done', () => {
+        const env = setup({ regions: [] });
+        const ends = [];
+        expect(env.controller.finishCase(whole(ends, { instant: true }))).toBe(true);
+        expect(env.asks()).toEqual([{ story: 's', instant: true }]);
+        env.fire(STATUS, { state: 'running' });
+        env.fire(STATUS, { state: 'done' });
+        expect(ends).toEqual([{ state: 'done' }]);
+        expect(env.controller.finishCase({})).toBe(false);
+        expect(env.controller.lastRefusal).toBe(REFUSALS.NO_QUESTION);
+    });
+
+    it('behind a question that is closing it waits its turn', () => {
+        const env = setup();
+        const ends = [];
+        env.controller.walkTo(Q2);
+        env.controller.finishCase(whole(ends));
+        expect(env.asks()).toHaveLength(1);
+        env.fire(STATUS, { question: 'q.b', state: 'done' });
+        expect(env.asks()[1]).toEqual({ story: 's' });
+    });
+
+    it('a waiting that lasts stops the page and ends as `waiting`, with what is lacking', () => {
+        const env = setup({ regions: [] });
+        const ends = [];
+        env.controller.finishCase(whole(ends));
+        env.fire(STATUS, { state: 'waiting', waiting: [{ question: 'q.b', ways: [{ papers: ['note'], requires: [] }] }] });
+        env.tick(TIMINGS.waitingMs);
+        expect(ends).toEqual([{ state: 'waiting', papersMissing: true, reason: `${FAILURES.PAGE_WAITING}: q.b (papers note)` }]);
+        expect(env.asks().at(-1)).toEqual({ story: 's', stop: true });
+        expect(env.failures()).toEqual([]);
+    });
+
+    it('its failure goes to its caller only, never as a failed walk', () => {
+        const env = setup({ regions: [] });
+        const ends = [];
+        env.controller.finishCase(whole(ends));
+        env.fire(STATUS, { state: 'stopped' });
+        expect([ends, env.failures()]).toEqual([[{ state: 'failed', reason: FAILURES.PAGE_STOPPED }], []]);
+    });
+});
+
 describe('the mystery playback controller: exits and refusals', () => {
     it('leaves the office by a named exit, through the host', () => {
         const env = setup();

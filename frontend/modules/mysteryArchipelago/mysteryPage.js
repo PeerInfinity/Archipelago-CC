@@ -4,7 +4,7 @@
 export const PAGE_URL_SETTING = 'moduleSettings.mysteryArchipelago.pageUrl';
 
 /**
- * ⚖ planner 2026-11-28 (Robert's Q4 "Visible, with controls"): how the page's careful reader plays a question the
+ * ⚖ planner 2026-11-28 (the maintainer's Q4 "Visible, with controls"): how the page's careful reader plays a question the
  * Playback Bot asks for by name (`solveQuestion`, an ActionNodes world's goal question): `visible` with the page's
  * cursor, captions and speed strip, or `instant` in one burst (the CI rows). In Loop mode the bot's own Instant is Play,
  * so the pace is this setting, not the bot's toggle.

@@ -30,7 +30,7 @@ const staticData = (over = {}) => ({
 function setup({ data = staticData(), snapshot = { inventory: {}, checkedLocations: [] } } = {}) {
   const env = {
     data, snapshot, connection: { connected: false, slot: null, team: null }, published: [], dispatched: [], handlers: new Map(),
-    caseRegions: [], activeRegionId: null, livePlay: null, time: 1000,
+    botAnswers: false, caseRegions: [], activeRegionId: null, livePlay: null, time: 1000,
   };
   const eventBus = {
     subscribe: (event, handler) => {
@@ -43,7 +43,7 @@ function setup({ data = staticData(), snapshot = { inventory: {}, checkedLocatio
   const logic = new MysteryArchipelagoLogic({
     eventBus, dispatcher, getStaticData: () => env.data, getSnapshot: () => env.snapshot, getConnection: () => env.connection,
     getCaseRegions: () => env.caseRegions, getActiveRegionId: () => env.activeRegionId, getLivePlay: () => env.livePlay,
-    now: () => env.time,
+    isBotAnswer: () => env.botAnswers, now: () => env.time,
   });
   logic.initialize();
   env.logic = logic;
@@ -229,6 +229,14 @@ describe('MysteryArchipelagoLogic', () => {
     expect(env.dispatched).toHaveLength(2);
   });
 
+  it('the answer to the bot\'s own request carries `fromBot`; a question the player solved by hand never does', () => {
+    const env = setup();
+    env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, { story: 'custom-house-fire', questionId: 'q.set' });
+    env.botAnswers = true;
+    env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, { story: 'custom-house-fire', questionId: 'q.door' });
+    expect(env.dispatched.map((d) => [d.payload.locationName, d.payload.fromBot])).toEqual([['Question 01', undefined], ['Question 02', true]]);
+  });
+
   describe('connected: one check per solved question', () => {
     const solved = { story: 'custom-house-fire', questionId: 'q.set' };
     const online = () => {
@@ -256,6 +264,23 @@ describe('MysteryArchipelagoLogic', () => {
         env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
         expect(env.dispatched).toHaveLength(2);
       });
+
+    it('the bot took the player\'s check ("Route clicks to bot"): it is not on its way, and the answer to the bot\'s request goes out, once', () => {
+      const env = online();
+      env.fire('playback:checkIntercepted', { locationName: 'Question 01' });
+      env.botAnswers = true;
+      env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
+      env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
+      expect(env.dispatched.map((d) => d.payload.fromBot === true)).toEqual([false, true]);
+    });
+
+    it('a hand answer that did go out, then the bot\'s request for the same question: one packet', () => {
+      const env = online();
+      env.fire('playback:checkIntercepted', { locationName: 'Question 02' });   // another location's
+      env.botAnswers = true;
+      env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
+      expect(env.dispatched).toHaveLength(1);
+    });
 
     it('with no answer for long, the next resend goes out', () => {
       const env = online();

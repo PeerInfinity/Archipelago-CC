@@ -586,7 +586,7 @@
             "bundle": {
               "type": "string",
               "enum": ["actionNodes"],
-              "description": "Optional, with enabled:true: a named override bundle forced in AND out of loop mode. \"actionNodes\" — Loop mode's discovery overrides with autoDiscoverLocations on; the start node is fully discovered and its neighbours show their contents, a node's exits stay unnamed until it is first completed, nothing is cleared on a loop reset, no explore (ActionNodes AN-1b, Robert 2026-11-16). Producer: frontend/modules/actionNodes/actionGraphCompiler.js `compileActionGraph`. Consumer: frontend/modules/discovery/worldDiscoveryMode.js `readWorldDiscoveryMode` / `ACTION_NODES_OVERRIDES`."
+              "description": "Optional, with enabled:true: a named override bundle forced in AND out of loop mode. \"actionNodes\" — Loop mode's discovery overrides with autoDiscoverLocations on; the start node is fully discovered and its neighbours show their contents, a node's exits stay unnamed until it is first completed, nothing is cleared on a loop reset, no explore (ActionNodes AN-1b, the maintainer 2026-11-16). Producer: frontend/modules/actionNodes/actionGraphCompiler.js `compileActionGraph`. Consumer: frontend/modules/discovery/worldDiscoveryMode.js `readWorldDiscoveryMode` / `ACTION_NODES_OVERRIDES`."
             }
           },
           "required": [

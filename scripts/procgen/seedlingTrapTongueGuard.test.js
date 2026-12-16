@@ -193,7 +193,7 @@ describe('rule T — the charge', () => {
         expect(walks(out.grid, [0, 2], [14, 2], [SUIT])).toBe(true);
     });
 
-    // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): every live disc is stamped; the seal test is a
+    // ⛓ tile-t-every-trap (⚖ the maintainer 2026-12-05 "Build: gate every trap"): every live disc is stamped; the seal test is a
     // diagnostic (`sealed`). The way round still costs nothing: the walk floods around the gated disc.
     it('a trap with a path outside its reach is stamped, yet charges the route nothing (the seal test only reports)', () => {
         const s = synth(WAY_ROUND);
@@ -304,7 +304,7 @@ describe('rule T — the delivered set (through the producer)', () => {
         for (const c of grid.cells) expect(new Set((c.conditions ?? []).map(key)).size).toBe((c.conditions ?? []).length);
     });
 
-    // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): this row used to read "their discs seal nothing,
+    // ⛓ tile-t-every-trap (⚖ the maintainer 2026-12-05 "Build: gate every trap"): this row used to read "their discs seal nothing,
     // so nothing is stamped". Their discs still seal no anchor pair (`sealed`, the diagnostic, stays []), and every live
     // disc is stamped now.
     it('L80 and L108: their discs seal no anchor pair (the diagnostic), and every live disc is stamped', () => {

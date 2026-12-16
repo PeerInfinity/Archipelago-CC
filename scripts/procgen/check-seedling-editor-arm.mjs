@@ -2641,7 +2641,7 @@ try {
      * to what `region-atlas-compile` would have written for that atlas — a page
      * with its own `JSON.stringify` would produce a file that DIFFED against
      * every committed rules.json for reasons nobody meant.
-     * ⛓ lab-rules-tile-rows-compact (⚖ Robert 2026-12-03, "Tile rows on one line, lab side"; lab-14 + js-31
+     * ⛓ lab-rules-tile-rows-compact (⚖ the maintainer 2026-12-03, "Tile rows on one line, lab side"; lab-14 + js-31
      * re-pointed this claim): the lab's rules carry their level set and atlas, so the page writes them through
      * `stringifyLabRulesJson` — the compiler's writer with those documents' arrays on one line. The claim is the
      * same (the bytes are the writer's, asked in node), and the DATA is the compiler's: it parses equal.
@@ -3355,7 +3355,7 @@ try {
         `${json(vanKinds)} · ${vanBundle.bytes.length} B · ${vanBundle.note.slice(0, 140)}`);
 
     /**
-     * ⛓⛓⛓ lab-stale-handover (⚖ Robert 2026-11-20, *"Fix stale hand-over"*) — **REPORT, EDIT ONE ROOM, TAKE THE
+     * ⛓⛓⛓ lab-stale-handover (⚖ the maintainer 2026-11-20, *"Fix stale hand-over"*) — **REPORT, EDIT ONE ROOM, TAKE THE
      * DOOR: THE BUNDLE CARRIES THE SET AS IT IS NOW.** The vanilla 116 was just REPORTed and bundled. One more tile
      * is painted in room `VANILLA_OPEN_ROOM` and CLOSEd (a set change; the lab fingerprint covers the rooms'
      * tiles), and the bundle is pressed WITHOUT pressing REPORT. Before this slice the door read the never-

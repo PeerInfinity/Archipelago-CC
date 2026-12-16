@@ -1,5 +1,5 @@
 /**
- * mazeRoom/mazeExitPocket — NO TARGET REACHABLE ONLY ACROSS ANOTHER EXIT (tile-d3-exit-pocket; ⚖ Robert 2026-12-07:
+ * mazeRoom/mazeExitPocket — NO TARGET REACHABLE ONLY ACROSS ANOTHER EXIT (tile-d3-exit-pocket; ⚖ the maintainer 2026-12-07:
  * "Repair pack + validator", "Won't-play draft").
  *
  *   · the committed demo pack holds no pocket, and validates; its three repaired rooms, carved back, refuse BY NAME;
@@ -128,7 +128,7 @@ describe('⛓ the doorway exemption is DERIVED: same target, a 4-connected run o
     });
 });
 
-describe('⛓ a Maze Lab save of a pocketed room is a WON\'T-PLAY DRAFT naming the pocket (⚖ Robert, "Won\'t-play draft")', () => {
+describe('⛓ a Maze Lab save of a pocketed room is a WON\'T-PLAY DRAFT naming the pocket (⚖ the maintainer, "Won\'t-play draft")', () => {
     const CTX = membersContextOf({ rulesSchema: loadRulesSchema(), atlasSchema: loadAtlasSchema() });
     const RING = [
         { op: 'connect', from: [0, 'exit_1'], to: [1, 'exit_3'] },

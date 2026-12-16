@@ -9,7 +9,7 @@ were known before the sweep.
 Removing a field here changes only the size of what is sent. Adding one needs the sweep (or the standing
 spoiler-test row, scripts/test/upstream_rules_addon_spoiler_row.py) to say it is safe.
 
-The host chooses how much is stripped with ``host.yaml`` ``upstream_rules_addon.strip_level`` (Robert, 2026-11-16:
+The host chooses how much is stripped with ``host.yaml`` ``upstream_rules_addon.strip_level`` (the maintainer, 2026-11-16:
 "I'll want an option somewhere for whether to keep them"):
 
 - ``play`` (the default): every field below is removed. The client plays the room the same; panels that only show
@@ -18,7 +18,7 @@ The host chooses how much is stripped with ``host.yaml`` ``upstream_rules_addon.
 - ``editor``: these fields are kept, so the APWorld Editor opened on the server's document shows them.
 
 Placements, the seed's facts and ``itempool_counts`` are removed at every level. A later level that keeps
-everything needed to rebuild a rules.json and run it through the World Generator (Robert's, for later) is one more
+everything needed to rebuild a rules.json and run it through the World Generator (the maintainer's, for later) is one more
 entry in ``LEVELS``.
 """
 from typing import Any, Dict

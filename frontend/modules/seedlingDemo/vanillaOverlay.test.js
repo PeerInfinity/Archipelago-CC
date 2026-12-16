@@ -500,14 +500,14 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             //   25b1ed2c; atlas id 9a1b10db -> 41ff82ac).
             // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): re-recorded from the producers (25b1ed2c ->
             //   97068e4c; atlas id 41ff82ac -> 71fd35e4). The overlay fixture `--check`s byte-identical.
-            // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): rule T gates L80's and L108's discs too;
+            // ⛓ tile-t-every-trap (⚖ the maintainer 2026-12-05 "Build: gate every trap"): rule T gates L80's and L108's discs too;
             //   re-recorded from the producers (97068e4c -> 5bfa702d; atlas id 71fd35e4 -> b22a7784). No location moves; the
             //   overlay fixture is byte-equal to a fresh build.
-            // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16
+            // ⛓ tile-k-arm-prime (⚖ the maintainer 2026-12-06 "Build + witness in parallel"): ARM' drops the Wand on Rule K's 16
             //   two-body pinch rows; re-recorded from the producers (5bfa702d -> fe2659db; atlas id b22a7784 -> b5341b18).
             //   No sub-region, exit or location moves; the overlay fixture is byte-equal to a fresh build.
             // ⛓ tile-k-bprime-main (K-b′ on main: the moving lure's enter gates split L40 r35c20/r51c46 and L98 r3c3): re-recorded from the producers (fe2659db -> 00ed4888; atlas id b5341b18 -> b8b02b00).
-            // ⛓ tile-door-sink (⚖ Robert 2026-12-10, the door fix): an out_ door nobody lands on is an analyzer exit sink and
+            // ⛓ tile-door-sink (⚖ the maintainer 2026-12-10, the door fix): an out_ door nobody lands on is an analyzer exit sink and
             //   sub-region ids are stable labels: L16/L72/L73 rows re-priced, L73 r0c4<->r8c2 gone, no sub-region renamed;
             //   re-recorded from the producers (00ed4888 -> 2ee558f9; atlas id b8b02b00 -> b0493f5c).
             // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, no path; internal exits and sub-regions only, no location or
@@ -516,7 +516,10 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ tile-weapon-effect (a LavaRunner's cut costs no Wand arm; the leash followed into lava):
             //   re-recorded from the producers (7d6aecae -> 765f71dd; atlas id 69f8ecdd -> 02902c68). One location rule moves
             //   (Level 080 - Chest loses the Wand), so the overlay fixture is rebuilt with it.
-            .toBe('765f71dd00c60d2952625a12210638f2');
+            // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): re-recorded from the
+            //   producers (765f71dd -> 56993094; atlas id 02902c68 -> 90cd68d6). No location rule moves (the event L40 flag 1 moves
+            //   from r4c4 to r8c10).
+            .toBe('56993094effb5aba7e6896a7844a3bae');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

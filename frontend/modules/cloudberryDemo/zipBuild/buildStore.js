@@ -1,5 +1,5 @@
 /**
- * The Cloudberry build the user gave this browser (⚖ Robert 2026-12-01, Q1 "A: inside AP-CC"): each
+ * The Cloudberry build the user gave this browser (⚖ the maintainer 2026-12-01, Q1 "A: inside AP-CC"): each
  * file of a dropped ZIP, a picked folder, or a build imported from another site goes into Cache
  * Storage `apcc-cloudberry-build` under `<frontend>/modules/cloudberryDemo/zipBuild/play/<path>`,
  * where `sw.js` (same folder) serves it. The game page then runs exactly as it was built, same-origin

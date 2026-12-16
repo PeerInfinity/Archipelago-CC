@@ -1,5 +1,5 @@
 /**
- * AN-PROGRESS-1 (⚖ Robert 2026-12-07, "Both as time", uuid 89df5ad6; and 2026-12-08, "Same as the queue line", uuid
+ * AN-PROGRESS-1 (⚖ the maintainer 2026-12-07, "Both as time", uuid 89df5ad6; and 2026-12-08, "Same as the queue line", uuid
  * d580121c): the Loops panel's two "Progress: <done> of <total>" texts — the queue row (`LoopUI._createActionItem`) and
  * the current-action label (`LoopRenderer.updateCurrentActionDisplay`) — RENDERED by their real code, with a committed
  * world loaded into the runtime and the ActionNodes entry on the real substrate registry, so each reads the pool
@@ -11,7 +11,7 @@
  *
  * Reverting either call site alone turns its rows red.
  *
- * AN-PROGRESS-2 (⚖ Robert 2026-12-08, "Yes, small slice"): the amount done is no longer floored one step short. Both
+ * AN-PROGRESS-2 (⚖ the maintainer 2026-12-08, "Yes, small slice"): the amount done is no longer floored one step short. Both
  * lines rebuild it as (progress / 100) × cost, and the progress these helpers hand them is the app's own percent,
  * (soFar / cost) × 100: for 1 of 3 that is 33.33333333333333, which comes back as 0.9999999999999998 (2 of 3:
  * 66.66666666666666 → 1.9999999999999996), and a bare floor printed "0 h of 1 h 30 min" / "0 of 3 mana". (A literal
@@ -71,7 +71,7 @@ describe('AN-PROGRESS-1: the Loops panel\'s two "Progress:" texts, rendered', ()
         ]);
     });
 
-    // AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "Every Loops world, no switch"; "Every minute"): the amount done floors to
+    // AN-FRACPROGRESS-1 (⚖ the maintainer 2026-12-09, "Every Loops world, no switch"; "Every minute"): the amount done floors to
     // the minute in a clocked world (1.5 of 3 h was "1 h of 3 h") and to the tenth in a mana world (2.99 was "2").
     it('an hour case: "Progress: 1 h of 2 h", on both lines', () => {
         expect(bothOf(presetOf('noon-bell.json'), [[1, 2], [1.5, 3]])).toEqual([
@@ -88,7 +88,7 @@ describe('AN-PROGRESS-1: the Loops panel\'s two "Progress:" texts, rendered', ()
     });
 });
 
-describe('AN-PROGRESS-2: a whole step done is not floored one step short (⚖ Robert 2026-12-08, "Yes, small slice")', () => {
+describe('AN-PROGRESS-2: a whole step done is not floored one step short (⚖ the maintainer 2026-12-08, "Yes, small slice")', () => {
     let savedDocument;
     beforeAll(() => {
         if (!substrateRegistry.has(substrateRegistryEntry.id)) substrateRegistry.register(substrateRegistryEntry);
@@ -126,7 +126,7 @@ describe('AN-PROGRESS-2: a whole step done is not floored one step short (⚖ Ro
         ]);
     });
 
-    // AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "Every Loops world, no switch"; "Every minute"): the step is now the
+    // AN-FRACPROGRESS-1 (⚖ the maintainer 2026-12-09, "Every Loops world, no switch"; "Every minute"): the step is now the
     // minute / the tenth (these rows read "0 h", "30 min", "0", "2" before), and it still floors down.
     it('a step genuinely part-done still floors down, to the minute / the tenth', () => {
         expect(bothOf(join(HERE, 'fixtures/regions-toy.rules.json'), [[0.5, 3], [0.999, 3], [1.5, 3]])).toEqual([

@@ -1,5 +1,5 @@
 /**
- * loops/strictQueueActions — **A SUBSTRATE'S DECLARED QUEUE VERBS, ENFORCED** (ActionNodes AN-1b; ⚖ Robert
+ * loops/strictQueueActions — **A SUBSTRATE'S DECLARED QUEUE VERBS, ENFORCED** (ActionNodes AN-1b; ⚖ the maintainer
  * 2026-11-16T19:59:48Z: "I don't want explore actions to be available in ActionNodes").
  *
  * `loopSupport.queueActions` lists which queue verbs a substrate's regions take. The Loops block builder has always
