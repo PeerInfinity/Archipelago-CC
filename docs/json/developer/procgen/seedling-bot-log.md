@@ -28469,3 +28469,16 @@ tonight's stack (Recommended)"*). The kill-lock chaser arm walks to its stance u
 it. Walking there dashed arrived about 120 ticks early, inside the second puncher's dwell. On the AP-chest route, survey
 step 35 (L26 from the L25 arrival) solves in 508 t with 0 hits into L28, and the p4g game agrees. Other kill-lock rooms
 change ticks only, with 0 hits. `SEEDLING_KILLLOCK_STANCE_AS_FORECAST=0` opts out (worker).
+
+### Seedling hammer-phase L74/L75 — `BULB_SHOVE` and `AXE_HUB_HUG` ON by default
+
+⚖ The maintainer, 2026-12-16: the pair lands ON *"only if no route in the sweeps and surveys is lost and no new hits
+appear; levels 74-75 must also get through in the browser game"*. **`BULB_SHOVE`** (`bulbShove.js`): when the time rung
+refuses on a bulb, the shove rung asks for a stance and a held set that knock the bulb clear. On the 8 recorded L74 asks
+it takes 0 solved to 7, hitless. **`AXE_HUB_HUG`** (`axeHubHug.js`): a crossing pulls its waypoints toward the
+spinning axe's hub. From L75 arrivals that follow solved L74 plans it takes 0 of 66 to 53, hitless, into L71. Each switch
+reads `SEEDLING_<NAME> !== '0'`. Two reporting fixes land with it and solve nothing new: the shove rung rows the time
+rung's refusal before it replaces it, and a press on a tick with no facing (the tick after a hit) is refused by name
+(`PRESS_NO_FACING`, caller `drive`) instead of the run's raw `slashRect` throw. Four recorded BEFORE rows are pinned
+with the pair OFF (`hammerAxePartialHitPlan`, `hammerAxeTurnSide`, `hammerDashShape`). The node measures, the game
+witnesses and the open ends are in the report `seedling-hammer-l74-l75.md`.
