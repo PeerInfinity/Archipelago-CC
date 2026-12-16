@@ -97,9 +97,29 @@ A mystery world loaded as a preset plays with no Archipelago server. The host an
 - **`inOffice` while it drives.** While a request is open the controller's `walking()` names the region, and the bridge sends `inOffice: true` (`livePlay.botRegion`), so a lock or loop mode's park rule does not stop the reader the bot asked for.
 - **One request at a time.** The page sends a solved question before it says `done`, so the bot names its next target while the last request is closing. That target waits its turn and is asked at `done`.
 - **Never a silent wait.** A walk the page cannot do ends as `playback:walkFailed` with a named reason (`MYSTERY_WALK_FAILURES`): no page, no answer (asked twice), the page's `failed` or `stopped`, or a `waiting` that lasts `waitingMs`. The page's `failed` carries its why as `failed: {move, why}` (a bare string is read too), and the reason names it: `the mystery page's careful reader failed: <why>` (AN-MYST-3; until then the object was dropped and the reason was only the prefix). A target it cannot take at all is refused in `lastRefusal` (`MYSTERY_WALK_REFUSALS`).
+  A failure names the question the bot is on, not a solved one whose request was still closing.
+- **After a stop** the page's reader takes a moment to end, and it refuses another request meanwhile. A walk begun then waits for the page's last word (`closingMs` at most, then `NO_ANSWER`), so Stop and then Play goes on. The bot forgets a stopped target, so Play asks for it again.
+- **Whoever checked it, it is checked.** A question somebody else checks (a server's release, another client) has no check of its own to come: the bot sees it in the snapshot and goes on, and it never asks for one that is checked already.
+- **"Route clicks to bot"** takes the player's checks, and not the page's answer to the bot's own request: that check carries `fromBot` while such a request is open (`answering()`). A question the player solves by hand is the player's. When the bot takes that check it says so (`playback:checkIntercepted`) and the bridge no longer counts it as on its way to the server; the bot then asks the page for the question, and the answer to that is the one check that goes out.
 - **An exit.** `walkTo({kind: 'exit', name})` publishes `user:regionMove` through the host; the page knows nothing of the world around the case.
 - **A loops Bot block** calls `perform`, which always asks for one burst.
 - **A question by name** (AN-MYST-2). `solveQuestion({story, question, location?, regionId?, instant?, onEnd?})` is the same request with no region check, for a world whose case is not a `mystery` region: an ActionNodes world's `Case` region ([The mystery link](./action-nodes.md#the-mystery-link)). It shares the ONE walk slot with `walkTo` (`next`, the latest wins) and its contract (false + `lastRefusal`; `NO_QUESTION`), and its caller hears how its own request ended (`onEnd`: `done`, `failed` with the reason, `stopped`, or `replaced`). The module exposes it as `mysteryArchipelago.solveQuestion` (with `isSolving` and `stopSolving`); without its own `instant` a request takes the `botSolvePace` setting (`visible`, the default, or `instant`), since in Loop mode the bot's Instant is Play. An ActionNodes world's block is the slot's, so its states carry no `lock` or `inOffice`: the page is never locked there.
+
+### A case in a plain region
+
+⚖ the maintainer, 2026-12-16 (1062cedc-c180-4350-a41c-8d97496495a2, 6fe0f68e-2e98-49f6-a3c8-161548b78376, 154410d7-286f-498f-a593-d5ff575393cf). The committed mystery world (`mystery_custom_house_fire`, also what `?mode=mystery&case=custom-house-fire` opens) has no `mystery` region: its questions are locations of a plain region, which the bot otherwise plays by its own direct checks. `playbackBotUI.js` takes its questions from the slot's `slot_data.mystery` block and has the page solve each one by name (`solveQuestion`). It never checks one itself: a page that cannot be asked is the same named stop as above. The bot's ☑ Instant box is the pace.
+
+**The finishing read.** When the last check of the run is in, the bot asks for the rest of the case: `mysteryArchipelago.finishCase({story, instant?, onEnd?})`, the page's `mystery:autoSolve` with no question. The reader answers what the goal did not need and reads the story to its end.
+
+| The bot's status | When |
+|---|---|
+| `finishing the case on the mystery page` | While the page reads. |
+| `finished — <n> locations visited` | The case is finished. |
+| `stopped — the case is not finished. Press Play to go on.` | Stop during the read. Play asks for the rest again. |
+| `finished — <n> locations visited. The case still needs papers that have not arrived.` | The page waits for a paper for `waitingMs`: the bot ends, and Play later asks again. |
+| `error: the mystery page could not finish the case — <reason>` | Any other end of the read: a click on the page, no page, no answer. |
+
+A case in a `mystery` region has no finishing read, and neither has an Action Nodes case.
 
 ## Loop mode
 

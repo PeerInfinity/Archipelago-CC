@@ -16,7 +16,7 @@ import eventBus from '../../app/core/eventBus.js';
 import {
   MYSTERY_AUTO_SOLVE_EVENT, MYSTERY_AUTO_SOLVE_STATUS_EVENT, createMysteryPlaybackController,
 } from './mysteryPlaybackController.js';
-import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
+import { PLAYBACK_CHECK_INTERCEPTED_EVENT, PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 import { MysteryPanelUI } from './mysteryPanelUI.js';
 import { BOT_SOLVE_PACE_SETTING, BOT_SOLVE_PACES, DEFAULT_PAGE_URL } from './mysteryPage.js';
 import { MYSTERY_PANEL_COMPONENT_TYPE, MYSTERY_SUBSTRATE_ID, setPlaybackController, substrateRegistryEntry } from './mysterySubstrateLibrary.js';
@@ -80,12 +80,19 @@ export function isSolving() {
 export function stopSolving() {
   playbackController?.stop();
 }
+
+/** Ask the page for the whole case (the controller's `finishCase`): the Playback Bot's finishing read. */
+export function finishCase(request) {
+  return playbackController?.finishCase(request) ?? false;
+}
+
 let playbackController = null;
 let moduleEventBus = null;
 
 /** The panel dropped its page: the bridge waits for the next page to ask before it drives one. */
 export function mysteryPageGone() {
   logicInstance?.pageGone();
+  playbackController?.pageGone();
 }
 
 /** The module's event bus, for its panel. Before initialize, the core bus under this module's name. */
@@ -186,6 +193,7 @@ export async function register(registrationApi) {
   });
   // AN-MYST-2: the Playback Bot's glue in an ActionNodes world asks the page for its questions by name.
   registrationApi.registerPublicFunction?.(moduleId, 'solveQuestion', (request) => solveQuestion(request));
+  registrationApi.registerPublicFunction?.(moduleId, 'finishCase', (request) => finishCase(request));
   registrationApi.registerPublicFunction?.(moduleId, 'isSolving', () => isSolving());
   registrationApi.registerPublicFunction?.(moduleId, 'stopSolving', () => stopSolving());
   registrationApi.registerPublicFunction?.(moduleId, 'getBotSolvePace', () => botSolvePace);
@@ -205,6 +213,7 @@ export async function register(registrationApi) {
   registrationApi.registerEventBusSubscriberIntent(moduleId, MYSTERY_AUTO_SOLVE_STATUS_EVENT);
 
   registrationApi.registerEventBusSubscriberIntent(moduleId, MYSTERY_EVENTS.QUESTION_SOLVED);
+  registrationApi.registerEventBusSubscriberIntent(moduleId, PLAYBACK_CHECK_INTERCEPTED_EVENT);
   registrationApi.registerEventBusSubscriberIntent(moduleId, MYSTERY_EVENTS.REQUEST_STATE);
   registrationApi.registerEventBusSubscriberIntent(moduleId, 'game:connected');
   registrationApi.registerEventBusSubscriberIntent(moduleId, 'client:connectedStateApplied');
@@ -243,6 +252,7 @@ export async function initialize(mId, priorityIndex, initializationApi) {
     getLivePlay: livePlayNow,
     getLoopNumber: loopNumberNow,
     getLoopRecord: loopRecordNow,
+    isBotAnswer: () => playbackController?.answering() === true,
     log,
   });
   logicInstance.initialize();
