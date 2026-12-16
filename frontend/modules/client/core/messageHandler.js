@@ -781,8 +781,9 @@ export class MessageHandler {
    * Connect with the rules already loaded. When they are this room's exact seed and their
    * goal is one this client reports (_preparePresetGoal; ⚖ the maintainer 2026-11-19: any document
    * with the exact seed), a marked copy is loaded first: the loaded document is unmarked,
-   * and its goal may already be auto-collected. Nothing is lost by the reload: Connected
-   * replaces the checked locations and the inventory anyway. A document that already is the
+   * and its goal may already be auto-collected. The reload keeps the state, the goal apart
+   * (carryStateIntoLoadOf): a login that is refused, or a connection that drops before
+   * Connected, must not lose offline play. A document that already is the
    * goal record's (a same-seed reconnect) is kept as it is.
    */
   async _connectWithLoadedRules(game, roomSeedName, roomInfoSeq) {
@@ -800,7 +801,9 @@ export class MessageHandler {
       const goal = this._preparePresetGoal(copy, player, game, roomSeedName);
       if (goal) {
         const source = raw.source ?? `rules:${roomSeedName}:P${player}`;
+        stateManagerProxySingleton.carryStateIntoLoadOf?.(copy);
         const loaded = await this._loadRulesDocument(copy, player, source, raw.selectedPlayerInfo ?? undefined);
+        if (!loaded) stateManagerProxySingleton.cancelCarry?.();
         if (roomInfoSeq !== this._roomInfoSeq) return;
         if (loaded) {
           this._upstreamGoal = { goal, doc: copy, slot: String(player), seedName: String(roomSeedName) };
