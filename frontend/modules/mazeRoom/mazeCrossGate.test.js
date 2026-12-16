@@ -335,18 +335,39 @@ describe('replays', () => {
     });
 });
 
-describe('hazards', () => {
-    it('a refused crossing passes one turn for them, like a bump into a wall', () => {
-        const phaseAfter = (k) => {
-            setUp();
-            gs.setLoopModeActive(true);
-            standAt(LANE.block);
-            const tiles = [{ x: 1, y: 6 }, { x: 2, y: 6 }, { x: 3, y: 6 }];
-            panel.world.hazards = [{ id: 'h', shape: 'linear', tiles, cycleLength: 4, phase: 0 }];
-            key(k);
-            return panel.world.hazards[0].phase;
-        };
-        expect([phaseAfter('ArrowRight'), phaseAfter('ArrowUp')]).toEqual([1, 1]); // the gate; the wall at (4,0)
+describe('a crossing the gate refuses passes no turn', () => {
+    const seen = () => structuredClone({ state: panel.state, phase: panel.world.hazards[0].phase, mana: gs.getCurrentMana(), walked: panel._directWalkCost });
+    beforeEach(() => {
+        gs.setLoopModeActive(true);
+        standAt(LANE.block); // (4, 1); the wall is at (4, 0)
+        panel.world.hazards = [{ id: 'h', shape: 'linear', tiles: [{ x: 3, y: 2 }, { x: 3, y: 3 }, { x: 3, y: 4 }], cycleLength: 4, phase: 0 }];
+        panel.world.manaEnabled = true;
+    });
+    const WAYS = {
+        'a hand press': () => key('ArrowRight'),
+        'the replay of a recorded refusal': () => panel._replaySavedActions([{ actionType: 'cross', actionId: 'E', substrate: 'maze',
+            params: { boundary: `5,${LANE.block}`, sourceRegion: 'A', targetRegion: 'B', refused: true } }], { instant: true }),
+        'a visualizer walk': () => {
+            panel._visualizer.setWorld(panel.world, 'A', { spawnAt: { x: 4, y: LANE.block } });
+            panel._visualizer.walkToTile({ x: 5, y: LANE.block });
+            panel._visualizer.step();
+            expect(panel._visualizer.isStuck()).toBe(true);
+        },
+    };
+    for (const [how, act] of Object.entries(WAYS)) {
+        it(`${how}: the hazard, the player, the turn and the mana stay`, () => {
+            // a setWorld spawns the walker afresh, so compare from there
+            if (how === 'a visualizer walk') panel.state = { ...panel.state, facing: createState(panel.world).facing };
+            const before = seen();
+            act();
+            expect(seen()).toEqual(before);
+        });
+    }
+
+    it('a bump into a wall does pass one: the hazard moves', () => {
+        key('ArrowUp');
+        expect(panel.state.player_pos).toEqual({ x: 4, y: LANE.block });
+        expect(panel.world.hazards[0].phase).toBe(1);
     });
 });
 
