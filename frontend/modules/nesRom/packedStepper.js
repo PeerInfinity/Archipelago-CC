@@ -439,7 +439,7 @@ function stepCore(t, s, input, counts, gateMode, gateBits) {
  *   it once the crossing is answered (VANILLA: takes it).
  *   The answer: ARRIVE (any arg; the host sends 0) = the region is the crossed-into one, the player stays on the cell,
  *   every per-visit state is kept; STAY = back on the from-cell, the region unchanged, the exit dropped, and (S11)
- *   the step undone: blocks, latches and the count are as before it; PARK parks. That is what the maze's `cross` entry does
+ *   the step undone: blocks, latches, facing and the count are as before it; PARK parks. That is what the maze's `cross` entry does
  *   when its gate refuses (`executeMazeEntry`). ⚠ THE APP'S JS PANEL DOES NOT, measured 2026-12-16: `_crossGate` asks the
  *   loop-mode gate without the exit's name, which the gate lets through, so the panel takes the step and only the region
  *   move after it is refused (in-app row nes-maze-refused-crossing-puts-block-back).
@@ -556,6 +556,7 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
         if (input >= IN_N && input <= IN_W && e.facing !== NO_FACING) e.facing = input;
         return null;
     }
+    const before = { blocks: e.blocks, latched: e.latched, facing: e.facing };
     e.fromX = e.x;
     e.fromY = e.y;
     e.x = r.x;
@@ -563,7 +564,6 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
     e.turn = r.turn;
     e.facing = r.facing;
     e.broken = r.broken;
-    const before = { blocks: e.blocks, latched: e.latched };
     e.blocks = r.blocks;
     e.latched = r.latched;
     // S11: what a crossing step opened is told only once a host accepts it (a refused one opened nothing)
@@ -653,7 +653,7 @@ export function engineCommand(t, e, cmd, arg) {
         e.exitAfterCross = 0;
         e.locAfterCross = 0;
         // a refused crossing is not a step: it latched nothing, and the block it pushed is back (sunk or not;
-        // ⚖ the maintainer 2026-12-16 59d4df8d). A refused exit's push stays: the maze steps onto an exit, then asks
+        // ⚖ the maintainer 2026-12-16 59d4df8d), and the player faces as before it (f0db5ddb). A refused exit's push stays: the maze steps onto an exit, then asks
         if (e.beforeCross !== null) { Object.assign(e, e.beforeCross); e.turn -= 1; }
         dropOpens(e);
         e.romState = RS_PLAYING;

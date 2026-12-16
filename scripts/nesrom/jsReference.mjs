@@ -179,12 +179,10 @@ export function jsArrive(w, at) {
 /**
  * STAY: back on the cell the step left. A refused exit's step stays counted (the panel steps, then asks); a refused
  * crossing is no step at all: the state before it, with what is held now (S11).
- * KEPT FOR NOW: the facing the step turned to.
  */
 export function jsStay(w) {
     if (w.asked) {
-        const { inventory, facing } = w.state;
-        w.state = { ...w.asked.before, inventory, ...(facing === undefined ? {} : { facing }) };
+        w.state = { ...w.asked.before, inventory: w.state.inventory };
     } else w.state = { ...w.state, player_pos: { x: w.prev.x, y: w.prev.y } };
     w.asked = null;
 }
