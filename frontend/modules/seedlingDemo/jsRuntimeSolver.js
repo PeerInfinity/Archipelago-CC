@@ -661,6 +661,14 @@ export function dashRefillPass({ tape, pass, budgetWork = null, windowWork = nul
 export const dashRefillAsks = (rows, best) => best?.ok === true && best.kind !== 'divergence'
     && rows.some((r) => r.limit === 'window' && r.deadline === 'sword-dash');
 
+/**
+ * ⛓ L12-DASH — the pass `DASH_WINDOW_REFILL` asks once more: the `stop: 'window'` pass of `passes` whose row the window
+ * cut, or null when none of `passes` matches (the caller's list no longer holds it, or names it otherwise). Null ⇒ no
+ * refill: before this guard `dashRefillPass` was handed `undefined` and threw out of `solveAnytime` (`p.stop`).
+ */
+export const dashRefillPassOf = (passes, rows) => (passes ?? [])
+    .find((q) => q?.stop === 'window' && rows.some((r) => r.pass === q.pass && r.limit === 'window')) ?? null;
+
 /** ⛓⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF): the switch lives in `hitPlanRetry.js` (read on the page's main thread). */
 export { HIT_PLAN_RETRY, HIT_PLAN_RETRY_DEFAULT, hitPlanHeldOpen, hitPlanRetryAsks, withHitPlanRetry } from './hitPlanRetry.js';
 
@@ -966,9 +974,11 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         }
     }
     // ⛓ L12-DASH (`DASH_WINDOW_REFILL`, OFF): the window cut a full pass's dash scan — that pass once more, the window refilling.
-    if (DASH_WINDOW_REFILL.enabled && DASH_ONLY_WINDOW.enabled && budgetLimited(budgetWork) && dashRefillAsks(rows, best)) {
-        const p = passes.find((q) => q.stop === 'window' && rows.some((r) => r.pass === q.pass && r.limit === 'window'));
-        const rf = dashRefillPass({ tape, pass: p, budgetWork, windowWork, work, clock });
+    // No pass in `passes` matches the cut row (`dashRefillPassOf` → null): the refill is skipped, the plan in hand stands.
+    const refillPass = DASH_WINDOW_REFILL.enabled && DASH_ONLY_WINDOW.enabled && budgetLimited(budgetWork)
+        && dashRefillAsks(rows, best) ? dashRefillPassOf(passes, rows) : null;
+    if (refillPass) {
+        const rf = dashRefillPass({ tape, pass: refillPass, budgetWork, windowWork, work, clock });
         rows.push(rf.row);
         if (rf.answer && betterAnswer(best, rf.answer)) best = rf.answer;
     }

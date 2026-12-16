@@ -19,7 +19,9 @@
  *  4. control — leg 108 (`… in_L0_304_176 -> exit:out_teleporter_432_352`; its cut lands after its last acceptance):
  *     the refill pass finds the same 328 t, which does not replace the plan in hand; its cost is named;
  *  5. control — a corridor whose window never trips (L4 stairs with the sword): ON is OFF, units and keys;
- *  6. under the whole-pass window (`DASH_ONLY_WINDOW` OFF) the switch does nothing.
+ *  6. under the whole-pass window (`DASH_ONLY_WINDOW` OFF) the switch does nothing;
+ *  7. THE PASS GUARD (`dashRefillPassOf`): no pass of the caller's list matches the cut row → no refill, the plan in
+ *     hand ships (before the guard `dashRefillPass` got `undefined` and `solveAnytime` threw on `p.stop`).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -30,7 +32,7 @@ import { describe, expect, it } from 'vitest';
 
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 import { createJsRuntime } from './jsRuntimeCore.js';
-import { ANYTIME_PASSES, liveOf, solveAnytime, SOLVER_BUDGET_WORK, SOLVER_UPGRADE_WINDOW_WORK } from './jsRuntimeSolver.js';
+import { ANYTIME_PASSES, dashRefillPassOf, liveOf, solveAnytime, SOLVER_BUDGET_WORK, SOLVER_UPGRADE_WINDOW_WORK } from './jsRuntimeSolver.js';
 import { withDashOnlyWindow } from './dashOnlyWindowHook.js';
 import { indexLevels, levelSourceFromAtlas } from './atlasSource.js';
 import { DASH_WINDOW_REFILL, DASH_WINDOW_REFILL_DEFAULT, withDashWindowRefill } from './solverBot.js';
@@ -133,5 +135,27 @@ describe('DASH_WINDOW_REFILL — rows', () => {
         const off = withDashOnlyWindow(false, () => legAt(LEG101, false));
         const on = withDashOnlyWindow(false, () => legAt(LEG101, true));
         expect(on).toEqual(off);
+    }, 120000);
+});
+
+describe('DASH_WINDOW_REFILL — the pass guard (dashRefillPassOf)', () => {
+    it('names the cut `stop: window` pass, else null', () => {
+        const cut = [{ pass: 'dashless', limit: null }, { pass: 'full', limit: 'window', deadline: 'sword-dash' }];
+        expect(dashRefillPassOf(ANYTIME_PASSES, cut)).toBe(ANYTIME_PASSES.find((p) => p.pass === 'full'));
+        expect(dashRefillPassOf(ANYTIME_PASSES, [{ pass: 'other', limit: 'window', deadline: 'sword-dash' }])).toBe(null);
+        expect(dashRefillPassOf([], cut)).toBe(null);
+        expect(dashRefillPassOf(ANYTIME_PASSES.filter((p) => p.stop !== 'window'), cut)).toBe(null);
+    });
+
+    it('ON, the caller\'s pass list loses the cut pass after it ran: no refill, OFF\'s 475 t ships (unguarded it threw)', () => {
+        const { passes = ANYTIME_PASSES, source, ...tape } = restoreRequest(LEG101.requests[0].request);
+        const list = [...passes];
+        // the listener empties the caller's list once the window pass has run: `passes.find` then matches nothing
+        const onPass = (one) => { if (one.pass === 'full') list.length = 0; };
+        const a = withDashWindowRefill(true, () => solveAnytime({ ...tape, source, levelSource: levelSourceFromAtlas(source.records) },
+            { passes: list, onPass, clock: counter() }));
+        expect([a.ok, a.plan.pass, a.plan.solution.length]).toEqual([true, 'full', 475]);
+        expect(a.passes.map((r) => r.pass)).toEqual(['dashless', 'full']);
+        expect(a.passes[1]).toMatchObject({ limit: 'window', deadline: 'sword-dash' });
     }, 120000);
 });
