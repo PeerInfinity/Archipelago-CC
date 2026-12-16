@@ -14,6 +14,7 @@ Use the checkboxes to choose which items to include in save/load operations. **C
 | **User Settings** | Your application preferences (settings.json). |
 | **Snapshot (Full State)** | Your complete game state: inventory, checked locations, and reachability data. This is the main thing to save when you want to continue a session later. Unchecked by default. |
 | **Game State (Inv/Checks)** | A minimal version of the above containing only inventory and checked locations. Unchecked by default since Snapshot already covers everything it contains. |
+| **Maze: Opened Rocks and Chests** | The rocks and chests you opened in the Seedling maze that the game state does not hold. Loading it replaces what is open now; a file made in another world is ignored, and a file without it changes nothing. Unchecked by default. |
 
 Other modules may add their own entries to this list (for example, the Tests module adds its configuration).
 

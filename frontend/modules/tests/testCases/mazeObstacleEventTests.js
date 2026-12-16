@@ -16,6 +16,8 @@ import { getPanelInstance } from '../../mazeRoom/index.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { moveToRegion } from '../../omsiSubstrateWrapper/test-helpers.js';
 import { obstacleEventsOpened } from '../../mazeRoom/mazeObstacleEvents.js';
+import { placeOf, placesOpened } from '../../mazeRoom/mazeObstacleMemory.js';
+import { applyLoadedData } from '../../../utils/dataApplicator.js';
 import {
     TURN_PREFIX, USE_PREFIX, createState, detectStepEvents, isExit, isFloor, latchCells, mazeVisitedKey, sidedOpeners, step,
     worldInputs,
@@ -52,22 +54,23 @@ function eventPlaces(rules, warehouse) {
     return out;
 }
 
-/** A shortest input list from where the panel's player stands whose last step opens `name`, or null. */
-function planOpening(panel, name) {
+/** A shortest input list from where the panel's player stands whose last step `(before, after, input)` is `wanted`, or null. */
+function planTo(panel, wanted) {
     const { world, externalInventory: inventory } = panel;
     const first = createState(world);
     first.player_pos = { ...panel.state.player_pos };
+    if (first.broken) first.broken = [...panel.state.broken];
+    const evaluateRule = panel._currentRuleEvaluator();
+    const opts = evaluateRule ? { evaluateRule } : undefined;
     const from = new Map([[mazeVisitedKey(first), null]]);
     const inputs = worldInputs(world);
     for (let layer = [first]; layer.length > 0 && from.size < PLAN_LIMIT;) {
         const next = [];
         for (const s of layer) {
             for (const input of inputs) {
-                const t = step(world, s, input, inventory);
+                const t = step(world, s, input, inventory, opts);
                 if (!t) continue;
-                const picks = detectStepEvents(world, s.player_pos, t.player_pos, inventory).some((e) => e.type === 'pickup'
-                    && world.itemLocationNames.get(`${e.position.x},${e.position.y}`) === name);
-                if (picks || obstacleEventsOpened(world, s, t).includes(name)) {
+                if (wanted(s, t, input)) {
                     const plan = [input];
                     for (let k = mazeVisitedKey(s); from.get(k); k = from.get(k).key) plan.unshift(from.get(k).input);
                     return plan;
@@ -81,6 +84,14 @@ function planOpening(panel, name) {
         layer = next;
     }
     return null;
+}
+
+/** The plan whose last step opens the event `name`, or null. */
+function planOpening(panel, name) {
+    const { world, externalInventory: inventory } = panel;
+    return planTo(panel, (s, t) => obstacleEventsOpened(world, s, t).includes(name)
+        || detectStepEvents(world, s.player_pos, t.player_pos, inventory).some((e) => e.type === 'pickup'
+            && world.itemLocationNames.get(`${e.position.x},${e.position.y}`) === name));
 }
 
 /** How many (obstacle cell, side) pairs a FRESH visitor can step through with what the panel holds. */
@@ -111,23 +122,37 @@ function pressPlan(panel, plan) {
     return null;
 }
 
+/** The maze panel once it stands in the region the game is in, or null. */
+async function panelReady(tc) {
+    await tc.stateManager.pingWorker('after-rules-load', 5000);
+    tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+    return tc.pollForValue(() => {
+        const p = getPanelInstance();
+        return p?.world && p.currentRegionId && p.currentRegionId === regionNow() ? p : null;
+    }, 'the maze panel stands in the start region', 20000, 250);
+}
+
+async function loadPreset(tc) {
+    await tc.loadRulesFromFile(PRESET_PATH);
+    return panelReady(tc);
+}
+
+async function enterRegion(tc, region) {
+    moveToRegion(region, regionNow());
+    return tc.pollForValue(() => {
+        const p = getPanelInstance();
+        return p?.world && p.currentRegionId === region && regionNow() === region ? p : null;
+    }, `the player is in ${region}`, 15000, 100);
+}
+
+async function giveEveryItem(tc, rules) {
+    for (const i of Object.values(rules.items['1']).filter((x) => !x.event)) await tc.stateManager.addItemToInventory(i.name, i.max_count ?? 1);
+    await tc.stateManager.pingWorker('after-items', 5000);
+}
+
 async function obstaclesStayOpen(tc) {
-    const load = async () => {
-        await tc.loadRulesFromFile(PRESET_PATH);
-        await tc.stateManager.pingWorker('after-rules-load', 5000);
-        tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
-        return tc.pollForValue(() => {
-            const p = getPanelInstance();
-            return p?.world && p.currentRegionId && p.currentRegionId === regionNow() ? p : null;
-        }, 'the maze panel stands in the start region', 20000, 250);
-    };
-    const enter = async (region) => {
-        moveToRegion(region, regionNow());
-        return tc.pollForValue(() => {
-            const p = getPanelInstance();
-            return p?.world && p.currentRegionId === region && regionNow() === region ? p : null;
-        }, `the player is in ${region}`, 15000, 100);
-    };
+    const load = () => loadPreset(tc);
+    const enter = (region) => enterRegion(tc, region);
     const checked = (name) => {
         const snap = tc.stateManager.getSnapshot();
         return new Set(snap?.checkedLocations ?? []).has(name) && Number(snap?.inventory?.[name] ?? 0) === 1;
@@ -138,12 +163,7 @@ async function obstaclesStayOpen(tc) {
     if (!panel) return fail('the maze panel stands in the start region');
     const home = regionNow();
     const rules = await (await fetch(PRESET_PATH)).json();
-    const items = Object.values(rules.items['1']).filter((i) => !i.event);
-    const giveItems = async () => {
-        for (const i of items) await tc.stateManager.addItemToInventory(i.name, i.max_count ?? 1);
-        await tc.stateManager.pingWorker('after-items', 5000);
-    };
-    await giveItems();
+    await giveEveryItem(tc, rules);
     const warehouse = centralRegistry.getPublicFunction('procgenPlayer', 'getWarehouse')();
     const places = eventPlaces(rules, warehouse);
     const kinds = new Map();
@@ -208,6 +228,109 @@ registerTest({
     description: 'On the Seedling playthrough maze, opens one obstacle of each kind with real key presses, leaves, comes '
                + 'back and finds it open on a fresh visit; then saves, loads the rules again (nothing held) and loads the save.',
     testFunction: obstaclesStayOpen,
+    category: 'Seedling atlas maze',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/** region -> { cell, kind } of the marked rocks and chests of every room, the smallest room first. */
+function memoryPlaces(warehouse) {
+    const out = [];
+    for (const region of warehouse.keys()) {
+        const world = warehouse.get(region)?.world;
+        if (!world?.obstacleLib) continue;
+        const add = (cell, kind) => out.push({ region, world, cell, kind });
+        for (const [cell, id] of world.obstacles ?? []) if (world.obstacleLib[id]?.memory && world.obstacleLib[id].struck_by) add(cell, 'rock');
+        const gated = [...(world.entryGates ?? [])].filter(([, id]) => world.obstacleLib[id]?.memory).map(([k]) => k.slice(0, k.lastIndexOf(',')));
+        for (const cell of new Set(gated)) add(cell, 'chest');
+    }
+    return out.sort((a, b) => a.world.width * a.world.height - b.world.width * b.world.height);
+}
+
+/**
+ * The plan that walks into an obstacle where it was shut: a rock from any side, a chest by one of its marked sides.
+ * A visitor who arrives on the far side of a still shut one gets null.
+ */
+const planThrough = (panel, o) => planTo(panel, (s, t, input) => `${t.player_pos.x},${t.player_pos.y}` === o.cell
+    && (s.player_pos.x !== t.player_pos.x || s.player_pos.y !== t.player_pos.y)
+    && (o.kind === 'rock' ? panel.state.broken.includes(o.cell)
+        : !!panel.world.obstacleLib[panel.world.entryGates.get(`${o.cell},${input}`)]?.memory));
+
+async function openedRocksAndChestsAreRemembered(tc) {
+    const fail = (what) => { tc.assertEqual(what, true, false); return tc.getOverallResult(); };
+    const list = () => centralRegistry.getAllJsonDataHandlers().get('mazeObstacleMemory').getSaveDataFunction();
+    if (!await loadPreset(tc)) return fail('the maze panel stands in the start region');
+    tc.assertEqual('a world starts with nothing remembered', '[]', JSON.stringify(list().open));
+    const home = regionNow();
+    const rules = await (await fetch(PRESET_PATH)).json();
+    await giveEveryItem(tc, rules);
+    const places = memoryPlaces(centralRegistry.getPublicFunction('procgenPlayer', 'getWarehouse')());
+
+    const opened = [];
+    for (const kind of ['rock', 'chest']) {
+        let done = null;
+        for (const place of places.filter((p) => p.kind === kind)) {
+            const panel = await enterRegion(tc, place.region);
+            if (!panel) return fail(`the player could enter ${place.region}`);
+            const plan = planTo(panel, (s, t) => placesOpened(panel.world, place.region, s, t).includes(placeOf(panel.world, place.region, place.cell)));
+            if (!plan) continue;
+            tc.assertEqual(`${kind} ${place.region} ${place.cell}: shut before`, null, planThrough(panel, place));
+            tc.assertEqual(`${kind} ${place.region} ${place.cell}: the presses that open it all run`, null, pressPlan(panel, plan));
+            done = { ...place, place: placeOf(panel.world, place.region, place.cell) };
+            break;
+        }
+        if (!done) return fail(`one ${kind} can be opened from an arrival`);
+        tc.assertEqual(`the ${kind} is remembered`, true, list().open.includes(done.place));
+        opened.push(done);
+    }
+    const snap = tc.stateManager.getSnapshot();
+    tc.assertEqual('the state manager knows no such item or location', '[]',
+        JSON.stringify([...Object.keys(snap.inventory ?? {}), ...(snap.checkedLocations ?? [])].filter((n) => /chest \d+,\d+ open/.test(n))));
+
+    /** Leave, come back, and walk through each where it was shut, with key presses; or find each shut again. */
+    const revisit = async (when, open) => {
+        for (const o of opened) {
+            await enterRegion(tc, home === o.region ? 'level_13' : home);
+            const panel = await enterRegion(tc, o.region);
+            if (!panel) { fail(`${when}: the player could go back to ${o.region}`); return; }
+            const plan = planThrough(panel, o);
+            tc.assertEqual(`${when}: the ${o.kind} in ${o.region} is ${open ? 'open' : 'shut'}`, open, plan !== null);
+            if (open && plan) tc.assertEqual(`${when}: the player walks through the ${o.kind}`, null, pressPlan(panel, plan));
+        }
+    };
+    await revisit('back in the room', true);
+    centralRegistry.getPublicFunction('gameState', 'triggerLoopReset')();
+    await tc.stateManager.pingWorker('after-loop-reset', 5000);
+    await revisit('after a loop reset', true);
+
+    // ── the JSON panel's file: its own keys, in its own order, through its own loader ──
+    const handlers = centralRegistry.getAllJsonDataHandlers();
+    tc.assertEqual('the entry is called', 'Maze: Opened Rocks and Chests', handlers.get('mazeObstacleMemory').displayName);
+    tc.assertEqual('the entry is not ticked', false, handlers.get('mazeObstacleMemory').defaultChecked);
+    const plain = (x) => JSON.parse(JSON.stringify(x, (key, value) => (value instanceof Set ? [...value] : value)));
+    const file = plain({ modeName: 'test', rulesConfig: rules, stateManagerRuntime: await handlers.get('stateManagerRuntime').getSaveDataFunction(), mazeObstacleMemory: list() });
+    const remembered = JSON.stringify(file.mazeObstacleMemory.open);
+
+    if (!await loadPreset(tc)) return fail('the rules loaded again');
+    await giveEveryItem(tc, rules);
+    tc.assertEqual('a new start remembers nothing', '[]', JSON.stringify(list().open));
+    await revisit('after a new start', false);
+    const { mazeObstacleMemory: _, ...without } = file;
+    await applyLoadedData(without, 'json');
+    if (!await panelReady(tc)) return fail('the file without the list loaded');
+    tc.assertEqual('a file without the list brings nothing', '[]', JSON.stringify(list().open));
+    await applyLoadedData(file, 'json');
+    if (!await panelReady(tc)) return fail('the file with the list loaded');
+    tc.assertEqual('the file brings the list back, after its rules', remembered, JSON.stringify(list().open));
+    await revisit('after loading the file', true);
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'maze-obstacle-memory-stays-open',
+    name: 'Maze: an opened Seedling rock and chest without an event stay open, through a loop reset and a save',
+    description: 'On the Seedling playthrough maze, opens one remembered rock and one remembered chest with real key presses, '
+               + 'comes back and walks through them, also after a loop reset; a new start finds them shut; the JSON panel\'s file brings them back.',
+    testFunction: openedRocksAndChestsAreRemembered,
     category: 'Seedling atlas maze',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

@@ -40,7 +40,14 @@ Click into the panel so it has the keyboard, then:
 | Yellow disc with a red / grey tint round it | A pulser and its reach. Red while its button is held: it pushes blocks out of the tinted cells, and you cannot step into them. Grey while it is quiet. |
 | Black | Fog: tiles you have not seen yet (with **Fog of war** on). |
 
-In the Seedling playthrough maze, some obstacles stay open once you have opened them, also in a saved game: the ones the world's logic tracks, such as the key locks. Other rocks and chests are back each time you enter the room.
+In the Seedling playthrough maze, an obstacle that the original game keeps open stays open once you have opened it:
+
+- The ones the world's logic tracks, such as the key locks, are part of the saved game.
+- The other rocks stay broken, and the other chests let you pass from every side, until you load another world or reload the page. Resetting the player or the loop keeps them. To put them in a saved file, tick **Maze: Opened Rocks and Chests** in the [JSON panel](./json.md).
+- Two rocks in a late room come back on each visit, as they do in the game.
+- If a rock opens or closes while you are somewhere else (you loaded a file, for example), you see it the next time you enter its room.
+
+The NES view does not remember the second group yet: there they are back on each visit.
 
 In a Seedling world, the room is drawn in the original Seedling graphics, with the marks above on top. See **Seedling art** below.
 

@@ -706,6 +706,12 @@
             "_comment": "tile-maze-obstacle-events: on seedling_playthrough_maze, one obstacle of each kind the maze knows (struck rope or pole, struck rock, latching button, key-side lock, step-onto obstacle, pick-up cell; the smallest room of each, read off the live world) is opened with real key presses, its event collected; the room is left and re-entered and a fresh visit finds it open; then save, rules loaded again (none held), save loaded. Loads its own rules. Batch fast (on push, normal + bundled)."
         },
         {
+            "id": "maze-obstacle-memory-stays-open",
+            "enabled": true,
+            "category": "Seedling atlas maze",
+            "_comment": "tile-maze-obstacle-memory: one rock and one chest with no event (the smallest room of each that can be opened from its arrival) are opened with real key presses and walked through on a later visit, also after a loop reset; a new start finds them shut; the JSON panel's file (rules, state, list) brings them back, and without the list it does not. Loads its own rules. Batch fast (on push, normal + bundled)."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
