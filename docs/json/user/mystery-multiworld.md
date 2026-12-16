@@ -124,7 +124,7 @@ It listens on port 38281. Leave it running. The address is `ws://localhost:38281
 
 **For players elsewhere,** upload the `.zip` on the [Archipelago website's host page](https://archipelago.gg/uploads) and create a room. The room's page gives an address such as `archipelago.gg:12345`.
 
-Do not set a room password: the web client has no place to type one.
+If you set a room password, give it to the detective. The Console panel asks for it.
 
 ## 6. Connect the detective
 

@@ -74,6 +74,11 @@ class MainContentUI {
           ? 'connecting'
           : 'disconnected';
     this._connectionDetail = '';
+    const passwordRequest = this.messageHandler?.getPasswordRequest?.();
+    if (passwordRequest) {
+      this._connectionState = 'error';
+      this._connectionDetail = passwordRequest.message;
+    }
     this._lastConnectionError = null;
 
     // Subscribe to connection events using the scoped eventBus
@@ -107,8 +112,9 @@ class MainContentUI {
     // line names it too so the failure isn't invisible.
     this.eventBus.subscribe('network:connectionRefused', (data) => {
       const reason = (data?.errors || []).join(', ') || 'refused by server';
-      this.setConnectionState('error', `Connection refused: ${reason}`);
+      this.setConnectionState('error', data?.message || `Connection refused: ${reason}`);
     });
+    this.eventBus.subscribe('client:passwordRequest', () => this._renderPasswordBox());
 
     // Logged in while this slot's rules are pending (a build, an overlay, or the wait for the player's
     // rules.json): game:connected comes only once they load, so the status line says what it waits for
@@ -238,6 +244,10 @@ class MainContentUI {
               <input id="server-address" value="ws://localhost:38281" style="background-color: #333; color: #eee; border: 1px solid #555; padding: 4px;" />
               <button class="connect-button" style="padding: 4px 10px;">Connect</button>
             </div>
+            <div id="client-password-row" style="display: none; align-items: center; gap: 5px; width: 100%; justify-content: flex-end;">
+              <label for="client-password">Room password:</label>
+              <input id="client-password" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-bwignore data-lpignore="true" style="background-color: #333; color: #eee; border: 1px solid #555; padding: 4px;" />
+            </div>
             <div id="client-game-picker" style="display: none; align-items: center; gap: 5px; width: 100%; justify-content: flex-end;">
               <label for="client-game" title="Used when the loaded rules are not for a game in this room">Game:</label>
               <input id="client-game" list="client-game-options" placeholder="Choose your game" style="background-color: #333; color: #eee; border: 1px solid #555; padding: 4px;" />
@@ -294,6 +304,8 @@ class MainContentUI {
     this.statusIndicator = root.querySelector('#server-status');
     this.connectButton = root.querySelector('.connect-button');
     this.serverAddressInput = root.querySelector('#server-address');
+    this.passwordRow = root.querySelector('#client-password-row');
+    this.passwordInput = root.querySelector('#client-password');
     this.gamePicker = root.querySelector('#client-game-picker');
     this.gameInput = root.querySelector('#client-game');
     this.gameOptions = root.querySelector('#client-game-options');
@@ -307,6 +319,8 @@ class MainContentUI {
     // state but has nothing to draw on until now).
     this.updateConnectionStatus(this._connectionState, this._connectionDetail);
     this._renderGamePicker();
+    // A request made before this panel existed is still open on the handler.
+    this._renderPasswordBox();
     // An offer made before this panel existed (or while it was another tab) is still open on the handler.
     this._renderOfflineProgress(this.messageHandler?.getOfflineProgressOffer?.() ?? null);
 
@@ -356,6 +370,51 @@ class MainContentUI {
     // Set on messageHandler so _handleRoomInfo doesn't need to prompt
     this.messageHandler.clientSlotName = slotName;
     return slotName;
+  }
+
+  /**
+   * The room password box: shown while a room waits for its password, empty each time it is asked, with the address
+   * that asked in Server Address, so that Connect goes back there.
+   */
+  _renderPasswordBox() {
+    if (!this.passwordRow || !this.passwordInput) return;
+    const request = this.messageHandler?.getPasswordRequest?.() ?? null;
+    this.passwordInput.value = '';
+    this.passwordRow.style.display = request ? 'flex' : 'none';
+    if (!request) return;
+    if (request.serverAddress && this.serverAddressInput) this.serverAddressInput.value = request.serverAddress;
+    this.focusPasswordBox();
+  }
+
+  focusPasswordBox() {
+    this.passwordInput?.focus();
+  }
+
+  /** Whether the box is on screen: not in a tab that is behind another one (it has no layout there). */
+  isPasswordBoxVisible() {
+    return (this.passwordInput?.getClientRects?.().length ?? 0) > 0;
+  }
+
+  /** The open password request, when it is this address's. */
+  _passwordRequestFor(serverAddress) {
+    const request = this.messageHandler?.getPasswordRequest?.() ?? null;
+    return request?.serverAddress === serverAddress ? request : null;
+  }
+
+  /**
+   * The slot name to connect with. Not asked again when only the password was missing or wrong and the address is the
+   * same (⚖ the maintainer 2026-12-16, f83077f9-b558-4a21-ba02-e6f78d8b73b3).
+   */
+  _slotNameFor(serverAddress) {
+    const request = this._passwordRequestFor(serverAddress);
+    const known = this.messageHandler?.clientSlotName;
+    return request && !request.slotRefused && known ? known : this._promptPlayerName();
+  }
+
+  /** Connects with the password box's text when the box is this address's, else with the one kept for it, if any. */
+  _requestConnect(serverAddress) {
+    const password = this._passwordRequestFor(serverAddress) ? this.passwordInput?.value : undefined;
+    return this.connection.requestConnect(serverAddress, password);
   }
 
   _renderGamePicker() {
@@ -416,6 +475,13 @@ class MainContentUI {
       });
     }
 
+    this.passwordInput?.addEventListener('keydown', (event) => {
+      // Enter is Connect; never the button's other meanings (Cancel, Disconnect).
+      if (event.key === 'Enter' && this._connectionState !== 'connected' && this._connectionState !== 'connecting') {
+        this.connectButton?.click();
+      }
+    });
+
     if (this.connectButton && this.serverAddressInput) {
       this.connectButton.addEventListener('click', () => {
         log('info',
@@ -432,7 +498,9 @@ class MainContentUI {
           this.setConnectionState('disconnected');
           this.appendConsoleMessage('Disconnected from the server.', 'system');
         } else {
-          const slotName = this._promptPlayerName();
+          const serverAddress =
+            this.serverAddressInput.value || 'ws://localhost:38281';
+          const slotName = this._slotNameFor(serverAddress);
           if (!slotName) return; // User cancelled the prompt
           if (this._gamePickerShown) this._submitGameChoice();
 
@@ -440,10 +508,8 @@ class MainContentUI {
           // way the last attempt did.
           this._lastConnectionError = null;
 
-          const serverAddress =
-            this.serverAddressInput.value || 'ws://localhost:38281';
           if (typeof this.connection.requestConnect === 'function') {
-            this.connection.requestConnect(serverAddress, '');
+            this._requestConnect(serverAddress);
           } else {
             log('error',
               '[MainContentUI] this.connection.requestConnect is not a function. Connection attempt failed.'
@@ -951,20 +1017,20 @@ class MainContentUI {
       'connect',
       'Connect to server. Usage: connect [addr]',
       (args) => {
-        const slotName = this._promptPlayerName();
+        const serverAddress = args || 'ws://localhost:38281';
+        const slotName = this._slotNameFor(serverAddress);
         if (!slotName) {
           this.appendConsoleMessage('Connection cancelled.', 'system');
           return;
         }
 
-        const serverAddress = args || 'ws://localhost:38281';
         this.appendConsoleMessage(
           `Connecting to ${serverAddress}...`,
           'system'
         );
 
         if (this.connection && typeof this.connection.requestConnect === 'function') {
-          const success = this.connection.requestConnect(serverAddress, '');
+          const success = this._requestConnect(serverAddress);
           if (!success) {
             this.appendConsoleMessage('Failed to initiate connection.', 'error');
           }
