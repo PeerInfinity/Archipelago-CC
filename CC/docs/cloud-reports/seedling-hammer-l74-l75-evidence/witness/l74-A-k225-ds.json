@@ -1,0 +1,29 @@
+{
+ "ask": "-204",
+ "spec": "k225",
+ "shield": "ds",
+ "prefix": 225,
+ "l74Plan": 89,
+ "l75Plan": null,
+ "status": {
+  "level": 75,
+  "x": 72,
+  "y": 24,
+  "finished": true,
+  "tick": 314,
+  "hits": 0
+ },
+ "modelEnd": {
+  "t": 314,
+  "level": 75,
+  "x": 72,
+  "y": 24,
+  "hits": 0
+ },
+ "modelHitsTotal": 0,
+ "gameHitsAtPrefix": 0,
+ "modelHitsAtPrefix": 0,
+ "compared": 314,
+ "ticks": 314,
+ "firstPlayerDiff": null
+}

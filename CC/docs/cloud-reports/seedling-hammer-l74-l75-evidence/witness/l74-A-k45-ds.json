@@ -1,0 +1,29 @@
+{
+ "ask": "-204",
+ "spec": "k45",
+ "shield": "ds",
+ "prefix": 45,
+ "l74Plan": 257,
+ "l75Plan": null,
+ "status": {
+  "level": 75,
+  "x": 72,
+  "y": 24,
+  "finished": true,
+  "tick": 302,
+  "hits": 0
+ },
+ "modelEnd": {
+  "t": 302,
+  "level": 75,
+  "x": 72,
+  "y": 24,
+  "hits": 0
+ },
+ "modelHitsTotal": 0,
+ "gameHitsAtPrefix": 0,
+ "modelHitsAtPrefix": 0,
+ "compared": 302,
+ "ticks": 302,
+ "firstPlayerDiff": null
+}

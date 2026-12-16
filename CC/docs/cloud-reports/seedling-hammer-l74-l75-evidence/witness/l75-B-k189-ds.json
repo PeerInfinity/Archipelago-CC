@@ -1,0 +1,44 @@
+{
+ "ask": "-211",
+ "spec": "k189",
+ "shield": "ds",
+ "prefix": 189,
+ "l74Plan": 101,
+ "l75Plan": 388,
+ "status": {
+  "level": 75,
+  "x": 58.323110976850955,
+  "y": 36.40000000000002,
+  "finished": true,
+  "tick": 678,
+  "hits": 1
+ },
+ "modelEnd": {
+  "t": 678,
+  "level": 71,
+  "x": 104,
+  "y": 24,
+  "hits": 0
+ },
+ "modelHitsTotal": 0,
+ "gameHitsAtPrefix": 0,
+ "modelHitsAtPrefix": 0,
+ "compared": 678,
+ "ticks": 678,
+ "firstPlayerDiff": {
+  "game": {
+   "t": 337,
+   "level": 75,
+   "x": 67.30057807520333,
+   "y": 52.057655149441345,
+   "hits": 1
+  },
+  "model": {
+   "t": 337,
+   "level": 75,
+   "x": 72,
+   "y": 52.65,
+   "hits": 0
+  }
+ }
+}

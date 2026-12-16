@@ -1,0 +1,29 @@
+{
+ "ask": "-204",
+ "spec": "k117",
+ "shield": "ds",
+ "prefix": 117,
+ "l74Plan": 231,
+ "l75Plan": null,
+ "status": {
+  "level": 75,
+  "x": 72,
+  "y": 24,
+  "finished": true,
+  "tick": 348,
+  "hits": 0
+ },
+ "modelEnd": {
+  "t": 348,
+  "level": 75,
+  "x": 72,
+  "y": 24,
+  "hits": 0
+ },
+ "modelHitsTotal": 0,
+ "gameHitsAtPrefix": 0,
+ "modelHitsAtPrefix": 0,
+ "compared": 348,
+ "ticks": 348,
+ "firstPlayerDiff": null
+}

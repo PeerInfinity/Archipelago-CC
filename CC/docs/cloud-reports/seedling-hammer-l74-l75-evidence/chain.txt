@@ -1,0 +1,4 @@
+{"tape":"A","shield":"ds","arrivals":32,"valid":32,"l74":25,"l74hitless":25,"l75solved":24,"l75at640":23,"throughBothHitless":24,"l75refusals":{"AXE_HUB_HUG crossing not clean":1}}
+{"tape":"A","shield":"nods","arrivals":32,"valid":32,"l74":23,"l74hitless":23,"l75solved":22,"l75at640":22,"throughBothHitless":22,"l75refusals":{"AXE_HUB_HUG crossing not clean":1}}
+{"tape":"B","shield":"ds","arrivals":30,"valid":26,"l74":18,"l74hitless":17,"l75solved":7,"l75at640":7,"throughBothHitless":7,"l75refusals":{"EXHAUSTED @ chaser:lavarunner@8,112":10}}
+{"tape":"B","shield":"nods","arrivals":30,"valid":7,"l74":0,"l74hitless":0,"l75solved":0,"l75at640":0,"throughBothHitless":0,"l75refusals":{}}

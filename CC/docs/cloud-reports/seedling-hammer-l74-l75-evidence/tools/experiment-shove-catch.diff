@@ -1,0 +1,33 @@
+diff --git a/frontend/modules/seedlingDemo/bulbShove.js b/frontend/modules/seedlingDemo/bulbShove.js
+index 99b2bc1f..cf94e4ba 100644
+--- a/frontend/modules/seedlingDemo/bulbShove.js
++++ b/frontend/modules/seedlingDemo/bulbShove.js
+@@ -121,7 +121,8 @@ function previewProgram(f, id, pre, held, corridorFrom) {
+     const keys = [];
+     const step = (h) => {
+         keys.push(h);
+-        const { transition } = f.advance(h);
++        let transition;
++        try { ({ transition } = f.advance(h)); } catch (e) { return `the preview threw (${String(e?.message ?? e).slice(0, 60)})`; }
+         if (transition) return 'crossed a door';
+         if (f.ledger('playerHits').length !== hits0) return 'took a hit';
+         if (f.ledger('playerDeaths').length !== deaths0) return 'died';
+@@ -190,14 +191,16 @@ export function deriveHazardShove(run, body, {
+     for (const stance of shoveStances(run, body, standable)) {
+         let pre = [];
+         if (stance !== null) {
+-            const a = approach(fork(), stance);
++            const f0 = fork(); if (f0 === null) { refused.push('the fork stopped (deadline)'); break; }
++            let a; try { a = approach(f0, stance); } catch (e) { a = { ok: false, why: `threw (${String(e?.message ?? e).slice(0, 60)})` }; }
+             if (!a.ok) { refused.push(`stance (${stance.x},${stance.y}): ${a.why}`); continue; }
+             pre = a.keys;
+         }
+         const at = stance === null ? 'here' : `(${stance.x},${stance.y})`;
+         for (const program of PROGRAMS) {
+             BULB_SHOVE_COUNTS.previews += 1;
+-            const p = previewProgram(fork(), body.id, pre, new Set(program), corridorFrom);
++            const f1 = fork(); if (f1 === null) { refused.push('the fork stopped (deadline)'); break; }
++            const p = previewProgram(f1, body.id, pre, new Set(program), corridorFrom);
+             if (p.keys) {
+                 if (best === null || p.ticks < best.ticks) best = { ...p, program, stance };
+             } else {

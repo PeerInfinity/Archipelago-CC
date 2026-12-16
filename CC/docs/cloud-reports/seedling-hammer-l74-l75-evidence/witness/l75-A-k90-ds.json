@@ -1,0 +1,44 @@
+{
+ "ask": "-204",
+ "spec": "k90",
+ "shield": "ds",
+ "prefix": 90,
+ "l74Plan": 250,
+ "l75Plan": 341,
+ "status": {
+  "level": 75,
+  "x": 72,
+  "y": 31.55,
+  "finished": true,
+  "tick": 681,
+  "hits": 0
+ },
+ "modelEnd": {
+  "t": 681,
+  "level": 71,
+  "x": 104,
+  "y": 24,
+  "hits": 0
+ },
+ "modelHitsTotal": 0,
+ "gameHitsAtPrefix": 0,
+ "modelHitsAtPrefix": 0,
+ "compared": 681,
+ "ticks": 681,
+ "firstPlayerDiff": {
+  "game": {
+   "t": 372,
+   "level": 75,
+   "x": 67.28268371946334,
+   "y": 37.04588604268312,
+   "hits": 1
+  },
+  "model": {
+   "t": 372,
+   "level": 75,
+   "x": 72,
+   "y": 36.85,
+   "hits": 0
+  }
+ }
+}

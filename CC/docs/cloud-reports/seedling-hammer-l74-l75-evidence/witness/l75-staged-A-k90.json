@@ -1,0 +1,31 @@
+{
+ "label": "A-k90",
+ "seamTime": 110219,
+ "budget": 2560,
+ "work": 1534,
+ "plan": 328,
+ "status": {
+  "level": 71,
+  "hits": 0,
+  "tick": 328
+ },
+ "modelEnd": {
+  "t": 328,
+  "level": 71,
+  "x": 104,
+  "y": 24,
+  "hits": 0,
+  "gt": 110588
+ },
+ "compared": 328,
+ "firstPlayerDiff": null,
+ "clockOffsets": [
+  0,
+  1
+ ],
+ "clockAt1": {
+  "seam": 110219,
+  "game": 110241,
+  "model": 110241
+ }
+}

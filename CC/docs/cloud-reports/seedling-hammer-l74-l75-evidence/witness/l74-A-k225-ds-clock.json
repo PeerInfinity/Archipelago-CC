@@ -1,0 +1,44 @@
+{
+ "ask": "-204",
+ "spec": "k225",
+ "shield": "ds",
+ "prefix": 225,
+ "l74Plan": 89,
+ "l75Plan": null,
+ "status": {
+  "level": 75,
+  "x": 72,
+  "y": 24,
+  "finished": true,
+  "tick": 314,
+  "hits": 0
+ },
+ "modelEnd": {
+  "t": 314,
+  "level": 75,
+  "x": 72,
+  "y": 24,
+  "hits": 0,
+  "gt": 110215
+ },
+ "modelHitsTotal": 0,
+ "gameHitsAtPrefix": 0,
+ "modelHitsAtPrefix": 0,
+ "compared": 314,
+ "ticks": 314,
+ "firstPlayerDiff": null,
+ "clockOffsetAtStart": 175,
+ "clockAt1": {
+  "seam": 109860,
+  "game": 110057,
+  "model": 109882,
+  "gameFirstTick": 0
+ },
+ "firstClockShift": {
+  "t": 314,
+  "game": 110391,
+  "model": 110215,
+  "level": 75,
+  "offBefore": 175
+ }
+}

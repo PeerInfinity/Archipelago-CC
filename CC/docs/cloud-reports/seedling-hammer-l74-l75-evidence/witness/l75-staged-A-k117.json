@@ -1,0 +1,35 @@
+{
+ "hug": {
+  "asked": 1,
+  "crossed": 1
+ },
+ "label": "A-k117",
+ "seamTime": 110227,
+ "budget": 640,
+ "work": 642,
+ "plan": 340,
+ "status": {
+  "level": 71,
+  "hits": 0,
+  "tick": 340
+ },
+ "modelEnd": {
+  "t": 340,
+  "level": 71,
+  "x": 104,
+  "y": 24,
+  "hits": 0,
+  "gt": 110608
+ },
+ "compared": 340,
+ "firstPlayerDiff": null,
+ "clockOffsets": [
+  0,
+  1
+ ],
+ "clockAt1": {
+  "seam": 110227,
+  "game": 110249,
+  "model": 110249
+ }
+}
