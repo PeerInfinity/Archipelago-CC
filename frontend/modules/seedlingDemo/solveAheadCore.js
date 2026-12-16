@@ -135,12 +135,11 @@ export function requestDiff(a, b, { ignore = [] } = {}) {
     return out;
 }
 
-/** The request paths `sameProblem` skips. It decides only whether a retry is SPENT; adoption never reads it. */
-const SAME_PROBLEM_IGNORES = [];
-
-/** Is `b` the problem `a` was: would retrying it repeat a retry that failed? */
-export const sameProblem = (a, b) => requestLevel(a) === requestLevel(b)
-    && requestDiff(a, b, { ignore: SAME_PROBLEM_IGNORES }).length === 0;
+/**
+ * Is `b` the problem `a` was? Equal in every field, the arrival clock and the random seed included (⚖ the maintainer
+ * 2026-12-16: no special case for them). It decides only whether a retry is spent; adoption never reads it.
+ */
+export const sameProblem = (a, b) => requestLevel(a) === requestLevel(b) && requestDiff(a, b).length === 0;
 
 /** How many failed problems are remembered (the oldest goes first). */
 export const FAILED_PROBLEMS_KEPT = 64;
