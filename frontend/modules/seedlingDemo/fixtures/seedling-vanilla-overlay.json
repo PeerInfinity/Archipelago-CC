@@ -287,8 +287,7 @@
               "rule": "Or",
               "children": [
                 { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                { "rule": "Has", "args": { "item_name": "Wand" } }
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
               ]
             }
           ]
@@ -308,16 +307,14 @@
           "rule": "Or",
           "children": [
             { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-            { "rule": "Has", "args": { "item_name": "Wand" } }
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
           ]
         },
         "exit:out_tentaclebeast_80_48": {
           "rule": "Or",
           "children": [
             { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-            { "rule": "Has", "args": { "item_name": "Wand" } }
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
           ]
         }
       }
@@ -372,16 +369,14 @@
           "rule": "Or",
           "children": [
             { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-            { "rule": "Has", "args": { "item_name": "Wand" } }
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
           ]
         },
         "exit:out_lightbosscontroller_72_72": {
           "rule": "Or",
           "children": [
             { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-            { "rule": "Has", "args": { "item_name": "Wand" } }
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
           ]
         }
       }
@@ -392,8 +387,7 @@
           "rule": "Or",
           "children": [
             { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-            { "rule": "Has", "args": { "item_name": "Wand" } }
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
           ]
         }
       }
@@ -584,6 +578,6 @@
       ]
     }
   },
-  "provenance": { "content_hash": "b0aca2b5" },
-  "overlay_id": "seedling-vanilla-overlay-b0aca2b5"
+  "provenance": { "content_hash": "22ac5b4b" },
+  "overlay_id": "seedling-vanilla-overlay-22ac5b4b"
 }
