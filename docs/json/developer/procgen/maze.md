@@ -253,7 +253,7 @@ An obstacle of a Seedling-derived maze can carry an EVENT: an AP location with `
 - **Collecting** is `createObstacleEventCollector`: one FORCED local check, `checkLocation(name, true, true)`, as the real-game panel sends, never a server check. It skips a name the state manager holds or that is on its way.
 - **Who calls it.** `_reportOpenedObstacles`, after every accepted step: the queue's move, wait, turn and use, and the visualizer through its `onStep` callback. It runs before the step's own `user:regionMove`. It does nothing under the NES view or in a world with no AP state.
 - **Pick-up cells** (a talk, a far-off button) stay ordinary, unforced location checks: standing on the cell does not prove the rule was met.
-- **After a server reconnect** (`mazeEventReconnect.js`): the `Connected` reset drops events, because they have no server id. On `client:connectedStateApplied` the maze puts back those the state manager had checked, only when the previous connect was to the same address, seed, team and slot, with no rules load since.
+- **After a server reconnect** the `Connected` reset drops events, because they have no server id. The maze has nothing of its own for this: the real-game panel's RE1 (`flashPanel/seedlingRegionGlue.js` `rederiveEvents`) puts back every game-state event of the loaded slot that the state manager had checked, whatever substrate its region is. `mazeObstacleEventsReconnect.test.js` holds that for a maze world.
 - **Recordings.** A recorded strike on an obstacle that is open by now still succeeds. A recorded BUMP into it walks in instead, so the replay stops at the next entry that no longer fits, by name.
 
 ## The action queue (`shared/actionQueue` + `mazeKeys.js` + `mazeQueueExecutor.js`)
