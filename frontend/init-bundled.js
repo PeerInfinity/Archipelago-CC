@@ -199,6 +199,7 @@ import './modules/tests/testCases/mazeThingTests.js';
 import './modules/tests/testCases/mazeBlockModeTests.js';
 import './modules/tests/testCases/manaDepletionFlagTests.js';
 import './modules/tests/testCases/seedlingAtlasMazeTests.js';
+import './modules/tests/testCases/mazeObstacleEventTests.js';
 import './modules/tests/testCases/seedlingJsRuntimeTests.js';
 import './modules/tests/testCases/taswBlockModeTests.js';
 import './modules/tests/testCases/actionNodesTests.js';
