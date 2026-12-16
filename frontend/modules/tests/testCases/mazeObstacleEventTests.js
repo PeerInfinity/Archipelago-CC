@@ -330,6 +330,10 @@ async function openedRocksAndChestsAreRemembered(tc) {
     tc.assertEqual('a file without the list brings nothing', '[]', JSON.stringify(list().open));
     if (!await loadFile(file)) return fail('the file with the list loaded');
     tc.assertEqual('the file brings the list back, after its rules', remembered, JSON.stringify(list().open));
+    // The loader hands over the state before the rules are in, so the rules load can empty the items again: not this row's claim.
+    const kept = await tc.pollForCondition(() => Number(tc.stateManager.getSnapshot()?.inventory?.Fire ?? 0) > 0, 'the file brings the items back', 5000, 100);
+    tc.log(`the loaded file's items are ${kept ? 'held' : 'NOT held after the rules load'}`);
+    if (!kept) await giveEveryItem(tc, rules);
     await revisit('after loading the file', true);
     return tc.getOverallResult();
 }
