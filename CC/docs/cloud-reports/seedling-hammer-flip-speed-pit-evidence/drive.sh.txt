@@ -1,0 +1,7 @@
+#!/bin/bash
+# drive.sh <arm> <from> <to> <out> [done files...]
+W=<scratch>/work; arm=$1; from=$2; to=$3; out=$4; shift 4
+for ((s=from; s<to; s+=40)); do e=$((s+40)); [ $e -gt $to ] && e=$to
+  node --max-old-space-size=3500 $W/ladder.mjs <repo> <scratch>/sweep $arm $s $e $out "$out" "$@" >> $out.log 2>&1
+done
+echo DRIVE-DONE >> $out.log

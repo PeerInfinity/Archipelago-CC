@@ -1,0 +1,19 @@
+{"pit":4,"refill":72,"other":[],"shorter":72,"same":0,"longerN":4,"dT":-4294}
+LONGER level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_7_2#0: 371/1 -> 422/0
+LONGER level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_7_3#0: 381/1 -> 422/0
+LONGER level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_7_2#0: 149/1 -> 235/0
+LONGER level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_7_3#0: 174/1 -> 212/0
+OFF hit rows [
+  'level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_7_2#0 371/1',
+  'level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_7_3#0 381/1',
+  'level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_7_2#0 149/1',
+  'level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_7_3#0 174/1'
+]
+ON hit rows []
+apitem-asked rows with changed answer 8
+refill at 640: n 181, median 134, max 363, sum 27921
+refill at 2560: n 16, median 763, max 875, sum 9560
+PIT level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_7_2#0: work 640:200 -> 640:642 pit {"asked":2,"tried":12,"picked":2,"starved":0,"sourceRefused":0}
+PIT level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_7_3#0: work 640:201 -> 640:642 pit {"asked":2,"tried":12,"picked":2,"starved":0,"sourceRefused":0}
+PIT level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_7_2#0: work 640:116 -> 640:641 pit {"asked":3,"tried":18,"picked":2,"starved":1,"sourceRefused":0}
+PIT level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_7_3#0: work 640:144 -> 640:641 pit {"asked":3,"tried":18,"picked":2,"starved":1,"sourceRefused":0}

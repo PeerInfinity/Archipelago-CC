@@ -1,0 +1,933 @@
+request	OFF outcome	OFF ticks/hits	OFF work	ON outcome	ON ticks/hits	ON work	ON refill work	ON pit
+level_0__r11c19 <- in_L12_0_80 -> exit:out_teleporter_304_176#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_0__r2c13 <- in_L89_160_304 -> exit:out_teleporter_240_0#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_0__r6c5 <- in_L1_64_112 -> exit:out_teleporter_80_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_0__r7c6 <- in_L13_64_144 -> exit:out_stairsdown_256_272#0	answered	207/0	640:14	answered	207/0	640:14	-	-
+level_0__r7c6 <- in_L13_64_144 -> exit:out_stairsdown_32_192#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_0__r7c6 <- in_L13_64_144 -> exit:out_teleporter_0_128#0	answered	133/0	640:10	answered	133/0	640:10	-	-
+level_0__r7c6 <- in_L13_64_144 -> exit:out_teleporter_0_144#0	answered	117/0	640:8	answered	117/0	640:8	-	-
+level_0__r7c6 <- in_L13_64_144 -> exit:out_teleporter_160_272#0	answered	281/0	640:18	answered	281/0	640:18	-	-
+level_0__r7c6 <- in_L13_64_144 -> location:L0 flag 1: breakablerock@288,176 cleared#0	answered	237/0	640:124	answered	237/0	640:261	137	-
+level_0__r7c6 <- in_L13_64_144 -> location:L0 flag 4: breakablerock@80,112 cleared#0	answered	75/0	640:80	answered	75/0	640:80	-	-
+level_0__r7c6 <- in_L2_48_16 -> exit:out_stairsdown_256_272#0	answered	6/0	640:2	answered	6/0	640:2	-	-
+level_0__r7c6 <- in_L2_48_16 -> exit:out_stairsdown_32_192#0	answered	237/0	640:16	answered	237/0	640:16	-	-
+level_0__r7c6 <- in_L2_48_16 -> exit:out_teleporter_0_128#0	answered	223/0	640:14	answered	223/0	640:14	-	-
+level_0__r7c6 <- in_L2_48_16 -> exit:out_teleporter_0_144#0	answered	222/0	640:14	answered	222/0	640:14	-	-
+level_0__r7c6 <- in_L2_48_16 -> exit:out_teleporter_160_272#0	answered	159/0	640:10	answered	159/0	640:10	-	-
+level_0__r7c6 <- in_L2_48_16 -> location:L0 flag 1: breakablerock@288,176 cleared#0	answered	54/0	640:27	answered	54/0	640:27	-	-
+level_0__r7c6 <- in_L2_48_16 -> location:L0 flag 4: breakablerock@80,112 cleared#0	answered	121/0	640:83	answered	121/0	640:83	-	-
+level_0__r7c6 <- in_L86_48_64 -> exit:out_stairsdown_256_272#0	answered	109/0	640:8	answered	109/0	640:8	-	-
+level_0__r7c6 <- in_L86_48_64 -> exit:out_stairsdown_32_192#0	answered	305/0	640:20	answered	305/0	640:20	-	-
+level_0__r7c6 <- in_L86_48_64 -> exit:out_teleporter_0_128#0	answered	294/0	640:20	answered	294/0	640:20	-	-
+level_0__r7c6 <- in_L86_48_64 -> exit:out_teleporter_0_144#0	answered	294/0	640:20	answered	294/0	640:20	-	-
+level_0__r7c6 <- in_L86_48_64 -> exit:out_teleporter_160_272#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_0__r7c6 <- in_L86_48_64 -> location:L0 flag 1: breakablerock@288,176 cleared#0	answered	180/0	640:114	answered	175/0	640:220	106	-
+level_0__r7c6 <- in_L86_48_64 -> location:L0 flag 4: breakablerock@80,112 cleared#0	answered	181/0	640:119	answered	181/0	640:119	-	-
+level_0__r7c6 <- in_L94_304_160 -> exit:out_stairsdown_256_272#0	answered	247/0	640:16	answered	247/0	640:16	-	-
+level_0__r7c6 <- in_L94_304_160 -> exit:out_stairsdown_32_192#0	answered	119/0	640:8	answered	119/0	640:8	-	-
+level_0__r7c6 <- in_L94_304_160 -> exit:out_teleporter_0_128#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_0__r7c6 <- in_L94_304_160 -> exit:out_teleporter_0_144#0	answered	33/0	640:4	answered	33/0	640:4	-	-
+level_0__r7c6 <- in_L94_304_160 -> exit:out_teleporter_160_272#0	answered	314/0	640:20	answered	314/0	640:20	-	-
+level_0__r7c6 <- in_L94_304_160 -> location:L0 flag 1: breakablerock@288,176 cleared#0	answered	282/0	640:131	answered	282/0	640:295	164	-
+level_0__r7c6 <- in_L94_304_160 -> location:L0 flag 4: breakablerock@80,112 cleared#0	answered	54/0	640:27	answered	54/0	640:27	-	-
+level_0__r7c6 <- in_L94_304_176 -> exit:out_stairsdown_256_272#0	answered	248/0	640:16	answered	248/0	640:16	-	-
+level_0__r7c6 <- in_L94_304_176 -> exit:out_stairsdown_32_192#0	answered	106/0	640:8	answered	106/0	640:8	-	-
+level_0__r7c6 <- in_L94_304_176 -> exit:out_teleporter_0_128#0	answered	33/0	640:4	answered	33/0	640:4	-	-
+level_0__r7c6 <- in_L94_304_176 -> exit:out_teleporter_0_144#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_0__r7c6 <- in_L94_304_176 -> exit:out_teleporter_160_272#0	answered	314/0	640:20	answered	314/0	640:20	-	-
+level_0__r7c6 <- in_L94_304_176 -> location:L0 flag 1: breakablerock@288,176 cleared#0	answered	281/0	640:131	answered	274/0	640:327	196	-
+level_0__r7c6 <- in_L94_304_176 -> location:L0 flag 4: breakablerock@80,112 cleared#0	answered	59/0	640:39	answered	59/0	640:39	-	-
+level_0__r7c6 <- start -> exit:out_stairsdown_256_272#0	answered	183/0	640:12	answered	183/0	640:12	-	-
+level_0__r7c6 <- start -> exit:out_stairsdown_32_192#0	answered	81/0	640:6	answered	81/0	640:6	-	-
+level_0__r7c6 <- start -> exit:out_teleporter_0_128#0	answered	61/0	640:4	answered	61/0	640:4	-	-
+level_0__r7c6 <- start -> exit:out_teleporter_0_144#0	answered	60/0	640:4	answered	60/0	640:4	-	-
+level_0__r7c6 <- start -> exit:out_teleporter_160_272#0	answered	256/0	640:16	answered	256/0	640:16	-	-
+level_0__r7c6 <- start -> location:L0 flag 1: breakablerock@288,176 cleared#0	answered	238/0	640:122	answered	238/0	640:262	140	-
+level_0__r7c6 <- start -> location:L0 flag 4: breakablerock@80,112 cleared#0	answered	21/0	640:0	answered	21/0	640:0	-	-
+level_1 <- in_L0_80_96 -> exit:out_teleporter_64_112#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_10 <- in_L11_32_80 -> exit:out_stairsup_48_16#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_10 <- in_L11_32_80 -> exit:out_teleporter_48_96#0	answered	47/0	640:4	answered	47/0	640:4	-	-
+level_10 <- in_L11_32_80 -> exit:out_teleporter_48_96#1	answered	16/0	640:12	answered	16/0	640:12	-	-
+level_10 <- in_L11_32_80 -> location:Level 010 - Sword#0	answered	26/0	640:2	answered	26/0	640:2	-	-
+level_10 <- in_L9_16_0 -> exit:out_stairsup_48_16#0	answered	47/0	640:4	answered	47/0	640:4	-	-
+level_10 <- in_L9_16_0 -> exit:out_stairsup_48_16#1	answered	10/0	640:9	answered	10/0	640:9	-	-
+level_10 <- in_L9_16_0 -> exit:out_teleporter_48_96#0	answered	6/0	640:2	answered	6/0	640:2	-	-
+level_10 <- in_L9_16_0 -> location:Level 010 - Sword#0	answered	35/0	640:4	answered	35/0	640:4	-	-
+level_100__r2c3 <- in_L99_48_96 -> exit:out_stairsdown_48_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_100__r4c10 <- in_L99_48_96 ~> level_100__r2c3 -> exit:out_teleporter_288_96#0	answered	436/0	640:149	answered	436/0	640:275	126	-
+level_101__r0c6 <- in_L100_288_96 ~> level_101__r4c2 -> exit:out_teleporter_104_24#0	answered	refusal	640:2	answered	refusal	640:2	-	-
+level_101__r0c6 <- in_L102_64_96 ~> level_101__r4c2 -> exit:out_teleporter_104_24#0	answered	refusal	640:2	answered	refusal	640:2	-	-
+level_101__r4c2 <- in_L100_288_96 -> exit:out_stairsup_48_96#0	retried	354/0	640:645,2560:2564	retried	354/0	640:645,2560:2564	-	-
+level_101__r4c2 <- in_L100_288_96 -> exit:out_stairsup_48_96#1	provisional	354/0	2560:2564	provisional	354/0	2560:2564	-	-
+level_101__r4c2 <- in_L100_288_96 -> location:L101 flag 0: lightpole@144,64 cleared#0	retried	709/0	640:645,2560:2563	retried	709/0	640:645,2560:2563	-	-
+level_101__r4c2 <- in_L100_288_96 -> location:L101 flag 0: lightpole@144,64 cleared#1	provisional	709/0	2560:2563	provisional	709/0	2560:2563	-	-
+level_101__r4c2 <- in_L102_64_96 -> exit:out_stairsup_48_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_101__r4c2 <- in_L102_64_96 -> location:L101 flag 0: lightpole@144,64 cleared#0	answered	252/0	640:120	answered	252/0	640:257	137	-
+level_101__r4c9 <- in_L102_160_96 -> exit:out_stairsup_144_96#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_102__r5c3 <- in_L101_48_96 -> exit:out_stairsdown_64_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_102__r5c3 <- in_L101_48_96 -> exit:out_teleporter_0_96#0	answered	16/0	640:12	answered	16/0	640:12	-	-
+level_102__r5c3 <- in_L103_304_144 -> exit:out_stairsdown_64_96#0	answered	16/0	640:12	answered	16/0	640:12	-	-
+level_102__r5c3 <- in_L103_304_144 -> exit:out_teleporter_0_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_102__r5c9 <- in_L101_144_96 -> exit:out_stairsdown_160_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_102__r5c9 <- in_L101_144_96 -> exit:out_teleporter_224_96#0	answered	20/0	640:12	answered	20/0	640:12	-	-
+level_102__r5c9 <- in_L107_0_48 -> exit:out_stairsdown_160_96#0	answered	26/0	640:36	answered	26/0	640:36	-	-
+level_102__r5c9 <- in_L107_0_48 -> exit:out_teleporter_224_96#0	answered	12/0	640:0	answered	12/0	640:0	-	-
+level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64#0	give-up	refusal	640:643,2560:2564	give-up	refusal	640:643,2560:2564	-	-
+level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64#1	retried	refusal	2560:2564,10240:8568	retried	refusal	2560:2564,10240:8568	-	-
+level_103 <- in_L102_0_96 -> exit:out_teleporter_304_144#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_103 <- in_L104_144_128 -> exit:out_teleporter_0_64#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144#0	give-up	refusal	640:644,2560:2563	give-up	refusal	640:644,2560:2563	-	-
+level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144#1	retried	refusal	2560:2563,10240:1702	retried	refusal	2560:2563,10240:1702	-	-
+level_104 <- in_L103_0_64 -> exit:out_teleporter_0_16#0	answered	259/0	640:324	answered	259/0	640:535	211	-
+level_104 <- in_L103_0_64 -> exit:out_teleporter_144_128#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_104 <- in_L105_224_64 -> exit:out_teleporter_0_16#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_104 <- in_L105_224_64 -> exit:out_teleporter_144_128#0	answered	288/0	640:358	answered	288/0	640:358	-	-
+level_105 <- in_L104_0_16 -> exit:out_teleporter_224_64#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_105 <- in_L104_0_16 -> exit:out_teleporter_80_144#0	answered	428/0	640:42	answered	428/0	640:42	-	-
+level_105 <- in_L106_256_0 -> exit:out_teleporter_224_64#0	answered	351/0	640:136	answered	289/0	640:372	236	-
+level_105 <- in_L106_256_0 -> exit:out_teleporter_80_144#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_106 <- in_L105_80_144 -> exit:out_teleporter_256_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_106 <- in_L105_80_144 -> exit:out_teleporter_64_48#0	answered	123/0	640:68	answered	123/0	640:68	-	-
+level_106 <- in_L105_80_144 -> location:Level 106 - Ghostsword#0	answered	125/0	640:76	answered	125/0	640:76	-	-
+level_107 <- in_L102_224_96 -> exit:out_teleporter_0_48#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_107 <- in_L102_224_96 -> exit:out_teleporter_304_176#0	answered	refusal	640:6	answered	refusal	640:6	-	-
+level_107 <- in_L108_0_32 -> exit:out_teleporter_0_48#0	answered	361/0	640:69	answered	361/0	640:69	-	-
+level_107 <- in_L108_0_32 -> exit:out_teleporter_304_176#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_108__r11c8 <- in_L109_0_112 -> exit:out_teleporter_224_224#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_108__r2c0 <- in_L107_304_176 -> exit:out_teleporter_0_32#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_109 <- in_L108_224_224 -> exit:out_teleporter_0_112#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_109 <- in_L108_224_224 -> exit:out_teleporter_160_48#0	answered	104/0	640:56	answered	104/0	640:56	-	-
+level_109 <- in_L108_224_224 -> exit:out_teleporter_160_48#1	answered	9/0	640:9	answered	9/0	640:9	-	-
+level_109 <- in_L108_224_224 -> location:Level 109 - Firewand#0	answered	101/0	640:105	answered	101/0	640:215	110	-
+level_11 <- in_L10_48_16 -> exit:out_stairsdown_32_80#0	answered	6/0	640:2	answered	6/0	640:2	-	-
+level_11 <- in_L10_48_16 -> exit:out_teleporter_32_0#0	answered	47/0	640:4	answered	47/0	640:4	-	-
+level_11 <- in_L10_48_16 -> exit:out_teleporter_32_0#1	answered	35/0	640:4	answered	35/0	640:4	-	-
+level_11 <- in_L10_48_16 -> location:Level 011 - Chest#0	answered	26/0	640:2	answered	26/0	640:2	-	-
+level_11 <- in_L3_96_128 -> exit:out_stairsdown_32_80#0	answered	47/0	640:4	answered	47/0	640:4	-	-
+level_11 <- in_L3_96_128 -> exit:out_stairsdown_32_80#1	answered	22/0	640:2	answered	22/0	640:2	-	-
+level_11 <- in_L3_96_128 -> exit:out_teleporter_32_0#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_11 <- in_L3_96_128 -> location:Level 011 - Chest#0	answered	35/0	640:4	answered	35/0	640:4	-	-
+level_110 <- in_L101_104_24 -> exit:out_pit_3_2#0	answered	173/0	640:83	answered	173/0	640:83	-	-
+level_111 <- in_L112_32_224 -> exit:out_teleporter_128_48#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_111 <- in_L112_32_224 -> exit:out_teleporter_304_176#0	answered	131/0	640:76	answered	131/0	640:76	-	-
+level_111 <- in_L3_0_64 -> exit:out_teleporter_128_48#0	answered	112/0	640:68	answered	112/0	640:68	-	-
+level_111 <- in_L3_0_64 -> exit:out_teleporter_304_176#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_112__r0c7 <- in_L113_64_144 -> exit:out_teleporter_112_0#0	answered	8/0	640:35	answered	8/0	640:35	-	-
+level_112__r2c2 <- in_L111_128_48 -> exit:out_teleporter_32_224#0	answered	7/0	640:35	answered	7/0	640:35	-	-
+level_113 <- in_L112_112_0 -> exit:out_teleporter_112_0#0	answered	138/0	640:97	answered	138/0	640:97	-	-
+level_113 <- in_L112_112_0 -> exit:out_teleporter_128_0#0	answered	139/0	640:97	answered	139/0	640:97	-	-
+level_113 <- in_L112_112_0 -> exit:out_teleporter_16_0#0	answered	88/0	640:87	answered	88/0	640:87	-	-
+level_113 <- in_L112_112_0 -> exit:out_teleporter_32_0#0	answered	90/0	640:75	answered	90/0	640:75	-	-
+level_113 <- in_L112_112_0 -> exit:out_teleporter_64_144#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_113 <- in_L112_112_0 -> exit:out_teleporter_80_144#0	answered	18/0	640:9	answered	18/0	640:9	-	-
+level_113 <- in_L112_112_0 -> location:L113 flag 0: finaldoor@112,0 cleared#0	answered	123/0	640:84	answered	123/0	640:84	-	-
+level_113 <- in_L114_64_144 -> exit:out_teleporter_112_0#0	answered	166/0	640:65	answered	166/0	640:65	-	-
+level_113 <- in_L114_64_144 -> exit:out_teleporter_128_0#0	answered	165/0	640:65	answered	165/0	640:65	-	-
+level_113 <- in_L114_64_144 -> exit:out_teleporter_16_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_113 <- in_L114_64_144 -> exit:out_teleporter_32_0#0	answered	19/0	640:12	answered	19/0	640:12	-	-
+level_113 <- in_L114_64_144 -> exit:out_teleporter_64_144#0	answered	77/0	640:44	answered	77/0	640:44	-	-
+level_113 <- in_L114_64_144 -> exit:out_teleporter_80_144#0	answered	76/0	640:44	answered	76/0	640:44	-	-
+level_113 <- in_L114_64_144 -> location:L113 flag 0: finaldoor@112,0 cleared#0	answered	153/0	640:52	answered	153/0	640:52	-	-
+level_113 <- in_L114_80_144 -> exit:out_teleporter_112_0#0	answered	187/0	640:115	answered	180/0	640:227	112	-
+level_113 <- in_L114_80_144 -> exit:out_teleporter_128_0#0	answered	188/0	640:115	answered	180/0	640:227	112	-
+level_113 <- in_L114_80_144 -> exit:out_teleporter_16_0#0	answered	19/0	640:12	answered	19/0	640:12	-	-
+level_113 <- in_L114_80_144 -> exit:out_teleporter_32_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_113 <- in_L114_80_144 -> exit:out_teleporter_64_144#0	answered	78/0	640:48	answered	78/0	640:48	-	-
+level_113 <- in_L114_80_144 -> exit:out_teleporter_80_144#0	answered	77/0	640:48	answered	77/0	640:48	-	-
+level_113 <- in_L114_80_144 -> location:L113 flag 0: finaldoor@112,0 cleared#0	answered	168/0	640:109	answered	168/0	640:213	104	-
+level_113 <- in_L115_64_144 -> exit:out_teleporter_112_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_113 <- in_L115_64_144 -> exit:out_teleporter_128_0#0	answered	19/0	640:12	answered	19/0	640:12	-	-
+level_113 <- in_L115_64_144 -> exit:out_teleporter_16_0#0	answered	114/0	640:64	answered	114/0	640:64	-	-
+level_113 <- in_L115_64_144 -> exit:out_teleporter_32_0#0	answered	112/0	640:64	answered	112/0	640:64	-	-
+level_113 <- in_L115_64_144 -> exit:out_teleporter_64_144#0	answered	77/0	640:48	answered	77/0	640:48	-	-
+level_113 <- in_L115_64_144 -> exit:out_teleporter_80_144#0	answered	78/0	640:48	answered	78/0	640:48	-	-
+level_113 <- in_L115_80_144 -> exit:out_teleporter_112_0#0	answered	19/0	640:12	answered	19/0	640:12	-	-
+level_113 <- in_L115_80_144 -> exit:out_teleporter_128_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_113 <- in_L115_80_144 -> exit:out_teleporter_16_0#0	answered	115/0	640:64	answered	115/0	640:64	-	-
+level_113 <- in_L115_80_144 -> exit:out_teleporter_32_0#0	answered	115/0	640:64	answered	115/0	640:64	-	-
+level_113 <- in_L115_80_144 -> exit:out_teleporter_64_144#0	answered	76/0	640:44	answered	76/0	640:44	-	-
+level_113 <- in_L115_80_144 -> exit:out_teleporter_80_144#0	answered	77/0	640:44	answered	77/0	640:44	-	-
+level_114 <- in_L113_16_0 -> exit:out_teleporter_64_144#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_114 <- in_L113_16_0 -> exit:out_teleporter_80_144#0	answered	18/0	640:9	answered	18/0	640:9	-	-
+level_114 <- in_L113_16_0 -> location:L114 flag 0: watcher@72,72 cleared#0	answered	384/0	640:32	answered	384/0	640:32	-	-
+level_114 <- in_L113_32_0 -> exit:out_teleporter_64_144#0	answered	18/0	640:9	answered	18/0	640:9	-	-
+level_114 <- in_L113_32_0 -> exit:out_teleporter_80_144#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_114 <- in_L113_32_0 -> location:L114 flag 0: watcher@72,72 cleared#0	answered	384/0	640:32	answered	384/0	640:32	-	-
+level_115__r4c4 <- in_L113_112_0 ~> level_115__r9c4 -> location:Level 115 - The Seed#0	answered	120/0	640:102	answered	120/0	640:196	94	-
+level_115__r4c4 <- in_L113_128_0 ~> level_115__r9c4 -> location:Level 115 - The Seed#0	answered	120/0	640:102	answered	120/0	640:196	94	-
+level_115__r9c4 <- in_L113_112_0 -> exit:out_teleporter_64_144#0	answered	7/0	640:33	answered	7/0	640:33	-	-
+level_115__r9c4 <- in_L113_112_0 -> exit:out_teleporter_80_144#0	answered	29/0	640:48	answered	29/0	640:48	-	-
+level_115__r9c4 <- in_L113_128_0 -> exit:out_teleporter_64_144#0	answered	29/0	640:48	answered	29/0	640:48	-	-
+level_115__r9c4 <- in_L113_128_0 -> exit:out_teleporter_80_144#0	answered	7/0	640:33	answered	7/0	640:33	-	-
+level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_0_352#0	answered	291/0	640:141	answered	274/0	640:290	149	-
+level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_0_368#0	answered	291/0	640:141	answered	274/0	640:290	149	-
+level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_0_80#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_112_96#0	answered	93/0	640:67	answered	93/0	640:67	-	-
+level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_168_368#0	answered	475/0	640:152	answered	328/0	640:369	217	-
+level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_304_0#0	answered	232/0	640:125	answered	232/0	640:125	-	-
+level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_432_352#0	answered	328/0	640:151	answered	328/0	640:351	200	-
+level_12__r0c19 <- in_L0_304_176 -> location:L12 flag 10: shieldlocknorm@288,704 cleared#0	answered	817/0	640:184	answered	817/0	640:319	135	-
+level_12__r0c19 <- in_L0_304_176 -> location:L12 flag 4: bosslock@416,240 cleared#0	answered	771/0	640:438	answered	771/0	640:438	-	-
+level_12__r0c19 <- in_L0_304_176 -> location:L12 flag 5: bosslock@432,240 cleared#0	answered	777/0	640:489	answered	777/0	640:489	-	-
+level_12__r0c19 <- in_L0_304_176 -> location:Level 012 - Witch#0	answered	527/0	640:157	answered	423/0	640:373	216	-
+level_12__r0c19 <- in_L33_32_64 -> exit:out_teleporter_0_352#0	answered	483/0	640:150	answered	483/0	640:268	118	-
+level_12__r0c19 <- in_L33_32_64 -> exit:out_teleporter_0_368#0	answered	493/0	640:150	answered	493/0	640:268	118	-
+level_12__r0c19 <- in_L33_32_64 -> exit:out_teleporter_0_80#0	answered	515/0	640:154	answered	515/0	640:274	120	-
+level_12__r0c19 <- in_L33_32_64 -> exit:out_teleporter_112_96#0	answered	418/0	640:142	answered	418/0	640:256	114	-
+level_12__r0c19 <- in_L33_32_64 -> exit:out_teleporter_168_368#0	answered	380/0	640:134	answered	380/0	640:244	110	-
+level_12__r0c19 <- in_L33_32_64 -> exit:out_teleporter_304_0#0	answered	492/0	640:150	answered	492/0	640:268	118	-
+level_12__r0c19 <- in_L33_32_64 -> exit:out_teleporter_432_352#0	answered	7/0	640:33	answered	7/0	640:33	-	-
+level_12__r0c19 <- in_L33_32_64 -> location:L12 flag 10: shieldlocknorm@288,704 cleared#0	answered	578/0	640:154	answered	578/0	640:274	120	-
+level_12__r0c19 <- in_L33_32_64 -> location:L12 flag 4: bosslock@416,240 cleared#0	answered	836/0	640:424	answered	836/0	640:424	-	-
+level_12__r0c19 <- in_L33_32_64 -> location:L12 flag 5: bosslock@432,240 cleared#0	answered	842/0	640:455	answered	842/0	640:455	-	-
+level_12__r0c19 <- in_L33_32_64 -> location:Level 012 - Witch#0	answered	92/0	640:4	answered	92/0	640:4	-	-
+level_12__r0c19 <- in_L35_32_64 -> exit:out_teleporter_0_352#0	answered	234/0	640:130	answered	210/0	640:242	112	-
+level_12__r0c19 <- in_L35_32_64 -> exit:out_teleporter_0_368#0	answered	234/0	640:130	answered	213/0	640:242	112	-
+level_12__r0c19 <- in_L35_32_64 -> exit:out_teleporter_0_80#0	answered	55/0	640:24	answered	55/0	640:24	-	-
+level_12__r0c19 <- in_L35_32_64 -> exit:out_teleporter_112_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_12__r0c19 <- in_L35_32_64 -> exit:out_teleporter_168_368#0	answered	259/0	640:134	answered	242/0	640:252	118	-
+level_12__r0c19 <- in_L35_32_64 -> exit:out_teleporter_304_0#0	answered	141/0	640:106	answered	141/0	640:106	-	-
+level_12__r0c19 <- in_L35_32_64 -> exit:out_teleporter_432_352#0	answered	290/0	640:138	answered	270/0	640:364	226	-
+level_12__r0c19 <- in_L35_32_64 -> location:L12 flag 10: shieldlocknorm@288,704 cleared#0	answered	697/0	640:168	answered	697/0	640:295	127	-
+level_12__r0c19 <- in_L35_32_64 -> location:L12 flag 4: bosslock@416,240 cleared#0	answered	494/0	640:258	answered	393/0	640:500	242	-
+level_12__r0c19 <- in_L35_32_64 -> location:L12 flag 5: bosslock@432,240 cleared#0	answered	541/0	640:472	answered	541/0	640:642	170	-
+level_12__r0c19 <- in_L35_32_64 -> location:Level 012 - Witch#0	answered	348/0	640:139	answered	320/0	640:315	176	-
+level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_0_352#0	answered	95/0	640:82	answered	95/0	640:82	-	-
+level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_0_368#0	answered	94/0	640:82	answered	94/0	640:82	-	-
+level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_0_80#0	answered	371/0	640:149	answered	316/0	640:317	168	-
+level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_112_96#0	answered	277/0	640:137	answered	252/0	640:256	119	-
+level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_168_368#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_304_0#0	answered	341/0	640:148	answered	286/0	640:299	151	-
+level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_432_352#0	answered	238/0	640:127	answered	238/0	640:309	182	-
+level_12__r0c19 <- in_L36_32_128 -> location:L12 flag 10: shieldlocknorm@288,704 cleared#0	answered	421/0	640:134	answered	421/0	640:244	110	-
+level_12__r0c19 <- in_L36_32_128 -> location:L12 flag 4: bosslock@416,240 cleared#0	answered	864/0	640:453	answered	864/0	640:453	-	-
+level_12__r0c19 <- in_L36_32_128 -> location:L12 flag 5: bosslock@432,240 cleared#0	answered	872/0	640:509	answered	872/0	640:509	-	-
+level_12__r0c19 <- in_L36_32_128 -> location:Level 012 - Witch#0	answered	254/0	640:124	answered	254/0	640:258	134	-
+level_12__r0c19 <- in_L88_96_304 -> exit:out_teleporter_0_352#0	answered	208/0	640:119	answered	208/0	640:119	-	-
+level_12__r0c19 <- in_L88_96_304 -> exit:out_teleporter_0_368#0	answered	209/0	640:123	answered	209/0	640:123	-	-
+level_12__r0c19 <- in_L88_96_304 -> exit:out_teleporter_0_80#0	answered	239/0	640:127	answered	183/0	640:289	162	-
+level_12__r0c19 <- in_L88_96_304 -> exit:out_teleporter_112_96#0	answered	147/0	640:115	answered	125/0	640:220	105	-
+level_12__r0c19 <- in_L88_96_304 -> exit:out_teleporter_168_368#0	answered	247/0	640:138	answered	247/0	640:138	-	-
+level_12__r0c19 <- in_L88_96_304 -> exit:out_teleporter_304_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_12__r0c19 <- in_L88_96_304 -> exit:out_teleporter_432_352#0	answered	317/0	640:144	answered	296/0	640:349	205	-
+level_12__r0c19 <- in_L88_96_304 -> location:L12 flag 10: shieldlocknorm@288,704 cleared#0	answered	734/0	640:172	answered	734/0	640:301	129	-
+level_12__r0c19 <- in_L88_96_304 -> location:L12 flag 4: bosslock@416,240 cleared#0	answered	444/0	640:334	answered	444/0	640:334	-	-
+level_12__r0c19 <- in_L88_96_304 -> location:L12 flag 5: bosslock@432,240 cleared#0	answered	447/0	640:371	answered	447/0	640:371	-	-
+level_12__r0c19 <- in_L88_96_304 -> location:Level 012 - Witch#0	answered	376/0	640:146	answered	376/0	640:322	176	-
+level_12__r0c19 <- in_L95_624_64 -> exit:out_teleporter_0_352#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_12__r0c19 <- in_L95_624_64 -> exit:out_teleporter_0_368#0	answered	19/0	640:12	answered	19/0	640:12	-	-
+level_12__r0c19 <- in_L95_624_64 -> exit:out_teleporter_0_80#0	answered	451/0	640:167	answered	281/0	640:262	121	-
+level_12__r0c19 <- in_L95_624_64 -> exit:out_teleporter_112_96#0	answered	256/0	640:130	answered	225/0	640:291	161	-
+level_12__r0c19 <- in_L95_624_64 -> exit:out_teleporter_168_368#0	answered	133/0	640:112	answered	122/0	640:220	108	-
+level_12__r0c19 <- in_L95_624_64 -> exit:out_teleporter_304_0#0	answered	405/0	640:141	answered	249/0	640:368	227	-
+level_12__r0c19 <- in_L95_624_64 -> exit:out_teleporter_432_352#0	answered	331/0	640:142	answered	270/0	640:373	231	-
+level_12__r0c19 <- in_L95_624_64 -> location:L12 flag 10: shieldlocknorm@288,704 cleared#0	answered	602/0	640:71	answered	602/0	640:71	-	-
+level_12__r0c19 <- in_L95_624_64 -> location:L12 flag 4: bosslock@416,240 cleared#0	answered	680/0	640:513	answered	680/0	640:642	129	-
+level_12__r0c19 <- in_L95_624_64 -> location:L12 flag 5: bosslock@432,240 cleared#0	answered	610/0	640:553	answered	610/0	640:642	89	-
+level_12__r0c19 <- in_L95_624_64 -> location:Level 012 - Witch#0	answered	450/0	640:146	answered	377/0	640:401	255	-
+level_12__r0c19 <- in_L95_624_80 -> exit:out_teleporter_0_352#0	answered	19/0	640:12	answered	19/0	640:12	-	-
+level_12__r0c19 <- in_L95_624_80 -> exit:out_teleporter_0_368#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_12__r0c19 <- in_L95_624_80 -> exit:out_teleporter_0_80#0	answered	416/0	640:144	answered	294/0	640:382	238	-
+level_12__r0c19 <- in_L95_624_80 -> exit:out_teleporter_112_96#0	answered	312/0	640:132	answered	217/0	640:268	136	-
+level_12__r0c19 <- in_L95_624_80 -> exit:out_teleporter_168_368#0	answered	116/0	640:98	answered	116/0	640:98	-	-
+level_12__r0c19 <- in_L95_624_80 -> exit:out_teleporter_304_0#0	answered	364/0	640:143	answered	245/0	640:299	156	-
+level_12__r0c19 <- in_L95_624_80 -> exit:out_teleporter_432_352#0	answered	328/0	640:142	answered	304/0	640:354	212	-
+level_12__r0c19 <- in_L95_624_80 -> location:L12 flag 10: shieldlocknorm@288,704 cleared#0	answered	603/0	640:71	answered	603/0	640:71	-	-
+level_12__r0c19 <- in_L95_624_80 -> location:L12 flag 4: bosslock@416,240 cleared#0	answered	672/0	640:279	answered	672/0	640:642	363	-
+level_12__r0c19 <- in_L95_624_80 -> location:L12 flag 5: bosslock@432,240 cleared#0	answered	675/0	640:578	answered	675/0	640:642	64	-
+level_12__r0c19 <- in_L95_624_80 -> location:Level 012 - Witch#0	answered	437/0	640:145	answered	352/0	640:303	158	-
+level_12__r0c37 <- in_L34_128_0 -> exit:out_pit_5_5#0	answered	258/0	640:119	answered	258/0	640:290	171	-
+level_12__r0c37 <- in_L34_128_0 -> exit:out_teleporter_592_0#0	answered	415/0	640:165	answered	370/0	640:348	183	-
+level_12__r0c37 <- in_L37_32_304 -> exit:out_pit_5_5#0	answered	571/0	640:167	answered	431/0	640:382	215	-
+level_12__r0c37 <- in_L37_32_304 -> exit:out_teleporter_592_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_12__r13c6 <- in_L5_16_16 -> exit:out_stairsdown_96_240#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_12__r13c6 <- in_L5_16_16 -> location:L12 flag 11: bosslock@112,192 cleared#0	answered	102/0	640:15	answered	102/0	640:15	-	-
+level_12__r40c4 <- in_L24_32_144 -> exit:out_teleporter_40_688#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_12__r40c4 <- in_L24_32_144 -> location:L12 flag 3: bosslock@80,656 cleared#0	answered	128/0	640:39	answered	128/0	640:39	-	-
+level_12__r42c28 <- in_L83_32_64 -> exit:out_teleporter_32_848#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_12__r42c28 <- in_L83_32_64 -> location:Level 012 - Chest#0	answered	230/0	640:131	answered	230/0	640:131	-	-
+level_12__r43c21 <- in_L34_32_144 -> exit:out_teleporter_336_688#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_13 <- in_L0_32_192 -> exit:out_stairsdown_32_32#0	answered	74/0	640:6	answered	74/0	640:6	-	-
+level_13 <- in_L0_32_192 -> exit:out_stairsdown_96_32#0	answered	74/0	640:6	answered	74/0	640:6	-	-
+level_13 <- in_L0_32_192 -> exit:out_stairsup_64_144#0	answered	6/0	640:2	answered	6/0	640:2	-	-
+level_13 <- in_L14_176_64 -> exit:out_stairsdown_32_32#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_13 <- in_L14_176_64 -> exit:out_stairsdown_96_32#0	answered	60/0	640:4	answered	60/0	640:4	-	-
+level_13 <- in_L14_176_64 -> exit:out_stairsup_64_144#0	answered	77/0	640:6	answered	77/0	640:6	-	-
+level_13 <- in_L20_16_48 -> exit:out_stairsdown_32_32#0	answered	60/0	640:4	answered	60/0	640:4	-	-
+level_13 <- in_L20_16_48 -> exit:out_stairsdown_96_32#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_13 <- in_L20_16_48 -> exit:out_stairsup_64_144#0	answered	77/0	640:6	answered	77/0	640:6	-	-
+level_14 <- in_L13_32_32 -> exit:out_stairsdown_32_64#0	answered	173/0	640:624	answered	173/0	640:624	-	-
+level_14 <- in_L13_32_32 -> exit:out_stairsup_176_64#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_14 <- in_L15_32_64 -> exit:out_stairsdown_32_64#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_14 <- in_L15_32_64 -> exit:out_stairsup_176_64#0	answered	132/0	640:452	answered	132/0	640:452	-	-
+level_15__r1c5 <- in_L14_32_64 -> exit:out_stairsup_32_64#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_15__r1c9 <- in_L16_16_64 -> exit:out_stairsdown_144_16#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_15__r6c8 <- in_L14_32_64 ~> level_15__r1c5 -> location:Level 015 - Chest#0	answered	185/0	640:110	answered	185/0	640:213	103	-
+level_15__r6c8 <- in_L16_16_64 ~> level_15__r1c9 -> location:Level 015 - Chest#0	answered	73/0	640:98	answered	73/0	640:195	97	-
+level_16__r1c1 <- in_L15_144_16 -> exit:out_stairsup_16_64#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_16__r1c1 <- in_L15_144_16 -> location:L16 flag 0: rope@32,16 cleared#0	answered	112/0	640:63	answered	112/0	640:63	-	-
+level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_7_2#0	answered	371/1	640:200	answered	422/0	640:642	59	{"asked":2,"tried":12,"picked":2,"starved":0,"sourceRefused":0}
+level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_7_3#0	answered	381/1	640:201	answered	422/0	640:642	49	{"asked":2,"tried":12,"picked":2,"starved":0,"sourceRefused":0}
+level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_8_2#0	answered	455/0	640:394	answered	455/0	640:394	-	-
+level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_8_3#0	answered	refusal	640:412	answered	refusal	640:412	-	-
+level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_8_4#0	answered	436/0	640:119	answered	434/0	640:310	191	-
+level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_9_2#0	answered	355/0	640:116	answered	355/0	640:299	183	-
+level_16__r1c9 <- in_L15_144_16 ~> level_16__r1c1 -> exit:out_pit_9_3#0	answered	412/0	640:118	answered	412/0	640:234	116	-
+level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_7_2#0	answered	149/1	640:116	answered	235/0	640:641	184	{"asked":3,"tried":18,"picked":2,"starved":1,"sourceRefused":0}
+level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_7_3#0	answered	174/1	640:144	answered	212/0	640:641	177	{"asked":3,"tried":18,"picked":2,"starved":1,"sourceRefused":0}
+level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_8_2#0	answered	315/0	640:112	answered	315/0	640:112	-	-
+level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_8_3#0	answered	233/0	640:112	answered	233/0	640:238	126	-
+level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_8_4#0	answered	refusal	640:214	answered	refusal	640:214	-	-
+level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_9_2#0	answered	195/0	640:107	answered	195/0	640:244	137	-
+level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_9_3#0	answered	209/0	640:63	answered	209/0	640:63	-	-
+level_16__r3c7 <- in_L17_32_48 -> exit:out_stairsdown_112_64#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_16__r4c21 <- in_L18_16_16 -> exit:out_stairsup_352_80#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_17 <- in_L16_112_64 -> exit:out_stairsup_32_48#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_17 <- in_L16_112_64 -> location:Level 017 - Chest#0	answered	42/0	640:28	answered	42/0	640:28	-	-
+level_17 <- in_pit_L16_7_2 -> exit:out_stairsup_32_48#0	answered	33/0	640:17	answered	33/0	640:17	-	-
+level_17 <- in_pit_L16_7_2 -> location:Level 017 - Chest#0	answered	17/0	640:9	answered	17/0	640:9	-	-
+level_17 <- in_pit_L16_7_3 -> exit:out_stairsup_32_48#0	answered	27/0	640:16	answered	27/0	640:16	-	-
+level_17 <- in_pit_L16_7_3 -> location:Level 017 - Chest#0	answered	24/0	640:25	answered	24/0	640:25	-	-
+level_17 <- in_pit_L16_8_2 -> exit:out_stairsup_32_48#0	answered	41/0	640:24	answered	41/0	640:24	-	-
+level_17 <- in_pit_L16_8_2 -> location:Level 017 - Chest#0	answered	12/0	640:9	answered	12/0	640:9	-	-
+level_17 <- in_pit_L16_8_3 -> exit:out_stairsup_32_48#0	answered	33/0	640:20	answered	33/0	640:20	-	-
+level_17 <- in_pit_L16_8_3 -> location:Level 017 - Chest#0	answered	23/0	640:24	answered	23/0	640:24	-	-
+level_17 <- in_pit_L16_8_4 -> exit:out_stairsup_32_48#0	answered	35/0	640:20	answered	35/0	640:20	-	-
+level_17 <- in_pit_L16_8_4 -> location:Level 017 - Chest#0	answered	27/0	640:40	answered	27/0	640:40	-	-
+level_17 <- in_pit_L16_9_2 -> exit:out_stairsup_32_48#0	answered	39/0	640:20	answered	39/0	640:20	-	-
+level_17 <- in_pit_L16_9_2 -> location:Level 017 - Chest#0	answered	17/0	640:9	answered	17/0	640:9	-	-
+level_17 <- in_pit_L16_9_3 -> exit:out_stairsup_32_48#0	answered	39/0	640:20	answered	39/0	640:20	-	-
+level_17 <- in_pit_L16_9_3 -> location:Level 017 - Chest#0	answered	24/0	640:25	answered	24/0	640:25	-	-
+level_18__r1c1 <- in_L16_352_80 -> exit:out_stairsdown_16_16#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_18__r1c1 <- in_L16_352_80 -> location:L18 flag 0: lock@144,112 cleared#0	answered	356/0	640:58	answered	356/0	640:58	-	-
+level_18__r7c10 <- in_L19_0_144 -> exit:out_teleporter_176_112#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_19__r1c1 <- in_L20_192_48 -> exit:out_stairsup_16_96#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_19__r3c3 <- in_L18_176_112 ~> level_19__r5c5 -> location:L19 flag 1: bosslock@48,32 cleared#0	answered	647/0	640:183	answered	647/0	640:322	139	-
+level_19__r3c3 <- in_L18_176_112 ~> level_19__r5c5 -> location:L19 flag 1: bosslock@48,32 cleared#1	answered	203/0	640:115	answered	203/0	640:115	-	-
+level_19__r5c5 <- in_L18_176_112 -> exit:out_teleporter_0_144#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_19__r5c5 <- in_L18_176_112 -> location:Level 019 - Boss Key 0#0	answered	508/0	640:133	answered	508/0	640:247	114	-
+level_19__r5c5 <- in_L18_176_112 -> location:Level 019 - Boss Key 0#1	answered	91/0	640:38	answered	91/0	640:38	-	-
+level_2 <- in_L0_256_272 -> exit:out_stairsup_48_16#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_2 <- in_L0_256_272 -> exit:out_teleporter_48_96#0	answered	47/0	640:4	answered	47/0	640:4	-	-
+level_2 <- in_L3_64_0 -> exit:out_stairsup_48_16#0	answered	47/0	640:4	answered	47/0	640:4	-	-
+level_2 <- in_L3_64_0 -> exit:out_teleporter_48_96#0	answered	6/0	640:2	answered	6/0	640:2	-	-
+level_20__r1c12 <- in_L19_16_96 ~> level_20__r1c4 -> location:L20 flag 4: lock@32,80 cleared#0	answered	117/0	640:47	answered	117/0	640:47	-	-
+level_20__r1c4 <- in_L19_16_96 -> exit:out_stairsdown_192_48#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_20__r1c4 <- in_L19_16_96 -> location:L20 flag 0: shieldlocknorm@176,16 cleared#0	answered	200/0	640:46	answered	200/0	640:46	-	-
+level_20__r1c4 <- in_L19_16_96 -> location:Level 020 - Shield#0	answered	99/0	640:43	answered	99/0	640:43	-	-
+level_20__r3c1 <- in_L13_96_32 -> exit:out_stairsup_16_48#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_21 <- in_L22_96_0 -> exit:out_teleporter_0_80#0	answered	31/0	640:16	answered	31/0	640:16	-	-
+level_21 <- in_L22_96_0 -> exit:out_teleporter_160_80#0	answered	31/0	640:16	answered	31/0	640:16	-	-
+level_21 <- in_L22_96_0 -> exit:out_teleporter_80_160#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_21 <- in_L23_80_32 -> exit:out_teleporter_0_80#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_21 <- in_L23_80_32 -> exit:out_teleporter_160_80#0	answered	45/0	640:27	answered	45/0	640:27	-	-
+level_21 <- in_L23_80_32 -> exit:out_teleporter_80_160#0	answered	31/0	640:16	answered	31/0	640:16	-	-
+level_21 <- in_L29_0_80 -> exit:out_teleporter_0_80#0	answered	45/0	640:27	answered	45/0	640:27	-	-
+level_21 <- in_L29_0_80 -> exit:out_teleporter_160_80#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_21 <- in_L29_0_80 -> exit:out_teleporter_80_160#0	answered	31/0	640:16	answered	31/0	640:16	-	-
+level_21 <- in_pit_L12_5_5 -> exit:out_teleporter_0_80#0	answered	27/0	640:16	answered	27/0	640:16	-	-
+level_21 <- in_pit_L12_5_5 -> exit:out_teleporter_160_80#0	answered	27/0	640:16	answered	27/0	640:16	-	-
+level_21 <- in_pit_L12_5_5 -> exit:out_teleporter_80_160#0	answered	26/0	640:16	answered	26/0	640:16	-	-
+level_22__r0c6 <- in_L21_80_160 -> exit:out_teleporter_192_64#0	answered	89/0	640:47	answered	89/0	640:47	-	-
+level_22__r0c6 <- in_L21_80_160 -> exit:out_teleporter_96_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_22__r0c6 <- in_L29_0_224 -> exit:out_teleporter_192_64#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_22__r0c6 <- in_L29_0_224 -> exit:out_teleporter_96_0#0	answered	69/0	640:64	answered	69/0	640:64	-	-
+level_22__r8c0 <- in_L25_144_32 -> exit:out_teleporter_0_128#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_22__r8c0 <- in_L25_144_32 -> exit:out_teleporter_96_192#0	answered	75/0	640:64	answered	75/0	640:64	-	-
+level_22__r8c0 <- in_L30_64_0 -> exit:out_teleporter_0_128#0	answered	56/0	640:23	answered	56/0	640:23	-	-
+level_22__r8c0 <- in_L30_64_0 -> exit:out_teleporter_96_192#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_23 <- in_L21_0_80 -> exit:out_stairsup_32_32#0	answered	11/0	640:9	answered	11/0	640:9	-	-
+level_23 <- in_L21_0_80 -> exit:out_teleporter_80_32#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_23 <- in_L24_96_96 -> exit:out_stairsup_32_32#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_23 <- in_L24_96_96 -> exit:out_teleporter_80_32#0	answered	11/0	640:9	answered	11/0	640:9	-	-
+level_24 <- in_L12_40_688 -> exit:out_stairsdown_96_96#0	answered	44/0	640:36	answered	44/0	640:36	-	-
+level_24 <- in_L12_40_688 -> exit:out_teleporter_32_144#0	answered	18/0	640:9	answered	18/0	640:9	-	-
+level_24 <- in_L12_40_688 -> exit:out_teleporter_48_144#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_24 <- in_L23_32_32 -> exit:out_stairsdown_96_96#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_24 <- in_L23_32_32 -> exit:out_teleporter_32_144#0	answered	124/0	640:72	answered	124/0	640:72	-	-
+level_24 <- in_L23_32_32 -> exit:out_teleporter_48_144#0	answered	123/0	640:72	answered	123/0	640:72	-	-
+level_24 <- in_L23_32_32 -> location:L24 flag 0: burnabletree@32,128 cleared#0	answered	115/0	640:60	answered	115/0	640:60	-	-
+level_25__r2c7 <- in_L22_0_128 -> exit:out_teleporter_144_32#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_25__r2c7 <- in_L22_0_128 -> exit:out_teleporter_96_128#0	answered	58/0	640:27	answered	58/0	640:27	-	-
+level_25__r2c7 <- in_L22_0_128 -> exit:out_teleporter_96_128#1	answered	6/0	640:9	answered	6/0	640:9	-	-
+level_25__r2c7 <- in_L22_0_128 -> location:Level 025 - Chest#0	answered	57/0	640:24	answered	57/0	640:24	-	-
+level_25__r2c7 <- in_L28_96_0 -> exit:out_teleporter_144_32#0	answered	77/0	640:39	answered	77/0	640:39	-	-
+level_25__r2c7 <- in_L28_96_0 -> exit:out_teleporter_144_32#1	answered	50/0	640:24	answered	50/0	640:24	-	-
+level_25__r2c7 <- in_L28_96_0 -> exit:out_teleporter_96_128#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_25__r2c7 <- in_L28_96_0 -> location:Level 025 - Chest#0	answered	12/0	640:9	answered	12/0	640:9	-	-
+level_25__r3c2 <- in_L26_144_32 -> exit:out_teleporter_0_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_26__r13c8 <- in_L28_0_96 -> exit:out_teleporter_144_208#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_26__r2c4 <- in_L25_0_96 -> exit:out_teleporter_144_32#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_26__r2c4 <- in_L25_0_96 -> exit:out_teleporter_64_304#0	answered	286/0	640:122	answered	286/0	640:226	104	-
+level_26__r2c4 <- in_L25_0_96 -> location:L26 flag 0: rocklock@112,208 cleared#0	answered	430/0	640:376	answered	430/0	640:376	-	-
+level_26__r2c4 <- in_L27_32_0 -> exit:out_teleporter_144_32#0	answered	143/0	640:108	answered	143/0	640:108	-	-
+level_26__r2c4 <- in_L27_32_0 -> exit:out_teleporter_64_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_26__r2c4 <- in_L27_32_0 -> location:L26 flag 0: rocklock@112,208 cleared#0	answered	318/0	640:272	answered	318/0	640:272	-	-
+level_27 <- in_L26_64_304 -> exit:out_teleporter_168_16#0	answered	82/0	640:528	answered	82/0	640:528	-	-
+level_27 <- in_L26_64_304 -> exit:out_teleporter_32_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_27 <- in_L28_128_304 -> exit:out_teleporter_168_16#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_27 <- in_L28_128_304 -> exit:out_teleporter_32_0#0	answered	262/0	640:123	answered	262/0	640:225	102	-
+level_28__r0c6 <- in_L25_96_128 -> exit:out_teleporter_0_96#0	answered	65/0	640:62	answered	65/0	640:62	-	-
+level_28__r0c6 <- in_L25_96_128 -> exit:out_teleporter_96_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_28__r0c6 <- in_L25_96_128 -> location:L28 flag 0: rope@160,64 cleared#0	answered	170/0	640:57	answered	170/0	640:57	-	-
+level_28__r0c6 <- in_L26_144_208 -> exit:out_teleporter_0_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_28__r0c6 <- in_L26_144_208 -> exit:out_teleporter_96_0#0	retried	58/0	640:642,2560:668	retried	58/0	640:642,2560:668	-	-
+level_28__r0c6 <- in_L26_144_208 -> exit:out_teleporter_96_0#1	answered	58/0	2560:668	answered	58/0	2560:668	-	-
+level_28__r0c6 <- in_L26_144_208 -> location:L28 flag 0: rope@160,64 cleared#0	answered	303/0	640:102	answered	303/0	640:102	-	-
+level_28__r11c4 <- in_L27_168_16 -> exit:out_teleporter_128_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_28__r1c18 <- in_L30_0_128 -> exit:out_teleporter_304_16#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_29__r2c2 <- in_L22_192_64 -> exit:out_stairsdown_112_32#0	answered	251/0	640:108	answered	190/0	640:285	177	-
+level_29__r2c2 <- in_L22_192_64 -> exit:out_stairsdown_112_32#1	answered	61/0	640:44	answered	61/0	640:44	-	-
+level_29__r2c2 <- in_L22_192_64 -> exit:out_teleporter_0_224#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_29__r2c2 <- in_L22_192_64 -> location:Level 029 - Boss Key 1#0	answered	128/0	640:100	answered	128/0	640:100	-	-
+level_29__r2c2 <- in_L31_384_96 -> exit:out_stairsdown_112_32#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_29__r2c2 <- in_L31_384_96 -> exit:out_teleporter_0_224#0	answered	206/0	640:115	answered	185/0	640:224	109	-
+level_29__r2c2 <- in_L31_384_96 -> location:Level 029 - Boss Key 1#0	answered	59/0	640:24	answered	59/0	640:24	-	-
+level_29__r5c0 <- in_L21_160_80 -> exit:out_teleporter_0_80#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_30__r0c4 <- in_L22_96_192 -> exit:out_teleporter_64_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_30__r2c10 <- in_L28_304_16 -> exit:out_pit_3_34#0	answered	170/0	640:55	answered	170/0	640:55	-	-
+level_30__r2c10 <- in_L28_304_16 -> exit:out_stairsdown_192_48#0	answered	104/0	640:47	answered	104/0	640:47	-	-
+level_30__r2c10 <- in_L28_304_16 -> exit:out_teleporter_0_128#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_30__r2c10 <- in_L28_304_16 -> location:L30 flag 0: bosslock@64,32 cleared#0	answered	156/0	640:113	answered	156/0	640:113	-	-
+level_30__r2c10 <- in_L28_304_16 -> location:L30 flag 0: bosslock@64,32 cleared#1	answered	98/0	640:21	answered	98/0	640:21	-	-
+level_30__r2c10 <- in_L28_304_16 -> location:L30 flag 2: bosslock@224,208 cleared#0	answered	162/0	640:51	answered	162/0	640:51	-	-
+level_30__r2c10 <- in_L28_304_16 -> location:Level 030 - Torchpickup#0	answered	63/0	640:60	answered	63/0	640:60	-	-
+level_30__r2c10 <- in_L31_160_384 -> exit:out_pit_3_34#0	answered	190/0	640:69	answered	190/0	640:69	-	-
+level_30__r2c10 <- in_L31_160_384 -> exit:out_stairsdown_192_48#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_30__r2c10 <- in_L31_160_384 -> exit:out_teleporter_0_128#0	answered	57/0	640:30	answered	57/0	640:30	-	-
+level_30__r2c10 <- in_L31_160_384 -> location:L30 flag 0: bosslock@64,32 cleared#0	answered	255/0	640:108	answered	255/0	640:108	-	-
+level_30__r2c10 <- in_L31_160_384 -> location:L30 flag 2: bosslock@224,208 cleared#0	answered	190/0	640:84	answered	190/0	640:84	-	-
+level_30__r2c10 <- in_L31_160_384 -> location:Level 030 - Torchpickup#0	answered	160/0	640:188	answered	160/0	640:188	-	-
+level_30__r2c10 <- in_pit_L32_14_5 -> exit:out_pit_3_34#0	answered	249/0	640:74	answered	249/0	640:74	-	-
+level_30__r2c10 <- in_pit_L32_14_5 -> exit:out_stairsdown_192_48#0	answered	12/0	640:9	answered	12/0	640:9	-	-
+level_30__r2c10 <- in_pit_L32_14_5 -> exit:out_teleporter_0_128#0	answered	98/0	640:42	answered	98/0	640:42	-	-
+level_30__r2c10 <- in_pit_L32_14_5 -> location:L30 flag 0: bosslock@64,32 cleared#0	answered	298/0	640:357	answered	298/0	640:357	-	-
+level_30__r2c10 <- in_pit_L32_14_5 -> location:L30 flag 0: bosslock@64,32 cleared#1	answered	104/0	640:55	answered	104/0	640:55	-	-
+level_30__r2c10 <- in_pit_L32_14_5 -> location:L30 flag 2: bosslock@224,208 cleared#0	answered	209/0	640:94	answered	209/0	640:94	-	-
+level_30__r2c10 <- in_pit_L32_14_5 -> location:Level 030 - Torchpickup#0	answered	202/0	640:319	answered	202/0	640:319	-	-
+level_30__r2c10 <- in_pit_L32_15_5 -> exit:out_pit_3_34#0	answered	246/0	640:70	answered	246/0	640:70	-	-
+level_30__r2c10 <- in_pit_L32_15_5 -> exit:out_stairsdown_192_48#0	answered	30/0	640:16	answered	30/0	640:16	-	-
+level_30__r2c10 <- in_pit_L32_15_5 -> exit:out_teleporter_0_128#0	answered	97/0	640:42	answered	97/0	640:42	-	-
+level_30__r2c10 <- in_pit_L32_15_5 -> location:L30 flag 0: bosslock@64,32 cleared#0	answered	refusal	640:253	answered	refusal	640:253	-	-
+level_30__r2c10 <- in_pit_L32_15_5 -> location:L30 flag 2: bosslock@224,208 cleared#0	answered	217/0	640:118	answered	217/0	640:118	-	-
+level_30__r2c10 <- in_pit_L32_15_5 -> location:Level 030 - Torchpickup#0	answered	213/0	640:301	answered	213/0	640:301	-	-
+level_30__r8c13 <- in_L32_72_136 -> exit:out_stairsup_224_160#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_31__r24c10 <- in_L30_192_48 -> exit:out_stairsup_160_384#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_31__r5c24 <- in_L29_112_32 -> exit:out_stairsup_384_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_31__r5c24 <- in_L29_112_32 -> location:L31 flag 0: bosslock@192,432 cleared#0	answered	264/0	640:104	answered	264/0	640:104	-	-
+level_31__r5c24 <- in_pit_L30_3_34 -> exit:out_stairsup_384_96#0	answered	524/0	640:160	answered	336/0	640:399	239	-
+level_31__r5c24 <- in_pit_L30_3_34 -> location:L31 flag 0: bosslock@192,432 cleared#0	answered	270/0	640:134	answered	255/0	640:304	170	-
+level_32 <- in_L30_224_160 -> exit:out_pit_14_5#0	answered	966/0	640:102	answered	966/0	640:102	-	-
+level_32 <- in_L30_224_160 -> exit:out_pit_14_5#1	answered	215/0	640:70	answered	215/0	640:70	-	-
+level_32 <- in_L30_224_160 -> exit:out_pit_15_5#0	answered	967/0	640:126	answered	967/0	640:126	-	-
+level_32 <- in_L30_224_160 -> exit:out_pit_15_5#1	answered	216/0	640:78	answered	216/0	640:78	-	-
+level_32 <- in_L30_224_160 -> exit:out_stairsdown_72_136#0	answered	8/0	640:9	answered	8/0	640:9	-	-
+level_32 <- in_L30_224_160 -> location:Level 032 - Bob Boss#0	answered	818/0	640:50	answered	818/0	640:50	-	-
+level_33 <- in_L12_432_352 -> exit:out_teleporter_32_64#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_34 <- in_L12_336_688 -> exit:out_teleporter_128_0#0	answered	188/0	640:120	answered	188/0	640:246	126	-
+level_34 <- in_L12_336_688 -> exit:out_teleporter_32_144#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_35 <- in_L12_112_96 -> exit:out_teleporter_32_64#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_36 <- in_L12_168_368 -> exit:out_teleporter_32_128#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_36 <- in_L12_168_368 -> location:Level 036 - Chest#0	answered	72/0	640:42	answered	72/0	640:42	-	-
+level_36 <- in_light_boss_exit_L69_112_96 -> exit:out_teleporter_32_128#0	answered	50/0	640:24	answered	50/0	640:24	-	-
+level_36 <- in_light_boss_exit_L69_112_96 -> location:Level 036 - Chest#0	answered	106/0	640:63	answered	106/0	640:63	-	-
+level_37__r0c18 <- in_L38_144_304 -> exit:out_teleporter_288_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_37__r0c18 <- in_L43_144_64 -> exit:out_teleporter_288_0#0	answered	refusal	640:112	answered	refusal	640:112	-	-
+level_37__r12c6 <- in_L12_592_0 -> exit:out_teleporter_0_256#0	answered	36/0	640:17	answered	36/0	640:17	-	-
+level_37__r12c6 <- in_L12_592_0 -> exit:out_teleporter_32_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_37__r12c6 <- in_L44_144_128 -> exit:out_teleporter_0_256#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_37__r12c6 <- in_L44_144_128 -> exit:out_teleporter_32_304#0	answered	32/0	640:16	answered	32/0	640:16	-	-
+level_37__r9c36 <- in_L97_32_16 -> exit:out_stairsdown_576_144#0	answered	13/0	640:0	answered	13/0	640:0	-	-
+level_38 <- in_L37_288_0 -> exit:out_teleporter_144_0#0	answered	411/0	640:163	answered	265/0	640:298	135	-
+level_38 <- in_L37_288_0 -> exit:out_teleporter_144_0#1	answered	37/0	640:20	answered	37/0	640:20	-	-
+level_38 <- in_L37_288_0 -> exit:out_teleporter_144_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_38 <- in_L37_288_0 -> location:L39 flag 8: wandlock@144,592 cleared#0	answered	474/0	640:173	answered	333/0	640:421	248	-
+level_38 <- in_L37_288_0 -> location:L39 flag 8: wandlock@144,592 cleared#1	answered	102/0	640:64	answered	102/0	640:64	-	-
+level_38 <- in_L37_288_0 -> location:Level 038 - Chest#0	answered	324/0	640:152	answered	254/0	640:303	151	-
+level_38 <- in_L39_144_624 -> exit:out_teleporter_144_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_38 <- in_L39_144_624 -> exit:out_teleporter_144_304#0	answered	refusal	640:51	answered	refusal	640:51	-	-
+level_38 <- in_L39_144_624 -> location:Level 038 - Chest#0	answered	refusal	640:51	answered	refusal	640:51	-	-
+level_39__r0c9 <- in_L40_480_912 -> exit:out_teleporter_144_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_39__r0c9 <- in_L40_480_912 -> location:Level 039 - Totem Part 72,40#0	answered	75/0	640:88	answered	75/0	640:88	-	-
+level_39__r25c9 <- in_L38_144_0 -> exit:out_teleporter_144_624#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_3__r0c4 <- in_L111_304_176 -> exit:out_teleporter_0_64#0	answered	34/0	640:61	answered	34/0	640:61	-	-
+level_3__r0c4 <- in_L111_304_176 -> exit:out_teleporter_128_48#0	answered	refusal	640:1	answered	refusal	640:1	-	-
+level_3__r0c4 <- in_L111_304_176 -> exit:out_teleporter_64_0#0	answered	refusal	640:1	answered	refusal	640:1	-	-
+level_3__r0c4 <- in_L2_48_96 -> exit:out_teleporter_0_64#0	answered	82/0	640:81	answered	82/0	640:81	-	-
+level_3__r0c4 <- in_L2_48_96 -> exit:out_teleporter_128_48#0	answered	245/0	640:16	answered	245/0	640:16	-	-
+level_3__r0c4 <- in_L2_48_96 -> exit:out_teleporter_64_0#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_3__r0c4 <- in_L4_0_16 -> exit:out_teleporter_0_64#0	answered	181/0	640:117	answered	181/0	640:223	106	-
+level_3__r0c4 <- in_L4_0_16 -> exit:out_teleporter_128_48#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_3__r0c4 <- in_L4_0_16 -> exit:out_teleporter_64_0#0	answered	235/0	640:16	answered	235/0	640:16	-	-
+level_3__r8c6 <- in_L11_32_0 -> exit:out_teleporter_96_128#0	answered	refusal	640:0	answered	refusal	640:0	-	-
+level_3__r8c6 <- in_L11_32_0 -> exit:out_teleporter_96_128#1	answered	refusal	640:0	answered	refusal	640:0	-	-
+level_4 <- in_L3_128_48 -> exit:out_stairsdown_64_16#0	answered	255/0	640:23	answered	255/0	640:23	-	-
+level_4 <- in_L3_128_48 -> exit:out_teleporter_0_16#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_4 <- in_L5_80_16 -> exit:out_stairsdown_64_16#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_4 <- in_L5_80_16 -> exit:out_teleporter_0_16#0	answered	refusal	640:1	answered	refusal	640:1	-	-
+level_40__r0c53 <- in_L41_0_160 -> exit:out_teleporter_848_0#0	answered	70/0	640:35	answered	70/0	640:35	-	-
+level_40__r0c53 <- in_L41_0_160 -> exit:out_teleporter_944_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_40__r0c53 <- in_L41_0_160 -> location:L40 flag 7: wandlock@208,128 cleared#0	provisional	1083/0	640:641	provisional	1083/0	640:641	-	-
+level_40__r0c53 <- in_L42_240_336 -> exit:out_teleporter_848_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_40__r0c53 <- in_L42_240_336 -> exit:out_teleporter_944_96#0	answered	70/0	640:35	answered	70/0	640:35	-	-
+level_40__r0c53 <- in_L42_240_336 -> location:L40 flag 7: wandlock@208,128 cleared#0	answered	1012/0	640:493	answered	1012/0	640:493	-	-
+level_40__r23c29 <- in_L39_144_0 ~> level_40__r26c13 -> location:L40 flag 8: bosslock@480,352 cleared#0	retried	718/0	640:642,2560:1482	retried	718/0	640:642,2560:2266	784	-
+level_40__r23c29 <- in_L39_144_0 ~> level_40__r26c13 -> location:L40 flag 8: bosslock@480,352 cleared#1	answered	718/0	2560:1482	answered	718/0	2560:2266	784	-
+level_40__r23c29 <- in_L43_176_464 ~> level_40__r26c13 -> location:L40 flag 8: bosslock@480,352 cleared#0	answered	559/0	640:312	answered	559/0	640:312	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_13_20#0	answered	1025/0	640:175	answered	1025/0	640:175	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_13_21#0	answered	1034/0	640:482	answered	1034/0	640:482	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_14_20#0	answered	1088/0	640:181	answered	1088/0	640:181	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_14_21#0	answered	1156/0	640:525	answered	1156/0	640:642	117	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_4_20#0	answered	861/0	640:105	answered	861/0	640:105	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_4_21#0	answered	844/0	640:103	answered	844/0	640:103	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_4_22#0	answered	828/0	640:101	answered	828/0	640:101	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_4_23#0	answered	809/0	640:99	answered	809/0	640:99	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_5_20#0	answered	913/0	640:157	answered	913/0	640:157	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_5_21#0	answered	955/0	640:425	answered	955/0	640:425	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_5_22#0	answered	938/0	640:420	answered	938/0	640:420	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_pit_5_23#0	answered	909/0	640:388	answered	909/0	640:388	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_stairsdown_320_576#0	answered	172/0	640:85	answered	172/0	640:85	-	-
+level_40__r26c13 <- in_L39_144_0 -> exit:out_teleporter_480_912#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_40__r26c13 <- in_L39_144_0 -> location:Level 040 - Chest#0	retried	1360/0	640:644,2560:2562	retried	1360/0	640:644,2560:2563	1	-
+level_40__r26c13 <- in_L39_144_0 -> location:Level 040 - Chest#1	answered	1360/0	2560:2562	answered	1360/0	2560:2563	1	-
+level_40__r26c13 <- in_L39_144_0 -> location:Level 040 - Totem Part 160,640#0	answered	494/0	640:65	answered	494/0	640:65	-	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_13_20#0	answered	642/0	640:208	answered	455/0	640:494	286	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_13_21#0	answered	598/0	640:206	answered	598/0	640:512	306	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_14_20#0	answered	718/0	640:216	answered	638/0	640:559	343	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_14_21#0	answered	637/0	640:211	answered	621/0	640:509	298	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_4_20#0	answered	416/0	640:153	answered	368/0	640:319	166	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_4_21#0	answered	482/0	640:153	answered	367/0	640:424	271	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_4_22#0	answered	340/0	640:147	answered	340/0	640:147	-	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_4_23#0	answered	433/0	640:148	answered	433/0	640:280	132	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_5_20#0	answered	480/0	640:188	answered	427/0	640:468	280	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_5_21#0	answered	527/0	640:191	answered	479/0	640:412	221	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_5_22#0	answered	476/0	640:186	answered	418/0	640:477	291	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_pit_5_23#0	answered	499/0	640:184	answered	499/0	640:334	150	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_stairsdown_320_576#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_40__r26c13 <- in_L43_176_464 -> exit:out_teleporter_480_912#0	answered	417/0	640:142	answered	417/0	640:256	114	-
+level_40__r26c13 <- in_L43_176_464 -> location:Level 040 - Chest#0	retried	1238/0	640:644,2560:1504	retried	1238/0	640:644,2560:1504	-	-
+level_40__r26c13 <- in_L43_176_464 -> location:Level 040 - Chest#1	answered	1238/0	2560:1504	answered	1238/0	2560:1504	-	-
+level_40__r26c13 <- in_L43_176_464 -> location:Level 040 - Totem Part 160,640#0	answered	118/0	640:73	answered	118/0	640:73	-	-
+level_40__r32c36 <- in_L39_144_0 ~> level_40__r26c13 -> location:Level 040 - Boss Key 2#0	retried	4491/0	640:642,2560:2561	retried	4491/0	640:642,2560:2562	1	-
+level_40__r32c36 <- in_L39_144_0 ~> level_40__r26c13 -> location:Level 040 - Boss Key 2#1	answered	4491/0	2560:2561	answered	4491/0	2560:2562	1	-
+level_40__r32c36 <- in_L43_176_464 ~> level_40__r26c13 -> location:Level 040 - Boss Key 2#0	retried	4308/0	640:642,2560:1706	retried	4308/0	640:642,2560:2562	856	-
+level_40__r32c36 <- in_L43_176_464 ~> level_40__r26c13 -> location:Level 040 - Boss Key 2#1	answered	4308/0	2560:1706	answered	4308/0	2560:2562	856	-
+level_40__r48c54 <- in_L39_144_0 ~> level_40__r26c13 -> location:L40 flag 12: wandlock@480,560 cleared#0	retried	1346/0	640:645,2560:2017	retried	1346/0	640:645,2560:2017	-	-
+level_40__r48c54 <- in_L39_144_0 ~> level_40__r26c13 -> location:L40 flag 12: wandlock@480,560 cleared#1	answered	1346/0	2560:2017	answered	1346/0	2560:2017	-	-
+level_40__r48c54 <- in_L43_176_464 ~> level_40__r26c13 -> location:L40 flag 12: wandlock@480,560 cleared#0	give-up	refusal	640:645,2560:2565	give-up	refusal	640:645,2560:2565	-	-
+level_40__r48c54 <- in_L43_176_464 ~> level_40__r26c13 -> location:L40 flag 12: wandlock@480,560 cleared#1	give-up	refusal	2560:2565,10240:10242	give-up	refusal	2560:2565,10240:10242	-	-
+level_40__r4c4 <- in_L41_0_160 ~> level_40__r0c53 -> location:Level 040 - Totem Part 64,144#0	answered	refusal	640:38	answered	1616/0	640:531	-	-
+level_40__r4c4 <- in_L42_240_336 ~> level_40__r0c53 -> location:Level 040 - Totem Part 64,144#0	answered	1239/0	640:155	answered	1239/0	640:155	-	-
+level_41__r4c3 <- in_L40_944_96 -> exit:out_teleporter_0_160#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_41__r7c15 <- in_L40_944_96 ~> level_41__r4c3 ~> level_41__r4c15 -> location:Level 041 - Totem Part 240,144#0	answered	2271/0	640:532	answered	2271/0	640:642	110	-
+level_42 <- in_L40_848_0 -> exit:out_teleporter_240_336#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_42 <- in_L40_848_0 -> location:Level 042 - Totem Part 184,152#0	answered	1331/0	640:433	answered	1331/0	640:641	208	-
+level_43__r13c7 <- in_L40_320_576 -> exit:out_stairsup_176_464#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_43__r13c7 <- in_L40_320_576 -> location:Level 043 - Wand#0	answered	96/0	640:48	answered	96/0	640:48	-	-
+level_43__r13c7 <- in_pit_L40_13_20 -> exit:out_stairsup_176_464#0	answered	79/0	640:38	answered	79/0	640:38	-	-
+level_43__r13c7 <- in_pit_L40_13_20 -> location:Level 043 - Wand#0	answered	90/0	640:78	answered	90/0	640:78	-	-
+level_43__r13c7 <- in_pit_L40_13_21 -> exit:out_stairsup_176_464#0	answered	65/0	640:51	answered	65/0	640:51	-	-
+level_43__r13c7 <- in_pit_L40_13_21 -> location:Level 043 - Wand#0	answered	72/0	640:35	answered	72/0	640:35	-	-
+level_43__r13c7 <- in_pit_L40_14_20 -> exit:out_stairsup_176_464#0	answered	68/0	640:51	answered	68/0	640:51	-	-
+level_43__r13c7 <- in_pit_L40_14_20 -> location:Level 043 - Wand#0	answered	79/0	640:51	answered	79/0	640:51	-	-
+level_43__r13c7 <- in_pit_L40_14_21 -> exit:out_stairsup_176_464#0	answered	69/0	640:67	answered	69/0	640:67	-	-
+level_43__r13c7 <- in_pit_L40_14_21 -> location:Level 043 - Wand#0	answered	83/0	640:51	answered	83/0	640:51	-	-
+level_43__r13c7 <- in_pit_L40_4_20 -> exit:out_stairsup_176_464#0	answered	97/0	640:94	answered	97/0	640:94	-	-
+level_43__r13c7 <- in_pit_L40_4_20 -> location:Level 043 - Wand#0	answered	79/0	640:51	answered	79/0	640:51	-	-
+level_43__r13c7 <- in_pit_L40_4_21 -> exit:out_stairsup_176_464#0	answered	92/0	640:89	answered	92/0	640:89	-	-
+level_43__r13c7 <- in_pit_L40_4_21 -> location:Level 043 - Wand#0	answered	83/0	640:51	answered	83/0	640:51	-	-
+level_43__r13c7 <- in_pit_L40_4_22 -> exit:out_stairsup_176_464#0	answered	99/0	640:94	answered	99/0	640:94	-	-
+level_43__r13c7 <- in_pit_L40_4_22 -> location:Level 043 - Wand#0	answered	79/0	640:51	answered	79/0	640:51	-	-
+level_43__r13c7 <- in_pit_L40_4_23 -> exit:out_stairsup_176_464#0	answered	115/0	640:90	answered	115/0	640:90	-	-
+level_43__r13c7 <- in_pit_L40_4_23 -> location:Level 043 - Wand#0	answered	114/0	640:55	answered	114/0	640:55	-	-
+level_43__r13c7 <- in_pit_L40_5_20 -> exit:out_stairsup_176_464#0	answered	102/0	640:54	answered	102/0	640:54	-	-
+level_43__r13c7 <- in_pit_L40_5_20 -> location:Level 043 - Wand#0	answered	90/0	640:78	answered	90/0	640:78	-	-
+level_43__r13c7 <- in_pit_L40_5_21 -> exit:out_stairsup_176_464#0	answered	78/0	640:38	answered	78/0	640:38	-	-
+level_43__r13c7 <- in_pit_L40_5_21 -> location:Level 043 - Wand#0	answered	72/0	640:35	answered	72/0	640:35	-	-
+level_43__r13c7 <- in_pit_L40_5_22 -> exit:out_stairsup_176_464#0	answered	101/0	640:50	answered	101/0	640:50	-	-
+level_43__r13c7 <- in_pit_L40_5_22 -> location:Level 043 - Wand#0	answered	88/0	640:70	answered	88/0	640:70	-	-
+level_43__r13c7 <- in_pit_L40_5_23 -> exit:out_stairsup_176_464#0	answered	110/0	640:89	answered	110/0	640:89	-	-
+level_43__r13c7 <- in_pit_L40_5_23 -> location:Level 043 - Wand#0	answered	103/0	640:55	answered	103/0	640:55	-	-
+level_43__r3c8 <- in_L40_320_576 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1054/0	640:199	answered	1054/0	640:199	-	-
+level_43__r3c8 <- in_pit_L40_13_20 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1054/0	640:159	answered	1054/0	640:159	-	-
+level_43__r3c8 <- in_pit_L40_13_21 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1059/0	640:196	answered	1059/0	640:196	-	-
+level_43__r3c8 <- in_pit_L40_14_20 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1057/0	640:196	answered	1057/0	640:196	-	-
+level_43__r3c8 <- in_pit_L40_14_21 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1056/0	640:197	answered	1056/0	640:339	142	-
+level_43__r3c8 <- in_pit_L40_4_20 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1056/0	640:195	answered	1056/0	640:195	-	-
+level_43__r3c8 <- in_pit_L40_4_21 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1054/0	640:183	answered	1054/0	640:183	-	-
+level_43__r3c8 <- in_pit_L40_4_22 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1056/0	640:187	answered	1056/0	640:187	-	-
+level_43__r3c8 <- in_pit_L40_4_23 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1057/0	640:202	answered	1057/0	640:358	156	-
+level_43__r3c8 <- in_pit_L40_5_20 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1054/0	640:167	answered	1054/0	640:167	-	-
+level_43__r3c8 <- in_pit_L40_5_21 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1060/0	640:198	answered	1060/0	640:349	151	-
+level_43__r3c8 <- in_pit_L40_5_22 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1057/0	640:168	answered	1057/0	640:168	-	-
+level_43__r3c8 <- in_pit_L40_5_23 ~> level_43__r13c7 ~> level_43__r8c7 -> exit:out_teleporter_144_64#0	answered	1056/0	640:201	answered	1056/0	640:357	156	-
+level_43__r8c7 <- in_L40_320_576 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:131	answered	808/0	640:131	-	-
+level_43__r8c7 <- in_pit_L40_13_20 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:96	answered	808/0	640:96	-	-
+level_43__r8c7 <- in_pit_L40_13_21 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:116	answered	808/0	640:116	-	-
+level_43__r8c7 <- in_pit_L40_14_20 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:128	answered	808/0	640:128	-	-
+level_43__r8c7 <- in_pit_L40_14_21 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:132	answered	808/0	640:132	-	-
+level_43__r8c7 <- in_pit_L40_4_20 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:116	answered	808/0	640:116	-	-
+level_43__r8c7 <- in_pit_L40_4_21 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:112	answered	808/0	640:112	-	-
+level_43__r8c7 <- in_pit_L40_4_22 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:108	answered	808/0	640:108	-	-
+level_43__r8c7 <- in_pit_L40_4_23 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:156	answered	808/0	640:156	-	-
+level_43__r8c7 <- in_pit_L40_5_20 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:96	answered	808/0	640:96	-	-
+level_43__r8c7 <- in_pit_L40_5_21 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:124	answered	808/0	640:124	-	-
+level_43__r8c7 <- in_pit_L40_5_22 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:96	answered	808/0	640:96	-	-
+level_43__r8c7 <- in_pit_L40_5_23 ~> level_43__r13c7 -> location:Level 043 - Totem of Lacste#0	answered	808/0	640:120	answered	808/0	640:120	-	-
+level_44__r0c4 <- in_L45_112_304 -> exit:out_teleporter_64_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_44__r4c2 <- in_L87_464_272 -> exit:out_teleporter_0_80#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_44__r6c4 <- in_L37_0_256 -> exit:out_teleporter_144_128#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_45__r0c7 <- in_L44_64_0 -> exit:out_teleporter_112_0#0	answered	273/0	640:125	answered	273/0	640:295	170	-
+level_45__r0c7 <- in_L44_64_0 -> exit:out_teleporter_112_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_45__r0c7 <- in_L46_240_464 -> exit:out_teleporter_112_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_45__r0c7 <- in_L46_240_464 -> exit:out_teleporter_112_304#0	answered	249/0	640:121	answered	249/0	640:229	108	-
+level_46__r0c11 <- in_L45_112_0 -> exit:out_teleporter_176_0#0	answered	222/0	640:132	answered	208/0	640:253	121	-
+level_46__r0c11 <- in_L45_112_0 -> exit:out_teleporter_240_464#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_46__r0c11 <- in_L47_240_464 -> exit:out_teleporter_176_0#0	answered	5/0	640:25	answered	5/0	640:25	-	-
+level_46__r0c11 <- in_L47_240_464 -> exit:out_teleporter_240_464#0	answered	354/0	640:134	answered	354/0	640:265	131	-
+level_46__r1c26 <- in_L45_112_0 ~> level_46__r0c11 -> location:Level 046 - Chest#0	answered	417/0	640:142	answered	417/0	640:256	114	-
+level_46__r1c26 <- in_L47_240_464 ~> level_46__r0c11 -> location:Level 046 - Chest#0	answered	493/0	640:150	answered	493/0	640:268	118	-
+level_46__r1c26 <- in_L58_80_16 ~> level_46__r6c24 -> location:Level 046 - Chest#0	answered	119/0	640:120	answered	119/0	640:225	105	-
+level_47__r2c9 <- in_L46_176_0 -> exit:out_teleporter_216_112#0	answered	266/0	640:128	answered	204/0	640:259	131	-
+level_47__r2c9 <- in_L46_176_0 -> exit:out_teleporter_240_464#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_47__r2c9 <- in_L48_112_304 -> exit:out_teleporter_216_112#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_47__r2c9 <- in_L48_112_304 -> exit:out_teleporter_240_464#0	answered	204/0	640:123	answered	204/0	640:247	124	-
+level_48__r11c9 <- in_L47_216_112 ~> level_48__r18c7 ~> level_48__r2c10 -> location:Level 048 - Chest#0	answered	136/0	640:115	answered	136/0	640:227	112	-
+level_48__r18c7 <- in_L47_216_112 -> exit:out_teleporter_112_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_48__r2c10 <- in_L47_216_112 ~> level_48__r18c7 -> exit:out_pit_2_2#0	retried	430/0	640:642,2560:1384	retried	430/0	640:642,2560:2124	740	-
+level_48__r2c10 <- in_L47_216_112 ~> level_48__r18c7 -> exit:out_pit_2_2#1	answered	430/0	2560:1384	answered	430/0	2560:2124	740	-
+level_48__r2c10 <- in_L47_216_112 ~> level_48__r18c7 -> location:L48 flag 1: bosslock@48,144 cleared#0	answered	258/0	640:130	answered	258/0	640:242	112	-
+level_48__r7c0 <- in_L53_208_64 -> exit:out_teleporter_0_112#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_49 <- in_L50_32_0 -> exit:out_teleporter_32_128#0	answered	7/0	640:33	answered	7/0	640:33	-	-
+level_49 <- in_L50_32_0 -> location:Level 049 - Conch#0	answered	refusal	640:2	answered	refusal	640:2	-	-
+level_49 <- in_pit_L48_2_2 -> exit:out_teleporter_32_128#0	answered	88/0	640:98	answered	88/0	640:190	92	-
+level_49 <- in_pit_L48_2_2 -> exit:out_teleporter_32_128#1	answered	57/0	640:94	answered	57/0	640:184	90	-
+level_49 <- in_pit_L48_2_2 -> location:Level 049 - Conch#0	answered	70/0	640:98	answered	70/0	640:190	92	-
+level_50 <- in_L49_32_128 -> exit:out_teleporter_32_0#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_50 <- in_L49_32_128 -> exit:out_teleporter_48_304#0	answered	673/0	640:174	answered	673/0	640:373	199	-
+level_50 <- in_L51_144_0 -> exit:out_teleporter_32_0#0	answered	702/0	640:174	answered	702/0	640:304	130	-
+level_50 <- in_L51_144_0 -> exit:out_teleporter_48_304#0	answered	7/0	640:33	answered	7/0	640:33	-	-
+level_51__r14c6 <- in_L52_0_112 -> exit:out_teleporter_256_256#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_51__r3c10 <- in_L50_48_304 -> exit:out_stairsup_176_144#0	answered	136/0	640:106	answered	136/0	640:202	96	-
+level_51__r3c10 <- in_L50_48_304 -> exit:out_teleporter_144_0#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_51__r3c10 <- in_L53_32_144 -> exit:out_stairsup_176_144#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_51__r3c10 <- in_L53_32_144 -> exit:out_teleporter_144_0#0	answered	142/0	640:109	answered	142/0	640:211	102	-
+level_52__r0c7 <- in_L54_128_464 -> exit:out_teleporter_112_0#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_52__r2c2 <- in_L55_80_48 -> exit:out_teleporter_0_48#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_52__r5c10 <- in_L51_256_256 -> exit:out_teleporter_0_112#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_52__r5c10 <- in_L51_256_256 -> exit:out_teleporter_224_112#0	answered	381/0	640:134	answered	381/0	640:244	110	-
+level_52__r5c10 <- in_L56_0_112 -> exit:out_teleporter_0_112#0	answered	381/0	640:134	answered	381/0	640:244	110	-
+level_52__r5c10 <- in_L56_0_112 -> exit:out_teleporter_224_112#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_53__r14c9 <- in_L54_144_0 -> exit:out_teleporter_144_240#0	answered	5/0	640:25	answered	5/0	640:25	-	-
+level_53__r2c2 <- in_L48_0_112 -> exit:out_stairsdown_32_144#0	answered	146/0	640:65	answered	146/0	640:65	-	-
+level_53__r2c2 <- in_L48_0_112 -> exit:out_teleporter_208_64#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_53__r2c2 <- in_L51_176_144 -> exit:out_stairsdown_32_144#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_53__r2c2 <- in_L51_176_144 -> exit:out_teleporter_208_64#0	answered	138/0	640:93	answered	138/0	640:93	-	-
+level_53__r9c10 <- in_L48_0_112 ~> level_53__r2c2 -> location:L53 flag 2: lock@144,208 cleared#0	give-up	refusal	640:643,2560:2561	give-up	refusal	640:643,2560:2561	-	-
+level_53__r9c10 <- in_L48_0_112 ~> level_53__r2c2 -> location:L53 flag 2: lock@144,208 cleared#1	retried	refusal	2560:2561,10240:1626	retried	refusal	2560:2561,10240:1626	-	-
+level_53__r9c10 <- in_L51_176_144 ~> level_53__r2c2 -> location:L53 flag 2: lock@144,208 cleared#0	give-up	refusal	640:643,2560:2562	give-up	refusal	640:643,2560:2562	-	-
+level_53__r9c10 <- in_L51_176_144 ~> level_53__r2c2 -> location:L53 flag 2: lock@144,208 cleared#1	retried	refusal	2560:2562,10240:1849	retried	refusal	2560:2562,10240:1849	-	-
+level_54__r1c8 <- in_L53_144_240 -> exit:out_teleporter_144_0#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_54__r27c8 <- in_L52_112_0 -> exit:out_teleporter_128_464#0	answered	7/0	640:33	answered	7/0	640:33	-	-
+level_55 <- in_L52_0_48 -> exit:out_teleporter_80_48#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_55 <- in_L52_0_48 -> location:Level 055 - Boss Key 3#0	answered	45/0	640:94	answered	45/0	640:203	109	-
+level_56 <- in_L52_224_112 -> exit:out_pit_6_10#0	answered	280/0	640:134	answered	280/0	640:244	110	-
+level_56 <- in_L52_224_112 -> exit:out_teleporter_0_112#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_57 <- in_L58_48_112 -> exit:out_tentaclebeast_80_48#0	answered	1149/0	640:172	answered	1149/0	640:301	129	-
+level_57 <- in_L58_48_112 -> exit:out_tentaclebeast_80_48#1	answered	divergence	640:0	answered	divergence	640:0	-	-
+level_57 <- in_L58_48_112 -> location:Level 057 - Tentacled Beast#0	answered	948/0	640:58	answered	948/0	640:58	-	-
+level_57 <- in_pit_L56_6_10 -> exit:out_tentaclebeast_80_48#0	answered	1491/0	640:188	answered	1491/0	640:325	137	-
+level_57 <- in_pit_L56_6_10 -> exit:out_tentaclebeast_80_48#1	answered	divergence	640:0	answered	divergence	640:0	-	-
+level_57 <- in_pit_L56_6_10 -> location:Level 057 - Tentacled Beast#0	answered	1364/0	640:84	answered	1364/0	640:84	-	-
+level_58__r1c4 <- in_tentacle_beast_mouth_L57_56_96 ~> level_58__r4c1 -> exit:out_teleporter_80_16#0	answered	104/0	640:102	answered	104/0	640:196	94	-
+level_58__r3c3 <- in_tentacle_beast_mouth_L57_56_96 ~> level_58__r4c1 -> location:L58 flag 1: yeti@56,56 cleared#0	answered	151/0	640:100	answered	151/0	640:193	93	-
+level_58__r4c1 <- in_tentacle_beast_mouth_L57_56_96 -> exit:out_teleporter_48_112#0	answered	7/0	640:33	answered	7/0	640:33	-	-
+level_58__r6c5 <- in_tentacle_beast_mouth_L57_56_96 ~> level_58__r4c1 -> exit:out_teleporter_64_112#0	answered	29/0	640:56	answered	29/0	640:56	-	-
+level_59 <- in_L60_0_80 -> exit:out_teleporter_0_128#0	answered	155/0	640:76	answered	155/0	640:76	-	-
+level_59 <- in_L60_0_80 -> exit:out_teleporter_144_304#0	answered	150/0	640:104	answered	150/0	640:104	-	-
+level_59 <- in_L60_0_80 -> exit:out_teleporter_160_304#0	answered	131/0	640:64	answered	131/0	640:64	-	-
+level_59 <- in_L60_0_80 -> exit:out_teleporter_304_128#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_59 <- in_L67_224_112 -> exit:out_teleporter_0_128#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_59 <- in_L67_224_112 -> exit:out_teleporter_144_304#0	answered	131/0	640:64	answered	131/0	640:64	-	-
+level_59 <- in_L67_224_112 -> exit:out_teleporter_160_304#0	answered	176/0	640:105	answered	176/0	640:105	-	-
+level_59 <- in_L67_224_112 -> exit:out_teleporter_304_128#0	answered	151/0	640:96	answered	151/0	640:96	-	-
+level_59 <- in_L95_32_0 -> exit:out_teleporter_0_128#0	answered	143/0	640:84	answered	143/0	640:84	-	-
+level_59 <- in_L95_32_0 -> exit:out_teleporter_144_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_59 <- in_L95_32_0 -> exit:out_teleporter_160_304#0	answered	18/0	640:9	answered	18/0	640:9	-	-
+level_59 <- in_L95_32_0 -> exit:out_teleporter_304_128#0	answered	150/0	640:92	answered	150/0	640:92	-	-
+level_59 <- in_L95_48_0 -> exit:out_teleporter_0_128#0	answered	151/0	640:108	answered	151/0	640:108	-	-
+level_59 <- in_L95_48_0 -> exit:out_teleporter_144_304#0	answered	18/0	640:9	answered	18/0	640:9	-	-
+level_59 <- in_L95_48_0 -> exit:out_teleporter_160_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_59 <- in_L95_48_0 -> exit:out_teleporter_304_128#0	answered	147/0	640:80	answered	147/0	640:80	-	-
+level_5__r1c1 <- in_L12_96_240 -> exit:out_stairsup_16_16#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_5__r1c5 <- in_L4_64_16 -> exit:out_stairsup_80_16#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_5__r1c5 <- in_L4_64_16 -> exit:out_teleporter_48_112#0	answered	403/0	640:22	answered	403/0	640:22	-	-
+level_5__r1c5 <- in_L6_32_0 -> exit:out_stairsup_80_16#0	answered	61/0	640:4	answered	61/0	640:4	-	-
+level_5__r1c5 <- in_L6_32_0 -> exit:out_teleporter_48_112#0	answered	385/0	640:23	answered	385/0	640:23	-	-
+level_6 <- in_L5_48_112 -> exit:out_stairsup_224_32#0	answered	294/0	640:15	answered	294/0	640:15	-	-
+level_6 <- in_L5_48_112 -> exit:out_teleporter_32_0#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_6 <- in_L7_16_32 -> exit:out_stairsup_224_32#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_6 <- in_L7_16_32 -> exit:out_teleporter_32_0#0	answered	refusal	640:20	answered	refusal	640:20	-	-
+level_60__r5c0 <- in_L59_304_128 -> exit:out_teleporter_0_80#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_60__r5c0 <- in_L59_304_128 -> location:L60 flag 0: lock@128,80 cleared#0	provisional	325/0	640:642	provisional	325/0	640:642	-	-
+level_60__r5c9 <- in_L61_0_160 -> exit:out_teleporter_160_80#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_61__r0c10 <- in_L62_96_304 -> exit:out_teleporter_160_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_61__r0c10 <- in_L62_96_304 -> exit:out_teleporter_224_48#0	answered	49/0	640:40	answered	49/0	640:40	-	-
+level_61__r0c10 <- in_L62_96_304 -> location:L63 flag 1: lightpole@64,88 cleared#0	answered	21/0	640:15	answered	21/0	640:15	-	-
+level_61__r0c10 <- in_L63_0_48 -> exit:out_teleporter_160_0#0	answered	37/0	640:57	answered	37/0	640:57	-	-
+level_61__r0c10 <- in_L63_0_48 -> exit:out_teleporter_224_48#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_61__r0c10 <- in_L63_0_48 -> location:L63 flag 1: lightpole@64,88 cleared#0	answered	24/0	640:27	answered	24/0	640:27	-	-
+level_61__r0c7 <- in_L60_160_80 -> exit:out_teleporter_0_160#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_61__r0c7 <- in_L60_160_80 -> exit:out_teleporter_112_0#0	retried	448/0	640:642,2560:2562	retried	448/0	640:642,2560:2562	-	-
+level_61__r0c7 <- in_L60_160_80 -> exit:out_teleporter_112_0#1	provisional	448/0	2560:2562	provisional	448/0	2560:2562	-	-
+level_61__r0c7 <- in_L60_160_80 -> exit:out_teleporter_224_96#0	retried	423/0	640:643,2560:1583	retried	423/0	640:643,2560:2458	875	-
+level_61__r0c7 <- in_L60_160_80 -> exit:out_teleporter_224_96#1	answered	423/0	2560:1583	answered	423/0	2560:2458	875	-
+level_61__r0c7 <- in_L62_48_304 -> exit:out_teleporter_0_160#0	answered	303/0	640:84	answered	303/0	640:84	-	-
+level_61__r0c7 <- in_L62_48_304 -> exit:out_teleporter_112_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_61__r0c7 <- in_L62_48_304 -> exit:out_teleporter_224_96#0	answered	99/0	640:63	answered	99/0	640:63	-	-
+level_61__r0c7 <- in_L63_0_96 -> exit:out_teleporter_0_160#0	retried	227/0	640:643,2560:2326	retried	227/0	640:643,2560:2326	-	-
+level_61__r0c7 <- in_L63_0_96 -> exit:out_teleporter_0_160#1	answered	227/0	2560:2326	answered	227/0	2560:2326	-	-
+level_61__r0c7 <- in_L63_0_96 -> exit:out_teleporter_112_0#0	retried	91/0	640:643,2560:2033	retried	91/0	640:643,2560:2033	-	-
+level_61__r0c7 <- in_L63_0_96 -> exit:out_teleporter_112_0#1	answered	91/0	2560:2033	answered	91/0	2560:2033	-	-
+level_61__r0c7 <- in_L63_0_96 -> exit:out_teleporter_224_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_61__r13c12 <- in_L63_0_208 -> exit:out_teleporter_224_208#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_62 <- in_L61_112_0 -> exit:out_teleporter_112_64#0	answered	269/0	640:141	answered	269/0	640:318	177	-
+level_62 <- in_L61_112_0 -> exit:out_teleporter_192_304#0	answered	178/0	640:119	answered	176/0	640:231	112	-
+level_62 <- in_L61_112_0 -> exit:out_teleporter_240_304#0	answered	refusal	640:71	answered	refusal	640:71	-	-
+level_62 <- in_L61_112_0 -> exit:out_teleporter_48_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_62 <- in_L61_112_0 -> exit:out_teleporter_96_304#0	answered	120/0	640:83	answered	120/0	640:83	-	-
+level_62 <- in_L61_160_0 -> exit:out_teleporter_112_64#0	answered	222/0	640:134	answered	222/0	640:279	145	-
+level_62 <- in_L61_160_0 -> exit:out_teleporter_192_304#0	answered	93/0	640:67	answered	93/0	640:67	-	-
+level_62 <- in_L61_160_0 -> exit:out_teleporter_240_304#0	answered	233/0	640:125	answered	233/0	640:125	-	-
+level_62 <- in_L61_160_0 -> exit:out_teleporter_48_304#0	answered	117/0	640:50	answered	117/0	640:50	-	-
+level_62 <- in_L61_160_0 -> exit:out_teleporter_96_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_62 <- in_L63_16_0 -> exit:out_teleporter_112_64#0	answered	294/0	640:139	answered	266/0	640:403	264	-
+level_62 <- in_L63_16_0 -> exit:out_teleporter_192_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_62 <- in_L63_16_0 -> exit:out_teleporter_240_304#0	answered	refusal	640:71	answered	refusal	640:71	-	-
+level_62 <- in_L63_16_0 -> exit:out_teleporter_48_304#0	answered	153/0	640:98	answered	153/0	640:98	-	-
+level_62 <- in_L63_16_0 -> exit:out_teleporter_96_304#0	answered	81/0	640:55	answered	81/0	640:55	-	-
+level_62 <- in_L63_64_0 -> exit:out_teleporter_240_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_62 <- in_L64_32_96 -> exit:out_teleporter_112_64#0	answered	12/0	640:53	answered	12/0	640:53	-	-
+level_62 <- in_L64_32_96 -> exit:out_teleporter_240_304#0	answered	423/0	640:152	answered	423/0	640:271	119	-
+level_63__r0c1 <- in_L61_224_48 -> exit:out_teleporter_0_48#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_63__r0c1 <- in_L61_224_48 -> exit:out_teleporter_0_96#0	answered	84/0	640:41	answered	84/0	640:41	-	-
+level_63__r0c1 <- in_L61_224_48 -> exit:out_teleporter_16_0#0	answered	59/0	640:24	answered	59/0	640:24	-	-
+level_63__r0c1 <- in_L61_224_48 -> exit:out_teleporter_64_0#0	answered	198/0	640:123	answered	198/0	640:123	-	-
+level_63__r0c1 <- in_L61_224_48 -> location:L62 flag 0: lightpole@120,200 cleared#0	answered	35/0	640:17	answered	35/0	640:17	-	-
+level_63__r0c1 <- in_L61_224_96 -> exit:out_teleporter_0_48#0	answered	79/0	640:39	answered	79/0	640:39	-	-
+level_63__r0c1 <- in_L61_224_96 -> exit:out_teleporter_0_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_63__r0c1 <- in_L61_224_96 -> exit:out_teleporter_16_0#0	answered	98/0	640:63	answered	98/0	640:63	-	-
+level_63__r0c1 <- in_L61_224_96 -> exit:out_teleporter_64_0#0	answered	162/0	640:87	answered	162/0	640:87	-	-
+level_63__r0c1 <- in_L61_224_96 -> location:L62 flag 0: lightpole@120,200 cleared#0	answered	37/0	640:17	answered	37/0	640:17	-	-
+level_63__r0c1 <- in_L62_192_304 -> exit:out_teleporter_0_48#0	answered	50/0	640:24	answered	50/0	640:24	-	-
+level_63__r0c1 <- in_L62_192_304 -> exit:out_teleporter_0_96#0	answered	89/0	640:44	answered	89/0	640:44	-	-
+level_63__r0c1 <- in_L62_192_304 -> exit:out_teleporter_16_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_63__r0c1 <- in_L62_192_304 -> exit:out_teleporter_64_0#0	answered	203/0	640:113	answered	203/0	640:113	-	-
+level_63__r0c1 <- in_L62_192_304 -> location:L62 flag 0: lightpole@120,200 cleared#0	answered	41/0	640:24	answered	41/0	640:24	-	-
+level_63__r0c1 <- in_L62_240_304 -> exit:out_teleporter_64_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_63__r10c2 <- in_L61_224_208 -> exit:out_teleporter_0_208#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_63__r10c2 <- in_L61_224_208 -> exit:out_teleporter_32_304#0	answered	89/0	640:96	answered	89/0	640:96	-	-
+level_63__r10c2 <- in_L61_224_208 -> location:L63 flag 6: lightpole@48,272 cleared#0	answered	65/0	640:24	answered	65/0	640:24	-	-
+level_63__r5c14 <- in_L65_128_0 ~> level_63__r6c9 -> location:Level 063 - Chest#0	answered	309/0	640:136	answered	248/0	640:453	317	-
+level_64 <- in_L62_112_64 -> exit:out_teleporter_32_96#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_64 <- in_L62_112_64 -> location:Level 064 - Ghostspear#0	answered	52/0	640:68	answered	52/0	640:68	-	-
+level_65__r0c2 <- in_L63_32_304 -> exit:out_teleporter_0_128#0	answered	63/0	640:55	answered	63/0	640:55	-	-
+level_65__r0c2 <- in_L63_32_304 -> exit:out_teleporter_32_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_65__r0c2 <- in_L66_144_144 -> exit:out_teleporter_0_128#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_65__r0c2 <- in_L66_144_144 -> exit:out_teleporter_32_0#0	answered	56/0	640:27	answered	56/0	640:27	-	-
+level_65__r0c8 <- in_L63_128_304 -> exit:out_teleporter_128_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_65__r0c8 <- in_L63_128_304 -> location:L65 flag 0: lightpole@128,168 cleared#0	answered	58/0	640:63	answered	58/0	640:63	-	-
+level_65__r4c11 <- in_L68_16_80 -> exit:out_teleporter_184_64#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_66__r5c4 <- in_L70_32_64 -> exit:out_teleporter_72_64#0	answered	87/0	640:116	answered	87/0	640:217	101	-
+level_66__r9c8 <- in_L65_0_128 -> exit:out_teleporter_144_144#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_67__r3c2 <- in_L59_0_128 ~> level_67__r6c11 -> location:Level 067 - Boss Key 4#0	answered	801/0	640:245	answered	638/0	640:558	313	-
+level_67__r6c11 <- in_L59_0_128 -> exit:out_teleporter_224_112#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_68__r1c1 <- in_L65_184_64 ~> level_68__r3c1 -> location:Level 068 - Health#0	answered	61/0	640:14	answered	61/0	640:14	-	-
+level_68__r3c1 <- in_L65_184_64 -> exit:out_teleporter_16_80#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_68__r3c1 <- in_L65_184_64 -> location:L68 flag 0: bosslock@16,32 cleared#0	answered	98/0	640:15	answered	98/0	640:15	-	-
+level_69 <- in_pit_L70_3_8 -> exit:out_lightbosscontroller_72_72#0	answered	707/0	640:84	answered	707/0	640:84	-	-
+level_69 <- in_pit_L70_3_8 -> location:Level 069 - Lights#0	answered	581/0	640:68	answered	581/0	640:68	-	-
+level_7 <- in_L6_224_32 -> exit:out_stairsdown_16_32#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_7 <- in_L6_224_32 -> exit:out_stairsdown_192_32#0	answered	146/0	640:10	answered	146/0	640:10	-	-
+level_7 <- in_L8_144_32 -> exit:out_stairsdown_16_32#0	answered	146/0	640:10	answered	146/0	640:10	-	-
+level_7 <- in_L8_144_32 -> exit:out_stairsdown_192_32#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_70 <- in_L66_72_64 -> exit:out_pit_3_8#0	answered	105/0	640:15	answered	105/0	640:15	-	-
+level_70 <- in_L66_72_64 -> exit:out_teleporter_32_64#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_71__r0c6 <- in_L72_0_256 -> exit:out_teleporter_224_304#0	retried	122/0	640:645,2560:2027	retried	122/0	640:645,2560:2027	-	-
+level_71__r0c6 <- in_L72_0_256 -> exit:out_teleporter_224_304#1	answered	122/0	2560:2027	answered	122/0	2560:2027	-	-
+level_71__r0c6 <- in_L72_0_256 -> exit:out_teleporter_304_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_71__r0c6 <- in_L72_0_256 -> exit:out_teleporter_96_0#0	give-up	refusal	640:645,2560:2562	give-up	refusal	640:645,2560:2562	-	-
+level_71__r0c6 <- in_L72_0_256 -> exit:out_teleporter_96_0#1	retried	refusal	2560:2562,10240:1366	retried	refusal	2560:2562,10240:1366	-	-
+level_71__r0c6 <- in_L72_0_256 -> location:L71 flag 2: shieldlock@288,256 cleared#0	retried	176/0	640:645,2560:2260	retried	176/0	640:645,2560:2260	-	-
+level_71__r0c6 <- in_L72_0_256 -> location:L71 flag 2: shieldlock@288,256 cleared#1	answered	176/0	2560:2260	answered	176/0	2560:2260	-	-
+level_71__r0c6 <- in_L72_0_256 -> location:Level 071 - Chest#0	retried	181/0	640:645,2560:2351	give-up	refusal	640:645,2560:2563	-	-
+level_71__r0c6 <- in_L72_0_256 -> location:Level 071 - Chest#1	answered	181/0	2560:2351	give-up	refusal	2560:2563,10240:10244	-	-
+level_71__r0c6 <- in_L75_64_224 -> exit:out_teleporter_224_304#0	answered	317/0	640:135	answered	274/0	640:326	191	-
+level_71__r0c6 <- in_L75_64_224 -> exit:out_teleporter_304_96#0	answered	352/0	640:97	answered	352/0	640:97	-	-
+level_71__r0c6 <- in_L75_64_224 -> exit:out_teleporter_96_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_71__r0c6 <- in_L75_64_224 -> location:L71 flag 2: shieldlock@288,256 cleared#0	answered	319/0	640:133	answered	319/0	640:247	114	-
+level_71__r0c6 <- in_L75_64_224 -> location:Level 071 - Chest#0	answered	401/0	640:144	answered	333/0	640:439	295	-
+level_71__r0c6 <- in_L76_0_80 -> exit:out_teleporter_224_304#0	answered	72/0	640:32	answered	72/0	640:32	-	-
+level_71__r0c6 <- in_L76_0_80 -> exit:out_teleporter_304_96#0	answered	93/0	640:54	answered	93/0	640:54	-	-
+level_71__r0c6 <- in_L76_0_80 -> exit:out_teleporter_96_0#0	answered	303/0	640:127	answered	303/0	640:239	112	-
+level_71__r0c6 <- in_L76_0_80 -> location:Level 071 - Chest#0	answered	134/0	640:104	answered	134/0	640:104	-	-
+level_71__r0c6 <- in_L80_32_0 -> exit:out_teleporter_224_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_71__r0c6 <- in_L80_32_0 -> exit:out_teleporter_304_96#0	answered	201/0	640:74	answered	201/0	640:74	-	-
+level_71__r0c6 <- in_L80_32_0 -> exit:out_teleporter_96_0#0	answered	344/0	640:132	answered	311/0	640:266	134	-
+level_71__r0c6 <- in_L80_32_0 -> location:L71 flag 2: shieldlock@288,256 cleared#0	answered	149/0	640:32	answered	149/0	640:32	-	-
+level_71__r0c6 <- in_L80_32_0 -> location:Level 071 - Chest#0	answered	63/0	640:43	answered	63/0	640:43	-	-
+level_71__r13c7 <- in_L85_80_0 -> exit:out_teleporter_16_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_71__r14c12 <- in_L72_0_256 ~> level_71__r0c6 -> exit:out_pit_10_17#0	give-up	refusal	640:645,2560:2563	give-up	refusal	640:645,2560:2563	-	-
+level_71__r14c12 <- in_L72_0_256 ~> level_71__r0c6 -> exit:out_pit_10_17#1	give-up	refusal	2560:2563,10240:10244	give-up	refusal	2560:2563,10240:10244	-	-
+level_71__r14c12 <- in_L75_64_224 ~> level_71__r0c6 -> exit:out_pit_10_17#0	answered	514/0	640:148	answered	514/0	640:265	117	-
+level_71__r14c12 <- in_L76_0_80 ~> level_71__r0c6 -> exit:out_pit_10_17#0	answered	195/0	640:111	answered	193/0	640:232	121	-
+level_71__r14c12 <- in_L80_32_0 ~> level_71__r0c6 -> exit:out_pit_10_17#0	answered	176/0	640:106	answered	176/0	640:207	101	-
+level_71__r16c19 <- in_L72_0_256 ~> level_71__r0c6 -> exit:out_teleporter_304_256#0	retried	184/0	640:645,2560:2269	retried	184/0	640:645,2560:2269	-	-
+level_71__r16c19 <- in_L72_0_256 ~> level_71__r0c6 -> exit:out_teleporter_304_256#1	answered	184/0	2560:2269	answered	184/0	2560:2269	-	-
+level_71__r16c19 <- in_L75_64_224 ~> level_71__r0c6 -> exit:out_teleporter_304_256#0	answered	333/0	640:140	answered	327/0	640:263	123	-
+level_71__r16c19 <- in_L76_0_80 ~> level_71__r0c6 -> exit:out_teleporter_304_256#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_71__r16c19 <- in_L80_32_0 ~> level_71__r0c6 -> exit:out_teleporter_304_256#0	answered	157/0	640:43	answered	157/0	640:43	-	-
+level_72__r0c11 <- in_L73_32_144 -> exit:out_teleporter_176_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_72__r11c6 <- in_L71_304_96 -> exit:out_teleporter_0_256#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_73__r0c4 <- in_L74_288_144 -> exit:out_teleporter_64_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_73__r8c2 <- in_L72_176_0 -> exit:out_teleporter_32_144#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_74__r2c2 <- in_L75_64_0 -> exit:out_teleporter_16_144#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_74__r2c2 <- in_L75_64_0 -> location:Level 074 - Darkshield#0	answered	255/0	640:291	answered	255/0	640:291	-	-
+level_74__r8c18 <- in_L73_64_0 -> exit:out_teleporter_288_144#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_75__r0c4 <- in_L74_16_144 -> exit:out_teleporter_64_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_75__r13c3 <- in_L71_96_0 -> exit:out_teleporter_64_224#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_76 <- in_L71_304_256 -> exit:out_teleporter_0_80#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_76 <- in_L71_304_256 -> exit:out_teleporter_304_112#0	answered	679/0	640:338	answered	679/0	640:550	212	-
+level_76 <- in_L77_0_32 -> exit:out_teleporter_0_80#0	answered	656/0	640:347	answered	656/0	640:641	294	-
+level_76 <- in_L77_0_32 -> exit:out_teleporter_304_112#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_77__r15c6 <- in_L78_256_0 -> exit:out_teleporter_96_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_77__r2c0 <- in_L76_304_112 -> exit:out_teleporter_0_32#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_78__r0c16 <- in_L77_96_304 -> exit:out_teleporter_256_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_78__r0c2 <- in_L79_64_224 -> exit:out_teleporter_32_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_79__r0c4 <- in_L80_32_304 -> exit:out_teleporter_64_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_79__r8c4 <- in_L78_32_0 -> exit:out_teleporter_64_224#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_79__r8c4 <- in_L78_32_0 -> location:Level 079 - Darksuit#0	answered	43/0	640:40	answered	43/0	640:40	-	-
+level_8 <- in_L7_192_32 -> exit:out_stairsup_144_32#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_8 <- in_L7_192_32 -> exit:out_teleporter_96_192#0	answered	827/0	640:64	answered	827/0	640:64	-	-
+level_8 <- in_L9_144_0 -> exit:out_stairsup_144_32#0	answered	refusal	640:170	answered	refusal	640:170	-	-
+level_8 <- in_L9_144_0 -> exit:out_teleporter_96_192#0	answered	6/0	640:2	answered	6/0	640:2	-	-
+level_80__r0c2 <- in_L71_224_304 -> exit:out_teleporter_32_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_80__r16c1 <- in_L79_64_0 -> exit:out_teleporter_32_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_80__r16c1 <- in_L79_64_0 -> exit:out_teleporter_48_304#0	answered	18/0	640:9	answered	18/0	640:9	-	-
+level_80__r8c1 <- in_L71_224_304 ~> level_80__r0c2 -> location:Level 080 - Chest#0	answered	215/0	640:114	answered	215/0	640:271	157	-
+level_82 <- in_L96_32_64 -> exit:out_teleporter_144_0#0	answered	1075/0	640:174	answered	1075/0	640:309	135	-
+level_82 <- in_L96_32_64 -> location:Level 082 - King of Fire#0	answered	865/0	640:63	answered	865/0	640:63	-	-
+level_82 <- in_pit_L71_10_17 -> exit:out_teleporter_144_0#0	answered	1079/0	640:174	answered	1079/0	640:309	135	-
+level_82 <- in_pit_L71_10_17 -> location:Level 082 - King of Fire#0	answered	870/0	640:63	answered	870/0	640:63	-	-
+level_82 <- in_pit_L71_10_17 -> location:Level 082 - King of Fire#1	answered	870/0	640:63	answered	870/0	640:63	-	-
+level_83 <- in_L12_32_848 -> exit:out_pit_2_2#0	answered	85/0	640:63	answered	85/0	640:63	-	-
+level_83 <- in_L12_32_848 -> exit:out_teleporter_32_64#0	answered	11/0	640:49	answered	11/0	640:49	-	-
+level_84__r2c4 <- in_pit_L83_2_2 -> exit:out_pit_3_4#0	answered	100/0	640:11	answered	100/0	640:11	-	-
+level_84__r2c4 <- in_pit_L83_2_2 -> exit:out_pit_4_3#0	answered	100/0	640:6	answered	100/0	640:6	-	-
+level_84__r2c4 <- in_pit_L83_2_2 -> exit:out_pit_4_4#0	answered	100/0	640:6	answered	100/0	640:6	-	-
+level_84__r2c4 <- in_pit_L83_2_2 -> exit:out_pit_4_5#0	answered	100/0	640:6	answered	100/0	640:6	-	-
+level_85 <- in_L71_16_304 -> exit:out_teleporter_80_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_85 <- in_pit_L84_2_3 -> exit:out_teleporter_80_0#0	answered	37/0	640:57	answered	37/0	640:57	-	-
+level_85 <- in_pit_L84_2_4 -> exit:out_teleporter_80_0#0	answered	27/0	640:16	answered	27/0	640:16	-	-
+level_85 <- in_pit_L84_2_5 -> exit:out_teleporter_80_0#0	answered	30/0	640:16	answered	30/0	640:16	-	-
+level_85 <- in_pit_L84_3_3 -> exit:out_teleporter_80_0#0	answered	18/0	640:12	answered	18/0	640:12	-	-
+level_85 <- in_pit_L84_3_4 -> exit:out_teleporter_80_0#0	answered	25/0	640:16	answered	25/0	640:16	-	-
+level_85 <- in_pit_L84_3_5 -> exit:out_teleporter_80_0#0	answered	31/0	640:16	answered	31/0	640:16	-	-
+level_85 <- in_pit_L84_4_3 -> exit:out_teleporter_80_0#0	answered	18/0	640:12	answered	18/0	640:12	-	-
+level_85 <- in_pit_L84_4_4 -> exit:out_teleporter_80_0#0	answered	24/0	640:16	answered	24/0	640:16	-	-
+level_85 <- in_pit_L84_4_5 -> exit:out_teleporter_80_0#0	answered	31/0	640:16	answered	31/0	640:16	-	-
+level_86 <- in_L0_160_272 -> exit:out_teleporter_48_64#0	answered	6/0	640:2	answered	6/0	640:2	-	-
+level_86 <- in_L0_160_272 -> location:Level 086 - Chest#0	answered	35/0	640:4	answered	35/0	640:4	-	-
+level_87__r0c23 <- in_L93_112_272 -> exit:out_teleporter_368_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_87__r1c3 <- in_L44_0_80 -> exit:out_teleporter_0_144#0	answered	243/0	640:138	answered	243/0	640:138	-	-
+level_87__r1c3 <- in_L44_0_80 -> exit:out_teleporter_16_32#0	answered	606/0	640:168	answered	469/0	640:427	259	-
+level_87__r1c3 <- in_L44_0_80 -> exit:out_teleporter_272_304#0	answered	148/0	640:106	answered	148/0	640:106	-	-
+level_87__r1c3 <- in_L44_0_80 -> exit:out_teleporter_432_304#0	answered	27/0	640:16	answered	27/0	640:16	-	-
+level_87__r1c3 <- in_L44_0_80 -> exit:out_teleporter_464_272#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_87__r1c3 <- in_L88_192_0 -> exit:out_teleporter_0_144#0	answered	326/0	640:145	answered	272/0	640:299	154	-
+level_87__r1c3 <- in_L88_192_0 -> exit:out_teleporter_16_32#0	answered	668/0	640:173	answered	668/0	640:323	150	-
+level_87__r1c3 <- in_L88_192_0 -> exit:out_teleporter_272_304#0	answered	191/0	640:119	answered	181/0	640:227	108	-
+level_87__r1c3 <- in_L88_192_0 -> exit:out_teleporter_432_304#0	answered	13/0	640:0	answered	13/0	640:0	-	-
+level_87__r1c3 <- in_L88_192_0 -> exit:out_teleporter_464_272#0	answered	36/0	640:17	answered	36/0	640:17	-	-
+level_87__r1c3 <- in_L88_32_0 -> exit:out_teleporter_0_144#0	answered	163/0	640:106	answered	163/0	640:106	-	-
+level_87__r1c3 <- in_L88_32_0 -> exit:out_teleporter_16_32#0	answered	350/0	640:145	answered	350/0	640:331	186	-
+level_87__r1c3 <- in_L88_32_0 -> exit:out_teleporter_272_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_87__r1c3 <- in_L88_32_0 -> exit:out_teleporter_432_304#0	answered	164/0	640:98	answered	164/0	640:98	-	-
+level_87__r1c3 <- in_L88_32_0 -> exit:out_teleporter_464_272#0	answered	150/0	640:98	answered	150/0	640:98	-	-
+level_87__r1c3 <- in_L89_288_240 -> exit:out_teleporter_0_144#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_87__r1c3 <- in_L89_288_240 -> exit:out_teleporter_16_32#0	answered	233/0	640:124	answered	215/0	640:318	194	-
+level_87__r1c3 <- in_L89_288_240 -> exit:out_teleporter_272_304#0	answered	167/0	640:73	answered	167/0	640:73	-	-
+level_87__r1c3 <- in_L89_288_240 -> exit:out_teleporter_432_304#0	answered	301/0	640:144	answered	269/0	640:274	130	-
+level_87__r1c3 <- in_L89_288_240 -> exit:out_teleporter_464_272#0	answered	294/0	640:144	answered	250/0	640:265	121	-
+level_87__r1c3 <- in_L92_272_144 -> exit:out_teleporter_0_144#0	answered	211/0	640:120	answered	187/0	640:328	208	-
+level_87__r1c3 <- in_L92_272_144 -> exit:out_teleporter_16_32#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_87__r1c3 <- in_L92_272_144 -> exit:out_teleporter_272_304#0	answered	427/0	640:148	answered	300/0	640:335	187	-
+level_87__r1c3 <- in_L92_272_144 -> exit:out_teleporter_432_304#0	answered	596/0	640:171	answered	418/0	640:380	209	-
+level_87__r1c3 <- in_L92_272_144 -> exit:out_teleporter_464_272#0	answered	598/0	640:171	answered	411/0	640:455	284	-
+level_88 <- in_L12_304_0 -> exit:out_teleporter_192_0#0	provisional	258/0	640:642	provisional	258/0	640:642	-	-
+level_88 <- in_L12_304_0 -> exit:out_teleporter_32_0#0	provisional	246/0	640:642	provisional	246/0	640:642	-	-
+level_88 <- in_L12_304_0 -> exit:out_teleporter_96_304#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_88 <- in_L87_272_304 -> exit:out_teleporter_192_0#0	answered	86/0	640:78	answered	86/0	640:78	-	-
+level_88 <- in_L87_272_304 -> exit:out_teleporter_32_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_88 <- in_L87_272_304 -> exit:out_teleporter_96_304#0	retried	192/0	640:642,2560:488	retried	192/0	640:642,2560:488	-	-
+level_88 <- in_L87_272_304 -> exit:out_teleporter_96_304#1	answered	192/0	2560:488	answered	192/0	2560:488	-	-
+level_88 <- in_L87_432_304 -> exit:out_teleporter_192_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_88 <- in_L87_432_304 -> exit:out_teleporter_32_0#0	answered	76/0	640:35	answered	76/0	640:35	-	-
+level_88 <- in_L87_432_304 -> exit:out_teleporter_96_304#0	retried	142/0	640:642,2560:286	retried	142/0	640:642,2560:286	-	-
+level_88 <- in_L87_432_304 -> exit:out_teleporter_96_304#1	answered	142/0	2560:286	answered	142/0	2560:286	-	-
+level_89__r11c12 <- in_L0_240_0 -> exit:out_teleporter_160_304#0	answered	7/0	640:33	answered	7/0	640:33	-	-
+level_89__r11c12 <- in_L0_240_0 -> exit:out_teleporter_288_240#0	answered	refusal	640:2	answered	refusal	640:2	-	-
+level_89__r11c12 <- in_L87_0_144 -> exit:out_teleporter_160_304#0	answered	140/0	640:112	answered	140/0	640:239	127	-
+level_89__r11c12 <- in_L87_0_144 -> exit:out_teleporter_288_240#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_89__r1c10 <- in_L91_16_144 -> exit:out_teleporter_208_0#0	answered	20/0	640:85	answered	20/0	640:85	-	-
+level_89__r1c10 <- in_L91_16_144 -> location:Level 089 - Feather#0	answered	163/0	640:110	answered	163/0	640:217	107	-
+level_89__r1c15 <- in_L90_48_96 -> exit:out_teleporter_256_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_9 <- in_L10_48_96 -> exit:out_teleporter_144_0#0	answered	122/0	640:8	answered	122/0	640:8	-	-
+level_9 <- in_L10_48_96 -> exit:out_teleporter_16_0#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_9 <- in_L8_96_192 -> exit:out_teleporter_144_0#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_9 <- in_L8_96_192 -> exit:out_teleporter_16_0#0	answered	122/0	640:8	answered	122/0	640:8	-	-
+level_90 <- in_L89_256_0 -> exit:out_teleporter_48_96#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_90 <- in_L89_256_0 -> location:Level 090 - Chest#0	answered	37/0	640:20	answered	37/0	640:20	-	-
+level_91 <- in_L89_208_0 -> exit:out_teleporter_16_144#0	answered	7/0	640:33	answered	7/0	640:33	-	-
+level_91 <- in_L89_208_0 -> exit:out_teleporter_240_48#0	retried	190/0	640:642,2560:1447	retried	190/0	640:642,2560:2207	760	-
+level_91 <- in_L89_208_0 -> exit:out_teleporter_240_48#1	answered	190/0	2560:1447	answered	190/0	2560:2207	760	-
+level_91 <- in_L92_32_144 -> exit:out_teleporter_16_144#0	retried	223/0	640:642,2560:1455	retried	223/0	640:642,2560:2218	763	-
+level_91 <- in_L92_32_144 -> exit:out_teleporter_16_144#1	answered	223/0	2560:1455	answered	223/0	2560:2218	763	-
+level_91 <- in_L92_32_144 -> exit:out_teleporter_240_48#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_92__r4c2 <- in_L91_240_48 -> exit:out_teleporter_32_144#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_92__r7c17 <- in_L87_16_32 -> exit:out_teleporter_272_144#0	answered	11/0	640:49	answered	11/0	640:49	-	-
+level_93__r14c7 <- in_L87_368_0 -> exit:out_teleporter_112_272#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_93__r5c7 <- in_L98_112_192 -> exit:out_teleporter_112_80#0	answered	8/0	640:37	answered	8/0	640:37	-	-
+level_94__r2c16 <- in_L0_0_128 -> exit:out_teleporter_304_160#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_94__r2c16 <- in_L0_0_128 -> exit:out_teleporter_304_176#0	answered	33/0	640:4	answered	33/0	640:4	-	-
+level_94__r2c16 <- in_L0_0_144 -> exit:out_teleporter_304_160#0	answered	33/0	640:4	answered	33/0	640:4	-	-
+level_94__r2c16 <- in_L0_0_144 -> exit:out_teleporter_304_176#0	answered	7/0	640:2	answered	7/0	640:2	-	-
+level_95 <- in_L12_0_352 -> exit:out_teleporter_32_0#0	answered	588/0	640:162	answered	588/0	640:286	124	-
+level_95 <- in_L12_0_352 -> exit:out_teleporter_48_0#0	answered	587/0	640:162	answered	587/0	640:286	124	-
+level_95 <- in_L12_0_352 -> exit:out_teleporter_624_64#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_95 <- in_L12_0_352 -> exit:out_teleporter_624_80#0	answered	19/0	640:12	answered	19/0	640:12	-	-
+level_95 <- in_L12_0_368 -> exit:out_teleporter_32_0#0	answered	597/0	640:162	answered	597/0	640:286	124	-
+level_95 <- in_L12_0_368 -> exit:out_teleporter_48_0#0	answered	595/0	640:162	answered	595/0	640:286	124	-
+level_95 <- in_L12_0_368 -> exit:out_teleporter_624_64#0	answered	19/0	640:12	answered	19/0	640:12	-	-
+level_95 <- in_L12_0_368 -> exit:out_teleporter_624_80#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_95 <- in_L59_144_304 -> exit:out_teleporter_32_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_95 <- in_L59_144_304 -> exit:out_teleporter_48_0#0	answered	19/0	640:12	answered	19/0	640:12	-	-
+level_95 <- in_L59_144_304 -> exit:out_teleporter_624_64#0	answered	601/0	640:162	answered	601/0	640:286	124	-
+level_95 <- in_L59_144_304 -> exit:out_teleporter_624_80#0	answered	578/0	640:162	answered	578/0	640:286	124	-
+level_95 <- in_L59_160_304 -> exit:out_teleporter_32_0#0	answered	19/0	640:12	answered	19/0	640:12	-	-
+level_95 <- in_L59_160_304 -> exit:out_teleporter_48_0#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_95 <- in_L59_160_304 -> exit:out_teleporter_624_64#0	answered	598/0	640:162	answered	598/0	640:286	124	-
+level_95 <- in_L59_160_304 -> exit:out_teleporter_624_80#0	answered	574/0	640:158	answered	574/0	640:280	122	-
+level_96 <- in_L82_144_0 -> exit:out_stairsup_32_32#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_96 <- in_L82_144_0 -> exit:out_teleporter_32_64#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_97 <- in_L37_576_144 -> exit:out_stairsdown_32_48#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_97 <- in_L37_576_144 -> exit:out_stairsup_32_16#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_98 <- in_L93_112_80 -> exit:out_stairsup_112_112#0	provisional	807/0	640:642	provisional	807/0	640:642	-	-
+level_98 <- in_L93_112_80 -> exit:out_teleporter_112_192#0	answered	4/0	640:9	answered	4/0	640:9	-	-
+level_98 <- in_L93_112_80 -> location:Level 098 - Chest#0	answered	194/0	640:119	answered	194/0	640:254	135	-
+level_98 <- in_L99_112_112 -> exit:out_stairsup_112_112#0	answered	594/0	640:642	answered	594/0	640:643	1	-
+level_98 <- in_L99_112_112 -> exit:out_teleporter_112_192#0	answered	40/0	640:20	answered	40/0	640:20	-	-
+level_98 <- in_L99_112_112 -> location:Level 098 - Chest#0	answered	194/0	640:236	answered	177/0	640:435	199	-
+level_99__r2c4 <- in_L100_48_96 -> exit:out_stairsup_48_96#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_99__r7c5 <- in_L98_112_112 -> exit:out_stairsdown_112_112#0	answered	5/0	640:9	answered	5/0	640:9	-	-
+level_99__r7c5 <- in_L98_112_112 -> location:L99 flag 0: lock@80,96 cleared#0	answered	251/0	640:591	answered	251/0	640:591	-	-

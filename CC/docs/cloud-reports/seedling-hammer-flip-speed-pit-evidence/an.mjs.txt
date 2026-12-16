@@ -1,0 +1,30 @@
+import { readFileSync, existsSync } from 'node:fs';
+const load = (fs) => { const m = new Map(); for (const f of fs) if (existsSync(f)) for (const l of readFileSync(f,'utf8').split('\n')) { if (!l) continue; try { const x = JSON.parse(l); m.set(`${x.key}#${x.i}`, x); } catch {} } return m; };
+const off = load(['off-0.jsonl','off-1.jsonl','offA.jsonl','offB.jsonl','offC.jsonl','offD.jsonl','offE.jsonl']); const on = load(['on.jsonl','on2.jsonl','on3.jsonl','on4.jsonl']);
+const both = [...on.keys()].filter((k) => off.has(k));
+console.log('off', off.size, 'on', on.size, 'both', both.size ?? both.length);
+const tally = (m, ks) => { const t = {}; for (const k of ks) { const x = m.get(k); const o = x.error ? 'error' : x.outcome; t[o] = (t[o]??0)+1; } return t; };
+console.log('OFF', tally(off, both), 'ON', tally(on, both));
+let hitsOff=0, hitsOn=0, tOff=0, tOn=0, nBothOk=0; const movers=[];
+for (const k of both) { const a = off.get(k), b = on.get(k);
+  if (a.error||b.error) { movers.push(['ERR',k,a.error?.slice(0,80),b.error?.slice(0,80)]); continue; }
+  if (a.ok) hitsOff += a.hits??0; if (b.ok) hitsOn += b.hits??0;
+  if (a.ok && b.ok) { nBothOk++; tOff+=a.ticks; tOn+=b.ticks; }
+  if (a.answer !== b.answer || a.outcome !== b.outcome || a.retries !== b.retries) {
+    const w = (x) => x.attempts.map((t) => `${t.budget}:${t.work}`).join(',');
+    const ref = b.refill.map((p) => `${p[0]??p.pass}`).length;
+    movers.push([a.outcome+'->'+b.outcome, k, `${a.ticks}/${a.hits} -> ${b.ticks}/${b.hits}`, `work ${w(a)} -> ${w(b)}`, `retries ${a.retries}->${b.retries}`,
+      `refill ${JSON.stringify(b.refill.map((p)=>[p.ok,p.work,p.cut??p.limit??null]))}`, `pit ${JSON.stringify(b.pit)}`, `door ${JSON.stringify(b.door)}`]);
+  }
+}
+console.log('hits OFF', hitsOff, 'ON', hitsOn, 'ticks both-ok', nBothOk, tOff, tOn);
+for (const m of movers) console.log(m.join(' | '));
+// refill / pit work where acting
+let rN=0,rW=0,rMax=0; for (const k of both) { const b=on.get(k); if (b.error) continue; for (const p of b.refill) { rN++; rW+=p.work??0; rMax=Math.max(rMax,p.work??0);} }
+console.log('refill passes', rN, 'work sum', rW, 'max', rMax);
+let pN=0; for (const k of both) { const b=on.get(k); if (!b.error && b.pit.asked) pN++; } console.log('pit asked rows', pN);
+const byB = {}; for (const k of both) { const b = on.get(k); if (b.error) continue; for (const a of b.attempts) for (const p of a.passes) if (p[0]==='dash-refill') { const s = byB[a.budget] ??= {n:0,ok:0,cut:0,w:0,max:0}; s.n++; if (p[1]) s.ok++; if (p[3]) s.cut++; s.w+=p[2]??0; s.max=Math.max(s.max,p[2]??0);} }
+console.log('refill by budget', JSON.stringify(byB));
+for (const k of both) { const a=off.get(k), b=on.get(k); if (a.error||b.error) continue; if (a.retries!==b.retries || a.attempts.length!==b.attempts.length) console.log('ladder moved', k); 
+  const wa=a.attempts.at(-1).work, wb=b.attempts.at(-1).work; if (wb>a.attempts.at(-1).budget && wa<=a.attempts.at(-1).budget) console.log('over budget ON', k, wa, wb); }
+for (const k of both) { const a=off.get(k), b=on.get(k); if (b.retries>0) console.log('retry row', k, a.outcome, b.outcome, a.ticks+'/'+a.hits, b.ticks+'/'+b.hits, JSON.stringify(a.attempts.map(t=>[t.budget,t.work])), JSON.stringify(b.attempts.map(t=>[t.budget,t.work])), 'pit', JSON.stringify(b.pit)); }

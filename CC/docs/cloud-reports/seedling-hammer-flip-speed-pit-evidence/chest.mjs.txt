@@ -1,0 +1,22 @@
+// Scratch: L40 chest 19:2 (hammer-kill880/P1-19-1 at the held retry's 2560, passes [full]), STALL_SHARE off/on, wall + answer.
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+const R = process.cwd() + '/'; // run from the repo root
+const { ANYTIME_PASSES, solveAnytime } = await import(R + 'frontend/modules/seedlingDemo/jsRuntimeSolver.js');
+const { levelSourceFromAtlas } = await import(R + 'frontend/modules/seedlingDemo/atlasSource.js');
+const { restoreRequest } = await import(R + 'scripts/procgen/seedlingSolveRequestCodec.js');
+const share = await import(R + 'frontend/modules/seedlingDemo/hammerRungStallShare.js');
+const raw = JSON.parse(gunzipSync(readFileSync(join(R, 'frontend/modules/seedlingDemo/fixtures/hammer-kill880/P1-19-1-request.json.gz'))).toString());
+const req = restoreRequest(raw.request ?? raw.requests?.[0]?.request ?? raw);
+const { passes = ANYTIME_PASSES, source, ...tape } = req;
+const sha = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12);
+for (const on of process.argv.slice(2).map((x) => x === 'on')) {
+    const t0 = Date.now();
+    const a = share.withHammerRungStallShare(on, () => solveAnytime({ ...tape, source, levelSource: levelSourceFromAtlas(source.records), budgetWork: 2560 },
+        { passes: passes.filter((p) => p.pass === 'full') }));
+    console.log(JSON.stringify({ share: on, ms: Date.now() - t0, ok: a.ok, ticks: a.ok ? a.plan.solution.length : null,
+        plan: a.ok ? sha(JSON.stringify(a.plan.solution.map((k) => [...k]))) : sha(String(a.message)), work: a.work,
+        hits: a.ok ? a.plan.modelHits : null, counts: on ? { ...share.HAMMER_RUNG_STALL_SHARE_COUNTS } : null }));
+}

@@ -1,0 +1,19 @@
+import { readFileSync, existsSync } from 'node:fs';
+const load = (fs) => { const m = new Map(); for (const f of fs) if (existsSync(f)) for (const l of readFileSync(f,'utf8').split('\n')) { if (!l) continue; const x = JSON.parse(l); m.set(`${x.key}#${x.i}`, x); } return m; };
+const off = load(['off-0.jsonl','off-1.jsonl','offA.jsonl','offB.jsonl','offC.jsonl','offD.jsonl','offE.jsonl']), on = load(['on.jsonl','on2.jsonl','on3.jsonl','on4.jsonl']);
+const cls = { refill: 0, pit: 0, other: [] }; let longer = [], shorter = 0, same = 0, dT = 0;
+for (const [k, b] of on) { const a = off.get(k); if (a.answer === b.answer && a.outcome === b.outcome) continue; if (!a.ok || !b.ok) continue;
+  const refillWon = b.refill.some((p) => p.ok) ; if (b.pit.asked) cls.pit++; else if (refillWon) cls.refill++; else cls.other.push(k);
+  if (b.ticks > a.ticks) longer.push(`${k}: ${a.ticks}/${a.hits} -> ${b.ticks}/${b.hits}`); else if (b.ticks < a.ticks) shorter++; else same++; dT += b.ticks - a.ticks; }
+console.log(JSON.stringify({ pit: cls.pit, refill: cls.refill, other: cls.other, shorter, same, longerN: longer.length, dT }));
+for (const l of longer) console.log('LONGER', l);
+// hit tally per arm
+const hitRows = (m) => [...m].filter(([, x]) => x.ok && x.hits > 0).map(([k, x]) => `${k} ${x.ticks}/${x.hits}`);
+console.log('OFF hit rows', hitRows(off)); console.log('ON hit rows', hitRows(on));
+// apitem acted rows: answer changed?
+let apChanged = 0; for (const [k, b] of on) if (b.apitem.asked && off.get(k).answer !== b.answer) apChanged++; console.log('apitem-asked rows with changed answer', apChanged);
+// work at 640: refill share of budget
+const ws = []; for (const [, b] of on) for (const a of b.attempts) for (const p of a.passes) if (p[0] === 'dash-refill') ws.push([a.budget, p[2]]);
+for (const B of [640, 2560]) { const w = ws.filter((x) => x[0] === B).map((x) => x[1]).sort((x, y) => x - y); if (w.length) console.log(`refill at ${B}: n ${w.length}, median ${w[w.length >> 1]}, max ${w.at(-1)}, sum ${w.reduce((s, x) => s + x, 0)}`); }
+const pw = []; for (const [k, b] of on) if (b.pit.asked) { const a = off.get(k); pw.push(`${k}: work ${a.attempts.map((t) => t.budget + ':' + t.work)} -> ${b.attempts.map((t) => t.budget + ':' + t.work)} pit ${JSON.stringify(b.pit)}`); }
+for (const l of pw) console.log('PIT', l);

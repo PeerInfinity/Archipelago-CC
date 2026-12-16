@@ -1,0 +1,8 @@
+head-door0-ro    step 136 L12: REFUSED ticks None hits None
+head-door0-ro    step 218 L12: REFUSED ticks None hits None
+base-door1-ro    step 136 L12: SOLVED ticks 397 hits 0
+base-door1-ro    step 218 L12: SOLVED ticks 397 hits 0
+head-pit0-ro     step 141 L16: SOLVED ticks 231 hits 1
+base-pit1-ro     step 141 L16: SOLVED ticks 291 hits 0
+head-pit0-full   step  24 L16: SOLVED ticks 273 hits 1
+base-pit1-full   step  24 L16: SOLVED ticks 311 hits 0

@@ -1,0 +1,23 @@
+### 4.2-full
+OFF: steps 42 ({'SOLVED': 42}, 1, [24])
+ON: steps 42 ({'SOLVED': 42}, 0, [])
+MOVED step 24 L16: OFF ('SOLVED', 273, 1, 0) -> ON ('SOLVED', 311, 0, 0) | goals [{'kind': 'clear-tag', 'tag': {'level': 16, 'tag': 0}, 'at': {'x': 32, 'y': 16}, 'obstacle': 'rope@32,16', 'why': 'L16 flag 0: rope@32,16 cleared (flag:L16:0) —
+movers 1
+### 4.2-route-only
+OFF: steps 29 ({'SOLVED': 29}, 0, [])
+ON: steps 29 ({'SOLVED': 29}, 0, [])
+movers 0
+### end-full
+OFF: steps 254 ({'SOLVED': 231, 'REFUSED': 23}, 5, [24, 206, 224])
+ON: steps 254 ({'SOLVED': 231, 'REFUSED': 23}, 4, [206, 224])
+MOVED step 24 L16: OFF ('SOLVED', 273, 1, 0) -> ON ('SOLVED', 311, 0, 0) | goals [{'kind': 'clear-tag', 'tag': {'level': 16, 'tag': 0}, 'at': {'x': 32, 'y': 16}, 'obstacle': 'rope@32,16', 'why': 'L16 flag 0: rope@32,16 cleared (flag:L16:0) —
+movers 1
+### end-route-only
+OFF: steps 227 ({'SOLVED': 188, 'REFUSED': 39}, 4, [103, 141, 158])
+ON: steps 227 ({'SOLVED': 190, 'REFUSED': 37}, 3, [103, 158])
+MOVED step 136 L12: OFF ('REFUSED', None, None, None) -> ON ('SOLVED', 397, 0, 0) | goals [{'kind': 'reach-exit', 'exit': {'x': 0, 'y': 80}, 'why': 'teleporter@0,80 → L0'}]
+   OFF refusal: solverBot(survey-step-136) reach-exit (0,80)->L0: the re-planned corridor failed too — solverBot(survey-step-136) reach-exit (0,80)->L0 waypoint 1 (8,88): not reached within 400 ticks; stalled at (18.167766952966375,60.53933982822017) v=(-1.466098576641885,1.466098576641885) in level 35, aiming at (
+MOVED step 141 L16: OFF ('SOLVED', 231, 1, 0) -> ON ('SOLVED', 291, 0, 0) | goals [{'kind': 'reach-pit', 'pit': {'tx': 12, 'ty': 3, 'x': 192, 'y': 48}, 'why': 'pit@192,48 (out_pit_7_2, tile 12,3) → L17', 'pitSiblings': [[12, 3], [13, 3], [14,
+MOVED step 218 L12: OFF ('REFUSED', None, None, None) -> ON ('SOLVED', 397, 0, 0) | goals [{'kind': 'reach-exit', 'exit': {'x': 0, 'y': 80}, 'why': 'teleporter@0,80 → L0'}]
+   OFF refusal: solverBot(survey-step-218) reach-exit (0,80)->L0: the re-planned corridor failed too — solverBot(survey-step-218) reach-exit (0,80)->L0 waypoint 1 (8,88): not reached within 400 ticks; stalled at (18.167766952966375,60.53933982822017) v=(-1.466098576641885,1.466098576641885) in level 35, aiming at (
+movers 3

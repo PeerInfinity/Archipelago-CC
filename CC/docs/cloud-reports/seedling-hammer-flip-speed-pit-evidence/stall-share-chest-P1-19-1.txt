@@ -1,0 +1,2 @@
+{"share":true,"ms":81710,"ok":true,"ticks":1642,"plan":"85c7dc2a524c","work":1715,"hits":{"hits":0,"deaths":0},"counts":{"asks":6,"stalls":6,"tails":8,"skipped":256,"known":0,"unkeyed":0}}
+{"share":false,"ms":77541,"ok":true,"ticks":1642,"plan":"85c7dc2a524c","work":1715,"hits":{"hits":0,"deaths":0},"counts":null}
