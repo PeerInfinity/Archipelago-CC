@@ -1390,7 +1390,7 @@ export function main() {
         };
         const applyHere = (op) => {
             if (!op) return null;
-            if (op.refused) { say(op.refused, true); return null; }
+            if (op.refused) { sayNow(op.refused, true); return null; } // ⛓ no op, so no render to paint it
             const res = apply(op);
             say(res.description, !res.ok);
             sayPocket(current(), res);
