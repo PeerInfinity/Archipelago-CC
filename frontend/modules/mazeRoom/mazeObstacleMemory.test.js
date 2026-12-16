@@ -121,6 +121,23 @@ describe('the list\'s life', () => {
             expect(m.list()).toEqual([]);
         }
     });
+    it('another world forgets it for good, also from a file loaded the same way (one source name)', () => {
+        const other = structuredClone(RULES);
+        other.seed_name = 'another seed';
+        const m = started();
+        m.noteRules(payloadOf(other));
+        m.restore();
+        expect(m.list()).toEqual([]);
+        m.noteRules(payloadOf(RULES));
+        m.restore();
+        expect(m.list()).toEqual([]);
+    });
+    it('a document with no world for the slot takes no saved list', () => {
+        const m = createObstacleMemory();
+        m.noteRules({ source: 'x', rawJsonData: {}, selectedPlayerInfo: { playerId: '1' } });
+        expect(m.load({ world: null, open: [P] })).toBe(false);
+        expect(m.list()).toEqual([]);
+    });
     it('the same rules loaded again empty it, and it comes back when the events are applied again', () => {
         const m = started();
         m.noteRules(payloadOf(RULES));

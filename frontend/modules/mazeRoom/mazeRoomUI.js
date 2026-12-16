@@ -986,7 +986,7 @@ export class MazeRoomUI {
         rec.startPos = this.state
             ? { x: this.state.player_pos.x, y: this.state.player_pos.y }
             : null;
-        rec.startInventory = new Set([...(this.externalInventory ?? this.state?.inventory ?? []).keys(), ...this._chestNames]);
+        rec.startInventory = new Set([...(this.externalInventory ?? this.state?.inventory ?? []), ...this._chestNames]);
         rec.startOpen = [...(this.state?.broken ?? [])];
     }
 
@@ -1049,7 +1049,8 @@ export class MazeRoomUI {
             manaMin: rec.manaMin,
             locationsChecked,
             itemsPickedUp: (rec.itemsPickedUp ?? []).slice(),
-            // OBSTACLE MEMORY: the rocks that were already open when the walk began, when there were any.
+            // OBSTACLE MEMORY: the struck obstacles that were already open when the walk began, when there were any.
+            // For the reader of a recording: a replay starts in the room as it is now, and stops where that differs.
             ...(rec.startOpen?.length ? { openAtStart: rec.startOpen.slice() } : {}),
         };
 
@@ -5415,6 +5416,7 @@ export class MazeRoomUI {
         if (this._nesView) return;
         if (this.externalInventory === null) return;
         this._obstacleEvents.collect(obstacleEventsOpened(world, before, after));
+        if (!this.currentRegionId) return;
         const places = placesOpened(world, this.currentRegionId, before, after);
         if (places.length === 0) return;
         mazeObstacleMemory.add(places);

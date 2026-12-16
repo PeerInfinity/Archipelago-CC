@@ -1,10 +1,11 @@
 /** The panel and the obstacle memory: rooms start with their remembered rocks open, and a refused step records nothing. */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
+import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
 import { mazeObstacleMemory } from './mazeObstacleMemory.js';
-import { deserializeMazeWorld } from './mazeRoomEngine.js';
+import { deserializeMazeWorld, isFloor } from './mazeRoomEngine.js';
 import { moveEntry } from './mazeKeys.js';
 
 const RULES = JSON.parse(readFileSync(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
@@ -21,6 +22,8 @@ beforeEach(() => {
     panel.rootElement = { focus() {}, querySelector: () => null };
     panel.render = () => {};
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('MazeRoomUI: obstacle memory', () => {
     it('a strike is remembered on the next visit, by Reset Player, and by the walker\'s own state', () => {
@@ -64,9 +67,18 @@ describe('MazeRoomUI: obstacle memory', () => {
     it('a refused step, the NES view and a world without a game remember nothing', () => {
         enter('level_17');
         const cell = { x: 8, y: 1 };
-        panel.state = { ...panel.state, player_pos: { x: 8 - 1, y: 1 } };
-        expect(panel._executeMoveAction(moveEntry('E'))).not.toBeNull();
+        // the chest's shut side: the cell before it is floor, and the step is refused by the gate itself
+        expect(isFloor(panel.world, 7, 1)).toBe(true);
+        panel.state = { ...panel.state, player_pos: { x: 7, y: 1 } };
+        expect(panel._executeMoveAction(moveEntry('E'))).toMatch(/entry into \(8,1\) moving E is shut/);
+        expect(panel.state.player_pos).toEqual({ x: 7, y: 1 });
         expect(mazeObstacleMemory.list()).toEqual([]);
+        // from below the same cell is open: the step is taken and remembered
+        panel.state = { ...panel.state, player_pos: { x: 8, y: 2 } };
+        expect(panel._executeMoveAction(moveEntry('N'))).toBeNull();
+        expect(panel.state.player_pos).toEqual(cell);
+        expect(mazeObstacleMemory.list()).toEqual(['level_17|8,1']);
+        mazeObstacleMemory.load({ ...mazeObstacleMemory.save(), open: [] });
         const s = { ...panel.state, player_pos: { x: 8, y: 2 } };
         const t = { ...s, player_pos: cell };
         panel._nesView = {};
@@ -75,6 +87,49 @@ describe('MazeRoomUI: obstacle memory', () => {
         panel.externalInventory = null;
         panel._reportOpenedObstacles(panel.world, s, t);
         expect(mazeObstacleMemory.list()).toEqual([]);
+    });
+    it('a world with no region remembers nothing', () => {
+        enter('level_17');
+        panel.currentRegionId = null;
+        const s = { ...panel.state, player_pos: { x: 8, y: 2 } };
+        panel._reportOpenedObstacles(panel.world, s, { ...s, player_pos: { x: 8, y: 1 } });
+        expect(mazeObstacleMemory.list()).toEqual([]);
+    });
+    it('a replay walks through a rock that is open now, and stops by name where the recorded one is shut again', () => {
+        const walk = { actions: [moveEntry('E')], openAtStart: ['12,2'] };
+        const replay = () => {
+            enter('level_0__r1c6');
+            panel.state = { ...panel.state, player_pos: { x: 11, y: 2 } };
+            let completed = false;
+            panel._replaySavedActions(walk.actions, { instant: true, recording: walk, onComplete: () => { completed = true; } });
+            return { completed, x: panel.state.player_pos.x, message: panel.message };
+        };
+        const shut = replay();
+        expect(shut).toMatchObject({ completed: false, x: 11 });
+        const rock = panel.world.obstacles.get('12,2');
+        expect(shut.message).toMatch(new RegExp(`^Replay stopped at action 0 .*${rock} is shut`));
+        mazeObstacleMemory.add([`${panel.world.sharedWorld.key}|12,2`]);
+        expect(replay()).toMatchObject({ completed: true, x: 12 });
+    });
+    it('a recording that enters a remembered chest by its shut side needs nothing, and replays', () => {
+        // the app's own evaluator reads the state manager, which never hears of the chest
+        vi.spyOn(stateManagerProxySingleton, 'getSnapshot').mockReturnValue({ inventory: {}, checkedLocations: [] });
+        vi.spyOn(stateManagerProxySingleton, 'getStaticData').mockReturnValue({ game_name: 'Seedling', items: {}, regions: new Map(), locations: new Map() });
+        mazeObstacleMemory.add(['level_17|8,1']);
+        enter('level_17');
+        panel._visitRecording.startPos = { x: 7, y: 1 };
+        panel.state = { ...panel.state, player_pos: { x: 7, y: 1 } };
+        panel._appendEntries([moveEntry('E')]);
+        panel._mazeQueue.stepOne(panel._runEntry);
+        panel._finalizeVisitOnExit('x');
+        const rec = panel._takeLastRecording();
+        expect(rec.actions).toHaveLength(1);
+        expect(rec.requires).toEqual([]);
+        enter('level_17');
+        panel.state = { ...panel.state, player_pos: { x: 7, y: 1 } };
+        expect(panel._refuseReplayPreconditions(rec)).toBeNull();
+        expect(panel._replaySavedActions(rec.actions, { instant: true, recording: rec })).toBe(true);
+        expect(panel.state.player_pos).toEqual({ x: 8, y: 1 });
     });
     it('a recording says which rocks were open when it began, and nothing when none were', () => {
         const record = () => { enter(L16); panel._finalizeVisitOnExit('x'); return panel._takeLastRecording(); };

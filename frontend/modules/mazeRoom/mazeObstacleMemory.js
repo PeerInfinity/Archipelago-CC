@@ -121,6 +121,7 @@ export function savedWorldId(doc, player) {
 /**
  * The list. Its life follows the obstacle events' (`flashPanel/seedlingRegionGlue.js`, RE1): other rules or another slot
  * forget it; the SAME rules loaded again empty it, and it comes back when the events are applied again (`restore`).
+ * Two files loaded the same way carry one source name (the JSON panel's is always 'json'), so the world is compared too.
  */
 export function createObstacleMemory() {
     let rules = null;      // { identity, doc, player } of the loaded rules
@@ -128,7 +129,8 @@ export function createObstacleMemory() {
     let record = new Set(); // everything opened under these rules, for `restore`
     let held = null;       // a saved list that arrived before any rules
     const load = (data) => {
-        if (data?.world !== savedWorldId(rules.doc, rules.player)) return false;
+        const world = savedWorldId(rules.doc, rules.player);
+        if (world === null || data.world !== world) return false;
         open = new Set(data.open.filter((place) => typeof place === 'string'));
         record = new Set(open);
         return true;
@@ -143,9 +145,11 @@ export function createObstacleMemory() {
         noteRules(payload) {
             const player = String(payload?.selectedPlayerInfo?.playerId ?? '1');
             const identity = `${payload?.source ?? ''}|${player}`;
-            if (identity !== rules?.identity) record = new Set();
+            const doc = payload?.rawJsonData ?? null;
+            if (record.size > 0 && (identity !== rules?.identity
+                || savedWorldId(doc, player) !== savedWorldId(rules.doc, rules.player))) record = new Set();
             open = new Set();
-            rules = { identity, doc: payload?.rawJsonData ?? null, player };
+            rules = { identity, doc, player };
             const early = held;
             held = null;
             if (early) load(early);

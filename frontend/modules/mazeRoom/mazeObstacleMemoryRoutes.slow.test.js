@@ -41,19 +41,20 @@ describe('obstacle memory: no copy of a room remembers', () => {
     });
     it.each([
         ['an editable copy in the lab', copyOf, 17],
-        ['a library capture', (region, p) => MAZE.captureLibraryEntry({ region_id: region, playable_payload: deserializeMazeWorld(p) }), 1],
-        ['a placed copy', (region, p) => MAZE.instantiateLibraryEntry(copyOf(region, p), { region_id: 'x' }), 1],
-        ['a placed copy by sides', (region, p) => placeBySides(copyOf(region, p), p), 1],
-        ['a placed entry that holds the marked room itself', (region, p) => MAZE.instantiateLibraryEntry({ ...copyOf(region, p), payload: p }, { region_id: 'x' }), 1],
-        ['the same, by sides', (region, p) => placeBySides({ ...copyOf(region, p), payload: p }, p), 1],
+        ['a library capture', (region, p) => MAZE.captureLibraryEntry({ region_id: region, playable_payload: deserializeMazeWorld(p) }), 14],
+        ['a placed copy', (region, p) => MAZE.instantiateLibraryEntry(copyOf(region, p), { region_id: 'x' }), 14],
+        ['a placed copy by sides', (region, p) => placeBySides(copyOf(region, p), p), 13],
+        ['a placed entry that holds the marked room itself', (region, p) => MAZE.instantiateLibraryEntry({ ...copyOf(region, p), payload: p }, { region_id: 'x' }), 14],
+        ['the same, by sides', (region, p) => placeBySides({ ...copyOf(region, p), payload: p }, p), 13],
         ['an exported set', (region, p) => {
             const library = { schema_version: 1, library_id: 't', name: 't', entries: [copyOf(region, p)] };
             const { rules } = rulesJsonOf({ record: () => ({ library, overlay: { ...emptyMazeOverlay(), start: 0, links: [] } }), ops: () => [] }, {}, { compileRegionAtlas });
             if (!rules) throw new Error('refused');
             return rules;
-        }, 1],
-    ])('%s', (_, route, atLeast) => {
+        }, 3],
+    ])('%s', (name, route, atLeast) => {
         const { came, kept } = through(route);
+        console.info(`[obstacle memory] ${name}: ${came} of ${ROOMS.length} rooms came through`);
         expect(came).toBeGreaterThanOrEqual(atLeast);
         expect(kept).toEqual([]);
     });
