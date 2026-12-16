@@ -76,7 +76,7 @@ import { initializeGameLogic, getGameLogic } from '../../shared/gameLogic/gameLo
 import { DEFAULT_PLAYER_ID } from '../../shared/playerIdUtils.js';
 import { buildSubstitutionMaps, getDisplayName } from '../../shared/nameSubstitutions.js';
 import { autoCollectsEvent } from './eventKinds.js';
-import { resetProgItems } from './inventoryManager.js';
+import { recountProgItems, resetProgItems } from './inventoryManager.js';
 
 // Module-level helper for logging
 /**
@@ -1094,11 +1094,8 @@ export function applyRuntimeState(sm, payload) {
     // In canonical format, itemData and groupData are accessed from StateManager instance directly
     // No need to assign them to inventory object
 
-    // The items below are added again, so their counters start again too. Not when a saved inventory
-    // follows (step 7): it sets the item counts directly and adds nothing to the counters.
-    if (!(payload.inventory && typeof payload.inventory === 'object')) {
-      resetProgItems(sm);
-    }
+    // The items below are added again, so their counters start again too.
+    resetProgItems(sm);
 
     // Re-add starting items (the rules.json precollected items)
     // These should always be present after a reset, just like at initial load.
@@ -1256,6 +1253,7 @@ export function applyRuntimeState(sm, payload) {
           );
         }
       }
+      recountProgItems(sm);
       sm._logDebug(
         `[StateManager applyRuntimeState] Applied ${Object.keys(payload.inventory).length} inventory items from JSON format`
       );

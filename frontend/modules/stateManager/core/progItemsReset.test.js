@@ -148,16 +148,36 @@ describe('what does not reset the counters', () => {
     sm.applyRuntimeState({ resetInventory: false, receivedItemsForProcessing: details(['50 Rupees']) });
     expect(counter(sm, GAMES.ladx)).toBe(150);
   });
+});
 
-  it('a payload with a saved inventory: it sets item counts without adding to the counters, so they stay', async () => {
-    const rules = rulesOf('dlcquest');
-    const sm = await load(rules);
-    connect(sm, serverSide(sm, rules, 2));
-    const before = counter(sm, GAMES.dlcquest);
-    expect(before).toBeGreaterThan(0);
-    sm.applyRuntimeState(structuredClone({ inventory: sm.inventory, checkedLocations: [...sm.checkedLocations] }));
-    expect(counter(sm, GAMES.dlcquest)).toBe(before);
-  });
+describe('a saved inventory sets the counters from the items it holds', () => {
+  for (const [name, game] of Object.entries(GAMES)) {
+    it.each([['no', 0], ['half the', 2], ['all', 1]])(`${name}, %s places checked: same session, fresh page, loaded twice, inventory alone`, async (_, step) => {
+      const rules = rulesOf(name);
+      rules.game_info[1].prog_items_init[game.counter] = 5;
+      const first = await load(rules);
+      connect(first, serverSide(first, rules, step));
+      const { inventory, checkedLocations } = structuredClone({ inventory: first.inventory, checkedLocations: [...first.checkedLocations] });
+      const right = 5 + held(first, game);
+      for (const sm of [first, await load(rules)]) {
+        for (const payload of [{ inventory, checkedLocations }, { inventory, checkedLocations }, { inventory }]) {
+          sm.applyRuntimeState(structuredClone(payload));
+          expect(counter(sm, game)).toBe(right);
+        }
+      }
+    });
+  }
+});
+
+it('an edited snapshot: the counters follow the edited item counts', async () => {
+  const rules = rulesOf('ladx');
+  rules.starting_items[1].push('50 Rupees'); // added before the saved counts replace it: never counted on top
+  const sm = await load(rules);
+  connect(sm, { checked: [], items: ['100 Rupees', '50 Rupees'] });
+  sm.applyRuntimeState({ inventory: { ...sm.inventory, '100 Rupees': 0, '50 Rupees': 3 }, checkedLocations: [...sm.checkedLocations] });
+  expect(counter(sm, GAMES.ladx)).toBe(150);
+  sm.applyRuntimeState({ inventory: { ...sm.inventory, '50 Rupees': 1 } });
+  expect(counter(sm, GAMES.ladx)).toBe(50);
 });
 
 it.each(['clearInventory', 'clearState'])('%s: every counter back to its initial value', async (method) => {
