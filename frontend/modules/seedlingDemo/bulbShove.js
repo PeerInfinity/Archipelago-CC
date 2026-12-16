@@ -1,6 +1,6 @@
 /**
  * bulbShove — ⛓⛓⛓ SEEDLING HAMMER-PHASE BULB SHOVE: A SHIELD BUMP THAT PUTS A BODY INTO TERRAIN THAT KILLS IT
- * (`BULB_SHOVE`, OFF).
+ * (`BULB_SHOVE`, ON by default since 2026-12-16).
  *
  * ⚖ The user approved the slice on 2026-12-04 (*"Bulb shove/lure (Recommended)"*): the END survey's step 195 (L74,
  * the Darkshield, then `teleporter@16,144`) refuses on the planner's "different connected components", and the GAME
@@ -22,20 +22,24 @@
  *
  * Nothing here reads a level, a coordinate or a class name: the body's class flags, the world's tiles, the run.
  *
+ * ⚖ ON BY DEFAULT since the maintainer's 2026-12-16 ruling (with `AXE_HUB_HUG`, the L74/L75 pair): it lands ON only if no
+ * route of the sweeps and surveys is lost and no new hit appears (the node measures: report `seedling-hammer-l74-l75.md`).
+ * `SEEDLING_BULB_SHOVE=0` turns it OFF in a node process.
+ *
  * ⛓ THE THREAD: read inside `solveSegment`'s ladder (solverBot), i.e. the page's SOLVE WORKER and node; no
- * main-thread mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_BULB_SHOVE=1`) is the whole
+ * main-thread mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_BULB_SHOVE=0`) is the whole
  * page wiring. `withBulbShove(enabled, fn)` for a row or a witness. OFF nothing here is read.
  */
 
 export const BULB_SHOVE = {
-    enabled: globalThis.process?.env?.SEEDLING_BULB_SHOVE === '1',
+    enabled: globalThis.process?.env?.SEEDLING_BULB_SHOVE !== '0',
     /** tiles (Chebyshev) from the body's tile within which a killing tile makes the rung worth asking */
     reach: 2,
     /** the hold phase's bound, and the wait for the body's removal after it */
     holdTicks: 120,
     settleTicks: 120,
 };
-export const BULB_SHOVE_DEFAULT = false;
+export const BULB_SHOVE_DEFAULT = true;
 
 /** The eight held sets, in a fixed order (an emitted tape is an artifact: no tie is broken by iteration order). */
 export const PROGRAMS = Object.freeze([
@@ -45,7 +49,7 @@ export const PROGRAMS = Object.freeze([
 
 const NO_KEYS = new Set();
 
-/** The instrument (ON only): `asked`, `previews`, `kept`, `driven`, and the last 32 decisions. */
+/** The instrument (counts only where the rung is asked): `asked`, `previews`, `kept`, `driven`, and the last 32 decisions. */
 export const BULB_SHOVE_COUNTS = { asked: 0, previews: 0, kept: 0, driven: 0, rows: [] };
 
 export function resetBulbShoveCounts() {

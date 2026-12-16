@@ -243,7 +243,7 @@ import {
 } from './strikePolicy.js';
 // ⛓⛓⛓ seedling-fidelity-bulb D3: a Bulb's kill is PLACED — the strike policy's veto and the segment's needs.
 import { carryDropKillNeeds, dropKillVetoFor, setDropKillNeeds } from './bulbPlacement.js';
-// ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF): the shield bump into a killing tile, a ladder rung before BAIT.
+// ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, ON by default): the shield bump into a killing tile, a ladder rung before BAIT.
 import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js';
 import { AXE_HUB_HUG, AXE_HUB_HUG_COUNTS, entryShifts, hubHugCorridor, hubHugCrossing, noteAxeHubHug, passThroughSteer, planLegClear } from './axeHubHug.js';
 // ⛓ hammer-phase L101 (`AXE_TURN_SIDE`, OFF): the AXE arm's corridor round the other side of the hub, with the blade's turn.
@@ -34233,7 +34233,7 @@ function solveSegmentUnder({
                         why: turnWhy });
                 }
                 /**
-                 * ⛓ AXE_HUB_HUG (OFF: not asked) — THE U ROUND THE HUB, WALKED TIGHT AND WITHOUT STOPS (`axeHubHug.js`).
+                 * ⛓ AXE_HUB_HUG (ON by default; `=0`: not asked) — THE U ROUND THE HUB, WALKED TIGHT AND WITHOUT STOPS (`axeHubHug.js`).
                  * Asked before the stall search when the corridor has an interior bend inside a named axe's reach: the
                  * corridor pulled toward the hub, walked through its intermediate waypoints without the full stop, from a
                  * doorstep stall, certified by the probe over every danger; the crossing is DRIVEN and the walk re-plans
@@ -35217,7 +35217,7 @@ function solveSegmentUnder({
         // ⛓ BAIT and the ceiling arm read the head of the ordered set, which
         // is the body the single-return chooser used to hand them.
         const body = removable[0] ?? null;
-        // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF: not asked) — a shield bump that puts the body into terrain that kills it
+        // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, ON by default; `=0`: not asked) — a shield bump that puts the body into terrain that kills it
         if (BULB_SHOVE.enabled && body && body.stepped !== false) {
             const shove = deriveHazardShove(run, body, {
                 inventory: run.progress('inventory'),

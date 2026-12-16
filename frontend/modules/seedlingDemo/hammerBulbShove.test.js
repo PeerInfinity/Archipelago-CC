@@ -1,5 +1,5 @@
 /**
- * ⛓ hammer-phase BULB SHOVE — `BULB_SHOVE` (`SEEDLING_BULB_SHOVE`, OFF): a ladder rung, before BAIT, that shoves the
+ * ⛓ hammer-phase BULB SHOVE — `BULB_SHOVE` (`SEEDLING_BULB_SHOVE`, ON by default since 2026-12-16; `=0` turns it off): a ladder rung, before BAIT, that shoves the
  * body the ladder would remove into terrain that kills its class with the shield's bump.
  *
  * The witness is the END route survey's step 195 (level 74: collect the Darkshield, then `teleporter@16,144`), staged
@@ -74,9 +74,9 @@ async function solveStep195(items = null, source = SOURCE) {
 afterEach(() => resetBulbShoveCounts());
 
 describe('hammer-phase BULB SHOVE — the switch', () => {
-    it('ships OFF, `SEEDLING_BULB_SHOVE=1` turns it on, and the channel carries the name', () => {
-        expect(BULB_SHOVE_DEFAULT).toBe(false);
-        expect(BULB_SHOVE.enabled).toBe(ENV.SEEDLING_BULB_SHOVE === '1');
+    it('ships ON, `SEEDLING_BULB_SHOVE=0` turns it off, and the channel carries the name', () => {
+        expect(BULB_SHOVE_DEFAULT).toBe(true);
+        expect(BULB_SHOVE.enabled).toBe(ENV.SEEDLING_BULB_SHOVE !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_BULB_SHOVE');
         expect(withBulbShove(true, () => BULB_SHOVE.enabled)).toBe(true);
         expect(withBulbShove(false, () => BULB_SHOVE.enabled)).toBe(false);
