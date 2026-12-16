@@ -25,7 +25,8 @@ afterAll(uninstallRafShim);
 const MOVE_AB = { sourceRegion: 'A', targetRegion: 'B', exitName: 'A -> B' };
 let panel, gs, loops, published, swallowed, opened, gateAsked;
 
-function setUp({ mutate = null } = {}) {
+/** `outShared`: the room behind B's exit is a shared level world itself, with no link back. */
+function setUp({ mutate = null, outShared = false } = {}) {
     const bus = { subscribe: () => () => {}, unsubscribe: () => {}, publish: () => {} };
     gs = new GameState(bus);
     loops = new LoopState();
@@ -78,7 +79,10 @@ function setUp({ mutate = null } = {}) {
                 }
                 published.push({ event, data });
                 gs.setCurrentRegion(data.targetRegion);
-                if (data.targetRegion === 'Out') { panel.world = { width: 3, height: 3 }; panel.currentRegionId = 'Out'; }
+                if (data.targetRegion === 'Out') {
+                    panel.world = { width: 3, height: 3, ...(outShared ? { sharedWorld: { regions: ['Out'], links: {} } } : {}) };
+                    panel.currentRegionId = 'Out';
+                }
                 else panel.applyLoadedRegion({ region_id: data.targetRegion, world, sameWorld: true });
             },
         },
@@ -203,6 +207,26 @@ describe('a crossing the gate allows runs as before', () => {
         expect(moves()).toEqual([MOVE_AB, { sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' }]);
         expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['Out', 'Out']);
     });
+
+    for (const outShared of [false, true]) for (const named of [true, false]) {
+        const unname = named ? null : (p) => { p.shared_world.links = {}; };
+        const what = `${named ? 'a named' : 'an unnamed'} crossing onto an exit into a ${outShared ? 'shared level' : 'plain room'}`;
+
+        it(`${what}: the player arrives and is not thrown back`, () => {
+            setUp({ mutate: unname, outShared });
+            standAt(LANE.exit);
+            key('ArrowRight');
+            expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['Out', 'Out']);
+            expect(moves().at(-1)).toEqual({ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' });
+        });
+
+        it(`${what}: the app is told of both moves, in order`, () => {
+            setUp({ mutate: unname, outShared });
+            standAt(LANE.exit);
+            key('ArrowRight');
+            expect(moves()).toEqual([{ ...MOVE_AB, exitName: named ? 'A -> B' : null }, { sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' }]);
+        });
+    }
 
     it('the same step parked on A: the crossing is taken, the exit behind it is not (B is not being played yet)', () => {
         gs.setLoopModeActive(true);
