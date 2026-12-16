@@ -38,8 +38,8 @@ import { sharedWorldOwnerAt } from './mazeRoomEngine.js';
  * player behind a door its logic put in front of them (procgen-mixed-world:
  * key_blue past door_blue). `arrival: 'region'` (or absent) keeps the arms.
  *
- * ⛓⛓⛓ THE GAME'S TILE (tile-arrival-fix, ⚖ Robert 2026-12-09 "Game's tile, 1 exception"; the
- * exception dropped in tile-door-sink, ⚖ Robert 2026-12-10). An atlas world's exit
+ * ⛓⛓⛓ THE GAME'S TILE (tile-arrival-fix, ⚖ the maintainer 2026-12-09 "Game's tile, 1 exception"; the
+ * exception dropped in tile-door-sink, ⚖ the maintainer 2026-12-10). An atlas world's exit
  * carries `arrivalTile`: where the GAME lands that crossing in its target (the atlas's `target_spawn`; MEASURED equal
  * to the certifier's `atlasLandings` on 320/320). procgenPlayer hands it on as `arrivedFrom.arrival_tile`
  * (`procgenPlayerEngine.arrivedFromFor`), and it goes FIRST: the player lands where Seedling lands them, which is the cell the rules are
@@ -108,7 +108,7 @@ export function resolveMazeArrival(world, arrivedFrom, opts = {}) {
  * ⛔ The crossings that would keep today's landing (the exit back's tile) instead of the game's, keyed on (source exit,
  * target region), each with its reason. `tileArrival.train.test.js` (c) holds this list equal to the measured set.
  *
- * ⛓ EMPTY since tile-door-sink (⚖ Robert 2026-12-10, "I don't like the arrival fix exception" → the door fix, which
+ * ⛓ EMPTY since tile-door-sink (⚖ the maintainer 2026-12-10, "I don't like the arrival fix exception" → the door fix, which
  * folds in "Build the drop now"). Its one entry, L73 → L72 r0c11, kept play on the door (11,0) because two rules out of
  * r0c11 were priced from it. The game cannot stand there ("up" from (11,1) returns to L73: the L73 spear witness), and
  * the rules producer now makes such a door an exit sink, so those rows are priced from the real landing (11,1) and the
