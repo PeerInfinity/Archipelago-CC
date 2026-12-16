@@ -1589,11 +1589,20 @@ export class MessageHandler {
    * through the ordinary check path, called directly as _replayHeldGameChecks does (the
    * dispatcher would hand it to Loop mode's queue). The gate there still decides; a check
    * that is out of logic is never sent, and stays for the next pass.
+   *
+   * A pass belongs to the connection it started on. Once that is gone it stops, its check in hand
+   * included (`stillWanted`, asked again after the gate): the next connection's own pass sends what is
+   * left. Measured before this: the old pass went on over the new connection, so a check went out twice
+   * and a check that was in logic was called out of logic.
    */
   async _offlineProgressPass() {
     if (!connection.isConnected() || this._serverBuild) return;
     const record = this._activeOfflineRecord();
     if (!record) return;
+    const seq = this._connectionSeq;
+    const inFlight = this._offlineInFlight;
+    const sentIds = this._sentLocationIds;
+    const sameConnection = () => seq === this._connectionSeq && connection.isConnected() && this._isLoggedIn();
     const { pending } = this._classifyOfflineRecord(record);
     if (pending.length === 0) {
       this._printToConsole('All your offline checks are on the server.', 'success');
@@ -1613,15 +1622,15 @@ export class MessageHandler {
     }
     clearTimeout(pingTimer);
     const reachability = stateManagerProxySingleton.getLatestStateSnapshot?.()?.locationReachability ?? {};
-    const batch = pickPass(pending, { reachability, inFlight: this._offlineInFlight });
+    const batch = pickPass(pending, { reachability, inFlight });
     let sent = 0;
     const push = async (entry) => {
-      this._offlineInFlight.add(entry.name);
+      inFlight.add(entry.name);
       const eventData = { locationName: entry.name, originator: OFFLINE_ORIGINATOR };
       if (entry.reportedByGame) eventData[GAME_REPORTED_FIELD] = true;
       let timer = null;
       const outcome = await Promise.race([
-        handleUserLocationCheckForClient(eventData, 'user:locationCheck').then(() => 'done'),
+        handleUserLocationCheckForClient(eventData, 'user:locationCheck', { stillWanted: sameConnection }).then(() => 'done'),
         new Promise((resolve) => {
           timer = setTimeout(() => resolve('stuck'), this._offlineStepTimeoutMs);
         }),
@@ -1631,14 +1640,14 @@ export class MessageHandler {
         log('warn', `[MessageHandler] Offline progress: the check of "${entry.name}" did not finish within ` +
           `${this._offlineStepTimeoutMs} ms; going on, and trying it again on the next pass.`);
       }
-      const went = entry.goal ? this._goalStatus(entry.name) === 'checked' : this._sentLocationIds.has(entry.id);
+      const went = entry.goal ? this._goalStatus(entry.name) === 'checked' : sentIds.has(entry.id);
       if (went) sent += 1;
-      else this._offlineInFlight.delete(entry.name); // refused after all: tried again next pass
+      else inFlight.delete(entry.name); // refused after all: tried again next pass
     };
     // One at a time, the goal last (pickPass). Measured live (MW-P3, 83 in logic): sent all at once, 27 of
     // the gate's calls never settled; one at a time with the passes coalesced, all went.
     for (const entry of batch) {
-      if (!connection.isConnected() || this._activeOfflineRecord() !== record) break;
+      if (!sameConnection() || this._activeOfflineRecord() !== record) break;
       await push(entry);
     }
     // The goal is ID-less: the server never confirms it, so it leaves the record once it is reported.
@@ -1646,7 +1655,8 @@ export class MessageHandler {
       record.names = record.names.filter((n) => n !== record.goalLocation);
       if (record.names.length === 0) this._offlineRecords.delete(recordKey(record));
     }
-    const waiting = pending.filter((e) => !this._offlineInFlight.has(e.name)).length;
+    // Cut off by the connection: what is left was not judged, so nothing is said about its logic.
+    const waiting = sameConnection() ? pending.filter((e) => !inFlight.has(e.name)).length : 0;
     if (sent > 0) {
       this._printToConsole(
         `Sent ${sent} offline check(s).` +
@@ -3480,9 +3490,12 @@ export default messageHandlerSingleton;
 // Handler for user: + system:locationCheck. eventName is forwarded
 // when the handler propagates so the user:/system: distinction
 // stays consistent through the dispatcher chain.
+// stillWanted: the offline-progress pass's own question, asked after the gate's waits: false
+// (its connection is gone) drops the check here; that pass's successor sends it.
 export async function handleUserLocationCheckForClient(
   eventData,
-  eventName = 'user:locationCheck'
+  eventName = 'user:locationCheck',
+  { stillWanted = () => true } = {}
 ) {
   log('info',
     `[MessageHandler] handleUserLocationCheckForClient received ${eventName}:`,
@@ -3548,6 +3561,7 @@ export async function handleUserLocationCheckForClient(
       }
       const serverId = await messageHandlerSingleton._serverLocationIdFor(eventData.locationName);
       log('info', '[MessageHandler] Server ID result:', serverId);
+      if (!stillWanted()) return;
       if (serverId !== null) {
         messageHandlerSingleton._internalSendLocationChecks([serverId]);
       } else {

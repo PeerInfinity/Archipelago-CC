@@ -26,7 +26,7 @@ vi.mock('../../stateManager/index.js', () => {
       }
       if (label === 'client:checkGate' && smState.hangPings > 0) {
         smState.hangPings -= 1;
-        return new Promise(() => {});
+        return new Promise((resolve) => { smState.releaseGate = () => resolve(true); });
       }
       return Promise.resolve(true);
     },
@@ -123,6 +123,14 @@ const playOffline = (doc, player, checked, reach = {}) => {
 const roomInfo = (seed = SEED) => {
   messageHandler.processMessage({ cmd: 'RoomInfo', seed_name: seed, games: ['APQuest'] });
 };
+
+/** The Connected packet of slot 1. */
+const connectedPacket = () => ({
+  cmd: 'Connected', slot: 1, team: 0, players: [{ slot: 1, team: 0, name: 'Player1' }],
+  slot_info: { 1: { name: 'Player1', game: 'APQuest', type: 1 } },
+  missing_locations: Object.values(LOC_IDS), checked_locations: [],
+});
+const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 
 /** The Connected reset: the state manager then holds only the server's state. Ends when the send it starts has run. */
 const connected = async ({ slot = 1, name = `Player${slot}`, game = 'APQuest', checked = [], missing } = {}) => {
@@ -255,11 +263,7 @@ describe('sent at connect without asking: exact identity only', () => {
     try {
       playOffline(questDoc(), 1, ['Bottom Left Chest'], { ...ALL_IN_LOGIC });
       roomInfo();
-      await messageHandler._handleConnected({
-        cmd: 'Connected', slot: 1, team: 0, players: [{ slot: 1, team: 0, name: 'Player1' }],
-        slot_info: { 1: { name: 'Player1', game: 'APQuest', type: 1 } },
-        missing_locations: Object.values(LOC_IDS), checked_locations: [],
-      });
+      await messageHandler._handleConnected(connectedPacket());
       await Promise.resolve();
       expect(pass).toHaveBeenCalledTimes(1); // started, and still running
       finish();
@@ -399,6 +403,72 @@ describe('the send: passes through the ordinary path, never out of logic', () =>
     await messageHandler._offlinePassChain;
     expect(consoleLines()).toContain('All your offline checks are on the server.');
     expect(messageHandler._offlineRecords.size).toBe(0);
+  });
+});
+
+describe('a server build; a connection that goes away in the middle of a pass', () => {
+  it('the item list held during a server build is applied before the checks have all gone out', async () => {
+    playOffline(questDoc(), 1, ['Bottom Left Chest', 'Top Middle Chest'], { ...ALL_IN_LOGIC });
+    roomInfo();
+    smState.hangPings = 1; // the first check waits, so the push is still running
+    messageHandler._offlineStepTimeoutMs = 10_000;
+    const held = { cmd: 'ReceivedItems', index: 0, items: [{ item: 7, location: -1, player: 2 }] };
+    messageHandler._serverBuild = { game: 'APQuest', connected: connectedPacket(), held: [held], timer: null };
+    const applied = vi.spyOn(messageHandler.stateManager, 'applyRuntimeStateData');
+    try {
+      await messageHandler._completeServerBuild(null, { useLoaded: true });
+      await tick();
+      const lists = applied.mock.calls.map(([p]) => p.receivedItemsForProcessing).filter(Boolean);
+      expect(lists.map((l) => l.map((d) => d.itemName))).toEqual([['Sword']]);
+      expect(sentIds()).toEqual([]); // none has gone out yet
+      smState.releaseGate();
+      await messageHandler._offlinePassChain;
+      expect(sentIds()).toEqual([1001, 1002]);
+    } finally {
+      applied.mockRestore();
+    }
+  });
+
+  it.each([
+    ['the gate answers after the reconnect', { limit: 10_000, downFor: 0, releaseWhileDown: false }],
+    ['the gate answers while the socket is down', { limit: 10_000, downFor: 5, releaseWhileDown: true }],
+    ['the step limit passes while the socket is down', { limit: 20, downFor: 60, releaseWhileDown: false }],
+  ])('%s: each check goes out once, and the console is right', async (_l, { limit, downFor, releaseWhileDown }) => {
+    playOffline(questDoc(), 1, ['Bottom Left Chest', 'Top Middle Chest', 'Old Chest'], { ...ALL_IN_LOGIC });
+    roomInfo();
+    messageHandler._offlineStepTimeoutMs = limit;
+    smState.hangPings = 1;
+    await messageHandler._handleConnected(connectedPacket());
+    await tick();
+    connectionMock.isConnected.mockReturnValue(false);
+    messageHandler.eventBus.publish('connection:close', {});
+    if (releaseWhileDown) smState.releaseGate();
+    await tick(downFor);
+    connectionMock.isConnected.mockReturnValue(true);
+    smState.checked = [];
+    roomInfo();
+    await messageHandler._handleConnected(connectedPacket());
+    smState.releaseGate();
+    await messageHandler._offlinePassChain;
+    await tick(20);
+    expect(sentIds()).toEqual([1001, 1002, 1099]);
+    expect(sentLines()).toEqual(['Sending the rest of your offline checks (3).', 'Sent 3 offline check(s).']);
+  });
+
+  it('dropped after the first check went out: the line says what went, and nothing about logic', async () => {
+    playOffline(questDoc(), 1, ['Bottom Left Chest', 'Top Middle Chest'], { ...ALL_IN_LOGIC });
+    roomInfo();
+    connectionMock.send.mockImplementation(([f]) => {
+      if (f.cmd === 'LocationChecks') connectionMock.isConnected.mockReturnValue(false);
+      return true;
+    });
+    try {
+      await connected({ slot: 1 });
+    } finally {
+      connectionMock.send.mockImplementation(() => true);
+    }
+    expect(sentIds()).toEqual([1001]);
+    expect(sentLines()).toEqual(['Sent 1 offline check(s).']);
   });
 });
 
