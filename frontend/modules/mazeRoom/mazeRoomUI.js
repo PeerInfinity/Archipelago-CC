@@ -5117,11 +5117,13 @@ export class MazeRoomUI {
             // when no snapshot is loaded.
             const ruleEvaluator = this._currentRuleEvaluator();
             const clearOpts = ruleEvaluator ? { evaluateRule: ruleEvaluator } : undefined;
-            const { next, reason, faced } = executeMazeEntry(this.world, this.state, entry, {
+            const { next, reason, faced, gated } = executeMazeEntry(this.world, this.state, entry, {
                 inventoryOverride: this.externalInventory ?? undefined,
                 clearanceOpts: clearOpts,
                 gate,
             });
+            // A crossing the gate refused changes nothing: no turn passes for it, so no hazard moves either.
+            if (gated) return reason;
             if (next === null) {
                 refusal = reason;
                 // ⚖ "Refusal + facing": a bump on an item-action world turns

@@ -129,7 +129,8 @@ function refusalReason(world, state, dir, inventoryOverride, clearanceOpts, inpu
  *   — ask the ENTRY (`actionType`) or compare positions.
  *   ⛓ ITEM ACTIONS: a refused move (or cross) on an item-action world also
  *   carries `faced` — the state turned toward the bump (⚖ "Refusal + facing");
- *   the caller adopts it in place of `next`. A `cross` that ran carries
+ *   the caller adopts it in place of `next`. A `cross` the GATE refused carries
+ *   `gated: true`: not even a turn passes for it. A `cross` that ran carries
  *   `crossing: {boundary, sourceRegion, targetRegion}` for the caller to
  *   publish.
  */
@@ -173,6 +174,7 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
         if (verdict !== true) {
             return {
                 next: null,
+                gated: true,
                 reason: `${describeMazeAction(entry)} gated: `
                     + `${typeof verdict === 'string' ? verdict : 'the loop-mode action gate refused it'}`,
             };
