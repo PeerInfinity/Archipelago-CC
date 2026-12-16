@@ -1,0 +1,16 @@
+diff --git a/scripts/procgen/make-seedling-playthrough-maze.mjs b/scripts/procgen/make-seedling-playthrough-maze.mjs
+index 73ab0b36..176599e2 100644
+--- a/scripts/procgen/make-seedling-playthrough-maze.mjs
++++ b/scripts/procgen/make-seedling-playthrough-maze.mjs
+@@ -430,9 +430,10 @@ export function playthroughPermissiveLocations({ source = null } = {}) {
+     // bindings themselves are the rooms build's (`buildPlaythroughAtlas` takes no connections), pinned equal across sources.
+     const rooms = source?.roomsAtlas ?? readJson(PLAYTHROUGH_ATLAS_FILE);
+     const atlas = source?.atlas ?? rooms;
++    const snap = [...permissiveBindings]; // MUTANT B: the source path answers from a copy taken before its build
+     if (atlas !== rooms) assertSourceCarriesRooms(atlas, rooms);
+     wholeEventLayer(atlas, rooms);
+-    return [...permissiveBindings];
++    return source ? snap : [...permissiveBindings];
+ }
+ 
+ /**
