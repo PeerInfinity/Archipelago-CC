@@ -1,7 +1,8 @@
 /**
  * nes-maze-rom S11: a crossing the app refuses is no step, so the block it pushed is back where it was, out of the sink
- * if it sank (⚖ the maintainer 2026-12-16 59d4df8d). The maze panel asks its gate before the step (mazeQueueExecutor.js),
- * so its state is the one before; that executor is asked here too, beside the rig's own reference.
+ * if it sank (⚖ the maintainer 2026-12-16 59d4df8d). The maze's executor (mazeQueueExecutor.js) does the same when its gate
+ * refuses, and is asked here too, beside the rig's own reference. ⚠ It is not evidence of what the app's JS panel does: the
+ * panel's question gets past the loop-mode gate today (packedStepper.js, "The answer").
  * A refused EXIT keeps its push: there the panel steps first (romBlocks / romWalks).
  */
 import { describe, expect, it } from 'vitest';
@@ -46,7 +47,7 @@ function refuseThenAccept(rules) {
 }
 
 describe('a refused crossing puts the block it pushed back', () => {
-    it('the maze panel refuses before the step: no next state', () => {
+    it('the maze executor, given a gate that refuses, takes no step', () => {
         const entry = { actionType: 'cross', actionId: 'E', params: { boundary: 'b', sourceRegion: 'A', targetRegion: 'B' } };
         const out = executeMazeEntry({}, {}, entry, { gate: () => false });
         expect(out.next).toBeNull();

@@ -292,7 +292,7 @@ describe('nesMazeSession: a crossing inside a shared level world (S9, planner ru
         expect(s.exitsAnswered.at(-1).answer).toBe('STAY');
         expect(s.region()).toBe('A');
         expect({ x: s.place().x, y: s.place().y }).toEqual(from);
-        expect(ap.checked.has('Chest')).toBe(false); // the panel asks its gate before the step: no check on a refusal
+        expect(ap.checked.has('Chest')).toBe(false); // a refused crossing is no step: no check
         expect(s.romState()).toBe(ROM_STATE.PLAYING);
     });
 });

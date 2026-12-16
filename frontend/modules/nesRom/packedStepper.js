@@ -74,8 +74,8 @@
  *   ARRIVE reports nothing and opens no lock (it is not a step), though a latch stood on then is latched, as in the maze.
  *   A lock or a latch whose event item is carried is open already and is not recorded.
  *   The engine loop checks them as locations, before the step's own location, exit or crossing is told. A step a host must
- *   answer as a crossing reports nothing until ARRIVE(0): the maze asks its loop gate before the step, so a refused
- *   crossing (STAY) opened nothing, and what it latched is put back.
+ *   answer as a crossing reports nothing until ARRIVE(0): a refused crossing (STAY) is no step, so it opened nothing, and
+ *   what it latched is put back (the answer, and the JS panel today: "The answer" below).
  *   VANILLA (no host): the check's event item is granted at once (t.checkItem), as the maze's state manager gives it.
  */
 import { evalBytecode } from './ruleBytecode.js';
@@ -438,9 +438,11 @@ function stepCore(t, s, input, counts, gateMode, gateBits) {
  *   lands on an exit tile (the tile belongs to the region crossed into) keeps the exit (`exitAfterCross`) and raises
  *   it once the crossing is answered (VANILLA: takes it).
  *   The answer: ARRIVE (any arg; the host sends 0) = the region is the crossed-into one, the player stays on the cell,
- *   every per-visit state is kept; STAY = back on the from-cell, the region unchanged, the exit dropped (the step stays
- *   counted, as STAY after an exit); PARK parks. The maze asks its loop-mode gate before the step and does not take it
- *   when refused: STAY ends in the same place.
+ *   every per-visit state is kept; STAY = back on the from-cell, the region unchanged, the exit dropped, and (S11)
+ *   the step undone: blocks, latches and the count are as before it; PARK parks. That is what the maze's `cross` entry does
+ *   when its gate refuses (`executeMazeEntry`). ⚠ THE APP'S JS PANEL DOES NOT, measured 2026-12-16: `_crossGate` asks the
+ *   loop-mode gate without the exit's name, which the gate lets through, so the panel takes the step and only the region
+ *   move after it is refused (in-app row nes-maze-refused-crossing-puts-block-back).
  */
 export const RS_BOOTING = 0;
 export const RS_BOOT_WAIT = 1;
@@ -566,8 +568,8 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
     e.latched = r.latched;
     // S11: what a crossing step opened is told only once a host accepts it (a refused one opened nothing)
     if (r.cross === 0 || e.vanilla) engineCheckOpens(t, e, r.opens);
-    // S9: a crossing is answered first, as the maze panel asks its loop gate before the step: the location the step
-    // landed on is checked on ARRIVE(0), never on STAY (planner ruling 2026-12-14 Q1 (a): a refusal, the panel's end state)
+    // S9: a crossing is answered first: the location the step
+    // landed on is checked on ARRIVE(0), never on STAY (planner ruling 2026-12-14 Q1 (a): a refused crossing is no step)
     if (r.cross !== 0) {
         if (e.vanilla) {
             e.room = r.cross; // S9: no host, the ROM crosses itself
@@ -650,8 +652,8 @@ export function engineCommand(t, e, cmd, arg) {
         e.pendingCross = 0;
         e.exitAfterCross = 0;
         e.locAfterCross = 0;
-        // a refused crossing is not a step: it latched nothing, and the block it pushed is back (sunk or not), as the maze
-        // panel asks its gate first (⚖ the maintainer 2026-12-16 59d4df8d). A refused exit's push stays: there it steps first
+        // a refused crossing is not a step: it latched nothing, and the block it pushed is back (sunk or not;
+        // ⚖ the maintainer 2026-12-16 59d4df8d). A refused exit's push stays: the maze steps onto an exit, then asks
         if (e.beforeCross !== null) { Object.assign(e, e.beforeCross); e.turn -= 1; }
         dropOpens(e);
         e.romState = RS_PLAYING;

@@ -17,8 +17,9 @@
  * a cell another region owns is a crossing, as the maze panel's `_executeCrossAction` makes it: the crossing is asked
  * of `sharedWorldCrossing` before the step; VANILLA switches the region; a host answers it (`jsCross` / `jsStay`).
  * S11, OPENED OBSTACLES: the events a step opened are `obstacleEventsOpened`'s (the maze's own answer), checked once each
- * as the panel's collector does; VANILLA holds the event's item at once. A host answers a crossing first: the panel asks
- * its loop gate before the step, so a refused one (`jsStay`) latched and opened nothing.
+ * as the panel's collector does; VANILLA holds the event's item at once. A host answers a crossing first, and a
+ * refused one (`jsStay`) is no step: it latched and opened nothing (as `executeMazeEntry` when its gate refuses; what the
+ * app's JS panel does today is in packedStepper.js, "The answer").
  * An exit lands where the panel's `mazeSpawn` (over procgenPlayer's `arrivedFromFor`) puts the player.
  */
 import {
@@ -135,7 +136,7 @@ export function jsInput(w, input) {
     const locName = world.itemLocationNames?.get(posKey(p.x, p.y)) ?? null;
     let loc = null;
     if (locName && !w.checked.has(locName)) {
-        // a host answers a crossing first (the panel's loop gate, before the step): its check waits for jsCross
+        // a host answers a crossing first: its check waits for jsCross
         if (cross && !w.vanilla) cross.loc = locName; else { w.checked.add(locName); loc = locName; }
     }
     const e = getExitAt(world, p.x, p.y);
@@ -177,7 +178,7 @@ export function jsArrive(w, at) {
 
 /**
  * STAY: back on the cell the step left. A refused exit's step stays counted (the panel steps, then asks); a refused
- * crossing is no step at all (the panel asks first): the state before it, with what is held now (S11).
+ * crossing is no step at all: the state before it, with what is held now (S11).
  * KEPT FOR NOW: the facing the step turned to.
  */
 export function jsStay(w) {

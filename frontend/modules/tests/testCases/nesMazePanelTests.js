@@ -41,9 +41,13 @@
  *     the next region), the player leaves by an exit and comes back, and the lock lets them through from its far side.
  *   nes-maze-opened-in-loop-mode — loop mode on, the queue parked on a Manual block: the crossing the gate accepts opens
  *     the chest; what the AP state holds, and where the app has the player, are the JS view's.
- *   nes-maze-refused-crossing-puts-block-back — loop mode on with nothing parked, so the gate refuses the crossing that
- *     pushes a block: the block is where it was in both views (⚖ the maintainer 2026-12-16 59d4df8d); with loop mode off
- *     the same press crosses and pushes it one cell.
+ *   nes-maze-refused-crossing-puts-block-back — loop mode on with nothing parked: the app refuses a hand-played crossing,
+ *     so the block it would push is where it was and the chest it would step onto is not opened, in both views; with loop
+ *     mode off the same press crosses and pushes the block.
+ *     ⚠ NOT IN THE BATCH CONFIG: its JS half fails on main (measured 2026-12-16). The JS panel's `_crossGate` asks the
+ *     loop-mode gate without `exitName`, which the gate allows as a "syntheticMove"; the step runs (the player is across,
+ *     the block pushed, the opening collected), and only the `user:regionMove` after it, which names the exit, is refused.
+ *     Add the row to playwright_tests_config-substrates.json once the panel refuses before the step.
  */
 import { registerTest } from '../testRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
@@ -503,6 +507,14 @@ function placeIn(panel) {
     return p ? `${p.x},${p.y}` : null;
 }
 
+/** The ROM reads the pad once a frame: let it see the key up, or the next press of it is the same press held down. */
+async function padReleased(tc, panel) {
+    const session = panel._nesView?.session;
+    if (!session) return;
+    const frame = session.frames;
+    await tc.pollForCondition(() => session.frames >= frame + 3, 'the ROM has seen the key released', 5000, 10);
+}
+
 /** Press one key and wait until the player stands on `to`. */
 async function pressTo(tc, key, to) {
     const panel = getPanelInstance();
@@ -510,6 +522,7 @@ async function pressTo(tc, key, to) {
     panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
     const landed = await tc.pollForCondition(() => placeIn(getPanelInstance()) === to, `${key} lands on ${to}`, 10000, 20);
     panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+    await padReleased(tc, panel);
     return !!landed;
 }
 
@@ -552,7 +565,7 @@ async function enterOpenedWorld(tc, view, source) {
 async function walkKeys(tc, view, what, presses) {
     for (const [key, to] of presses) {
         if (!await pressTo(tc, key, to)) {
-            tc.reportCondition(`${view}: ${what}: ${key} lands on ${to} (the player is at ${placeIn(getPanelInstance())})`, false);
+            tc.reportCondition(`${view}: ${what}: ${key} lands on ${to} (the player is at ${placeIn(getPanelInstance())} in ${getPanelInstance()?.currentRegionId ?? 'no region'})`, false);
             return false;
         }
     }
@@ -568,10 +581,12 @@ async function openedStaysOpen(tc) {
             if (!await walkKeys(tc, view, 'opens the latch, the lock and the chest', OPEN_ALL)) return;
             await tc.pollForCondition(() => allOpened(tc), `${view}: the AP state holds the three events`, 10000, 50);
             const opened = await apSays(tc);
-            // C's exit, Out, and back by its exit: a new visit
-            if (!await walkKeys(tc, view, 'leaves by the exit', [[DOWN, '7,2'], [DOWN, '7,3'], [DOWN, '2,1']])) return;
+            // back through A into C, onto C's exit (from C: entered from B the same step would also be a crossing), and
+            // back by Out's exit: a new visit
+            if (!await walkKeys(tc, view, 'leaves by the exit', [...[6, 5, 4, 3, 2, 1].map((x) => [LEFT, `${x},1`]), ...[2, 3, 4, 5].map((y) => [DOWN, `1,${y}`]),
+                ...[2, 3, 4, 5, 6, 7].map((x) => [RIGHT, `${x},5`]), [UP, '1,1']])) return;
             const away = await apSays(tc);
-            if (!await walkKeys(tc, view, 'comes back', [[LEFT, '7,4']])) return;
+            if (!await walkKeys(tc, view, 'comes back', [[RIGHT, '2,1'], [LEFT, '7,4']])) return;
             if (!await walkKeys(tc, view, 'goes through the lock from its far side', [[UP, '7,3'], [UP, '7,2'], [UP, '7,1'], [LEFT, '6,1'], [LEFT, '5,1']])) return;
             said[view] = [opened, away, await apSays(tc)];
             if (view === 'nes') {
@@ -647,8 +662,24 @@ async function refusedCrossing(tc) {
     const { getGameStateSingleton } = await import('../../gameState/singleton.js');
     const loops = (await import('../../loops/loopStateSingleton.js')).default;
     const gs = getGameStateSingleton();
-    const said = {};
+    const said = {}, opened = {};
     for (const view of ['js', 'nes']) {
+        try { // a refused crossing opens nothing: the chest is on the cell the step would cross onto
+            await withView(tc, view, async () => {
+                if (!await enterOpenedWorld(tc, view, `nes-maze-refused-opening-${view}`)) return;
+                if (!await walkKeys(tc, view, 'walks up to the crossing', OPEN_ALL.slice(0, -1))) return;
+                gs.setLoopModeActive(true);
+                const panel = getPanelInstance();
+                panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: RIGHT, bubbles: true }));
+                await tc.pollForCondition(() => false, 'a second for the answer', 1000, 100);
+                panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: RIGHT, bubbles: true }));
+                opened[view] = checkedSet(snapshotOf(tc)).has(CHEST_EVENT);
+                tc.reportCondition(`${view}: the refused crossing collects no opening (the player is at ${placeIn(panel)}, the panel in `
+                    + `${panel.currentRegionId}, the app in ${gs.getCurrentRegion()})`, opened[view] === false);
+            });
+        } finally {
+            gs.setLoopModeActive(false);
+        }
         try {
             await withView(tc, view, async () => {
                 const rules = pushCrossRules({ sink: false });
@@ -671,6 +702,7 @@ async function refusedCrossing(tc) {
                     ? session.exitsAnswered.length > answers && session.exitsAnswered.at(-1).answer === 'STAY' && placeIn(panel) !== null
                     : !!panel._queueRefusal), `${view}: the crossing is refused`, 10000, 20);
                 panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: RIGHT, bubbles: true }));
+                await padReleased(tc, panel);
                 tc.reportCondition(`${view}: the gate refuses the crossing`, !!refused);
                 await tc.pollForCondition(() => blocksIn(panel) === before, `${view}: the block is back`, 3000, 50);
                 const after = [placeIn(panel), blocksIn(panel), gs.getCurrentRegion()];
