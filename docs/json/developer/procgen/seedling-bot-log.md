@@ -28484,3 +28484,20 @@ with the pair OFF (`hammerAxePartialHitPlan`, `hammerAxeTurnSide`, `hammerDashSh
 witnesses and the open ends are in the report `seedling-hammer-l74-l75.md`. ⚠ Open at the slice's end: `BULB_SHOVE`
 loses 4 of 12 recorded L40 page requests. A shove preview that walks into a level outside a trimmed atlas throws and
 ends the solve, and a null fork at the deadline crashes it. Its previews also take budget from the rungs that solve.
+Closed by the next entry (SHOVE BOUND).
+
+### Seedling hammer-phase SHOVE BOUND — the shove no longer crashes a solve, and its work is bounded
+
+⚖ The maintainer, 2026-12-16: *"Stop the crashes and limit how much work a shove may use, then measure again."* Inside
+`BULB_SHOVE` (`bulbShove.js`, the rung in `solverBot.js`); no other switch or budget moves, and `SEEDLING_BULB_SHOVE=0`
+does not reach any of it. **The crashes:** the rung asks the deadline before each fork, as every fork caller does
+(`crusher-fork`), and a null fork ends the pass as a deadline named at the shove rung. A throw inside a preview (a walk
+through a door into a level the request's trimmed atlas lacks) refuses that program and is counted (`threw`); a throw
+after the pass's deadline has tripped goes through. **The work:** (a) a program that walks the player away from the body
+is not previewed (`pushesToward`: no kept program of the measurement fails it); a stance whose approach was hit, died,
+crossed a door or found the body already gone previews none of its programs, and the approach's own fork runs the
+stance's first program. (c) The rung's asks in one request share a pool of 0.2 of the units left at its first ask
+(`BULB_SHOVE.share`, `bulbShovePool`; keyed on the request's work clock, `shouldStop.workClock`, so a two-pass solve
+does not pay twice). A shove the pool stops says so in its refusal. Leg 367's two-level request solves ON on its OFF
+plan; the chest from L39 at clock 5233 solves at 2560 in 1317 t, 0 hits, as OFF. Gates: `hammerShoveBound.train.test.js`
+and the SHOVE BOUND rows of `hammerBulbShove.test.js`. Measures: report `seedling-hammer-shove-bound.md`.
