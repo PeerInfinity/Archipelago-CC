@@ -76,6 +76,7 @@ import { initializeGameLogic, getGameLogic } from '../../shared/gameLogic/gameLo
 import { DEFAULT_PLAYER_ID } from '../../shared/playerIdUtils.js';
 import { buildSubstitutionMaps, getDisplayName } from '../../shared/nameSubstitutions.js';
 import { autoCollectsEvent } from './eventKinds.js';
+import { beginKeptItems, dropKept, takeReceivedItem } from './keptItems.js';
 
 // Module-level helper for logging
 /**
@@ -245,6 +246,7 @@ export function getSnapshot(sm) {
     startRegions: sm.startRegions || [],
     // Progressive items tracking (used by games like DLCQuest for coin accumulation)
     prog_items: sm.prog_items || {},
+    ...(sm.appliedUpdateId === undefined ? {} : { appliedUpdateId: sm.appliedUpdateId }),
 
     // Note: We don't include progressionMapping, itemData, groupData, etc. here
     // because they are static data already available in staticDataCache
@@ -1209,7 +1211,7 @@ export function applyRuntimeState(sm, payload) {
       let itemsProcessedCount = 0;
       payload.receivedItemsForProcessing.forEach((itemDetail) => {
         if (itemDetail && itemDetail.itemName) {
-          sm._addItemToInventory(itemDetail.itemName, 1);
+          if (!takeReceivedItem(sm, itemDetail)) sm._addItemToInventory(itemDetail.itemName, 1);
           itemsProcessedCount++;
         }
       });
@@ -1220,6 +1222,10 @@ export function applyRuntimeState(sm, payload) {
       }
     }
   }
+
+  // 5b. Offline checks the server does not have yet (keptItems.js): the reachability pass below takes them in.
+  if (isFullReset) beginKeptItems(sm, payload.offline, payload.receivedItemsForProcessing);
+  dropKept(sm, payload.keptItemsGone);
 
   // 7. Process JSON Export Format (inventory object + checkedLocations array)
   if (payload.inventory && typeof payload.inventory === 'object') {
@@ -1265,6 +1271,9 @@ export function applyRuntimeState(sm, payload) {
       `[StateManager applyRuntimeState] Replaced checked locations with JSON format. Total: ${sm.checkedLocations.size}`
     );
   }
+
+  // The snapshot names the last update it holds, so the client can tell THIS connect's state from the one before it.
+  if (payload.updateId !== undefined) sm.appliedUpdateId = payload.updateId;
 
   // 6. Finalize state and send snapshot
   if (!sm.batchUpdateActive) {

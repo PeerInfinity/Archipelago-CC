@@ -168,6 +168,7 @@ export function addItemToInventoryByName(sm, itemName, count = 1, fromServer = f
  * @param {Object} sm - StateManager instance
  */
 export function clearInventory(sm) {
+  sm.keptItems = new Map(); // an empty inventory holds no kept item (keptItems.js)
   // Canonical format: reset all items to 0
   if (sm.inventory && sm.itemData) {
     for (const itemName in sm.itemData) {

@@ -570,7 +570,8 @@ async function handleMessage(message) {
           rulesData,
           playerId,
           message.payload.loadSeq,
-          (failure) => self.postMessage(failure)
+          (failure) => self.postMessage(failure),
+          { carryState: message.payload.carryState === true }
         );
 
         log(

@@ -17,6 +17,8 @@
  * @module stateManager/core/rulesLoadFailure
  */
 
+import { captureCarry, restoreCarry } from './keptItems.js';
+
 /** The game a rules file names for a player: the same precedence as initializeGameLogic. */
 export function rulesGameName(rulesData, playerId) {
   return rulesData?.world?.[playerId]?.game || rulesData?.game_name || null;
@@ -55,12 +57,16 @@ export function buildRulesLoadFailed({ loadSeq, rulesData, playerId, progress, f
  * @param {string} playerId
  * @param {number|undefined} loadSeq
  * @param {(message: object) => void} post - self.postMessage in the worker
+ * @param {{carryState?: boolean}} [options] - carryState: the same world is loaded again (the client marks its goal
+ *   before login), so its state goes on (keptItems.js); for another world it is ignored
  * @returns {Promise<{initialSnapshot: object, workerStaticGameData: object}>}
  */
-export async function loadRulesOrReport(sm, rulesData, playerId, loadSeq, post) {
+export async function loadRulesOrReport(sm, rulesData, playerId, loadSeq, post, { carryState = false } = {}) {
   let fallbackPhase = 'loadFromJSON';
   try {
+    const carry = carryState ? captureCarry(sm) : null;
     await sm.loadFromJSON(rulesData, playerId);
+    if (carry) restoreCarry(sm, carry);
     fallbackPhase = 'getSnapshot';
     const initialSnapshot = sm.getSnapshot();
     fallbackPhase = 'getStaticGameData';
