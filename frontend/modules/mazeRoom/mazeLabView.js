@@ -1442,6 +1442,7 @@ export function main() {
         const on = strike.selectedIn(world);
         const field = (name, label, choices, value, set, disabled = false) => {
             const wrap = el('label', null, label ? `${label} ` : '');
+            wrap.style.marginRight = '8px';
             const sel = document.createElement('select');
             sel.dataset.feature = name;
             choices.forEach((c, i) => sel.appendChild(new Option(c.label, String(i))));
