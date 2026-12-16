@@ -1968,13 +1968,34 @@ export function buildPlaythroughAtlas() {
  * The measured set (the maze presets with and without the prune, every payload field but the shared_world member list
  * compared per level) is exactly these.
  */
+/**
+ * ⛓ tile-door-sink (landing-bind, the maze twin of the rules producer's `bindSinkDoorsToLanding`): a non-exact binding (an exit's, or a location's: L89's Feather)
+ * follows the atlas's own `sub_region` when that piece is one of the candidates that reach the tile. A binding already on
+ * its atlas piece, or an exit the atlas does not place, is left as the analyzer made it.
+ */
+export function rebindToAtlas(region, analysis) {
+    for (const b of analysis.bindings) {
+        if (b.exact || !b.component) continue;
+        const want = b.kind === 'exit' ? (region.exits ?? []).find((e) => e.exit_id === b.id)?.sub_region
+            : (region.locations ?? []).find((l) => l.name === b.id)?.sub_region;
+        if (!want || want === b.component.id) continue;
+        const alt = (b.alternatives ?? []).find((a) => a.component?.id === want);
+        if (!alt) continue;
+        const prev = { component: b.component, free: b.free, manual: b.manual, conditionSets: b.conditionSets };
+        Object.assign(b, { component: alt.component, free: alt.free, manual: alt.manual, conditionSets: alt.conditionSets,
+            alternatives: [prev, ...b.alternatives.filter((a) => a !== alt)] });
+    }
+}
+
 const plainAnalyses = new WeakMap();
 /** The maze projection's own analysis of a region: the plain analyzer, no physics model (memoized per atlas region object). */
 function plainAnalysisOf(region) {
     if (!plainAnalyses.has(region)) {
-        plainAnalyses.set(region, analyzeRegion(region, analysisGridFor(levelOf(region.map_ref)), {
+        const analysis = analyzeRegion(region, analysisGridFor(levelOf(region.map_ref)), {
             conditionKey: analyzerOptions.conditionKey, resolveCondition: analyzerOptions.resolveCondition,
-        }));
+        });
+        rebindToAtlas(region, analysis);
+        plainAnalyses.set(region, analysis);
     }
     return plainAnalyses.get(region);
 }
@@ -1985,24 +2006,7 @@ function seedKeptByProjection(atlas, deadNames) {
         const regionId = region.region_id;
         const comps = regionAnalyses.get(regionId)?.components ?? [];
         if (!comps.some((c) => deadNames.has(`${regionId}__${c.id}`))) continue;
-        const owner = new Map();
-        for (const c of comps) for (const [x, y] of c.tiles) owner.set(`${x},${y}`, c.id);
-        for (const e of region.exits ?? []) {
-            if (!e.sub_region) continue;
-            for (const [x, y] of e.exit_tiles ?? []) {
-                if (owner.has(`${x},${y}`)) continue;
-                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                    const m = owner.get(`${x + dx},${y + dy}`);
-                    if (m && m !== e.sub_region && deadNames.has(`${regionId}__${m}`)) {
-                        out.push({ name: `${regionId}__${m}`, why: `seal: its cell [${x + dx},${y + dy}] borders ${e.exit_id}'s unowned cell [${x},${y}], bound to ${e.sub_region}` });
-                    }
-                }
-            }
-        }
-        // (c) the CARRIER: the level's first sub-region carries its maze level world, and that payload's entrance is the
-        //     carrier's own; pruning it would move the entrance to the next member (design-16: hold entrances EQUAL).
-        const first = region.subgraph?.sub_regions?.[0];
-        if (first && deadNames.has(`${regionId}__${first}`)) out.push({ name: `${regionId}__${first}`, why: `carrier: the level's first sub-region, whose entrance the maze level world takes` });
+        if (process.env.PROTO_PRUNE_L94) continue; // PROTOTYPE
         const subs = new Set(region.subgraph?.sub_regions ?? []);
         for (const n of plainAnalysisOf(region).needs_authoring ?? []) {
             if (!subs.has(n.from) || !subs.has(n.to)) continue;
@@ -2070,6 +2074,7 @@ function pruneDeadSubRegions(session) {
     for (const [regionId, subsDead] of byRegion) {
         const region = session.atlas.regions.find((r) => r.region_id === regionId);
         const rows = region.subgraph.internal_exits ?? [];
+        region.subgraph.pruned_sub_regions = region.subgraph.sub_regions.map((s, index) => ({ sub_region: s, index })).filter((p) => subsDead.has(p.sub_region));
         region.subgraph.sub_regions = region.subgraph.sub_regions.filter((s) => !subsDead.has(s));
         region.subgraph.internal_exits = rows.filter((r) => !subsDead.has(r.from) && !subsDead.has(r.to));
         // a pruned HAND row can leave only analyzer rows: rules_source is derived from the rows (as l.2352 does)

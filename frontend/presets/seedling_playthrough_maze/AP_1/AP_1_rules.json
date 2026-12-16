@@ -10,69 +10,9 @@
   },
   "regions": {
     "1": {
-      "level_0__r1c6": {
-        "name": "level_0__r1c6",
-        "exits": [
-          {
-            "name": "level_0__r1c6 -> level_0__r2c13",
-            "connected_region": "level_0__r2c13",
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Progressive Sword"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Ghost Spear"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Fire"
-                  }
-                }
-              ]
-            }
-          }
-        ],
-        "locations": []
-      },
       "level_0__r2c13": {
         "name": "level_0__r2c13",
         "exits": [
-          {
-            "name": "level_0__r2c13 -> level_0__r1c6",
-            "connected_region": "level_0__r1c6",
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Progressive Sword"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Ghost Spear"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Fire"
-                  }
-                }
-              ]
-            }
-          },
           {
             "name": "level_0__r2c13 -> level_0__r7c6",
             "connected_region": "level_0__r7c6",
@@ -5948,35 +5888,9 @@
         ],
         "locations": []
       },
-      "level_47__r1c21": {
-        "name": "level_47__r1c21",
-        "exits": [
-          {
-            "name": "level_47__r1c21 -> level_47__r2c9",
-            "connected_region": "level_47__r2c9",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          }
-        ],
-        "locations": []
-      },
       "level_47__r2c9": {
         "name": "level_47__r2c9",
         "exits": [
-          {
-            "name": "level_47__r2c9 -> level_47__r1c21",
-            "connected_region": "level_47__r1c21",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
           {
             "name": "level_47__r2c9 -> level_48__r18c7",
             "connected_region": "level_48__r18c7",
@@ -6242,48 +6156,12 @@
         ],
         "locations": []
       },
-      "level_51__r2c6": {
-        "name": "level_51__r2c6",
-        "exits": [
-          {
-            "name": "level_51__r2c6 -> level_51__r14c6",
-            "connected_region": "level_51__r14c6",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_51__r2c6 -> level_51__r3c10",
-            "connected_region": "level_51__r3c10",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          }
-        ],
-        "locations": []
-      },
       "level_51__r3c10": {
         "name": "level_51__r3c10",
         "exits": [
           {
             "name": "level_51__r3c10 -> level_51__r14c6",
             "connected_region": "level_51__r14c6",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_51__r3c10 -> level_51__r2c6",
-            "connected_region": "level_51__r2c6",
             "access_rule": {
               "rule": "Has",
               "args": {
@@ -6314,16 +6192,6 @@
       "level_51__r14c6": {
         "name": "level_51__r14c6",
         "exits": [
-          {
-            "name": "level_51__r14c6 -> level_51__r2c6",
-            "connected_region": "level_51__r2c6",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
           {
             "name": "level_51__r14c6 -> level_51__r3c10",
             "connected_region": "level_51__r3c10",
@@ -6958,75 +6826,9 @@
           }
         ]
       },
-      "level_58__r1c2": {
-        "name": "level_58__r1c2",
-        "exits": [
-          {
-            "name": "level_58__r1c2 -> level_58__r1c4",
-            "connected_region": "level_58__r1c4",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_58__r1c2 -> level_58__r2c5",
-            "connected_region": "level_58__r2c5",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_58__r1c2 -> level_58__r3c3",
-            "connected_region": "level_58__r3c3",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_58__r1c2 -> level_58__r4c1",
-            "connected_region": "level_58__r4c1",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          }
-        ],
-        "locations": []
-      },
       "level_58__r1c4": {
         "name": "level_58__r1c4",
         "exits": [
-          {
-            "name": "level_58__r1c4 -> level_58__r1c2",
-            "connected_region": "level_58__r1c2",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_58__r1c4 -> level_58__r2c5",
-            "connected_region": "level_58__r2c5",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
           {
             "name": "level_58__r1c4 -> level_58__r3c3",
             "connected_region": "level_58__r3c3",
@@ -7060,88 +6862,12 @@
         ],
         "locations": []
       },
-      "level_58__r2c5": {
-        "name": "level_58__r2c5",
-        "exits": [
-          {
-            "name": "level_58__r2c5 -> level_58__r1c2",
-            "connected_region": "level_58__r1c2",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_58__r2c5 -> level_58__r1c4",
-            "connected_region": "level_58__r1c4",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_58__r2c5 -> level_58__r3c3",
-            "connected_region": "level_58__r3c3",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_58__r2c5 -> level_58__r4c1",
-            "connected_region": "level_58__r4c1",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_58__r2c5 -> level_58__r6c5",
-            "connected_region": "level_58__r6c5",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          }
-        ],
-        "locations": []
-      },
       "level_58__r3c3": {
         "name": "level_58__r3c3",
         "exits": [
           {
-            "name": "level_58__r3c3 -> level_58__r1c2",
-            "connected_region": "level_58__r1c2",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
             "name": "level_58__r3c3 -> level_58__r1c4",
             "connected_region": "level_58__r1c4",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_58__r3c3 -> level_58__r2c5",
-            "connected_region": "level_58__r2c5",
             "access_rule": {
               "rule": "Has",
               "args": {
@@ -7215,28 +6941,8 @@
         "name": "level_58__r4c1",
         "exits": [
           {
-            "name": "level_58__r4c1 -> level_58__r1c2",
-            "connected_region": "level_58__r1c2",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
             "name": "level_58__r4c1 -> level_58__r1c4",
             "connected_region": "level_58__r1c4",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_58__r4c1 -> level_58__r2c5",
-            "connected_region": "level_58__r2c5",
             "access_rule": {
               "rule": "Has",
               "args": {
@@ -7308,16 +7014,6 @@
       "level_58__r6c5": {
         "name": "level_58__r6c5",
         "exits": [
-          {
-            "name": "level_58__r6c5 -> level_58__r2c5",
-            "connected_region": "level_58__r2c5",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
           {
             "name": "level_58__r6c5 -> level_58__r3c3",
             "connected_region": "level_58__r3c3",
@@ -13643,16 +13339,6 @@
             }
           },
           {
-            "name": "level_89__r1c10 -> level_89__r9c6",
-            "connected_region": "level_89__r9c6",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
             "name": "level_89__r1c10 -> level_91",
             "connected_region": "level_91",
             "access_rule": {
@@ -13707,58 +13393,10 @@
             }
           },
           {
-            "name": "level_89__r1c15 -> level_89__r9c6",
-            "connected_region": "level_89__r9c6",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
             "name": "level_89__r1c15 -> level_90",
             "connected_region": "level_90",
             "access_rule": {
               "rule": "True_"
-            }
-          }
-        ],
-        "locations": []
-      },
-      "level_89__r9c6": {
-        "name": "level_89__r9c6",
-        "exits": [
-          {
-            "name": "level_89__r9c6 -> level_89__r11c12",
-            "connected_region": "level_89__r11c12",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_89__r9c6 -> level_89__r1c10",
-            "connected_region": "level_89__r1c10",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim",
-                "count": 2
-              }
-            }
-          },
-          {
-            "name": "level_89__r9c6 -> level_89__r1c15",
-            "connected_region": "level_89__r1c15",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim",
-                "count": 2
-              }
             }
           }
         ],
@@ -13786,16 +13424,6 @@
               "args": {
                 "item_name": "Progressive Swim",
                 "count": 2
-              }
-            }
-          },
-          {
-            "name": "level_89__r11c12 -> level_89__r9c6",
-            "connected_region": "level_89__r9c6",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
               }
             }
           },
@@ -14269,55 +13897,9 @@
         ],
         "locations": []
       },
-      "level_98__r2c4": {
-        "name": "level_98__r2c4",
-        "exits": [
-          {
-            "name": "level_98__r2c4 -> level_98__r3c3",
-            "connected_region": "level_98__r3c3",
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Progressive Sword"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Ghost Spear"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Wand"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Progressive Shield"
-                  }
-                }
-              ]
-            }
-          }
-        ],
-        "locations": []
-      },
       "level_98__r3c3": {
         "name": "level_98__r3c3",
         "exits": [
-          {
-            "name": "level_98__r3c3 -> level_98__r2c4",
-            "connected_region": "level_98__r2c4",
-            "access_rule": {
-              "rule": "True_"
-            }
-          },
           {
             "name": "level_98__r3c3 -> level_99__r7c5",
             "connected_region": "level_99__r7c5",
@@ -15464,45 +15046,9 @@
           }
         ]
       },
-      "level_115__r2c2": {
-        "name": "level_115__r2c2",
-        "exits": [
-          {
-            "name": "level_115__r2c2 -> level_115__r4c4",
-            "connected_region": "level_115__r4c4",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
-          {
-            "name": "level_115__r2c2 -> level_115__r9c4",
-            "connected_region": "level_115__r9c4",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          }
-        ],
-        "locations": []
-      },
       "level_115__r4c4": {
         "name": "level_115__r4c4",
         "exits": [
-          {
-            "name": "level_115__r4c4 -> level_115__r2c2",
-            "connected_region": "level_115__r2c2",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            }
-          },
           {
             "name": "level_115__r4c4 -> level_115__r9c4",
             "connected_region": "level_115__r9c4",
@@ -15533,17 +15079,6 @@
       "level_115__r9c4": {
         "name": "level_115__r9c4",
         "exits": [
-          {
-            "name": "level_115__r9c4 -> level_115__r2c2",
-            "connected_region": "level_115__r2c2",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim",
-                "count": 2
-              }
-            }
-          },
           {
             "name": "level_115__r9c4 -> level_115__r4c4",
             "connected_region": "level_115__r4c4",
@@ -16340,14 +15875,14 @@
   },
   "region_atlas": {
     "1": {
-      "atlas_id": "seedling-ce5cb6ab",
+      "atlas_id": "seedling-fc680b99",
       "game": "seedling",
       "map_document": "seedling-map.json"
     }
   },
   "preset_sidecars": {
     "1": {
-      "level_0__r1c6": {
+      "level_0__r2c13": {
         "substrate": "maze",
         "shared_world": "level_0",
         "playable_payload": {
@@ -17360,39 +16895,34 @@
           "shared_world": {
             "key": "level_0",
             "regions": [
-              "level_0__r1c6",
               "level_0__r2c13",
               "level_0__r6c5",
               "level_0__r7c6",
               "level_0__r11c19"
             ],
             "rows": [
-              "...............B....",
-              "......AAAAAA........",
-              "....AAAA..AA.BB.....",
-              "....AAAA..AA.BB.....",
-              "........AAAA.BB.....",
-              "........AAAA.B......",
-              ".....C..AAAA........",
-              "......D.............",
-              "DDDDDDDDD...........",
-              "DDDDDDDD..DDDDDD....",
-              "....DDD..DDD..DD....",
-              "....DDDDDDDDDDDDDD.E",
-              "..DDDDD.DDDDDDD.D...",
-              "..DDDDD..DDDDDDDDD..",
-              "..DDDD....DDDDDDDD..",
-              "...D....DDDDDDDDDD..",
-              "............D.DDDD..",
-              "..........D.DDDDDD..",
-              ".........DDDD..DDD..",
+              "...............A....",
+              "....................",
+              ".............AA.....",
+              ".............AA.....",
+              ".............AA.....",
+              ".............A......",
+              ".....B..............",
+              "......C.............",
+              "CCCCCCCCC...........",
+              "CCCCCCCC..CCCCCC....",
+              "....CCC..CCC..CC....",
+              "....CCCCCCCCCCCCCC.D",
+              "..CCCCC.CCCCCCC.C...",
+              "..CCCCC..CCCCCCCCC..",
+              "..CCCC....CCCCCCCC..",
+              "...C....CCCCCCCCCC..",
+              "............C.CCCC..",
+              "..........C.CCCCCC..",
+              ".........CCCC..CCC..",
               "...................."
             ],
             "entrances": {
-              "level_0__r1c6": {
-                "x": 6,
-                "y": 1
-              },
               "level_0__r2c13": {
                 "x": 15,
                 "y": 0
@@ -17412,8 +16942,6 @@
             },
             "links": {
               "level_0__r11c19>level_0__r7c6": "level_0__r11c19 -> level_0__r7c6",
-              "level_0__r1c6>level_0__r2c13": "level_0__r1c6 -> level_0__r2c13",
-              "level_0__r2c13>level_0__r1c6": "level_0__r2c13 -> level_0__r1c6",
               "level_0__r2c13>level_0__r7c6": "level_0__r2c13 -> level_0__r7c6",
               "level_0__r6c5>level_0__r7c6": "level_0__r6c5 -> level_0__r7c6",
               "level_0__r7c6>level_0__r11c19": "level_0__r7c6 -> level_0__r11c19",
@@ -17429,10 +16957,6 @@
             "y": 0
           }
         }
-      },
-      "level_0__r2c13": {
-        "substrate": "maze",
-        "shared_world": "level_0"
       },
       "level_0__r6c5": {
         "substrate": "maze",
@@ -52313,7 +51837,7 @@
         "substrate": "maze",
         "shared_world": "level_46"
       },
-      "level_47__r1c21": {
+      "level_47__r2c9": {
         "substrate": "maze",
         "shared_world": "level_47",
         "playable_payload": {
@@ -55879,55 +55403,47 @@
           "shared_world": {
             "key": "level_47",
             "regions": [
-              "level_47__r1c21",
               "level_47__r2c9"
             ],
             "rows": [
               "..............................",
-              ".....................A........",
-              ".........BB..BB...BB..........",
-              "........BBBBBBB.BBBBB.........",
-              "........BBBBBBBBBBBB..........",
-              ".......BBBBB.....BBB..........",
-              "......BBBBBB.....BBB..........",
-              "......BB.BBB.BB..BB...........",
-              "......B..BBB.BBBBBB...........",
-              ".........BBBBBBBBBB...........",
-              "...........BBBB.BBB...........",
-              "...........BBBBBBB............",
-              "............BBBBB.............",
-              "...........BBBBB..............",
-              "...........BBBB...............",
-              "............BBBB..............",
-              ".............BB...............",
-              ".............B..BB............",
-              ".............BBBBB............",
-              ".............BBBB.............",
-              ".............BBBB.............",
-              ".............BBB..............",
-              "..............BB..............",
-              ".............BBB..............",
-              "............BBBBB.............",
-              "............BBBBB.............",
-              ".............B................",
-              ".............BBB..............",
-              "..............BB..............",
-              "...............B.............."
+              "..............................",
+              ".........AA..AA...AA..........",
+              "........AAAAAAA.AAAAA.........",
+              "........AAAAAAAAAAAA..........",
+              ".......AAAAA.....AAA..........",
+              "......AAAAAA.....AAA..........",
+              "......AA.AAA.AA..AA...........",
+              "......A..AAA.AAAAAA...........",
+              ".........AAAAAAAAAA...........",
+              "...........AAAA.AAA...........",
+              "...........AAAAAAA............",
+              "............AAAAA.............",
+              "...........AAAAA..............",
+              "...........AAAA...............",
+              "............AAAA..............",
+              ".............AA...............",
+              ".............A..AA............",
+              ".............AAAAA............",
+              ".............AAAA.............",
+              ".............AAAA.............",
+              ".............AAA..............",
+              "..............AA..............",
+              ".............AAA..............",
+              "............AAAAA.............",
+              "............AAAAA.............",
+              ".............A................",
+              ".............AAA..............",
+              "..............AA..............",
+              "...............A.............."
             ],
             "entrances": {
-              "level_47__r1c21": {
-                "x": 21,
-                "y": 1
-              },
               "level_47__r2c9": {
                 "x": 15,
                 "y": 28
               }
             },
-            "links": {
-              "level_47__r1c21>level_47__r2c9": "level_47__r1c21 -> level_47__r2c9",
-              "level_47__r2c9>level_47__r1c21": "level_47__r2c9 -> level_47__r1c21"
-            }
+            "links": {}
           },
           "atlas_region": "level_47",
           "level": 47,
@@ -55937,10 +55453,6 @@
             "y": 0
           }
         }
-      },
-      "level_47__r2c9": {
-        "substrate": "maze",
-        "shared_world": "level_47"
       },
       "level_48__r2c10": {
         "substrate": "maze",
@@ -56543,7 +56055,7 @@
           }
         }
       },
-      "level_51__r2c6": {
+      "level_51__r3c10": {
         "substrate": "maze",
         "shared_world": "level_51",
         "playable_payload": {
@@ -56944,37 +56456,32 @@
           "shared_world": {
             "key": "level_51",
             "regions": [
-              "level_51__r2c6",
               "level_51__r3c10",
               "level_51__r14c6"
             ],
             "rows": [
-              ".........B.......",
+              ".........A.......",
               ".................",
-              "......A..........",
-              "..........BBBB...",
-              "..........BBBBB..",
-              ".........BBBBBBB.",
-              "........BBBBBBBB.",
-              "........BBBBBBBB.",
-              ".......BBBBBBBBB.",
-              ".......BBBBBBBBB.",
-              ".......BBBBBBBBB.",
-              ".......B....BBB..",
-              ".............B...",
               ".................",
-              "......CC.........",
-              "......CCCC.......",
-              "........CCCCC...C",
+              "..........AAAA...",
+              "..........AAAAA..",
+              ".........AAAAAAA.",
+              "........AAAAAAAA.",
+              "........AAAAAAAA.",
+              ".......AAAAAAAAA.",
+              ".......AAAAAAAAA.",
+              ".......AAAAAAAAA.",
+              ".......A....AAA..",
+              ".............A...",
+              ".................",
+              "......BB.........",
+              "......BBBB.......",
+              "........BBBBB...B",
               ".................",
               ".................",
               "................."
             ],
             "entrances": {
-              "level_51__r2c6": {
-                "x": 6,
-                "y": 2
-              },
               "level_51__r3c10": {
                 "x": 10,
                 "y": 9
@@ -56985,12 +56492,8 @@
               }
             },
             "links": {
-              "level_51__r14c6>level_51__r2c6": "level_51__r14c6 -> level_51__r2c6",
-              "level_51__r2c6>level_51__r14c6": "level_51__r2c6 -> level_51__r14c6",
               "level_51__r14c6>level_51__r3c10": "level_51__r14c6 -> level_51__r3c10",
-              "level_51__r3c10>level_51__r14c6": "level_51__r3c10 -> level_51__r14c6",
-              "level_51__r2c6>level_51__r3c10": "level_51__r2c6 -> level_51__r3c10",
-              "level_51__r3c10>level_51__r2c6": "level_51__r3c10 -> level_51__r2c6"
+              "level_51__r3c10>level_51__r14c6": "level_51__r3c10 -> level_51__r14c6"
             }
           },
           "atlas_region": "level_51",
@@ -57001,10 +56504,6 @@
             "y": 0
           }
         }
-      },
-      "level_51__r3c10": {
-        "substrate": "maze",
-        "shared_world": "level_51"
       },
       "level_51__r14c6": {
         "substrate": "maze",
@@ -60825,7 +60324,7 @@
           }
         }
       },
-      "level_58__r1c2": {
+      "level_58__r1c4": {
         "substrate": "maze",
         "shared_world": "level_58",
         "playable_payload": {
@@ -61086,35 +60585,25 @@
           "shared_world": {
             "key": "level_58",
             "regions": [
-              "level_58__r1c2",
               "level_58__r1c4",
-              "level_58__r2c5",
               "level_58__r3c3",
               "level_58__r4c1",
               "level_58__r6c5"
             ],
             "rows": [
               "........",
-              "..A.BB..",
-              ".....CC.",
-              "...DD.C.",
-              ".E.DD...",
-              ".EE.....",
-              "..E..F..",
-              "...EF..."
+              "....AA..",
+              "........",
+              "...BB...",
+              ".C.BB...",
+              ".CC.....",
+              "..C..D..",
+              "...CD..."
             ],
             "entrances": {
-              "level_58__r1c2": {
-                "x": 2,
-                "y": 1
-              },
               "level_58__r1c4": {
                 "x": 4,
                 "y": 1
-              },
-              "level_58__r2c5": {
-                "x": 5,
-                "y": 2
               },
               "level_58__r3c3": {
                 "x": 3,
@@ -61130,26 +60619,10 @@
               }
             },
             "links": {
-              "level_58__r1c2>level_58__r1c4": "level_58__r1c2 -> level_58__r1c4",
-              "level_58__r1c4>level_58__r1c2": "level_58__r1c4 -> level_58__r1c2",
-              "level_58__r1c2>level_58__r2c5": "level_58__r1c2 -> level_58__r2c5",
-              "level_58__r2c5>level_58__r1c2": "level_58__r2c5 -> level_58__r1c2",
-              "level_58__r1c2>level_58__r3c3": "level_58__r1c2 -> level_58__r3c3",
-              "level_58__r3c3>level_58__r1c2": "level_58__r3c3 -> level_58__r1c2",
-              "level_58__r1c2>level_58__r4c1": "level_58__r1c2 -> level_58__r4c1",
-              "level_58__r4c1>level_58__r1c2": "level_58__r4c1 -> level_58__r1c2",
-              "level_58__r1c4>level_58__r2c5": "level_58__r1c4 -> level_58__r2c5",
-              "level_58__r2c5>level_58__r1c4": "level_58__r2c5 -> level_58__r1c4",
               "level_58__r1c4>level_58__r3c3": "level_58__r1c4 -> level_58__r3c3",
               "level_58__r3c3>level_58__r1c4": "level_58__r3c3 -> level_58__r1c4",
               "level_58__r1c4>level_58__r4c1": "level_58__r1c4 -> level_58__r4c1",
               "level_58__r4c1>level_58__r1c4": "level_58__r4c1 -> level_58__r1c4",
-              "level_58__r2c5>level_58__r3c3": "level_58__r2c5 -> level_58__r3c3",
-              "level_58__r3c3>level_58__r2c5": "level_58__r3c3 -> level_58__r2c5",
-              "level_58__r2c5>level_58__r4c1": "level_58__r2c5 -> level_58__r4c1",
-              "level_58__r4c1>level_58__r2c5": "level_58__r4c1 -> level_58__r2c5",
-              "level_58__r2c5>level_58__r6c5": "level_58__r2c5 -> level_58__r6c5",
-              "level_58__r6c5>level_58__r2c5": "level_58__r6c5 -> level_58__r2c5",
               "level_58__r3c3>level_58__r4c1": "level_58__r3c3 -> level_58__r4c1",
               "level_58__r4c1>level_58__r3c3": "level_58__r4c1 -> level_58__r3c3",
               "level_58__r3c3>level_58__r6c5": "level_58__r3c3 -> level_58__r6c5",
@@ -61166,14 +60639,6 @@
             "y": 0
           }
         }
-      },
-      "level_58__r1c4": {
-        "substrate": "maze",
-        "shared_world": "level_58"
-      },
-      "level_58__r2c5": {
-        "substrate": "maze",
-        "shared_world": "level_58"
       },
       "level_58__r3c3": {
         "substrate": "maze",
@@ -81659,7 +81124,6 @@
             "regions": [
               "level_89__r1c10",
               "level_89__r1c15",
-              "level_89__r9c6",
               "level_89__r11c12"
             ],
             "rows": [
@@ -81672,17 +81136,17 @@
               "..........A........",
               "...................",
               "...................",
-              "......C............",
-              "......CC...........",
-              "......CCCC..D......",
-              "............D......",
-              "............D......",
-              "............DDDDDD.",
-              "...........DDDDDDDD",
+              "...................",
+              "...................",
+              "............C......",
+              "............C......",
+              "............C......",
+              "............CCCCCC.",
+              "...........CCCCCCCC",
               "...................",
               "...................",
               "...................",
-              "..........D........"
+              "..........C........"
             ],
             "entrances": {
               "level_89__r1c10": {
@@ -81693,10 +81157,6 @@
                 "x": 16,
                 "y": 1
               },
-              "level_89__r9c6": {
-                "x": 6,
-                "y": 9
-              },
               "level_89__r11c12": {
                 "x": 17,
                 "y": 15
@@ -81705,16 +81165,10 @@
             "links": {
               "level_89__r11c12>level_89__r1c10": "level_89__r11c12 -> level_89__r1c10",
               "level_89__r11c12>level_89__r1c15": "level_89__r11c12 -> level_89__r1c15",
-              "level_89__r11c12>level_89__r9c6": "level_89__r11c12 -> level_89__r9c6",
-              "level_89__r9c6>level_89__r11c12": "level_89__r9c6 -> level_89__r11c12",
               "level_89__r1c10>level_89__r11c12": "level_89__r1c10 -> level_89__r11c12",
               "level_89__r1c10>level_89__r1c15": "level_89__r1c10 -> level_89__r1c15",
               "level_89__r1c15>level_89__r1c10": "level_89__r1c15 -> level_89__r1c10",
-              "level_89__r1c10>level_89__r9c6": "level_89__r1c10 -> level_89__r9c6",
-              "level_89__r1c15>level_89__r11c12": "level_89__r1c15 -> level_89__r11c12",
-              "level_89__r1c15>level_89__r9c6": "level_89__r1c15 -> level_89__r9c6",
-              "level_89__r9c6>level_89__r1c10": "level_89__r9c6 -> level_89__r1c10",
-              "level_89__r9c6>level_89__r1c15": "level_89__r9c6 -> level_89__r1c15"
+              "level_89__r1c15>level_89__r11c12": "level_89__r1c15 -> level_89__r11c12"
             }
           },
           "atlas_region": "level_89",
@@ -81727,10 +81181,6 @@
         }
       },
       "level_89__r1c15": {
-        "substrate": "maze",
-        "shared_world": "level_89"
-      },
-      "level_89__r9c6": {
         "substrate": "maze",
         "shared_world": "level_89"
       },
@@ -83979,7 +83429,7 @@
           }
         }
       },
-      "level_98__r2c4": {
+      "level_98__r3c3": {
         "substrate": "maze",
         "shared_world": "level_98",
         "playable_payload": {
@@ -84303,38 +83753,30 @@
           "shared_world": {
             "key": "level_98",
             "regions": [
-              "level_98__r2c4",
               "level_98__r3c3"
             ],
             "rows": [
               "...............",
               "...............",
-              "....A.....B....",
-              "...B......BB...",
-              "..BBB.....BBB..",
-              "..BB.......BB..",
-              "..BB..BBB..BB..",
-              "..BB.BBBBB.BB..",
-              "..BBBBBBBBBBB..",
-              "...BBBBBBBBB...",
-              "....BBBBBBB....",
-              ".......B.......",
-              ".......B......."
+              "..........A....",
+              "...A......AA...",
+              "..AAA.....AAA..",
+              "..AA.......AA..",
+              "..AA..AAA..AA..",
+              "..AA.AAAAA.AA..",
+              "..AAAAAAAAAAA..",
+              "...AAAAAAAAA...",
+              "....AAAAAAA....",
+              ".......A.......",
+              ".......A......."
             ],
             "entrances": {
-              "level_98__r2c4": {
-                "x": 4,
-                "y": 2
-              },
               "level_98__r3c3": {
                 "x": 7,
                 "y": 11
               }
             },
-            "links": {
-              "level_98__r2c4>level_98__r3c3": "level_98__r2c4 -> level_98__r3c3",
-              "level_98__r3c3>level_98__r2c4": "level_98__r3c3 -> level_98__r2c4"
-            }
+            "links": {}
           },
           "atlas_region": "level_98",
           "level": 98,
@@ -84344,10 +83786,6 @@
             "y": 0
           }
         }
-      },
-      "level_98__r3c3": {
-        "substrate": "maze",
-        "shared_world": "level_98"
       },
       "level_99__r2c4": {
         "substrate": "maze",
@@ -87665,7 +87103,7 @@
           }
         }
       },
-      "level_115__r2c2": {
+      "level_115__r4c4": {
         "substrate": "maze",
         "shared_world": "level_115",
         "playable_payload": {
@@ -87968,27 +87406,22 @@
           "shared_world": {
             "key": "level_115",
             "regions": [
-              "level_115__r2c2",
               "level_115__r4c4",
               "level_115__r9c4"
             ],
             "rows": [
               "..........",
               "..........",
-              "..AAAAAA..",
-              ".......AA.",
-              "....BB....",
-              "....BB....",
+              "..........",
+              "..........",
+              "....AA....",
+              "....AA....",
               "..........",
               "..........",
               "..........",
-              "....CC...."
+              "....BB...."
             ],
             "entrances": {
-              "level_115__r2c2": {
-                "x": 2,
-                "y": 2
-              },
               "level_115__r4c4": {
                 "x": 4,
                 "y": 4
@@ -87999,11 +87432,7 @@
               }
             },
             "links": {
-              "level_115__r2c2>level_115__r4c4": "level_115__r2c2 -> level_115__r4c4",
-              "level_115__r4c4>level_115__r2c2": "level_115__r4c4 -> level_115__r2c2",
-              "level_115__r2c2>level_115__r9c4": "level_115__r2c2 -> level_115__r9c4",
               "level_115__r4c4>level_115__r9c4": "level_115__r4c4 -> level_115__r9c4",
-              "level_115__r9c4>level_115__r2c2": "level_115__r9c4 -> level_115__r2c2",
               "level_115__r9c4>level_115__r4c4": "level_115__r9c4 -> level_115__r4c4"
             }
           },
@@ -88015,10 +87444,6 @@
             "y": 0
           }
         }
-      },
-      "level_115__r4c4": {
-        "substrate": "maze",
-        "shared_world": "level_115"
       },
       "level_115__r9c4": {
         "substrate": "maze",
@@ -88993,21 +88418,18 @@
             "Level 090 - Chest"
           ],
           "new_accessible_regions": [
-            "level_0__r1c6",
             "level_0__r2c13",
             "level_12__r13c6",
             "level_15__r6c8",
             "level_37__r5c33",
             "level_46__r1c26",
             "level_46__r6c24",
-            "level_47__r1c21",
             "level_48__r11c9",
             "level_48__r4c3",
             "level_48__r7c0",
             "level_5__r1c1",
             "level_50",
             "level_51__r14c6",
-            "level_51__r2c6",
             "level_51__r3c10",
             "level_52__r0c7",
             "level_52__r2c2",
@@ -89029,7 +88451,6 @@
             "level_87__r0c23",
             "level_89__r1c10",
             "level_89__r1c15",
-            "level_89__r9c6",
             "level_90",
             "level_91",
             "level_92__r4c2",
@@ -89302,9 +88723,7 @@
           ],
           "new_accessible_regions": [
             "level_57",
-            "level_58__r1c2",
             "level_58__r1c4",
-            "level_58__r2c5",
             "level_58__r3c3",
             "level_58__r4c1",
             "level_58__r6c5"
@@ -90068,7 +89487,6 @@
             "level_93__r5c7",
             "level_96",
             "level_97",
-            "level_98__r2c4",
             "level_98__r3c3",
             "level_99__r2c4",
             "level_99__r7c5"
@@ -90285,7 +89703,6 @@
             "Level 115 - The Seed"
           ],
           "new_accessible_regions": [
-            "level_115__r2c2",
             "level_115__r4c4",
             "level_115__r9c4"
           ],

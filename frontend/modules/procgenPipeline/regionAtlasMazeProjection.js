@@ -766,7 +766,9 @@ export function projectRegionToMaze(region, grid, ctx) {
     // A crossing between two declared sub-regions through material the grid cannot price (`needs_authoring`: a per-pixel
     // collision mask, whose crossing the rules producer's PHYSICS MODEL decides — L94 r2c16 <-> r3c4 through TreeLarge) has
     // no terrain a level world could walk: the world walls that footprint, so such a level stays per sub-region.
-    const unwalkable = (analysis.needs_authoring ?? []).filter((n) => kept.has(n.from) && kept.has(n.to));
+    const prunedIds = new Set((partition?.pruned ?? []).map((p) => p.sub_region));
+    const standing = (id) => kept.has(id) || prunedIds.has(id);
+    const unwalkable = (analysis.needs_authoring ?? []).filter((n) => standing(n.from) && standing(n.to));
     // A press in this level whose TARGET is in this level too (an in-room press: L20's ButtonRoom latching lock@32,80, rules
     // l20-button-latch) would be a location and a target of ONE world, and one search does not grant a location's event
     // mid-walk (the AP closure does), so the world would read the crossing it opens as shut. Such a level stays per sub-region.
@@ -1878,13 +1880,16 @@ export function projectLevelWorld(region, grid, ctx, entities) {
     // sub-region (⚖ "Own opened exit cells"), so it is taken from that sub-region only: stepping onto it from
     // another's ground is refused (session tile-primitives-water-exits — L58 r2c5 fell into r1c4's pit, an
     // exit AP gives r1c4 alone). A wall can only make the world harder.
+    // ⛓ ... and from the ground of a member the rules pruned (`partition.pruned`): it is still floor a player stands on.
+    const prunedGround = new Set((partition?.pruned ?? []).flatMap((p) => p.tiles.map(([tx, ty]) => keyOf(tx + px - ox, ty + py - oy))));
     const refused = new Set();
     for (const key of exitAt) {
         if (!boundAt.has(key)) continue;
         const [x, y] = key.split(',').map(Number);
         for (const [dir, dx, dy] of MOVES) {
             const ch = rows[y - dy]?.[x - dx];
-            if (ch && ch !== '.' && ch !== rows[y][x] && builder.isFloor(x - dx, y - dy)) refused.add(`${x},${y},${dir}`);
+            const other = ch && ch !== '.' ? ch !== rows[y][x] : prunedGround.has(keyOf(x - dx, y - dy));
+            if (other && builder.isFloor(x - dx, y - dy)) refused.add(`${x},${y},${dir}`);
         }
     }
     const entryGates = levelWorldEntryGates(builder, grid, claimed, resolveCondition, refused,
@@ -1953,13 +1958,17 @@ export function projectLevelWorld(region, grid, ctx, entities) {
 
     // --- assemble: ONE payload, carried by the first sub-region --------------
     const carrier = bindings[0].apName;
+    // ⛓ The world's own `entrance` is the level's FIRST member's, a pruned one included (it holds no exit, so its first floor cell).
+    const firstPruned = (partition?.pruned ?? []).find((p) => p.index === 0);
+    const firstPrunedAt = firstPruned?.tiles.map(([tx, ty]) => [tx + px - ox, ty + py - oy]).find(([x, y]) => builder.isFloor(x, y));
+    const worldEntrance = firstPrunedAt ? { x: firstPrunedAt[0], y: firstPrunedAt[1] } : entrances[carrier];
     const sortRows = (a, b) => (a.y - b.y) || (a.x - b.x);
     const struckKinds = Object.values(blockLib).some((e) => !e.walk);
     const payload = {
         width: grid.width,
         height: grid.height,
         tiles: builder.tiles,
-        entrance: entrances[carrier],
+        entrance: worldEntrance,
         exits,
         obstacles: [...builder.obstacles].map(([key, id]) => {
             const [x, y] = key.split(',').map(Number);
