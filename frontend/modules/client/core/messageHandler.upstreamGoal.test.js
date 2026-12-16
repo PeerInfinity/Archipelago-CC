@@ -284,7 +284,7 @@ describe('what still decides', () => {
     expect(goalFrames()).toHaveLength(1);
   });
 
-  it('offline: the check is passed up locally, nothing is reported (it is offered at the next connect: messageHandler.offlineProgress.test.js)', async () => {
+  it('offline: the check is passed up locally, nothing is reported (it is sent at the next connect: messageHandler.offlineProgress.test.js)', async () => {
     arm();
     connectionMock.isConnected.mockReturnValue(false);
     await handleUserLocationCheckForClient({ ...CARD }, 'user:locationCheck');

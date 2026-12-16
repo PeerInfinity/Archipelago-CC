@@ -47,14 +47,11 @@ import { applyServerItemGroups, itemNameGroupsKey, readServerItemGroups } from '
 import { needsLogicGate, logicRefusal, refusalMessage, GAME_REPORTED_FIELD } from './checkGate.js';
 import { deriveUpstreamGoal, markGoalEvent, completesWithGoal, reportsOwnGoal } from './upstreamGoal.js';
 import {
-  OFFLINE_CHOICE,
   OFFLINE_ORIGINATOR,
   captureRecord,
   classifyRecord,
-  goalInPending,
   matchesRoom,
   mergeRecord,
-  offerMessage,
   pickPass,
   recordKey,
 } from './offlineProgress.js';
@@ -366,12 +363,11 @@ export class MessageHandler {
     this._serverGoalStatus = null;
     // Offline progress (offlineProgress.js; sdc-offline-progress-op1). Records captured at RoomInfo, by
     // document identity (recordKey), for this page session only; names the GAME reported while offline
-    // (kept exempt from the gate when pushed); the open offer; names pushed on this connection; the
+    // (kept exempt from the gate when pushed); names pushed on this connection; the
     // ids the server has checked on it; the passes, one at a time; and the sources of the client's
     // own rules loads (any other load is the player's, and discards the records).
     this._offlineRecords = new Map();
     this._offlineGameReported = new Set();
-    this._offlineOffer = null;
     this._offlineInFlight = new Set();
     this._roomCheckedIds = new Set();
     // The ids of the connected slot's locations, as the server listed them in Connected (missing_locations ∪
@@ -389,7 +385,7 @@ export class MessageHandler {
     this._offlineStepTimeoutMs = OFFLINE_STEP_TIMEOUT_MS;
     this._clientRulesSources = new Set();
     // `${seed}|${slot}` of every slot whose goal this page session reported: an ID-less goal the server never
-    // echoes stays checked locally, and must not be offered again at the next connect.
+    // echoes stays checked locally, and must not be sent again at the next connect.
     this._goalReportedRooms = new Set();
   }
 
@@ -1429,7 +1425,7 @@ export class MessageHandler {
       this.eventBus?.publish('game:locationsScouted', { locations: this.getScoutedLocations() });
     }
     await this._replayHeldGameChecks();
-    await this._offerOfflineProgress();
+    this._startOfflineProgress();
   }
 
   /**
@@ -1490,7 +1486,7 @@ export class MessageHandler {
     return this.clientSlot !== null && this.clientSlot !== undefined;
   }
 
-  // ---- Offline progress (offlineProgress.js; sdc-offline-progress-op1, ⚖ the maintainer 2026-11-21) ----
+  // ---- Offline progress (offlineProgress.js; ⚖ the maintainer 2026-11-21; sent without asking, 2026-12-16) ----
 
   /**
    * At RoomInfo, before the connect flow reloads anything: the loaded document's checked
@@ -1516,10 +1512,10 @@ export class MessageHandler {
     return null;
   }
 
-  /** This connection's record when the player chose Send (its passes run on item deliveries). */
+  /** This connection's record once its sending has started (_startOfflineProgress): its passes run on item deliveries. */
   _activeOfflineRecord() {
     const record = this._offlineRecordForConnection();
-    return record?.decision === OFFLINE_CHOICE.SEND ? record : null;
+    return record?.started ? record : null;
   }
 
   /** Sorts a record against this connection, and drops what will never be sent (already on the server, unknown here). */
@@ -1547,71 +1543,24 @@ export class MessageHandler {
   }
 
   /**
-   * After every applied Connected (a build's too): the record of this exact room and slot is
-   * offered (Send / Not now / Discard), or, when the player already chose Send earlier in this
-   * session (a reconnect mid-push), its passes go on without asking again.
+   * After every applied Connected (a build's too): the record of this exact room and slot is sent,
+   * without asking (⚖ the maintainer 2026-12-16), the goal included. A record whose sending already
+   * started on an earlier connection of this page session (a reconnect mid-push) goes on.
+   *
+   * The pass is queued, not awaited: after a build or a seedless verify, the held ReceivedItems is
+   * applied only once _handleConnected ends, and a long push must not keep it waiting.
    */
-  async _offerOfflineProgress() {
-    this._closeOfflineOffer(null);
+  _startOfflineProgress() {
     if (this._serverBuild) return;
     const record = this._offlineRecordForConnection();
     if (!record) return;
     const { pending } = this._classifyOfflineRecord(record);
     if (pending.length === 0) return;
-    if (record.decision === OFFLINE_CHOICE.SEND) {
+    if (record.started) {
       this._printToConsole(`Sending the rest of your offline checks (${pending.length}).`, 'info');
-      await this._queueOfflinePass();
-      return;
     }
-    const doc = getLastRawJsonData?.()?.rawJsonData;
-    const goal = goalInPending(doc, this.clientSlot, pending, this._serverItems);
-    const slotName = this.slotInfo?.[String(this.clientSlot)]?.name ?? this.clientSlotName;
-    const message = offerMessage(record, pending.length, goal, slotName);
-    const key = recordKey(record);
-    this._offlineOffer = { key, count: pending.length, goal, message };
-    this._printToConsole(`${message} Choose Send, Not now or Discard above the console.`, 'info');
-    this.eventBus?.publish('client:offlineProgressOffer', { key, count: pending.length, goal, message });
-  }
-
-  /** @returns {object|null} The open offer: { key, count, goal, message }. */
-  getOfflineProgressOffer() {
-    return this._offlineOffer;
-  }
-
-  _closeOfflineOffer(choice) {
-    if (!this._offlineOffer) return;
-    this._offlineOffer = null;
-    this.eventBus?.publish('client:offlineProgressOfferClosed', { choice });
-  }
-
-  /**
-   * The player's answer to the offer. Send: push now, and keep pushing on item deliveries
-   * (and on later connects in this session). Not now: keep it, offer it at the next connect.
-   * Discard: delete it.
-   *
-   * @param {'send'|'later'|'discard'} choice
-   * @returns {Promise<boolean>} whether there was an offer to answer
-   */
-  async respondToOfflineProgress(choice) {
-    const offer = this._offlineOffer;
-    if (!offer || !Object.values(OFFLINE_CHOICE).includes(choice)) return false;
-    this._closeOfflineOffer(choice);
-    const record = this._offlineRecords.get(offer.key);
-    if (!record) return false;
-    if (choice === OFFLINE_CHOICE.DISCARD) {
-      this._offlineRecords.delete(offer.key);
-      this._printToConsole('Discarded your offline checks; nothing was sent.', 'info');
-    } else if (choice === OFFLINE_CHOICE.LATER) {
-      record.decision = OFFLINE_CHOICE.LATER;
-      this._printToConsole(
-        'Kept your offline checks; they are offered again the next time you connect to this room (until the page is reloaded).',
-        'info'
-      );
-    } else {
-      record.decision = OFFLINE_CHOICE.SEND;
-      await this._queueOfflinePass();
-    }
-    return true;
+    record.started = true;
+    this._queueOfflinePass();
   }
 
   /**
@@ -1719,7 +1668,6 @@ export class MessageHandler {
     this._offlineGameReported = new Set();
     if (this._offlineRecords.size === 0) return;
     this._offlineRecords.clear();
-    this._closeOfflineOffer(OFFLINE_CHOICE.DISCARD);
     this._printToConsole('Discarded your offline checks: other rules were loaded.', 'info');
   }
 
