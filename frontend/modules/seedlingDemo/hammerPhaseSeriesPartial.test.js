@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/hammerPhaseSeriesPartial.test — ⛓ SEEDLING HAMMER L103 BEAM: the beam-tower wall behind L103's axe
- * (`PHASE_SERIES_PARTIAL`, OFF). ⚖ The user approved the slice on 2026-12-08 ("L103 beam tower (Recommended)").
+ * (`PHASE_SERIES_PARTIAL`, ON by default since L72 SERIES STAND). ⚖ The user approved the slice on 2026-12-08 ("L103 beam tower (Recommended)").
  *
  * The state is the page's own request for the divergence-sweep leg `level_103 <- in_L104_144_128 ->
  * exit:out_teleporter_304_144` (the l103-axe fixture, goal `wasm-exit-103`, budget 2560), with its arrival's `Game.time`

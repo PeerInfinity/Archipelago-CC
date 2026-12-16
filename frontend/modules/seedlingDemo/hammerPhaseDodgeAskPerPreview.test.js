@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/hammerPhaseDodgeAskPerPreview.test — ⛓ SEEDLING HAMMER L104 COST: the PHASE arm asks `phase-dodge` once
- * per PREVIEW (`PHASE_DODGE_ASK_PER_PREVIEW`, OFF). ⚖ The user approved the slice on 2026-12-08 ("L104 deadline cost
+ * per PREVIEW (`PHASE_DODGE_ASK_PER_PREVIEW`, ON by default since L72 SERIES STAND). ⚖ The user approved the slice on 2026-12-08 ("L104 deadline cost
  * (Recommended)").
  *
  * The state is the page's own request for the divergence-sweep leg `level_103 <- in_L104_144_128 ->

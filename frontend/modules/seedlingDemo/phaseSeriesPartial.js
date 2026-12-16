@@ -1,7 +1,7 @@
 /**
  * phaseSeriesPartial — ⛓⛓⛓ SEEDLING HAMMER-PHASE L103 BEAM TOWER: THE PHASE ARM KEEPS A STALL THAT CLEARS THE PHASE
  * HAZARDS IT WAS SEARCHED FOR AND THEN MEETS **ANOTHER** PHASE HAZARD, SO TWO CLOCKS IN SERIES GET ONE STALL EACH
- * (`PHASE_SERIES_PARTIAL`, OFF).
+ * (`PHASE_SERIES_PARTIAL`, ON by default since L72 SERIES STAND).
  *
  * ⚖ The user approved the slice on 2026-12-08 (*"L103 beam tower (Recommended)"*, *"L103 from L102 / other axe"*): the
  * beam-tower wall `beamtower@208,248` behind L103's axe, on both L103 legs.
@@ -44,14 +44,18 @@
  * the probe) and the caller's reach and stop tests.
  *
  * ⛓ THE THREAD: read inside `solveSegment`'s ladder (solverBot), i.e. the page's SOLVE WORKER and node; no main-thread
- * mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_PHASE_SERIES_PARTIAL=1`) is the whole page
+ * mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_PHASE_SERIES_PARTIAL=0`) is the whole page
  * wiring. `withPhaseSeriesPartial(enabled, fn)` for a row or a witness. OFF nothing here is read.
  */
 
+/**
+ * ⚖ ON by default since the L72 SERIES STAND slice (the maintainer, 2026-12-16: *"Build it, on if it passes"*);
+ * `SEEDLING_PHASE_SERIES_PARTIAL=0` opts a node process out (the page's worker has no `process`, so it is ON there).
+ */
 export const PHASE_SERIES_PARTIAL = {
-    enabled: globalThis.process?.env?.SEEDLING_PHASE_SERIES_PARTIAL === '1',
+    enabled: globalThis.process?.env?.SEEDLING_PHASE_SERIES_PARTIAL !== '0',
 };
-export const PHASE_SERIES_PARTIAL_DEFAULT = false;
+export const PHASE_SERIES_PARTIAL_DEFAULT = true;
 
 /**
  * The instrument (ON only): `asked` (stall searches), `stops` (let-go previews of a candidate stop), `kept` (partials

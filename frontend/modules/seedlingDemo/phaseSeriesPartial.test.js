@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/phaseSeriesPartial.test — ⛓ SEEDLING HAMMER L103 BEAM: the PHASE arm's series partial
- * (`PHASE_SERIES_PARTIAL`, OFF), its switch and its pure predicate `phaseSeriesPartialOf`. The leg witness is
+ * (`PHASE_SERIES_PARTIAL`, ON by default since L72 SERIES STAND), its switch and its pure predicate `phaseSeriesPartialOf`. The leg witness is
  * `hammerPhaseSeriesPartial.test.js`.
  */
 import { describe, expect, it } from 'vitest';
@@ -20,9 +20,9 @@ const BODY = { id: 'flyer@4,4' };
 const base = { walk: walkOf(30), at: 2, ticks: 3, reachOf: reachOf(['beamtower@1,1', 5, 12], ['beamtower@2,2', 25, 99]) };
 
 describe('PHASE_SERIES_PARTIAL — the switch', () => {
-    it('is OFF by default and named once in SOLVER_ENV_NAMES', () => {
-        expect(PHASE_SERIES_PARTIAL_DEFAULT).toBe(false);
-        expect(PHASE_SERIES_PARTIAL.enabled).toBe(process.env.SEEDLING_PHASE_SERIES_PARTIAL === '1');
+    it('is ON by default (L72 SERIES STAND, ⚖ the maintainer 2026-12-16), `=0` opts out; named once in SOLVER_ENV_NAMES', () => {
+        expect(PHASE_SERIES_PARTIAL_DEFAULT).toBe(true);
+        expect(PHASE_SERIES_PARTIAL.enabled).toBe(process.env.SEEDLING_PHASE_SERIES_PARTIAL !== '0');
         expect(SOLVER_ENV_NAMES.filter((n) => n === 'SEEDLING_PHASE_SERIES_PARTIAL')).toHaveLength(1);
     });
 
