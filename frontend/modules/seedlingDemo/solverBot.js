@@ -35194,9 +35194,10 @@ function solveSegmentUnder({
         }
         // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, ON by default; OFF: not asked) — shoot a chaser into its harmless window, walk past
         // (no plain wand to press, selected or by the equip arm: the rung does not apply, no row and `refused` untouched)
-        if (WAND_CHASER_WINDOW.enabled && hit.sources.some((sx) => sx.kind === 'chaser')
-            && wandWindowArm({ weapon: run.progress('primaryWeapon'), inventorySlots: run.progress('inventorySlots'),
-                primary: run.progress('primary') }) !== null) {
+        const wandHeld = WAND_CHASER_WINDOW.enabled && hit.sources.some((sx) => sx.kind === 'chaser')
+            ? { weapon: run.progress('primaryWeapon'), inventorySlots: run.progress('inventorySlots'), primary: run.progress('primary') }
+            : null;
+        if (wandHeld !== null && wandWindowArm(wandHeld) !== null) {
             const finish = (f, keys) => {
                 try {
                     const wps = planWaypoints(f.world, f.state, aim, allowTeleporter,
@@ -35227,8 +35228,7 @@ function solveSegmentUnder({
             const pass = deriveWandWindowPass(run, {
                 targets: hit.sources.filter((sx) => sx.kind === 'chaser').map((sx) => sx.id),
                 fork, corridor: wandCorridor, tolerance, finish, modelStagesHit: CONTACT_FIDELITY.wandShotChaserHit === true,
-                weapon: run.progress('primaryWeapon'), classes: ENEMY_CLASSES,
-                inventorySlots: run.progress('inventorySlots'), primary: run.progress('primary'),
+                classes: ENEMY_CLASSES, ...wandHeld,
             });
             if (pass.keys) {
                 rowFor('wand-window', refused, { target: pass.target, direction: pass.direction, branch: pass.branch,

@@ -141,7 +141,9 @@ describe('WAND_WINDOW_EQUIP — the switch', () => {
         expect(bot.match(/deriveWandWindowPass\(/g)).toHaveLength(1);
         const at = bot.indexOf('deriveWandWindowPass(');
         const block = bot.slice(at, bot.indexOf('let baitWhy = null;', at));
-        expect(block).toMatch(/inventorySlots: run\.progress\('inventorySlots'\), primary: run\.progress\('primary'\)/);
+        // one read of what is held, for the ladder's own question and for the rung
+        expect(bot.match(/const wandHeld = [^;]*weapon: run\.progress\('primaryWeapon'\), inventorySlots: run\.progress\('inventorySlots'\), primary: run\.progress\('primary'\)[^;]*;/g)).toHaveLength(1);
+        expect(block).toMatch(/\.\.\.wandHeld,/);
         expect(block).toMatch(/driveWandWindowPass\(run, perTick, pass, \([^)]*\) => refuse\([^\n]*\), equip\)/);
     });
 

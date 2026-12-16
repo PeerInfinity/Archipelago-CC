@@ -114,6 +114,14 @@ describe('hammer-phase BULB SHOVE — survey step 195 (L74, the Darkshield then 
         expect(BULB_SHOVE_COUNTS.asked).toBe(0);
     });
 
+    it('OFF, the wand window ON: one wand shot opens the Bulb\'s window and the walk passes it, 416 t hitless into L75', async () => {
+        const out = await withRewindCarryDropKill(false, () => withBulbShove(false, () => withWandChaserWindow(true, () => solveStep195())));
+        expect(out).toMatchObject({ ticks: 416, hits: 0, deaths: 0, level: 75 });
+        // its own shield contact kills it after the pass (no press does), and the exit is still reached
+        expect(out.bulbKills.map((k) => [k.t, k.by])).toEqual([[385, 'shield']]);
+        expect(BULB_SHOVE_COUNTS.asked).toBe(0);
+    });
+
     it('ON: the shield bump drowns the Bulb in the lava beside the corridor (nothing written), solved hitless into L75', async () => {
         const out = await withBulbShove(true, () => solveStep195());
         expect(out).toMatchObject({ ticks: 403, hits: 0, deaths: 0, level: 75 });
