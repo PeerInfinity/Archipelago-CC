@@ -516,10 +516,11 @@ export const CONTACT_FIDELITY = {
      * NON-phase danger as `partial`, drives the stall, and returns the rest of the corridor. The walk executor walked
      * that rest without probing it: survey step 163 (L75, `e967758748`) stalls for `lavachain@96,48` at t0 with
      * `partial: [spinningaxe@80,144]` and is certified into the axe's blade at t160 (the game takes the hit). ON: the
-     * rest is probed from the stall's end and a hit climbs the ladder again. OFF: byte-identical. ⛔ OFF by default
-     * (no licence); `SEEDLING_PARTIAL_DODGE_REPROBE=0|1` for a node measurement.
+     * rest is probed from the stall's end and a hit climbs the ladder again. OFF: byte-identical. ✅ ON by default since
+     * the reprobe + jam flip (with `crusherJamAware`: the re-probe alone refuses L107 at its jammed crusher's lane);
+     * `SEEDLING_PARTIAL_DODGE_REPROBE=0|1` for a node measurement.
      */
-    partialDodgeReprobe: false,
+    partialDodgeReprobe: true,
     /**
      * fidelity L40CONTACT D1 — A LIVE SPINNER IS A WALL TO A CHASER WHOSE `solids` HOLD "Enemy".
      *
@@ -2948,9 +2949,9 @@ export const CONTACT_FIDELITY = {
      * window: `solverBot`'s bait alignment calls `crusherSightDanger` without one and reads the full lanes (hand-over).
      * `dangerMap.dangerVolumes` (the AVOID rung's static rects) is not this key's: it keeps the full lanes (stricter).
      * OFF: no window is handed and nothing is asked — byte-identical. `SEEDLING_CRUSHER_JAM_AWARE=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ✅ ON by default since the reprobe + jam flip (with `partialDodgeReprobe`).
      */
-    crusherJamAware: false,
+    crusherJamAware: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });

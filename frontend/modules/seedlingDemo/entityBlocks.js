@@ -222,7 +222,7 @@ export const FAMILY_BLOCKS = deepFreeze([
         why: 'the lock/cover ids an Activators group has opened (`levelRun.js:10577`): a channel a button publishes '
             + '(fidelity SEARCHGAPS: `crusherBait`\'s press goal asks which groups are shut).' },
     { family: 'pushables', kind: RUN_ENTITIES, blocks: ['pushable'],
-        // ⛓ fidelity CRUSHERJAM (`crusherJamAware`, OFF): `crusherBait.crusherChargeJam` asks whether a jam's blocker can move.
+        // ⛓ fidelity CRUSHERJAM (`crusherJamAware`): `crusherBait.crusherChargeJam` asks whether a jam's blocker can move.
         solverReads: ['botDriverV2', 'crusherBait', 'solverBot'], strategies: ['shove'],
         why: 'the pushed blocks\' live rects (`levelRun.js:10579`).' },
     { family: 'armedArrowTraps', kind: RUN_ENTITIES, blocks: ['stationary', 'emitter', 'channel'],
