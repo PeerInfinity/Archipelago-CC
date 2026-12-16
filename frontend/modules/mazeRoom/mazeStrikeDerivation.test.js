@@ -12,7 +12,9 @@ import { describe, expect, it } from 'vitest';
 import { applyEditOp } from './mazeRoomEditor.js';
 import { TILE_WALL, createState, deserializeMazeWorld, mazeVisitedKey, step, worldInputs } from './mazeRoomEngine.js';
 import { serializeMazeLevel } from './procgenMaze.js';
-import { engineRulesOf, exportVerdictsOf } from './mazeAtlasDerivation.js';
+import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
+import { engineRulesOf, exportVerdictsOf, rulesJsonOf } from './mazeAtlasDerivation.js';
+import { emptyMazeOverlay } from './mazeSetAdapter.js';
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { carriedEventArms, carriesUncredited, derivationStatus } from './mazeDerivationStatus.js';
 import { ARMING, room, truthCells } from './mazeDerivationStatus.fixture.js';
@@ -71,6 +73,42 @@ describe('a rope or pole already open on arrival, and a trap or pulser that wait
             }
         }
     });
+
+    // ⛓ the whole path, two LINKED rooms: a corridor, then the trap room, entered at either of its two exits
+    const linkedExport = (trapRoom, arrival) => {
+        const payloads = [room(['P...X', '#####']), trapRoom];
+        const library = { library_id: 'f4', name: 'f4', entries: payloads.map((payload, i) => ({ entry_id: `r${i}`, substrate: 'maze', payload })) };
+        const overlay = { ...emptyMazeOverlay(), start: 0, links: [{ from: [0, 'exit_0'], to: [1, arrival], one_way: false }] };
+        return rulesJsonOf({ record: () => ({ library, overlay }), ops: () => [] }, {}, { compileRegionAtlas });
+    };
+    it.each(['rope', 'pole'].flatMap((kind) => ['exit_0', 'exit_1'].map((arrival) => ({ kind, arrival }))))(
+        'linked through $arrival: a $kind with a name refuses the whole export; with none it exports, never looser', ({ kind, arrival }) => {
+            const twoExits = (names) => {
+                const pp = ARMING(kind, names);
+                return { ...pp, exits: [...pp.exits, { ...pp.exits[0], exit_id: 'exit_1', x: pp.entrance.x, y: pp.entrance.y }] };
+            };
+            let said = null;
+            try { linkedExport(twoExits({ event: 'ev' }), arrival); } catch (e) { said = e.message; }
+            expect(said).toContain('it may already be open from an earlier visit, and would then set off an arrow trap or a pulser; the exported rules cannot describe that');
+
+            const pp = twoExits({});
+            const region = linkedExport(pp, arrival).atlas.regions.find((r) => r.region_id === 'r1');
+            const from = pp.exits.find((e) => e.exit_id === arrival);
+            const target = pp.exits.find((e) => e.exit_id !== arrival);
+            const rule = region.exits.find((e) => e.exit_id === target.exit_id).access_rule ?? { rule: 'True_' };
+            const at = { ...structuredClone(pp), entrance: { x: from.x, y: from.y } };
+            const looser = (payload, names) => subsets(names).filter((list) => evaluateRuleAgainstInventory(rule, new Set(list))
+                && !truthCells(deserializeMazeWorld(payload), new Set(list)).cells.has(`${target.x},${target.y}`));
+            expect(looser(at, [SWORD, 'key_red'])).toEqual([]);
+            // ⚠ an ITEM called `T`, the name the trap waits for, is looser, and just the same with the rope or pole taken
+            //   away: it is the trap's own gap, not this feature's
+            const held = looser(at, [SWORD, 'key_red', 'T']);
+            expect(held).toEqual([['T'], [SWORD, 'T']]);
+            expect(looser({ ...at, obstacles: at.obstacles.filter((o) => o.id !== 'o') }, [SWORD, 'key_red', 'T'])).toEqual(held);
+            // not empty by refusing everything: the rule can be met
+            expect(evaluateRuleAgainstInventory(rule, new Set([SWORD, 'key_red']))).toBe(true);
+        },
+    );
 
     it('a pulser named after a carried name refuses too', () => {
         const base = ARMING('rope', NAMES.both);

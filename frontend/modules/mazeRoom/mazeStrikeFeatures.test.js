@@ -12,9 +12,10 @@ import { cloneWorld, serializeMazeLevel } from './procgenMaze.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { createEditSession, rectCopy, rectMoveOps, rectPasteOps } from '../procgenCore/editCore.js';
 import { createMazeSetAdapter, createSetSession, setRecord, closeRoomSession } from './mazeSetAdapter.js';
-import { STRIKE_TEXTS, strikeFeatureProblem } from './mazeStrikeFeatures.js';
+import { STRIKE_OPS, STRIKE_TEXTS, strikeFeatureProblem } from './mazeStrikeFeatures.js';
 import { seedlingDerivedRooms } from './mazeFeatureCensus.testkit.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
+import { derivedRoomCopyOf, viewOnlySentence } from './mazeDerivedCopy.js';
 import { room } from './mazeDerivationStatus.fixture.js';
 
 const side = (sc) => {
@@ -413,6 +414,39 @@ describe('a loaded rock with no tile of its own (one record over several cells)'
         ok(w, { op: 'clearEntity', x: 3, y: 1 });
         expect(w.obstacleLib.rk).toEqual(shared().obstacleLib.rk);
     });
+});
+
+it('a Seedling-derived room takes none of the six ops; its editable copy takes each', () => {
+    const payload = seedlingDerivedRooms().find((pp) => pp.level === 62);
+    const { entry: copy } = derivedRoomCopyOf(payload, { regionId: 'level_62' });
+    const derived = { entry_id: 'level_62', substrate: 'maze', payload };
+    const base = deserializeMazeWorld(copy.payload);
+    const free = [...Array(base.height).keys()].flatMap((y) => [...Array(base.width).keys()].map((x) => ({ x, y })))
+        .filter(({ x, y }) => applyEditOp(cloneWorld(base), struck('rock', x, y)).ok).slice(0, 3);
+    expect(free).toHaveLength(3);
+    const [rock, stance, block] = free;
+    const placed = [struck('rock', rock.x, rock.y, { action: 'strike_f4' })];
+    const faced = { op: 'setStance', ...stance, dir: 'N', of: `${rock.x},${rock.y}`, action: 'strike_f4' };
+    const cases = {
+        setStruck: placed,
+        setStance: [...placed, faced],
+        clearStance: [...placed, faced, { ...faced, op: 'clearStance' }],
+        setStrikeItem: [...placed, { op: 'setStrikeItem', x: rock.x, y: rock.y, action: 'strike_f4', item: 'New Item', key: null }],
+        setBlockKind: [{ op: 'setBlockKind', ...block, kind: 'struck_f4', action: 'strike_f4', item: 'Sword', key: null }],
+        setStruckBy: [...placed, { op: 'setStruckBy', x: rock.x, y: rock.y, action: 'strike_f5', item: 'Spear', key: null, on: true }],
+    };
+    expect(Object.keys(cases).sort()).toEqual([...STRIKE_OPS].sort());
+    const close = (entry, ops) => {
+        const set = createSetSession(createMazeSetAdapter(), setRecord({ schema_version: 1, library_id: 't', name: 't', entries: [structuredClone(entry)] }));
+        const session = createEditSession(mazeEditAdapter, deserializeMazeWorld(structuredClone(entry.payload)));
+        for (const op of ops) { const r = session.apply(op); expect(r.ok, `${JSON.stringify(op)} ${r.description}`).toBe(true); }
+        closeRoomSession(set, session, 0);
+        return JSON.stringify(set.record().library.entries[0].payload);
+    };
+    for (const [name, ops] of Object.entries(cases)) {
+        expect(() => close(derived, ops), name).toThrow(viewOnlySentence(derived, 0));
+        expect(close(copy, ops), name).not.toBe(JSON.stringify(copy.payload));
+    }
 });
 
 it('every key the ops write is one the edit half declares for that feature', () => {
