@@ -144,7 +144,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 167,
-            "count": 220,
+            "count": 221,
             "id": "probe"
         },
         {
@@ -264,13 +264,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 552,
+        "blockStyle": 553,
         "browser": 239,
         "cited": 301,
-        "files": 574,
+        "files": 575,
         "lineStyle": 22,
-        "withDocblock": 574,
-        "withFlags": 506
+        "withDocblock": 575,
+        "withFlags": 507
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -14419,6 +14419,49 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "Three steps the shuffled world `seedling_er` asks for and the solver refuses, PLAYED ON THE GAME (slice rules-er-c1-c3-witness).",
             "path": "scripts/procgen/probe-seedling-er-landings.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "out",
+                "seed",
+                "seeds"
+            ],
+            "file": "probe-seedling-er-sweep.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "seed"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "seeds"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "probe-seedling-er-sweep — **IS EACH SEEDLING ER SEED BEATABLE?",
+            "path": "scripts/procgen/probe-seedling-er-sweep.mjs"
         },
         {
             "argvHelpers": [],
