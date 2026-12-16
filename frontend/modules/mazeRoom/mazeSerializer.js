@@ -493,7 +493,8 @@ export const TILE_GRID_SIDECAR_FIELDS = Object.freeze({
  * NAMES** (the registry's `apLocationNamesOf` slot): every `locationName`
  * `serializeMazeWorld` baked into `items` (the atlas projection bakes them
  * too), then every AP event the room itself gives — a placed rope's `event`, a
- * placed obstacle's `events[].name`, a placed button's `latch.event` — or
+ * placed obstacle's `events[].name` (never a `local` one: that is a placed
+ * library room's own name, no event), a placed button's `latch.event` — or
  * `null` when the payload has no `items` array. The maze registers it, beside
  * `TILE_GRID_SIDECAR_FIELDS`.
  * ⛓ `mazeRegionMapHooks.mazeLocationTiles` lists the same names with their
@@ -509,7 +510,7 @@ export function tileGridApLocationNames(payload) {
     for (const o of payload.obstacles ?? []) {
         const def = lib[o?.id];
         if (def?.activates) names.push(def.event);
-        for (const ev of Array.isArray(def?.events) ? def.events : []) names.push(ev?.name);
+        for (const ev of Array.isArray(def?.events) ? def.events : []) if (!ev?.local) names.push(ev?.name);
     }
     for (const b of payload.buttons ?? []) names.push(payload.buttonLib?.[b?.id]?.latch?.event);
     return [...new Set(names)].filter((n) => typeof n === 'string' && n !== '');

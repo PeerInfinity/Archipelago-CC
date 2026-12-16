@@ -35,13 +35,20 @@ describe('tileGridApLocationNames', () => {
         expect(events).toBeGreaterThan(0);
     });
 
-    it('lists pick-ups, ropes, locks and buttons once each; only what is PLACED; no other name a library entry carries', () => {
+    it('no committed room holds an obstacle `event` the list would pass over (one without `activates`)', () => {
+        const withEvent = rooms.flatMap(({ payload }) => (payload.obstacles ?? []).map((o) => payload.obstacleLib?.[o.id]))
+            .filter((def) => def?.event);
+        expect(withEvent.length).toBeGreaterThan(0);
+        expect(withEvent.filter((def) => !def.activates)).toEqual([]);
+    });
+
+    it('lists pick-ups, ropes, locks and buttons once each; only what is PLACED; no `local` name, no other name a library entry carries', () => {
         const payload = {
             items: [{ x: 1, y: 1, id: 'Key', locationName: 'Chest' }, { x: 2, y: 1, id: 'Rock', locationName: null }],
             obstacles: [{ x: 0, y: 0, id: 'rope' }, { x: 0, y: 1, id: 'lock' }, { x: 0, y: 2, id: 'lock' }],
             obstacleLib: {
                 rope: { activates: ['x'], event: 'Rope cut' },
-                lock: { events: [{ name: 'Lock A' }, { name: 'Lock B' }], remembered: 'a remembered name' },
+                lock: { events: [{ name: 'Lock A' }, { name: 'Lock B' }, { name: 'Lock C (this visit)', local: true }], remembered: 'a remembered name' },
                 unplaced: { events: [{ name: 'Not here' }] },
             },
             buttons: [{ x: 3, y: 3, id: 'b' }],

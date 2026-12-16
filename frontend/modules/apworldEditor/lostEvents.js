@@ -11,7 +11,9 @@
  *
  * A ROOM GIVES an event when its substrate's own reader of AP location names (the registry's `apLocationNamesOf`) lists
  * it. ⚠ That is BY NAME, not by play: a room that kept a lock but lost the button that opens it still counts as giving
- * the lock's event.
+ * the lock's event. The maze's list also reads an obstacle's single `event` only where the obstacle `activates`
+ * something, though its runtime would collect any; no committed room has one without
+ * (`mazeRoom/mazeLocationNames.test.js`).
  *
  * The check stays SILENT where it cannot tell: the region that holds the event's location has no sidecar entry, or a
  * room whose substrate lists no names.

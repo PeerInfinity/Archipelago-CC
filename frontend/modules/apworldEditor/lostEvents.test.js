@@ -18,6 +18,7 @@ import { SERVED_LIBRARY_DIR, SERVED_LIBRARY_INDEX } from '../procgenPipeline/reg
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { autoCollectsEvent } from '../stateManager/core/eventKinds.js';
 import { StateManager } from '../stateManager/stateManager.js';
+import { derivedRoomCopyOf } from '../mazeRoom/mazeDerivedCopy.js';
 import { deserializeMazeWorld, detectStepEvents, isFloor } from '../mazeRoom/mazeRoomEngine.js';
 import ApworldEditorUI from './apworldEditorUI.js';
 import { LOST_EVENTS_LISTED, LOST_EVENT_RULES_LISTED, describeLostEvents, lostEvents } from './lostEvents.js';
@@ -121,6 +122,21 @@ describe('a ready-made room over every room that gives an event', () => {
         const tried = plain.map((r) => replaceWith(READY_MADE[0], r)).filter((res) => res.ok);
         expect(tried.length).toBeGreaterThan(0);
         for (const res of tried) expect(lostEvents(MAZE, res.doc, P)).toEqual([]);
+    });
+});
+
+describe('a room\'s own copy, placed over that room', () => {
+    it('gives its events no more: L19 warns, though the copy keeps a private name for its lock', () => {
+        const region = 'level_19__r1c1';
+        const { entry } = derivedRoomCopyOf(ROOMS[region].playable_payload, { regionId: region });
+        const res = replaceWith({ pack: { library_id: 'own-copy' }, entry }, region);
+        expect(res.ok, res.error).toBe(true);
+        const [event] = roomGives(ROOMS[region]);
+        const privateNames = Object.values(res.doc.preset_sidecars[P][region].playable_payload.obstacleLib)
+            .flatMap((def) => def.events ?? []).filter((v) => v.local).map((v) => v.name);
+        expect(privateNames, 'premise: the copy holds a private name').not.toEqual([]);
+        expect(privateNames).not.toContain(event);
+        expect(found(lostEvents(MAZE, res.doc, P))).toEqual({ [event]: asksFor(res.doc, event) });
     });
 });
 
