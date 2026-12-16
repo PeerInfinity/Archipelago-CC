@@ -144,9 +144,11 @@ function walk(node, who, visit) {
 
 /**
  * Compile one rule tree. `itemIdOf(name)` gives the manifest's dense item id
- * (undefined → refused by name; `ABSENT_ITEM` → a test nobody meets, compiled as FALSE). Returns `{ code: Uint8Array (ends with END), stack }`.
+ * (undefined → refused by name; `ABSENT_ITEM` → a test nobody meets, compiled as FALSE). `altIdOf(name)` (S11) gives a
+ * second id that also meets a test for one copy of the item (the token of a lock opened this visit), or undefined.
+ * Returns `{ code: Uint8Array (ends with END), stack }`.
  */
-export function compileRule(rule, itemIdOf, who = 'compileRule') {
+export function compileRule(rule, itemIdOf, who = 'compileRule', altIdOf = () => undefined) {
     const out = [];
     let depth = 0;
     let maxDepth = 0;
@@ -160,6 +162,13 @@ export function compileRule(rule, itemIdOf, who = 'compileRule') {
             if (!Number.isInteger(id) || id < 1 || id > 0xFFFF) refuse(who, `item "${p.item}" is not in the manifest's items`);
             out.push(OP_HAS, id & 0xFF, id >> 8, p.count);
             push();
+            const alt = p.count === 1 ? altIdOf(p.item) : undefined;
+            if (alt !== undefined) {
+                out.push(OP_HAS, alt & 0xFF, alt >> 8, 1);
+                push();
+                out.push(OP_OR, 2);
+                depth -= 1;
+            }
             return;
         }
         if (p.n > 255) refuse(who, `${kind} of ${p.n} children is over 255`);
@@ -229,7 +238,7 @@ export function evalBytecode(code, offset, counts) {
  * spec §3) compiles to FALSE so the offset table stays dense. Returns
  * `{ bytecode: Uint8Array, offsets: Uint16Array (index id-1), stack: max depth }`.
  */
-export function compileGateTable(gates, itemIdOf, who = 'compileGateTable') {
+export function compileGateTable(gates, itemIdOf, who = 'compileGateTable', altIdOf = undefined) {
     const sorted = [...gates].sort((a, b) => a.id - b.id);
     sorted.forEach((g, i) => { if (g.id !== i + 1) refuse(who, `gate ids are not dense from 1 (found ${g.id} at ${i + 1})`); });
     const chunks = [];
@@ -238,7 +247,7 @@ export function compileGateTable(gates, itemIdOf, who = 'compileGateTable') {
     let stack = 0;
     for (const g of sorted) {
         const c = g.retired ? { code: Uint8Array.of(OP_FALSE, OP_END), stack: 1 }
-            : compileRule(g.rule, itemIdOf, `${who} gate ${g.id}`);
+            : compileRule(g.rule, itemIdOf, `${who} gate ${g.id}`, altIdOf);
         offsets[g.id - 1] = at;
         at += c.code.length;
         if (at > 0xFFFF) refuse(who, 'bytecode over 64 KB');
