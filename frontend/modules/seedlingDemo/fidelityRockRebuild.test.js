@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { WAIT_AFTER_PRESS_TICKS } from './breakableRocks.js';
 import { createLevelRun } from './levelRun.js';
 import { atlasLevelSource } from './levelSource.js';
+import { solveSegment } from './solverBot.js';
+import { createRunForStaging } from './tapeRunner.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GAME = JSON.parse(readFileSync(join(HERE, 'fixtures', 'rock-rebuild-witness', 'game-rows.json'), 'utf8')).rows;
@@ -91,4 +93,32 @@ describe('fidelity ROCKREBUILD', () => {
         expect(run.state.y).toBeGreaterThan(66);
         expect(run.rocksBroken.map((r) => [r.level, r.id])).toEqual([[16, id]]);
     });
+
+    it('the solver, L92 → L91 → L92 → L87 as one segment, breaks both rocks on EACH visit', () => {
+        // `noDamage`: with damage on, the way back from the L91 door is refused at the spinner on the clocks tried, on
+        // a FRESH visit too (no rock broken before), so that refusal is not about the rocks.
+        const boot = { level: 92, x: 272, y: 128 };
+        const run = createRunForStaging({
+            boot, noclip: false, noDamage: true, noHazards: [], grants: [], persistence: [], despawn: [], equips: [],
+            pins: ['sound', 'dead_frames'], save: { totem_parts: [], keys: [], seal_parts: [] },
+            rng: { seed: 1515193484, split: true, cosmetic: 0 },
+            seam: {
+                items: { hasSword: true, hasGhostSword: false, hasShield: true, hasFire: true, hasWand: false,
+                    hasFireWand: false, canSwim: true, hasSpear: false, hasDarkShield: false, hasDarkSuit: false,
+                    hasDarkSword: false, hasFeather: true, hasTorch: true },
+                beam: false, rock_set: false, hits_max: 3, time: 5259, primary: 0, secondary: 0,
+                cutscene: [false, false, false, false], menu_state: 0,
+            },
+            inventory_slots: [0, 1],
+        }, SOURCE);
+        solveSegment({ run, name: 'rock-rebuild-round-trip', boot, goals: [{ x: 32, y: 144 }, { x: 240, y: 48 },
+            { x: 272, y: 144 }].map((exit) => ({ kind: 'reach-exit', exit })) });
+        expect(run.level).toBe(87);
+        const back = run.transitions.filter((t) => (t.to_level ?? t.to) === 92).map((t) => t.t);
+        expect(back.length).toBe(1);
+        const ids = (rows) => rows.map((r) => r.id).sort();
+        const both = ['breakablerock@176,48', 'breakablerock@256,112'];
+        expect(ids(run.rocksBroken.filter((r) => r.hitTick < back[0]))).toEqual(both);
+        expect(ids(run.rocksBroken.filter((r) => r.hitTick > back[0]))).toEqual(both);
+    }, 60000);
 });
