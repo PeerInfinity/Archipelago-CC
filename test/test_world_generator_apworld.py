@@ -208,3 +208,23 @@ def test_the_stamp_is_upstreams_and_the_installer_copy_agrees():
         (APWORLD_CONTAINER_VERSION, APWORLD_COMPATIBLE_VERSION)
     installer = json.loads(extractor.stamp_container_version(json.dumps({"game": "X"}).encode()))
     assert installer == ours
+
+
+def test_the_command_passes_victory_location_to_the_apworld(tmp_path):
+    """`--apworld --victory-location`, the command itself: the goal location is pinned with the flag and not without."""
+    doc = json.loads((ROOT / 'frontend/presets/action_nodes_last_tide/AP_1/AP_1_rules.json').read_text(encoding='utf-8'))
+    (goal,) = [loc['name'] for region in doc['regions']['1'].values() for loc in region['locations']
+               if loc['item']['name'] == 'Victory']
+    pinned = {}
+    for name, flag in (('with', ['--victory-location']), ('without', [])):
+        subprocess.run([sys.executable, '-m', 'world_generator', 'frontend/presets/action_nodes_last_tide/AP_1/AP_1_rules.json',
+                        '--apworld', str(tmp_path / name), '--game-name', 'Pin Test', *flag],
+                       cwd=ROOT, check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=120)
+        (built,) = (tmp_path / name).iterdir()
+        entries = _entries(built.read_bytes())
+        sent = json.loads(next(v for k, v in entries.items() if k.endswith('/_worldgen_rules.json')))['doc']
+        (line,) = [ln for ln in next(v for k, v in entries.items() if k.endswith('/Locations.py')).decode().splitlines()
+                   if ln.strip().startswith(json.dumps(goal) + ':')]
+        (location,) = [loc for region in sent['regions']['1'].values() for loc in region['locations'] if loc['name'] == goal]
+        pinned[name] = ('"pinned": True' in line, location.get('pinned', False))
+    assert pinned == {'with': (True, True), 'without': (False, False)}

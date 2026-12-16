@@ -132,6 +132,8 @@ export function caseOfFile(rel) {
     const p = /^frontend\/presets\/action_nodes_([a-z0-9_]+)\//.exec(rel);
     if (p) return p[1].replace(/_/g, '-');
     if (/^(frontend\/presets|worlds)\/mystery_(custom_house_fire|street_test)\//.test(rel)) return 'custom-house-fire';
+    const w = /^worlds\/mystery_([a-z0-9_]+)\//.exec(rel);
+    if (w) return w[1].replace(/_/g, '-');
     return null;
 }
 
@@ -251,10 +253,12 @@ describe('AN-ROLES-1: no person\'s name in our data (⚖ Robert 2026-12-10, "Rol
     it('the scan covers the hosted worlds\' graphs, presets, world and the inflated .archipelago', () => {
         const files = scannedFiles();
         for (const f of ['frontend/modules/actionNodes/graphs/noon-bell.json', 'frontend/presets/action_nodes_noon_bell/AP_1/AP_1_rules.json',
-            'worlds/mystery_custom_house_fire/Items.py', 'docs/json/developer/procgen/action-nodes.md',
+            'worlds/mystery_custom_house_fire/Items.py', 'worlds/mystery_last_tide/Items.py', 'docs/json/developer/procgen/action-nodes.md',
             'frontend/modules/tests/testCases/actionNodesMysteryTests.js', 'frontend/modules/actionNodes/fixtures/units-before.strings.json']) {
             expect(files, f).toContain(f);
         }
+        // Each world is its own case's file: that case's allowances do not apply to it.
+        for (const f of files.filter((x) => x.startsWith('worlds/mystery_'))) expect(cases.map((c) => c.name), f).toContain(caseOfFile(f));
         const arch = files.filter((f) => f.endsWith('.archipelago'));
         expect(arch.length).toBeGreaterThan(0);
         // Inflated, the multidata carries the item names in clear (not vacuous: the reader reads through the zlib).

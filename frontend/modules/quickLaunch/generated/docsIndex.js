@@ -1083,7 +1083,7 @@ export const DOCS_INDEX = Object.freeze([
         "path": "docs/json/user/mystery-multiworld.md",
         "title": "Play a mystery case in a multiworld",
         "section": "user",
-        "summary": "This guide sets up The Fire at the Custom House, the longer case of the mystery clue game, as one player's game in an Archipelago multiworld. The other players can play any Archipelago games."
+        "summary": "This guide sets up one case of the mystery clue game as one player's game in an Archipelago multiworld. The other players can play any Archipelago games."
     },
     {
         "path": "docs/json/user/overview.md",
