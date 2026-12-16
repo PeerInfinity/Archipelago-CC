@@ -30,8 +30,11 @@ export function padModel(t, m, pad) {
     return r;
 }
 
-/** The shortest walk of pad events (no exits) from the model to a state where one more event opens something; null = none. */
-export function walkToOpening(t, model, cap = 20000) {
+/**
+ * The shortest walk of pad events (no exits) from the model to a state where one more event is `wanted(step, before,
+ * after)`: `{ path, pad }`, or null. Crossings on the way are accepted.
+ */
+export function walkTo(t, model, wanted, cap = 20000) {
     const key = (m) => [m.room, m.x, m.y, m.facing, m.sel, [...m.blocks].join('.'), [...m.latched].join('.'), [...m.broken].join('.')].join();
     const seen = new Set([key(model)]);
     for (const queue = [{ m: structuredClone(model), path: [] }]; queue.length && seen.size < cap;) {
@@ -39,7 +42,7 @@ export function walkToOpening(t, model, cap = 20000) {
         for (const pad of PADS) {
             const m = structuredClone(s.m);
             const r = padModel(t, m, pad);
-            if (r?.opens.length) return { path: s.path, pad };
+            if (r && wanted(r, s.m, m)) return { path: s.path, pad };
             if (r?.exit || seen.has(key(m))) continue;
             seen.add(key(m));
             queue.push({ m, path: [...s.path, pad] });
@@ -47,6 +50,10 @@ export function walkToOpening(t, model, cap = 20000) {
     }
     return null;
 }
+export const walkToOpening = (t, model, cap) => walkTo(t, model, (r) => r.opens.length > 0, cap);
+/** The walk to a move that crosses into another region and pushes a block, landing on no exit. */
+export const walkToPushCross = (t, model, cap) => walkTo(t, model,
+    (r, before, after) => r.cross !== 0 && !r.exit && [...before.blocks].join() !== [...after.blocks].join(), cap);
 
 /** An event the model takes (no exit) after the event `pad`: a move, the same way on if it can. Null = none. */
 export function followUp(t, model, pad) {

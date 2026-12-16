@@ -122,7 +122,7 @@ export function jsInput(w, input) {
     w.prev = { x: prev.x, y: prev.y };
     w.state = next;
     w.asked = null;
-    if (crossing && !w.vanilla) w.asked = { latched: before.latched, opened }; else jsOpen(w, opened);
+    if (crossing && !w.vanilla) w.asked = { before, opened }; else jsOpen(w, opened);
     if (input >= INPUT_OF.WAIT) return { loc: null, exit: null, cross: null, opened };
     let cross = null;
     if (crossing) {
@@ -175,9 +175,15 @@ export function jsArrive(w, at) {
     w.state.inventory = inv;
 }
 
-/** STAY: back on the cell the exit was stepped onto from; the step stays counted. A refused crossing latched nothing (S11). */
+/**
+ * STAY: back on the cell the step left. A refused exit's step stays counted (the panel steps, then asks); a refused
+ * crossing is no step at all (the panel asks first): the state before it, with what is held now (S11).
+ * KEPT FOR NOW: the facing the step turned to.
+ */
 export function jsStay(w) {
-    w.state = { ...w.state, player_pos: { x: w.prev.x, y: w.prev.y } };
-    if (w.asked && w.state.latched !== undefined) w.state.latched = w.asked.latched;
+    if (w.asked) {
+        const { inventory, facing } = w.state;
+        w.state = { ...w.asked.before, inventory, ...(facing === undefined ? {} : { facing }) };
+    } else w.state = { ...w.state, player_pos: { x: w.prev.x, y: w.prev.y } };
     w.asked = null;
 }

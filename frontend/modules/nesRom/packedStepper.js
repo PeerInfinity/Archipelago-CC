@@ -474,7 +474,7 @@ export function createEngine(t, vanilla = false) {
         eventSeq: 0, eventType: 0, eventArg: 0,
         pendingExit: 0,
         pendingCross: 0, exitAfterCross: 0, exitAfterCrossEntrance: 0, locAfterCross: 0, // S9
-        opensAfterCross: [], latchedBeforeCross: null, // S11: what the crossing step opened, told once it is accepted; what a refusal puts back
+        opensAfterCross: [], beforeCross: null, // S11: what the crossing step opened, told once it is accepted; what a refusal puts back
         itemsProcessed: 0,
         goal: 0,
         vanillaGrants: 0,
@@ -525,7 +525,7 @@ export function engineArrive(t, e, entranceId) {
 /** S11: nothing is waiting on a crossing's answer any more. */
 function dropOpens(e) {
     e.opensAfterCross = [];
-    e.latchedBeforeCross = null;
+    e.beforeCross = null;
 }
 
 /** The exit a step landed on (spec §6.2): VANILLA takes it, a host is told (EXIT_TAKEN + EXIT_PENDING). */
@@ -561,8 +561,8 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
     e.turn = r.turn;
     e.facing = r.facing;
     e.broken = r.broken;
+    const before = { blocks: e.blocks, latched: e.latched };
     e.blocks = r.blocks;
-    const latchedBefore = e.latched;
     e.latched = r.latched;
     // S11: what a crossing step opened is told only once a host accepts it (a refused one opened nothing)
     if (r.cross === 0 || e.vanilla) engineCheckOpens(t, e, r.opens);
@@ -580,7 +580,7 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
             e.exitAfterCrossEntrance = r.exitEntrance;
             e.locAfterCross = r.loc;
             e.opensAfterCross = r.opens;
-            e.latchedBeforeCross = latchedBefore;
+            e.beforeCross = before;
             e.romState = RS_EXIT_PENDING;
             return r;
         }
@@ -650,7 +650,9 @@ export function engineCommand(t, e, cmd, arg) {
         e.pendingCross = 0;
         e.exitAfterCross = 0;
         e.locAfterCross = 0;
-        if (e.latchedBeforeCross !== null) e.latched = e.latchedBeforeCross; // S11: a refused crossing latched nothing
+        // a refused crossing is not a step: it latched nothing, and the block it pushed is back (sunk or not), as the maze
+        // panel asks its gate first (⚖ the maintainer 2026-12-16 59d4df8d). A refused exit's push stays: there it steps first
+        if (e.beforeCross !== null) { Object.assign(e, e.beforeCross); e.turn -= 1; }
         dropOpens(e);
         e.romState = RS_PLAYING;
         return 1; // the stance changed, so its tokens do; nothing new is latched (not a step)

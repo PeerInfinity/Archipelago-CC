@@ -67,3 +67,15 @@ export function worstOpeningRules({ vertical = false, locks = 1 } = {}) {
     for (const name of events) rules.regions['1'].room.locations.push({ name, id: null, event_kind: 'game_state', item: { name, player: 1 } });
     return rules;
 }
+
+/** The gadget with a block on the cell where A crosses into B: the crossing pushes it on, into a sink when `sink`. */
+export function pushCrossRules({ sink }) {
+    const rules = sharedGadgetRules();
+    const p = rules.preset_sidecars['1'].A.playable_payload;
+    p.obstacles = p.obstacles.filter((o) => o.id !== 'lock');
+    delete p.obstacleLib.lock;
+    p.shared_world.rows = p.shared_world.rows.map((r, y) => (y === 1 ? '.AAAABBB.' : r));
+    p.blocks = [...p.blocks, { x: 5, y: 1 }];
+    if (sink) p.block_sinks = [{ x: 6, y: 1 }];
+    return rules;
+}
