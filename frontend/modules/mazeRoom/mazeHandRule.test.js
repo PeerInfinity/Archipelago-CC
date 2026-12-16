@@ -23,8 +23,10 @@ import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { createState, deserializeMazeWorld, detectStepEvents, step } from './mazeRoomEngine.js';
 import { mazeSpawn } from './mazeArrival.js';
 import {
-    deriveAtlasOf, deriveExportAtlas, emptyMazeOverlay, engineRulesOf, rulesJsonOf,
+    deriveAtlasOf, deriveExportAtlas, deriveExportAtlasOf, emptyMazeOverlay, engineRulesOf, rulesJsonOf,
 } from './mazeAtlasDerivation.js';
+import { fromWire } from './mazeExportDerivations.js';
+import { exportAnswerOf } from './mazeExportWorker.js';
 import { closeRoomSession, createMazeSetAdapter, createSetSession, setRecord } from './mazeSetAdapter.js';
 import { validateTileGridLibraryEntry } from './mazeLibraryEntry.js';
 import { interiorExportRefusal } from './mazeSetLab.js';
@@ -176,6 +178,27 @@ describe('⛓ UNVERIFIED: the check could not settle it — exported, marked, tr
         const p = fixture('trap_false_verified');
         p.hand_rules[0].rule = { rule: 'Has', args: { item_name: 'Coin', count: 1100 } };
         expect(exportOf('inv', p).derivation.handRules[0]).toMatchObject({ verdict: 'unverified', reason: 'inventories' });
+    });
+
+    /**
+     * ⛓ The same two bounds through the export WORKER (lab-maze-bundled-door R5, design-16 C1 / N1; the worker's other
+     * worker-equals-export rows are in `mazeExportDerivations.test.js`). Each room EXPORTS, marked for its own reason,
+     * so a room that was simply refused would fail here.
+     */
+    it.each([
+        ['axis', { rule: 'Or', children: Array.from({ length: 11 }, (_, i) => ({ rule: 'Has', args: { item_name: `Item ${i}` } })) }],
+        ['inventories', { rule: 'Has', args: { item_name: 'Coin', count: 1100 } }],
+    ])('over the %s bound through the worker: the export\'s bytes, unverified for that reason', (reason, rule) => {
+        const p = fixture('trap_false_verified');
+        p.hand_rules[0].rule = rule;
+        const record = { library: oneRoomLibrary(reason, p), overlay: emptyMazeOverlay() };
+        const sync = deriveExportAtlasOf(record, {}, {});
+        const back = fromWire(structuredClone(exportAnswerOf(record).wire)); // ⛓ as it crosses postMessage
+        expect(JSON.stringify(back)).toBe(JSON.stringify(sync));
+        for (const out of [sync, back]) {
+            expect(out.derivation.refused).toBe(null);
+            expect(out.derivation.handRules).toEqual([{ room: reason, id: 'trap_rule', verdict: 'unverified', reason, source: 'export' }]);
+        }
     });
 
     it('⛔ NO CLOCK (lab-maze-export-worker): an export option other than `ignoreStamps` — a clock — refuses by name', () => {

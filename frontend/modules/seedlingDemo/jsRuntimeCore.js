@@ -136,6 +136,7 @@
 
 import { createManualSession } from './watchManual.js';
 import { canonicalDigestText, digestOfText } from './levelRun.js';
+import { stagingForCompare } from './stagingCompareOrder.js';
 // ⛓ P2 JS-RUNTIME PIN — the build the JS runtime models (⚖ Robert: "Pin p4g in P2 (Recommended)").
 import { P4G_CAPABILITIES } from './modelBuild.js';
 import { TOGGLE_KEYS, createInventoryMenu, inventoryMenuFrame } from './inventoryMenu.js';
@@ -425,9 +426,10 @@ export const JS_CHECKPOINT_KIND = 'seedling-js-checkpoint';
 /**
  * ⛓ seedling-checkpoint-core — a staging's digest: the fidelity arc's state digest (`levelRun.canonicalDigestText` →
  * `digestOfText`, the D2 hash `jsRuntimeSequence.runDigest` uses), over the staging the solver is asked from.
+ * The order of the cleared slots is not part of it (`stagingCompareOrder.js`).
  */
 export function stagingDigest(staging) {
-    return staging ? digestOfText(canonicalDigestText(staging)) : null;
+    return staging ? digestOfText(canonicalDigestText(stagingForCompare(staging))) : null;
 }
 
 /**

@@ -86,6 +86,18 @@ jobs:
       batch: all
       bundled: false
 
+  # ⛓ The playback-bot batch on the BUNDLED boot (⚖ the maintainer 2026-12-13, Q2 "Add a bundled nightly run"):
+  # a SIGNAL only, like the rest. A sibling of `manual`, not a step of it: its red never blocks or changes the
+  # unbundled batches. Its job is `… playback-bot batch (bundled boot)`, its artifact `test-results-playback-bot-bundled`;
+  # the summary grades it as its own row, `playback-bot (bundled)` (`--bundled-batches`, below).
+  manual-bundled:
+    name: manual-bundled
+    if: ${{ inputs.only != 'seedling-checks' && inputs.only != 'hand-rules' && inputs.only != 'rule-k-dstar-on' }}
+    uses: ./.github/workflows/test-substrates-manual.yml
+    with:
+      batch: playback-bot
+      bundled: true
+
   # ⛓ The train checks. Same setup as the train-tier shards (recursive
   # checkout: vendor/seedling for the extractor; no unshallow — neither check
   # reads history). ⛔ This job's name is what nightly-manual-summary.js
@@ -209,7 +221,7 @@ jobs:
 
   summary:
     name: Nightly summary
-    needs: [manual, seedling-checks, hand-rules, rule-k-dstar-on]
+    needs: [manual, manual-bundled, seedling-checks, hand-rules, rule-k-dstar-on]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -243,10 +255,12 @@ jobs:
           # The batches test-substrates-manual.yml's `all` runs: not the local-only cloudberry batches (they play the
           # user's own build, ⚖ Robert 2026-12-01 Q3 "C"), so they are neither run nor graded here.
           batches=$(node scripts/test/list-test-batches.js --ci-manual)
+          # The bundled legs (the `manual-bundled` job above; keep the two in step).
+          bundled='["playback-bot"]'
           # A check alone: the batch call was skipped, so there are no batches to grade.
-          if [ "$ONLY" = "seedling-checks" ] || [ "$ONLY" = "hand-rules" ] || [ "$ONLY" = "rule-k-dstar-on" ]; then batches='[]'; fi
+          if [ "$ONLY" = "seedling-checks" ] || [ "$ONLY" = "hand-rules" ] || [ "$ONLY" = "rule-k-dstar-on" ]; then batches='[]'; bundled='[]'; fi
           set +e
-          node scripts/test/nightly-manual-summary.js --artifacts=nightly-artifacts --batches="$batches" \
+          node scripts/test/nightly-manual-summary.js --artifacts=nightly-artifacts --batches="$batches" --bundled-batches="$bundled" \
             --jobs=jobs.json --run-id="$RUN_ID" --sha="$SHA" --ref="$REF" --only="${ONLY:-all}" \
             --out=nightly-manual-summary.json --md="$GITHUB_STEP_SUMMARY"
           echo "rc=$?" >> "$GITHUB_OUTPUT"

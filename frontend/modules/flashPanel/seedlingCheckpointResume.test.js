@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { JS_CHECKPOINT_KIND, JS_CHECKPOINT_VERSION } from '../seedlingDemo/jsRuntimeCore.js';
+import { JS_CHECKPOINT_KIND, JS_CHECKPOINT_VERSION, stagingDigest } from '../seedlingDemo/jsRuntimeCore.js';
 import { CHECKPOINT_RESUME_SOURCE, SeedlingRegionGlue } from './seedlingRegionGlue.js';
 import { seedlingStartSpawn, resolveArrivalSpawn } from './seedlingRegionBinding.js';
 import { substrateRegistryEntry as seedlingEntry, FLASH_SEEDLING_LOAD_REGION_EVENT } from './flashSeedlingLibrary.js';
@@ -355,6 +355,20 @@ describe('resumeSeedlingCheckpoint — the order', () => {
             expect(h.glue.binding.region).toBe(OWLS);
             expect(h.region()).toBe(OWLS);
         } finally { h.stop(); }
+    });
+
+    it('⛓ seedling-checkpoint-order-compare — slots cleared out of sorted order, resumed from the sorted list: the staging matches', async () => {
+        const stagingOf = (pairs) => ({ boot: { level: 2 }, persistence: pairs.map(([level, tag]) => ({ level, tag })) });
+        const record = recordAt(owlsDoorSpawn(), { stagingDigest: stagingDigest(stagingOf([[12, 3], [0, 4], [0, 1]])) });
+        const resumeInto = async (restored) => {
+            const h = harness({ deliverAfter: 1 });
+            try {
+                h.runtime.restoreCheckpoint = vi.fn(() => ({ ok: true, digest: stagingDigest(stagingOf(restored)) }));
+                return await resumeSeedlingCheckpoint(h.panel, record, { glue: h.glue, runtime: h.runtime, stateManager: h.sm, settleMs: 3000 });
+            } finally { h.stop(); }
+        };
+        expect(await resumeInto([[0, 1], [0, 4], [12, 3]])).toMatchObject({ ok: true, stagingMatches: true });
+        expect(await resumeInto([[0, 1], [12, 3]])).toMatchObject({ ok: true, stagingMatches: false });
     });
 
     it('items that never reach the page: refused at "items", the game NOT moved', async () => {
