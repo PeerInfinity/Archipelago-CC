@@ -91,7 +91,7 @@ import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_ST
 // (`expiryAction` reads `MAX_SOLVE_RETRIES`) and the named failure. ⚠ An import CYCLE (wasmPlayback → wasmArrival →
 // this module): every name below is read inside `createRuntimeSolver`'s closures only, never at module top level.
 import { expiryAction, expiryFailure, SOLVE_RETRY_BUDGET_FACTOR } from './wasmPlayback.js';
-// ⛓ PIT HITLESS COST (inside `PIT_LANDING_PICK`, OFF): a pass whose pit rung was starved by its share is a budget cut
+// ⛓ PIT HITLESS COST (inside `PIT_LANDING_PICK`, ON by default): a pass whose pit rung was starved by its share is a budget cut
 import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS } from './pitLandingPick.js';
 
 /** Refutations of one goal's plans before the goal FAILS, by name (§2.2 step 5). */

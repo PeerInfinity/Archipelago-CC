@@ -263,7 +263,7 @@ import { PHASE_DODGE_ASK_PER_PREVIEW } from './phaseDodgeAskPerPreview.js';
 import { DETOUR_LAZY_VIAS, LAZY_ROOT_SLACK } from './detourLazyVias.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
-// ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
+// ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, ON by default): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
 import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings, pitSiblingAllow,
     pitRungStarved, pitSiblingShare } from './pitLandingPick.js';
 import { planTilePath } from './botDriverV2.js';
@@ -580,7 +580,7 @@ function nameModelLimit(e) {
 }
 
 /**
- * ⛓ hammer-phase PIT RUNG CATCH (inside `PIT_LANDING_PICK`, OFF; slice `seedling-hammer-pit-rung`) — the error classes
+ * ⛓ hammer-phase PIT RUNG CATCH (inside `PIT_LANDING_PICK`, ON by default; slice `seedling-hammer-pit-rung`) — the error classes
  * that make ONE sibling attempt of `execReachPitLandingPick` a failed try (`row.ok = false`) instead of the whole
  * leg's refusal: the goal's own attempt already SOLVED, so a sibling the solver, the driver or the model cannot do is
  * a sibling not taken. Returns the class name (`row.error`), or `null` for anything that must propagate.
@@ -601,7 +601,7 @@ export function pitSiblingTryFailure(e) {
 }
 
 /**
- * ⛓ hammer-phase PIT RUNG BUDGET (inside `PIT_LANDING_PICK`, OFF; slice `seedling-hammer-pit-budget`) — the units the
+ * ⛓ hammer-phase PIT RUNG BUDGET (inside `PIT_LANDING_PICK`, ON by default; slice `seedling-hammer-pit-budget`) — the units the
  * active deadline's pass has left (`shouldStop.unitsLeft()`, a read that spends nothing), or `null`: no deadline, or a
  * caller whose `shouldStop` does not say (the in-place service, node, every committed solve) — then nothing is capped.
  */
@@ -39039,7 +39039,7 @@ function solveSegmentUnder({
             });
         };
         /**
-         * ⛓⛓⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF; `pitLandingPick.js`) — the goal's own pit first; when that
+         * ⛓⛓⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, ON by default; `pitLandingPick.js`) — the goal's own pit first; when that
          * landing billed a hit in the destination level, each sibling pit tile of the level (same destination) is
          * tried from the same tick on the rewind, and the fewest-ticks sibling that bills no hit and lands where the
          * goal's landing is reachable by a static tile path is driven instead. None: the goal's own attempt stands.
@@ -39231,7 +39231,7 @@ function solveSegmentUnder({
                 });
                 records.push(...enc.records);
             }
-            // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a landing that is hit tries a sibling pit tile's landing.
+            // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, ON by default): a landing that is hit tries a sibling pit tile's landing.
             if (PIT_LANDING_PICK.enabled && rewind) execReachPitLandingPick(goal);
             else execReachPit(goal, goal);
             continue;
