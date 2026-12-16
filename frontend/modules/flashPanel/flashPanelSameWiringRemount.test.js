@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ A SAME-WIRING PRESET SWITCH WHILE THE GAME RUNS LOADS THE NEW PRESET'S ROOMS (`flashPanelUI._mountedRoomsDiffer`,
- * `seedlingMountKey.js`; ⚖ Robert, 2026-11-02 — "Fix it", a visible restart accepted).
+ * `seedlingMountKey.js`; ⚖ the maintainer, 2026-11-02 — "Fix it", a visible restart accepted).
  *
  * `seedling_atlas_location` and `seedling_atlas` wire the SAME `flash_panel`, so a switch between them re-mounted
  * nothing, and the rooms the AP load (`_startSeedlingRandomizer`) had bound at bridge ready stayed the PREVIOUS
@@ -56,7 +56,7 @@ function locationsMapOf(rules) {
 
 /**
  * What `files:jsonLoaded` → `stateManager:rulesLoaded` leaves behind: the raw payload and the static data. The panel
- * reads nothing else of the publish (⚖ Robert, 2026-11-03: an editor's republish is not told apart from a preset).
+ * reads nothing else of the publish (⚖ the maintainer, 2026-11-03: an editor's republish is not told apart from a preset).
  */
 function loadRules(panel, rules, eventData = {}) {
     const jsonData = rules;
@@ -248,7 +248,7 @@ describe('a same-wiring rules load while the game runs', () => {
         expect(logs.filter((l) => /re-mounting/.test(l))).toEqual([]);
     });
 
-    // ⚖ Robert, 2026-11-03: an editor's Apply / "Load into frontend" that changes the running game's rooms RESTARTS it
+    // ⚖ the maintainer, 2026-11-03: an editor's Apply / "Load into frontend" that changes the running game's rooms RESTARTS it
     // on the edited rooms — the same visible restart as a preset switch.
     it.each([
         ['the procgen pipeline\'s "Load into frontend"', { sourceName: 'procgenPipeline' }],

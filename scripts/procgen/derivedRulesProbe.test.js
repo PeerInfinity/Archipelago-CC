@@ -1,5 +1,5 @@
 /**
- * THE DERIVED-RULES PROBE's pieces on real compiles (session tile-rules-automation-r-a1, ⚖ Robert 2026-11-02 "Route A, R-A1
+ * THE DERIVED-RULES PROBE's pieces on real compiles (session tile-rules-automation-r-a1, ⚖ the maintainer 2026-11-02 "Route A, R-A1
  * first"). The whole game runs on CI (`probe-seedling-derived-rules.mjs`, ~70 s and a 6 GB heap per shard); here, the
  * smallest compiles that show each label's reason, with expectations taken from the W0 sizing's measurements — never
  * from this code:

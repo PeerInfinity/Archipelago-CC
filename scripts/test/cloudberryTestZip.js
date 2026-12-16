@@ -1,5 +1,5 @@
 /**
- * The cloudberry batch's build (⚖ Robert 2026-12-01, Q3 "C: e2e manual-only, run locally with your own
+ * The cloudberry batch's build (⚖ the maintainer 2026-12-01, Q3 "C: e2e manual-only, run locally with your own
  * ZIP"): `npm test -- --mode=test-substrates --batch=cloudberry --cloudberry-zip=<your build ZIP>`.
  *
  * run-tests.js REFUSES a run whose rows need a build when no ZIP is given (`refusalIfNoZip`), before

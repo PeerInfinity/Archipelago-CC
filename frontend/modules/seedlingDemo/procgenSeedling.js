@@ -4331,7 +4331,7 @@ function certificationGap(cert) {
  *   post-feather … `+waterfallgate`
  *   any boot with the fire … `+burngate` (last; post-swim and later, post-fire)
  *
- * ⛓ The `hasFire` row joined with `seedling-gen-post-swim-fix` (⚖ Robert
+ * ⛓ The `hasFire` row joined with `seedling-gen-post-swim-fix` (⚖ the maintainer
  * 2026-11-02, "Both, one re-record"), together with post-swim's boot gaining the
  * torch, fire and wand. It is a ROW, not an insertion: every earlier member keeps
  * its index, and only the boots that hold the fire draw a longer list.

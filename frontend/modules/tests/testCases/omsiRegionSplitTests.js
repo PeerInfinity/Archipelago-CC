@@ -568,7 +568,7 @@ const WANDER_EXP = 200;
 // How many Wander completions the seeded Explore level leaves between the
 // replay start and the gate. One run affords ONE Wander (250 of ~350 mana),
 // so this is also the number of runs — hence REPLAY_RUNS - 1 resets must land
-// mid-replay. ⚖ Test audit a8 (Robert 2026-12-03, "omsi loop/run counts"): it
+// mid-replay. ⚖ Test audit a8 (the maintainer 2026-12-03, "omsi loop/run counts"): it
 // was 3 (≈ 3 runs of ≈ 7 s); 2 still forces one interrupting reset, so the
 // re-park is witnessed over one run boundary instead of two.
 const REPLAY_RUNS = 2;
@@ -884,7 +884,7 @@ async function multiRunReplayLegs(testController, { loopState, gs, watcher, setP
  * between the two replays) only bites a leg that replays more than once.
  */
 // ONE Wander (200 exp) below the region ceiling, so the replayed plan has to
-// complete it before the departure gate opens. ⚖ Test audit a7 (Robert
+// complete it before the departure gate opens. ⚖ Test audit a7 (the maintainer
 // 2026-12-03, "omsi loop/run counts"): it was three (750 paced ticks ≈ 15 s of
 // an 18.5 s row). One keeps paced (≈ 250 ticks ≈ 5 s at 50 ticks/s) and Instant
 // far apart: the ratio stays well above INSTANT_SPEEDUP_MIN, and the pump still
@@ -1301,7 +1301,7 @@ const BOT_HOPS = () => hopsWithR0Mode('bot');
 /**
  * The real-time leg's seed: ONE Wander (200 exp) short of the gate.
  *
- * ⚖ Test audit, Option A (Robert 2026-12-03): the one real-time bot walk is the
+ * ⚖ Test audit, Option A (the maintainer 2026-12-03): the one real-time bot walk is the
  * former `omsi-bot-crosses-region` seed, not the two-Wanders-short one below.
  * Option B had already folded that leg's checks into the multi-reset leg; this
  * drops the long walk's separate cost as well, keeping every check.

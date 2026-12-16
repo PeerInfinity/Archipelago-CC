@@ -118,7 +118,7 @@ def _omitted(reason):
 # ---------------------------------------------------- absent and present (scenarios 1-4)
 
 def test_absent_with_the_option_off_adds_nothing_and_prints_nothing(mw, caplog):
-    """Scenario 1, and Robert's ruling: a silent generation."""
+    """Scenario 1, and the maintainer's ruling: a silent generation."""
     mw.configure(a1=False, a2=False, b1=False)
     with _absent(), caplog.at_level(logging.INFO):
         result = _run_client(mw)

@@ -10,7 +10,7 @@
 /**
  * ⛓ The line `takeLevelSet` shows when a set session starts. `takeLevelSet` is the ONE door every load goes through:
  * the LOAD box, a file, the VANILLA button, Recent sets ▸ Open, an overlay re-open, a hand-over and its re-mount.
- * ⚖ Robert 2026-12-03 Q2 "Status-line fix, then replan" and 2026-12-04 "Every new set": "Saved: version N of …" names a
+ * ⚖ the maintainer 2026-12-03 Q2 "Status-line fix, then replan" and 2026-12-04 "Every new set": "Saved: version N of …" names a
  * save of the set the lab WAS editing, so any load that starts a new set clears it to '' (never hidden: '' is what a
  * fresh page and a reload show). A hand-over that named a version shows its lineage line (`handedLineageLineOf`)
  * instead. An arm switch without a load never comes here and leaves the line. The next save writes the line as always

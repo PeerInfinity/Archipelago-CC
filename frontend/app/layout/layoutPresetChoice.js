@@ -1,11 +1,11 @@
 // layoutPresetChoice.js - which layout preset a boot loads.
 //
-// Frontend first load S4 (⚖ Robert 2026-12-08, liaison-12 uuid d25ebfe1, "All in order, tests full"):
+// Frontend first load S4 (⚖ the maintainer 2026-12-08, liaison-12 uuid d25ebfe1, "All in order, tests full"):
 // the `default` preset opens 11 panels and every other panel opens on demand (Quick Launch, ensurePanel).
 // TEST MODES KEEP THE FULL LAYOUT: the `full` preset is the old `default` list, unchanged, so the in-app
-// rows see the panels they saw before. ⚖ Robert 2026-12-10 (liaison-12 uuids 73db63e6, 43f18627, relayed by js-38):
+// rows see the panels they saw before. ⚖ the maintainer 2026-12-10 (liaison-12 uuids 73db63e6, 43f18627, relayed by js-38):
 // automation keeps it too ("Yes, full layout": navigator.webdriver, i.e. every Playwright-driven page, including
-// the box/CI scripts that open the plain address). Mobile resolves exactly as the desktop does (⚖ Robert 2026-12-10,
+// the box/CI scripts that open the plain address). Mobile resolves exactly as the desktop does (⚖ the maintainer 2026-12-10,
 // liaison-12 uuids cbab8746 and fb863981 Q1 "Small default + mode extras", superseding 43f18627 "Keep mobile as today";
 // slice frontend-mobile-basics): a phone opens the small set plus the mode's extras; tests and automation keep `full`.
 //
@@ -19,7 +19,7 @@ export const DEFAULT_LAYOUT_PRESET = 'default';
 export const FULL_LAYOUT_PRESET = 'full';
 
 /**
- * A mode with panels of its own adds them to the small set in a preset named `default+<mode>` (⚖ Robert
+ * A mode with panels of its own adds them to the small set in a preset named `default+<mode>` (⚖ the maintainer
  * 2026-12-10, relayed by js-38: "Check each individually. Give them the 11 plus whatever else they need";
  * `default+loops`, `default+flash`). Chosen by the MODE's name, so a stored setting (`activeLayout: "default"`
  * in a mode blob written before S4) still gets it.

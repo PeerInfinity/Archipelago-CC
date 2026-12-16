@@ -1,6 +1,6 @@
 /**
  * The lab's save line when a new set session starts (`watchSaveLine.js`).
- * ⚖ Robert 2026-12-03 Q2 "Status-line fix, then replan" and 2026-12-04 "Every new set": any load that starts a new set
+ * ⚖ the maintainer 2026-12-03 Q2 "Status-line fix, then replan" and 2026-12-04 "Every new set": any load that starts a new set
  * CLEARS "Saved: version N of …" (it named a save of the set the lab is no longer editing). A hand-over that named a
  * version shows its lineage line instead; the next save writes the line as always.
  * Mutants: the clear never runs (a no-library hand-over or a plain load keeps the line), the lineage line is erased

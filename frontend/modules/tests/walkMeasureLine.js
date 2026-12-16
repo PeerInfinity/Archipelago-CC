@@ -5,7 +5,7 @@
  * ⛔ ONE LINE, ALWAYS. Every free-text field (`botHead`, `botRegion`, `lastRegionEvent`, `status`, `why`) is written
  * as a JSON string, so a newline inside it is ESCAPED as the two characters `\n` (never a raw line break), and
  * `scripts/procgen/walk-seedling-whole-game.mjs`'s `parseMeasureFields` JSON-parses it back to the full text.
- * ⛓ FULL REASONS (⚖ Robert 2026-11-20, "Show the full reasons") — a ladder-EXHAUSTED refusal's status carries its
+ * ⛓ FULL REASONS (⚖ the maintainer 2026-11-20, "Show the full reasons") — a ladder-EXHAUSTED refusal's status carries its
  * `  rung: why` lines after newlines; they ride in `status` (and `why`) whole, escaped, on the one line.
  */
 

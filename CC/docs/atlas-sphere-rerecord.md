@@ -1,7 +1,7 @@
 # atlas-sphere-rerecord — parser fix + `seedling_atlas_sphere` re-record (2026-11-17)
 
 Branch `atlas-sphere-rerecord`, base `4e0eab7215` (origin/main at launch; unmoved at packet time).
-Licence: Robert, 2026-11-17, "Fix parser + re-record, one slice", widened once to a fifth file by
+Licence: the maintainer, 2026-11-17, "Fix parser + re-record, one slice", widened once to a fifth file by
 ruling (a) "Own small fixture for that row" when the re-record turned one reader red, and to a sixth by
 "Read the goal from the preset" when CI at the tip turned a second one red (both below).
 

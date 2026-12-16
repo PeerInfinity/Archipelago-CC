@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ LOGICAL SUB-REGION LINKS — the partition REBUILD check (⚖ Robert 2026-12-04: moved here from
+ * ⛓⛓ LOGICAL SUB-REGION LINKS — the partition REBUILD check (⚖ the maintainer 2026-12-04: moved here from
  * `seedlingLogicalLinks.test.js`, block unchanged but for the per-test 30 s limit, which yields to this tier's 120 s).
  *
  * It rebuilds `atlases/seedling-subregion-partition.json` from the atlases and compares it byte for byte. That is

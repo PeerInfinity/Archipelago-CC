@@ -10,7 +10,7 @@ describe('tutorialRecordedWaits (test audit a3)', () => {
         expect(staleRecordedWaits(tutorials)).toEqual([]);
     });
 
-    it('lists exactly the four walks Robert approved (2026-12-03, Q2)', () => {
+    it('lists exactly the four walks the maintainer approved (2026-12-03, Q2)', () => {
         expect(Object.keys(SHORT_RECORDED_WAITS).sort()).toEqual(
             ['apcalc-demo', 'dev-region-marking-tool', 'start-saving-your-setup', 'start-workbench']);
     });

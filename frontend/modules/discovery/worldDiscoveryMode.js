@@ -19,7 +19,7 @@
  *   enabled:true,             either      ACTION_NODES_OVERRIDES
  *     bundle:"actionNodes"
  *
- * The `actionNodes` bundle (ActionNodes AN-1b; ⚖ Robert 2026-11-16T19:59:48Z)
+ * The `actionNodes` bundle (ActionNodes AN-1b; ⚖ the maintainer 2026-11-16T19:59:48Z)
  * is Loop mode's with `autoDiscoverLocations` on, in AND out of Loop mode: a
  * discovered node shows its contents (D2), a node's exits stay "???" until it
  * is completed (D3), and the module reveals the start's neighbourhood itself

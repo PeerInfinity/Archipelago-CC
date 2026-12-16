@@ -6,7 +6,7 @@
 went STUCK at *"loop 3: pass through region_1_0 via exit_S"*, and the finally-block check *"the JtA game is not left
 in instant mode"* failed. This was pre-existing at origin/main `ca489c80b2`. The unbundled boot passed.
 
-**Ruling:** Robert, 2026-11-30T04:16:54.535Z, "Yes, fix it (Recommended)" (start the slice), and
+**Ruling:** the maintainer, 2026-11-30T04:16:54.535Z, "Yes, fix it (Recommended)" (start the slice), and
 2026-11-30T04:31:32.323Z, "Fix the app (Recommended)": *when a game's frame connects or reconnects, the bot's
 pending walk is sent again, so it is never lost.* The test stays strict, so the row proves the fix.
 

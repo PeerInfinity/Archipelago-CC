@@ -1,6 +1,6 @@
 /**
  * flashPanel/seedlingWallFlyerBands — **A WALLFLYER'S FLIGHT BAND, FROM THE CLASS'S OWN TRANSCRIPTION** (slice
- * rules-no-hit-l22; ⚖ Robert 2026-10-21 "the logic shouldn't expect" a tanked hit, generalised 2026-11-11).
+ * rules-no-hit-l22; ⚖ the maintainer 2026-10-21 "the logic shouldn't expect" a tanked hit, generalised 2026-11-11).
  *
  * `Enemies/WallFlyer.as` sits against a wall and, when the player stands on the ray away from that wall, launches down
  * it at `moveSpeed` until a solid stops it; from there its next ray points back. The cells its 14x14 body covers on

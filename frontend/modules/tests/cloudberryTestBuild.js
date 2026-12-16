@@ -1,5 +1,5 @@
 /**
- * The Cloudberry rows' build (⚖ Robert 2026-12-01: the panel plays the build the USER gives it; the
+ * The Cloudberry rows' build (⚖ the maintainer 2026-12-01: the panel plays the build the USER gives it; the
  * e2e is manual and local, with your own ZIP). `npm test -- … --batch=cloudberry --cloudberry-zip=<ZIP>`
  * hands it to the page: the harness (test_json/e2e/app.spec.js) serves it and names it in two page
  * params, `cloudberryTestZip` (the ZIP's bytes) and `cloudberryTestSite` (its unpacked files, a

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * MEASUREMENT (slice tile-rules-automation-r-a1, ⚖ Robert 2026-11-02: "Route A, R-A1 first (Recommended)"): the
+ * MEASUREMENT (slice tile-rules-automation-r-a1, ⚖ the maintainer 2026-11-02: "Route A, R-A1 first (Recommended)"): the
  * DERIVED-RULES TABLE. The whole game is compiled (`buildPlaythroughMaze({levels: all})`) and certified natively in N
  * worker shards with `rows: true`, so the certifier RETURNS every row it compares — its maze-derived rule, the
  * seedling_playthrough rule, its arrival and its verdict. A second compile plants a sentinel item in every rule

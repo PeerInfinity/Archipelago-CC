@@ -1,6 +1,6 @@
 /**
  * ⛓⛓⛓ **WHAT A WATCH-PAGE SET IS WHEN IT LEAVES THE LAB** (lab-set-seedling-identity,
- * the study's S1; ⚖ Robert 2026-11-19, Q2 *"Seedling + own fingerprint"*, Q3 *"stay empty,
+ * the study's S1; ⚖ the maintainer 2026-11-19, Q2 *"Seedling + own fingerprint"*, Q3 *"stay empty,
  * say why"*).
  *
  * Three facts, one place, read by the page (`watchViewer.js`) AND by its node checks

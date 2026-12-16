@@ -35,7 +35,7 @@
  * loop teaches. A model built by the runtime may carry no `knowledge`, `from`, `until`, `reqKnow` or `learns`: every
  * read below defaults them (no flags, an always-open window), so an older model behaves exactly as before.
  *
- * ⛓ REGIONS AND EXITS (AN-REGIONS-1; AN-EXITS-1, ⚖ Robert 2026-12-11: "a separate node for each valid and currently
+ * ⛓ REGIONS AND EXITS (AN-REGIONS-1; AN-EXITS-1, ⚖ the maintainer 2026-12-11: "a separate node for each valid and currently
  * accessible region transition", "I don't want region transitions to happen automatically"). A graph that declares
  * `regions` / `travel: {start, exits: [{from, to, cost, label?}]}` (actionGraph.js) adds ONE thing to the state:
  * `state.at`, the region the loop stands in (`travel.start` at its start). A node can be performed only where the
@@ -60,7 +60,7 @@ const EPSILON = 1e-9;
 /**
  * Index a graph for search. Throws `ActionGraphError` when the graph is not valid.
  *
- * ⛓ THE GOAL AS A MYSTERY QUESTION (AN-MYST-2, ⚖ Robert 2026-11-26 Q1). A graph linked to a mystery case has no goal
+ * ⛓ THE GOAL AS A MYSTERY QUESTION (AN-MYST-2, ⚖ the maintainer 2026-11-26 Q1). A graph linked to a mystery case has no goal
  * node: its goal is the case's goal QUESTION, a location only the mystery page's solve checks. `goalIndex` is then -1,
  * and `questions` lists the case's questions (`mysteryCaseLogic.js` `questionsOf`, handed in as `opts.questions`:
  * the model reads no file) with `goalQuestion` the goal's index in it. A graph with a goal node has `questions: []`
@@ -463,7 +463,7 @@ export function poolAmountOf(model, n) {
 }
 
 /**
- * AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "Every Loops world, no switch"; "Every minute"): how finely the Loops
+ * AN-FRACPROGRESS-1 (⚖ the maintainer 2026-12-09, "Every Loops world, no switch"; "Every minute"): how finely the Loops
  * "Progress:" line counts the amount done in a clocked world (a `clock` and a `pool.unit`, the worlds `formatPoolTime`
  * prints as clock time), in steps per unit: one a minute, `minutesPerUnit`. Null in any other world, which takes the
  * line's default (poolName.js `PROGRESS_STEPS_PER_UNIT`, a tenth).
@@ -474,7 +474,7 @@ export function progressStepsOf(model) {
 }
 
 /**
- * AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "'0 min' on all clock worlds"): what the Loops "Progress:" line prints for
+ * AN-FRACPROGRESS-1 (⚖ the maintainer 2026-12-09, "'0 min' on all clock worlds"): what the Loops "Progress:" line prints for
  * NOTHING done yet in a clocked world (a `clock` and a `pool.unit`): "0 min", so the line reads "0 min of 1 h" where
  * `formatPoolTime(0)` gives "0 h" ("0 h of 30 min"). Null in any other world (its zero is the old one). Only the
  * progress line reads it; every other zero amount keeps `formatPoolTime`'s "0 h".
@@ -492,7 +492,7 @@ export function unitAmountOf(model, n) {
 }
 
 /**
- * AN-UNITS-1 (⚖ Robert 2026-12-07, "Real time: h and min"): THE printer of an amount of the pool.
+ * AN-UNITS-1 (⚖ the maintainer 2026-12-07, "Real time: h and min"): THE printer of an amount of the pool.
  *   - `unit` and `minutesPerUnit` (a clocked world whose pool names a unit): the amount as clock time — the minutes
  *     (`n × minutesPerUnit`, rounded) as "N h" when whole hours (0 → "0 h"), "M min" under an hour, else "N h M min";
  *     a negative amount carries a leading "-". The pool's `unit` marks the pool as time; the words are "h" and "min".
@@ -529,7 +529,7 @@ export function shutByOf(ids, shutsOf) {
 
 /**
  * ⛓ THE ONE PLACE A SHUT NODE'S REASON IS WORDED (AN-EFFECTS-1): node `j`, the shutter, was performed this loop.
- * ⚖ Robert 2026-12-06 (uuid a4e63719, "Say which visit shut it (Recommended)"): said, naming the shutter, in every
+ * ⚖ the maintainer 2026-12-06 (uuid a4e63719, "Say which visit shut it (Recommended)"): said, naming the shutter, in every
  * case, a learnt one included (the game's box "says of a visit that is shut which visit shut it"); never "not now".
  */
 export function shutWhyOf(model, j) {

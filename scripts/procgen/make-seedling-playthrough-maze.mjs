@@ -595,7 +595,7 @@ export function completionItemFor(atlas) {
 }
 
 /**
- * ⛓⛓ THE INPUT/OUTPUT SPLIT (session tile-rules-automation-r-a2, ⚖ Robert 2026-11-03 "3: Both at once"; designer GO).
+ * ⛓⛓ THE INPUT/OUTPUT SPLIT (session tile-rules-automation-r-a2, ⚖ the maintainer 2026-11-03 "3: Both at once"; designer GO).
  * The rules producer WRITES the atlas, and until this slice the maze worlds gated on the atlas's rules: every charge
  * the producer composed from the grid (`chargeSealedDoor`, `chargeNecessaryApproaches`, the analyzer's Pareto rows,
  * the event layer's lock returns) was copied into the worlds, so the maze-derived logic read it back and agreed by

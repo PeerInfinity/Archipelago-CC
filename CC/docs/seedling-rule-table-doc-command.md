@@ -1,10 +1,10 @@
 # Seedling derived-rule table: doc page + refresh command (slice rule-table-doc-command)
 
-Session `rule-table-doc-command` (Opus), launched and reviewed by `seedling-js-planning-21`. ⚖ Licence: Robert,
+Session `rule-table-doc-command` (Opus), launched and reviewed by `seedling-js-planning-21`. ⚖ Licence: the maintainer,
 2026-11-17, "Rule-table doc + command (Recommended)": one doc page and one command, plus their tests and docs plumbing.
 The table's content, the probe, the certifier, the engine closure, the producers' logic and the workflows are unchanged.
 
-## Summary for Robert
+## Summary for the maintainer
 
 The derived-rule table (the Seedling rules that the maze certifier derives from the tiles, which override the composed
 rules) now has its own doc page and a single command to refresh it. Before this slice, a refresh was four manual steps
@@ -109,7 +109,7 @@ only (see Residue).
 
 ## Gates
 
-- Worktree `/home/robert/CC/Archipelago-CC-wt-rule-table-doc-command`, branch `rule-table-doc-command`. Base: `git
+- Worktree `~/CC/Archipelago-CC-wt-rule-table-doc-command`, branch `rule-table-doc-command`. Base: `git
   merge-base HEAD origin/main` = `e390574969c079d9cbe56eb62f0240b120b7470a`. origin/main had not moved at packet time
   (`git merge origin/main`: already up to date), so the gate SHA is the tip. No wasm.
 - Bounded vitest (⚖ 52), over every test that imports or names a touched file (`grep -a -l`, slow tier excluded): 26

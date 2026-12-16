@@ -285,7 +285,7 @@ const connectWithLoaded = async (roomSeed = SEED) => {
   }
 };
 
-describe('rules already loaded at the room\'s exact seed (⚖ Robert 2026-11-19: any document with the exact seed)', () => {
+describe('rules already loaded at the room\'s exact seed (⚖ the maintainer 2026-11-19: any document with the exact seed)', () => {
   it('a marked COPY is loaded before Connect (same source and player); the loaded object is not mutated', async () => {
     const original = loadAsPanel(presetDoc());
     const source = smState.source;

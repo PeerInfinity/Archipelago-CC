@@ -3,10 +3,10 @@
  * tile-primitives-grow-levels): every region of the committed `seedling_playthrough_maze` preset on the
  * SCRIPTED tile definition, which must produce exactly the native engine's lines. The slow tier runs the
  * native pass on every region (`deriveLevelWorldLogic.slow.test.js`) and the train tier the scripted one on a
- * sample (`deriveLevelWorldLogic.train.test.js`, ⚖ Robert 2026-11-02 CI manual-only P3); this
+ * sample (`deriveLevelWorldLogic.train.test.js`, ⚖ the maintainer 2026-11-02 CI manual-only P3); this
  * is the manual tier, for a change to `tileStep.js`, the helper bodies or the certifier itself.
  *
- * ⛓ ONE TEST PER LEVEL (⚖ Robert 2026-11-15, "Split the calib test by level (Recommended)"; session tile-calib-split).
+ * ⛓ ONE TEST PER LEVEL (⚖ the maintainer 2026-11-15, "Split the calib test by level (Recommended)"; session tile-calib-split).
  * The certifier is separable by level: every cross-level input (landing cells, starts, the item universe, event
  * bindings, the AP reach) is built from the whole document before `regions` filters its loop, and no shared world
  * spans two levels. Measured on CI (seedling-probe 43746520659 @ 9f60a4b937): the per-level passes, concatenated in

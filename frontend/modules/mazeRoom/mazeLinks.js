@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ MAZE LINK WIRES (maze lab step 3, ⚖ Robert 2026-11-11 "Maze link overlay", SHOW-1): which cells of a maze room
+ * ⛓⛓ MAZE LINK WIRES (maze lab step 3, ⚖ the maintainer 2026-11-11 "Maze link overlay", SHOW-1): which cells of a maze room
  * are WIRED to which, read from the room's own token fields, and the overlay shapes that draw them.
  *
  * A maze button names a TOKEN; whatever responds to that token is wired to it. The fields, and ONLY these (⛔ design-5

@@ -1,5 +1,5 @@
 /**
- * ⛓ P2 JS-RUNTIME PIN (⚖ Robert: "Pin p4g in P2 (Recommended)") — THE JS RUNTIME MODELS p4g BY NAME UNDER A p4h DEFAULT.
+ * ⛓ P2 JS-RUNTIME PIN (⚖ the maintainer: "Pin p4g in P2 (Recommended)") — THE JS RUNTIME MODELS p4g BY NAME UNDER A p4h DEFAULT.
  *
  * P2 moved the default build to p4h (`modelBuild.js`: `P4H_CAPABILITIES`), and every caller that names no build moved
  * with it. The JS runtime names one: `jsRuntimeCore` builds its session for `P4G_CAPABILITIES`, the session carries it

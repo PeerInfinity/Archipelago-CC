@@ -320,7 +320,7 @@ describe('grid construction over real levels', () => {
     // ⛓ rules-ap-chest-solid — the AP chest (the playthrough overlay's `chest` row: `probe: 'S'`, `pocketReentry`, no condition,
     // not `persists`) walls every entry but the step north from the cell below; a walled entry whose side holds no landing is
     // re-opened (whoever stands there came through the opened chest), and a side WITH a landing stays walled.
-    // ⛓ rules-ap-chest-solid, the LATCH (⚖ Robert "Make it exact"): the transcription's `persistAttr: 'tag'` (an opened chest stays
+    // ⛓ rules-ap-chest-solid, the LATCH (⚖ the maintainer "Make it exact"): the transcription's `persistAttr: 'tag'` (an opened chest stays
     // open, `APChest.as:66-68,92`) LATCHES a walled side that holds a landing, and only such a side.
     it('an AP chest is one-sided from the SOUTH; a walled side with no landing is let back in, one with a landing is latched', () => {
         expect(ENTITY_SEMANTICS.chest).toMatchObject({ kind: 'manual', persistAttr: 'tag' });

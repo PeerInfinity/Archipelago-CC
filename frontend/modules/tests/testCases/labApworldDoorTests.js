@@ -1,4 +1,4 @@
-// lab-apworld-door-map (⚖ Robert 2026-11-21, "Map via APWorld door") — in-app rows for DOOR A, the lab set editor's
+// lab-apworld-door-map (⚖ the maintainer 2026-11-21, "Map via APWorld door") — in-app rows for DOOR A, the lab set editor's
 // "Open in APWorld Editor", from the host side on: the page's message (`procgenLab:openInApworldEditor`, now carrying
 // the set's stamped region atlas) arrives at the Seedling lab panel exactly as a frame's message does (on the host bus,
 // addressed to that panel's iframeId), the panel files the atlas in `procgenCore/atlasCache` and forwards the rules,
@@ -6,7 +6,7 @@
 //
 // The FRAME half (the page really sends `atlases`, its id = the handed rules' id) is `check-procgen-lab-hosting.mjs`
 // claim 12; the page's payload rule is pinned in `setEditorView.test.js`.
-// ⛓ lab-apworld-door-play (⚖ Robert 2026-11-21, "Play via APWorld door"): door A now ALSO carries the set's level-set
+// ⛓ lab-apworld-door-play (⚖ the maintainer 2026-11-21, "Play via APWorld door"): door A now ALSO carries the set's level-set
 // document (`levelSets`), the host holds it (validate, then `putLevelSets`) before the rules go over, and the Flash
 // panel plays the held set's rooms (rows 5–6, js + wasm; Edit ▸ in the js one). Rows 2–3 keep the REFUSAL: a hand-over
 // that carries no set, or a tampered one the host refuses, still starts nothing. Row 4 MEASURES the bundle-then-door-A
@@ -409,7 +409,7 @@ async function doorAAfterBundleMeasured(tc) {
       const stale = staleFlash();
       // ⛓ lab-apworld-door-play: door A now carries the set too (what the page sends)
       if (!await handOverAndApply(tc, built.rules, [built.atlas], [built.levelSet])) return tc.getOverallResult();
-      // ⚖ Q2 (Robert 2026-12-03): 5 s, not 30. Leg (a)'s normal outcome is NO new answer, which waited out the whole
+      // ⚖ Q2 (the maintainer 2026-12-03): 5 s, not 30. Leg (a)'s normal outcome is NO new answer, which waited out the whole
       // ceiling on every run; leg (b) answers in ~0.8 s (CI 47180060775 at d9aee7fd0d: 19:06:03.963 → 19:06:04.785).
       const out = await flashOutcome(tc, runtime, stale, DOOR_A_ANSWER_MS);
       const panel = out?.panel ?? getActivePanelInstance();

@@ -1,5 +1,5 @@
 /**
- * actionNodes/routeDialog — **THE ROUTE DIALOG** (AN-EXITS-1, ⚖ Robert 2026-12-11: an action in another region is
+ * actionNodes/routeDialog — **THE ROUTE DIALOG** (AN-EXITS-1, ⚖ the maintainer 2026-12-11: an action in another region is
  * "Visible, clickable, and clicking it searches for a path there, reports the cost of the path, and asks the player if
  * they accept it"; the dialog "As described").
  *

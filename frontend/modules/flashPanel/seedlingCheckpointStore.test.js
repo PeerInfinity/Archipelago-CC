@@ -96,7 +96,7 @@ describe('the legacy localStorage sets: deleted, not migrated', () => {
 });
 
 describe('the runs: one policy, ids', () => {
-    it('the one policy is keep-newest (⚖ Robert 2026-12-10: the limits replace "nothing is erased until Clear")', () => {
+    it('the one policy is keep-newest (⚖ the maintainer 2026-12-10: the limits replace "nothing is erased until Clear")', () => {
         expect(CHECKPOINT_RUN_POLICY).toBe('keep-newest');
     });
     it('a new run id is the time, bumped past a run already holding it', () => {
@@ -485,7 +485,7 @@ describe('the recorder', () => {
     });
 });
 
-// ── ⛓⛓ seedling-checkpoints-limits (⚖ Robert 2026-12-10): the newest N runs per room, the newest M rooms ─────────────
+// ── ⛓⛓ seedling-checkpoints-limits (⚖ the maintainer 2026-12-10): the newest N runs per room, the newest M rooms ─────────────
 describe('the limits: settings and the pure rules', () => {
     it('two integer settings ≥ 0, default 3 (the schema is the default\'s one source); Record no longer says "nothing is erased"', () => {
         expect(CHECKPOINTS_RUNS_KEPT_KEY).toBe('moduleSettings.flashPanel.seedlingCheckpointsRunsKept');

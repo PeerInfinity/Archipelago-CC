@@ -7,7 +7,7 @@
  * component, load event, iframe id, playback event) and WHERE the game page lives:
  * a Cloudberry build the user gives the panel, never this repository (⚖ R18).
  *
- * The bridge is injected into the iframe, so the page must be SAME-ORIGIN. ⚖ Robert 2026-12-01: the
+ * The bridge is injected into the iframe, so the page must be SAME-ORIGIN. ⚖ the maintainer 2026-12-01: the
  * game is the build the USER gives the panel — nothing assumes a hosted site or a local copy, and
  * there is no automatic fallback to either. The panel's build picker (buildPicker.js) takes:
  *   - a dropped ZIP (the fork's scripts/build_wasm_zip.sh output) or its unzipped folder, stored in

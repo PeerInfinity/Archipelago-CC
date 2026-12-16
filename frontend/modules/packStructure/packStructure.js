@@ -65,10 +65,10 @@ export const STRUCTURE_FIELDS = Object.freeze({
     boon: Object.freeze(['kind', 'src', 'modifies', 'results']),
     task: Object.freeze(['kind', 'src', 'place', 'time', 'requires', 'results', 'limit', 'after', 'tags']),
     // ⛓ PASS-1: a tile kind's declared passability; ⛓ PASS-2 `needs`; ⛓ PASS-3 `dirs`.
-    // ⛓ GEN-1: `generate` — the generator may place this kind (⚖ Robert 2026-11-22, Q3: a pack opts each kind in).
-    // ⛓ LEDGE-1: `rotate` — which turns of `dirs` the generator may place (⚖ Robert 2026-12-01, Q1: a per-spot pick).
+    // ⛓ GEN-1: `generate` — the generator may place this kind (⚖ the maintainer 2026-11-22, Q3: a pack opts each kind in).
+    // ⛓ LEDGE-1: `rotate` — which turns of `dirs` the generator may place (⚖ the maintainer 2026-12-01, Q1: a per-spot pick).
     terrain: Object.freeze(['kind', 'src', 'pass', 'needs', 'dirs', 'rotate', 'generate']),
-    // ⛓ HAZ-1: a moving hazard (⚖ Robert 2026-12-05, Q1): its shape, the lengths it may take, and `generate`.
+    // ⛓ HAZ-1: a moving hazard (⚖ the maintainer 2026-12-05, Q1): its shape, the lengths it may take, and `generate`.
     hazard: Object.freeze(['kind', 'src', 'shape', 'lengths', 'generate']),
 });
 
@@ -87,7 +87,7 @@ export const HAZARD_LENGTHS = Object.freeze({
 export const HAZARD_SHAPES = Object.freeze(Object.keys(HAZARD_LENGTHS));
 
 /**
- * ⛓⛓ LEDGE-1 — **THE TURNS OF A ONE-WAY KIND'S `dirs`** (⚖ Robert 2026-12-01, Q1; ⚖ planner: `rotate` over the base
+ * ⛓⛓ LEDGE-1 — **THE TURNS OF A ONE-WAY KIND'S `dirs`** (⚖ the maintainer 2026-12-01, Q1; ⚖ planner: `rotate` over the base
  * `dirs`). `quarter` allows the quarter turns 0–3, `half` the turns 0 and 2; each is CLOCKWISE (S→W→N→E: a ledge entered
  * moving S, turned once, is entered moving W), and the whole set turns together.
  */
@@ -434,7 +434,7 @@ export function terrainOf(concept, structure) {
 
 /**
  * ⛓ GEN-1 — **MAY THE GENERATOR PLACE THIS CONCEPT'S KIND?** True only when the concept presents a terrain entry the
- * stack's structure holds and that entry says `generate: true` (⚖ Robert 2026-11-22, Q3). A concept presenting no
+ * stack's structure holds and that entry says `generate: true` (⚖ the maintainer 2026-11-22, Q3). A concept presenting no
  * terrain, or an entry the structure does not hold, is never placed by the generator (and never refused here: the
  * editor's own lookup reports an unreadable pass).
  */

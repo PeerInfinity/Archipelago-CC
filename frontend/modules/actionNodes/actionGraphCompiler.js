@@ -9,7 +9,7 @@
  *   1. validate the graph (`actionGraph.js`, refusal by name);
  *   2. regions: `Menu` → the start node; one region per node; for each `after` edge A→B a FORWARD exit A→B (gated by
  *      "some one-loop plan reaches B") and a REVERSE exit B→A (ungated, `reverse: true` in the payload): movement
- *      between nodes reached this loop is free (⚖ Robert 2026-11-16T17:41:55Z; two-way edges, planner 21:09:12Z). There
+ *      between nodes reached this loop is free (⚖ the maintainer 2026-11-16T17:41:55Z; two-way edges, planner 21:09:12Z). There
  *      is no return-to-start exit: reaching the start is the `Menu → start` hop, as in every substrate.
  *      AN-EXITS-1: in a world with regions, one EXIT NODE region per `travel.exits` entry (`go_<from>_<to>`, no
  *      location, payload kind `exit`), joined to the start node both ways by True: the free hop to it is Layer A, the
@@ -27,7 +27,7 @@
  *  11. knowledge (AN-TIME-1): every node that teaches a flag carries an EVENT location (`<node> (learns <flag>)`, no
  *      AP id, locked) holding the flag's event item (`Knows: <flag>`), whose rule is the node's own perform rule. A
  *      node that requires the flag names that item in its rules. The fill never places an event item.
- *  12. ⛓ THE GOAL AS A MYSTERY QUESTION (AN-MYST-2, ⚖ Robert 2026-11-26: Q1 "Page questions only", Q5 "Full: papers
+ *  12. ⛓ THE GOAL AS A MYSTERY QUESTION (AN-MYST-2, ⚖ the maintainer 2026-11-26: Q1 "Page questions only", Q5 "Full: papers
  *      + requires"). A graph whose `mystery` block names a goal question has no goal node. The case's questions are
  *      locations of a region of their own, `Case` (`MYSTERY_CASE_REGION`, reached from `Menu` by a true rule, with an
  *      `action_nodes` sidecar of payload kind `case`), checked only by the mystery page's solve
@@ -35,7 +35,7 @@
  *      (`opts.caseLogic`, the export read by the CLI; `mysteryCaseLogic.js`): Or over its ways of And(Has(<paper
  *      item>)…), the papers mapped to items through `mystery.papers`. The goal question holds `Victory`, locked.
  *      `slot_data.mystery.locations` maps each question's location name to its id.
- *  13. ⛓ THE OTHER QUESTIONS (AN-MYST-3, ⚖ Robert 2026-11-28, the pool decision: "Real item + hidden marker"). A
+ *  13. ⛓ THE OTHER QUESTIONS (AN-MYST-3, ⚖ the maintainer 2026-11-28, the pool decision: "Real item + hidden marker"). A
  *      question other than the goal is a normal check holding a POOL item: the fill counts it as a slot like a check
  *      node (`itemPoolOf`, `assumedFill`), so solving it on the page sends a real item into the multiworld. For each
  *      question another one `requires`, a separate EVENT location `Solved: <question>` under the SAME rule holds the
@@ -613,7 +613,7 @@ export function compileActionGraph(graph, {
         },
     };
     rules.loop_costs = { [p]: loopCostsOf(graph, model, settings) };
-    // ⚖ Robert 2026-11-16T19:59:48Z (discovery): the world's own discovery policy, in and out of Loop mode — the
+    // ⚖ the maintainer 2026-11-16T19:59:48Z (discovery): the world's own discovery policy, in and out of Loop mode — the
     // discovery module's `actionNodes` bundle (worldDiscoveryMode.js). Per world: no other world sees it.
     rules.discovery_mode = { [p]: { enabled: true, bundle: ACTION_NODES_DISCOVERY_BUNDLE } };
     return { rules, report };
@@ -748,7 +748,7 @@ export function mysterySlotDataOf(graph) {
  * loop's pool — a 4-hour day became 14, then 24, and the bot made visits past the end of a typed day. Each now has a
  * row of mana 0 (its `boon_id` is its item name, the id the runtime gives a row anyway). The goal item has no row
  * (so no Resources-panel row): the runtime's per-item mana table (`perItemManaTableOf`) gives it 0 (AN-GOALMANA-1,
- * ⚖ Robert 2026-12-08), because the world can be won while visits remain. `actionEventMana.test.js` holds both for
+ * ⚖ the maintainer 2026-12-08), because the world can be won while visits remain. `actionEventMana.test.js` holds both for
  * every committed world.
  */
 export function actionNodesBlockOf(graph, model = buildActionModel(graph), { presentDay = null, box = null } = {}) {

@@ -1,5 +1,5 @@
 {
-  "_comment": "sphereZeroCredit real-worker rows (sphereZeroCredit.test.js). A made-up one-slot document, not a game. 'Reachable Coins' is a COMPUTED item (in no location, not a starting item): the world logs 10 of it at sphere 0 and +5 when the Yard opens at sphere 1, and 'Coin Shrine' needs 15. Credited at sphere 0, the count is 15 at sphere 1 and the shrine opens where the log says; with sphere 0 skipped it is 5 and sphere 1 fails. It replaced the jakanddaxter preset's 'Reachable Orbs' (removed 2026-11-29, js-helpers-removal; Robert 2026-11-30T03:44:23Z 'JH-1 leftovers').",
+  "_comment": "sphereZeroCredit real-worker rows (sphereZeroCredit.test.js). A made-up one-slot document, not a game. 'Reachable Coins' is a COMPUTED item (in no location, not a starting item): the world logs 10 of it at sphere 0 and +5 when the Yard opens at sphere 1, and 'Coin Shrine' needs 15. Credited at sphere 0, the count is 15 at sphere 1 and the shrine opens where the log says; with sphere 0 skipped it is 5 and sphere 1 fails. It replaced the jakanddaxter preset's 'Reachable Orbs' (removed 2026-11-29, js-helpers-removal; the maintainer 2026-11-30T03:44:23Z 'JH-1 leftovers').",
   "schema_version": 3,
   "game_name": "Sphere Zero Fixture",
   "game_directory": "sphere_zero_fixture",

@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/procgenChestGoal.test — **A LOOT CHEST AS A ROOM'S GOAL CERTIFIES** (seedling-js-chest-goal-collect,
- * the js-side prerequisite of ⚖ Robert's 2026-11-01 pick "(e) Loot/goal chests").
+ * the js-side prerequisite of ⚖ the maintainer's 2026-11-01 pick "(e) Loot/goal chests").
  *
  * THE DEFECT (lab, 4/4): a `collect-placement` goal on a chest's placement selects the `chest` verb
  * (`solverBot.resolveCollectStrategy`), the solve opens the chest and takes the SealPiece `Chest.open()` spawns

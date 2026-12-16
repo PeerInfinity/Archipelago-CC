@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ tile-door-sink — DOOR SINKS (B1L) and STABLE SUB-REGION IDS (ii) (⚖ Robert 2026-12-10 via rules-17: the door fix,
+ * ⛓⛓ tile-door-sink — DOOR SINKS (B1L) and STABLE SUB-REGION IDS (ii) (⚖ the maintainer 2026-12-10 via rules-17: the door fix,
  * "Yes, you can go with the stable names plan").
  *
  * The rules producer turns every `out_*` door tile that is not an arrival tile into an analyzer `sink` labelled `door`

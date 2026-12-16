@@ -283,7 +283,7 @@ export const AN_BLOCK_PREFIX = '\u0003anBlock:';
 export const AN_BLOCK_COMPONENT_GAP = 0.4;
 
 /**
- * ⛓ an-boxes-tight. ⚖ Robert, session 84c8ab35, 2026-12-07T18:16:22.149Z ("Yes please." to treating each ActionNodes box
+ * ⛓ an-boxes-tight. ⚖ the maintainer, session 84c8ab35, 2026-12-07T18:16:22.149Z ("Yes please." to treating each ActionNodes box
  * as one block so the boxes don't overlap). `groupedDirectionLayout`, with every ALWAYS-BOXED group (`nodes` carrying
  * `block`: their box's id, `subRegionGroups.js` `isAlwaysBoxedNode`) placed as ONE RIGID BLOCK:
  *   (1) the group's members laid out ALONE over their own edges (`layoutAlone`, twoStep's step 1; their `group` pull acts

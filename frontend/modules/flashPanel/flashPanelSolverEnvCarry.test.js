@@ -1,5 +1,5 @@
 /**
- * ⛓ SOLVER ENV → THE JS FRAME (⚖ Robert 2026-11-20, "Pass them to JS too"; measurement only).
+ * ⛓ SOLVER ENV → THE JS FRAME (⚖ the maintainer 2026-11-20, "Pass them to JS too"; measurement only).
  *
  * The host page's `?seedlingSolverEnv=` already reaches the wasm runtime's solve worker (the host's own
  * `jsRuntimeSolveService` reads `globalThis.location.search`). The JS runtime solves in its OWN frame's worker, which

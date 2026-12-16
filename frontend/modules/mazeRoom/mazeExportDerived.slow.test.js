@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeAtlasDerivation — THE DERIVED EXPORT OVER THE WHOLE CORPUS (slow tier; lab-maze-export-derived-rules,
- * step 2, ⚖ Robert 0a1abd90; on top of lab-maze-export-refuse-gates, ⚖ 5c184d5c / 5be4aa6b / a96041c3).
+ * step 2, ⚖ the maintainer 0a1abd90; on top of lab-maze-export-refuse-gates, ⚖ 5c184d5c / 5be4aa6b / a96041c3).
  *
  * The 38 presets' 1,192 maze payloads (the main rules files; the six multiworld `_P*` copies are not swept). A room
  * with a feature is judged by C0's table and, where it may export, exports with the engine's own rules.
@@ -48,7 +48,7 @@ function rulesFiles() {
 const REFUSED_PER_PRESET = Object.freeze({
     'seedling_playthrough_maze/AP_1': 67, 'tile_kinds_demo/AP_1': 5,
 });
-// ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; ⚖ Robert 2026-12-08 "Accept, L98 refused (Recommended)"):
+// ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; ⚖ the maintainer 2026-12-08 "Accept, L98 refused (Recommended)"):
 //   seedling_playthrough_maze 66 -> 67 — ALL OF L98 REFUSED (split level world, as L40): K-b′ splits L98 at its jellyfish
 //   into r2c4 + r3c3, so its one payload (held by level_98__r2c4, entrance [4,2]) is a two-component level world the
 //   single-room export refuses by name (16 tiles, r3c3's, beyond the gate); at 4ff463e955 `level_98` was a plain room.

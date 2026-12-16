@@ -1,7 +1,7 @@
 /**
  * Is a rules document the same WORLD as the one a room sends (slot_data.worldgen_rules)?
  *
- * ⚖ Robert, 2026-12-08 (sdc-room-rules-first): "the room data should take precedence over the preset, if
+ * ⚖ the maintainer, 2026-12-08 (sdc-room-rules-first): "the room data should take precedence over the preset, if
  * the room has the rules." A document matched to the room by its exact seed (a committed preset, or rules
  * already loaded) is kept when it is the room's world, so its extras (the sphere log file, every slot's
  * placements) stay; when it is another world, the room's document is used instead.

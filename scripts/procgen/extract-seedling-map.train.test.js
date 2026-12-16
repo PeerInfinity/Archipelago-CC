@@ -2,7 +2,7 @@
  * TRAIN TIER — the Seedling map extractor's `--check`: the committed root artifact
  * frontend/modules/flashPanel/atlases/seedling-map.json against a fresh extract of the vendor/seedling submodule.
  *
- * ⚖ Robert 2026-11-17 ("Extractor check", home "Train tier + nightly"): train branches, main pushes, `train_only` /
+ * ⚖ the maintainer 2026-11-17 ("Extractor check", home "Train tier + nightly"): train branches, main pushes, `train_only` /
  * `train` dispatches and the nightly (test-substrates-nightly.yml's `seedling-checks` job), never an ordinary slice
  * push. The other extractors' `--check`s are rows in seedlingSource.test.js; this is the root step's.
  *

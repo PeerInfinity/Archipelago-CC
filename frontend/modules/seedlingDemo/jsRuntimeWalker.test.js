@@ -231,7 +231,7 @@ describe('jsRuntimeWalker — an arrival inside a solid', () => {
 });
 
 /**
- * ⛓ FALLBACK HONESTY (R1, ⚖ Robert 2026-11-15) — a decline whose refusal names a PRICED DANGER (`obstacle.kind`
+ * ⛓ FALLBACK HONESTY (R1, ⚖ the maintainer 2026-11-15) — a decline whose refusal names a PRICED DANGER (`obstacle.kind`
  * `'danger'`, the solver's own field) FAILS the goal at once, by the solver's reason, and never walks: the plain walk
  * has no model of the danger and tanks it (measured at main 75e45c964d: the whole-game JS walk's L22 legs, 2 and 35
  * hits). Every other decline walks instead and retries, as before. The refusal's WHOLE text reaches the status

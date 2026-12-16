@@ -1,4 +1,4 @@
-// TRAIN tier (⚖ Robert 2026-11-02, CI manual-only P5): each row is a whole L40 solve (12–30 s). Runs on js-land/** train
+// TRAIN tier (⚖ the maintainer 2026-11-02, CI manual-only P5): each row is a whole L40 solve (12–30 s). Runs on js-land/** train
 // pushes and on dispatch (`-f train=true`), NOT on a slice push. `npm run test:unit:train`.
 /**
  * seedlingDemo/hammerBombPhase.train.test — ⛓⛓ SEEDLING HAMMER-PHASE 376-BOMB: L40 leg 376's bomb phase

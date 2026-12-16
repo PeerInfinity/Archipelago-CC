@@ -13,7 +13,7 @@
  * version (the B3 mutant "the version's set taken from a stale report" reds on it). It recomputes
  * over the record it is handed, which is the record at the save point.
  *
- * ⚖ Q2 (Robert, 2026-11-22: "Draft, marked won't play"): a save point that finds the set invalid
+ * ⚖ Q2 (the maintainer, 2026-11-22: "Draft, marked won't play"): a save point that finds the set invalid
  * (the download's validation refuses it) or that cannot compile rules saves a DRAFT with
  * `wontPlay: '<why>'`, never a version.
  *

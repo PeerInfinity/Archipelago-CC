@@ -4,7 +4,7 @@
  * `CONCEPT_MAZE_STATE` (maze START, seed 1, 5 spheres, maze 5, sword + swim + key_red + key_blue + victory,
  * `concepts: [sword, guardian, swim, water]`), built headless through the panel's own assembly beside its
  * control, the same state with `concepts: []`. Every region is a maze room, so the world converts to an NES ROM
- * (the nesRom tests play it). ⚖ Robert 2026-12-10 (Q8, 50a6d2f1): committed as a new preset, like `concept_trial`.
+ * (the nesRom tests play it). ⚖ the maintainer 2026-12-10 (Q8, 50a6d2f1): committed as a new preset, like `concept_trial`.
  *
  * Properties only (memory: no literal pins of preset-derived values): the gates are found by their concept, the
  * looks read from the maze's default content set, the items from the state; the measured layout is in the S4

@@ -136,7 +136,7 @@ describe('validateRegionLibrary', () => {
 });
 
 /**
- * ⛓⛓ F1 lab-maze-interior-exits (⚖ Robert R3 "Allow interior exits"; ⚖ js-32 edit 1). An exit is an EDGE exit
+ * ⛓⛓ F1 lab-maze-interior-exits (⚖ the maintainer R3 "Allow interior exits"; ⚖ js-32 edit 1). An exit is an EDGE exit
  * (`exit_sides`, N/E/S/W) or an INTERIOR exit (side null: a teleporter, door or seam), counted in `interior_exits` on a
  * tile (procedural) entry. ≥ 1 exit of either kind. The relaxation is keyed ONLY on interior exits: `exit_sides: []`
  * with none still refuses with TODAY's sentence, for every substrate.
@@ -225,7 +225,7 @@ describe('content-hash identity', () => {
     });
 });
 
-// ⛓ BOUNCE-1 (⚖ Robert 2026-12-07) — a gate item no entry of the same pack carries is a WARNING, never an error:
+// ⛓ BOUNCE-1 (⚖ the maintainer 2026-12-07) — a gate item no entry of the same pack carries is a WARNING, never an error:
 // sphere growth reassigns captured items; a shuffled spiral keeps them (and its compile refuses the world).
 describe('gate items no entry of the pack carries (a warning)', () => {
     const served = (file) => JSON.parse(readFileSync(new URL(`../../region-libraries/${file}`, import.meta.url), 'utf8'));

@@ -1,4 +1,4 @@
-// TRAIN tier (⚖ Robert 2026-11-02 CI manual-only P5): the hammer solves run on js-land/** train pushes and on dispatch
+// TRAIN tier (⚖ the maintainer 2026-11-02 CI manual-only P5): the hammer solves run on js-land/** train pushes and on dispatch
 // (`-f train=true`), NOT on a slice push. `npm run test:unit:train`.
 /**
  * seedlingDemo/hammerPitWest.train.test — ⛓⛓ SEEDLING HAMMER-PHASE PIT-WEST: the L40 west pit corridor from the L39

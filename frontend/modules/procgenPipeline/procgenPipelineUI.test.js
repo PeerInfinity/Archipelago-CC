@@ -458,7 +458,7 @@ const PROBES = ['', '-3', '0', '2.7', '0.5', '99', 'abc'];
 // box afterwards, onChange calls]; the key lists are every bag key a
 // Parameters-section control writes, per mode, with maze + bounce (+ runner,
 // until its deletion in Cloudberry P4b) active and hazards on (so the maze's sub-fields are drawn).
-// ⛓ RE-RECORDED by CONTENT SETS HAZ-2 (2026-12-06; ⚖ Robert 2026-12-05 Q1/Q2/Q4): "hazards on" is now the
+// ⛓ RE-RECORDED by CONTENT SETS HAZ-2 (2026-12-06; ⚖ the maintainer 2026-12-05 Q1/Q2/Q4): "hazards on" is now the
 // world naming the hazards pack (`exists: ['hazards']`). The whole delta: the hazard row is the hazards-pack
 // shortcut (its label, its title and the checkbox's class), the *Allow wall overlap* row is gone, its
 // `hazardWallOverlapAllowed` and the old `enableHazards` keys left every key list, and the maze-on toggle row

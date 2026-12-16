@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * nes-maze-rom S4: THE MAZE-ONLY CONCEPT WORLD, PLAYED — the committed `concept_maze` preset
- * (`make-seedling-spiral-room-preset.mjs --state=concept-maze`, from `CONCEPT_MAZE_STATE`; ⚖ Robert 2026-12-10,
+ * (`make-seedling-spiral-room-preset.mjs --state=concept-maze`, from `CONCEPT_MAZE_STATE`; ⚖ the maintainer 2026-12-10,
  * Q8: committed as a new preset, playable from the preset list) played end to end in a headless page with real
  * keys. Every region is a maze room; the sword's gate is realised as a GUARDIAN and the swim's as WATER, both in the
  * maze, and two coloured keys open plain rule gates. Every expectation — the rooms, the gates, their items, the

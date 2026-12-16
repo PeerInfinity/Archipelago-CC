@@ -46,7 +46,7 @@ const fakeMembers = (plan = {}) => (record, kind) => ({
 });
 
 describe('which press saves what (⚖ Q1 "Save points")', () => {
-    it('maps exactly Robert\'s four save points to the library\'s saved_because, and an edit to the draft', () => {
+    it('maps exactly the maintainer\'s four save points to the library\'s saved_because, and an edit to the draft', () => {
         expect(SAVE_POINT_OF_WHY).toEqual({ close: 'room-close', report: 'report', download: 'download', handoff: 'handover' });
         expect(new Set(Object.values(SAVE_POINT_OF_WHY))).toEqual(new Set(SAVE_POINTS));
         expect(classifyWhy('close')).toEqual({ kind: 'version', savedBecause: 'room-close' });
@@ -248,7 +248,7 @@ describe('F3: the handed lineage is checked in this library, then continued', ()
         expect(statusLineOf(close)).toBe('Saved: version 1 of a set — saved as a new set: the old one was cleared');
     });
 
-    // ⚖ Robert 2026-12-04 "Every new set" (`watchSaveLine.js`): a load clears the old save line; the next save writes it
+    // ⚖ the maintainer 2026-12-04 "Every new set" (`watchSaveLine.js`): a load clears the old save line; the next save writes it
     it('the save after a cleared start (a new set loaded) writes the line as always', async () => {
         const library = createDocumentLibrary({ backend: createMemoryBackend() });
         const lab = createSaveQueue({ library, membersOf: fakeMembers(), source: SOURCE });
@@ -437,7 +437,7 @@ describe('source pins', () => {
     });
 });
 
-describe('B5 — the leave warning (⚖ Robert Q2 "Warn only if unsaved")', () => {
+describe('B5 — the leave warning (⚖ the maintainer Q2 "Warn only if unsaved")', () => {
     it('armed only while unsaved: a pending draft SETS the handler (preventDefault + returnValue); a clean tab has NONE', () => {
         const win = { onbeforeunload: null };
         const guard = createLeaveGuard({ win });
@@ -462,7 +462,7 @@ describe('B5 — the leave warning (⚖ Robert Q2 "Warn only if unsaved")', () =
     });
 });
 
-describe('B5 — the one persistence request (⚖ Robert Q3 "Ask once, at first save")', () => {
+describe('B5 — the one persistence request (⚖ the maintainer Q3 "Ask once, at first save")', () => {
     it('ONE persist() call across several saves; the answer is the line', async () => {
         const storage = { persisted: vi.fn(async () => false), persist: vi.fn(async () => true) };
         const once = createPersistOnce({ storage });

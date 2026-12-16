@@ -2,10 +2,10 @@
 
 Session `seedling-custom-set-arm` (Opus), 2026-11-21. Launched by `seedling-js-planning-21`; its successor
 `seedling-js-planning-22` (js-22) is the reviewer and owns the landing queue. Lab hunks were reviewed by
-`seedling-lab-planning-7` (lab-7). Licence: Robert, 2026-11-20, *"Make lab sets playable (Recommended)"*: "S4: the
+`seedling-lab-planning-7` (lab-7). Licence: the maintainer, 2026-11-20, *"Make lab sets playable (Recommended)"*: "S4: the
 player delivers THOSE rooms on both runtimes (no rebuild) and Edit ▸ opens a room back in the lab."
 
-## Summary for Robert
+## Summary for the maintainer
 
 - **You can play your own set now.** Make a set in the Seedling watch page's set editor and press its **bundle**
   button. Load that `.zip` in the app (Presets panel → load file), and the Flash panel boots the game with **your

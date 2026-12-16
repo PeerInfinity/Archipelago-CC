@@ -1,7 +1,7 @@
 /**
  * The Playback Bot's controller for a `mystery` region (the registry's `getPlaybackController`).
  *
- * ⚖ Robert, 2026-11-27: the bot drives the PAGE. A walk to a question's location asks the game's
+ * ⚖ the maintainer, 2026-11-27: the bot drives the PAGE. A walk to a question's location asks the game's
  * page for its careful reader on that one question (`mystery:autoSolve {story, question}`); the
  * page reads, links and answers on its own timeline and sends the solved question as it always
  * does, which the bridge turns into the check the bot is waiting for. Play asks at the page's

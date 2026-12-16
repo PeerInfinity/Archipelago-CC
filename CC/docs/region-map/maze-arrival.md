@@ -14,7 +14,7 @@ was merged in: **the gated tip is the merge `442a4afdf6`**. This report is a doc
   Map / Region Graph use them; gameplay unchanged).
 - js-24 (reviewer), 2026-11-28, after this session stopped on the table hash: **option A** (regenerate the maze presets
   and refresh the derived-rule table on CI; option B, hashing the payloads without the new field, rejected because it
-  would blind the staleness gate). A move of the committed derived-rule table needs **Robert's explicit OK bound to the
+  would blind the staleness gate). A move of the committed derived-rule table needs **the maintainer's explicit OK bound to the
   SHA**, even with 0 verdicts moving. The train is a preset + table train, alone, after hammer's OFF-sweep read.
 
 ## What the user sees
