@@ -186,7 +186,8 @@ async function testMazeLabStrikeRock(tc) {
     // ⛓ lab-maze-strike-texts (⚖ the maintainer 0a8311ba, 2026-12-16): one strike item more, then fewer
     const press = (name) => field(name)?.click();
     press('removeStrikeItem');
-    await says('the only strike item cannot be removed (T27)', `The rock at (${ROCK.x},${ROCK.y}) has no strike item that can open it.`);
+    // ⛓ `mazeEditAdapter` puts "maze: " before every sentence the room's engine refuses with
+    await says('the only strike item cannot be removed (T27)', `maze: The rock at (${ROCK.x},${ROCK.y}) has no strike item that can open it.`);
     press('addStrikeItemButton');
     await says('Add with no item chosen (T12)', 'Choose a strike item first.');
     tc.reportCondition('the second Strike item select offers "Other item…"', pick('addStrikeItem', 'Other item…'));
