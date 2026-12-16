@@ -1,5 +1,5 @@
 /**
- * mazeRoom/mazeHazardRule — **A VERIFIED HAZARD RULE FOR THE LAB'S EXPORT** (⛓ CONTENT SETS HAZ-EXPORT-1; ⚖ Robert's
+ * mazeRoom/mazeHazardRule — **A VERIFIED HAZARD RULE FOR THE LAB'S EXPORT** (⛓ CONTENT SETS HAZ-EXPORT-1; ⚖ the maintainer's
  * replan ebd669c7 Q2, "Hazard rule for lab export": *"Maze rooms with a moving hazard get a verified rule in the lab's
  * export, never looser. Generated worlds stay harmless, as you ruled."*).
  *

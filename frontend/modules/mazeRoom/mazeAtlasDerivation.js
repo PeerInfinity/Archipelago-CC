@@ -60,7 +60,7 @@ import { reachableFrom } from '../procgenCore/gridFlood.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { deserializeMazeWorld, extractPathsAndObstacles } from './mazeRoomEngine.js';
 import {
-    derivationContext, derivationStatus, isCountedRule, isGatedEntry, mazeFeaturesOf, mazeFeaturesOfRecord,
+    carriedEventArms, carriesUncredited, derivationContext, derivationStatus, isCountedRule, isGatedEntry, mazeFeaturesOf, mazeFeaturesOfRecord,
 } from './mazeDerivationStatus.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { derivationViewOf } from './mazeDerivedCopy.js';
@@ -546,6 +546,11 @@ export function exportVerdictsOf(payload) {
             if (feature === 'rule_gate') {
                 ctx.counted = Object.values(lib).some((e) => libFeatures(e).includes('rule_gate') && isCountedRule(e.clear_rule));
             }
+            if (feature === 'rope' || feature === 'light_pole') { // ⛓ F4: a carried name that arms a trap is refused
+                const kind = feature === 'rope' ? 'rope' : 'pole';
+                ctx.arms = carriedEventArms(payload, kind);
+                ctx.uncredited = carriesUncredited(payload, kind);
+            }
             if (feature === 'entry_gate') ctx.gated = (payload.entry_gates ?? []).some(isGatedEntry);
             judge(feature, ctx);
         }
@@ -687,8 +692,9 @@ function tell(listener, event) {
 /**
  * ⛓ The version of the export derivation's CODE, part of the lab's worker cache key (`mazeExportDerivations.js`,
  * design-16 E2): bump it when a change here can move an export's bytes, so a result from older code is never served.
+ * ⛓ 2: F4 lab-maze-strike-family — a rope or pole whose carried name arms a trap or a pulser refuses.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 1;
+export const MAZE_EXPORT_DERIVATION_VERSION = 2;
 
 /** The arrival cells of room `index`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). */
 function arrivalsOf(entries, overlay, index) {
