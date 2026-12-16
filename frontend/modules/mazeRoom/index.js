@@ -14,10 +14,6 @@ import { substrateRegistryEntry } from './mazeRoomLibrary.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
-import { getLastRawJsonData } from '../stateManager/index.js';
-import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
-import { playerOfRawPayload } from '../flashPanel/mapDocumentPath.js';
-import { EVENT_RECONNECT_SUBSCRIPTIONS, mazeGameStateEvents, startEventReconnect } from './mazeEventReconnect.js';
 
 export * from './mazeRoomEngine.js';
 export { substrateRegistryEntry } from './mazeRoomLibrary.js';
@@ -41,7 +37,6 @@ let panelInstance = null;
 let eventBus = null;
 let dispatcher = null;
 let unsubLoadRegion = null;
-let stopEventReconnect = null;
 
 // Buffer for a maze:loadRegion event that arrived before the panel
 // was mounted. MazeRoomUI's constructor drains it on mount via
@@ -84,7 +79,6 @@ export function _testOnly_resetModuleState() {
     dispatcher = null;
     pendingLoadRegion = null;
     if (unsubLoadRegion) { unsubLoadRegion(); unsubLoadRegion = null; }
-    if (stopEventReconnect) { stopEventReconnect(); stopEventReconnect = null; }
 }
 
 export function register(registrationApi) {
@@ -131,10 +125,6 @@ export function register(registrationApi) {
     // entirely when no start region resolves.
     if (typeof registrationApi.registerEventBusSubscriberIntent === 'function') {
         registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'gameState:loopReset');
-        // OBSTACLE EVENTS: what a server reconnect's reset dropped is put back (`mazeEventReconnect.js`).
-        for (const event of EVENT_RECONNECT_SUBSCRIPTIONS) {
-            registrationApi.registerEventBusSubscriberIntent(event);
-        }
     }
 
     // The maze panel is the original source of these AP-level events
@@ -193,15 +183,6 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
             substrateRegistryEntry.loadRegionEvent,
             handleLoadRegion,
         );
-        stopEventReconnect = startEventReconnect({
-            subscribe: (event, handler) => eventBus.subscribe(event, handler),
-            getSnapshot: () => stateManagerProxySingleton.getLatestStateSnapshot?.() ?? null,
-            getEvents: () => {
-                const payload = getLastRawJsonData?.() ?? null;
-                return mazeGameStateEvents(payload?.rawJsonData, playerOfRawPayload(payload) ?? '1');
-            },
-            collect: (name) => stateManagerProxySingleton.checkLocation(name, true, true),
-        });
     }
 
     // Browser-console debug accessor, mirroring window.loops. Lets
@@ -219,7 +200,6 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
 
     return () => {
         if (unsubLoadRegion) { unsubLoadRegion(); unsubLoadRegion = null; }
-        if (stopEventReconnect) { stopEventReconnect(); stopEventReconnect = null; }
         panelInstance = null;
         eventBus = null;
         dispatcher = null;
