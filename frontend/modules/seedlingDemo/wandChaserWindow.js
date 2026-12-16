@@ -126,6 +126,19 @@ export function wandWindowEquipSlot(inventorySlots) {
     return (inventorySlots ?? []).indexOf(INVENTORY_ITEM_IDS.wand);
 }
 
+/**
+ * How the rung would hold the wand for its press: `{slot: null}` with the wand selected, `{slot, prior, from}` when the
+ * equip arm can select it, `null` when no plain wand is available (another weapon selected, and the arm OFF, without a
+ * plain wand slot or without a selected slot). The LADDER asks this first: on `null` the rung does not apply, so it is
+ * not asked, writes no row and leaves the refusal before it standing. `deriveWandWindowPass` gates on the same answer.
+ */
+export function wandWindowArm({ weapon, inventorySlots = null, primary = null }) {
+    if (weapon === 'wand') return { slot: null };
+    if (!WAND_WINDOW_EQUIP.enabled || !Number.isInteger(primary)) return null;
+    const slot = wandWindowEquipSlot(inventorySlots);
+    return slot < 0 ? null : { slot, prior: primary, from: weapon ?? null };
+}
+
 /** The instrument (ON only): `asked`, `candidates`, `forks`, `kept`, `driven`, and the last 32 decisions. */
 export const WAND_CHASER_WINDOW_COUNTS = { asked: 0, candidates: 0, forks: 0, kept: 0, driven: 0, rows: [] };
 
@@ -217,20 +230,17 @@ export function deriveWandWindowPass(run, { targets, fork, corridor, tolerance, 
             + 'that meets one throws, so no window can be planned');
     }
     // ⛓ WAND_WINDOW_EQUIP (OFF: the gate below is the rung's own, unchanged): select the wand for the press, then back
-    let arm = null;
-    if (weapon !== 'wand' && WAND_WINDOW_EQUIP.enabled) {
-        const slot = wandWindowEquipSlot(inventorySlots);
-        if (slot < 0 || !Number.isInteger(primary)) {
-            WAND_WINDOW_EQUIP_COUNTS.noSlot += 1;
-            return no(`the selected weapon is ${weapon ?? 'none'}, and the equip arm finds no plain wand slot to select `
-                + `(slots [${(inventorySlots ?? []).join(', ')}])`);
+    const held = wandWindowArm({ weapon, inventorySlots, primary });
+    if (held === null) {
+        if (!WAND_WINDOW_EQUIP.enabled) {
+            return no(`the selected weapon is ${weapon ?? 'none'}, not the wand (this rung plans no equip)`);
         }
-        WAND_WINDOW_EQUIP_COUNTS.armed += 1;
-        arm = { slot, prior: primary, from: weapon ?? null };
+        WAND_WINDOW_EQUIP_COUNTS.noSlot += 1;
+        return no(`the selected weapon is ${weapon ?? 'none'}, and the equip arm finds no plain wand slot to select `
+            + `(slots [${(inventorySlots ?? []).join(', ')}])`);
     }
-    if (weapon !== 'wand' && arm === null) {
-        return no(`the selected weapon is ${weapon ?? 'none'}, not the wand (this rung plans no equip)`);
-    }
+    const arm = held.slot === null ? null : held;
+    if (arm !== null) WAND_WINDOW_EQUIP_COUNTS.armed += 1;
     if (targets.length === 0) return no('the corridor\'s danger names no chaser');
     if (typeof fork !== 'function') return no('the segment has no fork to try a shot on');
     if (!Array.isArray(corridor) || corridor.length === 0) return no('the walk has no corridor to branch a press from');

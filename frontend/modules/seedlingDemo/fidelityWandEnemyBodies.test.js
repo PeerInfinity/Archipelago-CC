@@ -95,8 +95,8 @@ const playTo = (tape, over, levelSource = atlasLevelSource()) => withWandVerb(tr
 const tapeOf = (name, patch = {}) => parseTape(JSON.stringify({ ...wandEnemyTape(name), ...patch }));
 
 describe('fidelity WANDENEMYBODIES — the key', () => {
-    it('ships OFF, followed only by wave 70\'s keys, and its env name is in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
+    it('ships ON (the wand-shot group), followed only by wave 70\'s keys, and its env name is in the solver\'s table', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
         // ⛓ wave 69 (DEADFRAME2): followed by its three keys.
         expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WAND_SHOT_ENEMY_BODIES');
@@ -301,10 +301,10 @@ describe('fidelity WANDENEMYBODIES — the census and the gates', () => {
         expect(playTo(tapeOf('drill-sit'), { [KEY]: true, drillLive: false }).error).toContain(cannot(88, ['drill@128,160']));
     });
 
-    it('ON: a hit that KILLS refuses by name (the sixth landed plain-wand hit on L59\'s turret: `dieEffects("Wand")`\'s Explosion)', () => {
+    it('ON, `wandShotKill` OFF: a hit that KILLS refuses by name (the sixth landed plain-wand hit on L59\'s turret: `dieEffects("Wand")`\'s Explosion)', () => {
         const presses = [4, 35, 66, 97, 128, 159].map((p) => ({ key: 'primary', from: p, to: p + 1 }));
         const r = playTo(tapeOf('turret-live', { tick_count: 190, inputs: [{ key: 'right', from: 0, to: 1 }, ...presses] }),
-            { [KEY]: true, [TRAP]: true });
+            { [KEY]: true, [TRAP]: true, wandShotKill: false });
         expect(r.error).toMatch(/a wand shot \(wand@59#159\) KILLS turret@152,64 at tick \d+ in level 59 \(hits 3 reach hitsMax\): `Turret\.startDeath` calls `dieEffects\("Wand"\)`.*Refused by name \(WANDENEMYBODIES\)\./);
         expect(r.run.wandEnemyBodyHits.map((h) => h.hits)).toEqual([0.5, 1, 1.5, 2, 2.5]);
     });

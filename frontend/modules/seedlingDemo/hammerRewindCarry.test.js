@@ -27,6 +27,8 @@ import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
 import { twoPassSolve } from './twoPassSolve.js';
+// The wand-shot group (⚖ the maintainer 2026-12-16) solves step 195 by the wand window: held OFF in the rows about the Bulb's kill.
+import { withWandChaserWindow } from './wandChaserWindow.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENV = globalThis.process?.env ?? {};
@@ -113,7 +115,7 @@ describe('REWIND_CARRY_DROP_KILL — the drop-kill needs survive solveSegment\'s
     });
 
     it('OFF: step 195\'s one rewind drops the needs; the press kills the Bulb unvetoed and its lava seals the exit', async () => {
-        const r = await withRewindCarryDropKill(false, () => withBulbShove(false, solveStep195));
+        const r = await withWandChaserWindow(false, () => withRewindCarryDropKill(false, () => withBulbShove(false, solveStep195)));
         expect(REWIND_CARRY_COUNTS.rows).toEqual([{ t: 286, had: [EXIT_NEED], carried: false }]);
         expect(r.solved).toBe(false);
         expect(r.refusal).toContain('from tile (4,6) to (1,8)');
@@ -122,7 +124,7 @@ describe('REWIND_CARRY_DROP_KILL — the drop-kill needs survive solveSegment\'s
     }, 120_000);
 
     it('ON: every rewind carries the needs and the veto holds the press until t395 (the knockback still lands it on (3,7))', async () => {
-        const r = await withRewindCarryDropKill(true, () => withBulbShove(false, solveStep195));
+        const r = await withWandChaserWindow(false, () => withRewindCarryDropKill(true, () => withBulbShove(false, solveStep195)));
         expect(REWIND_CARRY_COUNTS.rows.length).toBe(6);
         expect(REWIND_CARRY_COUNTS.rows.every((row) => row.t === 286 && row.carried && row.had[0] === EXIT_NEED))
             .toBe(true);

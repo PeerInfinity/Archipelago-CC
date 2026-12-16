@@ -262,7 +262,7 @@ import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_ST
 import { PHASE_DODGE_ASK_PER_PREVIEW } from './phaseDodgeAskPerPreview.js';
 import { DETOUR_LAZY_VIAS, LAZY_ROOT_SLACK } from './detourLazyVias.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, ON by default): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
-import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
+import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass, wandWindowArm } from './wandChaserWindow.js';
 // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
 import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings, pitSiblingAllow,
     pitRungStarved, pitSiblingShare } from './pitLandingPick.js';
@@ -35193,7 +35193,10 @@ function solveSegmentUnder({
             refused = { rung: 'shove-hazard', why: shove.why };
         }
         // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, ON by default; OFF: not asked) — shoot a chaser into its harmless window, walk past
-        if (WAND_CHASER_WINDOW.enabled && hit.sources.some((sx) => sx.kind === 'chaser')) {
+        // (no plain wand to press, selected or by the equip arm: the rung does not apply, no row and `refused` untouched)
+        if (WAND_CHASER_WINDOW.enabled && hit.sources.some((sx) => sx.kind === 'chaser')
+            && wandWindowArm({ weapon: run.progress('primaryWeapon'), inventorySlots: run.progress('inventorySlots'),
+                primary: run.progress('primary') }) !== null) {
             const finish = (f, keys) => {
                 try {
                     const wps = planWaypoints(f.world, f.state, aim, allowTeleporter,
@@ -35235,6 +35238,7 @@ function solveSegmentUnder({
                 if (rec.transition) return { forced: { transition: rec.transition }, escalations };
                 return { escalations };
             }
+            rowFor('wand-window', refused);
             refused = { rung: 'wand-window', why: pass.why };
         }
         let baitWhy = null;

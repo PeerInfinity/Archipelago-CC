@@ -1,5 +1,5 @@
 /**
- * ⛓ hammer-phase WAND-CHASER — the `wand-window` rung (`SEEDLING_WAND_CHASER_WINDOW`, OFF): shoot a chaser into its
+ * ⛓ hammer-phase WAND-CHASER — the `wand-window` rung (`SEEDLING_WAND_CHASER_WINDOW`, ON by default): shoot a chaser into its
  * 30-tick harmless window (`Enemy.hit` → `hitsTimer` 30; `hitPlayer` acts only at `hitsTimer <= 0`) and walk past it.
  *
  * The request is fidelity W74's L74 r2c2 → L75 staging (`fixtures/wandchaserhit-witness/l74-*`: boot (64,64), the
@@ -23,7 +23,7 @@ import { withContactFidelity } from './contactFidelity.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import {
     WAND_CHASER_WINDOW, WAND_CHASER_WINDOW_COUNTS, WAND_CHASER_WINDOW_DEFAULT, resetWandChaserWindowCounts,
-    withWandChaserWindow,
+    deriveWandWindowPass, withWandChaserWindow, withWandWindowEquip,
 } from './wandChaserWindow.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -67,14 +67,14 @@ function tapeKeys(name) {
 }
 
 describe('WAND_CHASER_WINDOW — the switch', () => {
-    it('is one solver-env name, OFF by default, and the wrapper restores', () => {
+    it('is one solver-env name, ON by default (the wand-shot group), and the wrapper restores', () => {
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WAND_CHASER_WINDOW');
-        expect(WAND_CHASER_WINDOW_DEFAULT).toBe(false);
-        expect(WAND_CHASER_WINDOW.enabled).toBe(false);
-        expect(withWandChaserWindow(true, () => WAND_CHASER_WINDOW.enabled)).toBe(true);
-        expect(WAND_CHASER_WINDOW.enabled).toBe(false);
-        expect(() => withWandChaserWindow(true, () => { throw new Error('x'); })).toThrow('x');
-        expect(WAND_CHASER_WINDOW.enabled).toBe(false);
+        expect(WAND_CHASER_WINDOW_DEFAULT).toBe(true);
+        expect(WAND_CHASER_WINDOW.enabled).toBe(true);
+        expect(withWandChaserWindow(false, () => WAND_CHASER_WINDOW.enabled)).toBe(false);
+        expect(WAND_CHASER_WINDOW.enabled).toBe(true);
+        expect(() => withWandChaserWindow(false, () => { throw new Error('x'); })).toThrow('x');
+        expect(WAND_CHASER_WINDOW.enabled).toBe(true);
     });
 
     it('the family file names no level, coordinate or enemy class', () => {
@@ -106,10 +106,35 @@ describe('WAND_CHASER_WINDOW — the L74 r2c2 → L75 request', () => {
         expect(r.refused).toMatch(/wand-window: the model does not stage a wand hit on a chaser/);
     });
 
-    it('ON with another weapon selected: refused by name (the rung plans no equip)', () => {
-        const r = solve('l74-wand-noshield-x72', { on: true, key: KEY_ON, equips: [{ t: 0, slot: 0 }] });
+    it('ON with another weapon selected and the equip arm OFF: the ladder does not ask the rung; asked directly, it refuses by name', () => {
+        const ask = (on) => withWandWindowEquip(false, () => solve('l74-wand-noshield-x72', { on, key: KEY_ON, equips: [{ t: 0, slot: 0 }] }));
+        const r = ask(true);
         expect(r.weapon).not.toBe('wand');
-        expect(r.refused).toMatch(new RegExp(`wand-window: the selected weapon is ${r.weapon}, not the wand`));
+        expect(r.counts.asked).toBe(0);
+        expect(r.refused).toBe(ask(false).refused);
+        const run = { ticksCompleted: 0, level: 0, ledger: () => [] };
+        const out = withWandWindowEquip(false, () => deriveWandWindowPass(run, { targets: ['x'],
+            fork: () => { throw new Error('no fork'); }, corridor: [{}], tolerance: 1, finish: null, modelStagesHit: true,
+            weapon: r.weapon, classes: {}, inventorySlots: [0, 1, 2], primary: 0 }));
+        expect(out.keys).toBeNull();
+        expect(out.why).toBe(`the selected weapon is ${r.weapon}, not the wand (this rung plans no equip)`);
+    });
+
+    it('no plain wand held: the rung is not asked, and the refusal is the one with the switch OFF, word for word', () => {
+        const on = solve('l74-control-naked', { on: true, key: KEY_ON });
+        const off = solve('l74-control-naked', { on: false, key: KEY_ON });
+        expect(on.refused).toBeDefined();
+        expect(on.refused).toBe(off.refused);
+        expect(on.refused).not.toContain('wand-window');
+        expect(on.counts.asked).toBe(0);
+    });
+
+    it('a refusing wand-window keeps the refusal of the rung before it (both are named)', () => {
+        const on = solve('l74-wandonly-x66', { on: true, key: KEY_OFF });
+        const off = solve('l74-wandonly-x66', { on: false, key: KEY_OFF });
+        for (const rung of ['avoid: ', 'time: ', 'bait: ']) {
+            expect(on.refused.includes(rung), rung).toBe(off.refused.includes(rung));
+        }
     });
 
     for (const name of ['l74-wandonly-x66', 'l74-wand-noshield-x72']) {

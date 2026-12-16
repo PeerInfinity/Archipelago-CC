@@ -30,6 +30,8 @@ import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
 import { twoPassSolve } from './twoPassSolve.js';
+// The wand-shot group (⚖ the maintainer 2026-12-16) solves step 195 by the wand window: held OFF in the rows about the Bulb's kill.
+import { withWandChaserWindow } from './wandChaserWindow.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENV = globalThis.process?.env ?? {};
@@ -107,7 +109,7 @@ describe('hammer-phase BULB SHOVE — the switch', () => {
 
 describe('hammer-phase BULB SHOVE — survey step 195 (L74, the Darkshield then teleporter@16,144)', () => {
     it('OFF: the walk kills the Bulb on the corridor and the exit refuses on the separated components', async () => {
-        await expect(withRewindCarryDropKill(false, () => withBulbShove(false, () => solveStep195())))
+        await expect(withWandChaserWindow(false, () => withRewindCarryDropKill(false, () => withBulbShove(false, () => solveStep195()))))
             .rejects.toThrow(/no corridor for goal reach-exit toward \(24,136\) in level 74\. .*no walkable tile path in level 74 from tile \(4,6\) to \(1,8\)\. The two are in different connected components/);
         expect(BULB_SHOVE_COUNTS.asked).toBe(0);
     });
@@ -127,7 +129,7 @@ describe('hammer-phase BULB SHOVE — survey step 195 (L74, the Darkshield then 
     });
 
     it('ON, on the game page\'s delivered set (Shield ×1 only): the same shove from (72,88), 368 t hitless — GAME YES ×2 (report §6)', async () => {
-        await expect(withRewindCarryDropKill(false, () => withBulbShove(false, () => solveStep195(null, DELIVERED))))
+        await expect(withWandChaserWindow(false, () => withRewindCarryDropKill(false, () => withBulbShove(false, () => solveStep195(null, DELIVERED)))))
             .rejects.toThrow(/no walkable tile path in level 74 from tile \(4,6\) to \(1,9\)/);
         resetBulbShoveCounts();
         const out = await withBulbShove(true, () => solveStep195(null, DELIVERED));
@@ -140,11 +142,11 @@ describe('hammer-phase BULB SHOVE — survey step 195 (L74, the Darkshield then 
 
     it('control: with no shield staged (the pickup then grants Shield ×1) every shove is hit, nothing is kept, and the step refuses as OFF', async () => {
         const noShield = { hasShield: false, hasDarkShield: false };
-        const off = await withRewindCarryDropKill(false,
-            () => withBulbShove(false, () => solveStep195(noShield).then(() => null, (e) => e.message)));
+        const off = await withWandChaserWindow(false, () => withRewindCarryDropKill(false,
+            () => withBulbShove(false, () => solveStep195(noShield).then(() => null, (e) => e.message))));
         resetBulbShoveCounts();
-        const on = await withRewindCarryDropKill(false,
-            () => withBulbShove(true, () => solveStep195(noShield).then(() => null, (e) => e.message)));
+        const on = await withWandChaserWindow(false, () => withRewindCarryDropKill(false,
+            () => withBulbShove(true, () => solveStep195(noShield).then(() => null, (e) => e.message))));
         expect(off).toMatch(/no walkable tile path in level 74/);
         expect(on).toBe(off);
         expect(BULB_SHOVE_COUNTS.asked).toBeGreaterThan(0);

@@ -465,15 +465,16 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity DEADFRAME D2 (wave 66): a spinner or wallflyer on a FallRock's Button drops the rock, in the enemy's frame — OFF.
             enemyPressesFallRockButton: false,
             // ⛓ fidelity WANDTRAPBODIES (wave 67): a wand shot stops on a live darktrap or a collidable placed grenade — ON (the flip).
-            wandShotTrapBodies: true, wandShotEnemyBodies: false,
+            // ⛓ fidelity WANDENEMYBODIES (wave 68): … and on the six other Enemy classes — ON since the wand-shot group.
+            wandShotTrapBodies: true, wandShotEnemyBodies: true,
             // ⛓ fidelity DEADFRAME2 D2 (wave 69): a seal piece's dead frames step the responders; the Pulsers run through every dead span; a block's FallRock press is read in its own frame — OFF.
             freezeFramesStepResponders: false, pulserDeadFrameUpdate: false, blockPressesFallRockButtonSameFrame: false,
-            // ⛓ fidelity WANDCHASERHIT (wave 74): a wand shot that stops on a bridged chaser lands `Enemy.hit` — OFF.
-            wandShotChaserHit: false,
-            // ⛓ fidelity WANDSWINGDRILL (wave 70): a lone wand/fire press during a swing is dropped; a drill's first-tick line sees no tile — OFF.
-            itemPressHeldBySlash: false, drillSightLineGame: false,
-            // ⛓ fidelity WANDKILL (wave 71): the plain wand's sixth landed hit kills with the class's own death — OFF.
-            wandShotKill: false, wandKillBlastBodies: false, wandShotChaserKill: false,
+            // ⛓ fidelity WANDCHASERHIT (wave 74): a wand shot that stops on a bridged chaser lands `Enemy.hit` — ON since the wand-shot group.
+            wandShotChaserHit: true,
+            // ⛓ fidelity WANDSWINGDRILL (wave 70): a lone wand/fire press during a swing is dropped — ON since the wand-shot group; a drill's first-tick line sees no tile — OFF.
+            itemPressHeldBySlash: true, drillSightLineGame: false,
+            // ⛓ fidelity WANDKILL (wave 71): the plain wand's sixth landed hit kills with the class's own death (and waves 73, 75: its blast on a second body, a chaser's death) — ON since the wand-shot group.
+            wandShotKill: true, wandKillBlastBodies: true, wandShotChaserKill: true,
             // ⛓ fidelity CRUSHERJAM (wave 76): a crusher charge jammed by a pinned Solid is not a trigger — ON since the reprobe + jam flip.
             crusherJamAware: true });
     });
