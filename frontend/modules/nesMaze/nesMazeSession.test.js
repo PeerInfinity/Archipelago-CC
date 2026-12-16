@@ -17,9 +17,10 @@ import { buildRomImage } from '../nesRom/romImage.js';
 import { loadJsnes } from '../nesEmulator/nesEmulator.js';
 import { ROM_STATE } from '../nesRom/apnesHost.js';
 import { createNesMazeSession } from './nesMazeSession.js';
+import { createJsWalker, jsInput } from '../../../scripts/nesrom/jsReference.mjs';
 import { pathToNearestItem } from '../tutorials/content/checks/nesMazeView.js';
 import { sharedGadgetRules } from '../nesRom/sharedWorld.testkit.js';
-import { KEY, LOCK_EVENT, rememberRules } from '../nesRom/openedWorld.testkit.js';
+import { CHEST_EVENT, KEY, LOCK_EVENT, rememberRules } from '../nesRom/openedWorld.testkit.js';
 
 await loadJsnes();
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -301,8 +302,8 @@ describe('nesMazeSession: a crossing inside a shared level world (S9, planner ru
  */
 describe('nesMazeSession: an opened obstacle stays open', () => {
     const RIGHT = 'right', LEFT = 'left', UP = 'up', DOWN = 'down';
-    function setup() {
-        const rules = rememberRules();
+    function setup(o) {
+        const rules = rememberRules(o);
         const built = builtOf(rules);
         const ap = fakeAp(rules);
         const collected = [];
@@ -320,7 +321,7 @@ describe('nesMazeSession: an opened obstacle stays open', () => {
         settle();
         const go = (...keys) => { for (const k of keys) { s.press(k); settle(); } };
         const at = () => { const p = s.place(); return [p.x, p.y]; };
-        return { ap, s, go, at, settle, collected, serverChecks, refuse: () => { refusing = true; } };
+        return { built, early: s.saveState(), ap, s, go, at, settle, collected, serverChecks, refuse: () => { refusing = true; } };
     }
     /** Over the latch to the lock's stand cell: the lock opens; then through it, out by C's exit, back in and up to its far side. */
     const openLock = (w) => { w.go(RIGHT, RIGHT, RIGHT, RIGHT); expect(w.collected).toContain(LOCK_EVENT); };
@@ -371,6 +372,44 @@ describe('nesMazeSession: an opened obstacle stays open', () => {
         expect(w.s.resyncs).toBe(0);
         w.go(RIGHT, RIGHT, RIGHT, RIGHT);
         expect(w.collected).not.toContain(LOCK_EVENT);
+    });
+
+    /** Onto C's chest cell by the crossing B -> C; the frames stop as soon as the app has answered it. */
+    function answeredCrossing() {
+        const w = setup({ chestAt: { x: 7, y: 4 } });
+        w.go(RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, DOWN, DOWN);
+        expect(w.at()).toEqual([7, 3]);
+        const answers = w.s.exitsAnswered.length;
+        w.s.setButtons(['DOWN']);
+        for (let i = 0; i < 30 && w.s.exitsAnswered.length === answers; i++) w.s.frame();
+        w.s.setButtons([]);
+        expect(w.s.exitsAnswered.at(-1).answer).toBe('ARRIVE');
+        expect(w.collected).not.toContain(CHEST_EVENT); // answered, not reported yet: the window these legs are about
+        return w;
+    }
+
+    it('a crossing that also opens something leaves the AP state the maze panel leaves', () => {
+        const w = answeredCrossing();
+        w.settle();
+        const rooms = w.built.packed.input.rooms, carrier = w.built.packed.input.carrier;
+        const js = createJsWalker(rooms, { vanilla: true, room: 'A', x: 1, y: 1, carrier });
+        js.state = { ...js.state, inventory: new Set([KEY]) };
+        for (const d of [1, 1, 1, 1, 1, 1, 2, 2, 2]) expect(jsInput(js, d)).not.toBe(null);
+        expect([...w.ap.checked].sort()).toEqual([...js.checked].sort());
+        expect(w.ap.region).toBe(js.room);
+        expect(Object.keys(w.ap.inventory).filter((n) => js.checked.has(n)).sort()).toEqual([...js.state.inventory].filter((n) => js.checked.has(n)).sort());
+    });
+
+    it('nothing that lands between the answer and the report loses the opening: a snapshot, a reset, a save-state load', () => {
+        for (const leg of ['snapshot', 'reset', 'load']) {
+            const w = answeredCrossing();
+            if (leg === 'snapshot') w.s.applySnapshot(w.ap.snapshot());
+            else if (leg === 'reset') w.s.reset();
+            else w.s.loadState(JSON.parse(JSON.stringify(w.early)));
+            w.settle(60);
+            expect(w.collected.filter((n) => n === CHEST_EVENT).length, leg).toBe(1);
+            expect(w.ap.inventory[CHEST_EVENT], leg).toBe(1);
+        }
     });
 
     it('a world that reports openings needs the collector: refused by name without it', () => {

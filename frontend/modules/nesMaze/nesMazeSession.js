@@ -43,6 +43,8 @@ import { createApnesHost, MB, ROM_STATE } from '../nesRom/apnesHost.js';
 /** Tape keys (scripts/nesrom/nesMazeDiff.mjs TAPE_KEYS) → the engine layout's input names. */
 const TAPE_KEY_INPUT = Object.freeze({ up: 'N', right: 'E', down: 'S', left: 'W', a: 'WAIT' });
 export const TAPE_GAME = 'apnes-maze';
+/** The most frames an answered command is waited for before a reset or a load (a big room's load takes up to 8). */
+const ANSWER_FRAMES = 30;
 
 const live = (table) => table.filter((e) => !e.retired);
 
@@ -237,15 +239,24 @@ export function createNesMazeSession(o) {
         s.powerCycle();
     };
 
+    /**
+     * S11: let the ROM finish an answer it was sent. The app has moved the player across by then, but what the crossing
+     * step opened and landed on is reported a frame later, and a console replaced in between would never report it.
+     */
+    function finishAnswer() {
+        for (let i = 0; i < ANSWER_FRAMES && s.host.attached && s.host.answer && !s.host.acked(); i++) s.frame();
+    }
+
     /** A fresh console on the same ROM (the host notices on its next poll). */
     s.powerCycle = () => {
         emu = createNesEmulator(rom, o.onFrame ? { onFrame: o.onFrame } : undefined);
     };
     /** §7 reset, as the player's Reset button: the host re-attaches and replays; the AP side is untouched. */
-    s.reset = () => { s.goalReported = false; s.powerCycle(); };
+    s.reset = () => { finishAnswer(); s.goalReported = false; s.powerCycle(); };
 
     s.saveState = () => emu.saveState();
     s.loadState = (state) => {
+        finishAnswer();
         emu.loadState(state);
         s.host.afterLoadState();
         if (s.host.attached && s.host.pendingExit) answerExit();
