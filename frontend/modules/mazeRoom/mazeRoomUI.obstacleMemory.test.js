@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
-import { mazeObstacleMemory } from './mazeObstacleMemory.js';
+import { isChestGate, mazeObstacleMemory, withoutMemory } from './mazeObstacleMemory.js';
 import { deserializeMazeWorld, isFloor } from './mazeRoomEngine.js';
 import { moveEntry, turnEntry, useEntry } from './mazeKeys.js';
 
@@ -70,7 +70,7 @@ describe('MazeRoomUI: obstacle memory', () => {
         // the chest's shut side: the cell before it is floor, and the step is refused by the gate itself
         expect(isFloor(panel.world, 7, 1)).toBe(true);
         panel.state = { ...panel.state, player_pos: { x: 7, y: 1 } };
-        expect(panel._executeMoveAction(moveEntry('E'))).toMatch(/entry into \(8,1\) moving E is shut/);
+        expect(panel._executeMoveAction(moveEntry('E'))).toBe('move E blocked: no entry into (8,1) moving E');
         expect(panel.state.player_pos).toEqual({ x: 7, y: 1 });
         expect(mazeObstacleMemory.list()).toEqual([]);
         // from below the same cell is open: the step is taken and remembered
@@ -149,6 +149,72 @@ describe('MazeRoomUI: obstacle memory', () => {
         start();
         expect(panel._replaySavedActions(rec.actions, { instant: true, recording: rec })).toBe(true);
         expect(panel.state.broken).toEqual(['7,5']);
+    });
+    it('a chest\'s shut side is refused in the words of a side without a mark, for every marked chest', () => {
+        const STEP = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+        const chests = new Set();
+        let asked = 0;
+        for (const [region, sidecar] of Object.entries(RULES.preset_sidecars['1'])) {
+            const payload = sidecar.playable_payload;
+            if (!Object.values(payload?.obstacleLib ?? {}).some(isChestGate)) continue;
+            const marked = deserializeMazeWorld(payload);
+            for (const [at, gate] of marked.entryGates) {
+                if (!isChestGate(marked.obstacleLib[gate])) continue;
+                const [x, y, dir] = at.split(',');
+                const pos = { x: x - STEP[dir][0], y: y - STEP[dir][1] };
+                if (!isFloor(marked, pos.x, pos.y)) continue;
+                const refusal = (room) => {
+                    panel.applyLoadedRegion({ region_id: region, world: room });
+                    panel.externalInventory = new Map();
+                    panel.state = { ...panel.state, player_pos: { ...pos } };
+                    return panel._executeMoveAction(moveEntry(dir));
+                };
+                const words = refusal(deserializeMazeWorld(withoutMemory(payload)));
+                expect(words).toBe(`move ${dir} blocked: no entry into (${x},${y}) moving ${dir}`);
+                expect(refusal(marked), `${region} ${at}`).toBe(words);
+                chests.add(`${region} ${x},${y}`);
+                asked += 1;
+            }
+        }
+        expect(chests.size).toBe(Object.values(RULES.preset_sidecars['1'])
+            .flatMap((s) => Object.values(s.playable_payload?.obstacleLib ?? {})).filter(isChestGate).length);
+        expect(asked).toBeGreaterThanOrEqual(chests.size);
+    });
+    it('a gated side that is no chest\'s keeps its own words, also in a room with a chest', () => {
+        const payload = structuredClone(RULES.preset_sidecars['1'].level_17.playable_payload);
+        payload.obstacleLib.gate = { id: 'gate', name: 'gate', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'Feather' } } };
+        payload.entry_gates.push({ x: 7, y: 1, dir: 'E', gate: 'gate' });
+        panel.applyLoadedRegion({ region_id: 'level_17', world: deserializeMazeWorld(payload) });
+        panel.externalInventory = new Map();
+        panel.state = { ...panel.state, player_pos: { x: 6, y: 1 } };
+        expect(panel._executeMoveAction(moveEntry('E')))
+            .toBe('move E blocked: entry into (7,1) moving E is shut — gate is shut — its clear_rule is not satisfied');
+    });
+    it('the queue\'s planned moves go round a shut chest side, and through it once the chest is open', () => {
+        const planned = () => {
+            enter('level_17');
+            panel._populateLoopsDrivenQueue({ type: 'regionMove' }, { x: 7, y: 1 }, { x: 8, y: 1 });
+            return panel._mazeQueue.getEntries().map((e) => e.actionId);
+        };
+        const explored = () => {
+            enter('level_17');
+            panel.state = { ...panel.state, player_pos: { x: 7, y: 1 } };
+            panel._resolveExploreTarget = () => ({ x: 8, y: 1 });
+            panel._ensureVisualizerPlaying = () => {};
+            panel._chainExploreOrComplete();
+            return panel._mazeQueue.getEntries().map((e) => e.actionId);
+        };
+        for (const plan of [planned, explored]) {
+            mazeObstacleMemory.load({ ...mazeObstacleMemory.save(), open: [] });
+            expect(plan()).toEqual(['S', 'E', 'N']);
+            mazeObstacleMemory.add(['level_17|8,1']);
+            expect(plan()).toEqual(['E']);
+        }
+    });
+    it('the editor offers no chest gate', () => {
+        enter('level_17');
+        expect(Object.values(panel.world.obstacleLib).some(isChestGate)).toBe(true);
+        expect(Object.values(panel._ensureEditor().obstacleLib).some(isChestGate)).toBe(false);
     });
     it('a recording says which rocks were open when it began, and nothing when none were', () => {
         const record = () => { enter(L16); panel._finalizeVisitOnExit('x'); return panel._takeLastRecording(); };

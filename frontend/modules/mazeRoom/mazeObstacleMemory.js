@@ -87,6 +87,20 @@ export function withRememberedNames(evaluate, names) {
     return (rule) => (rule?.rule === 'Has' && names.has(rule.args?.item_name)) || evaluate(rule);
 }
 
+/** Is this library entry a chest's side gate? It stands on no cell, so no editor list offers it. */
+export const isChestGate = (entry) => entry?.memory === true && !entry.struck_by;
+
+/**
+ * `world` as it is for a player who has not opened its chests: every marked side gate whose name is not in `names` is no
+ * entry at all, as on an unmarked side. For a walk planned without an inventory (which passes every gate), and for the
+ * sentence a refused step shows. The same object when no side is shut that way.
+ */
+export function withShutSides(world, names) {
+    const shut = (gate) => isChestGate(world.obstacleLib?.[gate]) && !names.has(world.obstacleLib[gate].clear_rule?.args?.item_name);
+    if (![...(world?.entryGates?.values() ?? [])].some(shut)) return world;
+    return { ...world, entryGates: new Map([...world.entryGates].map(([at, gate]) => [at, shut(gate) ? null : gate])) };
+}
+
 /**
  * A room payload without any mark: a marked rock is an ordinary one, and a marked side gate is gone (the side is shut, as
  * before it was marked). Returns the payload itself when it has none; never changes its argument.

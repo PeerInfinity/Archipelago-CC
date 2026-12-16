@@ -94,7 +94,7 @@ import {
 import { mazeSpawn, sharedWorldResetCell } from './mazeArrival.js';
 import { createObstacleEventCollector, obstacleEventsOpened } from './mazeObstacleEvents.js';
 import {
-    mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames,
+    isChestGate, mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
 } from './mazeObstacleMemory.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import settingsManager from '../../app/core/settingsManager.js';
@@ -1280,7 +1280,7 @@ export class MazeRoomUI {
         let path = null;
         try {
             path = findPath(
-                this.world,
+                withShutSides(this.world, this._chestNames),
                 { x: startPos.x, y: startPos.y },
                 { kind: 'tile', x: target.x, y: target.y },
                 {
@@ -3330,7 +3330,7 @@ export class MazeRoomUI {
             })
             : null;
         const path = planned ? null : findPath(
-            this.world,
+            withShutSides(this.world, this._chestNames),
             { x: startPos.x, y: startPos.y },
             { kind: 'tile', x: next.x, y: next.y },
             { hazards: this.world?.hazards, allowWait: true },
@@ -3929,17 +3929,24 @@ export class MazeRoomUI {
         return true;
     }
 
+    /** The room's obstacles an editor can place; the same object when the room has no chest gate. */
+    _placeableObstacles() {
+        const lib = this.world?.obstacleLib ?? DEFAULT_OBSTACLES;
+        return Object.values(lib).some(isChestGate)
+            ? Object.fromEntries(Object.entries(lib).filter(([, entry]) => !isChestGate(entry))) : lib;
+    }
+
     _ensureEditor() {
         if (!this._editor) {
             this._editor = new MazeRoomEditor({
                 itemLib: this.world?.itemLib ?? DEFAULT_ITEMS,
-                obstacleLib: this.world?.obstacleLib ?? DEFAULT_OBSTACLES,
+                obstacleLib: this._placeableObstacles(),
             });
         } else {
             // World may have been regenerated; refresh library refs.
             this._editor.setLibraries(
                 this.world?.itemLib ?? DEFAULT_ITEMS,
-                this.world?.obstacleLib ?? DEFAULT_OBSTACLES,
+                this._placeableObstacles(),
             );
         }
         return this._editor;
@@ -3998,7 +4005,7 @@ export class MazeRoomUI {
         } else if (editor.selectedType === PALETTE_TYPES.OBSTACLE) {
             wrap.appendChild(this._renderIdPicker(
                 'Obstacle id',
-                Object.keys(this.world.obstacleLib ?? DEFAULT_OBSTACLES),
+                Object.keys(this._placeableObstacles()),
                 editor.selectedObstacleId,
                 (id) => { editor.selectObstacleId(id); this.render(); },
             ));
@@ -5116,13 +5123,17 @@ export class MazeRoomUI {
             // when no snapshot is loaded.
             const ruleEvaluator = this._currentRuleEvaluator();
             const clearOpts = ruleEvaluator ? { evaluateRule: ruleEvaluator } : undefined;
-            const { next, reason, faced } = executeMazeEntry(this.world, this.state, entry, {
+            let verdict; // the loop-mode gate is asked once per entry
+            const run = (world) => executeMazeEntry(world, this.state, entry, {
                 inventoryOverride: this.externalInventory ?? undefined,
                 clearanceOpts: clearOpts,
-                gate,
+                gate: gate && ((crossing) => (verdict ??= gate(crossing))),
             });
+            const { next, reason, faced } = run(this.world);
             if (next === null) {
-                refusal = reason;
+                // A remembered chest's shut side is refused in the words of any shut side.
+                const shut = withShutSides(this.world, this._chestNames);
+                refusal = shut === this.world ? reason : run(shut).reason;
                 // ⚖ "Refusal + facing": a bump on an item-action world turns
                 // the player toward it; the move itself stays refused.
                 if (faced) this.state = faced;
