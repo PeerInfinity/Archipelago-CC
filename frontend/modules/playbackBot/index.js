@@ -117,7 +117,8 @@ export function register(registrationApi) {
         'user:locationCheck',
         (data) => {
             const bot = getActivePanel()?.getBot();
-            if (bot?.isInterceptEnabled?.() && !data?.fromBot) {
+            // A click, then: not the bot's own check, and not one a finished Action Nodes visit made (`fromVisit`).
+            if (bot?.isInterceptEnabled?.() && !data?.fromBot && !data?.fromVisit) {
                 bot.logDispatcherEvent?.('user:locationCheck', data, 'intercepted');
                 // Before the walk: what the sender sends again for the bot's own request must go out.
                 _moduleEventBus?.publish?.(PLAYBACK_CHECK_INTERCEPTED_EVENT, { locationName: data?.locationName });

@@ -32,6 +32,8 @@ import { LOAD_FADE_FRAMES } from '../seedlingDemo/gameClock.js';
 import { replayTape } from '../seedlingDemo/jsRuntimeSolver.js';
 import { resolveSeedlingGoal } from './seedlingPlaybackController.js';
 import { P4G_CAPABILITIES } from '../seedlingDemo/modelBuild.js';
+import { adoptAt, cutAtOnce } from '../seedlingDemo/solveAheadRetryRig.js';
+import { createAheadRetry } from '../seedlingDemo/solveAheadRetry.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
@@ -799,6 +801,49 @@ describe('⛓ ANYTIME / O2 / O3 → DETERMINISTIC BUDGET — a solve cut at its 
         expect(e.engine.stats).toMatchObject({ expiries: 2, retries: 1, backstops: 0 });
         expect(e.game.calls).toContain('botReset');
         expect(e.engine.status().phase).toBe('idle');
+    });
+
+    describe('⛓ SOLVE AHEAD, RETRY (slice seedling-ahead-retry) — an adopted retry is the room\'s own held retry', () => {
+        /** The walk to the chest; `ahead` = the moment the bot arrives, the ahead chain in front of the engine's service. */
+        function walk(second, ahead = null) {
+            const e = engineOver(A);
+            const solveReal = e.service.start;
+            let adopted = null;
+            if (ahead) {
+                const inner = (request) => solveReal(request).result;
+                adopted = adoptAt({ live: { start: (request, opts) => e.service.start0(request, opts) }, moment: ahead, retry: createAheadRetry(),
+                    answers: [cutAtOnce(), second === 'solve' ? inner : second] });
+                e.service.start0 = (request, opts) => { e.service.seen.push({ request, attempt: opts?.attempt }); return solveReal(request, opts); };
+                e.service.start = (request, opts) => adopted.service.start(request, opts);
+            } else {
+                let n = 0;
+                e.service.start = (request, opts) => {
+                    n += 1;
+                    const result = n === 1 ? cutAtOnce() : second === 'solve' ? null : second;
+                    if (result === null) return solveReal(request, opts);
+                    e.service.seen.push({ request, attempt: opts?.attempt });
+                    return { settled: true, started: true, startedAt: 0, result, answered: 0, provisional: null, passes: result.passes, cancel() {} };
+                };
+            }
+            e.engine.walkTo(CHEST);
+            runUntil(e, () => { if (adopted && e.engine.status().phase === 'solving') adopted.releaseNext(); return e.dones.length === 1 || e.failures.length > 0; }, 80000);
+            const d = e.dones[0];
+            return { e, adopted, failures: e.failures, done: d ? { pass: d.pass, expired: d.expired, retries: d.retries, budgets: d.budgets } : null };
+        }
+
+        for (const [name, second] of [['solved', 'solve'], ['cut again', cutAtOnce()]]) {
+            for (const moment of ['attempt 0 in flight', 'cut, not yet polled by the chain', 'the retry in flight', 'the retry answered, not yet polled']) {
+                it(`the retry ${name}; the bot arrives with ${moment}: the same end as the room's own retry, and no solve of its own`, () => {
+                    const own = walk(second);
+                    expect(own.done?.retries ?? own.failures.length).toBe(1);
+                    const a = walk(second, moment);
+                    expect([a.done, a.failures]).toEqual([own.done, own.failures]);
+                    expect(a.adopted.ahead.asked.map((x) => x.request.budgetWork)).toEqual([SOLVER_BUDGET_WORK, R]);
+                    expect(a.adopted.ahead.asked[1].request.passes).toEqual(ANYTIME_PASSES);
+                    expect(a.e.service.seen.filter((x) => x.attempt !== undefined)).toEqual([]);
+                });
+            }
+        }
     });
 
     it('…and a pass that DECLINED (not cut) leads the failure: the decline, not the budget', () => {
