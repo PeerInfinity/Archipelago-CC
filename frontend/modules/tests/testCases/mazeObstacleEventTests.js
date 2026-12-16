@@ -310,16 +310,25 @@ async function openedRocksAndChestsAreRemembered(tc) {
     const file = plain({ modeName: 'test', rulesConfig: rules, stateManagerRuntime: await handlers.get('stateManagerRuntime').getSaveDataFunction(), mazeObstacleMemory: list() });
     const remembered = JSON.stringify(file.mazeObstacleMemory.open);
 
+    // The loader does not wait for the rules: the panel still shows the old world for a moment, in the same region.
+    const loadFile = async (data) => {
+        const before = getPanelInstance()?.world;
+        const loaded = tc.waitForEvent('stateManager:rulesLoaded', 15000);
+        await applyLoadedData(data, 'json');
+        await loaded;
+        const fresh = await tc.pollForCondition(() => getPanelInstance()?.world && getPanelInstance().world !== before,
+            'the maze panel holds the loaded world', 20000, 100);
+        return fresh ? panelReady(tc) : null;
+    };
+
     if (!await loadPreset(tc)) return fail('the rules loaded again');
     await giveEveryItem(tc, rules);
     tc.assertEqual('a new start remembers nothing', '[]', JSON.stringify(list().open));
     await revisit('after a new start', false);
     const { mazeObstacleMemory: _, ...without } = file;
-    await applyLoadedData(without, 'json');
-    if (!await panelReady(tc)) return fail('the file without the list loaded');
+    if (!await loadFile(without)) return fail('the file without the list loaded');
     tc.assertEqual('a file without the list brings nothing', '[]', JSON.stringify(list().open));
-    await applyLoadedData(file, 'json');
-    if (!await panelReady(tc)) return fail('the file with the list loaded');
+    if (!await loadFile(file)) return fail('the file with the list loaded');
     tc.assertEqual('the file brings the list back, after its rules', remembered, JSON.stringify(list().open));
     await revisit('after loading the file', true);
     return tc.getOverallResult();
