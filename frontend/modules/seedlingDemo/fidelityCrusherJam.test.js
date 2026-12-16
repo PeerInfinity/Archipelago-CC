@@ -1,5 +1,5 @@
 /**
- * seedlingDemo/fidelityCrusherJam.test — ⛓⛓ fidelity CRUSHERJAM (wave 76, `CONTACT_FIDELITY.crusherJamAware`, OFF):
+ * seedlingDemo/fidelityCrusherJam.test — ⛓⛓ fidelity CRUSHERJAM (wave 76, `CONTACT_FIDELITY.crusherJamAware`; ON since the reprobe + jam flip):
  * a crusher charge whose FIRST step meets a Solid that nothing can move in the window is not a trigger.
  *
  * ⚖ the maintainer 2026-12-12 (planning-33): "Model the jam: W76 slice (Recommended)" — one OFF key, conservative on both open
@@ -72,9 +72,9 @@ async function samples(name) {
 }
 
 describe('CRUSHERJAM — the key', () => {
-    it('ships OFF, LAST, with its env name in the solver channel (sorted, unique)', () => {
+    it('ships ON, LAST, with its env name in the solver channel (sorted, unique)', () => {
         expect(CONTACT_FIDELITY_KEYS.at(-1)).toBe('crusherJamAware');
-        if (!ENV_SET) expect(CONTACT_FIDELITY.crusherJamAware).toBe(false);
+        if (!ENV_SET) expect(CONTACT_FIDELITY.crusherJamAware).toBe(true);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_CRUSHER_JAM_AWARE');
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
         expect(new Set(SOLVER_ENV_NAMES).size).toBe(SOLVER_ENV_NAMES.length);

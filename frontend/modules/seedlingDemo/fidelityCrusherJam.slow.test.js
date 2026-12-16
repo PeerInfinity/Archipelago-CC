@@ -1,5 +1,5 @@
 /**
- * seedlingDemo/fidelityCrusherJam.slow.test — ⛓⛓ fidelity CRUSHERJAM (wave 76, `crusherJamAware`, OFF): the hammer's
+ * seedlingDemo/fidelityCrusherJam.slow.test — ⛓⛓ fidelity CRUSHERJAM (wave 76, `crusherJamAware`): the hammer's
  * L107 leg (`level_107 <- in_L108_0_32 -> exit:out_teleporter_0_48`) over every arrival phase the hammer's re-probe
  * census swept (the seam's `time` + d, d 0–179), with `CONTACT_FIDELITY.partialDodgeReprobe` ON: with the key OFF the
  * ladder refuses at the crusher's trigger lane every time; with it ON every phase solves, hitless, the crusher never

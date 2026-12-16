@@ -24,6 +24,7 @@ import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, createTapeStepper } from './tapeRunner.js';
 import { STRATEGY_EXECUTORS, frontierExecutor } from './solverBot.js';
 import { BotDriverV2Error, planWaypoints, plansReach } from './botDriverV2.js';
+import { withContactFidelity } from './contactFidelity.js';
 import { crusherDanger } from './dangerMap.js';
 import { L42_SOLVE } from './r5Totem.js';
 import {
@@ -113,7 +114,12 @@ describe('fidelity CRUSHER D2 — a lane behind a wall is not a trigger', () => 
         // with wall between it and A's home body.
         const box = playerBoxAt(104, 216);
         // ⛓ the rects' reading is the flag-OFF one (CRUSHER_BAIT is ON by default since the wave-9 harvest)
-        withCrusherBait(false, () => expect(crusherDanger(run, box).map((d) => d.id)).toContain('crusher@96,144'));
+        // and with `crusherJamAware` OFF (ON since the reprobe + jam flip): A's first step south meets a tile, so ON the
+        // rects drop the lane too.
+        const rects = (jam) => withContactFidelity({ crusherJamAware: jam },
+            () => withCrusherBait(false, () => crusherDanger(run, box).map((d) => d.id)));
+        expect(rects(false)).toContain('crusher@96,144');
+        expect(rects(true)).toEqual([]);
         const solids = (id) => run.world.solidBoxesForMover(run.liveGeometryOpts(), id);
         expect(crusherSightDanger(run, box, { x: 104, y: 216 }, solids)).toEqual([]);
         withCrusherBait(true, () => expect(crusherDanger(run, box)).toEqual([]));
