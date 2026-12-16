@@ -11,8 +11,10 @@
  *   - OFF: REFUSED at `beamtower@208,248`, the switch never asked.
  *   - ON without `partialDodgeReprobe`: not asked (the rest would be walked unprobed); the OFF answer.
  *   - ON: the stall at the column-6 doorstep (sample 139, 44 ticks) crosses the lane and the row, stands in the gap of
- *     column 12 and stops at the second lane; it is kept, driven through the gap (sample 323), and the rest re-probed;
- *     SOLVED inside the page budget: 631 ticks, 0 hits, 0 deaths, in L102 (answer `72be9edd2e07`).
+ *     column 12 and stops at the second lane; it is kept, driven to the first sample of the gap the player can stop at
+ *     (sample 305; L72 SERIES STAND, 2026-12-16 — the old rule drove through the gap's last sample, 323, and gave 631
+ *     ticks, answer `72be9edd2e07`), and the rest re-probed; SOLVED inside the page budget: 634 ticks, 0 hits, 0 deaths,
+ *     in L102 (answer `5b98ead96ec9`).
  * Env: `partialDodgeReprobe` and `AXE_PARTIAL_STALL` on (the measured set A gives the same answers). Default tier: each
  * solve takes 2–6 s.
  */
@@ -85,14 +87,14 @@ describe('PHASE_SERIES_PARTIAL — the L103 leg (in_L104 -> teleporter to L102, 
         expect(on.counts.asked).toBe(0);
     }, TIMEOUT);
 
-    it('ON: the stall that crosses the lane and the row is kept, driven through the gap, the rest re-probed; solved', () => {
+    it('ON: the stall that crosses the lane and the row is kept, driven to the first stop in the gap, the rest re-probed; solved', () => {
         const r = solve(true, true);
         expect(r.answer.ok).toBe(true);
-        expect(r.hash).toBe('72be9edd2e07');
+        expect(r.hash).toBe('5b98ead96ec9');
         expect(r.answer.work).toBeLessThanOrEqual(ROW.request.budgetWork);
-        expect(r.play).toEqual({ ticks: 631, hits: 0, deaths: 0, level: 102 });
-        expect(r.counts).toMatchObject({ asked: 1, kept: 1, driven: 1 });
-        expect(r.counts.rows[0]).toMatchObject({ level: 103, at: 139, ticks: 44, upto: 323,
+        expect(r.play).toEqual({ ticks: 634, hits: 0, deaths: 0, level: 102 });
+        expect(r.counts).toMatchObject({ asked: 1, stops: 1, kept: 1, driven: 1 });
+        expect(r.counts.rows[0]).toMatchObject({ level: 103, at: 139, ticks: 44, upto: 305,
             cleared: ['beamtower@208,248'], partial: ['beamtower@144,200'] });
     }, TIMEOUT);
 });

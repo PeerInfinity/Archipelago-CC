@@ -1732,9 +1732,9 @@
         "dangerMap.js": 3,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 402
+        "solverBot.js": 403
       },
-      "sites": 484,
+      "sites": 485,
       "seen": "both",
       "via": [
         "direct",
