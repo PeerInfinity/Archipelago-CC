@@ -206,6 +206,7 @@ beforeEach(() => {
   messageHandler._offlinePassChain = Promise.resolve();
   messageHandler._offlinePassWaiting = false;
   messageHandler._offlineCountSaid = false;
+  messageHandler._itemListsInHand = 0;
   messageHandler._offlineStepTimeoutMs = 50;
   messageHandler._clientRulesSources = new Set();
   messageHandler._goalReportedRooms = new Set();
@@ -355,6 +356,40 @@ describe('the send: passes through the ordinary path, never out of logic', () =>
     await connected({ slot: 1 }); // the next connect says it again
     expect(sentLines()).toEqual([none(2), 'Sending the rest of your offline checks (2).', none(2)]);
     expect(sentIds()).toEqual([]);
+  });
+
+  it.each([
+    ['puts them in logic: only "Sent" is said', 'reachable', /^Sent 1 offline check\(s\)\.$/],
+    ['does not: one line, after the list', 'unreachable', /^None of your 1 offline check\(s\) is in logic yet;/],
+  ])("the connect's own item list arrives with Connected and %s", async (_l, after, line) => {
+    const apply = vi.spyOn(messageHandler.stateManager, 'applyRuntimeStateData').mockImplementation((p) => {
+      if (p.receivedItemsForProcessing) smState.reachability['Top Middle Chest'] = after;
+    });
+    // The first pass reads its snapshot before the list is applied, as measured live.
+    let calls = 0;
+    const name = vi.spyOn(messageHandler, '_getStateManager').mockImplementation(async () => {
+      calls += 1;
+      if (calls > 1) await tick(10); // 1: Connected; 2: the item list
+      return messageHandler.stateManager;
+    });
+    const passes = vi.spyOn(messageHandler, '_offlineProgressPass');
+    try {
+      playOffline(questDoc(), 1, ['Top Middle Chest'], { 'Top Middle Chest': 'unreachable' });
+      roomInfo();
+      messageHandler.processMessage(connectedPacket());
+      messageHandler.processMessage({ cmd: 'ReceivedItems', index: 0, items: [{ item: 8, location: -1, player: 2 }] });
+      await tick(5);
+      expect(passes).toHaveBeenCalledTimes(1); // ran without the items, and said nothing
+      expect(sentLines()).toEqual([]);
+      await tick(30);
+      expect(passes).toHaveBeenCalledTimes(2);
+      expect(sentLines()).toHaveLength(1);
+      expect(sentLines()[0]).toMatch(line);
+    } finally {
+      apply.mockRestore();
+      name.mockRestore();
+      passes.mockRestore();
+    }
   });
 
   it('a pass that sends nothing after one that sent some adds no line', async () => {

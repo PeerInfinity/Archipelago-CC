@@ -379,6 +379,7 @@ export class MessageHandler {
     this._slotLocationIds = null;
     this._offlinePassChain = Promise.resolve();
     this._offlinePassWaiting = false;
+    this._itemListsInHand = 0; // ReceivedItems being applied now; each asks for a pass when it is done
     // A step of a pass that has not finished after this long is left behind (tried again next pass): measured
     // live (MW-P3, ~1 play in 3), a gate's worker ping occasionally never settled, and one such call held the
     // whole push. Above the ping's own 5 s timeout. The cause (two id counters sharing the proxy's pendingQueries)
@@ -499,7 +500,10 @@ export class MessageHandler {
         break;
 
       case 'ReceivedItems':
-        this._handleReceivedItems(command);
+        this._itemListsInHand += 1;
+        this._handleReceivedItems(command).finally(() => {
+          this._itemListsInHand -= 1;
+        });
         break;
 
       case 'RoomUpdate':
@@ -1659,7 +1663,10 @@ export class MessageHandler {
     }
     // Cut off by the connection: what is left was not judged, so nothing is said about its logic.
     const waiting = sameConnection() ? pending.filter((e) => !inFlight.has(e.name)).length : 0;
-    if (batch.length === 0 && waiting > 0 && !this._offlineCountSaid) {
+    // The server sends a connect's item list together with Connected, so a first pass can run before those
+    // items count. While a list is in hand or another pass waits, that pass speaks instead.
+    const morePassesComing = this._itemListsInHand > 0 || this._offlinePassWaiting;
+    if (batch.length === 0 && waiting > 0 && !this._offlineCountSaid && !morePassesComing) {
       // Once per connect: later passes that send nothing stay silent.
       this._offlineCountSaid = true;
       this._printToConsole(
