@@ -2,14 +2,15 @@
  * nes-maze-rom S10 acceptance: input, items and the frame budget around a scroll (the pictures: romScroll.test.js).
  * Constructed rooms, made in memory.
  *   - no press is lost across a scroll (⚖ the maintainer 2026-12-15 721b08af), and an item sent during one is applied once,
- *     at most 4 frames later than with no scroll;
+ *     at most 5 frames later than with no press (the scroll's 4, and since S11 the step's own frame: romItemWait.test.js);
  *   - a save state taken on any frame of a scroll goes on to the same picture;
  *   - the combined worst frames (a push, a scroll, gate redraws and items in a 30 × 30 room with 200 gates and 16 blocks)
  *     never stall the main loop.
  */
 import { describe, expect, it } from 'vitest';
-import { bigRoom, DIR_BUTTONS, pictureRules, scrollRig } from './scroll.testkit.js';
+import { bigRoom, DIR_BUTTONS, pictureRules, scrollRig, worstRoom } from './scroll.testkit.js';
 import { KEY } from './blockWorld.testkit.js';
+import { MAX_ITEM_WAIT } from './itemWait.testkit.js';
 
 const [E, S] = [1, 2];
 const settle = (s, n = 12) => { for (let i = 0; i < n; i++) s.rig.frame(); };
@@ -36,7 +37,7 @@ describe('input and items during a scroll (⚖ the maintainer 2026-12-15 721b08a
         expect(results.map((r) => [r.delay, r.moved, r.inputs, r.scrolled])).toEqual(results.map((r) => [r.delay, r.delay === 1 ? 1 : 2, r.delay === 1 ? 1 : 2, true]));
     });
 
-    it('an item sent on any frame around a scroll is applied exactly once, at most 4 frames later than with no scroll', () => {
+    it('an item sent on any frame around a scroll is applied exactly once, at most 5 frames later than with no press', () => {
         const waits = [];
         for (let delay = 0; delay <= 8; delay++) {
             const took = [true, false].map((press) => {
@@ -61,7 +62,7 @@ describe('input and items during a scroll (⚖ the maintainer 2026-12-15 721b08a
         }
         expect(Math.min(...waits)).toBe(0);
         expect(Math.max(...waits)).toBeGreaterThan(0); // it did wait: the scroll was in its way
-        expect(Math.max(...waits)).toBeLessThanOrEqual(4);
+        expect(Math.max(...waits)).toBeLessThanOrEqual(MAX_ITEM_WAIT);
     });
 
     it('a save state taken on each frame of a scroll goes on to the same picture', () => {
@@ -83,27 +84,6 @@ describe('input and items during a scroll (⚖ the maintainer 2026-12-15 721b08a
 });
 
 describe('the frame budget: the main loop completes every frame (the mailbox tick moves by 1 a frame)', () => {
-    /** 30 × 30, 200 one-cell gates of three kinds, 16 blocks, a push onto a button that starts a scroll */
-    function worstRoom(vertical) {
-        const w = 30, h = 30, cx = 15, cy = 15;
-        const g = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (x === 0 || y === 0 || x === w - 1 || y === h - 1 ? '#' : '.')));
-        let n = 0;
-        for (let y = 1; y < h - 1 && n < 200; y++) {
-            for (let x = 1 + (y & 1); x < w - 1 && n < 200; x += 2) {
-                if (Math.abs(x - cx) < 5 && Math.abs(y - cy) < 5) continue;
-                g[y][x] = 'DEGR'[n++ % 4];
-            }
-        }
-        const [dx, dy] = vertical ? [0, 1] : [1, 0];
-        g[cy][cx] = 'P'; g[cy + dy][cx + dx] = 'B'; g[cy + 2 * dy][cx + 2 * dx] = 'o'; g[cy + 3 * dy][cx + 3 * dx] = 'L';
-        let b = 1;
-        for (const [x, y] of [[-3, -3], [-1, -3], [1, -3], [3, -3], [-3, -1], [-3, 1], [-3, 3], [-1, 3], [1, -1], [-4, 0], [-4, 2], [-4, 4], [0, -4], [2, -4], [4, -4], [4, 4]]) {
-            if (b < 16 && g[cy + y][cx + x] === '.') { g[cy + y][cx + x] = 'B'; b += 1; }
-        }
-        g[1][1] = 'X'; g[cy - 2][cx - 2] = 'W'; g[cy - 2][cx] = 'k'; g[cy + 2][cx - 2] = 'h';
-        return { rows: g.map((r) => r.join('')), gates: n, blocks: b };
-    }
-
     for (const vertical of [false, true]) {
         it(`the combined worst case (${vertical ? 'down' : 'right'}): a push, a scroll, gate redraws and items, at every offset of the items`, () => {
             const room = worstRoom(vertical);
