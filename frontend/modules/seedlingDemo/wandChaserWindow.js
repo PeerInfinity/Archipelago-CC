@@ -1,6 +1,6 @@
 /**
  * wandChaserWindow — ⛓⛓⛓ SEEDLING HAMMER-PHASE WAND-VS-CHASER TIMING: SHOOT A CHASER INTO ITS HARMLESS WINDOW, THEN
- * WALK PAST IT (`WAND_CHASER_WINDOW`, OFF).
+ * WALK PAST IT (`WAND_CHASER_WINDOW`, ON by default since the wand-shot group, ⚖ the maintainer 2026-12-16).
  *
  * ⚖ The user approved the slice on 2026-12-05 (*"Wand-vs-chaser pair"*): fidelity built the MODEL half (W74,
  * `CONTACT_FIDELITY.wandShotChaserHit`: a WandShot that stops on a chaser lands `Enemy.hit`, `hitsTimer = 30`), and this
@@ -48,7 +48,7 @@ import { INVENTORY_ITEM_IDS, WAND_DIRECTIONS, WAND_SHOT, WAND_WINDOW, wandShotLi
 import { driveStepHeld, waypointReached } from './botDriverV2.js';
 
 export const WAND_CHASER_WINDOW = {
-    enabled: globalThis.process?.env?.SEEDLING_WAND_CHASER_WINDOW === '1',
+    enabled: globalThis.process?.env?.SEEDLING_WAND_CHASER_WINDOW !== '0',
     /** the corridor walk's ticks a press may branch from */
     branchTicks: 64,
     /**
@@ -64,10 +64,10 @@ export const WAND_CHASER_WINDOW = {
     /** the forks asked at most (the ranked candidates' head) */
     forks: 48,
 };
-export const WAND_CHASER_WINDOW_DEFAULT = false;
+export const WAND_CHASER_WINDOW_DEFAULT = true;
 
 /**
- * ⛓⛓⛓ SEEDLING HAMMER-PHASE WAND EQUIP ARM (`WAND_WINDOW_EQUIP`, OFF; ⚖ the user 2026-12-06, *"Wand equip arm"*).
+ * ⛓⛓⛓ SEEDLING HAMMER-PHASE WAND EQUIP ARM (`WAND_WINDOW_EQUIP`, ON by default since the wand-shot group, ⚖ the maintainer 2026-12-16; built ⚖ the user 2026-12-06, *"Wand equip arm"*).
  * Report: `CC/docs/cloud-reports/seedling-hammer-wand-equip.md`.
  *
  * OFF the rung refuses at its weapon gate when the selected weapon is not the wand ("this rung plans no equip"), which
@@ -86,9 +86,9 @@ export const WAND_CHASER_WINDOW_DEFAULT = false;
  * ⛓ THE THREAD: the solve worker and node, like the rung (`?seedlingSolverEnv=…;SEEDLING_WAND_WINDOW_EQUIP=1`).
  */
 export const WAND_WINDOW_EQUIP = {
-    enabled: globalThis.process?.env?.SEEDLING_WAND_WINDOW_EQUIP === '1',
+    enabled: globalThis.process?.env?.SEEDLING_WAND_WINDOW_EQUIP !== '0',
 };
-export const WAND_WINDOW_EQUIP_DEFAULT = false;
+export const WAND_WINDOW_EQUIP_DEFAULT = true;
 
 /** Run `fn` with `WAND_WINDOW_EQUIP` set to `enabled`, restoring the previous value. */
 export function withWandWindowEquip(enabled, fn) {

@@ -2660,9 +2660,9 @@ export const CONTACT_FIDELITY = {
      * Needs `STATIC_SWORD_ARM` for the turrets (their damage row) and `drillLive` for the drills; composes with every
      * key (`wandShotTrapBodies` for the rooms that also hold a darktrap or a grenade: L59, L62, L65, L78).
      * `SEEDLING_WAND_SHOT_ENEMY_BODIES=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ON by default since the wand-shot group (⚖ the maintainer 2026-12-16).
      */
-    wandShotEnemyBodies: false,
+    wandShotEnemyBodies: true,
     /**
      * ⛓ fidelity DEADFRAME2 D2 (wave 69) — THE RESPONDERS STEP THROUGH A SEAL PIECE'S CEREMONY (wave 66's residue: "the
      * other dead frames"; `CC/docs/cloud-reports/seedling-fidelity-deadframe2.md`).
@@ -2750,9 +2750,10 @@ export const CONTACT_FIDELITY = {
      * Not modelled, named (REFUSED): a wand KILL of any other class (`dieEffects("Wand")`'s Explosion hits the player and
      * every Enemy within int(0.65·max(w, h)) px — not placed); a landed hit on a terrain-destroyed or pit-falling body.
      * Needs `wandShotChaserBodies` (ON by default: without it no shot stops on a chaser). Composes with every key.
-     * `SEEDLING_WAND_SHOT_CHASER_HIT=0|1`. ⛔ OFF by default (no flip licence).
+     * `SEEDLING_WAND_SHOT_CHASER_HIT=0|1`.
+     * ON by default since the wand-shot group (⚖ the maintainer 2026-12-16).
      */
-    wandShotChaserHit: false,
+    wandShotChaserHit: true,
     /**
      * ⛓ fidelity WANDSWINGDRILL (wave 70) — A LONE WAND OR FIRE PRESS WHILE THE SWORD SWINGS IS DROPPED (wave 68's
      * finding: the model admitted it and fired). Renamed from the brief's `wandPressHeldBySlash`: `set firing` carries
@@ -2778,9 +2779,9 @@ export const CONTACT_FIDELITY = {
      * wand window or the spear's animation; unwitnessed); the FireWand (`useItem` case 5 is refused by name upstream);
      * the death ray (no writer).
      * Composes with every key (`spearingWindow` already gates the spear on `slashing`). `SEEDLING_ITEM_PRESS_HELD_BY_SLASH=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ON by default since the wand-shot group (⚖ the maintainer 2026-12-16).
      */
-    itemPressHeldBySlash: false,
+    itemPressHeldBySlash: true,
     /**
      * ⛓ fidelity WANDSWINGDRILL (wave 70) — A DRILL'S SIGHT LINE ON A WORLD'S FIRST TICK SEES NO TILE (wave 68's
      * finding: L88's `drill@128,160` never hopped at a player 40 px E across `tile:Cliff`; the game's hops on tick 1).
@@ -2840,9 +2841,9 @@ export const CONTACT_FIDELITY = {
      * everything wave 68 refuses. OFF: wave 68's kill refusal, word for word; nothing read, byte-identical.
      * REQUIRES `wandShotEnemyBodies` (alone it reaches nothing: the press refuses with the shipped text); `wallFlyerKill`
      * for a WallFlyer; composes with `wandShotTrapBodies`. `SEEDLING_WAND_SHOT_KILL=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ON by default since the wand-shot group (⚖ the maintainer 2026-12-16).
      */
-    wandShotKill: false,
+    wandShotKill: true,
     /**
      * ⛓ fidelity WANDKILLBLAST (wave 73) — THE WAND KILL'S EXPLOSION ON A SECOND BODY: `Explosion.added()`'s `"Enemy"`
      * arm (`Projectiles/Explosion.as:45-68`), `(c as Enemy).hit(4, new Point(x, y), 1)` with `t` "" on every Enemy whose
@@ -2875,9 +2876,9 @@ export const CONTACT_FIDELITY = {
      * OFF: wave 71's refusal, word for word; nothing read, byte-identical.
      * REQUIRES `wandShotKill` (alone it reaches nothing: there is no Explosion to drain, and the kill refuses with wave
      * 68's text); composes with every key. `SEEDLING_WAND_KILL_BLAST_BODIES=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ON by default since the wand-shot group (⚖ the maintainer 2026-12-16).
      */
-    wandKillBlastBodies: false,
+    wandKillBlastBodies: true,
     /**
      * ⛓ fidelity WANDCHASERKILL (wave 75) — THE WAND KILL OF A NON-BULB BRIDGED CHASER: wave 74's refusal by name
      * (`levelRun.wandChaserKillStaging`) replaced, class by witnessed class, with the game's kill.
@@ -2915,9 +2916,9 @@ export const CONTACT_FIDELITY = {
      * OFF: wave 74's refusal (`wandChaserKillStaging`), word for word; nothing read, byte-identical.
      * REQUIRES `wandShotChaserHit` and `wandShotKill` (without either it reaches nothing: the OFF behaviour); composes with
      * `wandKillBlastBodies`. `SEEDLING_WAND_SHOT_CHASER_KILL=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ON by default since the wand-shot group (⚖ the maintainer 2026-12-16).
      */
-    wandShotChaserKill: false,
+    wandShotChaserKill: true,
     /**
      * ⛓ fidelity CRUSHERJAM (wave 76) — A CRUSHER WHOSE CHARGE IS JAMMED BY A SOLID IS NOT A TRIGGER. ⚖ the maintainer,
      * 2026-12-12 (planning-33, the L107 hand-over): "Model the jam: W76 slice", conservative on both open questions.
