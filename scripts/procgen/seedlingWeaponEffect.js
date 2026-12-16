@@ -44,9 +44,9 @@ const DIRS = [0, 1, 2, 3];
 export const playerBox = (x, y, hb = PP.HITBOX) => rect(x - hb.originX, y - hb.originY, hb.width, hb.height);
 
 /** The wand shot's box at its spawn for facing d (`WandShot.as` setHitbox; `wandVerb.WAND_DIRECTIONS` offsets). */
-function wandSpawnBox(x, y, d) {
+function wandSpawnBox(x, y, d, kind = WAND_SHOT.wand) {
     const { offsetX, offsetY } = WAND_DIRECTIONS[d];
-    const hb = WAND_SHOT.wand.hitbox;
+    const hb = kind.hitbox;
     return rect(Math.trunc(x + offsetX) - hb.originX, Math.trunc(y + offsetY) - hb.originY, hb.w, hb.h);
 }
 
@@ -79,6 +79,12 @@ export const ARM_EFFECT = Object.freeze({
         damage: WAND_SHOT.wand.damage, force: WAND_SHOT.force,
         touches: (px, py, d, box) => rectsOverlap(wandSpawnBox(px, py, d), box),
         cite: 'wandShot WAND_SHOT (WandShot.as:23-29,62), wandVerb WAND_DIRECTIONS/WAND_SPAWN_REACH (Player.as:994-1001)',
+    }),
+    // rules-no-wand-kills (PROTOTYPE, variant B): the fused shot, `WAND_SHOT.firewand` (damage 1, its 5x5 box).
+    hasFireWand: Object.freeze({
+        damage: WAND_SHOT.firewand.damage, force: WAND_SHOT.force,
+        touches: (px, py, d, box) => rectsOverlap(wandSpawnBox(px, py, d, WAND_SHOT.firewand), box),
+        cite: 'wandShot WAND_SHOT.firewand (WandShot.as:57,62), wandVerb WAND_DIRECTIONS (Player.as:994-1001)',
     }),
 });
 
@@ -186,7 +192,8 @@ export function clearsClass(flag, tag) {
  */
 export const WITNESSED = Object.freeze({
     lavarunner: Object.freeze({
-        verdicts: Object.freeze({ hasSword: true, hasSpear: true, hasDarkShield: true, hasWand: false }),
+        // rules-no-wand-kills (PROTOTYPE): `null` = NO game witness; the fused Wand is dropped (the strict side) unchecked.
+        verdicts: Object.freeze({ hasSword: true, hasSpear: true, hasDarkShield: true, hasWand: false, hasFireWand: null }),
         cite: 'cloud-report-rules-l72-weapon-witness.md: L72 r0c11 -> r6c17, Sword / Ghost Spear / Shield x2 GAME YES, Wand GAME NO',
     }),
 });
@@ -215,6 +222,7 @@ export function effectiveArmOf(arm, tag, { witnessed = WITNESSED, clears = clear
     const kept = flags.filter(({ flag }) => {
         const game = row.verdicts[flag];
         if (game === undefined) throw new Error(`weapon effect: no game witness for ${tag} x ${flag}`);
+        if (game === null) return false; // unwitnessed: the strict side, never the formula's word
         if (clears(flag, tag) !== game) throw new Error(`weapon effect: the table and the game witness disagree on ${tag} x ${flag}`);
         return game;
     });

@@ -43,6 +43,7 @@
 import { allOf, anyOf, entityClaims, entitySemantics, flag, key, tileTypeForPlacement } from './seedlingSemantics.js';
 import { PUSHABLE_KINDS } from './seedlingBlockPaths.js';
 import { PROFILE } from '../seedlingDemo/seedlingProfile.js';
+import { BOSS_TOTEM } from '../seedlingDemo/bossTotem.js';
 import { obstacleEventName, ropeEventCondition } from './seedlingObstacleEvents.js';
 
 /**
@@ -463,22 +464,78 @@ export function groupedLocksWithoutOpener(mapDoc) {
  */
 
 /**
- * The player's item arms that kill a counted body through `Enemy.hit`
- * (`Enemies/Enemy.as:138-176`: hits accumulate to `hitsMax`, then `startDeath`).
- * Each row is a flag and the call site that hands the body to `hit()`.
+ * ⛓ rules-no-wand-kills (PROTOTYPE, not for landing) — **WHICH HIT ARMS THE RULES COUNT AS A KILL WEAPON.**
+ * ⚖ the maintainer 2026-12-16: "the rules never expect a Wand kill" (normal, entrance-randomizer and maze versions;
+ * no setting). Every hit makes a body immune for `hitsTimerMax` ticks (`Enemy.as:24`, 30), whatever the weapon, and the
+ * plain Wand shot does 0.5 (`WandShot.as:29`), so an ordinary `hitsMax` 3 body costs 6 shots and 5 waits.
+ *
+ * Each `KILL_ARM_ITEMS` row carries `hitType` (the `t` it hands `Enemy.hit`) and `killWeapon` (does a rule count it as
+ * a way to kill an ordinary body). A body whose class sets `onlyHitBy` (`Enemy.as:47,149`) is killed by exactly the arms
+ * of that `hitType`, `killWeapon` or not (`killArmsFor`): that is the Totem (`BossTotem.as:262`, `onlyHitBy = "Wand"`).
+ * A `fusedOf` row is a strictly stronger holding of its base (`hasFireWand` ⊂ `hasWand`); it counts only where its base
+ * does not.
+ *
+ * The prototype measures three variants by `SEEDLING_WAND_KILL_VARIANT` (default `A`; read in node only):
+ *   base — today: the Wand counts;  A — no Wand counts, fused or not;  B — only the fused Wand (`hasFireWand`) counts.
+ */
+export const WAND_KILL_VARIANT = (() => {
+    const v = globalThis.process?.env?.SEEDLING_WAND_KILL_VARIANT ?? 'A';
+    if (!['base', 'A', 'B'].includes(v)) throw new Error(`SEEDLING_WAND_KILL_VARIANT=${v}: expected base, A or B`);
+    return v;
+})();
+
+/**
+ * The player's item arms that reach `Enemy.hit` (`Enemies/Enemy.as:138-176`: hits accumulate to `hitsMax`, then
+ * `startDeath`). Each row is a flag, the call site that hands the body to `hit()`, its `hitType`, and `killWeapon`.
  */
 export const KILL_ARM_ITEMS = Object.freeze({
-    hasSword: Object.freeze({ cite: 'Player.as:924 (the slash → genericHit → Enemy.hit, t "Sword"; "Spear" with the Ghost Sword)' }),
-    hasSpear: Object.freeze({ cite: 'Player.as:989 (the thrust → genericHit, t "Spear", damage 2)' }),
+    hasSword: Object.freeze({
+        hitType: 'Sword', killWeapon: true,
+        cite: 'Player.as:924 (the slash → genericHit → Enemy.hit, t "Sword"; "Spear" with the Ghost Sword)',
+    }),
+    hasSpear: Object.freeze({ hitType: 'Spear', killWeapon: true, cite: 'Player.as:989 (the thrust → genericHit, t "Spear", damage 2)' }),
     hasWand: Object.freeze({
+        hitType: 'Wand', killWeapon: WAND_KILL_VARIANT === 'base',
         cite: 'Projectiles/WandShot.as:70 (`solids.push("Enemy")`) + :116 (`Enemy.hit(force, …, damage 0.5, "Wand")`); '
             + 'the Fire Wand shot is the same class with damage 1 (:57)',
+        notKill: '⚖ the maintainer 2026-12-16 ("the rules never expect a Wand kill"): 0.5 a shot (WandShot.as:29) against '
+            + 'the same `hitsTimerMax` immunity every weapon meets (Enemy.as:24) — 6 shots and 5 waits for a hitsMax 3 body',
+    }),
+    hasFireWand: Object.freeze({
+        hitType: 'Wand', killWeapon: WAND_KILL_VARIANT === 'B', fusedOf: 'hasWand',
+        cite: 'Projectiles/WandShot.as:57 (the fused shot: damage 1, the Sword\'s figure) + :116; Player.as `hasFireWand`',
+        notKill: WAND_KILL_VARIANT !== 'A' ? undefined
+            : '⚖ the maintainer 2026-12-16: no Wand kill, fused or not (variant A)',
     }),
     hasDarkShield: Object.freeze({
+        hitType: 'Shield', killWeapon: true,
         cite: 'Player.as:1695-1701 (`shieldBump`: `hasDarkShield && o.hitsTimer <= 0` → `o.hit(…, 0.5, "Shield")`); '
             + 'game-witnessed on L98\'s IceTurret by fidelity KILLLOCK (K5)',
     }),
 });
+
+/**
+ * The kill weapons among `flags` (hit-arm flags, in order): a flag counts when its row is a `killWeapon`; a flag that does
+ * not is REPLACED by its fused row when that one does (the fused Wand for the Wand, variant B), else dropped. With
+ * `onlyHitBy` (the class's `Enemy.onlyHitBy`), the arms of that `hitType` alone, `killWeapon` or not, and a fused row only
+ * where its base is absent (it implies the base). Never empty: refused by name.
+ */
+export function killArmsFor(flags = Object.keys(KILL_ARM_ITEMS).filter((f) => !KILL_ARM_ITEMS[f].fusedOf), { onlyHitBy = '' } = {}) {
+    const fusedOf = (base) => Object.keys(KILL_ARM_ITEMS).find((f) => KILL_ARM_ITEMS[f].fusedOf === base);
+    const out = [];
+    for (const f of flags) {
+        const row = KILL_ARM_ITEMS[f];
+        if (!row) throw new Error(`killArmsFor: ${f} is not a KILL_ARM_ITEMS arm`);
+        if (onlyHitBy) {
+            if (row.hitType === onlyHitBy) out.push(f);
+            continue;
+        }
+        if (row.killWeapon) out.push(f);
+        else if (fusedOf(f) && KILL_ARM_ITEMS[fusedOf(f)].killWeapon) out.push(fusedOf(f));
+    }
+    if (out.length === 0) throw new Error(`killArmsFor: no kill arm among ${flags.join(', ')}${onlyHitBy ? ` (onlyHitBy ${onlyHitBy})` : ''}`);
+    return out;
+}
 
 /**
  * The item arms the AS3 offers that this rule does NOT count, each with why.
@@ -493,10 +550,14 @@ export const KILL_ARM_EXCLUDED = Object.freeze({
         + 'false, so fire only knocks back. Also `fireDamage` is 0 (Player.as:178).',
     hasShield: 'Player.as:1703 — the plain shield only KNOCKS BACK (`o.knockback`). It can push a body into a '
         + 'fatal tile, which is the tile-hazard arm below (geometry: undecided).',
+    ...Object.fromEntries(Object.entries(KILL_ARM_ITEMS).filter(([, r]) => !r.killWeapon && r.notKill).map(([f, r]) => [f, r.notKill])),
 });
 
-/** The disjunction a body that dies to any player item arm costs. */
-export const KILL_ARM_CONDITION = anyOf(...Object.keys(KILL_ARM_ITEMS).map((f) => flag(f)));
+/** The disjunction a body that dies to any player kill weapon costs. */
+export const KILL_ARM_CONDITION = anyOf(...killArmsFor().map((f) => flag(f)));
+
+/** The Totem's arm: the class's `onlyHitBy` (`BossTotem.as:262`, `bossTotem.BOSS_TOTEM.kill`), the Wand in every variant. */
+export const TOTEM_KILL_ARM = anyOf(...killArmsFor(undefined, { onlyHitBy: BOSS_TOTEM.kill.onlyHitBy }).map((f) => flag(f)));
 
 /**
  * Per PLACED tag (`Game.as:2276-2416`): the counted class, and what the game
@@ -609,7 +670,7 @@ export function killLockRoomRuling(level) {
     const hitters = entities.filter((e) => KILL_LOCK_ENEMY_HITTERS[e.type]).map((e) => `${e.type}@${e.x},${e.y}`);
     const spawners = entities.filter((e) => KILL_LOCK_SPAWNERS[e.type]).map((e) => `${e.type}@${e.x},${e.y}`);
     const measured = KILL_LOCK_MEASURED_ARMS[id] ?? null;
-    const items = Object.keys(KILL_ARM_ITEMS);
+    const items = killArmsFor();
     const undecided = [];
     const bodies = [];
     for (const e of entities) {
@@ -834,7 +895,8 @@ export const PLAYTHROUGH_ENTITY_OVERLAY = Object.freeze({
     // only `t == "Wand"` caller is `WandShot.checkEntity` (`WandShot.as:116`, fired by `Player.wand()`).
     // Vanilla never showed it (the Wand lies in this arena and is taken before the fight); a randomized set
     // can arrive with the sword and no Wand. STRICTER: the crossing past the body now costs the Wand.
-    bosstotem: GATED(allOf(flag('hasTotemPartsAll'), flag('hasWand')),
+    // rules-no-wand-kills: the arm is the class's own `onlyHitBy` (`BOSS_TOTEM.kill.onlyHitBy`), read through `killArmsFor`.
+    bosstotem: GATED(allOf(flag('hasTotemPartsAll'), TOTEM_KILL_ARM),
         'Enemies/BossTotem.as:262 (`onlyHitBy = "Wand"`) + Enemies/Enemy.as:149 + Projectiles/WandShot.as:116 '
         + '+ BossTotem.as:715-721 (hit() passes through only while `fullyActivated && activationRestTime <= 0`) '
         + '+ the five totempart pickups',
@@ -1045,7 +1107,8 @@ export const NEVER_ENTER_CITE = Object.freeze({});
  */
 export const TENTACLE_ARENA = Object.freeze({
     level: 57,
-    condition: anyOf(flag('hasSword'), flag('hasSpear'), flag('hasWand')),
+    // rules-no-wand-kills: the hand-ruled arms (sword, spear, wand shot) through `killArmsFor`.
+    condition: anyOf(...killArmsFor(['hasSword', 'hasSpear', 'hasWand']).map((f) => flag(f))),
     cite: 'Enemies/TentacleBeast.as:29,93-103,213 + Enemies/Tentacle.as:52,66,77-88 + Enemies/Enemy.as:141-160 '
         + '+ Player.as:1085 + Projectiles/WandShot.as:116 + ⚖ the user 2026-10-06 (lift L57 like L82)',
     why: 'the arena is left only by the mouth the beast\'s death creates, and it dies when eight '
@@ -1070,7 +1133,8 @@ export const TENTACLE_ARENA = Object.freeze({
  */
 export const LIGHTS_ARENA = Object.freeze({
     level: 69,
-    condition: anyOf(flag('hasSword'), flag('hasSpear'), flag('hasWand')),
+    // rules-no-wand-kills: the hand-ruled arms (sword, spear, wand shot) through `killArmsFor`.
+    condition: anyOf(...killArmsFor(['hasSword', 'hasSpear', 'hasWand']).map((f) => flag(f))),
     cite: 'Enemies/LightBossController.as:79,102-108 + Enemies/LightBoss.as:47 + Enemies/Enemy.as:141-160 '
         + '+ Player.as:1085 + Projectiles/WandShot.as:116 + ⚖ the user 2026-10-19 ("All 7 bosses")',
     why: 'the arena is left only by the teleporter the last flier\'s death creates, and a flier dies to '
@@ -1409,7 +1473,7 @@ export const LOCATION_GUARDS = Object.freeze({
         why: 'the beast dies when its eight tentacles are cut — the sword, the spear or a wand shot (`TENTACLE_ARENA`).',
     }),
     'totem@L43': Object.freeze({
-        condition: allOf({ flag: 'hasTotemPartsAll' }, flag('hasWand')),
+        condition: allOf({ flag: 'hasTotemPartsAll' }, TOTEM_KILL_ARM),
         cite: 'Enemies/BossTotem.as:262 (`onlyHitBy = "Wand"`) + Enemy.as:149 + r4-boss-report ccdf189 '
             + '(the fight waits for `Player.hasAllTotemParts()`); upstream Rules.py:660-667',
         why: 'the fight starts only with all five parts, and only a Wand shot damages the totem.',

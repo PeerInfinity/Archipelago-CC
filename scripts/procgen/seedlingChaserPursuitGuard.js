@@ -254,6 +254,11 @@ export const ARM_DELIVERY = Object.freeze({
         cite: 'WandShot.as:70 (`solids.push("Enemy")`: the shot stops on the first Enemy) + :116 (one Enemy.hit); the shot is '
             + 'created on the `sprWand` callback, `wandVerb.WAND_WINDOW.fireTick` ticks after the press (Player.as:834)',
     }),
+    // rules-no-wand-kills (PROTOTYPE): the fused Wand fires the same `WandShot` class on the same callback (variant B).
+    hasFireWand: Object.freeze({
+        delay: WAND_WINDOW.fireTick, bodies: 1,
+        cite: 'WandShot.as:57,70,116 (the fused shot: the same class, damage 1; it too stops on the first Enemy) + Player.as:834',
+    }),
     hasDarkShield: Object.freeze({ delay: 0, bodies: 1, cite: 'Player.as:1691-1709 (`shieldBump` on every moving tick, at contact)' }),
 });
 
