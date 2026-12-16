@@ -35,9 +35,9 @@ function stub(answers, { idleWhy = () => null, canRewind = true } = {}) {
 }
 
 describe('APITEM_START_WAIT — the switch', () => {
-    it('is ON by default (the speed-pit flip), read from SEEDLING_APITEM_START_WAIT, a solver env name', () => {
-        expect(APITEM_START_WAIT_DEFAULT).toBe(true);
-        expect(APITEM_START_WAIT.enabled).toBe(process.env.SEEDLING_APITEM_START_WAIT !== '0');
+    it('is OFF by default, read from SEEDLING_APITEM_START_WAIT, a solver env name', () => {
+        expect(APITEM_START_WAIT_DEFAULT).toBe(false);
+        expect(APITEM_START_WAIT.enabled).toBe(process.env.SEEDLING_APITEM_START_WAIT === '1');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_APITEM_START_WAIT');
         expect(APITEM_START_WAIT.waits).toEqual([25, 50, 100, 200, 400, 800]);
     });
