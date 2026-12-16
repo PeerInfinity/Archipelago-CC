@@ -628,6 +628,17 @@ export function main() {
     let setSchemasPromise = null;
 
     const say = (text, bad = false) => { message = text; messageBad = bad; };
+    /**
+     * ⛓ MAZE EDITOR TOOLS (B2) — **A SENTENCE IS PAINTED WHEN IT IS SAID**, as the world map's is (step A): what both room
+     * editors (EDIT's, and SET's open room since F4) are given. `say` only stores the message and `render()` paints it; an
+     * applied edit renders through `onChange`, but a REFUSAL (a FILL with no tile armed, a CLEAR of nothing, a strike tool
+     * with no strike item) reports no change, so its sentence waited for the next hover.
+     */
+    const sayNow = (text, bad = false) => {
+        say(text, bad);
+        $('status').textContent = message || '—';
+        $('status').className = messageBad ? 'bad' : 'ok';
+    };
 
     /**
      * ⛓⛓⛓ **THE ONE PLACE A NEW BASE RECORD ARRIVES.** Every `generateStep`,
@@ -2971,7 +2982,7 @@ export function main() {
                 },
             }],
             lifetime: setRoomLt,
-            say,
+            say: sayNow,
             offRoom: () => 'that point is outside the room — the cell you name is the cell '
                 + 'that gets edited, so a click past the edge REFUSES rather than clamping '
                 + 'to the last one',
@@ -5607,19 +5618,7 @@ export function main() {
                 // ⛓ MAZE LINK WIRES (step 3) — the room's token wires (button → door/trap/pulser), see `linkView`.
                 shapes: linkOverlay,
                 lifetime: lt,
-                /**
-                 * ⛓ MAZE EDITOR TOOLS (B2) — **A SENTENCE IS PAINTED WHEN IT IS SAID**, as the
-                 * world map's is (step A). This page's `say` only stores the message and
-                 * `render()` paints it; an applied edit renders through `onChange`, but a
-                 * REFUSAL (a FILL with no tile armed, a CLEAR of nothing, a MOVE with no
-                 * selection, FLOOD with no target) reports no change, so its sentence waited
-                 * for the next hover. An applied edit's render repaints the same text.
-                 */
-                say: (text, bad = false) => {
-                    say(text, bad);
-                    $('status').textContent = message || '—';
-                    $('status').className = messageBad ? 'bad' : 'ok';
-                },
+                say: sayNow,
                 offRoom: () => 'that point is outside the room — the cell you name is the cell '
                     + 'that gets edited, so a click past the edge REFUSES rather than clamping '
                     + 'to the last one',

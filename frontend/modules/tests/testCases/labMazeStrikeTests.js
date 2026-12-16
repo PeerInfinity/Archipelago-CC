@@ -1,9 +1,9 @@
 // ⛓ F4 lab-maze-strike-family — the in-app row for THE LAB'S STRIKE TOOLS: the hosted maze lab, on the row's OWN database
-// (asserted absent at the start). A one-room library, a corridor with one exit: with nothing chosen the Breakable rock
+// (asserted absent at the start). A one-room library, a corridor with a location and one exit at its end: with nothing chosen the Breakable rock
 // tool refuses (T12); with the strike item "Progressive Sword" typed through "Other item…" a click places a rock in the
 // corridor (T14); a click on it selects it (outlined) and its line names the strike item and what uses it (T15); the Key
 // select gives the strike its key; the Strike stance tool adds the one tile it is struck from (drawn). CLOSE, REPORT:
-// rules.json asks for the Progressive Sword at the exit, where it asked for nothing before. The library read back from the
+// rules.json asks for the Progressive Sword at the location, where it asked for nothing before. The library read back from the
 // database holds the rock and its strike item, and pasted again exports the same. The rock erased: the room's payload is
 // the one the row pasted (⚖ the maintainer 3e17f274 Q3).
 //
@@ -40,17 +40,21 @@ async function testMazeLabStrikeRock(tc) {
   const S = () => win()?.__mazeLab?.set ?? null;
   const status = () => doc()?.getElementById('status')?.textContent ?? '';
   try {
-    const [{ oneRoomLibrary }, { stampLibraryIdentity }, { memberReadsOf }] = await Promise.all([
+    const [{ oneRoomLibrary }, { stampLibraryIdentity }, { memberReadsOf }, { emptyMazeOverlay }] = await Promise.all([
       import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeHandRule.fixtures.js')),
       import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionLibraryValidator.js')),
       import(/* @vite-ignore */ appUrl('./modules/procgenCore/labSetList.js')),
+      import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeAtlasDerivation.js')),
     ]);
     const SIZE = { width: 7, height: 4 };
     const ROWS = ['#######', '#......', '#.....#', '#######'];
     // ⛓ row 2 is open only under (1..3), so a rock at (4,1) shuts the way and only (3,1) faces it
     const payload = {
       width: SIZE.width, height: SIZE.height, tiles: ROWS.flatMap((r, y) => [...r].map((c, x) => (c === '#' || (y === 2 && x > 3) ? 1 : 0))),
-      entrance: { x: 1, y: 1 }, exits: [{ exit_id: 'exit_0', x: 6, y: 1, side: 'E' }], items: [], obstacles: [],
+      entrance: { x: 1, y: 1 }, obstacles: [],
+      // ⛓ the lab's own saved form (what a close writes), so the erased room can be compared with it byte for byte
+      exits: [{ exit_id: 'exit_0', x: 6, y: 1, side: 'E', exitName: 'exit_0', targetRegion: null, targetExitId: null, isBackExit: false, isTeleporter: false }],
+      items: [{ x: 5, y: 1, id: 'slot_0', locationName: null }], obstacleLib: {}, itemLib: {}, longestShortestPath: 5,
     };
     const library = stampLibraryIdentity({ ...oneRoomLibrary('strike_rock', payload), name: 'F4 strike row: a corridor' });
 
@@ -67,16 +71,20 @@ async function testMazeLabStrikeRock(tc) {
     tc.reportCondition('the maze lab frame reloaded on the row\'s database', !!fresh);
     if (!fresh) return tc.getOverallResult();
 
-    const paste = async (value, label) => {
-      const note = () => doc()?.getElementById('labSetLoadNote')?.textContent ?? '';
+    const note = () => doc()?.getElementById('labSetLoadNote')?.textContent ?? '';
+    const pasteText = async (value, until, label) => {
       doc().getElementById('labSetLoadNote').textContent = '';
       doc().getElementById('labSetText').value = json(value);
       doc().getElementById('labSetLoad').click();
-      const ok = await tc.pollForCondition(() => note() !== '' && S()?.library_id === value.library_id && S()?.mounted === true, label, 30000, 100);
+      const ok = await tc.pollForCondition(() => note() !== '' && until(), label, 30000, 100);
       if (!ok) tc.log(`${label}: load note "${note()}" · set note "${doc()?.getElementById('editSetNote')?.textContent ?? ''}"`, 'warn');
       tc.reportCondition(label, !!ok);
       return !!ok;
     };
+    /** The library, then the overlay that names its one location (an unnamed location is left out of rules.json). */
+    const named = { ...emptyMazeOverlay(), rooms: { 0: { locations: [{ item: 0, name: 'Past the rock', vanilla_item: 'Nothing' }] } } };
+    const paste = async (value, label) => await pasteText(value, () => S()?.library_id === value.library_id && S()?.mounted === true, label)
+      && pasteText(named, () => S()?.mounted === true && note().startsWith('LOADED an OVERLAY'), `${label}, its location named`);
     const savedCount = () => (L()?.saves ?? []).filter((x) => x.status === 'saved').length;
     const savedAfter = async (n0, label) => tc.pollForValue(() => {
       const r = L();
@@ -145,7 +153,8 @@ async function testMazeLabStrikeRock(tc) {
     // ── 1. the corridor as pasted ──
     if (!await paste(library, 'the SET arm holds the one-room library')) return tc.getOverallResult();
     const plain = await reportRules('plain');
-    tc.reportCondition('the plain corridor asks for no Progressive Sword', !json(plain.rules ?? '').includes(SWORD));
+    tc.reportCondition('the plain corridor exports its location, and asks for no Progressive Sword',
+      json(plain.rules?.regions ?? '').includes('Past the rock') && !json(plain.rules?.regions ?? '').includes(SWORD));
 
     // ── 2. a rock, its key and its stance, authored with the tools ──
     if (!await openRoom('author')) return tc.getOverallResult();
