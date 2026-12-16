@@ -128,9 +128,10 @@ describe('the worker\'s answer → the list rows and badges (the export\'s own p
     });
 
     it('unverified: S13 badge, S8 tooltip and reason', () => {
-        const row = { verdict: 'unverified', reason: 'time', unused: false };
-        expect(handRuleBadgeOf(row)).toMatchObject({ text: 'Unverified', title: unverifiedText('time') });
-        expect(handRuleReasonText(row)).toBe('Unverified: the check took longer than 10 seconds');
+        // ⛓ lab-maze-export-worker: "time" is gone (no clock, ⚖ 49d38b7b); a counted bound is the unverified case
+        const row = { verdict: 'unverified', reason: 'states', unused: false };
+        expect(handRuleBadgeOf(row)).toMatchObject({ text: 'Unverified', title: unverifiedText('states') });
+        expect(handRuleReasonText(row)).toBe('Unverified: the room has too many states to search');
     });
 
     it('a Full check stamp is trusted by the export (source: stamp) while the room is unchanged', () => {

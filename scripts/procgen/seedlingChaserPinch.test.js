@@ -4,7 +4,8 @@
  *
  * Unit rows on the pure half (each with a mutant that reds it), then the delivered set through the producer: exactly the 16
  * rows the report slices rules-k-wand-rows-witness / rules-k-arms-witness priced as C2 (≥ 2 LavaRunners reach the lane
- * within `hitsTimerMax`) lose the Wand, and no other row of the 165 that carry K's arm moves.
+ * within `hitsTimerMax`) are pinches, among the 165 that carry K's arm. Since tile-weapon-effect K stamps a LavaRunner's arm
+ * without the Wand, so every one of the 165 lacks it, pinch or not.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -14,6 +15,7 @@ import {
 import { KILL_ARM_CONDITION, KILL_ARM_ITEMS } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
 import { ENEMY_DAMAGE_DEFAULTS } from '../../frontend/modules/seedlingDemo/enemyDamage.js';
 import { WAND_WINDOW } from '../../frontend/modules/seedlingDemo/wandVerb.js';
+import DSTAR_EXPECTED from './seedling-rule-k-dstar-on-expected.json' with { type: 'json' };
 
 describe('ARM\' — the arm table and the pinch arm', () => {
     it('classifies every kill-arm flag, and only the Wand is pinch-limited (single target, delayed)', () => {
@@ -71,8 +73,10 @@ describe('ARM\' on the delivered set (the producer)', async () => {
     const pinch = rows.filter((r) => r.pinch).map((r) => `${r.region.split('__')[0]} ${r.pair}`).sort();
     // ⛓ tile-door-sink 165 -> 164: door sinks drop L73 r0c4 -> r8c2 (the GONE pair) and r0c4 -> r4c4 (now Sword|Spear, no arm
     // term), and L72 r0c11 -> r6c17 now carries the arm (Dark Suit AND a weapon, STRICTER than Dark Suit alone). No pinch moves.
-    it('prices the 164 rows that carry K\'s arm and narrows exactly the 16 C2 rows the witnesses priced', () => {
-        expect(rows.length).toBe(164);
+    // ⛓ tile-weapon-effect 164 -> 165: L74 r1c7 -> r8c18 now carries the arm (the leash follows the body into lava). The arm is
+    // matched as K stamped it (a LavaRunner's has no Wand), so a pinch row has nothing left to lose; the 16 verdicts stand.
+    it('prices the 165 rows that carry K\'s arm; the 16 C2 rows the witnesses priced are the pinches', () => {
+        expect(rows.length).toBe(165);
         expect(pinch).toEqual([
             'level_72 r11c6->r5c4', 'level_74 r2c11->r2c2', 'level_77 r15c6->r18c6',
             'level_78 r0c2->r6c9', 'level_78 r0c2->r8c10', 'level_78 r3c9->r8c10', 'level_78 r3c9->r8c8', 'level_78 r4c2->r8c10',
@@ -80,9 +84,16 @@ describe('ARM\' on the delivered set (the producer)', async () => {
             'level_78 r6c9->r8c8', 'level_78 r8c10->r8c8', 'level_78 r8c8->r6c9',
         ]);
     });
-    it('L74 r2c11 -> r8c18 (the single-body exposure row) is NOT a pinch: it stays a named LOOSER row', () => {
+    it('L74 r2c11 -> r8c18 (the single-body exposure row) is NOT a pinch: it keeps the arm, less the Wand', () => {
         const r = rows.find((x) => x.region.startsWith('level_74') && x.pair === 'r2c11->r8c18');
         expect(r?.pinch).toBe(false);
+    });
+    it('no row that carries K\'s arm names the Wand', () => {
+        // the rows still in the atlas (the dead prune removed some after the pinch pass): all LavaRunner levels
+        const left = rows.map((x) => [x, doc.regions.find((g) => g.region_id === x.region)?.subgraph.internal_exits
+            .find((e) => `${e.from}->${e.to}` === x.pair)]).filter(([, e]) => e);
+        expect(left.length).toBeGreaterThan(0);
+        expect(left.filter(([, e]) => /"Wand"/.test(JSON.stringify(e.access_rule))).map(([x]) => `${x.region} ${x.pair}`)).toEqual([]);
     });
     it('a narrowed row keeps the other three arms and loses only the Wand', () => {
         const ex = doc.regions.find((g) => g.region_id === 'level_77').subgraph.internal_exits.find((e) => e.from === 'r15c6' && e.to === 'r18c6');
@@ -96,6 +107,7 @@ describe('ARM\' on the delivered set (the producer)', async () => {
  * ⛓⛓ tile-k-dstar-loosen — the no-weapon term NotC2 ∧ D* ≥ θ on the delivered set (⚖ Robert 2026-12-07 "A: clock-robust,
  * 18 rows"): exactly these 18 rows drop K's arm, every one bidirectional; L74 r2c11 → r8c18 (GAME NO) stays strict; the
  * three rows that need timing around a LavaChain fail at some clock phase. The pure rows are in `seedlingChaserDStar.test.js`.
+ * ⛓ tile-dead-prune: 11 of the 18 (and one LavaChain row) lost an endpoint to the dead prune; 7 remain, read off the probe's list.
  * ⛓ tile-k-dstar-flag: OFF by default (⚖ Robert 2026-12-08 "Flag, off; nightly check on"), so these rows run only with
  * `SEEDLING_RULE_K_DSTAR=on` (the nightly `probe-rule-k-dstar-on.mjs`); OFF, the build records no D* row at all.
  */
@@ -110,17 +122,14 @@ describe.runIf(process.env.SEEDLING_RULE_K_DSTAR === 'on')('D* on the delivered 
     const { P, doc } = await built;
     const rows = P.playthroughChaserDStar;
     const key = (r) => `${r.region} ${r.pair}`;
-    const LOOSE = [
-        'level_72 r0c11->r2c10', 'level_72 r2c10->r5c4', 'level_72 r5c4->r6c17',
-        'level_73 r0c4->r1c6', 'level_73 r0c4->r2c5', 'level_73 r1c6->r2c5', 'level_73 r3c7->r5c7', 'level_73 r4c4->r5c7',
-        'level_74 r1c7->r2c11', 'level_74 r1c7->r2c2',
-        'level_75 r11c3->r11c5', 'level_75 r11c3->r13c3',
-        'level_78 r0c16->r3c12', 'level_78 r0c16->r5c12', 'level_78 r3c12->r5c12',
-        'level_99 r2c7->r7c5', 'level_99 r2c7->r8c10', 'level_99 r7c5->r8c10',
-    ];
-    it('loosens exactly the 18 rows, all bidirectional, each at θ = 25 over its level\'s clock phases', () => {
+    // ⛓ tile-dead-prune: the loosened rows are the probe's hand-kept list (seedling-rule-k-dstar-on-expected.json), 18 → 7;
+    // the other 11 lost an endpoint to the dead prune (its `prunedRows`), so the build records no D* row for them
+    const LOOSE = [...DSTAR_EXPECTED.rows].sort();
+    const PRUNED = DSTAR_EXPECTED.prunedRows;
+    it('loosens exactly the listed rows, all bidirectional, each at θ = 25 over its level\'s clock phases', () => {
         const lo = rows.filter((r) => r.loosen);
         expect([...new Set(lo.map(key))].sort()).toEqual(LOOSE);
+        expect(rows.filter((r) => PRUNED.includes(key(r))).map(key)).toEqual([]);
         for (const r of lo) {
             expect(r.bidirectional).toBe(true);
             expect(r.theta).toBe(25);
@@ -128,7 +137,7 @@ describe.runIf(process.env.SEEDLING_RULE_K_DSTAR === 'on')('D* on the delivered 
         }
         // the chain levels are swept over a full LavaChain period; the chain-free ones take one phase
         const phases = Object.fromEntries(lo.map((r) => [r.region, r.clocks]));
-        expect(phases).toEqual({ level_72: 90, level_73: 1, level_74: 1, level_75: 90, level_78: 90, level_99: 90 });
+        expect(phases).toEqual({ level_72: 90, level_73: 1, level_74: 1, level_75: 90 });
     });
     it('a loosened row\'s rule has no arm left; L74 r2c11 -> r8c18 (GAME NO) keeps it', () => {
         const exits = (lv) => doc.regions.find((g) => g.region_id === lv).subgraph.internal_exits;
@@ -145,7 +154,9 @@ describe.runIf(process.env.SEEDLING_RULE_K_DSTAR === 'on')('D* on the delivered 
         expect(rows.find((r) => key(r) === 'level_72 r11c11->r5c4').suit).toBe(true);
     });
     it('the rows that need timing around a LavaChain pass the base phase and fail a later one', () => {
-        for (const k of ['level_72 r11c11->r5c4', 'level_72 r11c11->r6c17', 'level_75 r0c4->r2c5']) {
+        // tile-dead-prune: the third, level_75 r0c4 -> r2c5, went with the pruned r2c5
+        expect(rows.find((x) => key(x) === 'level_75 r0c4->r2c5')).toBeUndefined();
+        for (const k of ['level_72 r11c11->r5c4', 'level_72 r11c11->r6c17']) {
             const r = rows.find((x) => key(x) === k);
             expect(r.dstar).toBeGreaterThanOrEqual(25);
             expect(r.loosen).toBe(false);

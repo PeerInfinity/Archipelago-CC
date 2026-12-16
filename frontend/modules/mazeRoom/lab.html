@@ -941,6 +941,9 @@
       </div>
       <div class="line">
         <button id="editSetReport" disabled>REPORT — validate, compile, and say what is FREE</button>
+        <!-- ⛓ lab-maze-export-worker (⚖ the maintainer 49d38b7b line 3): shown only while the export's rules are being
+             worked out in the background; it stops that run (mazeExportDerivations.cancel). -->
+        <button id="editSetExportCancel" hidden>Cancel</button>
         <button id="editSetUndo" disabled>UNDO the last LIBRARY edit</button>
         <button id="editDownloadSet" disabled>Download the LIBRARY · OVERLAY</button>
         <button id="editDownloadRules" disabled>Download rules.json</button>
@@ -990,6 +993,8 @@
       <!-- ⛓ DOCUMENT LIBRARY B4: what the last library save said ("Saved: version N of …", "Draft saved", "NOT saved — …"). -->
       <div class="line"><span id="editLibraryStatus" class="note"></span></div>
       <div id="editSetReportOut"></div>
+      <!-- ⛓ lab-maze-export-worker (⚖ the maintainer 5ba9428d): the export's progress while it is worked out in the background. -->
+      <div class="line"><span id="editSetExportProgress" class="note" hidden></span></div>
     </div>
 
     <!-- ⛔ THE PAGE NEVER WRITES fixtures/ OR ANY REPO PATH. -->

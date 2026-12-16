@@ -1,0 +1,65 @@
+# Action Nodes
+
+Action Nodes is a puzzle played in loops. The world is a map of actions, each with a price, and a loop gives you only so much to spend. When it is spent the loop begins again, and you try a better plan with what you have learned and received. The six time loop cases of the [mystery game](mysteryArchipelago.md) are played on it: there an action is a visit, and the price is time.
+
+## Opening a world
+
+To play a mystery case, open its link:
+
+| Case | Link |
+|---|---|
+| The Noon Bell | [play](https://peerinfinity.github.io/Archipelago-CC/?mode=mystery&case=noon-bell) |
+| The Closing Film | [play](https://peerinfinity.github.io/Archipelago-CC/?mode=mystery&case=closing-film) |
+| The Count at Ten | [play](https://peerinfinity.github.io/Archipelago-CC/?mode=mystery&case=count-at-ten) |
+| The Last Tide | [play](https://peerinfinity.github.io/Archipelago-CC/?mode=mystery&case=last-tide) |
+| The Same Monday | [play](https://peerinfinity.github.io/Archipelago-CC/?mode=mystery&case=same-monday) |
+| Before the Poll | [play](https://peerinfinity.github.io/Archipelago-CC/?mode=mystery&case=before-the-poll) |
+
+Two worlds are not mysteries: [the small example](https://peerinfinity.github.io/Archipelago-CC/?game=action_nodes_example&seed=1), and [Omsi Town](https://peerinfinity.github.io/Archipelago-CC/?game=action_nodes_omsi_town&seed=3), modelled on the first town of Idle Loops.
+
+They turn Loop mode on when they load. They are played alone, with no server. For a mystery in a multiworld, see [Play a mystery case in a multiworld](../mystery-multiworld.md).
+
+## The panels
+
+- **Region Graph** is the map. Each card is one action.
+- **Loops** holds the queue of what you have planned, and runs it.
+- **Action Nodes** shows the action you are at, with a button to queue it.
+- **Mystery Game** (mystery cases only) shows the story. A visit brings a paper there, and questions are answered there.
+- **Playback Bot** can play the world for you.
+
+## Reading a card
+
+A card shows the action's name, how many times you have done it this loop out of how many are allowed, its price, what it needs and what it gives. A check mark means its location has been checked.
+
+- **???** is an action you have not discovered. Doing an action reveals what it leads to.
+- A **blocked** card marks the need that is not met.
+- In a timed case a card may also show its hours, such as *available 12:00–13:00*.
+- *completed before · loop 1* means you did it in an earlier loop. Click it to see what you did to get there.
+
+## Playing a loop
+
+1. **Click a card** in the Region Graph to add it to the queue, with any steps needed to reach it. If it cannot be done, the card says why and nothing is added.
+2. Repeat until you have planned the loop.
+3. Press **Start** in the Loops panel.
+4. When the time or mana runs out, the loop ends. Plan the next one.
+
+An action that can be done more than once has a **Perform all remaining** button, which queues as many as you can afford.
+
+**What a new loop resets:** how often each action was done, and any stats and resources gained.
+
+**What you keep:** items received, checks sent, what you have discovered, and what you have learned.
+
+## Time and places
+
+In a mystery case the pool is the day. Two more things matter:
+
+- **Hours.** Some visits are open only at certain times. If you are early, the wait is added and paid for. If you are too late, try again next loop. Some cases say only *not now* until you have learned the hours.
+- **Places.** In The Last Tide the town has three parts, and going from one to another is an action of its own, such as *Go to the upper town*. Clicking a visit somewhere else shows the way there and the total time, and asks before adding it.
+
+## Coming back later
+
+Opening a case's link again starts a new loop. What you did in earlier loops still shows as *completed before*, but the checks start again from none, because without a server nothing keeps them.
+
+## More
+
+How it works inside, and how a world is written: the developer page [ActionNodes Substrate](../../developer/procgen/action-nodes.md).

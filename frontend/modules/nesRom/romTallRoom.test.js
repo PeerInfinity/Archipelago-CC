@@ -9,11 +9,12 @@
  *   - the pause menu (unscrolled) and its close redraw the room at the same place;
  *   - the bottom 8 px row (screen tile row 29, nametable C after the scroll) is the backdrop: it is blank, and it
  *     also lies inside the TV crop's bottom 8 px;
- *   - 15 tall and 16 wide are refused by name.
+ *   - 15 tall and 16 wide need scrolling (S10: romScroll.test.js plays them).
  */
 import { describe, expect, it } from 'vitest';
 import { buildRomImage } from './romImage.js';
 import { scanHeader } from './apHeader.js';
+import { checkWorldFeatures } from './features.js';
 import { unpackWorld } from './packWorld.js';
 import { createEngine, engineArrive, enginePad, engineInput } from './packedStepper.js';
 import { loadEngineRelease } from '../../../scripts/nesrom/engineRelease.mjs';
@@ -95,7 +96,7 @@ describe('a 14-tall room on the NES screen (S7 acceptance 2)', () => {
         const unscrolled = cells.filter((c) => {
             const [tx, ty] = g.scr.cellTile(c);
             let bad = 0;
-            for (let i = 0; i < 256; i++) if (g.scr.at(tx, ty, i, 0) !== rgb(g.scr.expectPixel(c.bg, c.sprites, i))) bad += 1;
+            for (let i = 0; i < 256; i++) if (g.scr.at(tx, ty, i, { x: 0, y: 0 }) !== rgb(g.scr.expectPixel(c.bg, c.sprites, i))) bad += 1;
             return bad > 0;
         });
         expect(unscrolled.length).toBeGreaterThan(0);
@@ -161,13 +162,16 @@ describe('a 14-tall room on the NES screen (S7 acceptance 2)', () => {
         expect(emu.saveState().machine.ppu.vramMem[0x3F03]).not.toBe(0x2D);
     });
 
-    it('15 tall and 16 wide are refused by name', () => {
+    it('15 tall and 16 wide need `scrolling`: an engine without it refuses them by name', () => {
         const tall15 = [...TALL_ROOM.slice(0, 13), '#.............#', TALL_ROOM[13]];
         expect(tall15.length).toBe(15);
-        expect(() => build(tall15)).toThrow(/room room uses scrolling \(15×15 is over one screen \(at most 15 wide and 14 tall\)/);
+        const without = rel.layout.features.filter((f) => f !== 'scrolling');
+        const check = (rows) => checkWorldFeatures(oneRoomRules(itemActionPicture(rows)).preset_sidecars['1'], without);
+        expect(() => check(tall15)).toThrow(/room room uses scrolling \(15×15 is over one screen \(at most 15 wide and 14 tall\)/);
+        expect(() => check(TALL_ROOM)).not.toThrow();
         const wide16 = TALL_ROOM.map((r) => `${r.slice(0, 1)}.${r.slice(1)}`);
         expect(wide16[0].length).toBe(16);
-        expect(() => build(wide16)).toThrow(/room room uses scrolling \(16×14 is over one screen/);
+        expect(() => check(wide16)).toThrow(/room room uses scrolling \(16×14 is over one screen/);
     });
 });
 

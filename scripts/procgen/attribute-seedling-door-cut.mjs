@@ -15,6 +15,7 @@
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 process.stderr.write(
@@ -82,8 +83,6 @@ const {
 } = await M('seedlingDemo/procgenPalette.js');
 const { parseSkeleton } = await M('procgenCore/skeletonKinds.js');
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 
 const KINDS = arg('kinds', 'empty').split(',').filter(Boolean);
 const SEEDS = (() => {

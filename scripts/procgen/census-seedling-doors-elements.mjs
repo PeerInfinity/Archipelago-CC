@@ -37,6 +37,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -47,8 +48,6 @@ const { SEEDLING_DEFAULTS, seedlingModel } = await M('seedlingDemo/procgenSeedli
 const { parseSkeleton } = await M('procgenCore/skeletonKinds.js');
 const { buildKillGate } = await M('procgenCore/elements/killGate.js');
 
-const arg = (n, d) => (process.argv.find((a) => a.startsWith(`--${n}=`)) ?? `--${n}=${d}`)
-    .slice(`--${n}=`.length);
 const KINDS = arg('kinds', 'empty,winding,branchy,bushy,loopy,open,rooms,rooms;minRoom=4,'
     + 'winding;chambers=2,loopy;chambers=2').split(',').filter(Boolean);
 const SEEDS = (() => {

@@ -7009,20 +7009,31 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
     return async (tc) => {
         const tag = `[${runtime}${forceMismatch ? ' mismatch' : ''}]`;
         const events = [];
-        // ⛓ UI HANDOVER (slice seedling-solve-ahead-ui-handover) — what the Solver section shows just after each adoption
-        // (the panel hears the event right after this bus subscriber: read it on the next turn)
+        // ⛓ UI HANDOVER (slice seedling-solve-ahead-ui-handover; since seedling-solver-follow-ui the HELD view's rule) — what
+        // the Solver section held on the bot's room shows just after each adoption (the panel hears the event right after
+        // this bus subscriber: read it on the next turn)
         const handovers = [];
+        // ⛓ FOLLOW THE SOLVER (slice seedling-solver-follow-ui) — what the section SHOWS just after each ahead solve ended
+        const follows = [];
         const onAhead = (e) => {
             events.push(e);
+            if (e?.type === 'ready') {
+                setTimeout(() => {
+                    const p = getActivePanelInstance();
+                    const v = p?._solveProgressView ?? null;
+                    follows.push({ level: e.level, solveId: e.solveId ?? null, shownSolve: v?.state?.solveId ?? null,
+                        shownLevel: stateLevel(v?.state), first: v?.position()?.text ?? null, line: v?.lineText() ?? null,
+                        under: p?._solveProgressLine?.lineText?.() ?? null });
+                }, 0);
+            }
             if (e?.type !== 'adopted') return;
             setTimeout(() => {
                 const v = getActivePanelInstance()?._solveProgressView ?? null;
-                const w = getActivePanelInstance()?._solveWatchView ?? null;
                 const f = v?.handoverInfo?.follow ?? null;
-                const st = v?.state ?? null;
+                const st = v?.handover?.shown(v._facts(), { held: true }) ?? null;
                 handovers.push({ level: e.level, solveId: e.solveId ?? null, fromLevel: e.fromLevel ?? null, inFlight: e.inFlight === true,
                     follow: f ? { solveId: f.solveId, recorded: f.recorded, asked: f.asked, fromLevel: f.fromLevel } : null,
-                    shownLevel: stateLevel(st), line: w?.sourceText?.() ?? null });
+                    shownLevel: stateLevel(st), line: v?.handover?.line(v._facts(), { held: true }) ?? null });
             }, 0);
         };
         const plans = [];
@@ -7110,8 +7121,35 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
                 } else {
                     tc.assertEqual(`${tag} an arrival ADOPTED its pre-solved plan (seedlingSolve:ahead adopted)`, true, adopted.length > 0);
                 }
-                // ⛓ UI HANDOVER — each adoption: the Solver section follows THAT ahead solve (not the previous room's), shows
-                // its room when its progress was recorded, and says so in the line above the headline
+                // ⛓ FOLLOW THE SOLVER — each ahead solve that ended was what the section showed (or a later one already running, or
+                // the bot's own room's live solve, which wins), on its own level, under a first line that says where the solver is
+                tc.log(`${tag} FOLLOW THE SOLVER per ahead solve ${JSON.stringify(follows)}`);
+                const levelOfSolve = new Map(events.filter((e) => e.type === 'solving').map((e) => [e.solveId, e.level]));
+                const FIRST_LINE = /^(\d+ levels? ahead of the bot \(bot in level \d+\)\.|Solving the bot's level \(\d+\) now\. The bot is waiting\.|The next check is in the bot's level|The bot has no route)/;
+                const followed = follows.filter((f) => FIRST_LINE.test(f.first ?? '') && !/not recorded/.test(f.line ?? '')
+                    && (f.first.startsWith('Solving the bot') || (f.shownSolve >= f.solveId && f.shownLevel === levelOfSolve.get(f.shownSolve))));
+                tc.assertEqual(`${tag} FOLLOW THE SOLVER: the section showed each ahead solve as it was made (its level, the first line)`,
+                    `${follows.length}/${follows.length}`, `${followed.length}/${follows.length}`);
+                tc.reportCondition(`${tag} FOLLOW THE SOLVER: at least one ahead solve ended`, follows.length > 0);
+                if (!forceMismatch) {
+                    // the button, both ways: held = the bot's room's solve, under the game unchanged; then the solver again
+                    const p = getActivePanelInstance();
+                    const v = p._solveProgressView;
+                    const button = p._solveWatchView.holdButton;
+                    const under = p._solveProgressLine.state;
+                    tc.assertEqual(`${tag} the button follows by default`, 'Show the bot\'s level', button.textContent);
+                    button.click();
+                    const held = v.state;
+                    tc.assertEqual(`${tag} "Show the bot's level" holds the section on the bot's room`,
+                        `Follow the solver/${p._roomLevel()}/true`, `${button.textContent}/${stateLevel(held)}/${held === v.handover.shown(v._facts(), { held: true })}`);
+                    tc.assertEqual(`${tag} … and the line under the game still follows the solver`, true,
+                        p._solveProgressLine.state === under || p._solveProgressLine.state === v.handover.shown(v._facts()));
+                    button.click();
+                    tc.assertEqual(`${tag} "Follow the solver" lets go`, 'Show the bot\'s level/true',
+                        `${button.textContent}/${v.state === v.handover.shown(v._facts())}`);
+                }
+                // ⛓ UI HANDOVER — each adoption: the section HELD on the bot's room follows THAT ahead solve (not the previous
+                // room's), shows its room when its progress was recorded, and says so in the line above the headline
                 tc.log(`${tag} UI HANDOVER per adoption ${JSON.stringify(handovers)}`);
                 // the panel listens from the start (and re-checks its services on the chain's `route`): every adopted solve's
                 // progress was asked (recorded, or adopted in flight before its first note), so none reads "not recorded";
@@ -7119,7 +7157,7 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
                 const handedOver = handovers.filter((h) => Number.isInteger(h.solveId) && h.follow?.solveId === h.solveId
                     && (h.follow.recorded === true || h.follow.asked === true) && (!h.follow.recorded || h.shownLevel === h.level)
                     && typeof h.line === 'string' && h.line.startsWith('Solv') && !h.line.includes('not recorded'));
-                tc.assertEqual(`${tag} UI HANDOVER: the Solver section showed every adopted ahead solve (followed, asked, its room, the line)`,
+                tc.assertEqual(`${tag} UI HANDOVER: held on the bot's room, the section shows every adopted ahead solve (followed, asked, its room, the line)`,
                     `${adopted.length}/${adopted.length}`, `${handedOver.length}/${adopted.length}`);
                 if (runtime === 'js') {
                     // the page's own boots and crossings (a crossing the HOST re-boots is an arrival, not a continuation)
@@ -7181,6 +7219,7 @@ function seedlingSolveAheadRow(runtime, { forceMismatch }) {
             });
         } finally {
             if (sessionPoll) clearInterval(sessionPoll);
+            try { getActivePanelInstance()?._solveWatchView?.setHeld(false); } catch { /* best effort */ }
             try { tc.eventBus.unsubscribe(SOLVE_AHEAD_EVENT, onAhead, 'tests'); } catch { /* best effort */ }
             try { tc.eventBus.unsubscribe('playbackBot:planUpdated', onPlan, 'tests'); } catch { /* best effort */ }
             if (granted) { try { await tc.stateManager.removeItemFromInventory('Progressive Sword', 1); } catch { /* best effort */ } }

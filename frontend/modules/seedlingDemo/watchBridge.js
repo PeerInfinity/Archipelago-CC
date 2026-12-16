@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/watchBridge — **`watch.html`'s OPTIONAL HOST BRIDGE.** The page
- * inside a `procgenLabPanel` iframe; nothing else.
+ * inside a `seedlingProcgenLabPanel` iframe; nothing else.
  *
  * CONSTRUCTIVE-MODE arc, slice 4 (the constructive-mode kickoff
  * §3.5). `mazeRoom/mazeLabBridge.js`'s twin: the transport and the

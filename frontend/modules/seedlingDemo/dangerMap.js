@@ -96,6 +96,8 @@ import {
 } from './hazards.js';
 // ⛓ SEEDLING FIDELITY CRUSHER — the sight-aware arm, behind `CRUSHER_BAIT`.
 import { CRUSHER_BAIT, crusherSightDanger } from './crusherBait.js';
+// ⛓ fidelity CRUSHERJAM (`crusherJamAware`, OFF): the rects arm's jam question.
+import { crusherLaneJammedNoSight } from './crusherBait.js';
 
 /**
  * ⛓⛓⛓ fidelity IGNEOUS D3 — THE IGNEOUS-TO-LAVA TILES' CLOCKS, as danger (`run.entities('igneousTiles')`; `null` — so
@@ -1699,7 +1701,7 @@ export function spinnerDanger(run, box, horizon, walkRow = null) {
  * not re-derive `v`, so a plan made against this is sound only while
  * `run.crushersParked`. The caller is told, in the source it consulted.
  */
-export function crusherDanger(run, box) {
+export function crusherDanger(run, box, horizon = 0) {
     /**
      * ⛓⛓ SEEDLING FIDELITY CRUSHER — **A LANE THE CRUSHER CANNOT SEE DOWN IS NOT
      * A TRIGGER.** `Crusher.update` takes `collideLine("Solid", …)` to the player's
@@ -1710,16 +1712,27 @@ export function crusherDanger(run, box) {
      * walk to a bait stance plans at all. Behind the flag, the danger is the
      * game's own question (`crusherBait.crusherSightDanger`); off, the rects.
      */
+    /**
+     * ⛓⛓ fidelity CRUSHERJAM (`CONTACT_FIDELITY.crusherJamAware`, OFF) — **A JAMMED CHARGE IS NOT A TRIGGER.** The
+     * WINDOW is the crusher updates from this snapshot to the one that reads `box`: `horizon + 1` (the box stands at
+     * `run.ticksCompleted + horizon`, and the crusher updates before the player, so the update that scans it is the
+     * next tick's). `crusherBait.crusherChargeJam` holds the rule, its pushers and its stricter choices. OFF: the
+     * window is never handed and nothing is asked.
+     */
+    const jam = CONTACT_FIDELITY.crusherJamAware ? { window: Math.ceil(Math.max(0, horizon)) + 1 } : null;
     if (CRUSHER_BAIT.enabled) {
         return crusherSightDanger(run, box, { x: box.x + HITBOX.originX, y: box.y + HITBOX.originY },
-            (id) => run.world.solidBoxesForMover(run.liveGeometryOpts(), id));
+            (id) => run.world.solidBoxesForMover(run.liveGeometryOpts(), id), jam);
     }
     const out = [];
     const live = run.entities('crushers');
     if (!live) return out;
     for (const [id, c] of live) {
-        for (const v of crusherVolumesAt(c.x, c.y)) {
+        for (const [k, v] of crusherVolumesAt(c.x, c.y).entries()) {
             if (!rectsOverlap(box, v.r)) continue;
+            // ⛓ CRUSHERJAM: a LANE (k > 0; the body, k 0, is always a contact) whose charge is jammed is no trigger.
+            if (jam && k > 0 && run.entities('crushersParked') && crusherLaneJammedNoSight(run, id, c, box,
+                { x: box.x + HITBOX.originX, y: box.y + HITBOX.originY }, jam.window)) break;
             out.push({ kind: 'crusher', id, why: `${v.why} (LIVE centre ${c.x},${c.y})` });
             break;
         }
@@ -2189,7 +2202,7 @@ export function dangerAt(run, tick, box, {
         ...staticEnemyDanger(run, box),
         // ⛓ LADDER2: the placed grenades' blast, at its own update.
         ...grenadeDanger(run, box, tick, mode, mode === 'transit' ? grenades : null),
-        ...crusherDanger(run, box),
+        ...crusherDanger(run, box, horizon),
         // ⛓ U15-swim D2: the spits — the walk's own forecast in TRANSIT.
         ...spitDanger(run, box, horizon, mode === 'transit' ? spits : null, mode),
         // ⛓ fidelity CORRIDOR D2: the walk's own wallflyer/drill forecast — TRANSIT only, and only when handed.

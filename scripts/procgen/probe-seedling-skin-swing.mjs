@@ -72,6 +72,9 @@ const gameKey = (c, i, s) => `${c.tag}#${s.chasers.filter((x, j) => j < i && x.t
 const fmtHits = (ev) => ev.map((e) => `t${e.t}:${e.key}=${e.hits}`).join(' ') || '(none)';
 
 async function main() {
+    /**
+     * @own-argv an absent flag with no fallback answers null; lib's arg answers the string "undefined"
+     */
     const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? null;
     const only = arg('only')?.split(',') ?? null;
     const RECORD = process.argv.includes('--record');

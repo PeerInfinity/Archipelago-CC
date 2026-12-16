@@ -22,7 +22,7 @@ import { packsBaseUrl } from '../contentPacks/contentPacks.js';
 import { loadNesArtSources } from './nesMazeArt.js';
 import { strikeFixtureRules } from '../nesRom/itemActionWorld.testkit.js';
 import { blockFixtureRules } from '../nesRom/blockWorld.testkit.js';
-import { SCREEN_CELLS } from '../nesRom/features.js';
+import { ROOM_LIMIT } from '../nesRom/features.js';
 import { buildNesRom, checkNesBuildable, fetchEngineRelease, NesRomRefusal, romFileName } from './nesMazeRom.js';
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -37,7 +37,7 @@ const releaseIo = (patch = {}) => ({
     bytes: async (url) => { const b = new Uint8Array(readFileSync(new URL(url))); return patch.bytes ? patch.bytes(url, b) : b; },
     json: async (url) => JSON.parse(readFileSync(new URL(url), 'utf8')),
 });
-const ENGINE_BASE = `${pathToFileURL(ENGINE_DIR).href}/`;
+const ENGINE_BASE = `${pathToFileURL(process.env.NES_ENGINE_DIR || ENGINE_DIR).href}/`; // a local engine build before its gitlink moves
 const ROM_WORLDS = ['procgen_maze/AP_3', 'procgen_topdown/AP_1', 'concept_maze/AP_1'];
 
 const frameList = (frames) => (frames ? ['thing', 'gate', 'item'].flatMap((role) => [...frames[role]]
@@ -115,23 +115,27 @@ describe('browser build = CLI build', () => {
 });
 
 describe('refusals and names', () => {
-    it('seedling_atlas_maze AP_1 is refused by room and feature, before any art is read', async () => {
-        const rules = rulesOf('seedling_atlas_maze/AP_1');
+    it('a world with rooms too big for the NES is refused by room and feature, before any art is read', async () => {
+        // procgen_maze AP_3 with two rooms made 41 × 30 in memory (over features.js ROOM_LIMIT; S10)
+        const rules = structuredClone(rulesOf('procgen_maze/AP_3'));
+        const big = Object.keys(rules.preset_sidecars['1']).slice(0, 2);
+        const [w, h] = [41, 30];
+        expect(w * h).toBeGreaterThan(ROOM_LIMIT.cells);
+        for (const n of big) Object.assign(rules.preset_sidecars['1'][n].playable_payload, { width: w, height: h, tiles: Array(w * h).fill(0) });
         const release = await fetchEngineRelease({ base: ENGINE_BASE, io: releaseIo() });
         const artIo = { readJson: () => { throw new Error('art read'); }, decode: () => { throw new Error('art read'); } };
         let err;
         try { await buildNesRom({ rules, player: '1', release, artIo }); } catch (e) { err = e; }
         expect(err).toBeInstanceOf(NesRomRefusal);
         expect(err.message).toMatch(/cannot be an NES ROM/);
-        // S7 (⚖ the maintainer 2026-12-14 181d7db6 Q2): the atlas keys are inert in the plain look; the world is refused
-        // by its rooms over one screen, every one named
-        expect(err.message).not.toMatch(/atlas_art/);
-        expect(err.message).toMatch(/uses scrolling/);
         expect(err.message).toContain(`${release.layout.engine} ${release.layout.engine_version}`);
-        const over = Object.entries(rules.preset_sidecars['1'])
-            .filter(([, sc]) => sc.playable_payload.width > SCREEN_CELLS.width || sc.playable_payload.height > SCREEN_CELLS.height).map(([n]) => n);
-        expect(new Set(err.missing.map((m) => m.room))).toEqual(new Set(over));
+        expect(err.missing.map((m) => [m.room, m.feature])).toEqual(big.map((n) => [n, 'room_size']));
         for (const m of err.missing) expect(err.message).toContain(`room ${m.room} uses ${m.feature}`);
+    });
+
+    it('seedling_atlas_maze AP_1 (rooms over one screen, gates naming items it lacks) passes the feature check (S10)', async () => {
+        const release = await fetchEngineRelease({ base: ENGINE_BASE, io: releaseIo() });
+        expect(checkNesBuildable(rulesOf('seedling_atlas_maze/AP_1'), '1', release.layout)).toContain('scrolling');
     });
 
     it('a world with no maze rooms is refused by name', () => {

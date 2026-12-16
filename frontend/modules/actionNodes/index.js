@@ -44,6 +44,7 @@ export const moduleInfo = {
     icon: '🎯',
     column: 2,
     category: 'Loop Mode Modules',
+    docs: 'docs/json/user/modules/actionNodes.md',
     description: 'The ActionNodes substrate: one region is one action. Shows the node you are at, performs or queues its action, and opens its exits.',
     requires: ['gameState', 'resourceChannels'],
     storage: [

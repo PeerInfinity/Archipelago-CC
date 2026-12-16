@@ -322,14 +322,16 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
         // ⛓ rules-ap-chest-solid: 16,007 -> 16,702 B — L63's and L80's chests are bound through their Dark Suit stance now (the
         //   chest cell is a one-sided crossing), so each lifts its location rule (Has(Dark Suit); L80's K arm And).
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 16,702 -> 16,266 B — L98's stairs rule leaves the overlay (above).
-        expect(Buffer.byteLength(committed, 'utf8')).toBe(16266);
+        // ⛓ tile-weapon-effect: 16,266 -> 16,198 B — L80's chest rule loses its Wand line.
+        expect(Buffer.byteLength(committed, 'utf8')).toBe(16198);
         // ⛓ rules-r4b-followup: the bytes hold (out_pit_3_7 -> out_pit_3_8, the same length); the id moves.
         // ⛓ rules-certifier-tail: f9c6d0ec -> 2ef0551f (the four Swim rules above).
         // ⛓ tile-rules-automation-r-a3: 2ef0551f -> 8eefdf47 (L34's door re-spelled to Wand, L98's stairs reordered).
         // ⛓ tile-l89-feather-swim: 8eefdf47 -> 5897516c (L89's Feather carries its new rule, Has(Progressive Swim)).
         // ⛓ rules-ap-chest-solid: 5897516c -> ff57646b (the two chest rules above).
         // ⛓ tile-k-bprime-lure: ff57646b -> 1a3b0e59 (L98's stairs rule leaves the overlay).
-        expect(JSON.parse(committed).overlay_id).toBe('seedling-vanilla-overlay-1a3b0e59');
+        // ⛓ tile-weapon-effect: 1a3b0e59 -> b0aca2b5 (L80's chest rule, below).
+        expect(JSON.parse(committed).overlay_id).toBe('seedling-vanilla-overlay-b0aca2b5');
         // ⛔ AND THE SUFFIXES ARE GONE — the artifact, not the producer.
         expect(committed).not.toMatch(/Chest \(L\d/);
     });
@@ -508,7 +510,13 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ tile-door-sink (⚖ Robert 2026-12-10, the door fix): an out_ door nobody lands on is an analyzer exit sink and
             //   sub-region ids are stable labels: L16/L72/L73 rows re-priced, L73 r0c4<->r8c2 gone, no sub-region renamed;
             //   re-recorded from the producers (00ed4888 -> 2ee558f9; atlas id b8b02b00 -> b0493f5c).
-            .toBe('2ee558f92cd10f882cf064ae65a841c6');
+            // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, no path; internal exits and sub-regions only, no location or
+            //   boundary exit moves, no survivor renamed; 8 dead members kept for the maze projection): re-recorded from the
+            //   producers (2ee558f9 -> 7d6aecae; atlas id b0493f5c -> 69f8ecdd).
+            // ⛓ tile-weapon-effect (a LavaRunner's cut costs no Wand arm; the leash followed into lava):
+            //   re-recorded from the producers (7d6aecae -> 765f71dd; atlas id 69f8ecdd -> 02902c68). One location rule moves
+            //   (Level 080 - Chest loses the Wand), so the overlay fixture is rebuilt with it.
+            .toBe('765f71dd00c60d2952625a12210638f2');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

@@ -70,6 +70,9 @@ import { argvHelp } from './argvHelp.js';
 
 argvHelp(import.meta.url);
 const argv = process.argv.slice(2);
+/**
+ * @own-argv an absent flag with no fallback answers null; lib's arg answers the string "undefined"
+ */
 const arg = (name, fallback = null) => {
     const hit = argv.find((a) => a.startsWith(`--${name}=`));
     return hit === undefined ? fallback : hit.slice(name.length + 3);

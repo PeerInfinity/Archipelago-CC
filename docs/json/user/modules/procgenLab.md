@@ -1,8 +1,8 @@
-# Procgen Lab Panel
+# Procgen Lab Panels
 
-The Procgen Lab shows a room generator's own page inside the app: the **maze** lab or the **Seedling** lab. There you can generate a room step by step, edit it by hand, solve it, and play it — the same rooms the [Procgen Pipeline](procgenPipeline.md) builds worlds from. The panel around the page lets you hand a room to the page, take the page's room back as data, or open the page in a tab of its own.
+The Maze Procgen Lab and the Seedling Procgen Lab each show a room generator's own page inside the app. There you can generate a room step by step, edit it by hand, solve it, and play it — the same rooms the [Procgen Pipeline](procgenPipeline.md) builds worlds from. The panel around the page lets you hand a room to the page, take the page's room back as data, or open the page in a tab of its own.
 
-The app opens two of them: **Procgen Lab — maze** and **Procgen Lab — Seedling**.
+The app opens both: **Maze Procgen Lab** and **Seedling Procgen Lab**.
 
 ## The panel's controls
 
@@ -25,7 +25,7 @@ The lab is a workbench: nothing in it changes the world the app has loaded.
 
 ## Editing a world's room
 
-In the [APWorld Editor](apworldEditor.md), a maze region's **Edit ▸** opens its room in **Procgen Lab — maze** and brings the lab to the front. The page says which room it opened: paint on the canvas with the tile buttons (**Floor**, **Wall**, **Entrance**, **Item**, …), then press **CLOSE**, and the edited room goes back to the APWorld Editor. A bounce zone's **Edit ▸** opens the [Bounce Region Editor](bounceRegionEditor.md) instead.
+In the [APWorld Editor](apworldEditor.md), a maze region's **Edit ▸** opens its room in the **Maze Procgen Lab** and brings the lab to the front. The page says which room it opened: paint on the canvas with the tile buttons (**Floor**, **Wall**, **Entrance**, **Item**, …), then press **CLOSE**, and the edited room goes back to the APWorld Editor. A bounce zone's **Edit ▸** opens the [Bounce Region Editor](bounceRegionEditor.md) instead.
 
 ## Learn more
 

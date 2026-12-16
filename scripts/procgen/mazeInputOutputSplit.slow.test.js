@@ -12,15 +12,15 @@
  * ⛓ tile-k-bprime-main (⚖ rules-17, a named companion): moved to the SLOW tier, which also runs on every push
  * (`JavaScript Unit Tests (slow Vitest shard k/N)`), so rules-4's reason holds. Its first compile pays the producer's per-process
  * whole-atlas build (the staleness guard in `wholeEventLayer`), 83% of the row's 60 s on main and over it under K-b′'s
- * lure walks; run serially, it has the CPU to itself. The 60 s limit is kept (the slow tier's default is 120 s).
+ * lure walks; run serially, it has the CPU to itself. It uses the slow tier's own limit, 120 s
+ * (⚖ the maintainer 2026-12-15): the L49 row takes 18–40 s in CI but about 61 s on a slower machine.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { buildPlaythroughMaze, handInputsFor, LEVELS, plainLevelWorldFits } from './make-seedling-playthrough-maze.mjs';
 import { plantEchoSentinels, findEchoes } from './seedlingEchoSentinels.js';
 import * as OV from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
 
-vi.setConfig({ testTimeout: 60_000 }); // ⛓ the default tier's limit, kept: the move is not a timeout raise
 const ATLAS = JSON.parse(readFileSync(new URL('../../frontend/modules/flashPanel/atlases/seedling-playthrough.json', import.meta.url), 'utf8'));
 const compile = (levels, opts = {}) => JSON.parse(buildPlaythroughMaze({ levels, embedSphereLog: false, ...opts }).text);
 const echoesOf = (levels) => findEchoes(compile(levels, { plant: plantEchoSentinels }), compile(levels));
@@ -105,8 +105,12 @@ describe('which plain levels become level worlds: the item-axis test, not a list
         // (r0c7 -> r6c12 at [8,6], r5c10 <-> r6c12) share exit tiles, so it is projected by the colliding-crossings arm.
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 19 -> 18 on main's count.
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 18 -> 19, L98 (split at its jellyfish's K-b′ gate into r2c4 + r3c3) is a plain level world.
-        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(19);
-        expect(report.maze_notes.some((n) => n.kind === 'colliding_crossings' && n.region_id === 'level_61')).toBe(true);
+        // ⛓ tile-dead-prune (59 dead sub-regions pruned; 8 kept so the maze projects as before): 19 -> 27. L29, L45, L47, L51,
+        //   L54, L61, L87 and L99 are still ONE level world each, but by this test now: the rows that collided at a shared exit
+        //   tile were a pruned member's, so the colliding-crossings arm (16 -> 8) no longer takes them. Their payloads are
+        //   unchanged (seedlingDeadPruneProjection.slow.test.js compares every level against the pre-prune projection).
+        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(27);
+        expect(report.maze_notes.some((n) => n.kind === 'plain_level_world' && n.region_id === 'level_61')).toBe(true);
         expect([...levelWorlds.values()].filter((v) => v !== true)).toEqual([]);
     });
     it('the PLANTED compile takes the true compile\'s level-world decisions (a bound between L12\'s true and planted axes)', () => {

@@ -18,7 +18,12 @@ import { buildContext } from '../../tutorials/tutorialContext.js';
 import { getLastRawJsonData } from '../../stateManager/index.js';
 import { getPanelInstances } from '../../regionMap/index.js';
 import { getPanelInstance as mazePanelInstance } from '../../mazeRoom/index.js';
-import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
+import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
+// ⛓ STATIC, never `appUrl`: the door reads the app's `substrateRegistry` and `labRoomEditor`'s lab panels. On the
+//   bundled boot a document-relative import evaluates a SECOND module graph with its own, EMPTY copies of both (measured:
+//   registry 0 entries, 0 lab panels → "the maze substrate is not registered…"). Pinned by
+//   `testCaseUrlImports.test.js`.
+import { openLoadedRoomInLab } from '../../mazeRoom/mazeLoadedRoomDoor.js';
 import { atlasCache } from '../../procgenCore/atlasCache.js';
 import { closeRegionMap, regionMapStats, restoreWorld } from './labApworldDoorTests.js';
 import { clearCaches, dbNameOf, endRowDb, startRowDb, withLibrary } from './labLibraryPlayTests.js';
@@ -36,6 +41,8 @@ const ROOM0_SIZE = Object.freeze({ width: 11, height: 11 });
 /**
  * ⛓ The maze overlay and the list's member reader, loaded by a DOCUMENT-RELATIVE dynamic import (B5's `labWriter`
  * recipe): a static import would pull `mazeAtlasDerivation.js` and `labSetList.js` into the app bundle for one row.
+ * ⛔ Only for STATELESS modules: on the bundled boot such an import is a second module graph, so a module whose closure
+ * reaches the app's singletons (the substrate registry, the lab panels) must be imported statically (the door, above).
  */
 const appUrl = (rel) => new URL(rel, document.baseURI).href;
 const rowModules = async () => {
@@ -348,7 +355,6 @@ async function testMazeLoadedRoomLabDoor(tc) {
   const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
   const S = () => win()?.__mazeLab?.set ?? null;
   try {
-    const { openLoadedRoomInLab } = await import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeLoadedRoomDoor.js'));
     clearCaches();
     await startRowDb(tc, dbName);
 
@@ -515,7 +521,6 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
   const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
   const S = () => win()?.__mazeLab?.set ?? null;
   try {
-    const { openLoadedRoomInLab } = await import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeLoadedRoomDoor.js'));
     clearCaches();
     await startRowDb(tc, dbName);
 
@@ -775,6 +780,9 @@ async function testMazeLabDerivedRoomEditableCopy(tc) {
     const two = await press(2);
     tc.reportCondition('press 2 filed a SECOND copy, in its own lineage', two?.ok === true && !!two.lineageId
       && two.lineageId !== one?.lineageId);
+    // ⛓ lab-maze-export-worker (lab-18 option (a)): the copy is saved in a library worker of its own, never on the
+    //   page's thread (a version save derives the export, which has no time limit now) — and never silently in-process
+    tc.assertEqual('the copies were filed through a library worker', 'worker', S()?.copyVia ?? null);
 
     // ── the unedited close is "No change"; nothing in the document or the preset moved ──
     d.getElementById('editRoomClose').click();

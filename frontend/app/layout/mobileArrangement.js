@@ -6,8 +6,8 @@
 // - one arrangement for every mode, saved in localStorage (`mobileLayout_arrangement`);
 // - 1–6 groups; lowering the count moves the removed groups' panels, in order, to the end of the last remaining group;
 // - a panel not in the arrangement goes where the mobile layout places an unlisted panel (after its `mobileAfter`
-//   anchor, else the end of the MIDDLE group, `middleGroupIndex`); a panel missing from a page (a mode without it) is
-//   skipped but KEEPS its saved place;
+//   anchor, else the end of the group its declared column names, `declaredGroupIndex`); a panel missing from a
+//   page (a mode without it) is skipped but KEEPS its saved place;
 // - Reset → no saved groups: the boot's small default decides the grouping again (the × option is kept);
 // - the close (×) on the tabs is HIDDEN by default (ebb14898 + 5c0d5f63, reversing 457ffd2f).
 //
@@ -23,9 +23,20 @@ export const MAX_GROUPS = 6;
 /** ⚖ ebb14898 + 5c0d5f63: no × until the option is switched on. */
 export const SHOW_CLOSE_DEFAULT = false;
 
-/** The group a new panel joins: floor(n/2), 0-based (the right-of-centre group for an even n), as the mobile layout always placed it. */
+/** The middle group: floor(n/2), 0-based (the right-of-centre group for an even n). */
 export function middleGroupIndex(groupCount) {
     return Math.floor(Math.max(1, groupCount | 0) / 2);
+}
+
+/**
+ * The group an unlisted panel joins, from its module's declared desktop column (`moduleInfo.column`): 1 (left) → the
+ * first group, 3 (right) → the last, 2 → the middle; no declared column, or any other value → the middle.
+ * ⚖ the maintainer 2026-12-15 ("Mobile uses declared column", "All 37", "Yes, every mode").
+ */
+export function declaredGroupIndex(column, groupCount) {
+    if (column === 1) return 0;
+    if (column === 3) return Math.max(1, groupCount | 0) - 1;
+    return middleGroupIndex(groupCount);
 }
 
 /** The default arrangement: no saved groups, the × hidden. */
@@ -225,21 +236,24 @@ export function movePanel(groups, type, direction, visible = () => true) {
 
 /**
  * The groups a page shows: the saved ones, else `base` (the small preset's), plus `extra` types not in them (a
- * phone's open panels the arrangement does not list) at the end of the middle group, in order. Always valid
- * (isValidGroups) for 1–6 groups.
+ * phone's open panels the arrangement does not list), in order, each at the end of the group its declared column names
+ * (`declaredGroupIndex`, as the live layout places it). Always valid (isValidGroups) for 1–6 groups.
+ * @param {string[][]|null} saved
+ * @param {string[][]|null} base
+ * @param {string[]} [extra]
+ * @param {(type: string) => number|undefined} [columnOf] - a panel's declared column (none: the middle group)
  */
-export function effectiveGroups(saved, base, extra = []) {
-    // A panel listed twice (`full` lists procgenLabPanel twice: two titled tabs of one type) is kept at its FIRST
-    // place only, so what the panel shows is always a valid arrangement and a move is never dropped by the save's
+export function effectiveGroups(saved, base, extra = [], columnOf = () => undefined) {
+    // A panel listed twice (no built-in preset does since procgen-lab-split gave each Procgen Lab its own type, but a
+    // base or a save may) is kept at its FIRST place only, so what the panel shows is always a valid arrangement and a move is never dropped by the save's
     // validation.
     const seen = new Set();
     const groups = copy(saved ?? base ?? [[]]).map((g) => g.filter((t) => !seen.has(t) && seen.add(t)));
     if (groups.length === 0) groups.push([]);
     const listed = new Set(groups.flat());
-    const middle = groups[middleGroupIndex(groups.length)];
     for (const type of extra) {
         if (!listed.has(type)) {
-            middle.push(type);
+            groups[declaredGroupIndex(columnOf(type), groups.length)].push(type);
             listed.add(type);
         }
     }

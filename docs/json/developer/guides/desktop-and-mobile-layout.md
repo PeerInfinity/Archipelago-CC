@@ -60,7 +60,7 @@ The file defines named presets. Each preset specifies a tree of rows, columns, a
 |--------|-------|--------|
 | Left stack | 20% | Quick Launch, Tutorial, Inventory, JSON, Storage, Modules, Loop Stats, Spoiler Checklist, Tests, Events |
 | Middle stack | 35% | Console, Region Graph, Playback Bot, Presets, Editor, Editor (CM6), Options, Path Analyzer, Spoiler Test, Game State, Iframe Manager, JtA Game Data, JtA Action Queue, JtA Cost Debugger, Window Manager, Rule Converter |
-| Right stack | 45% | Regions, Locations, Exits, Cost Debugger, Loops, Menu, Helpers, Dungeons, Iframe Panel, Window Panel, Proof Graph, Proof Queue, Flash Panel, Tile Map Analyzer, Region Marking Tool, APWorld Editor, Maze Room, Procgen Lab — maze, Procgen Lab — Seedling, Substrate Registry, Text Adventure Substrate, JtA Substrate, Idle Loops Substrate, Flash Substrate, Bounce Demo, Cloudberry Kingdom, Noiz2sa, Procgen Pipeline, Bounce Region Editor |
+| Right stack | 45% | Regions, Locations, Exits, Cost Debugger, Loops, Menu, Helpers, Dungeons, Iframe Panel, Window Panel, Proof Graph, Proof Queue, Flash Panel, Tile Map Analyzer, Region Marking Tool, APWorld Editor, Maze Room, Maze Procgen Lab, Seedling Procgen Lab, Substrate Registry, Text Adventure Substrate, JtA Substrate, Idle Loops Substrate, Flash Substrate, Bounce Demo, Cloudberry Kingdom, Noiz2sa, Procgen Pipeline, Bounce Region Editor |
 
 **`compact` preset** - 2-column layout:
 
@@ -100,7 +100,7 @@ The mobile layout replaces the multi-panel Golden Layout with a single-panel vie
 
 1. The `MobileLayoutManager` (a singleton) receives all panel component registrations, and gives every panel its place
    in a column (the preset's columns; a panel the preset does not list goes right after its `mobileAfter` panel, or at
-   the end of the middle column)
+   the end of the column its `moduleInfo.column` declares: 1 → the first, 3 → the last, otherwise the middle)
 2. On `initialize()`, it builds a mobile-specific DOM structure:
    - A **content area** that fills the viewport (minus the bottom bar)
    - A **bottom bar** with left/right navigation buttons and a scrollable tab bar
@@ -132,7 +132,8 @@ order, and whether the tabs show their ×. One arrangement serves every mode.
   Tests and automation boot `full` and ignore them; the × option holds on every preset.
 - **What it decides.** Grouping and order only. Which panels open at startup is still the small preset's list.
 - **A panel it does not list** goes after its `mobileAfter` panel when that one is placed, else at the end of the
-  **middle** group, `floor(n / 2)` (0-based: the right-of-centre group for an even count).
+  group its declared `moduleInfo.column` names (`declaredGroupIndex`): 1 → the first group, 3 → the last, 2 or none →
+  the **middle** group, `floor(n / 2)` (0-based: the right-of-centre group for an even count).
 - **A panel it lists that this page lacks** (a mode without it) is skipped and keeps its saved place: registered
   later, it goes back before the first saved-later panel of its group.
 - **On a phone** a change applies at once (`applyArrangement`, reached through the store's `onArrangementSaved`; the

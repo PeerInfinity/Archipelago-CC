@@ -84,6 +84,8 @@ export function predictJsRequest(prev, plan, goal, { levelSource, roomRecord } =
  *   boot         the goal's level at R's world-ctor spawn: where the game's own crossing put the player, which on a
  *                vanilla-linked room IS the glue's landing (the door's return spawn). A host that lands elsewhere
  *                mismatches at `staging.boot.x/y`, by name.
+ * R is the run AT the plan's last crossing into the goal's level: a pit plan's coast (descent, bounce) after it is
+ * cut, because the host's re-boot replaces the run there and never plays it.
  * ⚠ The host's teleport lands k ≥ 0 ticks after the crossing (host timing), and `time` is R's clock at the crossing:
  * a k > 0 arrival mismatches at `staging.seam.time` (named). Nothing here skips it.
  */
@@ -114,9 +116,20 @@ export function predictJsArrivalRequest(prev, plan, goal, { levelSource, roomRec
     if (snap.restorePending || snap.restoredSlots) return { stop: 'a restored save no boot has staged yet' };
     const capabilities = Array.isArray(prev.capabilities) ? prev.capabilities : null;
     const perTick = appendKeys(prev.perTick, plan);
-    const R = replayTape({ staging: prev.staging, perTick, levelSource, scratchPersistence: prev.scratchPersistence === true,
-        equips: equipsAfter(prev.equips, plan, (prev.perTick ?? []).length), capabilities });
+    const replay = (keys) => replayTape({ staging: prev.staging, perTick: keys, levelSource,
+        scratchPersistence: prev.scratchPersistence === true, equips: equipsAfter(prev.equips, plan, (prev.perTick ?? []).length),
+        capabilities });
+    let R = replay(perTick);
     if (R.level !== goal.level) return { stop: `the plan ends in level ${R.level}, the next goal is in level ${goal.level}` };
+    // ⛓ CUT AT THE CROSSING (slice `seedling-arrival-seam-fix`): the host re-boots the arrival on the tick after the
+    // game's own crossing (k = 0), so the run it replaces is the one AT the crossing. A door plan ends there; a pit plan
+    // does not (`coastThroughTransport` plays the descent, and a bounce, 41 or 80 empty ticks in the new room), and the
+    // live host never plays those ticks. Replay only up to the last crossing into the goal's level.
+    const last = (R.transitions ?? []).at(-1);
+    if (last?.to_level === goal.level && Number.isInteger(last.t) && last.t > 0 && last.t < (R.ticksCompleted ?? 0)) {
+        R = replay(perTick.slice(0, last.t));
+        if (R.level !== goal.level) return { stop: `the plan's crossing into level ${goal.level} does not replay to it` };
+    }
     const ctor = R.worldCtor ?? null;
     if (!ctor) return { stop: 'the replayed crossing has no world ctor' };
     const led = foldedBootLedgers(snap, R);

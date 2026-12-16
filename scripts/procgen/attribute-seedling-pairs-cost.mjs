@@ -39,6 +39,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const ROOT = path.resolve(new URL('../..', import.meta.url).pathname);
@@ -53,10 +54,6 @@ const { rngFor } = await mod('frontend/modules/seedlingDemo/procgenRng.js');
 const { parseSkeleton } = await mod('frontend/modules/procgenCore/skeletonKinds.js');
 
 const argv = process.argv.slice(2);
-const arg = (name, dflt) => {
-    const hit = argv.find((a) => a.startsWith(`--${name}=`));
-    return hit === undefined ? dflt : hit.slice(name.length + 3);
-};
 const seedRange = (spec) => {
     const [a, b] = spec.split('-').map(Number);
     const out = [];

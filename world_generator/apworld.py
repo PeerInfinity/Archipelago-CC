@@ -27,17 +27,24 @@ import zipfile
 from pathlib import Path
 from typing import Callable, Optional, Union
 
-# Container manifest version stamped into archipelago.json at packing time.
-# Source manifests must not carry this key (see test_world_manifest); AP
-# 0.6.7+ warns about packed apworlds that lack it and 0.7.0 will refuse them.
+# Container manifest keys stamped into archipelago.json at packing time, the
+# values upstream's own packer writes (worlds/Files.py: APWorldContainer.
+# get_manifest stamps compatible_version 7, and version = container_version,
+# 7 since 0.6.4). Source manifests must not carry these keys (see
+# test_world_manifest); AP 0.6.7+ warns about packed apworlds that lack
+# compatible_version and 0.7.0 will refuse them. AP refuses a stamp only when
+# it is higher than its own container_version (7 in 0.6.4 through 0.6.9).
 # (worlds/json_tools_installer/installer/extractor.py keeps its own copy: that
-# package ships as an apworld itself and cannot import this one.)
-APWORLD_COMPATIBLE_VERSION = 5
+# package ships as an apworld itself and cannot import this one;
+# test/test_world_generator_apworld.py holds the copies equal.)
+APWORLD_COMPATIBLE_VERSION = 7
+APWORLD_CONTAINER_VERSION = 7
 
 
 def stamp_container_version(manifest_bytes: bytes) -> bytes:
-    """Return archipelago.json content with compatible_version injected."""
+    """Return archipelago.json content with version and compatible_version injected."""
     manifest = json.loads(manifest_bytes.decode("utf-8"))
+    manifest.setdefault("version", APWORLD_CONTAINER_VERSION)
     manifest.setdefault("compatible_version", APWORLD_COMPATIBLE_VERSION)
     return json.dumps(manifest, indent=4).encode("utf-8")
 

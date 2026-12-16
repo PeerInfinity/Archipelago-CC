@@ -1,0 +1,316 @@
+/**
+ * Test helper (not a test; nes-maze-rom S9): the differential legs sharedWorld.test.js and
+ * sharedWorldLevels.slow.test.js run (the exhaustive leg, the engine loop's seeded walks) and the derived list of the
+ * Seedling levels S9 makes playable. See sharedWorld.test.js for what each leg compares.
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { expect } from 'vitest';
+import {
+    createState, facingAfterBump, hasItemActions, hasLatches, INPUT_E, INPUT_N, INPUT_S, INPUT_W, INPUT_WAIT, posKey, step,
+    sharedWorldCrossing, turnInput, useInput,
+} from '../mazeRoom/mazeRoomEngine.js';
+import { FACING_NAMES, NO_CELL, NO_FACING, packWorld, unpackWorld } from './packWorld.js';
+import {
+    arrive, CMD_ARRIVE, CMD_PARK, CMD_STAY, createEngine, engineApplyItem, engineArrive, engineCommand, engineInput,
+    IN_E, IN_N, IN_S, IN_TURN, IN_USE, IN_W, IN_WAIT, RS_EXIT_PENDING, RS_PLAYING, stepPacked,
+} from './packedStepper.js';
+import { mazeView, S8_FEATURES } from './blockWorld.testkit.js';
+import { checkWorldFeatures } from './features.js';
+import { EVENT, levelRules, payloadItemCounts, sharedGadgetRules } from './sharedWorld.testkit.js';
+import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
+import {
+    createJsWalker, jsArrive, jsCross, jsGrant, jsHeld, jsInput, jsStay, worldOfRegion,
+} from '../../../scripts/nesrom/jsReference.mjs';
+
+export const S9_FEATURES = [...S8_FEATURES, 'shared_world', 'entry_gates', 'latch_event'];
+export const packS9 = (rules) => packWorld(rules, { art: nesArtSourcesSync(rules), engineFeatures: S9_FEATURES });
+
+const PLAYTHROUGH = fileURLToPath(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url));
+let playthrough = null;
+export const playthroughRules = () => (playthrough ??= JSON.parse(readFileSync(PLAYTHROUGH, 'utf8')));
+
+/** The Seedling levels S9 makes playable: every room's features in the S9 list, not all in S8's (derived, not listed). */
+export function s9Levels(rules = playthroughRules()) {
+    const sc = rules.preset_sidecars['1'];
+    const levels = [...new Set(Object.keys(sc).map((n) => n.split('__')[0]))];
+    const passes = (names, f) => {
+        try { checkWorldFeatures(Object.fromEntries(names.map((n) => [n, sc[n]])), f); return true; } catch { return false; }
+    };
+    const out = [];
+    for (const L of levels) {
+        const names = Object.keys(sc).filter((n) => n === L || n.startsWith(`${L}__`));
+        if (passes(names, S9_FEATURES) && !passes(names, S8_FEATURES)) out.push(L);
+    }
+    return out;
+}
+
+const MOVES = [[INPUT_N, IN_N], [INPUT_E, IN_E], [INPUT_S, IN_S], [INPUT_W, IN_W]];
+const DXY = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+
+function worldInputs(world) {
+    if (!hasItemActions(world)) return [...MOVES, [INPUT_WAIT, IN_WAIT]];
+    const ids = Object.keys(world.actionLib).sort();
+    return [...MOVES, ...FACING_NAMES.map((f, d) => [turnInput(f), IN_TURN + d]), ...ids.map((id, k) => [useInput(id), IN_USE + k]), [INPUT_WAIT, IN_WAIT]];
+}
+
+function mazeState(world, room, s) {
+    const js = createState(world);
+    js.player_pos = { x: s.x, y: s.y };
+    js.inventory = new Set();
+    const v = mazeView(world, room, s);
+    if (js.blocks !== undefined) js.blocks = v.blocks;
+    if (js.blockKinds !== undefined) js.blockKinds = v.blockKinds;
+    if (js.latched !== undefined) js.latched = v.latched;
+    if (js.facing !== undefined) { js.facing = FACING_NAMES[s.facing]; js.broken = v.broken; }
+    return js;
+}
+const sortedKeys = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+const mazeFields = (world, js) => JSON.stringify({ x: js.player_pos.x, y: js.player_pos.y, facing: js.facing ?? null, blocks: js.blocks ?? [],
+    kinds: world.blockLib ? sortedKeys(js.blockKinds) : null, latched: js.latched ?? [], broken: js.broken ?? [] });
+function packedFields(world, room, s) {
+    const v = mazeView(world, room, s);
+    return JSON.stringify({ x: s.x, y: s.y, facing: s.facing === NO_FACING ? null : FACING_NAMES[s.facing], blocks: v.blocks,
+        kinds: world.blockLib ? sortedKeys(v.blockKinds) : null, latched: hasLatches(world) ? v.latched : [], broken: hasItemActions(world) ? v.broken : [] });
+}
+/** Every inventory of `maxes` (`[[name, max]]`): each item held 0..max times, as `[[name, count]]` without the zeros. */
+function* inventories(maxes) {
+    const total = maxes.reduce((n, [, max]) => n * (max + 1), 1);
+    for (let m = 0; m < total; m++) {
+        const held = [];
+        let rest = m;
+        for (const [name, max] of maxes) {
+            const c = rest % (max + 1);
+            rest = Math.floor(rest / (max + 1));
+            if (c > 0) held.push([name, c]);
+        }
+        yield held;
+    }
+}
+
+/**
+ * The unpacked tables with one more entrance per member region of a shared world (its own `shared_world.entrances` cell,
+ * where the app may land the player), after the manifest's: a level made a world of its own has no exit landing on them,
+ * so the manifest lists the start only (S11: the probe cells of L19 and L68 were never reached from it).
+ */
+function withMemberEntrances(t, input, ids) {
+    const room = Array.from(t.entranceRoom), x = Array.from(t.entranceX), y = Array.from(t.entranceY);
+    const seen = new Set(room.map((r, i) => `${r},${x[i]},${y[i]}`));
+    for (const world of input.rooms.values()) {
+        for (const [region, at] of Object.entries(world.sharedWorld?.entrances ?? {})) {
+            const id = ids.regions.get(region), k = `${id},${at.x},${at.y}`;
+            if (!id || seen.has(k)) continue;
+            seen.add(k);
+            room.push(id); x.push(at.x); y.push(at.y);
+        }
+    }
+    return { ...t, entranceCount: room.length - 1, entranceRoom: room, entranceX: x, entranceY: y };
+}
+
+/**
+ * The exhaustive leg over every shared world of `packed` (and every plain room): from every entrance of the world (every
+ * member region's own included), every reachable state × input × inventory (each item its mechanisms name held 0 up to
+ * the largest count a rule asks). A successful move's crossing (packed `cross`, the region id) must be
+ * `sharedWorldCrossing` of the region the state is in; the BFS follows it (the region changes, nothing else does).
+ */
+export function sharedDifferential(packed, { cap = 400000 } = {}) {
+    const { bytes, input, ids } = packed;
+    const t = withMemberEntrances(unpackWorld(bytes), input, ids);
+    const regionName = new Map([...ids.regions].map(([n, id]) => [id, n]));
+    const divergences = [];
+    const n = { states: 0, transitions: 0, refusals: 0, crossings: 0, nullLinkCrossings: 0, entryRefusals: 0, latches: 0, pushes: 0, subsets: 0 };
+    for (const [carrier, world] of input.rooms) {
+        const inputs = worldInputs(world);
+        const mech = payloadItemCounts(packed.rules?.preset_sidecars?.['1']?.[carrier]?.playable_payload ?? {});
+        for (const ev of latchEventsOf(world)) if (!mech.has(ev)) mech.set(ev, 1);
+        const maxes = [...mech].filter(([nm]) => ids.items.has(nm)).sort(([a], [b]) => (a < b ? -1 : 1));
+        const entrances = [];
+        for (let id = 1; id <= t.entranceCount; id++) {
+            const region = regionName.get(t.entranceRoom[id]);
+            if (worldOfRegion(input.rooms, input.carrier, region) === world) entrances.push(id);
+        }
+        for (const held of inventories(maxes)) {
+            n.subsets++;
+            const counts = new Uint8Array(t.itemCount + 1);
+            for (const [nm, c] of held) counts[ids.items.get(nm)] = c;
+            const inv = new Map(held);
+            const key = (s) => `${s.room},${s.x},${s.y},${s.facing},${s.blocks.join('.')},${s.latched.join('.')},${s.broken.join('.')}`;
+            const seen = new Set();
+            const queue = [];
+            for (const id of entrances) {
+                const s = arrive(t, id, 0, counts);
+                if (!seen.has(key(s))) { seen.add(key(s)); queue.push(s); }
+            }
+            while (queue.length) {
+                const s = queue.shift();
+                n.states++;
+                if (n.states > cap) return { n, divergences, capped: true };
+                const region = regionName.get(s.room);
+                const room = t.rooms[s.room - 1];
+                const jsS = mazeState(world, room, s);
+                for (const [jsIn, pkIn] of inputs) {
+                    n.transitions++;
+                    const where = `${region} ${packedFields(world, room, s)} ${jsIn} held[${held.map(([nm, c]) => `${nm} x${c}`)}]`;
+                    const js = step(world, jsS, jsIn, inv);
+                    const pk = stepPacked(t, s, pkIn, counts);
+                    if ((js === null) !== (pk === null)) { divergences.push(`${where}: step ${js ? 'takes' : 'refuses'}, packed ${pk ? 'takes' : 'refuses'}`); continue; }
+                    if (js === null) {
+                        n.refusals++;
+                        if (pkIn <= IN_W && world.entryGates?.has(`${s.x + DXY[pkIn][0]},${s.y + DXY[pkIn][1]},${FACING_NAMES[pkIn]}`)) n.entryRefusals++;
+                        const faced = facingAfterBump(jsS, jsIn);
+                        if (faced) {
+                            const e = createEngine(t, true);
+                            Object.assign(e, { room: s.room, x: s.x, y: s.y, facing: s.facing, broken: s.broken, blocks: s.blocks, latched: s.latched, counts });
+                            engineInput(t, e, pkIn);
+                            if (FACING_NAMES[e.facing] !== faced.facing) divergences.push(`${where}: bump faces ${faced.facing}, engine ${FACING_NAMES[e.facing]}`);
+                        }
+                        continue;
+                    }
+                    if (js.turn !== pk.turn || mazeFields(world, js) !== packedFields(world, room, pk)) {
+                        divergences.push(`${where}: step → ${mazeFields(world, js)} t${js.turn}, packed → ${packedFields(world, room, pk)} t${pk.turn}`);
+                        continue;
+                    }
+                    // the crossing: the panel asks it of the intended tile; a taken move lands on it
+                    const c = pkIn <= IN_W && world.sharedWorld
+                        ? sharedWorldCrossing(world, region, s.x + DXY[pkIn][0], s.y + DXY[pkIn][1]) : null;
+                    const pkTarget = pk.cross ? regionName.get(pk.cross) : null;
+                    if ((c?.targetRegion ?? null) !== pkTarget) { divergences.push(`${where}: crossing ${c?.targetRegion ?? 'none'}, packed ${pkTarget ?? 'none'}`); continue; }
+                    if (c) { n.crossings++; if (c.exitName === null) n.nullLinkCrossings++; }
+                    if (pk.blocks.join('.') !== s.blocks.join('.')) n.pushes++;
+                    if (pk.latched.join('.') !== s.latched.join('.')) n.latches++;
+                    const next = { room: pk.cross || s.room, x: pk.x, y: pk.y, turn: 0, facing: pk.facing, broken: pk.broken, blocks: pk.blocks, latched: pk.latched };
+                    if (!seen.has(key(next))) { seen.add(key(next)); queue.push(next); }
+                }
+            }
+        }
+    }
+    return { n, divergences, capped: false };
+}
+
+function latchEventsOf(world) {
+    const out = [];
+    for (const id of new Set(world.buttons?.values() ?? [])) {
+        const ev = world.buttonLib?.[id]?.latch?.event;
+        if (ev) out.push(ev);
+    }
+    return out;
+}
+
+// ── the engine loop ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let x = a;
+        x = Math.imul(x ^ (x >>> 15), x | 1);
+        x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+        return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+export function setupLoop(rules, pk, vanilla) {
+    const t = unpackWorld(pk.bytes);
+    const name = (table) => new Map(table.map((e) => [e.id, e.name]));
+    const names = { region: name(pk.manifest.regions), item: name(pk.manifest.items), loc: name(pk.manifest.locations) };
+    const e = createEngine(t, vanilla);
+    engineArrive(t, e, t.startEntrance);
+    const js = createJsWalker(pk.input.rooms, { vanilla, room: names.region.get(e.room), x: e.x, y: e.y, carrier: pk.input.carrier });
+    return { rules, pk, t, e, js, names, vanilla };
+}
+
+export function loopDiffers(w) {
+    const { e, js, t, names, vanilla } = w;
+    const bad = [];
+    if (names.region.get(e.room) !== js.room) bad.push(`room ${names.region.get(e.room)} vs ${js.room}`);
+    if (js.state.player_pos.x !== e.x || js.state.player_pos.y !== e.y) bad.push('pos');
+    if (js.state.turn !== e.turn) bad.push('turn');
+    const held = jsHeld(js);
+    for (let id = 1; id <= t.itemCount; id++) {
+        const h = held.get(names.item.get(id)) ?? 0;
+        if (vanilla ? (h > 0) !== (e.counts[id] > 0) : h !== e.counts[id]) bad.push(`held ${names.item.get(id)}`);
+    }
+    const checked = [];
+    for (let id = 1; id <= t.locationCount; id++) if ((e.locChecked[(id - 1) >> 3] >> ((id - 1) & 7)) & 1) checked.push(names.loc.get(id));
+    if (checked.length !== js.checked.size || checked.some((nm) => !js.checked.has(nm))) bad.push('checked');
+    return bad;
+}
+
+/**
+ * One input on both; host mode answers a crossing (`crossAnswer` 'arrive' | 'stay') and then an exit (`answer`
+ * 'arrive' | 'stay' | 'park'). Returns { r, j, crossed, exited }.
+ */
+export function loopInput(w, k, answer = 'arrive', crossAnswer = 'arrive') {
+    const { t, e, js, pk } = w;
+    const r = engineInput(t, e, k);
+    const j = jsInput(js, k);
+    if ((r === null) !== (j === null)) throw new Error(`refusal differs on input ${k}: engine ${r === null ? 'refuses' : 'moves'}`);
+    if (!r) return { r, j };
+    if ((r.cross !== 0) !== !!j.cross) throw new Error(`crossing differs: packed ${r.cross}, js ${j.cross?.targetRegion}`);
+    if (r.cross && w.names.region.get(r.cross) !== j.cross.targetRegion) throw new Error(`crossing region ${w.names.region.get(r.cross)} vs ${j.cross.targetRegion}`);
+    let exitStands = !!r.exit;
+    if (r.cross && !w.vanilla) {
+        expect(e.romState).toBe(RS_EXIT_PENDING);
+        expect(e.pendingCross).toBe(r.cross);
+        if (crossAnswer === 'stay') {
+            expect(engineCommand(t, e, CMD_STAY, 0)).toBe(1);
+            jsStay(js);
+            exitStands = false; // the player is back on the from-cell: no exit is taken
+        } else {
+            expect(engineCommand(t, e, CMD_ARRIVE, 0)).toBe(1);
+            jsCross(js, j.cross.targetRegion, j.cross.loc);
+        }
+    }
+    if (exitStands) {
+        if (pk.ids.exits.get(j.exit.name) !== r.exit) throw new Error(`exit ${r.exit} vs ${j.exit.name}`);
+        if (!w.vanilla) {
+            expect(e.romState).toBe(RS_EXIT_PENDING);
+            expect(e.pendingExit).toBe(r.exit);
+            const entrance = pk.ids.entrances.get(j.exit.arrival.entrance);
+            if (answer === 'stay') { expect(engineCommand(t, e, CMD_STAY, 0)).toBe(1); jsStay(js); } else {
+                if (answer === 'park') expect(engineCommand(t, e, CMD_PARK, 0)).toBe(1);
+                expect(engineCommand(t, e, CMD_ARRIVE, entrance)).toBe(1);
+                jsArrive(js, j.exit.arrival);
+            }
+        }
+    }
+    if (!w.vanilla) expect(e.romState).toBe(RS_PLAYING);
+    return { r, j, crossed: !!r.cross, nullLink: !!r.cross && j.cross.exitName === null, exited: exitStands };
+}
+
+/** Seeded walks: `walks` × `inputs`, host (random grants, random answers) or vanilla. Returns the tallies. */
+export function loopWalks(rules, pk, { walks, inputs, vanilla, seed = 17, give = [] }) {
+    const n = { moves: 0, crossings: 0, crossStays: 0, nullLinkCrossings: 0, exits: 0, checks: 0, grants: 0 };
+    for (let walk = 0; walk < walks; walk++) {
+        const w = setupLoop(rules, pk, vanilla);
+        // `give`: items held from the start (the level wrapper's grants, Q4 (a)); vanilla holds them in both inventories
+        for (const nm of give) {
+            const id = pk.ids.items.get(nm);
+            if (vanilla) { w.e.counts[id] = 1; w.js.state.inventory.add(nm); } else { engineApplyItem(w.t, w.e, id); jsGrant(w.js, nm); }
+        }
+        const rnd = mulberry32(walk * 2654435761 + seed);
+        const nIn = w.t.rooms.reduce((m, r) => Math.max(m, 5 + (r.actions?.length ? 4 + r.actions.length : 0)), 5);
+        for (let k = 0; k < inputs; k++) {
+            if (!vanilla && rnd() < 0.08) {
+                const id = 1 + Math.floor(rnd() * w.t.itemCount);
+                engineApplyItem(w.t, w.e, id);
+                jsGrant(w.js, w.names.item.get(id));
+                n.grants++;
+            }
+            const answer = ['arrive', 'stay', 'park'][Math.floor(rnd() * 3)];
+            const crossAnswer = rnd() < 0.25 ? 'stay' : 'arrive';
+            let input = Math.floor(rnd() * nIn);
+            const room = w.t.rooms[w.e.room - 1];
+            if (input >= 5) input = room.actions?.length ? input : Math.floor(rnd() * 5);
+            const { r, j, crossed, nullLink, exited } = loopInput(w, input, answer, crossAnswer);
+            n.moves++;
+            if (crossed) { n.crossings++; if (crossAnswer === 'stay' && !vanilla) n.crossStays++; if (nullLink) n.nullLinkCrossings++; }
+            if (exited) n.exits++;
+            if (j?.loc) n.checks++;
+            const bad = loopDiffers(w);
+            if (bad.length) throw new Error(`walk ${walk} input ${k} (${input}${r ? '' : ' refused'}): ${bad.join(', ')}`);
+        }
+    }
+    return n;
+}
+

@@ -1,0 +1,40 @@
+{
+  "description": "Community apworlds that the CI apworld workflows install. A game is listed when the community spreadsheet marks it Stable and not 18+, and the game itself is free: open-licence, freeware, made for Archipelago, or non-commercial-only.",
+  "basis_groups": {
+    "open": "The game has an open licence.",
+    "A": "The game is freeware; no redistribution grant was found.",
+    "B": "The game was made for Archipelago; no licence was found.",
+    "C": "The game's licence allows non-commercial use only."
+  },
+  "apworlds": [
+    {"game": "Air Delivery", "apworld_id": "air_delivery", "basis": "C"},
+    {"game": "Archipelaballs", "apworld_id": "archipelaballs", "basis": "open"},
+    {"game": "Archipeladoku (Sudoku)", "apworld_id": "archipeladoku", "basis": "open"},
+    {"game": "An Untitled Story", "apworld_id": "aus", "basis": "A"},
+    {"game": "Autopelago", "apworld_id": "autopelago", "basis": "A"},
+    {"game": "BK Simulator", "apworld_id": "bksim", "basis": "A"},
+    {"game": "Build a Jetpack", "apworld_id": "build_a_jetpack", "basis": "C"},
+    {"game": "Candy Box 2", "apworld_id": "candybox2", "basis": "open"},
+    {"game": "ChecksMate (Chess)", "apworld_id": "checksmate", "basis": "open"},
+    {"game": "Dracomino", "apworld_id": "dracomino", "basis": "C"},
+    {"game": "Door to Door Door Salesman", "apworld_id": "dtdds", "basis": "A"},
+    {"game": "Elementipelago", "apworld_id": "elementipelago", "basis": "open"},
+    {"game": "FNAF World", "apworld_id": "fnafw", "basis": "A"},
+    {"game": "Iji", "apworld_id": "iji", "basis": "A"},
+    {"game": "Isles of Trials", "apworld_id": "isles_of_trials", "basis": "C"},
+    {"game": "Jigsaw Puzzle for Archipelago", "apworld_id": "jigsaw", "basis": "B"},
+    {"game": "MetroCUBEvania", "apworld_id": "metrocubevania", "basis": "C"},
+    {"game": "Nonograhmm", "apworld_id": "nonograhmm", "basis": "B"},
+    {"game": "PixelDraw", "apworld_id": "pixeldraw", "basis": "A"},
+    {"game": "Super Cat Planet", "apworld_id": "scp", "basis": "A"},
+    {"game": "Simon Tatham's Portable Puzzle Collection", "apworld_id": "sgtpuzzles", "basis": "open"},
+    {"game": "Shellipelago", "apworld_id": "shellipelago", "basis": "A"},
+    {"game": "Spinball", "apworld_id": "spinball", "basis": "B"},
+    {"game": "Stick Ranger", "apworld_id": "stick_ranger", "basis": "A"},
+    {"game": "Twisty Cube", "apworld_id": "twistycube", "basis": "B"},
+    {"game": "vardrain--", "apworld_id": "vardrain", "basis": "A"},
+    {"game": "Watery Words", "apworld_id": "waterywords", "basis": "B"},
+    {"game": "Wordipelago", "apworld_id": "wordipelago", "basis": "B"},
+    {"game": "Yacht Dice Bliss", "apworld_id": "yachtdicebliss", "basis": "B"}
+  ]
+}

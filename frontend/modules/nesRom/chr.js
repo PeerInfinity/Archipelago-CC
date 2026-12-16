@@ -55,7 +55,7 @@ import { isConceptGate } from '../mazeRoom/mazeConcepts.js';
 import { hasItemActions } from '../mazeRoom/mazeRoomEngine.js';
 import { getItemRenderHints } from '../shared/procgen/library.js';
 import { CHR_TILE_BYTES, METATILE_ENTRY_BYTES, PALETTE_BYTES } from './dataFormat.js';
-import { SCREEN_CELLS } from './features.js';
+import { ROOM_LIMIT } from './features.js';
 
 export class NesArtError extends Error {
     constructor(message, details = null) {
@@ -309,8 +309,10 @@ export function lookRecipes(input, built, frames = null) {
 
     // the exit and location cells, from the tables packWorld writes the EXIT / LOCATION overlays from (so the engine
     // sees the same cells); an exit wins, as in drawWorld (its location border is skipped on an exit)
-    const exitCells = new Set((built.exitTable?.exits ?? []).map((e) => `${e.region}|${e.x},${e.y}`));
-    const locationCells = new Set([...(built.locationCells?.values() ?? [])].map((c) => `${c.room}|${c.x},${c.y}`));
+    // S9: a shared world's exits and locations are keyed by their AP region; its gates by the carrier (the world's name)
+    const carrierOf = (r) => input.carrier?.get(r) ?? r;
+    const exitCells = new Set((built.exitTable?.exits ?? []).map((e) => `${carrierOf(e.region)}|${e.x},${e.y}`));
+    const locationCells = new Set([...(built.locationCells?.values() ?? [])].map((c) => `${carrierOf(c.room)}|${c.x},${c.y}`));
     const gateLook = new Map();
     for (const [room, list] of built.gatesByRoom) {
         const world = input.rooms.get(room);
@@ -326,20 +328,20 @@ export function lookRecipes(input, built, frames = null) {
     const roomOrder = built.manifest.regions.filter((r) => !r.retired).map((r) => r.name);
     const libOf = (itemId) => {
         for (const room of roomOrder) {
-            const lib = input.rooms.get(room)?.itemLib;
+            const lib = input.rooms.get(carrierOf(room))?.itemLib;
             if (lib && Object.prototype.hasOwnProperty.call(lib, itemId)) return lib;
         }
         return undefined;
     };
     const itemLook = new Uint8Array(built.manifest.items.length + 1);
     for (const it of built.manifest.items) {
-        if (it.retired) continue;
+        if (it.retired || it.event) continue; // S9: a latch event is never drawn (never a menu entry: planner ruling Q2)
         itemLook[it.id] = add(itemRecipe(it.name, libOf(it.name), frames, `item ${it.name}`), `item ${it.name}`);
     }
     const locationLook = new Uint8Array(built.manifest.locations.length + 1);
     for (const [name, cell] of built.locationCells) {
         if (!cell.item) continue;
-        const lib = input.rooms.get(cell.room)?.itemLib;
+        const lib = input.rooms.get(carrierOf(cell.room))?.itemLib;
         locationLook[cell.id] = add(itemRecipe(cell.item, lib, frames, `item ${cell.item}`), `location ${name}`);
     }
     // ⛓ S8 (⚖ the maintainer 2026-12-14 31a25dc5 Q-S8-2 "As described"): a world with blocks / buttons gets their looks,
@@ -680,16 +682,15 @@ export function checkSpriteBudget(cells) {
 // ── the room height limit (S3d) and the pause menu (S6) ────────────────
 
 /**
- * The tallest room the NES screen shows, in cells (⚖ the maintainer 2026-12-14 181d7db6 Q3, "Raise to 14 in S7":
- * (30 − 2) / 2; features.js `SCREEN_CELLS` refuses a taller room as `scrolling` first). Until S7 this was
- * HUD_ROOM_MAX_HEIGHT = 11, for the S3d hud strip the S6 pause menu replaced.
+ * The tallest room the NES plays, in cells (features.js `ROOM_LIMIT`, S10; it refuses a bigger room as `room_size`
+ * first). One screen until S10 (14, ⚖ the maintainer 2026-12-14 181d7db6 Q3), 11 until S7.
  */
-export const ROOM_MAX_HEIGHT = SCREEN_CELLS.height;
+export const ROOM_MAX_HEIGHT = ROOM_LIMIT.side;
 
 /** Refuses, by name, a room taller than ROOM_MAX_HEIGHT. @param rooms `Map<room, {height}>` */
 export function checkRoomHeight(rooms) {
     const bad = [...rooms].filter(([, w]) => w.height > ROOM_MAX_HEIGHT).map(([name, w]) => `${name}: ${w.height} cells tall`);
-    if (bad.length) throw new NesArtError(`nesRom chr: a room is too tall for the NES screen (at most ${ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
+    if (bad.length) throw new NesArtError(`nesRom chr: a room is too tall for the NES (at most ${ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
 }
 
 /**

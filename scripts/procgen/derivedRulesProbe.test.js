@@ -132,16 +132,14 @@ describe('probe-seedling-derived-rules — argv and the pin', () => {
     });
 });
 
-describe('the explained problems (OPEN_L63 is path-vs-edge, block-state framing; the two ARM\' tile gaps)', () => {
+describe('the explained problems (OPEN_L63 is path-vs-edge, block-state framing)', () => {
     it('OPEN_L63 is named by the certifier row the slow tier pins open, and labelled path-vs-edge', async () => {
         const { EXPLAINED_PROBLEMS } = await import('./probe-seedling-derived-rules.mjs');
         const OPEN_L63 = 'level_63__r6c9 → level_63__r0c1 holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared]: derived true, atlas false';
-        // ⛓ tile-k-arm-prime (⚖ Robert 2026-12-06 "Name them, keep going"): + the two Wand-only sub-region reaches the maze tiles
-        //   still admit (K's tile cut holds the Wand; ARM' is a row term). Both labelled path-vs-edge (compare: looser).
+        // ⛓ tile-weapon-effect: the two Wand-only reaches tile-k-arm-prime named are closed: L78's left with the pruned r8c8, and
+        //   L77's agrees now that K's tile cut holds no Wand for a LavaRunner.
         expect(EXPLAINED_PROBLEMS.map((x) => [x.label, x.as])).toEqual([
             ['level_63__r6c9 → level_63__r0c1', 'path-vs-edge'],
-            ['level_77__r18c6 → level_77__r15c6', 'path-vs-edge'],
-            ['level_78__r0c16 → level_78__r8c8', 'path-vs-edge'],
         ]);
         expect(OPEN_L63.startsWith(`${EXPLAINED_PROBLEMS[0].label} holding`)).toBe(true);
     });

@@ -85,6 +85,9 @@ const {
     deadFrameBudget, fadeBand, legacyFadeBand,
 } = await import(join(MODULE_DIR, 'deadFrameBand.js'));
 
+/**
+ * @own-argv an absent flag with no fallback answers null; lib's arg answers the string "undefined"
+ */
 const arg = (flag) => {
     const hit = process.argv.find((a) => a.startsWith(`${flag}=`));
     return hit ? hit.slice(flag.length + 1) : null;

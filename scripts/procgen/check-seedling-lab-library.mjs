@@ -209,7 +209,7 @@ async function main() {
                 const frame = app.frames().find((f) => f.url().includes('watch.html'));
                 if (frame) {
                     await app.evaluate(([id, d]) => window.eventBus.publish('procgenLab:navigate',
-                        { substrate: 'seedling', iframeId: id, search: `source=edit&level=4&libraryDb=${d}` }, 'procgenLabPanel'), [seed, db]);
+                        { substrate: 'seedling', iframeId: id, search: `source=edit&level=4&libraryDb=${d}` }, 'seedlingProcgenLabPanel'), [seed, db]);
                     const ok = await frame.waitForFunction((d) => window.location.search.includes(`libraryDb=${d}`)
                         && window.__editorEdit && window.__editorEdit.status !== 'loading', db, { timeout: 15000 }).then(() => true).catch(() => false);
                     if (ok) return frame;
@@ -359,7 +359,7 @@ async function main() {
 
             const held = await line();
             await app.evaluate(([id]) => window.eventBus.publish('procgenLab:navigate',
-                { substrate: 'seedling', iframeId: id, search: 'source=generate&seed=3&biome=post-sword&count=2' }, 'procgenLabPanel'), [seed]);
+                { substrate: 'seedling', iframeId: id, search: 'source=generate&seed=3&biome=post-sword&count=2' }, 'seedlingProcgenLabPanel'), [seed]);
             await until(frameOf(), () => window.location.search.includes('source=generate') && window.__editorGenerate !== undefined, null, 'the GENERATE arm');
             const inGenerate = await line();
             frame = await navigateTo(seed, DBS.saveLine);
@@ -370,7 +370,7 @@ async function main() {
             const handOver = async (set, library) => {
                 await frameOf().evaluate(() => { delete window.__editorArm; });
                 await app.evaluate(([id, p, lib]) => window.eventBus.publish('procgenLab:load',
-                    { substrate: 'seedling', iframeId: id, payload: p, ...(lib ? { library: lib } : {}) }, 'procgenLabPanel'), [seed, set, library]);
+                    { substrate: 'seedling', iframeId: id, payload: p, ...(lib ? { library: lib } : {}) }, 'seedlingProcgenLabPanel'), [seed, set, library]);
                 await until(frameOf(), () => window.__editorEdit?.status !== 'loading' && window.__editorEdit?.set
                     && !window.location.search.includes('generate') && window.__editorArm, null, 'the hand-over to be held');
                 await frameOf().waitForTimeout(500);
@@ -380,7 +380,7 @@ async function main() {
             await saveThen('a no-version hand-over');
             await frameOf().evaluate(() => { delete window.__editorArm; });
             await app.evaluate(([id, d]) => window.eventBus.publish('procgenLab:navigate',
-                { substrate: 'seedling', iframeId: id, search: `source=edit&level=4&libraryDb=${d}&room=0` }, 'procgenLabPanel'), [seed, DBS.saveLine]);
+                { substrate: 'seedling', iframeId: id, search: `source=edit&level=4&libraryDb=${d}&room=0` }, 'seedlingProcgenLabPanel'), [seed, DBS.saveLine]);
             await until(frameOf(), () => window.location.search.includes('room=0') && window.__editorEdit?.status !== 'loading' && window.__editorArm, null, 'the ?room=0 re-mount');
             check(await line() === '', '8 — …and its ?room= re-mount (which re-takes the handed set as a new session) clears it', await line());
             await press(frameOf(), 'editRoomClose');

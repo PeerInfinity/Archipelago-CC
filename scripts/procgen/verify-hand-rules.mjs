@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * verify-hand-rules — **EVERY MAZE HAND RULE, CHECKED WITH NO TIME BUDGET** (lab slice F7
+ * verify-hand-rules — **EVERY MAZE HAND RULE, CHECKED WITH NO TRUSTED STAMP** (lab slice F7
  * `lab-maze-hand-rules`; ⚖ the maintainer 9696ab76 Q5 (a): costly rules accuracy goes behind a flag, plus a check
  * that runs it on).
  *
- * The lab's export checks each hand rule against the real room under `DERIVATION_BUDGET_MS` and trusts a
- * room's stamp; a rule the budget cut off exports as `unverified`. This CLI runs the SAME export path —
- * `deriveExportAtlasOf(record, {}, {handBudgetMs: Infinity, ignoreStamps: true})`, no second copy of the
- * check — so every hand rule gets its full verdict: `verified`, or `looser` (the rule lets a player through
- * where the room does not: `reach`, or strands them: `stranding`).
+ * The lab's export checks each hand rule against the real room and trusts a room's stamp. This CLI runs the SAME
+ * export path — `deriveExportAtlasOf(record, {}, {ignoreStamps: true})`, no second copy of the check — so every
+ * hand rule gets its own verdict: `verified`, `unverified` (a counted bound or an unknown landing, named), or
+ * `looser` (the rule lets a player through where the room does not: `reach`, or strands them: `stranding`). The
+ * export has no clock (lab-maze-export-worker): the same set always gives the same verdicts.
  *
  * Run:
  *   node scripts/procgen/verify-hand-rules.mjs <library.json>   a region-library JSON (a lab download)
@@ -38,8 +38,8 @@ import { HAND_RULE_FIXTURES, oneRoomLibrary } from '../../frontend/modules/mazeR
 
 argvHelp(import.meta.url);
 
-/** ⛓ The full check's options: the export's own path, with no budget and no trusted stamp. */
-export const FULL_CHECK_OPTIONS = Object.freeze({ handBudgetMs: Infinity, ignoreStamps: true });
+/** ⛓ The full check's options: the export's own path with no trusted stamp (the export has no clock). */
+export const FULL_CHECK_OPTIONS = Object.freeze({ ignoreStamps: true });
 
 /** `{library, overlay}` off a parsed file: a set record as is, a bare library with an empty overlay. */
 export function recordOf(json) {

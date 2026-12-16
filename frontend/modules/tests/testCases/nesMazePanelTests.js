@@ -26,6 +26,12 @@
  *     (the row clears and then restores the user's folds of those three).
  *   nes-maze-runtime-notice-settings — a change made where the Settings panel makes it (settingsManager, saved)
  *     brings the notice and switches nothing; changing it back removes the notice.
+ *
+ * Slice S11 (owed from S10, the scrolling rooms):
+ *   nes-maze-scrolling-room — a room bigger than the screen (seedling_atlas_maze AP_1's start room) walked with the
+ *     panel's own keys until the view has moved both ways. Every step waits for data-rom-ready before its press. The
+ *     cell the app reads (data-x / data-y) is the packed stepper's after every step; the canvas at the end is the
+ *     canvas at the start moved by the view's own move, and the player is drawn on the cell the app reads.
  */
 import { registerTest } from '../testRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
@@ -35,10 +41,13 @@ import {
 } from '../../mazeRoom/mazeRoomUI.js';
 import { romFileName, fetchEngineRelease, checkNesBuildable, NesRomRefusal } from '../../nesMaze/nesMazeRom.js';
 import { evaluateRuleWithInventory } from '../../shared/procgen/library.js';
+import { unpackWorld } from '../../nesRom/packWorld.js';
+import { arrive, stepPacked } from '../../nesRom/packedStepper.js';
 
 const AP3 = './presets/procgen_maze/AP_3/AP_3_rules.json';
 const AP1 = './presets/procgen_maze/AP_1/AP_1_rules.json';
 const META_TRIAL = './presets/meta_trial/AP_1/AP_1_rules.json';
+const SEEDLING_ATLAS = './presets/seedling_atlas_maze/AP_1/AP_1_rules.json';
 const TAPE = './modules/nesRom/tapes/procgen_maze__AP_3.sphere.tape.json';
 const PLAYING = 3;
 
@@ -345,6 +354,121 @@ async function runtimeNoticeSettings(tc) {
     return tc.getOverallResult();
 }
 
+/* ---- the scrolling-room row (S11) ---- */
+const CELL = 16;
+const SCREEN = Object.freeze({ width: 15, height: 14 }); // cells of the TV crop, as nesRom/romScreen.testkit.js states them
+const PICTURE = Object.freeze({ x0: 8, x1: 248, y0: 8, y1: 232 }); // the TV crop, px
+const KEY_OF = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft']; // by packedStepper's IN_N..IN_W
+/** The view's first cell along one axis: the player in the middle, stopped at the room's edges. */
+const viewFrom = (at, size, view) => Math.max(0, Math.min(size - view, at - Math.floor(view / 2)));
+const viewOf = (room, at) => ({ x: viewFrom(at.x, room.width, SCREEN.width), y: viewFrom(at.y, room.height, SCREEN.height) });
+
+/** The shortest walk from entrance `id`, holding nothing, after which the view has moved along BOTH axes: `[{ dir, x, y }]`. */
+function scrollingWalk(t, id) {
+    const start = arrive(t, id);
+    const room = t.rooms[start.room - 1];
+    const from = viewOf(room, start);
+    const counts = new Uint8Array(t.itemCount + 1);
+    const seen = new Set([`${start.x},${start.y}`]);
+    const queue = [{ s: start, walk: [] }];
+    while (queue.length > 0) {
+        const { s, walk } = queue.shift();
+        const v = viewOf(room, s);
+        if (v.x !== from.x && v.y !== from.y) return { room, start, walk };
+        for (let dir = 0; dir < 4; dir++) {
+            const n = stepPacked(t, s, dir, counts);
+            if (!n || n.exit || n.cross || n.loc || seen.has(`${n.x},${n.y}`)) continue;
+            seen.add(`${n.x},${n.y}`);
+            queue.push({ s: n, walk: [...walk, { dir, x: n.x, y: n.y }] });
+        }
+    }
+    return { room, start, walk: null };
+}
+
+const pixelsOf = (view) => new Uint32Array(view.ctx.getImageData(0, 0, 256, 240).data.buffer);
+/** Where cell `at` is drawn at rest in a room bigger than the screen both ways, px. */
+const drawnAt = (room, at) => { const v = viewOf(room, at); return { x: (at.x - v.x) * CELL + PICTURE.x0, y: (at.y - v.y) * CELL + PICTURE.y0 }; };
+/** Pixels of `after` that are not `before` moved by (dx, dy), over what both show, the two player cells left out. */
+function movedPictureMisses(before, after, dx, dy, playerBefore, playerAfter) {
+    const inCell = (x, y, c) => x >= c.x && x < c.x + CELL && y >= c.y && y < c.y + CELL;
+    let bad = 0, seen = 0;
+    for (let y = PICTURE.y0; y < PICTURE.y1; y++) {
+        for (let x = PICTURE.x0; x < PICTURE.x1; x++) {
+            const bx = x + dx, by = y + dy;
+            if (bx < PICTURE.x0 || bx >= PICTURE.x1 || by < PICTURE.y0 || by >= PICTURE.y1) continue;
+            if (inCell(x, y, playerAfter) || inCell(bx, by, playerBefore)) continue;
+            seen += 1;
+            if (after[y * 256 + x] !== before[by * 256 + bx]) bad += 1;
+        }
+    }
+    return { bad, seen };
+}
+const cellPixels = (px, c) => Array.from({ length: CELL * CELL }, (_, i) => px[(c.y + (i >> 4)) * 256 + c.x + (i & 15)]);
+
+async function scrollingRoom(tc) {
+    await withView(tc, 'nes', async () => {
+        const rules = await loadFresh(tc, SEEDLING_ATLAS, 'nes-maze-scrolling-room');
+        const panel = await nesViewFor(tc, rules.game_name);
+        tc.reportCondition('view = nes builds seedling_atlas_maze AP_1', !!panel);
+        if (!panel) return;
+        const view = panel._nesView;
+        const data = view.rootElement.dataset;
+        const built = view.rom.built;
+        const { room, start, walk } = scrollingWalk(unpackWorld(built.packed.bytes), built.manifest.start_entrance);
+        tc.reportCondition(`⛓ premise: the start room (${room.width} x ${room.height}) is bigger than the screen both ways, and a walk of `
+            + `${walk?.length} steps moves the view both ways`, room.width > SCREEN.width && room.height > SCREEN.height && !!walk);
+        if (!walk) return;
+        const ready = () => data.romReady === String(PLAYING) && data.romState === String(PLAYING);
+        /** The canvas once the ROM takes input and two pictures taken at different frames are the same (no scroll running). */
+        const atRest = (what) => {
+            let last = null, frame = null;
+            return tc.pollForValue(() => {
+                if (!ready() || data.frames === frame) return null;
+                const now = pixelsOf(view);
+                const same = last !== null && now.every((v, i) => v === last[i]);
+                last = now; frame = data.frames;
+                return same ? now : null;
+            }, what, 10000, 50);
+        };
+        const before = await atRest('the ROM takes input and the start room stands still');
+        tc.reportCondition(`the app reads the start cell (${data.x},${data.y})`, !!before && data.x === String(start.x) && data.y === String(start.y));
+        if (!before) return;
+        let at = start, right = 0, rest = before, earlier = null; // earlier: the cell and picture one step before the last
+        for (const step of walk) {
+            if (!await tc.pollForCondition(ready, 'data-rom-ready says PLAYING before the press', 5000, 20)) break;
+            const key = KEY_OF[step.dir];
+            panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+            const was = at;
+            const moved = await tc.pollForCondition(() => data.x !== String(was.x) || data.y !== String(was.y), `the step ${key} lands`, 5000, 20);
+            panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+            if (!moved || data.x !== String(step.x) || data.y !== String(step.y)) break;
+            earlier = { at, px: rest };
+            at = step;
+            right += 1;
+            rest = await atRest(`the view stands still after ${key}`);
+            if (!rest) break;
+        }
+        tc.reportCondition(`after every step the app reads the packed stepper's cell (${right}/${walk.length} steps, now ${data.x},${data.y})`, right === walk.length);
+        if (right !== walk.length) return;
+        tc.reportCondition('the walked room stands still', !!rest);
+        if (!rest) return;
+        const after = rest;
+        const v0 = viewOf(room, start), v1 = viewOf(room, at);
+        const [dx, dy] = [(v1.x - v0.x) * CELL, (v1.y - v0.y) * CELL];
+        const p0 = drawnAt(room, start), p1 = drawnAt(room, at);
+        const moved = movedPictureMisses(before, after, dx, dy, p0, p1);
+        const still = movedPictureMisses(before, after, 0, 0, p0, p1);
+        tc.reportCondition(`the canvas is the start's picture moved ${dx},${dy} px (${moved.bad} of ${moved.seen} px wrong)`, moved.seen > 0 && moved.bad === 0);
+        tc.reportCondition(`⛓ control: it is not the picture unmoved (${still.bad} px differ)`, still.bad > 0);
+        // the last cell: empty in the start's picture, and now holding what the cell before it held when the player stood there
+        const drawn = cellPixels(after, p1), empty = cellPixels(before, { x: p1.x + dx, y: p1.y + dy });
+        const oneStepBefore = cellPixels(earlier.px, drawnAt(room, earlier.at));
+        tc.reportCondition(`the player is drawn on the cell the app reads (${data.x},${data.y}), at ${p1.x},${p1.y} px`,
+            drawn.some((v, i) => v !== empty[i]) && drawn.every((v, i) => v === oneStepBefore[i]));
+    });
+    return tc.getOverallResult();
+}
+
 const ROWS = [
     ['nes-maze-ap3-tape-victory', 'Maze NES view: procgen_maze AP_3 played to victory from its tape, items from the AP state', ap3TapeVictory,
         'view = nes; loads procgen_maze AP_3 fresh; the Maze panel builds its ROM in the browser and replays the committed sphere tape '
@@ -362,6 +486,9 @@ const ROWS = [
         'view = nes: the screen is the panel\'s first child; every other child is a section, NES ROM (open), Keys, Runtime (folded).'],
     ['nes-maze-runtime-notice-settings', 'Maze Runtime notice: a Settings-panel change shows it and switches nothing', runtimeNoticeSettings,
         'view = js: a saved settingsManager write of nes shows the starts notice, the JS view stays; writing js back removes it.'],
+    ['nes-maze-scrolling-room', 'Maze NES view: a room bigger than the screen scrolls with the player', scrollingRoom,
+        'view = nes; loads seedling_atlas_maze AP_1 and walks its start room with the panel\'s keys until the view has moved both ways: the cell the '
+        + 'app reads is the packed stepper\'s after every step, the canvas is the start\'s picture moved by the view\'s move, the player on its cell.'],
 ];
 for (const [id, name, testFunction, description] of ROWS) {
     registerTest({ id, name, description, testFunction, category: 'NES Maze view', enabled: false });

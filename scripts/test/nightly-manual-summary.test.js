@@ -95,6 +95,53 @@ describe('buildSummary', () => {
     });
 });
 
+describe('the bundled legs (⚖ the maintainer 2026-12-13, Q2: playback-bot on the bundled boot, a signal only)', () => {
+    const putBundled = (batch, name, data) => put(`${batch}-bundled`, name, data);
+    const bundledJob = (b, c) => ({ name: `manual-bundled / Substrate tests — ${b} batch (bundled boot)`, conclusion: c });
+
+    it('the bundled job name maps to its own key, never the unbundled batch', () => {
+        expect(jobConclusions({ jobs: [
+            { name: 'manual / Substrate tests — noiz2sa batch', conclusion: 'success' }, bundledJob('playback-bot', 'failure'),
+        ] })).toEqual({ noiz2sa: 'success', 'playback-bot (bundled)': 'failure' });
+    });
+
+    it('grades the newest BUNDLED file of the -bundled artifact as its own row, named bundled', () => {
+        putBundled('playback-bot', 'test-results-2026-11-12T10-50-00.json',
+            results('playback-bot', [row('a', 'failed', 0, 5)], [], { flavour: 'bundled' }));
+        putBundled('playback-bot', 'test-results-2026-11-12T10-51-00.json',
+            results('playback-bot', [row('a', 'passed', 0, 5)], [], { flavour: 'bundled' }));
+        putBundled('playback-bot', 'test-results-2026-11-12T10-52-00.json', results('playback-bot', [row('a', 'failed', 0, 5)]));
+        const s = buildSummary({ batches: [], bundledBatches: ['playback-bot'], artifactsDir: dir,
+            jobs: { jobs: [bundledJob('playback-bot', 'success'), { name: CHECKS_JOB_NAME, conclusion: 'success' },
+                { name: DSTAR_JOB_NAME, conclusion: 'success' }, { name: HAND_RULES_JOB_NAME, conclusion: 'success' }] },
+            budgetFallbackMs: BUDGET });
+        expect(s.red).toBe(false);
+        expect(s.batches['playback-bot (bundled)']).toMatchObject({
+            batch: 'playback-bot (bundled)', flavour: 'bundled', result: 'green', job: 'success', file: 'test-results-2026-11-12T10-51-00.json',
+        });
+        expect(formatMarkdown(s)).toContain('| playback-bot (bundled) | 🟢 green | 1/1 |');
+    });
+
+    it('a failing bundled row makes the nightly red, named as the bundled leg; no artifact is red as no-results', () => {
+        putBundled('playback-bot', 'test-results-2026-11-12T10-50-00.json',
+            results('playback-bot', [row('door', 'failed', 0, 5)], [], { flavour: 'bundled' }));
+        const s = buildSummary({ batches: [], bundledBatches: ['playback-bot'], artifactsDir: dir, jobs: null, budgetFallbackMs: BUDGET });
+        expect(s.redBatches).toEqual(['playback-bot (bundled)']);
+        expect(s.batches['playback-bot (bundled)']).toMatchObject({ failing: ['door'] });
+        const none = buildSummary({ batches: [], bundledBatches: ['bot-walks'], artifactsDir: dir, jobs: null, budgetFallbackMs: BUDGET });
+        expect(none.batches['bot-walks (bundled)']).toMatchObject({ result: 'no-results', red: true });
+    });
+
+    it('an unbundled batch of the same name never reads the bundled artifact, nor the bundled one the unbundled', () => {
+        put('playback-bot', 'test-results-2026-11-12T10-50-00.json', results('playback-bot', [row('a', 'passed', 0, 5)]));
+        putBundled('playback-bot', 'test-results-2026-11-12T10-50-00.json',
+            results('playback-bot', [row('a', 'failed', 0, 5)], [], { flavour: 'bundled' }));
+        const s = buildSummary({ batches: ['playback-bot'], bundledBatches: ['playback-bot'], artifactsDir: dir, jobs: null, budgetFallbackMs: BUDGET });
+        expect(s.batches['playback-bot']).toMatchObject({ red: false });
+        expect(s.batches['playback-bot (bundled)']).toMatchObject({ red: true, failing: ['a'] });
+    });
+});
+
 describe('the Seedling train checks job (⚖ Robert 2026-11-17, "Train tier + nightly")', () => {
     it('a red checks job makes the nightly red with every batch green, and the markdown names it', () => {
         put('noiz2sa', 'test-results-2026-11-12T10-50-00.json', results('noiz2sa', [row('a', 'passed', 0, 10)]));

@@ -114,6 +114,7 @@ import { parseDashMode, dashModeNote, dashModeArgv } from './dashMode.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const DASH_MODE = parseDashMode(
@@ -141,8 +142,6 @@ const {
 const { dischargesVerb, verbOf } = await M('procgenPalette.js');
 const { ITEM_LABELS, requirementsFor } = await M('procgenRequirements.js');
 
-const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))
-    ?? `--${name}=${fallback}`).slice(`--${name}=`.length);
 const has = (name) => process.argv.includes(`--${name}`);
 
 const OUT_DIR = arg('out-dir', '');

@@ -6,7 +6,8 @@ import { centralRegistry } from './centralRegistry.js';
 import panelManager, { announcePanelReady } from './panelManager.js';
 import { isSmallPreset } from '../layout/layoutPresetChoice.js';
 import {
-  defaultArrangement, insertAtSavedPlace, loadArrangement, middleGroupIndex, onArrangementSaved, setLiveMobileLayout,
+  declaredGroupIndex, defaultArrangement, insertAtSavedPlace, loadArrangement, middleGroupIndex, onArrangementSaved,
+  setLiveMobileLayout,
 } from '../layout/mobileArrangement.js';
 
 /**
@@ -174,10 +175,10 @@ class MobileLayoutManager {
       this.columnActivePanels = [null];
     }
 
-    // Add any panels not in the layout presets to the middle column (or first if only one).
+    // Add any panels not in the layout presets to the column their moduleInfo declares (placeUnlistedPanel).
     // ⛓ region-map-link-ends: an unlisted panel whose moduleInfo names `mobileAfter` (a componentType) goes right
-    // after that panel, in that panel's column, when the preset lists it; otherwise the middle column's tail as
-    // before. Mobile only: the presets (and so every desktop layout) are untouched.
+    // after that panel, in that panel's column, when the preset lists it; otherwise its declared column's tail.
+    // Mobile only: the presets (and so every desktop layout) are untouched.
     this.panelOrder = orderedPanels;
     // The anchored ones are placed last, so an unlisted anchor is already in its column whatever the registration order.
     const unlisted = [...this.panels.keys()].filter((componentType) => !orderedPanels.includes(componentType));
@@ -193,8 +194,9 @@ class MobileLayoutManager {
 
   /**
    * Give a panel the preset does not list its place: right after its `mobileAfter` anchor (and any panel already
-   * placed after it the same way), in the anchor's column, when that column has the anchor; otherwise the middle
-   * column's tail. Used at boot (determinePanelOrder) and for a panel registered after boot (a module imported late).
+   * placed after it the same way), in the anchor's column, when that column has the anchor; otherwise the tail of
+   * the column its moduleInfo declares (declaredGroupIndex: left → first, right → last, else the middle). Used at
+   * boot (determinePanelOrder) and for a panel registered after boot (a module imported late).
    * @param {string} componentType
    */
   placeUnlistedPanel(componentType) {
@@ -204,7 +206,6 @@ class MobileLayoutManager {
       this.panelOrder.push(componentType);
       return;
     }
-    const middleColumn = middleGroupIndex(this.columnCount);
     const after = this.panels.get(componentType)?.mobileAfter;
     const column = after ? this.columnPanels.findIndex((c) => c.includes(after)) : -1;
     if (column !== -1) {
@@ -216,7 +217,8 @@ class MobileLayoutManager {
       this.panelOrder.splice(this.panelOrder.indexOf(after) + 1, 0, componentType);
     } else {
       this.panelOrder.push(componentType);
-      this.columnPanels[middleColumn].push(componentType);
+      const declared = this.panels.get(componentType)?.column;
+      this.columnPanels[declaredGroupIndex(declared, this.columnCount)].push(componentType);
     }
   }
 
@@ -488,7 +490,7 @@ class MobileLayoutManager {
 
   /**
    * ⛓ frontend-mobile-basics: open a panel that has no tab — its place in its column (placeUnlistedPanel already
-   * gave an unlisted one the end of the middle column, or the spot after its `mobileAfter` anchor), its instance
+   * gave an unlisted one the end of its declared column, or the spot after its `mobileAfter` anchor), its instance
    * (created now if it has none: a late panel catches up on the boot events through subscribeWithReplay), its tab,
    * and, with `focus`, shown at once. An open panel is just shown (with `focus`).
    * @param {string} componentType

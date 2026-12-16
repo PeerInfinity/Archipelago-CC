@@ -14,7 +14,7 @@
 //   `solverRouteTilesTests` (LAST) in testDiscovery / init-bundled.
 import { registerTest } from '../testRegistry.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
-import { labPanelInstances } from '../../procgenLabPanel/labRoomEditor.js';
+import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 import { restoreWorld } from './labApworldDoorTests.js';
 import { clearCaches, dbNameOf, endRowDb, startRowDb, withLibrary } from './labLibraryPlayTests.js';
 

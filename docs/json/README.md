@@ -56,6 +56,7 @@ This section is for anyone who wants to use the JSON Web Client to play or track
 - **[Overview: What Is This?](./user/overview.md)**: Learn what this project does, see game compatibility, and understand how to use the tracker.
 - **[Quick Start Guide](./user/quick-start.md)**: A fast-paced introduction to getting the client running.
 - **[Standard Client Guide](./user/standard-client.md)**: A detailed guide on using the client for tracking, checking accessibility, and connecting to a multiworld server.
+- **[Play a Mystery Case in a Multiworld](./user/mystery-multiworld.md)**: Generate, host and play The Fire at the Custom House alongside other players' games.
 - **[Tips & Tricks](./user/tips-and-tricks.md)**: A collection of useful notes, console commands, and frequently asked questions.
 
 ### 2. Developer Documentation

@@ -45,7 +45,8 @@ describe('the substrate half is DERIVED', () => {
         ]));
         expect(row.note).toContain('seedling lab page');
         expect(row.note).toContain('?source=edit');
-        expect(row.target).toEqual({ kind: 'panel', panelId: 'procgenLabPanel' });
+        expect(row.note).toContain('in the Seedling Procgen Lab.');
+        expect(row.target).toEqual({ kind: 'panel', panelId: 'seedlingProcgenLabPanel' });
     });
 
     it('⛓ a panel row routes through the substrate resolver, not through a panel id', () => {

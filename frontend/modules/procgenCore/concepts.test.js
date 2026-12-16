@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
+import { describeSubstrateIdUses } from '../../../scripts/test/substrateIdUses.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { ELEMENT_LAWS, LAW_CUT, LAW_SHORTCUT } from './elements.js';
 import { GRADES, GRADE_WORDS, REQUIRING_GRADES } from './differentialGrade.js';
@@ -124,8 +125,8 @@ describe('⛔ browser-safe and nameless (the SOURCE, read)', () => {
         expect(src).not.toMatch(/from\s+['"]node:/);
         expect(src).not.toMatch(/substrateRegistry|reference\/registry|procgenDocs\/generated/);
         expect(src).not.toMatch(/from\s+['"][^'"]*seedlingDemo/);
-        const named = ids.filter((id) => new RegExp(`(?<![A-Za-z0-9_])${id}(?![A-Za-z0-9_])`).test(src));
-        expect(named).toEqual([]);
+        // ⛓ a USE of an id, not the word: substrateIdUses.js says which
+        expect(describeSubstrateIdUses(src, ids)).toEqual([]);
     });
 });
 

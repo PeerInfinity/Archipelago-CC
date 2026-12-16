@@ -12,12 +12,18 @@
  *     room's `entrance`.
  * Nothing here reads the packed bytes: names and cells come from the maze worlds, so the
  * comparison against packedStepper / the ROM is between two independent derivations.
+ *
+ * S9, a SHARED LEVEL WORLD: the walker's `room` is the AP region; its world is the carrier's (`carrier`). A move onto
+ * a cell another region owns is a crossing, as the maze panel's `_executeCrossAction` makes it: the crossing is asked
+ * of `sharedWorldCrossing` before the step; VANILLA switches the region; a host answers it (`jsCross` / `jsStay`).
+ * An exit lands where the panel's `mazeSpawn` (over procgenPlayer's `arrivedFromFor`) puts the player.
  */
 import {
     createState, facingAfterBump, getExitAt, INPUT_E, INPUT_N, INPUT_S, INPUT_W, INPUT_WAIT, posKey, step,
-    TURN_PREFIX, USE_PREFIX,
+    TURN_PREFIX, USE_PREFIX, sharedWorldCrossing,
 } from '../../frontend/modules/mazeRoom/mazeRoomEngine.js';
-import { resolveMazeArrival } from '../../frontend/modules/mazeRoom/mazeArrival.js';
+import { mazeSpawn } from '../../frontend/modules/mazeRoom/mazeArrival.js';
+import { arrivedFromFor } from '../../frontend/modules/procgenPlayer/procgenPlayerEngine.js';
 import { entranceName, exitName } from '../../frontend/modules/nesRom/exitTable.js';
 
 /** packedStepper input number → the maze's input. */
@@ -44,14 +50,17 @@ function mazeInput(world, input) {
     return id === undefined ? null : `${USE_PREFIX}${id}`;
 }
 
+/** The world a region plays in (`carrier`: region → the name its world is under; absent = its own). */
+export const worldOfRegion = (rooms, carrier, region) => rooms.get(carrier?.get(region) ?? region);
+
 /** Where an exit tile of `room` lands: `{ room, x, y, entrance }` (entrance = the manifest's entrance NAME). */
-export function exitArrival(rooms, room, exitEntry) {
+export function exitArrival(rooms, room, exitEntry, carrier = null) {
     const target = exitEntry.targetRegion;
-    const into = rooms.get(target);
+    const into = worldOfRegion(rooms, carrier, target);
     if (!into) throw new Error(`jsReference: exit of ${room} leads to ${target}, not a maze room`);
-    const ap = exitEntry.exitName ?? exitEntry.exit_id;
-    const a = resolveMazeArrival(into, { exit_id: exitEntry.targetExitId ?? ap, source_region: room });
-    const cell = a ?? into.entrance;
+    const warehouse = { get: (r) => { const w = worldOfRegion(rooms, carrier, r); return w ? { world: w } : undefined; } };
+    const arrivedFrom = arrivedFromFor(warehouse, { exitName: exitEntry.exitName ?? exitEntry.exit_id, sourceRegion: room });
+    const cell = mazeSpawn(into, arrivedFrom, target).spawnAt ?? into.entrance;
     return { room: target, x: cell.x, y: cell.y, entrance: entranceName(target, cell.x, cell.y) };
 }
 
@@ -59,14 +68,14 @@ export function exitArrival(rooms, room, exitEntry) {
  * A walker over the JS worlds. `vanilla` = the maze's own pickups (no override).
  * `startRoom` / `x` / `y`: where it starts (the start entrance).
  */
-export function createJsWalker(rooms, { vanilla, room, x, y }) {
+export function createJsWalker(rooms, { vanilla, room, x, y, carrier = null }) {
     const w = {
-        rooms, vanilla: !!vanilla, room,
+        rooms, carrier, vanilla: !!vanilla, room,
         state: null,
         override: new Map(), // host mode: the ring's counts (count ≥ 1 only)
         checked: new Set(), // location names stepped on (the ROM's loc_checked)
     };
-    w.state = createState(rooms.get(room));
+    w.state = createState(worldOfRegion(rooms, carrier, room));
     w.state.player_pos = { x, y };
     return w;
 }
@@ -91,8 +100,12 @@ export function jsHeld(w) {
  * mode the caller decides (`jsArrive` / `jsStay`).
  */
 export function jsInput(w, input) {
-    const world = w.rooms.get(w.room);
+    const world = worldOfRegion(w.rooms, w.carrier, w.room);
     const mi = mazeInput(world, input);
+    // S9: the panel asks the crossing of the intended tile, before the step
+    const DXY = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    const crossing = input < INPUT_OF.WAIT && world.sharedWorld
+        ? sharedWorldCrossing(world, w.room, w.state.player_pos.x + DXY[input][0], w.state.player_pos.y + DXY[input][1]) : null;
     const next = mi === null ? null : step(world, w.state, mi, w.vanilla ? undefined : w.override);
     if (next === null) {
         // the maze's facingAfterBump (mazeQueueExecutor): a refused MOVE still turns a player who has a facing
@@ -102,18 +115,34 @@ export function jsInput(w, input) {
     const prev = w.state.player_pos;
     w.prev = { x: prev.x, y: prev.y };
     w.state = next;
-    if (input >= INPUT_OF.WAIT) return { loc: null, exit: null };
+    if (input >= INPUT_OF.WAIT) return { loc: null, exit: null, cross: null };
+    let cross = null;
+    if (crossing) {
+        cross = { sourceRegion: crossing.sourceRegion, targetRegion: crossing.targetRegion, exitName: crossing.exitName };
+        if (w.vanilla) w.room = crossing.targetRegion;
+    }
+    // the region the step's exit belongs to: the one crossed into (its answer comes first)
+    const region = crossing ? crossing.targetRegion : w.room;
     const p = next.player_pos;
     const locName = world.itemLocationNames?.get(posKey(p.x, p.y)) ?? null;
     let loc = null;
-    if (locName && !w.checked.has(locName)) { w.checked.add(locName); loc = locName; }
+    if (locName && !w.checked.has(locName)) {
+        // a host answers a crossing first (the panel's loop gate, before the step): its check waits for jsCross
+        if (cross && !w.vanilla) cross.loc = locName; else { w.checked.add(locName); loc = locName; }
+    }
     const e = getExitAt(world, p.x, p.y);
     let exit = null;
     if (e) {
-        exit = { name: exitName(w.room, e.exitName ?? e.exit_id), arrival: exitArrival(w.rooms, w.room, e) };
+        exit = { name: exitName(region, e.exitName ?? e.exit_id), arrival: exitArrival(w.rooms, region, e, w.carrier) };
         if (w.vanilla) jsArrive(w, exit.arrival);
     }
-    return { loc, exit };
+    return { loc, exit, cross };
+}
+
+/** S9: a host answered the crossing ARRIVE: the region is the one crossed into, and the step's location is checked. */
+export function jsCross(w, targetRegion, loc = null) {
+    w.room = targetRegion;
+    if (loc && !w.checked.has(loc)) w.checked.add(loc); // the crossing step's location (jsInput's `cross.loc`)
 }
 
 /** ARRIVE: the walker lands on `{room, x, y}`; the turn and (vanilla) inventory carry over. */
@@ -121,7 +150,7 @@ export function jsArrive(w, at) {
     const turn = w.state.turn;
     const inv = w.state.inventory;
     w.room = at.room;
-    w.state = createState(w.rooms.get(at.room));
+    w.state = createState(worldOfRegion(w.rooms, w.carrier, at.room));
     w.state.player_pos = { x: at.x, y: at.y };
     w.state.turn = turn;
     w.state.inventory = inv;

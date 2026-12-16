@@ -962,9 +962,9 @@ export const substrateRegistryEntry = Object.freeze({
     /**
      * ⛓⛓⛓ EDITOR INTEGRATION W3 — **THE ROOM-EDITOR DECLARATION**
      * (the editor-integration plan §3.2). Seedling's room editor is
-     * `watch.html`'s EDIT arm holding a LEVEL SET, hosted in `procgenLabPanel`;
+     * `watch.html`'s EDIT arm holding a LEVEL SET, hosted in `seedlingProcgenLabPanel`;
      * `regionEditors.getRegionEditor('flash_seedling')` binds
-     * `procgenLabPanel/labRoomEditor` to it.
+     * `procgenLab/labRoomEditor` to it.
      *
      * ⛔ **`page` IS `seedling`, NOT `flash_seedling`.** The registry id names
      * the SUBSTRATE and `labProtocol.SUBSTRATES` names the two LAB PAGES; they

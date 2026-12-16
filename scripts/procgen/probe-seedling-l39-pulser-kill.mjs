@@ -76,6 +76,9 @@ async function playOnGame(page, tapeJson, set) {
 }
 
 async function main() {
+    /**
+     * @own-argv an absent flag with no fallback answers null; lib's arg answers the string "undefined"
+     */
     const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? null;
     const RECORD = process.argv.includes('--record');
     takeBoxLockOrExit({ name: 'probe-seedling-l39-pulser-kill.mjs', kind: 'browser' });

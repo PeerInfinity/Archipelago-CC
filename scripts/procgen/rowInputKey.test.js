@@ -621,7 +621,7 @@ describe("the writer's own output is not one of its inputs", () => {
 
 describe('unkeyableReason — the clause set, and the one S2 removed', () => {
     const identity = { kind: 'identity', shell: true,
-        command: 'node scripts/procgen/dump-seedling-kind-pairs.mjs --kind=empty --count=3' };
+        command: 'node scripts/procgen/dump-seedling-kind-pairs.mjs --kinds=empty --count=3' };
     /** ⛓ A GATE row for the clauses that stayed — see the header: they must be
      *  green against the pre-S2 module too, or the red set says nothing about
      *  which clause moved. */

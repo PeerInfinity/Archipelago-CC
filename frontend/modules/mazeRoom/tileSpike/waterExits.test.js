@@ -43,13 +43,17 @@ describe('water exit tiles — LOOSER first', () => {
         const out = certify(['level_89']);
         expect(out.problems).toEqual([]);
         expect(line(out, 'level_89__r11c12>level_89__r1c10=')).toBe(JSON.stringify([[SWIM, SWIM]]));
-        expect(line(out, 'level_89__r11c12>level_89__r4c4=')).toBe(JSON.stringify([[SWIM]]));
+        // ⛓ tile-dead-prune: level_89__r4c4 was a dead sub-region (pruned); level_89__r9c6 has the same property — a
+        // one-Swim crossing out of r11c12, beside its two-Swim climb to r1c10.
+        expect(line(out, 'level_89__r11c12>level_89__r9c6=')).toBe(JSON.stringify([[SWIM]]));
     });
 
-    it('L115 r8c2 → r2c2 likewise; the level certifies clean', () => {
+    // ⛓ tile-dead-prune: level_115__r8c2 was a dead sub-region (pruned; r2c2 is kept as its level world's carrier); r9c4 -> r4c4 has the same
+    // property — L115's crossing AP prices at two Swims (Has(Progressive Swim, 2)), certified as two in the world.
+    it('L115 r9c4 → r4c4 likewise; the level certifies clean', () => {
         const out = certify(['level_115']);
         expect(out.problems).toEqual([]);
-        expect(line(out, 'level_115__r8c2>level_115__r2c2=')).toBe(JSON.stringify([[SWIM, SWIM]]));
+        expect(line(out, 'level_115__r9c4>level_115__r4c4=')).toBe(JSON.stringify([[SWIM, SWIM]]));
     });
 
     it('L54 (every crossing had been "not priced") certifies clean', () => {

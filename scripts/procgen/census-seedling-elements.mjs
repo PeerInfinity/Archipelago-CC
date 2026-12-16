@@ -68,6 +68,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 
 import { argvHelp } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -88,8 +89,6 @@ const { rngFor } = await M('seedlingDemo/procgenRng.js');
  *  exists partly to say that this value fits nothing here. */
 const MAZE_SITE_MARGIN = 4;
 
-const arg = (n, d) => (process.argv.find((a) => a.startsWith(`--${n}=`)) ?? `--${n}=${d}`)
-    .slice(`--${n}=`.length);
 const KINDS = arg('kinds', 'empty,winding,branchy,bushy,loopy,open,rooms,rooms;minRoom=4,'
     + 'winding;chambers=2,loopy;chambers=2').split(',').filter(Boolean);
 const SEEDS = (() => {

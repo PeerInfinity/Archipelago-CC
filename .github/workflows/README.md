@@ -139,6 +139,8 @@ id=$(gh run list -R PeerInfinity/Archipelago-CC -w test-multiclient-nightly.yml 
 
 **The maze hand-rule check** (lab slice F7 `lab-maze-hand-rules`; ⚖ the maintainer 9696ab76 Q5 (a): costly rules accuracy goes behind a flag, plus a check that runs it): a sibling job, `Maze hand-rule check`, runs `node scripts/procgen/verify-hand-rules.mjs --fixtures`: every committed hand-rule room (`frontend/modules/mazeRoom/mazeHandRule.fixtures.js`) through the export's own path (`deriveExportAtlasOf`) with no time budget and no trusted stamp, each verdict against its `expect`. It needs no `npm ci`, only the `shared` submodule; it takes seconds (15 min cap) and writes its `hand rules: …` and `fixtures: k/n met` lines, plus any `MISMATCH` line, to its job summary. Its conclusion is `handRules` in the JSON and one line under the table; a red there makes the run red, and blocks neither the batches nor the train checks. The CLI is named `verify-`, not `check-`, so `gateRoster.isGateFile` keeps it off the per-push gate roster (`scripts/procgen/verifyHandRules.test.js` pins that; its default-tier rows run only the smallest fixture). To run it alone: `gh workflow run test-substrates-nightly.yml -R PeerInfinity/Archipelago-CC --ref <branch> -f only=hand-rules` (skips the batches and the train checks; `only=seedling-checks` skips this job in turn, and the summary reads the skipped one as `not run`, never red). A red means the export's verdict on a committed hand-rule room moved; the `MISMATCH` line names the room and both verdicts.
 
+**The bundled playback-bot leg** (slice `lab-maze-bundled-door`; ⚖ the maintainer 2026-12-13, Q2 "Add a bundled nightly run"): a sibling job, `manual-bundled`, calls `test-substrates-manual.yml` with `batch=playback-bot`, `bundled=true`, so the batch runs once a night on the BUNDLED boot (what a deployed site serves) as well as on push unbundled. Its job is `… playback-bot batch (bundled boot)` and its artifact `test-results-playback-bot-bundled`. The summary grades it as its own row, `playback-bot (bundled)` (`nightly-manual-summary.js --bundled-batches='["playback-bot"]'`: the newest BUNDLED results file of that artifact, and that job's conclusion), so a red there names the bundled leg and makes the run red. It is a signal like the rest, and blocks no other job. It is skipped with the batch call under any `only=` alone-option. On demand: `gh workflow run test-substrates-manual.yml -R PeerInfinity/Archipelago-CC --ref <branch> -f batch=playback-bot -f bundled=true`.
+
 Its own concurrency group means a second nightly waits behind the first.
 
 **⛔ A SIGNAL, NEVER EVIDENCE.** A nightly result at `main` is never landing evidence for any SHA, `main`'s next head included. A red is a note to the owner of the batch (via js-17 or the planner that reads it in the morning). Nothing is posted outside CI.
@@ -232,6 +234,15 @@ therefore a manual local run at main with a ZIP: `docs/json/developer/procgen/cl
 **Triggers:** Manual only
 
 **Purpose:** Fuzz testing for Universal Tracker integration.
+
+**Which code it tests.** A dispatch at `main` syncs the results branch
+`test-results-ut-fuzz-{mode}` from `origin/main` and tests that. A dispatch at any
+other ref (`gh workflow run test-ut-fuzz.yml --ref <branch> …`) tests the DISPATCHED
+commit, in a results branch of its own, `test-results-ut-fuzz-{mode}-<ref>` (the ref
+with characters outside `A-Za-z0-9._-` turned into `-`), so a slice's gate run never
+tests main's code or writes main's results. `test-ut-fuzz-single-game.yml`'s
+`update_main_results` follows the same naming. The per-ref branches are bot results:
+delete them once the slice has landed.
 
 **Inputs:**
 | Input | Type | Default | Description |

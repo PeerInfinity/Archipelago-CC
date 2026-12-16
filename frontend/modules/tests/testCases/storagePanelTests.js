@@ -295,7 +295,7 @@ async function settingsSaveQuotaErrorNotifies(testController) {
 
 const DAY_MS = 24 * 60 * 60_000;
 const rowDbName = (rowId) => `archipelago-cc-document-library-test-${rowId}`;
-const LIBRARY_OWNER = 'procgenLabPanel';
+const LIBRARY_OWNER = 'procgenLab';
 
 /** An id-less document member (the library hashes it under NO_ID_KEY). */
 const plainMembers = (tag) => [{ role: 'set', idKey: null, doc: { rows: [tag, `${tag}-room`], size: tag.length } }];

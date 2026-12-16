@@ -64,8 +64,9 @@ relative to its root.
 | `../Archipelago-CC-wt-<name>/` | One git worktree per slice, next to the primary checkout | `scripts/dev/new-worktree.sh` |
 | `~/.claude/hooks/block-pattern-kill.sh` | The `PreToolUse(Bash)` hook that refuses pattern kills (`pkill`, `killall`, `xargs … kill`) in Claude Code sessions; see `CLAUDE.md` | the maintainer's Claude Code setup, not this repository |
 | `~/.claude/hooks/test-block-pattern-kill.py` | That hook's regression tests | the maintainer's Claude Code setup, not this repository |
-| `~/CC/local-tools/check_personal_info.sh` | The personal-info guard: finds personal info (the maintainer's name, absolute home paths) in a repository's tracked files. It lives outside every repository because it holds the strings it searches for; see `CLAUDE.md` | the maintainer's local tools, not this repository |
-| `~/CC/local-tools/hooks/` | The global git hooks that run that guard on the lines a commit, merge or push adds | the maintainer's local tools, not this repository |
+| `~/CC/local-tools/check_personal_info.sh` | The personal-info guard: finds personal info (the maintainer's name, absolute home paths) in a repository's tracked files. It lives outside every repository because it holds the strings it searches for. This repository's tracked hooks (`scripts/git-hooks/`) run it on added lines: `pre-commit` refuses, `pre-merge-commit` and `pre-push` warn, and where the script does not exist they do nothing. Override for one command: `PERSONAL_INFO_GUARD=warn git …` | the maintainer's local tools, not this repository |
+| `~/CC/local-tools/clean_personal_info` | The cleaner that rewrites what the guard finds; a refused commit prints the command to run | the maintainer's local tools, not this repository |
+| `~/CC/local-tools/hooks/` | The global git hooks that run that guard in the maintainer's other repositories. They never run here, because this repository's `core.hooksPath` is `scripts/git-hooks`; a submodule does use them | the maintainer's local tools, not this repository |
 
 ## Where session records live
 

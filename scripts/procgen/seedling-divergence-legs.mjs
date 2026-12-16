@@ -97,6 +97,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
 
@@ -659,7 +660,6 @@ async function main() {
     const HERE = dirname(fileURLToPath(import.meta.url));
     const REPO = join(HERE, '..', '..');
     const M = (p) => import(join(REPO, 'frontend/modules', p));
-    const arg = (name, fallback) => (process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback);
     const OUT = arg('out', '');
     if (!OUT) { console.log('FAIL: --out=<legs.jsonl> is required'); process.exit(2); }
     const presets = arg('presets', PRESETS.join(',')).split(',');
