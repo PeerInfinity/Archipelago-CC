@@ -22,6 +22,7 @@ document.
 | `documentKeys.js` | the top-level **key registry**, derived from `rules.schema.json` |
 | `documentLinks.js` | the **Links** tab's rows |
 | `sidecarIssues.js` | (V0) the **sidecar validity report** — `sidecarIssues(doc, slot)`, the fourth validator: one pure function the validation bar, the per-region block and `check-sidecar-fields.mjs` all read |
+| `lostEvents.js` | the **lost-event warning** — `lostEvents(before, after, slot)` (the events a replaced room gave that nothing gives now and a rule still asks for) and `describeLostEvents` (its words); asked by the panel's `_applyOp` after every applied edit |
 | `sidecarRuleAgreement.js` | (G2b-1) `regionRuleAgreement(doc, slot, region)` — the payload's re-derived rules against the document's, per endpoint; `authored` disagreements fail, `derived` ones are counted. `check-sidecar-fields.mjs`' third layer |
 | `sidecarForm.js` | (D1) the sidecar block's **fields view** model — `sidecarFormModel(entry, {rulesSchema})`: the rows (the entry subschema's fields, then the substrate's declaration), the control each type draws, and `withSidecarField`, the whole entry one control's change writes |
 | `regionRoundTrip.js` | the per-region **Edit ▸** door — resolves the substrate's declarations, runs the baseline, folds a save into ONE op; (S0) `sidecarEntryFacts`, what a region's sidecar block says about its entry; and (S2) `deriveRegionRules`, the derivation half alone — a payload's own rules, named by the document |
@@ -1120,6 +1121,37 @@ imports the eight libraries `scripts/procgen/reference/registry.mjs` declares as
 eight load in a browser worker. A library that refused to load would be reported,
 and a target none of the loaded ones registers is refused by name — derived, not
 typed.
+
+#### The lost-event warning
+
+A room can give an event that the rules ask for (a lock that opens for good, a
+button). When an edit replaces such a room, the replacement goes through, and
+the editor warns under the region's block and in the status line
+(⚖ the maintainer 2026-12-16: *"The replacement still goes through"*):
+
+> ⚠ The old room gave the event "L19 flag 1: bosslock@48,32 cleared", and nothing
+> gives it now. A rule still asks for it: exit "level_19__r1c1 -> level_19__r3c3".
+> That way may stay shut in play.
+
+`_applyOp` asks `lostEvents` after every applied edit, so every way to replace a
+room is covered: Generate, a library entry, a zone, Save JSON, the room editor, a
+whole key in the Document tab. The warning belongs to the document that edit
+made: the next edit or an Undo removes it, and reopening a file does not bring it
+back.
+
+- **An event** counts when only a room can give it: no AP id, and an `event_kind`
+  that neither the state manager nor the player collects (`eventKinds.js`).
+- **A room gives it** when its substrate's `apLocationNamesOf` lists it. This is by
+  name, not by play: a room that kept a lock but lost its button still counts.
+  A substrate change is two edits (the picker relabels the entry, then Generate
+  replaces the room), so a room is read as the substrate that built it
+  (`payloadBuiltBy`), not as its label.
+- **It stays silent** when another room gives the event, the player starts with it,
+  no rule asks for it, or nobody can tell: the region that holds the event's
+  location has no sidecar entry, or a room whose substrate lists no names
+  (`flash_seedling`).
+- **The rules read** are the slot's exits, locations and goal, at any depth. A
+  document's `helpers` are not read.
 
 #### The library entry source (substrate change R5a)
 

@@ -142,6 +142,7 @@ import {
  * declaration, so the field a row drops is picked off the substrate's own
  * declaration rather than typed.
  */
+import { describeLostEvents, lostEvents } from '../../apworldEditor/lostEvents.js';
 import { SIDECAR_ISSUE_KINDS, sidecarIssues } from '../../apworldEditor/sidecarIssues.js';
 import { sidecarFieldsOf } from '../../procgenCore/sidecarFields.js';
 /**
@@ -11108,6 +11109,45 @@ export async function apworldALibraryFetchFailurePrintsItsSentence(testControlle
     return testController.getOverallResult();
 }
 
+/**
+ * ⛓ LOST-EVENT-WARNING-1 — **A READY-MADE ROOM OVER L19 TAKES ITS EVENT WITH IT, AND THE BLOCK SAYS SO** (⚖ the
+ * maintainer 2026-12-16, 14503ae4-fbc1-460f-8a2b-9755d26cc179: "The replacement still goes through"). The row opens the
+ * committed maze document itself, presses the real form, reads the warning beside the block and in the status line, and
+ * undoes its one replacement.
+ */
+export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController) {
+    const region = 'level_19__r1c1';
+    const warningOf = () => sidecarBlockFor(region)?.querySelector('.apworld-sidecar-lost-events')?.textContent ?? null;
+    const status = () => String(document.querySelector(`${PANEL_SELECTOR} .apworld-status`)?.textContent);
+    try {
+        const panel = await openHubOnDocument(testController, './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', '1', region);
+        if (!panel) return testController.getOverallResult();
+        const own = await openFormOnOwnSubstrate(testController, panel, '1', region);
+        if (!own) return testController.getOverallResult();
+        testController.assertEqual('the picker loaded', 'ready', String(await chooseLibrarySource(testController, region)));
+        testController.assertEqual('no warning before the replacement', 'null', String(warningOf()));
+        const before = JSON.parse(JSON.stringify(panel.rulesDoc));
+        const opsBefore = panel.session.ops().length;
+        const said = sidecarMessageFor(region)?.textContent ?? null;
+        regionGenSection(region).querySelector('.apworld-region-generate').click();
+        await answerAfter(testController, region, said, 'the Generate answer', 60000);
+        testController.assertEqual('the replacement landed as ONE op', String(opsBefore + 1), String(panel.session.ops().length));
+        const want = String(describeLostEvents(lostEvents(before, panel.rulesDoc, '1')));
+        testController.reportCondition('it names the event and the rule that asks for it',
+            want.includes('"L19 flag 1: bosslock@48,32 cleared"') && want.includes('exit "level_19__r1c1 -> level_19__r3c3"'));
+        testController.assertEqual('the warning stands beside the block', want, String(warningOf()));
+        testController.reportCondition('…and in the status line', status().endsWith(want));
+        document.querySelector(`${PANEL_SELECTOR} .apworld-undo`)?.click();
+        testController.assertEqual('Undo restores the document', JSON.stringify(before), JSON.stringify(panel.rulesDoc));
+        testController.assertEqual('…and takes the warning beside the block away', 'null', String(warningOf()));
+        testController.reportCondition('…and out of the status line', !status().includes('⚠'));
+    } catch (error) {
+        testController.log(`ERROR: ${error.message}`);
+        testController.reportCondition('lost event warning test error-free', false);
+    }
+    return testController.getOverallResult();
+}
+
 const R5A_TESTS = [
     ['apworld-the-source-row-appears-only-for-a-target-with-the-library-hook',
         'APWorld hub: the Region generation form draws a Source row for a target with the library hook, and none without',
@@ -11124,6 +11164,9 @@ const R5A_TESTS = [
     ['apworld-a-library-fetch-failure-prints-its-sentence',
         'APWorld hub: a failed served-pack fetch prints its sentence in the form and records nothing',
         apworldALibraryFetchFailurePrintsItsSentence],
+    ['apworld-a-ready-made-room-that-loses-an-event-warns',
+        'APWorld hub: a ready-made room over L19 loses an event rules still ask for: it lands, and the block and the status line say so',
+        apworldAReadyMadeRoomThatLosesAnEventWarns],
 ];
 for (const [id, name, testFunction] of R5A_TESTS) {
     registerTest({
