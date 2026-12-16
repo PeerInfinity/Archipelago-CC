@@ -1,5 +1,5 @@
 /**
- * mazeRoom/mazeHazardLaw — **A GENERATED HAZARD SET IS KEPT ONLY IF IT IS NEUTRAL** (⛓ CONTENT SETS HAZ-1; ⚖ Robert
+ * mazeRoom/mazeHazardLaw — **A GENERATED HAZARD SET IS KEPT ONLY IF IT IS NEUTRAL** (⛓ CONTENT SETS HAZ-1; ⚖ the maintainer
  * 2026-12-05, Q3 "Only harmless placements": "A hazard set is kept only if, with waiting allowed, every entrance, exit
  * and item in the room stays reachable exactly as without it (the same rule ledges follow)").
  *

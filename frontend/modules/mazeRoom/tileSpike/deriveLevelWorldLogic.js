@@ -118,7 +118,7 @@ function cachedReach(cache, entered, reach, { memo = false, count = null, keyOf 
 }
 
 /**
- * ⛓⛓ THE UP-SET GUARD (rules-engine-nit-b, ⚖ Robert 2026-11-21 "Engine nit (B) fix"): `pred(reach, point)` judged as AP's
+ * ⛓⛓ THE UP-SET GUARD (rules-engine-nit-b, ⚖ the maintainer 2026-11-21 "Engine nit (B) fix"): `pred(reach, point)` judged as AP's
  * upward-closed rule needs it — at `point` AND at every lattice point above it (`learnLattice.pullUpSet`: with a pull gated on
  * the axis, reach is monotone only inside one PULL CLASS, so the class-minimal raises of `point` decide every superset). With
  * no axis-gated pull (`guard` null) it is `pred` itself, and the walks are byte-identical. `engine.upSet` counts the points
@@ -144,7 +144,7 @@ export const COMPACT_REACH = { on: true, mutant: null, replans: 0, misses: 0 };
 const LAST_REDO = { owner: null, mutant: null, full: null };
 
 /**
- * ⛓ COMPACT REACH (session tile-l12-one-world; measured by tile-l12-level-world; ⚖ Robert 2026-11-04 "A: Build after R-A3
+ * ⛓ COMPACT REACH (session tile-l12-one-world; measured by tile-l12-level-world; ⚖ the maintainer 2026-11-04 "A: Build after R-A3
  * (Recommended)"): what the walk reads from a reach after it returns — `cells.has`,
  * `cells.keys()` IN INSERTION ORDER (`owned()` takes the FIRST owned cell: the witness cell), `cells.size`, `cuts.has` /
  * `cuts.keys()`, `states` — kept without the search's `seen`. Cells pack to (x<<8)|y in a Uint16Array when every
@@ -202,7 +202,7 @@ export function compactReach(full, again) {
 }
 
 /**
- * ⛓ LATCH SANDWICH (session tile-latch-prune; ⚖ Robert 2026-11-03 "B: Prune, then lay"; measured by session
+ * ⛓ LATCH SANDWICH (session tile-latch-prune; ⚖ the maintainer 2026-11-03 "B: Prune, then lay"; measured by session
  * tile-l40-latch-slowness): a lattice point is skipped when a HIGHER point already proves it takes nothing new.
  * The walk already rests on MONOTONICITY — reach only grows with the inventory — when it drops, for good, a target the
  * TOP point does not reach. (⛓ rules-engine-nit-b: in a world with a pull gated on the axis the premise is

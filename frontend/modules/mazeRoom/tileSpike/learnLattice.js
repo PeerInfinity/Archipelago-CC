@@ -1,5 +1,5 @@
 /**
- * THE LEARNING LATTICE WALK (session tile-l12-one-world, built from the measure-only tile-l12-level-world; ⚖ Robert 2026-11-04
+ * THE LEARNING LATTICE WALK (session tile-l12-one-world, built from the measure-only tile-l12-level-world; ⚖ the maintainer 2026-11-04
  * "A: Build after R-A3 (Recommended)"). The derives use it only ABOVE `RANK_WALK_MAX_POINTS` (the HYBRID,
  * `deriveLevelWorldLogic.js`: L12 as one level world, 131,072 points: 672 s → 5.2 s native); the rank walk stays below, where
  * it is faster. Per target, the minimal points of a MONOTONE
@@ -74,7 +74,7 @@ export function assertMonotoneWorld(world, items) {
 }
 
 /**
- * ⛓⛓ PULLS ON THE AXIS (rules-engine-nit-b, ⚖ Robert 2026-11-21 "Engine nit (B) fix"): the census half the static census above
+ * ⛓⛓ PULLS ON THE AXIS (rules-engine-nit-b, ⚖ the maintainer 2026-11-21 "Engine nit (B) fix"): the census half the static census above
  * does not cover. A pull (`mazeRoomEngine.checkPulls`) whose GATE clears on an axis item breaks monotonicity: holding the gate,
  * a step into its disc from outside is REELED onto the trap (`pullAfterMove`), so a cell reached without the gate can be lost
  * with it (`deriveLevelWorldLogic.pullDiscNit.test.js`). Not refused: ROUTED, by name, through `probes` below.
