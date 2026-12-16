@@ -31756,6 +31756,16 @@ function solveSegmentUnder({
      */
     const viewOf = (inner, startTick) => {
         let tapeTick = startTick;
+        /**
+         * ⛓ hammer-phase L74 — THE LIVE DRIVE'S NO-FACING PRESS, NAMED. A press on a tick that starts with no facing
+         * (`pressNoFacing.js`: the tick after a hit that parked none ends with `direction = -1`) latches -1, and the
+         * run's own thrust then throws `slashRect: direction -1` from `applyThrust` on a later advance of this view.
+         * The press guards cover the forecasts; this is the drive. The view remembers the last such press (read before
+         * the advance: `slash()` latches the facing the previous tick ended with) and turns that rect throw into the
+         * `PRESS_NO_FACING` refusal through `refuseNoFacing`. Nothing is planned differently and the model is not
+         * touched: only a throw that already ended the solve changes its name. Any other throw passes unchanged.
+         */
+        let noFacingPress = null;
         const advance = (held) => {
             // ⛓ hammer-phase B3 — the exactness gate's probe (`REWIND_PROBE`): read only, inert unless a sink is set
             if (REWIND_PROBE.sink !== null && rewind !== null && REWIND_PROBE.ticks?.has(tapeTick)) {
@@ -31787,7 +31797,12 @@ function solveSegmentUnder({
                     + `previewed states the drive spent (PREVIEW_METER: one ask per ${PREVIEW_METER.statesPerUnit})`);
             }
             const deaths0 = DRIVE_DEATH_REFUSED.enabled ? inner.ledger('playerDeaths').length : 0;
-            const out = advanceNamingRefusals(inner, held); // ⛓ housekeep D1: a coded throw named on its way out
+            if (held.has('primary') && !isFacing(inner.state.direction)) {
+                noFacingPress = { direction: inner.state.direction, pressAt: tapeTick, caller: 'drive' };
+            }
+            const out = noFacingPress === null
+                ? advanceNamingRefusals(inner, held) // ⛓ housekeep D1: a coded throw named on its way out
+                : refuseNoFacing(SolverRefusal, noFacingPress, () => advanceNamingRefusals(inner, held));
             if (activeProgress !== null) progressTick(inner.level);
             if (!dashedBefore && inner.progress('slashInfo').state.slashDashed === true) {
                 dashesPressed += 1;
@@ -35244,6 +35259,8 @@ function solveSegmentUnder({
                 records.push({ goal: goal.kind, strategy: 'shove-hazard', ...rec, why: shove.why });
                 return { escalations };
             }
+            // the rung below's refusal (TIME's) is rowed before this one replaces it, as TIME, BAIT, DODGE and PULL do
+            rowFor('shove-hazard', refused);
             refused = { rung: 'shove-hazard', why: shove.why };
         }
         // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF: not asked) — shoot a chaser into its harmless window, walk past

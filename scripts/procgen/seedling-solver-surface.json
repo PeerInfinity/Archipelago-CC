@@ -1509,9 +1509,9 @@
         "crusherBait.js": 8,
         "dangerMap.js": 2,
         "lightsVerb.js": 7,
-        "solverBot.js": 816
+        "solverBot.js": 818
       },
-      "sites": 959,
+      "sites": 961,
       "seen": "both",
       "via": [
         "direct",
@@ -2726,12 +2726,13 @@
       "form": "live-state",
       "files": {
         "botDriverV2.js": 4,
-        "solverBot.js": 22
+        "solverBot.js": 24
       },
-      "sites": 26,
+      "sites": 28,
       "seen": "both",
       "via": [
-        "direct"
+        "direct",
+        "param"
       ],
       "dynamic": {
         "reads": 25525,

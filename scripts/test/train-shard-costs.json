@@ -97,6 +97,7 @@
     "frontend/modules/seedlingDemo/hammerHitPlanRetry.train.test.js": 17,
     "frontend/modules/seedlingDemo/hammerKillHitBody.train.test.js": 16,
     "frontend/modules/seedlingDemo/hammerTentacleHitlessGrid.train.test.js": 15,
+    "frontend/modules/seedlingDemo/hammerL74Shove.train.test.js": 15,
     "frontend/modules/seedlingDemo/hammerAxeHubHug.train.test.js": 14,
     "frontend/modules/seedlingDemo/hammerKeylockTurret.train.test.js": 13,
     "frontend/modules/seedlingDemo/hammerNewLocks.train.test.js": 13,
