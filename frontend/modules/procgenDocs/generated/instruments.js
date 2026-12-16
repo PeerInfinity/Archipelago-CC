@@ -2416,7 +2416,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "nes-maze-rom S4: THE MAZE-ONLY CONCEPT WORLD, PLAYED — the committed `concept_maze` preset (`make-seedling-spiral-room-preset.mjs --state=concept-maze`, from `CONCEPT_MAZE_STATE`; ⚖ the maintainer 2026-12-10, Q8: committed as a new preset, playable from the preset list) played end to end in a headless page with real keys.",
+            "oneLiner": "nes-maze-rom S4: THE MAZE-ONLY CONCEPT WORLD, PLAYED — the committed `concept_maze` preset (`make-seedling-spiral-room-preset.mjs --state=concept-maze`, from `CONCEPT_MAZE_STATE`; ⚖ the maintainer 2026-12-10, Q8: committed as a new preset, playable from the preset list) played end to end in a headless page with real…",
             "path": "scripts/procgen/check-concept-maze-play.mjs"
         },
         {
