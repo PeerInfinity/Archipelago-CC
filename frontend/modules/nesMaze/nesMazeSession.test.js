@@ -19,6 +19,7 @@ import { ROM_STATE } from '../nesRom/apnesHost.js';
 import { createNesMazeSession } from './nesMazeSession.js';
 import { pathToNearestItem } from '../tutorials/content/checks/nesMazeView.js';
 import { sharedGadgetRules } from '../nesRom/sharedWorld.testkit.js';
+import { KEY, LOCK_EVENT, rememberRules } from '../nesRom/openedWorld.testkit.js';
 
 await loadJsnes();
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -291,5 +292,90 @@ describe('nesMazeSession: a crossing inside a shared level world (S9, planner ru
         expect({ x: s.place().x, y: s.place().y }).toEqual(from);
         expect(ap.checked.has('Chest')).toBe(false); // the panel asks its gate before the step: no check on a refusal
         expect(s.romState()).toBe(ROM_STATE.PLAYING);
+    });
+});
+
+/**
+ * S11: opened obstacles through the session. The fake AP state collects an event as the panel's collector does: the
+ * event is held from its check on, and the snapshot that says so arrives later.
+ */
+describe('nesMazeSession: an opened obstacle stays open', () => {
+    const RIGHT = 'right', LEFT = 'left', UP = 'up', DOWN = 'down';
+    function setup() {
+        const rules = rememberRules();
+        const built = builtOf(rules);
+        const ap = fakeAp(rules);
+        const collected = [];
+        ap.app.collectEvent = (name) => { collected.push(name); ap.app.checkLocation({ locationName: name }); };
+        const serverChecks = [];
+        const check = ap.app.checkLocation;
+        let refusing = false;
+        const app = { ...ap.app, moveRegion: (m) => (refusing ? ap.region : ap.app.moveRegion(m)), checkLocation: (l) => { serverChecks.push(l.locationName); check(l); } };
+        const s = createNesMazeSession({ rom: built.bytes, built, app, layout: rel.layout });
+        ap.session = s;
+        ap.inventory[KEY] = 1;
+        ap.deliver();
+        boot(s, ap);
+        const settle = (n = 12) => { for (let i = 0; i < n; i++) { s.frame(); ap.flush(); } };
+        settle();
+        const go = (...keys) => { for (const k of keys) { s.press(k); settle(); } };
+        const at = () => { const p = s.place(); return [p.x, p.y]; };
+        return { ap, s, go, at, settle, collected, serverChecks, refuse: () => { refusing = true; } };
+    }
+    /** Over the latch to the lock's stand cell: the lock opens; then through it, out by C's exit, back in and up to its far side. */
+    const openLock = (w) => { w.go(RIGHT, RIGHT, RIGHT, RIGHT); expect(w.collected).toContain(LOCK_EVENT); };
+    const aroundToFarSide = (w) => { w.go(RIGHT, RIGHT, DOWN, DOWN, DOWN, LEFT, UP, UP, UP); expect(w.at()).toEqual([7, 1]); };
+
+    it('an opening goes to the collector once, never to the AP check; after leaving and coming back the lock is open from its far side', () => {
+        const w = setup();
+        openLock(w);
+        aroundToFarSide(w);
+        w.go(LEFT);
+        expect(w.at()).toEqual([6, 1]);
+        expect(w.collected.filter((n) => n === LOCK_EVENT).length).toBe(1);
+        expect(w.serverChecks.filter((n) => w.collected.includes(n))).toEqual([]);
+        expect(w.s.resyncs).toBe(0);
+    });
+
+    it('a restart, and a save state from before the opening, keep it: the host sends the event item again', () => {
+        for (const leg of ['reset', 'load']) {
+            const w = setup();
+            const before = w.s.saveState();
+            openLock(w);
+            if (leg === 'reset') w.s.reset(); else w.s.loadState(JSON.parse(JSON.stringify(before)));
+            boot(w.s, w.ap, 240);
+            w.settle(40);
+            const id = w.s.tables.itemId.get(LOCK_EVENT);
+            const f = rel.layout.debug_mirror;
+            const num = (v) => (typeof v === 'string' ? parseInt(v, 16) : v);
+            expect(w.s.emu.readMem(f.space, num(f.offset) + num(f.fields.inventory) + id), leg).toBe(1);
+            expect(w.s.resyncs).toBe(0);
+        }
+    });
+
+    it('a crossing the app refuses loses no opening already made, and reports none of its own', () => {
+        const w = setup();
+        openLock(w);
+        w.go(RIGHT); // onto the lock's own cell
+        const n = w.collected.length;
+        w.refuse();
+        w.go(RIGHT); // the crossing A -> B
+        expect(w.collected.length).toBe(n);
+        expect(w.ap.inventory[LOCK_EVENT]).toBe(1);
+    });
+
+    it('an event held as an item only (not checked) is known, and is not a state that went back', () => {
+        const w = setup();
+        w.s.applySnapshot({ inventory: { ...w.ap.inventory, [LOCK_EVENT]: 1 }, checkedLocations: [] });
+        w.s.applySnapshot({ inventory: { ...w.ap.inventory, [LOCK_EVENT]: 1 }, checkedLocations: [] });
+        expect(w.s.resyncs).toBe(0);
+        w.go(RIGHT, RIGHT, RIGHT, RIGHT);
+        expect(w.collected).not.toContain(LOCK_EVENT);
+    });
+
+    it('a world that reports openings needs the collector: refused by name without it', () => {
+        const rules = rememberRules();
+        const built = builtOf(rules);
+        expect(() => createNesMazeSession({ rom: built.bytes, built, app: fakeAp(rules).app })).toThrow(/collectEvent/);
     });
 });
