@@ -3329,6 +3329,22 @@ export function isLadderExhausted(e) {
  * the budget the proof spent. Any other first refusal (no deferral fired, not EXHAUSTED: the ask was OFF's own) is
  * re-thrown unchanged — measured: the L71 chest capture's kill-count refusal, which waits only turned into a deadline.
  * Nothing reads a level, a coordinate or an enemy class. No rewind → OFF's ask.
+ *
+ * THE BOUND (slice `seedling-hammer-apitem-wait-cap`): **ON A PASS THAT A LATER ANYTIME PASS FOLLOWS, A WAIT'S ASK (AND
+ * THE CLOSING OFF ASK) STARTS ONLY WHILE THE PASS HAS AT LEAST THE FIRST ASK'S PRICE LEFT** — the units the first
+ * (deferred) ask spent, read off the pass deadline's `unitsLeft()` (a read that spends nothing). Short of that, the
+ * FIRST refusal is the walk's answer and the later pass keeps the rest. The last pass (and a solve with no deadline,
+ * or one whose deadline does not say what it has left) runs the schedule unbounded, as before: its cut is a budget cut
+ * the page's held retry answers. The mark is FLIPBLOCK's (`GOAL_START_WAIT_PASS.later`, set by `solveAnytime` while
+ * either switch is ON). The price is the walk's own measure of one ask at this tick: a wait's ask is the same search
+ * from a later clock. MEASURED (seed 1, sweep 46139991641's page requests through the page's ladder, 640 then 2560):
+ *   - L72 → L71 Chest (#0's 2560 retry and #1): the first ask spends 2253 of 2560, its deferral fired; unbounded, the
+ *     25-tick wait spends the last 307 and the full pass gets 1 (give-up, at 10240 too). Bounded: 307 < 2253, no wait,
+ *     the full pass solves with 98 — OFF's 181 t, 0 hits.
+ *   - L41 → L40 Totem Part 64,144 (640): first 16; the waits 16, 16, 12, 12 refuse and 400 solves with 171 (1616 t,
+ *     0 hits); the least left before an ask is 568.
+ *   - the train witness (L1 32:12, 2560): first 1094, 1466 left ≥ 1094, the 25-tick wait solves with 929 (2153 t).
+ * Nothing in the bound is a tuned number.
  * OFF: never asked (`apitemStartWaitDefersForcedHit` is false). `SEEDLING_APITEM_START_WAIT=1` /
  * `withApitemStartWait(enabled, fn)`. Worker thread (the solve).
  */
@@ -3336,14 +3352,20 @@ export const APITEM_START_WAIT = { enabled: globalThis.process?.env?.SEEDLING_AP
     /** The idles tried, in order (ticks): GOAL_START_WAIT's schedule with its half first. */
     waits: [25, 50, 100, 200, 400, 800] };
 export const APITEM_START_WAIT_DEFAULT = false;
-/** Per-run counts (ON only): `asked` walks, `deferred` rung-6 entries skipped, `tries` `{t, wait, ok, why}`, `fallbacks`. */
-export const APITEM_START_WAIT_COUNTS = { asked: 0, deferred: 0, tries: [], fallbacks: 0 };
+/**
+ * Per-run counts (ON only): `asked` walks, `deferred` rung-6 entries skipped, `tries` `{t, wait, ok, why}`, `fallbacks`,
+ * `units` one row per walk `{t, left, steps: [[what, units]]}` (what each ask spent; null without a deadline that says),
+ * `capped` one row per walk the bound ended `{t, at: wait | 'closing', price, left}`.
+ */
+export const APITEM_START_WAIT_COUNTS = { asked: 0, deferred: 0, tries: [], fallbacks: 0, units: [], capped: [] };
 /** Zero `APITEM_START_WAIT_COUNTS`. */
 export function resetApitemStartWaitCounts() {
     APITEM_START_WAIT_COUNTS.asked = 0;
     APITEM_START_WAIT_COUNTS.deferred = 0;
     APITEM_START_WAIT_COUNTS.tries.length = 0;
     APITEM_START_WAIT_COUNTS.fallbacks = 0;
+    APITEM_START_WAIT_COUNTS.units.length = 0;
+    APITEM_START_WAIT_COUNTS.capped.length = 0;
 }
 
 /** Run `fn` with `APITEM_START_WAIT` set to `enabled`, restoring the previous value. */
@@ -3364,9 +3386,10 @@ export function apitemStartWaitDefersForcedHit() {
 /**
  * `APITEM_START_WAIT`'s schedule around one contact walk. `ask()` runs the walk; `rewindTo(t0)` cuts the segment back to
  * tick `t0` (the run, the keys and the per-goal state); `idle(wait)` plays `wait` no-key ticks and returns `null` or
- * why the idle failed; `stopped()` is the anytime deadline's trip. Returns what the kept ask returned.
+ * why the idle failed; `stopped()` is the anytime deadline's trip; `later`: a later anytime pass follows this one;
+ * `unitsLeft()`: what the pass deadline has left, or null (no bound then). Returns what the kept ask returned.
  */
-export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canRewind }) {
+export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canRewind, later = false, unitsLeft = () => null }) {
     if (!canRewind) return ask();
     APITEM_START_WAIT_COUNTS.asked += 1;
     const deferred = (fn) => {
@@ -3374,18 +3397,38 @@ export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canR
         APITEM_START_WAIT_ASK.deferForcedHit = true;
         try { return fn(); } finally { APITEM_START_WAIT_ASK.deferForcedHit = was; }
     };
+    // what each ask spent (`unitsLeft` before minus after; null: no deadline says): the walk's row in `units`
+    const row = { t: t0, left: unitsLeft(), steps: [] };
+    APITEM_START_WAIT_COUNTS.units.push(row);
+    const step = (what, fn) => {
+        const u = unitsLeft();
+        try { return fn(); } finally { row.steps.push([what, u === null ? null : u - (unitsLeft() ?? u)]); }
+    };
+    let first = null;
     let last = null;
     const d0 = APITEM_START_WAIT_COUNTS.deferred;
     try {
-        return deferred(ask);
+        return step('first', () => deferred(ask));
     } catch (e) {
         if (!(e instanceof SolverRefusal) || stopped()) throw e;
         // the deferral never fired and the ladder did not EXHAUST: the ask was OFF's own, and so is its refusal
         if (APITEM_START_WAIT_COUNTS.deferred === d0 && !isLadderExhausted(e)) throw e;
+        first = e;
         last = e;
     }
+    // the bound: on a pass a later pass follows, an ask (a wait's or the closing one) starts only while the pass has
+    // the first ask's price left; else the first refusal is the walk's answer and the later pass keeps the rest
+    const price = row.steps[0][1];
+    const unaffordable = (at) => {
+        if (!later || price === null) return false;
+        const left = unitsLeft();
+        if (left === null || left >= price) return false;
+        APITEM_START_WAIT_COUNTS.capped.push({ t: t0, at, price, left });
+        return true;
+    };
     for (const wait of APITEM_START_WAIT.waits) {
         if (stopped()) throw last;
+        if (unaffordable(wait)) throw first;
         rewindTo(t0);
         const why = idle(wait);
         if (why !== null) {
@@ -3393,7 +3436,7 @@ export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canR
             break;
         }
         try {
-            const out = deferred(ask);
+            const out = step(`wait ${wait}`, () => deferred(ask));
             APITEM_START_WAIT_COUNTS.tries.push({ t: t0, wait, ok: true, why: null });
             return out;
         } catch (e) {
@@ -3403,9 +3446,10 @@ export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canR
         }
     }
     if (stopped()) throw last;
+    if (unaffordable('closing')) throw first;
     APITEM_START_WAIT_COUNTS.fallbacks += 1;
     rewindTo(t0);
-    return ask();
+    return step('closing', ask);
 }
 
 /**
@@ -38807,6 +38851,7 @@ function solveSegmentUnder({
         };
         return apitemStartWaitSchedule({
             t0, ask, canRewind: rewind !== null, stopped: () => Boolean(activeDeadline?.first),
+            later: GOAL_START_WAIT_PASS.later, unitsLeft: pitDeadlineUnitsLeft,
             rewindTo: (t) => {
                 if (seg !== null && seg === (activeProgress?.seg ?? null) && seg.stack.length > depth) {
                     progressLeave(seg.stack[depth], lastErr);

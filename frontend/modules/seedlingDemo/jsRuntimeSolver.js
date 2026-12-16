@@ -63,7 +63,7 @@ import { createRunForStaging } from './tapeRunner.js';
 import {
     AXE_DODGE_ASK_PER_PREVIEW, DEFAULT_DASH_MODE, OBSTACLE_STRATEGIES, STRATEGY_EXECUTORS, WAND_TARGET_TAGS, WAND_VERB,
     ROCKLOCK_KILL, clearTagTalkArmOf, solveSegment, withRockLockKill,
-    GOAL_START_WAIT, withGoalStartWaitLaterPass,
+    GOAL_START_WAIT, withGoalStartWaitLaterPass, APITEM_START_WAIT,
     PRESS_KILL_STRIKE_BOMBS, withPressKillStrikeBombs,
     armStrikeStandLobber, disarmStrikeStandLobber,
     DASH_WINDOW_REFILL, dashWindowAcceptCount,
@@ -903,9 +903,11 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         // held retry — all of them requests to this function) spends the unit they were calibrated in.
         const solvePass = () => settleSolve(() => solveFromTape({ ...tape, clock, dashMode: p.dashMode, adds: p.adds ?? null,
             shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
-        // ⛓ hammer-phase FLIPBLOCK (`GOAL_START_WAIT`, OFF ⇒ not reached): a pass a later pass follows asks no wait
+        // ⛓ hammer-phase FLIPBLOCK (`GOAL_START_WAIT`, OFF ⇒ not reached): a pass a later pass follows asks no wait;
+        // ⛓ `APITEM_START_WAIT`'s bound (OFF ⇒ not reached) reads the same mark
         const starved0 = PIT_LANDING_PICK_COUNTS.starved;
-        const answer = GOAL_START_WAIT.enabled ? withGoalStartWaitLaterPass(i < passes.length - 1, solvePass) : solvePass();
+        const answer = GOAL_START_WAIT.enabled || APITEM_START_WAIT.enabled
+            ? withGoalStartWaitLaterPass(i < passes.length - 1, solvePass) : solvePass();
         answer.pass = p.pass;
         // ⛓ PIT HITLESS COST (`PIT_LANDING_PICK` ON, `starvedRetry`; the rung counts `starved` only then): a plan whose
         // pit rung ran a sibling over its budget share is what the BUDGET left — the pass is cut at the budget

@@ -4,9 +4,12 @@
  *   - `solveCapturedL1()`: the page worker's own request (re-measure-14's whole-game walk L1 32:12, the 2560 held retry,
  *     `fixtures/apitem-start-wait/`) solved with `solveAnytime` over the committed atlas and the capture's own L40 record;
  *     for a plan, its keys replayed on a FRESH run (`{hits, deaths, crossed}`).
+ *   - `solveCapturedL71Chest()`: the same for sweep 46139991641's L72 → L71 Chest 2560 request (the bound's witness,
+ *     `hammerApitemStartWaitBound.train.test.js`).
  */
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 
 import { ANYTIME_PASSES, replayTape, solveAnytime } from './jsRuntimeSolver.js';
 import { atlasLevelSource } from './levelSource.js';
@@ -35,10 +38,23 @@ function freshReplay(tape, levelSource, plan) {
  * fresh replay. `answer` is the replay script's hash (the message, or the keys).
  */
 export function solveCapturedL1() {
-    const url = new URL('./fixtures/apitem-start-wait/L1-32-12.request.json', import.meta.url);
-    const fx = JSON.parse(readFileSync(url, 'utf8'));
+    return solveCaptured('L1-32-12.request.json');
+}
+
+/**
+ * The bound's witness (slice `seedling-hammer-apitem-wait-cap`): sweep 46139991641's L72 → L71 Chest request i=1 (the
+ * 2560 held retry, `fixtures/apitem-start-wait/L72-L71-chest.request.json.gz`), solved as `solveCapturedL1` does.
+ */
+export function solveCapturedL71Chest() {
+    return solveCaptured('L72-L71-chest.request.json.gz');
+}
+
+/** A `fixtures/apitem-start-wait/` capture (`.gz`: gzipped), solved as the worker does. */
+function solveCaptured(file) {
+    const raw = readFileSync(new URL(`./fixtures/apitem-start-wait/${file}`, import.meta.url));
+    const fx = JSON.parse((file.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf8'));
     const { passes = ANYTIME_PASSES, ...tape } = restoreRequest(fx.request);
-    if ((tape.perTick ?? []).length !== 0) throw new Error('the L1 32:12 capture has no prefix; its plan\'s equips index from 0');
+    if ((tape.perTick ?? []).length !== 0) throw new Error(`the ${file} capture has no prefix; its plan's equips index from 0`);
     const base = atlasLevelSource();
     const own = new Map(fx.levels.map(([level, record]) => [level, restoreRequest(record)]));
     const levelSource = (level) => own.get(level) ?? base(level);
