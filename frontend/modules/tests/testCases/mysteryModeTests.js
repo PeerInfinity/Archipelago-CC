@@ -29,7 +29,7 @@ const LOOP_OFF_QUIET_MS = 1500;
 const BOT_FIRST_STEP_MS = 20000;
 /** How long the bot has, with Instant, to play Custom House Fire to its end on the game's page (measured: about 35 s). */
 const BOT_WHOLE_CASE_MS = 120000;
-/** How long the bot has to play The Same Monday to its end at the pace a player gets (measured: about 60 s). */
+/** How long the bot has to play The Same Monday to its end at the pace a player gets (measured: 59 s, 8 CI runs). */
 const BOT_WHOLE_DAY_MS = 180000;
 const DEFAULT_CASE = 'custom-house-fire';
 
