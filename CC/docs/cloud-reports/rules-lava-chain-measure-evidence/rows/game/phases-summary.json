@@ -1,0 +1,899 @@
+{
+ "L72-row7-W2E.shield2": {
+  "level": 72,
+  "hold": "shield2",
+  "safeWaits": 79,
+  "of": 90,
+  "safeRuns": [
+   [
+    0,
+    13
+   ],
+   [
+    16,
+    18
+   ],
+   [
+    20,
+    21
+   ],
+   [
+    24,
+    24
+   ],
+   [
+    26,
+    28
+   ],
+   [
+    30,
+    43
+   ],
+   [
+    45,
+    47
+   ],
+   [
+    49,
+    53
+   ],
+   [
+    56,
+    89
+   ]
+  ],
+  "chainHitWaits": [
+   [
+    15,
+    15
+   ],
+   [
+    23,
+    23
+   ],
+   [
+    29,
+    29
+   ],
+   [
+    48,
+    48
+   ]
+  ],
+  "otherHitWaits": [
+   [
+    14,
+    15
+   ],
+   [
+    19,
+    19
+   ],
+   [
+    22,
+    23
+   ],
+   [
+    25,
+    25
+   ],
+   [
+    29,
+    29
+   ],
+   [
+    44,
+    44
+   ],
+   [
+    48,
+    48
+   ],
+   [
+    54,
+    55
+   ]
+  ],
+  "refusedWaits": [],
+  "notReached": [
+   [
+    15,
+    15
+   ],
+   [
+    23,
+    23
+   ],
+   [
+    29,
+    29
+   ],
+   [
+    48,
+    48
+   ]
+  ],
+  "bestW": 72,
+  "spare": 16,
+  "crossTicks": 370,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": null,
+  "firstOtherHit": {
+   "t": 30,
+   "level": 72,
+   "source": "chaser",
+   "id": "lavarunner@136,88",
+   "hits": 1,
+   "hitsMax": 3,
+   "died": false,
+   "shake": 5,
+   "knockback": {
+    "dx": -1.617914537955148,
+    "dy": 2.526331836452484,
+    "landed": {
+     "x": true,
+     "y": true
+    }
+   }
+  }
+ },
+ "L72-A240-down.sword1": {
+  "level": 72,
+  "hold": "sword1",
+  "safeWaits": 90,
+  "of": 90,
+  "safeRuns": [
+   [
+    0,
+    89
+   ]
+  ],
+  "chainHitWaits": [],
+  "otherHitWaits": [],
+  "refusedWaits": [],
+  "notReached": [],
+  "bestW": 44,
+  "spare": 44,
+  "crossTicks": 139,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": null,
+  "firstOtherHit": null
+ },
+ "L72-A240-up.sword1": {
+  "level": 72,
+  "hold": "sword1",
+  "safeWaits": 90,
+  "of": 90,
+  "safeRuns": [
+   [
+    0,
+    89
+   ]
+  ],
+  "chainHitWaits": [],
+  "otherHitWaits": [],
+  "refusedWaits": [],
+  "notReached": [],
+  "bestW": 44,
+  "spare": 44,
+  "crossTicks": 141,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": null,
+  "firstOtherHit": null
+ },
+ "L72-r11c6-r11c11.ghostspear": {
+  "level": 72,
+  "hold": "ghostspear",
+  "safeWaits": 1,
+  "of": 90,
+  "safeRuns": [
+   [
+    16,
+    16
+   ]
+  ],
+  "chainHitWaits": [],
+  "otherHitWaits": [
+   [
+    0,
+    15
+   ],
+   [
+    17,
+    89
+   ]
+  ],
+  "refusedWaits": [],
+  "notReached": [],
+  "bestW": 16,
+  "spare": 0,
+  "crossTicks": 155,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": null,
+  "firstOtherHit": {
+   "t": 55,
+   "level": 72,
+   "source": "chaser",
+   "id": "lavarunner@80,216",
+   "hits": 1,
+   "hitsMax": 3,
+   "died": false,
+   "shake": 5,
+   "knockback": {
+    "dx": 2.295596709824995,
+    "dy": -1.93138182290314,
+    "landed": {
+     "x": true,
+     "y": true
+    }
+   }
+  }
+ },
+ "L72-r11c11-r11c6.sword1": {
+  "level": 72,
+  "hold": "sword1",
+  "safeWaits": 66,
+  "of": 90,
+  "safeRuns": [
+   [
+    0,
+    47
+   ],
+   [
+    72,
+    89
+   ]
+  ],
+  "chainHitWaits": [
+   [
+    63,
+    66
+   ]
+  ],
+  "otherHitWaits": [
+   [
+    48,
+    71
+   ]
+  ],
+  "refusedWaits": [
+   [
+    63,
+    66
+   ]
+  ],
+  "notReached": [],
+  "bestW": 23,
+  "spare": 23,
+  "crossTicks": 153,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": {
+   "t": 228,
+   "why": "levelRun: whether lavarunner lavarunner@80,216 is on screen at tick 228 depends on where inside `Game.shake`'s jiggle the camera landed, and the band was opened by `camera.SHAKE_BAND_KEPT.rebootSettle"
+  },
+  "firstOtherHit": {
+   "t": 88,
+   "level": 72,
+   "source": "chaser",
+   "id": "lavarunner@216,240",
+   "hits": 1,
+   "hitsMax": 3,
+   "died": false,
+   "shake": 5,
+   "knockback": {
+    "dx": -1.9338867875482049,
+    "dy": -2.293486841677206,
+    "landed": {
+     "x": true,
+     "y": true
+    }
+   }
+  }
+ },
+ "L72-r11c11-W2E.sword1": {
+  "level": 72,
+  "hold": "sword1",
+  "safeWaits": 41,
+  "of": 90,
+  "safeRuns": [
+   [
+    34,
+    47
+   ],
+   [
+    49,
+    51
+   ],
+   [
+    63,
+    66
+   ],
+   [
+    69,
+    71
+   ],
+   [
+    73,
+    89
+   ]
+  ],
+  "chainHitWaits": [
+   [
+    0,
+    7
+   ],
+   [
+    21,
+    25
+   ],
+   [
+    48,
+    48
+   ],
+   [
+    52,
+    60
+   ],
+   [
+    62,
+    62
+   ]
+  ],
+  "otherHitWaits": [
+   [
+    0,
+    33
+   ],
+   [
+    48,
+    48
+   ],
+   [
+    52,
+    62
+   ]
+  ],
+  "refusedWaits": [
+   [
+    0,
+    7
+   ],
+   [
+    21,
+    25
+   ],
+   [
+    52,
+    55
+   ]
+  ],
+  "notReached": [
+   [
+    8,
+    20
+   ],
+   [
+    26,
+    27
+   ],
+   [
+    29,
+    30
+   ],
+   [
+    32,
+    33
+   ],
+   [
+    67,
+    68
+   ],
+   [
+    72,
+    72
+   ]
+  ],
+  "bestW": 81,
+  "spare": 8,
+  "crossTicks": 180,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": {
+   "t": 217,
+   "why": "levelRun: whether lavarunner lavarunner@136,88 is on screen at tick 217 depends on where inside `Game.shake`'s jiggle the camera landed, and the band was opened by `camera.SHAKE_BAND_KEPT.rebootSettle"
+  },
+  "firstOtherHit": {
+   "t": 77,
+   "level": 72,
+   "source": "chaser",
+   "id": "lavarunner@216,240",
+   "hits": 1,
+   "hitsMax": 3,
+   "died": false,
+   "shake": 5,
+   "knockback": {
+    "dx": 1.922237678873887,
+    "dy": -2.3032590618333693,
+    "landed": {
+     "x": true,
+     "y": true
+    }
+   }
+  }
+ },
+ "L72-r11c11-E2W.clear.sword1": {
+  "level": 72,
+  "hold": "sword1",
+  "safeWaits": 84,
+  "of": 90,
+  "safeRuns": [
+   [
+    0,
+    61
+   ],
+   [
+    65,
+    68
+   ],
+   [
+    72,
+    89
+   ]
+  ],
+  "chainHitWaits": [],
+  "otherHitWaits": [],
+  "refusedWaits": [],
+  "notReached": [
+   [
+    62,
+    64
+   ],
+   [
+    69,
+    71
+   ]
+  ],
+  "bestW": 30,
+  "spare": 30,
+  "crossTicks": 228,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": null,
+  "firstOtherHit": null
+ },
+ "L75-r0c4-r3c3.ghostspear": {
+  "level": 75,
+  "hold": "ghostspear",
+  "safeWaits": 1,
+  "of": 90,
+  "safeRuns": [
+   [
+    89,
+    89
+   ]
+  ],
+  "chainHitWaits": [
+   [
+    46,
+    47
+   ],
+   [
+    50,
+    75
+   ],
+   [
+    77,
+    81
+   ],
+   [
+    83,
+    84
+   ]
+  ],
+  "otherHitWaits": [
+   [
+    0,
+    88
+   ]
+  ],
+  "refusedWaits": [],
+  "notReached": [],
+  "bestW": 89,
+  "spare": 0,
+  "crossTicks": 166,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": null,
+  "firstOtherHit": {
+   "t": 71,
+   "level": 75,
+   "source": "chaser",
+   "id": "lavarunner@104,64",
+   "hits": 1,
+   "hitsMax": 3,
+   "died": false,
+   "shake": 5,
+   "knockback": {
+    "dx": -2.4232285029998595,
+    "dy": -1.7686049932783354,
+    "landed": {
+     "x": true,
+     "y": true
+    }
+   }
+  }
+ },
+ "L75-r3c3-r0c4.sword1": {
+  "level": 75,
+  "hold": "sword1",
+  "safeWaits": 18,
+  "of": 90,
+  "safeRuns": [
+   [
+    31,
+    41
+   ],
+   [
+    43,
+    49
+   ]
+  ],
+  "chainHitWaits": [
+   [
+    24,
+    25
+   ],
+   [
+    30,
+    30
+   ],
+   [
+    63,
+    63
+   ],
+   [
+    65,
+    65
+   ]
+  ],
+  "otherHitWaits": [
+   [
+    0,
+    30
+   ],
+   [
+    42,
+    42
+   ],
+   [
+    50,
+    89
+   ]
+  ],
+  "refusedWaits": [],
+  "notReached": [
+   [
+    30,
+    30
+   ],
+   [
+    50,
+    60
+   ],
+   [
+    62,
+    62
+   ],
+   [
+    64,
+    64
+   ]
+  ],
+  "bestW": 36,
+  "spare": 5,
+  "crossTicks": 127,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": null,
+  "firstOtherHit": {
+   "t": 53,
+   "level": 75,
+   "source": "chaser",
+   "id": "lavarunner@104,64",
+   "hits": 1,
+   "hitsMax": 3,
+   "died": false,
+   "shake": 5,
+   "knockback": {
+    "dx": -2.3547384110689498,
+    "dy": -1.8588187150543964,
+    "landed": {
+     "x": true,
+     "y": true
+    }
+   }
+  }
+ },
+ "L75-A80-down.shield2": {
+  "level": 75,
+  "hold": "shield2",
+  "safeWaits": 43,
+  "of": 90,
+  "safeRuns": [
+   [
+    0,
+    32
+   ],
+   [
+    34,
+    36
+   ],
+   [
+    38,
+    40
+   ],
+   [
+    43,
+    45
+   ],
+   [
+    48,
+    48
+   ]
+  ],
+  "chainHitWaits": [
+   [
+    67,
+    67
+   ]
+  ],
+  "otherHitWaits": [
+   [
+    33,
+    33
+   ],
+   [
+    37,
+    37
+   ],
+   [
+    41,
+    42
+   ],
+   [
+    46,
+    47
+   ],
+   [
+    49,
+    89
+   ]
+  ],
+  "refusedWaits": [],
+  "notReached": [],
+  "bestW": 16,
+  "spare": 16,
+  "crossTicks": 75,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": null,
+  "firstOtherHit": {
+   "t": 73,
+   "level": 75,
+   "source": "chaser",
+   "id": "lavarunner@8,112",
+   "hits": 1,
+   "hitsMax": 3,
+   "died": false,
+   "shake": 5,
+   "knockback": {
+    "dx": 2.167500650802453,
+    "dy": 2.074112082017494,
+    "landed": {
+     "x": true,
+     "y": true
+    }
+   }
+  }
+ },
+ "L75-A80-up.ghostspear": {
+  "level": 75,
+  "hold": "ghostspear",
+  "safeWaits": 17,
+  "of": 90,
+  "safeRuns": [
+   [
+    9,
+    9
+   ],
+   [
+    16,
+    17
+   ],
+   [
+    19,
+    31
+   ],
+   [
+    34,
+    34
+   ]
+  ],
+  "chainHitWaits": [
+   [
+    4,
+    5
+   ],
+   [
+    77,
+    77
+   ]
+  ],
+  "otherHitWaits": [
+   [
+    0,
+    8
+   ],
+   [
+    10,
+    15
+   ],
+   [
+    18,
+    18
+   ],
+   [
+    32,
+    33
+   ],
+   [
+    35,
+    89
+   ]
+  ],
+  "refusedWaits": [],
+  "notReached": [
+   [
+    4,
+    5
+   ]
+  ],
+  "bestW": 25,
+  "spare": 6,
+  "crossTicks": 48,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": null,
+  "firstOtherHit": {
+   "t": 46,
+   "level": 75,
+   "source": "chaser",
+   "id": "lavarunner@8,112",
+   "hits": 1,
+   "hitsMax": 3,
+   "died": false,
+   "shake": 5,
+   "knockback": {
+    "dx": 2.1149538152307574,
+    "dy": -2.127667821686662,
+    "landed": {
+     "x": true,
+     "y": true
+    }
+   }
+  }
+ },
+ "L76-W2E.naked": {
+  "level": 76,
+  "hold": "naked",
+  "safeWaits": 62,
+  "of": 90,
+  "safeRuns": [
+   [
+    0,
+    15
+   ],
+   [
+    44,
+    89
+   ]
+  ],
+  "chainHitWaits": [
+   [
+    16,
+    43
+   ]
+  ],
+  "otherHitWaits": [
+   [
+    16,
+    43
+   ]
+  ],
+  "refusedWaits": [],
+  "notReached": [],
+  "bestW": 66,
+  "spare": 22,
+  "crossTicks": 67,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": null,
+  "firstOtherHit": {
+   "t": 54,
+   "level": 76,
+   "source": "lava",
+   "id": "lava@L76",
+   "hits": 1,
+   "hitsMax": 3,
+   "died": false,
+   "shake": 5,
+   "knockback": {
+    "dx": 0,
+    "dy": 0,
+    "landed": {
+     "x": false,
+     "y": false
+    }
+   }
+  }
+ },
+ "L76-E2W.naked": {
+  "level": 76,
+  "hold": "naked",
+  "safeWaits": 62,
+  "of": 90,
+  "safeRuns": [
+   [
+    8,
+    69
+   ]
+  ],
+  "chainHitWaits": [
+   [
+    0,
+    7
+   ],
+   [
+    70,
+    89
+   ]
+  ],
+  "otherHitWaits": [
+   [
+    0,
+    7
+   ],
+   [
+    70,
+    89
+   ]
+  ],
+  "refusedWaits": [],
+  "notReached": [
+   [
+    0,
+    7
+   ],
+   [
+    70,
+    89
+   ]
+  ],
+  "bestW": 38,
+  "spare": 30,
+  "crossTicks": 359,
+  "gameTimeAtBoot": 8607,
+  "firstRefusal": null,
+  "firstOtherHit": {
+   "t": 359,
+   "level": 76,
+   "source": "lava",
+   "id": "lava@L76",
+   "hits": 0,
+   "hitsMax": 3,
+   "died": false,
+   "shake": 5,
+   "knockback": {
+    "dx": 0,
+    "dy": 0,
+    "landed": {
+     "x": false,
+     "y": false
+    }
+   }
+  }
+ }
+}

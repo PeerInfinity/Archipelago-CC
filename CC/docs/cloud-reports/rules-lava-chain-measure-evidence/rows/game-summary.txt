@@ -1,0 +1,36 @@
+run                                              model      game      ticks hits contact_t  end(game)                 end==model  first contact
+L72-A240-down.sword1.W44.game1.json              MODEL YES  GAME YES    184    0         -  (271.02,195.65) L72   True       
+L72-A240-down.sword1.W44.game2.json              MODEL YES  GAME YES    184    0         -  (271.02,195.65) L72   True       
+L72-A240-up.sword1.W44.game1.json                MODEL YES  GAME YES    186    0         -  (275.42,120.31) L72   True       
+L72-A240-up.sword1.W44.game2.json                MODEL YES  GAME YES    186    0         -  (275.42,120.31) L72   True       
+L72-r11c11-E2W.clear.sword1.W30.game1.json       MODEL YES  GAME YES    259    0         -  (186.05,192.60) L72   True       
+L72-r11c11-E2W.clear.sword1.W30.game2.json       MODEL YES  GAME YES    259    0         -  (186.05,192.60) L72   True       
+L72-r11c11-W2E.sword1.W25.game1.json             MODEL NO   GAME NO     213    2        78  (216.05,181.78) L72   False      {"t": 78, "level": 72, "x": 218, "y": 191, "hits_timer": 19, "drown_timer": 0, "hits": 1}
+L72-r11c11-W2E.sword1.W81.game1.json             MODEL YES  GAME YES    262    0         -  (249.57,192.23) L72   True       
+L72-r11c11-W2E.sword1.W81.game2.json             MODEL YES  GAME YES    262    0         -  (249.57,192.23) L72   True       
+L72-r11c11-r11c6.sword1.W23.game1.json           MODEL YES  GAME YES    177    0         -  (112.65,192.00) L72   True       
+L72-r11c11-r11c6.sword1.W23.game2.json           MODEL YES  GAME YES    177    0         -  (112.65,192.00) L72   True       
+L72-r11c11-r11c6.sword1.W65.game1.json           MODEL NO   GAME NO     229    2        85  (154.87,186.89) L72   False      {"t": 85, "level": 72, "x": 175, "y": 191, "hits_timer": 19, "drown_timer": 0, "hits": 1}
+L72-r11c6-r11c11.ghostspear.W16.game1.json       MODEL YES  GAME YES    172    0         -  (185.55,192.00) L72   True       
+L72-r11c6-r11c11.ghostspear.W16.game2.json       MODEL YES  GAME YES    172    0         -  (185.55,192.00) L72   True       
+L72-row7-W2E.shield2.W29.game1.json              MODEL NO   GAME NO     629    2        64  (151.13,122.87) L72   True       {"t": 64, "level": 72, "x": 138, "y": 122, "hits_timer": 19, "drown_timer": 0, "hits": 1}
+L72-row7-W2E.shield2.W72.game1.json              MODEL YES  GAME YES    443    0         -  (249.41,119.65) L72   True       
+L72-row7-W2E.shield2.W72.game2.json              MODEL YES  GAME YES    443    0         -  (249.41,119.65) L72   True       
+L75-A80-down.shield2.W16.game1.json              MODEL YES  GAME YES     92    0         -  (55.48,119.35) L75   True       
+L75-A80-down.shield2.W16.game2.json              MODEL YES  GAME YES     92    0         -  (55.48,119.35) L75   True       
+L75-A80-down.shield2.W67.game1.json              MODEL NO   GAME NO     351    2       113  (56.51,119.56) L75   True       {"t": 113, "level": 75, "x": 59, "y": 77, "hits_timer": 19, "drown_timer": 0, "hits": 1}
+L75-A80-up.ghostspear.W25.game1.json             MODEL YES  GAME YES     74    0         -  (55.77,72.82) L75   True       
+L75-A80-up.ghostspear.W25.game2.json             MODEL YES  GAME YES     74    0         -  (55.77,72.82) L75   True       
+L75-A80-up.ghostspear.W5.game1.json              MODEL NO   GAME NO     605    2        48  (56.00,117.85) L75   True       {"t": 48, "level": 75, "x": 57, "y": 93, "hits_timer": 19, "drown_timer": 0, "hits": 1}
+L75-r0c4-r3c3.ghostspear.W65.game1.json          MODEL NO   GAME NO     374    2        91  (55.55,71.13) L75   True       {"t": 91, "level": 75, "x": 70, "y": 28, "hits_timer": 19, "drown_timer": 0, "hits": 1}
+L75-r0c4-r3c3.ghostspear.W89.game1.json          MODEL YES  GAME YES    256    0         -  (55.72,72.32) L75   True       
+L75-r0c4-r3c3.ghostspear.W89.game2.json          MODEL YES  GAME YES    256    0         -  (55.72,72.32) L75   True       
+L75-r3c3-r0c4.sword1.W30.game1.json              MODEL NO   GAME NO     630    2       104  (45.19,48.59) L75   True       {"t": 104, "level": 75, "x": 74, "y": 44, "hits_timer": 19, "drown_timer": 0, "hits": 1}
+L75-r3c3-r0c4.sword1.W36.game1.json              MODEL YES  GAME YES    164    0         -  (71.42,24.19) L75   True       
+L75-r3c3-r0c4.sword1.W36.game2.json              MODEL YES  GAME YES    164    0         -  (71.42,24.19) L75   True       
+L76-E2W.naked.W38.game1.json                     MODEL YES  GAME YES    398    0         -  (120.63,88.69) L76   True       
+L76-E2W.naked.W38.game2.json                     MODEL YES  GAME YES    398    0         -  (120.63,88.69) L76   True       
+L76-E2W.naked.W80.game1.json                     MODEL NO   GAME NO     780    1       398  (285.60,120.00) L76   True       {"t": 398, "level": 76, "x": 139, "y": 125, "hits_timer": 19, "drown_timer": 0, "hits": 1}
+L76-W2E.naked.W30.game1.json                     MODEL NO   GAME NO     152    1        42  (168.16,120.30) L76   True       {"t": 42, "level": 76, "x": 134, "y": 93, "hits_timer": 19, "drown_timer": 0, "hits": 1}
+L76-W2E.naked.W66.game1.json                     MODEL YES  GAME YES    134    0         -  (168.16,120.30) L76   True       
+L76-W2E.naked.W66.game2.json                     MODEL YES  GAME YES    134    0         -  (168.16,120.30) L76   True       

@@ -1,0 +1,6465 @@
+{
+ "step": 0.5,
+ "levels": [
+  {
+   "level": 72,
+   "chains": [
+    {
+     "id": "lavachain@128,160",
+     "dir": 3,
+     "arm": {
+      "x": 134,
+      "y": 176,
+      "w": 4,
+      "h": 48
+     }
+    },
+    {
+     "id": "lavachain@160,160",
+     "dir": 3,
+     "arm": {
+      "x": 166,
+      "y": 176,
+      "w": 4,
+      "h": 48
+     }
+    },
+    {
+     "id": "lavachain@192,160",
+     "dir": 3,
+     "arm": {
+      "x": 198,
+      "y": 176,
+      "w": 4,
+      "h": 48
+     }
+    },
+    {
+     "id": "lavachain@224,160",
+     "dir": 3,
+     "arm": {
+      "x": 230,
+      "y": 176,
+      "w": 4,
+      "h": 48
+     }
+    },
+    {
+     "id": "lavachain@240,152",
+     "dir": 0,
+     "arm": {
+      "x": 256,
+      "y": 158,
+      "w": 48,
+      "h": 4
+     }
+    },
+    {
+     "id": "lavachain@224,144",
+     "dir": 1,
+     "arm": {
+      "x": 230,
+      "y": 96,
+      "w": 4,
+      "h": 48
+     }
+    },
+    {
+     "id": "lavachain@192,144",
+     "dir": 1,
+     "arm": {
+      "x": 198,
+      "y": 96,
+      "w": 4,
+      "h": 48
+     }
+    },
+    {
+     "id": "lavachain@160,144",
+     "dir": 1,
+     "arm": {
+      "x": 166,
+      "y": 96,
+      "w": 4,
+      "h": 48
+     }
+    },
+    {
+     "id": "lavachain@128,144",
+     "dir": 1,
+     "arm": {
+      "x": 134,
+      "y": 96,
+      "w": 4,
+      "h": 48
+     }
+    }
+   ],
+   "crossings": [
+    {
+     "from": "r0c11",
+     "to": "r11c6",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r11c6",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r11c6",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r16c0",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r16c0",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r16c0",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r2c10",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r2c10",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r2c10",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r6c17",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r6c17",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c11",
+     "to": "r6c17",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r0c11",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2248.5,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r0c11",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2248.5,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r0c11",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2248.5,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r11c6",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2304,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r11c6",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2304,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r11c6",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2304,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r16c0",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2304,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r16c0",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2304,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r16c0",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2304,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2304,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r5c4",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2248.5,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r5c4",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2248.5,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r5c4",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2248.5,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r6c17",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2304,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r6c17",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2304,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c10",
+     "to": "r6c17",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2304,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r0c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r0c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r0c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r11c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r11c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r11c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r11c6",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r11c6",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r11c6",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r16c0",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r16c0",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r16c0",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r2c10",
+     "holding": {
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3169.75,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r2c10",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 2014.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      },
+      {
+       "px2": 428.25,
+       "cells": [
+        "12,6",
+        "10,7",
+        "11,7",
+        "12,7"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 366.25,
+       "cells": [
+        "12,6",
+        "13,6",
+        "12,7"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 364.25,
+       "cells": [
+        "8,7",
+        "9,7",
+        "10,7"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r2c10",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 2014.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      },
+      {
+       "px2": 428.25,
+       "cells": [
+        "12,6",
+        "10,7",
+        "11,7",
+        "12,7"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 366.25,
+       "cells": [
+        "12,6",
+        "13,6",
+        "12,7"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 364.25,
+       "cells": [
+        "8,7",
+        "9,7",
+        "10,7"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r2c10",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 2014.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": true
+      },
+      {
+       "px2": 428.25,
+       "cells": [
+        "12,6",
+        "10,7",
+        "11,7",
+        "12,7"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 366.25,
+       "cells": [
+        "12,6",
+        "13,6",
+        "12,7"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 364.25,
+       "cells": [
+        "8,7",
+        "9,7",
+        "10,7"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r6c17",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 2014.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 428.25,
+       "cells": [
+        "12,6",
+        "10,7",
+        "11,7",
+        "12,7"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 366.25,
+       "cells": [
+        "12,6",
+        "13,6",
+        "12,7"
+       ],
+       "reaches": true
+      },
+      {
+       "px2": 364.25,
+       "cells": [
+        "8,7",
+        "9,7",
+        "10,7"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r6c17",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 2014.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 428.25,
+       "cells": [
+        "12,6",
+        "10,7",
+        "11,7",
+        "12,7"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 366.25,
+       "cells": [
+        "12,6",
+        "13,6",
+        "12,7"
+       ],
+       "reaches": true
+      },
+      {
+       "px2": 364.25,
+       "cells": [
+        "8,7",
+        "9,7",
+        "10,7"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r5c4",
+     "to": "r6c17",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 2014.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "6,8",
+        "7,8"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 428.25,
+       "cells": [
+        "12,6",
+        "10,7",
+        "11,7",
+        "12,7"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 366.25,
+       "cells": [
+        "12,6",
+        "13,6",
+        "12,7"
+       ],
+       "reaches": true
+      },
+      {
+       "px2": 364.25,
+       "cells": [
+        "8,7",
+        "9,7",
+        "10,7"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r0c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2453,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9",
+        "17,10",
+        "18,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r0c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2453,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9",
+        "17,10",
+        "18,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r0c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2453,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9",
+        "17,10",
+        "18,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r11c11",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 1995,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 62,
+       "cells": [
+        "14,7"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 354.25,
+       "cells": [
+        "17,10",
+        "18,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r11c11",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 1995,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 62,
+       "cells": [
+        "14,7"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 354.25,
+       "cells": [
+        "17,10",
+        "18,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r11c11",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 1995,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 62,
+       "cells": [
+        "14,7"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 354.25,
+       "cells": [
+        "17,10",
+        "18,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r11c6",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2453,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9",
+        "17,10",
+        "18,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r11c6",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2453,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9",
+        "17,10",
+        "18,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r11c6",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2453,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9",
+        "17,10",
+        "18,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r2c10",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2453,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9",
+        "17,10",
+        "18,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r2c10",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2453,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9",
+        "17,10",
+        "18,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r2c10",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2453,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9",
+        "17,10",
+        "18,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r5c4",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 1995,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 62,
+       "cells": [
+        "14,7"
+       ],
+       "reaches": true
+      },
+      {
+       "px2": 354.25,
+       "cells": [
+        "17,10",
+        "18,10"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r5c4",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 1995,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 62,
+       "cells": [
+        "14,7"
+       ],
+       "reaches": true
+      },
+      {
+       "px2": 354.25,
+       "cells": [
+        "17,10",
+        "18,10"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r6c17",
+     "to": "r5c4",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 1995,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 62,
+       "cells": [
+        "14,7"
+       ],
+       "reaches": true
+      },
+      {
+       "px2": 354.25,
+       "cells": [
+        "17,10",
+        "18,10"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r0c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r0c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r0c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r11c11",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FORCED",
+     "pieces": [
+      {
+       "px2": 3092.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 47.25,
+       "cells": [
+        "8,12"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r11c11",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FORCED",
+     "pieces": [
+      {
+       "px2": 3092.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 47.25,
+       "cells": [
+        "8,12"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r11c11",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FORCED",
+     "pieces": [
+      {
+       "px2": 3092.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 47.25,
+       "cells": [
+        "8,12"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r16c0",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 3092.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      },
+      {
+       "px2": 47.25,
+       "cells": [
+        "8,12"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r16c0",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 3092.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      },
+      {
+       "px2": 47.25,
+       "cells": [
+        "8,12"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r16c0",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 3092.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      },
+      {
+       "px2": 47.25,
+       "cells": [
+        "8,12"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r2c10",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r2c10",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r2c10",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r6c17",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r6c17",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c6",
+     "to": "r6c17",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c11",
+     "to": "r11c6",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FORCED",
+     "pieces": [
+      {
+       "px2": 899,
+       "cells": [
+        "11,11",
+        "12,11",
+        "11,12",
+        "12,12",
+        "11,13",
+        "12,13"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 774.5,
+       "cells": [
+        "12,11",
+        "13,11",
+        "14,11",
+        "12,12",
+        "13,12",
+        "14,12",
+        "12,13"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 1355.5,
+       "cells": [
+        "14,11",
+        "15,11",
+        "14,12",
+        "15,12",
+        "16,12",
+        "17,12",
+        "16,13"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r11c11",
+     "to": "r11c6",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FORCED",
+     "pieces": [
+      {
+       "px2": 899,
+       "cells": [
+        "11,11",
+        "12,11",
+        "11,12",
+        "12,12",
+        "11,13",
+        "12,13"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 774.5,
+       "cells": [
+        "12,11",
+        "13,11",
+        "14,11",
+        "12,12",
+        "13,12",
+        "14,12",
+        "12,13"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 1355.5,
+       "cells": [
+        "14,11",
+        "15,11",
+        "14,12",
+        "15,12",
+        "16,12",
+        "17,12",
+        "16,13"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r11c11",
+     "to": "r11c6",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FORCED",
+     "pieces": [
+      {
+       "px2": 899,
+       "cells": [
+        "11,11",
+        "12,11",
+        "11,12",
+        "12,12",
+        "11,13",
+        "12,13"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 774.5,
+       "cells": [
+        "12,11",
+        "13,11",
+        "14,11",
+        "12,12",
+        "13,12",
+        "14,12",
+        "12,13"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 1355.5,
+       "cells": [
+        "14,11",
+        "15,11",
+        "14,12",
+        "15,12",
+        "16,12",
+        "17,12",
+        "16,13"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r11c11",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3075,
+       "cells": [
+        "11,11",
+        "12,11",
+        "13,11",
+        "14,11",
+        "15,11",
+        "11,12",
+        "12,12",
+        "13,12",
+        "14,12",
+        "15,12",
+        "16,12",
+        "17,12",
+        "11,13",
+        "12,13",
+        "16,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c11",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3075,
+       "cells": [
+        "11,11",
+        "12,11",
+        "13,11",
+        "14,11",
+        "15,11",
+        "11,12",
+        "12,12",
+        "13,12",
+        "14,12",
+        "15,12",
+        "16,12",
+        "17,12",
+        "11,13",
+        "12,13",
+        "16,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c11",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3075,
+       "cells": [
+        "11,11",
+        "12,11",
+        "13,11",
+        "14,11",
+        "15,11",
+        "11,12",
+        "12,12",
+        "13,12",
+        "14,12",
+        "15,12",
+        "16,12",
+        "17,12",
+        "11,13",
+        "12,13",
+        "16,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c11",
+     "to": "r6c17",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 899,
+       "cells": [
+        "11,11",
+        "12,11",
+        "11,12",
+        "12,12",
+        "11,13",
+        "12,13"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 774.5,
+       "cells": [
+        "12,11",
+        "13,11",
+        "14,11",
+        "12,12",
+        "13,12",
+        "14,12",
+        "12,13"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 1355.5,
+       "cells": [
+        "14,11",
+        "15,11",
+        "14,12",
+        "15,12",
+        "16,12",
+        "17,12",
+        "16,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c11",
+     "to": "r6c17",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 899,
+       "cells": [
+        "11,11",
+        "12,11",
+        "11,12",
+        "12,12",
+        "11,13",
+        "12,13"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 774.5,
+       "cells": [
+        "12,11",
+        "13,11",
+        "14,11",
+        "12,12",
+        "13,12",
+        "14,12",
+        "12,13"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 1355.5,
+       "cells": [
+        "14,11",
+        "15,11",
+        "14,12",
+        "15,12",
+        "16,12",
+        "17,12",
+        "16,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c11",
+     "to": "r6c17",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 899,
+       "cells": [
+        "11,11",
+        "12,11",
+        "11,12",
+        "12,12",
+        "11,13",
+        "12,13"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 774.5,
+       "cells": [
+        "12,11",
+        "13,11",
+        "14,11",
+        "12,12",
+        "13,12",
+        "14,12",
+        "12,13"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 1355.5,
+       "cells": [
+        "14,11",
+        "15,11",
+        "14,12",
+        "15,12",
+        "16,12",
+        "17,12",
+        "16,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "r0c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "1,16"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "r0c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "1,16"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "r0c11",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "1,16"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "r11c6",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 248,
+       "cells": [
+        "1,16"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "r11c6",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 248,
+       "cells": [
+        "1,16"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "r11c6",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 248,
+       "cells": [
+        "1,16"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "r2c10",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "1,16"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "r2c10",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "1,16"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "r2c10",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "1,16"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "1,16"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "1,16"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "r5c4",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "1,16"
+       ],
+       "reaches": true
+      }
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "from": "r0c11",
+     "to": "level_73__r8c2",
+     "rule": {
+      "rule": "True_"
+     },
+     "holds": [
+      {}
+     ]
+    },
+    {
+     "from": "r16c0",
+     "to": "level_71__r6c16",
+     "rule": {
+      "rule": "True_"
+     },
+     "holds": [
+      {}
+     ]
+    },
+    {
+     "exit_id": "out_teleporter_0_256",
+     "sub": "r16c0",
+     "tiles": [
+      [
+       0,
+       16
+      ]
+     ],
+     "entrance": [
+      0,
+      16
+     ],
+     "armsTouching": [],
+     "reach": [
+      {
+       "holding": "every flag",
+       "base": true,
+       "free": true
+      }
+     ]
+    },
+    {
+     "exit_id": "out_teleporter_176_0",
+     "sub": "r0c11",
+     "tiles": [
+      [
+       11,
+       0
+      ]
+     ],
+     "entrance": [
+      11,
+      0
+     ],
+     "armsTouching": [],
+     "reach": [
+      {
+       "holding": "every flag",
+       "base": true,
+       "free": true
+      }
+     ]
+    }
+   ],
+   "arrivals": [
+    {
+     "exit_id": "in_L71_304_96",
+     "sub": "r16c0",
+     "tiles": [
+      [
+       1,
+       16
+      ]
+     ],
+     "entrance": [
+      1,
+      16
+     ],
+     "armsTouching": [],
+     "reach": null
+    },
+    {
+     "exit_id": "in_L73_32_144",
+     "sub": "r0c11",
+     "tiles": [
+      [
+       11,
+       1
+      ]
+     ],
+     "entrance": [
+      11,
+      1
+     ],
+     "armsTouching": [],
+     "reach": null
+    }
+   ],
+   "locations": [],
+   "ports": {
+    "no-suit": {
+     "r0c11": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "ports": [
+        "exit:out_teleporter_176_0",
+        "arrive:in_L73_32_144",
+        "to:r2c10",
+        "to:r5c4"
+       ]
+      }
+     ],
+     "r2c10": [
+      {
+       "px2": 2248.5,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "ports": [
+        "to:r0c11",
+        "to:r5c4"
+       ]
+      }
+     ],
+     "r5c4": [
+      {
+       "px2": 2014.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "6,8",
+        "7,8"
+       ],
+       "ports": [
+        "to:r0c11",
+        "to:r2c10"
+       ]
+      },
+      {
+       "px2": 428.25,
+       "cells": [
+        "12,6",
+        "10,7",
+        "11,7",
+        "12,7"
+       ],
+       "ports": []
+      },
+      {
+       "px2": 366.25,
+       "cells": [
+        "12,6",
+        "13,6",
+        "12,7"
+       ],
+       "ports": [
+        "to:r6c17"
+       ]
+      },
+      {
+       "px2": 364.25,
+       "cells": [
+        "8,7",
+        "9,7",
+        "10,7"
+       ],
+       "ports": []
+      }
+     ],
+     "r6c17": [
+      {
+       "px2": 1995,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9"
+       ],
+       "ports": []
+      },
+      {
+       "px2": 62,
+       "cells": [
+        "14,7"
+       ],
+       "ports": [
+        "to:r5c4"
+       ]
+      },
+      {
+       "px2": 354.25,
+       "cells": [
+        "17,10",
+        "18,10"
+       ],
+       "ports": [
+        "to:r11c11"
+       ]
+      }
+     ],
+     "r11c6": [
+      {
+       "px2": 3092.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "ports": [
+        "to:r16c0"
+       ]
+      },
+      {
+       "px2": 47.25,
+       "cells": [
+        "8,12"
+       ],
+       "ports": []
+      }
+     ],
+     "r11c11": [
+      {
+       "px2": 899,
+       "cells": [
+        "11,11",
+        "12,11",
+        "11,12",
+        "12,12",
+        "11,13",
+        "12,13"
+       ],
+       "ports": []
+      },
+      {
+       "px2": 774.5,
+       "cells": [
+        "12,11",
+        "13,11",
+        "14,11",
+        "12,12",
+        "13,12",
+        "14,12",
+        "12,13"
+       ],
+       "ports": []
+      },
+      {
+       "px2": 1355.5,
+       "cells": [
+        "14,11",
+        "15,11",
+        "14,12",
+        "15,12",
+        "16,12",
+        "17,12",
+        "16,13"
+       ],
+       "ports": [
+        "to:r6c17"
+       ]
+      }
+     ],
+     "r16c0": [
+      {
+       "px2": 248,
+       "cells": [
+        "1,16"
+       ],
+       "ports": [
+        "arrive:in_L71_304_96",
+        "exit:out_teleporter_0_256",
+        "to:r11c6"
+       ]
+      }
+     ]
+    },
+    "suit": {
+     "r0c11": [
+      {
+       "px2": 256,
+       "cells": [
+        "11,1"
+       ],
+       "ports": [
+        "exit:out_teleporter_176_0",
+        "arrive:in_L73_32_144",
+        "to:r2c10",
+        "to:r5c4",
+        "to:r6c17",
+        "to:r11c6",
+        "to:r11c11",
+        "to:r16c0"
+       ]
+      }
+     ],
+     "r2c10": [
+      {
+       "px2": 2304,
+       "cells": [
+        "10,2",
+        "9,3",
+        "10,3",
+        "11,3",
+        "5,4",
+        "6,4",
+        "7,4",
+        "8,4",
+        "9,4"
+       ],
+       "ports": [
+        "to:r0c11",
+        "to:r5c4",
+        "to:r6c17",
+        "to:r11c6",
+        "to:r11c11",
+        "to:r16c0"
+       ]
+      }
+     ],
+     "r5c4": [
+      {
+       "px2": 3215.25,
+       "cells": [
+        "4,5",
+        "4,6",
+        "5,6",
+        "12,6",
+        "13,6",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "6,8",
+        "7,8"
+       ],
+       "ports": [
+        "to:r0c11",
+        "to:r2c10",
+        "to:r6c17",
+        "to:r11c6",
+        "to:r11c11",
+        "to:r16c0"
+       ]
+      }
+     ],
+     "r6c17": [
+      {
+       "px2": 2453,
+       "cells": [
+        "17,6",
+        "18,6",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "17,8",
+        "18,8",
+        "17,9",
+        "18,9",
+        "17,10",
+        "18,10"
+       ],
+       "ports": [
+        "to:r0c11",
+        "to:r2c10",
+        "to:r5c4",
+        "to:r11c6",
+        "to:r11c11",
+        "to:r16c0"
+       ]
+      }
+     ],
+     "r11c6": [
+      {
+       "px2": 3162.5,
+       "cells": [
+        "6,11",
+        "7,11",
+        "5,12",
+        "6,12",
+        "7,12",
+        "8,12",
+        "4,13",
+        "5,13",
+        "6,13",
+        "4,14",
+        "5,14",
+        "2,15",
+        "3,15",
+        "4,15"
+       ],
+       "ports": [
+        "to:r0c11",
+        "to:r2c10",
+        "to:r5c4",
+        "to:r6c17",
+        "to:r11c11",
+        "to:r16c0"
+       ]
+      }
+     ],
+     "r11c11": [
+      {
+       "px2": 3075,
+       "cells": [
+        "11,11",
+        "12,11",
+        "13,11",
+        "14,11",
+        "15,11",
+        "11,12",
+        "12,12",
+        "13,12",
+        "14,12",
+        "15,12",
+        "16,12",
+        "17,12",
+        "11,13",
+        "12,13",
+        "16,13"
+       ],
+       "ports": [
+        "to:r0c11",
+        "to:r2c10",
+        "to:r5c4",
+        "to:r6c17",
+        "to:r11c6",
+        "to:r16c0"
+       ]
+      }
+     ],
+     "r16c0": [
+      {
+       "px2": 256,
+       "cells": [
+        "1,16"
+       ],
+       "ports": [
+        "arrive:in_L71_304_96",
+        "exit:out_teleporter_0_256",
+        "to:r0c11",
+        "to:r2c10",
+        "to:r5c4",
+        "to:r6c17",
+        "to:r11c6",
+        "to:r11c11"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "level": 75,
+   "chains": [
+    {
+     "id": "lavachain@96,32",
+     "dir": 2,
+     "arm": {
+      "x": 48,
+      "y": 38,
+      "w": 48,
+      "h": 4
+     }
+    },
+    {
+     "id": "lavachain@96,48",
+     "dir": 2,
+     "arm": {
+      "x": 48,
+      "y": 54,
+      "w": 48,
+      "h": 4
+     }
+    },
+    {
+     "id": "lavachain@80,80",
+     "dir": 2,
+     "arm": {
+      "x": 32,
+      "y": 86,
+      "w": 48,
+      "h": 4
+     }
+    }
+   ],
+   "crossings": [
+    {
+     "from": "r0c4",
+     "to": "r11c3",
+     "holding": {
+      "Progressive Sword": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 232,
+       "cells": [
+        "4,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c4",
+     "to": "r11c3",
+     "holding": {
+      "Ghost Spear": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 232,
+       "cells": [
+        "4,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c4",
+     "to": "r11c3",
+     "holding": {
+      "Progressive Shield": 2,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 232,
+       "cells": [
+        "4,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c4",
+     "to": "r13c3",
+     "holding": {
+      "Progressive Sword": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 232,
+       "cells": [
+        "4,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c4",
+     "to": "r13c3",
+     "holding": {
+      "Ghost Spear": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 232,
+       "cells": [
+        "4,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c4",
+     "to": "r13c3",
+     "holding": {
+      "Progressive Shield": 2,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 232,
+       "cells": [
+        "4,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c4",
+     "to": "r3c3",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FORCED",
+     "pieces": [
+      {
+       "px2": 232,
+       "cells": [
+        "4,1"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r0c4",
+     "to": "r3c3",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FORCED",
+     "pieces": [
+      {
+       "px2": 232,
+       "cells": [
+        "4,1"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r0c4",
+     "to": "r3c3",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FORCED",
+     "pieces": [
+      {
+       "px2": 232,
+       "cells": [
+        "4,1"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r3c3",
+     "to": "r0c4",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FORCED",
+     "pieces": [
+      {
+       "px2": 48,
+       "cells": [
+        "3,3"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 659.5,
+       "cells": [
+        "3,3",
+        "2,4",
+        "3,4",
+        "3,5",
+        "4,5"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 611.75,
+       "cells": [
+        "3,5",
+        "4,5",
+        "3,6",
+        "3,7"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r3c3",
+     "to": "r0c4",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FORCED",
+     "pieces": [
+      {
+       "px2": 48,
+       "cells": [
+        "3,3"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 659.5,
+       "cells": [
+        "3,3",
+        "2,4",
+        "3,4",
+        "3,5",
+        "4,5"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 611.75,
+       "cells": [
+        "3,5",
+        "4,5",
+        "3,6",
+        "3,7"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r3c3",
+     "to": "r0c4",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FORCED",
+     "pieces": [
+      {
+       "px2": 48,
+       "cells": [
+        "3,3"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 659.5,
+       "cells": [
+        "3,3",
+        "2,4",
+        "3,4",
+        "3,5",
+        "4,5"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 611.75,
+       "cells": [
+        "3,5",
+        "4,5",
+        "3,6",
+        "3,7"
+       ],
+       "reaches": false
+      }
+     ]
+    },
+    {
+     "from": "r3c3",
+     "to": "r13c3",
+     "holding": {
+      "Progressive Sword": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 1326.25,
+       "cells": [
+        "3,3",
+        "2,4",
+        "3,4",
+        "3,5",
+        "4,5",
+        "3,6",
+        "3,7"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r3c3",
+     "to": "r13c3",
+     "holding": {
+      "Ghost Spear": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 1326.25,
+       "cells": [
+        "3,3",
+        "2,4",
+        "3,4",
+        "3,5",
+        "4,5",
+        "3,6",
+        "3,7"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r3c3",
+     "to": "r13c3",
+     "holding": {
+      "Progressive Shield": 2,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 1326.25,
+       "cells": [
+        "3,3",
+        "2,4",
+        "3,4",
+        "3,5",
+        "4,5",
+        "3,6",
+        "3,7"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r3c3",
+     "to": "r11c3",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 48,
+       "cells": [
+        "3,3"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 659.5,
+       "cells": [
+        "3,3",
+        "2,4",
+        "3,4",
+        "3,5",
+        "4,5"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 611.75,
+       "cells": [
+        "3,5",
+        "4,5",
+        "3,6",
+        "3,7"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r3c3",
+     "to": "r11c3",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 48,
+       "cells": [
+        "3,3"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 659.5,
+       "cells": [
+        "3,3",
+        "2,4",
+        "3,4",
+        "3,5",
+        "4,5"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 611.75,
+       "cells": [
+        "3,5",
+        "4,5",
+        "3,6",
+        "3,7"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r3c3",
+     "to": "r11c3",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FORCED-PART",
+     "pieces": [
+      {
+       "px2": 48,
+       "cells": [
+        "3,3"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 659.5,
+       "cells": [
+        "3,3",
+        "2,4",
+        "3,4",
+        "3,5",
+        "4,5"
+       ],
+       "reaches": false
+      },
+      {
+       "px2": 611.75,
+       "cells": [
+        "3,5",
+        "4,5",
+        "3,6",
+        "3,7"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c3",
+     "to": "r0c4",
+     "holding": {
+      "Progressive Sword": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "3,11"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c3",
+     "to": "r0c4",
+     "holding": {
+      "Ghost Spear": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "3,11"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c3",
+     "to": "r0c4",
+     "holding": {
+      "Progressive Shield": 2,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "3,11"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c3",
+     "to": "r13c3",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "3,11"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c3",
+     "to": "r13c3",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "3,11"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c3",
+     "to": "r13c3",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "3,11"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c3",
+     "to": "r3c3",
+     "holding": {
+      "Progressive Sword": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "3,11"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c3",
+     "to": "r3c3",
+     "holding": {
+      "Ghost Spear": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "3,11"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r11c3",
+     "to": "r3c3",
+     "holding": {
+      "Progressive Shield": 2,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "3,11"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r13c3",
+     "to": "r0c4",
+     "holding": {
+      "Progressive Sword": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 512,
+       "cells": [
+        "3,13",
+        "4,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r13c3",
+     "to": "r0c4",
+     "holding": {
+      "Ghost Spear": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 512,
+       "cells": [
+        "3,13",
+        "4,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r13c3",
+     "to": "r0c4",
+     "holding": {
+      "Progressive Shield": 2,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 512,
+       "cells": [
+        "3,13",
+        "4,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r13c3",
+     "to": "r11c3",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 504,
+       "cells": [
+        "3,13",
+        "4,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r13c3",
+     "to": "r11c3",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 504,
+       "cells": [
+        "3,13",
+        "4,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r13c3",
+     "to": "r11c3",
+     "holding": {
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 504,
+       "cells": [
+        "3,13",
+        "4,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r13c3",
+     "to": "r3c3",
+     "holding": {
+      "Progressive Sword": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 512,
+       "cells": [
+        "3,13",
+        "4,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r13c3",
+     "to": "r3c3",
+     "holding": {
+      "Ghost Spear": 1,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 512,
+       "cells": [
+        "3,13",
+        "4,13"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r13c3",
+     "to": "r3c3",
+     "holding": {
+      "Progressive Shield": 2,
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 512,
+       "cells": [
+        "3,13",
+        "4,13"
+       ],
+       "reaches": true
+      }
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "from": "r0c4",
+     "to": "level_74__r8c1",
+     "rule": {
+      "rule": "True_"
+     },
+     "holds": [
+      {}
+     ]
+    },
+    {
+     "from": "r13c3",
+     "to": "level_71__r0c6",
+     "rule": {
+      "rule": "True_"
+     },
+     "holds": [
+      {}
+     ]
+    },
+    {
+     "exit_id": "out_teleporter_64_0",
+     "sub": "r0c4",
+     "tiles": [
+      [
+       4,
+       0
+      ]
+     ],
+     "entrance": [
+      4,
+      0
+     ],
+     "armsTouching": [],
+     "reach": [
+      {
+       "holding": "every flag",
+       "base": true,
+       "free": true
+      }
+     ]
+    },
+    {
+     "exit_id": "out_teleporter_64_224",
+     "sub": "r13c3",
+     "tiles": [
+      [
+       4,
+       14
+      ]
+     ],
+     "entrance": [
+      4,
+      14
+     ],
+     "armsTouching": [],
+     "reach": [
+      {
+       "holding": "every flag",
+       "base": true,
+       "free": true
+      }
+     ]
+    }
+   ],
+   "arrivals": [
+    {
+     "exit_id": "in_L71_96_0",
+     "sub": "r13c3",
+     "tiles": [
+      [
+       4,
+       13
+      ]
+     ],
+     "entrance": [
+      4,
+      13
+     ],
+     "armsTouching": [],
+     "reach": null
+    },
+    {
+     "exit_id": "in_L74_16_144",
+     "sub": "r0c4",
+     "tiles": [
+      [
+       4,
+       1
+      ]
+     ],
+     "entrance": [
+      4,
+      1
+     ],
+     "armsTouching": [],
+     "reach": null
+    }
+   ],
+   "locations": [],
+   "ports": {
+    "no-suit": {
+     "r0c4": [
+      {
+       "px2": 232,
+       "cells": [
+        "4,1"
+       ],
+       "ports": [
+        "arrive:in_L74_16_144",
+        "exit:out_teleporter_64_0"
+       ]
+      }
+     ],
+     "r3c3": [
+      {
+       "px2": 48,
+       "cells": [
+        "3,3"
+       ],
+       "ports": []
+      },
+      {
+       "px2": 659.5,
+       "cells": [
+        "3,3",
+        "2,4",
+        "3,4",
+        "3,5",
+        "4,5"
+       ],
+       "ports": []
+      },
+      {
+       "px2": 611.75,
+       "cells": [
+        "3,5",
+        "4,5",
+        "3,6",
+        "3,7"
+       ],
+       "ports": [
+        "to:r11c3",
+        "to:r13c3"
+       ]
+      }
+     ],
+     "r11c3": [
+      {
+       "px2": 256,
+       "cells": [
+        "3,11"
+       ],
+       "ports": [
+        "to:r3c3",
+        "to:r13c3"
+       ]
+      }
+     ],
+     "r13c3": [
+      {
+       "px2": 504,
+       "cells": [
+        "3,13",
+        "4,13"
+       ],
+       "ports": [
+        "arrive:in_L71_96_0",
+        "exit:out_teleporter_64_224",
+        "to:r3c3",
+        "to:r11c3"
+       ]
+      }
+     ]
+    },
+    "suit": {
+     "r0c4": [
+      {
+       "px2": 232,
+       "cells": [
+        "4,1"
+       ],
+       "ports": [
+        "arrive:in_L74_16_144",
+        "exit:out_teleporter_64_0",
+        "to:r3c3",
+        "to:r11c3",
+        "to:r13c3"
+       ]
+      }
+     ],
+     "r3c3": [
+      {
+       "px2": 1326.25,
+       "cells": [
+        "3,3",
+        "2,4",
+        "3,4",
+        "3,5",
+        "4,5",
+        "3,6",
+        "3,7"
+       ],
+       "ports": [
+        "to:r0c4",
+        "to:r11c3",
+        "to:r13c3"
+       ]
+      }
+     ],
+     "r11c3": [
+      {
+       "px2": 256,
+       "cells": [
+        "3,11"
+       ],
+       "ports": [
+        "to:r0c4",
+        "to:r3c3",
+        "to:r13c3"
+       ]
+      }
+     ],
+     "r13c3": [
+      {
+       "px2": 512,
+       "cells": [
+        "3,13",
+        "4,13"
+       ],
+       "ports": [
+        "arrive:in_L71_96_0",
+        "exit:out_teleporter_64_224",
+        "to:r0c4",
+        "to:r3c3",
+        "to:r11c3"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "level": 76,
+   "chains": [
+    {
+     "id": "lavachain@128,64",
+     "dir": 3,
+     "arm": {
+      "x": 134,
+      "y": 80,
+      "w": 4,
+      "h": 48
+     }
+    }
+   ],
+   "crossings": [],
+   "exits": [
+    {
+     "from": "whole",
+     "to": "level_71__r0c6",
+     "rule": {
+      "rule": "Has",
+      "args": {
+       "item_name": "L71 flag 2: shieldlock@288,256 cleared"
+      }
+     },
+     "holds": [
+      {
+       "L71 flag 2: shieldlock@288,256 cleared": 1
+      }
+     ]
+    },
+    {
+     "from": "whole",
+     "to": "level_77__r2c0",
+     "rule": {
+      "rule": "True_"
+     },
+     "holds": [
+      {}
+     ]
+    },
+    {
+     "exit_id": "out_teleporter_0_80",
+     "sub": null,
+     "tiles": [
+      [
+       0,
+       5
+      ]
+     ],
+     "entrance": [
+      0,
+      5
+     ],
+     "armsTouching": [],
+     "reach": null
+    },
+    {
+     "exit_id": "out_teleporter_304_112",
+     "sub": null,
+     "tiles": [
+      [
+       19,
+       7
+      ]
+     ],
+     "entrance": [
+      19,
+      7
+     ],
+     "armsTouching": [],
+     "reach": null
+    }
+   ],
+   "arrivals": [
+    {
+     "exit_id": "in_L71_304_256",
+     "sub": null,
+     "tiles": [
+      [
+       1,
+       5
+      ]
+     ],
+     "entrance": [
+      1,
+      5
+     ],
+     "armsTouching": [],
+     "reach": null
+    },
+    {
+     "exit_id": "in_L77_0_32",
+     "sub": null,
+     "tiles": [
+      [
+       18,
+       7
+      ]
+     ],
+     "entrance": [
+      18,
+      7
+     ],
+     "armsTouching": [],
+     "reach": null
+    }
+   ],
+   "locations": [],
+   "ports": {
+    "no-suit": {
+     "whole": [
+      {
+       "px2": 6572.75,
+       "cells": [
+        "11,1",
+        "12,1",
+        "13,1",
+        "14,1",
+        "10,2",
+        "11,2",
+        "12,2",
+        "13,2",
+        "14,2",
+        "10,3",
+        "11,3",
+        "13,3",
+        "14,3",
+        "16,3",
+        "17,3",
+        "18,3",
+        "19,3",
+        "10,4",
+        "11,4",
+        "13,4",
+        "14,4",
+        "16,4",
+        "17,4",
+        "18,4",
+        "19,4",
+        "8,5",
+        "9,5",
+        "10,5",
+        "11,5",
+        "13,5",
+        "14,5",
+        "15,5",
+        "16,5",
+        "17,5",
+        "18,5",
+        "8,6",
+        "9,6",
+        "10,6",
+        "11,6",
+        "13,6",
+        "14,6",
+        "15,6",
+        "16,6",
+        "17,6",
+        "18,6",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "18,7",
+        "19,7"
+       ],
+       "ports": [
+        "exit:out_teleporter_304_112",
+        "arrive:in_L77_0_32"
+       ]
+      },
+      {
+       "px2": 4368.5,
+       "cells": [
+        "2,2",
+        "3,2",
+        "4,2",
+        "5,2",
+        "2,3",
+        "3,3",
+        "4,3",
+        "5,3",
+        "0,4",
+        "1,4",
+        "2,4",
+        "3,4",
+        "4,4",
+        "5,4",
+        "6,4",
+        "7,4",
+        "0,5",
+        "1,5",
+        "2,5",
+        "3,5",
+        "4,5",
+        "5,5",
+        "6,5",
+        "7,5",
+        "8,5",
+        "4,6",
+        "5,6",
+        "6,6",
+        "7,6",
+        "8,6",
+        "4,7",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7"
+       ],
+       "ports": [
+        "arrive:in_L71_304_256",
+        "exit:out_teleporter_0_80"
+       ]
+      }
+     ]
+    },
+    "suit": {
+     "whole": [
+      {
+       "px2": 47036,
+       "cells": [
+        "0,0",
+        "1,0",
+        "2,0",
+        "3,0",
+        "4,0",
+        "5,0",
+        "6,0",
+        "7,0",
+        "8,0",
+        "9,0",
+        "10,0",
+        "11,0",
+        "12,0",
+        "13,0",
+        "14,0",
+        "15,0",
+        "16,0",
+        "17,0",
+        "18,0",
+        "19,0",
+        "0,1",
+        "1,1",
+        "2,1",
+        "3,1",
+        "4,1",
+        "5,1",
+        "6,1",
+        "7,1",
+        "8,1",
+        "11,1",
+        "12,1",
+        "13,1",
+        "14,1",
+        "15,1",
+        "16,1",
+        "17,1",
+        "18,1",
+        "19,1",
+        "0,2",
+        "1,2",
+        "2,2",
+        "3,2",
+        "4,2",
+        "5,2",
+        "6,2",
+        "7,2",
+        "8,2",
+        "10,2",
+        "11,2",
+        "12,2",
+        "13,2",
+        "14,2",
+        "15,2",
+        "16,2",
+        "17,2",
+        "18,2",
+        "19,2",
+        "0,3",
+        "1,3",
+        "2,3",
+        "3,3",
+        "4,3",
+        "5,3",
+        "6,3",
+        "7,3",
+        "8,3",
+        "9,3",
+        "10,3",
+        "11,3",
+        "12,3",
+        "13,3",
+        "14,3",
+        "15,3",
+        "16,3",
+        "17,3",
+        "18,3",
+        "19,3",
+        "0,4",
+        "1,4",
+        "2,4",
+        "3,4",
+        "4,4",
+        "5,4",
+        "6,4",
+        "7,4",
+        "9,4",
+        "10,4",
+        "11,4",
+        "12,4",
+        "13,4",
+        "14,4",
+        "15,4",
+        "16,4",
+        "17,4",
+        "18,4",
+        "19,4",
+        "0,5",
+        "1,5",
+        "2,5",
+        "3,5",
+        "4,5",
+        "5,5",
+        "6,5",
+        "7,5",
+        "8,5",
+        "9,5",
+        "10,5",
+        "11,5",
+        "12,5",
+        "13,5",
+        "14,5",
+        "15,5",
+        "16,5",
+        "17,5",
+        "18,5",
+        "19,5",
+        "0,6",
+        "1,6",
+        "2,6",
+        "3,6",
+        "4,6",
+        "5,6",
+        "6,6",
+        "7,6",
+        "8,6",
+        "9,6",
+        "10,6",
+        "11,6",
+        "12,6",
+        "13,6",
+        "14,6",
+        "15,6",
+        "16,6",
+        "17,6",
+        "18,6",
+        "0,7",
+        "1,7",
+        "2,7",
+        "3,7",
+        "4,7",
+        "5,7",
+        "6,7",
+        "7,7",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,7",
+        "12,7",
+        "13,7",
+        "14,7",
+        "15,7",
+        "16,7",
+        "17,7",
+        "18,7",
+        "19,7",
+        "0,8",
+        "1,8",
+        "2,8",
+        "3,8",
+        "4,8",
+        "5,8",
+        "6,8",
+        "7,8",
+        "8,8",
+        "9,8",
+        "10,8",
+        "11,8",
+        "12,8",
+        "13,8",
+        "14,8",
+        "15,8",
+        "16,8",
+        "17,8",
+        "18,8",
+        "19,8",
+        "0,9",
+        "1,9",
+        "2,9",
+        "3,9",
+        "4,9",
+        "5,9",
+        "6,9",
+        "7,9",
+        "8,9",
+        "9,9",
+        "10,9",
+        "11,9",
+        "12,9",
+        "13,9",
+        "14,9",
+        "15,9",
+        "16,9",
+        "17,9",
+        "18,9",
+        "19,9"
+       ],
+       "ports": [
+        "arrive:in_L71_304_256",
+        "exit:out_teleporter_0_80",
+        "exit:out_teleporter_304_112",
+        "arrive:in_L77_0_32"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "level": 78,
+   "chains": [
+    {
+     "id": "lavachain@160,32",
+     "dir": 3,
+     "arm": {
+      "x": 166,
+      "y": 48,
+      "w": 4,
+      "h": 48
+     }
+    }
+   ],
+   "crossings": [
+    {
+     "from": "r0c2",
+     "to": "r0c16",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "2,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c2",
+     "to": "r0c16",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "2,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c2",
+     "to": "r0c16",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 240,
+       "cells": [
+        "2,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c2",
+     "to": "r4c2",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 240,
+       "cells": [
+        "2,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c2",
+     "to": "r4c2",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 248.5,
+       "cells": [
+        "2,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c2",
+     "to": "r4c2",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 248.5,
+       "cells": [
+        "2,1"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c16",
+     "to": "r0c2",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 1792,
+       "cells": [
+        "16,1",
+        "15,2",
+        "16,2",
+        "15,3",
+        "16,3",
+        "15,4",
+        "16,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c16",
+     "to": "r0c2",
+     "holding": {
+      "Dark Suit": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 1792,
+       "cells": [
+        "16,1",
+        "15,2",
+        "16,2",
+        "15,3",
+        "16,3",
+        "15,4",
+        "16,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c16",
+     "to": "r0c2",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 1792,
+       "cells": [
+        "16,1",
+        "15,2",
+        "16,2",
+        "15,3",
+        "16,3",
+        "15,4",
+        "16,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c16",
+     "to": "r4c2",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 1792,
+       "cells": [
+        "16,1",
+        "15,2",
+        "16,2",
+        "15,3",
+        "16,3",
+        "15,4",
+        "16,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c16",
+     "to": "r4c2",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 1792,
+       "cells": [
+        "16,1",
+        "15,2",
+        "16,2",
+        "15,3",
+        "16,3",
+        "15,4",
+        "16,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r0c16",
+     "to": "r4c2",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 1784.25,
+       "cells": [
+        "16,1",
+        "15,2",
+        "16,2",
+        "15,3",
+        "16,3",
+        "15,4",
+        "16,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r4c2",
+     "to": "r0c16",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "2,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r4c2",
+     "to": "r0c16",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "2,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r4c2",
+     "to": "r0c16",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 255.5,
+       "cells": [
+        "2,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r4c2",
+     "to": "r0c2",
+     "holding": {
+      "Dark Suit": 1,
+      "Progressive Shield": 2
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 256,
+       "cells": [
+        "2,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r4c2",
+     "to": "r0c2",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 255.5,
+       "cells": [
+        "2,4"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r4c2",
+     "to": "r0c2",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 255.5,
+       "cells": [
+        "2,4"
+       ],
+       "reaches": true
+      }
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "from": "r0c2",
+     "to": "level_79__r8c4",
+     "rule": {
+      "rule": "True_"
+     },
+     "holds": [
+      {}
+     ]
+    },
+    {
+     "from": "r0c16",
+     "to": "level_77__r18c6",
+     "rule": {
+      "rule": "True_"
+     },
+     "holds": [
+      {}
+     ]
+    },
+    {
+     "exit_id": "out_teleporter_32_0",
+     "sub": "r0c2",
+     "tiles": [
+      [
+       2,
+       0
+      ]
+     ],
+     "entrance": [
+      2,
+      0
+     ],
+     "armsTouching": [],
+     "reach": [
+      {
+       "holding": "every flag",
+       "base": true,
+       "free": true
+      }
+     ]
+    },
+    {
+     "exit_id": "out_teleporter_256_0",
+     "sub": "r0c16",
+     "tiles": [
+      [
+       16,
+       0
+      ]
+     ],
+     "entrance": [
+      16,
+      0
+     ],
+     "armsTouching": [],
+     "reach": [
+      {
+       "holding": "every flag",
+       "base": true,
+       "free": true
+      }
+     ]
+    }
+   ],
+   "arrivals": [
+    {
+     "exit_id": "in_L77_96_304",
+     "sub": "r0c16",
+     "tiles": [
+      [
+       16,
+       1
+      ]
+     ],
+     "entrance": [
+      16,
+      1
+     ],
+     "armsTouching": [],
+     "reach": null
+    },
+    {
+     "exit_id": "in_L79_64_224",
+     "sub": "r0c2",
+     "tiles": [
+      [
+       2,
+       1
+      ]
+     ],
+     "entrance": [
+      2,
+      1
+     ],
+     "armsTouching": [],
+     "reach": null
+    }
+   ],
+   "locations": [],
+   "ports": {
+    "no-suit": {
+     "r0c2": [
+      {
+       "px2": 248.5,
+       "cells": [
+        "2,1"
+       ],
+       "ports": [
+        "exit:out_teleporter_32_0",
+        "arrive:in_L79_64_224",
+        "to:r0c16",
+        "to:r4c2"
+       ]
+      }
+     ],
+     "r0c16": [
+      {
+       "px2": 1784.25,
+       "cells": [
+        "16,1",
+        "15,2",
+        "16,2",
+        "15,3",
+        "16,3",
+        "15,4",
+        "16,4"
+       ],
+       "ports": [
+        "arrive:in_L77_96_304",
+        "exit:out_teleporter_256_0",
+        "to:r0c2",
+        "to:r4c2"
+       ]
+      }
+     ],
+     "r4c2": [
+      {
+       "px2": 255.5,
+       "cells": [
+        "2,4"
+       ],
+       "ports": [
+        "to:r0c2",
+        "to:r0c16"
+       ]
+      }
+     ]
+    },
+    "suit": {
+     "r0c2": [
+      {
+       "px2": 256,
+       "cells": [
+        "2,1"
+       ],
+       "ports": [
+        "exit:out_teleporter_32_0",
+        "arrive:in_L79_64_224",
+        "to:r0c16",
+        "to:r4c2"
+       ]
+      }
+     ],
+     "r0c16": [
+      {
+       "px2": 1792,
+       "cells": [
+        "16,1",
+        "15,2",
+        "16,2",
+        "15,3",
+        "16,3",
+        "15,4",
+        "16,4"
+       ],
+       "ports": [
+        "arrive:in_L77_96_304",
+        "exit:out_teleporter_256_0",
+        "to:r0c2",
+        "to:r4c2"
+       ]
+      }
+     ],
+     "r4c2": [
+      {
+       "px2": 256,
+       "cells": [
+        "2,4"
+       ],
+       "ports": [
+        "to:r0c2",
+        "to:r0c16"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "level": 79,
+   "chains": [
+    {
+     "id": "lavachain@96,80",
+     "dir": 2,
+     "arm": {
+      "x": 48,
+      "y": 86,
+      "w": 48,
+      "h": 4
+     }
+    }
+   ],
+   "crossings": [
+    {
+     "from": "r0c4",
+     "to": "r8c4",
+     "holding": {
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2072.5,
+       "cells": [
+        "4,1",
+        "4,2",
+        "4,3",
+        "5,3",
+        "3,4",
+        "4,4",
+        "5,4",
+        "3,5",
+        "4,5",
+        "5,5"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r8c4",
+     "to": "r0c4",
+     "holding": {
+      "Dark Suit": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 4928.25,
+       "cells": [
+        "4,8",
+        "5,8",
+        "2,9",
+        "3,9",
+        "4,9",
+        "5,9",
+        "2,10",
+        "3,10",
+        "4,10",
+        "5,10",
+        "2,11",
+        "3,11",
+        "4,11",
+        "5,11",
+        "6,11",
+        "3,12",
+        "4,12",
+        "5,12",
+        "6,12",
+        "3,13",
+        "4,13"
+       ],
+       "reaches": true
+      }
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "from": "r0c4",
+     "to": "level_80__r17c2",
+     "rule": {
+      "rule": "True_"
+     },
+     "holds": [
+      {}
+     ]
+    },
+    {
+     "from": "r8c4",
+     "to": "level_78__r0c2",
+     "rule": {
+      "rule": "True_"
+     },
+     "holds": [
+      {}
+     ]
+    },
+    {
+     "exit_id": "out_teleporter_64_0",
+     "sub": "r0c4",
+     "tiles": [
+      [
+       4,
+       0
+      ]
+     ],
+     "entrance": [
+      4,
+      0
+     ],
+     "armsTouching": [],
+     "reach": [
+      {
+       "holding": "every flag",
+       "base": true,
+       "free": true
+      }
+     ]
+    },
+    {
+     "exit_id": "out_teleporter_64_224",
+     "sub": "r8c4",
+     "tiles": [
+      [
+       4,
+       14
+      ]
+     ],
+     "entrance": [
+      4,
+      14
+     ],
+     "armsTouching": [],
+     "reach": [
+      {
+       "holding": "every flag",
+       "base": true,
+       "free": true
+      }
+     ]
+    }
+   ],
+   "arrivals": [
+    {
+     "exit_id": "in_L78_32_0",
+     "sub": "r8c4",
+     "tiles": [
+      [
+       4,
+       13
+      ]
+     ],
+     "entrance": [
+      4,
+      13
+     ],
+     "armsTouching": [],
+     "reach": null
+    },
+    {
+     "exit_id": "in_L80_32_304",
+     "sub": "r0c4",
+     "tiles": [
+      [
+       4,
+       1
+      ]
+     ],
+     "entrance": [
+      4,
+      1
+     ],
+     "armsTouching": [],
+     "reach": null
+    },
+    {
+     "exit_id": "in_L80_48_304",
+     "sub": "r0c4",
+     "tiles": [
+      [
+       4,
+       1
+      ]
+     ],
+     "entrance": [
+      4,
+      1
+     ],
+     "armsTouching": [],
+     "reach": null
+    }
+   ],
+   "locations": [
+    {
+     "sub": "r8c4",
+     "name": "Level 079 - Darksuit"
+    },
+    {
+     "name": "Level 079 - Darksuit",
+     "tile": [
+      2,
+      9
+     ],
+     "sub": "r8c4",
+     "arms": []
+    }
+   ],
+   "ports": {
+    "no-suit": {
+     "r0c4": [
+      {
+       "px2": 1916.75,
+       "cells": [
+        "4,1",
+        "4,2",
+        "4,3",
+        "5,3",
+        "3,4",
+        "4,4",
+        "5,4",
+        "3,5",
+        "4,5",
+        "5,5"
+       ],
+       "ports": [
+        "exit:out_teleporter_64_0",
+        "arrive:in_L80_32_304",
+        "arrive:in_L80_48_304"
+       ]
+      },
+      {
+       "px2": 133.5,
+       "cells": [
+        "3,5",
+        "4,5",
+        "5,5"
+       ],
+       "ports": []
+      }
+     ],
+     "r8c4": [
+      {
+       "px2": 4913.25,
+       "cells": [
+        "4,8",
+        "5,8",
+        "2,9",
+        "3,9",
+        "4,9",
+        "5,9",
+        "2,10",
+        "3,10",
+        "4,10",
+        "5,10",
+        "2,11",
+        "3,11",
+        "4,11",
+        "5,11",
+        "6,11",
+        "3,12",
+        "4,12",
+        "5,12",
+        "6,12",
+        "3,13",
+        "4,13"
+       ],
+       "ports": [
+        "arrive:in_L78_32_0",
+        "exit:out_teleporter_64_224",
+        "loc:Level 079 - Darksuit"
+       ]
+      }
+     ]
+    },
+    "suit": {
+     "r0c4": [
+      {
+       "px2": 2072.5,
+       "cells": [
+        "4,1",
+        "4,2",
+        "4,3",
+        "5,3",
+        "3,4",
+        "4,4",
+        "5,4",
+        "3,5",
+        "4,5",
+        "5,5"
+       ],
+       "ports": [
+        "exit:out_teleporter_64_0",
+        "arrive:in_L80_32_304",
+        "arrive:in_L80_48_304",
+        "to:r8c4"
+       ]
+      }
+     ],
+     "r8c4": [
+      {
+       "px2": 4928.25,
+       "cells": [
+        "4,8",
+        "5,8",
+        "2,9",
+        "3,9",
+        "4,9",
+        "5,9",
+        "2,10",
+        "3,10",
+        "4,10",
+        "5,10",
+        "2,11",
+        "3,11",
+        "4,11",
+        "5,11",
+        "6,11",
+        "3,12",
+        "4,12",
+        "5,12",
+        "6,12",
+        "3,13",
+        "4,13"
+       ],
+       "ports": [
+        "arrive:in_L78_32_0",
+        "exit:out_teleporter_64_224",
+        "loc:Level 079 - Darksuit",
+        "to:r0c4"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "level": 99,
+   "chains": [
+    {
+     "id": "lavachain@80,64",
+     "dir": 3,
+     "arm": {
+      "x": 86,
+      "y": 80,
+      "w": 4,
+      "h": 48
+     }
+    }
+   ],
+   "crossings": [
+    {
+     "from": "r2c4",
+     "to": "r7c5",
+     "holding": {
+      "L99 flag 0: lock@80,96 cleared": 1,
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2783.5,
+       "cells": [
+        "4,2",
+        "3,3",
+        "4,3",
+        "2,4",
+        "3,4",
+        "4,4",
+        "2,5",
+        "3,5",
+        "4,5",
+        "5,5",
+        "2,6",
+        "2,7",
+        "3,7"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r2c4",
+     "to": "r7c5",
+     "holding": {
+      "L99 flag 0: lock@80,96 cleared": 1,
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 2783.5,
+       "cells": [
+        "4,2",
+        "3,3",
+        "4,3",
+        "2,4",
+        "3,4",
+        "4,4",
+        "2,5",
+        "3,5",
+        "4,5",
+        "5,5",
+        "2,6",
+        "2,7",
+        "3,7"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r7c5",
+     "to": "r2c4",
+     "holding": {
+      "Progressive Sword": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3659.5,
+       "cells": [
+        "5,7",
+        "6,7",
+        "5,8",
+        "6,8",
+        "3,9",
+        "4,9",
+        "5,9",
+        "6,9",
+        "7,9",
+        "8,9",
+        "4,10",
+        "5,10",
+        "6,10",
+        "7,10",
+        "8,10",
+        "9,10",
+        "10,10"
+       ],
+       "reaches": true
+      }
+     ]
+    },
+    {
+     "from": "r7c5",
+     "to": "r2c4",
+     "holding": {
+      "Ghost Spear": 1
+     },
+     "verdict": "FREE",
+     "pieces": [
+      {
+       "px2": 3659.5,
+       "cells": [
+        "5,7",
+        "6,7",
+        "5,8",
+        "6,8",
+        "3,9",
+        "4,9",
+        "5,9",
+        "6,9",
+        "7,9",
+        "8,9",
+        "4,10",
+        "5,10",
+        "6,10",
+        "7,10",
+        "8,10",
+        "9,10",
+        "10,10"
+       ],
+       "reaches": true
+      }
+     ]
+    }
+   ],
+   "exits": [
+    {
+     "from": "r2c4",
+     "to": "level_100__r2c3",
+     "rule": {
+      "rule": "True_"
+     },
+     "holds": [
+      {}
+     ]
+    },
+    {
+     "from": "r7c5",
+     "to": "level_98__r3c3",
+     "rule": {
+      "rule": "True_"
+     },
+     "holds": [
+      {}
+     ]
+    },
+    {
+     "exit_id": "out_stairsup_48_96",
+     "sub": "r2c4",
+     "tiles": [
+      [
+       3,
+       6
+      ]
+     ],
+     "entrance": [
+      3,
+      6
+     ],
+     "armsTouching": [],
+     "reach": [
+      {
+       "holding": "every flag",
+       "base": true,
+       "free": true
+      }
+     ]
+    },
+    {
+     "exit_id": "out_stairsdown_112_112",
+     "sub": "r7c5",
+     "tiles": [
+      [
+       7,
+       7
+      ]
+     ],
+     "entrance": [
+      7,
+      7
+     ],
+     "armsTouching": [],
+     "reach": [
+      {
+       "holding": "every flag",
+       "base": true,
+       "free": true
+      }
+     ]
+    }
+   ],
+   "arrivals": [
+    {
+     "exit_id": "in_L98_112_112",
+     "sub": "r7c5",
+     "tiles": [
+      [
+       6,
+       7
+      ]
+     ],
+     "entrance": [
+      6,
+      7
+     ],
+     "armsTouching": [],
+     "reach": null
+    },
+    {
+     "exit_id": "in_L100_48_96",
+     "sub": "r2c4",
+     "tiles": [
+      [
+       2,
+       6
+      ]
+     ],
+     "entrance": [
+      2,
+      6
+     ],
+     "armsTouching": [],
+     "reach": null
+    }
+   ],
+   "locations": [
+    {
+     "sub": "r7c5",
+     "name": "L99 flag 0: lock@80,96 cleared"
+    }
+   ],
+   "ports": {
+    "no-suit": {
+     "r2c4": [
+      {
+       "px2": 2783.5,
+       "cells": [
+        "4,2",
+        "3,3",
+        "4,3",
+        "2,4",
+        "3,4",
+        "4,4",
+        "2,5",
+        "3,5",
+        "4,5",
+        "5,5",
+        "2,6",
+        "2,7",
+        "3,7"
+       ],
+       "ports": [
+        "exit:out_stairsup_48_96",
+        "arrive:in_L100_48_96",
+        "to:r7c5"
+       ]
+      }
+     ],
+     "r7c5": [
+      {
+       "px2": 3659.5,
+       "cells": [
+        "5,7",
+        "6,7",
+        "5,8",
+        "6,8",
+        "3,9",
+        "4,9",
+        "5,9",
+        "6,9",
+        "7,9",
+        "8,9",
+        "4,10",
+        "5,10",
+        "6,10",
+        "7,10",
+        "8,10",
+        "9,10",
+        "10,10"
+       ],
+       "ports": [
+        "arrive:in_L98_112_112",
+        "exit:out_stairsdown_112_112",
+        "to:r2c4"
+       ]
+      }
+     ]
+    },
+    "suit": {
+     "r2c4": [
+      {
+       "px2": 2783.5,
+       "cells": [
+        "4,2",
+        "3,3",
+        "4,3",
+        "2,4",
+        "3,4",
+        "4,4",
+        "2,5",
+        "3,5",
+        "4,5",
+        "5,5",
+        "2,6",
+        "2,7",
+        "3,7"
+       ],
+       "ports": [
+        "exit:out_stairsup_48_96",
+        "arrive:in_L100_48_96",
+        "to:r7c5"
+       ]
+      }
+     ],
+     "r7c5": [
+      {
+       "px2": 3659.5,
+       "cells": [
+        "5,7",
+        "6,7",
+        "5,8",
+        "6,8",
+        "3,9",
+        "4,9",
+        "5,9",
+        "6,9",
+        "7,9",
+        "8,9",
+        "4,10",
+        "5,10",
+        "6,10",
+        "7,10",
+        "8,10",
+        "9,10",
+        "10,10"
+       ],
+       "ports": [
+        "arrive:in_L98_112_112",
+        "exit:out_stairsdown_112_112",
+        "to:r2c4"
+       ]
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

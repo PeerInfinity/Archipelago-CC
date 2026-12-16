@@ -1,0 +1,228 @@
+
+== L72  320x288px  chains lavachain@128,160 d3 arm[134,138]x[176,224]; lavachain@160,160 d3 arm[166,170]x[176,224]; lavachain@192,160 d3 arm[198,202]x[176,224]; lavachain@224,160 d3 arm[230,234]x[176,224]; lavachain@240,152 d0 arm[256,304]x[158,162]; lavachain@224,144 d1 arm[230,234]x[96,144]; lavachain@192,144 d1 arm[198,202]x[96,144]; lavachain@160,144 d1 arm[166,170]x[96,144]; lavachain@128,144 d1 arm[134,138]x[96,144]
+  FREE        r0c11 -> r11c6  [Dark Suit + Progressive Sword]
+  FREE        r0c11 -> r11c6  [Dark Suit + Ghost Spear]
+  FREE        r0c11 -> r11c6  [Dark Suit + Progressive Shield x2]
+  FREE        r0c11 -> r16c0  [Dark Suit + Progressive Sword]
+  FREE        r0c11 -> r16c0  [Dark Suit + Ghost Spear]
+  FREE        r0c11 -> r16c0  [Dark Suit + Progressive Shield x2]
+  FREE        r0c11 -> r2c10  [Progressive Sword]
+  FREE        r0c11 -> r2c10  [Ghost Spear]
+  FREE        r0c11 -> r2c10  [Progressive Shield x2]
+  FREE        r0c11 -> r5c4  [Dark Suit + Progressive Sword]
+  FREE        r0c11 -> r5c4  [Dark Suit + Ghost Spear]
+  FREE        r0c11 -> r5c4  [Dark Suit + Progressive Shield x2]
+  FREE        r0c11 -> r6c17  [Dark Suit + Progressive Sword]
+  FREE        r0c11 -> r6c17  [Dark Suit + Ghost Spear]
+  FREE        r0c11 -> r6c17  [Dark Suit + Progressive Shield x2]
+  FREE        r2c10 -> r0c11  [Progressive Sword]
+  FREE        r2c10 -> r0c11  [Ghost Spear]
+  FREE        r2c10 -> r0c11  [Progressive Shield x2]
+  FREE        r2c10 -> r11c6  [Dark Suit + Progressive Sword]
+  FREE        r2c10 -> r11c6  [Dark Suit + Ghost Spear]
+  FREE        r2c10 -> r11c6  [Dark Suit + Progressive Shield x2]
+  FREE        r2c10 -> r16c0  [Dark Suit + Progressive Sword]
+  FREE        r2c10 -> r16c0  [Dark Suit + Ghost Spear]
+  FREE        r2c10 -> r16c0  [Dark Suit + Progressive Shield x2]
+  FREE        r2c10 -> r5c4  [Dark Suit]
+  FREE        r2c10 -> r5c4  [Progressive Sword]
+  FREE        r2c10 -> r5c4  [Ghost Spear]
+  FREE        r2c10 -> r5c4  [Progressive Shield x2]
+  FREE        r2c10 -> r6c17  [Dark Suit + Progressive Sword]
+  FREE        r2c10 -> r6c17  [Dark Suit + Ghost Spear]
+  FREE        r2c10 -> r6c17  [Dark Suit + Progressive Shield x2]
+  FREE        r5c4 -> r0c11  [Dark Suit + Progressive Sword]
+  FREE        r5c4 -> r0c11  [Dark Suit + Ghost Spear]
+  FREE        r5c4 -> r0c11  [Dark Suit + Progressive Shield x2]
+  FREE        r5c4 -> r11c11  [Dark Suit + Progressive Sword]
+  FREE        r5c4 -> r11c11  [Dark Suit + Ghost Spear]
+  FREE        r5c4 -> r11c11  [Dark Suit + Progressive Shield x2]
+  FREE        r5c4 -> r11c6  [Dark Suit + Progressive Sword]
+  FREE        r5c4 -> r11c6  [Dark Suit + Ghost Spear]
+  FREE        r5c4 -> r11c6  [Dark Suit + Progressive Shield x2]
+  FREE        r5c4 -> r16c0  [Dark Suit + Progressive Sword]
+  FREE        r5c4 -> r16c0  [Dark Suit + Ghost Spear]
+  FREE        r5c4 -> r16c0  [Dark Suit + Progressive Shield x2]
+  FREE        r5c4 -> r2c10  [Dark Suit]
+  FORCED-PART r5c4 -> r2c10  [Progressive Sword]  pieces: ok 2014.25px2 {4,5 4,6 5,6 5,7 6,7 7,7 …} | CUT 428.25px2 {12,6 10,7 11,7 12,7} | CUT 366.25px2 {12,6 13,6 12,7} | CUT 364.25px2 {8,7 9,7 10,7}
+  FORCED-PART r5c4 -> r2c10  [Ghost Spear]  pieces: ok 2014.25px2 {4,5 4,6 5,6 5,7 6,7 7,7 …} | CUT 428.25px2 {12,6 10,7 11,7 12,7} | CUT 366.25px2 {12,6 13,6 12,7} | CUT 364.25px2 {8,7 9,7 10,7}
+  FORCED-PART r5c4 -> r2c10  [Progressive Shield x2]  pieces: ok 2014.25px2 {4,5 4,6 5,6 5,7 6,7 7,7 …} | CUT 428.25px2 {12,6 10,7 11,7 12,7} | CUT 366.25px2 {12,6 13,6 12,7} | CUT 364.25px2 {8,7 9,7 10,7}
+  FORCED-PART r5c4 -> r6c17  [Progressive Sword]  pieces: CUT 2014.25px2 {4,5 4,6 5,6 5,7 6,7 7,7 …} | CUT 428.25px2 {12,6 10,7 11,7 12,7} | ok 366.25px2 {12,6 13,6 12,7} | CUT 364.25px2 {8,7 9,7 10,7}
+  FORCED-PART r5c4 -> r6c17  [Ghost Spear]  pieces: CUT 2014.25px2 {4,5 4,6 5,6 5,7 6,7 7,7 …} | CUT 428.25px2 {12,6 10,7 11,7 12,7} | ok 366.25px2 {12,6 13,6 12,7} | CUT 364.25px2 {8,7 9,7 10,7}
+  FORCED-PART r5c4 -> r6c17  [Progressive Shield x2]  pieces: CUT 2014.25px2 {4,5 4,6 5,6 5,7 6,7 7,7 …} | CUT 428.25px2 {12,6 10,7 11,7 12,7} | ok 366.25px2 {12,6 13,6 12,7} | CUT 364.25px2 {8,7 9,7 10,7}
+  FREE        r6c17 -> r0c11  [Dark Suit + Progressive Sword]
+  FREE        r6c17 -> r0c11  [Dark Suit + Ghost Spear]
+  FREE        r6c17 -> r0c11  [Dark Suit + Progressive Shield x2]
+  FORCED-PART r6c17 -> r11c11  [Progressive Sword]  pieces: CUT 1995px2 {17,6 18,6 14,7 15,7 16,7 17,7 …} | CUT 62px2 {14,7} | ok 354.25px2 {17,10 18,10}
+  FORCED-PART r6c17 -> r11c11  [Ghost Spear]  pieces: CUT 1995px2 {17,6 18,6 14,7 15,7 16,7 17,7 …} | CUT 62px2 {14,7} | ok 354.25px2 {17,10 18,10}
+  FORCED-PART r6c17 -> r11c11  [Progressive Shield x2]  pieces: CUT 1995px2 {17,6 18,6 14,7 15,7 16,7 17,7 …} | CUT 62px2 {14,7} | ok 354.25px2 {17,10 18,10}
+  FREE        r6c17 -> r11c6  [Dark Suit + Progressive Sword]
+  FREE        r6c17 -> r11c6  [Dark Suit + Ghost Spear]
+  FREE        r6c17 -> r11c6  [Dark Suit + Progressive Shield x2]
+  FREE        r6c17 -> r2c10  [Dark Suit + Progressive Sword]
+  FREE        r6c17 -> r2c10  [Dark Suit + Ghost Spear]
+  FREE        r6c17 -> r2c10  [Dark Suit + Progressive Shield x2]
+  FORCED-PART r6c17 -> r5c4  [Progressive Sword]  pieces: CUT 1995px2 {17,6 18,6 14,7 15,7 16,7 17,7 …} | ok 62px2 {14,7} | CUT 354.25px2 {17,10 18,10}
+  FORCED-PART r6c17 -> r5c4  [Ghost Spear]  pieces: CUT 1995px2 {17,6 18,6 14,7 15,7 16,7 17,7 …} | ok 62px2 {14,7} | CUT 354.25px2 {17,10 18,10}
+  FORCED-PART r6c17 -> r5c4  [Progressive Shield x2]  pieces: CUT 1995px2 {17,6 18,6 14,7 15,7 16,7 17,7 …} | ok 62px2 {14,7} | CUT 354.25px2 {17,10 18,10}
+  FREE        r11c6 -> r0c11  [Dark Suit + Progressive Sword]
+  FREE        r11c6 -> r0c11  [Dark Suit + Ghost Spear]
+  FREE        r11c6 -> r0c11  [Dark Suit + Progressive Shield x2]
+  FORCED      r11c6 -> r11c11  [Progressive Sword]  pieces: CUT 3092.5px2 {6,11 7,11 5,12 6,12 7,12 8,12 …} | CUT 47.25px2 {8,12}
+  FORCED      r11c6 -> r11c11  [Ghost Spear]  pieces: CUT 3092.5px2 {6,11 7,11 5,12 6,12 7,12 8,12 …} | CUT 47.25px2 {8,12}
+  FORCED      r11c6 -> r11c11  [Progressive Shield x2]  pieces: CUT 3092.5px2 {6,11 7,11 5,12 6,12 7,12 8,12 …} | CUT 47.25px2 {8,12}
+  FORCED-PART r11c6 -> r16c0  [Progressive Sword]  pieces: ok 3092.5px2 {6,11 7,11 5,12 6,12 7,12 8,12 …} | CUT 47.25px2 {8,12}
+  FORCED-PART r11c6 -> r16c0  [Ghost Spear]  pieces: ok 3092.5px2 {6,11 7,11 5,12 6,12 7,12 8,12 …} | CUT 47.25px2 {8,12}
+  FORCED-PART r11c6 -> r16c0  [Progressive Shield x2]  pieces: ok 3092.5px2 {6,11 7,11 5,12 6,12 7,12 8,12 …} | CUT 47.25px2 {8,12}
+  FREE        r11c6 -> r2c10  [Dark Suit + Progressive Sword]
+  FREE        r11c6 -> r2c10  [Dark Suit + Ghost Spear]
+  FREE        r11c6 -> r2c10  [Dark Suit + Progressive Shield x2]
+  FREE        r11c6 -> r5c4  [Dark Suit + Progressive Sword]
+  FREE        r11c6 -> r5c4  [Dark Suit + Ghost Spear]
+  FREE        r11c6 -> r5c4  [Dark Suit + Progressive Shield x2]
+  FREE        r11c6 -> r6c17  [Dark Suit + Progressive Sword]
+  FREE        r11c6 -> r6c17  [Dark Suit + Ghost Spear]
+  FREE        r11c6 -> r6c17  [Dark Suit + Progressive Shield x2]
+  FORCED      r11c11 -> r11c6  [Progressive Sword]  pieces: CUT 899px2 {11,11 12,11 11,12 12,12 11,13 12,13} | CUT 774.5px2 {12,11 13,11 14,11 12,12 13,12 14,12 …} | CUT 1355.5px2 {14,11 15,11 14,12 15,12 16,12 17,12 …}
+  FORCED      r11c11 -> r11c6  [Ghost Spear]  pieces: CUT 899px2 {11,11 12,11 11,12 12,12 11,13 12,13} | CUT 774.5px2 {12,11 13,11 14,11 12,12 13,12 14,12 …} | CUT 1355.5px2 {14,11 15,11 14,12 15,12 16,12 17,12 …}
+  FORCED      r11c11 -> r11c6  [Progressive Shield x2]  pieces: CUT 899px2 {11,11 12,11 11,12 12,12 11,13 12,13} | CUT 774.5px2 {12,11 13,11 14,11 12,12 13,12 14,12 …} | CUT 1355.5px2 {14,11 15,11 14,12 15,12 16,12 17,12 …}
+  FREE        r11c11 -> r5c4  [Dark Suit + Progressive Sword]
+  FREE        r11c11 -> r5c4  [Dark Suit + Ghost Spear]
+  FREE        r11c11 -> r5c4  [Dark Suit + Progressive Shield x2]
+  FORCED-PART r11c11 -> r6c17  [Progressive Sword]  pieces: CUT 899px2 {11,11 12,11 11,12 12,12 11,13 12,13} | CUT 774.5px2 {12,11 13,11 14,11 12,12 13,12 14,12 …} | ok 1355.5px2 {14,11 15,11 14,12 15,12 16,12 17,12 …}
+  FORCED-PART r11c11 -> r6c17  [Ghost Spear]  pieces: CUT 899px2 {11,11 12,11 11,12 12,12 11,13 12,13} | CUT 774.5px2 {12,11 13,11 14,11 12,12 13,12 14,12 …} | ok 1355.5px2 {14,11 15,11 14,12 15,12 16,12 17,12 …}
+  FORCED-PART r11c11 -> r6c17  [Progressive Shield x2]  pieces: CUT 899px2 {11,11 12,11 11,12 12,12 11,13 12,13} | CUT 774.5px2 {12,11 13,11 14,11 12,12 13,12 14,12 …} | ok 1355.5px2 {14,11 15,11 14,12 15,12 16,12 17,12 …}
+  FREE        r16c0 -> r0c11  [Dark Suit + Progressive Sword]
+  FREE        r16c0 -> r0c11  [Dark Suit + Ghost Spear]
+  FREE        r16c0 -> r0c11  [Dark Suit + Progressive Shield x2]
+  FREE        r16c0 -> r11c6  [Progressive Sword]
+  FREE        r16c0 -> r11c6  [Ghost Spear]
+  FREE        r16c0 -> r11c6  [Progressive Shield x2]
+  FREE        r16c0 -> r2c10  [Dark Suit + Progressive Sword]
+  FREE        r16c0 -> r2c10  [Dark Suit + Ghost Spear]
+  FREE        r16c0 -> r2c10  [Dark Suit + Progressive Shield x2]
+  FREE        r16c0 -> r5c4  [Dark Suit + Progressive Sword]
+  FREE        r16c0 -> r5c4  [Dark Suit + Ghost Spear]
+  FREE        r16c0 -> r5c4  [Dark Suit + Progressive Shield x2]
+  ARRIVAL in_L71_304_96            sub r16c0   tile [1,16]
+  EXIT    out_teleporter_0_256     sub r16c0   tile [0,16]  reach(any holding) base=true armfree=true
+  EXIT    out_teleporter_176_0     sub r0c11   tile [11,0]  reach(any holding) base=true armfree=true
+  ARRIVAL in_L73_32_144            sub r0c11   tile [11,1]
+  PIECES [no-suit] r5c4: 4 arm-free pieces
+      2014.25px2 cells {4,5 4,6 5,6 5,7 6,7 7,7 8,7 6,8 7,8}  ports: to:r0c11, to:r2c10
+       428.25px2 cells {12,6 10,7 11,7 12,7}  ports: -
+       366.25px2 cells {12,6 13,6 12,7}  ports: to:r6c17
+       364.25px2 cells {8,7 9,7 10,7}  ports: -
+  PIECES [no-suit] r6c17: 3 arm-free pieces
+         1995px2 cells {17,6 18,6 14,7 15,7 16,7 17,7 17,8 18,8 17,9 18,9}  ports: -
+           62px2 cells {14,7}  ports: to:r5c4
+       354.25px2 cells {17,10 18,10}  ports: to:r11c11
+  PIECES [no-suit] r11c6: 2 arm-free pieces
+       3092.5px2 cells {6,11 7,11 5,12 6,12 7,12 8,12 4,13 5,13 6,13 4,14 5,14 2,15 3,15 4,15}  ports: to:r16c0
+        47.25px2 cells {8,12}  ports: -
+  PIECES [no-suit] r11c11: 3 arm-free pieces
+          899px2 cells {11,11 12,11 11,12 12,12 11,13 12,13}  ports: -
+        774.5px2 cells {12,11 13,11 14,11 12,12 13,12 14,12 12,13}  ports: -
+       1355.5px2 cells {14,11 15,11 14,12 15,12 16,12 17,12 16,13}  ports: to:r6c17
+
+== L75  160x240px  chains lavachain@96,32 d2 arm[48,96]x[38,42]; lavachain@96,48 d2 arm[48,96]x[54,58]; lavachain@80,80 d2 arm[32,80]x[86,90]
+  FREE        r0c4 -> r11c3  [Progressive Sword + Dark Suit]
+  FREE        r0c4 -> r11c3  [Ghost Spear + Dark Suit]
+  FREE        r0c4 -> r11c3  [Progressive Shield x2 + Dark Suit]
+  FREE        r0c4 -> r13c3  [Progressive Sword + Dark Suit]
+  FREE        r0c4 -> r13c3  [Ghost Spear + Dark Suit]
+  FREE        r0c4 -> r13c3  [Progressive Shield x2 + Dark Suit]
+  FORCED      r0c4 -> r3c3  [Progressive Sword]  pieces: CUT 232px2 {4,1}
+  FORCED      r0c4 -> r3c3  [Ghost Spear]  pieces: CUT 232px2 {4,1}
+  FORCED      r0c4 -> r3c3  [Progressive Shield x2]  pieces: CUT 232px2 {4,1}
+  FORCED      r3c3 -> r0c4  [Progressive Sword]  pieces: CUT 48px2 {3,3} | CUT 659.5px2 {3,3 2,4 3,4 3,5 4,5} | CUT 611.75px2 {3,5 4,5 3,6 3,7}
+  FORCED      r3c3 -> r0c4  [Ghost Spear]  pieces: CUT 48px2 {3,3} | CUT 659.5px2 {3,3 2,4 3,4 3,5 4,5} | CUT 611.75px2 {3,5 4,5 3,6 3,7}
+  FORCED      r3c3 -> r0c4  [Progressive Shield x2]  pieces: CUT 48px2 {3,3} | CUT 659.5px2 {3,3 2,4 3,4 3,5 4,5} | CUT 611.75px2 {3,5 4,5 3,6 3,7}
+  FREE        r3c3 -> r13c3  [Progressive Sword + Dark Suit]
+  FREE        r3c3 -> r13c3  [Ghost Spear + Dark Suit]
+  FREE        r3c3 -> r13c3  [Progressive Shield x2 + Dark Suit]
+  FORCED-PART r3c3 -> r11c3  [Progressive Sword]  pieces: CUT 48px2 {3,3} | CUT 659.5px2 {3,3 2,4 3,4 3,5 4,5} | ok 611.75px2 {3,5 4,5 3,6 3,7}
+  FORCED-PART r3c3 -> r11c3  [Ghost Spear]  pieces: CUT 48px2 {3,3} | CUT 659.5px2 {3,3 2,4 3,4 3,5 4,5} | ok 611.75px2 {3,5 4,5 3,6 3,7}
+  FORCED-PART r3c3 -> r11c3  [Progressive Shield x2]  pieces: CUT 48px2 {3,3} | CUT 659.5px2 {3,3 2,4 3,4 3,5 4,5} | ok 611.75px2 {3,5 4,5 3,6 3,7}
+  FREE        r11c3 -> r0c4  [Progressive Sword + Dark Suit]
+  FREE        r11c3 -> r0c4  [Ghost Spear + Dark Suit]
+  FREE        r11c3 -> r0c4  [Progressive Shield x2 + Dark Suit]
+  FREE        r11c3 -> r13c3  [Progressive Sword]
+  FREE        r11c3 -> r13c3  [Ghost Spear]
+  FREE        r11c3 -> r13c3  [Progressive Shield x2]
+  FREE        r11c3 -> r3c3  [Progressive Sword + Dark Suit]
+  FREE        r11c3 -> r3c3  [Ghost Spear + Dark Suit]
+  FREE        r11c3 -> r3c3  [Progressive Shield x2 + Dark Suit]
+  FREE        r13c3 -> r0c4  [Progressive Sword + Dark Suit]
+  FREE        r13c3 -> r0c4  [Ghost Spear + Dark Suit]
+  FREE        r13c3 -> r0c4  [Progressive Shield x2 + Dark Suit]
+  FREE        r13c3 -> r11c3  [Progressive Sword]
+  FREE        r13c3 -> r11c3  [Ghost Spear]
+  FREE        r13c3 -> r11c3  [Progressive Shield x2]
+  FREE        r13c3 -> r3c3  [Progressive Sword + Dark Suit]
+  FREE        r13c3 -> r3c3  [Ghost Spear + Dark Suit]
+  FREE        r13c3 -> r3c3  [Progressive Shield x2 + Dark Suit]
+  ARRIVAL in_L71_96_0              sub r13c3   tile [4,13]
+  ARRIVAL in_L74_16_144            sub r0c4    tile [4,1]
+  EXIT    out_teleporter_64_0      sub r0c4    tile [4,0]  reach(any holding) base=true armfree=true
+  EXIT    out_teleporter_64_224    sub r13c3   tile [4,14]  reach(any holding) base=true armfree=true
+  PIECES [no-suit] r3c3: 3 arm-free pieces
+           48px2 cells {3,3}  ports: -
+        659.5px2 cells {3,3 2,4 3,4 3,5 4,5}  ports: -
+       611.75px2 cells {3,5 4,5 3,6 3,7}  ports: to:r11c3, to:r13c3
+
+== L76  320x160px  chains lavachain@128,64 d3 arm[134,138]x[80,128]
+  ARRIVAL in_L71_304_256           sub undefined tile [1,5]
+  EXIT    out_teleporter_0_80      sub undefined tile [0,5]
+  EXIT    out_teleporter_304_112   sub undefined tile [19,7]
+  ARRIVAL in_L77_0_32              sub undefined tile [18,7]
+  PIECES [no-suit] whole: 2 arm-free pieces
+      6572.75px2 cells {11,1 12,1 13,1 14,1 10,2 11,2 12,2 13,2 14,2 10,3 11,3 13,3 14,3 16,3 17,3 18,3 19,3 10,4 11,4 13,4 14,4 16,4 17,4 18,4 19,4 8,5 9,5 10,5 11,5 13,5 14,5 15,5 16,5 17,5 18,5 8,6 9,6 10,6 11,6 13,6 14,6 15,6 16,6 17,6 18,6 8,7 9,7 10,7 11,7 18,7 19,7}  ports: exit:out_teleporter_304_112, arrive:in_L77_0_32
+       4368.5px2 cells {2,2 3,2 4,2 5,2 2,3 3,3 4,3 5,3 0,4 1,4 2,4 3,4 4,4 5,4 6,4 7,4 0,5 1,5 2,5 3,5 4,5 5,5 6,5 7,5 8,5 4,6 5,6 6,6 7,6 8,6 4,7 5,7 6,7 7,7 8,7}  ports: arrive:in_L71_304_256, exit:out_teleporter_0_80
+
+== L78  320x160px  chains lavachain@160,32 d3 arm[166,170]x[48,96]
+  FREE        r0c2 -> r0c16  [Dark Suit + Progressive Sword]
+  FREE        r0c2 -> r0c16  [Dark Suit + Ghost Spear]
+  FREE        r0c2 -> r0c16  [Dark Suit + Progressive Shield x2]
+  FREE        r0c2 -> r4c2  [Dark Suit + Progressive Shield x2]
+  FREE        r0c2 -> r4c2  [Progressive Sword]
+  FREE        r0c2 -> r4c2  [Ghost Spear]
+  FREE        r0c16 -> r0c2  [Dark Suit + Progressive Sword]
+  FREE        r0c16 -> r0c2  [Dark Suit + Ghost Spear]
+  FREE        r0c16 -> r0c2  [Dark Suit + Progressive Shield x2]
+  FREE        r0c16 -> r4c2  [Dark Suit + Progressive Sword]
+  FREE        r0c16 -> r4c2  [Dark Suit + Progressive Shield x2]
+  FREE        r0c16 -> r4c2  [Ghost Spear]
+  FREE        r4c2 -> r0c16  [Dark Suit + Progressive Sword]
+  FREE        r4c2 -> r0c16  [Dark Suit + Progressive Shield x2]
+  FREE        r4c2 -> r0c16  [Ghost Spear]
+  FREE        r4c2 -> r0c2  [Dark Suit + Progressive Shield x2]
+  FREE        r4c2 -> r0c2  [Progressive Sword]
+  FREE        r4c2 -> r0c2  [Ghost Spear]
+  ARRIVAL in_L77_96_304            sub r0c16   tile [16,1]
+  EXIT    out_teleporter_32_0      sub r0c2    tile [2,0]  reach(any holding) base=true armfree=true
+  EXIT    out_teleporter_256_0     sub r0c16   tile [16,0]  reach(any holding) base=true armfree=true
+  ARRIVAL in_L79_64_224            sub r0c2    tile [2,1]
+
+== L79  160x240px  chains lavachain@96,80 d2 arm[48,96]x[86,90]
+  FREE        r0c4 -> r8c4  [Dark Suit]
+  FREE        r8c4 -> r0c4  [Dark Suit]
+  ARRIVAL in_L78_32_0              sub r8c4    tile [4,13]
+  EXIT    out_teleporter_64_0      sub r0c4    tile [4,0]  reach(any holding) base=true armfree=true
+  EXIT    out_teleporter_64_224    sub r8c4    tile [4,14]  reach(any holding) base=true armfree=true
+  ARRIVAL in_L80_32_304            sub r0c4    tile [4,1]
+  ARRIVAL in_L80_48_304            sub r0c4    tile [4,1]
+  LOCATION Level 079 - Darksuit tile [2,9] sub r8c4  arm-free tile
+  PIECES [no-suit] r0c4: 2 arm-free pieces
+      1916.75px2 cells {4,1 4,2 4,3 5,3 3,4 4,4 5,4 3,5 4,5 5,5}  ports: exit:out_teleporter_64_0, arrive:in_L80_32_304, arrive:in_L80_48_304
+        133.5px2 cells {3,5 4,5 5,5}  ports: -
+
+== L99  240x208px  chains lavachain@80,64 d3 arm[86,90]x[80,128]
+  FREE        r2c4 -> r7c5  [L99 flag 0: lock@80,96 cleared + Progressive Sword]
+  FREE        r2c4 -> r7c5  [L99 flag 0: lock@80,96 cleared + Ghost Spear]
+  FREE        r7c5 -> r2c4  [Progressive Sword]
+  FREE        r7c5 -> r2c4  [Ghost Spear]
+  ARRIVAL in_L98_112_112           sub r7c5    tile [6,7]
+  EXIT    out_stairsup_48_96       sub r2c4    tile [3,6]  reach(any holding) base=true armfree=true
+  EXIT    out_stairsdown_112_112   sub r7c5    tile [7,7]  reach(any holding) base=true armfree=true
+  ARRIVAL in_L100_48_96            sub r2c4    tile [2,6]

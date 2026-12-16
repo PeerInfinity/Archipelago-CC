@@ -1,0 +1,35 @@
+L72-A240-down.sword1.W44.game1.json              GAME YES hits 0 | box on an arm: 7 sample(s), phases 28..34 (lavachain@240,152) | in the LIVE window: 0
+L72-A240-down.sword1.W44.game2.json              GAME YES hits 0 | box on an arm: 7 sample(s), phases 28..34 (lavachain@240,152) | in the LIVE window: 0
+L72-A240-up.sword1.W44.game1.json                GAME YES hits 0 | box on an arm: 8 sample(s), phases 27..34 (lavachain@240,152) | in the LIVE window: 0
+L72-A240-up.sword1.W44.game2.json                GAME YES hits 0 | box on an arm: 8 sample(s), phases 27..34 (lavachain@240,152) | in the LIVE window: 0
+L72-r11c11-E2W.clear.sword1.W30.game1.json       GAME YES hits 0 | box on an arm: 14 sample(s), phases 27..38 (lavachain@224,160 lavachain@192,160) | in the LIVE window: 0
+L72-r11c11-E2W.clear.sword1.W30.game2.json       GAME YES hits 0 | box on an arm: 14 sample(s), phases 27..38 (lavachain@224,160 lavachain@192,160) | in the LIVE window: 0
+L72-r11c11-W2E.sword1.W25.game1.json             GAME NO  hits 2 | box on an arm: 28 sample(s), phases 0..72 (lavachain@192,160 lavachain@224,160) | in the LIVE window: 9 | first contact t78 at (218,191), phase of update t: 45
+L72-r11c11-W2E.sword1.W81.game1.json             GAME YES hits 0 | box on an arm: 14 sample(s), phases 27..38 (lavachain@192,160 lavachain@224,160) | in the LIVE window: 0
+L72-r11c11-W2E.sword1.W81.game2.json             GAME YES hits 0 | box on an arm: 14 sample(s), phases 27..38 (lavachain@192,160 lavachain@224,160) | in the LIVE window: 0
+L72-r11c11-r11c6.sword1.W23.game1.json           GAME YES hits 0 | box on an arm: 14 sample(s), phases 27..38 (lavachain@160,160 lavachain@128,160) | in the LIVE window: 0
+L72-r11c11-r11c6.sword1.W23.game2.json           GAME YES hits 0 | box on an arm: 14 sample(s), phases 27..38 (lavachain@160,160 lavachain@128,160) | in the LIVE window: 0
+L72-r11c11-r11c6.sword1.W65.game1.json           GAME NO  hits 2 | box on an arm: 15 sample(s), phases 7..61 (lavachain@160,160) | in the LIVE window: 8 | first contact t85 at (175,191), phase of update t: 52
+L72-r11c6-r11c11.ghostspear.W16.game1.json       GAME YES hits 0 | box on an arm: 13 sample(s), phases 28..38 (lavachain@128,160 lavachain@160,160) | in the LIVE window: 0
+L72-r11c6-r11c11.ghostspear.W16.game2.json       GAME YES hits 0 | box on an arm: 13 sample(s), phases 28..38 (lavachain@128,160 lavachain@160,160) | in the LIVE window: 0
+L72-row7-W2E.shield2.W29.game1.json              GAME NO  hits 2 | box on an arm: 67 sample(s), phases 3..86 (lavachain@128,144) | in the LIVE window: 14 | first contact t64 at (138,122), phase of update t: 31
+L72-row7-W2E.shield2.W72.game1.json              GAME YES hits 0 | box on an arm: 27 sample(s), phases 30..39 (lavachain@128,144 lavachain@160,144 lavachain@192,144 lavachain@224,144) | in the LIVE window: 0
+L72-row7-W2E.shield2.W72.game2.json              GAME YES hits 0 | box on an arm: 27 sample(s), phases 30..39 (lavachain@128,144 lavachain@160,144 lavachain@192,144 lavachain@224,144) | in the LIVE window: 0
+L75-A80-down.shield2.W16.game1.json              GAME YES hits 0 | box on an arm: 7 sample(s), phases 28..34 (lavachain@80,80) | in the LIVE window: 0
+L75-A80-down.shield2.W16.game2.json              GAME YES hits 0 | box on an arm: 7 sample(s), phases 28..34 (lavachain@80,80) | in the LIVE window: 0
+L75-A80-down.shield2.W67.game1.json              GAME NO  hits 2 | box on an arm: 23 sample(s), phases 7..67 (lavachain@80,80) | in the LIVE window: 12 | first contact t113 at (59,77), phase of update t: 80
+L75-A80-up.ghostspear.W25.game1.json             GAME YES hits 0 | box on an arm: 7 sample(s), phases 27..33 (lavachain@80,80) | in the LIVE window: 0
+L75-A80-up.ghostspear.W25.game2.json             GAME YES hits 0 | box on an arm: 7 sample(s), phases 27..33 (lavachain@80,80) | in the LIVE window: 0
+L75-A80-up.ghostspear.W5.game1.json              GAME NO  hits 2 | box on an arm: 138 sample(s), phases 0..89 (lavachain@80,80) | in the LIVE window: 10 | first contact t48 at (57,93), phase of update t: 15
+L75-r0c4-r3c3.ghostspear.W65.game1.json          GAME NO  hits 2 | box on an arm: 31 sample(s), phases 7..65 (lavachain@96,32 lavachain@96,48) | in the LIVE window: 14 | first contact t91 at (70,28), phase of update t: 58
+L75-r0c4-r3c3.ghostspear.W89.game1.json          GAME YES hits 0 | box on an arm: 16 sample(s), phases 26..34 (lavachain@96,32 lavachain@96,48) | in the LIVE window: 0
+L75-r0c4-r3c3.ghostspear.W89.game2.json          GAME YES hits 0 | box on an arm: 16 sample(s), phases 26..34 (lavachain@96,32 lavachain@96,48) | in the LIVE window: 0
+L75-r3c3-r0c4.sword1.W30.game1.json              GAME NO  hits 2 | box on an arm: 90 sample(s), phases 3..86 (lavachain@96,48 lavachain@96,32) | in the LIVE window: 16 | first contact t104 at (74,44), phase of update t: 71
+L75-r3c3-r0c4.sword1.W36.game1.json              GAME YES hits 0 | box on an arm: 16 sample(s), phases 25..35 (lavachain@96,48 lavachain@96,32) | in the LIVE window: 0
+L75-r3c3-r0c4.sword1.W36.game2.json              GAME YES hits 0 | box on an arm: 16 sample(s), phases 25..35 (lavachain@96,48 lavachain@96,32) | in the LIVE window: 0
+L76-E2W.naked.W38.game1.json                     GAME YES hits 0 | box on an arm: 7 sample(s), phases 53..59 (lavachain@128,64) | in the LIVE window: 0
+L76-E2W.naked.W38.game2.json                     GAME YES hits 0 | box on an arm: 7 sample(s), phases 53..59 (lavachain@128,64) | in the LIVE window: 0
+L76-E2W.naked.W80.game1.json                     GAME NO  hits 1 | box on an arm: 3 sample(s), phases 5..7 (lavachain@128,64) | in the LIVE window: 3 | first contact t398 at (139,125), phase of update t: 5
+L76-W2E.naked.W30.game1.json                     GAME NO  hits 1 | box on an arm: 13 sample(s), phases 9..69 (lavachain@128,64) | in the LIVE window: 6 | first contact t42 at (134,93), phase of update t: 9
+L76-W2E.naked.W66.game1.json                     GAME YES hits 0 | box on an arm: 7 sample(s), phases 45..51 (lavachain@128,64) | in the LIVE window: 0
+L76-W2E.naked.W66.game2.json                     GAME YES hits 0 | box on an arm: 7 sample(s), phases 45..51 (lavachain@128,64) | in the LIVE window: 0
