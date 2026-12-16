@@ -4,10 +4,11 @@
  * and the render view.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
+import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
 import { createState } from './mazeRoomEngine.js';
 import { crossEntry, useEntry } from './mazeKeys.js';
 import {
@@ -188,7 +189,8 @@ describe('MazeRoomUI — arrow traps and ropes', () => {
         expect(panel.state.player_pos).toEqual({ x: 4, y: 2 });
     });
 
-    it('in playback the cut checks the rope\'s EVENT location (its item silences the lane on later visits)', () => {
+    it('in playback the cut collects the rope\'s EVENT (its item silences the lane on later visits)', () => {
+        const check = vi.spyOn(stateManagerProxySingleton, 'checkLocation').mockResolvedValue({ success: true });
         const panel = trapPanel();
         const published = [];
         MazeRoomUI.moduleApis = { dispatcher: { publish: (name, payload) => published.push([name, payload]) } };
@@ -196,8 +198,10 @@ describe('MazeRoomUI — arrow traps and ropes', () => {
         panel.currentRegionId = 'r1';
         key(panel, 'ArrowUp', true);
         key(panel, 'z');
-        expect(published.filter(([n]) => n === 'user:locationCheck'))
-            .toEqual([['user:locationCheck', { locationName: ROPE_EVENT, regionName: 'r1' }]]);
+        // a forced LOCAL event check (the rope is really cut), not an ordinary check the logic may refuse
+        expect(check.mock.calls).toEqual([[ROPE_EVENT, true, true]]);
+        expect(published.filter(([n]) => n === 'user:locationCheck')).toEqual([]);
+        check.mockRestore();
     });
 
     it('the lane is drawn armed, then silent once the rope is cut; a world without traps draws no lane', () => {
