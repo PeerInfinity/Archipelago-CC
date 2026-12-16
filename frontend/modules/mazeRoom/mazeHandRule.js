@@ -47,7 +47,7 @@ import { deserializeMazeWorld, isFloor } from './mazeRoomEngine.js';
 import { HAZARD_RULE_MAX_STATES, hazardReachCells, readableHazards } from './mazeHazardRule.js';
 import { HAZARD_LAW_MAX_AXIS, hazardLawAxis, lawHeldSignals } from './mazeHazardLaw.js';
 import { mazeSpawn } from './mazeArrival.js';
-import { mazeFeaturesOfRecord } from './mazeDerivationStatus.js';
+import { carriedClosingNames, mazeFeaturesOfRecord } from './mazeDerivationStatus.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
@@ -57,7 +57,9 @@ import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
  * version is stale. `mazeHandRule.test.js` holds the source md5 of the check's modules against the version: a source
  * change without a bump is a red row.
  */
-export const HAND_RULE_VERIFIER_VERSION = 1;
+export const HAND_RULE_VERIFIER_VERSION = 2;
+// ⛓ 2 (tile-carried-arms, 2026-12-16): the check also tries the CARRIED names that set an arrow trap off or start a
+//   pulser (`carriedClosingNames`); before, it called a rule "verified" that such a name makes looser.
 // ⛓ lab-maze-export-worker (⚖ design-16 C2, 2026-12-13): the clock left this check WITHOUT a bump. The premise: a stamp
 //   is written only by the Full check (the export path never writes one), and the Full check always ran with no budget,
 //   so `checkHandRuleRoom` with no budget — the only form left — gives byte-equal verdicts before and after (both pinned
@@ -354,9 +356,10 @@ function coveredRecordItems(payload, handRules, out) {
  * ⛓ The check's AXIS: `{items: Map name → max count}` or `{unverified: 'axis'|'inventories', detail}`. The room's own
  * items as the hazard law reads them on the PROJECTION (whose covered records — a counted rule the law cannot read
  * among them — are gone), plus every item a covered record names, every hand rule's items and every item an exported
- * rule names; tokens and the real room's own signals (`lawHeldSignals`) are never items.
+ * rule names; tokens and the real room's own signals (`lawHeldSignals`) are never items, unless the player can bring the
+ * signal in (`carriedClosingNames`; `gameItems` are the items of the whole exported set).
  */
-export function handRuleAxis(world, handRules, exportedRules, { payload, projectedWorld } = {}) {
+export function handRuleAxis(world, handRules, exportedRules, { payload, projectedWorld, gameItems = [] } = {}) {
     const law = hazardLawAxis(projectedWorld ?? world);
     if (law.skip) return { unverified: 'axis', detail: `${law.skip}${law.size === undefined ? '' : ` (${law.size})`}` };
     const items = new Map(law.items.map((i) => [i, 1]));
@@ -365,6 +368,8 @@ export function handRuleAxis(world, handRules, exportedRules, { payload, project
     for (const r of exportedRules) ruleItemCounts(r, items);
     const held = lawHeldSignals(world);
     for (const name of [...items.keys()]) if (isToken(name) || held.has(name)) items.delete(name);
+    // …except a signal the player can BRING IN: held on arrival, it sets a trap off or starts a pulser
+    for (const n of carriedClosingNames(world, { gameItems })) if (!items.has(n)) items.set(n, 1);
     if (items.size > HAZARD_LAW_MAX_AXIS) return { unverified: 'axis', detail: `${items.size} items > ${HAZARD_LAW_MAX_AXIS}` };
     let n = 1;
     for (const c of items.values()) n *= c + 1;
@@ -460,14 +465,14 @@ function strandingIn(graph, heldExits) {
  * BEYOND an exit is the neighbouring room's own check; a neighbour whose rules are unverified is tracked by its own
  * markers (S13/S14, `provenance`). Reset Player is no move: a state that can take no exit at all strands.
  */
-export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = null, onInventory = null } = {}) {
+export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = null, onInventory = null, gameItems = [] } = {}) {
     const world = deserializeMazeWorld(payload);
     const unverified = (reason, detail) => ({ verdict: 'unverified', reason, detail });
     if (unknownArrival !== null) return unverified('arrival', `the arrival through "${unknownArrival}" has no known landing tile`);
     const read = readableHazards(world);
     if (read.refusal) return unverified('states', read.refusal.detail);
     const projectedWorld = deserializeMazeWorld(projectHandRules(payload).payload);
-    const axis = handRuleAxis(world, handRulesOf(payload), exported.map(([, rule]) => rule), { payload, projectedWorld });
+    const axis = handRuleAxis(world, handRulesOf(payload), exported.map(([, rule]) => rule), { payload, projectedWorld, gameItems });
     if (axis.unverified) return unverified(axis.unverified, axis.detail);
     const inventories = handRuleInventories(axis.items);
     const exitTiles = [...world.exits.values()].map((e) => cellKey(e.x, e.y));
