@@ -24,6 +24,10 @@
  *
  * ⚖ ON BY DEFAULT since the maintainer's 2026-12-16 ruling (with `AXE_HUB_HUG`, the L74/L75 pair): it lands ON only if no
  * route of the sweeps and surveys is lost and no new hit appears (the node measures: report `seedling-hammer-l74-l75.md`).
+ * That report found the rung losing L40 page requests (a preview's throw and a null fork ended the solve; its previews
+ * spent the budget the solving rungs needed). ⛓ SHOVE BOUND (⚖ the maintainer, 2026-12-16: *"Stop the crashes and limit
+ * how much work a shove may use"*; report `seedling-hammer-shove-bound.md`) fixes the crashes and bounds the work:
+ * `deriveHazardShove`'s docblock, `pushesToward`, `BULB_SHOVE.share` and the rung's pool in solverBot (`shovePoolOf`).
  * `SEEDLING_BULB_SHOVE=0` turns it OFF in a node process.
  *
  * ⛓ THE THREAD: read inside `solveSegment`'s ladder (solverBot), i.e. the page's SOLVE WORKER and node; no
@@ -38,8 +42,28 @@ export const BULB_SHOVE = {
     /** the hold phase's bound, and the wait for the body's removal after it */
     holdTicks: 120,
     settleTicks: 120,
+    /**
+     * ⛓ SHOVE BOUND (c): the fraction of the units left at the rung's first ask in a request that all its asks in that
+     * request may spend (`bulbShovePool`); null = uncapped. MEASURED (report `seedling-hammer-shove-bound.md` § 2):
+     * every kept ask of the measurement spends at most 180 units, which a 2560 request's pool (~510) holds with room;
+     * the chest from L39 at 5233 solves OFF in 1899 of 2560, and its pool (502) stays inside the 661 it has spare.
+     */
+    share: 0.2,
+    /** ⛓ SHOVE BOUND (a): preview only the programs that walk toward the body (`pushesToward`); false = all eight */
+    towardOnly: true,
 };
 export const BULB_SHOVE_DEFAULT = true;
+
+/**
+ * ⛓ SHOVE BOUND (c) — the units the rung may spend over ALL its asks in one pass: `share` of what the pass's deadline
+ * had left (`left`, `shouldStop.unitsLeft()`) when the rung was first asked in it, floored. `left` null (no deadline,
+ * or one that does not say: node, the surveys, every committed solve) or `share` null: uncapped.
+ */
+export function bulbShovePool(left) {
+    const f = BULB_SHOVE.share;
+    if (f === null || f === undefined || left === null || left === undefined || !Number.isFinite(left)) return null;
+    return Math.floor(Math.max(0, left) * f);
+}
 
 /** The eight held sets, in a fixed order (an emitted tape is an artifact: no tie is broken by iteration order). */
 export const PROGRAMS = Object.freeze([
@@ -52,9 +76,20 @@ const NO_KEYS = new Set();
 /**
  * The instrument (counts only where the rung is asked): `asked`, `previews`, `kept`, `driven`; `threw` the throws a
  * preview raised that refused its program (a crossed door into a level the request's atlas lacks, a model limit, a
- * plain bug — counted so a real bug stays visible); `deadline` the asks a stopped fork ended; and the last 32 decisions.
+ * plain bug — counted so a real bug stays visible); `deadline` the asks a stopped fork ended (the pass's deadline, or
+ * the rung's pool: the caller tells them apart); `ruledOut` the programs not previewed because they walk away from the
+ * body; `stancesRefused` the stances refused before any preview; `shareStops` the asks the pool stopped (the caller
+ * counts them); and the last 32 decisions.
  */
-export const BULB_SHOVE_COUNTS = { asked: 0, previews: 0, kept: 0, driven: 0, threw: 0, deadline: 0, rows: [] };
+export const BULB_SHOVE_COUNTS = {
+    asked: 0, previews: 0, kept: 0, driven: 0, threw: 0, deadline: 0, ruledOut: 0, stancesRefused: 0, shareStops: 0, rows: [],
+};
+
+/**
+ * ⛓ SHOVE BOUND — the measurement trace (`on: false`: nothing is written). One row per ask that reached the previews:
+ * the body, the stances, each preview's program, ticks and verdict; the caller adds the work units the ask spent.
+ */
+export const BULB_SHOVE_TRACE = { on: false, rows: [] };
 
 export function resetBulbShoveCounts() {
     BULB_SHOVE_COUNTS.asked = 0;
@@ -63,6 +98,9 @@ export function resetBulbShoveCounts() {
     BULB_SHOVE_COUNTS.driven = 0;
     BULB_SHOVE_COUNTS.threw = 0;
     BULB_SHOVE_COUNTS.deadline = 0;
+    BULB_SHOVE_COUNTS.ruledOut = 0;
+    BULB_SHOVE_COUNTS.stancesRefused = 0;
+    BULB_SHOVE_COUNTS.shareStops = 0;
     BULB_SHOVE_COUNTS.rows.length = 0;
 }
 
@@ -83,6 +121,22 @@ export function withBulbShove(enabled, fn) {
     const was = BULB_SHOVE.enabled;
     BULB_SHOVE.enabled = enabled === true;
     const restore = () => { BULB_SHOVE.enabled = was; };
+    try {
+        const out = fn();
+        if (out && typeof out.then === 'function') return out.finally(restore);
+        restore();
+        return out;
+    } catch (e) {
+        restore();
+        throw e;
+    }
+}
+
+/** Run `fn` with BULB_SHOVE's parameters `params` set (e.g. `{share: null}`), restoring them (a row's or a probe's). */
+export function withBulbShoveParams(params, fn) {
+    const was = Object.fromEntries(Object.keys(params).map((k) => [k, BULB_SHOVE[k]]));
+    Object.assign(BULB_SHOVE, params);
+    const restore = () => { Object.assign(BULB_SHOVE, was); };
     try {
         const out = fn();
         if (out && typeof out.then === 'function') return out.finally(restore);
@@ -127,15 +181,25 @@ export function shoveInapplicable(run, body, { inventory, knocksBack, terrainKil
     return null;
 }
 
+/** The ledgers a preview compares against: hits, deaths, tile writes and doors crossed so far on `f`. */
+function ledgersOf(f) {
+    return {
+        hits: f.ledger('playerHits').length,
+        deaths: f.ledger('playerDeaths').length,
+        writes: f.world.tileWrites instanceof Map ? f.world.tileWrites.size : 0,
+        doors: (f.transitions ?? []).length,
+    };
+}
+
 /**
  * Preview one program on `f` (a fork at the live tick): replay `pre` (the approach's keys), hold `held` until the
  * body is done, then nothing until it is gone. Returns `{keys, ticks, outcome}` or `{why}`.
+ * ⛓ SHOVE BOUND: `at` given = `f` is the approach's own fork, already walked through `pre` from the ledgers `at`
+ * (the approach was checked clean: no hit, death or door, the body still live), so `pre` is not replayed again — the
+ * same state a fresh fork reaches by replaying it, the model being deterministic.
  */
-function previewProgram(f, id, pre, held, corridorFrom) {
-    const hits0 = f.ledger('playerHits').length;
-    const deaths0 = f.ledger('playerDeaths').length;
-    const writes0 = f.world.tileWrites instanceof Map ? f.world.tileWrites.size : 0;
-    const keys = [];
+function previewProgram(f, id, pre, held, corridorFrom, keys = [], at = null) {
+    const { hits: hits0, deaths: deaths0, writes: writes0 } = at ?? ledgersOf(f);
     const step = (h) => {
         keys.push(h);
         const { transition } = f.advance(h);
@@ -144,9 +208,12 @@ function previewProgram(f, id, pre, held, corridorFrom) {
         if (f.ledger('playerDeaths').length !== deaths0) return 'died';
         return null;
     };
-    for (const h of pre) {
-        const bad = step(h);
-        if (bad) return { why: `${bad} on the approach` };
+    if (at !== null) keys.push(...pre);
+    else {
+        for (const h of pre) {
+            const bad = step(h);
+            if (bad) return { why: `${bad} on the approach` };
+        }
     }
     if (bodyDone(f, id)) return { why: 'the body was already dying or gone at the stance' };
     let i = 0;
@@ -166,6 +233,23 @@ function previewProgram(f, id, pre, held, corridorFrom) {
             + (writes > writes0 ? ' (its death wrote a tile in the way)' : '') };
     }
     return { keys, ticks: keys.length, outcome: writes > writes0 ? 'killed, its tile off the way' : 'drowned, nothing written' };
+}
+
+const STEP = Object.freeze({ left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] });
+
+/**
+ * ⛓ SHOVE BOUND (a) — does holding `program` from (`fx`,`fy`) walk the player TOWARD the body `c` (pure)? The held
+ * direction's dot product with the vector to the body is positive. A shove is the shield's bump, and the shield faces
+ * the way the player walks, so a program that walks away from the body, or across its line, has nothing in front of
+ * the shield. MEASURED (slice `seedling-hammer-shove-bound`, report § 2): over 282 asks and 7,946 previews (L40 and
+ * L74) no kept program fails it; the smallest cosine among the 164 kept programs is 0.78.
+ */
+export function pushesToward(program, fx, fy, c) {
+    if (!c || (c.x === fx && c.y === fy)) return true;
+    let dx = 0;
+    let dy = 0;
+    for (const k of program) { dx += STEP[k][0]; dy += STEP[k][1]; }
+    return (c.x - fx) * dx + (c.y - fy) * dy > 0;
 }
 
 /**
@@ -213,6 +297,13 @@ export function deriveHazardShove(run, body, {
     let best = null;
     const refused = [];
     let previews = 0;
+    const c0 = bodyIn(run, body.id);
+    const tr = BULB_SHOVE_TRACE.on ? { t: run.ticksCompleted, level: run.level, id: body.id, tag: body.tag ?? null,
+        x: c0?.x ?? null, y: c0?.y ?? null, px: run.state?.x ?? null, py: run.state?.y ?? null, stances: [], previews: [],
+        kill: c0 ? (run.world.walkableTiles ?? []).filter((t) => Math.abs(t.tx - Math.floor(c0.x / TILE)) <= BULB_SHOVE.reach
+            && Math.abs(t.ty - Math.floor(c0.y / TILE)) <= BULB_SHOVE.reach && terrainKills(t.t)).map((t) => [t.tx, t.ty]) : [] }
+        : null;
+    if (tr) BULB_SHOVE_TRACE.rows.push(tr);
     const stopped = () => {
         BULB_SHOVE_COUNTS.deadline += 1;
         const why = `the deadline: a fork stopped after ${previews} preview(s) of ${body.id}`;
@@ -225,30 +316,63 @@ export function deriveHazardShove(run, body, {
     };
     for (const stance of shoveStances(run, body, standable)) {
         let pre = [];
+        let approached = null;
         if (stance !== null) {
             const f0 = fork();
             if (f0 === null) return stopped();
             let a;
+            let at0 = null;
             try {
+                at0 = ledgersOf(f0);
                 a = approach(f0, stance);
+                // ⛓ SHOVE BOUND: what every program from here would replay first is the walk just made on `f0`; a hit,
+                // a death, a door or the body already done there refuses each of them alike, so none is previewed
+                if (a.ok) {
+                    const now = ledgersOf(f0);
+                    const bad = now.doors !== at0.doors ? 'crossed a door'
+                        : now.hits !== at0.hits ? 'took a hit' : now.deaths !== at0.deaths ? 'died' : null;
+                    if (bad) a = { ok: false, why: `${bad} on the approach (no program previewed)` };
+                    else if (bodyDone(f0, body.id)) {
+                        a = { ok: false, why: 'the body was already dying or gone at the stance (no program previewed)' };
+                    }
+                }
             } catch (e) {
                 a = { ok: false, why: caught(e) };
             }
-            if (!a.ok) { refused.push(`stance (${stance.x},${stance.y}): ${a.why}`); continue; }
+            if (tr) tr.stances.push({ x: stance.x, y: stance.y, ok: a.ok, n: a.ok ? a.keys.length : null, why: a.ok ? null : a.why });
+            if (!a.ok) { BULB_SHOVE_COUNTS.stancesRefused += 1; refused.push(`stance (${stance.x},${stance.y}): ${a.why}`); continue; }
             pre = a.keys;
+            approached = { f: f0, at: at0 };
         }
         const at = stance === null ? 'here' : `(${stance.x},${stance.y})`;
+        // ⛓ SHOVE BOUND (a): a program that walks the player AWAY from the body (or across its line) bumps nothing in
+        // front of the shield; it is not previewed. `from` = the stance, or the player where it stands.
+        const fx = stance === null ? run.state.x : stance.x;
+        const fy = stance === null ? run.state.y : stance.y;
+        const away = BULB_SHOVE.towardOnly ? PROGRAMS.filter((program) => !pushesToward(program, fx, fy, c0)) : [];
+        if (away.length > 0) {
+            BULB_SHOVE_COUNTS.ruledOut += away.length;
+            refused.push(`${at} [${away.map((k) => k.join('+')).join(', ')}] walk away from ${body.id}: not previewed`);
+        }
         for (const program of PROGRAMS) {
+            if (away.includes(program)) continue;
             BULB_SHOVE_COUNTS.previews += 1;
-            const f1 = fork();
+            // ⛓ SHOVE BOUND: the approach's own fork runs the stance's first program (it stands where a replay would)
+            const reuse = approached !== null;
+            const f1 = reuse ? approached.f : fork();
             if (f1 === null) return stopped();
+            const from = reuse ? approached.at : null;
+            approached = null;
             previews += 1;
             let p;
+            const pk = [];
             try {
-                p = previewProgram(f1, body.id, pre, new Set(program), corridorFrom);
+                p = previewProgram(f1, body.id, pre, new Set(program), corridorFrom, pk, from);
             } catch (e) {
                 p = { why: caught(e) };
             }
+            if (tr) tr.previews.push({ stance: stance === null ? null : [stance.x, stance.y], program: program.join('+'),
+                n: pk.length, pre: pre.length, kept: !!p.keys, why: p.keys ? p.outcome : p.why });
             if (p.keys) {
                 if (best === null || p.ticks < best.ticks) best = { ...p, program, stance };
             } else {
