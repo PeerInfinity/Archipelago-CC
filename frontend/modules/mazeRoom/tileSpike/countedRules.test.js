@@ -166,11 +166,13 @@ describe('count 1 is always a level', () => {
     });
 
     it('certifier: an AP Has(Wand, 2) against a world gate one Wand opens is a LOOSER-world problem at 1 Wand', () => {
-        const RULES = JSON.parse(buildPlaythroughMaze({ levels: ['level_18'] }).text);
-        const exit = RULES.regions['1'].level_18__r1c1.exits.find((e) => e.connected_region === 'level_18__r7c10');
-        exit.access_rule = { rule: 'Or', children: [has(SHIELD, 2), has('Ghost Spear'), has('Progressive Sword'), has('Wand', 2)] };
-        const { problems } = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, regions: ['level_18__r1c1'] });
-        expect(problems).toContain('level_18__r1c1 → level_18__r7c10 holding [Wand]: derived true, atlas false');
+        // rules-no-wand-kills (PROTOTYPE): L18's kill-lock gate no longer opens on the Wand (no Wand kill); L22's no-hit band
+        // still does (the shot knocks the wallflyer back: not a kill), so it is the world gate one Wand opens.
+        const RULES = JSON.parse(buildPlaythroughMaze({ levels: ['level_22'] }).text);
+        const exit = RULES.regions['1'].level_22__r8c0.exits.find((e) => e.connected_region === 'level_22__r0c6');
+        exit.access_rule = { rule: 'Or', children: [has(SHIELD, 1), has('Ghost Spear'), has('Progressive Sword'), has('Wand', 2)] };
+        const { problems } = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, regions: ['level_22__r8c0'] });
+        expect(problems).toContain('level_22__r8c0 → level_22__r0c6 holding [Wand]: derived true, atlas false');
     });
 
     // ⛓ …which exposed L71's shieldlock: its gated cell opens on Or(Shield×2, event), and the event's own location

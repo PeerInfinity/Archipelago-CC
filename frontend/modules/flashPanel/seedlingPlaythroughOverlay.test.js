@@ -495,14 +495,15 @@ describe('the charged doors and the completion condition', () => {
 
     // ⛓ RULES game-truth-gaps — L57 is wired (⚖ "lift L57 like L82"): its exit is the death-spawned mouth
     // (the manifest's `tentacle_beast_mouth`), and every connection into or out of it costs the kill.
-    it('L57 is no longer never-enter; its arena is gated BOTH ways on the tentacle kill (sword, spear or wand)', () => {
+    // rules-no-wand-kills (PROTOTYPE, variant A; ⚖ the maintainer 2026-12-16): the kill is the sword or the spear, never the wand.
+    it('L57 is no longer never-enter; its arena is gated BOTH ways on the tentacle kill (sword or spear; no wand kill)', () => {
         expect(NEVER_ENTER_LEVELS).not.toContain(TENTACLE_ARENA.level);
-        expect(TENTACLE_ARENA.condition).toEqual({ any: [{ flag: 'hasSword' }, { flag: 'hasSpear' }, { flag: 'hasWand' }] });
+        expect(TENTACLE_ARENA.condition).toEqual({ any: [{ flag: 'hasSword' }, { flag: 'hasSpear' }] });
         expect(DEATH_EXIT_ARENAS.map((a) => [a.level, a.namedRoom]))
             .toEqual([[57, 'tentacle_beast_mouth'], [69, 'light_boss_exit']]);
         const rules = JSON.parse(readFileSync(fileURLToPath(new URL(
             '../../presets/seedling_playthrough/AP_1/AP_1_rules.json', import.meta.url)), 'utf8'));
-        const kill = { rule: 'Or', children: ['Progressive Sword', 'Ghost Spear', 'Wand']
+        const kill = { rule: 'Or', children: ['Progressive Sword', 'Ghost Spear']
             .map((item_name) => ({ rule: 'Has', args: { item_name } })) };
         const has = (rule) => JSON.stringify(rule).includes(JSON.stringify(kill));
         const R = rules.regions['1'];
@@ -518,12 +519,12 @@ describe('the charged doors and the completion condition', () => {
     // ⛓ R4b (rules-boss-locations) — L69 is wired like L57 (⚖ 2026-10-19 "All 7 bosses"): its exit is the
     //   teleporter the last flier's death creates (the manifest's `light_boss_exit`, to L36), its way in L70's pit,
     //   and both cost the flier kill.
-    it('L69 is no longer never-enter; its arena is gated BOTH ways on the flier kill (sword, spear or wand)', () => {
+    it('L69 is no longer never-enter; its arena is gated BOTH ways on the flier kill (sword or spear; no wand kill)', () => {
         expect(NEVER_ENTER_LEVELS).not.toContain(LIGHTS_ARENA.level);
-        expect(LIGHTS_ARENA.condition).toEqual({ any: [{ flag: 'hasSword' }, { flag: 'hasSpear' }, { flag: 'hasWand' }] });
+        expect(LIGHTS_ARENA.condition).toEqual({ any: [{ flag: 'hasSword' }, { flag: 'hasSpear' }] });
         const rules = JSON.parse(readFileSync(fileURLToPath(new URL(
             '../../presets/seedling_playthrough/AP_1/AP_1_rules.json', import.meta.url)), 'utf8'));
-        const kill = { rule: 'Or', children: ['Progressive Sword', 'Ghost Spear', 'Wand']
+        const kill = { rule: 'Or', children: ['Progressive Sword', 'Ghost Spear']
             .map((item_name) => ({ rule: 'Has', args: { item_name } })) };
         const R = rules.regions['1'];
         const into = Object.entries(R).flatMap(([from, r]) => r.exits.filter((e) => e.connected_region === 'level_69')

@@ -323,7 +323,8 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
         //   chest cell is a one-sided crossing), so each lifts its location rule (Has(Dark Suit); L80's K arm And).
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 16,702 -> 16,266 B — L98's stairs rule leaves the overlay (above).
         // ⛓ tile-weapon-effect: 16,266 -> 16,198 B — L80's chest rule loses its Wand line.
-        expect(Buffer.byteLength(committed, 'utf8')).toBe(16198);
+        // ⛓ rules-no-wand-kills (PROTOTYPE: no rule expects a Wand kill): 16,198 -> 15,810 B — the L56/L57/L58/L69/L70 arena rules lose their Wand line.
+        expect(Buffer.byteLength(committed, 'utf8')).toBe(15810);
         // ⛓ rules-r4b-followup: the bytes hold (out_pit_3_7 -> out_pit_3_8, the same length); the id moves.
         // ⛓ rules-certifier-tail: f9c6d0ec -> 2ef0551f (the four Swim rules above).
         // ⛓ tile-rules-automation-r-a3: 2ef0551f -> 8eefdf47 (L34's door re-spelled to Wand, L98's stairs reordered).
@@ -331,7 +332,8 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
         // ⛓ rules-ap-chest-solid: 5897516c -> ff57646b (the two chest rules above).
         // ⛓ tile-k-bprime-lure: ff57646b -> 1a3b0e59 (L98's stairs rule leaves the overlay).
         // ⛓ tile-weapon-effect: 1a3b0e59 -> b0aca2b5 (L80's chest rule, below).
-        expect(JSON.parse(committed).overlay_id).toBe('seedling-vanilla-overlay-b0aca2b5');
+        // ⛓ rules-no-wand-kills (PROTOTYPE): b0aca2b5 -> 22ac5b4b (the arena rules above).
+        expect(JSON.parse(committed).overlay_id).toBe('seedling-vanilla-overlay-22ac5b4b');
         // ⛔ AND THE SUFFIXES ARE GONE — the artifact, not the producer.
         expect(committed).not.toMatch(/Chest \(L\d/);
     });
@@ -519,7 +521,10 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): re-recorded from the
             //   producers (765f71dd -> 56993094; atlas id 02902c68 -> 90cd68d6). No location rule moves (the event L40 flag 1 moves
             //   from r4c4 to r8c10).
-            .toBe('56993094effb5aba7e6896a7844a3bae');
+            // ⛓ rules-no-wand-kills (PROTOTYPE: no rule expects a Wand kill, ⚖ the maintainer 2026-12-16): re-recorded from the
+            //   producers (56993094 -> 2cb9d7bf; atlas id 90cd68d6 -> 104640be). Five location rules lose the Wand (L57's Tentacled
+            //   Beast, L69's Lights and three kill-lock events), so the overlay fixture is rebuilt with them.
+            .toBe('2cb9d7bfb30078e139da7fd288175eb7');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

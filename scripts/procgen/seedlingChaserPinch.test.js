@@ -20,7 +20,7 @@ import DSTAR_EXPECTED from './seedling-rule-k-dstar-on-expected.json' with { typ
 describe('ARM\' — the arm table and the pinch arm', () => {
     it('classifies every kill-arm flag, and only the Wand is pinch-limited (single target, delayed)', () => {
         expect(Object.keys(ARM_DELIVERY).sort()).toEqual(Object.keys(KILL_ARM_ITEMS).sort());
-        expect(Object.entries(ARM_DELIVERY).filter(([, d]) => pinchLimited(d)).map(([f]) => f)).toEqual(['hasWand']);
+        expect(Object.entries(ARM_DELIVERY).filter(([, d]) => pinchLimited(d)).map(([f]) => f)).toEqual(['hasWand', 'hasFireWand']);
         expect(ARM_DELIVERY.hasWand.delay).toBe(WAND_WINDOW.fireTick);
         expect(WAND_WINDOW.fireTick).toBe(7);
         // mutant: a delay of 0 (the shot taken as instant) makes the Wand a contact arm
@@ -33,7 +33,7 @@ describe('ARM\' — the arm table and the pinch arm', () => {
         expect(PINCH_WINDOW).toBe(30);
     });
     it('pinchArmOf drops the Wand and keeps the other three; refuses an unclassified flag and an emptied arm', () => {
-        expect(pinchArmOf(KILL_ARM_CONDITION)).toEqual({ any: [{ flag: 'hasSword' }, { flag: 'hasSpear' }, { flag: 'hasDarkShield' }] });
+        expect(pinchArmOf({ any: [...KILL_ARM_CONDITION.any, { flag: 'hasWand' }] })).toEqual({ any: [{ flag: 'hasSword' }, { flag: 'hasSpear' }, { flag: 'hasDarkShield' }] });
         expect(() => pinchArmOf({ any: [{ flag: 'hasSword' }, { flag: 'hasBoots' }] })).toThrow(/no ARM_DELIVERY row/);
         expect(() => pinchArmOf({ flag: 'hasWand' })).toThrow(/no disjunct left/);
         expect(pinchArmOf({ any: [{ flag: 'hasSword' }, { flag: 'hasSpear' }] })).toEqual({ any: [{ flag: 'hasSword' }, { flag: 'hasSpear' }] });

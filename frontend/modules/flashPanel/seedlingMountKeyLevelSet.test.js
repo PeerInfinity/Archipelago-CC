@@ -62,9 +62,11 @@ const BASE = [
     //   (atlas id 69f8ecdd -> 02902c68); the other five hold.
     // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): the same three rows move (atlas id 02902c68 -> 90cd68d6);
     //   the other five hold.
-    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '646cc04a85c20736', 'seedlingJsSave_1c5f9e89e6fc9b9e'],
-    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'e8c0a6c4e3be1d22', 'seedlingJsSave_383210b17b658d6e'],
-    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '8758acee6a0e6484', 'seedlingJsSave_b0f3a5272c9508a0'],
+    // ⛓ rules-no-wand-kills (PROTOTYPE: no rule expects a Wand kill): the same three rows move (atlas id 90cd68d6 -> 104640be);
+    //   the other five hold.
+    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '38aed14d25bd7c56', 'seedlingJsSave_89d1d041659f186e'],
+    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', '655824db9c834c74', 'seedlingJsSave_2fff02b19471e5de'],
+    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', 'c24bc55831eba75f', 'seedlingJsSave_fac637277dae70d0'],
     ['frontend/presets/seedling_sphere_room/AP_1/AP_1_rules.json', 'f2647945cec94156', 'seedlingJsSave_3b35e90c86c174f1'],
     ['frontend/presets/seedling_spiral_room/AP_1/AP_1_rules.json', '1bf561d73a81adad', 'seedlingJsSave_41513aef0ee6808e'],
 ];

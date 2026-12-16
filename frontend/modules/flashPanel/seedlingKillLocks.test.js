@@ -17,8 +17,11 @@ import { ENTITY_SEMANTICS, conditionKey, flag, anyOf, tileTypeForColumn, SEEDLIN
 import {
     A_WEAPON,
     KILL_ARM_CONDITION,
+    KILL_ARM_EXCLUDED,
     KILL_ARM_ITEMS,
     KILL_LOCK_BODY_CLASSES,
+    TOTEM_KILL_ARM,
+    killArmsFor,
     KILL_LOCK_UNREAD_COUNTED_TAGS,
     buildKillLockRulings,
     killLockRoomRuling,
@@ -42,9 +45,15 @@ const room = (level, entities, tiles = []) => ({
 const W = conditionKey(KILL_ARM_CONDITION);
 
 describe('the kill table → the rule', () => {
-    it('the item arms are exactly the four the AS3 hands to Enemy.hit', () => {
-        expect(Object.keys(KILL_ARM_ITEMS).sort()).toEqual(['hasDarkShield', 'hasSpear', 'hasSword', 'hasWand']);
-        expect(W).toBe(conditionKey(anyOf(...Object.keys(KILL_ARM_ITEMS).map((f) => flag(f)))));
+    // rules-no-wand-kills (PROTOTYPE, variant A): five hit arms (the fused Wand its own row); the Wand ones are not kill weapons.
+    it('the item arms are the five the AS3 hands to Enemy.hit; the kill weapons are the three a rule counts', () => {
+        expect(Object.keys(KILL_ARM_ITEMS).sort()).toEqual(['hasDarkShield', 'hasFireWand', 'hasSpear', 'hasSword', 'hasWand']);
+        expect(W).toBe(conditionKey(anyOf(flag('hasSword'), flag('hasSpear'), flag('hasDarkShield'))));
+        expect(Object.keys(KILL_ARM_EXCLUDED)).toEqual(expect.arrayContaining(['hasWand', 'hasFireWand']));
+        // the Totem's arm is its class's onlyHitBy, never the kill weapons: the Wand in every variant
+        expect(TOTEM_KILL_ARM).toEqual(flag('hasWand'));
+        expect(killArmsFor(undefined, { onlyHitBy: 'Wand' })).toEqual(['hasWand']);
+        expect(() => killArmsFor(['hasWand'])).toThrow(/no kill arm/);
     });
 
     it('two weapon-only bodies cost ONE disjunction (the conjunction dedupes)', () => {
@@ -178,7 +187,8 @@ describe('the committed rules: the doors under a kill-lock', () => {
         // ⛓ rules-k-pursuit-resume: rule K cuts L99's lower floor at its lavarunners' leashes; the stairs now land in its member r7c5 (was r2c7)
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): L98 splits; its stairs leave from r3c3 (the same rule).
         const rule = items(exitTo('level_98__r3c3', 'level_99__r7c5').access_rule);
-        for (const item of ['Progressive Sword', 'Ghost Spear', 'Wand']) expect(rule).toContain(item);
+        for (const item of ['Progressive Sword', 'Ghost Spear']) expect(rule).toContain(item);
+        expect(rule).not.toContain('"Wand"'); // rules-no-wand-kills (PROTOTYPE, variant A)
         expect(rule).toMatch(/Progressive Shield/);
     });
 });

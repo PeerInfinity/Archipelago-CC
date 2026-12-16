@@ -153,7 +153,7 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ tile-weapon-effect (a LavaRunner's cut costs no Wand arm; the leash followed into lava):
         //   69f8ecdd -> 02902c68, re-recorded from the producers.
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 02902c68 -> 90cd68d6, re-recorded from the producers.
-        expect(c.atlasId).toBe('seedling-90cd68d6');
+        expect(c.atlasId).toBe('seedling-104640be') /* rules-no-wand-kills PROTOTYPE re-record */;
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.

@@ -87,7 +87,8 @@ describe('D* — the score', () => {
         expect(dStarOf([[w(10), w(30)], [w(26), w(5)]])).toBe(26);
         // mutant: one direction with no clean arrival zeroes the row
         expect(dStarOf([[w(10), w(30)], [{ tEnd: null, minD: 50 }]])).toBe(0);
-        expect([...DSTAR_LANE_FLAGS].sort()).toEqual(Object.keys(KILL_ARM_ITEMS).sort());
+        // rules-no-wand-kills (PROTOTYPE): the lane flags are the kill weapons (`killArmsFor`), not every hit arm
+        expect([...DSTAR_LANE_FLAGS].sort()).toEqual(Object.keys(KILL_ARM_ITEMS).filter((f) => KILL_ARM_ITEMS[f].killWeapon).sort());
         expect(NAKED_WALK).toEqual({ maxTicks: 900, perCell: 120, tol: 0.75, afterContact: 240 });
     });
     it('tile-base-walls: a row that still asks for the Dark Suit is never loosened; a naked row may be', () => {

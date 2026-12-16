@@ -279,9 +279,14 @@ describe('K-b′ on the delivered set (through the producer)', () => {
         // tile-weapon-effect: K-b′'s site does not read the weapon-effect table. Every charge keeps the full kill arm, so the
         // weapons the game passes on (WITNESS_COUNTEREXAMPLES) stay in it.
         const charges = (n, b) => playthroughChaserBottlenecks.get(n).find((x) => x.body === b).gates.filter((g) => g.charge).map((g) => g.charge);
+        // rules-no-wand-kills (PROTOTYPE, variant A; ⚖ the maintainer 2026-12-16): the Wand rows are left out BY RULING (the kill
+        // arm holds no Wand), the Ghost Spear on the L40 Puncher stays.
         for (const c of WITNESS_COUNTEREXAMPLES) {
             expect(charges(c.level, c.body).length, c.body).toBeGreaterThan(0);
-            for (const ch of charges(c.level, c.body)) expect(ch.any, `L${c.level} ${c.body}`).toContainEqual({ flag: c.flag });
+            for (const ch of charges(c.level, c.body)) {
+                if (c.flag === 'hasWand') expect(ch.any, `L${c.level} ${c.body}`).not.toContainEqual({ flag: c.flag });
+                else expect(ch.any, `L${c.level} ${c.body}`).toContainEqual({ flag: c.flag });
+            }
         }
     }, 300_000);
 });

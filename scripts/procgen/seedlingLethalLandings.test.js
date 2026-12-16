@@ -98,7 +98,8 @@ describe('landings on lethal terrain', () => {
  * the arena carries the kill.
  */
 describe('the L57 arena (a fresh derivation)', () => {
-    const KILL = { rule: 'Or', children: ['Progressive Sword', 'Ghost Spear', 'Wand'].map((item_name) => ({ rule: 'Has', args: { item_name } })) };
+    // rules-no-wand-kills (PROTOTYPE, variant A): the tentacle kill is the sword or the spear (⚖ the maintainer 2026-12-16).
+    const KILL = { rule: 'Or', children: ['Progressive Sword', 'Ghost Spear'].map((item_name) => ({ rule: 'Has', args: { item_name } })) };
     it('wires L56\'s pit, L58\'s two doors and the mouth, each charged the kill', () => {
         const conns = atlas.vanilla_layout.connections.filter((c) => c.from[0] === 'level_57' || c.to[0] === 'level_57');
         expect(conns.map((c) => `${c.from.join('/')} -> ${c.to[0]}`).sort()).toEqual([
