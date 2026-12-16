@@ -1,0 +1,3 @@
+steps 244 244
+OFF {'SOLVED': 221, 'REFUSED': 23} hits 4
+ON {'SOLVED': 221, 'REFUSED': 23} hits 4

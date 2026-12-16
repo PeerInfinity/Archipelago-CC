@@ -16,6 +16,7 @@ Evidence: `CC/docs/cloud-reports/seedling-hammer-apitem-wait-cap-evidence/`.
   (`3f9bff2c38a5`, 181 t, 0 hits).
 - **Cost:** +493 work units over the 210 requests (110,760 OFF → 111,253 ON). All 493 are the L40 Totem row's.
   Before the bound, ON cost +11,161.
+- **Surveys:** the 4.2 route (42 steps) and the end route (244 steps) are step-for-step identical OFF and ON.
 - **OFF is unchanged:** the acceptance md5 is `391322d681b7aa0229d94b3f6906d024` at the base (OFF), at the head
   (OFF) and at the head with `SEEDLING_APITEM_START_WAIT=1`.
 
@@ -117,7 +118,12 @@ ran through the page ladder, OFF and ON with the bound.
 (`SEEDLING_APITEM_START_WAIT=1`) ran in a worktree at the head, so the two caches never mixed.
 - **`--through=4.2`:** 42/42 steps solve in both arms. Every step line is identical apart from the times, with 0
   hits in both.
-- **`--through=end`:** SURVEY-END-PLACEHOLDER
+- **`--through=end`:** 244/244 steps are identical in both arms: 221 solve and 23 refuse. The hits are the same 4
+  in both: steps 196 and 214, L82, 2 hits each. They do not come from this change.
+  - Steps 1–159 ran in one process per arm. Steps 160–244 ran as a second shard per arm (`--only=160,…,244`), as CI
+    shards the survey; the first process was stopped at step 160.
+  - Step lines: `survey-end-{off,on}-steps.txt`; comparison: `survey-end-compare.txt`.
+- The route-only survey was not run (the brief asked for the full 4.2 and end routes).
 
 ## 6. Tests
 
