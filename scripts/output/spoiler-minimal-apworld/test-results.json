@@ -1,0 +1,1747 @@
+{
+  "metadata": {
+    "combination_note": "Results combined from parallel seed tests",
+    "combined_from": 10,
+    "created": "2026-12-16T04:24:13.528455+00:00",
+    "last_updated": "2026-12-16T04:24:13.528469+00:00",
+    "script_version": "1.0.0"
+  },
+  "results": {
+    "Air Delivery.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "e5620864ada18faa66d778322d3047ce3e38fe99dcd1c3bff07c6c1fd7d9c6c4",
+          "new_sphere_log_hash": "e16c290efe06aa88254eface7984398ebedc3fb6c4f3ac4e4a210a937099971e",
+          "original_rules_hash": "4a4ed536d15f969b58bfb421752f810aa8c46221baf157e5058bf942a3819093",
+          "original_sphere_log_hash": "e16c290efe06aa88254eface7984398ebedc3fb6c4f3ac4e4a210a937099971e",
+          "rules_identical": false,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:14:25.314943+00:00"
+        }
+      },
+      "game_name_from_filename": "air_delivery",
+      "game_name_from_yaml": "Air Delivery",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.59,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/air_delivery/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 20270,
+        "size_mb": 0.02
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 0,
+        "pass_fail": "passed",
+        "processing_time_seconds": 7.0,
+        "return_code": 0,
+        "sphere_reached": 6.4,
+        "success": true,
+        "total_spheres": 6.4,
+        "warning_count": 0
+      },
+      "template_filename": "Air Delivery.yaml",
+      "timestamp": "2026-12-16T04:13:24.816666+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/air_delivery.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Air Delivery",
+        "game_name_from_filename": "air_delivery",
+        "game_name_from_yaml": "Air Delivery",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Air Delivery.yaml",
+        "world_directory": "air_delivery"
+      }
+    },
+    "An Untitled Story.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "d7ca9c097cd13bbdeaadd3145373c2cee717646e436289e5c7d385ef409bcca7",
+          "new_sphere_log_hash": "9ec7d5e303028811baaa0fc0b77ca91c0c6306d77b0f39373c1470694f0a6481",
+          "original_rules_hash": "d7ca9c097cd13bbdeaadd3145373c2cee717646e436289e5c7d385ef409bcca7",
+          "original_sphere_log_hash": "9ec7d5e303028811baaa0fc0b77ca91c0c6306d77b0f39373c1470694f0a6481",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:14:37.446474+00:00"
+        }
+      },
+      "game_name_from_filename": "aus",
+      "game_name_from_yaml": "An Untitled Story",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.87,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/aus/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 214784,
+        "size_mb": 0.2
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 6.12,
+        "return_code": 1,
+        "sphere_reached": 0.1,
+        "success": false,
+        "total_spheres": 12.1,
+        "warning_count": 0
+      },
+      "template_filename": "An Untitled Story.yaml",
+      "timestamp": "2026-12-16T04:14:04.490948+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/aus.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "An Untitled Story",
+        "game_name_from_filename": "aus",
+        "game_name_from_yaml": "An Untitled Story",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "An Untitled Story.yaml",
+        "world_directory": "aus"
+      }
+    },
+    "Archipelaballs.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "cc2e021c21748f7031405a6cfab2f946b07c005981e8abb0c13c005e15de25bf",
+          "new_sphere_log_hash": "e13788ff205926da37ea6231cdbe6eca3937afe72592d22a1acc66cd7a6bf965",
+          "original_rules_hash": "cc2e021c21748f7031405a6cfab2f946b07c005981e8abb0c13c005e15de25bf",
+          "original_sphere_log_hash": "e13788ff205926da37ea6231cdbe6eca3937afe72592d22a1acc66cd7a6bf965",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:12:25.984450+00:00"
+        }
+      },
+      "game_name_from_filename": "archipelaballs",
+      "game_name_from_yaml": "Archipelaballs",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.34,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/archipelaballs/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 47975,
+        "size_mb": 0.05
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 0,
+        "pass_fail": "passed",
+        "processing_time_seconds": 7.52,
+        "return_code": 0,
+        "sphere_reached": 32.2,
+        "success": true,
+        "total_spheres": 32.2,
+        "warning_count": 0
+      },
+      "template_filename": "Archipelaballs.yaml",
+      "timestamp": "2026-12-16T04:11:09.806134+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/archipelaballs.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Archipelaballs",
+        "game_name_from_filename": "archipelaballs",
+        "game_name_from_yaml": "Archipelaballs",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Archipelaballs.yaml",
+        "world_directory": "archipelaballs"
+      }
+    },
+    "Archipeladoku.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "aaf6c2c7eae776c54ef9aaa32233aa95cb481b5262b4161558f86e4cf3baa65f",
+          "new_sphere_log_hash": "029d8226bbb66c8272d00287217131e0f19926bf819af1334cbaec3225208de4",
+          "original_rules_hash": "aaf6c2c7eae776c54ef9aaa32233aa95cb481b5262b4161558f86e4cf3baa65f",
+          "original_sphere_log_hash": "029d8226bbb66c8272d00287217131e0f19926bf819af1334cbaec3225208de4",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:12:37.357079+00:00"
+        }
+      },
+      "game_name_from_filename": "archipeladoku",
+      "game_name_from_yaml": "Archipeladoku",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.22,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/archipeladoku/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 2095574,
+        "size_mb": 2.0
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 0,
+        "pass_fail": "passed",
+        "processing_time_seconds": 23.14,
+        "return_code": 0,
+        "sphere_reached": 4.1,
+        "success": true,
+        "total_spheres": 4.1,
+        "warning_count": 0
+      },
+      "template_filename": "Archipeladoku.yaml",
+      "timestamp": "2026-12-16T04:11:18.266416+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/archipeladoku.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Archipeladoku",
+        "game_name_from_filename": "archipeladoku",
+        "game_name_from_yaml": "Archipeladoku",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Archipeladoku.yaml",
+        "world_directory": "archipeladoku"
+      }
+    },
+    "Autopelago.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "7cc715d97f5f5bff7630683274689743a50f45ab9d30053e1bc253cfcaf85563",
+          "new_sphere_log_hash": "e6555ac9207f3366fdfbfe3d51d550fbd05b94c9e96552428c7242798a032946",
+          "original_rules_hash": "69fbf350cccdfc13ffd6dae16d6da429e75ef26d305d72059b93017cb3eae1ec",
+          "original_sphere_log_hash": "e6555ac9207f3366fdfbfe3d51d550fbd05b94c9e96552428c7242798a032946",
+          "rules_identical": false,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:17:47.499197+00:00"
+        }
+      },
+      "game_name_from_filename": "autopelago",
+      "game_name_from_yaml": "Autopelago",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 5.29,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/autopelago/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 375241,
+        "size_mb": 0.36
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 6.3,
+        "return_code": 1,
+        "sphere_reached": 0.7,
+        "success": false,
+        "total_spheres": 12.5,
+        "warning_count": 0
+      },
+      "template_filename": "Autopelago.yaml",
+      "timestamp": "2026-12-16T04:16:22.916258+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/autopelago.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Autopelago",
+        "game_name_from_filename": "autopelago",
+        "game_name_from_yaml": "Autopelago",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Autopelago.yaml",
+        "world_directory": "autopelago"
+      }
+    },
+    "BKSimulator.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "1da0f707aa7145adc9da02a5b58d54797e44425c7e8965697d0603aaae3e46bd",
+          "new_sphere_log_hash": "c9cf8d48039cf05a05bfad48ae3760541b4d0e8e5d4780ff61d369beccaeb4d8",
+          "original_rules_hash": "1da0f707aa7145adc9da02a5b58d54797e44425c7e8965697d0603aaae3e46bd",
+          "original_sphere_log_hash": "c9cf8d48039cf05a05bfad48ae3760541b4d0e8e5d4780ff61d369beccaeb4d8",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:12:25.778066+00:00"
+        }
+      },
+      "game_name_from_filename": "bksim",
+      "game_name_from_yaml": "BKSimulator",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 5.65,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/bksim/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 11699,
+        "size_mb": 0.01
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 0,
+        "pass_fail": "passed",
+        "processing_time_seconds": 8.31,
+        "return_code": 0,
+        "sphere_reached": 3.1,
+        "success": true,
+        "total_spheres": 3.1,
+        "warning_count": 0
+      },
+      "template_filename": "BKSimulator.yaml",
+      "timestamp": "2026-12-16T04:11:12.655751+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/bksim.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "BKSimulator",
+        "game_name_from_filename": "bksim",
+        "game_name_from_yaml": "BKSimulator",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "BKSimulator.yaml",
+        "world_directory": "bksim"
+      }
+    },
+    "Build a Jetpack.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "5ec57cf711fcfec9ddcbe2e1c5506d66940100324106eb327793213cf000e056",
+          "new_sphere_log_hash": "13cc0d75385bf41268e3a6a8be162b136cfe7fe68350a4517727a9f4af72164d",
+          "original_rules_hash": "5ec57cf711fcfec9ddcbe2e1c5506d66940100324106eb327793213cf000e056",
+          "original_sphere_log_hash": "13cc0d75385bf41268e3a6a8be162b136cfe7fe68350a4517727a9f4af72164d",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:14:42.106136+00:00"
+        }
+      },
+      "game_name_from_filename": "build_a_jetpack",
+      "game_name_from_yaml": "Build a Jetpack",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.62,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/build_a_jetpack/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 49281,
+        "size_mb": 0.05
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 0,
+        "pass_fail": "passed",
+        "processing_time_seconds": 7.06,
+        "return_code": 0,
+        "sphere_reached": 9.1,
+        "success": true,
+        "total_spheres": 9.1,
+        "warning_count": 0
+      },
+      "template_filename": "Build a Jetpack.yaml",
+      "timestamp": "2026-12-16T04:12:54.454942+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/build_a_jetpack.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Build a Jetpack",
+        "game_name_from_filename": "build_a_jetpack",
+        "game_name_from_yaml": "Build a Jetpack",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Build a Jetpack.yaml",
+        "world_directory": "build_a_jetpack"
+      }
+    },
+    "Candy Box 2.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "a2c9ffe88f7867d91278496e60b887b7927c5dd77ed4d53fd8acfbd164917f7c",
+          "new_sphere_log_hash": "e8d95142ae9cb75674b19c69bad15d224dde0afc0f572f21b1eefcfddfb81dc2",
+          "original_rules_hash": "55acd4b8aa8586a3da244a8f7839cda1ee885e0f2e429332d853f2aefc54db25",
+          "original_sphere_log_hash": "e8d95142ae9cb75674b19c69bad15d224dde0afc0f572f21b1eefcfddfb81dc2",
+          "rules_identical": false,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:12:30.404732+00:00"
+        }
+      },
+      "game_name_from_filename": "candybox2",
+      "game_name_from_yaml": "Candy Box 2",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.21,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/candybox2/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 184509,
+        "size_mb": 0.18
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 8.01,
+        "return_code": 1,
+        "sphere_reached": 5.2,
+        "success": false,
+        "total_spheres": 11.1,
+        "warning_count": 0
+      },
+      "template_filename": "Candy Box 2.yaml",
+      "timestamp": "2026-12-16T04:12:05.982216+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/candybox2.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Candy Box 2",
+        "game_name_from_filename": "candybox2",
+        "game_name_from_yaml": "Candy Box 2",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Candy Box 2.yaml",
+        "world_directory": "candybox2"
+      }
+    },
+    "ChecksMate.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "a58d1edbcbcccc9870193c2bb8d3aa7bc176b342959a4e3ba54b0128d682b411",
+          "new_sphere_log_hash": "48278ca4e093b0bbb6046935a51a42d9c4551cef43f3265ffefa87d1a8af062e",
+          "original_rules_hash": "a58d1edbcbcccc9870193c2bb8d3aa7bc176b342959a4e3ba54b0128d682b411",
+          "original_sphere_log_hash": "48278ca4e093b0bbb6046935a51a42d9c4551cef43f3265ffefa87d1a8af062e",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:14:34.947797+00:00"
+        }
+      },
+      "game_name_from_filename": "checksmate",
+      "game_name_from_yaml": "ChecksMate",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.99,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/checksmate/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 157104,
+        "size_mb": 0.15
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 5.44,
+        "return_code": 1,
+        "sphere_reached": 0.1,
+        "success": false,
+        "total_spheres": 12.1,
+        "warning_count": 0
+      },
+      "template_filename": "ChecksMate.yaml",
+      "timestamp": "2026-12-16T04:14:15.870914+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/checksmate.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "ChecksMate",
+        "game_name_from_filename": "checksmate",
+        "game_name_from_yaml": "ChecksMate",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "ChecksMate.yaml",
+        "world_directory": "checksmate"
+      }
+    },
+    "Door to Door Door Salesman.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "42eca68fa3345430f91b979261300d3d90a1f3af3b4eca55a290abdbb1ff0d1e",
+          "new_sphere_log_hash": "a724d628a4f4969e315229e15f9710f5f45c46584e8a30e0c7afa97a08a00df3",
+          "original_rules_hash": "42eca68fa3345430f91b979261300d3d90a1f3af3b4eca55a290abdbb1ff0d1e",
+          "original_sphere_log_hash": "a724d628a4f4969e315229e15f9710f5f45c46584e8a30e0c7afa97a08a00df3",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:12:41.016984+00:00"
+        }
+      },
+      "game_name_from_filename": "dtdds",
+      "game_name_from_yaml": "Door to Door Door Salesman",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 3.39,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/dtdds/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 88418,
+        "size_mb": 0.08
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 5.2,
+        "return_code": 1,
+        "sphere_reached": 0.0,
+        "success": false,
+        "total_spheres": 3.3,
+        "warning_count": 0
+      },
+      "template_filename": "Door to Door Door Salesman.yaml",
+      "timestamp": "2026-12-16T04:12:21.348853+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/dtdds.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Door to Door Door Salesman",
+        "game_name_from_filename": "dtdds",
+        "game_name_from_yaml": "Door to Door Door Salesman",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Door to Door Door Salesman.yaml",
+        "world_directory": "dtdds"
+      }
+    },
+    "Dracomino.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "05f424012f11b6481a4eb56a19da9936944260440b51922cb5b442e004bc3ebe",
+          "new_sphere_log_hash": "683048f4ab39a18679056eced924b5bca2dee6bca9b28a48fd4b0bb01d92e7ee",
+          "original_rules_hash": "05f424012f11b6481a4eb56a19da9936944260440b51922cb5b442e004bc3ebe",
+          "original_sphere_log_hash": "683048f4ab39a18679056eced924b5bca2dee6bca9b28a48fd4b0bb01d92e7ee",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:17:53.707979+00:00"
+        }
+      },
+      "game_name_from_filename": "dracomino",
+      "game_name_from_yaml": "Dracomino",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 6.2,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/dracomino/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 375570,
+        "size_mb": 0.36
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 6.29,
+        "return_code": 1,
+        "sphere_reached": 0.0,
+        "success": false,
+        "total_spheres": 10.7,
+        "warning_count": 0
+      },
+      "template_filename": "Dracomino.yaml",
+      "timestamp": "2026-12-16T04:16:37.093456+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/dracomino.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Dracomino",
+        "game_name_from_filename": "dracomino",
+        "game_name_from_yaml": "Dracomino",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Dracomino.yaml",
+        "world_directory": "dracomino"
+      }
+    },
+    "Elementipelago.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "10834f197e3cc5c131f1154174a395eb58380e2160c921f9dbbf665ac968cc25",
+          "new_sphere_log_hash": "9ecfc5c388ca0b1dbfdd439776908d4c1581870cb8d3be975f690ab90bbc9a00",
+          "original_rules_hash": "10834f197e3cc5c131f1154174a395eb58380e2160c921f9dbbf665ac968cc25",
+          "original_sphere_log_hash": "9ecfc5c388ca0b1dbfdd439776908d4c1581870cb8d3be975f690ab90bbc9a00",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:16:19.858137+00:00"
+        }
+      },
+      "game_name_from_filename": "elementipelago",
+      "game_name_from_yaml": "Elementipelago",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 5.82,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/elementipelago/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 998642,
+        "size_mb": 0.95
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 0,
+        "pass_fail": "passed",
+        "processing_time_seconds": 189.95,
+        "return_code": 0,
+        "sphere_reached": 34.3,
+        "success": true,
+        "total_spheres": 34.3,
+        "warning_count": 0
+      },
+      "template_filename": "Elementipelago.yaml",
+      "timestamp": "2026-12-16T04:11:13.099441+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/elementipelago.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Elementipelago",
+        "game_name_from_filename": "elementipelago",
+        "game_name_from_yaml": "Elementipelago",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Elementipelago.yaml",
+        "world_directory": "elementipelago"
+      }
+    },
+    "Iji.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "95837b9fff2cbdc6fb612612d445c0bbd45d5c327e2660893e0c851881f26098",
+          "new_sphere_log_hash": "ed047ebf1c8e5f0aaaab281fe2d76962a8730691bbe600657622cb5a8a57273b",
+          "original_rules_hash": "95837b9fff2cbdc6fb612612d445c0bbd45d5c327e2660893e0c851881f26098",
+          "original_sphere_log_hash": "ed047ebf1c8e5f0aaaab281fe2d76962a8730691bbe600657622cb5a8a57273b",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:18:17.502209+00:00"
+        }
+      },
+      "game_name_from_filename": "iji",
+      "game_name_from_yaml": "Iji",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 23.8,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/iji/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 559646,
+        "size_mb": 0.53
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 6.28,
+        "return_code": 1,
+        "sphere_reached": 0.0,
+        "success": false,
+        "total_spheres": 32.2,
+        "warning_count": 0
+      },
+      "template_filename": "Iji.yaml",
+      "timestamp": "2026-12-16T04:16:52.176267+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/iji.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Iji",
+        "game_name_from_filename": "iji",
+        "game_name_from_yaml": "Iji",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Iji.yaml",
+        "world_directory": "iji"
+      }
+    },
+    "Isles of Trials.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "41b73ad4716ba74c8159959f221c4d44fb01170c072a043f90a2615f92c9253a",
+          "new_sphere_log_hash": "7c27e6e33e4cdc8a9f6965b05739577edeb2bfc832d23c200b5d4dc87f91e251",
+          "original_rules_hash": "f60ac212f5fee4f6f4255a567d14e93975cfab0db303bfcd397ca990085f7394",
+          "original_sphere_log_hash": "7c27e6e33e4cdc8a9f6965b05739577edeb2bfc832d23c200b5d4dc87f91e251",
+          "rules_identical": false,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:16:24.290654+00:00"
+        }
+      },
+      "game_name_from_filename": "isles_of_trials",
+      "game_name_from_yaml": "Isles of Trials",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.39,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/isles_of_trials/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 26357,
+        "size_mb": 0.03
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 0,
+        "pass_fail": "passed",
+        "processing_time_seconds": 5.41,
+        "return_code": 0,
+        "sphere_reached": 4.2,
+        "success": true,
+        "total_spheres": 4.2,
+        "warning_count": 0
+      },
+      "template_filename": "Isles of Trials.yaml",
+      "timestamp": "2026-12-16T04:14:30.803038+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/isles_of_trials.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Isles of Trials",
+        "game_name_from_filename": "isles_of_trials",
+        "game_name_from_yaml": "Isles of Trials",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Isles of Trials.yaml",
+        "world_directory": "isles_of_trials"
+      }
+    },
+    "Jigsaw.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "ee96527e01cb7e668aae79f113ba71153189ebee70867631a7f0900a02a38020",
+          "new_sphere_log_hash": "e5d9c0802a1a09a10f45f49dfad58b4748e255fb18847282582fa7886965e57f",
+          "original_rules_hash": "ee96527e01cb7e668aae79f113ba71153189ebee70867631a7f0900a02a38020",
+          "original_sphere_log_hash": "e5d9c0802a1a09a10f45f49dfad58b4748e255fb18847282582fa7886965e57f",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:15:16.340965+00:00"
+        }
+      },
+      "game_name_from_filename": "jigsaw",
+      "game_name_from_yaml": "Jigsaw",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.84,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/jigsaw/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 348005,
+        "size_mb": 0.33
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 5.38,
+        "return_code": 1,
+        "sphere_reached": 0.0,
+        "success": false,
+        "total_spheres": 8.5,
+        "warning_count": 0
+      },
+      "template_filename": "Jigsaw.yaml",
+      "timestamp": "2026-12-16T04:14:46.662647+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/jigsaw.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Jigsaw",
+        "game_name_from_filename": "jigsaw",
+        "game_name_from_yaml": "Jigsaw",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Jigsaw.yaml",
+        "world_directory": "jigsaw"
+      }
+    },
+    "MetroCUBEvania.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "6f51f632ff57777f261b317bbc47ff8d1128d4c906897365145def2c7a405a03",
+          "new_sphere_log_hash": "eded48c8524086c0693c54f121870d6ccbe68bc410496cc4d1820523dd658120",
+          "original_rules_hash": "6f51f632ff57777f261b317bbc47ff8d1128d4c906897365145def2c7a405a03",
+          "original_sphere_log_hash": "eded48c8524086c0693c54f121870d6ccbe68bc410496cc4d1820523dd658120",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:12:34.384249+00:00"
+        }
+      },
+      "game_name_from_filename": "metrocubevania",
+      "game_name_from_yaml": "MetroCUBEvania",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 3.93,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/metrocubevania/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 11481,
+        "size_mb": 0.01
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 0,
+        "pass_fail": "passed",
+        "processing_time_seconds": 5.42,
+        "return_code": 0,
+        "sphere_reached": 3.1,
+        "success": true,
+        "total_spheres": 3.1,
+        "warning_count": 0
+      },
+      "template_filename": "MetroCUBEvania.yaml",
+      "timestamp": "2026-12-16T04:11:37.571144+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/metrocubevania.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "MetroCUBEvania",
+        "game_name_from_filename": "metrocubevania",
+        "game_name_from_yaml": "MetroCUBEvania",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "MetroCUBEvania.yaml",
+        "world_directory": "metrocubevania"
+      }
+    },
+    "Nonograhmm.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "def8b3b6580ec618f12f3c209c9a9181252aa6047875f3f39fa4c34da322644f",
+          "new_sphere_log_hash": "ca72dc5d4639f49d99c5d09336b5c7515926fd0109776c9870edb58cb15190e7",
+          "original_rules_hash": "def8b3b6580ec618f12f3c209c9a9181252aa6047875f3f39fa4c34da322644f",
+          "original_sphere_log_hash": "ca72dc5d4639f49d99c5d09336b5c7515926fd0109776c9870edb58cb15190e7",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:16:28.955514+00:00"
+        }
+      },
+      "game_name_from_filename": "nonograhmm",
+      "game_name_from_yaml": "Nonograhmm",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.62,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/nonograhmm/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 37618,
+        "size_mb": 0.04
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 0,
+        "pass_fail": "passed",
+        "processing_time_seconds": 5.39,
+        "return_code": 0,
+        "sphere_reached": 5.2,
+        "success": true,
+        "total_spheres": 5.2,
+        "warning_count": 0
+      },
+      "template_filename": "Nonograhmm.yaml",
+      "timestamp": "2026-12-16T04:14:42.517511+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/nonograhmm.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Nonograhmm",
+        "game_name_from_filename": "nonograhmm",
+        "game_name_from_yaml": "Nonograhmm",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Nonograhmm.yaml",
+        "world_directory": "nonograhmm"
+      }
+    },
+    "PixelDraw.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "e7dbb7b52c6ee51143be1d7564189350c331e5f5ea21d103e8b34aaaf3d9ad58",
+          "new_sphere_log_hash": "0815636095e686f9831d5dd751493eefa6a6c5b4d2ba939ae97c9d337a818e46",
+          "original_rules_hash": "e7dbb7b52c6ee51143be1d7564189350c331e5f5ea21d103e8b34aaaf3d9ad58",
+          "original_sphere_log_hash": "0815636095e686f9831d5dd751493eefa6a6c5b4d2ba939ae97c9d337a818e46",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:14:46.935210+00:00"
+        }
+      },
+      "game_name_from_filename": "pixeldraw",
+      "game_name_from_yaml": "PixelDraw",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.86,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/pixeldraw/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 65480,
+        "size_mb": 0.06
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 6.1,
+        "return_code": 1,
+        "sphere_reached": 0.14,
+        "success": false,
+        "total_spheres": 2.13,
+        "warning_count": 0
+      },
+      "template_filename": "PixelDraw.yaml",
+      "timestamp": "2026-12-16T04:14:17.599799+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/pixeldraw.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "PixelDraw",
+        "game_name_from_filename": "pixeldraw",
+        "game_name_from_yaml": "PixelDraw",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "PixelDraw.yaml",
+        "world_directory": "pixeldraw"
+      }
+    },
+    "Shellipelago.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "2ee3678fffd564ad8b9cdeb0a6b30b0e08a3d648c6fb58b628d59ac19f12526f",
+          "new_sphere_log_hash": "03a84f593dcec4ae3ecea4f297d93e59ad0822fc463a8a92c65c01a93ceb4ff5",
+          "original_rules_hash": "2ee3678fffd564ad8b9cdeb0a6b30b0e08a3d648c6fb58b628d59ac19f12526f",
+          "original_sphere_log_hash": "03a84f593dcec4ae3ecea4f297d93e59ad0822fc463a8a92c65c01a93ceb4ff5",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:14:30.066221+00:00"
+        }
+      },
+      "game_name_from_filename": "shellipelago",
+      "game_name_from_yaml": "Shellipelago",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.77,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/shellipelago/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 177561,
+        "size_mb": 0.17
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 5.97,
+        "return_code": 1,
+        "sphere_reached": 0.0,
+        "success": false,
+        "total_spheres": 5.4,
+        "warning_count": 0
+      },
+      "template_filename": "Shellipelago.yaml",
+      "timestamp": "2026-12-16T04:14:06.590333+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/shellipelago.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Shellipelago",
+        "game_name_from_filename": "shellipelago",
+        "game_name_from_yaml": "Shellipelago",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Shellipelago.yaml",
+        "world_directory": "shellipelago"
+      }
+    },
+    "Simon Tatham's Portable Puzzle Collection.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "2f806c3b223e068555eab0b3cf13aa6d1c4de18f506ed955e9fb2f80e9cdca5a",
+          "new_sphere_log_hash": "c5068a928245e395c1fbed5454d873900f79c44edcfe107831eb87b5af5ae1a8",
+          "original_rules_hash": "2f806c3b223e068555eab0b3cf13aa6d1c4de18f506ed955e9fb2f80e9cdca5a",
+          "original_sphere_log_hash": "c5068a928245e395c1fbed5454d873900f79c44edcfe107831eb87b5af5ae1a8",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:12:07.486727+00:00"
+        }
+      },
+      "game_name_from_filename": "sgtpuzzles",
+      "game_name_from_yaml": "Simon Tatham's Portable Puzzle Collection",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 5.12,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/sgtpuzzles/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 513282,
+        "size_mb": 0.49
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 0,
+        "pass_fail": "passed",
+        "processing_time_seconds": 8.09,
+        "return_code": 0,
+        "sphere_reached": 15.1,
+        "success": true,
+        "total_spheres": 15.1,
+        "warning_count": 0
+      },
+      "template_filename": "Simon Tatham's Portable Puzzle Collection.yaml",
+      "timestamp": "2026-12-16T04:11:06.087456+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/sgtpuzzles.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Simon Tatham's Portable Puzzle Collection",
+        "game_name_from_filename": "sgtpuzzles",
+        "game_name_from_yaml": "Simon Tatham's Portable Puzzle Collection",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Simon Tatham's Portable Puzzle Collection.yaml",
+        "world_directory": "sgtpuzzles"
+      }
+    },
+    "Spinball.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "19d33f3ae2956927da705fa0eb3b589fab1e29cbbe2b96eaf314b770811a9aa3",
+          "new_sphere_log_hash": "72e7cfe61b2c8b1873d6e72499d2b8b13b42719aa29dfb4b7b19b1c246dfd50f",
+          "original_rules_hash": "19d33f3ae2956927da705fa0eb3b589fab1e29cbbe2b96eaf314b770811a9aa3",
+          "original_sphere_log_hash": "72e7cfe61b2c8b1873d6e72499d2b8b13b42719aa29dfb4b7b19b1c246dfd50f",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:12:44.321319+00:00"
+        }
+      },
+      "game_name_from_filename": "spinball",
+      "game_name_from_yaml": "Spinball",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 3.36,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/spinball/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 4589,
+        "size_mb": 0.0
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 0,
+        "pass_fail": "passed",
+        "processing_time_seconds": 5.17,
+        "return_code": 0,
+        "sphere_reached": 1.1,
+        "success": true,
+        "total_spheres": 1.1,
+        "warning_count": 0
+      },
+      "template_filename": "Spinball.yaml",
+      "timestamp": "2026-12-16T04:11:57.997001+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/spinball.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Spinball",
+        "game_name_from_filename": "spinball",
+        "game_name_from_yaml": "Spinball",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Spinball.yaml",
+        "world_directory": "spinball"
+      }
+    },
+    "Stick Ranger.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "980ffce3a695792a483094f576850de22e35e9e633960aa11365f80db3bfcc46",
+          "new_sphere_log_hash": "6e4ba5ba46408e1291b46eeda4e95bdd394742927519f36b0066d3faa3b9be73",
+          "original_rules_hash": "980ffce3a695792a483094f576850de22e35e9e633960aa11365f80db3bfcc46",
+          "original_sphere_log_hash": "6e4ba5ba46408e1291b46eeda4e95bdd394742927519f36b0066d3faa3b9be73",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:18:23.501217+00:00"
+        }
+      },
+      "game_name_from_filename": "stick_ranger",
+      "game_name_from_yaml": "Stick Ranger",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 5.95,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/stick_ranger/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 324705,
+        "size_mb": 0.31
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 6.28,
+        "return_code": 1,
+        "sphere_reached": 2.5,
+        "success": false,
+        "total_spheres": 20.1,
+        "warning_count": 0
+      },
+      "template_filename": "Stick Ranger.yaml",
+      "timestamp": "2026-12-16T04:17:24.870764+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/stick_ranger.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Stick Ranger",
+        "game_name_from_filename": "stick_ranger",
+        "game_name_from_yaml": "Stick Ranger",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Stick Ranger.yaml",
+        "world_directory": "stick_ranger"
+      }
+    },
+    "Super Cat Planet.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "fce51584711b72cbd85989a6440ab7f18ede82134086b31db34daa1b67c7f252",
+          "new_sphere_log_hash": "9c86c26ea3ca285bb4f5887b9257e19dcffe120c22876f2d30fa0465ae715fdd",
+          "original_rules_hash": "fce51584711b72cbd85989a6440ab7f18ede82134086b31db34daa1b67c7f252",
+          "original_sphere_log_hash": "9c86c26ea3ca285bb4f5887b9257e19dcffe120c22876f2d30fa0465ae715fdd",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:16:33.867391+00:00"
+        }
+      },
+      "game_name_from_filename": "scp",
+      "game_name_from_yaml": "Super Cat Planet",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.95,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/scp/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 214985,
+        "size_mb": 0.21
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 5.47,
+        "return_code": 1,
+        "sphere_reached": 0.2,
+        "success": false,
+        "total_spheres": 6.3,
+        "warning_count": 0
+      },
+      "template_filename": "Super Cat Planet.yaml",
+      "timestamp": "2026-12-16T04:15:48.006944+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/scp.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Super Cat Planet",
+        "game_name_from_filename": "scp",
+        "game_name_from_yaml": "Super Cat Planet",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Super Cat Planet.yaml",
+        "world_directory": "scp"
+      }
+    },
+    "Twisty Cube.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "e712c24074b97cb5fa5561e730cf32b7821a21a6ce3e4efbe9c18b071fdabf06",
+          "new_sphere_log_hash": "b381d184e00fa31ff8f8999d03508c850b06f24fe7e6eb8e5064dadaab83d483",
+          "original_rules_hash": "e712c24074b97cb5fa5561e730cf32b7821a21a6ce3e4efbe9c18b071fdabf06",
+          "original_sphere_log_hash": "b381d184e00fa31ff8f8999d03508c850b06f24fe7e6eb8e5064dadaab83d483",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:12:12.150527+00:00"
+        }
+      },
+      "game_name_from_filename": "twistycube",
+      "game_name_from_yaml": "Twisty Cube",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.62,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/twistycube/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 53978,
+        "size_mb": 0.05
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 5.45,
+        "return_code": 1,
+        "sphere_reached": 0.0,
+        "success": false,
+        "total_spheres": 19.1,
+        "warning_count": 0
+      },
+      "template_filename": "Twisty Cube.yaml",
+      "timestamp": "2026-12-16T04:11:48.721725+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/twistycube.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Twisty Cube",
+        "game_name_from_filename": "twistycube",
+        "game_name_from_yaml": "Twisty Cube",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Twisty Cube.yaml",
+        "world_directory": "twistycube"
+      }
+    },
+    "Watery Words.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "295829ec6549a1f1529893f23da89522b5cfecc8ad3970ee1f56deb4b379ee47",
+          "new_sphere_log_hash": "3dadfc79be5b0a52710741a3e12d0041c648b29b6bb87a200ea28a922c3619cb",
+          "original_rules_hash": "e86a121b6ed539166d8615e816e6697dc115527ed52819d7e833e34840d44017",
+          "original_sphere_log_hash": "d148a64b941c68c7c8c0557ee1616a4d70b7fce62e2d0ccc746cef1451f8174c",
+          "rules_identical": false,
+          "seed": "1",
+          "spoilers_identical": false,
+          "timestamp": "2026-12-16T04:12:31.363594+00:00"
+        }
+      },
+      "game_name_from_filename": "waterywords",
+      "game_name_from_yaml": "Watery Words",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 5.41,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/waterywords/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 210120,
+        "size_mb": 0.2
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 6.33,
+        "return_code": 1,
+        "sphere_reached": 0.0,
+        "success": false,
+        "total_spheres": 5.8,
+        "warning_count": 0
+      },
+      "template_filename": "Watery Words.yaml",
+      "timestamp": "2026-12-16T04:12:03.500558+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/waterywords.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Watery Words",
+        "game_name_from_filename": "waterywords",
+        "game_name_from_yaml": "Watery Words",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Watery Words.yaml",
+        "world_directory": "waterywords"
+      }
+    },
+    "Wordipelago.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "e45592450d22495b11499d098af4b97743b04425b106913649145285f68ecf14",
+          "new_sphere_log_hash": "4b330cdb995f334ff49312788d3db874e7cd329ffd8433db52f6664c0165e0af",
+          "original_rules_hash": "e45592450d22495b11499d098af4b97743b04425b106913649145285f68ecf14",
+          "original_sphere_log_hash": "4b330cdb995f334ff49312788d3db874e7cd329ffd8433db52f6664c0165e0af",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:16:38.950252+00:00"
+        }
+      },
+      "game_name_from_filename": "wordipelago",
+      "game_name_from_yaml": "Wordipelago",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 5.1,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/wordipelago/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 150219,
+        "size_mb": 0.14
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 5.43,
+        "return_code": 1,
+        "sphere_reached": 1.3,
+        "success": false,
+        "total_spheres": 10.1,
+        "warning_count": 0
+      },
+      "template_filename": "Wordipelago.yaml",
+      "timestamp": "2026-12-16T04:16:00.324914+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/wordipelago.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Wordipelago",
+        "game_name_from_filename": "wordipelago",
+        "game_name_from_yaml": "Wordipelago",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Wordipelago.yaml",
+        "world_directory": "wordipelago"
+      }
+    },
+    "Yacht Dice Bliss.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "8ec9135943eff40e2f0cf478c0d5bd5851477bb4a0baf25185f6f262e20ba99b",
+          "new_sphere_log_hash": "63799971a713634b87ecb839b377ed0b70336526f9e301c236046fd6cda82863",
+          "original_rules_hash": "8ec9135943eff40e2f0cf478c0d5bd5851477bb4a0baf25185f6f262e20ba99b",
+          "original_sphere_log_hash": "63799971a713634b87ecb839b377ed0b70336526f9e301c236046fd6cda82863",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:15:20.982854+00:00"
+        }
+      },
+      "game_name_from_filename": "yachtdicebliss",
+      "game_name_from_yaml": "Yacht Dice Bliss",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.66,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/yachtdicebliss/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 368798,
+        "size_mb": 0.35
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 8,
+        "pass_fail": "failed",
+        "processing_time_seconds": 5.34,
+        "return_code": 1,
+        "sphere_reached": 0.0,
+        "success": false,
+        "total_spheres": 19.7,
+        "warning_count": 0
+      },
+      "template_filename": "Yacht Dice Bliss.yaml",
+      "timestamp": "2026-12-16T04:14:58.499935+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/yachtdicebliss.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "Yacht Dice Bliss",
+        "game_name_from_filename": "yachtdicebliss",
+        "game_name_from_yaml": "Yacht Dice Bliss",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "Yacht Dice Bliss.yaml",
+        "world_directory": "yachtdicebliss"
+      }
+    },
+    "vardrain--.yaml": {
+      "analysis": {
+        "error_count": 0,
+        "success": true,
+        "warning_count": 0
+      },
+      "consistency_tests": {
+        "1": {
+          "new_rules_hash": "20fd8fba6420193f603a163e6075b76d2c4014830f68008af2c304c552fe8b61",
+          "new_sphere_log_hash": "c8d56718e1658e4eb101c4876aacf30e1eabcb17f2139c5f007f77a86822fa3b",
+          "original_rules_hash": "20fd8fba6420193f603a163e6075b76d2c4014830f68008af2c304c552fe8b61",
+          "original_sphere_log_hash": "c8d56718e1658e4eb101c4876aacf30e1eabcb17f2139c5f007f77a86822fa3b",
+          "rules_identical": true,
+          "seed": "1",
+          "spoilers_identical": true,
+          "timestamp": "2026-12-16T04:14:51.559821+00:00"
+        }
+      },
+      "game_name_from_filename": "vardrain--",
+      "game_name_from_yaml": "vardrain--",
+      "generation": {
+        "error_count": 0,
+        "error_type": null,
+        "processing_time_seconds": 4.58,
+        "return_code": 0,
+        "success": true,
+        "warning_count": 1
+      },
+      "rules_file": {
+        "path": "frontend/presets/vardrain--/AP_14089154938208861744/AP_14089154938208861744_rules.json",
+        "size_bytes": 24417,
+        "size_mb": 0.02
+      },
+      "seed": "1",
+      "seed_id": "AP_14089154938208861744",
+      "spoiler_test": {
+        "error_count": 0,
+        "pass_fail": "passed",
+        "processing_time_seconds": 6.1,
+        "return_code": 0,
+        "sphere_reached": 8.1,
+        "success": true,
+        "total_spheres": 8.1,
+        "warning_count": 0
+      },
+      "template_filename": "vardrain--.yaml",
+      "timestamp": "2026-12-16T04:13:21.378337+00:00",
+      "world_info": {
+        "apworld_path": "custom_worlds/vardrain--.apworld",
+        "exporter_path": null,
+        "exporter_size": 0,
+        "game_logic_path": null,
+        "game_logic_size": 0,
+        "game_name": "vardrain--",
+        "game_name_from_filename": "vardrain--",
+        "game_name_from_yaml": "vardrain--",
+        "has_custom_exporter": false,
+        "has_custom_game_logic": false,
+        "template_file": "vardrain--.yaml",
+        "world_directory": "vardrain--"
+      }
+    }
+  }
+}

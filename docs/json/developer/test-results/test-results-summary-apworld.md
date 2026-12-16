@@ -1,10 +1,10 @@
 # Archipelago Template Test Results Summary (APWorld)
 
-**Generated:** 2026-07-07 21:10:54 UTC
+**Generated:** 2026-12-16 04:24:14 UTC
 
-**Source Data Created:** 2026-06-27T23:08:01.657580+00:00
+**Source Data Created:** 2026-12-16T04:24:13.528455+00:00
 
-**Source Data Last Updated:** 2026-06-27T23:08:01.657589+00:00
+**Source Data Last Updated:** 2026-12-16T04:24:13.528469+00:00
 
 [View Original Template Results](./test-results-summary.md)
 
@@ -26,7 +26,7 @@ Additional information:
 
 ### Individual Test Results
 
-- **Minimal Test:** 38/117 passed (32.5%)
+- **Minimal Test:** 12/28 passed (42.9%)
 - **Full Test:** 38/117 passed (32.5%)
 - **Multiclient Test:** 52/118 passed (44.1%)
 - **Multiworld Test:** 16/118 passed (13.6%)
@@ -40,19 +40,19 @@ Additional information:
 
 ### Combined Test Results
 
-- **Templates passing all 4 tests:** 9/118 (7.6%)
-- **Templates passing 3 tests:** 26/118 (22.0%)
-- **Templates passing 2 tests:** 7/118 (5.9%)
-- **Templates passing 1 test:** 16/118 (13.6%)
-- **Templates passing 0 tests:** 60/118 (50.8%)
+- **Templates passing all 4 tests:** 0/134 (0.0%)
+- **Templates passing 3 tests:** 13/134 (9.7%)
+- **Templates passing 2 tests:** 26/134 (19.4%)
+- **Templates passing 1 test:** 27/134 (20.1%)
+- **Templates passing 0 tests:** 68/134 (50.7%)
 
 ### Generic Exporter/Logic Statistics
 
-Of the 9 templates passing all 4 tests:
+Of the 0 templates passing all 4 tests:
 
-- **Passing with Generic Exporter:** 9/9 (100.0%)
-- **Passing with Generic Logic:** 9/9 (100.0%)
-- **Passing with Both Generic:** 9/9 (100.0%)
+- **Passing with Generic Exporter:** 0/0
+- **Passing with Generic Logic:** 0/0
+- **Passing with Both Generic:** 0/0
 
 **Combined Custom Code Size:**
 
@@ -64,124 +64,140 @@ Of the 9 templates passing all 4 tests:
 
 | Game Name | [Minimal Test](./test-results-spoilers-minimal.md) | [Full Test](./test-results-spoilers-full.md) | [Multiclient Test](./test-results-multiclient.md) | [Multiworld Test](./test-results-multiworld.md) | Consistent Rules | Consistent Spoilers | Exporter | GameLogic | Rules Size |
 |-----------|--------------|-----------|------------------|-----------------|------------------|---------------------|----------|----------|------------|
-| A Dance of Fire and Ice | ✅ Passed | ✅ Passed | ✅ Passed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| A Difficult Game About Climbing | ✅ Passed | ✅ Passed | ✅ Passed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *A Link Between Worlds* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *ANIMAL WELL* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ✅ | ✅ | ✅ | N/A |
-| Actraiser | ✅ Passed | ✅ Passed | ✅ Passed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Against the Storm* | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
+| A Dance of Fire and Ice | ❓ N/A | ✅ Passed | ✅ Passed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| A Difficult Game About Climbing | ❓ N/A | ✅ Passed | ✅ Passed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *A Link Between Worlds* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *ANIMAL WELL* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Actraiser | ❓ N/A | ✅ Passed | ✅ Passed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Against the Storm* | ❓ N/A | ❌ Failed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
 | *Air Delivery* | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ⚫ | ✅ | ✅ | ✅ | N/A |
 | An Untitled Story | ❌ Failed | ❌ Failed | ✅ Passed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Anodyne* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Another Crabs Treasure | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ✅ | ✅ | ✅ | N/A |
-| *Ape Escape* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Ape Escape 3* | ❌ Failed | ❌ Failed | ❌ Failed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Astalon* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Anodyne* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Another Crabs Treasure | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Ape Escape* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Ape Escape 3* | ❓ N/A | ❌ Failed | ❌ Failed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Archipelaballs | ✅ Passed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
+| Archipeladoku | ✅ Passed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Astalon* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
 | Autopelago | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ⚫ | ✅ | ✅ | ✅ | N/A |
-| *Axiom Verge* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Balatro* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Brotato | ✅ Passed | ✅ Passed | ✅ Passed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Cavern of Dreams* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Axiom Verge* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| BKSimulator | ✅ Passed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Balatro* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Brotato | ❓ N/A | ✅ Passed | ✅ Passed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Build a Jetpack | ✅ Passed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
+| Candy Box 2 | ❌ Failed | ❓ N/A | ❓ N/A | ❓ N/A | ⚫ | ✅ | ✅ | ✅ | N/A |
+| *Cavern of Dreams* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
 | *ChecksMate* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Chrono Trigger Jets of Time* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ⚫ | ✅ | ✅ | N/A |
-| *ClusterTruck* | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Corn Kidz 64* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *CrossCode* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ✅ | ✅ | ✅ | N/A |
-| *Crystal Project* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ⚫ | ✅ | ✅ | N/A |
-| *Crystalis* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Cuphead | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| DORONKO WANKO | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Deep Rock Galactic* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ⚫ | ✅ | ✅ | N/A |
-| Diddy Kong Racing | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Digimon World* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Dome Keeper | ✅ Passed | ✅ Passed | ✅ Passed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Duke Nukem 3D* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ✅ | ✅ | ✅ | N/A |
-| *Final Fantasy Tactics A2* | ✅ Passed | ✅ Passed | ✅ Passed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Final Fantasy Tactics Advance* | ✅ Passed | ✅ Passed | ✅ Passed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Fire Emblem Sacred Stones* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Frogmonster* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *GZDoom* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ⚫ | ✅ | ✅ | N/A |
-| *Garfield Kart - Furious Racing* | ✅ Passed | ✅ Passed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Golden Sun The Lost Age | ❌ Failed | ❌ Failed | ❌ Failed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Grim Dawn* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Hammerwatch* | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Hatsune Miku Project Diva Mega Mix+ | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Here Comes Niko! | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Chrono Trigger Jets of Time* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *ClusterTruck* | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Corn Kidz 64* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *CrossCode* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Crystal Project* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Crystalis* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Cuphead | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| DORONKO WANKO | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Deep Rock Galactic* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Diddy Kong Racing | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Digimon World* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Dome Keeper | ❓ N/A | ✅ Passed | ✅ Passed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Door to Door Door Salesman | ❌ Failed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
+| Dracomino | ❌ Failed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Duke Nukem 3D* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Elementipelago | ✅ Passed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Final Fantasy Tactics A2* | ❓ N/A | ✅ Passed | ✅ Passed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Final Fantasy Tactics Advance* | ❓ N/A | ✅ Passed | ✅ Passed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Fire Emblem Sacred Stones* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Frogmonster* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *GZDoom* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Garfield Kart - Furious Racing* | ❓ N/A | ✅ Passed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Golden Sun The Lost Age | ❓ N/A | ❌ Failed | ❌ Failed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Grim Dawn* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Hammerwatch* | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Hatsune Miku Project Diva Mega Mix+ | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Here Comes Niko! | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
 | *Iji* | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Into the Breach* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ⚫ | ✅ | ✅ | N/A |
-| Isles Of Sea And Sky | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Ittle Dew 2 | ✅ Passed | ✅ Passed | ✅ Passed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Into the Breach* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Isles Of Sea And Sky | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Isles of Trials | ✅ Passed | ❓ N/A | ❓ N/A | ❓ N/A | ⚫ | ✅ | ✅ | ✅ | N/A |
+| Ittle Dew 2 | ❓ N/A | ✅ Passed | ✅ Passed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
 | Jigsaw | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| K-On! After School Live!! | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Keep Talking and Nobody Explodes* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Kingdom Hearts Birth by Sleep | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Kingdom Hearts Chain of Memories | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Kingdom Hearts RE Chain of Memories | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Kirby Super Star | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| League of Legends | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Lil Gator Game | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Lingo 2* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Little Witch Nobeta | ✅ Passed | ✅ Passed | ❌ Failed | ❌ Failed | ⚫ | ✅ | ✅ | ✅ | N/A |
-| Luigi's Mansion | ✅ Passed | ✅ Passed | ❌ Failed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Lunacid* | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Majora's Mask Recompiled* | ✅ Passed | ✅ Passed | ✅ Passed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Mario Kart Double Dash* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
+| K-On! After School Live!! | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Keep Talking and Nobody Explodes* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Kingdom Hearts Birth by Sleep | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Kingdom Hearts Chain of Memories | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Kingdom Hearts RE Chain of Memories | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Kirby Super Star | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| League of Legends | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Lil Gator Game | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Lingo 2* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Little Witch Nobeta | ❓ N/A | ✅ Passed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Luigi's Mansion | ❓ N/A | ✅ Passed | ❌ Failed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Lunacid* | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Majora's Mask Recompiled* | ❓ N/A | ✅ Passed | ✅ Passed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Mario Kart Double Dash* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
 | MetroCUBEvania | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Metroid Fusion | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Minishoot Adventures* | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Minit* | ❌ Failed | ❌ Failed | ✅ Passed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Monster Sanctuary* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Nine Sols* | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Ori and the Blind Forest* | ❌ Failed | ❌ Failed | ✅ Passed | ✅ Passed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Ori and the Will of the Wisps* | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Oxygen Not Included* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Pizza Tower* | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| PlateUp | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Pokemon FireRed and LeafGreen* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ✅ | ✅ | ✅ | N/A |
-| *Pokemon Mystery Dungeon Explorers of Sky* | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Pseudoregalia* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Rabi-Ribi* | ❌ Failed | ❌ Failed | ✅ Passed | ✅ Passed | ⚫ | ✅ | ✅ | ✅ | N/A |
-| Rain World | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Ratchet & Clank 2 | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Reventure* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ⚫ | ✅ | ✅ | N/A |
-| Rift Wizard | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Rift of the Necrodancer* | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Rusted Moss* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ✅ | ✅ | ✅ | N/A |
-| *Sentinels of the Multiverse* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Shadow The Hedgehog* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ⚫ | ✅ | ✅ | N/A |
-| *Ship of Harkinian* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
+| Metroid Fusion | ❓ N/A | ❌ Failed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Minishoot Adventures* | ❓ N/A | ❌ Failed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Minit* | ❓ N/A | ❌ Failed | ✅ Passed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Monster Sanctuary* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Nine Sols* | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Nonograhmm | ✅ Passed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Ori and the Blind Forest* | ❓ N/A | ❌ Failed | ✅ Passed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Ori and the Will of the Wisps* | ❓ N/A | ❌ Failed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Oxygen Not Included* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| PixelDraw | ❌ Failed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Pizza Tower* | ❓ N/A | ❌ Failed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| PlateUp | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Pokemon FireRed and LeafGreen* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Pokemon Mystery Dungeon Explorers of Sky* | ❓ N/A | ❌ Failed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Pseudoregalia* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Rabi-Ribi* | ❓ N/A | ❌ Failed | ✅ Passed | ✅ Passed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Rain World | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Ratchet & Clank 2 | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Reventure* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Rift Wizard | ❓ N/A | ❌ Failed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Rift of the Necrodancer* | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Rusted Moss* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Sentinels of the Multiverse* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Shadow The Hedgehog* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Shellipelago | ❌ Failed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Ship of Harkinian* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
 | Simon Tatham's Portable Puzzle Collection | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Sly Cooper and the Thievius Raccoonus* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Sonic Adventure DX* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ⚫ | ✅ | ✅ | N/A |
-| Sonic Heroes | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Sonic Rush* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Sonic the Hedgehog 1 | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Soul Blazer* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Sly Cooper and the Thievius Raccoonus* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Sonic Adventure DX* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Sonic Heroes | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Sonic Rush* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Sonic the Hedgehog 1 | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Soul Blazer* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
 | Spinball | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Spyro 3* | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Stacklands* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Star Fox 64 | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Star Wars Episode I Racer | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ⚫ | ✅ | ✅ | ✅ | N/A |
+| *Spyro 3* | ❓ N/A | ❌ Failed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Stacklands* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Star Fox 64 | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Star Wars Episode I Racer | ❓ N/A | ❌ Failed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Stick Ranger | ❌ Failed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
 | Super Cat Planet | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Symphony of the Night | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
+| Symphony of the Night | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
 | *System Shock 2* | ❓ N/A | ❓ N/A | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
-| *TCG Card Shop Simulator* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Tetris Attack* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Tevi | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *The Legend of Zelda - Oracle of Seasons* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *The Legend of Zelda - Phantom Hourglass* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ⚫ | ✅ | ✅ | N/A |
-| *The Sims 4* | ✅ Passed | ✅ Passed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *ToeJam and Earl* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| TurnipBoy | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Tyrian* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| Vampire Survivors | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Wario Land* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ⚫ | ✅ | ✅ | N/A |
+| *TCG Card Shop Simulator* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Tetris Attack* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Tevi | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *The Legend of Zelda - Oracle of Seasons* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *The Legend of Zelda - Phantom Hourglass* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *The Sims 4* | ❓ N/A | ✅ Passed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *ToeJam and Earl* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| TurnipBoy | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Twisty Cube | ❌ Failed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
+| *Tyrian* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Vampire Survivors | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Wario Land* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
 | Watery Words | ❌ Failed | ❌ Failed | ✅ Passed | ❌ Failed | ⚫ | ⚫ | ✅ | ✅ | N/A |
 | Wordipelago | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *XCOM 2 War of the Chosen* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ⚫ | ✅ | ✅ | ✅ | N/A |
-| Yu-Gi-Oh! Dungeon Dice Monsters | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| *Yu-Gi-Oh! Forbidden Memories* | ❌ Failed | ❌ Failed | ❌ Failed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
-| osu! | ✅ Passed | ✅ Passed | ✅ Passed | ❌ Failed | ✅ | ✅ | ✅ | ✅ | N/A |
+| *XCOM 2 War of the Chosen* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| Yacht Dice Bliss | ❌ Failed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
+| Yu-Gi-Oh! Dungeon Dice Monsters | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| *Yu-Gi-Oh! Forbidden Memories* | ❓ N/A | ❌ Failed | ❌ Failed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| osu! | ❓ N/A | ✅ Passed | ✅ Passed | ❌ Failed | ❓ N/A | ❓ N/A | ✅ | ✅ | N/A |
+| vardrain-- | ✅ Passed | ❓ N/A | ❓ N/A | ❓ N/A | ✅ | ✅ | ✅ | ✅ | N/A |
 
 ## Excluded Templates
 
