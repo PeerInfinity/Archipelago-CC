@@ -12,6 +12,7 @@ import {
 import { deserializeMazeWorld, getExitAt } from './mazeRoomEngine.js';
 import { cloneWorld, worldsEqual } from './procgenMaze.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { STRIKE_OPS } from './mazeStrikeFeatures.js';
 import { createEditSession } from '../procgenCore/editCore.js';
 import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
 import { captureTileGridLibraryEntry } from './mazeLibraryEntry.js';
@@ -44,8 +45,8 @@ describe('⛓ F3 — the labels and the ops are the ruled ones', () => {
 
     // ⛓ the pre-F3 ops BY NAME (a count in a name is what `lintGateLabels` refuses), then the ones this tool builds
     const PRE_F3_OPS = ['setTile', 'setEntrance', 'setItem', 'setObstacle', 'setBlock', 'setButton', 'setFlag', 'clearEntity', 'setTileKind'];
-    it(`EDIT_OPS: the pre-F3 ops (${PRE_F3_OPS.join(', ')}), then FEATURE_OPS (${FEATURE_OPS.join(', ')})`, () => {
-        expect(EDIT_OPS).toEqual([...PRE_F3_OPS, ...FEATURE_OPS]);
+    it(`EDIT_OPS: the pre-F3 ops (${PRE_F3_OPS.join(', ')}), then FEATURE_OPS (${FEATURE_OPS.join(', ')}), then F4's STRIKE_OPS (${STRIKE_OPS.join(', ')})`, () => {
+        expect(EDIT_OPS).toEqual([...PRE_F3_OPS, ...FEATURE_OPS, ...STRIKE_OPS]);
     });
 
     it('the gate choices: the room\'s obstacle ids, then one-way (null)', () => {

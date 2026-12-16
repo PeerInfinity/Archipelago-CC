@@ -1,0 +1,190 @@
+/**
+ * ⛓⛓ F4 lab-maze-strike-family — **WHAT THE STRIKE FAMILY'S RULES SAY, AGAINST THE ENGINE, BY EXPLICIT ITEM LISTS** and
+ * from every cell a player can arrive at: the exported rules are never LOOSER (⚖ the maintainer 9696ab76: stricter,
+ * never looser), and a room where they would be refuses.
+ *
+ * ⛔ WHY NOT `census()`: its axis leaves out every name that is also an in-room signal, a trap's `active` or a pulser's
+ *   `token` (`axisOf`), because a button press is not something a player carries. So it cannot see a rope that is ALREADY
+ *   open on arrival setting off a trap named after it. Here each item list is written out.
+ */
+import { describe, expect, it } from 'vitest';
+
+import { applyEditOp } from './mazeRoomEditor.js';
+import { TILE_WALL, createState, deserializeMazeWorld, mazeVisitedKey, step, worldInputs } from './mazeRoomEngine.js';
+import { serializeMazeLevel } from './procgenMaze.js';
+import { engineRulesOf, exportVerdictsOf } from './mazeAtlasDerivation.js';
+import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
+import { carriedEventArms, carriesUncredited, derivationStatus } from './mazeDerivationStatus.js';
+import { ARMING, room, truthCells } from './mazeDerivationStatus.fixture.js';
+import { seedlingDerivedRooms } from './mazeFeatureCensus.testkit.js';
+
+const subsets = (names) => Array.from({ length: 2 ** names.length }, (_, m) => names.filter((__, i) => m & (1 << i)));
+/** Rules against the engine for every list of `names`, from each start: `{looser, stricter}`, each "start target {items}". */
+function compare(payload, names, starts = [payload.entrance]) {
+    const looser = [];
+    const stricter = [];
+    for (const start of starts) {
+        const at = { ...structuredClone(payload), entrance: { x: start.x, y: start.y } };
+        const { exits } = engineRulesOf(at);
+        const world = deserializeMazeWorld(at);
+        for (const list of subsets(names)) {
+            const inv = new Set(list);
+            const { cells, capped } = truthCells(world, inv);
+            expect(capped).toBeFalsy();
+            for (const e of world.exits.values()) {
+                if (e.x === start.x && e.y === start.y) continue;
+                const says = evaluateRuleAgainstInventory(exits.get(e.exit_id), inv);
+                const is = cells.has(`${e.x},${e.y}`);
+                if (says && !is) looser.push(`${start.x},${start.y} ${e.exit_id} {${list.join('+')}}`);
+                if (!says && is) stricter.push(`${start.x},${start.y} ${e.exit_id} {${list.join('+')}}`);
+            }
+        }
+    }
+    return { looser, stricter };
+}
+const SWORD = 'Progressive Sword';
+const refuses = (payload) => exportVerdictsOf(payload).refusals.map((r) => r.feature);
+
+describe('a rope or pole already open on arrival, and a trap or pulser that waits for its name', () => {
+    const NAMES = { none: {}, event: { event: 'ev' }, opened_by: { opened_by: 'ob' }, both: { event: 'ev', opened_by: 'ob' } };
+    const CASES = ['rope', 'pole'].flatMap((kind) => Object.keys(NAMES).flatMap((carried) => ['T', 'ev', 'ob']
+        .flatMap((active) => ['while_active', 'unless_active'].map((fires) => ({ kind, carried, active, fires })))));
+
+    it.each(CASES)('$kind carrying $carried, trap $fires on $active: looser only where it refuses', ({ kind, carried, active, fires }) => {
+        const pp = ARMING(kind, NAMES[carried], { active, fires });
+        // ⛓ only names this record carries: a trap named after some OTHER carried thing is looser with no rope at all, and
+        //   is the arrow trap's own condition to come, not this one's.
+        // ⛓ from the entrance, from inside the trap's lane, and from the far side, as linked exits would put the player there
+        const starts = [pp.entrance, { x: 3, y: 1 }, { x: 4, y: 1 }, { x: 5, y: 1 }, { x: 6, y: 3 }];
+        const { looser } = compare(pp, [SWORD, 'key_red', ...Object.values(NAMES[carried])], starts);
+        const arms = carriedEventArms(pp, kind);
+        expect(refuses(pp)).toEqual(arms ? [kind === 'pole' ? 'light_pole' : 'rope'] : []);
+        if (!arms) expect(looser).toEqual([]);
+    });
+
+    it('the refusal is needed: those rooms ARE looser, spelled with either name, and with both', () => {
+        for (const [names, active] of [[NAMES.event, 'T'], [NAMES.opened_by, 'T'], [NAMES.event, 'ev'], [NAMES.opened_by, 'ob'], [NAMES.both, 'ev'], [NAMES.both, 'ob']]) {
+            for (const kind of ['rope', 'pole']) {
+                const pp = ARMING(kind, names, { active, fires: 'while_active' });
+                expect(carriedEventArms(pp, kind), `${kind} ${JSON.stringify(names)} ${active}`).toBe(true);
+                expect(compare(pp, [SWORD, 'key_red', 'ev', 'ob']).looser.length, `${kind} ${JSON.stringify(names)} ${active}`).toBeGreaterThan(0);
+            }
+        }
+    });
+
+    it('a pulser named after a carried name refuses too', () => {
+        const base = ARMING('rope', NAMES.both);
+        const { trapLib: _lib, traps: _traps, ...rest } = base;
+        for (const token of ['ev', 'ob']) {
+            const pp = { ...rest, pulsers: [{ x: 3, y: 0, token, reach: [{ x: 3, y: 1 }] }] };
+            expect(carriedEventArms(pp, 'rope')).toBe(true);
+            expect(refuses(pp)).toEqual(['rope']);
+        }
+    });
+
+    it('each kind is read on its own: a rope\'s carried name is not the pole row\'s', () => {
+        const pp = ARMING('rope', NAMES.event);
+        expect(carriedEventArms(pp, 'pole')).toBe(false);
+        expect(carriesUncredited(pp, 'pole')).toBe(false);
+    });
+});
+
+describe('`uncredited`: what the rules do not count on', () => {
+    const lane = (names, extra = {}) => room(['#######', '#P.s..X', '#######'], { s: { obstacle: 'o' } }, {
+        action_lib: { sword: { item: SWORD, primitive: 'strike', condition: 'strikes' } },
+        obstacleLib: { o: { id: 'o', kind: 'pole', clear_set: [['T']], struck_by: ['sword'], activates: 'T', at: '3,1', ...names } }, ...extra,
+    });
+    it('an authored `opened_by` made elsewhere is asked for: exact', () => {
+        const pp = lane({ opened_by: 'ob' });
+        expect(carriesUncredited(pp, 'pole')).toBe(false);
+        expect(compare(pp, [SWORD, 'ob'])).toEqual({ looser: [], stricter: [] });
+    });
+    it('an own `event`, or an `opened_by` that is a signal of this room, is not: stricter, never looser', () => {
+        const held = { buttonLib: { b: { kind: 'button', holds: 'ob' } } };
+        for (const pp of [lane({ event: 'ev' }), lane({ opened_by: 'ob' }, held)]) {
+            expect(carriesUncredited(pp, 'pole')).toBe(true);
+            const { looser, stricter } = compare(pp, [SWORD, 'ob', 'ev']);
+            expect(looser).toEqual([]);
+            expect(stricter.length).toBeGreaterThan(0);
+        }
+    });
+    it('the two conditions are read from the table in order, and a missing one is refused at each level', () => {
+        expect(() => derivationStatus('rope', { priced: true })).toThrow(/depends on `arms`; pass it as a boolean/);
+        expect(() => derivationStatus('rope', { priced: true, arms: false })).toThrow(/depends on `uncredited`; pass it as a boolean/);
+        expect(derivationStatus('rope', { priced: true, arms: true }).verdict).toBe('refuse');
+        expect(derivationStatus('light_pole', { priced: true, arms: false, uncredited: true }).verdict).toBe('stricter');
+        expect(derivationStatus('light_pole', { priced: true, arms: false, uncredited: false }).verdict).toBe('derives');
+    });
+});
+
+describe('L62, the one committed room whose verdict moved (its light pole: stricter → derives)', () => {
+    const corpus = seedlingDerivedRooms();
+    const l62 = corpus.find((pp) => pp.level === 62);
+    const arrivals = corpus.flatMap((pp) => pp.exits).filter((e) => e.targetRegion === 'level_62' && e.arrivalTile).map((e) => e.arrivalTile);
+    it('its rules are exact from each real arrival, over every list of its items', () => {
+        expect(new Set(arrivals.map((a) => `${a.x},${a.y}`)).size).toBe(5);
+        const names = ['Ghost Spear', 'Ghost Sword Fusion', SWORD, 'L62 flag 0: lightpole@120,200 cleared'];
+        expect(compare(l62, names, arrivals)).toEqual({ looser: [], stricter: [] });
+    });
+});
+
+describe('what the lab authors, entered from either end', () => {
+    const ROWS = ['#######', 'X.P.A.X', '#.....#', '###.###', '###X###'];
+    const author = (ops) => {
+        const w = deserializeMazeWorld(room(ROWS, {}, {}));
+        for (const op of ops) { const r = applyEditOp(w, op); expect(r.ok, r.description).toBe(true); }
+        return JSON.parse(JSON.stringify(serializeMazeLevel(w)));
+    };
+    const strike = { action: 'strike_1', item: 'Sword', key: null };
+    const CASES = {
+        rock: [{ op: 'setStruck', x: 3, y: 3, feature: 'rock', ...strike }],
+        'rock struck from one side': [{ op: 'setStruck', x: 3, y: 3, feature: 'rock', ...strike }, { op: 'setStance', x: 3, y: 2, dir: 'S', of: '3,3', action: 'strike_1' }],
+        pole: [{ op: 'setStruck', x: 3, y: 3, feature: 'pole', ...strike }],
+        rope: [{ op: 'setStruck', x: 3, y: 1, feature: 'rope', ...strike }, { op: 'setStruck', x: 3, y: 2, feature: 'rope', id: 'rope_1' }],
+        'struck block': [{ op: 'setBlockKind', x: 3, y: 3, kind: 'struck_1', ...strike }],
+        'walked and struck blocks': [{ op: 'setBlock', x: 3, y: 2 }, { op: 'setBlockKind', x: 4, y: 2, kind: 'struck_1', ...strike }],
+    };
+    it.each(Object.keys(CASES))('%s: never looser', (name) => {
+        const pp = author(CASES[name]);
+        expect(refuses(pp)).toEqual([]);
+        const starts = [pp.entrance, ...pp.exits.map((e) => ({ x: e.x === 0 ? 1 : e.x === 6 ? 5 : e.x, y: e.y === 4 ? 3 : e.y }))]
+            .filter((s) => !(pp.obstacles ?? []).concat(pp.blocks ?? []).some((o) => o.x === s.x && o.y === s.y));
+        expect(compare(pp, ['Sword'], starts).looser).toEqual([]);
+    });
+});
+
+describe('a plain block that became a walked one (⚖ 3e17f274 Q4) is the same block', () => {
+    /** Every state reachable by walking, in both rooms side by side: same moves, same tiles, same blocks. A push that shuts
+     *  the way shuts it in both, so a conversion adds no way to get stuck and opens none. */
+    it('in a corridor a wrong push shuts, step for step', () => {
+        const rows = ['########', '#P.....X', '#.##.###', '#....###', '########'];
+        const make = (kinds) => {
+            const w = deserializeMazeWorld(room(rows, {}, {}));
+            const ops = [{ op: 'setBlock', x: 3, y: 1 }, { op: 'setBlock', x: 2, y: 3 },
+                ...(kinds ? [{ op: 'setBlockKind', x: 4, y: 2, kind: 'struck_1', action: 'strike_1', item: 'Sword', key: null }] : [{ op: 'setBlock', x: 4, y: 2 }])];
+            for (const op of ops) expect(applyEditOp(w, op).ok).toBe(true);
+            return w;
+        };
+        const kinded = make(true);
+        expect([...kinded.blocks.values()]).toEqual(['walk', 'walk', 'struck_1']);
+        // the struck block stands in for a wall in both: in the plain room it is one
+        const plain = make(false);
+        plain.blocks.delete('4,2');
+        const closed = deserializeMazeWorld({ ...serializeMazeLevel(plain), tiles: serializeMazeLevel(plain).tiles.map((t, i) => (i === 2 * 8 + 4 ? TILE_WALL : t)) });
+        const moves = worldInputs(kinded).filter((i) => /^[NESW]$/.test(i));
+        const queue = [[createState(closed), createState(kinded)]];
+        const seen = new Set();
+        for (let h = 0; h < queue.length; h += 1) {
+            for (const i of moves) {
+                const [a, b] = queue[h].map((s, n) => step(n === 0 ? closed : kinded, s, i, new Set()));
+                expect(a === null, `${mazeVisitedKey(queue[h][0])} ${i}`).toBe(b === null);
+                if (a === null) continue;
+                expect(b.player_pos).toEqual(a.player_pos);
+                expect(b.blocks.filter((k) => k !== '4,2')).toEqual(a.blocks);
+                const key = mazeVisitedKey(a);
+                if (!seen.has(key)) { seen.add(key); queue.push([a, b]); }
+            }
+        }
+        expect(seen.size).toBeGreaterThan(10);
+    });
+});

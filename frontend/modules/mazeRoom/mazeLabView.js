@@ -89,6 +89,10 @@ import {
     FEATURE_TOOLS, FEATURE_TOOL_LABELS, GATE_DIRS, createLabFeatureTool, featurePocketWarning, gateChoicesOf,
 } from './mazeLabFeatureTools.js';
 import {
+    STRIKE_FACINGS, STRIKE_KEYS, STRIKE_TOOLS, STRIKE_TOOL_LABELS, drawStrikeStances, signalChoices, strikeItemChoices, strikeLinesAfter,
+} from './mazeLabStrikeTools.js';
+import { strikeItemText } from './mazeStrikeFeatures.js';
+import {
     HAND_RULE_KINDS, handRuleDownloadNote, handRuleShapeErrors, handRuleStampKey, handRulesOf, stampHandRules,
 } from './mazeHandRule.js';
 import {
@@ -969,7 +973,13 @@ export function main() {
                     ? drawEntryGates(ctx, w, { tilePx: TILE_PX }) : null;
                 const sel = feat.armed === 'exit' ? feat.selectedIn(w) : null;
                 drawSelectedExit(ctx, sel, { tilePx: TILE_PX });
-                lastToolDraw = { armed: feat.armed, selectedExit: sel?.exit_id ?? null, gatesDrawn: gates };
+                // ⛓ F4 — the selected strike feature's outline, and the tiles a rock or pole is struck from.
+                const struck = feat.strike.selectedIn(w);
+                drawSelectedExit(ctx, struck, { tilePx: TILE_PX });
+                lastToolDraw = {
+                    armed: feat.armed, selectedExit: sel?.exit_id ?? null, gatesDrawn: gates,
+                    selected: struck ? `${struck.x},${struck.y}` : null, stancesDrawn: drawStrikeStances(ctx, w, struck, { tilePx: TILE_PX }),
+                };
             }
         }
         // ⛓ CONTENT SETS PASS-1 — a placed kind whose baked pass differs from what `?packs=` declares now is DRIFT,
@@ -1336,9 +1346,13 @@ export function main() {
      */
     const sayPocket = (world, result) => {
         if (!result?.ok || !world) return;
-        const warn = featurePocketWarning(world, result.op);
-        if (warn) say(`${result.description} ${warn}`);
+        // ⛓ F4 — then what a strike press costs: a signal nobody sends, rules that may ask for more, an export that refuses.
+        const lines = [featurePocketWarning(world, result.op), ...(result.applied ? strikeLinesAfter(shownRoom, world, result.op) : [])]
+            .filter(Boolean);
+        if (lines.length > 0) say([result.description, ...lines].filter(Boolean).join(' '));
     };
+    /** ⛓ F4 — the edited room as the page last rendered it: what an op's lines compare with. */
+    let shownRoom = null;
 
     /**
      * ⛓⛓ F3 — **THE EXIT AND ENTRY-GATE TOOLS** (`mazeLabFeatureTools`), in their OWN box beside the palette: the
@@ -1350,7 +1364,7 @@ export function main() {
         if (!box) return;
         const world = current();
         box.textContent = '';
-        for (const f of FEATURE_TOOLS) {
+        const toolButton = (f) => {
             const b = el('button', 'paletteBtn', `${f.glyph} ${f.label}`);
             b.dataset.feature = f.kind;
             if (feature.armed === f.kind) b.classList.add('armed');
@@ -1360,18 +1374,21 @@ export function main() {
                 say(`palette: ${f.label} — click a tile`);
                 render();
             });
-            box.appendChild(b);
-        }
-        const del = el('button', 'toolBtn', FEATURE_TOOL_LABELS.deleteExit);
-        del.dataset.feature = 'deleteExit';
-        del.disabled = !(feature.armed === 'exit' && feature.selectedIn(world));
-        lifetimes.current().on(del, 'click', () => {
-            const op = feature.deleteOp(current());
+            return b;
+        };
+        const applyHere = (op) => {
             if (!op) return;
             const res = apply(op);
             say(res.description, !res.ok);
             sayPocket(current(), res);
             render();
+        };
+        for (const f of FEATURE_TOOLS) box.appendChild(toolButton(f));
+        const del = el('button', 'toolBtn', FEATURE_TOOL_LABELS.deleteExit);
+        del.dataset.feature = 'deleteExit';
+        del.disabled = !(feature.armed === 'exit' && feature.selectedIn(world));
+        lifetimes.current().on(del, 'click', () => {
+            applyHere(feature.deleteOp(current()));
         });
         box.appendChild(del);
         const dirSel = document.createElement('select');
@@ -1400,6 +1417,78 @@ export function main() {
         gateSel.hidden = feature.armed !== 'gate';
         box.appendChild(dirSel);
         box.appendChild(gateSel);
+        for (const s of STRIKE_TOOLS) box.appendChild(toolButton(s));
+        renderStrikeForm(box, feature.strike, current, applyHere);
+    };
+
+    /**
+     * ⛓ F4 lab-maze-strike-family — the armed strike tool's form. With nothing selected it says what the next click
+     * places; with a rock, pole, rope or struck block selected it edits the strike item that thing uses, everywhere.
+     */
+    const renderStrikeForm = (box, strike, current, apply) => {
+        if (strike.armed === null) return;
+        const world = current();
+        const on = strike.selectedIn(world);
+        const field = (name, label, choices, value, set, disabled = false) => {
+            const wrap = el('label', null, label ? `${label} ` : '');
+            const sel = document.createElement('select');
+            sel.dataset.feature = name;
+            choices.forEach((c, i) => sel.appendChild(new Option(c.label, String(i))));
+            sel.value = String(choices.findIndex((c) => c.value === value));
+            sel.disabled = disabled;
+            lifetimes.current().on(sel, 'change', () => { set(choices[Number(sel.value)].value, sel); });
+            wrap.appendChild(sel);
+            box.appendChild(wrap);
+            return sel;
+        };
+        /** A strike item select with `Other item…`, which opens a text box for a name the room does not have. */
+        const itemField = (choices, value, pick, disabled = false) => {
+            const sel = field('strikeItem', STRIKE_TOOL_LABELS.item, [...choices, { value: OTHER, label: STRIKE_TOOL_LABELS.otherItem }],
+                value, (v) => { if (v === OTHER) { other.hidden = false; other.focus(); } else pick(v); }, disabled);
+            const other = document.createElement('input');
+            other.type = 'text';
+            other.hidden = true;
+            other.dataset.feature = 'strikeItemOther';
+            lifetimes.current().on(other, 'change', () => { if (other.value.trim()) pick(other.value.trim()); });
+            sel.parentNode.appendChild(other);
+        };
+        const OTHER = Symbol('other');
+        if (strike.armed === 'block') {
+            field('blockKind', '', [{ value: false, label: STRIKE_TOOL_LABELS.walked }, { value: true, label: STRIKE_TOOL_LABELS.struck }],
+                strike.struckBlock, (v) => { strike.struckBlock = v; strike.selected = null; render(); });
+        }
+        if (on) {
+            for (const action of on.actions) {
+                const entry = world.actionLib?.[action];
+                const locked = !entry || entry.rule !== undefined;
+                const names = [...new Set([entry?.item, ...strikeItemChoices(world).filter((c) => c.action === null).map((c) => c.item)])].filter(Boolean);
+                const choices = locked ? [{ value: entry?.item, label: strikeItemText(entry) }] : names.map((n) => ({ value: n, label: n }));
+                itemField(choices, entry?.item, (item) => apply(strike.strikeItemOp(current(), action, { item })), locked);
+                field('strikeKey', STRIKE_TOOL_LABELS.key, STRIKE_KEYS, entry?.key?.toLowerCase() ?? null,
+                    (key) => apply(strike.strikeItemOp(current(), action, { key })), locked);
+            }
+        } else if (strike.armed !== 'stance' && (strike.armed !== 'block' || strike.struckBlock)) {
+            const choices = [{ value: null, label: '' }, ...strikeItemChoices(world).map((c) => ({ ...c, value: c.action ?? c.item }))];
+            const typed = strike.strike && strike.strike.action === null ? strike.strike.item : null;
+            if (typed && !choices.some((c) => c.value === typed)) choices.push({ value: typed, action: null, item: typed, label: typed });
+            const held = world?.actionLib?.[strike.strike?.action];
+            itemField(choices, held ? strike.strike.action : typed, (v) => {
+                const c = choices.find((o) => o.value === v);
+                strike.pick(v === null ? null : { action: c?.action ?? null, item: c ? c.item : v });
+                render();
+            });
+            // an item the room already strikes with keeps its key: select the thing to change it
+            field('strikeKey', STRIKE_TOOL_LABELS.key, STRIKE_KEYS, held ? held.key?.toLowerCase() ?? null : strike.key,
+                (key) => { strike.key = key; }, held !== undefined);
+        }
+        if (strike.armed === 'stance') {
+            field('strikeFacing', STRIKE_TOOL_LABELS.facing, STRIKE_FACINGS.map((d) => ({ value: d, label: d })), strike.dir, (d) => { strike.dir = d; });
+        }
+        if (!on && (strike.armed === 'pole' || strike.armed === 'rope')) {
+            const choices = signalChoices(world);
+            if (!choices.some((c) => c.value === strike.signal)) strike.signal = null;
+            field('signal', STRIKE_TOOL_LABELS.signal, choices, strike.signal, (s) => { strike.signal = s; strike.laying = null; });
+        }
     };
 
     const renderEditPanel = () => {
@@ -4349,6 +4438,7 @@ export function main() {
         }
         showExportProgress();
         fillForm();
+        shownRoom = src === SOURCES.SET ? setRoomSess?.record() ?? null : src === SOURCES.EDIT ? canvasWorld() : null;
         draw();
         renderTrace();
         renderAreaPane();
