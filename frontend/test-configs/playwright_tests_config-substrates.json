@@ -3422,6 +3422,11 @@
             "id": "mystery-mode-bot-same-monday",
             "enabled": true,
             "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-bot-route-clicks",
+            "enabled": true,
+            "category": "Mystery mode"
         }
     ]
 }
