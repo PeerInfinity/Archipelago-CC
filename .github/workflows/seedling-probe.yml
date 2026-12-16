@@ -138,7 +138,7 @@ jobs:
           set +e
           # ARGS is word-split on purpose (several flags); it is never evaluated as shell.
           # shellcheck disable=SC2086
-          node "scripts/procgen/$PROBE" --host=http://localhost:8000 $ARGS 2>&1 | tee "$L"
+          node "scripts/procgen/$PROBE" $ARGS 2>&1 | tee "$L"
           RC=$?
           set -e
           W=$(( $(date +%s) - S ))
