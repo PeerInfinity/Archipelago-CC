@@ -44,12 +44,13 @@ import { worldIdentity, worldIdentityDifference } from './roomRulesIdentity.js';
 import { applyReceivedItems, goalMet } from './goalCheck.js';
 import { readRoomSpoilerData } from './spoilerData.js';
 import { applyServerItemGroups, itemNameGroupsKey, readServerItemGroups } from './serverItemGroups.js';
-import { needsLogicGate, logicRefusal, refusalMessage, GAME_REPORTED_FIELD } from './checkGate.js';
+import { needsLogicGate, logicRefusal, refusalMessage, GAME_REPORTED_FIELD, REFUSAL } from './checkGate.js';
 import { deriveUpstreamGoal, markGoalEvent, completesWithGoal, reportsOwnGoal } from './upstreamGoal.js';
 import {
   OFFLINE_CHOICE,
   OFFLINE_ORIGINATOR,
   captureRecord,
+  checksHoldingGoal,
   classifyRecord,
   goalInPending,
   matchesRoom,
@@ -121,6 +122,9 @@ export function overlayPresetsElsewhereMessage(game, seedName, presetsAtOtherSee
 
 /** How long one check of an offline-progress pass may take before the pass goes on without it. */
 export const OFFLINE_STEP_TIMEOUT_MS = 10_000;
+
+/** A check that holds the goal back and is not confirmed after this long is sent again (checksHoldingGoal). */
+export const GOAL_WAIT_MS = 30_000;
 
 /** client:locationCheckRefused reason while a slot's rules are pending (not a checkGate REFUSAL). */
 export const RULES_PENDING = 'rules_pending';
@@ -338,7 +342,7 @@ export class MessageHandler {
     this._connectRecord = null;
     this._mergedItems = new WeakMap();
     // Set while a finished build's "rules not loaded yet" notice waits for that update to be applied
-    // (_clearNoticeWhenApplied). Dropped by anything that decides the notice anew.
+    // (_releaseNotice). Dropped by anything that decides the notice anew.
     this._noticeHold = null;
     // Checks a GAME made (reportedByGame, or system:) while this slot's rules
     // were pending: { eventData, eventName, seedName }. Replayed through the
@@ -398,6 +402,20 @@ export class MessageHandler {
     // is fixed in stateManagerProxy.js; the bound stays as a guard: a step also awaits more than the ping.
     this._offlineStepTimeoutMs = OFFLINE_STEP_TIMEOUT_MS;
     this._clientRulesSources = new Set();
+    // This connect's state in the state manager: { status: 'pending'|'ready'|'failed'|'closed', settled, first }.
+    // Until it is 'ready' the last snapshot is the one from BEFORE the connect, where every offline check reads
+    // 'checked': nothing is judged by it (_watchConnectState). Null before the first Connected.
+    this._connectState = null;
+    // Kept items (stateManager/core/keptItems.js): the checks named in the last full update, with their own item.
+    this._keptNames = new Set();
+    // The goal waits for the offline checks (checksHoldingGoal): what became of each on this connection (its `tries`),
+    // whether a goal was refused for it, whether a game asked (user:goalReached, not asked twice), and the timer that asks again.
+    this._offlineTries = new Map();
+    this._goalHeld = false;
+    this._goalAsked = false;
+    this._goalTimer = null;
+    this._goalProbe = null;
+    this._goalWaitMs = GOAL_WAIT_MS;
     // `${seed}|${slot}` of every slot whose goal this page session reported: an ID-less goal the server never
     // echoes stays checked locally, and must not be offered again at the next connect.
     this._goalReportedRooms = new Set();
@@ -445,6 +463,8 @@ export class MessageHandler {
       this.clientTeam = null;
       this._serverGoalStatus = null;
       this._slotLocationIds = null;
+      this._endConnectState('closed');
+      this._clearHeldGoal();
       this._resetScouts();
       // A RoomInfo follows at once on this socket, and the lookup it starts is async: a pending state is
       // carried across it instead of cleared, so the panels don't flash the loaded rules (sdc-waiting-screen-3 (d)).
@@ -470,6 +490,8 @@ export class MessageHandler {
       this.players = [];
       this._serverGoalStatus = null;
       this._slotLocationIds = null;
+      this._endConnectState('closed');
+      this._clearHeldGoal();
       this._resetScouts();
       this._cancelServerBuild();
       this._cancelRulesWait();
@@ -479,6 +501,13 @@ export class MessageHandler {
       commands.forEach((command) => this.processMessage(command));
     });
     this.eventBus.subscribe('stateManager:rulesLoaded', (event) => this._onRulesLoadedForOfflineProgress(event));
+    // The connect's update threw, or the worker is gone: its state will never come.
+    this.eventBus.subscribe('stateManager:workerError', (data) => {
+      if (data?.originalCommand === 'applyRuntimeState') this._endConnectState('failed');
+    });
+    this.eventBus.subscribe('stateManager:error', (data) => {
+      if (data?.isCritical) this._endConnectState('failed');
+    });
   }
 
   processMessage(command) {
@@ -1303,7 +1332,7 @@ export class MessageHandler {
    *   they are re-announced instead, for the panels of the new rules.
    * @param {Object|null} [options.heldItems] - The item list held with this Connected (_heldItemList). Without one,
    *   the list is the one that arrives in the same server message, if any.
-   * @param {Object|null} [options.noticeHold] - This build's hold on the waiting notice (_clearNoticeWhenApplied).
+   * @param {Object|null} [options.noticeHold] - This build's hold on the waiting notice (_releaseNotice).
    */
   async _handleConnected(data, { scout = true, heldItems = null, noticeHold = null } = {}) {
     log('info', '[MessageHandler] _handleConnected called with data:', data);
@@ -1323,6 +1352,8 @@ export class MessageHandler {
     this._serverItems.clear();
     this._connectionSeq += 1;
     this._offlineInFlight = new Set();
+    this._offlineTries = new Map();
+    this._clearHeldGoal();
     this._roomCheckedIds = new Set(data.checked_locations || []);
 
     // Get stateManager
@@ -1447,7 +1478,9 @@ export class MessageHandler {
       // ID-bearing starting items arrive in ReceivedItems (location -2).
       startingItemsFromServer: true,
       ...(itemDetails ? { receivedItemsForProcessing: itemDetails } : {}),
+      ...this._offlineForUpdate(),
     });
+    const connectState = this._watchConnectState();
     if (itemDetails) this._mergedItems.set(itemList, itemDetails);
     // RE1 (reconnect): the Connected state is now APPLIED (queued to the state manager's worker, which runs its
     // commands in order). `game:connected` above comes BEFORE the reset, so a module that must re-apply something
@@ -1461,9 +1494,119 @@ export class MessageHandler {
       this.eventBus?.publish('game:locationsScouted', { locations: this.getScoutedLocations() });
     }
     // Before the replay: a check is held again while the notice is up.
-    if (noticeHold) await this._clearNoticeWhenApplied(noticeHold);
-    await this._replayHeldGameChecks();
-    await this._offerOfflineProgress();
+    // No answer in time ends the notice too: the panels show what there is.
+    if (noticeHold) {
+      await connectState.first;
+      this._releaseNotice(noticeHold);
+    }
+    // The held checks and the offline checks are judged by THIS connect's state. A worker that is slow to apply it
+    // must not hold this function up: the rest then runs when the state is there.
+    const rest = connectState.settled.then(async (status) => {
+      if (status !== 'ready' || this._connectState !== connectState) return;
+      await this._replayHeldGameChecks();
+      await this._offerOfflineProgress();
+      this._retryHeldGoal();
+    });
+    if (await connectState.first) await rest;
+    else rest.catch((e) => log('error', '[MessageHandler] After a late connect state:', e));
+  }
+
+  /**
+   * Waits for the state manager to apply this connect's update. The worker answers in order, so its answer to a ping
+   * comes after that update's snapshot; a ping that runs into its time limit says nothing and is asked again. Ends as
+   * 'closed' with the connection, or 'failed' when the update threw or the worker is gone.
+   */
+  _watchConnectState() {
+    this._endConnectState('closed');
+    const state = { status: 'pending' };
+    state.settled = new Promise((resolve) => { state.settle = resolve; });
+    this._connectState = state;
+    const ask = async () => {
+      let timer = null;
+      try {
+        const answer = this.stateManager?.pingWorker?.('client:connectState');
+        // Bounded here too: a ping that never settles must not be the last one asked.
+        return await Promise.race([
+          Promise.resolve(answer).then(() => true),
+          new Promise((resolve) => { timer = setTimeout(() => resolve(false), this._offlineStepTimeoutMs); }),
+        ]);
+      } catch {
+        return false;
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    const answered = () => { if (state.status === 'pending') { state.status = 'ready'; state.settle('ready'); } };
+    state.first = ask().then((ok) => {
+      if (ok) answered();
+      else {
+        (async () => {
+          while (state.status === 'pending') {
+            if (await ask()) answered();
+            else await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+        })();
+      }
+      return ok || state.status !== 'pending';
+    });
+    return state;
+  }
+
+  _endConnectState(status) {
+    const state = this._connectState;
+    if (!state || state.status === 'closed' || (status === 'failed' && state.status !== 'pending')) return;
+    const waiting = state.status === 'pending';
+    state.status = status;
+    if (waiting) state.settle(status);
+  }
+
+  /** @returns {Promise<'ready'|'failed'|'closed'>} whether the snapshot is (or will not be) this connect's */
+  _connectStateSettled() {
+    const state = this._connectState;
+    if (!state) return Promise.resolve('ready');
+    return state.status === 'pending' ? state.settled : Promise.resolve(state.status);
+  }
+
+  /** False while this connect's state is on its way, and when its update failed: the snapshot is an older one then. */
+  _isConnectStateReady() {
+    return !['pending', 'failed'].includes(this._connectState?.status);
+  }
+
+  /**
+   * For an update that replaces the inventory: the offline checks of this room that the server lacks, and what the
+   * player opened. The state manager takes in what is in logic (stateManager/core/keptItems.js). A place where the
+   * server is known to hold another player's item is left out: nothing would come back for it.
+   */
+  _offlineForUpdate() {
+    this._keptNames = new Set();
+    const record = this._offlineRecordForConnection();
+    if (!record) return {};
+    const { pending } = classifyRecord(record, {
+      roomIds: this.serverLocationNameToId ?? new Map(),
+      checkedIds: this._roomCheckedIds,
+    });
+    const checks = pending.filter((e) => !this._holdsAnotherPlayersItem(e.id)).map((e) => e.name);
+    if (checks.length === 0) return {};
+    this._keptNames = new Set(checks);
+    return { offline: { checks, events: record.opened ?? [] } };
+  }
+
+  _holdsAnotherPlayersItem(locationId) {
+    const player = this.scoutedLocations.get(locationId)?.player;
+    return player !== undefined && player !== null && String(player) !== String(this.clientSlot);
+  }
+
+  /** Places the server confirmed: where it holds another player's item, our rules were wrong and the kept item goes. */
+  _dropKeptOfOthers(locationIds) {
+    if (this._keptNames.size === 0) return;
+    const confirmed = new Set(locationIds);
+    const gone = [...this._keptNames].filter((name) => {
+      const id = this.serverLocationNameToId?.get(name);
+      return confirmed.has(id) && this._holdsAnotherPlayersItem(id);
+    });
+    if (gone.length === 0) return;
+    for (const name of gone) this._keptNames.delete(name);
+    this.stateManager?.applyRuntimeStateData?.({ resetInventory: false, keptItemsGone: gone });
   }
 
   /** The item list to apply with a held Connected: the first held ReceivedItems, when it is the full list (index 0). */
@@ -1473,20 +1616,10 @@ export class MessageHandler {
   }
 
   /**
-   * End the "rules not loaded yet" notice of a finished build once the state manager has applied the connect's
-   * update: the worker answers in order, so its answer to a ping comes after that update's snapshot. A ping that
-   * fails or runs into its own limit ends the notice too, and a disconnect or a new room ends or replaces it at
-   * once (_cancelServerBuild, _setServerBuild), which drops the hold.
+   * End the "rules not loaded yet" notice of a finished build, once the state manager has applied the connect's
+   * update (_watchConnectState). A disconnect or a new room ends or replaces the notice at once (_cancelServerBuild,
+   * _setServerBuild), which drops the hold.
    */
-  async _clearNoticeWhenApplied(hold) {
-    try {
-      await this.stateManager?.pingWorker?.('client:connectApplied');
-    } catch {
-      // no answer: the panels show what there is
-    }
-    this._releaseNotice(hold);
-  }
-
   _releaseNotice(hold) {
     if (this._noticeHold !== hold) return;
     this._noticeHold = null;
@@ -1662,6 +1795,8 @@ export class MessageHandler {
     if (choice === OFFLINE_CHOICE.DISCARD) {
       this._offlineRecords.delete(offer.key);
       this._printToConsole('Discarded your offline checks; nothing was sent.', 'info');
+      // Their kept items go with them: the server's full list replaces the inventory.
+      if (this._keptNames.size > 0) connection.send([{ cmd: 'Sync' }]);
     } else if (choice === OFFLINE_CHOICE.LATER) {
       record.decision = OFFLINE_CHOICE.LATER;
       this._printToConsole(
@@ -1672,6 +1807,7 @@ export class MessageHandler {
       record.decision = OFFLINE_CHOICE.SEND;
       await this._queueOfflinePass();
     }
+    this._retryHeldGoal();
     return true;
   }
 
@@ -1704,6 +1840,8 @@ export class MessageHandler {
    */
   async _offlineProgressPass() {
     if (!connection.isConnected() || this._serverBuild) return;
+    // Not yet this connect's state: its arrival starts a pass itself (_handleConnected).
+    if (!this._isConnectStateReady()) return;
     const record = this._activeOfflineRecord();
     if (!record) return;
     const { pending } = this._classifyOfflineRecord(record);
@@ -1725,10 +1863,19 @@ export class MessageHandler {
     }
     clearTimeout(pingTimer);
     const reachability = stateManagerProxySingleton.getLatestStateSnapshot?.()?.locationReachability ?? {};
-    const batch = pickPass(pending, { reachability, inFlight: this._offlineInFlight });
+    let batch = pickPass(pending, { reachability, inFlight: this._offlineInFlight });
+    // The goal waits until the server has the other checks (checksHoldingGoal); their confirmation starts a pass.
+    const goalWaits = pending.some((e) => e.goal) && this._checksHoldingGoal(pending).length > 0;
+    if (goalWaits) {
+      batch = batch.filter((e) => !e.goal);
+      this._armGoalTimer();
+    }
     let sent = 0;
     const push = async (entry) => {
       this._offlineInFlight.add(entry.name);
+      const tried = this._offlineTries.get(entry.name) ?? { at: Date.now() };
+      tried.refused = false;
+      this._offlineTries.set(entry.name, tried);
       const eventData = { locationName: entry.name, originator: OFFLINE_ORIGINATOR };
       if (entry.reportedByGame) eventData[GAME_REPORTED_FIELD] = true;
       let timer = null;
@@ -1745,7 +1892,10 @@ export class MessageHandler {
       }
       const went = entry.goal ? this._goalStatus(entry.name) === 'checked' : this._sentLocationIds.has(entry.id);
       if (went) sent += 1;
-      else this._offlineInFlight.delete(entry.name); // refused after all: tried again next pass
+      else {
+        this._offlineInFlight.delete(entry.name); // refused after all: tried again next pass
+        tried.refused = outcome === 'done';
+      }
     };
     // One at a time, the goal last (pickPass). Measured live (MW-P3, 83 in logic): sent all at once, 27 of
     // the gate's calls never settled; one at a time with the passes coalesced, all went.
@@ -1758,7 +1908,8 @@ export class MessageHandler {
       record.names = record.names.filter((n) => n !== record.goalLocation);
       if (record.names.length === 0) this._offlineRecords.delete(recordKey(record));
     }
-    const waiting = pending.filter((e) => !this._offlineInFlight.has(e.name)).length;
+    // A goal that waits for confirmations is not out of logic.
+    const waiting = pending.filter((e) => !this._offlineInFlight.has(e.name) && !(goalWaits && e.goal)).length;
     if (sent > 0) {
       this._printToConsole(
         `Sent ${sent} offline check(s).` +
@@ -1778,6 +1929,7 @@ export class MessageHandler {
       return;
     }
     this._offlineGameReported = new Set();
+    this._clearHeldGoal();
     if (this._offlineRecords.size === 0) return;
     this._offlineRecords.clear();
     this._closeOfflineOffer(OFFLINE_CHOICE.DISCARD);
@@ -1942,7 +2094,7 @@ export class MessageHandler {
         'error'
       );
     }
-    // The build is over, but its notice stays until the connect's update is applied (_clearNoticeWhenApplied).
+    // The build is over, but its notice stays until the connect's update is applied (_releaseNotice).
     const noticeHold = {};
     this._serverBuild = null;
     this._noticeHold = noticeHold;
@@ -2236,6 +2388,10 @@ export class MessageHandler {
 
   /** A Retrieved packet: the answer to _requestServerItemGroups, when it names our key. */
   _handleRetrieved(data) {
+    if (this._goalProbe && data?.goal_wait === this._goalProbe.id) {
+      for (const t of this._goalProbe.tries) t.answered = true;
+      this._goalProbe = null;
+    }
     const status = this._serverGoalStatus;
     if (status && Object.prototype.hasOwnProperty.call(data?.keys || {}, status.key)) {
       this._onServerClientStatus(status, data.keys[status.key]);
@@ -2489,7 +2645,13 @@ export class MessageHandler {
           );
         }
 
-        details.push({ itemName, locationNameToMark, senderSlot: item.player ?? null });
+        details.push({
+          itemName,
+          locationNameToMark,
+          senderSlot: item.player ?? null,
+          // Found by this slot, at a real place: -1, -2 and 0 are !getitem, /send and the starting items.
+          fromOwnLocation: Number(item.location) > 0 && item.player !== undefined && String(item.player) === String(this.clientSlot),
+        });
         this._logDebug(
           `[MessageHandler _handleReceivedItems] Collected for batch: Item ${itemName}, Location to mark: ${
             locationNameToMark || 'None'
@@ -2549,7 +2711,11 @@ export class MessageHandler {
           startingItemsFromServer: true,
           rederiveIdlessLocations: true,
           receivedItemsForProcessing: processedItemDetails,
+          ...this._offlineForUpdate(),
         });
+      } else if (processedItemDetails.length > 0 && this._keptNames.size > 0) {
+        // Some items may be held already (kept): the state manager compares them with these by their place.
+        stateManager.applyRuntimeStateData({ resetInventory: false, receivedItemsForProcessing: processedItemDetails });
       } else if (processedItemDetails.length > 0) {
         this._logDebug(
           `[MessageHandler _handleReceivedItems] Incremental items (index=${data.index}): Adding ${processedItemDetails.length} items to inventory.`
@@ -2579,6 +2745,7 @@ export class MessageHandler {
     // A merged list adds to the counts _handleConnected cleared: an item that came in while a held list waited stays.
     applyReceivedItems(this._serverItems, merged ? null : data.index, processedItemDetails.map((d) => d.itemName));
     this._reportGoalIfMet();
+    this._retryHeldGoal();
     // Items can put kept offline checks in logic (our own come back from the push): another pass.
     if (this._activeOfflineRecord()) this._queueOfflinePass();
 
@@ -2715,7 +2882,9 @@ export class MessageHandler {
     record.checkedOnConnection = this._connectionSeq;
     if (!this._reportUpstreamGoalIfMet()) {
       this._printToConsole(
-        `"${locationName}" is checked. The goal is sent once the items the server has sent you complete it.`,
+        this._goalHeld
+          ? `"${locationName}" is checked. The goal is sent once the server has your offline checks.`
+          : `"${locationName}" is checked. The goal is sent once the items the server has sent you complete it.`,
         'info'
       );
     }
@@ -2733,7 +2902,7 @@ export class MessageHandler {
     if (this._upstreamGoalFor(record.goal.location) !== record) return false;
     if (this._goalStatus(record.goal.location) !== 'checked') return false;
     if (!completesWithGoal(record.goal, this._serverItems, record.slot)) return false;
-    if (!this.reportGoal()) return false;
+    if (!this.reportGoal({ asked: false })) return false;
     const slotName = this.slotInfo?.[record.slot]?.name ?? this.clientSlotName ?? `slot ${record.slot}`;
     this._printToConsole(
       `Goal sent: you finished at "${record.goal.location}". The server now marks ${slotName} as done.`,
@@ -2759,7 +2928,7 @@ export class MessageHandler {
   /** Reports the goal once the server's items satisfy the slot's completion condition (see goalCheck.js). */
   _reportGoalIfMet() {
     const game = this.slotInfo?.[String(this.clientSlot)]?.game ?? this.clientGameName;
-    if (goalMet(getLastRawJsonData?.()?.rawJsonData, this.clientSlot, game, this._serverItems)) this.reportGoal();
+    if (goalMet(getLastRawJsonData?.()?.rawJsonData, this.clientSlot, game, this._serverItems)) this.reportGoal({ asked: false });
     else this._reportUpstreamGoalIfMet();
   }
 
@@ -2783,6 +2952,8 @@ export class MessageHandler {
     if (stateManager && data.checked_locations) {
       for (const id of data.checked_locations) this._roomCheckedIds.add(id);
       await this._syncLocationsFromServer(data.checked_locations);
+      this._dropKeptOfOthers(data.checked_locations);
+      this._retryHeldGoal();
       if (this._activeOfflineRecord()) this._queueOfflinePass();
     }
 
@@ -3235,11 +3406,22 @@ Location was force-checked to maintain server sync.`;
    * subsequent location check or re-render. The guard is reset on (re)connect
    * so a previously-finished game re-reports its goal after reconnecting.
    *
+   * Refused, and asked again later, while offline checks are on their way to the server (checksHoldingGoal).
+   *
+   * @param {{asked?: boolean}} [options] - asked: a game asked for it (user:goalReached). It may not ask again, so the
+   *   request is remembered; the client's own callers work theirs out anew.
    * @returns {boolean} Whether the goal status was sent on this call.
    */
-  reportGoal() {
+  reportGoal({ asked = true } = {}) {
     if (this._goalReported) return false;
     if (!connection.isConnected()) return false;
+    if (this._goalMustWait()) {
+      this._goalHeld = true;
+      if (asked) this._goalAsked = true;
+      this._armGoalTimer();
+      return false;
+    }
+    this._clearHeldGoal();
 
     this._goalReported = true;
     this._goalReportedRooms.add(`${this.roomInfo?.seed_name ?? ''}|${this.clientSlot}`);
@@ -3247,6 +3429,81 @@ Location was force-checked to maintain server sync.`;
     this._slotReleased = true;
     log('info', '[MessageHandler] Reporting goal completion to server (CLIENT_GOAL).');
     return this.sendStatusUpdate(Config.CLIENT_STATUS.CLIENT_GOAL);
+  }
+
+  _checksHoldingGoal(pending) {
+    return checksHoldingGoal(pending, {
+      reachability: stateManagerProxySingleton.getLatestStateSnapshot?.()?.locationReachability ?? {},
+      tries: this._offlineTries,
+      now: Date.now(),
+      limitMs: this._goalWaitMs,
+    });
+  }
+
+  _goalMustWait() {
+    if (this._connectState?.status === 'failed') return false; // no offline check is sent on this connection
+    const record = this._offlineRecordForConnection();
+    if (!record || record.decision === OFFLINE_CHOICE.LATER) return false;
+    const { pending } = classifyRecord(record, {
+      roomIds: this.serverLocationNameToId ?? new Map(),
+      checkedIds: this._roomCheckedIds,
+    });
+    // Before this connect's state is there, the snapshot cannot say which of them are in logic.
+    if (!this._isConnectStateReady()) return pending.length > 0;
+    return this._checksHoldingGoal(pending).length > 0;
+  }
+
+  /** Asks again for a goal that had to wait. Called whenever something may have ended the wait, and by the timer. */
+  _retryHeldGoal() {
+    if (!this._goalHeld || this._goalReported) return;
+    this._reportGoalIfMet();
+    if (!this._goalReported && this._goalAsked) this.reportGoal();
+  }
+
+  _armGoalTimer() {
+    if (this._goalTimer !== null) return;
+    this._goalTimer = setTimeout(() => {
+      this._goalTimer = null;
+      this._sendHoldingChecksAgain();
+      this._retryHeldGoal();
+      // A pass sends a check that never went out, and a goal among the offline checks; it arms the timer again.
+      if (this._activeOfflineRecord()) this._queueOfflinePass();
+    }, this._goalWaitMs);
+  }
+
+  /**
+   * The checks that hold the goal and are unconfirmed for long: sent once more (the server ignores a second one), and
+   * the server is asked something after them. It handles a connection's packets in order, so its answer proves that
+   * the connection is alive and that it has seen the checks.
+   */
+  _sendHoldingChecksAgain() {
+    const record = this._offlineRecordForConnection();
+    if (!record || !connection.isConnected()) return;
+    const now = Date.now();
+    const { pending } = classifyRecord(record, {
+      roomIds: this.serverLocationNameToId ?? new Map(),
+      checkedIds: this._roomCheckedIds,
+    });
+    const again = this._checksHoldingGoal(pending).filter((e) => {
+      const t = this._offlineTries.get(e.name);
+      return t && !t.answered && now - t.at >= this._goalWaitMs;
+    });
+    if (again.length === 0) return;
+    const ids = again.filter((e) => this._sentLocationIds.has(e.id)).map((e) => e.id);
+    if (ids.length > 0) this._internalSendLocationChecks(ids);
+    const tries = again.map((e) => this._offlineTries.get(e.name));
+    for (const t of tries) t.againAt ??= now;
+    this._goalProbe = { id: `goal-wait-${this._connectionSeq}-${now}`, tries };
+    // A Get without keys changes nothing, and the server returns its extra fields with the answer.
+    connection.send([{ cmd: 'Get', keys: [], goal_wait: this._goalProbe.id }]);
+  }
+
+  _clearHeldGoal() {
+    this._goalHeld = false;
+    this._goalAsked = false;
+    if (this._goalTimer !== null) clearTimeout(this._goalTimer);
+    this._goalTimer = null;
+    this._goalProbe = null;
   }
 
   async serverSync() {
@@ -3680,7 +3937,15 @@ export async function handleUserLocationCheckForClient(
       // The logic gate (checkGate.js): a check the game did not report is refused when the state manager says the
       // location is unreachable, the same as offline. Nothing is sent and the event is not passed on.
       if (needsLogicGate(eventName, eventData)) {
-        const reason = await logicRefusal(eventData.locationName, stateManagerProxySingleton);
+        let reason = null;
+        if (!messageHandlerSingleton._isConnectStateReady()) {
+          // Judged by THIS connect's state, never by the one before it. Connection gone meanwhile: the check is
+          // handled again from the start, as one made offline (or held for the next login).
+          const status = await messageHandlerSingleton._connectStateSettled();
+          if (status === 'closed') return handleUserLocationCheckForClient(eventData, eventName);
+          if (status === 'failed') reason = REFUSAL.REACHABILITY_UNKNOWN;
+        }
+        reason = reason ?? (await logicRefusal(eventData.locationName, stateManagerProxySingleton));
         if (reason) {
           messageHandlerSingleton._refuseCheck(eventData.locationName, reason, eventData);
           return;

@@ -26,6 +26,9 @@ export const OFFLINE_ORIGINATOR = 'OfflineProgress';
 /** The player's answers to the offer. */
 export const OFFLINE_CHOICE = Object.freeze({ SEND: 'send', LATER: 'later', DISCARD: 'discard' });
 
+/** ID-less events a runtime collects when the player does something (stateManager/core/eventKinds.js), the goal apart. */
+const OPENED_EVENT_KINDS = new Set(['game_state', 'substrate_state']);
+
 const present = (v) => v !== undefined && v !== null && v !== '';
 
 /** A server/rules location id that names a real location (0 and null are "none", as the send filter treats them). */
@@ -51,9 +54,11 @@ export function captureRecord(doc, player, checkedNames, gameReported = new Set(
   const game = doc.world?.[p]?.game;
   if (!game) return null;
   const ids = new Map();
+  const opened = new Set();
   for (const region of Object.values(doc.regions?.[p] || {})) {
     for (const location of region?.locations || []) {
       if (location?.name) ids.set(location.name, location.id);
+      if (OPENED_EVENT_KINDS.has(location?.event_kind)) opened.add(location.name);
     }
   }
   const goalLocation = deriveUpstreamGoal(doc, p).goal?.location ?? null;
@@ -70,6 +75,8 @@ export function captureRecord(doc, player, checkedNames, gameReported = new Set(
     playerName: doc.player_names?.[p] ?? null,
     goalLocation,
     names,
+    // What the player opened or learned (the server does not know it): the checks behind it are in logic only with it.
+    opened: [...new Set(checkedNames || [])].filter((n) => opened.has(n)),
     reportedByGame: new Set(names.filter((n) => gameReported.has(n))),
     decision: null,
   };
@@ -86,6 +93,7 @@ export function mergeRecord(kept, fresh) {
     playerName: kept.playerName ?? fresh.playerName,
     goalLocation: kept.goalLocation ?? fresh.goalLocation,
     names,
+    opened: [...new Set([...(kept.opened ?? []), ...(fresh.opened ?? [])])],
     reportedByGame: new Set([...kept.reportedByGame, ...fresh.reportedByGame]),
   };
 }
@@ -204,4 +212,29 @@ export function offerMessage(record, count, goal, slotName = null) {
       'and the server may release your remaining items to the other players.';
   }
   return text;
+}
+
+/**
+ * The pending checks that hold the goal back. ⚖ the maintainer 2026-12-16: the goal is sent only after the server has
+ * confirmed the other offline checks that are in logic; sent earlier, a connection that drops in between leaves a
+ * finished game with checks missing.
+ *
+ * A check holds the goal while it is in logic and not confirmed (a confirmed one is not pending). It stops
+ * - when it is out of logic, or the gate refused it; or
+ * - as the one exception, when it was sent again and the server has answered a question asked AFTER that
+ *   (`answered`), and `limitMs` later it is still not confirmed: the connection is alive and the server does not take
+ *   this check. Without that answer it goes on holding: the connection may be dead, and its end ends the wait.
+ *
+ * @param {Array} pending - classifyRecord().pending
+ * @param {{reachability: object, tries: Map<string, {at: number, refused?: boolean, againAt?: number,
+ *   answered?: boolean}>, now: number, limitMs: number}} state
+ */
+export function checksHoldingGoal(pending, { reachability, tries, now, limitMs }) {
+  return (pending || []).filter((e) => {
+    if (e.goal) return false;
+    const t = tries?.get(e.name);
+    if (t?.refused) return false;
+    if (t) return !(t.answered && now - t.againAt >= limitMs);
+    return e.reportedByGame || reachability?.[e.name] === 'reachable' || reachability?.[e.name] === 'checked';
+  });
 }

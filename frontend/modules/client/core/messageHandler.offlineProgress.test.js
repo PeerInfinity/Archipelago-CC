@@ -410,13 +410,14 @@ describe('the goal', () => {
     expect(goalFrames()).toEqual([]);
     await messageHandler.respondToOfflineProgress('send');
     expect(sentIds()).toEqual([1001, 1002]);
-    expect(goalFrames()).toHaveLength(1);
+    expect(goalFrames()).toEqual([]); // ⚖ the maintainer 2026-12-16: only after the server has confirmed the others
     await received(1, [{ item: 7, location: 1001, player: 1 }]);
-    expect(goalFrames()).toHaveLength(1);
+    expect(goalFrames()).toEqual([]);
     // Live-found (APQ-s1): the ID-less goal stays checked locally and the server never echoes it, so the next
     // RoomInfo re-captures it. A goal this session already reported is never offered again.
     await messageHandler._handleRoomUpdate({ cmd: 'RoomUpdate', checked_locations: [1001, 1002] });
     await messageHandler._offlinePassChain;
+    expect(goalFrames()).toHaveLength(1);
     expect(messageHandler._offlineRecords.size).toBe(0);
     smState.checked = ['Bottom Left Chest', 'Top Middle Chest', GOAL];
     roomInfo();
