@@ -74,8 +74,8 @@
  *   ARRIVE reports nothing and opens no lock (it is not a step), though a latch stood on then is latched, as in the maze.
  *   A lock or a latch whose event item is carried is open already and is not recorded.
  *   The engine loop checks them as locations, before the step's own location, exit or crossing is told. A step a host must
- *   answer as a crossing reports and latches nothing until ARRIVE(0): the maze asks its loop gate before the step, so a
- *   refused crossing (STAY) opened nothing.
+ *   answer as a crossing reports nothing until ARRIVE(0): the maze asks its loop gate before the step, so a refused
+ *   crossing (STAY) opened nothing, and what it latched is put back.
  *   VANILLA (no host): the check's event item is granted at once (t.checkItem), as the maze's state manager gives it.
  */
 import { evalBytecode } from './ruleBytecode.js';
@@ -474,7 +474,7 @@ export function createEngine(t, vanilla = false) {
         eventSeq: 0, eventType: 0, eventArg: 0,
         pendingExit: 0,
         pendingCross: 0, exitAfterCross: 0, exitAfterCrossEntrance: 0, locAfterCross: 0, // S9
-        opensAfterCross: [], latchedAfterCross: null, // S11: what the crossing step opened, kept until it is answered
+        opensAfterCross: [], latchedBeforeCross: null, // S11: what the crossing step opened, told once it is accepted; what a refusal puts back
         itemsProcessed: 0,
         goal: 0,
         vanillaGrants: 0,
@@ -525,7 +525,7 @@ export function engineArrive(t, e, entranceId) {
 /** S11: nothing is waiting on a crossing's answer any more. */
 function dropOpens(e) {
     e.opensAfterCross = [];
-    e.latchedAfterCross = null;
+    e.latchedBeforeCross = null;
 }
 
 /** The exit a step landed on (spec §6.2): VANILLA takes it, a host is told (EXIT_TAKEN + EXIT_PENDING). */
@@ -562,9 +562,10 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
     e.facing = r.facing;
     e.broken = r.broken;
     e.blocks = r.blocks;
-    // S11: a crossing a host must answer latches and reports nothing yet (a refused one opened nothing)
-    const asks = r.cross !== 0 && !e.vanilla;
-    if (!asks) { e.latched = r.latched; engineCheckOpens(t, e, r.opens); }
+    const latchedBefore = e.latched;
+    e.latched = r.latched;
+    // S11: what a crossing step opened is told only once a host accepts it (a refused one opened nothing)
+    if (r.cross === 0 || e.vanilla) engineCheckOpens(t, e, r.opens);
     // S9: a crossing is answered first, as the maze panel asks its loop gate before the step: the location the step
     // landed on is checked on ARRIVE(0), never on STAY (planner ruling 2026-12-14 Q1 (a): a refusal, the panel's end state)
     if (r.cross !== 0) {
@@ -579,7 +580,7 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
             e.exitAfterCrossEntrance = r.exitEntrance;
             e.locAfterCross = r.loc;
             e.opensAfterCross = r.opens;
-            e.latchedAfterCross = r.latched;
+            e.latchedBeforeCross = latchedBefore;
             e.romState = RS_EXIT_PENDING;
             return r;
         }
@@ -620,7 +621,6 @@ export function engineCommand(t, e, cmd, arg) {
             e.room = e.pendingCross;
             e.pendingCross = 0;
             e.romState = RS_PLAYING;
-            e.latched = e.latchedAfterCross;
             engineCheckOpens(t, e, e.opensAfterCross);
             dropOpens(e);
             engineCheckLoc(t, e, e.locAfterCross, 0); // the step's location, filed under the region arrived in
@@ -650,6 +650,7 @@ export function engineCommand(t, e, cmd, arg) {
         e.pendingCross = 0;
         e.exitAfterCross = 0;
         e.locAfterCross = 0;
+        if (e.latchedBeforeCross !== null) e.latched = e.latchedBeforeCross; // S11: a refused crossing latched nothing
         dropOpens(e);
         e.romState = RS_PLAYING;
         return 1; // the stance changed, so its tokens do; nothing new is latched (not a step)

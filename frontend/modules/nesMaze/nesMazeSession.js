@@ -7,6 +7,8 @@
  *
  *   ROM → app
  *     a location the ROM checked (loc_checked, §6.4)  → app.checkLocation({ locationName, regionName })
+ *     an obstacle the ROM opened (S11: a check with no cell, `opens: 'event'` in the manifest)
+ *                                                     → app.collectEvent(name), never a server check (`reportCheck`)
  *     EXIT_TAKEN (§6.2)                               → app.moveRegion({ sourceRegion, targetRegion, exitName })
  *        answered from the APP'S answer: the region the app has the player in once the move returns. The target
  *        → ARRIVE(the exit's vanilla entrance); anything else (the loop-mode gate swallowed the move) → STAY.
@@ -57,7 +59,7 @@ export function romTables(built) {
     return {
         game: m.game,
         regionName,
-        locations: new Map(live(m.locations).map((e) => [e.id, { name: e.name, region: regionName.get(e.region) }])),
+        locations: new Map(live(m.locations).map((e) => [e.id, { name: e.name, region: regionName.get(e.region), opens: e.opens ?? null }])),
         locationId: new Map(live(m.locations).map((e) => [e.name, e.id])),
         itemId: new Map(items.map((e) => [e.name, e.id])),
         itemName: new Map(items.map((e) => [e.id, e.name])),
@@ -73,7 +75,7 @@ export function romTables(built) {
 }
 
 /**
- * @param {{ rom: Uint8Array, built: object, app: { checkLocation: Function, moveRegion: Function, goal?: Function },
+ * @param {{ rom: Uint8Array, built: object, app: { checkLocation: Function, moveRegion: Function, collectEvent?: Function, goal?: Function },
  *           layout?: object, grantMode?: 'live'|'held', onFrame?: Function }} o
  */
 export function createNesMazeSession(o) {
@@ -83,6 +85,9 @@ export function createNesMazeSession(o) {
         throw new Error('nesMazeSession: app needs checkLocation() and moveRegion()');
     }
     const T = romTables(built);
+    // S11: a world with obstacles that remember needs the app's collector; without it an opening would be lost unsaid
+    const opensEvents = [...T.locations.values()].some((l) => l.opens === 'event');
+    if (opensEvents && typeof app.collectEvent !== 'function') throw new Error('nesMazeSession: this world reports opened obstacles: app needs collectEvent()');
     const header = built.scan.header;
     const layout = o.layout ?? null; // engine.layout.json (its inputs.buttons); the tape keys' defaults otherwise
     let emu = createNesEmulator(rom, o.onFrame ? { onFrame: o.onFrame } : undefined);
@@ -115,6 +120,13 @@ export function createNesMazeSession(o) {
         checksReported() { return this.host.checks.size; },
     };
 
+    /** The ONE place a check the ROM reports is sent on: a location to the AP check, an opened obstacle to the collector. */
+    function reportCheck(loc) {
+        s.published.push(loc.name);
+        if (loc.opens === 'event') app.collectEvent(loc.name);
+        else app.checkLocation({ locationName: loc.name, regionName: loc.region });
+    }
+
     function newHost() {
         s.host = createApnesHost({
             mem, header, gateMode: 0,
@@ -122,8 +134,7 @@ export function createNesMazeSession(o) {
                 for (const id of ids) {
                     const loc = T.locations.get(id);
                     if (!loc) continue;
-                    s.published.push(loc.name);
-                    app.checkLocation({ locationName: loc.name, regionName: loc.region });
+                    reportCheck(loc);
                 }
             },
             onReset: () => { s.resets += 1; },
@@ -195,10 +206,12 @@ export function createNesMazeSession(o) {
      */
     s.applySnapshot = (snapshot) => {
         const inv = snapshot?.inventory ?? {};
-        const checked = snapshot?.checkedLocations instanceof Set ? snapshot.checkedLocations
-            : new Set(Array.isArray(snapshot?.checkedLocations) ? snapshot.checkedLocations : []);
+        const checked = new Set(snapshot?.checkedLocations instanceof Set || Array.isArray(snapshot?.checkedLocations)
+            ? snapshot.checkedLocations : []); // a copy: the snapshot is not ours to add to
         const want = new Map();
         for (const [name, id] of T.itemId) want.set(id, Math.max(0, Math.min(255, Number(inv[name]) || 0)));
+        // S11: an opened obstacle is known when its event is checked or its item is held (`snapshotHoldsEvent`)
+        for (const l of T.locations.values()) if (l.opens === 'event' && (Number(inv[l.name]) || 0) > 0) checked.add(l.name);
         const wentBack = [...s.given].some(([id, n]) => (want.get(id) ?? 0) < n)
             || [...s.knownNames].some((n) => !checked.has(n));
         if (wentBack) { s.resyncFrom(want, checked); return; }
