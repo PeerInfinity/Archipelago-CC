@@ -55,7 +55,7 @@ import { PERSISTENCE_RESPONSE } from '../../frontend/modules/seedlingDemo/levelW
 import {
     PLAYTHROUGH_MAP, playthroughHandRuledGridFor, playthroughGridFor, playthroughAnalyzerOptions, playthroughRopeEvents,
     setPlaythroughLandingAtlas, playthroughLandingGates, buildPlaythroughAtlas, playthroughEventLayer, permissiveBindings,
-    playthroughHandInputs, playthroughEncounterLockOpeners, playthroughRockFireSides, playthroughLavaTrapPullMap, rebindToAtlas,
+    playthroughHandInputs, playthroughEncounterLockOpeners, playthroughRockFireSides, playthroughLavaTrapPullMap,
 } from './make-seedling-playthrough-rules.mjs';
 import { levelWorldFits } from '../../frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.js';
 import { deserializeMazeWorld } from '../../frontend/modules/mazeRoom/mazeRoomEngine.js';
@@ -754,7 +754,6 @@ export function assertSourceCarriesRooms(atlas, rooms) {
 only rules the worlds copy, to plant in. Absent, the compile is the preset's, byte for byte. `embedSphereLog: false` skips the
  * sphere log (a sentinel compile places items no state can hold).
  */
-export { rebindToAtlas };
 export function buildPlaythroughMaze({
     levels = LEVELS, plant = null, embedSphereLog = true, analysisHook = null, plainLevelWorlds = true, derivedTable = readDerivedRuleTable(),
     levelWorlds = null, levelWorldBound = undefined, source = null, partition: partitionOverride = null,
@@ -825,11 +824,7 @@ export function buildPlaythroughMaze({
             return fit;
         };
     }
-    // ⛓ tile-door-sink (landing-bind): a sink door's non-exact binding follows the atlas's own `sub_region` (the rules
-    // producer bound it to the piece holding its landing), then the TEST-ONLY red-first hook, if any, on top.
-    mazeProjection.analysisHook = analysisHook
-        ? (region, analysis) => { rebindToAtlas(region, analysis); analysisHook(region, analysis); }
-        : rebindToAtlas;
+    if (analysisHook) mazeProjection.analysisHook = analysisHook;
     const restricted = restrictAtlas(atlas, levels, { start: START_LEVEL });
     const { rules, report } = compileRegionAtlas(restricted, {
         mapDoc,

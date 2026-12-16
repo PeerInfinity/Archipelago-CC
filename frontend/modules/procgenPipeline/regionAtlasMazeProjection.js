@@ -620,6 +620,25 @@ function collidingCrossings(planned) {
 }
 
 /**
+ * A non-exact binding (an exit's, or a location's: Seedling L89's Feather) follows the atlas's own `sub_region` when that
+ * piece is one of the candidates that reach the tile. A binding already on its atlas piece, or one the atlas does not
+ * place, is left as the analyzer made it.
+ */
+export function rebindToAtlas(region, analysis) {
+    for (const b of analysis.bindings) {
+        if (b.exact || !b.component) continue;
+        const want = b.kind === 'exit' ? (region.exits ?? []).find((e) => e.exit_id === b.id)?.sub_region
+            : (region.locations ?? []).find((l) => l.name === b.id)?.sub_region;
+        if (!want || want === b.component.id) continue;
+        const alt = (b.alternatives ?? []).find((a) => a.component?.id === want);
+        if (!alt) continue;
+        const prev = { component: b.component, free: b.free, manual: b.manual, conditionSets: b.conditionSets };
+        Object.assign(b, { component: alt.component, free: alt.free, manual: alt.manual, conditionSets: alt.conditionSets,
+            alternatives: [prev, ...b.alternatives.filter((a) => a !== alt)] });
+    }
+}
+
+/**
  * Project ONE atlas region into maze sidecars — one per AP (sub-)region.
  *
  * @param {object} region the atlas region
@@ -650,6 +669,7 @@ export function projectRegionToMaze(region, grid, ctx) {
     // TEST-ONLY (session tile-rules-automation-r-a2, the designer's red-first pin): a hook that may rewrite the analyzer's
     // PRICING output (`bindings[].conditionSets/necessary/sealedIn`, `crossings[].conditionSets`) — the binder the rules
     // producer composes its charges from. The worlds must not read it: a world is built from geometry and the grid only.
+    rebindToAtlas(region, analysis);
     ctx.analysisHook?.(region, analysis);
     const components = analysis.components;
     const bindings = bindingsFor(region);

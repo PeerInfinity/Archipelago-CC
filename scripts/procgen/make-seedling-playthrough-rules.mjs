@@ -40,6 +40,7 @@
  * Usage:
  *   node scripts/procgen/make-seedling-playthrough-rules.mjs [--check] [--quiet] [--rule-k-dstar]   (--rule-k-dstar: Rule K's no-weapon D* term ON; default OFF, see RULE_K_DSTAR_ENV)
  */
+import { rebindToAtlas } from '../../frontend/modules/procgenPipeline/regionAtlasMazeProjection.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -1968,25 +1969,6 @@ export function buildPlaythroughAtlas() {
  * The measured set (the maze presets with and without the prune, every payload field but the shared_world member list
  * compared per level) is exactly these.
  */
-/**
- * ⛓ tile-door-sink (landing-bind, the maze twin of the rules producer's `bindSinkDoorsToLanding`): a non-exact binding (an exit's, or a location's: L89's Feather)
- * follows the atlas's own `sub_region` when that piece is one of the candidates that reach the tile. A binding already on
- * its atlas piece, or an exit the atlas does not place, is left as the analyzer made it.
- */
-export function rebindToAtlas(region, analysis) {
-    for (const b of analysis.bindings) {
-        if (b.exact || !b.component) continue;
-        const want = b.kind === 'exit' ? (region.exits ?? []).find((e) => e.exit_id === b.id)?.sub_region
-            : (region.locations ?? []).find((l) => l.name === b.id)?.sub_region;
-        if (!want || want === b.component.id) continue;
-        const alt = (b.alternatives ?? []).find((a) => a.component?.id === want);
-        if (!alt) continue;
-        const prev = { component: b.component, free: b.free, manual: b.manual, conditionSets: b.conditionSets };
-        Object.assign(b, { component: alt.component, free: alt.free, manual: alt.manual, conditionSets: alt.conditionSets,
-            alternatives: [prev, ...b.alternatives.filter((a) => a !== alt)] });
-    }
-}
-
 const plainAnalyses = new WeakMap();
 /** The maze projection's own analysis of a region: the plain analyzer, no physics model (memoized per atlas region object). */
 function plainAnalysisOf(region) {
