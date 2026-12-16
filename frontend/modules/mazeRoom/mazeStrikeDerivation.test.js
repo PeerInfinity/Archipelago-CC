@@ -100,8 +100,9 @@ describe('a rope or pole already open on arrival, and a trap or pulser that wait
             const looser = (payload, names) => subsets(names).filter((list) => evaluateRuleAgainstInventory(rule, new Set(list))
                 && !truthCells(deserializeMazeWorld(payload), new Set(list)).cells.has(`${target.x},${target.y}`));
             expect(looser(at, [SWORD, 'key_red'])).toEqual([]);
-            // ⚠ an ITEM called `T`, the name the trap waits for, is looser, and just the same with the rope or pole taken
-            //   away: it is the trap's own gap, not this feature's
+            // ⚠ KNOWN GAP: an ITEM called `T`, the name the trap waits for, makes the rules looser, and just the same with the
+            //   rope or pole taken away: it is the trap's own gap, not this feature's. When such a room refuses at export,
+            //   REPLACE this assertion by that refusal.
             const held = looser(at, [SWORD, 'key_red', 'T']);
             expect(held).toEqual([['T'], [SWORD, 'T']]);
             expect(looser({ ...at, obstacles: at.obstacles.filter((o) => o.id !== 'o') }, [SWORD, 'key_red', 'T'])).toEqual(held);
