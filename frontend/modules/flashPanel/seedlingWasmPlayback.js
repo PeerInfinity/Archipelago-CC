@@ -117,8 +117,9 @@ import {
     backstopKnob, backstopPassed, budgetKnob, budgetLimited, budgetText, ownBudgetClause, SOLVE_STOPPED_BY_PLAYER,
 } from '../seedlingDemo/jsRuntimeSolver.js';
 import { createWorkerSolveService } from '../seedlingDemo/jsRuntimeSolveService.js';
-import { createSolveAhead } from '../seedlingDemo/solveAheadCore.js';
+import { createSolveAhead, takeHeldRetry } from '../seedlingDemo/solveAheadCore.js';
 import { predictWasmRequest, wasmIgnoreFor } from '../seedlingDemo/solveAheadPredict.js';
+import { createAheadRetry } from '../seedlingDemo/solveAheadRetry.js';
 import { continuationHoldSeam, holdSeamRestage, holdsMap } from '../seedlingDemo/wasmHoldSeam.js';
 import { applyAxeDodgeAsk, parseAxeDodgeAsk } from '../seedlingDemo/axeDodgeAskHook.js';
 import { axeDodgeOverride } from './seedlingAxeDodgeSettings.js';
@@ -312,7 +313,8 @@ export function createWasmPlayback({
                 live: createWorkerSolveService(),
                 ahead: createWorkerSolveService(),
                 predict: (prev, plan, g) => predictWasmRequest(prev, plan, g, { levelSource, records, capabilities: modelCaps() }),
-                ignoreFor: (req, entry) => (entry.handle.settled ? wasmIgnoreFor(req, entry.handle.result?.plan, records) : []),
+                ignoreFor: (req, entry) => (entry.handle.settled ? wasmIgnoreFor(req, entry.handle.answer?.plan, records) : []),
+                retry: createAheadRetry(),
                 onEvent: (e) => { if (e.type === 'adopted' || e.type === 'mismatch' || e.type === 'chain-stopped') {
                     log(`[wasm playback] solve ahead: ${e.type}${e.level !== undefined ? ` (level ${e.level})` : ''}`
                         + `${e.seedIgnored ? ' — rng.seed not compared (no gameplay-draw room)' : ''}`
@@ -1569,7 +1571,10 @@ export function createWasmPlayback({
         const t = now();
         // ⛓ W7 — the glue asked for a swap while we hold (a redirect that raced the hold): let it land.
         if (holds && room && releaseForSwap()) return;
-        if (!handle.settled) {
+        const settled = handle.settled;
+        // ⛓ SOLVE AHEAD, RETRY — an adopted ahead solve may have sent its held retry already: this solve is that retry
+        if (takeHeldRetry(play, handle)) play.t0 = t;
+        if (!settled) {
             // ⛓ DETERMINISTIC BUDGET — the engine WAITS for the worker's answer (its budget is work, counted in the
             // worker). The wall clock is only a BACKSTOP: past it the goal FAILS by name, and whatever a pass had
             // already found is NOT played — a machine that is too slow ends the walk, it never changes the plan.
