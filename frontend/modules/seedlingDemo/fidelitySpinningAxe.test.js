@@ -140,7 +140,7 @@ describe('SPINNINGAXE D1 — sweep leg 633 (`level_75 <- in_L74_16_144 -> exit:o
 });
 
 /**
- * ⛓ fidelity SPINNINGAXE D2 — `CONTACT_FIDELITY.partialDodgeReprobe` (OFF). Step 163's decision at t0 is the PHASE arm's
+ * ⛓ fidelity SPINNINGAXE D2 — `CONTACT_FIDELITY.partialDodgeReprobe` (ON since the reprobe + jam flip). Step 163's decision at t0 is the PHASE arm's
  * stall for `lavachain@96,48`, kept as `partial: [spinningaxe@80,144]`; the walk executor then walked the rest of the
  * corridor without probing it (one `probeCorridor` call in the whole solve, at t0 — measured), into the blade at t160.
  */
@@ -153,8 +153,8 @@ describe('SPINNINGAXE D2 — a phase dodge\'s partial stall is re-probed', () =>
         goals: [{ kind: 'reach-exit', exit: { x: 64, y: 224 } }], name: 'spinningaxe-d2',
         boot: staging.boot, persistence: staging.persistence, log: () => {},
     }).then((s) => ({ ticks: s.out.perTick.length }), (e) => ({ refusal: e.message })));
-    it('ships OFF', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS.partialDodgeReprobe).toBe(false);
+    it('ships ON', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS.partialDodgeReprobe).toBe(true);
     });
     it('OFF: step 163 solves in 366 t — the plan the game hits at t160', async () => {
         expect(await solve(false)).toEqual({ ticks: 366 });

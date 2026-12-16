@@ -17,7 +17,7 @@ To play a mystery case, open its link:
 
 Two worlds are not mysteries: [the small example](https://peerinfinity.github.io/Archipelago-CC/?game=action_nodes_example&seed=1), and [Omsi Town](https://peerinfinity.github.io/Archipelago-CC/?game=action_nodes_omsi_town&seed=3), modelled on the first town of Idle Loops.
 
-They turn Loop mode on when they load. They are played alone, with no server. For a mystery in a multiworld, see [Play a mystery case in a multiworld](../mystery-multiworld.md).
+They turn Loop mode on when they load. These links open a world to play alone, with no server. The six mystery cases can also be played in a multiworld: see [Play a mystery case in a multiworld](../mystery-multiworld.md).
 
 ## The panels
 
@@ -25,7 +25,7 @@ They turn Loop mode on when they load. They are played alone, with no server. Fo
 - **Loops** holds the queue of what you have planned, and runs it.
 - **Action Nodes** shows the action you are at, with a button to queue it.
 - **Mystery Game** (mystery cases only) shows the story. A visit brings a paper there, and questions are answered there.
-- **Playback Bot** can play the world for you.
+- When you open a case from the links above, **Playback Bot** can play the world for you.
 
 ## Reading a card
 
@@ -59,6 +59,8 @@ In a mystery case the pool is the day. Two more things matter:
 ## Coming back later
 
 Opening a case's link again starts a new loop. What you did in earlier loops still shows as *completed before*, but the checks start again from none, because without a server nothing keeps them.
+
+In a multiworld the server keeps your checks and the items you have received. Connecting again starts a new loop with all of them.
 
 ## More
 

@@ -96,7 +96,7 @@ import {
 } from './hazards.js';
 // ⛓ SEEDLING FIDELITY CRUSHER — the sight-aware arm, behind `CRUSHER_BAIT`.
 import { CRUSHER_BAIT, crusherSightDanger } from './crusherBait.js';
-// ⛓ fidelity CRUSHERJAM (`crusherJamAware`, OFF): the rects arm's jam question.
+// ⛓ fidelity CRUSHERJAM (`crusherJamAware`): the rects arm's jam question.
 import { crusherLaneJammedNoSight } from './crusherBait.js';
 
 /**
@@ -1713,7 +1713,7 @@ export function crusherDanger(run, box, horizon = 0) {
      * game's own question (`crusherBait.crusherSightDanger`); off, the rects.
      */
     /**
-     * ⛓⛓ fidelity CRUSHERJAM (`CONTACT_FIDELITY.crusherJamAware`, OFF) — **A JAMMED CHARGE IS NOT A TRIGGER.** The
+     * ⛓⛓ fidelity CRUSHERJAM (`CONTACT_FIDELITY.crusherJamAware`, ON by default) — **A JAMMED CHARGE IS NOT A TRIGGER.** The
      * WINDOW is the crusher updates from this snapshot to the one that reads `box`: `horizon + 1` (the box stands at
      * `run.ticksCompleted + horizon`, and the crusher updates before the player, so the update that scans it is the
      * next tick's). `crusherBait.crusherChargeJam` holds the rule, its pushers and its stricter choices. OFF: the

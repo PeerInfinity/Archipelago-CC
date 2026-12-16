@@ -223,6 +223,7 @@ Examples:
                 canonical_seed=canonical_seed,
                 player_id=args.player_id,
                 lossy=args.lossy,
+                victory_location=args.victory_location,
             )
             out_dir = Path(args.apworld)
             out_dir.mkdir(parents=True, exist_ok=True)

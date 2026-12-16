@@ -97,13 +97,19 @@ def test_the_completion_lambda_reads_both_goal_forms(cc, body):
     assert _generate_completion_lambda(cc) == body
 
 
-def test_the_nine_event_goal_recipes_set_the_field():
-    assert len(VICTORY) == 9, VICTORY
+def test_the_ten_event_goal_recipes_set_the_field():
+    assert len(VICTORY) == 10, VICTORY
 
 
 def _preset_rules(package):
-    return json.loads((REPO / 'frontend' / 'presets' / package / SEED_ID / f'{SEED_ID}_rules.json')
-                      .read_text(encoding='utf-8'))
+    """The package's own committed export; for a package without one (mystery_last_tide), the document it is built
+    from: the recipe's source, as the recipe's transform leaves it."""
+    export = REPO / 'frontend' / 'presets' / package / SEED_ID / f'{SEED_ID}_rules.json'
+    if export.is_file():
+        return json.loads(export.read_text(encoding='utf-8'))
+    doc = json.loads((REPO / RECIPES[package]['source']).read_text(encoding='utf-8'))
+    apply_victory_location(doc)
+    return doc
 
 
 @pytest.mark.parametrize('package', VICTORY)

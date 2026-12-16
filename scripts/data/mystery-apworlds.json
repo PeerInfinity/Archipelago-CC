@@ -1,0 +1,32 @@
+{
+  "_comment": "The Action Nodes mystery cases with no world directory: a player builds each one's .apworld from its committed rules.json. These are the documented commands, run as written from the repository folder. test/test_mystery_apworlds.py runs them, and holds docs/json/user/mystery-multiworld.md to them.",
+  "build": "python -m world_generator {rules} --apworld custom_worlds --game-name \"{game}\" --victory-location",
+  "generate": "python Generate.py --player_files_path MysteryPlayers",
+  "cases": [
+    {
+      "game": "Mystery - The Noon Bell",
+      "rules": "frontend/presets/action_nodes_noon_bell/AP_1/AP_1_rules.json",
+      "apworld": "mystery___the_noon_bell.apworld"
+    },
+    {
+      "game": "Mystery - The Closing Film",
+      "rules": "frontend/presets/action_nodes_closing_film/AP_1/AP_1_rules.json",
+      "apworld": "mystery___the_closing_film.apworld"
+    },
+    {
+      "game": "Mystery - The Same Monday",
+      "rules": "frontend/presets/action_nodes_same_monday/AP_1/AP_1_rules.json",
+      "apworld": "mystery___the_same_monday.apworld"
+    },
+    {
+      "game": "Mystery - Before the Poll",
+      "rules": "frontend/presets/action_nodes_before_the_poll/AP_1/AP_1_rules.json",
+      "apworld": "mystery___before_the_poll.apworld"
+    },
+    {
+      "game": "Mystery - The Count at Ten",
+      "rules": "frontend/presets/action_nodes_count_at_ten/AP_1/AP_1_rules.json",
+      "apworld": "mystery___the_count_at_ten.apworld"
+    }
+  ]
+}

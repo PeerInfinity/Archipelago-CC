@@ -1,0 +1,227 @@
+{
+  "schema_version": 1,
+  "graph_id": "last-tide",
+  "name": "The Last Tide",
+  "loop": {
+    "mana": 12
+  },
+  "stats": {
+    "keybook": {
+      "name": "Read: The harbour office"
+    },
+    "ask_secretary": {
+      "name": "Read: The chandlery"
+    },
+    "watch_warned": {
+      "name": "Read: The net loft, after asking"
+    },
+    "watch": {
+      "name": "Read: The net loft"
+    },
+    "chairman": {
+      "name": "Read: Hill House, with the page"
+    },
+    "chairman_no": {
+      "name": "Read: Hill House"
+    },
+    "yard_warned": {
+      "name": "Read: The boatyard shed, after asking"
+    },
+    "found": {
+      "name": "Read: The Curlew"
+    },
+    "yard_no": {
+      "name": "Read: The boatyard shed"
+    }
+  },
+  "resources": {},
+  "boosts": {
+    "The harbour office": {
+      "boon_id": "paper-keybook",
+      "stats": {
+        "keybook": 1
+      },
+      "resources": {},
+      "mana": 0
+    },
+    "The chandlery": {
+      "boon_id": "paper-ask_secretary",
+      "stats": {
+        "ask_secretary": 1
+      },
+      "resources": {},
+      "mana": 0
+    },
+    "The net loft, after asking": {
+      "boon_id": "paper-watch_warned",
+      "stats": {
+        "watch_warned": 1
+      },
+      "resources": {},
+      "mana": 0
+    },
+    "The net loft": {
+      "boon_id": "paper-watch",
+      "stats": {
+        "watch": 1
+      },
+      "resources": {},
+      "mana": 0
+    },
+    "Hill House, with the page": {
+      "boon_id": "paper-chairman",
+      "stats": {
+        "chairman": 1
+      },
+      "resources": {},
+      "mana": 0
+    },
+    "Hill House": {
+      "boon_id": "paper-chairman_no",
+      "stats": {
+        "chairman_no": 1
+      },
+      "resources": {},
+      "mana": 0
+    },
+    "The boatyard shed, after asking": {
+      "boon_id": "paper-yard_warned",
+      "stats": {
+        "yard_warned": 1
+      },
+      "resources": {},
+      "mana": 0
+    },
+    "The Curlew": {
+      "boon_id": "paper-found",
+      "stats": {
+        "found": 1
+      },
+      "resources": {},
+      "mana": 0
+    },
+    "The boatyard shed": {
+      "boon_id": "paper-yard_no",
+      "stats": {
+        "yard_no": 1
+      },
+      "resources": {},
+      "mana": 0
+    },
+    "A loose note": {
+      "boon_id": "loose-note",
+      "stats": {},
+      "resources": {},
+      "mana": 0
+    },
+    "Solved: Who took the ledger?": {
+      "boon_id": "Solved: Who took the ledger?",
+      "stats": {},
+      "resources": {},
+      "mana": 0
+    }
+  },
+  "mana_per_item_default": 10,
+  "start": "noon",
+  "goal": "Case",
+  "action": "act",
+  "settings": {
+    "xpGainScale": 1,
+    "xpEffect": "none"
+  },
+  "clock": {
+    "start": "12:00",
+    "minutesPerUnit": 30
+  },
+  "pool": {
+    "name": "Time",
+    "unit": "h"
+  },
+  "regions": {
+    "quay": {
+      "name": "the quay"
+    },
+    "town": {
+      "name": "the upper town"
+    },
+    "yard": {
+      "name": "the boatyard"
+    }
+  },
+  "travel": {
+    "start": "quay",
+    "exits": [
+      {
+        "from": "quay",
+        "to": "town",
+        "cost": 1
+      },
+      {
+        "from": "town",
+        "to": "quay",
+        "cost": 1
+      },
+      {
+        "from": "quay",
+        "to": "yard",
+        "cost": 2
+      },
+      {
+        "from": "yard",
+        "to": "quay",
+        "cost": 2
+      },
+      {
+        "from": "town",
+        "to": "yard",
+        "cost": 3
+      },
+      {
+        "from": "yard",
+        "to": "town",
+        "cost": 3
+      }
+    ]
+  },
+  "mystery": {
+    "present": {
+      "day": 12
+    },
+    "box": {
+      "kind": "learnt",
+      "told": {
+        "keybook": {
+          "window": null
+        },
+        "ask_secretary": {
+          "window": null
+        },
+        "watch_warned": {
+          "window": null,
+          "after": false
+        },
+        "watch": {
+          "window": null
+        },
+        "chairman": {
+          "window": "paper-yard_no",
+          "after": "paper-chairman_no"
+        },
+        "chairman_no": {
+          "window": "paper-yard_no"
+        },
+        "yard_warned": {
+          "window": null,
+          "after": false
+        },
+        "found": {
+          "window": null,
+          "after": "paper-yard_no"
+        },
+        "yard_no": {
+          "window": null
+        }
+      }
+    }
+  }
+}
