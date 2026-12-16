@@ -1,5 +1,5 @@
 /**
- * ⛓⛓⛓ SC (the self-contained lab set; ⚖ Robert 2026-11-29 "Self-contained lab Seedling, then B4/B7", then "Play first,
+ * ⛓⛓⛓ SC (the self-contained lab set; ⚖ the maintainer 2026-11-29 "Self-contained lab Seedling, then B4/B7", then "Play first,
  * map next") — **ONE LAB rules.json, ALONE, PLAYS.**
  *
  * The row sets its own state: an EMPTY `levelSetCache` and `atlasCache`, and the row's own document-library database,

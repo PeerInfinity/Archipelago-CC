@@ -62,12 +62,21 @@ const SAMPLE_OPS = {
     clearExit: { op: 'clearExit', x: 3, y: 3 },
     setEntryGate: { op: 'setEntryGate', x: 3, y: 3, dir: 'N', gate: 'door_green' },
     clearEntryGate: { op: 'clearEntryGate', x: 3, y: 3, dir: 'N' },
+    // ⛓ F4 lab-maze-strike-family — the five that need a placed rock run on a room `setStruck` prepared.
+    setStruck: { op: 'setStruck', x: 3, y: 3, feature: 'pole', action: 'strike_1', item: 'Wand', key: 'z' },
+    setStance: { op: 'setStance', x: 2, y: 3, dir: 'E', of: '3,3', action: 'strike_1' },
+    clearStance: { op: 'clearStance', x: 2, y: 3, dir: 'E', of: '3,3', action: 'strike_1' },
+    setStrikeItem: { op: 'setStrikeItem', x: 3, y: 3, action: 'strike_1', item: 'Wand', key: 'x' },
+    setBlockKind: { op: 'setBlockKind', x: 3, y: 3, kind: 'struck', action: 'strike_1', item: 'Wand', key: null },
+    setStruckBy: { op: 'setStruckBy', x: 3, y: 3, action: 'strike_2', on: true, item: 'Fire', key: null },
 };
 
 /** ⛓ F3 — the op a clear's room is prepared with, through the same `applyEditOp` (asserted ok). */
 const SAMPLE_SETUP = {
     clearExit: { op: 'setExit', x: 3, y: 3, exit_id: null },
     clearEntryGate: { op: 'setEntryGate', x: 3, y: 3, dir: 'N', gate: null },
+    ...Object.fromEntries(['setStance', 'clearStance', 'setStrikeItem', 'setStruckBy'].map((name) => [name,
+        { op: 'setStruck', x: 3, y: 3, feature: 'rock', action: 'strike_1', item: 'Sword', key: null }])),
 };
 const sampleWorld = (name) => {
     const w = world();

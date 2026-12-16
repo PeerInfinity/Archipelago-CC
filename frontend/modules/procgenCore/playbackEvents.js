@@ -26,3 +26,10 @@ export const PLAYBACK_WALK_FAILED_EVENT = 'playback:walkFailed';
  * the bot shows a Stop beside it that calls the controller's `stopSolve`.
  */
 export const PLAYBACK_WALK_NOTE_EVENT = 'playback:walkNote';
+
+/**
+ * `{ locationName }` — "Route clicks to bot" took a `user:locationCheck` that was not the bot's: it goes no further (the
+ * bot walks to the location instead), so nothing was checked or sent. For a sender that keeps account of what it sent
+ * (the mystery bridge's checks on their way to a server).
+ */
+export const PLAYBACK_CHECK_INTERCEPTED_EVENT = 'playback:checkIntercepted';

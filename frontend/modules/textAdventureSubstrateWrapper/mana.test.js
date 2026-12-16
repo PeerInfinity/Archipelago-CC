@@ -368,7 +368,7 @@ describe('wrapper mana leg — regions another substrate bills', () => {
 });
 
 describe('wrapper mana leg — noManaDepletionReset (loop mode off)', () => {
-    // ⚖ Robert 2026-11-09, "Honour it everywhere": a text adventure room
+    // ⚖ the maintainer 2026-11-09, "Honour it everywhere": a text adventure room
     // honours the flag with loop mode off (chargeMana reports no depletion
     // while it is set), as the loops' own out-of-mana resets do.
 

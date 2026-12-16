@@ -1,5 +1,5 @@
 /**
- * sdc-no-preset-refusal (⚖ Robert 2026-11-15, "Yes, fix it"): a room of a
+ * sdc-no-preset-refusal (⚖ the maintainer 2026-11-15, "Yes, fix it"): a room of a
  * hand-written world whose committed presets are all for OTHER seeds connects
  * the way a game with no preset does — the overlay path with no local
  * document. The server's own rules (slot_data.worldgen_rules) are used if it
@@ -329,7 +329,7 @@ describe('MessageHandler: no preset for this room (sdc-no-preset-refusal)', () =
     expect(text().some((m) => m.includes("building APCalc rules from the server's data"))).toBe(true);
   });
 
-  // sdc-embed-handwritten-rules (⚖ Robert 2026-11-15, "Embed their rules"): Baking and Coding send their
+  // sdc-embed-handwritten-rules (⚖ the maintainer 2026-11-15, "Embed their rules"): Baking and Coding send their
   // own rules document (worlds/<w>/_embedded_rules.json, the envelope fill_slot_data sends). The room plays
   // with it: one load of the server's document with the room's placements, and the goal rule holds on it.
   describe.each([

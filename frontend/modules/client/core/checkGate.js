@@ -1,5 +1,5 @@
 /**
- * The connected path's logic gate for location checks (sdc-ool-guard, ⚖ Robert 2026-11-11, options B + D of
+ * The connected path's logic gate for location checks (sdc-ool-guard, ⚖ the maintainer 2026-11-11, options B + D of
  * `check-out-of-logic-guard.md`).
  *
  * Offline, the state manager is the last stop for `user:locationCheck` and refuses a location its logic says is

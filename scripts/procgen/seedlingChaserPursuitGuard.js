@@ -1,7 +1,7 @@
 /**
  * ⛓⛓ rules-k-pursuit-speed — RULE K WITH TERM (b), WIRED: A CHASER GUARDS A CROSSING ONLY IF IT OUTRUNS THE PLAYER.
- * ⚖ Robert 2026-11-18 (direct): "Wire (b) after T". Seedling's AP logic must match the game and never expects the player
- * to take a hit (⚖ Robert). Rule K as first built (rules-chaser-arrival-killarm, `de4b4d08db`) charged a crossing a kill arm
+ * ⚖ the maintainer 2026-11-18 (direct): "Wire (b) after T". Seedling's AP logic must match the game and never expects the player
+ * to take a hit (⚖ the maintainer). Rule K as first built (rules-chaser-arrival-killarm, `de4b4d08db`) charged a crossing a kill arm
  * wherever a chasing body's leash cut it, and over-charged 12 GAME YES rows; the report slice rules-k-chaser-narrowing
  * measured term (b), the pursuit speed, exact from the source. This file is K's pure half (K only: rule T is
  * `seedlingTrapTongueGuard.js`) with (b) as a filter that only REMOVES bodies from K's cut.
@@ -37,7 +37,7 @@
  * Only the lavarunner qualifies on the delivered map (1.25 > 1.17 on floor, 0.75 > 0.45 in lava). (c) (the step-rule
  * follow) and the race are NOT wired (rules-k-chaser-narrowing § Model check: strict at the contact margin).
  *
- * ── EXEMPT ENTRY, (a) UNFOLLOWED ENTRY, (b) EXEMPT CHAINS (rules-k-exempt-fix; ⚖ Robert 2026-11-21 "Wire it") ─────────────
+ * ── EXEMPT ENTRY, (a) UNFOLLOWED ENTRY, (b) EXEMPT CHAINS (rules-k-exempt-fix; ⚖ the maintainer 2026-11-21 "Wire it") ─────────────
  * The cut above skips `exempt` cells (`if (exempt.has(i)) continue`), so a player who ENTERS a leash zone AT an exempt cell
  * (a landing inside the zone, a door, a LavaTrap's tile the reel drops the player on) crossed no cut: the report slice
  * rules-k-exempt-entry measured 34 such cells on 8 levels, 3 reaching an uncharged goal, all GAME NO (L74 (1,8) →
@@ -76,7 +76,7 @@
  * is; a cell holding T's `Or(Dark Suit, …)` gains the arm beside it (the AND of the two). T is computed on the grid it was
  * computed on before K existed, so its arms and seal test do not move.
  *
- * ── ARM': THE PINCH TERM (tile-k-arm-prime; ⚖ Robert 2026-12-06 "Build + witness in parallel") ─────────────────────────
+ * ── ARM': THE PINCH TERM (tile-k-arm-prime; ⚖ the maintainer 2026-12-06 "Build + witness in parallel") ─────────────────────────
  * The arm above is the kill-lock census's disjunction, and the game passes every disjunct on a lane ONE body reaches. On a
  * lane TWO bodies reach within one i-frame window it does not: the report slices rules-k-wand-rows-witness and
  * rules-k-arms-witness (history repo, `CC/docs/cloud-reports/`) witnessed the Wand GAME NO on 14 of the 16 such rows, and
@@ -405,6 +405,14 @@ export const nakedWalkScore = (w) => (!w || w.error || w.refused || w.tEnd === n
 /** D* of a row: per direction the BEST arrival's score, and the WORSE direction. `dirs` = `[[walk…]…]`, one list per direction. */
 export const dStarOf = (dirs) => (dirs.length === 0 ? 0 : Math.min(...dirs.map((ws) => Math.max(0, ...ws.map(nakedWalkScore)))));
 
+/**
+ * ⛓ tile-base-walls: may D* drop the arm of a row at all? NEVER on a row that still asks for the Dark Suit once the arm is
+ * dropped (`suit`): no suit row can be loosened by D*, however clean its walk. ⚖ the maintainer 2026-12-10: "A human player
+ * isn't expected to get through L72 hitless without a weapon, even if they have the dark suit."; ⚖ 2026-12-15 "Include the
+ * guard (Recommended)". A suit ALTERNATIVE to the arm (`Or(Dark Suit, ARM)`) walks naked, so it is not a suit row.
+ */
+export const dstarMayLoosen = ({ suit }) => !suit;
+
 /** The lane's cells are those a holder of K's arm may enter (the cut under test is crossed): the arm's own flags. */
 export const DSTAR_LANE_FLAGS = Object.freeze((KILL_ARM_CONDITION.any ?? [KILL_ARM_CONDITION]).map((c) => c.flag));
 /** The Dark Suit: walked with when the row's rule asks for it (`And(Dark Suit, ARM)`). */
@@ -432,7 +440,7 @@ export function contactGapOf(tag, { classes = ENEMY_CLASSES, player = PP.HITBOX 
 /**
  * θ for a level's guards: the largest max-axis contact gap among them (`contactGapOf`) plus one tile (`T`, 16 px: a naked
  * walk boots on a tile and steers through tile centres, so a real arrival may stand anywhere in a tile of the one walked).
- * For LavaRunners: 9 + 16 = 25 px (⚖ Robert 2026-12-07 "A: clock-robust, 18 rows", threshold 25 px).
+ * For LavaRunners: 9 + 16 = 25 px (⚖ the maintainer 2026-12-07 "A: clock-robust, 18 rows", threshold 25 px).
  */
 export const dstarThetaFor = (tags) => T + Math.max(...tags.map((t) => contactGapOf(t)));
 
@@ -601,7 +609,7 @@ export function stampChaserGuards(room, { armOf = killArmOf, ...opts } = {}) {
     return { grid: pinned.cells, guards, dropped, refused, charged: cellsOf(charged), bottlenecks: pinned.bottlenecks };
 }
 
-// ── K-b′: THE PIN TERM, A MOVING LURE (tile-k-bprime-lure; ⚖ Robert 2026-12-07 "Build the moving lure") ─────────────────
+// ── K-b′: THE PIN TERM, A MOVING LURE (tile-k-bprime-lure; ⚖ the maintainer 2026-12-07 "Build the moving lure") ─────────────────
 // A contact homer K keeps no cut for (it is not faster than the player, so (b) drops it) still GATES a passage when it
 // SPAWNS on a cut vertex of the player's no-key graph (the `open`, unconditioned cells) and the player cannot get past it.
 // The witness rules-l40-pinned-witness (history repo, `CC/docs/cloud-reports/`) played L40's four such bodies on the game
@@ -626,7 +634,7 @@ export function stampChaserGuards(room, { armOf = killArmOf, ...opts } = {}) {
 // SCOPE (⚖ design-13 2026-12-07, from the L74 ruling): a class with a DROP DEATH (`CHASERS[tag].dropDeath`, the Bulb:
 // `Enemies/Bulb.as:35-86`, its `endAnim` writes lava under it) is out of K-b′'s scope (`bottleneckInScope`). The witness
 // rules-l74-bulb-death-control (history 021abdb) overturned the bulb-gate witness: a Shield shove drowns the Bulb in its own
-// lava, so L74's choke is GAME YES for every holding its row admits (⚖ Robert 2026-12-04 "Close: no rule change").
+// lava, so L74's choke is GAME YES for every holding its row admits (⚖ the maintainer 2026-12-04 "Close: no rule change").
 // No level literal: the census reads the grid, the class rows (`runRange`, speed, hitbox), the player's hitbox and walk speed,
 // the class's death row and the engine (the producer's callbacks).
 

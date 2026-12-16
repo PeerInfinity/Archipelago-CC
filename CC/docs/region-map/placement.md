@@ -4,7 +4,7 @@ Slice `region-map-placement`, base `d3f74f4978` (origin/main, train 138). It has
 
 - **(P)** A source group sits just above its first successor.
 - **(A)** The join audit: only an edge transition is a `join`. A doorway or teleporter becomes a `warp`.
-- **(ii)** A warp-only group sits beside its first warp predecessor. This part was added mid-slice by Robert's ruling.
+- **(ii)** A warp-only group sits beside its first warp predecessor. This part was added mid-slice by the maintainer's ruling.
 - **(R)** "Edge transition" replaces "teleporter" where a walk-off link was meant.
 
 **The rulings:**

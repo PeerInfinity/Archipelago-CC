@@ -2,7 +2,7 @@
  * mazeRoom/mazeTileKindsGen — **THE GENERATOR PLACES DECLARED TILE KINDS** (⛓ CONTENT SETS GEN-1: the "Randomly placed
  * tiles" biome, `mazeRegionBiomes.js` `scattered`; walkable and blocked kinds. ⛓ GEN-3: `needs` kinds. ⛓ GEN-4: `one-way`).
  *
- * ⚖ Robert, 2026-11-22: kinds qualify only with `generate: true` (Q3), only from the world's "what exists" packs, never
+ * ⚖ the maintainer, 2026-11-22: kinds qualify only with `generate: true` (Q3), only from the world's "what exists" packs, never
  * a theme (Q4), and placement must preserve the logic (Q5). Q6 (planner): walkable and blocked first.
  *
  * THE LAW. A kind is kept on a cell only if, with it lowered there (`mazeTileKinds.lowerTileKind`):
@@ -44,11 +44,11 @@
  * `hash32` never reduced mod n, but its high bits follow the trailing `x,y`, so one cell ranked first 4.1× too often
  * and another 0.19× (HSWEEP-1 row 2).
  *
- * ⛓ CROSS-1 (⚖ Robert 2026-12-02, "Ledges on the bot's routes"): a pass whose row says `onRoutes` (one-way) tries the
+ * ⛓ CROSS-1 (⚖ the maintainer 2026-12-02, "Ledges on the bot's routes"): a pass whose row says `onRoutes` (one-way) tries the
  * room's ROUTE CELLS first — the cells on the autopath between two of its ends (entrance, exits, items; `routeCells`) —
  * in the same hash order, then the rest; on a route cell its first turn is the one that admits the way the route
  * enters it (`firstTurnOf`), so a walk through the room steps onto the kind the way it allows. A preference, not a law:
- * (a)–(d) decide as before. ⚖ Robert: law (c) stays the longest walk only — a one-way kind may still lengthen a shorter
+ * (a)–(d) decide as before. ⚖ the maintainer: law (c) stays the longest walk only — a one-way kind may still lengthen a shorter
  * walk (a route that went over it in the other direction now goes round).
  *
  * ⛔ OUTSIDE THE ENGINE CLOSURE: it only CALLS the engine (`extractPathsAndObstacles`).

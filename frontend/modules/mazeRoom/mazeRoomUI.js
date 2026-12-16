@@ -92,6 +92,7 @@ import {
     mapDocumentPath, playerOfRawPayload, regionAtlasOf, rulesOfRawPayload,
 } from '../flashPanel/mapDocumentPath.js';
 import { mazeSpawn, sharedWorldResetCell } from './mazeArrival.js';
+import { createObstacleEventCollector, obstacleEventsOpened } from './mazeObstacleEvents.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
@@ -380,6 +381,13 @@ export class MazeRoomUI {
             onConsumableGrant: (grant) => this._grantConsumableTile(grant),
             onManaGrant: (amount) => this._grantManaTile(amount),
             onRegionCross: (crossing) => this._onVisualizerRegionCross(crossing),
+            onStep: (world, before, after) => this._reportOpenedObstacles(world, before, after),
+        });
+        // OBSTACLE EVENTS: an opened obstacle that has an event is collected, so it stays open on later visits.
+        this._obstacleEvents = createObstacleEventCollector({
+            checkLocation: (...args) => stateManagerProxySingleton.checkLocation(...args),
+            getSnapshot: () => stateManagerProxySingleton.getLatestStateSnapshot?.() ?? null,
+            onCollected: (name) => this._visualizer?.noteHeldEvent?.(name),
         });
 
         // Tile-level action queue (Cavernous-2-style). Player keydowns
@@ -683,7 +691,7 @@ export class MazeRoomUI {
 
     /**
      * "Whole world: Playback Bot ▸" — bring the Playback Bot forward, reopening
-     * it if its tab is closed (⚖ Robert 2026-12-04, "Reopen it").
+     * it if its tab is closed (⚖ the maintainer 2026-12-04, "Reopen it").
      *
      * Open tab: `ui:activatePanel` only, as before (the panel manager focuses it).
      * Closed tab or disabled module, desktop (a Golden Layout instance exists):
@@ -5091,7 +5099,10 @@ export class MazeRoomUI {
                 // the player toward it; the move itself stays refused.
                 if (faced) this.state = faced;
             } else {
+                const before = this.state;
                 this.state = next;
+                // before the playback events: an exit cell's region move must come after it
+                this._reportOpenedObstacles(this.world, before, next);
                 if (this.externalInventory !== null) {
                     // Phase 3: deduct mana for the tile-step before
                     // publishing events. Charges location cost if the
@@ -5170,7 +5181,11 @@ export class MazeRoomUI {
             this.world.hazards, pos, pos,
         );
         const { next } = executeMazeEntry(this.world, this.state, entry ?? waitEntry());
-        if (next) this.state = next;
+        if (next) {
+            const before = this.state;
+            this.state = next;
+            this._reportOpenedObstacles(this.world, before, next);
+        }
         if (hazardAllowed
                 && this.externalInventory !== null
                 && this._shouldDeductMazeMana()) {
@@ -5215,14 +5230,15 @@ export class MazeRoomUI {
         }
         const struck = next.broken?.length !== this.state.broken?.length;
         const hit = struck ? next.broken.find((k) => !this.state.broken.includes(k)) : null;
+        const before = this.state;
         this.state = next;
+        this._reportOpenedObstacles(this.world, before, next);
         if (struck) {
-            // ⛓ A ROPE is cut, not struck down: its group's traps fall silent this visit, and its `event` is the
-            // AP event location the cut checks (⚖ "Both: this visit + event item", session tile-primitives-arrow-rope).
+            // ⛓ A ROPE is cut, not struck down: its group's traps fall silent this visit, and its `event` is collected
+            // with every other opened obstacle's (⚖ "Both: this visit + event item", session tile-primitives-arrow-rope).
             const entryOf = this.world.obstacleLib?.[this.world.obstacles.get(hit)];
             if (entryOf?.activates) {
                 this.message = `Cut ${entryOf.name ?? 'the rope'} with ${entry.actionId}.`;
-                if (entryOf.event) this._executeLocationCheckAction(entryOf.event);
             } else {
                 this.message = `Struck the rock with ${entry.actionId}.`;
             }
@@ -5359,6 +5375,18 @@ export class MazeRoomUI {
             locationName,
             regionName: this.currentRegionId,
         }, { initialTarget: 'bottom' });
+    }
+
+    /**
+     * OBSTACLE EVENTS: collect the events of the obstacles an ACCEPTED step just opened (`mazeObstacleEvents.js`).
+     * Every path that steps the engine calls it: the queue's move / wait / turn / use, and the visualizer's walk.
+     * Only in playback mode (a world set directly has no AP state), and not under the NES view, which plays and
+     * reports its own game.
+     */
+    _reportOpenedObstacles(world, before, after) {
+        if (this._nesView) return;
+        if (this.externalInventory === null) return;
+        this._obstacleEvents.collect(obstacleEventsOpened(world, before, after));
     }
 
     /**

@@ -15,10 +15,15 @@
 //   - LETHAL: the physics model, booted at the landing with NO items, dies IDLE within `ticks`.
 //     ⚖ GAME TRUTH FIRST (planner ruling on the user's terms, 2026-10-06): an earlier cut also asked the model
 //     whether a HELD direction walks off the landing, and exempted the two it said did (L54 (144,16) and the
-//     mouth's landing in L58, west onto land). The wasm game DROWNS both under the same input
-//     (`probe-seedling-lethal-landings.mjs`, tips e63912d970 / 43936cbff6), so that answer was a model-fidelity
-//     gap, not a way: it is dropped, and the walk-off defect is the fidelity arc's. The only arrival that is
-//     not charged is one that is not lethal idle; stepping back out of the door is no arrival and needs no rule.
+//     mouth's landing in L58 (48,96), west onto land). That exemption is dropped: the charge is on IDLE
+//     lethality only. ⚠ The reason first given for dropping it was WRONG. The 2026-10-06 probe
+//     (`probe-seedling-lethal-landings.mjs`, tips e63912d970 / 43936cbff6) said the wasm game drowns both under
+//     a held left; a later game witness on a fresh page (history repo 2bb9434,
+//     `CC/docs/cloud-reports/seedling-fidelity-l54axe.md` §7) found the body stays ALIVE at both under a held
+//     left, as the model said. The old deaths came from a reused game page. Both landings are lethal IDLE (the
+//     model's measure below, `arrivalIsLethal`), so the idle charge stays, and it is STRICTER than the game there by choice: a
+//     player who arrives holding left survives without the item. The only arrival that is not charged is one
+//     that is not lethal idle; stepping back out of the door is no arrival and needs no rule.
 //
 // ⛓ The firewall's allowed direction (§6.3): an atlas producer reads the model; the model reads nothing
 // back. Imported by the generator only (the model's run is heavy; nothing in the browser asks this).

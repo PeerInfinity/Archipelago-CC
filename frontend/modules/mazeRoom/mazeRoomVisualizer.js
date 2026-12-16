@@ -53,9 +53,13 @@ export class MazeRoomVisualizer {
         // region of the same level world owns. The walk does NOT pause — the
         // world, and so the walk's state, is the same on both sides.
         onRegionCross = null,
+        // OBSTACLE EVENTS: called with (world, stateBefore, stateAfter) right after every accepted step, BEFORE the
+        // region-cross / exit / pickup callbacks, so what the step opened is reported before the room is left.
+        onStep = null,
     } = {}) {
         this._eventBus = eventBus;
         this._onRegionCross = onRegionCross;
+        this._onStep = onStep;
         this._onStateChange = onStateChange;
         // Called when the visualizer steps onto an exit tile that has
         // a targetRegion. Caller (the panel) translates this into a
@@ -300,6 +304,14 @@ export class MazeRoomVisualizer {
     }
 
     /**
+     * OBSTACLE EVENTS: the panel collected an event. A walk in flight keeps its own inventory, so it is told here;
+     * otherwise its next snapshot would show the opened obstacle shut again.
+     */
+    noteHeldEvent(name) {
+        if (!this._inventory.has(name)) this._inventory.set(name, 1);
+    }
+
+    /**
      * Install the clearance-options bag (typically
      * `{ evaluateRule: <stateManager-backed Rule Builder evaluator> }`) used
      * for `clear_set_type: 'rule'` obstacles.
@@ -491,8 +503,10 @@ export class MazeRoomVisualizer {
             return;
         }
 
+        const before = this._state;
         this._state = next;
         this._planIdx += 1;
+        if (this._onStep) this._onStep(this._world, before, next);
 
         // ⛓ SHARED LEVEL WORLD: arriving on a cell another AP region owns is
         // a crossing. Region first, so the step's own events (a pickup on the

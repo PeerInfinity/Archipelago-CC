@@ -2,7 +2,7 @@
  * S1 open-on-demand (frontend first load) — in-app rows for `ui:activatePanel`
  * opening a CLOSED panel (`panelManager.ensurePanel`).
  *
- * ⚖ Robert 2026-12-08: "All in order, tests full" (liaison-12 uuid d25ebfe1);
+ * ⚖ the maintainer 2026-12-08: "All in order, tests full" (liaison-12 uuid d25ebfe1);
  * "Yes, respect Modules off" (uuid e82a9cbf): a module switched off in the
  * Modules panel stays off when another panel asks for it. js-36's §4.3 ruling:
  * background raises (a substrate's own raise on a region load, the Loops queue,
@@ -14,7 +14,7 @@
  * test-substrates (category below, which no other batch claims), registered
  * after quickLaunchTests.js (testDiscovery.js).
  *
- * ⚖ S2 (Robert, same answer d25ebfe1): closing a tab only HIDES it — the module
+ * ⚖ S2 (the maintainer, same answer d25ebfe1): closing a tab only HIDES it — the module
  * stays enabled, so its dispatcher handlers keep running. Only the Modules
  * checkbox disables a module. `closeTab` below asserts that; the two delivery
  * rows close the Console / Regions tab and prove the module's handler still
@@ -322,7 +322,7 @@ const closedRegionsStillMoves = (tc) => closedTabStillDelivers(tc, 'regionsPanel
 
 // ─── late-panel-setup: a panel created after boot gets the first-load setup it missed ───
 //
-// ⚖ Robert 2026-12-09 (liaison-12 uuid 10c999d3): "I will want to fix the panels so that they don't miss their
+// ⚖ the maintainer 2026-12-09 (liaison-12 uuid 10c999d3): "I will want to fix the panels so that they don't miss their
 // first load setup." These panels waited for a boot signal published once (app:readyForUiDataLoad, and for
 // Helpers / Exits / Regions stateManager:ready and rulesLoaded); a tab created later never ran that setup. The bus
 // now replays the last payload of those sticky events to a late subscriber (eventBus.js `subscribeWithReplay`).
@@ -515,14 +515,14 @@ const lateSpoilerChecklistJump = (tc) => pairLandsOnLatePanel(tc, 'spoilerCheckl
     '_scrollToSphere', 'spoilerChecklist:scrollToSphere', { sphereIndex: '1' });
 
 // ---------------------------------------------------------------------------------------------------------------
-// S4 small default layout (⚖ Robert d25ebfe1, "tests full"): the plain address opens the small `default` preset;
+// S4 small default layout (⚖ the maintainer d25ebfe1, "tests full"): the plain address opens the small `default` preset;
 // test modes keep `full`. An in-app row cannot reboot its own page, so it boots a second copy of the app in an
 // off-screen iframe with `?layoutPreset=default` (and `reset=true`, so no stored blob decides the layout), counts its
 // tabs, opens a panel outside the set through its Quick Launch, then removes the iframe. Both storages are snapshotted
 // first and put back after (the child shares this origin's localStorage / sessionStorage). The host's own layout
 // must be the same at the end as at the start.
 
-// ⛓ frontend-mobile-layout-panel (⚖ Robert 3822ab60): Mobile Layout is the last panel of the first column.
+// ⛓ frontend-mobile-layout-panel (⚖ the maintainer 3822ab60): Mobile Layout is the last panel of the first column.
 const SMALL_DEFAULT_TYPES = [
     ['quickLaunchPanel', 'inventoryPanel', 'tutorialPanel', 'mobileLayoutPanel'],
     ['clientPanel', 'regionGraphPanel', 'presetsPanel', 'optionsPanel'],
@@ -641,7 +641,7 @@ async function smallDefaultLayoutBoot(tc) {
     return tc.getOverallResult();
 }
 
-// ⚖ Robert (relayed by js-38): each named mode gets the small set plus what it needs. Loop mode is entered only
+// ⚖ the maintainer (relayed by js-38): each named mode gets the small set plus what it needs. Loop mode is entered only
 // from the Loops panel's UI, so `?mode=loops` on the PLAIN set never entered it (measured); on `default+loops` it must.
 const LOOPS_MODE_TYPES = [
     [...SMALL_DEFAULT_TYPES[0], 'loopStatsPanel'],
@@ -744,7 +744,7 @@ async function dungeonsFollowWorld(tc) {
 }
 
 // ---- frontend-mobile-basics: the mobile layout starts small and opens/closes panels on demand ---------------------
-// ⚖ Robert 2026-12-10 (liaison-12 uuids cbab8746, fb863981, 457ffd2f), js-39's rulings: a phone opens the small set
+// ⚖ the maintainer 2026-12-10 (liaison-12 uuids cbab8746, fb863981, 457ffd2f), js-39's rulings: a phone opens the small set
 // (plus a mode's extras); the rest open on demand; a × on every tab closes it (keep and hide: the module runs on, one
 // instance); the Modules checkbox switched off DESTROYS the panel and takes its tab away, and on brings a new one.
 // Each row boots a phone-sized mobile copy of the app in an off-screen iframe (?layout=mobile&layoutPreset=default:
@@ -811,7 +811,7 @@ async function mobileSmallDefaultBoot(tc) {
             tc.log(`tab bar: ${bar.join(', ')}`);
             tc.reportCondition('the tab bar shows the middle column\'s three tabs',
                 JSON.stringify(bar) === JSON.stringify(SMALL_DEFAULT_TYPES[1]));
-            // ⛓ frontend-mobile-layout-panel (⚖ Robert ebb14898 + 5c0d5f63): no × until the option is on.
+            // ⛓ frontend-mobile-layout-panel (⚖ the maintainer ebb14898 + 5c0d5f63): no × until the option is on.
             tc.reportCondition('no tab has a × (hidden by default)', bar.length > 0
                 && bar.every((t) => !mobileTab(w, t)?.querySelector('.mobile-tab-close')));
             tc.reportCondition(`${ON_DEMAND_TYPE} has no tab at boot`, !m.isPanelOpen(ON_DEMAND_TYPE));
@@ -925,7 +925,7 @@ async function mobileCloseReopenModulesOff(tc) {
 }
 
 // ---- frontend-mobile-layout-panel: the Mobile Layout panel ---------------------------------------------------------
-// ⚖ Robert 2026-12-10/11 (liaison uuids 3822ab60, cbab8746, a6381ff3, fb863981 Q2, ebb14898 + 5c0d5f63, 5ec189a4,
+// ⚖ the maintainer 2026-12-10/11 (liaison uuids 3822ab60, cbab8746, a6381ff3, fb863981 Q2, ebb14898 + 5c0d5f63, 5ec189a4,
 // 79813004): groups and order by ↑ ↓ ← →, the × option (off by default), Reset after a confirm, edited from the
 // desktop too. Each row boots its own child app and sets the saved arrangement itself (`prepare`); withChildApp puts
 // both storages back.

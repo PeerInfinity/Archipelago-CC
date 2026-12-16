@@ -2322,7 +2322,7 @@ describe('⛓⛓ Seedling editor E3 — the MAP on the same overview canvas (the
  * ══════════════════════════════════════════════════════════════════════ */
 
 /**
- * ⛓⛓⛓ **REPORT → ONE EDIT → EVERY DOOR CARRIES THE CURRENT SET** (⚖ Robert 2026-11-20, "Fix stale hand-over").
+ * ⛓⛓⛓ **REPORT → ONE EDIT → EVERY DOOR CARRIES THE CURRENT SET** (⚖ the maintainer 2026-11-20, "Fix stale hand-over").
  * Before this slice the three doors read `lastReport ?? runReport()` and nothing invalidated `lastReport`, so after
  * an edit each door handed over the rules (and the atlas) of the set as it was at the last REPORT.
  * ⛔ MUTANT: the doors read the never-invalidated `lastReport` again — every row in the first half reds, because the

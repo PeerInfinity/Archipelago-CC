@@ -2651,7 +2651,7 @@ describe('PlaybackBotUI — Instant keeps every leg instant', () => {
         ]);
     });
 
-    // ⚖ Robert 2026-12-04 (ed08264e): the ☑ Instant box is the only thing that turns Instant on or off. ▶, ⏯, ⏹, ↺
+    // ⚖ the maintainer 2026-12-04 (ed08264e): the ☑ Instant box is the only thing that turns Instant on or off. ▶, ⏯, ⏹, ↺
     // and the Speed never clear it; `instant()` is "tick the box, then ▶".
     const lastKick = (controller) => {
         const i = controller.calls.map((c) => c.method).lastIndexOf('walkTo');

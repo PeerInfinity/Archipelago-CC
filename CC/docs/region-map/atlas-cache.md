@@ -117,7 +117,7 @@ The exact diff is [`atlas-cache-lab-handover.diff`](atlas-cache-lab-handover.dif
 6. The test updates. Measured with the diff applied: 103/103 pass across `labProtocol.test.js` and
    `procgenLabPanel.test.js`, including a new forward + re-hand-over row.
 
-lab-6 put the options to Robert, who ruled **(1) "Not now"**:
+lab-6 put the options to the maintainer, who ruled **(1) "Not now"**:
 1. (Rec) not now: land the host-only half;
 2. a hand-over for the maze lab's mixed worlds only, which would add a `mazeLabView.js:2610` passthrough and a
    content-hashed id;

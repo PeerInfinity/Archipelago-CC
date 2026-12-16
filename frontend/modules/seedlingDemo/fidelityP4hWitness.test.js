@@ -3,7 +3,7 @@
  *
  * The evidence is the planner's local measure pass (`seedling-fidelity-planning-23`), recorded on the p4h GAME
  * (`seedling_bot_ap_p4h`, headless logic-only, a fresh page per tape), first committed as session evidence and moved
- * byte-identical into `frontend/modules/seedlingDemo/fixtures/p4h-witness-evidence/` (⚖ Robert 2026-12-02; the
+ * byte-identical into `frontend/modules/seedlingDemo/fixtures/p4h-witness-evidence/` (⚖ the maintainer 2026-12-02; the
  * recordings are unchanged, not re-recorded). The model is asked as p4h by passing the build's `capabilities` to
  * `createRunForStaging` / `createLevelRun`: no `setModelBuildDefault`, so nothing here moves the default.
  *

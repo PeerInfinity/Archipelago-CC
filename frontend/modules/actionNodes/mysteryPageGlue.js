@@ -1,5 +1,5 @@
 /**
- * actionNodes/mysteryPageGlue — **THE PLAYBACK BOT ASKS THE MYSTERY PAGE** (AN-MYST-2; ⚖ Robert 2026-11-26 Q2 "set up
+ * actionNodes/mysteryPageGlue — **THE PLAYBACK BOT ASKS THE MYSTERY PAGE** (AN-MYST-2; ⚖ the maintainer 2026-11-26 Q2 "set up
  * the playback bot to use [the mystery game's own automated solver]", Q4 "Visible, with controls").
  *
  * In an ActionNodes world whose goal is a mystery question, no performance earns the goal: the page's solve checks it

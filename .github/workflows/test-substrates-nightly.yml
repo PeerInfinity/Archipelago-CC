@@ -2,7 +2,7 @@ name: Substrate tests — nightly manual batches (+ Seedling train checks, maze 
 
 # ⛓ ONE NIGHTLY RUN OF EVERY MANUAL test-substrates BATCH, AT main.
 #
-# ⚖ Robert 2026-11-11 (option C, "nightly manual batches"): a drift detector
+# ⚖ the maintainer 2026-11-11 (option C, "nightly manual batches"): a drift detector
 # for the batches that never run on push (bot-walks, noiz2sa, the tutorials*,
 # feature-checks; NOT cloudberry / cloudberry-walks, local-only since 2026-12-01: they play
 # the user's own build, see test-substrates-manual.yml). It is a SIGNAL only — NEVER landing evidence for
@@ -17,7 +17,7 @@ name: Substrate tests — nightly manual batches (+ Seedling train checks, maze 
 # job is only the summary. (Dispatching the manual workflow instead would make
 # a second run whose results this one would have to poll for.)
 #
-# ⛓ PLUS two train-tier CHECKS (⚖ Robert 2026-11-17, "Train tier + nightly"):
+# ⛓ PLUS two train-tier CHECKS (⚖ the maintainer 2026-11-17, "Train tier + nightly"):
 # the `seedling-checks` job runs the wallflyer no-hit cross-check and the
 # Seedling map extractor's --check — the SAME *.train.test.js files the
 # train-tier shards run (unittests_frontend.yml), so one definition serves both
@@ -30,7 +30,7 @@ name: Substrate tests — nightly manual batches (+ Seedling train checks, maze 
 # committed hand-rule room through the export's own path with no time budget.
 # A sibling like the train checks: its red never blocks the batches or the
 # train checks, and the summary folds its conclusion in.
-# ⛓ PLUS the RULE K D* ON check (⚖ Robert 2026-12-08, "Flag, off; nightly check on":
+# ⛓ PLUS the RULE K D* ON check (⚖ the maintainer 2026-12-08, "Flag, off; nightly check on":
 # costly accuracy goes behind a flag, default OFF, and a check runs it ON). The
 # `rule-k-dstar-on` job builds the playthrough atlas OFF and ON
 # (scripts/procgen/probe-rule-k-dstar-on.mjs: the ON-vs-OFF diff is EXACTLY the committed row
@@ -47,7 +47,7 @@ on:
     # 10:37 UTC = 02:37 PST (winter, UTC−8). During PDT (UTC−7, mid-March to
     # early November) the same cron fires at 03:37 Pacific. Either hour is deep
     # in the night: hours after the 20:00–21:30 Pacific B1 dispatch window
-    # (⚖ Robert 2026-11-21) and hours before the day's push gates, so the hour
+    # (⚖ the maintainer 2026-11-21) and hours before the day's push gates, so the hour
     # of drift costs nothing and the cron is NOT shifted twice a year.
     # Odd minute: GitHub delays crons most at :00.
     - cron: '37 10 * * *'
@@ -253,7 +253,7 @@ jobs:
           ONLY: ${{ inputs.only }}
         run: |
           # The batches test-substrates-manual.yml's `all` runs: not the local-only cloudberry batches (they play the
-          # user's own build, ⚖ Robert 2026-12-01 Q3 "C"), so they are neither run nor graded here.
+          # user's own build, ⚖ the maintainer 2026-12-01 Q3 "C"), so they are neither run nor graded here.
           batches=$(node scripts/test/list-test-batches.js --ci-manual)
           # The bundled legs (the `manual-bundled` job above; keep the two in step).
           bundled='["playback-bot"]'

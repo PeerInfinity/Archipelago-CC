@@ -1,4 +1,4 @@
-// ⚖ Robert 2026-11-02 CI manual-only P1: TRAIN tier. Runs on js-land/** train pushes and on dispatch (`-f train=true`),
+// ⚖ the maintainer 2026-11-02 CI manual-only P1: TRAIN tier. Runs on js-land/** train pushes and on dispatch (`-f train=true`),
 // NOT on a slice push. `npm run test:unit:train`.
 /**
  * seedlingDemo/hammerKeylockTurret.train.test — ⛓⛓ SEEDLING HAMMER-PHASE KEYLOCK-TURRET (`KEYLOCK_TURRET`, OFF) on L40

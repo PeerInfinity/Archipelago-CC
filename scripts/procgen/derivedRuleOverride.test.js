@@ -1,5 +1,5 @@
 /**
- * THE DERIVED-RULE OVERRIDE, red-first (session tile-rules-automation-r-a3; ⚖ Robert 2026-11-04 "A + B now, C after B
+ * THE DERIVED-RULE OVERRIDE, red-first (session tile-rules-automation-r-a3; ⚖ the maintainer 2026-11-04 "A + B now, C after B
  * (Recommended)"; designer GO, rules-4 PASS). `seedlingDerivedRuleTable.js` + `derivedRuleRows.derivedRuleTable`.
  *
  * ⛔ ECHO LAUNDERING: the maze must not read an override back. A sentinel planted in a table row (spelled so it stays

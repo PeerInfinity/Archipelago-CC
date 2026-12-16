@@ -53,7 +53,7 @@ export const DEFAULT_MAZE_PROCGEN_PARAMS = Object.freeze({
     mazeRequireTileAlign: false,
     // The hazard NUMBERS (⛓ CONTENT SETS HAZ-2). Whether a world has hazards is
     // whether it names the hazards pack under "what exists" (`params.exists`,
-    // ⚖ Robert 2026-12-05 Q1); these are only how many per region and when
+    // ⚖ the maintainer 2026-12-05 Q1); these are only how many per region and when
     // placement gives up. They reach the region as `params.hazards`
     // (`mazeHazardsGen.hazardRegionParams`), each kept only under the neutral law.
     hazardCount: 3,
@@ -87,7 +87,7 @@ export function mazeBiomeRows(params) {
 }
 
 /**
- * ⛓⛓ CONTENT SETS GEN-1 (⚖ Robert 2026-11-22: "controlled by the biome, and the generation settings"; Q8 "A
+ * ⛓⛓ CONTENT SETS GEN-1 (⚖ the maintainer 2026-11-22: "controlled by the biome, and the generation settings"; Q8 "A
  * per-room mix") — **THE MAZE BIOME, A SMALL LIST EDITOR.** One row = one biome for every maze room; two or more =
  * a mix, each room picked by hash of the seed and its name, by weight. Writes `params.mazeBiome` (one id for one row,
  * else `[{id, weight}]`; `classic` alone is the default and records nothing). While a row's biome places tile kinds
@@ -239,7 +239,7 @@ export function renderMazeProcgenParams({ params, onChange = () => {} } = {}) {
         + 'The APWorld Editor can set it per room.', arrival));
     arrivalRow.className = `${arrivalRow.className} ${MAZE_ARRIVAL_ROW_CLASS}`;
     wrap.appendChild(renderMazeBiomeBlock(params, onChange));
-    // ⛓ CONTENT SETS HAZ-2 (⚖ Robert 2026-12-05 Q1/Q2): the old *Enable hazards* switch is gone; a world has hazards
+    // ⛓ CONTENT SETS HAZ-2 (⚖ the maintainer 2026-12-05 Q1/Q2): the old *Enable hazards* switch is gone; a world has hazards
     // when it names the hazards pack under "what exists", and this box is the shortcut that names it.
     const hazardInput = document.createElement('input');
     hazardInput.type = 'checkbox';

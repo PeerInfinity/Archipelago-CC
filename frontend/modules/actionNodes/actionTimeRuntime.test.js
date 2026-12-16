@@ -1,6 +1,6 @@
 /**
  * AN-TIME-2: time in the ActionNodes APP — the runtime's clock, windows and knowledge, the `wait` queue entry, the
- * clock and pool-name labels, and the minimal "completed before" history (⚖ Robert's Q6). Over the AN-TIME-1 fixtures
+ * clock and pool-name labels, and the minimal "completed before" history (⚖ the maintainer's Q6). Over the AN-TIME-1 fixtures
  * (`fixtures/harbour-morning.json`, `fixtures/visits-day.json`), compiled here; the harbour world is given a pool name
  * ("Time", unit "h") in a COPY, so AN-TIME-1's own text pins keep their fixture.
  *
@@ -438,7 +438,7 @@ describe('the `pool` graph field: one optional format addition', () => {
     });
 });
 
-describe('"completed before" (⚖ Robert\'s Q6, minimal form): each node with the loop it was first performed in', () => {
+describe('"completed before" (⚖ the maintainer\'s Q6, minimal form): each node with the loop it was first performed in', () => {
     it('a node performed in loop 1 is "completed before" in loop 2, tagged loop 1; not in loop 1 itself', () => {
         const { rt } = runtimeOf(HARBOUR_RULES);
         expect(rt.loopNumber).toBe(1);

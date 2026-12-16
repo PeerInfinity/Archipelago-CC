@@ -176,7 +176,7 @@ describe('GEN-2 — the demo world beside its all-classic control', () => {
     });
 
     it('CROSS-1 — the walks through the rooms cross the ledges: ≥ 15 autopaths between two ends step onto one', () => {
-        // ⚖ Robert 2026-12-02 "Ledges on the bot's routes": the generator tries a one-way kind on the room's routes first,
+        // ⚖ the maintainer 2026-12-02 "Ledges on the bot's routes": the generator tries a one-way kind on the room's routes first,
         // turned to the way they go. Measured at CROSS-1: 34 of the 314 ordered pairs of ends (entrance, exits, items) in
         // the 9 rooms walk over a ledge with the Playback Bot's planner (`findPath`, `excludeOtherExits`); 18 at LEDGE-2,
         // before the preference (MUTANTS: the route-first ranking or the turn removed → under the floor). A floor, not the

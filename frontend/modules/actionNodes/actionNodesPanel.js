@@ -10,7 +10,7 @@
  * Outside Loop mode an open exit is a button that moves there.
  *
  * AN-TIME-2: the loop's number and clock (a timed world), the node's window, the amounts in the world's pool name, and
- * **Completed before**: every node first performed in an earlier loop, each tagged "loop N" (⚖ Robert's Q6, minimal
+ * **Completed before**: every node first performed in an earlier loop, each tagged "loop N" (⚖ the maintainer's Q6, minimal
  * form). In Loop mode, "Queue act" on an early node queues its `wait` first.
  *
  * AN-TIME-3: each Completed-before entry is a disclosure opening what led to it (`loopRecords[<node>]`, the card's

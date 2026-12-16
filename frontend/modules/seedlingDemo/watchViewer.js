@@ -9106,7 +9106,7 @@ async function runEditor(params, lifetime) {
      * ⛓⛓⛓ **A HOST'S ROOM IS OPEN** — true from the moment `?room=` opens a room
      * of the HELD HOST DOCUMENT (an Edit ▸ handover) until that room session ends.
      *
-     * ⚖ THE RULE (slice seedling-load-vanilla-fix, ⚖ Robert 2026-11-15):
+     * ⚖ THE RULE (slice seedling-load-vanilla-fix, ⚖ the maintainer 2026-11-15):
      *   · WHILE IT IS OPEN the reader's LOAD doors REFUSE, by name. The owning
      *     panel is waiting for this room's close, and the close it would see after
      *     a new set (`openRoom = null`) would hand it THAT set as the room's save.
@@ -9301,7 +9301,7 @@ async function runEditor(params, lifetime) {
     };
 
     /**
-     * ⛓⛓ SEEDLING → MAZE LINK (⚖ Robert 2026-11-14) — the open room's converted maze room(s), opened in the maze
+     * ⛓⛓ SEEDLING → MAZE LINK (⚖ the maintainer 2026-11-14) — the open room's converted maze room(s), opened in the maze
      * lab in a new tab. `seedlingMazeLink` does the finding; this is the control. ⛔ ON DEMAND: nothing is fetched
      * until `#editMazeFind` is pressed (the index and the Seedling presets' rules, ~2 MB), so a row that never asks
      * for the link sees no request and no time spent. After the first press the answer re-renders with the room
@@ -9722,7 +9722,7 @@ async function runEditor(params, lifetime) {
         return true;
     };
 
-    /* ── ⛓⛓ THE LEVEL BOX (lab-edit-level-picker, ⚖ Robert 2026-12-10 f9883018) ── */
+    /* ── ⛓⛓ THE LEVEL BOX (lab-edit-level-picker, ⚖ the maintainer 2026-12-10 f9883018) ── */
 
     /**
      * ⛓ SOLVE/MANUAL's ◀ level ▶, on this arm: a pick opens the COMMITTED ATLAS room through `openBase` with the
@@ -9730,8 +9730,8 @@ async function runEditor(params, lifetime) {
      * SUCCESSFUL open writes `?level=` (`replaceState`, so no history entry). The walk is the boot panel's
      * (`neighbourLevel` over the atlas's levels, ascending, as `stepLevel` walks them) and its edge sentence too.
      *
-     * ⚖ Q2 "Ask first": a room holding unsaved edits asks `discardPrompt` (Robert's words) before it is dropped.
-     * `roomDirty` is the ONE predicate, and ⚖ Robert 2026-12-11 (594d8e4c, "No, unless edited since") says what it
+     * ⚖ Q2 "Ask first": a room holding unsaved edits asks `discardPrompt` (the maintainer's words) before it is dropped.
+     * `roomDirty` is the ONE predicate, and ⚖ the maintainer 2026-12-11 (594d8e4c, "No, unless edited since") says what it
      * means: the edit list differs from `keptOps`, the list at the open (`[]`) or at the last ROOM download (PAYLOAD
      * or OEL, `markRoomKept`). An undo back to that list is clean again (`roomDirtyOf` compares by value).
      *
@@ -9986,7 +9986,7 @@ async function runEditor(params, lifetime) {
     /**
      * ⛓⛓⛓ DOCUMENT LIBRARY B3 — **THE LAB SAVES BY ITSELF.** `onSetChange`'s `why` reaches the writer
      * (`watchLibrary.js`): a room CLOSE, a REPORT, a download and the hand-over are numbered versions, an
-     * edit is the tab's rolling draft, a selection writes nothing (⚖ Robert Q1). ⛔ The writer is imported
+     * edit is the tab's rolling draft, a selection writes nothing (⚖ the maintainer Q1). ⛔ The writer is imported
      * DYNAMICALLY at the first save, so a page that never saves fetches nothing new, and nothing restores
      * on reload. A set loaded from the box, a file, a preset or a host starts a NEW lineage; one opened
      * from "Recent sets" continues ITS lineage (`libraryOrigin`, set only for that one call).
@@ -10061,7 +10061,7 @@ async function runEditor(params, lifetime) {
         const hostLibrary = fromHost ? (peekHostSetDocument()?.library ?? null) : null;
         librarySession = libraryOrigin ?? hostLibrary ?? { lineageId: null, parent: null };
         libraryWriter?.startSession(librarySession, libraryRecord);
-        // ⚖ Robert 2026-12-04 "Every new set": the old set's "Saved: version N of …" is cleared; a hand-over that named
+        // ⚖ the maintainer 2026-12-04 "Every new set": the old set's "Saved: version N of …" is cleared; a hand-over that named
         //   a version shows its lineage line instead (`statusLineAtTake`). The next save writes the line as always.
         const hostLine = fromHost ? (peekHostSetDocument()?.libraryLine ?? null) : null;
         if ($('editLibraryStatus')) {

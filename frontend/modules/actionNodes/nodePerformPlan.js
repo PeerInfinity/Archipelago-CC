@@ -1,7 +1,7 @@
 /**
  * actionNodes/nodePerformPlan — **WHAT A CLICK (OR THE "PERFORM ALL REMAINING" BUTTON) WOULD DO** (slice AN-3b).
  *
- * ⚖ Robert 2026-11-17T21:35:22Z: "I want to add a separate button on the repeatable nodes to perform all remaining.
+ * ⚖ the maintainer 2026-11-17T21:35:22Z: "I want to add a separate button on the repeatable nodes to perform all remaining.
  * The default click action should be to perform once. I don't want to add a right click action."
  *
  * One pure function, `planPerform(model, input, nodeId, {times})`, used by both:
@@ -25,7 +25,7 @@
  * long (`waits[k]` per performance, `wait` their sum — in practice only the first can wait) and the click queues a
  * `wait` entry before that `act` (outside Loop mode `actNow` pays it). The mana check counts the wait.
  *
- * ⛓ Elsewhere (AN-EXITS-1, ⚖ Robert 2026-12-11). A node whose region is not where the queue ends (or the player
+ * ⛓ Elsewhere (AN-EXITS-1, ⚖ the maintainer 2026-12-11). A node whose region is not where the queue ends (or the player
  * stands) is planned with the MOVES of the cheapest path there (`moves`: each `{exitId, label, cost}`, an act of its
  * own), then the node; `elsewhere` names the region. The click does not take them unasked: it shows the route dialog
  * (routeDialog.js) and does them only on Accept. An exit node is planned the same way: the path to the region it

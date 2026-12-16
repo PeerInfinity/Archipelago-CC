@@ -105,7 +105,7 @@ on:
         description: >-
           false = today's leg list, byte-identical. true = the leg list is built with --stage-edge-events: each leg
           ALSO stages the game_state events its arrival path's edge rules cannot be crossed without at the leg's
-          sphere (an Or whose event-free arm is held adds nothing). ⚖ Robert 2026-11-14 (hammer replan): the hammer's
+          sphere (an Or whose event-free arm is held adds nothing). ⚖ the maintainer 2026-11-14 (hammer replan): the hammer's
           full sweeps run this arm instead of carry_route_flags (hammer CARRY-DROP: with it no seed-1 leg needs
           the route carry, and full carry costs a hit on L40 Chest from L43).
         type: boolean
@@ -268,7 +268,7 @@ jobs:
             # ⛓ an id / key list is partitioned too (the subset, by the same price); `pickLegs` throws on an unknown key
             node --input-type=module -e "import fs from 'node:fs';import {pickLegs} from './scripts/procgen/seedling-divergence-legs.mjs';const legs=fs.readFileSync('$L','utf8').split('\n').filter(Boolean).map((l)=>JSON.parse(l));const pick=pickLegs(legs,{ids:(process.env.IDS||'').split(',').filter(Boolean).map(Number),keys:(process.env.KEYS||'').split('|').filter(Boolean)});console.log('SELECTED: '+pick.length+' leg(s)');fs.writeFileSync('$L.sub',pick.map((l)=>JSON.stringify(l)).join('\n')+'\n')"
             mv "$L.sub" "$L"
-            # ⛓ KEYED RUNS: min(shards, legs) (⚖ Robert 2026-11-11, "the js planner's keyed-shard fix") — a 3-leg
+            # ⛓ KEYED RUNS: min(shards, legs) (⚖ the maintainer 2026-11-11, "the js planner's keyed-shard fix") — a 3-leg
             # keyed sweep runs 3 shard jobs, not 10 with 7 empty. An unkeyed sweep keeps the input as it is.
             # No max-parallel and no concurrency group (⚖ 11-08: ≤ 10 shards, never waiting for runners).
             N=$(grep -c . "$L" || true)

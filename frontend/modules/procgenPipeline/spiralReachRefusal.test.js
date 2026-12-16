@@ -1,5 +1,5 @@
 /**
- * ⛓ BOUNCE-1 — **A SHUFFLED SPIRAL NOBODY CAN FINISH IS REFUSED AT COMPILE** (⚖ Robert 2026-12-07).
+ * ⛓ BOUNCE-1 — **A SHUFFLED SPIRAL NOBODY CAN FINISH IS REFUSED AT COMPILE** (⚖ the maintainer 2026-12-07).
  *
  * `shipped:library-spiral-demo` shipped (2026-09-16) with a Demo Bounce Pack of two entries whose rules gate on
  * "Right arrow", which neither carries: the spiral keeps a library entry's captured items as its pool, so the item

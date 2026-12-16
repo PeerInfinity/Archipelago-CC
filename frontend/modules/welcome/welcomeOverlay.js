@@ -8,7 +8,7 @@
  *   - Esc = the default choice;
  *   - focus goes back to whatever held it when the card opened.
  *   - a click on the dimmed backdrop (outside the card) = the default choice, as Esc
- *     (⚖ Robert 2026-12-10, uuid bac6b7b0: "Closes the card").
+ *     (⚖ the maintainer 2026-12-10, uuid bac6b7b0: "Closes the card").
  * "Don't show this again" is read when the card closes, whichever way it closes.
  */
 
@@ -21,7 +21,7 @@ export const INTRO_TEXT = 'A tracker and toolkit for Archipelago worlds. How wou
 export const DONT_SHOW_TEXT = "Don't show this again";
 export const REOPEN_HINT = 'You can bring this back from Quick Launch (Welcome) or Options.';
 
-/** ⚖ Robert (bac6b7b0): a click on the backdrop closes the card as the default choice. */
+/** ⚖ the maintainer (bac6b7b0): a click on the backdrop closes the card as the default choice. */
 export const BACKDROP_CLICK_CLOSES = true;
 
 const FOCUSABLE = 'button, input, [href], [tabindex]:not([tabindex="-1"])';

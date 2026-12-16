@@ -124,7 +124,7 @@ describe('S4 — the panel\'s question before a game starts', () => {
     });
 });
 
-describe('S4 — Edit ▸ (⚖ Robert Q4 "Open back in the lab")', () => {
+describe('S4 — Edit ▸ (⚖ the maintainer Q4 "Open back in the lab")', () => {
     beforeEach(() => levelSetCache.clear());
     afterEach(() => levelSetCache.clear());
     const REF = () => WORLD.rules.region_atlas['1'].level_set;

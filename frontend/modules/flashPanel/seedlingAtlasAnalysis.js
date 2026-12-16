@@ -265,7 +265,7 @@ export function seedlingMazeProjectionDeps({ mapDoc, gameConfig, levelWorlds = n
 }
 
 /**
- * ⛓ IN-ROOM LATCHES (session tile-lay-l40-latches, ⚖ Robert 2026-11-03 "B: Prune, then lay") — the rules' world events
+ * ⛓ IN-ROOM LATCHES (session tile-lay-l40-latches, ⚖ the maintainer 2026-11-03 "B: Prune, then lay") — the rules' world events
  * (`events`, mode 'press') whose PRESSER and target both stand in `level`: an in-room latching `ButtonRoom` the rules minted
  * an event for (`seedlingObstacleEvents.deriveButtonEvents`, from `inRoomLatchButtonsOf`). Read, never listed: L20's press
  * and L40's three today.

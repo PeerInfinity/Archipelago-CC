@@ -2,7 +2,7 @@
 
 Slice `js-save-toggle-clear`. Launched and reviewed by `seedling-js-planning-21` (js-21).
 
-## Summary for Robert
+## Summary for the maintainer
 
 - **The checkbox: "Use the save".** The JS runtime's per-room save (RE2) is now behind a checkbox, **off by default**. Off means the save is neither read nor written. You find it in the Flash panel's **Settings** section, shown when the JS runtime is selected. It is the same setting as the Settings panel's `flashPanel.seedlingJsSave`.
 - **The button: "Clear this room's save".** It sits under the checkbox and removes the stored save of the room that is loaded. Only that room's save goes; any other room's save stays. It works with the checkbox on or off, and the panel log says what it removed. If the save was being written, writing stops, so nothing puts the save back behind your click. The game in front of you keeps its progress until the room is loaded again.
@@ -110,7 +110,7 @@ The brief asked for the RE2 rows in `seedlingJsRuntimeTests.js` that rely on the
 
 ## Gates
 
-- Worktree `/home/robert/CC/Archipelago-CC-wt-js-save-toggle-clear` (`new-worktree.sh js-save-toggle-clear --with-wasm`), branch `js-save-toggle-clear`. Base: `git merge-base HEAD origin/main` = `6e9ec5de975b1d99b9b8c71a1970011dac274227`. At packet time, `git merge origin/main` reported "Already up to date", so the gate SHA is the tip.
+- Worktree `~/CC/Archipelago-CC-wt-js-save-toggle-clear` (`new-worktree.sh js-save-toggle-clear --with-wasm`), branch `js-save-toggle-clear`. Base: `git merge-base HEAD origin/main` = `6e9ec5de975b1d99b9b8c71a1970011dac274227`. At packet time, `git merge origin/main` reported "Already up to date", so the gate SHA is the tip.
 - Bounded vitest (⚖ 52): every test that imports a touched file (`grep -a -l`), plus `storageCensus.test.js`, `moduleImportOrder.test.js` and `settingsManager.test.js`. That is 63 files and 1559 tests. One row went red, tutorials.test.js *every check has the shape*: an explicit `optional: false` is refused by the shape validator. I fixed it by omitting the key and re-ran tutorials.test.js and tutorialPresetsLive.test.js: 55/55 passed. Everything else was green.
 - `generate-tutorial-docs.mjs --check`: OK, 24 current. `generate-procgen-reference.mjs` was run, and flash.md's docsIndex entry and the README region moved.
 - `batch-seedling-acceptance.mjs | md5sum` = `391322d681b7aa0229d94b3f6906d024` (unchanged). Engine closure (`seedlingDerivedRuleTable.js --print-engine-closure`, 42 files) ∩ diff = ∅. 0 gitlinks, 0 presets.

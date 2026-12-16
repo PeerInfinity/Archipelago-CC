@@ -9,7 +9,7 @@
  * From inside the lock room the solver builds links 4–9 itself; `fixtures/l40bk2-witness/l40bk2-pocket-chain.json` is
  * those ticks played on p4g (`probe-seedling-l40bk2.mjs --record`).
  *
- * ⛓ TRAIN TIER (⚖ Robert 2026-12-03, test audit Q6; this was the default-tier `fidelityL40Bk2.test.js`): these rows
+ * ⛓ TRAIN TIER (⚖ the maintainer 2026-12-03, test audit Q6; this was the default-tier `fidelityL40Bk2.test.js`): these rows
  * cost ~426 s of a default shard on every slice push. The on-push smoke, `fidelityL40Bk2.test.js`, keeps the switches'
  * defaults, the two recordings' checks and the shipped defaults' pocket solve replayed hitless at 0 px.
  *

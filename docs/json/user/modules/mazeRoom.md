@@ -40,6 +40,8 @@ Click into the panel so it has the keyboard, then:
 | Yellow disc with a red / grey tint round it | A pulser and its reach. Red while its button is held: it pushes blocks out of the tinted cells, and you cannot step into them. Grey while it is quiet. |
 | Black | Fog: tiles you have not seen yet (with **Fog of war** on). |
 
+In the Seedling playthrough maze, some obstacles stay open once you have opened them, also in a saved game: the ones the world's logic tracks, such as the key locks. Other rocks and chests are back each time you enter the room.
+
 In a Seedling world, the room is drawn in the original Seedling graphics, with the marks above on top. See **Seedling art** below.
 
 ## The controls

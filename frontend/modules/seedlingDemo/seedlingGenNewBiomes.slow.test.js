@@ -66,7 +66,7 @@ describe('C4 — caldera\'s melt cuts before the dark suit', () => {
 
 /**
  * Measured at base 2ce525e323 and on this slice: identical. ⛓ RE-RECORDED by
- * `seedling-gen-post-swim-fix` (⚖ Robert 2026-11-02): the 14 rows marked `post-swim-fix`
+ * `seedling-gen-post-swim-fix` (⚖ the maintainer 2026-11-02): the 14 rows marked `post-swim-fix`
  * moved because their boot holds the fire and the `hasFire` fold row adds `burngate` to
  * the list they draw from (post-swim and post-feather hold it since the same change).
  */

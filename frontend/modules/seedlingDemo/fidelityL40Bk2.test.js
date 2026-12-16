@@ -1,7 +1,7 @@
 /**
  * seedling-fidelity-l40bk2 (wave 31) — the ON-PUSH SMOKE of L40's Boss Key 2 pins. The solver and seam rows (D1's chain,
  * survey step 67's refusal, leg 368's seams 5280/5290, the AFTER plan hashes and their control) run in the TRAIN tier,
- * `fidelityL40Bk2Solver.train.test.js` (⚖ Robert 2026-12-03, test audit Q6: they cost ~426 s of a default shard on
+ * `fidelityL40Bk2Solver.train.test.js` (⚖ the maintainer 2026-12-03, test audit Q6: they cost ~426 s of a default shard on
  * every slice push); the pocket plan pins were already there (`fidelityL40Bk2.train.test.js`). What stays here, about
  * a second: the two switches' shipped defaults, the two committed p4g recordings' own checks, and the one on-push
  * guard that the shipped defaults' pocket SOLVE stays HITLESS on the game: the model replays `l40bk2-pocket-shipped`

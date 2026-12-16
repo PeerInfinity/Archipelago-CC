@@ -1,5 +1,5 @@
 /**
- * THE LEARNING LATTICE WALK and the HYBRID (session tile-l12-one-world, ⚖ Robert 2026-11-04 "A: Build after R-A3 (Recommended)";
+ * THE LEARNING LATTICE WALK and the HYBRID (session tile-l12-one-world, ⚖ the maintainer 2026-11-04 "A: Build after R-A3 (Recommended)";
  * measured by tile-l12-level-world). Default tier, gadget-sized:
  *   - learning walk ≡ rank walk, minimal sets AND witnesses (plan, cell) and `unreachable`, byte for byte, on the gadget rooms
  *     (a latch: its own event on the axis), native and scripted;

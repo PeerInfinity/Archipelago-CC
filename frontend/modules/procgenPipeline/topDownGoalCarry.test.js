@@ -1,4 +1,4 @@
-// TOPDOWN-GOAL-1 — A TOP-DOWN WORLD COMPLETES ON ITS SOURCE'S GOAL ITEM (⚖ Robert 2026-12-08).
+// TOPDOWN-GOAL-1 — A TOP-DOWN WORLD COMPLETES ON ITS SOURCE'S GOAL ITEM (⚖ the maintainer 2026-12-08).
 //
 // `buildRulesJson` used to leave a top-down compile on the scaffold's constant-true completion, so every
 // procgen_topdown world (and tile_kinds_demo) was "won" on load although the source's goal item sat placed on its

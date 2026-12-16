@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ F3 lab-maze-exits-entry-gates — the lab's exit and entry-gate tools, and the four editor ops they build
- * (⚖ Robert dabab599-2448-46fd-a1c1-82c76ebb41ea: Q3 the export clause, Q4 the sentences #1–#7 and labels #8; ⚖ Robert
+ * (⚖ the maintainer dabab599-2448-46fd-a1c1-82c76ebb41ea: Q3 the export clause, Q4 the sentences #1–#7 and labels #8; ⚖ the maintainer
  * de1838e2 Q6: the seven success lines — all pinned by EXACT text).
  */
 import { describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import {
 import { deserializeMazeWorld, getExitAt } from './mazeRoomEngine.js';
 import { cloneWorld, worldsEqual } from './procgenMaze.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { STRIKE_OPS } from './mazeStrikeFeatures.js';
 import { createEditSession } from '../procgenCore/editCore.js';
 import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
 import { captureTileGridLibraryEntry } from './mazeLibraryEntry.js';
@@ -44,8 +45,8 @@ describe('⛓ F3 — the labels and the ops are the ruled ones', () => {
 
     // ⛓ the pre-F3 ops BY NAME (a count in a name is what `lintGateLabels` refuses), then the ones this tool builds
     const PRE_F3_OPS = ['setTile', 'setEntrance', 'setItem', 'setObstacle', 'setBlock', 'setButton', 'setFlag', 'clearEntity', 'setTileKind'];
-    it(`EDIT_OPS: the pre-F3 ops (${PRE_F3_OPS.join(', ')}), then FEATURE_OPS (${FEATURE_OPS.join(', ')})`, () => {
-        expect(EDIT_OPS).toEqual([...PRE_F3_OPS, ...FEATURE_OPS]);
+    it(`EDIT_OPS: the pre-F3 ops (${PRE_F3_OPS.join(', ')}), then FEATURE_OPS (${FEATURE_OPS.join(', ')}), then F4's STRIKE_OPS (${STRIKE_OPS.join(', ')})`, () => {
+        expect(EDIT_OPS).toEqual([...PRE_F3_OPS, ...FEATURE_OPS, ...STRIKE_OPS]);
     });
 
     it('the gate choices: the room\'s obstacle ids, then one-way (null)', () => {
@@ -95,7 +96,7 @@ describe('⛓ F3 — the refusals (#1–#7), by exact text', () => {
     });
 });
 
-describe('⛓ F3 — the success lines (⚖ Robert de1838e2 Q6 "OK as written"), by exact text', () => {
+describe('⛓ F3 — the success lines (⚖ the maintainer de1838e2 Q6 "OK as written"), by exact text', () => {
     it('place, move, already-there, delete; set (named / one-way), already-set, remove', () => {
         const w = fresh();
         const said = (op) => {

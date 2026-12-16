@@ -89,6 +89,10 @@ import {
     FEATURE_TOOLS, FEATURE_TOOL_LABELS, GATE_DIRS, createLabFeatureTool, featurePocketWarning, gateChoicesOf,
 } from './mazeLabFeatureTools.js';
 import {
+    STRIKE_FACINGS, STRIKE_KEYS, STRIKE_TOOLS, STRIKE_TOOL_LABELS, drawStrikeStances, signalChoices, strikeItemChoices, strikeLinesAfter,
+} from './mazeLabStrikeTools.js';
+import { strikeItemText } from './mazeStrikeFeatures.js';
+import {
     HAND_RULE_KINDS, handRuleDownloadNote, handRuleShapeErrors, handRuleStampKey, handRulesOf, stampHandRules,
 } from './mazeHandRule.js';
 import {
@@ -571,7 +575,7 @@ export function main() {
     let heldOverlay = null;
     let setSource = null;
     /**
-     * ⛓⛓ F2 lab-maze-derived-view-copy (⚖ Robert Q2; ⚖ js-35 (a)–(e)) — **THE ORIGINAL ROOM THE HOST SENT BESIDE THE
+     * ⛓⛓ F2 lab-maze-derived-view-copy (⚖ the maintainer Q2; ⚖ js-35 (a)–(e)) — **THE ORIGINAL ROOM THE HOST SENT BESIDE THE
      * DOCUMENT** (`procgenLab:load`'s optional `original`, `{region_id, playable_payload, map_document?}`): only a
      * VIEW-ONLY room 0's, and only the press reads it. ⛔ RUNTIME ONLY: never in the record, never filed, never
      * downloaded, never stored. `pendingOriginal` rides one host load into `holdLibrary`; every load — a host's without
@@ -624,6 +628,17 @@ export function main() {
     let setSchemasPromise = null;
 
     const say = (text, bad = false) => { message = text; messageBad = bad; };
+    /**
+     * ⛓ MAZE EDITOR TOOLS (B2) — **A SENTENCE IS PAINTED WHEN IT IS SAID**, as the world map's is (step A): what both room
+     * editors (EDIT's, and SET's open room since F4) are given. `say` only stores the message and `render()` paints it; an
+     * applied edit renders through `onChange`, but a REFUSAL (a FILL with no tile armed, a CLEAR of nothing, a strike tool
+     * with no strike item) reports no change, so its sentence waited for the next hover.
+     */
+    const sayNow = (text, bad = false) => {
+        say(text, bad);
+        $('status').textContent = message || '—';
+        $('status').className = messageBad ? 'bad' : 'ok';
+    };
 
     /**
      * ⛓⛓⛓ **THE ONE PLACE A NEW BASE RECORD ARRIVES.** Every `generateStep`,
@@ -885,7 +900,7 @@ export function main() {
         : state?.record ?? null);
 
     /**
-     * ⛓⛓ MAZE LINK WIRES (step 3, ⚖ Robert 2026-11-11 "Maze link overlay") — **THE WIRES OF THE ROOM ON THE CANVAS**,
+     * ⛓⛓ MAZE LINK WIRES (step 3, ⚖ the maintainer 2026-11-11 "Maze link overlay") — **THE WIRES OF THE ROOM ON THE CANVAS**,
      * `null` while no editor tool is mounted (the overlay is the tool's; outside EDIT, or the SET arm with no room
      * open, nothing draws them). Read off `canvasWorld()`, the same answer `draw` and `cellAt` use, so the wires and
      * the room cannot disagree about which room it is. `#labShowLinks` (default ON, as E2's `#genEditShowLinks`)
@@ -953,7 +968,7 @@ export function main() {
             tilePx: TILE_PX, playerPos: shownFrame()?.player ?? null, fogEnabled: false, isTileVisible: () => true,
             tileArt: labTileArt, tileKinds: labTileKinds ?? {},
         });
-        // ⛓ F2 lab-maze-derived-view-copy (⚖ Robert R5 "with every feature drawn") — the features `drawWorld` has no art
+        // ⛓ F2 lab-maze-derived-view-copy (⚖ the maintainer R5 "with every feature drawn") — the features `drawWorld` has no art
         //   for (entry gates, block sinks, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
         //   ⛔ Not in `drawWorld`: that is the panel's draw too. Draw only (⚖ design-13 D13-4).
         lastFeatureDraw = params.source === SOURCES.SET ? drawLabFeatures(ctx, w, { tilePx: TILE_PX }) : null;
@@ -969,7 +984,13 @@ export function main() {
                     ? drawEntryGates(ctx, w, { tilePx: TILE_PX }) : null;
                 const sel = feat.armed === 'exit' ? feat.selectedIn(w) : null;
                 drawSelectedExit(ctx, sel, { tilePx: TILE_PX });
-                lastToolDraw = { armed: feat.armed, selectedExit: sel?.exit_id ?? null, gatesDrawn: gates };
+                // ⛓ F4 — the selected strike feature's outline, and the tiles a rock or pole is struck from.
+                const struck = feat.strike.selectedIn(w);
+                drawSelectedExit(ctx, struck, { tilePx: TILE_PX });
+                lastToolDraw = {
+                    armed: feat.armed, selectedExit: sel?.exit_id ?? null, gatesDrawn: gates,
+                    selected: struck ? `${struck.x},${struck.y}` : null, stancesDrawn: drawStrikeStances(ctx, w, struck, { tilePx: TILE_PX }),
+                };
             }
         }
         // ⛓ CONTENT SETS PASS-1 — a placed kind whose baked pass differs from what `?packs=` declares now is DRIFT,
@@ -1336,9 +1357,13 @@ export function main() {
      */
     const sayPocket = (world, result) => {
         if (!result?.ok || !world) return;
-        const warn = featurePocketWarning(world, result.op);
-        if (warn) say(`${result.description} ${warn}`);
+        // ⛓ F4 — then what a strike press costs: a signal nobody sends, rules that may ask for more, an export that refuses.
+        const lines = [featurePocketWarning(world, result.op), ...(result.applied ? strikeLinesAfter(shownRoom, world, result.op) : [])]
+            .filter(Boolean);
+        if (lines.length > 0) say([result.description, ...lines].filter(Boolean).join(' '));
     };
+    /** ⛓ F4 — the edited room as the page last rendered it: what an op's lines compare with. */
+    let shownRoom = null;
 
     /**
      * ⛓⛓ F3 — **THE EXIT AND ENTRY-GATE TOOLS** (`mazeLabFeatureTools`), in their OWN box beside the palette: the
@@ -1350,7 +1375,7 @@ export function main() {
         if (!box) return;
         const world = current();
         box.textContent = '';
-        for (const f of FEATURE_TOOLS) {
+        const toolButton = (f) => {
             const b = el('button', 'paletteBtn', `${f.glyph} ${f.label}`);
             b.dataset.feature = f.kind;
             if (feature.armed === f.kind) b.classList.add('armed');
@@ -1360,18 +1385,21 @@ export function main() {
                 say(`palette: ${f.label} — click a tile`);
                 render();
             });
-            box.appendChild(b);
-        }
-        const del = el('button', 'toolBtn', FEATURE_TOOL_LABELS.deleteExit);
-        del.dataset.feature = 'deleteExit';
-        del.disabled = !(feature.armed === 'exit' && feature.selectedIn(world));
-        lifetimes.current().on(del, 'click', () => {
-            const op = feature.deleteOp(current());
+            return b;
+        };
+        const applyHere = (op) => {
             if (!op) return;
             const res = apply(op);
             say(res.description, !res.ok);
             sayPocket(current(), res);
             render();
+        };
+        for (const f of FEATURE_TOOLS) box.appendChild(toolButton(f));
+        const del = el('button', 'toolBtn', FEATURE_TOOL_LABELS.deleteExit);
+        del.dataset.feature = 'deleteExit';
+        del.disabled = !(feature.armed === 'exit' && feature.selectedIn(world));
+        lifetimes.current().on(del, 'click', () => {
+            applyHere(feature.deleteOp(current()));
         });
         box.appendChild(del);
         const dirSel = document.createElement('select');
@@ -1400,6 +1428,79 @@ export function main() {
         gateSel.hidden = feature.armed !== 'gate';
         box.appendChild(dirSel);
         box.appendChild(gateSel);
+        for (const s of STRIKE_TOOLS) box.appendChild(toolButton(s));
+        renderStrikeForm(box, feature.strike, current, applyHere);
+    };
+
+    /**
+     * ⛓ F4 lab-maze-strike-family — the armed strike tool's form. With nothing selected it says what the next click
+     * places; with a rock, pole, rope or struck block selected it edits the strike item that thing uses, everywhere.
+     */
+    const renderStrikeForm = (box, strike, current, apply) => {
+        if (strike.armed === null) return;
+        const world = current();
+        const on = strike.selectedIn(world);
+        const field = (name, label, choices, value, set, disabled = false) => {
+            const wrap = el('label', null, label ? `${label} ` : '');
+            wrap.style.marginRight = '8px';
+            const sel = document.createElement('select');
+            sel.dataset.feature = name;
+            choices.forEach((c, i) => sel.appendChild(new Option(c.label, String(i))));
+            sel.value = String(choices.findIndex((c) => c.value === value));
+            sel.disabled = disabled;
+            lifetimes.current().on(sel, 'change', () => { set(choices[Number(sel.value)].value, sel); });
+            wrap.appendChild(sel);
+            box.appendChild(wrap);
+            return sel;
+        };
+        /** A strike item select with `Other item…`, which opens a text box for a name the room does not have. */
+        const itemField = (choices, value, pick, disabled = false) => {
+            const sel = field('strikeItem', STRIKE_TOOL_LABELS.item, [...choices, { value: OTHER, label: STRIKE_TOOL_LABELS.otherItem }],
+                value, (v) => { if (v === OTHER) { other.hidden = false; other.focus(); } else pick(v); }, disabled);
+            const other = document.createElement('input');
+            other.type = 'text';
+            other.hidden = true;
+            other.dataset.feature = 'strikeItemOther';
+            lifetimes.current().on(other, 'change', () => { if (other.value.trim()) pick(other.value.trim()); });
+            sel.parentNode.appendChild(other);
+        };
+        const OTHER = Symbol('other');
+        if (strike.armed === 'block') {
+            field('blockKind', '', [{ value: false, label: STRIKE_TOOL_LABELS.walked }, { value: true, label: STRIKE_TOOL_LABELS.struck }],
+                strike.struckBlock, (v) => { strike.struckBlock = v; strike.selected = null; render(); });
+        }
+        if (on) {
+            for (const action of on.actions) {
+                const entry = world.actionLib?.[action];
+                const locked = !entry || entry.rule !== undefined;
+                const names = [...new Set([entry?.item, ...strikeItemChoices(world).filter((c) => c.action === null).map((c) => c.item)])].filter(Boolean);
+                const choices = locked ? [{ value: entry?.item, label: strikeItemText(entry) }] : names.map((n) => ({ value: n, label: n }));
+                itemField(choices, entry?.item, (item) => apply(strike.strikeItemOp(current(), action, { item })), locked);
+                field('strikeKey', STRIKE_TOOL_LABELS.key, STRIKE_KEYS, entry?.key?.toLowerCase() ?? null,
+                    (key) => apply(strike.strikeItemOp(current(), action, { key })), locked);
+            }
+        } else if (strike.armed !== 'stance' && (strike.armed !== 'block' || strike.struckBlock)) {
+            const choices = [{ value: null, label: '' }, ...strikeItemChoices(world).map((c) => ({ ...c, value: c.action ?? c.item }))];
+            const typed = strike.strike && strike.strike.action === null ? strike.strike.item : null;
+            if (typed && !choices.some((c) => c.value === typed)) choices.push({ value: typed, action: null, item: typed, label: typed });
+            const held = world?.actionLib?.[strike.strike?.action];
+            itemField(choices, held ? strike.strike.action : typed, (v) => {
+                const c = choices.find((o) => o.value === v);
+                strike.pick(v === null ? null : { action: c?.action ?? null, item: c ? c.item : v });
+                render();
+            });
+            // an item the room already strikes with keeps its key: select the thing to change it
+            field('strikeKey', STRIKE_TOOL_LABELS.key, STRIKE_KEYS, held ? held.key?.toLowerCase() ?? null : strike.key,
+                (key) => { strike.key = key; }, held !== undefined);
+        }
+        if (strike.armed === 'stance') {
+            field('strikeFacing', STRIKE_TOOL_LABELS.facing, STRIKE_FACINGS.map((d) => ({ value: d, label: d })), strike.dir, (d) => { strike.dir = d; });
+        }
+        if (!on && (strike.armed === 'pole' || strike.armed === 'rope')) {
+            const choices = signalChoices(world);
+            if (!choices.some((c) => c.value === strike.signal)) strike.signal = null;
+            field('signal', STRIKE_TOOL_LABELS.signal, choices, strike.signal, (s) => { strike.signal = s; strike.laying = null; });
+        }
     };
 
     const renderEditPanel = () => {
@@ -2331,7 +2432,7 @@ export function main() {
      * ⛓⛓⛓ DOCUMENT LIBRARY B4 — **THE LAB SAVES BY ITSELF**, the Seedling lab's writer (`seedlingDemo/watchLibrary.js`)
      * with the maze profile (`mazeLibrary.js`). The mount's `onSetChange({why})` reaches it: a room CLOSE, a REPORT, a
      * download and the hand-over are numbered versions, an edit is the tab's rolling draft, a selection writes nothing
-     * (⚖ Robert Q1). ⛔ Imported DYNAMICALLY at the first save, so a page that never saves fetches nothing new, and
+     * (⚖ the maintainer Q1). ⛔ Imported DYNAMICALLY at the first save, so a page that never saves fetches nothing new, and
      * nothing restores on reload. ONE writer per SET-arm lifetime. A document loaded any other way starts a NEW lineage;
      * one opened from "Recent sets" continues ITS lineage (`libraryOrigin`, set only for that call).
      */
@@ -2882,7 +2983,7 @@ export function main() {
                 },
             }],
             lifetime: setRoomLt,
-            say,
+            say: sayNow,
             offRoom: () => 'that point is outside the room — the cell you name is the cell '
                 + 'that gets edited, so a click past the edge REFUSES rather than clamping '
                 + 'to the last one',
@@ -4184,7 +4285,7 @@ export function main() {
      * ══════════════════════════════════════════════════════════════════ */
 
     /**
-     * ⛓⛓ F2 lab-maze-derived-view-copy — **THE BANNER OVER AN OPEN SEEDLING ROOM** (⚖ Robert Q4, 2026-12-07):
+     * ⛓⛓ F2 lab-maze-derived-view-copy — **THE BANNER OVER AN OPEN SEEDLING ROOM** (⚖ the maintainer Q4, 2026-12-07):
      * `mazeDerivedCopy.derivedBannerOf`'s text, the Seedling link decided by `seedlingOriginOf` (from the host's map
      * when it sent one beside a derived room, from a copy's own `converted_from`, else the stated reason), and "Make an
      * editable copy" on a derived room only. Hidden for every other room, with no room open, and under a world.
@@ -4260,7 +4361,7 @@ export function main() {
     };
 
     /**
-     * ⛓⛓ F2 — **"MAKE AN EDITABLE COPY"** (⚖ Robert Q1 "Refuse, point to preset", Q2 "New Lab set, say where",
+     * ⛓⛓ F2 — **"MAKE AN EDITABLE COPY"** (⚖ the maintainer Q1 "Refuse, point to preset", Q2 "New Lab set, say where",
      * 2026-12-07). `mazeDerivedCopy.editableCopyPress` makes the copy from the ORIGINAL (the host's, beside the
      * document; or the held payload when it IS the room) or refuses by name (#2 / #3); the copy becomes a NEW one-room
      * Lab set (`fileAsNewLabSet`), named "<room> (editable copy)", and the lab says where it went. ⛔ HOSTED (a host is
@@ -4349,6 +4450,7 @@ export function main() {
         }
         showExportProgress();
         fillForm();
+        shownRoom = src === SOURCES.SET ? setRoomSess?.record() ?? null : src === SOURCES.EDIT ? canvasWorld() : null;
         draw();
         renderTrace();
         renderAreaPane();
@@ -5517,19 +5619,7 @@ export function main() {
                 // ⛓ MAZE LINK WIRES (step 3) — the room's token wires (button → door/trap/pulser), see `linkView`.
                 shapes: linkOverlay,
                 lifetime: lt,
-                /**
-                 * ⛓ MAZE EDITOR TOOLS (B2) — **A SENTENCE IS PAINTED WHEN IT IS SAID**, as the
-                 * world map's is (step A). This page's `say` only stores the message and
-                 * `render()` paints it; an applied edit renders through `onChange`, but a
-                 * REFUSAL (a FILL with no tile armed, a CLEAR of nothing, a MOVE with no
-                 * selection, FLOOD with no target) reports no change, so its sentence waited
-                 * for the next hover. An applied edit's render repaints the same text.
-                 */
-                say: (text, bad = false) => {
-                    say(text, bad);
-                    $('status').textContent = message || '—';
-                    $('status').className = messageBad ? 'bad' : 'ok';
-                },
+                say: sayNow,
                 offRoom: () => 'that point is outside the room — the cell you name is the cell '
                     + 'that gets edited, so a click past the edge REFUSES rather than clamping '
                     + 'to the last one',

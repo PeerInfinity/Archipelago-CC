@@ -530,7 +530,7 @@ export function deriveButtonEvents(rows, ctx) {
             const eventName = mine ? mine.name : name;
             // ⛓ RULES l20-button-latch: the gates are asked BEFORE the event is minted. A CROSS-ROOM row's `ctx.gates`
             // throws when it cannot say, so its rows are unchanged. ⛓ An IN-ROOM press whose target no crossing passes
-            // through (session tile-lay-l40-latches, ⚖ Robert 2026-11-03 "B: Prune, then lay") still MINTS its event, with
+            // through (session tile-lay-l40-latches, ⚖ the maintainer 2026-11-03 "B: Prune, then lay") still MINTS its event, with
             // no gate: the game writes the button's flag (`ButtonRoom.as:96`), and the maze world lays the press as a latch
             // location (`seedlingAtlasAnalysis.seedlingLevelEntities`), which the AP layer must hold.
             const deps = ctx.gates(t, eventName);

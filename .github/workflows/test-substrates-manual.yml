@@ -17,7 +17,7 @@ name: Substrate tests — manual batches
 # separate workflow rather than manual-only jobs inside test-templates.yml,
 # because such a job would show as `skipped` on every push run of that workflow.
 #
-# ⛓ ci-nightly-manual-batches (⚖ Robert 2026-11-11, option C: "nightly manual
+# ⛓ ci-nightly-manual-batches (⚖ the maintainer 2026-11-11, option C: "nightly manual
 # batches"): ONE scheduled run a night, `all` at main, as a drift SIGNAL — never
 # landing evidence. The cron lives in test-substrates-nightly.yml, which CALLS
 # this file (`workflow_call:` below, the same inputs) and adds the morning
@@ -35,7 +35,7 @@ name: Substrate tests — manual batches
 # an on-push batch such as seedling-js or apworld too, because its bundled
 # flavour runs nowhere on push.
 #
-# ⛓ cloudberry-drag-in-zip (⚖ Robert 2026-12-01, Q3 "C: e2e manual-only, run
+# ⛓ cloudberry-drag-in-zip (⚖ the maintainer 2026-12-01, Q3 "C: e2e manual-only, run
 # locally with your own ZIP"): the `cloudberry` and `cloudberry-walks` batches play the user's OWN
 # Cloudberry build (`--cloudberry-zip=`); nothing of the game enters CI, so they
 # are LOCAL-ONLY — not in `all` (list-test-batches.js --ci-manual), not by name

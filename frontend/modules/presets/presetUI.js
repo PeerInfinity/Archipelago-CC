@@ -1093,7 +1093,7 @@ export function apworldEditorButtonHtml(button = APWORLD_EDITOR_BUTTON) {
  * handed to `files:jsonLoaded`, which `stateManager` keeps as `lastRawJsonPayload.rawJsonData` (no copy). Any other
  * load (a preset, the original game, a bundle, a rules file, a restore) publishes ANOTHER object, so `labOriginOf`
  * stops answering without that path having to clear anything. ⛔ A bundle with the same content is NOT "from Lab
- * sets" (⚖ Robert 2026-12-03): it is another object.
+ * sets" (⚖ the maintainer 2026-12-03): it is another object.
  * The rules are held WEAKLY (`rulesRef`, a WeakRef): after a later load the Lab sets document is not kept alive for
  * the page's life by this record (a collected object can never be `===` the current one, so the answer is the same),
  * and `levelSets` keeps only `{set_id, content_hash}` copies, never set documents.
@@ -1724,7 +1724,7 @@ export class PresetUI {
       </div>
     `;
     container.innerHTML = html;
-    // ⛓ The file's JSON is built only when its toggle is opened (foldedJsonView.js, ⚖ Robert 2026-11-30): the
+    // ⛓ The file's JSON is built only when its toggle is opened (foldedJsonView.js, ⚖ the maintainer 2026-11-30): the
     // whole file, indented, in the DOM on every load made every later layout pay for it.
     wireFoldedJsonView(container.querySelector(`details.${FOLDED_JSON_CLASS}`), jsonData);
 

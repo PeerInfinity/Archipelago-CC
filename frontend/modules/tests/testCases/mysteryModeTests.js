@@ -27,6 +27,8 @@ const POLL_MS = 100;
 const LOOP_OFF_QUIET_MS = 1500;
 /** How long the bot has, after Play, to make its first check (measured: about 0.6 s). */
 const BOT_FIRST_STEP_MS = 20000;
+/** How long the bot has, with Instant, to play Custom House Fire to its end on the game's page (measured: about 35 s). */
+const BOT_WHOLE_CASE_MS = 120000;
 const DEFAULT_CASE = 'custom-house-fire';
 
 /** The ruled panels: their tabs are the layout, exactly. */
@@ -261,10 +263,10 @@ const botText = (w, part) => w.document.querySelector(`.playback-bot-${part}`)?.
 /**
  * Open the case's link with empty storages (no bot setting, mode save or page save left by an earlier row), press the
  * bot's own ▶ Play, and require a step that changed the world: a location checked that was not checked just before
- * Play and, in an Action Nodes case, a node performed more times than just before Play. What the bot checks the
- * Custom House Fire's questions WITH is not claimed: there it checks them directly, not through the game's page.
+ * Play and, in an Action Nodes case, a node performed more times than just before Play. `then(w, {play})` takes over
+ * after Play is pressed, in place of that first step (`botPlaysOnThePage`); `prepare(w)` runs just before Play.
  */
-async function botPlays(tc, id) {
+async function botPlays(tc, id, { prepare = null, then = null } = {}) {
     await withChildApps(tc, async (boot) => {
         localStorage.clear();
         sessionStorage.clear();
@@ -287,7 +289,12 @@ async function botPlays(tc, id) {
             for (const [node, count] of nodeCounts(w)) if (count > (countsBefore.get(node) ?? 0)) performed.add(node);
             return performed.size > 0;
         };
+        prepare?.(w);
         play.click();
+        if (then) {
+            await then(w);
+            return;
+        }
         const needsNode = isActionNodesCase(id);
         await tc.pollForCondition(() => { watchNodes(); return newChecks().length > 0 && (!needsNode || performed.size > 0); },
             `[${id}] the bot's first step`, BOT_FIRST_STEP_MS, POLL_MS);
@@ -300,6 +307,55 @@ async function botPlays(tc, id) {
         const missing = [...new Set(w.__missingModuleCalls ?? [])];
         tc.reportCondition(`[${id}] while the bot played, no call to a module that is off ([${missing.join(' | ')}])`,
             missing.length === 0);
+    });
+    return tc.getOverallResult();
+}
+
+/** The game's page in the app `w`, or null. */
+const gamePage = (w) => {
+    const frame = [...w.document.querySelectorAll('.mystery-panel-container iframe')]
+        .find((f) => /mystery-clue-game/.test(f.src));
+    return frame?.contentDocument ?? null;
+};
+
+/**
+ * MYSTERY-BOT-PAGE-2 (⚖ the maintainer 2026-12-16, 1062cedc-c180-4350-a41c-8d97496495a2): in a case whose questions
+ * are a plain region's locations the bot plays the game's PAGE, and then has it finish the case. Judged by what the
+ * page shows, which no check can make it show: each of the case's questions it lists with its own "solved" mark, the story with nothing left to
+ * read on, papers read. And by the requests on the bus: no question is asked for twice.
+ */
+async function botPlaysOnThePage(tc, id) {
+    const asked = [];
+    await botPlays(tc, id, {
+        prepare: (w) => {
+            w.eventBus.subscribe('mystery:autoSolve', (d) => { if (!d?.stop) asked.push(d?.question ?? '(the rest of the case)'); }, 'tests');
+            w.document.querySelector('.playback-bot-instant-checkbox')?.click();
+        },
+        then: async (w) => {
+            const ended = await tc.pollForCondition(() => /^(finished|error|stopped)/.test(botText(w, 'status')),
+                `[${id}] the bot to finish`, BOT_WHOLE_CASE_MS, POLL_MS);
+            tc.reportCondition(`[${id}] the bot finished ("${botText(w, 'status')}")`, ended && /^finished — [1-9]\d* locations visited$/.test(botText(w, 'status')));
+            const page = gamePage(w);
+            // The case's own questions (the page lists small ones of its own making too), as far as the page lists them: it
+            // lists one once a paper it has opened raises it, and its reader may solve one it never lists.
+            const questions = new Set(Object.values(storyOf(w)?.locations ?? {}));
+            const rows = [...(page?.querySelectorAll('#q-box [data-q-row]') ?? [])].filter((row) => questions.has(row.dataset.qRow));
+            const open = rows.filter((row) => !row.querySelector('.solved-mark')).map((row) => row.dataset.qRow);
+            const goalShown = rows.some((row) => row.dataset.qRow === storyOf(w)?.goal);
+            tc.reportCondition(`[${id}] the page lists ${rows.length} of the case's questions, its goal among them (${goalShown}), and shows each one solved (open: [${open.join(', ')}])`,
+                rows.length > 1 && goalShown && open.length === 0);
+            const left = page?.querySelector('#left-box summary')?.textContent ?? '(no page)';
+            tc.reportCondition(`[${id}] the page shows the story read to its end ("${left}")`,
+                /^Left to try:/.test(left) && !/the story to read on/.test(left));
+            const tabs = [...(page?.querySelectorAll('.story-tab') ?? [])];
+            const opened = tabs.filter((t) => !t.classList.contains('unread')).length;
+            tc.reportCondition(`[${id}] the page shows papers read (${opened} of its ${tabs.length} tabs opened)`, opened > 1);
+            const twice = asked.filter((q, i) => asked.indexOf(q) !== i);
+            tc.reportCondition(`[${id}] the page was asked for questions (${asked.length} requests), none twice ([${twice.join(', ')}])`,
+                asked.length > 1 && twice.length === 0);
+            const unchecked = [...w.stateManagerProxy.getStaticData().locations.keys()].filter((n) => !checkedOf(w).includes(n));
+            tc.reportCondition(`[${id}] every location is checked (open: [${unchecked.join(', ')}])`, unchecked.length === 0);
+        },
     });
     return tc.getOverallResult();
 }
@@ -320,10 +376,11 @@ const TESTS = [
         'After last-tide: ?case=no-such-case maps to nothing and opens Custom House Fire (not the restored world); '
         + '?mode=mystery alone opens it too. Storages and host layout put back.',
         defaultAndUnknown],
-    ['mystery-mode-bot-custom-house-fire', 'Mystery mode: the Playback Bot plays the Custom House Fire link',
-        'Opens ?mode=mystery&case=custom-house-fire with empty storages and presses the bot\'s Play: a location that was '
-        + 'not checked just before Play is checked. Storages and host layout put back.',
-        (tc) => botPlays(tc, 'custom-house-fire')],
+    ['mystery-mode-bot-custom-house-fire', 'Mystery mode: the Playback Bot plays the Custom House Fire link on the game\'s page',
+        'Opens ?mode=mystery&case=custom-house-fire with empty storages, ticks the bot\'s Instant and presses Play: at the end '
+        + 'the game\'s page shows every question of the case it lists solved, the story read to its end and papers read, no question was asked '
+        + 'for twice, and every location is checked. Storages and host layout put back.',
+        (tc) => botPlaysOnThePage(tc, 'custom-house-fire')],
     ['mystery-mode-bot-same-monday', 'Mystery mode: the Playback Bot plays a time-loop case link (The Same Monday)',
         'Opens ?mode=mystery&case=same-monday with empty storages and presses the bot\'s Play: a location that was not '
         + 'checked just before Play is checked, and a node is performed. Storages and host layout put back.',

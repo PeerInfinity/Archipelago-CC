@@ -65,6 +65,7 @@ import {
 import { createWorld } from './mazeRoomEngine.js';
 import { captureExtract, captureSerialize, carryHandRules, withHandRuleCount } from './mazeLabCapture.js';
 import { COPY_MARKER, NATIVE_MARKER, viewOnlySentence } from './mazeDerivedCopy.js';
+import { strikeFeatureProblem } from './mazeStrikeFeatures.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import {
     LINK_ONE_WAY_DEFAULT, assertOverlay, deriveAtlasOf, emptyMazeOverlay, exitRuleKey,
@@ -108,7 +109,7 @@ const DERIVED_ENTRY_FIELDS = Object.freeze([
 /**
  * ⛓⛓ F1 lab-maze-interior-exits — **A SEEDLING-DERIVED ROOM IS VIEW-ONLY** (⚖ design-13 STOP B, 2026-12-06; F2
  * lab-maze-derived-view-copy, ⚖ design-13 D13-5). The key and the sentence are `mazeDerivedCopy`'s (`viewOnlyKindOf`,
- * `viewOnlySentence`, ⚖ Robert Q1 2026-12-07): a payload that names its Seedling level, or interior exits on an entry
+ * `viewOnlySentence`, ⚖ the maintainer Q1 2026-12-07): a payload that names its Seedling level, or interior exits on an entry
  * that is not an editable copy (`converted_from` at ENTRY level). The same 126 committed rooms are view-only; a copy is
  * editable; every other room as before.
  * ⛓ Overlay wiring (links, locations, rules) to and from such a room stays allowed: it is the SET's, not the room's.
@@ -133,7 +134,7 @@ function exitKindChange(before, after) {
             return isInteriorExit(old)
                 ? `its exit ${ex.exit_id} was an interior exit (no side) and the edit returns it on side `
                     + `${JSON.stringify(ex.side)}`
-                // ⛓ F3 (⚖ Robert Q5 4fd6bb0a "Drop that clause"): the "no tool makes an interior exit until F3" clause is gone
+                // ⛓ F3 (⚖ the maintainer Q5 4fd6bb0a "Drop that clause"): the "no tool makes an interior exit until F3" clause is gone
                 : `its exit ${ex.exit_id} was an edge exit (side ${old.side}) and the edit returns it with no side`;
         }
     }
@@ -926,6 +927,12 @@ export function closeRoomSession(setSession, roomSession, room, { capture = null
             + 'whose `record()` is a tile-grid maze WORLD (its `exits` is a Map). ⛔ A PAYLOAD '
             + 'was handed over instead, and re-serialising one would be a second spelling of '
             + 'the capture path.');
+    }
+    // ⛓ F4 — a half-built strike feature the engine would load is never saved.
+    const problem = strikeFeatureProblem(world);
+    if (problem !== null) {
+        fail(`mazeSetAdapter: closing room ${room} ("${entry.entry_id}") into the library `
+            + `session was REFUSED — ${problem}`);
     }
     // ⛓ F7 (7): the entry's hand rules ride the close (the room session's world does not hold them).
     const payload = carryHandRules(entry.payload, deps.serialize(world, deps.extract(world, { regionId: entry.entry_id })));

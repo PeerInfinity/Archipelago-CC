@@ -1,5 +1,5 @@
 /**
- * AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09: "Every Loops world, no switch", "Every minute", "'0 min' on all clock
+ * AN-FRACPROGRESS-1 (⚖ the maintainer 2026-12-09: "Every Loops world, no switch", "Every minute", "'0 min' on all clock
  * worlds"): the Loops panel's "Progress: <done> of <total>" line shows the amount done below a whole unit in every
  * Loops world — to the MINUTE in a clocked world (the step from the world's own `clock.minutesPerUnit`; "24 min of 1 h"),
  * to the TENTH in any other ("1.4 of 3 mana", the default "Mana" pool of every other substrate included) — and nothing
@@ -172,7 +172,7 @@ describe('a cost between tenths (the region-XP discount): the line ends at "<tot
             'Progress: 9.5 of 9.5 mana',
         ]);
     });
-    // ⚖ Robert 2026-12-09 ("Hold under, then show total"): the same clamp at a clocked pool's minute step. A cost the
+    // ⚖ the maintainer 2026-12-09 ("Hold under, then show total"): the same clamp at a clocked pool's minute step. A cost the
     // one-decimal total rounds (1.04 h → "1 h", 0.96 h → "1 h"; 1.04 half hours → "30 min") is a fixture cost: no
     // committed clocked world discounts (their regions' xpEffect is "none").
     it('clocked, 60 min a unit: "59 min of 1 h" up to the end of a 1.04 h cost, "57 min" for 0.96 h; the end "1 h of 1 h"', () => {

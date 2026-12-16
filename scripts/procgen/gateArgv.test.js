@@ -1,7 +1,7 @@
 /**
  * gateArgv — **A GATE READS ITS `--name=` FLAGS WITH `./reference/lib.mjs`'s
  * `arg`, AND `ci-gates.mjs` REFUSES A FLAG IT DOES NOT READ** (HOST-CLEANUP-1,
- * ⚖ Robert 2026-12-10: "Finish the --host cleanup").
+ * ⚖ the maintainer 2026-12-10: "Finish the --host cleanup").
  *
  * ⛓ No list of gates and no list of flags here. The gates are every
  * `check-*.mjs` (`gateRoster.isGateFile`); the one exemption is a gate's own

@@ -1,19 +1,19 @@
 /**
  * ⛓⛓ tile-k-dstar-loosen — RULE K's NO-WEAPON TERM, NotC2 ∧ D* ≥ θ (`seedlingChaserPursuitGuard.js` § D*; the producer's
- * `applyChaserPinch` → `chaserDStarOfRow`). ⚖ Robert 2026-12-07: "A: clock-robust, 18 rows (Recommended)".
+ * `applyChaserPinch` → `chaserDStarOfRow`). ⚖ the maintainer 2026-12-07: "A: clock-robust, 18 rows (Recommended)".
  *
  * Unit rows on the pure half (each with a mutant that reds it) and on the producer's naked walk (`chaserNakedWalk`): θ from
  * the hitboxes, the clock phases from the scheduled hazards, the arrivals order-free, and the clock pins (a chain-free level
  * is clock-invariant; a chain level is not, which is why it is swept). The delivered 18-row set is pinned in
  * `seedlingChaserPinch.test.js`, beside ARM', on the same producer build.
- * ⛓ tile-k-dstar-flag: the term is OFF by default (⚖ Robert 2026-12-08 "Flag, off; nightly check on"), so the rows that walk
+ * ⛓ tile-k-dstar-flag: the term is OFF by default (⚖ the maintainer 2026-12-08 "Flag, off; nightly check on"), so the rows that walk
  * (the production walk below) run only with `SEEDLING_RULE_K_DSTAR=on`, as the nightly `probe-rule-k-dstar-on.mjs` runs
  * them; a push runs the pure rows, which import no producer.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
-    DSTAR_LANE_FLAGS, NAKED_WALK, SCHEDULE_PERIOD, contactGapOf, crossingTilesAllWays, dStarOf, dstarClocksFor, dstarThetaFor,
+    DSTAR_LANE_FLAGS, NAKED_WALK, SCHEDULE_PERIOD, contactGapOf, crossingTilesAllWays, dStarOf, dstarClocksFor, dstarMayLoosen, dstarThetaFor,
     lanePath, nakedArrivals, nakedWalkScore, walkableCells,
 } from './seedlingChaserPursuitGuard.js';
 import { KILL_ARM_ITEMS } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
@@ -89,6 +89,12 @@ describe('D* — the score', () => {
         expect(dStarOf([[w(10), w(30)], [{ tEnd: null, minD: 50 }]])).toBe(0);
         expect([...DSTAR_LANE_FLAGS].sort()).toEqual(Object.keys(KILL_ARM_ITEMS).sort());
         expect(NAKED_WALK).toEqual({ maxTicks: 900, perCell: 120, tol: 0.75, afterContact: 240 });
+    });
+    it('tile-base-walls: a row that still asks for the Dark Suit is never loosened; a naked row may be', () => {
+        // mutant: `dstarMayLoosen = () => true` loosens L72 r11c11 -> r5c4 to the Dark Suit alone once the chain bases are
+        // walls (the nightly probe names it as an extra row)
+        expect(dstarMayLoosen({ suit: true })).toBe(false);
+        expect(dstarMayLoosen({ suit: false })).toBe(true);
     });
     it('the lane is the first BFS path over the walkable cells', () => {
         const grid = { width: 3, cells: [{ kind: 'open' }, { kind: 'gated', conditions: [{ flag: 'hasSword' }] }, { kind: 'open' },

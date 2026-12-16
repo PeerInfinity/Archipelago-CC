@@ -1,5 +1,5 @@
 // actionNodes — the mystery link (AN-MYST-1, AN-MYST-2, AN-MYST-3): a graph's `mystery` block, validated; the goal as the case's
-// goal QUESTION (⚖ Robert 2026-11-26: Q1 "Page questions only", Q5 "Full: papers + requires"), with its rule from the
+// goal QUESTION (⚖ the maintainer 2026-11-26: Q1 "Page questions only", Q5 "Full: papers + requires"), with its rule from the
 // case's own export; and the `slot_data.mystery` the compiler writes for the mystery page's bridge.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -62,7 +62,7 @@ describe('a graph\'s mystery link is validated', () => {
     });
 });
 
-// ⚖ Robert 2026-11-28 (the pool decision, "Real item + hidden marker"; AN-MYST-3). A SYNTHETIC three-question case
+// ⚖ the maintainer 2026-11-28 (the pool decision, "Real item + hidden marker"; AN-MYST-3). A SYNTHETIC three-question case
 // over The Same Monday's papers (fixtures/mysteryQuestionCases.js; generic names): QA needs one paper; QB another and
 // QA; QG, the goal, a third and QB. Plus a filler boon, since two more checks now need items.
 const { graph: SYNTHETIC, visits: SYN_VISITS } = threeQuestionCase(SAME_MONDAY);
@@ -75,7 +75,7 @@ const ruleKinds = (rule, out = new Set()) => {
     return out;
 };
 
-describe('⚖ the pool decision (Robert 2026-11-28, "Real item + hidden marker"): every question is a check', () => {
+describe('⚖ the pool decision (the maintainer 2026-11-28, "Real item + hidden marker"): every question is a check', () => {
     const { rules, report } = compileActionGraph(SYNTHETIC, { seed: 1, caseLogic: SYN_LOGIC });
     const caseLocs = rules.regions['1'][MYSTERY_CASE_REGION].locations;
     const byName = Object.fromEntries(caseLocs.map((l) => [l.name, l]));

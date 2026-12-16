@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ seedling-checkpoint-core (S1 of the Seedling checkpoints plan; ⚖ Robert 2026-12-04: "Recorded first", "JS now,
+ * ⛓⛓ seedling-checkpoint-core (S1 of the Seedling checkpoints plan; ⚖ the maintainer 2026-12-04: "Recorded first", "JS now,
  * wasm later") — THE ARRIVAL CHECKPOINT: `exportCheckpoint()` at a room arrival, `restoreCheckpoint(cp)` into a FRESH
  * runtime, and the restored boot stages exactly what the recorded arrival staged (the staging every solve in that room
  * is asked from), digest included.

@@ -1,5 +1,5 @@
 /**
- * ⛓ lab-edit-level-picker (⚖ Robert 2026-12-10, f9883018) — the EDIT arm's level box, and the boot panel's walk it
+ * ⛓ lab-edit-level-picker (⚖ the maintainer 2026-12-10, f9883018) — the EDIT arm's level box, and the boot panel's walk it
  * shares. The browser half is the in-app row `seedling-js-runtime-lab-edit-level-picker` (`labEditLevelPickerTests.js`).
  */
 import { readFileSync } from 'node:fs';
@@ -67,7 +67,7 @@ describe('pickLevel — ⚖ Q2 "Ask first"', () => {
         const outcome = pickLevel({ here: 3, wanted: 4, dirty: false, ...over, ...calls });
         return { outcome, ...calls };
     };
-    it('the confirm text is Robert\'s, exactly', () => {
+    it('the confirm text is the maintainer\'s, exactly', () => {
         expect(discardPrompt(3, 4)).toBe('Level 3 has unsaved edits. Discard them and open level 4?');
     });
     it('clean: no confirm, opens M, writes the URL', () => {

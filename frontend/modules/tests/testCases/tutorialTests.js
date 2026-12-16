@@ -548,7 +548,7 @@ async function tutorialWalkRow(tc, tutorial, { runtime = null } = {}) {
                     // The walk instrument's skip probe (?measureSkipRefusals=N) takes a bot error itself, N times.
                     if (failed && measure?.skipsLeft?.() > 0 && /Playback Bot says "error/.test(failed)) failed = null;
                     return Boolean(failed);
-                    // ⚖ test audit a3 (Robert, 2026-12-03): a listed recorded step is waited RECORDED_STEP_WAIT_MS, not its
+                    // ⚖ test audit a3 (the maintainer, 2026-12-03): a listed recorded step is waited RECORDED_STEP_WAIT_MS, not its
                     // full doneTimeoutMs (tutorialRecordedWaits.js says how a step that becomes walkable is still noticed).
                 }, measureStepTimeout(recordedStepWaitMs(tutorial, step, step.doneTimeoutMs ?? DEFAULT_DONE_TIMEOUT_MS)), 250);
                 if (failed) throw new Error(`the app shows it cannot finish: ${failed}`);

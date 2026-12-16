@@ -1,5 +1,5 @@
 /**
- * closability.js — panels the user cannot close (⚖ Robert 2026-12-09, Q3 uuid
+ * closability.js — panels the user cannot close (⚖ the maintainer 2026-12-09, Q3 uuid
  * de1838e2: "I want to prevent the quick launch panel from closing").
  *
  * A module opts out of closing with `moduleInfo.closable: false`. Golden Layout

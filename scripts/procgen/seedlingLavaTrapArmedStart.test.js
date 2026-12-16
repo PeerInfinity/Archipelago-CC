@@ -1,5 +1,5 @@
 /**
- * ARMED ON A FRESH START: THE VERDICT, PINNED (slice tile-l80-armed-start-witness, ⚖ Robert 2026-12-04 "Close, land
+ * ARMED ON A FRESH START: THE VERDICT, PINNED (slice tile-l80-armed-start-witness, ⚖ the maintainer 2026-12-04 "Close, land
  * probe"; first pinned as a known divergence by slice tile-pixel-pull-disc, design-8's ruling B 2026-11-22).
  *
  * The game spawns the player at a tile's CENTRE (`Player.as:375`). A trap's `wait` starts TRUE (`LavaTrap.as:26`) but
@@ -49,7 +49,7 @@ const pullWorlds = () => {
 const centreOut = (t, trap) => Math.trunc(Math.hypot((t[0] - trap[0]) * T, (t[1] - trap[1]) * T)) > LAVATRAP_PULL.chompRange;
 
 describe('armed on a fresh start: the game arms at a centre-out PARTIAL disc cell; the maze stays unarmed (L80: every reel crosses K)', () => {
-    // ⛓ tile-t-every-trap (⚖ Robert 2026-12-05 "Build: gate every trap"): 1 -> 0. Rule T now gates L80's discs, (4,8) is a
+    // ⛓ tile-t-every-trap (⚖ the maintainer 2026-12-05 "Build: gate every trap"): 1 -> 0. Rule T now gates L80's discs, (4,8) is a
     //   gated cell of lavatrap (5,6)'s disc (class (ii), 35 px: the known over-strict bound), and r8c4 dissolves, so no
     //   derived sub-region starts there. The maze rows below still drive (4,8) by hand.
     it('the derivation fresh starts in such a cell: COUNT pinned (today 0; was 1, L80 r8c4 at (4,8) in (5,6)\'s disc)', () => {

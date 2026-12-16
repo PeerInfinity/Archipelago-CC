@@ -1,7 +1,7 @@
 /**
  * nesRom/chr — the world's LOOKS as NES art: metatiles, CHR tiles and palettes (slice S3c).
  *
- * ⚖ Q6 (Robert 2026-12-08, uuid 1697a82c…, "Art key, else colour + letter"): a look whose art key the
+ * ⚖ Q6 (the maintainer 2026-12-08, uuid 1697a82c…, "Art key, else colour + letter"): a look whose art key the
  * world's content stack draws from a PNG frame becomes that frame (16×16, quantised to the NES palette);
  * every other look is a square in the row's colour carrying the first letter of its symbol, from
  * `SeedlingFont.png`. ⚖ Q7: no pixel here is drawn by hand: each one comes from a frame, from the font, or
@@ -216,10 +216,10 @@ function itemRecipe(itemId, itemLib, frames, what) {
 /**
  * The look of a CLOSED plain logic gate that sits on an exit or a location cell (slice S4b). Both are flat fills in a
  * `COLORS` state signal, no letter, no art key (⚖ Q6: a flat fill; the maze draws neither from art either).
- * - On an exit (⚖ Robert ad072db1 Q-A): mazeRoomRender drawWorld fills such an exit with `COLORS.exitBlocked` while
+ * - On an exit (⚖ the maintainer ad072db1 Q-A): mazeRoomRender drawWorld fills such an exit with `COLORS.exitBlocked` while
  *   the gate is closed and draws the exit once it is cleared (the `isExit && exitVisible && isLogicGate && gateClosed`
  *   branch).
- * - On a location cell (⚖ Robert a319ab15, "Red letter, fold into S4b"): drawWorld draws a 2 px
+ * - On a location cell (⚖ the maintainer a319ab15, "Red letter, fold into S4b"): drawWorld draws a 2 px
  *   `COLORS.locationBlocked` border there. The NES does NOT draw an outline (a drawn shape); the cell is a flat fill in
  *   that colour UNDER the location's sprite, so it shows through the sprite's cut-out letter (a red letter), and as the
  *   whole cell once the location's sprite is hidden (checked) while the gate is still closed.

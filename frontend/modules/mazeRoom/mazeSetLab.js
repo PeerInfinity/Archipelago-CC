@@ -92,7 +92,7 @@ import { SEEDLING_ATLAS_GAME, labAtlasDoor } from '../seedlingDemo/seedlingAtlas
 import { linkScanBound as seedlingLinkScanBound } from '../seedlingDemo/watchSetEditor.js';
 
 /**
- * ⛓ tile-d3-exit-pocket (⚖ Robert 2026-12-07; design-13 ruling (C)): a set holding a pocketed maze room is not USED —
+ * ⛓ tile-d3-exit-pocket (⚖ the maintainer 2026-12-07; design-13 ruling (C)): a set holding a pocketed maze room is not USED —
  * its download, bundle and report refuse with the same sentence the won't-play draft carries
  * (`mazeExitPocket.exitPocketRefusalOf`), until the pocket is carved. The room still OPENS (the lab's open doors).
  */
@@ -320,14 +320,14 @@ export function mazeDisconnectEffectOf(rows, room, value) {
 }
 
 /**
- * ⛓⛓ F1 lab-maze-interior-exits — **A ROOM WITH INTERIOR EXITS DOES NOT EXPORT** (⚖ Robert 920710cc-753b-46a7-8568-
+ * ⛓⛓ F1 lab-maze-interior-exits — **A ROOM WITH INTERIOR EXITS DOES NOT EXPORT** (⚖ the maintainer 920710cc-753b-46a7-8568-
  * 2d2444cb1dee, 2026-12-06, STOP A "Refuse by name"). Its exits are teleporters / doors / seams (today: every
  * Seedling-derived room and every editable copy of one), and the lab cannot yet derive rules for interior exits, so a
  * rules file would be LOOSER than the room. The whole export is refused by name — the REPORT's compile row, the
  * `rules.json` download and the writer's version (a won't-play draft, as for every refused set) — until F7's export.
- * Every set with no such room exports exactly as before. ⛓ F2 (⚖ Robert Q3 "Correct it", 2026-12-07): the sentence
+ * Every set with no such room exports exactly as before. ⛓ F2 (⚖ the maintainer Q3 "Correct it", 2026-12-07): the sentence
  * no longer says the capture drops the shared-world fields (since F2 it keeps them); the refusal is unchanged.
- * ⛓ F3 lab-maze-exits-entry-gates (⚖ Robert dabab599 Q3 "Add the clause"): a maze-native room with interior exits the
+ * ⛓ F3 lab-maze-exits-entry-gates (⚖ the maintainer dabab599 Q3 "Add the clause"): a maze-native room with interior exits the
  * lab's Exit tool placed is named too ("…or a room with authored interior exits…"); the refusal and its rooms are
  * unchanged.
  * @returns {string|null} the sentence, or null
@@ -367,7 +367,7 @@ export function mazeSetBindings({
             //   worker worked out, or the pending state; without it (vitest, the CLIs) the derivation runs here, as before.
             deriveAtlasOf: exportDerivations
                 ? (record, d) => exportDerivations.deriveAtlasOf(record, d) : deriveExportAtlasOf,
-            // ⛓ F1 (⚖ Robert 920710cc): a set holding a room with interior exits is refused BY NAME before the compile
+            // ⛓ F1 (⚖ the maintainer 920710cc): a set holding a room with interior exits is refused BY NAME before the compile
             rulesJsonOf: (session, d, o) => {
                 refuseInterior(session.record()?.library?.entries);
                 return exportDerivations ? exportDerivations.rulesJsonOf(session, d, o) : rulesJsonOf(session, d, o);
@@ -893,7 +893,7 @@ export function worldSetBindings({
             validateForDownload: (session) => validateWorldForDownload(session, parts),
             deriveAtlasOf: (record, d) => deriveWorldAtlasOf(record, { parts, deps: d ?? deps }),
             rulesJsonOf: (session, d, { compileRegionAtlas } = {}) => {
-                // ⛓ F1 (⚖ Robert 920710cc): a world holding a maze room with interior exits is refused by name too
+                // ⛓ F1 (⚖ the maintainer 920710cc): a world holding a maze room with interior exits is refused by name too
                 for (const span of partSpans(session.record(), parts)) refuseInterior(span.record?.library?.entries);
                 return worldRulesJsonOf(session, d ?? deps, { compileRegionAtlas, parts, gameName, compileOptions });
             },
@@ -1403,7 +1403,7 @@ export function worldDoorDisconnectOp(from) {
 export function worldAllMazeRulesJson(session, deps, {
     parts = [], compileRegionAtlas, mazeProjection, gameName = 'World (all-maze)',
 } = {}) {
-    // ⛓ F1 (⚖ Robert 920710cc): a maze room with interior exits refuses the all-maze download as well
+    // ⛓ F1 (⚖ the maintainer 920710cc): a maze room with interior exits refuses the all-maze download as well
     for (const span of partSpans(session.record(), parts)) refuseInterior(span.record?.library?.entries);
     return worldRulesJsonOf(session, deps, {
         compileRegionAtlas,

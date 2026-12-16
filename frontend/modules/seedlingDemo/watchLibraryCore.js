@@ -4,7 +4,7 @@
  * Pure: no DOM, no worker, no IndexedDB. The library and the member builder are injected, so every
  * rule here is a vitest row (`watchLibraryCore.test.js`):
  *
- *   · WHICH PRESS SAVES WHAT (⚖ Robert Q1, "Save points"): `setEditorView.js` notifies the page with
+ *   · WHICH PRESS SAVES WHAT (⚖ the maintainer Q1, "Save points"): `setEditorView.js` notifies the page with
  *     `onSetChange({why})`, `why` ∈ `SET_CHANGE_WHY`. A room CLOSE, a REPORT, a download and the
  *     hand-over to the app are SAVE POINTS (a numbered version); an edit (`op`) is the tab's rolling
  *     DRAFT; `select` and `room` (the selection moved, a room was opened) write nothing.
@@ -19,10 +19,10 @@
  *   · THE STATUS LINE, one sentence per answer.
  *   · "RECENT SETS": the rows, built from `inventory` + `entriesOf`, and the fingerprinted reads.
  *
- *   · B5, ⚖ ROBERT Q2 "Warn only if unsaved": THE LEAVE WARNING (`createLeaveGuard`). The browser's
+ *   · B5, ⚖ THE MAINTAINER Q2 "Warn only if unsaved": THE LEAVE WARNING (`createLeaveGuard`). The browser's
  *     "Leave site?" box is armed ONLY while something is unsaved — a draft waiting out its debounce, or
  *     a save on its way to the library — and disarmed the moment it commits. A clean tab has no handler.
- *   · B5, ⚖ ROBERT Q3 "Ask once, at first save": `navigator.storage.persist()` (`createPersistOnce`) is
+ *   · B5, ⚖ THE MAINTAINER Q3 "Ask once, at first save": `navigator.storage.persist()` (`createPersistOnce`) is
  *     asked ONCE per page load, at the first save that lands, and only if the origin is not already
  *     persisted. Its answer is shown; a refusal or a throw is not an error (the save stands). Firefox
  *     shows its one-time permission prompt then; Chromium grants or refuses silently (site engagement).

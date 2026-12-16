@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ RE2 — **THE SEEDLING JS RUNTIME'S SAVE, ONE localStorage KEY PER ROOM** (seedling-js-save-localstorage;
- * ⚖ Robert 2026-11-14: "Save; resume where you were" → "Progress now, position next"; damage: "No, a fresh life").
+ * ⚖ the maintainer 2026-11-14: "Save; resume where you were" → "Progress now, position next"; damage: "No, a fresh life").
  *
  * Before this, a page reload lost every JS Seedling clear (the broken rocks), key, seal, totem part and the slot
  * order: the save lived only in the iframe's memory (`design-reconnect-events.md` §4). The JS runtime's core now
@@ -18,7 +18,7 @@
  *  · WRITTEN on each change the core announces (a persistence clear, an apitem, a boot — an item fold rides on one —
  *    a crossing, a slot write, ⛓ a host delivery written into the live run), debounced; and flushed when the binding is disposed or the page hides.
  *  · ⛔ The player's position is IN the save (`at`) and is NOT used: the AP start is the host's (the follow-up slice).
- *  · ⛓ THE TIME OF DAY (save version 2, sdc-js-save-day-clock; ⚖ Robert 2026-11-22: "Keep it, and make JS match"): the
+ *  · ⛓ THE TIME OF DAY (save version 2, sdc-js-save-day-clock; ⚖ the maintainer 2026-11-22: "Keep it, and make JS match"): the
  *    save holds the day clock (`time`, `Main.time`) and the restore brings it back, as the wasm save does. A version-1
  *    save restores everything it has with a fresh start's clock (`jsRuntimeCore` `JS_SAVE_VERSIONS_READ`). The clock
  *    running is not a change the core announces, so a FLUSH (the page hiding, the binding disposed) also writes when
@@ -26,7 +26,7 @@
  *    was left, as the wasm save's flush-all on `pagehide` stores it. Not over a stored save the restore REFUSED (a
  *    real change still writes, as before).
  *
- * ⛓ USE THE SAVE / CLEAR (slice `js-save-toggle-clear`, ⚖ Robert 2026-11-19: "a clear button, and also a checkbox for
+ * ⛓ USE THE SAVE / CLEAR (slice `js-save-toggle-clear`, ⚖ the maintainer 2026-11-19: "a clear button, and also a checkbox for
  * whether to use the save at all. Let's have it default off for now."): `flashPanel.seedlingJsSave`, a boolean,
  * DEFAULT OFF. Off = the save is neither READ (no restore) nor WRITTEN. `createJsSaveController` is the panel's whole
  * save state: the binding (or none), the switch at run time, and the Clear button.

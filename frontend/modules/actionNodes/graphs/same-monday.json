@@ -20,7 +20,7 @@
         "session": "actionnodes-time4",
         "note": "The case as a timed ActionNodes world (slice AN-TIME-4). A visit made is a check; the five papers are the items, shuffled across the five visits (the long case's shape: the paper is the unit that travels). `needs.read: [X]` becomes holding paper X (a boon giving that paper's stat); `after` stays a same-day link; the goal is the question. No filler and no extra-hour item: five visits, five papers. Region XP off (a timed world).",
         "approved": {
-          "by": "Robert",
+          "by": "the maintainer",
           "date": "2026-11-25",
           "ruling": "The Same Monday as the first timed world; case names in the preset; papers shuffled now, a 'each visit keeps its paper' setting later"
         }

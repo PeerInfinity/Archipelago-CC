@@ -1,5 +1,5 @@
 /**
- * ⛓ lab-editor-fold-documents (⚖ Robert 2026-11-30 "Yes, fold them by default") — **THE EDITOR OPENS A LAB rules.json
+ * ⛓ lab-editor-fold-documents (⚖ the maintainer 2026-11-30 "Yes, fold them by default") — **THE EDITOR OPENS A LAB rules.json
  * WITH ITS EMBEDDED DOCUMENTS FOLDED.**
  *
  * The row sets its own state: ONE lab rules.json (the text the lab writes, `stringifyLabRulesJson` of the lab compile's

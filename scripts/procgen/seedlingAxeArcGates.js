@@ -2,7 +2,7 @@
  * ⛓⛓ rules-axe-arc-build — THE SPINNING AXE'S SPIN DIRECTION, PRICED (slice `rules-axe-arc-build`, after the scout
  * `rules-axe-arc-scout`, `CC/docs/cloud-reports/cloud-report-rules-axe-arc-scout.md` §3).
  *
- * ⚖ Robert 2026-11-28: the axe "is intended to block travel in that direction … take into account which direction the
+ * ⚖ the maintainer 2026-11-28: the axe "is intended to block travel in that direction … take into account which direction the
  * hammer is spinning, when the path forces the player through its arc … if the player can walk on lava, then they can
  * avoid the hammer." ⚖ "Dash counts": the sword's dash chain (`Player.as:782-789`) is in logic as a way through.
  *

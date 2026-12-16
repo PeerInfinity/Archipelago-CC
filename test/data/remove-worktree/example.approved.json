@@ -4,7 +4,7 @@
   "items": [
     {
       "kind": "tree",
-      "path": "/home/robert/CC/Archipelago-CC-wt-sdc-depletion-flag",
+      "path": "/path/to/CC/Archipelago-CC-wt-sdc-depletion-flag",
       "sha": "177b94d19e0000000000000000000000000000aa",
       "merge": "ancestor",
       "dirt": ["?? frontend/modules/resourceChannels/zzDepletionProbe.test.js"],

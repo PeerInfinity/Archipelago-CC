@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeAtlasDerivation — THE DERIVED EXPORT IS NEVER LOOSER THAN NATIVE `step()`, OVER THE CORPUS (train
- * tier; lab-maze-export-derived-rules, step 2, ⚖ Robert 0a1abd90; design-11 condition 4).
+ * tier; lab-maze-export-derived-rules, step 2, ⚖ the maintainer 0a1abd90; design-11 condition 4).
  *
  * Every UNIQUE committed maze payload the export now DERIVES (one-room, through the REAL compile) is held to the
  * census's exhaustive BFS over the engine's own `step` (`mazeDerivationStatus.fixture.js` `census`, every input, WAIT
@@ -66,7 +66,7 @@ describe('⛓⛓ every derived committed room is never looser than native step()
         }
         expect(notDerives).toEqual([]);
         // ⛓ 3 rooms have a rule axis over 10 items, so the census tests its bounded design (all ≤2 / all ≥n-2)
-        // ⛓ tile-k-bprime-lure (K-b′; ⚖ Robert 2026-12-08 "Accept, L98 refused (Recommended)"): 656 -> 655 — ALL OF L98
+        // ⛓ tile-k-bprime-lure (K-b′; ⚖ the maintainer 2026-12-08 "Accept, L98 refused (Recommended)"): 656 -> 655 — ALL OF L98
         //   REFUSED (split level world, as L40): at 4ff463e955 `level_98` was a plain DERIVES room; K-b′ splits it into
         //   r2c4 + r3c3, and the export refuses that level world by name (the slow file), so it leaves this corpus.
         // ⛓ nes-maze-rom S4 (2026-12-10): 655 -> 659, concept_maze's four gated rooms, each DERIVES

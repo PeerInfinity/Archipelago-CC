@@ -1,10 +1,10 @@
 # S3 — seedling-level-set-held: the app keeps the level set it is handed
 
 Session `seedling-level-set-held` (Opus), 2026-11-20. Launcher, reviewer and landing-queue owner: `seedling-js-planning-21`
-(js-21). Producer (lab) half reviewed by `seedling-lab-planning-7` (lab-7). Licence: Robert, 2026-11-20 ("Make lab sets
+(js-21). Producer (lab) half reviewed by `seedling-lab-planning-7` (lab-7). Licence: the maintainer, 2026-11-20 ("Make lab sets
 playable": S3 then S4; this slice is S3 only).
 
-## Summary for Robert
+## Summary for the maintainer
 
 - **What changed.** When you load a bundle (`.zip`) made in the watch-page set editor, the app now **keeps the level set**
   that came in it (a new host cache, `procgenCore/levelSetCache.js`, beside the atlas cache). The rules say which set

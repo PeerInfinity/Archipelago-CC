@@ -1,5 +1,5 @@
 /**
- * ⛓ USE THE SAVE / CLEAR (slice `js-save-toggle-clear`, ⚖ Robert 2026-11-19: "a clear button, and also a checkbox for
+ * ⛓ USE THE SAVE / CLEAR (slice `js-save-toggle-clear`, ⚖ the maintainer 2026-11-19: "a clear button, and also a checkbox for
  * whether to use the save at all. Let's have it default off for now."). The RE2 save (`seedlingJsSave.js`) is read and
  * written only when `flashPanel.seedlingJsSave` is on (default OFF), and "Clear this room's save" removes exactly the
  * room's key, with the save on or off, and nothing writes it back behind the click.
