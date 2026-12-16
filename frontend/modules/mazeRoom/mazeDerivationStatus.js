@@ -51,8 +51,22 @@ const on = (condition, whenTrue, whenFalse) => Object.freeze({ condition, true: 
 const ALWAYS_PRICED = (what) => row('not_applicable', `${what} makes every room it is in priced (the engine's own branch choice)`);
 
 /**
+ * ⛓ F4 lab-maze-strike-family — a rope or pole that is already open when the player arrives (it carries an `event`, or
+ * an `opened_by` made elsewhere). The priced search keeps MINIMAL item sets, which assumes that holding more never
+ * closes a way. A carried name that ARMS a trap or a pulser breaks that, so the rule would be LOOSER: refused
+ * (tile-primitives design, 2026-12-15). Otherwise a name the rules never ask for is only not counted on: stricter.
+ * Both reasons are texts a person reads (T25, T30; ⚖ the maintainer 3e17f274-d2f4-4f83-b3bd-a7f900c4da6a, 2026-12-16).
+ */
+const CARRIED_PRICED = on('arms',
+    row('refuse', 'it may already be open from an earlier visit, and would then set off an arrow trap or a pulser; the exported rules cannot describe that'),
+    on('uncredited',
+        row('stricter', 'it may already be open from an earlier visit, and the exported rules do not count on that'),
+        row('derives', 'it carries no name, or only an `opened_by` name the rules already ask for')));
+
+/**
  * ⛓⛓⛓ **THE TABLE.** `{unpriced, priced}`, each a verdict row, or `{condition, true, false}` when the verdict
- * depends on a fact of the feature the caller supplies (`derivationStatus(id, {priced, [condition]: bool})`).
+ * depends on a fact of the feature the caller supplies (`derivationStatus(id, {priced, [condition]: bool})`). Either
+ * side of a condition may be another condition.
  */
 export const MAZE_DERIVATION_STATUS = Object.freeze({
     interior_exit: Object.freeze({
@@ -93,11 +107,11 @@ export const MAZE_DERIVATION_STATUS = Object.freeze({
     }),
     light_pole: Object.freeze({
         unpriced: row('refuse', 'a pole needs an item action to light; in a room without one its signal is never held and path mode never reads it'),
-        priced: row('stricter', 'its carried event is not on the priced axis'),
+        priced: CARRIED_PRICED,
     }),
     rope: Object.freeze({
         unpriced: row('refuse', 'a rope needs an item action to cut; in a room without one its signal is never held and path mode never reads it'),
-        priced: row('stricter', 'its carried event is not on the priced axis'),
+        priced: CARRIED_PRICED,
     }),
     arrow_trap: Object.freeze({
         unpriced: row('refuse', 'path mode never reads an arrow lane: LOOSER'),
@@ -159,12 +173,43 @@ export function isCountedRule(rule) {
 /** ⛓ Is an entry gate GATED (names a gate, rather than `null`: one-way)? The `gated` condition of `entry_gate`. */
 export const isGatedEntry = (entryGate) => entryGate?.gate !== null && entryGate?.gate !== undefined;
 
+/** The payload's obstacle records of `kind` (`'rope'` or `'pole'`). */
+const recordsOfKind = (payload, kind) => Object.values(payload?.obstacleLib ?? {}).filter((e) => e?.kind === kind);
+
+/**
+ * ⛓ The `arms` condition of `rope` and `light_pole`: some record of `kind` carries a name (`event` or `opened_by`), and
+ * its signal, its `event` OR its `opened_by` is what a `while_active` arrow trap or a pulser waits for.
+ * ⛔ Each name on its own, never `event ?? opened_by`: a record with both, and a trap named after `opened_by`, is looser.
+ */
+export function carriedEventArms(payload, kind) {
+    const armed = new Set([
+        ...Object.values(payload?.trapLib ?? {}).filter((t) => t?.fires === 'while_active').map((t) => t.active),
+        ...(payload?.pulsers ?? []).map((p) => p?.token),
+    ].filter((n) => typeof n === 'string'));
+    return recordsOfKind(payload, kind).some((e) => (typeof e.event === 'string' || typeof e.opened_by === 'string')
+        && [e.activates, e.event, e.opened_by].some((n) => armed.has(n)));
+}
+
+/**
+ * ⛓ The `uncredited` condition of `rope` and `light_pole`: some record of `kind` carries a name the rules never ask for.
+ * That is its own `event`, or an `opened_by` equal to an in-room signal (a button's `holds`, any record's `activates`),
+ * which the engine takes off the priced axis (`blockWorldAccessRules`' `held`).
+ */
+export function carriesUncredited(payload, kind) {
+    const held = new Set([
+        ...Object.values(payload?.buttonLib ?? {}).map((b) => b?.holds),
+        ...Object.values(payload?.obstacleLib ?? {}).map((e) => e?.activates),
+    ].filter((n) => typeof n === 'string'));
+    return recordsOfKind(payload, kind).some((e) => typeof e.event === 'string' || held.has(e.opened_by));
+}
+
 /**
  * ⛓⛓⛓ **THE ACCESSOR** (lab rules export, F7). The verdict for one feature in one room context.
  *
  * @param {string} featureId a `DERIVATION_FEATURES` key
- * @param {{priced: boolean, counted?: boolean, gated?: boolean}} context `derivationContext(payload)` plus the
- *        condition the feature's priced row names (`rule_gate`: `counted`; `entry_gate`: `gated`)
+ * @param {{priced: boolean, counted?: boolean, gated?: boolean, arms?: boolean, uncredited?: boolean}} context
+ *        `derivationContext(payload)` plus each condition the feature's priced row reaches (`rule_gate`: `counted`;
+ *        `entry_gate`: `gated`; `rope` and `light_pole`: `arms`, then `uncredited`)
  * @returns {{feature: string, context: 'priced'|'unpriced', verdict: string, why: string, census: string}}
  */
 export function derivationStatus(featureId, context) {
@@ -175,7 +220,7 @@ export function derivationStatus(featureId, context) {
     }
     const ctx = context.priced ? 'priced' : 'unpriced';
     let r = entry[ctx];
-    if (r.condition) {
+    while (r.condition) {
         const v = context[r.condition];
         if (typeof v !== 'boolean') {
             fail(`derivationStatus: "${featureId}" in a ${ctx} room depends on \`${r.condition}\`; pass it as a boolean.`);

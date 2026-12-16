@@ -20,6 +20,7 @@
 import { EDIT_OPS, nextFreeExitId } from './mazeRoomEditor.js';
 import { getExitAt } from './mazeRoomEngine.js';
 import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
+import { createLabStrikeTool } from './mazeLabStrikeTools.js';
 
 /** ⛓ The labels (⚖ the maintainer dabab599 Q4, § 6 #8), pinned by exact text. */
 export const FEATURE_TOOL_LABELS = Object.freeze({
@@ -58,8 +59,10 @@ const interiorExit = (world, id) => {
  */
 export function createLabFeatureTool() {
     const t = {
-        /** `'exit' | 'gate' | null` */
+        /** `'exit' | 'gate'`, one of F4's `STRIKE_TOOLS` kinds, or null */
         armed: null,
+        /** ⛓ F4 — the strike tools' own state (`mazeLabStrikeTools`), armed through this one: one tool at a time */
+        strike: createLabStrikeTool(),
         /** the selected interior exit's id */
         selectedExit: null,
         dir: 'N',
@@ -67,7 +70,8 @@ export function createLabFeatureTool() {
         gate: null,
 
         arm(kind) {
-            t.armed = kind === 'exit' || kind === 'gate' ? kind : null;
+            t.strike.arm(kind);
+            t.armed = kind === 'exit' || kind === 'gate' ? kind : t.strike.armed;
             if (t.armed !== 'exit') t.selectedExit = null;
         },
 
@@ -99,7 +103,7 @@ export function createLabFeatureTool() {
                 }
                 return { op: 'setEntryGate', x, y, dir: t.dir, gate: t.gate };
             }
-            return null;
+            return t.strike.opAt(world, x, y);
         },
 
         /** ⛓ Delete exit: the op that deletes the selected interior exit, or null when none is selected. */
