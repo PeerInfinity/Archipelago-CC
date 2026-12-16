@@ -49,4 +49,17 @@ describe('playbackBot: "Route clicks to bot" and a check', () => {
         check({ locationName: 'Loc B' });
         expect(seen).toEqual(['on Loc A', 'on Loc B']);
     });
+
+    it('lets the check of a finished visit through, whoever made the visit (LOOPBOT-INTERCEPT-1)', () => {
+        setActivePanel({ getBot: () => bot(true) });
+        check({ locationName: 'Loc A', fromLoop: true, fromVisit: true });
+        check({ locationName: 'Loc B', fromLoop: false, fromVisit: true });
+        expect(seen).toEqual(['on Loc A', 'on Loc B']);
+    });
+
+    it('takes a check that only says it came from the queue: `fromLoop` is not `fromVisit`', () => {
+        setActivePanel({ getBot: () => bot(true) });
+        check({ locationName: 'Loc A', fromLoop: true });
+        expect(seen).toEqual(['playback:checkIntercepted Loc A', 'walk Loc A']);
+    });
 });
