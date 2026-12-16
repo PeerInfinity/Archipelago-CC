@@ -1,0 +1,266 @@
+# PROBE ONLY: never merge. Tests the wait step of deploy-gh-pages.yml alone. Deploys nothing.
+name: Probe pages artifact wait
+on:
+  push:
+    branches: [ probe/pages-artifact-wait ]
+permissions:
+  contents: read
+jobs:
+  a-listed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make a small site
+        run: mkdir site && echo probe > site/index.html
+      - name: Upload artifact
+        id: upload
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: ./site
+          name: probe-a-listed
+      - name: Wait until the uploaded artifact is listed
+        id: wait
+        continue-on-error: true
+        uses: actions/github-script@v9.0.0
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+          ARTIFACT_NAME: probe-a-listed
+          WAIT_SECONDS: '120'
+        with:
+          script: |
+            const { ARTIFACT_ID: id, ARTIFACT_NAME: name } = process.env;
+            const limit = Number(process.env.WAIT_SECONDS) || 120;
+            const start = Date.now();
+            const elapsed = () => Math.round((Date.now() - start) / 1000);
+            let seen = 0;
+            let last = '';
+            while (true) {
+              try {
+                const token = process.env.ACTIONS_RUNTIME_TOKEN;
+                const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
+                const [, run, job] = claims.scp.split(' ')
+                  .find((s) => s.startsWith('Actions.Results:')).split(':');
+                const url = new URL(
+                  '/twirp/github.actions.results.api.v1.ArtifactService/ListArtifacts',
+                  process.env.ACTIONS_RESULTS_URL);
+                const res = await fetch(url, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ workflow_run_backend_id: run, workflow_job_run_backend_id: job }),
+                  signal: AbortSignal.timeout(10000),
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const artifacts = (await res.json()).artifacts ?? [];
+                const hit = artifacts.some((a) => a.name === name
+                  && String(a.database_id ?? a.databaseId) === id);
+                seen = hit ? seen + 1 : 0;
+                last = `${artifacts.length} artifact(s) listed`;
+              } catch (e) {
+                seen = 0;
+                last = `listing failed: ${e.message}`;
+              }
+              core.info(`${elapsed()}s: ${last}; "${name}" (ID ${id}) seen ${seen} time(s) in a row`);
+              if (seen >= 3) return;
+              if (elapsed() >= limit) {
+                core.warning(`The uploaded artifact "${name}" (ID ${id}) was not listed by GitHub within ${limit}s (last answer: ${last}). If the deploy below fails, start a fresh run of this workflow; do not re-run this one.`);
+                return;
+              }
+              await new Promise((r) => setTimeout(r, seen ? 1000 : 3000));
+            }
+      - name: The step itself must have succeeded
+        run: |
+          echo "wait outcome: ${{ steps.wait.outcome }}"
+          test "${{ steps.wait.outcome }}" = success
+  b-missing-id:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make a small site
+        run: mkdir site && echo probe > site/index.html
+      - name: Upload artifact
+        id: upload
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: ./site
+          name: probe-b-missing-id
+      - name: Wait until the uploaded artifact is listed
+        id: wait
+        continue-on-error: true
+        uses: actions/github-script@v9.0.0
+        env:
+          ARTIFACT_ID: '1'
+          ARTIFACT_NAME: probe-b-missing-id
+          WAIT_SECONDS: '10'
+        with:
+          script: |
+            const { ARTIFACT_ID: id, ARTIFACT_NAME: name } = process.env;
+            const limit = Number(process.env.WAIT_SECONDS) || 120;
+            const start = Date.now();
+            const elapsed = () => Math.round((Date.now() - start) / 1000);
+            let seen = 0;
+            let last = '';
+            while (true) {
+              try {
+                const token = process.env.ACTIONS_RUNTIME_TOKEN;
+                const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
+                const [, run, job] = claims.scp.split(' ')
+                  .find((s) => s.startsWith('Actions.Results:')).split(':');
+                const url = new URL(
+                  '/twirp/github.actions.results.api.v1.ArtifactService/ListArtifacts',
+                  process.env.ACTIONS_RESULTS_URL);
+                const res = await fetch(url, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ workflow_run_backend_id: run, workflow_job_run_backend_id: job }),
+                  signal: AbortSignal.timeout(10000),
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const artifacts = (await res.json()).artifacts ?? [];
+                const hit = artifacts.some((a) => a.name === name
+                  && String(a.database_id ?? a.databaseId) === id);
+                seen = hit ? seen + 1 : 0;
+                last = `${artifacts.length} artifact(s) listed`;
+              } catch (e) {
+                seen = 0;
+                last = `listing failed: ${e.message}`;
+              }
+              core.info(`${elapsed()}s: ${last}; "${name}" (ID ${id}) seen ${seen} time(s) in a row`);
+              if (seen >= 3) return;
+              if (elapsed() >= limit) {
+                core.warning(`The uploaded artifact "${name}" (ID ${id}) was not listed by GitHub within ${limit}s (last answer: ${last}). If the deploy below fails, start a fresh run of this workflow; do not re-run this one.`);
+                return;
+              }
+              await new Promise((r) => setTimeout(r, seen ? 1000 : 3000));
+            }
+      - name: The step itself must have succeeded
+        run: |
+          echo "wait outcome: ${{ steps.wait.outcome }}"
+          test "${{ steps.wait.outcome }}" = success
+  c-broken-token:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make a small site
+        run: mkdir site && echo probe > site/index.html
+      - name: Upload artifact
+        id: upload
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: ./site
+          name: probe-c-broken-token
+      - name: Wait until the uploaded artifact is listed
+        id: wait
+        continue-on-error: true
+        uses: actions/github-script@v9.0.0
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+          ARTIFACT_NAME: probe-c-broken-token
+          WAIT_SECONDS: '10'
+        with:
+          script: |
+            process.env.ACTIONS_RUNTIME_TOKEN = 'broken';
+            const { ARTIFACT_ID: id, ARTIFACT_NAME: name } = process.env;
+            const limit = Number(process.env.WAIT_SECONDS) || 120;
+            const start = Date.now();
+            const elapsed = () => Math.round((Date.now() - start) / 1000);
+            let seen = 0;
+            let last = '';
+            while (true) {
+              try {
+                const token = process.env.ACTIONS_RUNTIME_TOKEN;
+                const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
+                const [, run, job] = claims.scp.split(' ')
+                  .find((s) => s.startsWith('Actions.Results:')).split(':');
+                const url = new URL(
+                  '/twirp/github.actions.results.api.v1.ArtifactService/ListArtifacts',
+                  process.env.ACTIONS_RESULTS_URL);
+                const res = await fetch(url, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ workflow_run_backend_id: run, workflow_job_run_backend_id: job }),
+                  signal: AbortSignal.timeout(10000),
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const artifacts = (await res.json()).artifacts ?? [];
+                const hit = artifacts.some((a) => a.name === name
+                  && String(a.database_id ?? a.databaseId) === id);
+                seen = hit ? seen + 1 : 0;
+                last = `${artifacts.length} artifact(s) listed`;
+              } catch (e) {
+                seen = 0;
+                last = `listing failed: ${e.message}`;
+              }
+              core.info(`${elapsed()}s: ${last}; "${name}" (ID ${id}) seen ${seen} time(s) in a row`);
+              if (seen >= 3) return;
+              if (elapsed() >= limit) {
+                core.warning(`The uploaded artifact "${name}" (ID ${id}) was not listed by GitHub within ${limit}s (last answer: ${last}). If the deploy below fails, start a fresh run of this workflow; do not re-run this one.`);
+                return;
+              }
+              await new Promise((r) => setTimeout(r, seen ? 1000 : 3000));
+            }
+      - name: The step itself must have succeeded
+        run: |
+          echo "wait outcome: ${{ steps.wait.outcome }}"
+          test "${{ steps.wait.outcome }}" = success
+  c-broken-endpoint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make a small site
+        run: mkdir site && echo probe > site/index.html
+      - name: Upload artifact
+        id: upload
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: ./site
+          name: probe-c-broken-endpoint
+      - name: Wait until the uploaded artifact is listed
+        id: wait
+        continue-on-error: true
+        uses: actions/github-script@v9.0.0
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+          ARTIFACT_NAME: probe-c-broken-endpoint
+          WAIT_SECONDS: '10'
+        with:
+          script: |
+            process.env.ACTIONS_RESULTS_URL = 'https://results.invalid/';
+            const { ARTIFACT_ID: id, ARTIFACT_NAME: name } = process.env;
+            const limit = Number(process.env.WAIT_SECONDS) || 120;
+            const start = Date.now();
+            const elapsed = () => Math.round((Date.now() - start) / 1000);
+            let seen = 0;
+            let last = '';
+            while (true) {
+              try {
+                const token = process.env.ACTIONS_RUNTIME_TOKEN;
+                const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
+                const [, run, job] = claims.scp.split(' ')
+                  .find((s) => s.startsWith('Actions.Results:')).split(':');
+                const url = new URL(
+                  '/twirp/github.actions.results.api.v1.ArtifactService/ListArtifacts',
+                  process.env.ACTIONS_RESULTS_URL);
+                const res = await fetch(url, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                  body: JSON.stringify({ workflow_run_backend_id: run, workflow_job_run_backend_id: job }),
+                  signal: AbortSignal.timeout(10000),
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const artifacts = (await res.json()).artifacts ?? [];
+                const hit = artifacts.some((a) => a.name === name
+                  && String(a.database_id ?? a.databaseId) === id);
+                seen = hit ? seen + 1 : 0;
+                last = `${artifacts.length} artifact(s) listed`;
+              } catch (e) {
+                seen = 0;
+                last = `listing failed: ${e.message}`;
+              }
+              core.info(`${elapsed()}s: ${last}; "${name}" (ID ${id}) seen ${seen} time(s) in a row`);
+              if (seen >= 3) return;
+              if (elapsed() >= limit) {
+                core.warning(`The uploaded artifact "${name}" (ID ${id}) was not listed by GitHub within ${limit}s (last answer: ${last}). If the deploy below fails, start a fresh run of this workflow; do not re-run this one.`);
+                return;
+              }
+              await new Promise((r) => setTimeout(r, seen ? 1000 : 3000));
+            }
+      - name: The step itself must have succeeded
+        run: |
+          echo "wait outcome: ${{ steps.wait.outcome }}"
+          test "${{ steps.wait.outcome }}" = success
