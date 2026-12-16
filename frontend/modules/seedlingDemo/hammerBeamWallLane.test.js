@@ -80,9 +80,11 @@ describe(`BEAM_WALL_LANE — the L103 leg (in_L104 -> teleporter to L102, the be
     it('ON: the wall-lane walk is kept clean, driven as a lane; solved hitless in L102', () => {
         const r = solve(true);
         expect(r.answer.ok).toBe(true);
-        expect(r.hash).toBe('8a848a594637');
+        // Re-recorded for the L72 series stand: the first standable stop moves the series partial's drive (was
+        // '8a848a594637', 581 ticks, under the old last-gap stop); still solved hitless inside the page budget.
+        expect(r.hash).toBe('8c949e5deed2');
         expect(r.answer.work).toBeLessThanOrEqual(ROW.request.budgetWork);
-        expect(r.play).toEqual({ ticks: 581, hits: 0, deaths: 0, level: 102 });
+        expect(r.play).toEqual({ ticks: 679, hits: 0, deaths: 0, level: 102 });
         expect(r.counts).toMatchObject({ kept: 1, driven: 1 });
         expect(r.counts.rows.filter((x) => x.kept)).toHaveLength(1);
     }, TIMEOUT);

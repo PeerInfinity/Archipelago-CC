@@ -14,6 +14,9 @@
  *     in-reach bend, after a 22-tick stall at offset 46: SOLVED, 330 ticks, 0 hits, 0 deaths (answer `b4b4601eb777`),
  *     answered within the page's 2560 budget (work 2562: the meter's last step). The same plan, played on the wasm game twice, has 0 contact ticks (the slice's
  *     evidence directory, `game/solver-40-2-on-2560.*`).
+ * ⛓ L72 SERIES STAND: those two rows were recorded with `PHASE_SERIES_PARTIAL` and `PHASE_DODGE_ASK_PER_PREVIEW` OFF (both
+ * now ON by default) and keep their values under it. At the defaults the leg is still solved hitless by another plan
+ * (365 t for 330, 1032 units for 2562): its own row.
  * Only `partialDodgeReprobe` of set A is needed (leave-one-out, the slice report); the rows set it alone.
  */
 import { createHash } from 'node:crypto';
@@ -27,6 +30,8 @@ import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCod
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { ANYTIME_PASSES, replayTape, solveAnytime } from './jsRuntimeSolver.js';
 import { withContactFidelity } from './contactFidelity.js';
+import { withPhaseDodgeAskPerPreview } from './phaseDodgeAskPerPreview.js';
+import { withPhaseSeriesPartial } from './phaseSeriesPartial.js';
 import { AXE_HUB_HUG_COUNTS, resetAxeHubHugCounts, withAxeHubHug } from './axeHubHug.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -35,12 +40,14 @@ const ROW = JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', 'hammer-ax
 const TIMEOUT = 300_000;
 const sha = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12);
 
-function solve(on) {
+/** `phase`: the two L72 SERIES STAND switches (false = as the BEFORE rows were recorded, true = the defaults). */
+function solve(on, phase = false) {
     const { passes = ANYTIME_PASSES, source, ...tape } = restoreRequest(ROW.request);
     const levelSource = levelSourceFromAtlas(source.records);
     resetAxeHubHugCounts();
-    const answer = withContactFidelity({ partialDodgeReprobe: true }, () =>
-        withAxeHubHug(on, () => solveAnytime({ ...tape, source, levelSource }, { passes })));
+    const answer = withPhaseSeriesPartial(phase, () => withPhaseDodgeAskPerPreview(phase, () =>
+        withContactFidelity({ partialDodgeReprobe: true }, () =>
+            withAxeHubHug(on, () => solveAnytime({ ...tape, source, levelSource }, { passes })))));
     const text = answer.ok ? JSON.stringify(answer.plan.solution.map((k) => [...k])) : String(answer.message ?? '');
     let play = null;
     if (answer.ok) {
@@ -82,5 +89,13 @@ describe('AXE_HUB_HUG — request A1 40:2 (L75 → exit 75, the spinning-axe wal
         expect(r.play).toMatchObject({ ticks: 330, hits: 0, deaths: 0 });
         expect(r.counts.crossed).toBeGreaterThanOrEqual(1);
         expect(r.counts.rows.find((x) => x.stall)?.stall).toEqual({ at: 46, ticks: 22 });
+    }, TIMEOUT);
+
+    it('ON at the phase switches\' defaults: solved hitless by another plan (365 t, 0 hits, 0 deaths)', () => {
+        const r = solve(true, true);
+        expect(r.answer.ok).toBe(true);
+        expect(r.hash).toBe('c61c4192fd57');
+        expect(r.answer.work).toBe(1032);
+        expect(r.play).toMatchObject({ ticks: 365, hits: 0, deaths: 0, level: 71 });
     }, TIMEOUT);
 });

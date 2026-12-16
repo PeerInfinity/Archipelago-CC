@@ -251,14 +251,14 @@ import { AXE_TURN_SIDE, AXE_TURN_SIDE_COUNTS, noteAxeTurnSide, turnSideCandidate
 import { AXE_DOORSTEP_KEEP, axeDoorstepCut, withCorridorPrefix } from './axeDoorstepKeep.js';
 // ⛓ hammer-phase L103 (`AXE_PARTIAL_STALL`, OFF): the AXE arm keeps an axe-clean stall that then meets a non-axe danger.
 import { AXE_PARTIAL_STALL, AXE_PARTIAL_STALL_COUNTS, axePartialOf, noteAxePartialStall } from './axePartialStall.js';
-// ⛓ hammer-phase L103 BEAM (`PHASE_SERIES_PARTIAL`, OFF): the PHASE arm keeps a stall that clears its hazards and then meets another phase hazard.
+// ⛓ hammer-phase L103 BEAM (`PHASE_SERIES_PARTIAL`, ON by default): the PHASE arm keeps a stall that clears its hazards and then meets another phase hazard.
 import { PHASE_SERIES_PARTIAL, PHASE_SERIES_PARTIAL_COUNTS, notePhaseSeriesPartial, phaseSeriesPartialOf } from './phaseSeriesPartial.js';
 // ⛓ hammer-phase L104 LANE WALK (`BEAM_WALL_LANE`, OFF): the PHASE arm's walk along ONE band rides the floor's far wall while it fires.
 import { BEAM_WALL_LANE, BEAM_WALL_LANE_COUNTS, beamWallLaneSteer, noteBeamWallLane } from './beamWallLane.js';
 // ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, OFF): the wall lane's wait at a leash-safe stance, steered from the doorstep.
 import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_STALL_RUNG, doorstepOf, gatedSteer, leashSafe,
     noteWallLaneLeashStall, WALL_LANE_LEASH_STALL_SELECT, leashCutKey, leashCutPassed } from './wallLaneLeashStall.js';
-// ⛓ hammer-phase L104 COST (`PHASE_DODGE_ASK_PER_PREVIEW`, OFF): the PHASE arm asks `phase-dodge` once per preview.
+// ⛓ hammer-phase L104 COST (`PHASE_DODGE_ASK_PER_PREVIEW`, ON by default): the PHASE arm asks `phase-dodge` once per preview.
 import { PHASE_DODGE_ASK_PER_PREVIEW } from './phaseDodgeAskPerPreview.js';
 import { DETOUR_LAZY_VIAS, LAZY_ROOT_SLACK } from './detourLazyVias.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
@@ -7522,7 +7522,16 @@ export function previewWalk(run, wps, tolerance = 0,
          * truncated walk's are never taken; with no strike policy the forecasts are output only, so they too are stepped
          * at the end and never for a truncated walk (`leanDeferrable`). `false` (every other caller) changes nothing.
          */
-        lean = false } = {}) {
+        lean = false,
+        /**
+         * ⛓ hammer-phase L72 SERIES STAND (`PHASE_SERIES_PARTIAL`) — an OPT-IN let-go: `{at, ticks}` = at walk-offset
+         * `at` (counted as `stall.at` is, after any `stall`), the player LETS GO — no walk keys, the strike policy and the
+         * forecasts stepped as in a stall — until it is AT REST (its velocity is zero) or `ticks` ticks have passed, and
+         * the preview ENDS there. The samples it takes are marked `phase: 'release'`; the result carries `released`
+         * (`{at, rested, x, y}`: the offset, whether it came to rest, where it stands) or null when the walk ended
+         * first. `null` (every other caller) changes nothing.
+         */
+        release = null } = {}) {
     const startTick = run.ticksCompleted;
     const step = run.previewStepper();
     // ⛓ fidelity L105 D1 (`previewBeamTowerDrift`, OFF: the options as before): each step is told its previewed tick,
@@ -7942,15 +7951,21 @@ export function previewWalk(run, wps, tolerance = 0,
      * clock, one policy). `null` — every other caller — is byte-inert.
      */
     let stalled = stall === null;
-    const stallHere = () => {
-        stalled = true;
-        for (let i = 0; i < stall.ticks; i += 1) {
+    let released = null;
+    // ⛓ L72 SERIES STAND: `release` stands through the same loop, tagged `'release'`, and stops once at rest
+    const stallHere = (n = stall.ticks, tag = 'stall') => {
+        if (tag === 'stall') stalled = true;
+        for (let i = 0; i < n; i += 1) {
+            if (tag === 'release' && i > 0 && !st.fall && st.vx === 0 && st.vy === 0) {
+                released.rested = true;
+                return;
+            }
             tick += 1;
             const arrows = forecast ? forecast.step(st) : null;
             const chaserBodies = chasers
                 ? chasers.step(st, { slashing: slashState?.slashing === true }) : null;
             const sample = { x: st.x, y: st.y, tick, arrows, chasers: chaserBodies,
-                phase: 'stall', wp: wpIndex };
+                phase: tag, wp: wpIndex };
             if (spitForecast) {
                 sample.spits = spitForecast.step(st, { slashing: slashState?.slashing === true });
             }
@@ -7973,11 +7988,12 @@ export function previewWalk(run, wps, tolerance = 0,
                 truncated = withCrossedDoor({
                     kind: 'crossed',
                     at: { x: st.x, y: st.y },
-                    why: `the stall crossed to level ${st.transition.to_level}`,
+                    why: `the ${tag} crossed to level ${st.transition.to_level}`,
                 }, st.transition);
                 return;
             }
         }
+        if (tag === 'release' && !st.fall && st.vx === 0 && st.vy === 0) released.rested = true;
     };
     // ⛓ STRIKECACHE (`lean`): the transit's forecast inputs (`[sample, pre-move state]`), when they are output only
     const deferred = lean && leanDeferrable(run, { strike, steer, stopWhen, stall, standFor, chasers }) ? [] : null;
@@ -7994,6 +8010,14 @@ export function previewWalk(run, wps, tolerance = 0,
                 stallHere();
                 if (truncated) break;
                 if (waypointReached(st, wp, tolerance, intermediate)) break;
+            }
+            // ⛓ L72 SERIES STAND (`release`, null: not reached): let go here, stand until at rest, and end the preview
+            if (release !== null && stalled && tick - startTick === release.at) {
+                released = { at: release.at, rested: false, x: null, y: null };
+                stallHere(release.ticks, 'release');
+                released.x = st.x;
+                released.y = st.y;
+                break;
             }
             if (spent >= DEFAULT_MAX_TICKS_PER_TARGET) {
                 truncated = {
@@ -8123,7 +8147,7 @@ export function previewWalk(run, wps, tolerance = 0,
                 break;
             }
         }
-        if (truncated) break;
+        if (truncated || released !== null) break;
     }
     /**
      * ⛓⛓⛓ R9 SLICE 12b′ — **THE STANDING TAIL, ON THE SAME FORECAST AND THE
@@ -8151,9 +8175,9 @@ export function previewWalk(run, wps, tolerance = 0,
         if (!truncated) leanForecastReplay(deferred, { forecast, chasers, spitForecast, grenadeForecast, corridorForecast });
         else STRIKE_PREVIEW_LEAN_COUNTS.forecastTicksSkipped += deferred.length;
     }
-    const tailHeld = !truncated && standFor > 0 && standKeys ? standKeys() : null;
+    const tailHeld = !truncated && released === null && standFor > 0 && standKeys ? standKeys() : null;
     if (tailHeld) strikeArmed = false;
-    if (!truncated && standFor > 0) {
+    if (!truncated && released === null && standFor > 0) {
         for (let i = 0; i < standFor; i += 1) {
             tick += 1;
             const arrows = forecast ? forecast.step(st) : null;
@@ -8219,7 +8243,8 @@ export function previewWalk(run, wps, tolerance = 0,
     if (activeProgress !== null) progressPreview(run, samples);
     // ⛓ hammer-phase SPINNER880 — the preview meter's count (`PREVIEW_METER`, OFF ⇒ not reached)
     if (PREVIEW_METER.enabled) meterPreviewStates(samples.length);
-    return { samples, startTick, truncated, stood: standFor, plannedStruck };
+    return { samples, startTick, truncated, stood: standFor, plannedStruck,
+        ...(release !== null ? { released } : {}) };
 }
 
 /**
@@ -34478,6 +34503,30 @@ function solveSegmentUnder({
                     if (deadlineReached('phase-dodge')) { tripped = true; return true; }
                     return false;
                 };
+                /**
+                 * ⛓ PHASE_SERIES_PARTIAL — can the player STOP at sample `i` of the stall `{at, ticks}`'s walk? One
+                 * preview (asked at `phase-dodge`, whatever `perPreview` says): the same walk, LET GO at `i` (`release`)
+                 * until at rest, at most the rung's `rest` ticks. It stands when the let-go came to rest, every sample
+                 * probes clean (the walk's own bodies, spits and forecasts, stepped on the same clock), none of the
+                 * let-go samples is in any phase hazard's reach, and the planner can start where it rests. `null` =
+                 * the deadline tripped.
+                 */
+                let standPlanOpts = null;
+                const seriesStands = (at, ticks, i) => {
+                    if (askPhase()) return null;
+                    previews += 1;
+                    PHASE_SERIES_PARTIAL_COUNTS.stops += 1;
+                    const opts = optsFor({ at, ticks });
+                    delete opts.stopWhen;
+                    const walk = previewWalkOrDeath(run, wps, tolerance,
+                        { ...opts, release: { at: i, ticks: PHASE_DODGE_RUNG.rest } });
+                    const rel = walk.released;
+                    if (walk.truncated || !rel || !rel.rested) return false;
+                    if (walk.samples.slice(i).some((sm) => phaseReachOf(sm).length !== 0)) return false;
+                    if (probeSamples(walk.samples, dangerExcept) !== null) return false;
+                    standPlanOpts ??= solverPlanOpts(run, new Set(), {});
+                    return plannerObstacleAt(run.world, rel.x, rel.y, null, standPlanOpts) === null;
+                };
                 const certified = (at, ticks) => {
                     if (perPreview && askPhase()) return null;
                     previews += 1;
@@ -34492,12 +34541,17 @@ function solveSegmentUnder({
                             partial = { at, ticks, walk, door, wps, partial: next.sources.map((x) => x.id) };
                         }
                     }
-                    // ⛓ PHASE_SERIES_PARTIAL (OFF: not asked) — the first stall that crosses ANOTHER phase hazard's reach first
+                    // ⛓ PHASE_SERIES_PARTIAL (OFF: not asked) — the first stall that crosses ANOTHER phase hazard's reach first,
+                    // stopped at the FIRST sample past it where the player can let go and stand (`seriesStands`)
                     if (seriesKeep && partial === null && walk.truncated?.kind === 'stopped') {
                         const next = probeSamples(walk.samples.slice(-1), dangerExcept);
+                        const met = next && probeSamples(walk.samples.slice(0, -1), dangerExcept);
+                        const clean = !next ? 0 : (met ? walk.samples.findIndex((sm) => sm.tick === met.tick)
+                            : walk.samples.length - 1);
                         const keep = next && phaseSeriesPartialOf({ walk, at, ticks, stopSources: next.sources,
-                            reachOf: phaseReachOf });
-                        if (keep && probeSamples(walk.samples.slice(0, keep.upto), dangerExcept) === null) {
+                            reachOf: phaseReachOf, standsAt: (i) => (i >= clean ? null : seriesStands(at, ticks, i)) });
+                        if (tripped) return null;
+                        if (keep) {
                             partial = { at, ticks, walk, door, wps, partial: keep.partial, series: true, upto: keep.upto };
                             PHASE_SERIES_PARTIAL_COUNTS.kept += 1;
                             notePhaseSeriesPartial({ t: run.ticksCompleted, level: run.level, at, ticks, upto: keep.upto,
@@ -34755,7 +34809,7 @@ function solveSegmentUnder({
                     ...(dodge.lane ? { lane: dodge.lane } : {}),
                     ...(dodge.partial ? { partial: dodge.partial } : {}) });
                 if (dodge.at === null) return { wps: dodge.wps, escalations };
-                const upto = dodge.upto ?? dodge.at + dodge.ticks; // ⛓ PHASE_SERIES_PARTIAL: through the gap (OFF: never set)
+                const upto = dodge.upto ?? dodge.at + dodge.ticks; // ⛓ PHASE_SERIES_PARTIAL: to the first stop (OFF: never set)
                 if (dodge.wall) BEAM_WALL_LANE_COUNTS.driven += 1; // ⛓ BEAM_WALL_LANE (OFF: never set)
                 if (dodge.leash) WALL_LANE_LEASH_STALL_COUNTS.driven += 1; // ⛓ WALL_LANE_LEASH_STALL (OFF: never set)
                 /**
