@@ -1,14 +1,15 @@
 """The mystery cases with no world directory, as a player uses them: build the case's .apworld from its committed
 rules.json with the documented command, leave it in `custom_worlds/`, and generate a two-player game from it.
 
-The commands are `scripts/data/mystery-apworlds.json` (the one source: the guide shows the same), run as written in a
-player's copy of the repository folder (`scripts/test/player_folder.py`).
+The commands are `scripts/data/mystery-apworlds.json`, run as written in a player's copy of the repository folder
+(`scripts/test/player_folder.py`). The guide, `docs/json/user/mystery-multiworld.md`, must show the same ones.
 
 Each case must fill, and its Victory must be on the goal question. (`--victory-location` pins it there. A package built
 with `--canonical-seed` and without that flag puts Victory in the item pool, and solving the case then does not win.)
 """
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -67,6 +68,28 @@ def test_the_five_cases_without_a_world_directory():
     assert len(TABLE['cases']) == 5
 
 
+def test_the_guide_shows_these_commands_and_each_cases_checks():
+    guide = (ROOT / 'docs/json/user/mystery-multiworld.md').read_text(encoding='utf-8')
+    commands = [line for line in guide.splitlines() if line.startswith('python ')]
+    assert [c for c in commands if 'world_generator' in c] == [TABLE['build'].format(**c) for c in TABLE['cases']]
+    assert [c for c in commands if 'Generate.py' in c] == [TABLE['generate']]
+
+    recipes = json.loads((ROOT / 'scripts/data/worldgen-package-recipes.json').read_text(encoding='utf-8'))['packages']
+    sources = {c['game']: (c['rules'], True) for c in TABLE['cases']}
+    sources.update({r['game_name']: (r['source'], False) for r in recipes.values()
+                    if r['game_name'].startswith('Mystery - ')})
+    expected = {}
+    for game, (rules, built) in sources.items():
+        doc = json.loads((ROOT / rules).read_text(encoding='utf-8'))
+        (regions,) = doc['regions'].values()
+        # A location with no id is an event inside the world, not a check.
+        checks = [loc for region in regions.values() for loc in region.get('locations', []) if loc.get('id') is not None]
+        expected[game] = (len(checks), built)
+    rows = re.findall(r'^\| `(Mystery - [^`]+)` \| (\d+) \| (.+) \|$', guide, re.M)
+    assert {game: (int(n), world.startswith('you build it')) for game, n, world in rows} == expected
+    assert len(rows) == 7
+
+
 @pytest.mark.parametrize('game', sorted(CASES))
 def test_the_documented_commands_make_a_two_player_game(folder, game):
     case = CASES[game]
@@ -78,9 +101,12 @@ def test_the_documented_commands_make_a_two_player_game(folder, game):
     assert [p.name for p in (folder / 'custom_worlds').iterdir()] == [case['apworld']]
     assert not list((ROOT / 'worlds').glob(case['apworld'].split('.')[0])), 'the game must come from the .apworld'
 
-    (folder / 'Players' / 'one.yaml').write_text('name: Friend\ngame: APQuest\nAPQuest: {}\n', encoding='utf-8')
-    (folder / 'Players' / 'two.yaml').write_text(json.dumps({'name': 'Detective', 'game': game, game: {}}),
-                                                 encoding='utf-8')
+    # The guide's folder. `Players/`, the default, stays empty: a run that looked there would find no player.
+    players = folder / 'MysteryPlayers'
+    players.mkdir()
+    (players / 'one.yaml').write_text('name: Friend\ngame: APQuest\nAPQuest: {}\n', encoding='utf-8')
+    (players / 'two.yaml').write_text(json.dumps({'name': 'Detective', 'game': game, game: {}}), encoding='utf-8')
+    assert not list((folder / 'Players').iterdir())
     _run(f"{TABLE['generate']} --seed {SEED}", folder)
 
     multidata = _multidata(folder)

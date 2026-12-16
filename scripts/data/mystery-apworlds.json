@@ -1,7 +1,7 @@
 {
-  "_comment": "The Action Nodes mystery cases with no world directory: a player builds each one's .apworld from its committed rules.json. These are the documented commands, run as written from the repository folder. test/test_mystery_apworlds.py runs them, so a guide that shows them must show exactly these.",
+  "_comment": "The Action Nodes mystery cases with no world directory: a player builds each one's .apworld from its committed rules.json. These are the documented commands, run as written from the repository folder. test/test_mystery_apworlds.py runs them, and holds docs/json/user/mystery-multiworld.md to them.",
   "build": "python -m world_generator {rules} --apworld custom_worlds --game-name \"{game}\" --victory-location",
-  "generate": "python Generate.py",
+  "generate": "python Generate.py --player_files_path MysteryPlayers",
   "cases": [
     {
       "game": "Mystery - The Noon Bell",
