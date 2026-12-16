@@ -108,6 +108,18 @@ describe('`uncredited`: what the rules do not count on', () => {
             expect(stricter.length).toBeGreaterThan(0);
         }
     });
+    it('…and neither is an `opened_by` that is another RECORD\'s signal', () => {
+        const strike = (item) => ({ item, primitive: 'strike', condition: 'strikes' });
+        const pole = (id, at, by, more) => ({ id, kind: 'pole', clear_set: [[more.activates]], struck_by: [by], at, ...more });
+        const pp = room(['#######', '#P.s..X', '#q#####', '#######'], { s: { obstacle: 'o' }, q: { obstacle: 'q' } }, {
+            action_lib: { sword: strike(SWORD), spear: strike('Spear') },
+            obstacleLib: { o: pole('o', '3,1', 'sword', { activates: 'T', opened_by: 'U' }), q: pole('q', '1,2', 'spear', { activates: 'U' }) },
+        });
+        expect(carriesUncredited(pp, 'pole')).toBe(true);
+        const { looser, stricter } = compare(pp, [SWORD, 'Spear', 'U']);
+        expect(looser).toEqual([]);
+        expect(stricter).toContain('1,1 exit_0 {U}');
+    });
     it('the two conditions are read from the table in order, and a missing one is refused at each level', () => {
         expect(() => derivationStatus('rope', { priced: true })).toThrow(/depends on `arms`; pass it as a boolean/);
         expect(() => derivationStatus('rope', { priced: true, arms: false })).toThrow(/depends on `uncredited`; pass it as a boolean/);

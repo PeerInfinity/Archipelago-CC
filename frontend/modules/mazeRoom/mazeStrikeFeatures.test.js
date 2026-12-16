@@ -14,6 +14,7 @@ import { createEditSession, rectCopy, rectMoveOps, rectPasteOps } from '../procg
 import { createMazeSetAdapter, createSetSession, setRecord, closeRoomSession } from './mazeSetAdapter.js';
 import { STRIKE_TEXTS, strikeFeatureProblem } from './mazeStrikeFeatures.js';
 import { seedlingDerivedRooms } from './mazeFeatureCensus.testkit.js';
+import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { room } from './mazeDerivationStatus.fixture.js';
 
 const side = (sc) => {
@@ -412,6 +413,19 @@ describe('a loaded rock with no tile of its own (one record over several cells)'
         ok(w, { op: 'clearEntity', x: 3, y: 1 });
         expect(w.obstacleLib.rk).toEqual(shared().obstacleLib.rk);
     });
+});
+
+it('every key the ops write is one the edit half declares for that feature', () => {
+    const w = fresh();
+    for (const op of [struck('rock', 2, 2), struck('pole', 3, 2, { key: 'z' }), struck('rope', 4, 2), { op: 'setStance', x: 2, y: 3, dir: 'N', of: '2,2', action: 'strike_1' },
+        { op: 'setStance', x: 3, y: 3, dir: 'N', of: '3,2', action: 'strike_1' }, { op: 'setBlockKind', x: 5, y: 3, kind: 'struck_1', action: 'strike_1' }]) ok(w, op);
+    const pp = serializeMazeLevel(w);
+    const declared = (id, lib) => [...MAZE_FEATURE_REALISATIONS[id].fields, ...MAZE_BASE_PAYLOAD_FIELDS.records].filter((f) => f.lib === lib).flatMap((f) => f.keys);
+    const undeclared = (id, lib, records) => records.flatMap((r) => Object.keys(r)).filter((k) => !declared(id, lib).includes(k));
+    for (const [id, rec] of [['breakable_rock', 'rock_1'], ['light_pole', 'pole_1'], ['rope', 'rope_1']]) expect(undeclared(id, 'obstacleLib', [pp.obstacleLib[rec]]), id).toEqual([]);
+    expect(undeclared('strike_action', 'action_lib', Object.values(pp.action_lib))).toEqual([]);
+    expect(undeclared('block_kind', 'block_lib', Object.values(pp.block_lib))).toEqual([]);
+    for (const k of ['struck_from', 'side']) expect(pp.obstacleLib.rope_1).not.toHaveProperty(k);
 });
 
 it('cloneWorld shares the libraries, which is why the ops above replace them', () => {
