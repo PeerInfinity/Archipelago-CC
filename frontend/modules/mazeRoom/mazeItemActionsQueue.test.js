@@ -82,19 +82,22 @@ describe('executor', () => {
         expect('faced' in executeMazeEntry(plain, createState(plain), moveEntry('N'))).toBe(false);
     });
 
-    it('cross: the gate is asked BEFORE the step, with the entry\'s own regions', () => {
+    it('cross: the gate is asked of a step the engine accepts, with the entry\'s own regions; refused, nothing is adopted', () => {
         const w = itemActionPicture(ROCK_CORRIDOR);
         const s = createState(w);
         const asked = [];
-        // a cross into a WALL: a gate that refuses wins, so the gate ran first
-        const gated = executeMazeEntry(w, s, crossEntry('N', CROSS), {
-            gate: (c) => { asked.push(c); return 'loop mode expects r1c5'; },
-        });
+        const gate = (c) => { asked.push(c); return 'loop mode expects r1c5'; };
+        const gated = executeMazeEntry(w, s, crossEntry('E', CROSS), { gate });
         expect(asked).toEqual([CROSS]);
-        expect(gated.next).toBeNull();
-        expect(gated.reason).toBe('cross N → r1c9 gated: loop mode expects r1c5');
-        expect(executeMazeEntry(w, s, crossEntry('N', CROSS), { gate: () => false }).reason)
-            .toBe('cross N → r1c9 gated: the loop-mode action gate refused it');
+        // no `faced` either: a gated crossing does not turn the player
+        expect(gated).toEqual({ next: null, reason: 'cross E → r1c9 gated: loop mode expects r1c5' });
+        expect(executeMazeEntry(w, s, crossEntry('E', CROSS), { gate: () => false }).reason)
+            .toBe('cross E → r1c9 gated: the loop-mode action gate refused it');
+        // a cross into a WALL is a bump, gate or no gate: the gate is not asked
+        const bump = executeMazeEntry(w, s, crossEntry('N', CROSS), { gate });
+        expect(asked).toHaveLength(1);
+        expect(bump.reason).toBe('cross N → r1c9 blocked: wall at (1,0)');
+        expect(bump.faced.facing).toBe('N');
         // the gate passes → the engine step decides; the crossing rides out
         const ok = executeMazeEntry(w, s, crossEntry('E', CROSS), { gate: () => true });
         expect(ok.next.player_pos).toEqual({ x: 2, y: 1 });

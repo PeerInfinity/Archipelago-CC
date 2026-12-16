@@ -1,0 +1,291 @@
+/**
+ * A crossing inside a shared level world that the loop-mode gate refuses changes NOTHING (⚖ the maintainer 2026-12-16,
+ * "a refused move then changes nothing: not the player's place, the block, or the way they face").
+ *
+ * The gate here is the REAL one (`LoopState.evaluateActionGate`), asked twice as in the app: by the panel before the
+ * step, and by the stand-in for procgenPlayer when `user:regionMove` is published. A panel that asks a different
+ * question from the one it publishes shows up as a published move the second one refuses.
+ */
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
+import { installRafShim, uninstallRafShim, makeStubStateManager } from '../loops/testHarness.js';
+import { LoopState } from '../loops/loopState.js';
+import { GameState } from '../gameState/state.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import discoveryStateSingleton from '../discovery/singleton.js';
+import { MazeRoomUI } from './mazeRoomUI.js';
+import { _testOnly_resetModuleState } from './index.js';
+import { createState, deserializeMazeWorld } from './mazeRoomEngine.js';
+import { projectActions } from './mazeQueueExecutor.js';
+import { CHEST_EVENT, ITEM_LOCATION, KEY, LANE, LATCH_EVENT, crossGatePayload } from './crossGateWorld.testkit.js';
+
+beforeAll(installRafShim);
+afterAll(uninstallRafShim);
+
+const MOVE_AB = { sourceRegion: 'A', targetRegion: 'B', exitName: 'A -> B' };
+let panel, gs, loops, published, swallowed, opened, gateAsked;
+
+function setUp({ mutate = null } = {}) {
+    const bus = { subscribe: () => () => {}, unsubscribe: () => {}, publish: () => {} };
+    gs = new GameState(bus);
+    loops = new LoopState();
+    loops.setDependencies({
+        eventBus: bus,
+        stateManager: makeStubStateManager(),
+        dispatcher: { publish: () => {}, publishToNextModule: () => {} },
+        gameState: {
+            getState: () => gs, getPath: () => gs.getPath(), getCurrentRegion: () => gs.getCurrentRegion(),
+            getCurrentMana: () => gs.getCurrentMana(), getMaxMana: () => gs.getMaxMana(), refillMana: () => gs.refillMana(),
+        },
+    });
+    gs.setStartRegions(['A']);
+    gs.setCurrentRegion('A');
+    if (!substrateRegistry.get('maze')) {
+        substrateRegistry.register({
+            id: 'maze', label: 'Maze', panelComponentType: 'mazeRoomPanel', loadRegionEvent: 'maze:loadRegion',
+            loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true },
+        });
+    }
+    centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', () => ({ substrate: 'maze', label: 'Maze' }));
+    gateAsked = [];
+    // what loops/index.js registers, less its click feedback
+    centralRegistry.registerPublicFunction('loops', 'gateSubstrateAction', (q) => {
+        gateAsked.push(structuredClone(q));
+        return loops.evaluateActionGate(q).allowed;
+    });
+
+    const payload = crossGatePayload();
+    mutate?.(payload);
+    const world = deserializeMazeWorld(payload);
+    panel = new MazeRoomUI(null, {});
+    panel.render = () => {};
+    panel.world = world;
+    panel.state = createState(world);
+    panel.externalInventory = new Map();
+    panel.currentRegionId = 'A';
+    opened = [];
+    panel._obstacleEvents = { collect: (names) => opened.push(...names) };
+    published = [];
+    swallowed = [];
+    MazeRoomUI.moduleApis = {
+        dispatcher: {
+            publish: (event, data) => {
+                if (event !== 'user:regionMove') { published.push({ event, data }); return; }
+                // procgenPlayer's handler: the gate, then the load (the same world for A and B, else another one)
+                if (!loops.evaluateActionGate({ kind: 'move', regionName: data.sourceRegion, data }).allowed) {
+                    swallowed.push(data);
+                    return;
+                }
+                published.push({ event, data });
+                gs.setCurrentRegion(data.targetRegion);
+                if (data.targetRegion === 'Out') { panel.world = { width: 3, height: 3 }; panel.currentRegionId = 'Out'; }
+                else panel.applyLoadedRegion({ region_id: data.targetRegion, world, sameWorld: true });
+            },
+        },
+    };
+}
+
+beforeEach(() => {
+    _testOnly_resetModuleState();
+    discoveryStateSingleton.eventBus = { publish: () => {} };
+    setUp();
+});
+afterEach(() => {
+    MazeRoomUI.moduleApis = undefined;
+    centralRegistry.publicFunctions.get('loops')?.delete('gateSubstrateAction');
+    centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
+    vi.restoreAllMocks();
+});
+
+const key = (k) => panel._handleKeydown({ key: k, shiftKey: false, preventDefault: () => {} });
+/** Stand at (4, y), facing S. */
+const standAt = (y) => { panel.state.player_pos = { x: 4, y }; panel.state.facing = 'S'; };
+const moves = () => published.filter((p) => p.event === 'user:regionMove').map((p) => p.data);
+const park = () => vi.spyOn(loops, 'livePlayRegion').mockReturnValue('A');
+const all = () => structuredClone({ state: panel.state, region: panel.currentRegionId, app: gs.getCurrentRegion(), mana: gs.getCurrentMana() });
+
+describe('a hand-played crossing the loop-mode gate refuses', () => {
+    for (const [what, y] of Object.entries(LANE).filter(([w]) => w !== 'door')) {
+        it(`changes nothing (${what} on the far side)`, () => {
+            gs.setLoopModeActive(true);
+            standAt(y);
+            const mana = vi.spyOn(panel, '_deductMazeStepMana');
+            const region = vi.spyOn(panel._visualizer, 'setRegion');
+            const before = all();
+            expect(before.state.facing).toBe('S');
+            key('ArrowRight');
+            expect(panel._queueRefusal).toBe('cross E → B gated: the loop-mode action gate refused it');
+            expect(all()).toEqual(before);
+            expect(published).toEqual([]);
+            expect(swallowed).toEqual([]); // refused before the step, not after it
+            expect(opened).toEqual([]);
+            expect(mana).not.toHaveBeenCalled();
+            expect(region).not.toHaveBeenCalled();
+        });
+    }
+
+    it('the gate is asked the very move that is published afterwards', () => {
+        gs.setLoopModeActive(true);
+        park();
+        standAt(LANE.block);
+        key('ArrowRight');
+        expect(gateAsked).toEqual([{ kind: 'move', regionName: 'A', data: MOVE_AB }]);
+        expect(moves()).toEqual([MOVE_AB]);
+    });
+
+    it('back from B, the question names the way back', () => {
+        gs.setLoopModeActive(true);
+        vi.spyOn(loops, 'livePlayRegion').mockReturnValue('B');
+        panel.currentRegionId = 'B';
+        panel.state.player_pos = { x: 5, y: LANE.chest };
+        key('ArrowLeft');
+        expect(gateAsked.map((q) => q.data.exitName)).toEqual(['B -> A']);
+        expect(panel.currentRegionId).toBe('A');
+    });
+
+    it('a step the LEVEL refuses is still a bump: the gate is not asked, and the player turns to the shut door', () => {
+        gs.setLoopModeActive(true);
+        standAt(LANE.door);
+        key('ArrowRight');
+        expect(gateAsked).toEqual([]);
+        expect(panel._queueRefusal).toMatch(/^cross E → B blocked: .*door/);
+        expect(panel.state.player_pos).toEqual({ x: 4, y: LANE.door });
+        expect(panel.state.facing).toBe('E');
+    });
+
+    it('a crossing the atlas gives no name is let through, by the gate and by procgenPlayer', () => {
+        setUp({ mutate: (p) => { p.shared_world.links = {}; } });
+        gs.setLoopModeActive(true);
+        standAt(LANE.chest);
+        key('ArrowRight');
+        expect(panel.currentRegionId).toBe('B');
+        expect(moves()).toEqual([{ ...MOVE_AB, exitName: null }]);
+    });
+});
+
+describe('a crossing the gate allows runs as before', () => {
+    for (const [mode, arrange] of [['loop mode off', () => {}], ['parked on A', () => { gs.setLoopModeActive(true); park(); }]]) {
+        it(`${mode}: the block is pushed, the player faces it, the move is published once`, () => {
+            arrange();
+            standAt(LANE.block);
+            key('ArrowRight');
+            expect(panel._queueRefusal).toBeNull();
+            expect(panel.state.player_pos).toEqual({ x: 5, y: LANE.block });
+            expect(panel.state.facing).toBe('E');
+            expect(panel.state.blocks).toEqual([`6,${LANE.block}`]);
+            expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['B', 'B']);
+            expect(moves()).toEqual([MOVE_AB]);
+            expect(swallowed).toEqual([]);
+        });
+
+        it(`${mode}: the chest, the latch and the item are told`, () => {
+            for (const [y, want] of [[LANE.chest, CHEST_EVENT], [LANE.latch, LATCH_EVENT]]) {
+                setUp();
+                arrange();
+                standAt(y);
+                key('ArrowRight');
+                expect(opened).toEqual([want]);
+            }
+            setUp();
+            arrange();
+            standAt(LANE.item);
+            key('ArrowRight');
+            // the check first and under the region arrived in, then the move: the order it always had
+            expect(published.map((p) => p.event)).toEqual(['system:locationCheck', 'user:regionMove']);
+            expect(published[0].data).toEqual({ locationName: ITEM_LOCATION, regionName: 'B' });
+        });
+    }
+
+    it('one step that crosses AND lands on an exit: the crossing is told first, then the exit', () => {
+        standAt(LANE.exit);
+        key('ArrowRight');
+        expect(moves()).toEqual([MOVE_AB, { sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' }]);
+        expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['Out', 'Out']);
+    });
+
+    it('the same step parked on A: the crossing is taken, the exit behind it is not (B is not being played yet)', () => {
+        gs.setLoopModeActive(true);
+        park();
+        standAt(LANE.exit);
+        key('ArrowRight');
+        expect(moves()).toEqual([MOVE_AB]);
+        expect(swallowed).toEqual([{ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' }]);
+        expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['B', 'B']);
+    });
+});
+
+describe('replays', () => {
+    const cross = (extra = {}) => ({ actionType: 'cross', actionId: 'E', substrate: 'maze',
+        params: { boundary: `5,${LANE.block}`, sourceRegion: 'A', targetRegion: 'B', ...extra } });
+
+    it('a crossing the loops queue drives (fromLoop) is allowed and published as such', () => {
+        gs.setLoopModeActive(true);
+        panel._loopsDrivenAction = { type: 'regionMove' };
+        standAt(LANE.block);
+        expect(panel._executeQueueAction(cross())).toBeNull();
+        expect(gateAsked[0].data).toEqual({ ...MOVE_AB, fromLoop: true });
+        expect(moves()).toEqual([{ ...MOVE_AB, fromLoop: true }]);
+    });
+
+    it('a replayed crossing the gate refuses stops the replay where the player stands', () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        gs.setLoopModeActive(true);
+        standAt(LANE.block);
+        const before = all();
+        panel._replaySavedActions([cross()], { instant: true });
+        expect(panel.message).toMatch(/^Replay stopped at action 0 .*gated/);
+        expect(all()).toEqual(before);
+    });
+
+    it('a crossing recorded as refused stays refused when the gate would now allow it', () => {
+        gs.setLoopModeActive(true);
+        standAt(LANE.block);
+        key('ArrowRight');
+        const { entries, cursor } = panel._mazeQueue.snapshot();
+        const recorded = projectActions(entries, 0, cursor);
+        expect(recorded).toEqual([{ ...cross({ refused: true }), loops: 1 }]);
+        gs.setLoopModeActive(false);
+        const before = all();
+        panel._replaySavedActions(recorded, { instant: true });
+        expect(all()).toEqual(before);
+        expect(moves()).toEqual([]);
+    });
+});
+
+describe('a visualizer walk (the bot, Explore, Play)', () => {
+    function walk() {
+        const v = panel._visualizer;
+        v.setWorld(panel.world, 'A', { spawnAt: { x: 4, y: LANE.block } });
+        v._externallyControlled = true;
+        v._plan = ['E'];
+        v._target = { x: 5, y: LANE.block };
+        v._planIdx = 0;
+        return v;
+    }
+
+    it('a crossing the gate refuses does not move the walker; it stops and says why', () => {
+        gs.setLoopModeActive(true);
+        const v = walk();
+        const before = structuredClone(v._state);
+        v.step();
+        expect(v._state).toEqual(before);
+        expect(v.isStuck()).toBe(true);
+        expect(v._regionId).toBe('A');
+        expect(v.getState().log.at(-1)).toMatchObject({ type: 'blocked', reason: 'gated' });
+        expect(v.getState().log.at(-1).description).toMatch(/into B — the loop-mode action gate refused it/);
+        expect([opened, published, swallowed]).toEqual([[], [], []]);
+        expect(panel.currentRegionId).toBe('A');
+    });
+
+    it('a crossing the gate allows walks on and is published once', () => {
+        const v = walk();
+        v.step();
+        expect(v._state.player_pos).toEqual({ x: 5, y: LANE.block });
+        expect(v._regionId).toBe('B');
+        expect(moves()).toEqual([MOVE_AB]);
+    });
+});
+
+it('the fixture: the item lane holds the item the door asks for', () => {
+    expect(panel.world.items.get(`5,${LANE.item}`)).toBe(KEY);
+});

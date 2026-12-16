@@ -118,8 +118,8 @@ function refusalReason(world, state, dir, inventoryOverride, clearanceOpts, inpu
  * @param {object} [opts.clearanceOpts] - `{evaluateRule}` for logic gates.
  * @param {Function} [opts.gate] - a `cross` entry's loop-mode gate,
  *   `({boundary, sourceRegion, targetRegion}) => true | false | string`; asked
- *   BEFORE the in-world step, and anything but `true` refuses (a string is the
- *   reason). Absent → no gate (the standalone panel, the lab).
+ *   of a step the engine accepts, before anything is returned to adopt, and
+ *   anything but `true` refuses (a string is the reason). Absent → no gate (the standalone panel, the lab).
  * @returns {{next: object|null, reason: string|null}} `next === state` means
  *   the verb passes a turn the ENGINE has no opinion about (`locationCheck`
  *   — a panel-side publish); `next === null` means the entry was REFUSED and
@@ -155,16 +155,6 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
                 };
             }
             crossing = { boundary: p.boundary, sourceRegion: p.sourceRegion, targetRegion: p.targetRegion };
-            // ⛓ The loop-mode gate runs BEFORE the in-world step: a gated
-            // crossing must not move the player onto the far side's floor.
-            const verdict = gate ? gate(crossing) : true;
-            if (verdict !== true) {
-                return {
-                    next: null,
-                    reason: `${describeMazeAction(entry)} gated: `
-                        + `${typeof verdict === 'string' ? verdict : 'the loop-mode action gate refused it'}`,
-                };
-            }
         }
         const next = step(world, state, input, inventoryOverride, clearanceOpts);
         if (next === null) {
@@ -176,6 +166,16 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
             const faced = facingAfterBump(state, input);
             if (faced !== null) out.faced = faced;
             return out;
+        }
+        // ⛓ The loop-mode gate is asked only of a crossing that would happen (a bump is a bump, gate or no gate), and
+        // before the caller has anything to adopt: a gated crossing changes nothing, the facing included.
+        const verdict = crossing !== null && gate ? gate(crossing) : true;
+        if (verdict !== true) {
+            return {
+                next: null,
+                reason: `${describeMazeAction(entry)} gated: `
+                    + `${typeof verdict === 'string' ? verdict : 'the loop-mode action gate refused it'}`,
+            };
         }
         return crossing === null ? { next, reason: null } : { next, reason: null, crossing };
     }
