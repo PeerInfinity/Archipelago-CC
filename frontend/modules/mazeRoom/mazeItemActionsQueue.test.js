@@ -90,7 +90,7 @@ describe('executor', () => {
         const gated = executeMazeEntry(w, s, crossEntry('E', CROSS), { gate });
         expect(asked).toEqual([CROSS]);
         // no `faced` either: a gated crossing does not turn the player
-        expect(gated).toEqual({ next: null, reason: 'cross E → r1c9 gated: loop mode expects r1c5' });
+        expect(gated).toEqual({ next: null, gated: true, reason: 'cross E → r1c9 gated: loop mode expects r1c5' });
         expect(executeMazeEntry(w, s, crossEntry('E', CROSS), { gate: () => false }).reason)
             .toBe('cross E → r1c9 gated: the loop-mode action gate refused it');
         // a cross into a WALL is a bump, gate or no gate: the gate is not asked
