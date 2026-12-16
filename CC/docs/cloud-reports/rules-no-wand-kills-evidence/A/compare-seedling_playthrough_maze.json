@@ -1,0 +1,2130 @@
+{
+ "rows": {
+  "exit|level_18__r1c1|level_18__r1c1 -> level_18__r7c10": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_18__r7c10|level_18__r7c10 -> level_18__r1c1": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Shield",
+         "count": 2
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Wand"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "L18 flag 0: lock@144,112 cleared"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Shield",
+         "count": 2
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "L18 flag 0: lock@144,112 cleared"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_22__r8c0|level_22__r8c0 -> level_22__r0c6": {
+   "class": "SAME",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_25__r3c2|level_25__r3c2 -> level_25__r2c7": {
+   "class": "SAME",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_26__r13c8|level_26__r13c8 -> level_26__r2c4": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Shield",
+         "count": 2
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Wand"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "L26 flag 0: rocklock@112,208 cleared"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Shield",
+         "count": 2
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "L26 flag 0: rocklock@112,208 cleared"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_26__r2c4|level_26__r2c4 -> level_26__r13c8": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_40__r30c10|level_40__r30c10 -> level_40__r26c13": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_40__r31c8|level_40__r31c8 -> level_40__r30c10": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_40__r31c8|level_40__r31c8 -> level_40__r35c20": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_40__r35c20|level_40__r35c20 -> level_40__r48c46": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_40__r48c46|level_40__r48c46 -> level_40__r35c20": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_40__r48c46|level_40__r48c46 -> level_40__r51c46": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_40__r51c46|level_40__r51c46 -> level_40__r48c46": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_53__r14c9|level_53__r14c9 -> level_53__r9c10": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Shield",
+         "count": 2
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Wand"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "L53 flag 2: lock@144,208 cleared"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Shield",
+         "count": 2
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "L53 flag 2: lock@144,208 cleared"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_53__r9c10|level_53__r9c10 -> level_53__r14c9": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_56|level_56 -> level_57": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "And",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Blue Key"
+        }
+       },
+       {
+        "rule": "Or",
+        "children": [
+         {
+          "rule": "Has",
+          "args": {
+           "item_name": "Progressive Sword"
+          }
+         },
+         {
+          "rule": "Has",
+          "args": {
+           "item_name": "Ghost Spear"
+          }
+         },
+         {
+          "rule": "Has",
+          "args": {
+           "item_name": "Wand"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "And",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Blue Key"
+        }
+       },
+       {
+        "rule": "Or",
+        "children": [
+         {
+          "rule": "Has",
+          "args": {
+           "item_name": "Progressive Sword"
+          }
+         },
+         {
+          "rule": "Has",
+          "args": {
+           "item_name": "Ghost Spear"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_57|level_57 -> level_58__r4c1": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Wand"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_58__r4c1|level_58__r4c1 -> level_57": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Wand"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_58__r6c5|level_58__r6c5 -> level_57": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Wand"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_60__r5c0|level_60__r5c0 -> level_60__r5c9": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     },
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Shield",
+         "count": 2
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Wand"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "variant": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     },
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Shield",
+         "count": 2
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "exit|level_60__r5c9|level_60__r5c9 -> level_60__r5c0": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     },
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Shield",
+         "count": 2
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Wand"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "L60 flag 0: lock@128,80 cleared"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "variant": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     },
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Shield",
+         "count": 2
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       }
+      ]
+     },
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "L60 flag 0: lock@128,80 cleared"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "exit|level_69|level_69 -> level_36": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_70|level_70 -> level_69": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_98__r2c4|level_98__r2c4 -> level_98__r3c3": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield"
+      }
+     }
+    ]
+   }
+  },
+  "exit|level_98__r3c3|level_98__r3c3 -> level_99__r7c5": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     }
+    ]
+   }
+  },
+  "loc|level_18__r1c1|L18 flag 0: lock@144,112 cleared": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     }
+    ]
+   }
+  },
+  "loc|level_26__r2c4|L26 flag 0: rocklock@112,208 cleared": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     }
+    ]
+   }
+  },
+  "loc|level_53__r9c10|L53 flag 2: lock@144,208 cleared": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Shield",
+       "count": 2
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     }
+    ]
+   }
+  },
+  "loc|level_57|Level 057 - Tentacled Beast": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     }
+    ]
+   }
+  },
+  "loc|level_60__r5c0|L60 flag 0: lock@128,80 cleared": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     },
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Shield",
+         "count": 2
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Wand"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "variant": {
+    "rule": "And",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Swim"
+      }
+     },
+     {
+      "rule": "Or",
+      "children": [
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Shield",
+         "count": 2
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Ghost Spear"
+        }
+       },
+       {
+        "rule": "Has",
+        "args": {
+         "item_name": "Progressive Sword"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "loc|level_69|Level 069 - Lights": {
+   "class": "STRICTER",
+   "wand": true,
+   "base": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Wand"
+      }
+     }
+    ]
+   },
+   "variant": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Progressive Sword"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "counts": {
+  "SAME": 756,
+  "STRICTER": 29
+ },
+ "moved_outside_wand_set": [],
+ "wand_rows": 31,
+ "wand_row_classes": {
+  "STRICTER": 29,
+  "SAME": 2
+ },
+ "reach": {
+  "holdings": 1039,
+  "random": 1000,
+  "all_items": {
+   "base": 92,
+   "variant": 92,
+   "regions_base": 261,
+   "regions_variant": 261
+  },
+  "losers_have": {
+   "losing_holdings": 20,
+   "hold_Wand": 20,
+   "hold_no_Sword_no_GhostSpear": 20,
+   "hold_Wand_and_no_Sword_no_GhostSpear": 20,
+   "hold_fused_Wand": 5
+  },
+  "lost": {
+   "L25 flag 0: chest@96,96 cleared": {
+    "count": 17,
+    "examples": [
+     "rand24",
+     "rand130",
+     "rand137",
+     "rand214",
+     "rand275",
+     "rand347"
+    ]
+   },
+   "L26 flag 0: rocklock@112,208 cleared": {
+    "count": 17,
+    "examples": [
+     "rand24",
+     "rand130",
+     "rand137",
+     "rand214",
+     "rand275",
+     "rand347"
+    ]
+   },
+   "L28 flag 0: rope@160,64 cleared": {
+    "count": 10,
+    "examples": [
+     "rand137",
+     "rand214",
+     "rand275",
+     "rand357",
+     "rand378",
+     "rand393"
+    ]
+   },
+   "L58 flag 1: yeti@56,56 cleared": {
+    "count": 6,
+    "examples": [
+     "rand121",
+     "rand137",
+     "rand357",
+     "rand378",
+     "rand400",
+     "rand897"
+    ]
+   },
+   "L60 flag 0: lock@128,80 cleared": {
+    "count": 13,
+    "examples": [
+     "rand24",
+     "rand130",
+     "rand137",
+     "rand347",
+     "rand355",
+     "rand357"
+    ]
+   },
+   "L62 flag 0: lightpole@120,200 cleared": {
+    "count": 13,
+    "examples": [
+     "rand24",
+     "rand130",
+     "rand137",
+     "rand347",
+     "rand355",
+     "rand357"
+    ]
+   },
+   "L63 flag 1: lightpole@64,88 cleared": {
+    "count": 13,
+    "examples": [
+     "rand24",
+     "rand130",
+     "rand137",
+     "rand347",
+     "rand355",
+     "rand357"
+    ]
+   },
+   "Level 025 - Chest": {
+    "count": 17,
+    "examples": [
+     "rand24",
+     "rand130",
+     "rand137",
+     "rand214",
+     "rand275",
+     "rand347"
+    ]
+   },
+   "Level 030 - Torchpickup": {
+    "count": 8,
+    "examples": [
+     "rand214",
+     "rand275",
+     "rand357",
+     "rand378",
+     "rand393",
+     "rand444"
+    ]
+   },
+   "Level 040 - Chest": {
+    "count": 10,
+    "examples": [
+     "rand137",
+     "rand214",
+     "rand275",
+     "rand357",
+     "rand378",
+     "rand393"
+    ]
+   },
+   "Level 057 - Tentacled Beast": {
+    "count": 6,
+    "examples": [
+     "rand121",
+     "rand137",
+     "rand357",
+     "rand378",
+     "rand400",
+     "rand897"
+    ]
+   },
+   "Level 064 - Ghostspear": {
+    "count": 13,
+    "examples": [
+     "rand24",
+     "rand130",
+     "rand137",
+     "rand347",
+     "rand355",
+     "rand357"
+    ]
+   }
+  },
+  "gained": [],
+  "the_seed_lost_under": 0,
+  "the_seed_lost_examples": []
+ }
+}

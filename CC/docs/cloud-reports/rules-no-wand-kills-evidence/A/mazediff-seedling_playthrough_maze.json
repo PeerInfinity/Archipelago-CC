@@ -1,0 +1,180 @@
+{
+ "gone": [],
+ "new": [],
+ "sidecars": {
+  "level_18__r1c1": {
+   "payload_fields": [
+    "obstacleLib"
+   ],
+   "sidecar_fields": [],
+   "gates": {
+    "atlas_gate_0": {
+     "base": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword OR Wand)",
+     "variant": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword)"
+    },
+    "atlas_gate_0~L18 flag 0: lock@144,112 cleared": {
+     "base": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword OR Wand): L18 flag 0: lock@144,112 cleared",
+     "variant": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword): L18 flag 0: lock@144,112 cleared"
+    }
+   }
+  },
+  "level_26__r2c4": {
+   "payload_fields": [
+    "obstacleLib"
+   ],
+   "sidecar_fields": [],
+   "gates": {
+    "atlas_gate_0": {
+     "base": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword OR Wand)",
+     "variant": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword)"
+    },
+    "atlas_gate_0~L26 flag 0: rocklock@112,208 cleared": {
+     "base": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword OR Wand): L26 flag 0: rocklock@112,208 cleared",
+     "variant": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword): L26 flag 0: rocklock@112,208 cleared"
+    }
+   }
+  },
+  "level_40__r0c53": {
+   "payload_fields": [
+    "obstacleLib"
+   ],
+   "sidecar_fields": [],
+   "gates": {
+    "atlas_gate_6": {
+     "base": "(Progressive Sword OR Ghost Spear OR Wand OR Progressive Shield)",
+     "variant": "(Progressive Sword OR Ghost Spear OR Progressive Shield)"
+    },
+    "atlas_gate_7": {
+     "base": "(Progressive Sword OR Ghost Spear OR Wand OR Progressive Shield x2)",
+     "variant": "(Progressive Sword OR Ghost Spear OR Progressive Shield x2)"
+    }
+   }
+  },
+  "level_53__r2c2": {
+   "payload_fields": [
+    "obstacleLib"
+   ],
+   "sidecar_fields": [],
+   "gates": {
+    "atlas_gate_1": {
+     "base": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword OR Wand)",
+     "variant": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword)"
+    },
+    "atlas_gate_1~L53 flag 2: lock@144,208 cleared": {
+     "base": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword OR Wand): L53 flag 2: lock@144,208 cleared",
+     "variant": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword): L53 flag 2: lock@144,208 cleared"
+    }
+   }
+  },
+  "level_54__r1c8": {
+   "payload_fields": [
+    "obstacleLib"
+   ],
+   "sidecar_fields": [],
+   "gates": {
+    "atlas_gate_2": {
+     "base": "(Progressive Sword OR Ghost Spear OR Wand OR Progressive Shield)",
+     "variant": "(Progressive Sword OR Ghost Spear OR Progressive Shield)"
+    }
+   }
+  },
+  "level_56": {
+   "payload_fields": [
+    "obstacleLib"
+   ],
+   "sidecar_fields": [],
+   "gates": {
+    "atlas_gate_2": {
+     "base": "(Blue Key AND (Progressive Sword OR Ghost Spear OR Wand))",
+     "variant": "(Blue Key AND (Progressive Sword OR Ghost Spear))"
+    }
+   }
+  },
+  "level_57": {
+   "payload_fields": [
+    "obstacleLib"
+   ],
+   "sidecar_fields": [],
+   "gates": {
+    "atlas_gate_1": {
+     "base": "(Progressive Swim AND (Progressive Sword OR Ghost Spear OR Wand))",
+     "variant": "(Progressive Swim AND (Progressive Sword OR Ghost Spear))"
+    },
+    "atlas_gate_2": {
+     "base": "(Progressive Sword OR Ghost Spear OR Wand)",
+     "variant": "(Progressive Sword OR Ghost Spear)"
+    }
+   }
+  },
+  "level_58__r1c2": {
+   "payload_fields": [
+    "obstacleLib"
+   ],
+   "sidecar_fields": [],
+   "gates": {
+    "atlas_gate_1": {
+     "base": "(Progressive Swim AND (Progressive Sword OR Ghost Spear OR Wand))",
+     "variant": "(Progressive Swim AND (Progressive Sword OR Ghost Spear))"
+    }
+   }
+  },
+  "level_60__r5c0": {
+   "payload_fields": [
+    "obstacleLib"
+   ],
+   "sidecar_fields": [],
+   "gates": {
+    "atlas_gate_1": {
+     "base": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword OR Wand)",
+     "variant": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword)"
+    },
+    "atlas_gate_1~L60 flag 0: lock@128,80 cleared": {
+     "base": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword OR Wand): L60 flag 0: lock@128,80 cleared",
+     "variant": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword): L60 flag 0: lock@128,80 cleared"
+    }
+   }
+  },
+  "level_69": {
+   "payload_fields": [
+    "obstacleLib"
+   ],
+   "sidecar_fields": [],
+   "gates": {
+    "atlas_gate_0": {
+     "base": "(Progressive Sword OR Ghost Spear OR Wand)",
+     "variant": "(Progressive Sword OR Ghost Spear)"
+    }
+   }
+  },
+  "level_70": {
+   "payload_fields": [
+    "obstacleLib"
+   ],
+   "sidecar_fields": [],
+   "gates": {
+    "atlas_gate_0": {
+     "base": "(Progressive Sword OR Ghost Spear OR Wand)",
+     "variant": "(Progressive Sword OR Ghost Spear)"
+    }
+   }
+  },
+  "level_98__r2c4": {
+   "payload_fields": [
+    "obstacleLib"
+   ],
+   "sidecar_fields": [],
+   "gates": {
+    "atlas_gate_1": {
+     "base": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword OR Wand)",
+     "variant": "(Progressive Shield x2 OR Ghost Spear OR Progressive Sword)"
+    },
+    "atlas_gate_3": {
+     "base": "(Progressive Sword OR Ghost Spear OR Wand OR Progressive Shield)",
+     "variant": "(Progressive Sword OR Ghost Spear OR Progressive Shield)"
+    }
+   }
+  }
+ },
+ "non_gate_moves": [],
+ "gate_changes_not_wand_drop": []
+}
