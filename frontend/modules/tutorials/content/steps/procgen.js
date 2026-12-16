@@ -293,7 +293,7 @@ const WASM_START_PROMPT = 'click ▶ Start in the game';
 const PAGE_UP = Object.freeze([WASM_START_PROMPT, 'JS runtime loaded', 'configured', 'ready']);
 
 /**
- * ⛓ USE THE SAVE / CLEAR (slice `js-save-toggle-clear`, ⚖ Robert 2026-11-19: "update the tutorials to clear the save
+ * ⛓ USE THE SAVE / CLEAR (slice `js-save-toggle-clear`, ⚖ the maintainer 2026-11-19: "update the tutorials to clear the save
  * first") — start from NO Seedling JS save, so a second run starts as fresh as the first. Two steps, right after the
  * world is loaded (the room is known then) and before the game page loads it: bring the Flash Panel forward (and note
  * whether its **Settings** section is open), then open that section, press **Clear this room's save** and close the
@@ -310,7 +310,7 @@ const OPEN_SETTINGS_FOR_CLEAR = {
     ...FLASH, selector: `.flash-panel-section-settings:not([open]):has(${CLEAR_SAVE_SELECTOR}) > summary`, optional: true,
 };
 const CLEAR_SAVE = { ...FLASH, selector: CLEAR_SAVE_SELECTOR, optional: true };
-// ⛓ USE THE SAVE / CLEAR (Flash) — slice `ruffle-save-toggle-clear` (⚖ Robert 2026-11-19: "tutorials that use Ruffle
+// ⛓ USE THE SAVE / CLEAR (Flash) — slice `ruffle-save-toggle-clear` (⚖ the maintainer 2026-11-19: "tutorials that use Ruffle
 // clear it first"): the Flash (Ruffle) runtime's "Clear the Flash save", shown only when that runtime is selected.
 const CLEAR_RUFFLE_SAVE_SELECTOR = '.flash-panel-ruffle-save-clear[data-applies="true"]';
 const OPEN_SETTINGS_FOR_ANY_CLEAR = {

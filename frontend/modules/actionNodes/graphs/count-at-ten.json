@@ -22,7 +22,7 @@
         "session": "actionnodes-countten1",
         "note": "The case as a timed, typed ActionNodes world without regions (slice AN-COUNTTEN-1), in The Last Tide's form. Node ids are the visit ids (the typed present: `mystery.present`), plus the start. A visit made is a check; the ten papers are the items, shuffled across the ten visits and the two questions other than the goal, with copies of a filler note making up the pool. `needs.read` becomes holding that paper (a boon giving its stat); `after` and `shuts` are the case's links (`visitLinksOf`: an empty `after` is the start, crossed with each `needs.caused` effect's causers); each window `{from, to}` becomes `{from, until: to - 1}` (the case's 'from <= u < to' against AN's 'starts at most at until'). The export has no travel, so the world has no regions. One unit is half an hour; the clock starts at six (the case's first time, read by hand). Visits that share a label are numbered \" (n)\" in the case's file order. Region XP off (a timed world).",
         "approved": {
-          "by": "planner concept-library-content-planning-12 (Robert's rulings 'Host Count at Ten (Recommended)' 2026-12-07, and 2026-12-08 'Yes, use them (Recommended)', which OKs its names, and 'Yes, numbered (Recommended)', the shared labels)",
+          "by": "planner concept-library-content-planning-12 (the maintainer's rulings 'Host Count at Ten (Recommended)' 2026-12-07, and 2026-12-08 'Yes, use them (Recommended)', which OKs its names, and 'Yes, numbered (Recommended)', the shared labels)",
           "date": "2026-12-08",
           "ruling": "count-at-ten hosted as a typed ActionNodes world"
         }

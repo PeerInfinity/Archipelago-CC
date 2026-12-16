@@ -1,7 +1,7 @@
 /**
  * S3 welcome card (frontend first load, design check §3 A1): in-app rows.
  *
- * ⚖ Robert 2026-12-08 (liaison-12 uuid d25ebfe1): "Overlay, Adventure behind". The card never shows
+ * ⚖ the maintainer 2026-12-08 (liaison-12 uuid d25ebfe1): "Overlay, Adventure behind". The card never shows
  * for test modes, so these rows call the welcome module's public `show` themselves (as Quick Launch's
  * Welcome button does). Each row SETS its own state and puts it back: it closes any card it opened,
  * re-fronts every stack's tab, closes any tab a button opened that was not there before, leaves a
@@ -112,7 +112,7 @@ async function showsOnRequest(tc) {
             result?.choice === DEFAULT_CHOICE && result?.done === true && result?.dontShowAgain === false);
         tc.reportCondition('Regions is in front of its stack', isFront(tabItem('regionsPanel')));
 
-        // ⚖ Robert bac6b7b0: a click on the dimmed backdrop closes the card as Explore does.
+        // ⚖ the maintainer bac6b7b0: a click on the dimmed backdrop closes the card as Explore does.
         if (!(await showCard(tc))) return tc.getOverallResult();
         backdrop().querySelector('[role="dialog"]').click();
         tc.reportCondition('a click inside the card leaves it up', backdrop() !== null);

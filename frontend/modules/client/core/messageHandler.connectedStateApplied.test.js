@@ -1,5 +1,5 @@
 /**
- * RE1 (reconnect events, ⚖ Robert 2026-11-14): `client:connectedStateApplied` is published AFTER the Connected
+ * RE1 (reconnect events, ⚖ the maintainer 2026-11-14): `client:connectedStateApplied` is published AFTER the Connected
  * packet's state reset is handed to the state manager, never before it.
  *
  * `game:connected` is published BEFORE `applyRuntimeStateData` (measured in the design probe): a module that

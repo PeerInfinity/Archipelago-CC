@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ CONTENT SETS CROSS-1 — **A ONE-WAY TILE KIND IS PLACED ON THE ROOM'S ROUTES, FACING THE WAY THEY GO** (⚖ Robert
+ * ⛓⛓ CONTENT SETS CROSS-1 — **A ONE-WAY TILE KIND IS PLACED ON THE ROOM'S ROUTES, FACING THE WAY THEY GO** (⚖ the maintainer
  * 2026-12-02: Q1 "Ledges on the bot's routes", Q2 "Keep guard, longest only", Q3 "Launch CROSS-1").
  *
  * The pins, each red under the mutation named on it:

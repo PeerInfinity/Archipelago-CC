@@ -1,5 +1,5 @@
 /**
- * mazeLabCapture — the Maze Lab's capture deps (lab-maze-refused-rooms-fix, ⚖ Robert 2026-12-04), and the hub's
+ * mazeLabCapture — the Maze Lab's capture deps (lab-maze-refused-rooms-fix, ⚖ the maintainer 2026-12-04), and the hub's
  * `mazeRegionRoundTrip` behaviour they must NOT move (⚖ js-32: the APWorld editor still refuses what the engine refuses;
  * `save` = `savePayload` + the derivation, same bytes). The whole-corpus pins are in `mazeLoadedRoomDoor.slow.test.js`.
  */
@@ -334,7 +334,7 @@ describe('⛓⛓ F3 (4) — an authored entry gate on a room WITHOUT interior ex
 });
 
 /* ══════════════════════════════════════════════════════════════════════
- * ⛓⛓ lab-maze-capture-complete — (5) A ROOM'S BLOCKS, BUTTONS, BUTTON ACTIONS AND TRAPS ARE KEPT (⚖ Robert 02b836f8, b397e2bd)
+ * ⛓⛓ lab-maze-capture-complete — (5) A ROOM'S BLOCKS, BUTTONS, BUTTON ACTIONS AND TRAPS ARE KEPT (⚖ the maintainer 02b836f8, b397e2bd)
  * ══════════════════════════════════════════════════════════════════════ */
 
 const SPEAR_ACTION = { spear: { item: 'Spear', primitive: 'strike', condition: 'strikes' } };
@@ -462,12 +462,13 @@ describe('⛓⛓ (5) — a room WITHOUT interior exits keeps its blocks, buttons
         expect(out.buttonLib).toEqual(sc.buttonLib); // the BRUSH's CLEAR leaves the library row (the engine's own note)
     });
 
-    it('⛔ a kindless block brushed onto a block_lib room is refused at close by name, as (3) already refuses it, never dropped', () => {
+    it('⛔ a kindless block in a block_lib room (no op makes one since F4) is refused at close by name, as (3) already refuses it, never dropped', () => {
         const sc = ENTITY_ROOMS['all five']();
         const doc = mazeRegionRoundTrip.open({ regionId: 'r0', payload: JSON.parse(bytes(sc)) }, { captureDeps: LAB_CAPTURE_DEPS }).session.record;
         const set = createSetSession(createMazeSetAdapter(), { library: doc, overlay: {} });
-        const roomSession = createEditSession(mazeEditAdapter, deserializeMazeWorldWithKinds(set.record().library.entries[0].payload));
-        expect(roomSession.apply({ op: 'setBlock', x: 3, y: 4 }).ok).toBe(true);
+        const held = deserializeMazeWorldWithKinds(set.record().library.entries[0].payload);
+        held.blocks.set('3,4', true);
+        const roomSession = createEditSession(mazeEditAdapter, held);
         expect(() => closeRoomSession(set, roomSession, 0)).toThrow(/block at \(3,4\) names kind undefined, which the block_lib does not hold/);
         expect(bytes(set.record().library.entries[0].payload)).toBe(bytes(doc.entries[0].payload));
     });
@@ -521,7 +522,7 @@ describe('⛓⛓ (5) — a room WITHOUT interior exits keeps its blocks, buttons
 });
 
 /* ══════════════════════════════════════════════════════════════════════
- * ⛓⛓ lab-maze-capture-complete — (6) AN EXIT'S LANDING TILE IS KEPT (⚖ Robert b773b462)
+ * ⛓⛓ lab-maze-capture-complete — (6) AN EXIT'S LANDING TILE IS KEPT (⚖ the maintainer b773b462)
  * ══════════════════════════════════════════════════════════════════════ */
 
 /** Seedling-derived rooms whose exits carry landing tiles (the whole corpus: `mazeLoadedRoomDoor.slow`'s `captureMoves`). */

@@ -1,4 +1,4 @@
-// TRAIN tier (⚖ Robert 2026-11-02, CI manual-only P5): each row is a whole L75 solve (tens of seconds). Runs on js-land/**
+// TRAIN tier (⚖ the maintainer 2026-11-02, CI manual-only P5): each row is a whole L75 solve (tens of seconds). Runs on js-land/**
 // train pushes and on dispatch (`-f train=true`), NOT on a slice push. `npm run test:unit:train`.
 /**
  * seedlingDemo/hammerAxeHubHug.train.test — ⛓ SEEDLING HAMMER AXE-L75: the L75→L71 spinning-axe wall (`AXE_HUB_HUG`,

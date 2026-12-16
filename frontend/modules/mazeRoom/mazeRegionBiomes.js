@@ -1,7 +1,7 @@
 /**
  * mazeRoom/mazeRegionBiomes — **THE MAZE'S REGION-ONLY BIOMES, AND THE WORLD'S BIOME SETTING** (⛓ CONTENT SETS GEN-1).
  *
- * ⚖ Robert, 2026-11-22: *"This should be controlled by the biome, and the generation settings. What you just made
+ * ⚖ the maintainer, 2026-11-22: *"This should be controlled by the biome, and the generation settings. What you just made
  * could be called the "randomly placed tiles" biome."* Q7: "Classic now, walls setting later". Q8: "A per-room mix".
  *
  * A REGION BIOME is a named biome an AP maze region can be generated in that is NOT a skeleton kind: a skeleton kind

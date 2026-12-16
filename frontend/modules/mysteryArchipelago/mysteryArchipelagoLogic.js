@@ -31,7 +31,7 @@
 // `record` is every loop played, `[{loop, actions: [{visit, at}]}]` (each visit the looper made, by its visits.json
 // id, and the whole unit of the day it began at; ascending, the present loop last, an empty one as `actions: []`):
 // present only for a world whose case has a typed present (the ActionNodes runtime's `mysteryRecord()`, null for any
-// other world), whole every time like the rest. Every loop is kept, none pruned (⚖ Robert 2026-12-03: "For now, let's
+// other world), whole every time like the rest. Every loop is kept, none pruned (⚖ the maintainer 2026-12-03: "For now, let's
 // just keep every loop"). The page draws the looper's visits on its timeline from it.
 //
 // `mystery:state` always carries the WHOLE set of papers held and questions checked, so the page
@@ -43,6 +43,8 @@
 // GENERATION, not a hosted room: the same file hosted twice gives the same string.
 //
 // This class touches no global: everything it reads comes through `deps`, so it runs under vitest.
+
+import { PLAYBACK_CHECK_INTERCEPTED_EVENT } from '../procgenCore/playbackEvents.js';
 
 export const MYSTERY_EVENTS = Object.freeze({
   QUESTION_SOLVED: 'mystery:questionSolved',
@@ -275,13 +277,15 @@ export class MysteryArchipelagoLogic {
    *   or null for a world not played in numbered loops; sent as `loop`
    * @param {() => Array<{loop: number, actions: Array<{visit: string, at: number}>}>|null} [deps.getLoopRecord] - every
    *   loop played, for a world whose case has a typed present, else null; sent as `record`
+   * @param {() => boolean} [deps.isBotAnswer] - is the page solving a request of the Playback Bot's? Its checks then
+   *   carry `fromBot`, so the bot's "Route clicks to bot" does not take them for the player's clicks
    * @param {(level: string, message: string, ...data: any[]) => void} [deps.log]
    * @param {() => number} [deps.now] - the clock, in milliseconds
    */
   constructor({
     eventBus, dispatcher, getStaticData, getSnapshot, getConnection,
     getCaseRegions = () => [], getActiveRegionId = () => null, getLivePlay = () => null, getLoopNumber = () => null,
-    getLoopRecord = () => null, log = () => {}, now = () => Date.now(),
+    getLoopRecord = () => null, isBotAnswer = () => false, log = () => {}, now = () => Date.now(),
   }) {
     this._eventBus = eventBus;
     this._dispatcher = dispatcher;
@@ -294,6 +298,7 @@ export class MysteryArchipelagoLogic {
     this._getLivePlay = getLivePlay;
     this._getLoopNumber = getLoopNumber;
     this._getLoopRecord = getLoopRecord;
+    this._isBotAnswer = isBotAnswer;
     // The story the page last asked about: with several cases in one world, the one it is answered about.
     this._pageStory = undefined;
     // The page has asked at least once; until then nothing is sent (no page, nobody to tell).
@@ -316,6 +321,8 @@ export class MysteryArchipelagoLogic {
     // The connection events only say WHEN to look; what is so is asked of the client each time.
     // A check on its way belongs to its connection and its world: after either changes, a resend must go out.
     for (const event of ['game:connected', 'connection:close', 'stateManager:rulesLoaded']) sub(event, () => this._onItsWay.clear());
+    // "Route clicks to bot" took the check: nothing was sent, so nothing is on its way.
+    sub(PLAYBACK_CHECK_INTERCEPTED_EVENT, (data) => this._onItsWay.delete(data?.locationName));
     sub('game:connected', () => this.sendStateIfChanged());
     // After the client has applied the server's checked locations and items.
     sub('client:connectedStateApplied', () => this.sendStateIfChanged());
@@ -449,6 +456,7 @@ export class MysteryArchipelagoLogic {
       locationName,
       sourceModule: SOURCE_MODULE,
       reportedByGame: true, // the page solved the question: never logic-gated (client/core/checkGate.js)
+      ...(this._isBotAnswer() ? { fromBot: true } : {}),
     }, 'bottom');
   }
 }

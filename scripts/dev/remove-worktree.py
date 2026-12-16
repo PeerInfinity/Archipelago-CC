@@ -5,8 +5,8 @@ This is the removal half that `new-worktree.sh` deliberately does not have.
 It NEVER surveys. It removes exactly the worktrees, local branches and fork
 branches that a manifest names, and only if each one still measures exactly
 as the manifest says at the moment it is acted on. The survey session writes
-the manifest. Robert rules on it (branch retention is his manual review,
-2026-09-27). Robert types the `--go` line himself with `!` (ruling
+the manifest. The maintainer rules on it (branch retention is his manual review,
+2026-09-27). The maintainer types the `--go` line himself with `!` (ruling
 2026-11-10). Sessions run the dry run and never run `--go`.
 
 Usage
@@ -16,7 +16,7 @@ Usage
         the pre-flight results and one OK/SKIP verdict per item, the same
         verdicts a GO run would act on.
     python3 scripts/dev/remove-worktree.py --go --manifest-sha256=<hex> <manifest.json>
-        acts. <hex> must be the sha256 the dry run printed, so the line Robert
+        acts. <hex> must be the sha256 the dry run printed, so the line the maintainer
         types is bound to the exact list he saw. An edited manifest refuses.
 
 Exit status: 0 only when nothing was refused, skipped or failed. 1 when any
@@ -55,7 +55,7 @@ An item is an object with exactly these keys (an unknown key refuses the manifes
                     allowed. [] means clean. They are discarded with the tree,
                     and logged first.
     group           the survey group, e.g. "WA"
-    ruling          Robert's ruling for that group, quoted verbatim
+    ruling          the maintainer's ruling for that group, quoted verbatim
     allow_unmerged  (optional, default false) true only when the ruling covers
                     deleting this item UNMERGED (e.g. round 6's BH group). It
                     must be true for an UNMERGED item to be acted on, and it
@@ -430,7 +430,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description='Carry out an approved worktree/branch cleanup manifest '
                                              '(dry run unless --go).')
     ap.add_argument('manifest')
-    ap.add_argument('--go', action='store_true', help='act (Robert types this himself)')
+    ap.add_argument('--go', action='store_true', help='act (the maintainer types this himself)')
     ap.add_argument('--manifest-sha256', help='required with --go: the sha256 the dry run printed')
     a = ap.parse_args(argv)
 
@@ -578,7 +578,7 @@ def main(argv=None):
     log(f'summary {mode}: {len(items)} items; {len(skips)} SKIP {skips}; {len(failed)} FAILED {failed}'
         + (f'; {len(refusals)} PRE-FLIGHT {refusals}' if refusals else ''))
     if not a.go:
-        log(f'GO line (Robert types it with !): python3 {SCRIPT_REL} --go '
+        log(f'GO line (the maintainer types it with !): python3 {SCRIPT_REL} --go '
             f'--manifest-sha256={digest} {a.manifest}')
     if refusals:
         return 2

@@ -1,6 +1,6 @@
 /**
- * ⛓ LATCH SANDWICH — prune ON ≡ prune OFF on L40 with its latches LAID (the committed preset since session tile-lay-l40-latches) (session tile-latch-prune; ⚖ Robert 2026-11-03 "B: Prune, then
- * lay"). TRAIN tier (⚖ Robert 2026-11-02 P3): the prune-off native pass is ~38 s on CI and the scripted pass ~130 s, too heavy for push.
+ * ⛓ LATCH SANDWICH — prune ON ≡ prune OFF on L40 with its latches LAID (the committed preset since session tile-lay-l40-latches) (session tile-latch-prune; ⚖ the maintainer 2026-11-03 "B: Prune, then
+ * lay"). TRAIN tier (⚖ the maintainer 2026-11-02 P3): the prune-off native pass is ~38 s on CI and the scripted pass ~130 s, too heavy for push.
  * Byte for byte: the derive pass over `level_40__r0c53`'s world (items, levels, every pair's minimal sets and witness plans) and the
  * entry pricing of its regions (`L40_REGIONS`, read off the atlas; seven since R-A5) (every target's minimal sets, witnesses,
  * unreachable flag).
@@ -45,7 +45,8 @@ describe('latch sandwich — L40 laid: prune on ≡ prune off', () => {
         expect(on.out).toBe(off.out);
         expect(on.pass.searches * 2).toBeLessThanOrEqual(off.pass.searches);
         // ⛓ tile-k-bprime-lure: 700 → 3,400, the slow tier's L40_LAID_SEARCH_CEILING (its comment has the cause: K-b′'s L40 axis ×6).
-        expect(on.pass.searches).toBeLessThanOrEqual(3_400);
+        // ⛓ tile-base-walls: 3,400 → 5,509, the same constant again (two more live L40 regions; 4,443 searches on CI).
+        expect(on.pass.searches).toBeLessThanOrEqual(5_509);
         expect(on.pass.skipped).toBeGreaterThan(0);
     }, 1_200_000); // ⛓ tile-k-bprime-lure: 300 → 1,200 s — CI wall 627 s at fdcc3c58f5 (was 101 s at base 4ff463e955), ~2× headroom
     it('scripted, prune on: byte-identical to the native prune-off answer', () => {

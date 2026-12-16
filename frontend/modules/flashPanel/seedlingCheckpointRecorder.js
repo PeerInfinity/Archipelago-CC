@@ -25,14 +25,14 @@
  *     the boot; and after a resume, Play publishes the same head in the same region). Taken before the bot's de-dupe.
  * A RESUME (`beginResume` → S2 → `markResumed(k, result, runId)`) records nothing; its first request and target fill
  * the MATCH READOUT against #k's recorded ones instead.
- * ⛓⛓ RUNS (seedling-checkpoints-idb; ⚖ Robert 2026-12-08 Q1 "Keep both" — nothing is erased until Clear checkpoints):
+ * ⛓⛓ RUNS (seedling-checkpoints-idb; ⚖ the maintainer 2026-12-08 Q1 "Keep both" — nothing is erased until Clear checkpoints):
  *   · the room's runs are `runs`, NEWEST FIRST; `entries` is the newest run's (what the in-app rows read).
  *   · a recording (a fresh recorder: an AP load) opens a NEW run at its FIRST arrival — not before, so a load that
  *     records nothing adds no empty run; the stored runs stay as they were.
  *   · a walk resumed from run R's #k is a NEW run whose first entries are R's #1…#k (copies), then its own arrivals;
  *     R is not touched.
  *   · an import is a new run; Clear removes every run of the room.
- * ⛓⛓ THE LIMITS (seedling-checkpoints-limits; ⚖ Robert 2026-12-10, replacing "nothing is erased until Clear"): when a
+ * ⛓⛓ THE LIMITS (seedling-checkpoints-limits; ⚖ the maintainer 2026-12-10, replacing "nothing is erased until Clear"): when a
  *   NEW run opens (its first arrival, or an import) the room's runs past the runs limit are deleted, then the rooms past
  *   the rooms limit (`limits()` → `{runs, rooms}`, 0 = no limit; `runsToDrop` / `roomsToDrop` in the store). The live run
  *   (`current`) and the loaded room are never deleted. `applyLimits()` does the same at once (a lowered limit). The

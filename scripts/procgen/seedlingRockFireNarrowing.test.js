@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ tile-fire-breaks-rocks — THE FIRE ARM DOES NOT COUNT WHERE A PARKED HOLDER NEEDS A KILL. ⚖ Robert 2026-11-12, to
+ * ⛓⛓ tile-fire-breaks-rocks — THE FIRE ARM DOES NOT COUNT WHERE A PARKED HOLDER NEEDS A KILL. ⚖ the maintainer 2026-11-12, to
  * rules-6: "Narrow it generally (Recommended)". The flame does no damage (`Player.as:178` `fireDamage = 0`), so where the
  * block-stopper census's own holder verdict says a settling body parked on a holder block's route needs a kill, the rocks
  * whose Fire that lock entry's price came from lose their flame stances (`make-seedling-playthrough-rules.rockFireSides`),

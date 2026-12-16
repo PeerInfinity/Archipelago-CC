@@ -1,8 +1,8 @@
 /**
- * ⛓⛓ seedling-checkpoints-panel (S3 of the Seedling checkpoints plan; ⚖ Robert 2026-12-04: "Browser + export/import",
- * "On by default") and ⛓⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08: "just indexed db, and make both the saving
+ * ⛓⛓ seedling-checkpoints-panel (S3 of the Seedling checkpoints plan; ⚖ the maintainer 2026-12-04: "Browser + export/import",
+ * "On by default") and ⛓⛓ seedling-checkpoints-idb (⚖ the maintainer 2026-12-08: "just indexed db, and make both the saving
  * and loading automatic, for the full set"; Q1 "Keep both": a new walk is a NEW RUN beside the old ones) and
- * ⛓⛓ seedling-checkpoints-limits (⚖ Robert 2026-12-10: the newest N runs per room and the newest M rooms are kept,
+ * ⛓⛓ seedling-checkpoints-limits (⚖ the maintainer 2026-12-10: the newest N runs per room and the newest M rooms are kept,
  * default 3 each, 0 = no limit; this REPLACES "nothing is erased until Clear checkpoints") — **A ROOM'S CHECKPOINT RUNS,
  * IN INDEXEDDB, AND THE EXPORT FILE.** Pure of the app: no DOM, no app module, nothing of the JS model.
  *
@@ -38,7 +38,7 @@ import { createCheckpointIdbBackend } from './seedlingCheckpointIdb.js';
 
 /** The S3 localStorage keys' prefix — read only to DELETE them (`purgeLegacyCheckpointKeys`). */
 export const CHECKPOINTS_LEGACY_PREFIX = 'seedlingCheckpoints_';
-/** ⚖ Robert 2026-12-10 (replacing Q1's "nothing is erased until Clear"): the newest runs and rooms are kept, the rest deleted. */
+/** ⚖ the maintainer 2026-12-10 (replacing Q1's "nothing is erased until Clear"): the newest runs and rooms are kept, the rest deleted. */
 export const CHECKPOINT_RUN_POLICY = 'keep-newest';
 /** The owner the Storage panel's quota notice names. */
 export const CHECKPOINTS_OWNER = 'Flash Panel (Seedling checkpoints)';
@@ -50,7 +50,7 @@ export const CHECKPOINTS_SETTING_PROP = 'seedlingCheckpointsRecord';
 export const CHECKPOINTS_SETTING_KEY = `moduleSettings.flashPanel.${CHECKPOINTS_SETTING_PROP}`;
 export const CHECKPOINTS_DEFAULT = true;
 
-/** ⛓ THE LIMITS — runs kept per room and rooms kept (⚖ Robert 2026-12-10: default 3 both; 0 = no limit). */
+/** ⛓ THE LIMITS — runs kept per room and rooms kept (⚖ the maintainer 2026-12-10: default 3 both; 0 = no limit). */
 export const CHECKPOINTS_RUNS_KEPT_PROP = 'seedlingCheckpointsRunsKept';
 export const CHECKPOINTS_RUNS_KEPT_KEY = `moduleSettings.flashPanel.${CHECKPOINTS_RUNS_KEPT_PROP}`;
 export const CHECKPOINTS_ROOMS_KEPT_PROP = 'seedlingCheckpointsRoomsKept';

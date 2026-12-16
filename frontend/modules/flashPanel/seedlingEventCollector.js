@@ -133,13 +133,13 @@ export class SeedlingEventCollector {
     }
 
     /**
-     * ⛓⛓ RE1 — RE-DERIVE AFTER A RESET (⚖ Robert 2026-11-14, "Yes, do RE1"; design-reconnect-events.md §5).
+     * ⛓⛓ RE1 — RE-DERIVE AFTER A RESET (⚖ the maintainer 2026-11-14, "Yes, do RE1"; design-reconnect-events.md §5).
      * The Connected reset (or a rules reload that re-mounted nothing) empties the state manager's checked set while
      * the game keeps its flags. Re-applied: the UNION of
      *   - the game's flags as they stand (`botStatus().persistence_cleared`; null = no readout, flags skipped),
      *   - what this collector collected (`collected`), and
      *   - what the state manager had checked (`smChecked`).
-     * The union is what keeps a RE-CLOSED lock counted (⚖ Robert's Q4: an AP event is monotonic). It is also why
+     * The union is what keeps a RE-CLOSED lock counted (⚖ the maintainer's Q4: an AP event is monotonic). It is also why
      * the runtimes agree: wasm and Flash report the LIVE flag (a re-closed lock reads un-cleared), the JS runtime's
      * `persistence_cleared` only ever grows (it over-reports a re-closed lock); the two records cover the gap.
      * ⛔ The memo is NOT a dedupe here: every event in the union is emitted, and the state manager dedupes (a

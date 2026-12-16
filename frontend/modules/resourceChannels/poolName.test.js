@@ -36,7 +36,7 @@ describe('queueProgressText (AN-PROGRESS-1): the queue row\'s "Progress: <done> 
         expect(queueProgressText(1, 2, half)).toBe('Progress: 30 min of 1 h');
         expect(queueProgressText(1, 2, { name: 'Time', unit: 'h' })).toBe('Progress: 1 h of 2 h');
     });
-    // AN-FRACPROGRESS-1 (⚖ Robert 2026-12-09, "Every Loops world, no switch"): the bare count is to the TENTH (1.7 was "1").
+    // AN-FRACPROGRESS-1 (⚖ the maintainer 2026-12-09, "Every Loops world, no switch"): the bare count is to the TENTH (1.7 was "1").
     it('no unit (the default pool, a named one): the bare count, to the tenth', () => {
         expect(queueProgressText(1.7, 2, DEFAULT_POOL)).toBe('Progress: 1.7 of 2 mana');
         expect(queueProgressText(0, 2.25, { name: 'Focus', unit: '', amount: () => 'NEVER' })).toBe('Progress: 0 of NEVER');

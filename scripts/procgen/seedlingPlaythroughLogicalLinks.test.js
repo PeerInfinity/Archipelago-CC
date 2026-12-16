@@ -103,7 +103,7 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
             const sem = playthroughEntitySemantics(e, l);
             return sem?.kind === 'directional' && sem.probe && !sem.condition && !sem.opensFrom;
         })).map((l) => `level_${l.level}`));
-        // ⛓ tile-k-bprime-lure (K-b′, ⚖ Robert 2026-12-07 "Build the moving lure"): and the FREE side of a K-b′ chaser gate —
+        // ⛓ tile-k-bprime-lure (K-b′, ⚖ the maintainer 2026-12-07 "Build the moving lure"): and the FREE side of a K-b′ chaser gate —
         // one-way, its reverse the step into the chaser's resting cut cell that no lure frees, priced Or(arm, Shield×1).
         // Read off the producer's own record (`playthroughChaserBottlenecks`, filled by the grid build), never typed. L98's
         // r3c3 -> r2c4 is this shape: r2c4 holds 0 locations and 0 exits (every L98 door and exit is on r3c3), and the
@@ -126,7 +126,7 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
         const throughOneSided = (x) => x.oneWay && oneSidedLevels.has(x.region) && !reclosingLevels.has(x.region) && !lureFree(x);
         expect(ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && throughOneSided(x)).map((x) => `${x.region} ${x.row}`))
             .toEqual(['level_11 r4c2->r0c2', 'level_25 r7c6->r2c7', 'level_38 r8c9->r0c9']);
-        // ⛓ rules-axe-arc-build: and the FREE direction of a SpinningAxe's spin-direction gate (⚖ Robert 2026-11-28: the axe
+        // ⛓ rules-axe-arc-build: and the FREE direction of a SpinningAxe's spin-direction gate (⚖ the maintainer 2026-11-28: the axe
         // "is intended to block travel in that direction") — one-way, its reverse the blocked direction, priced (the sword
         // dash, the Dark Suit's lava detour). Read off the producer's own census, never typed. (A reverse that is absent is
         // not claimed here: L71's r11c7 -> r0c6 is its re-closing lock's free side, below.)

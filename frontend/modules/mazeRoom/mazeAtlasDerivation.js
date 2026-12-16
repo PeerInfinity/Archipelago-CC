@@ -60,7 +60,7 @@ import { reachableFrom } from '../procgenCore/gridFlood.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { deserializeMazeWorld, extractPathsAndObstacles } from './mazeRoomEngine.js';
 import {
-    derivationContext, derivationStatus, isCountedRule, isGatedEntry, mazeFeaturesOf, mazeFeaturesOfRecord,
+    carriedEventArms, carriesUncredited, derivationContext, derivationStatus, isCountedRule, isGatedEntry, mazeFeaturesOf, mazeFeaturesOfRecord,
 } from './mazeDerivationStatus.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { derivationViewOf } from './mazeDerivedCopy.js';
@@ -280,7 +280,7 @@ export const emptyMazeOverlay = () => ({ ...emptyOverlay(), links: [] });
  * connected blobs of floor.
  *
  * ⛔⛔⛔ **AND IT REFUSES, BY NAME, A ROOM THAT GRID CANNOT EXPRESS**
- * (lab-maze-export-refuse-gates; ⚖ Robert 5c184d5c "Refuse now"). Wall-or-open
+ * (lab-maze-export-refuse-gates; ⚖ the maintainer 5c184d5c "Refuse now"). Wall-or-open
  * drops every lock, gate, rock, trap, pull and hazard, so the compile of such a
  * room is LOOSER than the room. Every compile of a maze payload that is NOT a
  * library set's export calls it (the world compiles and the all-maze download in
@@ -305,7 +305,7 @@ export function mazeGridFor(payload, { room = null } = {}) {
 
 /* ══════════════════════════════════════════════════════════════════════
  * ⛔⛔⛔ WHAT THE WALL/OPEN MAP CAN EXPRESS — AN ALLOWLIST, IN ONE PLACE
- * (lab-maze-export-refuse-gates; ⚖ Robert 2026-12-05 5c184d5c "Refuse now")
+ * (lab-maze-export-refuse-gates; ⚖ the maintainer 2026-12-05 5c184d5c "Refuse now")
  * ══════════════════════════════════════════════════════════════════════ */
 
 /**
@@ -326,7 +326,7 @@ export function mazeGridFor(payload, { room = null } = {}) {
  *
  * ⛓ Refused today (the rest of the declared fields): `obstacles`, `entry_gates`,
  * `blocks`, `buttons`, `buttonLib`, `action_lib`, `block_lib`, `block_sinks`,
- * `traps`, `trapLib`, `pulls`, `pulsers`, `hazards` (⚖ Robert a96041c3 "Refuse
+ * `traps`, `trapLib`, `pulls`, `pulsers`, `hazards` (⚖ the maintainer a96041c3 "Refuse
  * until hazard-aware": the Maze Room panel's play loop blocks a move into one and
  * sends the player back to the entrance) and `shared_world` (the room crosses
  * into ANOTHER AP region mid-room, and the atlas exports it as one region).
@@ -448,7 +448,7 @@ export function inexpressibleFeaturesOf(payload) {
 
 /**
  * ⛓⛓ **THE ONE SENTENCE** — the REPORT's compile row, the all-maze download, a
- * world compile and the maze library's won't-play draft (⚖ Robert a96041c3
+ * world compile and the maze library's won't-play draft (⚖ the maintainer a96041c3
  * "Name room + feature") all print it. It names the room and EVERY feature,
  * each with its count, its first id and its first cell.
  */
@@ -468,7 +468,7 @@ export function exportRefusalSentence(room, features) {
 
 /* ══════════════════════════════════════════════════════════════════════
  * ⛓⛓⛓ STEP 2 — THE ENGINE'S OWN ANALYSIS, CALLED (lab-maze-export-derived-rules;
- * ⚖ Robert 0a1abd90 "Yes, right after Refuse now")
+ * ⚖ the maintainer 0a1abd90 "Yes, right after Refuse now")
  * ══════════════════════════════════════════════════════════════════════ */
 
 /**
@@ -545,6 +545,11 @@ export function exportVerdictsOf(payload) {
             const ctx = {};
             if (feature === 'rule_gate') {
                 ctx.counted = Object.values(lib).some((e) => libFeatures(e).includes('rule_gate') && isCountedRule(e.clear_rule));
+            }
+            if (feature === 'rope' || feature === 'light_pole') { // ⛓ F4: a carried name that arms a trap is refused
+                const kind = feature === 'rope' ? 'rope' : 'pole';
+                ctx.arms = carriedEventArms(payload, kind);
+                ctx.uncredited = carriesUncredited(payload, kind);
             }
             if (feature === 'entry_gate') ctx.gated = (payload.entry_gates ?? []).some(isGatedEntry);
             judge(feature, ctx);
@@ -687,8 +692,9 @@ function tell(listener, event) {
 /**
  * ⛓ The version of the export derivation's CODE, part of the lab's worker cache key (`mazeExportDerivations.js`,
  * design-16 E2): bump it when a change here can move an export's bytes, so a result from older code is never served.
+ * ⛓ 2: F4 lab-maze-strike-family — a rope or pole whose carried name arms a trap or a pulser refuses.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 1;
+export const MAZE_EXPORT_DERIVATION_VERSION = 2;
 
 /** The arrival cells of room `index`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). */
 function arrivalsOf(entries, overlay, index) {

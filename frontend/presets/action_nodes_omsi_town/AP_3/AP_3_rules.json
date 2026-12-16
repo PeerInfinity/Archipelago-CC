@@ -12515,7 +12515,7 @@
             "session": "an-omsi-design",
             "note": "omsi-loops town 0 (Beginnersville) mapped to 20 nodes by the AN-OMSI-D design: time = ceil(omsi level-0 mana / 20) with a 100-mana loop; each item +10 starting mana; multipart actions are one performance per segment; a stated limit is kept, a growing limit flattened (Smash Pots 3, Pick Locks 2, Short Quest 2, Long Quest 2), an unstated one capped at 3 (Haggle 2), progress actions 1; gold / 10; every-Nth rewards given every time. The first step of each progress bar (Wander, Met, Secrets) is `after` (done this loop); later steps are boost items. Combat + Magic >= 35 is Combat 2 and Magic 2: a Training item gives +1 every loop, a Lesson +1 within the loop. Every action except the start and the goal is a check (18), with 10 Soulstones as filler. Trained stats (Str, Dex, ...), talents, skill exp and story texts are not modelled.",
             "approved": {
-              "by": "Robert",
+              "by": "the maintainer",
               "date": "2026-11-24",
               "ruling": "Q1-Q6 as recommended (the town numbers; commit the preset)"
             }
@@ -12534,7 +12534,7 @@
             "session": "an-omsi-design",
             "note": "Buy Supplies costs 6 gold, not omsi's 300 / 10 = 30: one loop holds at most 12 gold with every item, and the goal is refused at 10",
             "approved": {
-              "by": "Robert",
+              "by": "the maintainer",
               "date": "2026-11-24",
               "ruling": "Q5: 6 gold"
             }

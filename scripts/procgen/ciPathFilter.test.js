@@ -62,7 +62,7 @@ describe('ciPathFilterFor — seedling-wasm-ship (js-7\'s conditions)', () => {
 });
 
 /**
- * ⚖ Robert 2026-11-02 CI manual-only P4 — `@ci-paths-slice declared`: on a SLICE-branch push
+ * ⚖ the maintainer 2026-11-02 CI manual-only P4 — `@ci-paths-slice declared`: on a SLICE-branch push
  * (`ci-gates.mjs --push-scope=slice`) seedling-wasm-ship is filtered by its declared globs and its own
  * file alone; its import closure (seedlingDemo, procgenCore, shared, …) reaches it at the train.
  */

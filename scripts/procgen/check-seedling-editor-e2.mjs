@@ -78,7 +78,7 @@ async function main() {
 
     /**
      * ⛓ Derived from the rooms: a level with a wired publisher and a responder of ANOTHER group, each alone in its cell,
-     * ⚖ (Robert 2026-11-29, lab-group-picker) whose LINK does not freeze the game: the editor now refuses one that does
+     * ⚖ (the maintainer 2026-11-29, lab-group-picker) whose LINK does not freeze the game: the editor now refuses one that does
      * (`groupFreeze`), so a subject that froze would make claims 2 and 6 about the refusal. L16, the old pick, froze
      * (rope@32,16 into group 1 with button@272,48); its refusal is claim 9.
      */

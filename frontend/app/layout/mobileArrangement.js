@@ -1,7 +1,7 @@
 // mobileArrangement.js - the saved mobile arrangement: how many tab groups the mobile layout has, which group each
 // panel is in, its order there, and whether the tabs show their close (×).
 //
-// ⛓ frontend-mobile-layout-panel (⚖ Robert 2026-12-10/11, liaison-12 uuids 3822ab60, cbab8746, a6381ff3, fb863981 Q2,
+// ⛓ frontend-mobile-layout-panel (⚖ the maintainer 2026-12-10/11, liaison-12 uuids 3822ab60, cbab8746, a6381ff3, fb863981 Q2,
 // ebb14898 + 5c0d5f63; design OK js-39):
 // - one arrangement for every mode, saved in localStorage (`mobileLayout_arrangement`);
 // - 1–6 groups; lowering the count moves the removed groups' panels, in order, to the end of the last remaining group;

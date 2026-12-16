@@ -1594,7 +1594,7 @@ export const POST_SHIELD_PALETTE = Object.freeze({
  * `watchGenerate.DEFAULT_CENSUS_BIOMES`, so the census identities iterate it.
  *
  * ⛓⛓ **THE BOOT HOLDS THE TORCH, THE FIRE AND THE WAND** (`seedling-gen-post-swim-fix`,
- * ⚖ Robert 2026-11-02, "Both, one re-record"). The vanilla order gives the torch and
+ * ⚖ the maintainer 2026-11-02, "Both, one re-record"). The vanilla order gives the torch and
  * the fire (D3) and the wand (D4) BEFORE the conch (D5), and the boot used to skip
  * them. Measured inert on its own: no default room moved, because no fold row read
  * those flags. What it changes is that `hasFire` is now true here, so `burngate`

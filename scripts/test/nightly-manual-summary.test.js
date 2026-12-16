@@ -142,7 +142,7 @@ describe('the bundled legs (⚖ the maintainer 2026-12-13, Q2: playback-bot on t
     });
 });
 
-describe('the Seedling train checks job (⚖ Robert 2026-11-17, "Train tier + nightly")', () => {
+describe('the Seedling train checks job (⚖ the maintainer 2026-11-17, "Train tier + nightly")', () => {
     it('a red checks job makes the nightly red with every batch green, and the markdown names it', () => {
         put('noiz2sa', 'test-results-2026-11-12T10-50-00.json', results('noiz2sa', [row('a', 'passed', 0, 10)]));
         const s = buildSummary({ batches: ['noiz2sa'], artifactsDir: dir, jobs: jobs([['noiz2sa', 'success']], 'failure'), budgetFallbackMs: BUDGET });
@@ -204,7 +204,7 @@ describe('the maze hand-rule check job (lab slice F7, verify-hand-rules.mjs --fi
     });
 });
 
-describe('the Rule K D* ON job (⚖ Robert 2026-12-08, "Flag, off; nightly check on")', () => {
+describe('the Rule K D* ON job (⚖ the maintainer 2026-12-08, "Flag, off; nightly check on")', () => {
     it('a red D* job makes the nightly red, named as a signal for the tile arc\'s owner', () => {
         const s = buildSummary({ batches: [], artifactsDir: dir, jobs: jobs([], 'success', 'failure'), budgetFallbackMs: BUDGET });
         expect(s).toMatchObject({ red: true, checks: { red: false }, dstar: { conclusion: 'failure', red: true } });

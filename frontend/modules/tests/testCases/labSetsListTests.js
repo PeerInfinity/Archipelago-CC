@@ -1,4 +1,4 @@
-// Document library B6 (⚖ Robert 2026-11-29, Q1 "Hang fix, then B6, then replan") — the in-app row for THE APP'S "LAB
+// Document library B6 (⚖ the maintainer 2026-11-29, Q1 "Hang fix, then B6, then replan") — the in-app row for THE APP'S "LAB
 // SETS" LIST (study §7's gate): the Seedling lab's own writer (`watchLibraryEngine`, B5's `labWriter`) saves v1 and v2
 // of a small edit into the row's OWN database (asserted absent at the start, so the library starts EMPTY), plus one
 // won't-play draft; the Presets panel's "Lab sets" section lists them, newest first, the draft marked and its Load

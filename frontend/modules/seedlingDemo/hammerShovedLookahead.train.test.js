@@ -1,4 +1,4 @@
-// ⚖ Robert 2026-11-02 CI manual-only P1: TRAIN tier. Runs on js-land/** train pushes and on dispatch (`-f train=true`),
+// ⚖ the maintainer 2026-11-02 CI manual-only P1: TRAIN tier. Runs on js-land/** train pushes and on dispatch (`-f train=true`),
 // NOT on a slice push. `npm run test:unit:train`.
 /**
  * ⛓⛓ SEEDLING HAMMER-PHASE L40-SPINNER-WALLS — `SHOVED_BODY_LOOKAHEAD`'s solve rows (the fast ones:
@@ -18,7 +18,7 @@
  * contact, and the t776 one (billed on a tick no deep answer ran, after the corner escape's first OFF-divergent key
  * at t649) is refused by name (`SHOVED_LOOKAHEAD_HIT`). OFF it
  * refuses at the approach corner, as before.
- * ⚖ Robert 2026-11-14 (hammer replan): "Drop the L43 row" — that row cost 1,078 s, nearly all of it OFF's own
+ * ⚖ the maintainer 2026-11-14 (hammer replan): "Drop the L43 row" — that row cost 1,078 s, nearly all of it OFF's own
  * approach search, so it is not carried; the evidence stays in the follow-up's report (L43 5235 OFF refused / ON
  * refused by name, `SHOVED_LOOKAHEAD_HIT`).
  */

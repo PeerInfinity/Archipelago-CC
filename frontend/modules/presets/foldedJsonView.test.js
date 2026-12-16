@@ -1,5 +1,5 @@
 /**
- * ⛓ THE PRESETS FILE VIEW IS FOLDED (⚖ Robert 2026-11-30, "Fold the Presets file view"): a loaded file's JSON sits
+ * ⛓ THE PRESETS FILE VIEW IS FOLDED (⚖ the maintainer 2026-11-30, "Fold the Presets file view"): a loaded file's JSON sits
  * behind a closed "Show the file's JSON" toggle and is built only when it is opened. Measured before: the whole file,
  * indented, went into a `<pre>` on every load (~6 MB for a world that carries its own level set) and every later page
  * layout paid for it — the lab-sets row +8.5 s, all of it this `<pre>`.

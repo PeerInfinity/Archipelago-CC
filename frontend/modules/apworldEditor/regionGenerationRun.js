@@ -540,7 +540,7 @@ export async function attachJobContent(args, io = browserPackIo()) {
     const rp = args.regionParams;
     if (!rp || typeof rp !== 'object') return args;
     const own = rp[RECORDED_CONTENT_KEY] ?? documentContentOf(args.doc, args.player);
-    // ⛓ CONTENT SETS HAZ-2 (⚖ Robert 2026-12-06) — and the world's "what exists" packs: the job's own, else the
+    // ⛓ CONTENT SETS HAZ-2 (⚖ the maintainer 2026-12-06) — and the world's "what exists" packs: the job's own, else the
     //   document's recorded list (`existsForRebuild`), loaded the same way. Neither named: `args` itself, as before.
     const exists = existsForRebuild(rp, args.doc, args.player);
     if (!own.length && !exists.length) return args;
@@ -553,7 +553,7 @@ export async function attachJobContent(args, io = browserPackIo()) {
 }
 
 /**
- * ⛓ CONTENT SETS HAZ-2 (⚖ Robert 2026-12-06, "Work like the pipeline") — an INITIALISE whose settings bag names
+ * ⛓ CONTENT SETS HAZ-2 (⚖ the maintainer 2026-12-06, "Work like the pipeline") — an INITIALISE whose settings bag names
  * packs under "what exists" gets the loaded set as `args.contentSet` (the initialise hands it to
  * `assembleRegionParams`, as the pipeline's entry points do). A bag that names none: `args` itself (no read).
  */

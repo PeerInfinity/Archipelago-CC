@@ -167,7 +167,7 @@ jobs:
             test-results/
           retention-days: 7
 
-  # ⛓ THE MULTICLIENT GUARD (slice sdc-multiclient-guard; ⚖ Robert 2026-12-02,
+  # ⛓ THE MULTICLIENT GUARD (slice sdc-multiclient-guard; ⚖ the maintainer 2026-12-02,
   # "On push + nightly"). One real MultiServer, two pages on one slot: client 1
   # checks every location (the Timer), client 2 must receive every one of them
   # from the server. Adventure seed 1 only (~25 s of test; the rest is setup),
@@ -486,7 +486,7 @@ jobs:
             playwright-report.json
           retention-days: 7
 
-  # The `incremental` batch on the BUNDLED boot (⚖ Robert 2026-12-01: "Also run
+  # The `incremental` batch on the BUNDLED boot (⚖ the maintainer 2026-12-01: "Also run
   # incremental bundled"). Its rows (omsi, JtA, the mana depletion flag) left
   # `fast` that day; this job keeps the bundled-boot coverage they had there.
   # A second job, not a matrix, so the fast job above is unchanged.

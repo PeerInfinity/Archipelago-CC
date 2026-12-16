@@ -1,6 +1,6 @@
 /**
  * ⛓⛓ tile-k-arm-prime — ARM', RULE K's PINCH TERM (`seedlingChaserPursuitGuard.js` § ARM'; the producer's
- * `applyChaserPinch`). ⚖ Robert 2026-12-06: "Build + witness in parallel (Recommended)".
+ * `applyChaserPinch`). ⚖ the maintainer 2026-12-06: "Build + witness in parallel (Recommended)".
  *
  * Unit rows on the pure half (each with a mutant that reds it), then the delivered set through the producer: exactly the 16
  * rows the report slices rules-k-wand-rows-witness / rules-k-arms-witness priced as C2 (≥ 2 LavaRunners reach the lane
@@ -75,8 +75,10 @@ describe('ARM\' on the delivered set (the producer)', async () => {
     // term), and L72 r0c11 -> r6c17 now carries the arm (Dark Suit AND a weapon, STRICTER than Dark Suit alone). No pinch moves.
     // ⛓ tile-weapon-effect 164 -> 165: L74 r1c7 -> r8c18 now carries the arm (the leash follows the body into lava). The arm is
     // matched as K stamped it (a LavaRunner's has no Wand), so a pinch row has nothing left to lose; the 16 verdicts stand.
-    it('prices the 165 rows that carry K\'s arm; the 16 C2 rows the witnesses priced are the pinches', () => {
-        expect(rows.length).toBe(165);
+    // ⛓ tile-base-walls 165 -> 134, all L72: the rows are counted BEFORE the dead prune, and with the chain bases walled the pockets
+    // between them (r9c10, r9c12, r9c14, r10c8) are gone (-34 rows, +3 to the one pocket left, r9c15). The 16 pinches stand.
+    it('prices the 134 rows that carry K\'s arm; the 16 C2 rows the witnesses priced are the pinches', () => {
+        expect(rows.length).toBe(134);
         expect(pinch).toEqual([
             'level_72 r11c6->r5c4', 'level_74 r2c11->r2c2', 'level_77 r15c6->r18c6',
             'level_78 r0c2->r6c9', 'level_78 r0c2->r8c10', 'level_78 r3c9->r8c10', 'level_78 r3c9->r8c8', 'level_78 r4c2->r8c10',
@@ -104,11 +106,11 @@ describe('ARM\' on the delivered set (the producer)', async () => {
 });
 
 /**
- * ⛓⛓ tile-k-dstar-loosen — the no-weapon term NotC2 ∧ D* ≥ θ on the delivered set (⚖ Robert 2026-12-07 "A: clock-robust,
+ * ⛓⛓ tile-k-dstar-loosen — the no-weapon term NotC2 ∧ D* ≥ θ on the delivered set (⚖ the maintainer 2026-12-07 "A: clock-robust,
  * 18 rows"): exactly these 18 rows drop K's arm, every one bidirectional; L74 r2c11 → r8c18 (GAME NO) stays strict; the
  * three rows that need timing around a LavaChain fail at some clock phase. The pure rows are in `seedlingChaserDStar.test.js`.
  * ⛓ tile-dead-prune: 11 of the 18 (and one LavaChain row) lost an endpoint to the dead prune; 7 remain, read off the probe's list.
- * ⛓ tile-k-dstar-flag: OFF by default (⚖ Robert 2026-12-08 "Flag, off; nightly check on"), so these rows run only with
+ * ⛓ tile-k-dstar-flag: OFF by default (⚖ the maintainer 2026-12-08 "Flag, off; nightly check on"), so these rows run only with
  * `SEEDLING_RULE_K_DSTAR=on` (the nightly `probe-rule-k-dstar-on.mjs`); OFF, the build records no D* row at all.
  */
 describe('D* is OFF by default: the build walks nothing and records no row', async () => {
@@ -153,10 +155,19 @@ describe.runIf(process.env.SEEDLING_RULE_K_DSTAR === 'on')('D* on the delivered 
         // And(Dark Suit, ARM): the armless rule is the suit, so the walk wears it
         expect(rows.find((r) => key(r) === 'level_72 r11c11->r5c4').suit).toBe(true);
     });
+    it('tile-base-walls: no suit row is loosened, whatever its walk scored (the guard), and none is swept', () => {
+        const suited = rows.filter((r) => r.suit);
+        expect(suited.length).toBeGreaterThan(0);
+        for (const r of suited) expect([key(r), r.loosen, r.suitKept, r.failPhase]).toEqual([key(r), false, true, null]);
+        // the row the guard holds: with the bases walled its weaponless walk in the suit is clean at the base phase
+        const held = rows.find((r) => key(r) === 'level_72 r11c11->r5c4');
+        expect(held.dstar).toBeGreaterThanOrEqual(25);
+    });
     it('the rows that need timing around a LavaChain pass the base phase and fail a later one', () => {
         // tile-dead-prune: the third, level_75 r0c4 -> r2c5, went with the pruned r2c5
         expect(rows.find((x) => key(x) === 'level_75 r0c4->r2c5')).toBeUndefined();
-        for (const k of ['level_72 r11c11->r5c4', 'level_72 r11c11->r6c17']) {
+        // tile-base-walls: L72 r11c11 -> r5c4 is a suit row, held by the guard and never swept; r11c11 -> r11c6 walks naked
+        for (const k of ['level_72 r11c11->r11c6', 'level_72 r11c11->r6c17']) {
             const r = rows.find((x) => key(x) === k);
             expect(r.dstar).toBeGreaterThanOrEqual(25);
             expect(r.loosen).toBe(false);

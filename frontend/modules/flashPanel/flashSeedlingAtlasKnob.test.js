@@ -123,7 +123,7 @@ describe('flash_seedling — the atlas install knob (S2 D1)', () => {
         expect(new Set(picked.refs)).toEqual(new Set([SEEDLING_PLAYTHROUGH_ATLAS.atlas_id]));
     });
 
-    it('⛔ BOUNCE-1 (⚖ Robert 2026-12-07, "Keep refusing"): the playthrough atlas in a shuffled spiral WITHOUT Progressive '
+    it('⛔ BOUNCE-1 (⚖ the maintainer 2026-12-07, "Keep refusing"): the playthrough atlas in a shuffled spiral WITHOUT Progressive '
         + 'Swim in the pool cannot be finished, and its compile refuses it by name (seed 1, measured refused)', async () => {
         await expect(worldOf('shuffledSpiral', { [SEEDLING_ATLAS_ID_KEY]: SEEDLING_PLAYTHROUGH_ATLAS.atlas_id }, { swim: false }))
             .rejects.toThrow(/^shuffled spiral: \d+ location\(s\) can never be reached.*Victory_pickup.*no region of the world carries: Progressive Swim\b/);

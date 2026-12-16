@@ -178,7 +178,7 @@ export const CHECK_SEEDLING_DASH_WINDOW = Object.freeze({
                     },
                 },
                 loadStep('load', 'Load **Seedling Playthrough** (seed 1): the whole game as an Archipelago world, whose items reach the game through the item path.'),
-                // ⛓ USE THE SAVE / CLEAR — no Seedling JS save from an earlier run (⚖ Robert 2026-11-19)
+                // ⛓ USE THE SAVE / CLEAR — no Seedling JS save from an earlier run (⚖ the maintainer 2026-11-19)
                 ...clearSeedlingJsSave('clear-save', { required: true }),
                 listeningStep('listening', 'Open the **Flash Panel** tab and its **Solver** section: the Solve Progress view is open, waiting for a solve.'),
                 swordStep('sword', 'In the **Inventory** panel, tick **Show unowned** if it is off, then click **Progressive Sword**. The sword reaches the game in a slot of its own, which the solver needs to plan a sword-dash.'),

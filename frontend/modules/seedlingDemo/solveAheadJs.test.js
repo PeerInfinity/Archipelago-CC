@@ -170,7 +170,7 @@ describe('⛓ SOLVE AHEAD — the JS page, end to end (real runtime, real worker
             seen.at(-1).identity = R.gameTime - LOAD_FADE_FRAMES + BOOT_PRESWAP_FRAMES;
         }
         console.info(`[field 4, non-door] ${JSON.stringify(seen)}`);
-        // ⚖ Robert 2026-12-02 (uuid 571cdbcc, the pin follow-up): the walk crosses 0→2 (stairs), 2→3 and 3→4 (teleporters),
+        // ⚖ the maintainer 2026-12-02 (uuid 571cdbcc, the pin follow-up): the walk crosses 0→2 (stairs), 2→3 and 3→4 (teleporters),
         // each ending on a 20-frame load. On all three, arrivalSeamTime is NON-null and exact (measured 5006 / 5073 / 5338).
         // A null there (a last dead span that is not that load) is red, no longer a pass.
         expect(seen.map((s) => [s.to, s.got, s.identity, s.span?.kind, s.span?.frames])).toEqual([

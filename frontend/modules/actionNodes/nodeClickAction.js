@@ -2,7 +2,7 @@
  * actionNodes/nodeClickAction — **THE CLICK (`actionNodes.act`, perform ONCE) AND THE "PERFORM ALL REMAINING" BUTTON'S
  * EFFECT** (slice AN-3b).
  *
- * ⚖ Robert 2026-11-17T21:35:22Z: the default click performs ONCE; a separate button on a repeatable node performs all
+ * ⚖ the maintainer 2026-11-17T21:35:22Z: the default click performs ONCE; a separate button on a repeatable node performs all
  * remaining; no right click.
  *
  * `performNode(deps, nodeId, {times, panelId})` is the one effect behind both:

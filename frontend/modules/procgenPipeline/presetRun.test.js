@@ -8,7 +8,7 @@
  * and B: the sphere builder dropping an input, the spiral builder dropping a
  * library quota), and hold the sparse-params merge to `applyPresetState`'s.
  * ⛓ CONTENT SETS HAZ-2: no builder hands the engine a hazard option any more (the old
- * `enableHazards` path is gone, ⚖ Robert 2026-12-05 Q2); a world's hazards come from
+ * `enableHazards` path is gone, ⚖ the maintainer 2026-12-05 Q2); a world's hazards come from
  * the hazards pack under "what exists", on `regionParams`.
  *
  * The registry is populated from `REGISTRY_LIBRARIES` (derived, never a literal

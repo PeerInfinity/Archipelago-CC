@@ -1,5 +1,5 @@
 /**
- * The cloudberry batches' build gate (⚖ Robert 2026-12-01, Q3 "C"): refused by name with no ZIP, never
+ * The cloudberry batches' build gate (⚖ the maintainer 2026-12-01, Q3 "C"): refused by name with no ZIP, never
  * a green run with no build; local-only, so never in a CI list.
  */
 import fs from 'node:fs';

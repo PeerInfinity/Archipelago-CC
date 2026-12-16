@@ -1,5 +1,5 @@
 /**
- * flashPanel/seedlingSolveWatchView — ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`, ⚖ Robert 2026-11-11):
+ * flashPanel/seedlingSolveWatchView — ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`, ⚖ the maintainer 2026-11-11):
  * **THE SOLVER SECTION'S DEFAULT VIEW**, for someone watching the bot play. The model is `seedlingSolveWatch.js`;
  * this file only draws. Top to bottom (the design's items 1–7), under ⛓ FOLLOW THE SOLVER's two lines (how far ahead the
  * solver is, with the button "Show the bot's level"; then what is shown, when that needs saying: `seedlingSolveHandover.js`):

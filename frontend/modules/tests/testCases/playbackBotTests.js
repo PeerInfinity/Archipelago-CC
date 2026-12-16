@@ -612,7 +612,7 @@ async function playbackBotTileKindsDemoTest(testController) {
       'bot reaches a terminal status', 180000, 250);
     testController.reportCondition(`bot finished (status: "${bot.getStatus()}")`,
       finished && (bot.getStatus() || '').startsWith('finished'));
-    // ⚖ Robert 2026-12-02 "Ledges on the bot's routes": measured at CROSS-1, 7 entries on 4 of the 24 legs (5 seen here).
+    // ⚖ the maintainer 2026-12-02 "Ledges on the bot's routes": measured at CROSS-1, 7 entries on 4 of the 24 legs (5 seen here).
     testController.reportCondition(`the bot stepped onto a one-way ledge (${ledgeEntries} entries)`, ledgeEntries >= 1);
     const checked = new Set(testController.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []);
     const missing = sphereLocations.filter((n) => !checked.has(n));

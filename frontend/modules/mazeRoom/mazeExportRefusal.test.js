@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeAtlasDerivation — **THE EXPORT REFUSES, BY NAME, A ROOM THE WALL/OPEN MAP CANNOT EXPRESS**
- * (lab-maze-export-refuse-gates; ⚖ Robert 5c184d5c "Refuse now", 5be4aa6b "Won't-play draft", a96041c3 "Name room +
+ * (lab-maze-export-refuse-gates; ⚖ the maintainer 5c184d5c "Refuse now", 5be4aa6b "Won't-play draft", a96041c3 "Name room +
  * feature" / "Refuse until hazard-aware").
  *
  * `mazeGridFor` projects a payload onto wall-or-open. Every lock, gate, rock, trap, pull and hazard is dropped there,
@@ -72,7 +72,7 @@ const REFUSED = Object.freeze([
     // ⛔ the census's LOOSER #2: a lava pull (non-monotone — no rule can express it)
     ['pulls', { pulls: [{ ...FLOOR, from: [], gate: 'Dark Suit' }] }, at(FLOOR)],
     ['pulsers', { pulsers: [{ ...FLOOR, token: 'p', reach: [] }] }, at(FLOOR)],
-    // ⚖ Robert a96041c3 "Refuse until hazard-aware": a moving hazard can block in play
+    // ⚖ the maintainer a96041c3 "Refuse until hazard-aware": a moving hazard can block in play
     ['hazards', { hazards: [{ shape: 'loop', length: 4, cycleLength: 4, tiles: [{ ...FLOOR }] }] }, at(FLOOR)],
     ['shared_world', { shared_world: { regions: ['a', 'b'], rows: [], links: {} } }, null],
     // ⛔ FAIL CLOSED: a field nobody declared yet refuses too
@@ -146,8 +146,8 @@ describe('⛓⛓ the allowlist: fail closed, declared, and never the census\'s t
         for (const f of NEVER_EXPRESSIBLE_PAYLOAD_FIELDS) expect(Object.hasOwn(EXPRESSIBLE_PAYLOAD_FIELDS, f), f).toBe(false);
     });
 
-    /** ⚖ Robert a96041c3: the "allowed pending Robert" list is DELETED, not kept empty. */
-    it('⛓ there is no pending-Robert list any more — `hazards` refuses like the rest', () => {
+    /** ⚖ the maintainer a96041c3: the "allowed pending the maintainer" list is DELETED, not kept empty. */
+    it('⛓ there is no pending-the maintainer list any more — `hazards` refuses like the rest', () => {
         expect(Object.keys(derivation).filter((k) => /PENDING/.test(k))).toEqual([]);
     });
 });
@@ -217,7 +217,7 @@ describe('⛔⛔ a whole set with ONE refused room refuses as a whole, through t
         expect(targets.exits.length).toBeGreaterThan(0);
     });
 
-    /** ⚖ Robert 5be4aa6b "Won't-play draft" + a96041c3 "Name room + feature". */
+    /** ⚖ the maintainer 5be4aa6b "Won't-play draft" + a96041c3 "Name room + feature". */
     it('⛓ a library SAVE of it is a won\'t-play DRAFT whose note is the sentence; the plain ring saves a VERSION', () => {
         const save = librarySaveOf({ library: TRAPPED, overlay: overlay() }, 'version');
         expect(save.draft).toBe(true);

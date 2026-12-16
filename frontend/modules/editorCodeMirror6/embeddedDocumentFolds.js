@@ -1,5 +1,5 @@
 /**
- * editorCodeMirror6/embeddedDocumentFolds — **WHERE THE EMBEDDED DOCUMENTS ARE IN A RULES TEXT** (⚖ Robert 2026-11-30
+ * editorCodeMirror6/embeddedDocumentFolds — **WHERE THE EMBEDDED DOCUMENTS ARE IN A RULES TEXT** (⚖ the maintainer 2026-11-30
  * "Yes, fold them by default"). A rules.json that carries its own documents (`region_atlas[<player>]` holding a whole
  * level set and a whole atlas, ~5.5 MB of the ~6 MB text) opens in the Editor with those values FOLDED.
  *

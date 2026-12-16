@@ -1,6 +1,6 @@
 /**
  * mazeRoom/mazeOffGridDisplay — **WHERE THE GAME DRAWS WHAT SITS OFF THE 16 px GRID** (slice tile-offgrid-display,
- * ⚖ Robert 2026-12-09 "Draw the 28 at true spots": *"Small, display only: draw those 28 where the game does; movement
+ * ⚖ the maintainer 2026-12-09 "Draw the 28 at true spots": *"Small, display only: draw those 28 where the game does; movement
  * and rules unchanged."*).
  *
  * A few Seedling doors, landings and pickups sit half a tile off the 16 px grid. The maze lays each on its FLOOR cell

@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ SIDED LATCHING OPENERS (session tile-rules-automation-r-a4b; ⚖ Robert 2026-11-08 "A: R-A4b sided openers (Recommended)").
+ * ⛓⛓ SIDED LATCHING OPENERS (session tile-rules-automation-r-a4b; ⚖ the maintainer 2026-11-08 "A: R-A4b sided openers (Recommended)").
  * Game truth: a ShieldLock opens only for a player on its west face (`ShieldLock.as:32`), a BossLock only from the row below it
  * (`BossLock.as:62`), and neither closes again for the visit. So a lock opened from its side is open from the far side for the
  * rest of that walk, without any AP event having been granted.

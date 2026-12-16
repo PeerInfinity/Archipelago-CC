@@ -1,5 +1,5 @@
 /**
- * seedlingMazeLink — **THE SEEDLING EDITOR'S ROOM, OPENED IN THE MAZE LAB** (⚖ Robert 2026-11-14: "Seedling editor →
+ * seedlingMazeLink — **THE SEEDLING EDITOR'S ROOM, OPENED IN THE MAZE LAB** (⚖ the maintainer 2026-11-14: "Seedling editor →
  * maze lab link"). The EDIT arm's open room → the maze lab URL(s) of its converted maze room(s), or a stated reason
  * why there is none. The maze lab's own link (`lab.html?source=edit&preset=<id>&region=<region>`, resolved by
  * `mazeRoom/mazeLabPreset.js`) is the target; this file only FINDS which preset + region to put in it.

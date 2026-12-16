@@ -1,9 +1,9 @@
 /**
  * AN-EFFECTS-1: effects in ActionNodes — `needs.caused` as `after`, the never-said reason, and the `shuts` node field.
  *
- * ⚖ Robert 2026-12-06 (uuid 33713f1a, "I agree with the plan you described"): a visit that needs an effect is `after`
+ * ⚖ the maintainer 2026-12-06 (uuid 33713f1a, "I agree with the plan you described"): a visit that needs an effect is `after`
  * its causers, so discovery hides it until one is first made (no discovery change); the reason of such a need is never
- * said unless the case tells it (`after_told_in`, AN-HOURS-1's mechanism); `shuts` is a model rule of its own. ⚖ Robert
+ * said unless the case tells it (`after_told_in`, AN-HOURS-1's mechanism); `shuts` is a model rule of its own. ⚖ the maintainer
  * 2026-12-06 (uuid a4e63719, "Say which visit shut it (Recommended)"): a shut node's reason names its shutter.
  *
  * The world is the fixture `fixtures/effects-box.json` over its export `fixtures/effects-box.visits.json` (a neutral toy

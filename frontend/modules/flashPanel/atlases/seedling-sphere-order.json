@@ -4,7 +4,7 @@
   "seed": 1,
   "seed_name": "14089154938208861744",
   "locations": 48,
-  "spheres": 16,
+  "spheres": 17,
   "order": [
     {
       "sphere": "0.1",
@@ -194,102 +194,102 @@
     },
     {
       "sphere": "9.1",
-      "location": "Level 040 - Totem Part 64,144",
-      "item": "Totem Shard",
-      "level": 40
-    },
-    {
-      "sphere": "9.2",
       "location": "Level 069 - Lights",
       "item": "Seal",
       "level": 69
     },
     {
       "sphere": "10.1",
+      "location": "Level 040 - Totem Part 64,144",
+      "item": "Totem Shard",
+      "level": 40
+    },
+    {
+      "sphere": "11.1",
       "location": "Level 043 - Wand",
       "item": "Wand",
       "level": 43
     },
     {
-      "sphere": "11.1",
+      "sphere": "12.1",
       "location": "Level 012 - Witch",
       "item": "Progressive Sword",
       "level": 12
     },
     {
-      "sphere": "11.2",
+      "sphere": "12.2",
       "location": "Level 043 - Totem of Lacste",
       "item": "Seal",
       "level": 43
     },
     {
-      "sphere": "11.3",
+      "sphere": "12.3",
       "location": "Level 068 - Health",
       "item": "Health",
       "level": 68
     },
     {
-      "sphere": "11.4",
+      "sphere": "12.4",
       "location": "Level 071 - Chest",
       "item": "Seal",
       "level": 71
     },
     {
-      "sphere": "11.5",
+      "sphere": "12.5",
       "location": "Level 074 - Darkshield",
       "item": "Progressive Shield",
       "level": 74
     },
     {
-      "sphere": "12.1",
+      "sphere": "13.1",
       "location": "Level 079 - Darksuit",
       "item": "Dark Suit",
       "level": 79
     },
     {
-      "sphere": "13.1",
+      "sphere": "14.1",
       "location": "Level 063 - Chest",
       "item": "Seal",
       "level": 63
     },
     {
-      "sphere": "13.2",
+      "sphere": "14.2",
       "location": "Level 080 - Chest",
       "item": "Seal",
       "level": 80
     },
     {
-      "sphere": "13.3",
+      "sphere": "14.3",
       "location": "Level 082 - King of Fire",
       "item": "Seal",
       "level": 82
     },
     {
-      "sphere": "13.4",
+      "sphere": "14.4",
       "location": "Level 098 - Chest",
       "item": "Seal",
       "level": 98
     },
     {
-      "sphere": "13.5",
+      "sphere": "14.5",
       "location": "Level 106 - Ghostsword",
       "item": "Ghost Sword Fusion",
       "level": 106
     },
     {
-      "sphere": "14.1",
+      "sphere": "15.1",
       "location": "Level 109 - Firewand",
       "item": "Fire Wand Fusion",
       "level": 109
     },
     {
-      "sphere": "14.2",
+      "sphere": "15.2",
       "location": "Level 112 - Owl",
       "item": "Seal",
       "level": 112
     },
     {
-      "sphere": "15.1",
+      "sphere": "16.1",
       "location": "Level 115 - The Seed",
       "item": "The Seed",
       "level": 115

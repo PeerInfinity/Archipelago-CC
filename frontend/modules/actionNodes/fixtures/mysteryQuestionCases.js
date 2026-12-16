@@ -1,7 +1,7 @@
 /**
  * actionNodes/fixtures/mysteryQuestionCases — **TEST CASES FOR A MYSTERY'S OTHER QUESTIONS** (AN-MYST-3).
  *
- * ⚖ Robert 2026-11-28 (the pool decision, "Real item + hidden marker"): a question other than the goal is a real
+ * ⚖ the maintainer 2026-11-28 (the pool decision, "Real item + hidden marker"): a question other than the goal is a real
  * check holding a pool item, and a question another one `requires` gets an automatic `Solved: <question>` event. No
  * committed visits case has a second question yet (mystery-template-forms, 2026-11-28: only same-monday, one
  * question), so these fixtures build on The Same Monday's graph and its pinned export. Every name added here is

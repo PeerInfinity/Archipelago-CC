@@ -1,8 +1,8 @@
 /**
- * frontend-mobile-layout-panel: the Mobile Layout panel (⚖ Robert 2026-12-10/11, liaison uuids 3822ab60, cbab8746,
+ * frontend-mobile-layout-panel: the Mobile Layout panel (⚖ the maintainer 2026-12-10/11, liaison uuids 3822ab60, cbab8746,
  * a6381ff3, fb863981 Q2, ebb14898 + 5c0d5f63, 5ec189a4, 79813004; js-39 design OK).
  *
- * Pinned: every user-visible string byte-exact (Robert approved them, 79813004); the desktop edits the saved
+ * Pinned: every user-visible string byte-exact (the maintainer approved them, 79813004); the desktop edits the saved
  * arrangement only and links to the mobile view in a new tab (other parameters kept); a phone's change reaches the
  * live layout through the store's seam; the arrows' edges; the group count; the × option (groups untouched); Reset
  * asks first (Cancel changes nothing; Reset → the default groups, the × kept); an unreadable value shows its notice
@@ -128,7 +128,7 @@ function fakeLive({ open = presetGroups('default').flat(), preset = 'default' } 
 }
 
 // ---- rows -------------------------------------------------------------------------------------------------------
-describe('the wording (⚖ Robert 79813004: approved as written; byte-exact)', () => {
+describe('the wording (⚖ the maintainer 79813004: approved as written; byte-exact)', () => {
     it('every string of the panel', () => {
         expect({ ...TEXT, groupHeading: [1, 2, 6].map(TEXT.groupHeading) }).toEqual({
             help: 'Select a panel, then move it with the arrows.',

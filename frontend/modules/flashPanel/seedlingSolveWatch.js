@@ -1,5 +1,5 @@
 /**
- * flashPanel/seedlingSolveWatch — ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`, ⚖ Robert 2026-11-11, design
+ * flashPanel/seedlingSolveWatch — ⛓ WATCHER VIEW (slice `seedling-solver-panel-view`, ⚖ the maintainer 2026-11-11, design
  * the readability design, session `seedling-solver-panel-readability`): **THE MODEL BEHIND THE SOLVER SECTION'S DEFAULT VIEW**,
  * written for someone watching the bot play. DOM-free, so node's rows pin it whole; the DOM half is
  * `seedlingSolveWatchView.js`.

@@ -121,7 +121,7 @@ Under the 5 % stop line.
   Its three mutants each red a row.
 - **In-app** (local, port 8153):
   - `seedling-js-solver-routes-on-tiles-playthrough`: 33–50 s in CI. It runs in the **feature-checks** batch (manual
-    and nightly), category `Seedling solver walks: on request` (⚖ Robert 2026-12-01T16:30:00.818Z, "Move long test":
+    and nightly), category `Seedling solver walks: on request` (⚖ the maintainer 2026-12-01T16:30:00.818Z, "Move long test":
     on push it cost seedling-js-solver +36–43 s).
     - bot-walks was tried first and read 73 % of its budget with the row in it.
     - The row is registered in its own file, `testCases/solverRouteTilesTests.js`, LAST in discovery, because it leaves

@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ seedling-checkpoints-idb (⚖ Robert 2026-12-08: "let's add indexed db to the storage panel") — **THE STORAGE PANEL'S
+ * ⛓⛓ seedling-checkpoints-idb (⚖ the maintainer 2026-12-08: "let's add indexed db to the storage panel") — **THE STORAGE PANEL'S
  * INDEXEDDB DATABASES**, apart from the document library's own reader: list the site's databases, read a checkpoint
  * database's summary, and DELETE a database, a delete that another open connection BLOCKS answered by name instead of
  * hanging.

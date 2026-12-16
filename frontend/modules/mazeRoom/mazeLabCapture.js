@@ -1,5 +1,5 @@
 /**
- * mazeRoom/mazeLabCapture — **THE MAZE LAB'S CAPTURE DEPS** (slice lab-maze-refused-rooms-fix, ⚖ Robert 2026-12-04:
+ * mazeRoom/mazeLabCapture — **THE MAZE LAB'S CAPTURE DEPS** (slice lab-maze-refused-rooms-fix, ⚖ the maintainer 2026-12-04:
  * "Fix the 13 in the lab first").
  *
  * The lab copies a room in and out through `captureTileGridLibraryEntry` / `closeRoomSession`, which take a
@@ -111,7 +111,7 @@ function struckFromActions(obstacleLib) {
 }
 
 /**
- * ⛓⛓ (3) F2 lab-maze-derived-view-copy — **A ROOM WITH INTERIOR EXITS KEEPS ITS FEATURES** (⚖ Robert R5 "derived rooms
+ * ⛓⛓ (3) F2 lab-maze-derived-view-copy — **A ROOM WITH INTERIOR EXITS KEEPS ITS FEATURES** (⚖ the maintainer R5 "derived rooms
  * stay derived … Make an editable copy"; ⚖ js-35 Q1/Q4, design-13 D13-4, 2026-12-07).
  *
  * `serializeMazeWorld` writes none of a level world's fields, so the capture of a Seedling-derived room dropped its
@@ -178,8 +178,8 @@ export function authoredEntryGates(world, payload) {
 }
 
 /**
- * ⛓⛓ (5) lab-maze-capture-complete — **A ROOM'S BLOCKS, BUTTONS, BUTTON ACTIONS AND TRAPS ARE KEPT** (⚖ Robert 02b836f8
- * "Capture fix first"; traps, sinks, pulls and pulsers folded in by ⚖ Robert b397e2bd "Yes, in this slice"). A room
+ * ⛓⛓ (5) lab-maze-capture-complete — **A ROOM'S BLOCKS, BUTTONS, BUTTON ACTIONS AND TRAPS ARE KEPT** (⚖ the maintainer 02b836f8
+ * "Capture fix first"; traps, sinks, pulls and pulsers folded in by ⚖ the maintainer b397e2bd "Yes, in this slice"). A room
  * without interior exits wrote none of `blocks`, `block_lib`, `buttons`, `buttonLib`, `action_lib`, `traps`, `trapLib`,
  * `block_sinks`, `pulls`, `pulsers` ((2) wrote `action_lib` only where a carried `struck_from` names an action), so every
  * capture of such a room — each edit-close, each Lab sets save — DROPPED them, and the room could export LOOSER than
@@ -208,7 +208,7 @@ export function roomEntityFields(world, payload) {
 }
 
 /**
- * ⛓⛓ (6) lab-maze-capture-complete — **AN EXIT'S LANDING TILE IS KEPT** (⚖ Robert b773b462 "Yes, keep landing tiles").
+ * ⛓⛓ (6) lab-maze-capture-complete — **AN EXIT'S LANDING TILE IS KEPT** (⚖ the maintainer b773b462 "Yes, keep landing tiles").
  * The engine reads an exit's `arrivalTile` (tile-arrival-fix: where the GAME lands that crossing in its target) into the
  * world, but the plain serializer does not write it back (the arrival fix kept `serializeMazeWorld`'s bytes), so every
  * capture DROPPED it: 326 exits on 119 committed rooms, all with interior exits. Each written exit whose world exit holds

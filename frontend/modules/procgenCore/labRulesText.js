@@ -1,5 +1,5 @@
 /**
- * procgenCore/labRulesText — **THE TEXT OF A RULES.JSON THAT CARRIES ITS OWN DOCUMENTS** (⚖ Robert 2026-12-03, "Tile
+ * procgenCore/labRulesText — **THE TEXT OF A RULES.JSON THAT CARRIES ITS OWN DOCUMENTS** (⚖ the maintainer 2026-12-03, "Tile
  * rows on one line, lab side").
  *
  * `stringifyLabRulesJson(rules, {indent})` is `shared/rulesJsonBuilder.js` `stringifyRulesJson` with ONE layout change,

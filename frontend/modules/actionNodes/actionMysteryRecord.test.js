@@ -1,5 +1,5 @@
 /**
- * AN-REC-1: the mystery record (⚖ Robert 2026-12-03, Q2: "let's just keep every loop"). For a world whose case has a
+ * AN-REC-1: the mystery record (⚖ the maintainer 2026-12-03, Q2: "let's just keep every loop"). For a world whose case has a
  * typed present (`mystery.present: true`, checked against the export), the runtime keeps the visits of EVERY loop in
  * the v2 save (`mysteryVisits`) and `mysteryRecord()` gives the page's `record: [{loop, actions: [{visit, at}]}]`.
  * Every other world: `null`, and its save byte for byte what it was.

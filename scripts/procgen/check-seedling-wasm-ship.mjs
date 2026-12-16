@@ -8,7 +8,7 @@
  *   the browser-gates job's own scripts' input populations, the workflow included), and on every dispatch:
  *   `gh workflow run unittests_frontend.yml -R PeerInfinity/Archipelago-CC --ref <branch>`.
  * @ci-paths-slice declared
- *   ⚖ Robert 2026-11-02 CI manual-only P4: `frontend/modules/seedlingDemo/**` left the globs above, and on a
+ *   ⚖ the maintainer 2026-11-02 CI manual-only P4: `frontend/modules/seedlingDemo/**` left the globs above, and on a
  *   SLICE-branch push only those globs (and this file) trigger
  *   the arm; its derived import closure (seedlingDemo, procgenCore, shared, mazeRoom, …) no longer does, so a
  *   change there that breaks the shipped page is caught at the TRAIN (js-land/** and main always run it) or

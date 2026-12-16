@@ -9,7 +9,7 @@
  * the canvas is sized to the frame (exactly as before this slice), the camera is the identity over it
  * (`{x: w/2, y: h/2, zoom: 1}` over a viewport `{w, h}` = the frame), and the mount does NOT transform at all — not
  * even through the identity, because `(x − w/2) + w/2` is not always `x` in floating point. So the opening paint, its
- * pickers and its readouts are the pre-camera code path, byte for byte (⚖ Robert: "the default picture stays
+ * pickers and its readouts are the pre-camera code path, byte for byte (⚖ the maintainer: "the default picture stays
  * unchanged").
  *
  * Once a gesture ENGAGES the camera the canvas becomes the VIEWPORT (`engagedView`): on an axis where the frame is

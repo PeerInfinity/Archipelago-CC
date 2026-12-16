@@ -5,7 +5,7 @@
  * chain — played by the Playback Bot in the **Cloudberry Kingdom** panel.
  *
  * The game page is not in this repository: the panel plays the build the user
- * gives it (a ZIP from the fork's build_wasm_zip.sh, dropped on the panel; ⚖ Robert
+ * gives it (a ZIP from the fork's build_wasm_zip.sh, dropped on the panel; ⚖ the maintainer
  * 2026-12-01), the same locally and on GitHub Pages. Its walk row runs in the
  * local-only `cloudberry` batch, which hands the run's build to the panel first.
  * Shape: ../../tutorialShape.js.

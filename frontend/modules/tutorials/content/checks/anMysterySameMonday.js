@@ -1,7 +1,7 @@
 /**
  * The mystery walk form (`mysteryWalkCheck`): a mystery-linked ActionNodes preset played to Victory by the Playback
  * Bot, the mystery page solving its questions at the VISIBLE pace. Its one feature check today is Before the Poll
- * (below). The form was written for The Same Monday's check (AN-MYST-2; ⚖ Robert 2026-11-26 Q6 "Load + bot plays to Victory": "Load the preset in Loop mode with the mystery
+ * (below). The form was written for The Same Monday's check (AN-MYST-2; ⚖ the maintainer 2026-11-26 Q6 "Load + bot plays to Victory": "Load the preset in Loop mode with the mystery
  * page beside it, start the Playback Bot, and watch it take visits over 3 loops while papers arrive in the page. The
  * page's visible solver links the evidence when the papers allow, the question location checks, and the goal is
  * reached." Q4 "Visible, with controls").
@@ -21,7 +21,7 @@
  * AN-MYST-4: the walk is one form over a world (`mysteryWalkCheck`), so the same walk plays **Before the Poll**
  * (`an-mystery-before-the-poll`): three questions in a `requires` chain, the page asked one at a time in that order.
  *
- * ⚖ Test audit c3 (Robert 2026-12-03, Q5 "Keep only 'before the poll'"): The Same Monday's own check
+ * ⚖ Test audit c3 (the maintainer 2026-12-03, Q5 "Keep only 'before the poll'"): The Same Monday's own check
  * (`an-mystery-same-monday`) was dropped; its on-push instant twin, the in-app row `an-mystery-goal-by-page`, stays.
  * The file keeps its name: the form, and its one-question reading below, are The Same Monday's.
  */
@@ -166,7 +166,7 @@ function mysteryWalkCheck({ id, game, world, title, summary, morning, intro = []
 }
 
 /**
- * AN-MYST-4 (⚖ Robert 2026-11-30 "Yes, ask mystery-template-forms"; the walk is "Load + bot plays to Victory"): Before the
+ * AN-MYST-4 (⚖ the maintainer 2026-11-30 "Yes, ask mystery-template-forms"; the walk is "Load + bot plays to Victory"): Before the
  * Poll has three questions, each resting on the one before, and one visit opened only once the first is solved. The
  * page is asked for one question at a time, in that order; the two before the goal are real checks bringing items.
  */

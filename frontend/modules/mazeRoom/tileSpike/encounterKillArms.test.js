@@ -1,5 +1,5 @@
 /**
- * ⛓ ENCOUNTER KILL ARMS (session tile-encounter-kill-arms; ⚖ Robert 2026-11-10 "A: Encounter-lock kill arms (Recommended)").
+ * ⛓ ENCOUNTER KILL ARMS (session tile-encounter-kill-arms; ⚖ the maintainer 2026-11-10 "A: Encounter-lock kill arms (Recommended)").
  * A latched kill-to-open lock (`RockLock`/`Lock` with `tSet == -1`, `RockLock.as`: it opens when `totalEnemies() == 0`) carries
  * the rules' own side grades on its event as `opens_from` (`playthroughEncounterLockOpeners`, read off `encounterLocksOf` /
  * `encounterLockSides`): per neighbour direction, `true` = a `clears` side (the event fires there on the lock's own clear), an

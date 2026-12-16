@@ -1,5 +1,5 @@
 // actionNodes — TIME WINDOWS, THE CLOCK AND KNOWLEDGE in the headless core (slice AN-TIME-1).
-// ⚖ Robert 2026-11-25: a window counts from the time spent this loop (Q1); an early arrival waits and pays the time
+// ⚖ the maintainer 2026-11-25: a window counts from the time spent this loop (Q1); an early arrival waits and pays the time
 // (Q2); starting before the window closes is enough (Q3); an item may add time at the END of the day, never move its
 // start (Q4); a timed graph defaults to no region XP (Q5); knowledge gates are brought forward, compiled as events (Q8).
 // The exactness of the logic is pinned in `actionTimeLogic.slow.test.js`.

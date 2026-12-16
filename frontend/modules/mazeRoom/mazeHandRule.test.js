@@ -424,8 +424,10 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * premise is held by two rows in this file: "C2: checkHandRuleRoom with no budget is byte-equal to base" (and its
  * heavy-room twin in the slow tier) and "C2: the export never writes a stamp". Any future source change that moves
  * those outputs owes the bump.
+ * ⛓ pi-clean-engine (2026-12-16): RE-RECORDED WITHOUT A BUMP — a comment-only change (plus the HAND_RULE_ENGINE_MD5
+ * value) re-records this md5 and owes no bump: the check's code is token-identical.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 1, md5: '591fc8522660ab3e73a1113f458b1973' });
+const VERIFIER_SOURCE = Object.freeze({ version: 1, md5: '6c0c16cf311b1dfd72c621dffbba8063' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
 const BASE_FIXTURE_CHECKS = Object.freeze({

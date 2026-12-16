@@ -3609,7 +3609,7 @@ export class LoopState {
   /**
    * The price of `action` for this frame: the price it had when it STARTED.
    *
-   * ⚖ Ruling A (Robert, 2026-11-21, LOOPS-I2): an action is priced ONCE, at
+   * ⚖ Ruling A (the maintainer, 2026-11-21, LOOPS-I2): an action is priced ONCE, at
    * the region level it has when it starts, at every speed. Normal speed
    * used to re-price every frame, so the XP an action banked could level the
    * region up and make the rest of it cheaper. Live play, Record, Instant and

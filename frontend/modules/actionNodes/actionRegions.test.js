@@ -1,5 +1,5 @@
 /**
- * AN-REGIONS-1 / AN-EXITS-1: regions in ActionNodes, as a general feature (⚖ Robert 2026-12-07: "General feature",
+ * AN-REGIONS-1 / AN-EXITS-1: regions in ActionNodes, as a general feature (⚖ the maintainer 2026-12-07: "General feature",
  * "Where you are", "Group nodes by region"; 2026-12-11: a separate exit node per region transition, its cost the
  * transition's; no transition happens by selecting an action elsewhere, and no move is charged unasked).
  *

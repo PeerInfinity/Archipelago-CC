@@ -1,5 +1,5 @@
 /**
- * mazeSeedlingLink — **THE MAZE LAB'S ROOM, OPENED IN THE SEEDLING EDITOR** (⚖ Robert 2026-11-14: "Link back: maze lab
+ * mazeSeedlingLink — **THE MAZE LAB'S ROOM, OPENED IN THE SEEDLING EDITOR** (⚖ the maintainer 2026-11-14: "Link back: maze lab
  * → Seedling"). The reverse of `seedlingDemo/seedlingMazeLink.js`: a maze room converted from a Seedling level → the
  * Seedling editor's own URL for that level (`seedlingDemo/watch.html?source=edit&level=<N>`), or a stated reason why
  * there is none.
@@ -13,7 +13,7 @@
  * no link and no note. A room that carries a level but whose map is unknown (a pasted sidecar: the map is in its
  * preset's rules, which a paste does not bring) or is another map is converted but CANNOT link, and says why.
  *
- * ⛓⛓ MAZE PASTED ROOM LINK (⚖ Robert 2026-11-16) — a PASTE links when it says its map itself: the maze lab's own save
+ * ⛓⛓ MAZE PASTED ROOM LINK (⚖ the maintainer 2026-11-16) — a PASTE links when it says its map itself: the maze lab's own save
  * box writes `converted_from: {map_document, level, edits}` for a room whose preset rules declared its map (see
  * `mazeLab.labPayload`), and `loadPayload` keeps it, so COPY → PASTE round-trips. That block stands in for the rules,
  * and the SAME equality test with the editor's map decides. A bare sidecar paste still names no map and keeps the

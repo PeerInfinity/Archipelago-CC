@@ -74,7 +74,7 @@ export const TEST_BATCHES = Object.freeze({
             + 'APWorld door, played from the document library and the Lab sets '
             + 'list, a lab rules.json alone, the editor\'s folds, Edit ▸ / Play it '
             + 'and the version lineage, and the lab\'s leave warning. Split from '
-            + 'seedling-js on 2026-12-08 (⚖ Robert, "Split into two batches"), when '
+            + 'seedling-js on 2026-12-08 (⚖ the maintainer, "Split into two batches"), when '
             + 'that batch read 69 % of its budget (416.3 s of 600 s; '
             + 'HEADROOM_WARN_FRACTION is 0.7); these 11 rows were 129.1 s of it. '
             + 'On push.',
@@ -103,7 +103,7 @@ export const TEST_BATCHES = Object.freeze({
         description:
             'The Seedling wasm solve-ahead rows (the ahead chain on the wasm '
             + 'engine: an exact arrival adopts; a forced mismatch solves live). '
-            + 'Moved off the seedling-wasm push on 2026-12-02 (⚖ Robert, "3: wasm '
+            + 'Moved off the seedling-wasm push on 2026-12-02 (⚖ the maintainer, "3: wasm '
             + 'rows to nightly"): with them that batch read 457 s, over the '
             + '420 s train line. Their JS twins stay on push in '
             + 'seedling-js-solver. Manual; the nightly runs it (`all`).',
@@ -130,7 +130,7 @@ export const TEST_BATCHES = Object.freeze({
         description:
             'The incremental-game substrate rows: omsi, JtA, and the mana '
             + 'depletion flag that runs on both. Split from fast on 2026-12-01 '
-            + '(⚖ Robert), when fast read 60 % of its budget (358.7 s of 600 s, '
+            + '(⚖ the maintainer), when fast read 60 % of its budget (358.7 s of 600 s, '
             + 'train 259-r2; HEADROOM_WARN_FRACTION is 0.7); these 41 rows were '
             + '136.8 s of it. On push, and on the bundled boot on push too '
             + '(test-templates.yml, substrates-bundled-incremental), so moving '
@@ -184,7 +184,7 @@ export const TEST_BATCHES = Object.freeze({
     cloudberry: Object.freeze({
         description:
             'The Cloudberry substrate rows. They play YOUR Cloudberry build '
-            + '(⚖ Robert 2026-12-01: nothing of the game is in this repository and no hosted site is '
+            + '(⚖ the maintainer 2026-12-01: nothing of the game is in this repository and no hosted site is '
             + 'assumed): `--cloudberry-zip=<your build ZIP>` (scripts/test/cloudberryTestZip.js), '
             + 'which run-tests.js REFUSES the batch without. Manual and LOCAL only (⚖ Q3 "C"): no CI '
             + 'job has a build, so it is not in test-substrates-manual.yml\'s `all` nor the nightly. '
@@ -244,7 +244,7 @@ export const TEST_BATCHES = Object.freeze({
             + 'run). Split from tutorials-seedling on 2026-10-15, whose worst case '
             + '(seedling-bot at its 420 s first-checks timeout) no longer fit the '
             + 'budget beside it. Manual, like tutorials; WebGPU, like '
-            + 'tutorials-seedling. BY NAME ONLY (⚖ Robert 2026-12-03, Q3 "Take it out of the nightly"): '
+            + 'tutorials-seedling. BY NAME ONLY (⚖ the maintainer 2026-12-03, Q3 "Take it out of the nightly"): '
             + 'not in `all` nor the nightly; its only possible red is the boot/clear-save/start steps '
             + 'that tutorials-seedling\'s seedling-bot walk runs identically. How far the bot gets is '
             + 'measured by scripts/procgen/walk-seedling-whole-game.mjs.',
@@ -273,7 +273,7 @@ export const TEST_BATCHES = Object.freeze({
             + 'tutorials batch\'s budget. Manual, like tutorials. Also the '
             + 'Seedling solver-routes playthrough row (a feature check of the '
             + 'Region Map / Region Graph tiles over three real solves; moved off the '
-            + 'seedling-js-solver push, ⚖ Robert 2026-12-01T16:30:00.818Z; not '
+            + 'seedling-js-solver push, ⚖ the maintainer 2026-12-01T16:30:00.818Z; not '
             + 'bot-walks: that batch read 73 % with it).',
         manual: true,
         categories: Object.freeze(['Feature checks', 'Seedling solver walks: on request']),
@@ -441,7 +441,7 @@ export function listManualBatches() {
 
 /**
  * The manual batches CI can run: `all` in test-substrates-manual.yml and the nightly. A batch that
- * plays the user's own Cloudberry build (`needsCloudberryZip`) is LOCAL-ONLY (⚖ Robert 2026-12-01,
+ * plays the user's own Cloudberry build (`needsCloudberryZip`) is LOCAL-ONLY (⚖ the maintainer 2026-12-01,
  * Q3 "C: e2e manual-only, run locally with your own ZIP"): no CI job has a build, and nothing of the
  * game may enter the repository or CI, so it would only ever refuse there. A `byNameOnly` batch is
  * left out too: CI runs it only when it is dispatched by name (`listByNameOnlyBatches`).
@@ -452,7 +452,7 @@ export function listCiManualBatches() {
 
 /**
  * The manual batches out of `all` and the nightly that CI still runs when dispatched BY NAME
- * (⚖ Robert 2026-12-03, Q3: tutorials-seedling-whole-game).
+ * (⚖ the maintainer 2026-12-03, Q3: tutorials-seedling-whole-game).
  */
 export function listByNameOnlyBatches() {
     return listManualBatches().filter((name) => TEST_BATCHES[name].byNameOnly === true && !batchNeedsCloudberryZip(name));

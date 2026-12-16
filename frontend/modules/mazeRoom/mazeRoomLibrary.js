@@ -86,7 +86,7 @@ import {
  * @param {object} opts
  * Hazards come only from the world's hazard plan (⛓ HAZ-1/HAZ-2: its "what
  *   exists" packs offer hazard kinds, `mazeHazardsGen.js`), placed under the
- *   neutral law. There is no hazard option (⚖ Robert 2026-12-05 Q2: the old
+ *   neutral law. There is no hazard option (⚖ the maintainer 2026-12-05 Q2: the old
  *   `enableHazards` switch is gone, with no compatibility code; HAZ-3 removed its channel).
  * @param {object|null} opts.consumableTileOpts - { consumableCount?,
  *   manaCount?, manaAmount?, pool?, countPerTile? } (X1); null/inactive = no-op
@@ -363,7 +363,7 @@ export const substrateRegistryEntry = Object.freeze({
     defaultProcgenParams: DEFAULT_MAZE_PROCGEN_PARAMS,
     renderProcgenParams: renderMazeProcgenParams,
     buildLibraryRegionParams: buildMazeLibraryRegionParams,
-    // ⛓ CONTENT SETS GEN-1 (⚖ Robert 2026-11-22: "controlled by the biome, and the generation settings"; Q8 "A per-room
+    // ⛓ CONTENT SETS GEN-1 (⚖ the maintainer 2026-11-22: "controlled by the biome, and the generation settings"; Q8 "A per-room
     //   mix") — the world's maze biome (one id or a weighted list) and the tile numbers, each in regionParams ONLY when
     //   not the default (refused by name at settings time); `regionBiomeOf` is the pipeline's hook for a region whose
     //   spec names no biome (the mix picked by hash of the seed and the region id, no rng draw).

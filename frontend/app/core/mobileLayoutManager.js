@@ -11,8 +11,8 @@ import {
 } from '../layout/mobileArrangement.js';
 
 /**
- * ⛓ frontend-mobile-basics (⚖ Robert 2026-12-10, liaison-12 uuids cbab8746, fb863981): the close control on a mobile
- * tab. ⛓ frontend-mobile-layout-panel (⚖ Robert ebb14898 + 5c0d5f63, reversing 457ffd2f): rendered only when the
+ * ⛓ frontend-mobile-basics (⚖ the maintainer 2026-12-10, liaison-12 uuids cbab8746, fb863981): the close control on a mobile
+ * tab. ⛓ frontend-mobile-layout-panel (⚖ the maintainer ebb14898 + 5c0d5f63, reversing 457ffd2f): rendered only when the
  * Mobile Layout panel's "Show close (×) on tabs" is on; HIDDEN by default.
  */
 export const MOBILE_TAB_CLOSE_CLASS = 'mobile-tab-close';
@@ -93,7 +93,7 @@ class MobileLayoutManager {
     this.container = container;
     this.layoutPresets = layoutPresets;
     this.activeLayoutId = activeLayoutId;
-    // ⛓ frontend-mobile-basics (⚖ Robert fb863981 Q1): a small preset (`default`, `default+<mode>`) opens only its own
+    // ⛓ frontend-mobile-basics (⚖ the maintainer fb863981 Q1): a small preset (`default`, `default+<mode>`) opens only its own
     // panels; every other panel opens on demand (addPanel). Any other preset (`full` — tests, automation — or a
     // named one) opens every registered panel, as before.
     this.startsSmall = isSmallPreset(activeLayoutId);
@@ -228,7 +228,7 @@ class MobileLayoutManager {
   }
 
   /**
-   * ⛓ frontend-mobile-layout-panel (⚖ Robert a6381ff3: on a phone, changes apply right away): re-group the live tabs
+   * ⛓ frontend-mobile-layout-panel (⚖ the maintainer a6381ff3: on a phone, changes apply right away): re-group the live tabs
    * from `arrangement` without a reload. No instance is created or destroyed and nothing opens or closes; the panel
    * showing stays shown (the tab bar follows it to its new group); each group keeps its remembered tab when that tab
    * is still in it, else its first open one. The × option is re-read on any preset; the groups apply on a small one.
@@ -635,7 +635,7 @@ class MobileLayoutManager {
       this.showPanel(componentType);
     });
 
-    // ⛓ frontend-mobile-basics: the close control. ⛓ frontend-mobile-layout-panel (⚖ Robert ebb14898 + 5c0d5f63):
+    // ⛓ frontend-mobile-basics: the close control. ⛓ frontend-mobile-layout-panel (⚖ the maintainer ebb14898 + 5c0d5f63):
     // only when "Show close (×) on tabs" is on.
     if (this.arrangement?.showClose === true) this.appendCloseControl(tab, componentType, panel);
 

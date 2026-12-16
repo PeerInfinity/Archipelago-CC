@@ -5,7 +5,7 @@
  * plays it (type `./external/cloudberry/`), and where the node instruments
  * (`scripts/procgen/check-cloudberry-*.mjs`, `cloudberrySite.mjs`) read it from disk.
  *
- * ⚖ Robert 2026-12-01: nothing assumes a hosted Cloudberry site any more. The panel plays the
+ * ⚖ the maintainer 2026-12-01: nothing assumes a hosted Cloudberry site any more. The panel plays the
  * build YOU drop on it (a ZIP from the fork's `scripts/build_wasm_zip.sh`); this script is never
  * required. It is the same-origin copy for the local-path option, made one of three ways:
  *

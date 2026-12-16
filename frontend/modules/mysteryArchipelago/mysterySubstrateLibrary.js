@@ -33,14 +33,14 @@ export const MYSTERY_LOAD_REGION_EVENT = 'mystery:loadRegion';
 export const MYSTERY_IFRAME_ID = 'mystery';
 
 /**
- * What is locked while the player is NOT in the case's region (⚖ Robert 2026-11-25). It is the
+ * What is locked while the player is NOT in the case's region (⚖ the maintainer 2026-11-25). It is the
  * WORLD's rule, written into the region's payload, never a client setting. The logic is the same
  * under all three: the questions are the region's checks either way.
  */
 export const MYSTERY_LOCKS = Object.freeze({
     /**
      * Everything can be read anywhere; every player ACTION is locked away from the region: linking,
-     * trust, and with them answering (⚖ Robert 2026-11-26: a link whose effect is held back would
+     * trust, and with them answering (⚖ the maintainer 2026-11-26: a link whose effect is held back would
      * confuse; in a case whose answers are marked from the evidence, linking IS answering).
      */
     ACTIONS: 'actions',
@@ -256,7 +256,7 @@ export function mysterySpareQuestions(config) {
 }
 
 /**
- * The office as ONE self-contained region (⚖ Robert 2026-11-27: papers stay inside the office).
+ * The office as ONE self-contained region (⚖ the maintainer 2026-11-27: papers stay inside the office).
  * Every question keeps the source's access rule and the item the source's fill gave it, so the
  * case's papers stand on its own questions in an order its rules allow, and nothing outside the
  * office matters to it. The world's dealt items (`ctx.itemsToPlace`) take the spare questions, in
@@ -396,7 +396,7 @@ export const substrateRegistryEntry = Object.freeze({
     regionGeometry: REGION_GEOMETRY.SIDES,
     exitSides: SIDE_AGNOSTIC_EXIT_SIDES,
 
-    // The Bot drives the page (`mysteryPlaybackController.js`, ⚖ Robert 2026-11-27): a question's location asks
+    // The Bot drives the page (`mysteryPlaybackController.js`, ⚖ the maintainer 2026-11-27): a question's location asks
     // the page's careful reader for that question, in one burst under Instant; an exit is taken through the host.
     getPlaybackController: () => _playbackController,
 

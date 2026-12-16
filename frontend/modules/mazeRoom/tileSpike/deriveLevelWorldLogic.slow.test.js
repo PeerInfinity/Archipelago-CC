@@ -47,7 +47,7 @@
  * and from sphere 11.6 a second (`OPEN_L3_L111`), since closed by the rules (below).
  * Sphere 0.1 (2026-10-26, measured): native every region + the native sample 59 s, the scripted sample 256 s.
  *
- * ⚖ Robert 2026-11-02 CI manual-only P3 — SUPERSEDES the 2026-10-21 tier split ("Native all + scripted sample") for push:
+ * ⚖ the maintainer 2026-11-02 CI manual-only P3 — SUPERSEDES the 2026-10-21 tier split ("Native all + scripted sample") for push:
  * the SCRIPTED-sample case moved to `deriveLevelWorldLogic.train.test.js` (train pushes + dispatch `-f train=true`). On push
  * this file keeps the NATIVE certifier on every region and the closure mutants; the per-helper parity stays on push in the
  * gadget-room tests (tileStep.test.js and the latch/pull/pulser rooms). What a push no longer catches: scripted ≠ native on
@@ -132,12 +132,12 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         // the whole world's axis: 16 rows go (L52 ×8, L48 r7c0 → r4c3, L93 r5c7 → r10c7, L102 ×2, L112 r0c7 → r2c2, and the
         // [own event] rows of L31, L68 and L112), and 3 are RE-COUNTED over the larger axis (L48 r7c0 → L53 1/2 → 6/16, L93 → L98
         // 1/2 → 4/12, L112 → L113 4/8 → 8/16). 118 → 102.
-        // ⛓ tile-l12-one-world (⚖ Robert 2026-11-04 "A: Build after R-A3 (Recommended)"; designer design-3 GO): L12 is ONE level
+        // ⛓ tile-l12-one-world (⚖ the maintainer 2026-11-04 "A: Build after R-A3 (Recommended)"; designer design-3 GO): L12 is ONE level
         // world, its rows priced over the whole world's 17-item axis (131,072 points). 16 per-sub-region L12 rows go (r0c19's three
         // [own event] lock rows over 4,096, r13c6's flag 11, r40c4's four, r42c28's eight over 128) and 11 one-world rows come:
         // r0c37 → L37 r12c6 / L21 from its landing (27,35) 2,700 (F1: newly partial), r40c4's flag 3 ×2 and → L24 from (2,44),
         // r42c28's chest, flags 7/12 ×2 and → L83 from (2,54). r42c28 → r0c19 / r0c37 are pairs inside the world now. 104 → 99.
-        // ⛓ tile-l89-feather-swim (⚖ Robert 2026-11-07 "Re-record (Recommended)"): L89's Feather is bound to its cheapest way,
+        // ⛓ tile-l89-feather-swim (⚖ the maintainer 2026-11-07 "Re-record (Recommended)"): L89's Feather is bound to its cheapest way,
         // level_89__r1c10, so it is priced from r1c10's landing from L91 (13,1) like r1c10's door to L91 beside it (1/3). 99 → 100.
         // ⛓ rules-l16-l17-trap-transition (⚖ user 2026-11-10: the L16 ↔ L17 stairs are closed in either direction until the
         // cut): L16's stairs down cost the cut, so L17's landing from them (3,3) is not admitted armed — its two rows (the

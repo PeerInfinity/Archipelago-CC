@@ -31,7 +31,7 @@ import {
 import { jsonEditorExtensions } from './jsonEditorExtensions.js';
 import { createShownRenderGate } from './shownRenderGate.js';
 /**
- * ⛓ EMBEDDED DOCUMENTS START FOLDED (⚖ Robert 2026-11-30 "Yes, fold them by default"): a rules.json carrying its own
+ * ⛓ EMBEDDED DOCUMENTS START FOLDED (⚖ the maintainer 2026-11-30 "Yes, fold them by default"): a rules.json carrying its own
  * documents (`region_atlas[<player>]`'s set and atlas, ~5.5 MB of a ~6 MB text) opens with those values folded; a
  * click on the placeholder opens one. View-only: the text, Apply and getContent never change. The fold is made inside
  * the render the shown-gate allows, so a hidden panel folds nothing.

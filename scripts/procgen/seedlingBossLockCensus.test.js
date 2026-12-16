@@ -214,7 +214,7 @@ describe('rules l20-button-latch: an in-room latch\'s crossings cost its press e
             .toMatchObject({ tset: '0', tag: '4', room: '-1' });
     });
 
-    // ⛓ tile-rules-automation-r-a4 (⚖ Robert 2026-11-04 "Yes, in R-A4 (Recommended)"; rules-4's rewrite): the Shield term was
+    // ⛓ tile-rules-automation-r-a4 (⚖ the maintainer 2026-11-04 "Yes, in R-A4 (Recommended)"; rules-4's rewrite): the Shield term was
     // REDUNDANT (the press implies it, pinned below), so both directions cost exactly the press. Was And(Shield, press).
     it('both directions through the lock cost exactly the press, with no item; nothing else names it', () => {
         const [e] = presses;

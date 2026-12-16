@@ -1,5 +1,5 @@
 /**
- * Connected checks of locations with NO server ID (events), sdc-connected-events (⚖ Robert 2026-11-12).
+ * Connected checks of locations with NO server ID (events), sdc-connected-events (⚖ the maintainer 2026-11-12).
  *
  * Before: connected, a `user:locationCheck` on an event resolved to id 0 (the rules' `id: null`), the send filter
  * dropped it, and nothing was sent or collected. Offline, the same check is collected by the state manager.

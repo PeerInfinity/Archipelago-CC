@@ -1,5 +1,5 @@
 /**
- * Frontend first load S4 (⚖ Robert 2026-12-08, liaison-12 uuid d25ebfe1, "All in order, tests full"): the `default`
+ * Frontend first load S4 (⚖ the maintainer 2026-12-08, liaison-12 uuid d25ebfe1, "All in order, tests full"): the `default`
  * layout preset opens 11 panels; test modes keep the full layout (`full` = the old `default` list, unchanged).
  *
  * Pinned here: the two presets' contents, that every listed panel type is a real one and survives the boot's layout
@@ -28,7 +28,7 @@ const stacks = (preset) => preset.root.content.map((s) => [s.width, s.id, s.cont
 const types = (preset) => preset.root.content.flatMap((s) => s.content.map((c) => c.componentType));
 
 // The ruling's list names 10 panels (the design check's 11th, Dungeons "only if the game has dungeons", is a later
-// slice). ⛓ frontend-mobile-layout-panel (⚖ Robert 3822ab60: "the last panel in the first column, in the default
+// slice). ⛓ frontend-mobile-layout-panel (⚖ the maintainer 3822ab60: "the last panel in the first column, in the default
 // layout"): Mobile Layout makes 11. It is not in `full` (the pre-S4 list, unchanged).
 const DEFAULT_TAB_COUNT = 11;
 const NOT_IN_FULL = ['mobileLayoutPanel'];
@@ -242,7 +242,7 @@ describe('S4 the preset each boot resolves', () => {
     });
 });
 
-// ⚖ Robert 2026-12-10 (relayed by js-38): "Check each individually. Give them the 11 plus whatever else they need".
+// ⚖ the maintainer 2026-12-10 (relayed by js-38): "Check each individually. Give them the 11 plus whatever else they need".
 // Measured per mode (the land ask carries the table): loops needs Loops (loop mode is entered only from the Loops
 // panel's UI, loopUI.js; ?mode=loops on the plain set never entered it), Menu (the start region's substrate) and Loop
 // Stats; flash needs Flash Panel, Tile Map Analyzer and Region Marking Tool (the last two are enabled only there);

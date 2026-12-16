@@ -10,7 +10,7 @@
         "model": "claude-fable-5-2",
         "date": "2026-11-15",
         "session": "actionnodes-design",
-        "approved": { "by": "Robert", "date": "2026-11-15", "ruling": "A14: accepted for initial testing, details adjustable" }
+        "approved": { "by": "the maintainer", "date": "2026-11-15", "ruling": "A14: accepted for initial testing, details adjustable" }
       },
       "do-chores-change": {
         "type": "model",

@@ -11,7 +11,7 @@
  * offsets, and scans the result for exactly one valid header. The library half is
  * `frontend/modules/nesRom/romImage.js` (pure, browser-safe): this script only reads and writes files.
  *
- * ROMs are built ON DEMAND and never committed (⚖ Robert 2026-12-09, 1883381d / 852cb36e: "On demand,
+ * ROMs are built ON DEMAND and never committed (⚖ the maintainer 2026-12-09, 1883381d / 852cb36e: "On demand,
  * no hash" — this reversed Q5's committed + checked ROM set). The build is deterministic: the same preset
  * and engine release give the same bytes (romBuild.test.js). Nothing is read from where the world came
  * from: rom_id is over the packed bytes.

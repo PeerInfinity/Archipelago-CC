@@ -2,7 +2,7 @@
 
 You are an Opus session for USER-DIRECTED changes to the Seedling procgen lab
 page, `frontend/modules/seedlingDemo/watch.html` + `watchViewer.js`. Repo:
-`/home/robert/CC/Archipelago-CC` (main checkout; commit direct to `main`; push
+`~/CC/Archipelago-CC` (main checkout; commit direct to `main`; push
 when gates are green).
 
 The user handed a batch of eleven changes to a previous session. That session
@@ -147,5 +147,5 @@ proposing anything.
 When Group B is done (or when the user stops you), leave the record where the
 next session will find it: the tracked section in
 `docs/json/developer/procgen/seedling-bot.md`, and a memory file under
-`~/.claude/projects/-home-robert-CC-Archipelago-CC/memory/` with a one-line
+`~/.claude/projects/<project>/memory/` with a one-line
 pointer added to `MEMORY.md`.
