@@ -706,6 +706,12 @@
             "_comment": "tile-maze-obstacle-events: on seedling_playthrough_maze, one obstacle of each kind the maze knows (struck rope or pole, struck rock, latching button, key-side lock, step-onto obstacle, pick-up cell; the smallest room of each, read off the live world) is opened with real key presses, its event collected; the room is left and re-entered and a fresh visit finds it open; then save, rules loaded again (none held), save loaded. Loads its own rules. Batch fast (on push, normal + bundled)."
         },
         {
+            "id": "maze-cross-gate-refused-changes-nothing",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "tile-cross-gate-name: on a small shared world made in memory, a hand-played step (and a bot-style walk) from region A into region B that the loop-mode gate refuses leaves the player, their facing, the block, the AP state and the mana as they were; parked on a Manual block, and with loop mode off, the same press crosses. JS view only. No batch claims the category, so it rides `fast` (on push, normal + bundled)."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
