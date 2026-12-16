@@ -400,6 +400,30 @@ describe('nesMazeSession: an opened obstacle stays open', () => {
         expect(Object.keys(w.ap.inventory).filter((n) => js.checked.has(n)).sort()).toEqual([...js.state.inventory].filter((n) => js.checked.has(n)).sort());
     });
 
+    it('the report is visible to the host no later than the ack of the answer', () => {
+        const w = answeredCrossing();
+        const id = w.s.tables.locationId.get(CHEST_EVENT);
+        let frames = 0;
+        while (!w.s.host.acked() && frames < 30) { w.s.emu.frame(); frames += 1; if (w.s.host.locChecked(id)) break; }
+        expect(frames).toBeGreaterThan(0);
+        expect(w.s.host.locChecked(id)).toBe(true); // an ack seen first would have ended the loop with this false
+    });
+
+    it('Reset or Load state on every frame from the answer to after the report: collected once, whichever frame', () => {
+        for (const leg of ['reset', 'load']) {
+            let reportedBefore = false;
+            for (let wait = 0; wait < 30 && !reportedBefore; wait++) {
+                const w = answeredCrossing();
+                for (let i = 0; i < wait; i++) w.s.frame();
+                reportedBefore = w.collected.includes(CHEST_EVENT); // the last round: the press lands after the report
+                if (leg === 'reset') w.s.reset(); else w.s.loadState(JSON.parse(JSON.stringify(w.early)));
+                w.settle(60);
+                expect(w.collected.filter((n) => n === CHEST_EVENT).length, `${leg} ${wait} frames after the answer`).toBe(1);
+            }
+            expect(reportedBefore).toBe(true); // every frame of the gap was tried
+        }
+    });
+
     it('nothing that lands between the answer and the report loses the opening: a snapshot, a reset, a save-state load', () => {
         for (const leg of ['snapshot', 'reset', 'load']) {
             const w = answeredCrossing();

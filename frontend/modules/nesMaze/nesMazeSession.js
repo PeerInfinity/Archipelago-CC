@@ -240,8 +240,10 @@ export function createNesMazeSession(o) {
     };
 
     /**
-     * S11: let the ROM finish an answer it was sent. The app has moved the player across by then, but what the crossing
-     * step opened and landed on is reported a frame later, and a console replaced in between would never report it.
+     * S11: let the ROM finish an answer it was sent. The app has moved the player across by then, but the ROM reports what
+     * the crossing step opened and landed on only when it carries the answer out; a console replaced before that would
+     * never report it. The ROM writes `cmd_ack` after those reports, so an acked answer has been reported, and the poll
+     * that sees the ack reads the reports first or with it.
      */
     function finishAnswer() {
         for (let i = 0; i < ANSWER_FRAMES && s.host.attached && s.host.answer && !s.host.acked(); i++) s.frame();
