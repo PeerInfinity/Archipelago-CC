@@ -76,6 +76,7 @@ import { initializeGameLogic, getGameLogic } from '../../shared/gameLogic/gameLo
 import { DEFAULT_PLAYER_ID } from '../../shared/playerIdUtils.js';
 import { buildSubstitutionMaps, getDisplayName } from '../../shared/nameSubstitutions.js';
 import { autoCollectsEvent } from './eventKinds.js';
+import { resetProgItems } from './inventoryManager.js';
 
 // Module-level helper for logging
 /**
@@ -1093,6 +1094,12 @@ export function applyRuntimeState(sm, payload) {
     // In canonical format, itemData and groupData are accessed from StateManager instance directly
     // No need to assign them to inventory object
 
+    // The items below are added again, so their counters start again too. Not when a saved inventory
+    // follows (step 7): it sets the item counts directly and adds nothing to the counters.
+    if (!(payload.inventory && typeof payload.inventory === 'object')) {
+      resetProgItems(sm);
+    }
+
     // Re-add starting items (the rules.json precollected items)
     // These should always be present after a reset, just like at initial load.
     // ⚖ The plain rule (server-data arc, 2026-10-30): when the inventory comes from a server,
@@ -1316,31 +1323,7 @@ export function clearState(sm, options = { recomputeAndSendUpdate: true }) {
       }
     }
 
-    // Also clear prog_items accumulator values (for games like DLCQuest that track coins)
-    if (sm.prog_items) {
-      for (const playerId in sm.prog_items) {
-        if (Object.hasOwn(sm.prog_items, playerId)) {
-          for (const itemName in sm.prog_items[playerId]) {
-            if (Object.hasOwn(sm.prog_items[playerId], itemName)) {
-              sm.prog_items[playerId][itemName] = 0;
-            }
-          }
-        }
-      }
-    }
-
-    // Re-initialize prog_items from prog_items_init (e.g., for precollected coins)
-    const gameInfo = sm.gameInfo?.[sm.playerId];
-    if (gameInfo?.prog_items_init && sm.prog_items) {
-      const playerId = sm.playerId;
-      if (!sm.prog_items[playerId]) {
-        sm.prog_items[playerId] = {};
-      }
-      for (const [accumulatorName, initialValue] of Object.entries(gameInfo.prog_items_init)) {
-        sm.prog_items[playerId][accumulatorName] = initialValue;
-      }
-      sm._logDebug(`[clearState] Re-initialized prog_items from prog_items_init`);
-    }
+    resetProgItems(sm);
   } else if (!sm.inventory) {
     // If inventory doesn't exist, create it
     sm.inventory = sm._createInventoryInstance(
