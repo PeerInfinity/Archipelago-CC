@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadEngineRelease } from '../../../scripts/nesrom/engineRelease.mjs';
 import { buildWorld, createRig, mulberry32 } from '../../../scripts/nesrom/nesMazeDiff.mjs';
-import { CHEST_EVENT, KEY, LOCK_EVENT, rememberRules } from './openedWorld.testkit.js';
+import { CHEST_EVENT, has, KEY, LOCK_EVENT, rememberRules } from './openedWorld.testkit.js';
 
 const rel = loadEngineRelease();
 const world = (o) => buildWorld({ engine: rel.engine, layout: rel.layout, rules: rememberRules(o) });
@@ -64,6 +64,15 @@ describe('S11 on the ROM: openings are reported as the maze reports them', () =>
         s.grant(LOCK_EVENT);
         s.go(W);
         expect(s.at()).toEqual([6, 1]);
+    });
+
+    it('a step refused by a shut obstacle reports nothing; with its key the same step opens it', () => {
+        const s = hosted(world({ chestAt: { x: 2, y: 1 }, mutate: (p) => { p.obstacleLib.chest.clear_rule = has(KEY); } }));
+        s.go(E);
+        expect([s.at(), s.checked(CHEST_EVENT)]).toEqual([[1, 1], false]);
+        s.grant(KEY);
+        s.go(E);
+        expect([s.at(), s.checked(CHEST_EVENT)]).toEqual([[2, 1], true]);
     });
 
     it('one step that crosses, opens and exits loses none of the three; a refused one reports nothing', () => {
