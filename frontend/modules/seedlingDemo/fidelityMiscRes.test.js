@@ -38,6 +38,9 @@ import { arrivalStaging } from './fidelityArrival.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { solveAnytime, ANYTIME_PASSES } from './jsRuntimeSolver.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 
 const loadSkin = (name) => JSON.parse(readFileSync(join(SKINSWING_WITNESS_DIR, `${name}.json`), 'utf8'));
 const loadDrill = (name) => JSON.parse(readFileSync(join(DRILLKILL_WITNESS_DIR, `${name}.json`), 'utf8'));
@@ -223,8 +226,8 @@ const LEG637 = JSON.parse(gunzipSync(readFileSync(join(import.meta.dirname, 'fix
 function solve637(over) {
     const req = restoreRequest(LEG637.requests[0].request);
     const { passes = ANYTIME_PASSES, source, ...tape } = req;
-    const answer = withContactFidelity(over, () => solveAnytime({ ...tape, source,
-        levelSource: levelSourceFromAtlas(source.records) }, { passes }));
+    const answer = withDashWindowRefill(false, () => withContactFidelity(over, () => solveAnytime({ ...tape, source,
+        levelSource: levelSourceFromAtlas(source.records) }, { passes })));
     return { seam: tape.staging.seam.time, budget: tape.budgetWork, ok: answer.ok,
         passes: (answer.passes ?? []).map((p) => ({ pass: p.pass, ok: p.ok, ticks: p.ticks, work: p.work, deadline: p.deadline ?? null })) };
 }
