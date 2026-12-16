@@ -103,7 +103,13 @@ export const MAZE_DERIVATION_STATUS = Object.freeze({
     }),
     button: Object.freeze({ unpriced: ALWAYS_PRICED('a button'), priced: row('derives', 'held signals are priced by the engine search') }),
     latching_button: Object.freeze({ unpriced: ALWAYS_PRICED('a latching button'), priced: row('derives', 'its event is on the priced axis') }),
-    block_kind: Object.freeze({ unpriced: ALWAYS_PRICED('a block'), priced: row('derives', 'the engine search pushes, strikes and wakes blocks') }),
+    block_kind: Object.freeze({
+        unpriced: ALWAYS_PRICED('a block'),
+        // ⛓ tile-forced-push (⚖ the maintainer 2026-12-16): the line is a text a person reads, approved word for word
+        priced: on('knocked',
+            row('refuse', 'it could be knocked through a door the player has opened, and the exported rules cannot describe that'),
+            row('derives', 'the engine search pushes, strikes and wakes blocks')),
+    }),
     strike_action: Object.freeze({ unpriced: ALWAYS_PRICED('an item action'), priced: row('derives', 'its item is on the priced axis') }),
     block_sink: Object.freeze({
         unpriced: row('derives', 'with no block to swallow, a sink is its cell\'s own obstacle'),
@@ -269,9 +275,9 @@ export const carriedClosingNames = (world, { gameItems = [] } = {}) => [...new S
  * ⛓⛓⛓ **THE ACCESSOR** (lab rules export, F7). The verdict for one feature in one room context.
  *
  * @param {string} featureId a `DERIVATION_FEATURES` key
- * @param {{priced: boolean, counted?: boolean, gated?: boolean, carried?: boolean, arms?: boolean, uncredited?: boolean}} context
+ * @param {{priced: boolean, counted?: boolean, gated?: boolean, carried?: boolean, knocked?: boolean, arms?: boolean, uncredited?: boolean}} context
  *        `derivationContext(payload)` plus each condition the feature's priced row reaches (`rule_gate`: `counted`;
- *        `entry_gate`: `gated`; `arrow_trap` and `pulser`: `carried`; `rope` and `light_pole`: `arms`, then `uncredited`)
+ *        `entry_gate`: `gated`; `arrow_trap` and `pulser`: `carried`; `block_kind`: `knocked`; `rope` and `light_pole`: `arms`, then `uncredited`)
  * @returns {{feature: string, context: 'priced'|'unpriced', verdict: string, why: string, census: string}}
  */
 export function derivationStatus(featureId, context) {

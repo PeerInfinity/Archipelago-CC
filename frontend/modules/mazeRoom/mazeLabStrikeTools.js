@@ -12,6 +12,7 @@
  */
 import { isCountedRule, isGatedEntry, mazeFeaturesOfRecord, worldIsPriced } from './mazeDerivationStatus.js';
 import { exportVerdictsOf } from './mazeAtlasDerivation.js';
+import { knockedBlocks } from './mazeForcedPush.js';
 import { getBlock, getObstacle } from './mazeRoomEngine.js';
 import { linkGroups } from './mazeLinks.js';
 import { serializeMazeLevel } from './procgenMaze.js';
@@ -230,6 +231,7 @@ const REFUSED_THINGS = Object.freeze({
     light_pole: obstacleThings('light_pole', 'light pole'),
     held_door: obstacleThings('held_door', 'door'),
     arrow_trap: fieldThings('traps', 'arrow trap'),
+    block_kind: (w) => knockedBlocks(w).map((key) => thingAt('block', key)),
 });
 
 /** The features the export refuses in `world`, each with the things it stands for. */
