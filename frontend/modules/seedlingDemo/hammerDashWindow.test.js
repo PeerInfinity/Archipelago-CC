@@ -48,7 +48,7 @@ import { createJsRuntime } from './jsRuntimeCore.js';
 import { ANYTIME_PASSES, liveOf, solveAnytime, SOLVER_BUDGET_WORK, SOLVER_UPGRADE_WINDOW_WORK } from './jsRuntimeSolver.js';
 import { DASH_ONLY_WINDOW, withDashOnlyWindow } from './dashOnlyWindowHook.js';
 import { indexLevels, levelSourceFromAtlas } from './atlasSource.js';
-import { DASH_STAND_WHOLE, withDashStandWhole } from './solverBot.js';
+import { DASH_STAND_WHOLE, withDashStandWhole, withDashWindowRefill } from './solverBot.js';
 import { loadTape } from './fixtures/index.js';
 import { atlasLevelSource } from './levelSource.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
@@ -85,17 +85,23 @@ function l4StairsSword() {
         solverGoal: { kind: 'reach-exit', exit: { x: tp.x, y: tp.y } }, scratchPersistence: rt.run.scratchPersistence === true };
 }
 const counter = () => { let n = 0; return () => n++; };
+/**
+ * ⛓ PART 1 is a recorded BEFORE measurement of the window itself, so it runs with `DASH_WINDOW_REFILL` OFF (ON by
+ * default since the speed-pit flip, ⚖ the maintainer 2026-12-16). ON, the refill pass asks a window-cut full pass once
+ * more, which lowers both thresholds: L4 at 38 ships 219 t (not 235), leg 108 at 84 ships 328 t (not 343).
+ */
+const refillOff = (fn) => withDashWindowRefill(false, fn);
 /** L4 at window `w` under the arm `on` (DASH_ONLY_WINDOW): the shipped plan's ticks. */
-const l4At = (w, on) => withDashOnlyWindow(on, () => solveAnytime({ ...l4StairsSword(), budgetWork: SOLVER_BUDGET_WORK,
-    upgradeWindowWork: w }, { clock: counter() })).plan.solution.length;
+const l4At = (w, on) => refillOff(() => withDashOnlyWindow(on, () => solveAnytime({ ...l4StairsSword(), budgetWork: SOLVER_BUDGET_WORK,
+    upgradeWindowWork: w }, { clock: counter() }))).plan.solution.length;
 
 const LEG108 = JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', 'hammer-dashwin', 'leg108-l12-request.json.gz')))
     .toString('utf8'));
 /** Leg 108 at window `w` under the arm `on`: the shipped plan's ticks and pass. */
 function leg108At(w, on) {
     const { passes = ANYTIME_PASSES, source, ...tape } = restoreRequest(LEG108.requests[0].request);
-    const a = withDashOnlyWindow(on, () => solveAnytime({ ...tape, source, levelSource: levelSourceFromAtlas(source.records),
-        upgradeWindowWork: w }, { passes, clock: counter() }));
+    const a = refillOff(() => withDashOnlyWindow(on, () => solveAnytime({ ...tape, source, levelSource: levelSourceFromAtlas(source.records),
+        upgradeWindowWork: w }, { passes, clock: counter() })));
     return { ticks: a.plan.solution.length, pass: a.plan.pass, budget: tape.budgetWork };
 }
 

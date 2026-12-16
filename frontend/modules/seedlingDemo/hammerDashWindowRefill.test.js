@@ -1,6 +1,7 @@
 /**
  * ⛓ SEEDLING HAMMER-PHASE L12-DASH (`seedling-hammer-l12-dash`; ⚖ the user 2026-12-05: *"Investigate why the solver
- * gives up on finding dash opportunities in L12."*, on the JS runtime page) — `DASH_WINDOW_REFILL`, OFF.
+ * gives up on finding dash opportunities in L12."*, on the JS runtime page) — `DASH_WINDOW_REFILL`, ON by default
+ * since the speed-pit flip (⚖ the maintainer 2026-12-16); every row below names its arm with `withDashWindowRefill`.
  *
  * MEASURED: every long L12 corridor's full pass reads "full stopped at its deadline (sword-dash)". The dash-only window
  * (`DASH_ONLY_WINDOW`, 85 `sword-dash` asks) trips while the scan is still certifying windows: four previews per start
@@ -10,7 +11,7 @@
  * replaces the one in hand only when `betterAnswer` prefers it.
  *
  * Rows:
- *  1. the switch ships OFF, toggles, and is carried by the env channel once;
+ *  1. the switch ships ON, toggles, and is carried by the env channel once;
  *  2. THE WITNESS — `level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_168_368` (the divergence sweep's capture;
  *     the JS runtime page's first L12 solve is the same leg): OFF 475 t (the window cut it), ON 328 t from the
  *     `dash-refill` pass, hits 0 both — the unwindowed scan's keys;
@@ -72,11 +73,11 @@ function l4StairsSword() {
 }
 
 describe('DASH_WINDOW_REFILL — the switch', () => {
-    it.skipIf(ENV.SEEDLING_DASH_WINDOW_REFILL !== undefined)('ships OFF and toggles', () => {
-        expect(DASH_WINDOW_REFILL_DEFAULT).toBe(false);
-        expect(DASH_WINDOW_REFILL.enabled).toBe(false);
-        expect(withDashWindowRefill(true, () => DASH_WINDOW_REFILL.enabled)).toBe(true);
-        expect(DASH_WINDOW_REFILL.enabled).toBe(false);
+    it.skipIf(ENV.SEEDLING_DASH_WINDOW_REFILL !== undefined)('ships ON and toggles', () => {
+        expect(DASH_WINDOW_REFILL_DEFAULT).toBe(true);
+        expect(DASH_WINDOW_REFILL.enabled).toBe(true);
+        expect(withDashWindowRefill(false, () => DASH_WINDOW_REFILL.enabled)).toBe(false);
+        expect(DASH_WINDOW_REFILL.enabled).toBe(true);
     });
 
     it('the env channel carries it, once', async () => {

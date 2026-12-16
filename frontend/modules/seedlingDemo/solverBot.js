@@ -8519,8 +8519,9 @@ export function withDashKeepPartial(enabled, fn) {
 /**
  * ⛓ SEEDLING HAMMER-PHASE L12-DASH (`seedling-hammer-l12-dash`; ⚖ the user 2026-12-05: *"Investigate why the solver
  * gives up on finding dash opportunities in L12."*) — **THE DASH-ONLY WINDOW REFILLS ON EVERY ACCEPTED DASH WINDOW.**
- * OFF by default.
- *  - OFF (today): the full pass's dash-only window (`DASH_ONLY_WINDOW`, `jsRuntimeSolver.passShouldStop`) trips at the
+ * ON by default (⚖ the maintainer 2026-12-16, flip slice `seedling-hammer-flip-speed-pit`); `SEEDLING_DASH_WINDOW_REFILL=0` opts a node process
+ * out, and `?seedlingSolverEnv=SEEDLING_DASH_WINDOW_REFILL=0` the page's solve worker (no main-thread reader).
+ *  - OFF (the opt-out): the full pass's dash-only window (`DASH_ONLY_WINDOW`, `jsRuntimeSolver.passShouldStop`) trips at the
  *    pass's 86th `sword-dash` ask, however many windows the scan was still accepting. A corridor longer than ~85/4
  *    rejected start ticks (four prefixes a tick) keeps only the windows found before the cut (`DASH_KEEP_PARTIAL`).
  *  - ON: when the window cut a full pass's scan, `jsRuntimeSolver.dashRefillPass` asks that pass ONCE MORE after the
@@ -8530,8 +8531,8 @@ export function withDashKeepPartial(enabled, fn) {
  * The counter is read only by that pass's window (worker thread: `solveAnytime` → `passShouldStop`); incrementing it
  * decides nothing. Under the whole-pass window (`DASH_ONLY_WINDOW` OFF) the switch does nothing.
  */
-export const DASH_WINDOW_REFILL = { enabled: globalThis.process?.env?.SEEDLING_DASH_WINDOW_REFILL === '1' };
-export const DASH_WINDOW_REFILL_DEFAULT = false;
+export const DASH_WINDOW_REFILL = { enabled: globalThis.process?.env?.SEEDLING_DASH_WINDOW_REFILL !== '0' };
+export const DASH_WINDOW_REFILL_DEFAULT = true;
 
 /** Run `fn` with `DASH_WINDOW_REFILL` set to `enabled`, restoring the previous value (also on a throw). */
 export function withDashWindowRefill(enabled, fn) {

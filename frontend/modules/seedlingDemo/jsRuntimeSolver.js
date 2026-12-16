@@ -347,7 +347,7 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
     const windowAt = p.stop === 'window' && planInHand ? upgradeWindowWork(budgetWork, windowWork) : null;
     if (dashOnly && windowAt !== null) {
         let dashAsks = 0;
-        // ⛓ L12-DASH — the `dash-refill` pass only (`refill`; `DASH_WINDOW_REFILL`, OFF ⇒ never asked): an accepted
+        // ⛓ L12-DASH — the `dash-refill` pass only (`refill`; `DASH_WINDOW_REFILL`, `=0` ⇒ never asked): an accepted
         // dash window refills the window
         let accepts = refill ? dashWindowAcceptCount() : null;
         return withUnitsLeft((site) => {
@@ -624,7 +624,7 @@ export function hitAvoidPass({ tape, pass, budgetWork = null, windowWork = null,
 
 /**
  * ⛓⛓ SEEDLING HAMMER-PHASE L12-DASH — **A FULL PASS THE DASH-ONLY WINDOW CUT IS ASKED ONCE MORE, WITH A WINDOW THAT
- * REFILLS** (`DASH_WINDOW_REFILL`, solverBot, OFF; `SEEDLING_DASH_WINDOW_REFILL=1`, `withDashWindowRefill`). ⚖ The user,
+ * REFILLS** (`DASH_WINDOW_REFILL`, solverBot, ON by default; `SEEDLING_DASH_WINDOW_REFILL=0` opts out, `withDashWindowRefill`). ⚖ The user,
  * 2026-12-05: *"Investigate why the solver gives up on finding dash opportunities in L12."* (the JS runtime page).
  *
  * MEASURED (`Archipelago-CC-history:CC/docs/cloud-reports/seedling-hammer-l12-dash.md`): the long L12 corridors' full pass is cut by the
@@ -639,7 +639,7 @@ export function hitAvoidPass({ tape, pass, budgetWork = null, windowWork = null,
  * `refill`). Its plan replaces the one in hand only when `betterAnswer` prefers it (strictly fewer ticks; a hitless
  * plan over a hit one under `HIT_AWARE_ANSWER`), so it only ever ADDS a candidate: never a longer plan, never a hit
  * over a hitless one. Its row is `{pass: 'dash-refill', …, cut}` (never `limit`/`deadline`, which name a cut of the
- * shipped passes to a held retry). OFF: never runs — byte-identical. ⛓ THE THREAD: inside `solveAnytime`, i.e. the
+ * shipped passes to a held retry). OFF (`=0`): never runs. ⛓ THE THREAD: inside `solveAnytime`, i.e. the
  * page's SOLVE WORKER (and node); the worker's env channel is the whole page wiring. It posts no `onPass`.
  */
 export function dashRefillPass({ tape, pass, budgetWork = null, windowWork = null, work = createWorkClock(), clock = () => Date.now() }) {
@@ -973,7 +973,7 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
             }
         }
     }
-    // ⛓ L12-DASH (`DASH_WINDOW_REFILL`, OFF): the window cut a full pass's dash scan — that pass once more, the window refilling.
+    // ⛓ L12-DASH (`DASH_WINDOW_REFILL`, ON by default): the window cut a full pass's dash scan — that pass once more, the window refilling.
     // No pass in `passes` matches the cut row (`dashRefillPassOf` → null): the refill is skipped, the plan in hand stands.
     const refillPass = DASH_WINDOW_REFILL.enabled && DASH_ONLY_WINDOW.enabled && budgetLimited(budgetWork)
         && dashRefillAsks(rows, best) ? dashRefillPassOf(passes, rows) : null;
