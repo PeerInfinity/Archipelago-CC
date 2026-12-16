@@ -18,6 +18,7 @@
  * See docs/json/developer/procgen/playback-and-debugging.md.
  */
 
+import { openCells } from './mazeObstacleMemory.js';
 import {
     INPUT_N, INPUT_S, INPUT_E, INPUT_W,
     step,
@@ -56,7 +57,10 @@ export class MazeRoomVisualizer {
         // OBSTACLE EVENTS: called with (world, stateBefore, stateAfter) right after every accepted step, BEFORE the
         // region-cross / exit / pickup callbacks, so what the step opened is reported before the room is left.
         onStep = null,
+        // OBSTACLE MEMORY: the state a room starts in; the panel's has the remembered obstacles already open.
+        freshState = createState,
     } = {}) {
+        this._freshState = freshState;
         this._eventBus = eventBus;
         this._onRegionCross = onRegionCross;
         this._onStep = onStep;
@@ -183,6 +187,8 @@ export class MazeRoomVisualizer {
             if (spawnAt && this._state) {
                 this._state.player_pos = { x: spawnAt.x, y: spawnAt.y };
             }
+            // this state is the last visit's: what was opened since, by hand, is open here too
+            if (this._state) openCells(this._state, this._freshState(this._world, this._regionId).broken ?? []);
             this._notifyChange();
             return;
         }
@@ -197,7 +203,7 @@ export class MazeRoomVisualizer {
         // pending region-load gate. If the clock was running, it
         // keeps ticking — the next tick re-plans against the new
         // world and (usually) finds a new target there.
-        this._state = this._world ? createState(this._world) : null;
+        this._state = this._world ? this._freshState(this._world, this._regionId) : null;
         if (this._state && spawnAt) {
             this._state.player_pos = { x: spawnAt.x, y: spawnAt.y };
         }
@@ -222,7 +228,7 @@ export class MazeRoomVisualizer {
 
     reset({ silent = false } = {}) {
         this._clock.stop();
-        this._state = this._world ? createState(this._world) : null;
+        this._state = this._world ? this._freshState(this._world, this._regionId) : null;
         this._inventory = new Map();
         this._checkedLocations = new Set();
         this._visitedItemPositions = new Set();

@@ -93,6 +93,9 @@ import {
 } from '../flashPanel/mapDocumentPath.js';
 import { mazeSpawn, sharedWorldResetCell } from './mazeArrival.js';
 import { createObstacleEventCollector, obstacleEventsOpened } from './mazeObstacleEvents.js';
+import {
+    mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames,
+} from './mazeObstacleMemory.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
@@ -370,6 +373,7 @@ export class MazeRoomUI {
         // renders; setWorld is called from _adoptLoadedRegion.
         this._visualizer = new MazeRoomVisualizer({
             eventBus,
+            freshState: (world, regionId) => this._freshState(world, regionId),
             onStateChange: () => this._onVisualizerChange(),
             onExitCross: (exit, sourceRegion) => this._onVisualizerExitCross(exit, sourceRegion),
             onLocationCheck: (locationName, itemId, regionId) =>
@@ -383,6 +387,8 @@ export class MazeRoomUI {
             onRegionCross: (crossing) => this._onVisualizerRegionCross(crossing),
             onStep: (world, before, after) => this._reportOpenedObstacles(world, before, after),
         });
+        // OBSTACLE MEMORY: the names of the opened chests without an event (`_takeChestNames`).
+        this._chestNames = new Set();
         // OBSTACLE EVENTS: an opened obstacle that has an event is collected, so it stays open on later visits.
         this._obstacleEvents = createObstacleEventCollector({
             checkLocation: (...args) => stateManagerProxySingleton.checkLocation(...args),
@@ -980,7 +986,8 @@ export class MazeRoomUI {
         rec.startPos = this.state
             ? { x: this.state.player_pos.x, y: this.state.player_pos.y }
             : null;
-        rec.startInventory = new Set(this.externalInventory ?? this.state?.inventory ?? []);
+        rec.startInventory = new Set([...(this.externalInventory ?? this.state?.inventory ?? []).keys(), ...this._chestNames]);
+        rec.startOpen = [...(this.state?.broken ?? [])];
     }
 
     /** Rolling-minimum update for the current visit's mana tracker. */
@@ -1042,6 +1049,8 @@ export class MazeRoomUI {
             manaMin: rec.manaMin,
             locationsChecked,
             itemsPickedUp: (rec.itemsPickedUp ?? []).slice(),
+            // OBSTACLE MEMORY: the rocks that were already open when the walk began, when there were any.
+            ...(rec.startOpen?.length ? { openAtStart: rec.startOpen.slice() } : {}),
         };
 
         /**
@@ -1069,7 +1078,7 @@ export class MazeRoomUI {
          */
         const world = rec.world ?? this.world;
         if (world && rec.startPos) {
-            const startState = createState(world);
+            const startState = openCells(createState(world), rec.startOpen ?? []);
             if (rec.startPos) startState.player_pos = { ...rec.startPos };
             for (const id of rec.startInventory ?? []) startState.inventory.add(id);
             stampRecordingPreconditions(this._lastVisitRecording, world, startState);
@@ -1839,6 +1848,22 @@ export class MazeRoomUI {
         return seen.has(`${x},${y}`);
     }
 
+    /** A room's start state, with the rocks the obstacle memory holds already open. A world with no region has none. */
+    _freshState(world, regionId) {
+        const state = createState(world);
+        return regionId ? openCells(state, rememberedCells(world, regionId, mazeObstacleMemory.has)) : state;
+    }
+
+    /**
+     * The remembered chests of the room just entered. Taken on entry, like the rocks, and grown by what this visit opens,
+     * so nothing closes on the player while the room is on screen. The SAME set each time: the visualizer holds it too.
+     */
+    _takeChestNames(regionId) {
+        this._chestNames.clear();
+        if (!regionId) return;
+        for (const name of rememberedNames(this.world, regionId, mazeObstacleMemory.has)) this._chestNames.add(name);
+    }
+
     _currentInventory() {
         if (this.externalInventory !== null) return this.externalInventory;
         return this.state?.inventory ?? new Set();
@@ -1871,7 +1896,7 @@ export class MazeRoomUI {
         // The library's evaluator signature is (rule, inventory) — we
         // ignore the inventory argument here because the snapshot
         // interface already encapsulates the player's inventory.
-        return (rule) => evaluateRule(rule, snapshotInterface);
+        return withRememberedNames((rule) => evaluateRule(rule, snapshotInterface), this._chestNames);
     }
 
     /**
@@ -2071,7 +2096,8 @@ export class MazeRoomUI {
         // An ordinary entry may hand back the same world object, changed.
         this._invalidateRulesReadout();
         this.world = payload.world;
-        this.state = createState(this.world);
+        this.state = this._freshState(this.world, payload.region_id ?? null);
+        this._takeChestNames(payload.region_id ?? null);
         this._thingReading = null;
         // ⛓ T2b F1 — `exit_id`, else the exit leading back to
         // `arrivedFrom.source_region` (a world with no reverse links, e.g. a
@@ -2449,11 +2475,12 @@ export class MazeRoomUI {
     /**
      * Reset Player: a fresh `createState` of the room on screen — the player
      * at `world.entrance`, and the visit's pushed blocks, struck obstacles and
-     * latched buttons back as the room starts. Refused while the rules are pending.
+     * latched buttons back as the room starts (a remembered rock starts open). Refused while the rules are pending.
      */
     _onResetPlayerClick() {
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
-        this.state = createState(this.world);
+        this.state = this._freshState(this.world, this.currentRegionId);
+        this._takeChestNames(this.currentRegionId);
         // ⛓ tile-arrival-fix: in a SHARED level world, back to the part of the level the player is in (this visit's
         // arrival when the current sub-region owns it, else that sub-region's entrance) — not the carrier's entrance.
         // A plain world keeps `world.entrance`.
@@ -5380,6 +5407,7 @@ export class MazeRoomUI {
     /**
      * OBSTACLE EVENTS: collect the events of the obstacles an ACCEPTED step just opened (`mazeObstacleEvents.js`).
      * Every path that steps the engine calls it: the queue's move / wait / turn / use, and the visualizer's walk.
+     * One with no event that the game saves goes to the obstacle memory instead (`mazeObstacleMemory.js`).
      * Only in playback mode (a world set directly has no AP state), and not under the NES view, which plays and
      * reports its own game.
      */
@@ -5387,6 +5415,11 @@ export class MazeRoomUI {
         if (this._nesView) return;
         if (this.externalInventory === null) return;
         this._obstacleEvents.collect(obstacleEventsOpened(world, before, after));
+        const places = placesOpened(world, this.currentRegionId, before, after);
+        if (places.length === 0) return;
+        mazeObstacleMemory.add(places);
+        const opened = new Set(places);
+        for (const name of rememberedNames(world, this.currentRegionId, (place) => opened.has(place))) this._chestNames.add(name);
     }
 
     /**

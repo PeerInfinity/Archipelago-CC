@@ -5,6 +5,7 @@
  * REAL loader (`parseRegionLibrary` with the registry's capability check) and the real set adapter.
  * (⚖ the maintainer R5; ⚖ design-13 D13-1..6 and Q2; ⚖ js-35 Q1/Q4 and items 1–9, 2026-12-07.)
  */
+import { withoutMemory } from './mazeObstacleMemory.js';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -97,7 +98,8 @@ describe('⛓⛓ F2 — every committed derived room: view-only, and an editable
             if (copy.interior_exits !== interiorExitCount(r.payload.exits) || copy.exit_sides.length !== 0) {
                 problems.push(`${r.region}: exits`);
             }
-            if (copyLosses(r.payload, copy).length !== 0) problems.push(`${r.region}: losses`);
+            // faithful to the room without its obstacle-memory marks, which a copy never carries
+            if (copyLosses(withoutMemory(r.payload), copy).length !== 0) problems.push(`${r.region}: losses`);
             if (r.payload.pulls && bytes(r.payload.pulls) !== bytes(copy.payload.pulls)) {
                 reordered.push(r.region);
                 if (!pullsSetEqual(r.payload.pulls, copy.payload.pulls)) problems.push(`${r.region}: pulls`);
