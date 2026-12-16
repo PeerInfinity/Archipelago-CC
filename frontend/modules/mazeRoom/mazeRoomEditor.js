@@ -66,6 +66,9 @@ import {
  */
 import { flagIdFor, guardIdsFor } from '../procgenCore/elements.js';
 import {
+    STRIKE_OPS, STRIKE_TEXTS, applyStrikeOp, isStruckId, placeStruckCopy, plainBlockKind, releaseBlockKind, releaseObstacle,
+} from './mazeStrikeFeatures.js';
+import {
     BLOCKED_PASS, DEFAULT_TERRAIN_PASS, NEEDS_PASS, ONE_WAY_PASS, TERRAIN_DIRS, TILE_KIND_REFUSALS, tileKindDirsAt, declaredPassOf, liftTileKind, lowerTileKind, needsRealisationRefusal,
     kindRotations, kindTurningOf, occupiedWorldCells, passLabel, tileKindGateId, tileKindNeedsAt, tileKindPassAt, tileKindRefusal,
 } from './mazeTileKinds.js';
@@ -165,6 +168,8 @@ export const EDIT_OPS = Object.freeze([
     // ⛓ F3 lab-maze-exits-entry-gates — interior exits (place / move by id, delete) and entry gates (set, clear). Only
     //   the lab's own palette (`mazeLabFeatureTools.js`) issues them; a replay goes through this same table.
     'setExit', 'clearExit', 'setEntryGate', 'clearEntryGate',
+    // ⛓ F4 lab-maze-strike-family — rocks, poles, ropes, strike items and block kinds (`mazeStrikeFeatures.js`).
+    ...STRIKE_OPS,
 ]);
 
 export const TILE_NAMES = Object.freeze({ floor: TILE_FLOOR, wall: TILE_WALL });
@@ -212,9 +217,7 @@ const DEFAULT_LOCATION_NAME_FORMAT = (x, y) => `Edited Location ${x},${y}`;
 export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_NAME_FORMAT, tileKinds = null } = {}) {
     if (!world) return notOk('no-world', 'No world loaded.');
     if (!op || !EDIT_OPS.includes(op.op)) {
-        return notOk('unknown-op', `Unknown edit op ${JSON.stringify(op?.op)} — the declared `
-            + `ops are [${EDIT_OPS.join(', ')}]. ⛓ An edit recorded before this shape existed `
-            + 'is a DESCRIPTION and cannot be replayed; load its level instead.');
+        return unknownOp(op?.op);
     }
     const { x, y } = op;
     if (!Number.isInteger(x) || !Number.isInteger(y)) {
@@ -238,7 +241,8 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
     if (heldKind && op.op === 'setTile' && op.tile === 'floor' && heldPass !== DEFAULT_TERRAIN_PASS) {
         return notOk(`${heldPass}-tile-kind`, TILE_KIND_REFUSALS.floorOverBlocked(x, y, heldKind, heldPass));
     }
-    if (heldKind && !['setTileKind', 'clearEntity'].includes(op.op)
+    // ⛓ F4 — a stance writes nothing on the cell the player stands on, so a kind there does not refuse it.
+    if (heldKind && !['setTileKind', 'clearEntity', 'setStance', 'clearStance'].includes(op.op)
         && !(op.op === 'setTile' && op.tile === 'floor')) {
         return notOk('occupied-tile-kind', `Tile (${x},${y}) holds the tile kind "${heldKind}"; `
             + 'erase it first.');
@@ -254,7 +258,7 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
         }
         case 'setEntrance': return ed._setEntrance(world, x, y);
         case 'setItem': return ed._setItem(world, x, y, op.id);
-        case 'setObstacle': return ed._setObstacle(world, x, y, op.id);
+        case 'setObstacle': return ed._setObstacle(world, x, y, op.id, op.from ?? null);
         case 'setBlock': return ed._setBlock(world, x, y);
         case 'setButton': return ed._setButton(world, x, y, op.index ?? null);
         case 'setFlag': return ed._setFlag(world, x, y, op.index ?? null);
@@ -263,8 +267,15 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
         case 'clearExit': return clearInteriorExit(world, x, y);
         case 'setEntryGate': return setEntryGateAt(world, x, y, op.dir, op.gate);
         case 'clearEntryGate': return clearEntryGateAt(world, x, y, op.dir);
-        default: return ed._eraseEntity(world, x, y);
+        case 'clearEntity': return ed._eraseEntity(world, x, y);
+        default: return applyStrikeOp(world, op) ?? unknownOp(op);
     }
+}
+
+function unknownOp(op) {
+    return notOk('unknown-op', `Unknown edit op ${JSON.stringify(op)} — the declared `
+        + `ops are [${EDIT_OPS.join(', ')}]. ⛓ An edit recorded before this shape existed `
+        + 'is a DESCRIPTION and cannot be replayed; load its level instead.');
 }
 
 export class MazeRoomEditor {
@@ -441,7 +452,7 @@ export class MazeRoomEditor {
             { op: 'setItem', x, y, id: itemId });
     }
 
-    _setObstacle(world, x, y, obstacleId = this.selectedObstacleId) {
+    _setObstacle(world, x, y, obstacleId = this.selectedObstacleId, from = null) {
         if (!obstacleId) return notOk('no-obstacle', 'No obstacle id selected.');
         if (getTile(world, x, y) === TILE_WALL) {
             return notOk('wall-tile', 'Obstacle must be on a floor tile.');
@@ -451,6 +462,12 @@ export class MazeRoomEditor {
         }
         if (world.entrance.x === x && world.entrance.y === y) {
             return notOk('protected-entrance', 'Cannot place an obstacle on the entrance.');
+        }
+        // ⛓ F4 — a rock, pole or rope gets a record of its own; an id the room does not hold (T26, ⚖ the maintainer
+        //   3e17f274) is refused, because the engine reads an unknown obstacle as open.
+        if (isStruckId(world, obstacleId)) return placeStruckCopy(world, x, y, obstacleId, from);
+        if (world.obstacleLib && !Object.hasOwn(world.obstacleLib, obstacleId)) {
+            return notOk('not-in-room', STRIKE_TEXTS.notInRoom('obstacle'));
         }
         setObstacle(world, x, y, obstacleId);
         return ok('obstacle', `Placed obstacle ${obstacleId} at (${x},${y}).`,
@@ -477,7 +494,7 @@ export class MazeRoomEditor {
         if (getBlock(world, x, y)) {
             return ok('block', `A block is already at (${x},${y}).`, op);
         }
-        setBlock(world, x, y);
+        setBlock(world, x, y, plainBlockKind(world)); // ⛓ F4: a walked block in a room with kinds (⚖ 3e17f274 Q4)
         return ok('block', `Placed a pushable block at (${x},${y}).`, op);
     }
 
@@ -674,8 +691,15 @@ export class MazeRoomEditor {
             clearItem(world, x, y);
             world.itemLocationNames?.delete(`${x},${y}`);
         }
-        if (removedObstacle) clearObstacle(world, x, y);
-        if (removedBlock) clearBlock(world, x, y);
+        // ⛓ F4 (⚖ the maintainer 3e17f274 Q3) — a rock, pole, rope or block takes its own records with it.
+        if (removedObstacle) {
+            clearObstacle(world, x, y);
+            releaseObstacle(world, x, y, removedObstacle);
+        }
+        if (removedBlock) {
+            clearBlock(world, x, y);
+            releaseBlockKind(world, removedBlock);
+        }
         if (removedButton) clearButton(world, x, y);
         const parts = [];
         if (removedItem) parts.push(`item ${removedItem}`);

@@ -232,12 +232,30 @@ describe('the ActionNodes runtime on the committed example', () => {
         expect(r1.checkSent).toBe(check.location);
         const sends = () => e.dispatched.filter((d) => d.event === 'user:locationCheck');
         expect(sends()).toHaveLength(1);
-        expect(sends()[0].data).toEqual({ locationName: check.location, regionName: check.node_id, fromLoop: true });
+        expect(sends()[0].data).toEqual({ locationName: check.location, regionName: check.node_id, fromLoop: true, fromVisit: true });
         rt.onLoopReset('gameState:loopReset');
         const r2 = doCheck();
         expect(r2.ok).toBe(true);
         expect(r2.checkSent).toBeNull();
         expect(sends()).toHaveLength(1);
+    });
+
+    it('every check a visit sends says so (`fromVisit`), in Loop mode and outside it (LOOPBOT-INTERCEPT-1)', () => {
+        for (const fromLoop of [true, false]) {
+            const own = makeEnv();
+            const r = new ActionNodesRuntime(own.env);
+            r.loadWorld(RULES, P);
+            r.onSnapshot({ inventory: {}, checkedLocations: [] });
+            // Perform whatever can be performed until nothing is left: every check in reach is sent.
+            for (let went = true; went;) {
+                went = false;
+                for (const n of r.model.nodes) if (!r.whyNotAct(n.id) && r.perform(n.id, { fromLoop }).ok) went = true;
+            }
+            const sends = own.dispatched.filter((d) => d.event === 'user:locationCheck').map((d) => d.data);
+            expect(sends.length).toBeGreaterThan(0);
+            expect(sends.map((d) => [d.fromVisit, d.fromLoop])).toEqual(sends.map(() => [true, fromLoop]));
+            expect(new Set(sends.map((d) => d.locationName)).size).toBe(sends.length);
+        }
     });
 
     it('both reset events restore the ledger to its base plus every held boost', () => {
