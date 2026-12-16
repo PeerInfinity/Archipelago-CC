@@ -1246,6 +1246,12 @@
             "_comment": "F7 lab-maze-hand-rules (⚖ the maintainer R8, 9696ab76 S1–S16). The hosted maze lab on the row's own library database (asserted absent). A one-room library (HAND_RULE_FIXTURES.trap_false_verified's always-armed arrow trap, without its hand rule, its exit on the east edge): the Hand rule tool opens a hand rule at the trap's lane cell covering the trap row and its trapLib entry; Save → Checking… → Verified (the module worker), saved to Lab sets; the saved library read back and pasted again exports provenance verified with no S15 note. Edited to Has(Progressive Shield): Looser than the room; rules.json is still written, its verdict looser, the REPORT carries hand_rule_looser, and the S15 note is shown. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-strike-rock",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "F4 lab-maze-strike-family (⚖ the maintainer 3e17f274). The hosted maze lab on the row's own library database (asserted absent). A one-room corridor: the Breakable rock tool refuses with no strike item (T12), then with a typed item places a rock (T14); a click selects it (T15), the Key select sets X, the Strike stance tool adds one stance. CLOSE, REPORT: rules.json asks for the item; the library read back and pasted again exports the same; the rock erased, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-export-worker",
             "enabled": true,
             "category": "Lab sets: maze",

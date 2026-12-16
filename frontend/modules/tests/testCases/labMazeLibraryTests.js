@@ -40,7 +40,8 @@ const ROOM0_REGION = 'mz_cross';
 const ROOM0_SIZE = Object.freeze({ width: 11, height: 11 });
 /**
  * ⛓ The maze overlay and the list's member reader, loaded by a DOCUMENT-RELATIVE dynamic import (B5's `labWriter`
- * recipe): a static import would pull `mazeAtlasDerivation.js` and `labSetList.js` into the app bundle for one row.
+ * recipe), so one row adds no import of its own to the app bundle. (The bundle holds `mazeAtlasDerivation.js` anyway,
+ * through the static door import above and the lab's hand-rule and strike tools.)
  * ⛔ Only for STATELESS modules: on the bundled boot such an import is a second module graph, so a module whose closure
  * reaches the app's singletons (the substrate registry, the lab panels) must be imported statically (the door, above).
  */
@@ -1324,8 +1325,8 @@ async function testMazeLabAuthoredExitAndGate(tc) {
     const gateAt = freeFloor(p0, [[at.x, at.y]]);
     tc.reportCondition(`precondition: room 0 has two free floor cells (${json(at)}, ${json(gateAt)})`, !!at && !!gateAt);
     const labels = [...doc().querySelectorAll('#labSetFeatureTools button')].map((b) => b.textContent);
-    tc.assertEqual('the tool box: Exit (interior), Entry gate, Delete exit (⚖ the maintainer Q4 #8)',
-      json(['⊚ Exit (interior)', '⇥ Entry gate', 'Delete exit']), json(labels));
+    tc.assertEqual('the tool box: F3\'s Exit (interior), Entry gate, Delete exit (⚖ the maintainer Q4 #8) come first',
+      json(['⊚ Exit (interior)', '⇥ Entry gate', 'Delete exit']), json(labels.slice(0, 3)));
     tc.assertEqual('the palette box is still one button per PALETTE_ENTRIES row (10)', 10,
       doc().querySelectorAll('#labSetPalette button').length);
     arm('exit');
