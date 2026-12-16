@@ -25,6 +25,15 @@
  * caller hears how its own request ended (`onEnd`): `done`, `failed` (with the reason the bot is also told),
  * `stopped`, or `replaced` (a later request took its place in the queue, so it is neither a timeout nor a solve).
  *
+ * ⛓ ONE REQUEST ON THE PAGE AT A TIME (MYSTERY-BOT-PAGE-2). The page's reader takes a moment to end after a stop, and
+ * refuses another request meanwhile. `open` is the request the page has not said its last word on (`done`, `failed`,
+ * `stopped`); a walk begun while one is open waits for that word, for `closingMs` at most, and then asks (or ends at
+ * once, when the old request was for the same question and the word was `done`). `answering()` says whether one is open:
+ * the bridge marks the checks of the bot's own request with it.
+ *
+ * ⛓ `finishCase` (MYSTERY-BOT-PAGE-2): the same request with no question, the page's reader for the whole case. It
+ * never waits for a paper: a `waiting` that lasts `waitingMs` stops the reader and ends the request as `waiting`.
+ *
  * Pure: every dependency is handed in (index.js installs the live one), so it runs in node.
  */
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
@@ -36,6 +45,7 @@ export const MYSTERY_WALK_REFUSALS = Object.freeze({
     NO_CASE_REGION: 'the player is not in a region that is a mystery case',
     NOT_A_QUESTION: 'the location is not a question of this case',
     NO_QUESTION: 'a solve request names no story and question',
+    NO_MODULE: 'the Mystery Game module is not loaded, so the page cannot be asked',
     NO_SUCH_EXIT: 'the region has no such exit',
     UNKNOWN_TARGET: 'a mystery case has only locations and exits to walk to',
 });
@@ -56,6 +66,9 @@ export const MYSTERY_WALK_TIMINGS = Object.freeze({
     answerMs: 10000,
     /** How long a `waiting` may last before the walk gives up (a paper's state may be on its way). */
     waitingMs: 10000,
+    /** How long a walk waits for the page to end the request before it (its reader ends at its next pause, which the
+     *  page's own ¼× speed makes longest: some 14 s). */
+    closingMs: 20000,
 });
 
 /** The region an exit entry of a deserialised world leads to. */
@@ -103,6 +116,8 @@ export function createMysteryPlaybackController({
     let walk = null;
     /** The target named while a walk was still closing: `{target, instant}`, or `{request}` from `solveQuestion`. */
     let next = null;
+    /** The request the page has not said its last word on: `{story, question, told}` (`told`: it was sent a stop). */
+    let open = null;
     /** Tell a request's caller how it ended (`solveQuestion`'s `onEnd`); a throwing callback is the caller's. */
     const tell = (entry, outcome) => {
         try { entry?.onEnd?.({ question: entry.question, ...outcome }); } catch { /* the caller's own defect */ }
@@ -129,30 +144,44 @@ export function createMysteryPlaybackController({
         const queued = next;
         next = null;
         // The target that waited its turn; with none, the bridge is told the walk is over.
-        if (queued?.request && controller.solveQuestion(queued.request)) return;
+        if (queued?.request?.finish && controller.finishCase(queued.request)) return;
+        if (queued?.request && !queued.request.finish && controller.solveQuestion(queued.request)) return;
         if (queued && !queued.request && controller.walkTo(queued.target, { instant: queued.instant })) return;
         onWalkingChanged();
     };
     const fail = (reason, detail) => {
         if (!walk) return;
-        const { target } = walk;
+        // The page sends a solved question before its `done`, so the bot may have named its next target while this
+        // request was still closing: the failure is of the one the bot is on.
+        const target = next?.target
+            ?? (next?.request && !next.request.finish ? { kind: 'location', name: next.request.location ?? next.request.question } : walk.target);
+        // The whole-case reader names no target: its caller hears the end, the bot's walk failure is not for it.
+        const finishing = walk.finish || next?.request?.finish;
         const why = detail ? `${reason}: ${detail}` : reason;
         // A walk that failed takes the one waiting behind it with it: the bot stops on the failure.
         if (next?.request) tell(next.request, { state: 'failed', reason: why });
         next = null;
         end({ state: 'failed', reason: why });
-        eventBus.publish(PLAYBACK_WALK_FAILED_EVENT, { substrate: substrateId, target, reason: why });
+        if (!finishing) eventBus.publish(PLAYBACK_WALK_FAILED_EVENT, { substrate: substrateId, target, reason: why });
+    };
+    /** A request's `{story, question}`, with no `question` for the whole case. */
+    const named = ({ story, question }) => ({ story, ...(question !== undefined ? { question } : {}) });
+    /** Tell the page to end the request it has open (once). */
+    const tellStop = () => {
+        if (!open || open.told) return;
+        open.told = true;
+        eventBus.publish(MYSTERY_AUTO_SOLVE_EVENT, { ...named(open), stop: true });
     };
     /** Ask the page for the question, and wait for its first word. */
     const ask = () => {
         if (!walk) return;
         walk.asked = true;
-        eventBus.publish(MYSTERY_AUTO_SOLVE_EVENT, {
-            story: walk.story, question: walk.question, ...(walk.instant ? { instant: true } : {}),
-        });
+        open = { story: walk.story, question: walk.question, told: false };
+        eventBus.publish(MYSTERY_AUTO_SOLVE_EVENT, { ...named(walk), ...(walk.instant ? { instant: true } : {}) });
         setTimer(T.answerMs, () => {
             // No word at all: the page that once asked may be gone (its panel closed). Open it and ask once more
             // when it asks for a state; a second silence is the end.
+            open = null;
             if (!walk || walk.retried) return fail(MYSTERY_WALK_FAILURES.NO_ANSWER);
             walk.retried = true;
             walk.asked = false;
@@ -165,9 +194,31 @@ export function createMysteryPlaybackController({
 
     /** Start a walk (the slot is free): tell the bridge first, then ask the page, or open it and wait for it. */
     const begin = (w) => {
+        if (walk?.closing) {
+            // Nothing of the walk that waits for the page was asked yet: the later one takes its place (and its limit).
+            const waiting = walk;
+            walk = { ...w, timer: waiting.timer, asked: false, closing: true };
+            tell(waiting.request, { state: 'replaced' });
+            onWalkingChanged();
+            return;
+        }
         walk = { ...w, timer: null, asked: false };
         // Before the request: the page must be told it is in the office.
         onWalkingChanged();
+        if (open && pageHasAsked()) {
+            // The page's reader is still ending the request before this one: it would refuse this one. Its last word
+            // starts it (the status handler below).
+            walk.closing = true;
+            tellStop();
+            setTimer(T.closingMs, () => { open = null; fail(MYSTERY_WALK_FAILURES.NO_ANSWER); });
+            return;
+        }
+        start();
+    };
+    /** The page is free: ask it, or open it and wait for it. */
+    const start = () => {
+        open = null;
+        walk.closing = false;
         if (pageHasAsked()) {
             ask();
         } else {
@@ -180,6 +231,18 @@ export function createMysteryPlaybackController({
     // The page asked for a state: it is there. A walk that was waiting for it goes on.
     eventBus.subscribe('mystery:requestState', () => { if (walk && !walk.asked && walk.waitingForPage) ask(); });
     eventBus.subscribe(MYSTERY_AUTO_SOLVE_STATUS_EVENT, (status) => {
+        const last = ['done', 'failed', 'stopped'].includes(status?.state);
+        if (open && last && (status.question === undefined || status.question === open.question)) {
+            const closed = open;
+            open = null;
+            if (walk?.closing) {
+                clearTimer();
+                // The request before this one was for the same question, and the page solved it while it ended.
+                if (status.state === 'done' && closed.question === walk.question) end();
+                else start();
+                return;
+            }
+        }
         if (!walk || !walk.asked) return;
         // A status that names another question belongs to another request.
         if (status?.question !== undefined && status.question !== walk.question) return;
@@ -190,7 +253,17 @@ export function createMysteryPlaybackController({
         } else if (state === 'running') {
             clearTimer();
         } else if (state === 'waiting') {
-            setTimer(T.waitingMs, () => fail(MYSTERY_WALK_FAILURES.PAGE_WAITING, describeWaiting(status.waiting)));
+            setTimer(T.waitingMs, () => {
+                if (!walk?.finish) return fail(MYSTERY_WALK_FAILURES.PAGE_WAITING, describeWaiting(status.waiting));
+                // The whole case, as far as the papers here allow: nothing waits for the rest.
+                tellStop();
+                const ways = (Array.isArray(status.waiting) ? status.waiting : []).flatMap((w) => w?.ways ?? []);
+                const detail = describeWaiting(status.waiting);
+                return end({
+                    state: 'waiting', papersMissing: ways.some((w) => w?.papers?.length > 0),
+                    reason: detail ? `${MYSTERY_WALK_FAILURES.PAGE_WAITING}: ${detail}` : MYSTERY_WALK_FAILURES.PAGE_WAITING,
+                });
+            });
         } else if (state === 'failed') {
             // The page says why as `failed: {move, why}` (docs/case-format.md, autoSolveStatus); a bare string is kept too.
             // AN-MYST-3: the why is what the bot's 'failed' end names.
@@ -204,6 +277,8 @@ export function createMysteryPlaybackController({
 
     const controller = {
         lastRefusal: null,
+        /** A walk here is a request to the game's page: a stop ends it, and its check may come from elsewhere. */
+        asksPage: true,
         // The bot's clock commands. They follow a target and say nothing of the pace here: the bot's Instant
         // run falls back to `step`/`play` between regions, and that must not slow the page down.
         play() {},
@@ -216,14 +291,24 @@ export function createMysteryPlaybackController({
             if (next?.request) tell(next.request, { state: 'stopped' });
             next = null;
             if (!walk) return;
-            const { story, question, asked } = walk;
             end({ state: 'stopped' });
-            if (asked) eventBus.publish(MYSTERY_AUTO_SOLVE_EVENT, { story, question, stop: true });
+            tellStop();
         },
         reset() {
             controller.stop();
             instantMode = false;
             controller.lastRefusal = null;
+        },
+
+        /** Has the page a request of the bot's open? Then what it solves is the answer to it. */
+        answering() { return open !== null; },
+
+        /** The page is gone (its panel closed, or another page framed): it will say no last word. */
+        pageGone() {
+            open = null;
+            if (!walk?.closing) return;
+            clearTimer();
+            start();
         },
 
         /** Is a request in flight (from `walkTo` or `solveQuestion`)? */
@@ -250,13 +335,34 @@ export function createMysteryPlaybackController({
             if (walk) {
                 // Already being solved: the request in flight stands (its caller hears how it ends).
                 if (walk.question === request.question && walk.regionId === regionId) return true;
-                queue({ request });
-                return true;
+                if (!walk.closing) {
+                    queue({ request });
+                    return true;
+                }
             }
             begin({
                 target: { kind: 'location', name: request.location ?? request.question }, regionId, story: request.story,
                 question: request.question, instant: request.instant === true, request,
             });
+            return true;
+        },
+
+        /**
+         * Ask the page for the whole case (MYSTERY-BOT-PAGE-2): its reader makes what is left of the case's moves and
+         * reads the story to its end. `onEnd` hears `done`, `failed` (with the reason), `stopped`, `replaced`, or
+         * `waiting` (the case lacks something: `papersMissing`, and `reason` in words).
+         * @param {{story: string, instant?: boolean, onEnd?: Function}} request
+         * @returns {boolean} false (and `lastRefusal`) when the request names no story
+         */
+        finishCase(request) {
+            controller.lastRefusal = null;
+            if (typeof request?.story !== 'string' || !request.story) {
+                controller.lastRefusal = MYSTERY_WALK_REFUSALS.NO_QUESTION;
+                return false;
+            }
+            const whole = { story: request.story, instant: request.instant === true, onEnd: request.onEnd, finish: true };
+            if (walk && !walk.closing) queue({ request: whole });
+            else begin({ target: null, regionId: null, story: whole.story, question: undefined, instant: whole.instant, finish: true, request: whole });
             return true;
         },
 
@@ -276,8 +382,10 @@ export function createMysteryPlaybackController({
                     // The next one: the page sends a solved question BEFORE it says done, so the bot, which goes
                     // on at the check, names its next target while the last request is still closing. It waits
                     // its turn (one, the latest), and is asked when the page has said its last word.
-                    queue({ target, instant });
-                    return true;
+                    if (!walk.closing) {
+                        queue({ target, instant });
+                        return true;
+                    }
                 }
                 begin({ target, regionId: here, story: region.payload.story, question, instant: !!instant });
                 return true;

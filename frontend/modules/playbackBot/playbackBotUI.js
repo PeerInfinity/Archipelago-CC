@@ -29,6 +29,9 @@ import { routeEventsPlan } from './routeEvents.js';
 import { planDiscoveryGoal } from './discoveryPlanner.js';
 import { planFromDiscoveryGoal, planFromRoute, shrinkPlan, emptyPlanPayload, samePlan } from './botPlan.js';
 
+/** The bot's status while the mystery page finishes the case (⚖ the maintainer 2026-12-16, 6fe0f68e). */
+const FINISHING_STATUS = 'finishing the case on the mystery page';
+
 const DEFAULT_RATE_HZ = 4;
 // ⚖ (Robert 2026-12-04, 1e5b59ad / 9566248d) The bot's Step button: the shared bar's ⏯ read as play/pause, so the
 // bot relabels its own button (the shared bar, and the Maze Room's, keep ⏯).
@@ -211,7 +214,20 @@ export class PlaybackBotUI {
         isConnected = null,
         discovery = null,
         publishPlan = null,
+        mysteryPage = null,
     } = {}) {
+        // ⛓ THE MYSTERY PAGE (MYSTERY-BOT-PAGE-2) — `mysteryPage` is `{ caseOf(), solveQuestion(request),
+        // finishCase(request), stopSolving() }` (the panel builds it on the mystery module; the two requests answer
+        // true, or the words of their refusal). A world whose case is its slot's has its questions in a plain region:
+        // the bot has the page solve each one and never checks it itself.
+        this._mysteryPage = mysteryPage;
+        // The location whose question the page was last asked for (by name, or through a controller that `asksPage`).
+        this._pageAsked = null;
+        // The request for the rest of the case, after the last check: `{visited}` while it is in flight; and whether
+        // the page has finished the case.
+        this._finishing = null;
+        this._caseFinished = false;
+        this._stops = 0;
         // ⛓ BOT PLAN (botPlan.js) — the plan the bot holds for its current goal (null = none), and the sink that
         // publishes it (`playbackBot:planUpdated`; the panel wires the eventBus). Display only: never read by a choice.
         this._plan = null;
@@ -456,6 +472,7 @@ export class PlaybackBotUI {
         // Pause without clearing the cursor — calling play() again
         // resumes from the same head.
         this._isActive = false;
+        this._stops += 1;
         this._restartPending = null;
         this._dropRestartDeferral();
         this._cancelDirectTimer();
@@ -464,6 +481,7 @@ export class PlaybackBotUI {
         if (this._timer?.isRunning?.()) this._timer.stop();
         this._setPlan(null);
         this._dispatch('stop');
+        this._stopPage();
         this._syncControlBar();
     }
 
@@ -540,6 +558,13 @@ export class PlaybackBotUI {
         this._loopRunner = null;
         if (this._timer?.isRunning?.()) this._timer.stop();
         this._dispatch('reset');
+        this._stops += 1;
+        if (this._finishing || this._pageAsked !== null) {
+            this._finishing = null;     // before the stop: its end is nobody's to report
+            this._pageAsked = null;
+            this._mysteryPage?.stopSolving?.();
+        }
+        this._caseFinished = false;
         this._render();
     }
 
@@ -1699,10 +1724,17 @@ export class PlaybackBotUI {
         // 2026-10-10: the next location sat behind the door that key opens).
         // Everything below is decided AFTER the round trip, from the state as
         // it is then — a check or a crossing may have landed meanwhile.
+        const stops = this._stops;
         const flush = this._flushSnapshot();
         if (flush) {
             await flush;
             if (!this._queue) return;
+        }
+        if (this._asksPageHere()) {
+            // ⛓ THE MYSTERY PAGE — a Stop during the round trip stands: the page is not asked after it. And a question
+            // counts as checked whoever checked it (a server's release, another client), so it is never asked for.
+            if (stops !== this._stops) return;
+            this._seedCheckedFromSnapshot();
         }
         const byCost = this._ordersByCost();
         let head;
@@ -1722,6 +1754,7 @@ export class PlaybackBotUI {
             // fallback runs because controlled mode is sticky on the
             // visualizer side.
             const visited = byCost ? this._queue.length : this._cursor;
+            if (this._finishCase(visited)) return;
             this._setStatus(`finished — ${visited} location${visited === 1 ? '' : 's'} visited`);
             this._isActive = false;
             this._lastPublishedTarget = null;
@@ -2006,6 +2039,14 @@ export class PlaybackBotUI {
                 this._acceptLocationCheck(awaited);
             }
         }
+        // ⛓ THE MYSTERY PAGE — the question it was asked for is checked, and no check of the page's is on its way: somebody
+        // else checked it (a server's release after the goal, another client). It arrived all the same.
+        const asked = this._pageAsked;
+        if (asked && this._walking() && !this._checksInFlight.has(asked) && !this._checkedSoFar.has(asked)
+            && this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations?.includes?.(asked)) {
+            this._log.push(`"${asked}" is checked already — going on`);
+            this._acceptLocationCheck(asked);
+        }
         const name = this._pendingBreak;
         if (!name || !this._walking()) return;
         const checked = this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations;
@@ -2151,6 +2192,8 @@ export class PlaybackBotUI {
         // ⛓ S2 — a new target: the last walk's note is stale.
         this._walkNote = null;
         this._walkHold = null;
+        this._pageAsked = null;
+        if (this._askPageFor(target)) return;
         if (this._isPlainRegion() && !this._resolveController()) {
             this._directAct(target, tail);
             return;
@@ -2174,6 +2217,7 @@ export class PlaybackBotUI {
         // whose walk is a request to its game (the mystery page's careful reader) must know it when the request
         // goes out, and the clock commands (`instant`, `step`) only follow. Optional; no other controller has it.
         this._dispatch('setInstant', [this._instantMode === true]);
+        if (target.kind === 'location' && this._resolveController()?.asksPage === true) this._pageAsked = target.name;
         // A controller that cannot RESOLVE the target reports false. That
         // happens when the router picks an exit the substrate has no tile for
         // — e.g. a region-atlas crossing the maze projection deliberately
@@ -2223,6 +2267,101 @@ export class PlaybackBotUI {
         const rulesJson = this._getRulesJson?.() ?? null;
         const playerId = String(this._getPlayerId?.() ?? '1');
         return !rulesJson?.preset_sidecars?.[playerId]?.[this._currentRegion];
+    }
+
+    /**
+     * ⛓ THE MYSTERY PAGE — the question a plain region's location stands for (`{story, question}`), or null: no case in
+     * this slot, another location, a region its substrate plays (the `mystery` controller asks there), or loop mode.
+     */
+    _pageQuestion(target) {
+        if (target?.kind !== 'location' || !this._mysteryPage || this._isLoopModeActive?.() || !this._isPlainRegion()) return null;
+        const block = this._mysteryPage.caseOf?.() ?? null;
+        const question = block?.questionOfLocation?.[target.name];
+        return question ? { story: block.story, question } : null;
+    }
+
+    /** Is a check in the current region the mystery page's to make (a case's plain region, or the `mystery` substrate)? */
+    _asksPageHere() {
+        if (this._resolveController()?.asksPage === true) return true;
+        return (this._queue ?? []).some((e) => e.regionName === this._currentRegion
+            && this._pageQuestion({ kind: 'location', name: e.locationName }) !== null);
+    }
+
+    /**
+     * Have the mystery page solve the question `target` stands for; its check comes as the page's solved question. Never
+     * the bot's own check: a page that cannot be asked is a named stop. The ☑ Instant box is the pace (⚖ the maintainer
+     * 2026-12-16, 1062cedc). → false when the target is no question of the case.
+     */
+    _askPageFor(target) {
+        const asked = this._pageQuestion(target);
+        if (!asked) return false;
+        this._cancelDirectTimer();
+        this._directOnce = false;
+        this._pageAsked = target.name;
+        const answer = this._mysteryPage.solveQuestion({
+            ...asked, location: target.name, regionId: this._currentRegion, instant: this._instantMode === true,
+        });
+        if (answer !== true) this.onWalkFailed({ target, reason: answer });
+        return true;
+    }
+
+    /**
+     * ⛓ THE FINISHING READ — every check of the run is in, so the page reads the rest of the case: the questions the
+     * goal did not need, and the story to its end (⚖ the maintainer 2026-12-16, 1062cedc and 6fe0f68e). Only for a case
+     * the bot asks by name; once it is done it is not asked again. It never waits for a paper: what cannot be finished
+     * ends the run with the reason, and Play asks again. → true when the page has it (the run is not over).
+     */
+    _finishCase(visited) {
+        if (this._finishing) {
+            this._setStatus(FINISHING_STATUS);
+            this._render();
+            return true;
+        }
+        const asked = this._caseFinished ? null : (this._queue ?? [])
+            .map((e) => (e.regionName === this._currentRegion ? this._pageQuestion({ kind: 'location', name: e.locationName }) : null))
+            .find(Boolean);
+        if (!asked) return false;
+        const run = { visited };
+        this._finishing = run;
+        this._isActive = true;      // a Step that drained the queue shows a Stop for it too
+        this._lastPublishedTarget = null;
+        this._pageAsked = null;
+        this._setPlan(null);
+        this._setStatus(FINISHING_STATUS);
+        const onEnd = (outcome) => {
+            // Stopped by the bot, or a later run's: not this one's to report.
+            if (this._finishing !== run) return;
+            this._finishing = null;
+            this._isActive = false;
+            const finished = `finished — ${visited} location${visited === 1 ? '' : 's'} visited`;
+            this._caseFinished = outcome?.state === 'done';
+            if (this._caseFinished) this._setStatus(finished);
+            else if (outcome?.state === 'waiting' && outcome.papersMissing) this._setStatus(`${finished}. The case still needs papers that have not arrived.`);
+            else this._setStatus(`error: the mystery page could not finish the case — ${outcome?.reason ?? outcome?.state}`);
+            this._render();
+        };
+        const answer = this._mysteryPage.finishCase({ story: asked.story, instant: this._instantMode === true, onEnd });
+        if (answer !== true) onEnd({ state: 'failed', reason: answer });
+        this._render();
+        return true;
+    }
+
+    /**
+     * The bot stopped: the page's request ends with it, and the target is forgotten, so that the next Play asks again
+     * (the page was told to stop: nothing else would). Only for a target the page was asked for.
+     */
+    _stopPage() {
+        if (this._finishing) {
+            this._finishing = null;
+            this._mysteryPage?.stopSolving?.();
+            this._setStatus('stopped — the case is not finished. Press Play to go on.');
+            this._render();
+            return;
+        }
+        if (this._pageAsked === null) return;
+        this._pageAsked = null;
+        this._lastPublishedTarget = null;
+        this._mysteryPage?.stopSolving?.();
     }
 
     /** The region an exit of `regionName` leads to, from static data (null when unknown). */
