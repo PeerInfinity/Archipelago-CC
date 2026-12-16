@@ -127,7 +127,7 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
     const t = withMemberEntrances(unpackWorld(bytes), input, ids);
     const regionName = new Map([...ids.regions].map(([n, id]) => [id, n]));
     const divergences = [];
-    const n = { states: 0, transitions: 0, refusals: 0, crossings: 0, nullLinkCrossings: 0, entryRefusals: 0, opens: 0, latches: 0, pushes: 0, subsets: 0 };
+    const n = { states: 0, transitions: 0, refusals: 0, crossings: 0, nullLinkCrossings: 0, entryRefusals: 0, opens: 0, latches: 0, pushes: 0, pushCrossings: 0, pushExits: 0, subsets: 0 };
     const checkName = new Map([...ids.locations].map(([nm, id]) => [id, nm]));
     for (const [carrier, world] of input.rooms) {
         const inputs = worldInputs(world);
@@ -191,7 +191,12 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
                     const pkTarget = pk.cross ? regionName.get(pk.cross) : null;
                     if ((c?.targetRegion ?? null) !== pkTarget) { divergences.push(`${where}: crossing ${c?.targetRegion ?? 'none'}, packed ${pkTarget ?? 'none'}`); continue; }
                     if (c) { n.crossings++; if (c.exitName === null) n.nullLinkCrossings++; }
-                    if (pk.blocks.join('.') !== s.blocks.join('.')) n.pushes++;
+                    if (pk.blocks.join('.') !== s.blocks.join('.')) {
+                        n.pushes++;
+                        // a step that pushes a block AND crosses or lands on an exit (levelRules turns an outward exit into a location)
+                        if (pk.cross) n.pushCrossings++;
+                        if (pk.exit || (pk.loc && /^(Away|Goal) @ /.test(checkName.get(pk.loc)))) n.pushExits++;
+                    }
                     if (pk.latched.join('.') !== s.latched.join('.')) n.latches++;
                     const next = { room: pk.cross || s.room, x: pk.x, y: pk.y, turn: 0, facing: pk.facing, broken: pk.broken, blocks: pk.blocks, latched: pk.latched };
                     if (!seen.has(key(next))) { seen.add(key(next)); queue.push(next); }
