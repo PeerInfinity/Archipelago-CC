@@ -168,6 +168,11 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
             if (faced !== null) out.faced = faced;
             return out;
         }
+        // A crossing RECORDED as refused stays refused for every reader of the recording, also those with no gate to ask.
+        // So does a step onto an exit the gate refused. (A `move` merely recorded as refused was a bump: it runs again.)
+        if (entry.actionType === ACTION_CROSS ? isRefused(entry) : isExitRefused(entry)) {
+            return { next: null, gated: true, reason: `${describeMazeAction(entry)} gated: it was refused when it was recorded` };
+        }
         // ⛓ The loop-mode gate is asked only of a crossing that would happen (a bump is a bump, gate or no gate), and
         // before the caller has anything to adopt: a gated crossing changes nothing, the facing included.
         const verdict = crossing !== null && gate ? gate(crossing) : true;
@@ -178,6 +183,10 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
                 reason: `${describeMazeAction(entry)} gated: `
                     + `${typeof verdict === 'string' ? verdict : 'the loop-mode action gate refused it'}`,
             };
+        }
+        // Recorded as "crossed, but the exit behind it was refused": the crossing is told again, the step is not taken.
+        if (crossing !== null && isExitRefused(entry)) {
+            return { next: null, gated: true, crossing, reason: `${describeMazeAction(entry)} gated: the exit was refused when it was recorded` };
         }
         return crossing === null ? { next, reason: null } : { next, reason: null, crossing };
     }
@@ -216,9 +225,17 @@ export function isRefused(entry) {
     return entry?.params?.refused === true;
 }
 
+/**
+ * True when the loop-mode gate refused the exit this step leads onto, so the player did not move and no turn passed. On a
+ * `cross` the region in between still counts as entered (⚖ the maintainer 2026-12-17).
+ */
+export function isExitRefused(entry) {
+    return entry?.params?.exitRefused === true;
+}
+
 /** The identity two adjacent entries must share to fold into one `loops`. */
 function foldKey(entry) {
-    return `${entry.actionType} ${entry.actionId ?? ''} ${isRefused(entry) ? '1' : '0'}`;
+    return `${entry.actionType} ${entry.actionId ?? ''} ${isRefused(entry) ? '1' : isExitRefused(entry) ? 'exit' : '0'}`;
 }
 
 /**
@@ -239,6 +256,7 @@ function storedEntry(entry, loops) {
         out.params = { boundary, sourceRegion, targetRegion };
     }
     if (isRefused(entry)) out.params = { ...(out.params ?? {}), refused: true };
+    else if (isExitRefused(entry)) out.params = { ...(out.params ?? {}), exitRefused: true };
     out.loops = loops;
     return out;
 }
@@ -267,7 +285,7 @@ export function projectActions(entries, from = 0, to = undefined) {
     let prevKey = null;
     for (const raw of slice) {
         if (!raw || typeof raw.actionType !== 'string') continue;
-        const refused = raw.status?.state === 'failed' || isRefused(raw);
+        const refused = isRefused(raw) || (raw.status?.state === 'failed' && !isExitRefused(raw));
         const entry = refused
             ? { ...raw, params: { ...(raw.params ?? {}), refused: true } }
             : raw;
