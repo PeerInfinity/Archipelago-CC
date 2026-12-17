@@ -87,7 +87,7 @@
     "frontend/modules/seedlingDemo/hammerL98L99.train.test.js": 50,
     "frontend/modules/seedlingDemo/phasePartialPrefix.train.test.js": 42,
     "frontend/modules/seedlingDemo/hammerFace1GoalWait.train.test.js": 37,
-    "frontend/modules/seedlingDemo/hammerWallFlyerGaps.train.test.js": 35,
+    "frontend/modules/seedlingDemo/hammerWallFlyerGaps.train.test.js": 56,
     "frontend/modules/seedlingDemo/hammerKeylockTurretEdgeBait.train.test.js": 34,
     "frontend/modules/seedlingDemo/hammerAxeDoorstepKeep.train.test.js": 30,
     "frontend/modules/seedlingDemo/hammerL53Killlock.train.test.js": 29,
