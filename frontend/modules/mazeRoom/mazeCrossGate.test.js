@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } 
 import { installRafShim, uninstallRafShim, makeStubStateManager } from '../loops/testHarness.js';
 import { LoopState } from '../loops/loopState.js';
 import { createGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
+import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
@@ -647,6 +648,24 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
             v.walkToTile({ ...EXIT });
             expect(moves()).toEqual([{ ...MOVE_OUT, fromLoop: true }]);
         });
+
+        for (const [who, start] of [
+            ['Explore', () => { vi.spyOn(panel, '_resolveExploreTarget').mockReturnValue({ ...EXIT }); panel._onExploreButtonClick(); }],
+            ['the bot panel', () => { panel._handleWalkToCommand({ kind: 'exit', name: 'B -> Out' }); }],
+        ]) {
+            it(`${who} asks for a refused exit once and stops: nothing asks again by itself`, () => {
+                vi.useFakeTimers();
+                parkOn('A');
+                const v = walkFrom(6, 'B', []);
+                const failed = vi.spyOn(eventBus, 'publish').mockImplementation(() => {});
+                start();
+                for (let i = 0; i < 40; i++) { vi.advanceTimersByTime(1000); v.step(); panel._onVisualizerChange(); }
+                expect(gateAsked.map((q) => q.data.targetRegion)).toEqual(['Out']);
+                expect([v.isStuck(), panel._directExploreActive, moves()]).toEqual([true, false, []]);
+                expect(v._state.player_pos).toEqual({ x: 6, y: LANE.exit });
+                expect(failed.mock.calls.filter(([e]) => e === 'playback:walkFailed').length).toBe(who === 'Explore' ? 0 : 1);
+            });
+        }
 
         it('a walk the gate stopped does not spoil the next one', () => {
             parkOn('A');

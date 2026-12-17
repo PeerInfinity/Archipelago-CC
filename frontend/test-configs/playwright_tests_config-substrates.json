@@ -1870,6 +1870,12 @@
             "_comment": "R5a (e). A catalog whose fetch throws: the form prints the fetch-failure sentence, no Generate, nothing recorded."
         },
         {
+            "id": "apworld-a-ready-made-room-that-loses-an-event-warns",
+            "enabled": true,
+            "category": "apworldEditor",
+            "_comment": "LOST-EVENT-WARNING-1. A ready-made room over L19 of seedling_playthrough_maze (L19 and its neighbours only), through the real form: the replacement lands, the warning stands beside the block and in the status line, Undo takes both away."
+        },
+        {
             "id": "apworld-the-source-row-offers-zone-n-for-a-jta-target-only",
             "enabled": true,
             "category": "apworldEditor",
