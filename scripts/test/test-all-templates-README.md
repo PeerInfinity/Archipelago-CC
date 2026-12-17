@@ -250,7 +250,8 @@ Include `first_error_line` and `first_warning_line` fields in test results.
 python scripts/test/test-all-templates.py --include-error-details
 ```
 
-Disabled by default to reduce result file size.
+Disabled by default to reduce result file size. A failing test keeps its `error_text` with or without this option: see
+[Error text of a failing test](#error-text-of-a-failing-test).
 
 ### Multiworld-Specific Options
 
@@ -333,6 +334,16 @@ Test results are saved in JSON format with the following structure:
   }
 }
 ```
+
+### Error text of a failing test
+
+A spoiler test that does not pass keeps its reason in `error_text`, in every run: `spoiler_test.error_text`, the player
+rows of a multiworld test, and `generation.error_text` when the game does not generate. The text is at most
+`MAX_ERROR_TEXT` characters (`scripts/lib/test_utils.py`). Results files are committed, so the checkout's path is removed
+from every error field and each home directory is written as `~`.
+
+`playwright-report.json` and `playwright-analysis.txt` are deleted before each spoiler test. If the test does not write
+both again, the game counts as failed and `error_text` names the missing file.
 
 ### Output Directories
 

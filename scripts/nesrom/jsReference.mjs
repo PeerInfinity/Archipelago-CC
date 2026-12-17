@@ -16,12 +16,17 @@
  * S9, a SHARED LEVEL WORLD: the walker's `room` is the AP region; its world is the carrier's (`carrier`). A move onto
  * a cell another region owns is a crossing, as the maze panel's `_executeCrossAction` makes it: the crossing is asked
  * of `sharedWorldCrossing` before the step; VANILLA switches the region; a host answers it (`jsCross` / `jsStay`).
+ * S11, OPENED OBSTACLES: the events a step opened are `obstacleEventsOpened`'s (the maze's own answer), checked once each
+ * as the panel's collector does; VANILLA holds the event's item at once. A host answers a crossing first, and a
+ * refused one (`jsStay`) is no step: it latched and opened nothing (as `executeMazeEntry` when its gate refuses; what the
+ * app's JS panel does today is in packedStepper.js, "The answer").
  * An exit lands where the panel's `mazeSpawn` (over procgenPlayer's `arrivedFromFor`) puts the player.
  */
 import {
     createState, facingAfterBump, getExitAt, INPUT_E, INPUT_N, INPUT_S, INPUT_W, INPUT_WAIT, posKey, step,
     TURN_PREFIX, USE_PREFIX, sharedWorldCrossing,
 } from '../../frontend/modules/mazeRoom/mazeRoomEngine.js';
+import { obstacleEventsOpened } from '../../frontend/modules/mazeRoom/mazeObstacleEvents.js';
 import { mazeSpawn } from '../../frontend/modules/mazeRoom/mazeArrival.js';
 import { arrivedFromFor } from '../../frontend/modules/procgenPlayer/procgenPlayerEngine.js';
 import { entranceName, exitName } from '../../frontend/modules/nesRom/exitTable.js';
@@ -112,10 +117,14 @@ export function jsInput(w, input) {
         if (input < INPUT_OF.WAIT) w.state = facingAfterBump(w.state, mi) ?? w.state;
         return null;
     }
+    const opened = obstacleEventsOpened(world, w.state, next);
+    const before = w.state;
     const prev = w.state.player_pos;
     w.prev = { x: prev.x, y: prev.y };
     w.state = next;
-    if (input >= INPUT_OF.WAIT) return { loc: null, exit: null, cross: null };
+    w.asked = null;
+    if (crossing && !w.vanilla) w.asked = { before, opened }; else jsOpen(w, opened);
+    if (input >= INPUT_OF.WAIT) return { loc: null, exit: null, cross: null, opened };
     let cross = null;
     if (crossing) {
         cross = { sourceRegion: crossing.sourceRegion, targetRegion: crossing.targetRegion, exitName: crossing.exitName };
@@ -127,7 +136,7 @@ export function jsInput(w, input) {
     const locName = world.itemLocationNames?.get(posKey(p.x, p.y)) ?? null;
     let loc = null;
     if (locName && !w.checked.has(locName)) {
-        // a host answers a crossing first (the panel's loop gate, before the step): its check waits for jsCross
+        // a host answers a crossing first: its check waits for jsCross
         if (cross && !w.vanilla) cross.loc = locName; else { w.checked.add(locName); loc = locName; }
     }
     const e = getExitAt(world, p.x, p.y);
@@ -136,12 +145,23 @@ export function jsInput(w, input) {
         exit = { name: exitName(region, e.exitName ?? e.exit_id), arrival: exitArrival(w.rooms, region, e, w.carrier) };
         if (w.vanilla) jsArrive(w, exit.arrival);
     }
-    return { loc, exit, cross };
+    return { loc, exit, cross, opened };
+}
+
+/** S11: the events a step opened, each checked once (the panel's collector); VANILLA holds its item. */
+function jsOpen(w, names) {
+    for (const name of names) {
+        if (w.checked.has(name)) continue;
+        w.checked.add(name);
+        if (w.vanilla) w.state = { ...w.state, inventory: new Set([...w.state.inventory, name]) };
+    }
 }
 
 /** S9: a host answered the crossing ARRIVE: the region is the one crossed into, and the step's location is checked. */
 export function jsCross(w, targetRegion, loc = null) {
     w.room = targetRegion;
+    jsOpen(w, w.asked?.opened ?? []);
+    w.asked = null;
     if (loc && !w.checked.has(loc)) w.checked.add(loc); // the crossing step's location (jsInput's `cross.loc`)
 }
 
@@ -156,7 +176,13 @@ export function jsArrive(w, at) {
     w.state.inventory = inv;
 }
 
-/** STAY: back on the cell the exit was stepped onto from; the step stays counted. */
+/**
+ * STAY: back on the cell the step left. A refused exit's step stays counted (the panel steps, then asks); a refused
+ * crossing is no step at all: the state before it, with what is held now (S11).
+ */
 export function jsStay(w) {
-    w.state = { ...w.state, player_pos: { x: w.prev.x, y: w.prev.y } };
+    if (w.asked) {
+        w.state = { ...w.asked.before, inventory: w.state.inventory };
+    } else w.state = { ...w.state, player_pos: { x: w.prev.x, y: w.prev.y } };
+    w.asked = null;
 }
