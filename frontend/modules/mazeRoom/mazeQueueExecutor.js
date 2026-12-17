@@ -168,9 +168,9 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
             if (faced !== null) out.faced = faced;
             return out;
         }
-        // A step RECORDED as refused that the level takes here was refused by something the level does not hold (the
-        // loop-mode gate, a hazard): every reader of the recording refuses it too, the ones with no gate to ask included.
-        if (isRefused(entry)) {
+        // A crossing RECORDED as refused stays refused for every reader of the recording, also those with no gate to ask.
+        // So does a step onto an exit the gate refused. (A `move` merely recorded as refused was a bump: it runs again.)
+        if (entry.actionType === ACTION_CROSS ? isRefused(entry) : isExitRefused(entry)) {
             return { next: null, gated: true, reason: `${describeMazeAction(entry)} gated: it was refused when it was recorded` };
         }
         // ⛓ The loop-mode gate is asked only of a crossing that would happen (a bump is a bump, gate or no gate), and
@@ -226,8 +226,8 @@ export function isRefused(entry) {
 }
 
 /**
- * True when this entry, a `cross`, changed the region but did not move the player: the step also landed on an exit, and
- * the loop-mode gate refused that exit (⚖ the maintainer 2026-12-17: the region in between counts as entered).
+ * True when the loop-mode gate refused the exit this step leads onto, so the player did not move and no turn passed. On a
+ * `cross` the region in between still counts as entered (⚖ the maintainer 2026-12-17).
  */
 export function isExitRefused(entry) {
     return entry?.params?.exitRefused === true;
@@ -235,7 +235,7 @@ export function isExitRefused(entry) {
 
 /** The identity two adjacent entries must share to fold into one `loops`. */
 function foldKey(entry) {
-    return `${entry.actionType} ${entry.actionId ?? ''} ${isRefused(entry) ? '1' : '0'}`;
+    return `${entry.actionType} ${entry.actionId ?? ''} ${isRefused(entry) ? '1' : isExitRefused(entry) ? 'exit' : '0'}`;
 }
 
 /**

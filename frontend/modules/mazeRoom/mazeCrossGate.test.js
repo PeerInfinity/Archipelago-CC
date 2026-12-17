@@ -545,7 +545,7 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
             parkOn('A');
             key('ArrowLeft');
             const acts = recorded();
-            expect(acts).toEqual([{ actionType: 'move', actionId: 'W', substrate: 'maze', loops: 1, params: { refused: true } }]);
+            expect(acts).toEqual([{ actionType: 'move', actionId: 'W', substrate: 'maze', loops: 1, params: { exitRefused: true } }]);
             gs.setLoopModeActive(false);
             const before = all();
             panel._replaySavedActions(acts, { instant: true });

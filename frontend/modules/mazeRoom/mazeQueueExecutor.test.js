@@ -637,9 +637,9 @@ describe('deriveRequires — R3, what the walk had to be carrying', () => {
     });
 });
 
-describe('a step RECORDED as refused that the level would take', () => {
+describe('a step the gate refused when it was RECORDED, on a level that would take it', () => {
     const refused = (actionType, dir) => ({ actionType, actionId: dir, substrate: 'maze',
-        params: { refused: true, ...(actionType === 'cross' ? { boundary: '1,0', sourceRegion: 'A', targetRegion: 'B' } : {}) } });
+        params: { ...(actionType === 'move' ? { exitRefused: true } : { refused: true, boundary: '1,0', sourceRegion: 'A', targetRegion: 'B' }) } });
     for (const actionType of ['move', 'cross']) {
         it(`${actionType}: stays refused without any gate, and changes nothing`, () => {
             const w = picture(['P..X', '....']);
@@ -656,6 +656,18 @@ describe('a step RECORDED as refused that the level would take', () => {
             expect(deriveRequires(w, startStateFor(w, ['key_red']), acts)).toEqual({ requires: [], why: null });
         });
     }
+
+    it('a move merely recorded as refused was a bump: where the way is open now, it runs', () => {
+        const w = picture(['P..X', '....']);
+        const bump = { ...moveEntry('E'), params: { refused: true } };
+        expect(executeMazeEntry(w, createState(w), bump).next.player_pos).toEqual({ x: 1, y: 0 });
+    });
+
+    it('a refused exit does not fold with a step that ran, and keeps its mark through the round trip', () => {
+        const acts = projectActions([refused('move', 'E'), refused('move', 'E'), moveEntry('E')]);
+        expect(acts.map((a) => [a.loops, a.params?.exitRefused ?? false])).toEqual([[2, true], [1, false]]);
+        expect(expandEntries(acts).map((e) => e.params?.exitRefused ?? false)).toEqual([true, true, false]);
+    });
 });
 
 describe('stampRecordingPreconditions — ONE stamp, both recorders', () => {

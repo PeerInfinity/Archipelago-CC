@@ -5023,8 +5023,7 @@ export class MazeRoomUI {
         this.currentRegionId = p.targetRegion;
         const reason = this._executeMoveAction(entry, { gate, beforeExit: announce });
         if (reason !== null) {
-            if (announced) entry.params = { ...p, exitRefused: true };
-            else this.currentRegionId = p.sourceRegion;
+            if (!announced) this.currentRegionId = p.sourceRegion;
             return reason;
         }
         announce();
@@ -5167,7 +5166,10 @@ export class MazeRoomUI {
                 // telling it can load another world or reset the loop: the step was worked out for a place that is gone
                 if (this.world !== world || this.state !== state) return null;
                 const verdict = askExit(exit);
-                if (verdict !== true) return `${describeMazeAction(entry)} gated: ${verdict}`;
+                if (verdict !== true) {
+                    entry.params = { ...(entry.params ?? {}), exitRefused: true };
+                    return `${describeMazeAction(entry)} gated: ${verdict}`;
+                }
             }
             if (next === null) {
                 refusal = reason;
