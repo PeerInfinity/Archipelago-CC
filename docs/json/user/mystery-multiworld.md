@@ -110,7 +110,7 @@ python Generate.py --player_files_path MysteryPlayers
 
 This writes `output/AP_<seed>.zip`. Inside is a spoiler log that lists where every item went; don't open it if you are playing.
 
-If The Noon Bell is the only game in your multiworld, generating sometimes fails with a FillError (2 of the 60 seeds we tried). Run the command again: it uses a new seed each time.
+If The Noon Bell is the only game in your multiworld, generating sometimes fails with a FillError (about 1 time in 12). Run the command again: it uses a new seed each time.
 
 ## 5. Host
 
