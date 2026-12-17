@@ -25,6 +25,7 @@
     "foreign_rule_builder.py",
     "games/__init__.py",
     "games/base/__init__.py",
+    "games/base/collect_counters.py",
     "games/base/generic.py",
     "games/base/handler.py",
     "games/base/helper_discovery.py",
