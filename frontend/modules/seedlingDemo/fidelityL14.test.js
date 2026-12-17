@@ -49,7 +49,8 @@ describe('fidelity L14 — the swordless arrival, solved by the DETOUR rung', ()
         expect(rungs).toEqual(['detour']);
         const row = out.trace.rows.find((r) => r.strategy?.rung === 'detour');
         expect(row.strategy.vias).toEqual([{ x: 120, y: 40 }, { x: 104, y: 24 }]);
-        expect(row.rejected.map((r) => r.option)).toEqual(['avoid', 'time', 'bait', 'kill']);
+        // 'shove-hazard': BULB_SHOVE (ON since 2026-12-16) is asked before BAIT and refuses; the plan does not move
+        expect(row.rejected.map((r) => r.option)).toEqual(['avoid', 'time', 'shove-hazard', 'bait', 'kill']);
         expect(out.perTick.length).toBe(173);
         expect(run.playerHits).toEqual([]);
         expect(run.playerDeaths).toEqual([]);

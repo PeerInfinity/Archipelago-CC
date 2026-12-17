@@ -181,6 +181,7 @@ async function main() {
     const { runTape } = await import(join(MODULE, 'tapeRunner.js'));
     const { atlasLevelSource } = await import(join(MODULE, 'levelSource.js'));
     const { buildStagedTape } = await import(join(MODULE, 'botDriverV1.js'));
+    const { withAxeHubHug } = await import(join(MODULE, 'axeHubHug.js'));
 
     let failures = 0;
     const check = (name, ok, detail) => {
@@ -189,7 +190,9 @@ async function main() {
     };
     const levelSource = atlasLevelSource();
     for (const w of AXE_WITNESSES) {
-        const { staging, solved } = await axePlan(w);
+        // AXE_HUB_HUG (ON since 2026-12-16) pinned OFF: these tapes are the blade's GAME recordings, and the hug replans
+        // axe-l48-reach-l49 (330 → 358 t); the other three plans do not move.
+        const { staging, solved } = await withAxeHubHug(false, () => axePlan(w));
         const built = buildStagedTape({
             staging: { ...staging, persistence: solved.persistence,
                 equips: [...(staging.equips ?? []), ...(solved.out.equips ?? [])] },

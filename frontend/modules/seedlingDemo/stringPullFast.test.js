@@ -192,7 +192,9 @@ async function solveOf(s) {
 describe('SP — committed solves: OFF and ON end to end, and every real pull audited', () => {
     const SOLVES = [
         { what: 'L40 kill rung (the lever\'s target)', tape: 'r5-l40-part5',
-            goals: [{ kind: 'collect-placement', placement: { x: 160, y: 640 } }], digest: '3addc379', minCalls: 20 },
+            // '3addc379' with `BULB_SHOVE` OFF; '849abb97' since it shipped ON (2026-12-16): the trace gains the shove
+            // rung's refusal, the keys do not move
+            goals: [{ kind: 'collect-placement', placement: { x: 160, y: 640 } }], digest: '849abb97', minCalls: 20 },
         { what: 'L18 hammer room (residue 21)', tape: 'r9-solve-18', residue: 21,
             // '230dc0ff' with `STRIKE_ETA_FLOOR` OFF; '441782e9' since hammer-phase SFF shipped the floor ON;
             // '8ba8b8ff' since planning-13's wave-31 dashSpinnerForecast flip (the D2 cursor's extra preview; L18's

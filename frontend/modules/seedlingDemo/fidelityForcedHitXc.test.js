@@ -289,7 +289,7 @@ describe('FORCEDHITXC D3 — a crossing is the walk\'s only by the walk\'s OWN e
             LAPSE_NARROW_RETRY.enabled = false;
             try {
                 const res = withContactFidelity({ strikeIframeLapse: true, secondaryUse: su }, () => solveAnytime(
-                    { ...tape, budgetWork: 160, source, levelSource: levelSourceFromAtlas(source.records) }, { passes }));
+                    { ...tape, budgetWork: 183, source, levelSource: levelSourceFromAtlas(source.records) }, { passes }));
                 return { res, rows };
             } finally {
                 LAPSE_NARROW_RETRY.enabled = true;
@@ -300,7 +300,9 @@ describe('FORCEDHITXC D3 — a crossing is the walk\'s only by the walk\'s OWN e
         const on = solve(true);
         for (const { res } of [off, on]) {
             expect(res.ok).toBe(false);
-            expect(res.passes[0]).toMatchObject({ pass: 'dashless', ok: false, kind: 'refusal', work: 113 });
+            // 113 at budget 160 until BULB_SHOVE shipped ON (2026-12-16): its rung is asked before BAIT and spends 23
+            // units, so the budget is 23 higher too: the full pass has the same units left, and reaches the same proof
+            expect(res.passes[0]).toMatchObject({ pass: 'dashless', ok: false, kind: 'refusal', work: 136 });
             expect(res.message).toContain('-> bait (bob@208,448): the dwell\'s condition (bob@208,448 has left the world');
         }
         expect(on.res.message).toBe(off.res.message);
