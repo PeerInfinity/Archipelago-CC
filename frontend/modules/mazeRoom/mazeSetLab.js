@@ -57,6 +57,7 @@ import {
     isMazeSetRefusal, locationRuleKey, deriveAtlasOf, readSetCell, rulesJsonOf,
     setRecord as mazeSetRecord, validateForDownload, whatLinksHere,
 } from './mazeSetAdapter.js';
+import { mazeCloseRefusalText } from './mazeCloseRefusal.js';
 /**
  * ⛓⛓ EDITOR INTEGRATION W4 — **SEEDLING'S DOCUMENT HALF, AND ONLY THAT.** See
  * the WORLD section's docblock: `mazeRoom/` is under no `bindingContract` rule
@@ -373,6 +374,7 @@ export function mazeSetBindings({
                 return exportDerivations ? exportDerivations.rulesJsonOf(session, d, o) : rulesJsonOf(session, d, o);
             },
             closeRoomSession,
+            closeRefusalText,
             download: (session) => {
                 const out = downloadLibrary(session);
                 return {
@@ -674,6 +676,7 @@ function mazePartDescriptor(id, rulesSchema) {
         validateForDownload: withExitPockets(validateForDownload),
         deriveAtlasOf,
         closeRoomSession,
+        closeRefusalText,
         download: downloadLibrary,
         emptyOverlay: emptyMazeOverlay,
         idOf: (doc) => doc?.library_id ?? null,
@@ -913,6 +916,11 @@ export function worldSetBindings({
                     partSessionShim(setSession, at), roomSession, at.local,
                 );
             },
+            /** ⛓ …and a refused close is worded by the part that refused it, with the room number this page shows. */
+            closeRefusalText: (error, setSession, roomSession, room) => {
+                const at = partAt(setSession.record(), room, parts, '`closeRefusalText`');
+                return at.part.closeRefusalText?.(error, partSessionShim(setSession, at), roomSession, at.local, room);
+            },
             download: (session) => worldDownloadMembers(session, parts),
         },
         document: {
@@ -1039,6 +1047,11 @@ export function worldSetBindings({
          */
         addRoomOp: null,
     };
+}
+
+/** ⛓ lab-maze-small-fixes — what the maze lab says when a room's CLOSE is refused (`mazeCloseRefusal.js`). */
+function closeRefusalText(error, setSession, roomSession, room, shown = room) {
+    return mazeCloseRefusalText(error, { record: setSession.record(), room, world: roomSession.record(), shown });
 }
 
 /**

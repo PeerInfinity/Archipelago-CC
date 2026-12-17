@@ -2594,6 +2594,76 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+/**
+ * ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f) — **Edit ▸ PRESSED, THEN REFUSED.** The whole round-trip
+ * check runs on the press, and since F1 no committed room fails it, so the row above lost its last subject. This one makes
+ * its own: the atlas maze with `starting_house`'s exits given a side, loaded in memory (never a committed byte). ⛔
+ * MUTANT: `_handleEditRoom` ignores `inspection.ok` — the lab is asked for the room and nothing says "Edit refused": red.
+ */
+export async function apworldEditIsRefusedOnThePress(testController) {
+    const region = 'starting_house';
+    let loaded = false;
+    try {
+        if (!await openHub(testController, ATLAS_MAZE_PRESET_PATH)) return testController.getOverallResult();
+        loaded = true;
+        const doc = await (await fetch(ATLAS_MAZE_PRESET_PATH)).json();
+        const slot = Object.keys(doc.preset_sidecars)[0];
+        const payload = doc.preset_sidecars[slot][region].playable_payload;
+        payload.exits = payload.exits.map((x) => ({ ...x, side: 'N' }));
+        const want = JSON.stringify(payload);
+        const expected = await inspectRegionRoom(doc, slot, region);
+        testController.reportCondition(`premise: this document's room does not round-trip (${String(expected.why).slice(0, 90)})`,
+            expected.ok === false && String(expected.why).includes('UNCHANGED would already rewrite'));
+
+        const rulesLoaded = testController.waitForEvent('stateManager:rulesLoaded', 8000);
+        testController.eventBus.publish('files:jsonLoaded', { jsonData: doc, selectedPlayerId: slot, sourceName: 'apworld-edit-refused-on-press' });
+        await rulesLoaded;
+        await testController.stateManager.pingWorker('after-rules-load', 3000);
+        const held = () => JSON.stringify(document.querySelector(PANEL_SELECTOR)?.__panel?.rulesDoc
+            ?.preset_sidecars?.[slot]?.[region]?.playable_payload ?? null);
+        const ready = await testController.pollForCondition(() => held() === want, 'the hub holds the edited document', 8000, 50);
+        testController.reportCondition('the hub holds the edited document', !!ready);
+        if (!ready) return testController.getOverallResult();
+        const panel = document.querySelector(PANEL_SELECTOR).__panel;
+        selectTab(panel, 'regions');
+        const btn = await testController.pollForValue(() => editButtonFor(region), `"${region}" has an Edit button`, 8000, 50);
+        testController.reportCondition('before the press Edit ▸ is offered (the check has not run)', !!btn && !btn.disabled);
+        if (!btn) return testController.getOverallResult();
+        const ops = panel.session.ops().length;
+        btn.click();
+        await testController.pollForCondition(
+            () => /^(Edit refused|Editing|Edit failed)/.test(String(panel._opMessage ?? '')), 'the press answered', 15000, 50);
+        testController.assertEqual('the press is REFUSED, by the check\'s own sentence', `Edit refused: ${expected.why}`,
+            String(panel._opMessage ?? ''));
+        testController.reportCondition('…and the page shows it',
+            document.querySelector(PANEL_SELECTOR).textContent.includes(`Edit refused: ${expected.why}`));
+        const after = editButtonFor(region);
+        testController.reportCondition('the button is now disabled, with the reason in its title',
+            !!after && after.disabled && after.title === expected.why);
+        testController.assertEqual('no editor opened, no op was taken, and the room is byte-equal',
+            JSON.stringify([null, ops, true]),
+            JSON.stringify([panel.roomEditorSession ?? null, panel.session.ops().length, held() === want]));
+    } catch (error) {
+        testController.log(`ERROR: ${error.message}`);
+        testController.reportCondition('Edit-refused-on-the-press test error-free', false);
+    } finally {
+        // the committed document back, so no later row meets the edited one
+        if (loaded) await openHub(testController, ATLAS_MAZE_PRESET_PATH);
+    }
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'apworld-edit-is-refused-on-the-press',
+    name: 'APWorld hub: Edit ▸ on a room that does not round-trip is refused on the press, then disabled with the reason',
+    description: 'lab-maze-small-fixes: seedling_atlas_maze with starting_house\'s exits given a side, loaded in memory. Edit ▸ '
+               + 'starts enabled; the press says "Edit refused: …" with the check\'s own sentence, no editor opens and no op is '
+               + 'taken, and the button is then disabled with that sentence in its title. The committed document is loaded again.',
+    testFunction: apworldEditIsRefusedOnThePress,
+    category: 'apworldEditor',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 registerTest({
     id: 'apworld-edit-opens-the-lab-door-and-its-save-is-one-op',
     name: 'APWorld hub: Edit ▸ hands the maze lab room 0 of a one-entry library, and its save is ONE op',

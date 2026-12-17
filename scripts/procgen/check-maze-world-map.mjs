@@ -346,7 +346,7 @@ async function main() {
             await page.waitForTimeout(400);
             const said = `${await status()} ${await note()}`;
             const nodeSays = adapter.apply(nowRec, op);
-            check((await set()).ops === before && !nodeSays.ok && said.includes(nodeSays.description.replace(/^maze-set: /, '')),
+            check((await set()).ops === before && !nodeSays.ok && said.includes(nodeSays.description),
                 `5 ⛓ REFUSED BY NAME — ${what}, in the adapter's own sentence; nothing applied`, said.trim().slice(0, 170));
         };
         await mapKey('c');
