@@ -530,6 +530,16 @@ const lastLine = (r) => `exit ${r.code} — ${(r.stderr || r.stdout).trim().spli
 /** A refusal that wrote a picture anyway: say where it is kept. */
 const strayPicture = (file) => (existsSync(file) ? ` · a picture WAS written, kept: ${keepEvidence([file])}` : '');
 
+const notFound = (req, res) => res.writeHead(404).end('not found');
+
+// FIRST, the flat picture, with the art broken: a picture without art must not
+// depend on it — and the next row needs to know what "no artwork" looks like.
+const offOut = `${OUT}/g-art-off.png`;
+const artOff = await exportWithArt(offOut, notFound, ['--art=off']);
+const offPng = png(offOut);
+check(artOff.code === EXIT.ok && offPng.isPng, '--art=off exits 0 and waits for no art, even when the art is broken',
+    lastLine(artOff));
+
 /**
  * ⛓ NO TIMED DELAY. The art is held until the CLI SAYS it is waiting for it,
  * so the frame is certainly drawn first. A CLI that does not wait never says
@@ -538,7 +548,7 @@ const strayPicture = (file) => (existsSync(file) ? ` · a picture WAS written, k
 const held = [];
 let released = false;
 let said = '';
-const lateOut = `${OUT}/g-art-late.png`;
+const lateOut = `${OUT}/h-art-late.png`;
 const late = await exportWithArt(lateOut, (req, res, serve) => (released ? serve() : held.push(serve)), [],
     (chunk) => {
         said += chunk;
@@ -551,10 +561,19 @@ check(released && held.length > 0, 'the art was held back until the export said 
     `${held.length} request(s) held, ${lastLine(late)}`);
 const lateSame = late.code === EXIT.ok && latePng.bytes !== null && aPng.bytes !== null
     && latePng.bytes.equals(aPng.bytes);
-check(lateSame, '⛓ …and late art gives the SAME picture as prompt art, byte for byte',
-    lateSame ? undefined : whyNotIdentical(aPng, latePng, a, late, [`${OUT}/a-default.png`, lateOut]));
+/**
+ * ⛔ AND IT IS NOT THE FLAT PICTURE. Equality alone is green on a CLI that
+ * never waits wherever the race is always lost: view (a) is then flat as well,
+ * and two flat pictures match (measured, 2026-12-16).
+ */
+const lateFlat = latePng.bytes !== null && offPng.bytes !== null && latePng.bytes.equals(offPng.bytes);
+const lateOk = lateSame && offPng.bytes !== null && !lateFlat;
+check(lateOk, '⛓ …and late art gives the ARTWORK picture, byte for byte the one prompt art gives',
+    lateOk ? `${latePng.bytes.length} bytes, against ${offPng.bytes.length} without art`
+        : `${lateFlat ? 'it is the FLAT picture, the same bytes as --art=off · ' : ''}`
+            + (lateSame ? `kept: ${keepEvidence([`${OUT}/a-default.png`, lateOut, offOut])}`
+                : whyNotIdentical(aPng, latePng, a, late, [`${OUT}/a-default.png`, lateOut, offOut])));
 
-const notFound = (req, res) => res.writeHead(404).end('not found');
 const failOut = `${OUT}/art-failed-never-written.png`;
 const artFail = await exportWithArt(failOut, notFound);
 check(artFail.code === EXIT.art && /the artwork did not load: HTTP 404/.test(artFail.stderr) && !existsSync(failOut),
@@ -567,15 +586,6 @@ const artBad = await exportWithArt(sheetOut, (req, res, serve) => (/\.json($|\?)
 check(artBad.code === EXIT.art && /artwork sheet\(s\) did not load or decode/.test(artBad.stderr)
     && !existsSync(sheetOut),
 '⛔ …and so are sheets that do not decode', lastLine(artBad) + strayPicture(sheetOut));
-
-// The art is broken here too: a picture without art must not depend on it.
-const offOut = `${OUT}/h-art-off.png`;
-const artOff = await exportWithArt(offOut, notFound, ['--art=off']);
-const offPng = png(offOut);
-const offOk = artOff.code === EXIT.ok && offPng.isPng && !offPng.bytes.equals(aPng.bytes);
-check(offOk, '--art=off exits 0 with the flat picture, waiting for no art even when it is broken',
-    offOk ? `${offPng.bytes.length} vs ${aPng.bytes.length} bytes`
-        : whyNotIdentical(aPng, offPng, a, artOff, [`${OUT}/a-default.png`, offOut]));
 
 const noOut = await cli([`--tape=${SOLVE4}`]);
 check(noOut.code === EXIT.usage && /--out=.*required/.test(noOut.stderr),
