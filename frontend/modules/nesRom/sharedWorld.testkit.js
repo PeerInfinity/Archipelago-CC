@@ -224,7 +224,7 @@ export function sharedGadgetRules({ latchEvent = true } = {}) {
     };
     out.preset_sidecars = {
         1: {
-            A: { substrate: 'maze', playable_payload: payload },
+            A: { substrate: 'maze', shared_world: 'gadget', playable_payload: payload },
             B: { substrate: 'maze', shared_world: 'gadget' },
             C: { substrate: 'maze', shared_world: 'gadget' },
             Out: { substrate: 'maze', playable_payload: outPayload },

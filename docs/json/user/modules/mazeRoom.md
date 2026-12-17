@@ -121,6 +121,9 @@ The NES screen is at the top of the panel. Under it are three sections you can f
   - A block is a square in the block colour (a block only an item moves has its own colour). A button is a ring, filled while it is down.
   - After a push, the two cells are drawn again over the next frame or two. A button you press in that time is not lost: it acts right after.
   - Some latching buttons set an event, as in Seedling. Once the AP state holds the event, the button stays down every time you enter the room. A door it opens stays open.
+- **Obstacles that stay open**: where the JS view keeps an obstacle open once you have opened it, the NES view does too: after you leave the room and come back, after **Reset**, and after **Load state**.
+  - These are the ones the world's logic tracks: some rocks, chests, trees, locks and buttons. Others are back each time you enter the room.
+  - Some locks open only from one side. Once open, you can walk through from both.
 - **Levels with several regions**: a Seedling level can be one room split between several AP regions.
   - Walking into another region's part of the room asks the app, as an exit does. If the app moves you (in loop mode it may refuse), the ROM carries on in that region. If it refuses, you go back to the cell you came from.
   - A location on the cell you walked onto counts only once the app has moved you there.

@@ -790,6 +790,18 @@
             "_comment": "nes-maze-rom S11 (owed from S10): view = nes on seedling_atlas_maze AP_1, whose start room is bigger than the screen. A walk with the panel's keys moves the view both ways; the cell the app reads is the packed stepper's after every step, and the canvas is the start's picture moved by the view's own move. Each press waits for data-rom-ready. Rides `fast`."
         },
         {
+            "id": "nes-maze-opened-stays-open",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S11: a small shared world made in memory (no committed world the NES can hold has an obstacle that remembers), the same key presses in the JS view and in the NES view: opens a latch, a key-side lock and a chest, leaves by an exit, comes back and goes through the lock from its far side. The AP state is the same in both views at each point. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-opened-in-loop-mode",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S11: loop mode on, the queue parked on a Manual block: the crossing the gate accepts opens a chest, and the AP state and the player's region equal the JS view's. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",

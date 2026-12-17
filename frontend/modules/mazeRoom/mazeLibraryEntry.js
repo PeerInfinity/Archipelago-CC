@@ -115,7 +115,7 @@ export function captureTileGridLibraryEntry(region, meta = {}, deps) {
 export function instantiateTileGridLibraryEntry(entry, ctx = {}, deps) {
     const { deserialize, extract, substrate } = deps;
     const region_id = ctx.region_id ?? entry.entry_id;
-    const world = deserialize(withoutMemory(entry.payload));
+    const world = deserialize(withoutEventNames(withoutMemory(entry.payload)));
     // Reset stitching identity on the live exits — targets resolved by stitchGrid.
     for (const ex of world.exits.values()) {
         ex.targetRegion = null;
@@ -144,7 +144,7 @@ export function instantiateTileGridLibraryEntry(entry, ctx = {}, deps) {
         // buildSubstrateRegion — stitch/back-exit mutations reach the world.
         exits: world.exits,
         entrance: world.entrance,
-        extracted_rules: extracted,
+        ...rulesWithoutLocalNames(extracted, world.obstacleLib),
         placed_items: [],
         placed_obstacles: [],
         exits_placed,
@@ -185,6 +185,122 @@ export function tileGridLibraryEntryRefusal(entry, ctx = {}, { substrate }) {
     return offered < childSides.length
         ? tileLibraryOpeningsSentence(substrate, entry?.entry_id, offered, childSides)
         : null;
+}
+
+/** The obstacle record keys that hold the name of an AP event the obstacle MAKES (its `events` list is handled apart). */
+const MADE_EVENT_KEYS = Object.freeze(['event']);
+
+const FALSE_RULE = Object.freeze({ rule: 'False_' });
+
+/** `rule` with the items in `gone` never held, and every other item name `n` written `to(n)`. A leaf left with nothing is `False_`: shut. */
+function rewriteRuleItems(rule, gone, to) {
+    if (!rule || typeof rule !== 'object') return rule;
+    const out = { ...rule };
+    if (Array.isArray(rule.children)) out.children = rule.children.map((c) => rewriteRuleItems(c, gone, to));
+    const a = rule.args;
+    if (!a || typeof a !== 'object') return out;
+    out.args = { ...a };
+    if (typeof a.item_name === 'string') {
+        if (gone.has(a.item_name)) return { ...FALSE_RULE };
+        out.args.item_name = to(a.item_name);
+    }
+    if (Array.isArray(a.item_names)) {
+        const left = a.item_names.filter((n) => !gone.has(n));
+        if (left.length === 0 || (left.length < a.item_names.length && rule.rule !== 'HasAny')) return { ...FALSE_RULE };
+        out.args.item_names = left.map(to);
+    }
+    if (a.item_counts && typeof a.item_counts === 'object') {
+        if (Object.keys(a.item_counts).some((n) => gone.has(n))) return { ...FALSE_RULE };
+        out.args.item_counts = Object.fromEntries(Object.entries(a.item_counts).map(([n, c]) => [to(n), c]));
+    }
+    return out;
+}
+
+/**
+ * ⛓ A LIBRARY ROOM PLACED INTO A WORLD GIVES NONE OF THAT WORLD'S EVENTS (⚖ the maintainer 2026-12-16: a copied room placed
+ * back no longer carries its obstacles' event names; they shut again on every visit, with no message). An editable copy
+ * keeps the names, so placed back into its own world it would give the event before the rules allow it.
+ *
+ *   - Each obstacle and latching button loses the names it MAKES, and an obstacle its own USE of them (a `clear_set`
+ *     combination, a rule leaf, `opened_by`): carried, they would hold it open on a later visit. What is left is its
+ *     normal means: the strike, the key, the press. An emptied `clear_set` or leaf never opens by carrying anything.
+ *   - A ONE-SIDED LOCK (an `events` entry with a `probe`) needs a name: the engine holds it open from the far side for the
+ *     rest of the visit through it. It gets a name of the room's own, marked `local`, wherever the room uses it;
+ *     `mazeObstacleEvents` never reports a `local` one.
+ *   - A name only READ, made by another obstacle or another room, stays: the rules ask for it. So does an `opened_by` that
+ *     names a one-sided lock's event: the engine asks it of the CARRIED items alone (`ropeLatch`), never of what opened this
+ *     visit, so the real name is the only one that could ever answer, and the room's rules ask for the same name.
+ *
+ * Both LIBRARY placements call it: the spiral hook and the sphere hook. `instantiateAtlasEntryForSpecs` does not: it places
+ * the game's own room under its authored rules, not a copy of it. Placing a placed room again changes nothing.
+ *
+ * @param {object} payload a serialized maze room (not mutated)
+ * @returns {object} the payload to place
+ */
+export function withoutEventNames(payload) {
+    const out = structuredClone(payload);
+    const records = Object.values(out.obstacleLib ?? {});
+    const sided = new Set(records.filter((e) => !e.struck_by).flatMap((e) => e.events ?? []).filter((v) => v.probe).map((v) => v.name));
+    // a room placed, copied and placed again keeps the name it was given the first time
+    const local = new Set(records.flatMap((e) => e.events ?? []).filter((v) => v.local).map((v) => v.name));
+    const to = (n) => (sided.has(n) && !local.has(n) ? `${n} (this visit)` : n);
+    for (const e of records) {
+        const made = [...MADE_EVENT_KEYS.map((k) => e[k]), ...(e.events ?? []).map((v) => v.name)];
+        const gone = new Set(made.filter((n) => typeof n === 'string' && !sided.has(n)));
+        for (const k of MADE_EVENT_KEYS) delete e[k];
+        const kept = (e.events ?? []).filter((v) => sided.has(v.name))
+            .map((v) => ({ ...v, name: to(v.name), local: true, ...(v.rule ? { rule: rewriteRuleItems(v.rule, gone, to) } : {}) }));
+        if (kept.length > 0) e.events = kept;
+        else delete e.events;
+        if (made.includes(e.opened_by)) delete e.opened_by;
+        if (Array.isArray(e.clear_set)) e.clear_set = e.clear_set.filter((c) => !c.some((i) => gone.has(i))).map((c) => c.map(to));
+        if (e.clear_rule) e.clear_rule = rewriteRuleItems(e.clear_rule, gone, to);
+    }
+    for (const b of Object.values(out.buttonLib ?? {})) if (b?.latch) delete b.latch.event;
+    // a trap or a pulser that waits for the lock's event still hears it within the visit
+    for (const t of Object.values(out.trapLib ?? {})) if (t?.active) t.active = to(t.active);
+    for (const u of out.pulsers ?? []) if (u?.token) u.token = to(u.token);
+    return out;
+}
+
+/**
+ * ⛓ THE RULES GENERATION GETS FROM A PLACED LIBRARY ROOM: no item is ever called by a `local` name (`withoutEventNames`), so
+ * a leaf that asks for one can never be met and is written `False_`. Told by the `local` mark in this room, never by the
+ * name's text. The room itself keeps the name: the engine opens the lock by it during the visit.
+ *
+ * A priced target carries its rule (`access_rule`), rewritten here. A path target names obstacles, which the pipeline compiles
+ * later from the room's own records: it is pointed at a record of its own in `obstacle_defs`, the channel zone regions use.
+ * ⛔ Not by giving it an `access_rule`: that would be read as an authored rule and ANDed with the pipeline's gate.
+ *
+ * @returns {{extracted_rules: object, obstacle_defs?: object}} the same `extracted` object when the room has no `local` name
+ */
+export function rulesWithoutLocalNames(extracted, obstacleLib) {
+    const lib = obstacleLib ?? {};
+    const local = new Set(Object.values(lib).flatMap((e) => (Array.isArray(e?.events) ? e.events : [])).filter((v) => v?.local === true).map((v) => v.name));
+    if (local.size === 0) return { extracted_rules: extracted };
+    const same = (n) => n;
+    const defs = {};
+    const stand = (id) => {
+        const e = lib[id];
+        const inCombo = (e?.clear_set ?? []).some((c) => c.some((n) => local.has(n)));
+        const rule = e?.clear_rule ? rewriteRuleItems(e.clear_rule, local, same) : null;
+        const inRule = rule !== null && JSON.stringify(rule) !== JSON.stringify(e.clear_rule);
+        if (!inCombo && !inRule) return id;
+        const own = `${id} (rules)`;
+        defs[own] = {
+            ...e, id: own,
+            ...(inCombo ? { clear_set: e.clear_set.filter((c) => !c.some((n) => local.has(n))) } : {}),
+            ...(inRule ? { clear_rule: rule } : {}),
+        };
+        return own;
+    };
+    const target = (t) => ({
+        ...t,
+        ...(t.access_rule ? { access_rule: rewriteRuleItems(t.access_rule, local, same) } : {}),
+        ...(Array.isArray(t.paths) ? { paths: t.paths.map((p) => (Array.isArray(p.obstacles) ? { ...p, obstacles: p.obstacles.map(stand) } : p)) } : {}),
+    });
+    const extracted_rules = { ...extracted, exits: extracted.exits.map(target), locations: extracted.locations.map(target) };
+    return { extracted_rules, ...(Object.keys(defs).length > 0 ? { obstacle_defs: defs } : {}) };
 }
 
 /**
@@ -250,7 +366,7 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     // the CHILD sides need a forward opening here.
     const childSides = neededSides.slice(1);
 
-    const world = deserialize(withoutMemory(entry.payload));
+    const world = deserialize(withoutEventNames(withoutMemory(entry.payload)));
     // Reset stitching identity on every exit — targets resolved fresh by stitchGrid.
     for (const ex of world.exits.values()) {
         ex.targetRegion = null;
@@ -336,7 +452,7 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
         playable_payload: world,
         exits: world.exits,
         entrance: world.entrance,
-        extracted_rules: extracted,
+        ...rulesWithoutLocalNames(extracted, world.obstacleLib),
         placed_items: [],
         placed_obstacles: [],
         exits_placed,
