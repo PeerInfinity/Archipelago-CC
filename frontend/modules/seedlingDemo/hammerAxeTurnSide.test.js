@@ -24,6 +24,8 @@ import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCod
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { ANYTIME_PASSES, replayTape, solveAnytime } from './jsRuntimeSolver.js';
 import { AXE_TURN_SIDE_COUNTS, resetAxeTurnSideCounts, withAxeTurnSide } from './axeTurnSide.js';
+import { withAxeHubHug } from './axeHubHug.js';
+import { withBulbShove } from './bulbShove.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROW = JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', 'hammer-l101-axe', 'l101-leg-request.json.gz')))
@@ -31,11 +33,12 @@ const ROW = JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', 'hammer-l1
 const TIMEOUT = 120_000;
 const sha = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12);
 
-function solve(on) {
+function solve(on, pairOff = false) {
     const { passes = ANYTIME_PASSES, source, ...tape } = restoreRequest(ROW.request);
     const levelSource = levelSourceFromAtlas(source.records);
     resetAxeTurnSideCounts();
-    const answer = withAxeTurnSide(on, () => solveAnytime({ ...tape, source, levelSource }, { passes }));
+    const ask = () => withAxeTurnSide(on, () => solveAnytime({ ...tape, source, levelSource }, { passes }));
+    const answer = pairOff ? withBulbShove(false, () => withAxeHubHug(false, ask)) : ask();
     const text = answer.ok ? JSON.stringify(answer.plan.solution.map((k) => [...k])) : String(answer.message ?? '');
     let play = null;
     if (answer.ok) {
@@ -63,7 +66,9 @@ describe('AXE_TURN_SIDE — the L101 leg (in_L100 -> stairs up, the spinning-axe
     });
 
     it('OFF: refused on the axe, the arm never asked', () => {
-        const r = solve(false);
+        // recorded before the L74/L75 pair went ON (2026-12-16): both pinned OFF, the BEFORE values kept (ON, both
+        // still refuse on the axe, with another text: report `seedling-hammer-l74-l75.md`)
+        const r = solve(false, true);
         expect(r.answer.ok).toBe(false);
         expect(r.hash).toBe('71073139da78');
         expect(String(r.answer.message)).toContain('spinningaxe@80,224');
