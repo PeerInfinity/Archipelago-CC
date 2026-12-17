@@ -99,7 +99,7 @@ describe('LoopState — XP delegation and serialization', () => {
     gs.currentMana = 50;
     loopState.addRegionXP('Region1', 30);
     const serialized = loopState.getSerializableState();
-    expect(serialized.currentMana).toBe(50);
+    expect(serialized.ownMana).toBe(50);
     expect(serialized.regionXP).toEqual([
       ['Region1', { level: 0, xp: 30, xpForNextLevel: 100 }],
     ]);
