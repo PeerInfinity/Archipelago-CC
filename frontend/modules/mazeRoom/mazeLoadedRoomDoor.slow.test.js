@@ -90,7 +90,7 @@ const INTERIOR_EXITS = 342;
 /** ⛓ The 3 rooms whose counted requirement the extractor refuses, and the 11 payloads whose capture gains action_lib. */
 const COUNTED = Object.freeze(['level_53__r2c2', 'level_71__r0c6', 'level_73__r0c4']
     .map((r) => `seedling_playthrough_maze/AP_1 ${r}`).sort());
-const GAINS_ACTION_LIB = Object.freeze(['level_0__r1c6', 'level_3__r0c4', 'level_15__r1c5', 'level_16__r1c1',
+const GAINS_ACTION_LIB = Object.freeze(['level_0__r2c13', 'level_3__r0c4', 'level_15__r1c5', 'level_16__r1c1',
     'level_30__r0c4', 'level_53__r2c2', 'level_62', 'level_63__r0c1', 'level_65__r0c2', 'level_92__r1c7',
     'level_101__r0c6'].map((r) => `seedling_playthrough_maze/AP_1 ${r}`).sort());
 

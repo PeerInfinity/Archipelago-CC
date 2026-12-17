@@ -160,7 +160,7 @@ describe('⛓⛓ per committed maze world: the current room\'s open → no-edit 
      */
     const FORMERLY_REFUSED = Object.freeze({
         level_53__r2c2: 'counted', level_71__r0c6: 'counted', level_73__r0c4: 'counted',
-        level_0__r1c6: 'struck_from', level_3__r0c4: 'struck_from', level_15__r1c5: 'struck_from',
+        level_0__r2c13: 'struck_from', level_3__r0c4: 'struck_from', level_15__r1c5: 'struck_from',
         level_30__r0c4: 'struck_from', level_62: 'struck_from', level_65__r0c2: 'struck_from',
         level_92__r1c7: 'struck_from', level_101__r0c6: 'struck_from',
     });

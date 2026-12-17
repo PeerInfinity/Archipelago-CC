@@ -91,7 +91,7 @@ describe('1. ⚖ ruling 5 — the census: one entity per maze object, refused by
     });
 
     it('refuses by name: a rock on no rock, a gate naming a body elsewhere, an unknown kind', () => {
-        const world = regionWorld('level_0__r1c6');
+        const world = regionWorld('level_0__r2c13');
         world.obstacleLib = { ...world.obstacleLib,
             gate_far: { id: 'gate_far', clear_set_type: 'rule', clear_rule: { rule: 'True_' } },
             odd: { id: 'odd', kind: 'catapult', clear_set: [] } };
@@ -111,9 +111,9 @@ describe('1. ⚖ ruling 5 — the census: one entity per maze object, refused by
 describe('2. golden live draw lists (frame CHOICE, at real states)', () => {
     const L4 = () => regionWorld('level_4');
     const cases = {
-        'L0-start': () => { const w = regionWorld('level_0__r1c6'); return [w, createState(w)]; },
+        'L0-start': () => { const w = regionWorld('level_0__r2c13'); return [w, createState(w)]; },
         'L0-rock-broken': () => {
-            const w = regionWorld('level_0__r1c6');
+            const w = regionWorld('level_0__r2c13');
             const s = createState(w);
             const rock = [...w.obstacles].find(([, id]) => id === plainRock(w))[0];
             return [w, { ...s, broken: [rock] }];
@@ -140,7 +140,7 @@ describe('2. golden live draw lists (frame CHOICE, at real states)', () => {
 
 describe('3. the maze state drives the picture', () => {
     it('a broken rock has no sprite but keeps its cell (no marker either)', () => {
-        const w = regionWorld('level_0__r1c6');
+        const w = regionWorld('level_0__r2c13');
         const s = createState(w);
         const rock = [...w.obstacles].find(([, id]) => id === plainRock(w))[0];
         const before = spritesAt(w, s);
@@ -190,7 +190,7 @@ describe('3. the maze state drives the picture', () => {
     });
 
     it('the player faces where the maze says (the stand frame; the left is the side frame mirrored)', () => {
-        const w = regionWorld('level_0__r1c6');
+        const w = regionWorld('level_0__r2c13');
         const s = createState(w);
         const at = (facing) => spritesAt(w, { ...s, facing }).player[0];
         expect(at('S').frame).toBe(0);

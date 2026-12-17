@@ -43,9 +43,10 @@ describe('water exit tiles — LOOSER first', () => {
         const out = certify(['level_89']);
         expect(out.problems).toEqual([]);
         expect(line(out, 'level_89__r11c12>level_89__r1c10=')).toBe(JSON.stringify([[SWIM, SWIM]]));
-        // ⛓ tile-dead-prune: level_89__r4c4 was a dead sub-region (pruned); level_89__r9c6 has the same property — a
+        // ⛓ tile-dead-prune: level_89__r4c4 was a dead sub-region (pruned); level_89__r9c6 had the same property — a
         // one-Swim crossing out of r11c12, beside its two-Swim climb to r1c10.
-        expect(line(out, 'level_89__r11c12>level_89__r9c6=')).toBe(JSON.stringify([[SWIM]]));
+        // ⛓ tile-dead-kept-cleanup: r9c6 is pruned too, and no one-Swim crossing out of r11c12 is left to name.
+        expect(out.lines.filter((l) => l.startsWith('level_89__r11c12>')).length).toBe(1);
     });
 
     // ⛓ tile-dead-prune: level_115__r8c2 was a dead sub-region (pruned; r2c2 is kept as its level world's carrier); r9c4 -> r4c4 has the same
