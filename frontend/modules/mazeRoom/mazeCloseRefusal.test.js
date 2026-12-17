@@ -126,4 +126,13 @@ describe('mazeCloseRefusalText — each reason, from the close that gives it', (
         expect(said).toBe(`${OPENING}Something in this room can't be saved. Undo your last edits, then close the room. The browser `
             + 'console has the details.');
     });
+    it('…and in a room with a strike and no block', () => {
+        const [threw, said] = refused((apply) => {
+            apply({ op: 'setObstacle', x: 4, y: 1, id: 'gate' });
+            apply({ op: 'setStruck', x: 3, y: 3, feature: 'rock', action: 'strike_1', item: 'Sword', key: null });
+        }, { world: withObstacles(RULELESS) });
+        expect(threw).toMatch(/^extractPathsAndObstacles: /);
+        expect(said).toBe(`${OPENING}Something in this room can't be saved. Undo your last edits, then close the room. The browser `
+            + 'console has the details.');
+    });
 });
