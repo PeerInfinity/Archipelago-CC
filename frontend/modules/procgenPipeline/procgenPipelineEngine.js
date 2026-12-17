@@ -5888,7 +5888,9 @@ function buildSphereLibrarySource(sourceId, doc) {
                 if ((e.exit_sides?.length ?? 0) < neededSides.length || (e.location_slots ?? 0) < nLocs) return false;
                 const refuse = substrateRegistry.get(e.substrate)?.libraryEntryRefusal;
                 const why = typeof refuse === 'function' ? refuse(e, {
-                    region_id, regionSize, exitSides: neededSides,
+                    region_id, regionSize,
+                    exitSides: isTileLibraryAdapter(substrateRegistry.get(e.substrate))
+                        ? tileLibraryExitSides(neededSides, entranceSide) : neededSides,
                     locationSpecs: locations.map((l) => ({ item: l.item })), regionParams,
                     entranceSide: entranceSide ?? null, entryGate, exitPlans,
                 }) : null;
@@ -5919,6 +5921,15 @@ function buildSphereLibrarySource(sourceId, doc) {
     };
 }
 
+// A tile substrate (maze): its library hook returns a full region, not zoneRules.
+const isTileLibraryAdapter = (adapter) => typeof adapter?.generateRegionCore === 'function';
+
+// The sides a TILE library hook is handed: slot 0 is the way in, which the hook opens no
+// child exit for, then the child sides. A start room has no way in, so its slot 0 is null;
+// without it the hook took the first child's side for the way in and that child had no exit.
+// (The APWorld editor fills the same slot the same way, `regionRegenerate.libraryExitSides`.)
+const tileLibraryExitSides = (neededSides, entranceSide) => (entranceSide ? neededSides : [null, ...neededSides]);
+
 // Realise ONE sphere library node: call the entry's requirement-aware substrate
 // hook for geometry, OVERLAY each gate as an access_rule (the driver's gate,
 // composed engine-side), then assemble the descriptor via the shared
@@ -5942,11 +5953,11 @@ function buildSphereLibraryRegion(sourceId, entry, {
     // descriptors. Both overlay the DRIVER's per-child gate as an access_rule
     // (logic-looser-than-physics) — the tile branch onto the extracted exits
     // directly, the zone branch via the zoneRules → assembleZoneRegion attach.
-    if (typeof adapter.generateRegionCore === 'function') {
+    if (isTileLibraryAdapter(adapter)) {
         const region = adapter.instantiateLibraryEntryForSpecs(entry, {
             region_id,
             regionSize,
-            exitSides: neededSides,
+            exitSides: tileLibraryExitSides(neededSides, entranceSide),
             locationSpecs: locations.map((l) => ({ item: l.item })),
             fillerItem: LIBRARY_SLOT_FILLER_ITEM,
             regionParams,

@@ -1,6 +1,7 @@
 /**
  * Maze pack rooms in sphere growth (⚖ the maintainer 2026-12-17): the way back to the parent
- * stands on one of the room's own openings, and the room's rules are worked out from there.
+ * stands on one of the room's own openings, the room's rules are worked out from there, a pack
+ * room can be the start room, and the panel says when the goal can't be reached.
  * The worlds are PLAYED (`mazeWorldPlay.fixture.js`): the rules alone never showed the fault.
  */
 import { readFileSync } from 'node:fs';
@@ -42,6 +43,7 @@ async function world(seed, library, { count = 2, maze = 3, params = {} } = {}) {
 }
 const payloadsOf = (doc) => Object.entries(doc.preset_sidecars['1']).map(([name, s]) => [name, s.playable_payload]);
 const roomOf = (library, payload) => library.entries.find((e) => JSON.stringify(e.payload.tiles) === JSON.stringify(payload.tiles));
+const startOf = (doc) => doc.regions['1'].Menu.exits[0].connected_region;
 const seeds = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
 describe('the way back of a pack room', () => {
@@ -106,5 +108,23 @@ describe('a pack room with a door of its own', () => {
         }
         expect(won).toBeGreaterThan(0);
         expect(cannot).toBeGreaterThan(0);
+    });
+});
+
+describe('a pack room as the start room', () => {
+    it.each([0, 1, 3, 9])('start region auto, %i generated mazes: every world is built and won', async (maze) => {
+        let packStarts = 0;
+        for (const s of seeds(30)) {
+            const doc = await world(s, DEMO, { count: 3, maze });
+            const entry = roomOf(DEMO, doc.preset_sidecars['1'][startOf(doc)].playable_payload);
+            if (entry) {
+                packStarts += 1;
+                // it has no way in, so it keeps its own entrance
+                expect(doc.preset_sidecars['1'][startOf(doc)].playable_payload.entrance).toEqual(entry.payload.entrance);
+            }
+            expect(playMazeWorld(doc), `seed ${s}`).toEqual({ goal: true, inWall: [] });
+        }
+        expect(packStarts).toBeGreaterThan(0);
+        if (maze === 0) expect(packStarts).toBe(30);
     });
 });
