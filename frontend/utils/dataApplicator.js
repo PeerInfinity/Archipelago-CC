@@ -6,6 +6,7 @@
 
 import eventBus from '../app/core/eventBus.js';
 import stateManagerProxySingleton from '../modules/stateManager/stateManagerProxySingleton.js';
+import serverConnection from '../modules/client/core/apClient.js';
 import settingsManager from '../app/core/settingsManager.js';
 import { centralRegistry } from '../app/core/centralRegistry.js';
 import panelManager, { LAYOUT_REPLACED_EVENT } from '../app/core/panelManager.js';
@@ -20,6 +21,10 @@ function log(level, message, ...data) {
     consoleMethod(`[dataApplicator] ${message}`, ...data);
   }
 }
+
+/** Shown when a file's world data is left out because the page is connected to a server. */
+export const NOT_LOADED_WHILE_CONNECTED =
+  'You are connected to a server, so the saved items and checks were not loaded.';
 
 // The rules load a file started, while it runs (null otherwise). It covers the moment before the load
 // reaches the state manager. The count tells a file that a later one has started.
@@ -66,18 +71,21 @@ async function worldIsReady(ownLoad) {
  * ⛓ Loading rules empties the state of the world, so data from registered handlers is applied
  * last, once the file's own rules are loaded, whatever the order of the keys. If those rules fail
  * to load, or another file's rules replace them, it is not applied: its world is not there.
- * (⚖ the maintainer 2026-12-16.) Settings, modules and layout do not wait.
+ * (⚖ the maintainer 2026-12-16.) Nor is it applied while connected: the server's state is the record.
+ * Settings, modules and layout do not wait.
  *
  * Handles rulesConfig, userSettings, layoutConfig, and any registered
  * module data handlers from the central registry.
  *
  * @param {object} loadedData - The data object (e.g. from a mode export).
  * @param {string} sourceName - Identifier for eventBus publish calls.
- * @returns {Promise<{requiresReload: boolean}>} Whether any data type required a reload.
+ * @returns {Promise<{requiresReload: boolean, notLoaded: string|null}>} Whether any data type required a
+ *   reload, and the sentence to show when the world data was left out because of a connection.
  */
 export async function applyLoadedData(loadedData, sourceName) {
   const handlers = centralRegistry.getAllJsonDataHandlers();
   let requiresReload = false;
+  let notLoaded = null;
   let rulesLoad = null;
   const waiting = []; // keys whose data waits for the rules
 
@@ -154,11 +162,19 @@ export async function applyLoadedData(loadedData, sourceName) {
   }
 
   if (waiting.length > 0) {
-    if (await worldIsReady(rulesLoad)) waiting.forEach(applyHandlerData);
+    const ready = await worldIsReady(rulesLoad);
+    // Asked now, not when the file was chosen: a connection can open or close while the rules load.
+    // Connected = from the server's first message (RoomInfo) on, logged in or not, with rules or without.
+    // Before that the state may go in: RoomInfo records it as offline progress and the login replaces it.
+    if (ready && serverConnection.isConnected()) {
+      notLoaded = NOT_LOADED_WHILE_CONNECTED;
+      eventBus.registerPublisher('ui:printToConsole', 'dataApplicator');
+      eventBus.publish('ui:printToConsole', { message: notLoaded, type: 'warning' }, 'dataApplicator');
+    } else if (ready) waiting.forEach(applyHandlerData);
     else log('warn', `Not applied, because the file's rules are not the loaded world: ${waiting.join(', ')}`);
   }
 
-  return { requiresReload };
+  return { requiresReload, notLoaded };
 }
 
 /**

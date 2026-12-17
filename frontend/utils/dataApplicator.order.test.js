@@ -16,12 +16,15 @@ vi.mock('../modules/stateManager/stateManagerProxySingleton.js', async () => {
   return { default: new StateManagerProxy({ publish() {}, subscribe: () => () => {} }) };
 });
 
+vi.mock('../modules/client/core/apClient.js', () => ({ default: { isConnected: () => connected } }));
+
 import eventBus from '../app/core/eventBus.js';
 import { centralRegistry } from '../app/core/centralRegistry.js';
 import proxy from '../modules/stateManager/stateManagerProxySingleton.js';
-import { applyLoadedData } from './dataApplicator.js';
+import { applyLoadedData, NOT_LOADED_WHILE_CONNECTED } from './dataApplicator.js';
 
 var log = [];
+var connected = false;
 let world;
 let unsubscribe;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -42,6 +45,7 @@ const settled = async (promise) => {
 
 beforeEach(() => {
   log.length = 0;
+  connected = false;
   world = { rules: null, items: null };
   proxy.rulesLoad = null;
   proxy.rulesLoadSeq = 0;
@@ -176,5 +180,54 @@ describe('applyLoadedData: a file without rules', () => {
     answer(2);
     await applied;
     expect(world).toEqual({ rules: 'server', items: 'bow' });
+  });
+});
+
+describe('applyLoadedData: while connected to a server the server\'s state stays', () => {
+  const rulesAndState = { rulesConfig: { name: 'A' }, state: 'sword' };
+  const console_ = () => {
+    const lines = [];
+    const on = (d) => lines.push(d.message);
+    eventBus.subscribe('ui:printToConsole', on, 'test');
+    return { lines, off: () => eventBus.unsubscribe('ui:printToConsole', on, 'test') };
+  };
+
+  it('leaves out a state-only file, and says so', async () => {
+    connected = true;
+    const shown = console_();
+    const result = await applyLoadedData({ state: 'bow', free: 1 }, 'json');
+    shown.off();
+    expect(world.items).toBeNull();
+    expect(log).toEqual(['free']);
+    expect(result.notLoaded).toBe(NOT_LOADED_WHILE_CONNECTED);
+    expect(shown.lines).toEqual([NOT_LOADED_WHILE_CONNECTED]);
+  });
+
+  it('asks when the state would be sent: connected while the rules loaded', async () => {
+    const applied = applyLoadedData(rulesAndState, 'json');
+    await tick();
+    connected = true;
+    answer(1);
+    expect((await applied).notLoaded).toBe(NOT_LOADED_WHILE_CONNECTED);
+    expect(world).toEqual({ rules: 'A', items: null });
+  });
+
+  it('applies it when the connection closed while the rules loaded', async () => {
+    connected = true;
+    const applied = applyLoadedData(rulesAndState, 'json');
+    await tick();
+    connected = false;
+    answer(1);
+    expect((await applied).notLoaded).toBeNull();
+    expect(world).toEqual({ rules: 'A', items: 'sword' });
+  });
+
+  it('says nothing when there was no state to leave out, or the rules failed', async () => {
+    connected = true;
+    expect((await applyLoadedData({ rulesConfig: { name: 'A' } }, 'json')).notLoaded).toBeNull();
+    const failed = applyLoadedData(rulesAndState, 'json');
+    await tick();
+    answer(2, 'rulesLoadFailed');
+    expect((await failed).notLoaded).toBeNull();
   });
 });
