@@ -1,6 +1,6 @@
 /**
  * phaseDodgeAskPerPreview — ⛓⛓⛓ SEEDLING HAMMER-PHASE L104 DEADLINE COST: THE PHASE ARM ASKS ITS DEADLINE SITE ONCE PER
- * PREVIEW, NOT ONCE PER STALL LENGTH (`PHASE_DODGE_ASK_PER_PREVIEW`, OFF).
+ * PREVIEW, NOT ONCE PER STALL LENGTH (`PHASE_DODGE_ASK_PER_PREVIEW`, ON by default since L72 SERIES STAND).
  *
  * ⚖ The user approved the slice on 2026-12-08 (*"L104 deadline cost (Recommended)"*: "32 of the remaining L104 refusals
  * solve hitless when given a 10240 budget. Measure what costs the most and cut it so they fit the page's budget.").
@@ -25,14 +25,18 @@
  * Nothing here reads a level, a coordinate or a class name.
  *
  * ⛓ THE THREAD: read inside `solveSegment`'s PHASE arm (solverBot), i.e. the page's SOLVE WORKER and node; no
- * main-thread mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_PHASE_DODGE_ASK_PER_PREVIEW=1`)
+ * main-thread mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_PHASE_DODGE_ASK_PER_PREVIEW=0`)
  * is the whole page wiring. `withPhaseDodgeAskPerPreview(enabled, fn)` for a row or a witness. OFF nothing here is read.
  */
 
+/**
+ * ⚖ ON by default since the L72 SERIES STAND slice (the maintainer, 2026-12-16: *"Build it, on if it passes"*);
+ * `SEEDLING_PHASE_DODGE_ASK_PER_PREVIEW=0` opts a node process out (the page's worker has no `process`, so it is ON there).
+ */
 export const PHASE_DODGE_ASK_PER_PREVIEW = {
-    enabled: globalThis.process?.env?.SEEDLING_PHASE_DODGE_ASK_PER_PREVIEW === '1',
+    enabled: globalThis.process?.env?.SEEDLING_PHASE_DODGE_ASK_PER_PREVIEW !== '0',
 };
-export const PHASE_DODGE_ASK_PER_PREVIEW_DEFAULT = false;
+export const PHASE_DODGE_ASK_PER_PREVIEW_DEFAULT = true;
 
 /** Run `fn` with `PHASE_DODGE_ASK_PER_PREVIEW` set to `enabled`, restoring the previous value (`withPhaseSeriesPartial`'s shape). */
 export function withPhaseDodgeAskPerPreview(enabled, fn) {

@@ -372,7 +372,7 @@ function atlasEdges(from) {
 /** ⛓ fidelity LIGHTS D4: the switch set this process runs under, and the L69 controller's death exit. */
 const LIGHTS_FIDELITY = await import(join(MODULE, 'contactFidelity.js'));
 const LIGHTS_WORLD = await import(join(MODULE, 'lightBossWorld.js'));
-// ⛓ PIT PIN SOURCE GUARD (`SEEDLING_PIT_LANDING_PICK`, OFF): the reach-pit goal's `pitSiblings`, from the AP rules.
+// ⛓ PIT PIN SOURCE GUARD (`SEEDLING_PIT_LANDING_PICK`, ON by default): the reach-pit goal's `pitSiblings`, from the AP rules.
 const PIT_PIN = await import(join(MODULE, 'pitLandingPick.js'));
 /**
  * ⛓ fidelity L25APITEM D1 (`CONTACT_FIDELITY.apChestItem`, ON since its flip; OFF = the pre-flip bytes): the MODEL's rooms. ON, each

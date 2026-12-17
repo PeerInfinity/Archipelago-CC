@@ -69,6 +69,7 @@
     "frontend/modules/seedlingDemo/hammerF1Refusal.train.test.js": 148,
     "frontend/modules/seedlingDemo/hammerOppFallbackHits.train.test.js": 144,
     "scripts/procgen/derive-seedling-wallflyer-nohit.train.test.js": 141,
+    "frontend/modules/seedlingDemo/hammerWbaVerbHold.train.test.js": 133,
     "frontend/modules/seedlingDemo/hammerBombPhase.train.test.js": 115,
     "frontend/modules/seedlingDemo/hammerOppPressFallback.train.test.js": 113,
     "scripts/procgen/seedlingPitHitlessCostWitness.train.test.js": 111,

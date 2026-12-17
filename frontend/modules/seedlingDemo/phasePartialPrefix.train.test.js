@@ -25,6 +25,8 @@ import { withContactFidelity } from './contactFidelity.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { ANYTIME_PASSES, liveOf, replayTape, solveAnytime } from './jsRuntimeSolver.js';
 import { PHASE_PARTIAL_PREFIX_COUNTS, resetPhasePartialPrefixCounts, withPhasePartialPrefix } from './phasePartialPrefix.js';
+import { withPhaseDodgeAskPerPreview } from './phaseDodgeAskPerPreview.js';
+import { withPhaseSeriesPartial } from './phaseSeriesPartial.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -35,12 +37,14 @@ const captured = gunzipSync(readFileSync(FILE)).toString('utf8').trim().split('\
     .find((l) => l.id === 39).requests.find((r) => r.i === 4).request;
 const { passes = ANYTIME_PASSES, source, ...tape } = restoreRequest(captured);
 const levelSource = levelSourceFromAtlas(source.records);
-const solve = ({ prefix, reprobe }) => withContactFidelity({ partialDodgeReprobe: reprobe },
-    () => withPhasePartialPrefix(prefix, () => {
+// ⛓ recorded at the defaults before L72 SERIES STAND: wrapped with PHASE_SERIES_PARTIAL and PHASE_DODGE_ASK_PER_PREVIEW
+// OFF since their flip (at the new defaults the OFF arms of this file no longer refuse; report seedling-hammer-l72-series-stand.md)
+const solve = ({ prefix, reprobe }) => withPhaseSeriesPartial(false, () => withPhaseDodgeAskPerPreview(false,
+    () => withContactFidelity({ partialDodgeReprobe: reprobe }, () => withPhasePartialPrefix(prefix, () => {
         resetPhasePartialPrefixCounts();
         const a = solveAnytime({ ...tape, source, levelSource }, { passes });
         return { a, counts: structuredClone(PHASE_PARTIAL_PREFIX_COUNTS) };
-    }));
+    }))));
 
 describe('L72 → L73 (176,0), whole-game 39:4 (wasm-exit-72), the base defaults', () => {
     it('the request is the wall: L72\'s arrival, the exit to L73, 2560 units', () => {

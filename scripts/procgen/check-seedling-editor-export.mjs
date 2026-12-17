@@ -33,8 +33,9 @@
  * PIXELS differ (a different frame) or only the bytes (the encoder). Both
  * pictures, plus a diff mask, are kept under
  * test-results/seedling-editor-export-flake/<UTC>/, and the line gives the path.
+ * The artwork rows keep their pictures there the same way.
  *
- * @own-server the tool under test, `export-seedling-view.mjs`, brings its own server on a free port, and proving that it does is part of this row (kickoff §8.9), so the row passes the tool no `--host=`.
+ * @own-server the tool under test, `export-seedling-view.mjs`, brings its own server on a free port, and proving that it does is part of this row (kickoff §8.9), so a caller's `--host=` has nothing to reach. Only the artwork rows hand the tool a server, one this row starts itself to hold back or break the art files.
  */
 
 import { execFile } from 'node:child_process';
@@ -46,7 +47,8 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { deflateSync, inflateSync } from 'node:zlib';
 
-import { EXIT, readPngHeader } from './exportSeedlingView.js';
+import { ART_PATH, ART_WAIT_LINE, EXIT, readPngHeader } from './exportSeedlingView.js';
+import { closeServer, serveRepoRoot } from './serveRepoRoot.js';
 /**
  * ⛔⛔ SLICE 9 — THE DEFAULT SET, IMPORTED, AND WHY THIS ROW STOPPED COUNTING
  * TO A LITERAL LIST.
@@ -116,9 +118,11 @@ const check = (ok, what, detail) => {
 };
 
 /** The CLI as a caller sees it: exit code, stdout, stderr — never a throw. */
-async function cli(args) {
+async function cli(args, onStdout = null) {
     try {
-        const { stdout, stderr } = await run('node', [CLI, ...args], { maxBuffer: 1 << 24 });
+        const running = run('node', [CLI, ...args], { maxBuffer: 1 << 24 });
+        if (onStdout) running.child.stdout.on('data', onStdout);
+        const { stdout, stderr } = await running;
         return { code: 0, stdout, stderr };
     } catch (e) {
         return { code: e.code ?? -1, stdout: e.stdout ?? '', stderr: e.stderr ?? String(e) };
@@ -495,12 +499,94 @@ const again = await cli([`--out=${OUT}/a-again.png`, `--tape=${SOLVE4}`, `--tick
 const againPng = png(`${OUT}/a-again.png`);
 const sameTwice = again.code === EXIT.ok && againPng.bytes !== null && aPng.bytes !== null
     && againPng.bytes.equals(aPng.bytes);
-// ⛓ ONE check, as it always was (the standing value is 29/0): the "why" rides
+// ⛓ ONE check, as it always was (it counts once in the standing value): the "why" rides
 // in its detail and is computed ONLY on a FAIL, so a green line is unchanged.
 check(sameTwice,
     '⛓ the SAME view exported twice is BYTE-IDENTICAL — the page really is paused',
     sameTwice ? undefined : whyNotIdentical(aPng, againPng, a, again,
         [`${OUT}/a-default.png`, `${OUT}/a-again.png`]));
+
+// ── ROW 8: the ARTWORK — waited for, refused by name, or not wanted ──────
+
+console.log('\n## the artwork — it loads beside the frame, so the export waits for it');
+/**
+ * Export view (a) from a server of this row's own that answers the ART files
+ * through `onArt(req, res, serve)` and everything else as usual.
+ */
+async function exportWithArt(out, onArt, extra = [], onStdout = null) {
+    const server = await serveRepoRoot();
+    const [serve] = server.listeners('request');
+    server.removeAllListeners('request');
+    server.on('request', (req, res) => (req.url.startsWith(ART_PATH)
+        ? onArt(req, res, () => serve(req, res)) : serve(req, res)));
+    try {
+        return await cli([`--out=${out}`, `--tape=${SOLVE4}`, `--tick=${ARROW_TICK}`,
+            `--host=http://127.0.0.1:${server.address().port}`, ...extra], onStdout);
+    } finally {
+        await closeServer(server);
+    }
+}
+const lastLine = (r) => `exit ${r.code} — ${(r.stderr || r.stdout).trim().split('\n').pop().slice(0, 200)}`;
+/** A refusal that wrote a picture anyway: say where it is kept. */
+const strayPicture = (file) => (existsSync(file) ? ` · a picture WAS written, kept: ${keepEvidence([file])}` : '');
+
+const notFound = (req, res) => res.writeHead(404).end('not found');
+
+// FIRST, the flat picture, with the art broken: a picture without art must not
+// depend on it — and the next row needs to know what "no artwork" looks like.
+const offOut = `${OUT}/g-art-off.png`;
+const artOff = await exportWithArt(offOut, notFound, ['--art=off']);
+const offPng = png(offOut);
+check(artOff.code === EXIT.ok && offPng.isPng, '--art=off exits 0 and waits for no art, even when the art is broken',
+    lastLine(artOff));
+
+/**
+ * ⛓ NO TIMED DELAY. The art is held until the CLI SAYS it is waiting for it,
+ * so the frame is certainly drawn first. A CLI that does not wait never says
+ * so, never gets the art, and photographs flat colours every time.
+ */
+const held = [];
+let released = false;
+let said = '';
+const lateOut = `${OUT}/h-art-late.png`;
+const late = await exportWithArt(lateOut, (req, res, serve) => (released ? serve() : held.push(serve)), [],
+    (chunk) => {
+        said += chunk;
+        if (released || !said.includes(ART_WAIT_LINE)) return;
+        released = true;
+        for (const serve of held) serve();
+    });
+const latePng = png(lateOut);
+check(released && held.length > 0, 'the art was held back until the export said it was waiting for it',
+    `${held.length} request(s) held, ${lastLine(late)}`);
+const lateSame = late.code === EXIT.ok && latePng.bytes !== null && aPng.bytes !== null
+    && latePng.bytes.equals(aPng.bytes);
+/**
+ * ⛔ AND IT IS NOT THE FLAT PICTURE. Equality alone is green on a CLI that
+ * never waits wherever the race is always lost: view (a) is then flat as well,
+ * and two flat pictures match (measured, 2026-12-16).
+ */
+const lateFlat = latePng.bytes !== null && offPng.bytes !== null && latePng.bytes.equals(offPng.bytes);
+const lateOk = lateSame && offPng.bytes !== null && !lateFlat;
+check(lateOk, '⛓ …and late art gives the ARTWORK picture, byte for byte the one prompt art gives',
+    lateOk ? `${latePng.bytes.length} bytes, against ${offPng.bytes.length} without art`
+        : `${lateFlat ? 'it is the FLAT picture, the same bytes as --art=off · ' : ''}`
+            + (lateSame ? `kept: ${keepEvidence([`${OUT}/a-default.png`, lateOut, offOut])}`
+                : whyNotIdentical(aPng, latePng, a, late, [`${OUT}/a-default.png`, lateOut, offOut])));
+
+const failOut = `${OUT}/art-failed-never-written.png`;
+const artFail = await exportWithArt(failOut, notFound);
+check(artFail.code === EXIT.art && /the artwork did not load: HTTP 404/.test(artFail.stderr) && !existsSync(failOut),
+    '⛔ art that fails to load is refused by name, and NOTHING is written',
+    lastLine(artFail) + strayPicture(failOut));
+
+const sheetOut = `${OUT}/art-undecoded-never-written.png`;
+const artBad = await exportWithArt(sheetOut, (req, res, serve) => (/\.json($|\?)/.test(req.url)
+    ? serve() : res.writeHead(200, { 'Content-Type': 'image/png' }).end('not a picture')));
+check(artBad.code === EXIT.art && /artwork sheet\(s\) did not load or decode/.test(artBad.stderr)
+    && !existsSync(sheetOut),
+'⛔ …and so are sheets that do not decode', lastLine(artBad) + strayPicture(sheetOut));
+
 const noOut = await cli([`--tape=${SOLVE4}`]);
 check(noOut.code === EXIT.usage && /--out=.*required/.test(noOut.stderr),
     'no --out= is a usage refusal, before any browser starts', `exit ${noOut.code}`);

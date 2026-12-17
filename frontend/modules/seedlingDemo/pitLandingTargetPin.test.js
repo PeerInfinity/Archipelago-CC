@@ -5,7 +5,7 @@
  * ⚖ The user, 2026-12-08: *"CI pin now, channel later (Recommended)"* — a test fails if any committed world's pit exits
  * in one level lead to different regions. Report: `CC/docs/cloud-reports/seedling-hammer-pit-pin.md`.
  *
- * WHY: `PIT_LANDING_PICK` (`pitLandingPick.js`, OFF) swaps the goal's pit tile for a sibling tile of the same level
+ * WHY: `PIT_LANDING_PICK` (`pitLandingPick.js`, ON by default since the speed-pit flip) swaps the goal's pit tile for a sibling tile of the same level
  * whose landing is clear. The game decides the landing (one `control` block per level); the solver never reads the AP
  * exit's TARGET region. That is safe only while the AP data sends every pit exit of a level to the same region, which
  * this pin holds over the committed worlds. A per-seed pit shuffle (pits entering ER scope, the APWorld's GER

@@ -27,6 +27,9 @@ import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCod
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { ANYTIME_PASSES, replayTape, solveAnytime } from './jsRuntimeSolver.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENV = globalThis.process?.env ?? {};
@@ -43,8 +46,8 @@ function solveLeg(leg, on, attack = false) {
     const { passes = ANYTIME_PASSES, source, ...tape } = req;
     const levelSource = levelSourceFromAtlas(source.records);
     resetFadeMoveCounts();
-    const answer = withFadeMoveAttack(attack, () => withFadeMove(on,
-        () => solveAnytime({ ...tape, source, levelSource }, { passes })));
+    const answer = withDashWindowRefill(false, () => withFadeMoveAttack(attack, () => withFadeMove(on,
+        () => solveAnytime({ ...tape, source, levelSource }, { passes }))));
     expect(answer.ok).toBe(true);
     const counts = JSON.parse(JSON.stringify(FADE_MOVE_COUNTS));
     const shadow = replayTape({ staging: tape.staging, perTick: [...tape.perTick, ...answer.plan.solution],

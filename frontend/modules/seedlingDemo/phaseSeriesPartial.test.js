@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/phaseSeriesPartial.test — ⛓ SEEDLING HAMMER L103 BEAM: the PHASE arm's series partial
- * (`PHASE_SERIES_PARTIAL`, OFF), its switch and its pure predicate `phaseSeriesPartialOf`. The leg witness is
+ * (`PHASE_SERIES_PARTIAL`, ON by default since L72 SERIES STAND), its switch and its pure predicate `phaseSeriesPartialOf`. The leg witness is
  * `hammerPhaseSeriesPartial.test.js`.
  */
 import { describe, expect, it } from 'vitest';
@@ -20,9 +20,9 @@ const BODY = { id: 'flyer@4,4' };
 const base = { walk: walkOf(30), at: 2, ticks: 3, reachOf: reachOf(['beamtower@1,1', 5, 12], ['beamtower@2,2', 25, 99]) };
 
 describe('PHASE_SERIES_PARTIAL — the switch', () => {
-    it('is OFF by default and named once in SOLVER_ENV_NAMES', () => {
-        expect(PHASE_SERIES_PARTIAL_DEFAULT).toBe(false);
-        expect(PHASE_SERIES_PARTIAL.enabled).toBe(process.env.SEEDLING_PHASE_SERIES_PARTIAL === '1');
+    it('is ON by default (L72 SERIES STAND, ⚖ the maintainer 2026-12-16), `=0` opts out; named once in SOLVER_ENV_NAMES', () => {
+        expect(PHASE_SERIES_PARTIAL_DEFAULT).toBe(true);
+        expect(PHASE_SERIES_PARTIAL.enabled).toBe(process.env.SEEDLING_PHASE_SERIES_PARTIAL !== '0');
         expect(SOLVER_ENV_NAMES.filter((n) => n === 'SEEDLING_PHASE_SERIES_PARTIAL')).toHaveLength(1);
     });
 
@@ -43,20 +43,55 @@ describe('PHASE_SERIES_PARTIAL — the switch', () => {
         expect(PHASE_SERIES_PARTIAL_COUNTS.rows.length).toBe(ROW_CAP);
         expect(PHASE_SERIES_PARTIAL_COUNTS.rows[0]).toEqual({ i: notes - ROW_CAP });
         resetPhaseSeriesPartialCounts();
-        expect(PHASE_SERIES_PARTIAL_COUNTS).toEqual({ asked: 0, kept: 0, driven: 0, rows: [] });
+        expect(PHASE_SERIES_PARTIAL_COUNTS).toEqual({ asked: 0, stops: 0, kept: 0, driven: 0, rows: [] });
     });
 });
 
 describe('phaseSeriesPartialOf — the keep predicate', () => {
     it('keeps a walk that crossed another phase hazard\'s reach, stood in the gap, then stopped at a phase hazard', () => {
         expect(phaseSeriesPartialOf({ ...base, stopSources: [B] }))
-            .toEqual({ partial: ['beamtower@2,2'], cleared: ['beamtower@1,1'], upto: 25 });
+            .toEqual({ partial: ['beamtower@2,2'], cleared: ['beamtower@1,1'], upto: 13 });
     });
 
-    it('drives through the LAST gap sample before the stop, never short of the stall', () => {
+    it('stops at the FIRST gap sample past the crossing (L72 SERIES STAND), never short of the stall', () => {
+        // the old rule drove through the LAST gap sample (upto 25): a player still moving there glides into B
+        expect(phaseSeriesPartialOf({ ...base, stopSources: [B] }).upto).toBe(13);
         const r = phaseSeriesPartialOf({ ...base, at: 2, ticks: 20, stopSources: [B] });
-        expect(r.upto).toBe(25);
+        expect(r.upto).toBe(22);
         expect(r.upto).toBeGreaterThanOrEqual(2 + 20);
+    });
+
+    it('asks standsAt in order over the gap samples only, and keeps the first that stands', () => {
+        const asked = [];
+        const r = phaseSeriesPartialOf({ ...base, stopSources: [B], standsAt: (i) => { asked.push(i); return i >= 16; } });
+        expect(asked).toEqual([13, 14, 15, 16]);
+        expect(r).toEqual({ partial: ['beamtower@2,2'], cleared: ['beamtower@1,1'], upto: 16 });
+    });
+
+    it('never asks standsAt in a reach, before the crossing or before the stall\'s end', () => {
+        const asked = [];
+        // a gap 3..4 before A (no crossing yet), the stall ends at 7 inside A's reach
+        const reach = reachOf(['beamtower@1,1', 5, 12], ['beamtower@2,2', 25, 99]);
+        phaseSeriesPartialOf({ ...base, at: 0, ticks: 7, reachOf: reach, stopSources: [B],
+            standsAt: (i) => { asked.push(i); return false; } });
+        expect(asked).toEqual(Array.from({ length: 12 }, (_, k) => 13 + k));
+        expect(asked.every((i) => reach(base.walk.samples[i]).length === 0)).toBe(true);
+    });
+
+    it('refuses when no gap sample stands, and stops searching when standsAt answers null (the deadline)', () => {
+        expect(phaseSeriesPartialOf({ ...base, stopSources: [B], standsAt: () => false })).toBeNull();
+        const asked = [];
+        expect(phaseSeriesPartialOf({ ...base, stopSources: [B],
+            standsAt: (i) => { asked.push(i); return i === 14 ? null : false; } })).toBeNull();
+        expect(asked).toEqual([13, 14]);
+    });
+
+    it('cleared names only the hazards crossed BEFORE the stop', () => {
+        // a third hazard C reaches 15..16, inside the gap: a stop at 13 has not crossed it
+        const reach = reachOf(['beamtower@1,1', 5, 12], ['beamtower@3,3', 15, 16], ['beamtower@2,2', 25, 99]);
+        expect(phaseSeriesPartialOf({ ...base, reachOf: reach, stopSources: [B] }).cleared).toEqual(['beamtower@1,1']);
+        expect(phaseSeriesPartialOf({ ...base, reachOf: reach, stopSources: [B], standsAt: (i) => i > 16 }))
+            .toEqual({ partial: ['beamtower@2,2'], cleared: ['beamtower@1,1', 'beamtower@3,3'], upto: 17 });
     });
 
     it('refuses when the only hazard crossed is the one it stopped at, or none was crossed', () => {

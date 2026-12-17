@@ -60,8 +60,9 @@ import { reachableFrom } from '../procgenCore/gridFlood.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { deserializeMazeWorld, extractPathsAndObstacles } from './mazeRoomEngine.js';
 import {
-    carriedEventArms, carriesUncredited, derivationContext, derivationStatus, isCountedRule, isGatedEntry, mazeFeaturesOf, mazeFeaturesOfRecord,
+    carriedClosingNames, carriedEventArms, carriedSignalNames, carriesUncredited, derivationContext, derivationStatus, isCountedRule, isGatedEntry, mazeFeaturesOf, mazeFeaturesOfRecord,
 } from './mazeDerivationStatus.js';
+import { knockedBlocks, knockingItems } from './mazeForcedPush.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { derivationViewOf } from './mazeDerivedCopy.js';
 import { hazardExportRules } from './mazeHazardRule.js';
@@ -504,8 +505,9 @@ const verdictRefusal = (room, s, extra = {}) => ({
  *
  * `priced` is `derivationContext` (C0, the engine's own pieces); the extractor's own branch is compared with it
  * after the call (`engineRulesOf`), and a disagreement refuses by name (design-11 condition 1).
+ * `gameItems`: every item the exported set places. A room judged without it cannot see the other rooms' items.
  */
-export function exportVerdictsOf(payload) {
+export function exportVerdictsOf(payload, { gameItems = [] } = {}) {
     const refusals = [];
     const stricter = [];
     for (const f of inexpressibleFeaturesOf(payload)) {
@@ -551,6 +553,10 @@ export function exportVerdictsOf(payload) {
                 ctx.arms = carriedEventArms(payload, kind);
                 ctx.uncredited = carriesUncredited(payload, kind);
             }
+            if (feature === 'arrow_trap' || feature === 'pulser') {
+                ctx.carried = carriedSignalNames(deserializeMazeWorld(payload), feature, { gameItems, strikeFamily: false }).length > 0;
+            }
+            if (feature === 'block_kind') ctx.knocked = knockedBlocks(deserializeMazeWorld(payload), { gameItems }).length > 0;
             if (feature === 'entry_gate') ctx.gated = (payload.entry_gates ?? []).some(isGatedEntry);
             judge(feature, ctx);
         }
@@ -693,8 +699,10 @@ function tell(listener, event) {
  * ⛓ The version of the export derivation's CODE, part of the lab's worker cache key (`mazeExportDerivations.js`,
  * design-16 E2): bump it when a change here can move an export's bytes, so a result from older code is never served.
  * ⛓ 2: F4 lab-maze-strike-family — a rope or pole whose carried name arms a trap or a pulser refuses.
+ * ⛓ 3: tile-carried-arms — an arrow trap or a pulser whose signal the player can bring in refuses.
+ * ⛓ 4: tile-forced-push — a block that could be knocked through a door an item opens refuses.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 2;
+export const MAZE_EXPORT_DERIVATION_VERSION = 4;
 
 /** The arrival cells of room `index`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). */
 function arrivalsOf(entries, overlay, index) {
@@ -756,6 +764,8 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
     const notes = [];
     const rooms = [];
     const handRules = [];
+    // ⛓ every item the exported game has: `compileRegionAtlas` makes them from these and nothing else
+    const gameItems = [...new Set(atlas.regions.flatMap((g) => g.locations ?? []).map((l) => l.vanilla_item).filter((n) => typeof n === 'string' && n !== ''))];
     const regionIdOf = (i) => atlas.regions.find((r) => r.map_ref === i)?.region_id ?? null;
     const regions = atlas.regions.map((region) => {
         const index = region.map_ref;
@@ -764,7 +774,7 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
         // ⛔ A room Refuse-now already exports is NOT re-derived: its export stays byte-equal to base (the licence).
         //   Phase 0 § 1.4: the extractor's dead-end exits would turn 5 such committed rooms' True_ into False_.
         if (inexpressibleFeaturesOf(payload).length === 0) return region;
-        const { refusals, stricter, priced: roomPriced, hand } = exportVerdictsOf(payload);
+        const { refusals, stricter, priced: roomPriced, hand } = exportVerdictsOf(payload, { gameItems });
         if (refusals.length > 0) fail(exportRefusalSentence(room, refusals));
         for (const id of hand.unused) {
             notes.push({
@@ -824,7 +834,9 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
             // ⛓ F7 Full check (⚖ the maintainer 9696ab76 Q5 (a)): the lab's worker and `verify-hand-rules.mjs` run THIS path with
             //   `ignoreStamps: true` — one code path, no second copy of the check. With no clock, the export's check runs
             //   to the same counted bounds; a trusted stamp is the only difference.
-            const stamped = ignoreStamps ? null : trustedStampOf(payload);
+            const foreign = [carriedClosingNames, knockingItems].some((f) => f(world, { gameItems }).length > f(world).length);
+            // ⛓ a stamp's key is the room alone: when ANOTHER room's item can set a trap off or open a block's way, the stamp never saw it
+            const stamped = ignoreStamps || foreign ? null : trustedStampOf(payload);
             let result;
             let source = 'stamp';
             if (stamped) {
@@ -833,7 +845,7 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
                 source = 'export';
                 const { starts, unknown } = handRuleStartsOf(world, handRuleArrivalsOf(entries, overlay, index, regionIdOf));
                 result = checkHandRuleRoom(payload, exported, {
-                    starts, unknownArrival: unknown,
+                    starts, unknownArrival: unknown, gameItems,
                     ...(onProgress ? { onInventory: ({ i, I }) => tell(onProgress, { ...at, step: 'hand', i, I }) } : {}),
                 });
             }
