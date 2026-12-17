@@ -34,8 +34,9 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
 import { loadAtlasSchema, loadRulesSchema } from './jsonSchemaFiles.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
@@ -371,7 +372,8 @@ const seedlingHarness = ({
     });
     return {
         adapter, session, doc, said, downloads, stillCalls, ui,
-        openRoom: (i) => { open = openStub(i); },
+        openRoom: (i, record = null) => { open = openStub(i); if (record) open = { ...open, session: { record: () => record } }; },
+        openNow: () => open,
     };
 };
 
@@ -1595,7 +1597,7 @@ const mazeBindings = (rulesSchema, blankSize = null) => mazeSetBindings({ rulesS
 
 const mazeHarness = ({
     overlay = emptyMazeOverlay(), loadZip = null, extraMember = null, blankSize = null,
-    apworldEditor = null, atlasAtDoor = undefined,
+    apworldEditor = null, atlasAtDoor = undefined, onSetChange = null,
 } = {}) => {
     for (const k of [...READOUT_NAMES, ...PRESS_COUNTERS]) delete globalThis[k];
     const adapter = createMazeSetAdapter({ rulesSchema: DEPS.rulesSchema });
@@ -1615,6 +1617,7 @@ const mazeHarness = ({
         validateRegionAtlas,
         atlasSchema: ATLAS_SCHEMA,
         apworldEditor,
+        onSetChange,
         ...(atlasAtDoor ? { atlasAtDoor } : {}),
         ...(() => {
             const b = mazeBindings(DEPS.rulesSchema, blankSize);
@@ -1655,7 +1658,8 @@ const mazeHarness = ({
         downloads,
         stillCalls,
         ui,
-        openRoom: (room, ops = 1) => { open = { room, ops, session: { record: () => null } }; },
+        openRoom: (room, ops = 1, record = null) => { open = { room, ops, session: { record: () => record } }; },
+        openNow: () => open,
     };
 };
 
@@ -2550,5 +2554,72 @@ describe('⛓⛓ lab-apworld-door-play — door A carries the level set the hand
             expect(textOf(h, 'editSetNote')).not.toMatch(/level set/);
             expect(rep.download.rules.allowed).toBe(true);
         }
+    });
+});
+
+/**
+ * ⛓⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f) — A REFUSED CLOSE IS SAID, AND NOTHING ELSE HAPPENS. It
+ * threw out of the click handler, so neither page showed anything. ⛔ MUTANT: the catch gone — the click throws: red. ⛔
+ * MUTANT: the handler goes on after the catch (no `return`) — the room is discarded and `close` is notified: red.
+ */
+describe('⛓⛓ lab-maze-small-fixes — a refused CLOSE is said on the page, in both labs', () => {
+    let logged;
+    beforeEach(() => { logged = vi.spyOn(console, 'error').mockImplementation(() => {}); });
+    afterEach(() => { logged.mockRestore(); });
+
+    const pressRefused = (h, seen) => {
+        const was = json(h.session.record());
+        const ops = h.session.ops().length;
+        const room = h.openNow();
+        seen.length = 0;
+        const said = h.said.length;
+        click(h, 'editRoomClose');
+        expect(h.openNow()).toBe(room); // open, with the same session, edits and undo
+        expect([json(h.session.record()), h.session.ops().length]).toEqual([was, ops]);
+        expect(seen).toEqual([]); // the one seam a page files, reports or tells its host through
+        expect($(h, 'editRoomClose').disabled).toBe(false);
+        expect(logged.mock.calls).toHaveLength(1);
+        expect(logged.mock.calls[0][1]).toBeInstanceOf(Error);
+        expect(h.said.length).toBe(said + 1);
+        return h.said.at(-1);
+    };
+
+    it('the maze lab: a deleted exit that is still linked; DISCONNECT the selected exit, and CLOSE works', () => {
+        const seen = [];
+        const h = mazeHarness({ onSetChange: (c) => seen.push(c.why) });
+        connectAll(h, RING);
+        const world = deserializeMazeWorld(structuredClone(h.session.record().library.entries[0].payload));
+        world.exits = new Map([...world.exits].filter(([id]) => id !== 'exit_1'));
+        h.openRoom(0, 1, world);
+        h.ui.selectRoom(0);
+        h.ui.render();
+        expect(pressRefused(h, seen)).toEqual({
+            bad: true,
+            text: 'Room 0 ("mz_cross") was not closed, and your edits are still open. Exit exit_1 was deleted but is still linked to '
+                + 'another room. Undo the deletion (Ctrl+Z), or pick exit_1 in room 0\'s exit list and press "DISCONNECT the selected '
+                + 'exit". Then close the room.',
+        });
+        // the way out the sentence names, with the room still open
+        setValue(h, 'editSetExitList', 'exit_1');
+        click(h, 'editSetDisconnect');
+        expect(h.openNow()?.room).toBe(0);
+        seen.length = 0;
+        click(h, 'editRoomClose');
+        expect(h.openNow()).toBeNull();
+        expect(seen).toEqual(['close']);
+        expect(h.session.record().library.entries[0].payload.exits.map((e) => e.exit_id)).not.toContain('exit_1');
+    });
+
+    it('the Seedling lab: a rope with no second end, in the words its close already has', () => {
+        const seen = [];
+        const h = seedlingHarness({ onSetChange: (c) => seen.push(c.why) });
+        const base = h.session.record().set.rooms[0].source.record;
+        h.openRoom(0, { ...base, entities: [...base.entities, { type: 'rope', x: 32, y: 32, attrs: {}, nodes: [] }] });
+        h.ui.render();
+        expect(pressRefused(h, seen)).toEqual({
+            bad: true,
+            text: 'seedlingSetAdapter: room 0 — ⛔ not saved: <rope> at (32,32) has no <node>: the game\'s level loader dies on it '
+                + '(`Game.as:2427` reads `pt.x` of a point it never set). Give it an end with NODE.',
+        });
     });
 });

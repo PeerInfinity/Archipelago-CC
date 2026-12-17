@@ -112,7 +112,8 @@ const need = (fn, what) => {
 };
 
 /** ⛓ THE ADAPTER SURFACE THIS MOUNT PRESSES, IN ONE PLACE — D1's vocabulary
- *  plus the two page seams (`closeRoomSession`, `download`). */
+ *  plus the two page seams (`closeRoomSession`, `download`). ⛓ `closeRefusalText(error, setSession, roomSession, room)`
+ *  is OPTIONAL: the words for a refused close; without it the page shows the error's own message. */
 export const ADAPTER_FNS = Object.freeze([
     'readSetCell', 'exitsOfRoom', 'whatLinksHere', 'bounds', 'validateForDownload',
     'deriveAtlasOf', 'rulesJsonOf', 'closeRoomSession', 'download',
@@ -2031,7 +2032,20 @@ export function mountSetEditor({
     on('editRoomClose', () => {
         const open = roomSession();
         if (!open) return;
-        adapterFns.closeRoomSession(session, open.session, open.room);
+        /**
+         * ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f) — **A REFUSED CLOSE IS SAID.** It threw out of
+         * this handler, so the page showed nothing. ⛔ CAUGHT ONLY TO SHOW IT: the room session stays open with its edits
+         * and its undo, nothing is filed or sent (`onSetChange` does not fire), and the whole error still reaches the
+         * console. A binding may word it (`adapterFns.closeRefusalText`); without one it is the close's own sentence.
+         */
+        try {
+            adapterFns.closeRoomSession(session, open.session, open.room);
+        } catch (e) {
+            if (!(e instanceof Error)) throw e;
+            console.error(`the room session on room ${open.room} was not closed:`, e);
+            say(adapterFns.closeRefusalText?.(e, session, open.session, open.room) ?? e.message, true);
+            return;
+        }
         discardRoom();
         stills.clear();
         say(`the room session on room ${open.room} was CLOSED into the ${NOUN} — ${open.ops} room `
