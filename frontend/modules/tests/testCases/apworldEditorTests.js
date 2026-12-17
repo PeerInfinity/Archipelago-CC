@@ -142,7 +142,7 @@ import {
  * declaration, so the field a row drops is picked off the substrate's own
  * declaration rather than typed.
  */
-import { describeLostEvents, lostEvents } from '../../apworldEditor/lostEvents.js';
+import { describeLostEvents, describeLostRoom, lostEvents } from '../../apworldEditor/lostEvents.js';
 import { validateRules } from '../../apworldEditor/rulesUtils.js';
 import { SIDECAR_ISSUE_KINDS, sidecarIssues } from '../../apworldEditor/sidecarIssues.js';
 import { sidecarFieldsOf } from '../../procgenCore/sidecarFields.js';
@@ -11115,12 +11115,16 @@ export async function apworldALibraryFetchFailurePrintsItsSentence(testControlle
  * maintainer 2026-12-16, 14503ae4-fbc1-460f-8a2b-9755d26cc179: "The replacement still goes through"). The row opens the
  * committed maze document itself, presses the real form, reads the warning beside the block and in the status line, and
  * undoes its one replacement.
+ * ⛓ LOST-ROOM-WARNING-1 — L19's room is also the room of the level's other regions, so a second line says they have none
+ * now, ABOVE the event's line in both places (⚖ the maintainer 2026-12-16, c486f3d3-7625-49cc-818b-982b3ade4ffd).
  * ⛓ Only L19's rooms and, as plain regions, the ones its exits lead to are opened (through the editor's hand-off
  * door): the editor redraws every region on every edit, and all 262 cost seconds per redraw, near the 8 s waits here.
  */
 export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController) {
     const region = 'level_19__r1c1';
     const warningOf = () => sidecarBlockFor(region)?.querySelector('.apworld-sidecar-lost-events')?.textContent ?? null;
+    const linesOf = () => [...(sidecarBlockFor(region)
+        ?.querySelectorAll('.apworld-sidecar-lost-rooms, .apworld-sidecar-lost-events') ?? [])].map((el) => el.textContent);
     const status = () => String(document.querySelector(`${PANEL_SELECTOR} .apworld-status`)?.textContent);
     try {
         const full = await (await fetch('./presets/seedling_playthrough_maze/AP_1/AP_1_rules.json')).json();
@@ -11151,7 +11155,12 @@ export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController)
             substrateRegistry.get(own).apLocationNamesOf(room.playable_payload).includes(event));
         testController.reportCondition('…and a rule asks for it', JSON.stringify(panel.rulesDoc.regions['1'][region].exits
             .find((e) => e.name === 'level_19__r1c1 -> level_19__r3c3')?.access_rule ?? null).includes(event));
-        testController.assertEqual('no warning before the replacement', 'null', String(warningOf()));
+        // …and it is the room of the level's other regions, which have none of their own
+        const slot = panel.rulesDoc.preset_sidecars['1'];
+        const sharers = level.filter((r) => r !== region && !slot[r].playable_payload
+            && slot[r].shared_world === room.playable_payload.shared_world?.key);
+        testController.reportCondition('other regions share the unreplaced room', sharers.length > 0);
+        testController.assertEqual('no warning before the replacement', '[]', JSON.stringify(linesOf()));
         const before = JSON.parse(JSON.stringify(panel.rulesDoc));
         const opsBefore = panel.session.ops().length;
         const said = sidecarMessageFor(region)?.textContent ?? null;
@@ -11163,9 +11172,15 @@ export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController)
             want.includes(`"${event}"`) && want.includes('exit "level_19__r1c1 -> level_19__r3c3"'));
         testController.assertEqual('the warning stands beside the block', want, String(warningOf()));
         testController.reportCondition('…and in the status line', status().endsWith(want));
+        const roomLine = describeLostRoom({ regions: sharers });
+        testController.reportCondition('the second line names the regions without a room',
+            sharers.slice(0, 3).every((r) => roomLine.includes(`"${r}"`)));
+        testController.assertEqual('both lines stand beside the block, the rooms first', JSON.stringify([roomLine, want]),
+            JSON.stringify(linesOf()));
+        testController.reportCondition('…and in the status line, the rooms first', status().endsWith(`${roomLine} · ${want}`));
         document.querySelector(`${PANEL_SELECTOR} .apworld-undo`)?.click();
         testController.assertEqual('Undo restores the document', JSON.stringify(before), JSON.stringify(panel.rulesDoc));
-        testController.assertEqual('…and takes the warning beside the block away', 'null', String(warningOf()));
+        testController.assertEqual('…and takes both lines beside the block away', '[]', JSON.stringify(linesOf()));
         testController.reportCondition('…and out of the status line', !status().includes('⚠'));
     } catch (error) {
         testController.log(`ERROR: ${error.message}`);
