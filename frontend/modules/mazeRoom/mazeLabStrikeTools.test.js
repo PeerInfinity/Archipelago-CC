@@ -10,7 +10,7 @@ import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { cloneWorld, serializeMazeLevel } from './procgenMaze.js';
 import { createLabFeatureTool } from './mazeLabFeatureTools.js';
 import {
-    STRIKE_KEYS, STRIKE_TOOLS, STRIKE_TOOL_LABELS, STRIKE_TOOL_TEXTS, createLabStrikeTool, drawStrikeStances, signalChoices,
+    STRIKE_KEYS, STRIKE_TOOLS, STRIKE_TOOL_LABELS, STRIKE_TOOL_TEXTS, addedItemChoices, createLabStrikeTool, drawStrikeStances, signalChoices,
     strikeItemChoices, strikeLinesAfter,
 } from './mazeLabStrikeTools.js';
 import { MAZE_DERIVATION_STATUS } from './mazeDerivationStatus.js';
@@ -36,6 +36,8 @@ describe('the labels and texts, by exact text', () => {
             rock: 'Breakable rock', pole: 'Light pole', rope: 'Rope', stance: 'Strike stance', block: 'Block kind', item: 'Strike item',
             key: 'Key', otherItem: 'Other item…', facing: 'Strike facing', signal: 'Signal', newSignal: 'new signal',
             sameSignal: 'same as door at (4,1)', walked: 'Pushed by walking', struck: 'Pushed by a strike',
+            // ⚖ the maintainer 0a8311ba-1e08-483f-9487-9e9420825bd4, 2026-12-16
+            addItem: 'Add strike item', removeItem: 'Remove strike item',
         });
         expect(STRIKE_KEYS.map((k) => k.label)).toEqual(['Z', 'X', 'C', 'V', 'automatic']);
     });
@@ -128,7 +130,7 @@ describe('the op a click builds', () => {
         expect([...w.blocks]).toEqual([['3,2', 'walk'], ['4,2', 'struck_1']]);
         expect(t.opAt(w, 4, 2).op).toBe('setStrikeItem');
         expect(t.selectedIn(w)).toMatchObject({ kind: 'block', actions: ['strike_1'] });
-        expect(click(t, w, 3, 2)).toMatchObject({ ok: true, description: '' });
+        expect(click(t, w, 3, 2)).toMatchObject({ ok: true, description: 'The block at (3,2) is now pushed by a strike with Sword.' });
         expect(w.blocks.get('3,2')).toBe('struck_1');
     });
     it('one tool at a time: arming a strike tool drops the exit tool, and back', () => {
@@ -209,6 +211,14 @@ describe('the lines after a press', () => {
         expect(strikeLinesAfter(before, after, op)).toEqual(['⚠ This room cannot be exported as it is now, because of: block at (2,2). Press REPORT to see why.']);
         expect(strikeLinesAfter(after, after, op)).toEqual([]);
     });
+    it('T19: "Add strike item" on the rope can be what makes the block\'s strike a needed one', () => {
+        const payload = structuredClone(FORCED_PUSH_ROOMS.find(([n]) => n === 'a key door')[1]);
+        payload.action_lib.spear = { ...payload.action_lib.sword, item: 'Spear' };
+        payload.obstacleLib.r.struck_by = ['spear'];
+        const w = deserializeMazeWorld(payload);
+        expect(press(w, { op: 'setStruckBy', x: 2, y: 1, action: 'sword', on: true }))
+            .toEqual(['⚠ This room cannot be exported as it is now, because of: block at (2,2). Press REPORT to see why.']);
+    });
 });
 
 it('the selected rock\'s stances are drawn, one arrow each; nothing for a rope or no selection', () => {
@@ -222,4 +232,125 @@ it('the selected rock\'s stances are drawn, one arrow each; nothing for a rope o
     expect(drawStrikeStances(ctx, w, t.selectedIn(w), { tilePx: 30 })).toBe(2);
     expect(calls.filter(([k]) => k === 'fill')).toHaveLength(2);
     expect(drawStrikeStances(ctx, w, null, { tilePx: 30 })).toBe(0);
+});
+
+describe('one strike item more or fewer (⚖ the maintainer 0a8311ba, 2026-12-16)', () => {
+    const picked = () => {
+        const w = fresh({}, {});
+        click(armed('rock'), w, 3, 2);
+        click(armed('pole', { action: null, item: 'Wand' }), w, 5, 2);
+        w.itemLib = { Fire: {}, Sword: {}, Wand: {} };
+        const t = armed('rock', null);
+        click(t, w, 3, 2);
+        return { w, t };
+    };
+    it('Add: T12 with nothing chosen; a new item takes the key; a chosen one keeps its own', () => {
+        const { w, t } = picked();
+        expect(t.addItemOp(w)).toEqual({ refused: 'Choose a strike item first.' });
+        t.pickAdded(w, { action: null, item: 'Fire' });
+        t.addedKey = 'v';
+        expect(t.addItemOp(w)).toEqual({ op: 'setStruckBy', x: 3, y: 2, action: 'strike_3', item: 'Fire', key: 'v', on: true });
+        t.pickAdded(w, { action: 'strike_2', item: 'Wand' });
+        expect(t.addItemOp(w)).toEqual({ op: 'setStruckBy', x: 3, y: 2, action: 'strike_2', on: true });
+    });
+    it('a typed name the room strikes with is that strike; one the thing has changes nothing and says nothing', () => {
+        const { w, t } = picked();
+        t.pickAdded(w, { action: null, item: 'Wand' });
+        expect(t.added.action).toBe('strike_2');
+        t.pickAdded(w, { action: null, item: 'Sword' });
+        const before = bytes(w);
+        expect(applyEditOp(w, t.addItemOp(w))).toMatchObject({ ok: true, description: '' });
+        expect(bytes(w)).toBe(before);
+    });
+    it('what is offered: the room\'s other strikes and its items, less those the thing has', () => {
+        const { w } = picked();
+        expect(addedItemChoices(w, ['strike_1'])).toEqual([{ action: 'strike_2', item: 'Wand', label: 'Wand' }, { action: null, item: 'Fire', label: 'Fire' }]);
+        // ⛓ the same item under another strike of the room is an item the thing already has
+        w.actionLib = { ...w.actionLib, twin: { ...w.actionLib.strike_1 } };
+        expect(addedItemChoices(w, ['strike_1']).map((c) => c.label)).toEqual(['Wand', 'Fire']);
+    });
+    it('Remove names the item beside it; neither button for a block or with nothing selected', () => {
+        const { w, t } = picked();
+        expect(t.removeItemOp(w, 'strike_1')).toEqual({ op: 'setStruckBy', x: 3, y: 2, action: 'strike_1', on: false });
+        t.selected = null;
+        expect([t.addItemOp(w), t.removeItemOp(w, 'strike_1')]).toEqual([null, null]);
+        const b = armed('block');
+        b.struckBlock = true;
+        click(b, w, 4, 3);
+        click(b, w, 4, 3);
+        expect(b.selectedIn(w).kind).toBe('block');
+        expect([b.addItemOp(w), b.removeItemOp(w, 'strike_1')]).toEqual([null, null]);
+    });
+    it('what is chosen goes with the selection and the tool', () => {
+        const { w, t } = picked();
+        t.pickAdded(w, { action: null, item: 'Fire' });
+        click(t, w, 5, 2);
+        expect(t.added).toBeNull();
+        t.pickAdded(w, { action: null, item: 'Fire' });
+        t.arm('pole');
+        expect(t.added).toBeNull();
+    });
+    it('the lines that follow a strike press follow these too (T18 is not repeated; a room priced already stays so)', () => {
+        const { w, t } = picked();
+        const before = cloneWorld(w);
+        t.pickAdded(w, { action: null, item: 'Fire' });
+        const r = applyEditOp(w, t.addItemOp(w));
+        expect(strikeLinesAfter(before, w, r.op)).toEqual([]);
+    });
+});
+
+describe('the Strike stance tool picks which item its stances are for (⚖ the maintainer fb4e95e6-8280-4ae5-bf4f-adb42f636050, 2026-12-16)', () => {
+    const two = () => {
+        const w = fresh();
+        click(armed('rock'), w, 3, 2);
+        applyEditOp(w, { op: 'setStruckBy', x: 3, y: 2, action: 'strike_2', on: true, item: 'Fire', key: null });
+        const t = armed('stance', null);
+        click(t, w, 3, 2);
+        return { w, t };
+    };
+    it('the first by default; the second when picked; the arrows are that item\'s only', () => {
+        const { w, t } = two();
+        t.dir = 'E';
+        expect(t.stanceActionIn(w)).toBe('strike_1');
+        expect(click(t, w, 2, 2).description).toBe('The rock at (3,2) can now be struck from (2,2) facing E with Sword.');
+        t.stanceItem = 'strike_2';
+        expect(t.opAt(w, 2, 2)).toMatchObject({ op: 'setStance', action: 'strike_2' }); // ⛓ the first one's stance there is not this one's
+        t.dir = 'W';
+        expect(click(t, w, 4, 2).description).toBe('The rock at (3,2) can now be struck from (4,2) facing W with Fire.');
+        t.dir = 'N';
+        click(t, w, 3, 3);
+        expect(w.obstacleLib.rock_1.struck_from).toEqual({ strike_1: ['2,2,E'], strike_2: ['4,2,W', '3,3,N'] });
+        const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
+        const drawn = (action) => drawStrikeStances(ctx, w, t.selectedIn(w), { tilePx: 30, action });
+        expect([drawn('strike_1'), drawn('strike_2'), drawn(null)]).toEqual([1, 2, 3]);
+        expect(click(t, w, 3, 3).description).toBe('The rock at (3,2) can no longer be struck from (3,3) facing N with Fire.');
+    });
+    it('no press of this tool is a setStance that changes nothing, so a person never reached the split fixed in `setStance`', () => {
+        const { w, t } = two();
+        let set = 0;
+        for (let round = 0; round < 2; round += 1) {
+            for (const item of ['strike_1', 'strike_2']) for (const dir of ['N', 'E', 'S', 'W']) for (let y = 1; y < 4; y += 1) for (let x = 1; x < 7; x += 1) {
+                if (x === 3 && y === 2) continue;
+                Object.assign(t, { stanceItem: item, dir });
+                const before = bytes(w);
+                const op = t.opAt(w, x, y);
+                expect(op.op).toBe(round === 0 ? 'setStance' : 'clearStance');
+                expect(applyEditOp(w, op).ok).toBe(true);
+                expect(bytes(w)).not.toBe(before);
+                set += 1;
+            }
+        }
+        expect(set).toBe(2 * 2 * 4 * 17);
+    });
+    it('another selection, or the picked item removed: the first again; no other tool narrows the arrows', () => {
+        const { w, t } = two();
+        t.stanceItem = 'strike_2';
+        applyEditOp(w, { op: 'setStruckBy', x: 3, y: 2, action: 'strike_2', on: false });
+        expect(t.stanceActionIn(w)).toBe('strike_1');
+        click(t, w, 3, 2);
+        expect(t.stanceItem).toBeNull();
+        const r = armed('rock');
+        click(r, w, 3, 2);
+        expect(r.stanceActionIn(w)).toBeNull();
+    });
 });

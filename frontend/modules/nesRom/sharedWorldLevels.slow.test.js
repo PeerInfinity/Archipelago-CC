@@ -5,7 +5,7 @@
  * L15 (the whole level) is the largest. Properties only: no state count is pinned.
  */
 import { describe, expect, it } from 'vitest';
-import { packS9, playthroughRules, s9Levels, sharedDifferential } from './sharedWorld.harness.testkit.js';
+import { packS11, packS9, playthroughRules, s11Levels, s9Levels, sharedDifferential } from './sharedWorld.harness.testkit.js';
 import { levelRules } from './sharedWorld.testkit.js';
 
 describe('S9: every newly playable Seedling level, exhaustively (uncapped)', () => {
@@ -18,5 +18,20 @@ describe('S9: every newly playable Seedling level, exhaustively (uncapped)', () 
             expect(n.states).toBeGreaterThan(0);
             console.log(L, JSON.stringify(n));
         }, 300000);
+    }
+});
+
+describe('S11: every Seedling level whose obstacles stay open, exhaustively (uncapped), reported openings included', () => {
+    const rules = playthroughRules();
+    const levels = s11Levels().filter((L) => { try { packS11(levelRules(rules, L)); return true; } catch { return false; } });
+    it('there are levels to test', () => expect(levels.length).toBeGreaterThan(0));
+    for (const L of levels) {
+        it(`${L}: every reachable state × input × inventory subset equals step, 0 divergences, not capped`, () => {
+            const own = levelRules(rules, L);
+            const { n, divergences, capped } = sharedDifferential({ ...packS11(own), rules: own }, { cap: 2_000_000 });
+            expect(divergences).toEqual([]);
+            expect(capped).toBe(false);
+            expect(n.opens).toBeGreaterThan(0);
+        }, 300_000);
     }
 });

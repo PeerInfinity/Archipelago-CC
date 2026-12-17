@@ -8,7 +8,10 @@
  *   strike item is not chosen yet.
  * ⛔ THE OP IS CLOSED HERE: ids are resolved off the world before the op is built.
  * ⛔ TEXTS: T1–T13 and T17–T19 are here, T12–T29 of the ops in `STRIKE_TEXTS`; all approved exactly as written (⚖ the
- *   maintainer 3e17f274-d2f4-4f83-b3bd-a7f900c4da6a, 2026-12-16). A thing is named by kind and tile, never by its id.
+ *   maintainer 3e17f274-d2f4-4f83-b3bd-a7f900c4da6a, 2026-12-16; the two button labels 0a8311ba-1e08-483f-9487-9e9420825bd4).
+ *   A thing is named by kind and tile, never by its id.
+ * ⛓ The Strike stance tool's `Strike item` PICKS which of the thing's items the stances are for; the item and its key are
+ *   edited with the Breakable rock, Light pole or Rope tool (⚖ the maintainer fb4e95e6-8280-4ae5-bf4f-adb42f636050, 2026-12-16).
  */
 import { isCountedRule, isGatedEntry, mazeFeaturesOfRecord, worldIsPriced } from './mazeDerivationStatus.js';
 import { exportVerdictsOf } from './mazeAtlasDerivation.js';
@@ -21,7 +24,7 @@ import {
     thingAt, walkKindOf,
 } from './mazeStrikeFeatures.js';
 
-/** ⛓ T1–T11. */
+/** ⛓ T1–T11, and the two buttons of ⚖ 0a8311ba. */
 export const STRIKE_TOOL_LABELS = Object.freeze({
     rock: 'Breakable rock',
     pole: 'Light pole',
@@ -37,6 +40,8 @@ export const STRIKE_TOOL_LABELS = Object.freeze({
     sameSignal: (names) => `same as ${names}`,
     walked: 'Pushed by walking',
     struck: 'Pushed by a strike',
+    addItem: 'Add strike item',
+    removeItem: 'Remove strike item',
 });
 
 /** ⛓ T13, T17–T19. */
@@ -91,6 +96,12 @@ export function strikeItemChoices(world) {
     return [...own, ...names.map((n) => ({ action: null, item: n, label: n }))];
 }
 
+/** The strike items a thing struck by `actions` can be given: those of the room, less the items it already has. */
+export function addedItemChoices(world, actions) {
+    const has = new Set(actions.map((a) => world.actionLib?.[a]?.item).filter(Boolean));
+    return strikeItemChoices(world).filter((c) => !actions.includes(c.action) && !has.has(c.item));
+}
+
 /**
  * T10's choices: a new signal, or one the room already has. ⛔ A pulser's signal is not offered: the engine refuses a
  * pulser lit by a rope or pole (`checkPulsers`), and the room could then not be saved.
@@ -115,11 +126,18 @@ export function createLabStrikeTool() {
         selected: null,
         /** the last tile of the rope being laid */
         laying: null,
+        /** the item (as `strike`) and key `Add strike item` would give the selected thing */
+        added: null,
+        addedKey: null,
+        /** which of the selected thing's strikes the Strike stance tool is for; null = its first */
+        stanceItem: null,
 
         arm(kind) {
             t.armed = STRIKE_TOOLS.some((s) => s.kind === kind) ? kind : null;
             t.selected = null;
             t.laying = null;
+            t.pickAdded(null, null);
+            t.stanceItem = null;
         },
 
         pick(strike) {
@@ -139,19 +157,42 @@ export function createLabStrikeTool() {
         },
 
         /** The strike the next click uses, its id resolved: an item the room already strikes with is that strike. */
-        strikeFor(world) {
-            if (!t.strike) return null;
-            const lib = world.actionLib ?? {};
-            if (t.strike.action !== null && Object.hasOwn(lib, t.strike.action)) return { action: t.strike.action };
-            if (!t.strike.item) return null;
-            const same = Object.keys(lib).sort().find((id) => lib[id].item === t.strike.item);
-            return same ? { action: same } : { action: nextActionId(world), item: t.strike.item, key: t.key };
+        strikeFor: (world) => resolveStrike(world, t.strike, t.key),
+
+        /** Hold what `Add strike item` will add. A name the thing, or the room, already strikes with is that strike. */
+        pickAdded(world, strike) {
+            const on = t.selectedIn(world);
+            const same = strike?.action === null ? resolveStrike(world, strike, null, on?.actions) : null;
+            t.added = same && same.item === undefined ? { ...strike, action: same.action } : strike;
+            t.addedKey = null;
+        },
+
+        /** `Add strike item`: the op; `{refused}` (T12) with no item chosen; null when no rock, pole or rope is selected. */
+        addItemOp(world) {
+            const on = t.selectedIn(world);
+            if (!on || on.kind === 'block') return null;
+            const strike = resolveStrike(world, t.added, t.addedKey, on.actions);
+            return strike ? { op: 'setStruckBy', x: on.x, y: on.y, ...strike, on: true } : { refused: STRIKE_TEXTS.chooseItem() };
+        },
+
+        /** `Remove strike item`, beside the strike item it removes. */
+        removeItemOp(world, action) {
+            const on = t.selectedIn(world);
+            return on && on.kind !== 'block' ? { op: 'setStruckBy', x: on.x, y: on.y, action, on: false } : null;
+        },
+
+        /** While the Strike stance tool is armed: the strike its stances are for. Null otherwise. */
+        stanceActionIn(world) {
+            const on = t.armed === 'stance' ? t.selectedIn(world) : null;
+            return on ? (on.actions.includes(t.stanceItem) ? t.stanceItem : on.actions[0]) : null;
         },
 
         /** Select the thing on (x, y): its op changes nothing, and its line says the strike item and what uses it (T15). */
         select(world, x, y) {
             t.selected = `${x},${y}`;
             t.laying = null;
+            t.pickAdded(null, null);
+            t.stanceItem = null;
             const action = t.selectedIn(world)?.actions[0];
             const entry = world.actionLib?.[action];
             t.strike = { action, item: entry?.item ?? null };
@@ -167,7 +208,7 @@ export function createLabStrikeTool() {
             if (t.armed === 'stance') {
                 const on = t.selectedIn(world);
                 if (!on || (on.kind !== 'rock' && on.kind !== 'pole')) return { refused: STRIKE_TOOL_TEXTS.stanceHint };
-                const action = on.actions[0];
+                const action = t.stanceActionIn(world);
                 const has = (world.obstacleLib[on.id].struck_from?.[action] ?? []).includes(`${x},${y},${t.dir}`);
                 return { op: has ? 'clearStance' : 'setStance', x, y, dir: t.dir, of: t.selected, action };
             }
@@ -214,6 +255,16 @@ export function createLabStrikeTool() {
         },
     };
     return t;
+}
+
+/** A picked `{action, item}` as a strike of `world`, or a new one with `key`; `first`: the strikes to look through first. */
+function resolveStrike(world, strike, key, first = []) {
+    if (!strike) return null;
+    const lib = world.actionLib ?? {};
+    if (strike.action !== null && Object.hasOwn(lib, strike.action)) return { action: strike.action };
+    if (!strike.item) return null;
+    const same = [...first, ...Object.keys(lib).sort()].find((id) => lib[id]?.item === strike.item);
+    return same ? { action: same } : { action: nextActionId(world), item: strike.item, key };
 }
 
 /* ── the lines after a press ────────────────────────────────────────── */
@@ -299,11 +350,11 @@ const ARROW = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
 
 /**
  * ⛓ The selected rock or pole's strike stances, while a strike tool is armed: in each tile a player strikes from, an
- * arrow the way they face. Returns how many were drawn (the readout's number).
+ * arrow the way they face. With `action`, that strike's only. Returns how many were drawn (the readout's number).
  */
-export function drawStrikeStances(ctx, world, selected, { tilePx }) {
+export function drawStrikeStances(ctx, world, selected, { tilePx, action = null }) {
     const from = selected?.id ? world.obstacleLib?.[selected.id]?.struck_from ?? {} : {};
-    const stances = [...new Set(Object.values(from).flat())];
+    const stances = [...new Set(action === null ? Object.values(from).flat() : from[action] ?? [])];
     if (stances.length === 0) return 0;
     ctx.save();
     ctx.fillStyle = '#f0d040';

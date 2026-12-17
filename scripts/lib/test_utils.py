@@ -814,6 +814,67 @@ def parse_playwright_analysis(analysis_text: str) -> Dict:
     return result
 
 
+# What one spoiler test writes: Playwright's report, and the analysis `npm run test:analyze` makes of it
+SPOILER_REPORT_FILES = ('playwright-report.json', 'playwright-analysis.txt')
+
+# Enough for the failed conditions and the error log lines of one game; the results file holds one per failing game
+MAX_ERROR_TEXT = 4000
+
+
+def clear_spoiler_reports(project_root: str) -> None:
+    """Remove the previous test's report files. Call before every spoiler test: see read_spoiler_result."""
+    for name in SPOILER_REPORT_FILES:
+        Path(project_root, name).unlink(missing_ok=True)
+
+
+# A home directory, also one of another machine or user
+HOME_PATH = re.compile(r'(?<![\w.])(?:/mnt/[a-z]|[A-Za-z]:)?[/\\](?:home|Users)[/\\]+[^/\\\s"\':]+')
+
+
+def without_local_paths(text: str, project_root: str) -> str:
+    """The text with the checkout's path removed and every home directory as ~. Results files are committed."""
+    text = text.replace(str(project_root).rstrip('/') + '/', '')
+    return HOME_PATH.sub('~', text.replace(str(Path.home()), '~'))
+
+
+def failure_text(analysis_text: str, output: str, project_root: str, limit: int = MAX_ERROR_TEXT) -> str:
+    """
+    The text that says why a game failed, at most `limit` characters, without local paths.
+
+    Taken from the analysis, from its first [FAIL] row on. Without such a row the command failed outside the
+    in-app test, and the END of its output says why.
+    """
+    at = analysis_text.find('[FAIL]')
+    text = without_local_paths(output if at < 0 else analysis_text[at:], project_root).strip()
+    if len(text) <= limit:
+        return text
+    marker = '[... truncated ...]'
+    room = limit - len(marker) - 1
+    return f'{marker}\n{text[-room:]}' if at < 0 else f'{text[:room]}\n{marker}'
+
+
+def read_spoiler_result(project_root: str, output: str) -> Dict:
+    """
+    The verdict of the spoiler test that just ran: parse_playwright_analysis's fields, plus `error_text` unless it passed.
+
+    With clear_spoiler_reports called before the test, a missing file means that this test did not write it.
+    That is a failure with its reason; reading on would report the previous game's verdict as this game's.
+    """
+    missing = [name for name in SPOILER_REPORT_FILES if not Path(project_root, name).is_file()]
+    if missing:
+        reason = f"The spoiler test wrote no {' and no '.join(missing)}"
+        result = parse_playwright_analysis('')
+        result.update(pass_fail='failed', error_count=1, first_error_line=reason)
+        reason += '\n'
+        result['error_text'] = reason + failure_text('', output, project_root, MAX_ERROR_TEXT - len(reason))
+        return result
+    analysis_text = Path(project_root, SPOILER_REPORT_FILES[1]).read_text(encoding='utf-8', errors='replace')
+    result = parse_playwright_analysis(analysis_text)
+    if result['pass_fail'] != 'passed':
+        result['error_text'] = failure_text(analysis_text, output, project_root)
+    return result
+
+
 def load_tracking_mode_config(project_root: Optional[str] = None) -> Dict:
     """
     Load the tracking mode configuration from exporter/tracking-mode-config.json.

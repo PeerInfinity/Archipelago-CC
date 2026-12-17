@@ -546,7 +546,7 @@ def extract_game_name_shallow(content: str, filename: str) -> Optional[str]:
         return None
 
 
-def extract_game_name_from_apworld(apworld_path: str) -> Optional[tuple]:
+def extract_game_name_from_apworld(apworld_path: str, use_manifest: bool = True) -> Optional[tuple]:
     """
     Extract the game name and world directory from a .apworld file.
     Returns tuple of (game_name, world_directory) or None if not found.
@@ -555,6 +555,8 @@ def extract_game_name_from_apworld(apworld_path: str) -> Optional[tuple]:
     1. First checks archipelago.json manifest (fastest)
     2. Then tries shallow analysis of __init__.py (direct string literals only)
     3. Only if needed, does deep analysis with cross-file symbol resolution
+
+    With use_manifest=False the manifest is ignored, which gives the world class's own name.
     """
     try:
         with zipfile.ZipFile(apworld_path, 'r') as zf:
@@ -570,7 +572,7 @@ def extract_game_name_from_apworld(apworld_path: str) -> Optional[tuple]:
                 return None
 
             # TIER 1: Try archipelago.json manifest first (fastest)
-            game_name = read_game_from_manifest(zf, world_dir)
+            game_name = read_game_from_manifest(zf, world_dir) if use_manifest else None
             if game_name:
                 return (game_name, world_dir)
 
@@ -687,6 +689,25 @@ def build_template_file_mapping(templates_dir: str) -> Dict[str, str]:
             continue
 
     return mapping
+
+
+def use_class_names_for_templates(mapping: Dict[str, Dict], templates: Dict[str, str]) -> Dict[str, Dict]:
+    """
+    Rename the apworlds whose manifest names a game that has no template, when their world class's name has one.
+
+    generate_yaml_templates writes a template from the loaded world class, so a template under the class's name
+    shows which of two differing names the game runs under. Every other entry keeps its name.
+    """
+    renamed = {}
+    for game_name, entry in mapping.items():
+        if entry.get('apworld_path') and game_name not in templates:
+            result = extract_game_name_from_apworld(entry['apworld_path'], use_manifest=False)
+            if result and result[0] in templates and result[0] not in mapping:
+                print(f"Note: {entry['apworld_path']} is '{game_name}' in its manifest but '{result[0]}' in its "
+                      f"world class; using the class's name, which has the template")
+                game_name = result[0]
+        renamed[game_name] = entry
+    return renamed
 
 
 def build_world_mapping(worlds_dir: str) -> Dict[str, Dict[str, any]]:
@@ -855,6 +876,7 @@ def main():
     # Scan template files and augment entries with game_name and template_file
     print(f"\nScanning templates directory: {templates_dir}")
     template_file_mapping = build_template_file_mapping(templates_dir)
+    mapping = use_class_names_for_templates(mapping, template_file_mapping)
     matched = 0
     for game_name, entry in mapping.items():
         entry['game_name'] = game_name
