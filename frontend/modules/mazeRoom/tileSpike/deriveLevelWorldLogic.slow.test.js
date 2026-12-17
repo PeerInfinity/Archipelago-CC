@@ -162,8 +162,9 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             //   23 [own event] rows are new. No unadmitted skip is added at an entrance (a looser row must stay a problem), so the
             //   14 rows that skipped unadmitted points at a landing which is now the entrance leave: those points are COMPARED now,
             //   and they agree (L12 r0c37 ×2, r40c4 ×3, L16 r3c7, L38 r0c9 ×2, L52 ×2, L53 r14c9, L63 r6c9 ×2, L101 r4c9).
-            // ⛓ tile-maze-obstacle-memory: both counts of the 19 rows of L12, L17 and L71 doubled — each level has a remembered
-            //   chest, whose name joins its axis and which no rule reads.
+            // ⛓ tile-maze-obstacle-memory: both counts of the 19 rows of L12, L17 and L71 doubled. Each level has a remembered chest,
+            //   whose name ("L17 chest 8,1 open") joins the item axis with two values, held or not, so every item list is counted
+            //   twice. No rule reads the name: these levels' lines, problems and accepted rows are the same as without the marks.
             'level_0__r2c13 → level_89__r11c12 (landing 15,1) | 29/96',
             'level_0__r6c5 → level_1 (landing 5,7) | 45/96',
             'level_0__r7c6 @ L0 flag 4: breakablerock@80,112 cleared | 42/96 [own event]',
