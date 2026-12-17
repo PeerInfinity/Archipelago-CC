@@ -248,7 +248,7 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; 8 dead members kept because the maze would
         //   project differently without them): 35 pruned names leave these sets (186 -> 151 unreached), the names of the 59 the
         //   sets held; no surviving name joined or left them.
-        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-17 "Remove all 8"): the six of the 8 these sets held leave them; no other name joined or left.
+        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): the six of the 8 these sets held leave them; no other name joined or left.
         expect(reachFromStart(REAL.filter((i) => !['Progressive Sword', 'Ghost Spear', 'Fire'].includes(i))))
             .toEqual({
                 unreached: [...RESTORED_REGIONS, ...RING2_WEAPON_GATED, ...SPHERE01_WEAPON_GATED, ...SPHERE45_WEAPON_GATED,

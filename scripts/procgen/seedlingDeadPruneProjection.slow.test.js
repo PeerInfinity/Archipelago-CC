@@ -151,7 +151,7 @@ describe('the dead prune leaves the maze projection as it was', () => {
 
 describe('the members the projection test keeps', () => {
     it('(2) exactly these, each with its kind of reason', () => {
-        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-17 "Remove all 8"): the carriers and the seal are pruned now.
+        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): the carriers and the seal are pruned now.
         expect(keptByProjection.map(({ name, why }) => `${name} ${why.split(':')[0]}`)).toEqual(['level_94__r3c4 physics-only crossing']);
     });
 

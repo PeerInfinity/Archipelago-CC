@@ -786,9 +786,7 @@ export function projectRegionToMaze(region, grid, ctx) {
     // A crossing between two declared sub-regions through material the grid cannot price (`needs_authoring`: a per-pixel
     // collision mask, whose crossing the rules producer's PHYSICS MODEL decides — L94 r2c16 <-> r3c4 through TreeLarge) has
     // no terrain a level world could walk: the world walls that footprint, so such a level stays per sub-region.
-    const prunedIds = new Set((partition?.pruned ?? []).map((p) => p.sub_region));
-    const standing = (id) => kept.has(id) || prunedIds.has(id);
-    const unwalkable = (analysis.needs_authoring ?? []).filter((n) => standing(n.from) && standing(n.to));
+    const unwalkable = (analysis.needs_authoring ?? []).filter((n) => kept.has(n.from) && kept.has(n.to));
     // A press in this level whose TARGET is in this level too (an in-room press: L20's ButtonRoom latching lock@32,80, rules
     // l20-button-latch) would be a location and a target of ONE world, and one search does not grant a location's event
     // mid-walk (the AP closure does), so the world would read the crossing it opens as shut. Such a level stays per sub-region.

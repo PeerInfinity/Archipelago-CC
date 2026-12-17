@@ -53,7 +53,7 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
     it('the Sword\'s old link is gone, and nothing replaces it as a free row', () => {
         const rows = regionOf('level_0').subgraph.internal_exits;
         expect(rows.filter((e) => [e.from, e.to].includes('r1c6') && [e.from, e.to].includes('r7c6'))).toEqual([]);
-        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-17 "Remove all 8"): r1c6, the strip behind the breakable rock at (12,2), is a pruned dead region.
+        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): r1c6, the strip behind the breakable rock at (12,2), is a pruned dead region.
         expect(regionOf('level_0').subgraph.pruned_sub_regions.map((p) => p.sub_region)).toContain('r1c6');
         expect(rows.filter((e) => [e.from, e.to].includes('r1c6'))).toEqual([]);
     });

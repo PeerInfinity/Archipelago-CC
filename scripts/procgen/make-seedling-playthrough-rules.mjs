@@ -1969,7 +1969,7 @@ function plainAnalysisOf(region) {
  * endpoint of a PHYSICS-ONLY crossing — one between two sub-regions through material the grid cannot price (the PLAIN
  * analysis's `needs_authoring`: the maze analyses without the physics model). Its maze room and the way into it go with it.
  *
- * ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-17 "Remove all 8"): a dead member that borders a SEAL, or is its level's
+ * ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): a dead member that borders a SEAL, or is its level's
  * first (the level world's CARRIER), is pruned like any other. The atlas RECORDS what was pruned
  * (`subgraph.pruned_sub_regions`, with each member's old place in the list), the partition carries its tiles (`pruned`),
  * and `regionAtlasMazeProjection` reads them: the seal, the level world and its entrance stay as they were.

@@ -953,7 +953,7 @@ describe('the vanilla xml set derives the SAME atlas as the map extract', () => 
         // ⛓ tile-door-sink (door sinks): 524 -> 522 — L73 r0c4 <-> r8c2 is gone (its only way ran over a door tile).
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 240 -> 238 — L40 +2 rows
         //   (r0c53 <-> r8c12, r8c12 <-> r8c10), L72 -4 (its rows past the chain bases, each still composed through other rows).
-        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-17 "Remove all 8"): 238 -> 216, every row gone names one of the 8.
+        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): 238 -> 216, every row gone names one of the 8.
         expect(committed.regions.flatMap((r) => r.subgraph?.internal_exits ?? [])).toHaveLength(216);   // merged: no-hit's 4 + Fire's 4 + L99's 1; chaser guard -1; the chest latch +2
         expect(fromXml.atlas.regions.filter((r) => r.subgraph)).toHaveLength(0);
         const exitKeys = new Set(committed.regions.flatMap((r) => (r.exits ?? [])

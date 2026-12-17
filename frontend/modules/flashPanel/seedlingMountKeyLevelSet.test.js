@@ -62,7 +62,7 @@ const BASE = [
     //   (atlas id 69f8ecdd -> 02902c68); the other five hold.
     // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): the same three rows move (atlas id 02902c68 -> 90cd68d6);
     //   the other five hold.
-    // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-17 "Remove all 8"): the same three rows move
+    // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): the same three rows move
     //   (atlas id 90cd68d6 -> 160ac490); the other five hold.
     ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '9f4954f4b5aaa862', 'seedlingJsSave_a6e18399c5e49ebe'],
     ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'd4e2ccfe43fc8f3e', 'seedlingJsSave_a45bb0c56683d9de'],

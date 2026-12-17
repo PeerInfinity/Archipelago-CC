@@ -78,7 +78,7 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         expect(problems).toEqual([OPEN_L63]);
         expect(lines.length).toBeGreaterThan(0);
         expect(accepted.map((a) => `${a.label} | ${a.by}`).sort()).toEqual([
-            // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-17 "Remove all 8"): `level_0__r2c13 → level_0__r1c6 | Progressive Swim` went with r1c6 (15 -> 14).
+            // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): `level_0__r2c13 → level_0__r1c6 | Progressive Swim` went with r1c6 (15 -> 14).
             'level_39__r25c9 → level_39__r0c9 | L39 flag 8: wandlock@144,592 cleared',
             'level_39__r25c9 → level_39__r2c11 | L39 flag 8: wandlock@144,592 cleared',
             'level_57 @ Level 057 - Tentacled Beast | Progressive Swim',

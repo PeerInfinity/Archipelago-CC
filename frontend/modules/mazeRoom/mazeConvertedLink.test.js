@@ -87,7 +87,7 @@ describe('maze converted link — the resolver over the real preset', () => {
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them):
         //   every pruned one was a room-less region, so viaHolder 203 -> 144 and every room stays.
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): viaHolder 144 -> 146 — L40 + r8c10, r8c12 (the pusher plugs the corridor), both room-less.
-        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-17 "Remove all 8"): viaHolder 146 -> 138, every room stays (six levels' rooms are held by the next member).
+        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): viaHolder 146 -> 138, every room stays (six levels' rooms are held by the next member).
         expect(counts).toEqual({ self: 116, viaHolder: 138 });
         // ⛓ rules-k-pursuit-resume: 56 -> 59, L72, L74 and L75 are shared level worlds now (rule K splits each).
         // ⛓ rules-ap-chest-solid: 59 -> 61, L11 and L38 are shared level worlds now (each split by its one-sided chest).
