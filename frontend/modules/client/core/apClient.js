@@ -73,6 +73,18 @@ export class ApClient {
     // Bumped on every connect attempt so a slow attempt that resolves after
     // the user cancelled (or started a newer one) cannot publish its events.
     this._connectGeneration = 0;
+    this._connectGuard = null;
+    // The generation of the attempt whose socket is still opening, or 0.
+    this._opening = 0;
+  }
+
+  /**
+   * @param {(address: string, connect: () => void) => boolean} guard - asked before every connect, the app's own
+   *   reconnect included, before any contact with the server. false: not now; it calls `connect` itself if the
+   *   player agrees (finishedGameGuard.js).
+   */
+  setConnectGuard(guard) {
+    this._connectGuard = guard;
   }
 
   setEventBus(busInstance) {
@@ -199,6 +211,27 @@ export class ApClient {
 
     if (!address) return false;
 
+    if (this._connectGuard && !this._connectGuard(address, () => this._open(address, password))) {
+      this._stayDisconnected();
+      return false;
+    }
+    return this._open(address, password);
+  }
+
+  /** While the player is asked: no connection, and no retry. */
+  _stayDisconnected() {
+    // Connected to another room, or on the way to one: that ends as it does for any new connect, and is said.
+    if (this.isConnected() || this._opening) this.disconnect();
+    this.preventReconnect = true;
+    this._connectGeneration++;
+    this._teardownSubscriptions();
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+  }
+
+  async _open(address, password) {
     // Clean up any prior subscriptions / sockets.
     this._teardownSubscriptions();
     if (this.client?.socket?.connected) {
@@ -210,6 +243,7 @@ export class ApClient {
     else if (this._roomPassword?.address !== address) this._roomPassword = null;
     this.preventReconnect = false;
     const generation = ++this._connectGeneration;
+    this._opening = generation;
 
     // The websocket is now being opened, but nothing is connected yet — the
     // AP handshake only completes when the server answers Connect. Consumers
@@ -243,7 +277,9 @@ export class ApClient {
     try {
       log('info', `Opening websocket to ${url}`);
       roomInfoPacket = await this.client.socket.connect(url);
+      if (this._opening === generation) this._opening = 0;
     } catch (error) {
+      if (this._opening === generation) this._opening = 0;
       log('error', 'Failed to open websocket:', error);
       // archipelago.js reports every transport failure as the generic
       // "Failed to connect to Archipelago server." — naming the address is
@@ -329,6 +365,11 @@ export class ApClient {
     this.reconnectTimeout = setTimeout(() => {
       if (this.isConnected()) return;
       if (this.preventReconnect) return;
+      const address = this.serverAddress;
+      if (this._connectGuard && !this._connectGuard(address, () => this._open(address))) {
+        this._stayDisconnected();
+        return;
+      }
       if (++this.reconnectAttempts > this.maxReconnectAttempts) {
         this.eventBus?.publish('connection:error', {
           message: 'Archipelago server connection lost. Maximum reconnection attempts reached.',
@@ -339,7 +380,7 @@ export class ApClient {
         attempt: this.reconnectAttempts,
         maxAttempts: this.maxReconnectAttempts,
       });
-      this.connect(this.serverAddress);
+      this._open(address);
     }, 5000);
   }
 
@@ -361,6 +402,7 @@ export class ApClient {
       this.reconnectTimeout = null;
     }
     const serverAddress = this.serverAddress;
+    this._opening = 0;
     this._teardownSubscriptions();
     if (this.client?.socket?.connected) {
       try { this.client.socket.disconnect(); } catch { /* ignore */ }

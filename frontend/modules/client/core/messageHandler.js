@@ -379,6 +379,9 @@ export class MessageHandler {
     this._offlineInFlight = new Set();
     this._offlineCountSaid = false; // whether this connection's passes have told the player a count yet
     this._roomCheckedIds = new Set();
+    // The address of this login, and what the page knew of the server when the last one ended (getKnownToServer).
+    this._connectedAddress = null;
+    this._knownToServer = null;
     // The ids of the connected slot's locations, as the server listed them in Connected (missing_locations ∪
     // checked_locations; sdc-multiclient-osrs); null before a Connected, or when the server sent neither list.
     // A world may name a location in its DataPackage and still create it as an ID-less event in a seed (OSRS's
@@ -454,6 +457,7 @@ export class MessageHandler {
       this._cancelSeedlessVerify();
     });
     this.eventBus.subscribe('connection:close', (data) => {
+      this._knownToServer = this.getKnownToServer();
       if (data?.requested) this._invalidGameRetried = false;
       // The tries for the slot's game end with their socket, and a lookup still running stands down:
       // neither may send into the next connection.
@@ -1337,6 +1341,7 @@ export class MessageHandler {
     this._offlineInFlight = new Set();
     this._offlineCountSaid = false;
     this._roomCheckedIds = new Set(data.checked_locations || []);
+    this._connectedAddress = connection.serverAddress;
 
     // Get stateManager
     const stateManager = await this._getStateManager();
@@ -1518,6 +1523,31 @@ export class MessageHandler {
   /** Whether the server has logged this slot in on this socket (a Connected applied, or a build's / verify's in hand). */
   _isLoggedIn() {
     return this.clientSlot !== null && this.clientSlot !== undefined;
+  }
+
+  /**
+   * What this page knows the server has: the checks it confirmed or this client sent, and whether a goal this client
+   * can report is still to be reported. While logged in, of this connection; afterwards, of the last one. In memory
+   * only. Before a connect it answers "is there anything new to send?" without a server (finishedGame.js).
+   *
+   * @returns {{address: string, seedName: string, player: string, names: Set<string>, goalOpen: boolean}|null}
+   */
+  getKnownToServer() {
+    if (!this._isLoggedIn() || !this._connectedAddress) return this._knownToServer;
+    const seedName = String(this.roomInfo?.seed_name ?? '');
+    const names = new Set();
+    for (const [name, id] of this.serverLocationNameToId ?? []) {
+      if (this._roomCheckedIds.has(id) || this._sentLocationIds.has(id)) names.add(name);
+    }
+    const goal = this._upstreamGoal?.goal.location;
+    return {
+      address: this._connectedAddress,
+      seedName,
+      player: String(this.clientSlot),
+      names,
+      goalOpen: goal !== undefined && this._upstreamGoalFor(goal) !== null && !this._goalReported
+        && !this._goalReportedRooms.has(`${seedName}|${this.clientSlot}`),
+    };
   }
 
   // ---- Offline progress (offlineProgress.js; ⚖ the maintainer 2026-11-21; sent without asking, 2026-12-16) ----

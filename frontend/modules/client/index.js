@@ -16,6 +16,9 @@ import stateManagerProxySingleton from '../stateManager/stateManagerProxySinglet
 import eventBus, { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { getPanelOpener, whenPanelsCanOpen } from '../../app/core/panelOpener.js';
 import { showPasswordBox } from './ui/showPasswordBox.js';
+import { FinishedGameGuard } from './core/finishedGameGuard.js';
+import { TEXT as FINISHED_GAME_TEXT, openFinishedGameWindow } from './ui/finishedGameWindow.js';
+import { getLastRawJsonData } from '../stateManager/index.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 
 // Helper function for logging with fallback
@@ -116,6 +119,13 @@ export function register(registrationApi) {
   log('info', '[Client Module] Registering...');
 
   registrationApi.registerPanelComponent('clientPanel', MainContentUI); // Ensure componentType matches GoldenLayout config
+
+  if (typeof document !== 'undefined') {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'modules/client/ui/finishedGameWindow.css';
+    document.head.appendChild(link);
+  }
 
   // Only register dispatcher listener for disconnect
   registrationApi.registerDispatcherReceiver(
@@ -415,6 +425,23 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
       whenReady: (fn) => whenPanelsCanOpen(fn, (handler) => subscribeWithReplay(moduleEventBus, 'app:readyForUiDataLoad', handler)),
     })
   );
+  // A finished game on the page: the app asks before it contacts a server (⚖ the maintainer 2026-12-17).
+  const finishedGameGuard = new FinishedGameGuard({
+    getLoaded: () => getLastRawJsonData(),
+    getSnapshot: () => stateManagerProxySingleton.getLatestStateSnapshot(),
+    getKnown: () => messageHandler.getKnownToServer(),
+    openWindow: (game, onAnswer) => openFinishedGameWindow({ doc: document, game, onAnswer }),
+    say: (which) =>
+      moduleEventBus.publish('ui:printToConsole', {
+        message: which === 'asking' ? FINISHED_GAME_TEXT.consoleAsking : FINISHED_GAME_TEXT.consoleStayed,
+        type: which === 'asking' ? 'warning' : 'info',
+      }),
+  });
+  coreConnection.setConnectGuard((address, connect) => finishedGameGuard.mayConnect(address, connect));
+  moduleEventBus.subscribe('game:connected', () => finishedGameGuard.onLogin());
+  for (const event of ['stateManager:snapshotUpdated', 'stateManager:rulesLoaded']) {
+    moduleEventBus.subscribe(event, () => finishedGameGuard.onPageChanged());
+  }
   coreLocationManager.initialize();
   coreLocationManager.setEventBus(moduleEventBus);
   // coreTimerState.initialize(); // Removed
