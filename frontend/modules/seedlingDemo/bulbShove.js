@@ -47,6 +47,9 @@ export const BULB_SHOVE = {
      * request may spend (`bulbShovePool`); null = uncapped. MEASURED (report `seedling-hammer-shove-bound.md` § 2):
      * every kept ask of the measurement spends at most 180 units, which a 2560 request's pool (~510) holds with room;
      * the chest from L39 at 5233 solves OFF in 1899 of 2560, and its pool (502) stays inside the 661 it has spare.
+     * The trade: no share fits both a 640 try (a 180-unit kept ask needs 0.28 of its ~636) and the chest (661/2511 =
+     * 0.26 at most). 0.2 keeps the chest; the L74 asks whose kept ask costs more than a 640 pool (127) solve at the held
+     * 2560 retry instead (same report, § 3: no L74 solve lost, two L75 legs after such a retry refuse at their clock).
      */
     share: 0.2,
     /** ⛓ SHOVE BOUND (a): preview only the programs that walk toward the body (`pushesToward`); false = all eight */
@@ -55,9 +58,10 @@ export const BULB_SHOVE = {
 export const BULB_SHOVE_DEFAULT = true;
 
 /**
- * ⛓ SHOVE BOUND (c) — the units the rung may spend over ALL its asks in one pass: `share` of what the pass's deadline
- * had left (`left`, `shouldStop.unitsLeft()`) when the rung was first asked in it, floored. `left` null (no deadline,
- * or one that does not say: node, the surveys, every committed solve) or `share` null: uncapped.
+ * ⛓ SHOVE BOUND (c) — the units the rung may spend over ALL its asks in one request (its passes share the pool,
+ * solverBot `shovePoolOf`): `share` of what the pass's deadline had left (`left`, `shouldStop.unitsLeft()`) when the
+ * rung was first asked in the request, floored. `left` null (no deadline, or one that does not say: node, the surveys,
+ * every committed solve) or `share` null: uncapped.
  */
 export function bulbShovePool(left) {
     const f = BULB_SHOVE.share;
