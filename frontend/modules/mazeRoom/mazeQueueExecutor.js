@@ -168,6 +168,11 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
             if (faced !== null) out.faced = faced;
             return out;
         }
+        // A step RECORDED as refused that the level takes here was refused by something the level does not hold (the
+        // loop-mode gate, a hazard): every reader of the recording refuses it too, the ones with no gate to ask included.
+        if (isRefused(entry)) {
+            return { next: null, gated: true, reason: `${describeMazeAction(entry)} gated: it was refused when it was recorded` };
+        }
         // ⛓ The loop-mode gate is asked only of a crossing that would happen (a bump is a bump, gate or no gate), and
         // before the caller has anything to adopt: a gated crossing changes nothing, the facing included.
         const verdict = crossing !== null && gate ? gate(crossing) : true;

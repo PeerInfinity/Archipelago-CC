@@ -637,6 +637,27 @@ describe('deriveRequires — R3, what the walk had to be carrying', () => {
     });
 });
 
+describe('a step RECORDED as refused that the level would take', () => {
+    const refused = (actionType, dir) => ({ actionType, actionId: dir, substrate: 'maze',
+        params: { refused: true, ...(actionType === 'cross' ? { boundary: '1,0', sourceRegion: 'A', targetRegion: 'B' } : {}) } });
+    for (const actionType of ['move', 'cross']) {
+        it(`${actionType}: stays refused without any gate, and changes nothing`, () => {
+            const w = picture(['P..X', '....']);
+            const state = createState(w);
+            const before = structuredClone(state);
+            expect(executeMazeEntry(w, state, refused(actionType, 'E'))).toMatchObject({ next: null, gated: true, reason: expect.stringMatching(/refused when it was recorded/) });
+            expect(state).toEqual(before);
+        });
+
+        it(`${actionType}: what the walk needed is read off the route really walked`, () => {
+            // The refused step east leaves the player on the entrance; only the route round it, south, is walked.
+            const w = picture(['PRX', '...']);
+            const acts = [refused(actionType, 'E'), moveEntry('S')];
+            expect(deriveRequires(w, startStateFor(w, ['key_red']), acts)).toEqual({ requires: [], why: null });
+        });
+    }
+});
+
 describe('stampRecordingPreconditions — ONE stamp, both recorders', () => {
     it('writes both fields onto the envelope, in place', () => {
         const w = doorKeyOffRoute();

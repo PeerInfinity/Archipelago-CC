@@ -5010,13 +5010,10 @@ export class MazeRoomUI {
             return `${describeMazeAction(entry)} refused: the player is in "${this.currentRegionId}", `
                 + `not "${p.sourceRegion}"`;
         }
-        // A cross recorded as REFUSED that the engine accepts here was refused by the loop-mode gate, so the replay
-        // refuses it too, whatever the gate would say now (the executor asks the gate only of a step that would run).
+        // A cross recorded as REFUSED never gets to the gate: the executor refuses it.
         // The entries of a replay the loops module started do not ask: the app refuses their region moves (a Playback
         // block is not live play) and the panel walks on to the recorded exit, which finishes the block.
-        let gate;
-        if (isRefused(entry)) gate = () => 'it was refused when it was recorded';
-        else if (!this._loopsReplayEntries.has(entry)) gate = this._crossGate();
+        const gate = this._loopsReplayEntries.has(entry) ? undefined : this._crossGate();
         const world = this.world;
         let announced = false;
         const announce = () => {
