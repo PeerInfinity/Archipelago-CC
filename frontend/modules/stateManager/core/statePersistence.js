@@ -246,7 +246,6 @@ export function getSnapshot(sm) {
     startRegions: sm.startRegions || [],
     // Progressive items tracking (used by games like DLCQuest for coin accumulation)
     prog_items: sm.prog_items || {},
-    ...(sm.appliedUpdateId === undefined ? {} : { appliedUpdateId: sm.appliedUpdateId }),
 
     // Note: We don't include progressionMapping, itemData, groupData, etc. here
     // because they are static data already available in staticDataCache
@@ -1278,9 +1277,6 @@ export function applyRuntimeState(sm, payload) {
       `[StateManager applyRuntimeState] Replaced checked locations with JSON format. Total: ${sm.checkedLocations.size}`
     );
   }
-
-  // The snapshot names the last update it holds, so the client can tell THIS connect's state from the one before it.
-  if (payload.updateId !== undefined) sm.appliedUpdateId = payload.updateId;
 
   // 6. Finalize state and send snapshot
   if (!sm.batchUpdateActive) {
