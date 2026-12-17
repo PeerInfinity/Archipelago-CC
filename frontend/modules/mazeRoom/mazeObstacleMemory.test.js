@@ -5,6 +5,7 @@ import { deserializeMazeWorld, createState, step, isFloor, worldInputs } from '.
 import {
     createObstacleMemory, openCells, placeOf, placesOpened, rememberedCells, rememberedNames, savedWorldId, withRememberedNames, withoutMemory,
 } from './mazeObstacleMemory.js';
+import { instantiateTileGridLibraryEntry, instantiateTileGridLibraryEntryForSpecs } from './mazeLibraryEntry.js';
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { markRememberedObstacles } from '../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
 
@@ -191,5 +192,19 @@ describe('withoutMemory', () => {
         }
         const plain = ROOMS.find((r) => !MARKED.includes(r)).payload;
         expect(withoutMemory(plain)).toBe(plain);
+    });
+    it.each([
+        ['spiral', instantiateTileGridLibraryEntry], ['sphere', instantiateTileGridLibraryEntryForSpecs],
+    ])('a room placed by the %s hook carries neither a mark nor an event name', (_, place) => {
+        const payload = structuredClone(MARKED[0].payload);
+        const rock = Object.values(payload.obstacleLib).find((e) => e.struck_by && !e.memory)
+            ?? Object.values(payload.obstacleLib).find((e) => e.struck_by);
+        rock.events = [{ name: 'an event of its own' }];
+        let placed = null;
+        const deserialize = (p) => { placed = JSON.stringify(p); throw new Error('placed'); };
+        expect(() => place({ entry_id: 'e', payload }, {}, { deserialize, extract: () => null, substrate: 'maze' })).toThrow('placed');
+        expect(JSON.stringify(payload)).toMatch(/"memory":true.*an event of its own|an event of its own.*"memory":true/);
+        expect(placed).not.toContain('"memory"');
+        expect(placed).not.toContain('an event of its own');
     });
 });
