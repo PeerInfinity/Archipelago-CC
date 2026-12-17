@@ -9,7 +9,7 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
 import { installRafShim, uninstallRafShim, makeStubStateManager } from '../loops/testHarness.js';
 import { LoopState } from '../loops/loopState.js';
-import { GameState } from '../gameState/state.js';
+import { createGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
@@ -28,7 +28,8 @@ let panel, gs, loops, published, swallowed, opened, gateAsked;
 /** `outShared`: the room behind B's exit is a shared level world itself, with no link back. */
 function setUp({ mutate = null, outShared = false } = {}) {
     const bus = { subscribe: () => () => {}, unsubscribe: () => {}, publish: () => {} };
-    gs = new GameState(bus);
+    _testOnly_resetGameStateSingleton();
+    gs = createGameStateSingleton(bus);
     loops = new LoopState();
     loops.setDependencies({
         eventBus: bus,
@@ -231,14 +232,16 @@ describe('a crossing the gate allows runs as before', () => {
         });
     }
 
-    it('the same step parked on A: the crossing is taken, the exit behind it is not (B is not being played yet)', () => {
+    it('the same step parked on A: the crossing is taken, the exit behind it is not, and the player stays one step before it', () => {
         gs.setLoopModeActive(true);
         park();
         standAt(LANE.exit);
+        const before = structuredClone(panel.state);
         key('ArrowRight');
         expect(moves()).toEqual([MOVE_AB]);
-        expect(swallowed).toEqual([{ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' }]);
+        expect(swallowed).toEqual([]); // refused before it is published
         expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['B', 'B']);
+        expect(panel.state).toEqual(before);
     });
 });
 
@@ -395,6 +398,274 @@ describe('a crossing the gate refuses passes no turn', () => {
         key('ArrowUp');
         expect(panel.state.player_pos).toEqual({ x: 4, y: LANE.block });
         expect(panel.world.hazards[0].phase).toBe(1);
+    });
+});
+
+describe('an exit the loop-mode gate refuses changes nothing', () => {
+    const EXIT = { x: 5, y: LANE.exit };
+    const MOVE_OUT = { sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' };
+    const CHECK = { locationName: ITEM_LOCATION, regionName: 'B' };
+    /** What can be on the exit cell; the player comes from the east (6, 4), so every one of them is a plain move in B. */
+    const ON_THE_EXIT = {
+        nothing: () => {},
+        'a block to push': (p) => { p.blocks = [{ ...EXIT }]; },
+        'an obstacle the step opens': (p) => { p.obstacles.push({ ...EXIT, id: 'chest' }); },
+        'a latch': (p) => { p.buttons = [{ ...EXIT, id: 'latch' }]; },
+        'a check': (p) => { p.items = p.items.map((i) => ({ ...i, ...EXIT })); },
+        'a mana tile': (p) => { p.manaTiles = [{ ...EXIT, amount: 5 }]; },
+    };
+    const everything = (p) => ['an obstacle the step opens', 'a check'].forEach((k) => ON_THE_EXIT[k](p));
+    const parkOn = (region) => { gs.setLoopModeActive(true); vi.spyOn(loops, 'livePlayRegion').mockReturnValue(region); };
+    const standInB = () => { panel.currentRegionId = 'B'; gs.setCurrentRegion('B'); panel._visualizer.setRegion?.('B'); panel.state.player_pos = { x: 6, y: LANE.exit }; panel.state.facing = 'S'; };
+    const snap = () => structuredClone({ ...all(), phase: panel.world.hazards[0]?.phase, walked: panel._directWalkCost, picked: panel._directWalkItems });
+    const hazard = () => [{ id: 'h', shape: 'linear', tiles: [{ x: 1, y: 2 }, { x: 1, y: 3 }, { x: 1, y: 4 }], cycleLength: 4, phase: 0 }];
+
+    for (const [what, put] of Object.entries(ON_THE_EXIT)) {
+        it(`${what} on the exit cell: refused, then accepted`, () => {
+            setUp({ mutate: put });
+            panel.world.hazards = hazard();
+            standInB();
+            parkOn('A');
+            const grant = vi.spyOn(panel, '_grantManaTile').mockReturnValue(true);
+            const before = snap();
+            expect(before.state.facing).toBe('S');
+            key('ArrowLeft');
+            expect(panel._queueRefusal).toBe('move W gated: the loop-mode action gate refused the exit to Out');
+            expect(snap()).toEqual(before);
+            expect([published, swallowed, opened]).toEqual([[], [], []]);
+            expect(grant).not.toHaveBeenCalled();
+
+            loops.livePlayRegion.mockReturnValue('B');
+            key('ArrowLeft');
+            expect(panel._queueRefusal).toBeNull();
+            expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['Out', 'Out']);
+            expect(moves()).toEqual([MOVE_OUT]);
+            // the refused question and the accepted one are the very move that is published
+            expect(gateAsked).toEqual([1, 2].map(() => ({ kind: 'move', regionName: 'B', data: MOVE_OUT })));
+            const told = { opened: [...opened], checks: published.filter((m) => m.event === 'system:locationCheck').map((m) => m.data), grants: grant.mock.calls.length };
+            expect(told).toEqual({
+                opened: what === 'an obstacle the step opens' ? [CHEST_EVENT] : what === 'a latch' ? [LATCH_EVENT] : [],
+                checks: what === 'a check' ? [CHECK] : [],
+                grants: what === 'a mana tile' ? 1 : 0,
+            });
+        });
+    }
+
+    it('loop mode off: the gate is not asked, and everything comes in the order it always had', () => {
+        setUp({ mutate: everything });
+        const order = [];
+        panel._obstacleEvents = { collect: (n) => { if (n.length) order.push('opening'); } };
+        const { publish } = MazeRoomUI.moduleApis.dispatcher;
+        MazeRoomUI.moduleApis.dispatcher.publish = (e, d) => { order.push(d.targetRegion ?? 'check'); publish(e, d); };
+        standAt(LANE.exit);
+        key('ArrowRight');
+        expect(order).toEqual(['opening', 'check', 'B', 'Out']);
+        expect(gateAsked.map((q) => q.data.targetRegion)).toEqual(['B']); // the crossing's own question, as before
+    });
+
+    it('a crossing and an exit in one step, both accepted in loop mode: the crossing is told first, and it ends as with loop mode off', () => {
+        const run = (loopMode) => {
+            // a crossing without a name is let through while B is parked: the one way both are accepted at once
+            setUp({ mutate: (p) => { everything(p); p.shared_world.links = {}; } });
+            const order = [];
+            panel._obstacleEvents = { collect: (n) => { if (n.length) order.push('opening'); } };
+            const { publish } = MazeRoomUI.moduleApis.dispatcher;
+            MazeRoomUI.moduleApis.dispatcher.publish = (e, d) => { order.push(d.targetRegion ?? 'check'); publish(e, d); };
+            if (loopMode) parkOn('B');
+            standAt(LANE.exit);
+            key('ArrowRight');
+            return { order, end: all(), told: published.map((m) => JSON.stringify(m)).sort() };
+        };
+        const off = run(false), on = run(true);
+        expect(off.order).toEqual(['opening', 'check', 'B', 'Out']);
+        expect(on.order).toEqual(['B', 'opening', 'check', 'Out']);
+        expect([on.end, on.told]).toEqual([off.end, off.told]);
+    });
+
+    it('crossing taken, exit refused: one question per press, nothing of the step told; the next press takes the exit', () => {
+        setUp({ mutate: everything });
+        panel.world.hazards = hazard();
+        parkOn('A');
+        standAt(LANE.exit);
+        const { region: _r, app: _a, ...before } = snap();
+        key('ArrowRight');
+        const { region, app, ...after } = snap();
+        expect([region, app]).toEqual(['B', 'B']);
+        expect(after).toEqual(before);
+        expect(gateAsked.map((q) => q.data.targetRegion)).toEqual(['B', 'Out']);
+        expect([moves(), swallowed, opened]).toEqual([[MOVE_AB], [], []]);
+        expect(published.length).toBe(1); // no check
+        expect(panel._visualizer._regionId).toBe('B');
+
+        key('ArrowRight'); // B is not parked yet: refused again, no second crossing
+        expect(snap()).toEqual({ ...before, region: 'B', app: 'B' });
+        expect(moves()).toEqual([MOVE_AB]);
+
+        loops.livePlayRegion.mockReturnValue('B');
+        key('ArrowRight');
+        expect(moves()).toEqual([MOVE_AB, MOVE_OUT]);
+        expect(opened).toEqual([CHEST_EVENT]);
+        expect(panel.currentRegionId).toBe('Out');
+    });
+
+    it('telling the crossing loads another world: the rest of the step is dropped', () => {
+        setUp({ mutate: everything });
+        parkOn('A');
+        standAt(LANE.exit);
+        const fresh = deserializeMazeWorld(crossGatePayload());
+        const { publish } = MazeRoomUI.moduleApis.dispatcher;
+        MazeRoomUI.moduleApis.dispatcher.publish = (e, d) => {
+            publish(e, d);
+            if (d.targetRegion === 'B') panel.applyLoadedRegion({ region_id: 'A', world: fresh, arrivedFrom: null });
+        };
+        key('ArrowRight');
+        expect(panel.world).toBe(fresh);
+        expect(panel.state.player_pos).toEqual({ x: 1, y: 1 });
+        expect([opened, moves()]).toEqual([[], [MOVE_AB]]);
+        expect(gateAsked.map((q) => q.data.targetRegion)).toEqual(['B']);
+    });
+
+    describe('the recording', () => {
+        const recorded = () => { const { entries, cursor } = panel._mazeQueue.snapshot(); return projectActions(entries, 0, cursor); };
+
+        it('is closed when the exit is taken, not when it is refused', () => {
+            standInB();
+            parkOn('A');
+            const closed = vi.spyOn(panel, '_finalizeVisitOnExit');
+            key('ArrowLeft');
+            expect(closed).not.toHaveBeenCalled();
+            loops.livePlayRegion.mockReturnValue('B');
+            key('ArrowLeft');
+            expect(closed.mock.calls).toEqual([['B -> Out']]);
+        });
+
+        it('a refused exit is recorded as refused, and stays refused in a replay whatever the gate says then', () => {
+            standInB();
+            parkOn('A');
+            key('ArrowLeft');
+            const acts = recorded();
+            expect(acts).toEqual([{ actionType: 'move', actionId: 'W', substrate: 'maze', loops: 1, params: { refused: true } }]);
+            gs.setLoopModeActive(false);
+            const before = all();
+            panel._replaySavedActions(acts, { instant: true });
+            expect(all()).toEqual(before);
+            expect(published).toEqual([]);
+        });
+
+        for (const loopsReplay of [true, false]) {
+            it(`crossing taken, exit refused: ${loopsReplay ? 'a loops replay' : 'the picker'} crosses and does not step`, () => {
+                setUp({ mutate: everything });
+                parkOn('A');
+                standAt(LANE.exit);
+                key('ArrowRight');
+                const acts = recorded();
+                expect(acts).toEqual([{ actionType: 'cross', actionId: 'E', substrate: 'maze', loops: 1,
+                    params: { boundary: `5,${LANE.exit}`, sourceRegion: 'A', targetRegion: 'B', exitRefused: true } }]);
+
+                vi.restoreAllMocks();
+                setUp({ mutate: everything });
+                standAt(LANE.exit);
+                const before = structuredClone(panel.state);
+                if (loopsReplay) panel._replaySavedActions(acts, { instant: true });
+                else {
+                    vi.useFakeTimers();
+                    vi.spyOn(panel, '_lookupSavedQueueByRecordedAt').mockReturnValue({ actions: acts });
+                    panel._replayBestPath('1');
+                    vi.advanceTimersByTime(1000);
+                }
+                expect(panel.state).toEqual(before);
+                expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['B', 'B']);
+                expect([moves(), opened]).toEqual([[MOVE_AB], []]);
+                expect(panel.message ?? '').not.toMatch(/Replay stopped/);
+            });
+        }
+    });
+
+    describe('a visualizer walk', () => {
+        const walkFrom = (x, region, plan) => {
+            const v = panel._visualizer;
+            v.setWorld(panel.world, region, { spawnAt: { x, y: LANE.exit } });
+            panel.currentRegionId = region;
+            gs.setCurrentRegion(region);
+            Object.assign(v, { _externallyControlled: true, _plan: plan, _target: { ...EXIT }, _planIdx: 0 });
+            return v;
+        };
+
+        it('an exit the gate refuses does not move the walker; it stops, says why, and waits for no load', () => {
+            setUp({ mutate: everything });
+            parkOn('A');
+            const v = walkFrom(6, 'B', ['W']);
+            const before = structuredClone(v._state);
+            v.step();
+            expect(v._state).toEqual(before);
+            expect([v.isStuck(), v._awaitingRegionLoad]).toEqual([true, false]);
+            expect(v.getState().log.at(-1)).toMatchObject({ type: 'blocked', reason: 'gated', description: expect.stringMatching(/into Out — the loop-mode action gate refused the exit/) });
+            expect([published, swallowed, opened]).toEqual([[], [], []]);
+        });
+
+        it('a crossing onto a refused exit: the walk is in B, one step before the exit', () => {
+            setUp({ mutate: everything });
+            parkOn('A');
+            const v = walkFrom(4, 'A', ['E']);
+            const before = structuredClone(v._state);
+            v.step();
+            expect(v._state).toEqual(before);
+            expect([v._regionId, panel.currentRegionId, v.isStuck()]).toEqual(['B', 'B', true]);
+            expect([moves(), published.length, swallowed, opened]).toEqual([[MOVE_AB], 1, [], []]);
+        });
+
+        it('an exit the gate allows is taken, after its check', () => {
+            setUp({ mutate: everything });
+            parkOn('B');
+            walkFrom(6, 'B', ['W']).step();
+            expect(published.map((m) => m.event)).toEqual(['system:locationCheck', 'user:regionMove']);
+            expect([moves(), panel.currentRegionId]).toEqual([[MOVE_OUT], 'Out']);
+        });
+
+        it('standing on the exit already: a refused one stops the walk, an allowed one is taken', () => {
+            parkOn('A');
+            const v = walkFrom(5, 'B', []);
+            v.walkToTile({ ...EXIT });
+            expect([v.isStuck(), v._awaitingRegionLoad, published]).toEqual([true, false, []]);
+            loops.livePlayRegion.mockReturnValue('B');
+            v.walkToTile({ ...EXIT });
+            expect(moves()).toEqual([MOVE_OUT]);
+        });
+
+        it('a Bot block whose action is the check on the exit cell: the check counts, the exit is not taken, the walker waits for no load', () => {
+            setUp({ mutate: everything });
+            parkOn('A');
+            panel._loopsDrivenAction = { type: 'locationCheck', locationName: ITEM_LOCATION };
+            const v = walkFrom(6, 'B', ['W']);
+            v.step();
+            expect(published.map((m) => [m.event, m.data.locationName])).toEqual([['system:locationCheck', ITEM_LOCATION]]);
+            expect(panel._loopsDrivenAction).toBeNull();
+            expect([v._state.player_pos, v.isStuck(), v._awaitingRegionLoad, swallowed]).toEqual([EXIT, true, false, []]);
+            expect(v.getState().log.some((l) => l.reason === 'gated')).toBe(true);
+            // the queue's next action is the exit: it is taken where the walker stands
+            panel._loopsDrivenAction = { type: 'regionMove' };
+            v.walkToTile({ ...EXIT });
+            expect(moves()).toEqual([{ ...MOVE_OUT, fromLoop: true }]);
+        });
+
+        it('a walk the gate stopped does not spoil the next one', () => {
+            parkOn('A');
+            const v = walkFrom(6, 'B', ['W']);
+            v.step();
+            expect(v.isStuck()).toBe(true);
+            loops.livePlayRegion.mockReturnValue('B');
+            v.walkToTile({ ...EXIT });
+            expect(v.isStuck()).toBe(false);
+            v.step();
+            expect([moves(), panel.currentRegionId]).toEqual([[MOVE_OUT], 'Out']);
+        });
+
+        it('a walk the loop queue drives is never refused', () => {
+            parkOn('A');
+            panel._loopsDrivenAction = { type: 'regionMove' };
+            walkFrom(6, 'B', ['W']).step();
+            expect(moves()).toEqual([{ ...MOVE_OUT, fromLoop: true }]);
+        });
     });
 });
 

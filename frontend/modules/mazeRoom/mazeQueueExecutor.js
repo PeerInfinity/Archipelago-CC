@@ -184,6 +184,10 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
                     + `${typeof verdict === 'string' ? verdict : 'the loop-mode action gate refused it'}`,
             };
         }
+        // Recorded as "crossed, but the exit behind it was refused": the crossing is told again, the step is not taken.
+        if (crossing !== null && isExitRefused(entry)) {
+            return { next: null, gated: true, crossing, reason: `${describeMazeAction(entry)} gated: the exit was refused when it was recorded` };
+        }
         return crossing === null ? { next, reason: null } : { next, reason: null, crossing };
     }
     if (actionType === ACTION_TURN || actionType === ACTION_USE) {
@@ -221,6 +225,14 @@ export function isRefused(entry) {
     return entry?.params?.refused === true;
 }
 
+/**
+ * True when this entry, a `cross`, changed the region but did not move the player: the step also landed on an exit, and
+ * the loop-mode gate refused that exit (⚖ the maintainer 2026-12-17: the region in between counts as entered).
+ */
+export function isExitRefused(entry) {
+    return entry?.params?.exitRefused === true;
+}
+
 /** The identity two adjacent entries must share to fold into one `loops`. */
 function foldKey(entry) {
     return `${entry.actionType} ${entry.actionId ?? ''} ${isRefused(entry) ? '1' : '0'}`;
@@ -244,6 +256,7 @@ function storedEntry(entry, loops) {
         out.params = { boundary, sourceRegion, targetRegion };
     }
     if (isRefused(entry)) out.params = { ...(out.params ?? {}), refused: true };
+    else if (isExitRefused(entry)) out.params = { ...(out.params ?? {}), exitRefused: true };
     out.loops = loops;
     return out;
 }
@@ -272,7 +285,7 @@ export function projectActions(entries, from = 0, to = undefined) {
     let prevKey = null;
     for (const raw of slice) {
         if (!raw || typeof raw.actionType !== 'string') continue;
-        const refused = raw.status?.state === 'failed' || isRefused(raw);
+        const refused = isRefused(raw) || (raw.status?.state === 'failed' && !isExitRefused(raw));
         const entry = refused
             ? { ...raw, params: { ...(raw.params ?? {}), refused: true } }
             : raw;

@@ -69,6 +69,7 @@ import {
     expandEntries,
     expandedLength,
     intendedTileFor,
+    isExitRefused,
     isRefused,
     mazeWorldDigest,
     projectActions,
@@ -381,6 +382,8 @@ export class MazeRoomUI {
             onConsumableGrant: (grant) => this._grantConsumableTile(grant),
             onManaGrant: (amount) => this._grantManaTile(amount),
             crossGate: (crossing) => this._crossGate()?.(crossing) ?? true,
+            // a walk the loop queue drives is the queue's own: its exit is never refused
+            exitGate: () => (this._loopsDrivenAction ? null : this._exitGate()),
             onRegionCross: (crossing) => this._onVisualizerRegionCross(crossing),
             onStep: (world, before, after) => this._reportOpenedObstacles(world, before, after),
         });
@@ -2766,12 +2769,7 @@ export class MazeRoomUI {
             console.warn('[mazeRoom] playback departure: no target region for exit', departureExitId);
             return false;
         }
-        dispatcher.publish('user:regionMove', {
-            sourceRegion: this.currentRegionId,
-            targetRegion: exit.targetRegion,
-            exitName: exit.exitName ?? null,
-            fromLoop: true,
-        }, { initialTarget: 'bottom' });
+        dispatcher.publish('user:regionMove', this._exitMoveData(exit, { fromLoop: true }), { initialTarget: 'bottom' });
         return true;
     }
 
@@ -2850,12 +2848,7 @@ export class MazeRoomUI {
         // the dispatched event so gameState skips a duplicate path
         // entry (the queue already enqueued the original regionMove).
         const fromLoop = this._loopsDrivenAction != null;
-        dispatcher.publish('user:regionMove', {
-            sourceRegion: sourceRegion ?? this.currentRegionId,
-            targetRegion: exit.targetRegion,
-            exitName: exit.exitName ?? null,
-            ...(fromLoop ? { fromLoop: true } : {}),
-        }, { initialTarget: 'bottom' });
+        dispatcher.publish('user:regionMove', this._exitMoveData(exit, { sourceRegion, fromLoop }), { initialTarget: 'bottom' });
 
         // Finalize the region-visit recording with the departure exit
         // id and hand it to savedQueueStore (always-on; replaces the
@@ -4926,9 +4919,10 @@ export class MazeRoomUI {
      * Bound once (`_runEntry`) so `stepOne(this._runEntry)` keeps `this`.
      */
     _runEntry = (entry) => {
+        const recorded = isRefused(entry) || isExitRefused(entry);
         const reason = this._executeQueueAction(entry);
         this._queueRefusal = reason ?? null;
-        if (reason && !isRefused(entry)) throw new Error(reason);
+        if (reason && !recorded) throw new Error(reason);
         return { reason: reason ?? null };
     };
 
@@ -5025,11 +5019,12 @@ export class MazeRoomUI {
         };
         // Region FIRST, so the step's own events (a check on the boundary
         // cell) are filed under the region the player arrives in; a refused
-        // step puts it back.
+        // step puts it back, unless the crossing was told: then only the exit behind it was refused.
         this.currentRegionId = p.targetRegion;
         const reason = this._executeMoveAction(entry, { gate, beforeExit: announce });
         if (reason !== null) {
-            this.currentRegionId = p.sourceRegion;
+            if (announced) entry.params = { ...p, exitRefused: true };
+            else this.currentRegionId = p.sourceRegion;
             return reason;
         }
         announce();
@@ -5066,6 +5061,42 @@ export class MazeRoomUI {
             regionName: crossing.sourceRegion,
             data: this._crossMoveData(crossing),
         }) === false ? 'the loop-mode action gate refused it' : true);
+    }
+
+    /** The `user:regionMove` of an exit: what the loop-mode gate is asked about and what is published, built in one place. */
+    _exitMoveData(exit, { sourceRegion = null, fromLoop = false } = {}) {
+        return {
+            sourceRegion: sourceRegion ?? this.currentRegionId,
+            targetRegion: exit.targetRegion,
+            exitName: exit.exitName ?? null,
+            ...(fromLoop ? { fromLoop: true } : {}),
+        };
+    }
+
+    /**
+     * The loop-mode gate an EXIT asks before its step (⚖ the maintainer 2026-12-16: a refused exit changes nothing), or
+     * `null` where nothing can refuse one: loop mode off, no loops module, no AP state, the NES view (which asks itself).
+     * The answer is `true` or the reason.
+     */
+    _exitGate() {
+        if (this._nesView || this.externalInventory === null || !this.apis?.dispatcher?.publish) return null;
+        let loopMode = this._isLoopModeActive;
+        // the panel's own flag follows an event: a panel opened with loop mode already on has not seen it
+        try { loopMode = loopMode || getGameStateSingleton().isLoopModeActive === true; } catch { /* no game state: the flag */ }
+        const gate = centralRegistry?.getPublicFunction?.('loops', 'gateSubstrateAction');
+        if (!loopMode || typeof gate !== 'function') return null;
+        return (exit, sourceRegion = null) => {
+            const data = this._exitMoveData(exit, { sourceRegion });
+            return gate({ kind: 'move', regionName: data.sourceRegion, data }) === false
+                ? `the loop-mode action gate refused the exit to ${data.targetRegion}` : true;
+        };
+    }
+
+    /** The exit with a region behind it that this step takes, or `null` (the same reading `_publishPlaybackEvents` makes). */
+    _exitTakenBy(oldPos, newPos) {
+        const ev = detectStepEvents(this.world, oldPos, newPos, this.externalInventory).find((e) => e.type === 'exit_cross');
+        const exit = ev ? this.world.exits.get(ev.exit_id) : null;
+        return exit?.targetRegion ? exit : null;
     }
 
     /**
@@ -5114,13 +5145,30 @@ export class MazeRoomUI {
             // when no snapshot is loaded.
             const ruleEvaluator = this._currentRuleEvaluator();
             const clearOpts = ruleEvaluator ? { evaluateRule: ruleEvaluator } : undefined;
-            const { next, reason, faced, gated } = executeMazeEntry(this.world, this.state, entry, {
+            const { next, reason, faced, gated, crossing } = executeMazeEntry(this.world, this.state, entry, {
                 inventoryOverride: this.externalInventory ?? undefined,
                 clearanceOpts: clearOpts,
                 gate,
             });
             // A crossing the gate refused changes nothing: no turn passes for it, so no hazard moves either.
-            if (gated) return reason;
+            if (gated) {
+                if (crossing) beforeExit?.(); // recorded so: the crossing was told, the exit behind it refused
+                return reason;
+            }
+            // An exit the gate refuses changes nothing either, so it is asked before any of the step is adopted or told.
+            // A crossing in the same step is told first: the gate's answer about the exit is about the region behind it.
+            // Asked once; after a refusal it takes another press.
+            // A replay the loops module started asks no gate.
+            const exit = next !== null && !this._loopsReplayEntries.has(entry) ? this._exitTakenBy(oldPos, next.player_pos) : null;
+            const askExit = exit ? this._exitGate() : null;
+            if (askExit) {
+                const { world, state } = this;
+                beforeExit?.();
+                // telling it can load another world or reset the loop: the step was worked out for a place that is gone
+                if (this.world !== world || this.state !== state) return null;
+                const verdict = askExit(exit);
+                if (verdict !== true) return `${describeMazeAction(entry)} gated: ${verdict}`;
+            }
             if (next === null) {
                 refusal = reason;
                 // ⚖ "Refusal + facing": a bump on an item-action world turns
@@ -5492,11 +5540,7 @@ export class MazeRoomUI {
                 // — the publish triggers _adoptLoadedRegion, which
                 // clears _mazeQueue and starts a new recording.
                 this._finalizeVisitOnExit(ev.exit_id ?? exit.exitName ?? null);
-                dispatcher.publish('user:regionMove', {
-                    sourceRegion: this.currentRegionId,
-                    targetRegion: exit.targetRegion,
-                    exitName: exit.exitName ?? null,
-                }, { initialTarget: 'bottom' });
+                dispatcher.publish('user:regionMove', this._exitMoveData(exit), { initialTarget: 'bottom' });
             }
         }
     }
