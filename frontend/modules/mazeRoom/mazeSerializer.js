@@ -492,23 +492,28 @@ export const TILE_GRID_SIDECAR_FIELDS = Object.freeze({
  * ⛓ PRESET SIDECARS V0 — **WHERE A TILE-GRID PAYLOAD CARRIES ITS AP LOCATION
  * NAMES** (the registry's `apLocationNamesOf` slot): every `locationName`
  * `serializeMazeWorld` baked into `items` (the atlas projection bakes them
- * too), or `null` when the payload has no `items` array. The maze and the text
- * adventure both register it, beside `TILE_GRID_SIDECAR_FIELDS`.
+ * too), then every AP event the room itself gives — a placed rope's `event`, a
+ * placed obstacle's `events[].name` (never a `local` one: that is a placed
+ * library room's own name, no event), a placed button's `latch.event` — or
+ * `null` when the payload has no `items` array. The maze registers it, beside
+ * `TILE_GRID_SIDECAR_FIELDS`.
+ * ⛓ `mazeRegionMapHooks.mazeLocationTiles` lists the same names with their
+ * tiles (pinned over the committed presets in `mazeLocationNames.test.js`).
  *
  * @param {object} payload
  * @returns {string[]|null}
  */
 export function tileGridApLocationNames(payload) {
     if (!Array.isArray(payload?.items)) return null;
-    const names = payload.items.map((i) => i?.locationName)
-        .filter((n) => typeof n === 'string' && n !== '');
-    // ⛓ A placed ROPE's `event` is an AP event location its cut checks (session tile-primitives-arrow-rope).
+    const names = payload.items.map((i) => i?.locationName);
     const lib = payload.obstacleLib ?? {};
     for (const o of payload.obstacles ?? []) {
-        const event = lib[o?.id]?.activates ? lib[o.id].event : null;
-        if (typeof event === 'string' && event !== '' && !names.includes(event)) names.push(event);
+        const def = lib[o?.id];
+        if (def?.activates) names.push(def.event);
+        for (const ev of Array.isArray(def?.events) ? def.events : []) if (!ev?.local) names.push(ev?.name);
     }
-    return names;
+    for (const b of payload.buttons ?? []) names.push(payload.buttonLib?.[b?.id]?.latch?.event);
+    return [...new Set(names)].filter((n) => typeof n === 'string' && n !== '');
 }
 
 /**

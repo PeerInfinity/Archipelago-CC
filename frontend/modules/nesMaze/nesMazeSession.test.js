@@ -17,8 +17,10 @@ import { buildRomImage } from '../nesRom/romImage.js';
 import { loadJsnes } from '../nesEmulator/nesEmulator.js';
 import { ROM_STATE } from '../nesRom/apnesHost.js';
 import { createNesMazeSession } from './nesMazeSession.js';
+import { createJsWalker, jsInput } from '../../../scripts/nesrom/jsReference.mjs';
 import { pathToNearestItem } from '../tutorials/content/checks/nesMazeView.js';
 import { sharedGadgetRules } from '../nesRom/sharedWorld.testkit.js';
+import { CHEST_EVENT, KEY, LOCK_EVENT, rememberRules } from '../nesRom/openedWorld.testkit.js';
 
 await loadJsnes();
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -49,6 +51,7 @@ function fakeAp(rules, { refuseMoves = false } = {}) {
                 ap.deliver();
             },
             moveRegion: (m) => { ap.moves.push(m); if (!refuseMoves) ap.region = m.targetRegion; return ap.region; },
+            collectEvent: (name) => ap.app.checkLocation({ locationName: name }),
             goal: () => { ap.goals += 1; },
         },
         regionOf,
@@ -289,7 +292,154 @@ describe('nesMazeSession: a crossing inside a shared level world (S9, planner ru
         expect(s.exitsAnswered.at(-1).answer).toBe('STAY');
         expect(s.region()).toBe('A');
         expect({ x: s.place().x, y: s.place().y }).toEqual(from);
-        expect(ap.checked.has('Chest')).toBe(false); // the panel asks its gate before the step: no check on a refusal
+        expect(ap.checked.has('Chest')).toBe(false); // a refused crossing is no step: no check
         expect(s.romState()).toBe(ROM_STATE.PLAYING);
+    });
+});
+
+/**
+ * S11: opened obstacles through the session. The fake AP state collects an event as the panel's collector does: the
+ * event is held from its check on, and the snapshot that says so arrives later.
+ */
+describe('nesMazeSession: an opened obstacle stays open', () => {
+    const RIGHT = 'right', LEFT = 'left', UP = 'up', DOWN = 'down';
+    function setup(o) {
+        const rules = rememberRules(o);
+        const built = builtOf(rules);
+        const ap = fakeAp(rules);
+        const collected = [];
+        ap.app.collectEvent = (name) => { collected.push(name); ap.app.checkLocation({ locationName: name }); };
+        const serverChecks = [];
+        const check = ap.app.checkLocation;
+        let refusing = false;
+        const app = { ...ap.app, moveRegion: (m) => (refusing ? ap.region : ap.app.moveRegion(m)), checkLocation: (l) => { serverChecks.push(l.locationName); check(l); } };
+        const s = createNesMazeSession({ rom: built.bytes, built, app, layout: rel.layout });
+        ap.session = s;
+        ap.inventory[KEY] = 1;
+        ap.deliver();
+        boot(s, ap);
+        const settle = (n = 12) => { for (let i = 0; i < n; i++) { s.frame(); ap.flush(); } };
+        settle();
+        const go = (...keys) => { for (const k of keys) { s.press(k); settle(); } };
+        const at = () => { const p = s.place(); return [p.x, p.y]; };
+        return { built, early: s.saveState(), ap, s, go, at, settle, collected, serverChecks, refuse: () => { refusing = true; } };
+    }
+    /** Over the latch to the lock's stand cell: the lock opens; then through it, out by C's exit, back in and up to its far side. */
+    const openLock = (w) => { w.go(RIGHT, RIGHT, RIGHT, RIGHT); expect(w.collected).toContain(LOCK_EVENT); };
+    const aroundToFarSide = (w) => { w.go(RIGHT, RIGHT, DOWN, DOWN, DOWN, RIGHT, LEFT, UP, UP, UP); expect(w.at()).toEqual([7, 1]); };
+
+    it('an opening goes to the collector once, never to the AP check; after leaving and coming back the lock is open from its far side', () => {
+        const w = setup();
+        openLock(w);
+        aroundToFarSide(w);
+        w.go(LEFT);
+        expect(w.at()).toEqual([6, 1]);
+        expect(w.collected.filter((n) => n === LOCK_EVENT).length).toBe(1);
+        expect(w.serverChecks.filter((n) => w.collected.includes(n))).toEqual([]);
+        expect(w.s.resyncs).toBe(0);
+    });
+
+    it('a restart, and a save state from before the opening, keep it: the host sends the event item again', () => {
+        for (const leg of ['reset', 'load']) {
+            const w = setup();
+            const before = w.s.saveState();
+            openLock(w);
+            if (leg === 'reset') w.s.reset(); else w.s.loadState(JSON.parse(JSON.stringify(before)));
+            boot(w.s, w.ap, 240);
+            w.settle(40);
+            const id = w.s.tables.itemId.get(LOCK_EVENT);
+            const f = rel.layout.debug_mirror;
+            const num = (v) => (typeof v === 'string' ? parseInt(v, 16) : v);
+            expect(w.s.emu.readMem(f.space, num(f.offset) + num(f.fields.inventory) + id), leg).toBe(1);
+            expect(w.s.resyncs).toBe(0);
+        }
+    });
+
+    it('a crossing the app refuses loses no opening already made, and reports none of its own', () => {
+        const w = setup();
+        openLock(w);
+        w.go(RIGHT); // onto the lock's own cell
+        const n = w.collected.length;
+        w.refuse();
+        w.go(RIGHT); // the crossing A -> B
+        expect(w.collected.length).toBe(n);
+        expect(w.ap.inventory[LOCK_EVENT]).toBe(1);
+    });
+
+    it('an event held as an item only (not checked) is known, and is not a state that went back', () => {
+        const w = setup();
+        w.s.applySnapshot({ inventory: { ...w.ap.inventory, [LOCK_EVENT]: 1 }, checkedLocations: [] });
+        w.s.applySnapshot({ inventory: { ...w.ap.inventory, [LOCK_EVENT]: 1 }, checkedLocations: [] });
+        expect(w.s.resyncs).toBe(0);
+        w.go(RIGHT, RIGHT, RIGHT, RIGHT);
+        expect(w.collected).not.toContain(LOCK_EVENT);
+    });
+
+    /** Onto C's chest cell by the crossing B -> C; the frames stop as soon as the app has answered it. */
+    function answeredCrossing() {
+        const w = setup({ chestAt: { x: 7, y: 4 } });
+        w.go(RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, DOWN, DOWN);
+        expect(w.at()).toEqual([7, 3]);
+        const answers = w.s.exitsAnswered.length;
+        w.s.setButtons(['DOWN']);
+        for (let i = 0; i < 30 && w.s.exitsAnswered.length === answers; i++) w.s.frame();
+        w.s.setButtons([]);
+        expect(w.s.exitsAnswered.at(-1).answer).toBe('ARRIVE');
+        expect(w.collected).not.toContain(CHEST_EVENT); // answered, not reported yet: the window these legs are about
+        return w;
+    }
+
+    it('a crossing that also opens something leaves the AP state the maze panel leaves', () => {
+        const w = answeredCrossing();
+        w.settle();
+        const rooms = w.built.packed.input.rooms, carrier = w.built.packed.input.carrier;
+        const js = createJsWalker(rooms, { vanilla: true, room: 'A', x: 1, y: 1, carrier });
+        js.state = { ...js.state, inventory: new Set([KEY]) };
+        for (const d of [1, 1, 1, 1, 1, 1, 2, 2, 2]) expect(jsInput(js, d)).not.toBe(null);
+        expect([...w.ap.checked].sort()).toEqual([...js.checked].sort());
+        expect(w.ap.region).toBe(js.room);
+        expect(Object.keys(w.ap.inventory).filter((n) => js.checked.has(n)).sort()).toEqual([...js.state.inventory].filter((n) => js.checked.has(n)).sort());
+    });
+
+    it('the report is visible to the host no later than the ack of the answer', () => {
+        const w = answeredCrossing();
+        const id = w.s.tables.locationId.get(CHEST_EVENT);
+        let frames = 0;
+        while (!w.s.host.acked() && frames < 30) { w.s.emu.frame(); frames += 1; if (w.s.host.locChecked(id)) break; }
+        expect(frames).toBeGreaterThan(0);
+        expect(w.s.host.locChecked(id)).toBe(1); // an ack seen first would have ended the loop with this false
+    });
+
+    it('Reset or Load state on every frame from the answer to after the report: collected once, whichever frame', () => {
+        for (const leg of ['reset', 'load']) {
+            let reportedBefore = false;
+            for (let wait = 0; wait < 30 && !reportedBefore; wait++) {
+                const w = answeredCrossing();
+                for (let i = 0; i < wait; i++) w.s.frame();
+                reportedBefore = w.collected.includes(CHEST_EVENT); // the last round: the press lands after the report
+                if (leg === 'reset') w.s.reset(); else w.s.loadState(JSON.parse(JSON.stringify(w.early)));
+                w.settle(60);
+                expect(w.collected.filter((n) => n === CHEST_EVENT).length, `${leg} ${wait} frames after the answer`).toBe(1);
+            }
+            expect(reportedBefore).toBe(true); // every frame of the gap was tried
+        }
+    });
+
+    it('nothing that lands between the answer and the report loses the opening: a snapshot, a reset, a save-state load', () => {
+        for (const leg of ['snapshot', 'reset', 'load']) {
+            const w = answeredCrossing();
+            if (leg === 'snapshot') w.s.applySnapshot(w.ap.snapshot());
+            else if (leg === 'reset') w.s.reset();
+            else w.s.loadState(JSON.parse(JSON.stringify(w.early)));
+            w.settle(60);
+            expect(w.collected.filter((n) => n === CHEST_EVENT).length, leg).toBe(1);
+            expect(w.ap.inventory[CHEST_EVENT], leg).toBe(1);
+        }
+    });
+
+    it('a world that reports openings needs the collector: refused by name without it', () => {
+        const rules = rememberRules();
+        const built = builtOf(rules);
+        expect(() => createNesMazeSession({ rom: built.bytes, built, app: { ...fakeAp(rules).app, collectEvent: undefined } })).toThrow(/collectEvent/);
     });
 });

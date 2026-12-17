@@ -14,7 +14,7 @@
  */
 import { oneRoomRules } from './itemActionWorld.testkit.js';
 import { NO_CELL } from './packWorld.js';
-import { posKey } from '../mazeRoom/mazeRoomEngine.js';
+import { posKey, sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
 
 /** The engine features S8 plays (engine 0.8.0's list, the world half). */
 export const S8_FEATURES = ['walls', 'moves', 'rule_gates', 'items_locations', 'exits', 'item_actions', 'blocks', 'block_sinks', 'buttons'];
@@ -224,8 +224,31 @@ export function mazeView(world, room, s) {
     }
     const latched = [];
     room.buttons.forEach((b, i) => { if ((s.latched[i >> 3] >> (i & 7)) & 1) latched.push(keyOf(room, b.cell)); });
+    // S11: a key-side lock opened this visit: its bit follows the buttons', its name is its own cell (the maze's order)
+    const sided = sidedOpeners(world);
+    room.openers.forEach((_, i) => { const n = room.buttons.length + i; if ((s.latched[n >> 3] >> (n & 7)) & 1) latched.push(sided[i].key); });
     const broken = [];
     room.rocks.forEach((r, i) => { if ((s.broken[i >> 3] >> (i & 7)) & 1) broken.push(keyOf(room, r.atCell)); });
     return { blocks: blocks.sort(), blockKinds, latched: latched.sort(), broken: broken.sort() };
 }
 
+/** 30 × 30, 200 one-cell gates of three kinds, 16 blocks, a push onto a button that starts a scroll */
+export function worstRoom(vertical) {
+    const w = 30, h = 30, cx = 15, cy = 15;
+    const g = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (x === 0 || y === 0 || x === w - 1 || y === h - 1 ? '#' : '.')));
+    let n = 0;
+    for (let y = 1; y < h - 1 && n < 200; y++) {
+        for (let x = 1 + (y & 1); x < w - 1 && n < 200; x += 2) {
+            if (Math.abs(x - cx) < 5 && Math.abs(y - cy) < 5) continue;
+            g[y][x] = 'DEGR'[n++ % 4];
+        }
+    }
+    const [dx, dy] = vertical ? [0, 1] : [1, 0];
+    g[cy][cx] = 'P'; g[cy + dy][cx + dx] = 'B'; g[cy + 2 * dy][cx + 2 * dx] = 'o'; g[cy + 3 * dy][cx + 3 * dx] = 'L';
+    let b = 1;
+    for (const [x, y] of [[-3, -3], [-1, -3], [1, -3], [3, -3], [-3, -1], [-3, 1], [-3, 3], [-1, 3], [1, -1], [-4, 0], [-4, 2], [-4, 4], [0, -4], [2, -4], [4, -4], [4, 4]]) {
+        if (b < 16 && g[cy + y][cx + x] === '.') { g[cy + y][cx + x] = 'B'; b += 1; }
+    }
+    g[1][1] = 'X'; g[cy - 2][cx - 2] = 'W'; g[cy - 2][cx] = 'k'; g[cy + 2][cx - 2] = 'h';
+    return { rows: g.map((r) => r.join('')), gates: n, blocks: b };
+}

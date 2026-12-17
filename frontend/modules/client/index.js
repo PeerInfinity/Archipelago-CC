@@ -13,7 +13,9 @@ import messageHandler, {
 } from './core/messageHandler.js';
 import LocationManager from './core/locationManager.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
-import eventBus from '../../app/core/eventBus.js';
+import eventBus, { subscribeWithReplay } from '../../app/core/eventBus.js';
+import { getPanelOpener, whenPanelsCanOpen } from '../../app/core/panelOpener.js';
+import { showPasswordBox } from './ui/showPasswordBox.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 
 // Helper function for logging with fallback
@@ -184,6 +186,8 @@ export function register(registrationApi) {
   // Connect flow: ask the connect form for a game, and load the room's preset
   registrationApi.registerEventBusPublisher('client:gameChoiceNeeded');
   registrationApi.registerEventBusPublisher('client:rulesNeeded');
+  // The room waits for a password (payload { request }), or no longer does ({ request: null })
+  registrationApi.registerEventBusPublisher('client:passwordRequest');
   // sdc-waiting-screen: this slot's rules are pending / no longer (commonUI/rulesPendingNotice.js)
   registrationApi.registerEventBusPublisher('client:slotRulesPending');
   registrationApi.registerEventBusPublisher('client:slotRulesPendingCleared');
@@ -405,6 +409,15 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
       '[Client Module] coreMessageHandler does not have setDispatcher method.'
     );
   }
+  // A password box nobody can see: the Console comes to the front.
+  moduleEventBus.subscribe('client:passwordRequest', () =>
+    showPasswordBox({
+      getRequest: () => messageHandler.getPasswordRequest(),
+      getPanel: () => mainContentUIInstance,
+      getOpener: getPanelOpener,
+      whenReady: (fn) => whenPanelsCanOpen(fn, (handler) => subscribeWithReplay(moduleEventBus, 'app:readyForUiDataLoad', handler)),
+    })
+  );
   coreLocationManager.initialize();
   coreLocationManager.setEventBus(moduleEventBus);
   // coreTimerState.initialize(); // Removed

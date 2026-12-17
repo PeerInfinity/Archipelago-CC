@@ -9,6 +9,7 @@ import ast
 import logging
 from typing import Any, Dict, Optional
 
+from ..object_params import OBJECT_PARAMS_KEY
 from ..utils import is_simple_value, make_json_serializable
 from .base import BaseVisitorMixin
 
@@ -25,6 +26,39 @@ class ExpressionVisitorMixin(BaseVisitorMixin):
         - seen_funcs: Dict of seen functions (recursion tracking)
         - player_context: Player number context
     """
+
+    def _object_param_option(self, node):
+        """
+        Export an option read through a parameter that holds the player's world or options object
+        (see object_params.py): `opts.x`, `w.options.x`, and `.value` / `.current_key` of either.
+
+        The option itself stays an option_value, as `world.options.x` does; its scalar value or
+        key becomes a constant unless resolve_options_to_constants is off. None for anything else.
+        """
+        chain = []
+        while isinstance(node, ast.Attribute):
+            chain.insert(0, node.attr)
+            node = node.value
+        held = self.closure_vars.get(OBJECT_PARAMS_KEY) or {}
+        if not isinstance(node, ast.Name) or node.id not in held:
+            return None
+        options = held[node.id]
+        if options is getattr(self.game_handler, 'world', None):
+            if chain[0] != 'options':
+                return None
+            options, chain = options.options, chain[1:]
+        option = getattr(options, chain[0], None) if chain else None
+        if option is None or not hasattr(option, 'value') or chain[1:] not in ([], ['value'], ['current_key']):
+            return None
+        result = {'type': 'option_value', 'option': chain[0]}
+        if not chain[1:]:
+            return result
+        value = getattr(option, chain[1])
+        if isinstance(value, (int, float, str, bool)) and self.game_handler.should_resolve_options_to_constants():
+            return {'type': 'constant', 'value': value}
+        if chain[1] == 'current_key':
+            result['use_current_key'] = True
+        return result
 
     def visit_Attribute(self, node):
         try:
@@ -125,6 +159,10 @@ class ExpressionVisitorMixin(BaseVisitorMixin):
                         if use_current_key:
                             result['use_current_key'] = True
                         return result
+
+            option = self._object_param_option(node)
+            if option is not None:
+                return option
 
             # OPTIMIZATION: If the object is a simple Name node in closure_vars, try to resolve
             # the attribute directly BEFORE visiting the object. This handles NamedTuples and

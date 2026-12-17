@@ -248,7 +248,7 @@ describe('MessageHandler: local generated-world rules + server placements', () =
     handler.processMessage(LOCATION_INFO);
     await flush(10);
 
-    expect(calls.map(([kind]) => kind)).toEqual(['files:jsonLoaded', 'applyRuntimeStateData', 'applyRuntimeStateData']);
+    expect(calls.map(([kind]) => kind)).toEqual(['files:jsonLoaded', 'applyRuntimeStateData']);
     const load = calls[0][1];
     expect(load.selectedPlayerId).toBe(2);
     expect(load.sourceName).toBe(`server:${SEED}:P2`);
@@ -345,7 +345,7 @@ describe('MessageHandler: local generated-world rules + server placements', () =
     await flush(10);
 
     expect(loads(bus)).toHaveLength(0);
-    expect(calls.map(([kind]) => kind)).toEqual(['applyRuntimeStateData', 'applyRuntimeStateData']);
+    expect(calls.map(([kind]) => kind)).toEqual(['applyRuntimeStateData']);
     expect(
       consoleLines(bus).some((m) =>
         /Could not use the local Cloudberry Sphere WorldGen rules for this room .*1 server location\(s\) are not in the file: 4242.*Staying connected/.test(m)
@@ -435,7 +435,7 @@ describe('MessageHandler: local generated-world rules + server placements', () =
     loadInApp(LOCAL, '1', 'userLoadedFile');
     bus.publish('stateManager:rulesLoaded', { source: 'userLoadedFile' });
     await flush(10);
-    expect(calls.map(([kind]) => kind)).toEqual(['files:jsonLoaded', 'applyRuntimeStateData', 'applyRuntimeStateData']);
+    expect(calls.map(([kind]) => kind)).toEqual(['files:jsonLoaded', 'applyRuntimeStateData']);
     expect(calls[0][1].jsonData.regions).toEqual(ROOM.regions);
     expect(handler.getAwaitedRulesGame()).toBe(null);
     expect(handler._serverBuild).toBe(null);
@@ -454,7 +454,7 @@ describe('MessageHandler: local generated-world rules + server placements', () =
     bus.publish('stateManager:rulesLoaded', { source: 'userLoadedFile' });
     await flush(10);
     expect(loads(bus)).toHaveLength(0);
-    expect(calls.map(([kind]) => kind)).toEqual(['applyRuntimeStateData', 'applyRuntimeStateData']);
+    expect(calls.map(([kind]) => kind)).toEqual(['applyRuntimeStateData']);
     expect(handler._serverBuild).toBe(null);
   });
 
@@ -629,7 +629,7 @@ describe('MessageHandler: the rules the server sends (worldgen_rules)', () => {
   it('no local rules anywhere: the server doc is laid over and loaded ONCE; the room plays', async () => {
     await logInWith(withRules({ [WORLDGEN_RULES_KEY]: structuredClone(ENVELOPE) }));
     expect(sent('Connect')[0]).toMatchObject({ game: GAME, name: 'Berry' });
-    expect(calls.map(([kind]) => kind)).toEqual(['files:jsonLoaded', 'applyRuntimeStateData', 'applyRuntimeStateData']);
+    expect(calls.map(([kind]) => kind)).toEqual(['files:jsonLoaded', 'applyRuntimeStateData']);
     const doc = calls[0][1].jsonData;
     expect(buildSelectedPlayerInfo(calls[0][1])).toEqual({ playerId: '2', playerName: 'Berry' });
     // The room's placements (= the exporter's file at this seed), from a document that carried none.

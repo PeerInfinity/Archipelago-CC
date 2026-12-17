@@ -22,6 +22,7 @@
  * Pause, Reset, Save state, Load state) with the status and message lines, and `keysElement` the key help. The AP adapter reaches the
  * dispatcher through `getDispatcher` (the host panel's).
  */
+import { createObstacleEventCollector } from '../mazeRoom/mazeObstacleEvents.js';
 import { loadJsnes } from '../nesEmulator/nesEmulator.js';
 import { getLastRawJsonData } from '../stateManager/index.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
@@ -156,7 +157,13 @@ export class NesMazeView {
     /** The app adapter the session talks to (the dispatcher and gameState). */
     _app() {
         const dispatcher = this.getDispatcher();
+        // S11: the maze panel's own collector (forced, local, never a server check; a held event is not sent again)
+        const events = createObstacleEventCollector({
+            checkLocation: (...args) => stateManagerProxySingleton.checkLocation(...args),
+            getSnapshot: () => stateManagerProxySingleton.getLatestStateSnapshot?.() ?? null,
+        });
         return {
+            collectEvent: (name) => events.collect([name]),
             checkLocation: ({ locationName, regionName }) => {
                 dispatcher?.publish?.('system:locationCheck', { locationName, regionName }, { initialTarget: 'bottom' });
             },

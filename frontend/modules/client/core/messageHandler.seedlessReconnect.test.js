@@ -294,7 +294,7 @@ describe('MessageHandler: a reconnect to the same SEEDLESS room (overlay)', () =
     expect(getSlotRulesPending()).toBe(null);
     expect(loads(bus)).toHaveLength(0);
     expect(stateManagerMock.rawPayload.rawJsonData).toBe(doc);
-    expect(calls.map(([k]) => k)).toEqual(['applyRuntimeStateData', 'applyRuntimeStateData']);
+    expect(calls.map(([k]) => k)).toEqual(['applyRuntimeStateData']);
     expect(handler._seedlessVerify).toBe(null);
     expect(handler._seedlessRoom?.doc).toBe(doc); // kept for the next drop
     expect(consoleLines(bus)).toContain(`The same ${GAME} room as before; the loaded rules are kept.`);
@@ -316,7 +316,7 @@ describe('MessageHandler: a reconnect to the same SEEDLESS room (overlay)', () =
     await flush(10);
     expect(loads(bus)).toHaveLength(1);
     // The Connected and the ReceivedItems held during the verify are applied after the rebuild's load.
-    expect(calls.map(([k]) => k)).toEqual(['files:jsonLoaded', 'applyRuntimeStateData', 'applyRuntimeStateData']);
+    expect(calls.map(([k]) => k)).toEqual(['files:jsonLoaded', 'applyRuntimeStateData']);
     const doc = loads(bus)[0].data.jsonData;
     const itemAt = (id) => Object.values(doc.regions['2']).flatMap((r) => r.locations).find((l) => l.id === id).item.name;
     expect([itemAt(1001), itemAt(1002)]).toEqual(['Confetti Cannon', 'Health Upgrade']);
