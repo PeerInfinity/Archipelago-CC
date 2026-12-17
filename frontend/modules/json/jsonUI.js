@@ -747,11 +747,11 @@ export class JsonUI {
       }
 
       // Apply non-reloadable data
-      await applyLoadedData(loadedData, 'json');
+      const { notLoaded } = await applyLoadedData(loadedData, 'json');
 
       // Show success alert
       alert(
-        `Data for mode '${modeName}' loaded from Editor text and applied where possible. Reload if prompted or if layout/module changes were included. ${this._appliedDataPersistenceNote(loadedData)}`
+        `Data for mode '${modeName}' loaded from Editor text and applied where possible. Reload if prompted or if layout/module changes were included. ${this._appliedDataPersistenceNote(loadedData)}${notLoaded ? `\n\n${notLoaded}` : ''}`
       );
     } catch (error) {
       log('error', '[JsonUI] Error parsing JSON from Editor text:', error);
@@ -865,11 +865,11 @@ export class JsonUI {
         //   );
 
         // --- Apply non-reloadable data ---
-        await applyLoadedData(loadedData, 'json');
+        const { notLoaded } = await applyLoadedData(loadedData, 'json');
 
         // Show alert (might need adjustment based on requiresReload checks)
         alert(
-          `Data for mode '${modeName}' loaded from file and applied where possible. Reload if prompted or if layout/module changes were included. ${this._appliedDataPersistenceNote(loadedData)}`
+          `Data for mode '${modeName}' loaded from file and applied where possible. Reload if prompted or if layout/module changes were included. ${this._appliedDataPersistenceNote(loadedData)}${notLoaded ? `\n\n${notLoaded}` : ''}`
         );
         // this._populateKnownModesList(); // Refresh after loading and saving from file - No longer saving, so no need to refresh this way.
         // } catch (storageError) {

@@ -376,6 +376,7 @@ class HelperDiscoveryMixin:
 
         # Import analyze_rule here to avoid circular imports
         from exporter.analyzer import analyze_rule
+        from exporter.analyzer.object_params import OBJECT_PARAMS_KEY
 
         # Seed with custom rule helpers so they're included via every return path.
         helper_definitions = dict(custom_rule_helpers)
@@ -479,6 +480,9 @@ class HelperDiscoveryMixin:
                             helper_func = getattr(method, '__func__', method)
                             logger.debug(f"Found helper '{helper_name}' as method on World class")
 
+                # Parameters the calls fill with the player's world or options: the body reads their values
+                object_params = self.get_object_params(helper_name)
+
                 # Check if we have a cached definition (from auto-preservation due to size)
                 cached_def = self.get_cached_helper(helper_name)
                 if cached_def is not None:
@@ -492,7 +496,8 @@ class HelperDiscoveryMixin:
                     defaults = {}
                     if helper_func and hasattr(helper_func, '__code__'):
                         all_params = helper_func.__code__.co_varnames[:helper_func.__code__.co_argcount]
-                        params = [p for p in all_params if p not in ('state', 'player', 'world', 'self')]
+                        params = [p for p in all_params if p not in ('state', 'player', 'world', 'self')
+                                  and p not in object_params]
 
                         # Extract default values for parameters
                         if hasattr(helper_func, '__defaults__') and helper_func.__defaults__:
@@ -574,6 +579,7 @@ class HelperDiscoveryMixin:
                 try:
                     rule = analyze_rule(
                         rule_func=helper_func,
+                        closure_vars={**object_params, OBJECT_PARAMS_KEY: object_params} if object_params else None,
                         game_handler=self,
                         player_context=world.player if hasattr(world, 'player') else None,
                         preserve_parameter_names=True
@@ -592,7 +598,8 @@ class HelperDiscoveryMixin:
                         defaults = {}
                         if hasattr(helper_func, '__code__'):
                             all_params = helper_func.__code__.co_varnames[:helper_func.__code__.co_argcount]
-                            params = [p for p in all_params if p not in ('state', 'player', 'world', 'self')]
+                            params = [p for p in all_params if p not in ('state', 'player', 'world', 'self')
+                                      and p not in object_params]
 
                             # Extract default values for parameters
                             if hasattr(helper_func, '__defaults__') and helper_func.__defaults__:
