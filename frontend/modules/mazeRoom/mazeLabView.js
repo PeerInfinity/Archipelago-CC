@@ -6149,11 +6149,14 @@ export function main() {
      * ⚠ `?iframeId=`/`?hostOrigin=` are PRESERVED, because they are this
      * frame's address and the host did not send them. A navigate that dropped
      * them would leave a page that still runs but can no longer be reached.
+     * ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f) — and so is `?libraryDb=`, the library database a test
+     * row gave this page: without it the page fell back to its per-load one. No app address carries it, so a page the
+     * app opened keeps the database it always had; a value the host asks for still wins.
      */
     const navigate = async (search) => {
         const asked = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
         const here = new URLSearchParams(window.location.search);
-        for (const key of ['iframeId', 'hostOrigin']) {
+        for (const key of ['iframeId', 'hostOrigin', 'libraryDb']) {
             if (here.has(key) && !asked.has(key)) asked.set(key, here.get(key));
         }
         window.history.replaceState(null, '', `${window.location.pathname}?${asked}`);

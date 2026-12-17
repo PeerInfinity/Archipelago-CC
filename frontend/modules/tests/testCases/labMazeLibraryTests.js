@@ -408,14 +408,10 @@ async function testMazeLoadedRoomLabDoor(tc) {
     tc.reportCondition(`the lab opened ${region} in its SET arm (room 0 of the door's one-room library)`, !!opened);
     if (!opened) return tc.getOverallResult();
 
-    // ⛓ The door's `navigate ?source=set&room=0` is the host's `replaceState`, which drops `libraryDb=`, and the
-    //   writer fixes its database at its FIRST save (this close). So the row puts its database back on the frame's
-    //   address before the close: the close lands in the row's database, never a shared one (asserted below).
-    {
-      const u = new URL(win().location.href);
-      u.searchParams.set('libraryDb', dbName);
-      win().history.replaceState(win().history.state, '', u.href);
-    }
+    // ⛓ The door's `navigate ?source=set&room=0` keeps the row's `?libraryDb=` (lab-maze-small-fixes), and the writer
+    //   fixes its database at its FIRST save (this close), so the close lands in the row's database (asserted below).
+    tc.assertEqual('the lab\'s address still names the row\'s database after the door\'s navigate', dbName,
+      new URL(win().location.href).searchParams.get('libraryDb'));
 
     // ── one wall, on that cell ──
     doc().querySelector('#labSetPalette button[data-type="wall"]')?.click();
@@ -632,8 +628,7 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
   } catch (e) {
     tc.reportCondition(`the counted-room door row ran without throwing: ${e.message}`, false);
   } finally {
-    // ⛓ F2 (⚖ lab-16 (3)): the page's writer files outside the row's database after the door's navigate — read its
-    //   name before the frame goes back, delete it after
+    // ⛓ read the writer's database before the frame goes back: the door's navigate keeps the row's
     try { pageDb = win()?.__labLibrary?.dbName ?? null; } catch { /* the frame may be gone */ }
     try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
     await tc.pollForCondition(() => {
@@ -641,7 +636,7 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
     }, 'the maze lab frame is back on its boot src', 30000, 100);
     await restoreWorld(tc, ctx, before);
     clearCaches();
-    await deletePageDb(tc, pageDb, dbName);
+    tc.assertEqual('the page filed in the row\'s own database', dbName, pageDb);
     await endRowDb(tc, dbName);
   }
   return tc.getOverallResult();
@@ -677,18 +672,6 @@ registerTest({
  * `solverRouteTilesTests` stays LAST).
  */
 const COPY_ROW_ID = 'maze-lab-derived-room-editable-copy';
-/**
- * ⛓ F2 (⚖ lab-16 (3)) — the row's residue: the PAGE's database (`__labLibrary.dbName`, or a press's), which after a door's
- * navigate is the page's per-load one, not the row's (the navigate drops `?libraryDb=`). Deleted at the end and
- * asserted gone; never the reader's database (only a test or per-load `-auto-` name is touched).
- */
-async function deletePageDb(tc, pageDb, rowDb) {
-  if (!pageDb || pageDb === rowDb) return;
-  if (!/-auto-|-test-/.test(pageDb)) { tc.log(`the page database ${pageDb} is not a per-load or test one: left alone`, 'warn'); return; }
-  const idb = await import(/* @vite-ignore */ appUrl('./modules/procgenCore/documentLibraryIdb.js'));
-  try { await idb.deleteLibraryDatabase(pageDb); } catch (e) { tc.log(`deleting ${pageDb}: ${e.message}`, 'warn'); }
-  tc.assertEqual(`the page's own database ${pageDb} was deleted at the end`, false, await idb.libraryDatabaseExists(pageDb));
-}
 const COPY_PRESET = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
 const COPY_ROOM = 'level_4';
 const HUB_SELECTOR = '.apworld-editor-panel';
@@ -797,9 +780,8 @@ async function testMazeLabDerivedRoomEditableCopy(tc) {
 
     // ── the row's database: the two copies, each its own lineage, each the copy alone ──
     // ⛓ the copies went to the PAGE's own database — the one its writer and Recent sets use (`libraryDbName`, fixed at
-    //   its first use). ⚠ The door's navigate drops `?libraryDb=` (it keeps only iframeId/hostOrigin), so after an
-    //   Edit ▸ that is the page's per-load database, not the row's: read where the page says it filed, and check that
-    //   the page's writer (it filed the close) uses the same one.
+    //   its first use), which is the row's: the door's navigate keeps `?libraryDb=`. Read where the page says it filed,
+    //   and check that the page's writer (it filed the close) uses the same one.
     copyDb = one?.dbName ?? null;
     tc.reportCondition(`both presses filed in ONE database, the page writer's (${copyDb})`, !!copyDb && two?.dbName === copyDb
       && (await tc.pollForValue(() => win()?.__labLibrary?.dbName ?? null, 'the page writer filed the close', WAIT, 100)) === copyDb);
@@ -832,8 +814,7 @@ async function testMazeLabDerivedRoomEditableCopy(tc) {
     }, 'the maze lab frame is back on its boot src', 30000, 100);
     await restoreWorld(tc, ctx, before);
     clearCaches();
-    // ⛓ the page's database the copies went to is the row's to delete too (it is never the reader's)
-    await deletePageDb(tc, copyDb, dbName);
+    tc.assertEqual('the copies were filed in the row\'s own database', dbName, copyDb);
     await endRowDb(tc, dbName);
   }
   return tc.getOverallResult();
@@ -1435,7 +1416,7 @@ async function testMazeLabAuthoredExitAndGate(tc) {
     }, 'the maze lab frame is back on its boot src', 30000, 100);
     await restoreWorld(tc, ctx, before);
     clearCaches();
-    await deletePageDb(tc, pageDb, dbName);
+    tc.assertEqual('the page filed in the row\'s own database', dbName, pageDb);
     await endRowDb(tc, dbName);
   }
   return tc.getOverallResult();
@@ -1607,7 +1588,7 @@ async function testMazeLabCaptureKeepsBlocksButtons(tc) {
     }, 'the maze lab frame is back on its boot src', 30000, 100);
     await restoreWorld(tc, ctx, before);
     clearCaches();
-    await deletePageDb(tc, pageDb, dbName);
+    tc.assertEqual('the page filed in the row\'s own database', dbName, pageDb);
     await endRowDb(tc, dbName);
   }
   return tc.getOverallResult();
