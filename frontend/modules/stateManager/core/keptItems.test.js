@@ -141,6 +141,9 @@ describe('when the server returns the items', () => {
   it('the next full list starts over', () => {
     connect({ offline: { checks: ['Chest'] } });
     expect(inv()).toEqual({ Key: 1 });
+    connect({ offline: { checks: ['Chest'] }, receivedItemsForProcessing: [back('Chest', 'Key')] }); // returned by the list itself
+    expect(inv()).toEqual({ Key: 1 });
+    expect(sm.keptItems.size).toBe(0);
     connect();
     expect(inv()).toEqual({});
   });

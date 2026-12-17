@@ -1095,6 +1095,7 @@ export function applyRuntimeState(sm, payload) {
       ? sm.settings.game
       : slotGameName(sm) || 'UnknownGame';
     sm.inventory = sm._createInventoryInstance(gameNameForInventory);
+    sm.keptItems = new Map(); // gone with the old inventory, before the received items below are compared with them
     sm._logDebug(
       `[StateManager applyRuntimeState] Inventory re-initialized via _createInventoryInstance for ${gameNameForInventory}.`
     );
