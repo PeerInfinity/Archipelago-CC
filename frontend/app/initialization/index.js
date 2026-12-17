@@ -691,7 +691,14 @@ export async function initializeApplication(dependencies) {
   installRulesLoadFailedNotice(eventBus);
 
   // Subscribe to files:jsonLoaded event
-  eventBus.subscribe('files:jsonLoaded', async (eventData) => {
+  // ⛓ A publisher that needs to know how ITS load ends passes `onLoad`: it is called at once, during
+  // the publish, with a promise of 'loaded' | 'failed' | 'overtaken' (utils/dataApplicator.js).
+  eventBus.subscribe('files:jsonLoaded', (eventData) => {
+    const outcome = loadRulesFromFile(eventData);
+    eventData?.onLoad?.(outcome);
+  }, 'core');
+
+  async function loadRulesFromFile(eventData) {
     logger.info(
       'init',
       'files:jsonLoaded event RECEIVED.',
@@ -721,7 +728,7 @@ export async function initializeApplication(dependencies) {
           '../../modules/stateManager/index.js'
         );
         incrementFileCounter('stateManager (index.js)', logger);
-        await stateManagerProxySingleton.loadRules(
+        const load = await stateManagerProxySingleton.loadRules(
           eventData.jsonData,
           {
             playerId: String(eventData.selectedPlayerId),
@@ -733,11 +740,13 @@ export async function initializeApplication(dependencies) {
           'init',
           'files:jsonLoaded: stateManagerProxySingleton.loadRules call COMPLETED.'
         );
+        return load ? await load.settled : 'failed';
       } catch (error) {
         logger.error('init', 'Error handling files:jsonLoaded event:', error);
       }
     }
-  }, 'core');
+    return 'failed';
+  }
 }
 
 /**

@@ -120,6 +120,7 @@ import { rulesJsonSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
  * substrate is read off the registry entry.
  */
 import { describeSidecarIssue, sidecarIssues } from './sidecarIssues.js';
+import { describeLostEvents, lostEvents } from './lostEvents.js';
 /**
  * ⛓⛓ PRESET SIDECARS D1 — the block's FIELDS view, read off the declaration
  * (`sidecarFieldsOf`) and the entry subschema: which rows exist, which control
@@ -440,6 +441,13 @@ class ApworldEditorUI {
      * scrolled to a row should not have to look back up at the chrome.
      */
     this._opRowMessage = null;
+    /**
+     * ⛓ The lost-event warnings of the edit that produced `doc`, or null:
+     * `{doc, slots: [{player, regions, text}]}`. They belong to that record
+     * alone, so the next edit, an undo and a new document each leave them
+     * behind without anybody clearing them (`_lostEventWarnings`).
+     */
+    this._lostEvents = null;
     /**
      * ⛓⛓ APWORLD SUBSTRATE CHANGE R2 — **THE ONE OPEN "REGION GENERATION"
      * FORM** (`_openRegionGeneration`), or null: `{player, region, target, plan,
@@ -906,7 +914,9 @@ class ApworldEditorUI {
     //   S1 keyed each remembered verdict on the RECORD it was asked about
     //   (see `_roomVerdicts`), which this op replaces — so no clear here, and
     //   an undo, which never comes through here, is covered the same way.
+    const before = this.rulesDoc;
     const res = this.session.apply(this._stampPlayer(op));
+    if (res.ok && res.applied) this._noteLostEvents(before);
     if (!res.ok) {
       this._opMessage = `Refused: ${res.description}`;
       log('warn', `op refused: ${res.description}`);
@@ -918,6 +928,27 @@ class ApworldEditorUI {
     }
     if (rerender) this._render(); else this._renderChrome();
     return res;
+  }
+
+  /**
+   * ⛓ Ask `lostEvents` about the edit that was just applied, for every slot
+   * with rooms (a whole-key edit can touch any of them). The edit has landed
+   * and stays: this only warns.
+   */
+  _noteLostEvents(before) {
+    const doc = this.rulesDoc;
+    const slots = Object.keys(before?.preset_sidecars ?? {})
+      .map((player) => ({ player, lost: lostEvents(before, doc, player) }))
+      .filter(({ lost }) => lost.length > 0)
+      .map(({ player, lost }) => ({
+        player, regions: lost.flatMap((l) => l.regions), text: describeLostEvents(lost),
+      }));
+    this._lostEvents = { doc, slots };
+  }
+
+  /** ⛓ The warnings about the document as it stands now; `[]` once it moved on. */
+  _lostEventWarnings() {
+    return this._lostEvents?.doc === this.rulesDoc ? this._lostEvents?.slots ?? [] : [];
   }
 
   /**
@@ -1767,7 +1798,8 @@ class ApworldEditorUI {
    * click that changed nothing cannot look like one that did.
    */
   _status(summary) {
-    return this._opMessage ? `${summary} · ${this._opMessage}` : summary;
+    return [summary, this._opMessage, ...this._lostEventWarnings().map((w) => w.text)]
+      .filter(Boolean).join(' · ');
   }
 
   /**
@@ -6665,6 +6697,18 @@ class ApworldEditorUI {
         backgroundColor: said.refused ? '#2a1818' : '#182218',
       });
       box.appendChild(msg);
+    }
+    // ⛓ the lost-event warning, on the region whose old room gave the event
+    for (const w of this._lostEventWarnings()) {
+      if (w.player !== String(player) || !w.regions.includes(regionName)) continue;
+      const warning = document.createElement('div');
+      warning.className = 'apworld-sidecar-lost-events';
+      warning.textContent = w.text;
+      Object.assign(warning.style, {
+        color: '#f0c674', fontSize: '11px', margin: '5px 0 0', padding: '3px 6px', borderRadius: '3px',
+        border: '1px solid #6a5a2e', backgroundColor: '#2a2418',
+      });
+      box.appendChild(warning);
     }
     return box;
   }

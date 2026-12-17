@@ -839,7 +839,9 @@ describe('MessageHandler connect flow — seed check, game picker, preset auto-l
       expect(handler._gameTries).toBeNull();
       expect(handler.isAwaitingGameChoice()).toBe(false);
       expect(refusalsShown().map((p) => p.data.errors)).toEqual([shown]);
-      expect(consoleLines().at(-1).message).toBe(`Connection refused: ${shown.join(', ')}`);
+      // InvalidPassword has its own words since room-password1 (⚖ the maintainer 2026-12-16, fed5202d); no password was sent here.
+      expect(consoleLines().at(-1).message).toBe(
+        shown.includes('InvalidPassword') ? 'This room needs a password.' : `Connection refused: ${shown.join(', ')}`);
     });
 
     it('no game fits: the question, as today', async () => {

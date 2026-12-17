@@ -29,7 +29,9 @@ from .test_utils import (
     run_command,
     count_total_spheres,
     parse_multiclient_test_results,
-    parse_playwright_analysis
+    clear_spoiler_reports,
+    failure_text,
+    read_spoiler_result
 )
 
 
@@ -198,6 +200,7 @@ def test_template_single_seed(template_file: str, templates_dir: str, project_ro
 
         if gen_return_code != 0:
             print(f"Generation failed with return code {gen_return_code}")
+            result['generation']['error_text'] = failure_text('', full_output, project_root)
             return result
     else:
         print(f"Skipping generation for {template_filename} (test-only mode)")
@@ -241,6 +244,7 @@ def test_template_single_seed(template_file: str, templates_dir: str, project_ro
         print(f"Rules file not found: {full_rules_path}")
         test_key = 'multiclient_test' if multiclient else 'spoiler_test'
         result[test_key]['error_count'] = 1
+        result[test_key]['error_text'] = f"Rules file not found: {rules_path}"
         if include_error_details:
             result[test_key]['first_error_line'] = f"Rules file not found: {rules_path}"
         return result
@@ -414,6 +418,7 @@ def test_template_single_seed(template_file: str, templates_dir: str, project_ro
         print(f"  Command: {shlex.join(spoiler_cmd)}")
 
         spoiler_env = os.environ.copy()
+        clear_spoiler_reports(project_root)
 
         # Time the spoiler test process
         # Use 5 minute timeout (300 seconds) - tests should complete in under 1 minute normally
@@ -435,28 +440,14 @@ def test_template_single_seed(template_file: str, templates_dir: str, project_ro
             analysis_cmd, cwd=project_root, timeout=60
         )
 
-        # Read playwright-analysis.txt if it exists
-        analysis_file = os.path.join(project_root, "playwright-analysis.txt")
-        if os.path.exists(analysis_file):
-            try:
-                with open(analysis_file, 'r') as f:
-                    analysis_text = f.read()
-
-                # Parse the analysis
-                analysis_result = parse_playwright_analysis(analysis_text)
-                # Filter out error detail fields if not requested
-                if not include_error_details:
-                    analysis_result.pop('first_error_line', None)
-                    analysis_result.pop('first_warning_line', None)
-                result['spoiler_test'].update(analysis_result)
-                result['analysis']['success'] = True
-
-            except IOError:
-                if include_error_details:
-                    result['analysis']['first_error_line'] = "Could not read playwright-analysis.txt"
-        else:
-            if include_error_details:
-                result['analysis']['first_error_line'] = "playwright-analysis.txt not found"
+        analysis_result = read_spoiler_result(
+            project_root, '\n'.join((spoiler_stdout, spoiler_stderr, analysis_stdout, analysis_stderr)))
+        # Filter out error detail fields if not requested
+        if not include_error_details:
+            analysis_result.pop('first_error_line', None)
+            analysis_result.pop('first_warning_line', None)
+        result['spoiler_test'].update(analysis_result)
+        result['analysis']['success'] = analysis_return_code == 0
 
         # Read total spheres from sphere_log.jsonl file
         # Use preset_dir (world_directory) instead of game_name for correct path
@@ -1041,6 +1032,7 @@ def test_template_multiworld(template_file: str, templates_dir: str, project_roo
             print(f"Generation failed with return code {gen_return_code}")
             result['multiworld_test']['success'] = False
             result['multiworld_test']['error'] = 'Generation failed'
+            result['generation']['error_text'] = failure_text('', full_output, project_root)
             # Delete the template from multiworld directory since it failed (only in first pass)
             if not is_second_pass and not keep_templates:
                 try:
@@ -1090,6 +1082,7 @@ def test_template_multiworld(template_file: str, templates_dir: str, project_roo
                          f"--game=multiworld", f"--seed={seed}", f"--player={player_num}"]
 
         spoiler_env = os.environ.copy()
+        clear_spoiler_reports(project_root)
 
         spoiler_return_code, spoiler_stdout, spoiler_stderr = run_command(
             spoiler_cmd, cwd=project_root, timeout=900, env=spoiler_env
@@ -1107,23 +1100,9 @@ def test_template_multiworld(template_file: str, templates_dir: str, project_roo
             analysis_cmd, cwd=project_root, timeout=60
         )
 
-        sphere_reached = 0
-        total_spheres = 0
-        pass_fail = 'unknown'
-
-        # Read playwright-analysis.txt if it exists
-        analysis_file = os.path.join(project_root, "playwright-analysis.txt")
-        if os.path.exists(analysis_file):
-            try:
-                with open(analysis_file, 'r') as f:
-                    analysis_text = f.read()
-
-                # Parse the analysis
-                analysis_result = parse_playwright_analysis(analysis_text)
-                sphere_reached = analysis_result.get('sphere_reached', 0)
-                pass_fail = analysis_result.get('pass_fail', 'unknown')
-            except IOError:
-                pass
+        spoiler_result = read_spoiler_result(project_root, full_output + analysis_stdout + analysis_stderr)
+        sphere_reached = spoiler_result['sphere_reached']
+        pass_fail = spoiler_result['pass_fail']
 
         # Read total spheres from sphere_log.jsonl file
         # For multiworld, there's a single sphere_log file with data for all players
@@ -1145,6 +1124,9 @@ def test_template_multiworld(template_file: str, templates_dir: str, project_roo
             'error_count': test_error_count,
             'warning_count': test_warning_count,
         }
+
+        if 'error_text' in spoiler_result:
+            player_result['error_text'] = spoiler_result['error_text']
 
         if include_error_details:
             player_result['first_error_line'] = test_first_error
@@ -1382,6 +1364,7 @@ def test_template_multiworld_bisect(template_file: str, templates_dir: str, proj
             print(f"  Generation FAILED (return code {gen_return_code})")
             pair_result['generation_success'] = False
             pair_result['error'] = 'Generation failed'
+            pair_result['generation']['error_text'] = failure_text('', full_output, project_root)
             bisection_result['tested_pairs'].append(pair_result)
             bisection_result['failing_pairs'].append(partner_template)
             continue
@@ -1403,6 +1386,7 @@ def test_template_multiworld_bisect(template_file: str, templates_dir: str, proj
                              f"--game=multiworld", f"--seed={seed}", f"--player={player_num}"]
 
             spoiler_env = os.environ.copy()
+            clear_spoiler_reports(project_root)
             spoiler_return_code, spoiler_stdout, spoiler_stderr = run_command(
                 spoiler_cmd, cwd=project_root, timeout=900, env=spoiler_env
             )
@@ -1419,21 +1403,10 @@ def test_template_multiworld_bisect(template_file: str, templates_dir: str, proj
                 analysis_cmd, cwd=project_root, timeout=60
             )
 
-            sphere_reached = 0
             total_spheres = 0
-            pass_fail = 'unknown'
-
-            # Read playwright-analysis.txt if it exists
-            analysis_file = os.path.join(project_root, "playwright-analysis.txt")
-            if os.path.exists(analysis_file):
-                try:
-                    with open(analysis_file, 'r') as f:
-                        analysis_text = f.read()
-                    analysis_result = parse_playwright_analysis(analysis_text)
-                    sphere_reached = analysis_result.get('sphere_reached', 0)
-                    pass_fail = analysis_result.get('pass_fail', 'unknown')
-                except IOError:
-                    pass
+            spoiler_result = read_spoiler_result(project_root, full_output + analysis_stdout + analysis_stderr)
+            sphere_reached = spoiler_result['sphere_reached']
+            pass_fail = spoiler_result['pass_fail']
 
             # Read total spheres from sphere_log.jsonl file
             if seed_id:
@@ -1456,6 +1429,9 @@ def test_template_multiworld_bisect(template_file: str, templates_dir: str, proj
                 'error_count': test_error_count,
                 'warning_count': test_warning_count
             }
+
+            if 'error_text' in spoiler_result:
+                player_result['error_text'] = spoiler_result['error_text']
 
             if include_error_details:
                 player_result['first_error_line'] = test_first_error

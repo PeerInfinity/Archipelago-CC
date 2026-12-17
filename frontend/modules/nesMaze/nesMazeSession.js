@@ -7,6 +7,8 @@
  *
  *   ROM → app
  *     a location the ROM checked (loc_checked, §6.4)  → app.checkLocation({ locationName, regionName })
+ *     an obstacle the ROM opened (S11: a check with no cell, `opens: 'event'` in the manifest)
+ *                                                     → app.collectEvent(name), never a server check (`reportCheck`)
  *     EXIT_TAKEN (§6.2)                               → app.moveRegion({ sourceRegion, targetRegion, exitName })
  *        answered from the APP'S answer: the region the app has the player in once the move returns. The target
  *        → ARRIVE(the exit's vanilla entrance); anything else (the loop-mode gate swallowed the move) → STAY.
@@ -41,6 +43,8 @@ import { createApnesHost, MB, ROM_STATE } from '../nesRom/apnesHost.js';
 /** Tape keys (scripts/nesrom/nesMazeDiff.mjs TAPE_KEYS) → the engine layout's input names. */
 const TAPE_KEY_INPUT = Object.freeze({ up: 'N', right: 'E', down: 'S', left: 'W', a: 'WAIT' });
 export const TAPE_GAME = 'apnes-maze';
+/** The most frames an answered command is waited for before a reset or a load (a big room's load takes up to 8). */
+const ANSWER_FRAMES = 30;
 
 const live = (table) => table.filter((e) => !e.retired);
 
@@ -57,7 +61,7 @@ export function romTables(built) {
     return {
         game: m.game,
         regionName,
-        locations: new Map(live(m.locations).map((e) => [e.id, { name: e.name, region: regionName.get(e.region) }])),
+        locations: new Map(live(m.locations).map((e) => [e.id, { name: e.name, region: regionName.get(e.region), opens: e.opens ?? null }])),
         locationId: new Map(live(m.locations).map((e) => [e.name, e.id])),
         itemId: new Map(items.map((e) => [e.name, e.id])),
         itemName: new Map(items.map((e) => [e.id, e.name])),
@@ -73,7 +77,7 @@ export function romTables(built) {
 }
 
 /**
- * @param {{ rom: Uint8Array, built: object, app: { checkLocation: Function, moveRegion: Function, goal?: Function },
+ * @param {{ rom: Uint8Array, built: object, app: { checkLocation: Function, moveRegion: Function, collectEvent?: Function, goal?: Function },
  *           layout?: object, grantMode?: 'live'|'held', onFrame?: Function }} o
  */
 export function createNesMazeSession(o) {
@@ -83,6 +87,9 @@ export function createNesMazeSession(o) {
         throw new Error('nesMazeSession: app needs checkLocation() and moveRegion()');
     }
     const T = romTables(built);
+    // S11: a world with obstacles that remember needs the app's collector; without it an opening would be lost unsaid
+    const opensEvents = [...T.locations.values()].some((l) => l.opens === 'event');
+    if (opensEvents && typeof app.collectEvent !== 'function') throw new Error('nesMazeSession: this world reports opened obstacles: app needs collectEvent()');
     const header = built.scan.header;
     const layout = o.layout ?? null; // engine.layout.json (its inputs.buttons); the tape keys' defaults otherwise
     let emu = createNesEmulator(rom, o.onFrame ? { onFrame: o.onFrame } : undefined);
@@ -115,6 +122,13 @@ export function createNesMazeSession(o) {
         checksReported() { return this.host.checks.size; },
     };
 
+    /** The ONE place a check the ROM reports is sent on: a location to the AP check, an opened obstacle to the collector. */
+    function reportCheck(loc) {
+        s.published.push(loc.name);
+        if (loc.opens === 'event') app.collectEvent(loc.name);
+        else app.checkLocation({ locationName: loc.name, regionName: loc.region });
+    }
+
     function newHost() {
         s.host = createApnesHost({
             mem, header, gateMode: 0,
@@ -122,8 +136,7 @@ export function createNesMazeSession(o) {
                 for (const id of ids) {
                     const loc = T.locations.get(id);
                     if (!loc) continue;
-                    s.published.push(loc.name);
-                    app.checkLocation({ locationName: loc.name, regionName: loc.region });
+                    reportCheck(loc);
                 }
             },
             onReset: () => { s.resets += 1; },
@@ -195,10 +208,12 @@ export function createNesMazeSession(o) {
      */
     s.applySnapshot = (snapshot) => {
         const inv = snapshot?.inventory ?? {};
-        const checked = snapshot?.checkedLocations instanceof Set ? snapshot.checkedLocations
-            : new Set(Array.isArray(snapshot?.checkedLocations) ? snapshot.checkedLocations : []);
+        const checked = new Set(snapshot?.checkedLocations instanceof Set || Array.isArray(snapshot?.checkedLocations)
+            ? snapshot.checkedLocations : []); // a copy: the snapshot is not ours to add to
         const want = new Map();
         for (const [name, id] of T.itemId) want.set(id, Math.max(0, Math.min(255, Number(inv[name]) || 0)));
+        // S11: an opened obstacle is known when its event is checked or its item is held (`snapshotHoldsEvent`)
+        for (const l of T.locations.values()) if (l.opens === 'event' && (Number(inv[l.name]) || 0) > 0) checked.add(l.name);
         const wentBack = [...s.given].some(([id, n]) => (want.get(id) ?? 0) < n)
             || [...s.knownNames].some((n) => !checked.has(n));
         if (wentBack) { s.resyncFrom(want, checked); return; }
@@ -224,15 +239,26 @@ export function createNesMazeSession(o) {
         s.powerCycle();
     };
 
+    /**
+     * S11: let the ROM finish an answer it was sent. The app has moved the player across by then, but the ROM reports what
+     * the crossing step opened and landed on only when it carries the answer out; a console replaced before that would
+     * never report it. The ROM writes `cmd_ack` after those reports, so an acked answer has been reported, and the poll
+     * that sees the ack reads the reports first or with it.
+     */
+    function finishAnswer() {
+        for (let i = 0; i < ANSWER_FRAMES && s.host.attached && s.host.answer && !s.host.acked(); i++) s.frame();
+    }
+
     /** A fresh console on the same ROM (the host notices on its next poll). */
     s.powerCycle = () => {
         emu = createNesEmulator(rom, o.onFrame ? { onFrame: o.onFrame } : undefined);
     };
     /** §7 reset, as the player's Reset button: the host re-attaches and replays; the AP side is untouched. */
-    s.reset = () => { s.goalReported = false; s.powerCycle(); };
+    s.reset = () => { finishAnswer(); s.goalReported = false; s.powerCycle(); };
 
     s.saveState = () => emu.saveState();
     s.loadState = (state) => {
+        finishAnswer();
         emu.loadState(state);
         s.host.afterLoadState();
         if (s.host.attached && s.host.pendingExit) answerExit();

@@ -1,5 +1,5 @@
 /**
- * nesRom/dataFormat — the constants of the packed data layout (format version 6),
+ * nesRom/dataFormat — the constants of the packed data layout (format version 7),
  * in a leaf module so the packed stepper needs no import of the maze engine.
  * The layout itself is documented in packWorld.js.
  *
@@ -33,9 +33,15 @@
  * one entry a cell went past the list's one-byte count), each naming its row and column; and the metatile table is
  * stored by column (all the top-left tiles, then all the top-right ones, ...), which the engine indexes by look id
  * with no multiply. The header and the other tables are version 5's.
+ *
+ * Version 7 (slice S11) remembers opened obstacles. What a step opens is reported as a CHECK (a location id with no
+ * cell): an OPEN overlay entry (kind 6) on each cell of an obstacle that reports when it is stepped onto, a check id on
+ * each rock and each latching button, and per room a list of KEY-SIDE LOCKS (the cell the player must stand on, the gate
+ * that says the key is held, the token that keeps it open for the visit). Header 0x42 off_check_items names the event
+ * item of each such check, which a ROM with no host grants itself.
  */
 export const DATA_MAGIC = 'APMZ';
-export const DATA_FORMAT_VERSION = 6;
+export const DATA_FORMAT_VERSION = 7;
 export const HEADER_BYTES = 72; // v5: 64 + off_shared (0x40) + 6 reserved
 export const ROOM_ENTRY_BYTES = 8;
 /** v6: one overlay run: u8 y, u8 x, u8 length, u8 kind, u16 arg, u16 arg2. */
@@ -54,6 +60,8 @@ export const KIND_EXIT = 3;
 export const KIND_ROCK = 4;
 /** v5 (S9): an ENTRY GATE on entering the cell: arg = the gate id (0 = no entry at all), arg2 = the moves it stands on (bit d: moving d, 0 N .. 3 W). */
 export const KIND_ENTRY = 5;
+/** v7 (S11): stepping onto the cell opened its obstacle: arg = the check (location id) to report, arg2 = 0. */
+export const KIND_OPEN = 6;
 
 /** v3: the per-room item-action record (header 0x34 off_room_ext): u8 start_facing, u8 n_actions, u16 off_actions, u16 off_rocks. */
 export const ROOM_EXT_BYTES = 6;
@@ -66,16 +74,20 @@ export const NO_FACING = 0xFF;
 export const MAX_ROOM_ACTIONS = 8;
 export const MAX_ROOM_ROCKS = 32;
 
-/** v4: the per-room block/button record (header 0x3C off_room_blocks): u16 off_blocks, u16 off_buttons, u16 off_sinks (0 = none). */
-export const ROOM_BLOCKS_BYTES = 6;
+/** v4: the per-room block/button record (header 0x3C off_room_blocks): u16 off_blocks, u16 off_buttons, u16 off_sinks, v7 u16 off_openers (0 = none). */
+export const ROOM_BLOCKS_BYTES = 8;
 /** v4: one block of a room's list: u16 cell, u8 flags (bit 0 = walk-pushed), u8 push_mask (bit k: the room's action k pushes it, facing). */
 export const BLOCK_ENTRY_BYTES = 4;
 export const BLOCK_WALK = 1;
-/** v4: one button of a room's list: u16 cell, u8 token (1-based), u8 flags (bit 0 = latch), u8 event item id (0 = none). */
-export const BUTTON_ENTRY_BYTES = 5;
+/** v4: one button of a room's list: u16 cell, u8 token (1-based), u8 flags (bit 0 = latch), u8 event item id (0 = none), v7 u16 check (0 = none). */
+export const BUTTON_ENTRY_BYTES = 7;
 export const BUTTON_LATCH = 1;
-/** v4: the most blocks and buttons a room may carry (the engine's per-visit state; packWorld refuses more, by name). */
+/** v4: the most blocks and buttons (v7: buttons and key-side locks together) a room may carry (the engine's per-visit state; packWorld refuses more, by name). */
 export const MAX_ROOM_BLOCKS = 16;
+/** v7: one key-side lock of a room's list: u16 stand cell, u16 gate id (its clearance), u8 token, u8 event item id, u16 check. */
+export const OPENER_ENTRY_BYTES = 8;
+/** v7: a rock's fixed part: u16 at_cell, u8 through_mask, u8 n_stances, u16 check (0 = none); its stances follow. */
+export const ROCK_HEAD_BYTES = 6;
 export const MAX_ROOM_BUTTONS = 32;
 /** v4: a block cell that is gone (sunk this visit). */
 export const NO_CELL = 0xFFFF;

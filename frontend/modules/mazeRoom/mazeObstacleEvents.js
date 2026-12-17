@@ -24,6 +24,7 @@ const added = (before, after) => (after ?? []).filter((k) => !(before ?? []).inc
  * - a key newly in `latched`: the latching button's, or the key-side lock's, event;
  * - a MOVE onto an obstacle that is not struck open (it can only be entered when it is open): its events.
  *
+ * A name marked `local` is a placed library room's own (`mazeLibraryEntry.withoutEventNames`): no event, never reported.
  * An obstacle that another obstacle's event opens (`opened_by`) reports nothing of its own. Standing still on a cell,
  * or arriving on it, is not a move and reports nothing.
  *
@@ -39,7 +40,7 @@ export function obstacleEventsOpened(world, before, after, isHeld = () => false)
     const entryAt = (key) => world.obstacleLib?.[world.obstacles.get(key)] ?? null;
     const addEntry = (entry) => {
         if (entry?.event) names.add(entry.event);
-        for (const ev of entry?.events ?? []) names.add(ev.name);
+        for (const ev of entry?.events ?? []) if (!ev.local) names.add(ev.name);
     };
     for (const key of added(before.broken, after.broken)) addEntry(entryAt(key));
     const latched = added(before.latched, after.latched);
@@ -48,14 +49,14 @@ export function obstacleEventsOpened(world, before, after, isHeld = () => false)
             if (latched.includes(cell.key) && cell.entry.latch.event) names.add(cell.entry.latch.event);
         }
         for (const opener of sidedOpeners(world)) {
-            if (latched.includes(opener.key)) names.add(opener.event);
+            if (latched.includes(opener.key) && !entryAt(opener.key)?.events?.some((v) => v.local && v.name === opener.event)) names.add(opener.event);
         }
     }
     const from = before.player_pos;
     const to = after.player_pos;
     if (from && to && (from.x !== to.x || from.y !== to.y)) {
         const entry = entryAt(`${to.x},${to.y}`);
-        if (entry && !entry.struck_by) for (const ev of entry.events ?? []) names.add(ev.name);
+        if (entry && !entry.struck_by) for (const ev of entry.events ?? []) if (!ev.local) names.add(ev.name);
     }
     return [...names].filter((name) => !isHeld(name));
 }
