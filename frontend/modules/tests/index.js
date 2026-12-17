@@ -96,6 +96,7 @@ export function register(registrationApi) {
   registrationApi.registerJsonDataHandler('testsConfig', {
     displayName: 'Tests Configuration',
     defaultChecked: false,
+    waitsForRules: false, // The test list does not belong to a world.
     requiresReload: false, // Test list, enabled states can be updated live. Auto-start applies on next load.
     getSaveDataFunction: async () => {
       log('info', '[Tests Module] getSaveDataFunction called for testsConfig');
