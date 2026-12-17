@@ -146,6 +146,7 @@ async function open(search = '') {
 
 const settle = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 const pressConnect = async (address = HERE) => { app.ui.serverAddressInput.value = address; app.ui.connectButton.click(); await settle(); };
+const pressConnectCommand = async (address) => { app.ui.executeCommand(`connect ${address}`); await settle(); };
 const windows = () => doc.body.children;
 const words = (el = windows()[0]) => [el.textContent, ...el.children.flatMap((c) => words(c))].filter(Boolean);
 const find = (label, el = windows()[0]) => (el.textContent === label ? el : el.children.map((c) => find(label, c)).find(Boolean));
@@ -357,15 +358,66 @@ describe('while the window is open', () => {
     expect(windows()).toHaveLength(1);
   });
 
-  it('asked while connected elsewhere: that connection ends first, and "Not connected" is true', async () => {
+});
+
+describe('asked while connected to another server', () => {
+  async function connectedHereAskedForThere() {
     const here = host(HERE);
     const there = host(THERE);
     await open();
     await pressConnect();
     world.checked = ['A', 'B', 'C'];
-    app.client.requestConnect(THERE);
+    app.ui.executeCommand(`connect ${THERE}`);
     await settle();
-    expect([windows().length, app.client.isConnected(), status()]).toEqual([1, false, 'Not Connected']);
-    expect([logins(here).length, logins(there).length]).toEqual([1, 0]);
+    return { here, there };
+  }
+
+  it("the first connection goes on; Don't connect changes nothing, and nothing reaches the other server", async () => {
+    const { here, there } = await connectedHereAskedForThere();
+    expect([windows().length, app.client.isConnected(), status()]).toEqual([1, true, 'Connected']);
+    await choose("Don't connect");
+    expect([app.client.isConnected(), status(), app.client.getServerAddress()]).toEqual([true, 'Connected', HERE]);
+    expect([opened.length, logins(here).length, there.received]).toEqual([1, 1, []]);
+    expect(lines().filter((l) => l.startsWith('Not connected'))).toEqual([]);
+    const before = here.received.length;
+    app.client.send({ cmd: 'Sync' }); // still the same live connection
+    expect(here.received.length).toBe(before + 1);
+  });
+
+  it('a second connect command: still one question, nothing contacted, and it answers for the newest', async () => {
+    const { there } = await connectedHereAskedForThere();
+    const third = host('ws://localhost:38300');
+    app.ui.executeCommand('connect ws://localhost:38300');
+    await settle();
+    expect([windows().length, opened.length, app.client.isConnected()]).toEqual([1, 1, true]);
+    await choose('Connect anyway');
+    expect([logins(there).length, logins(third).length]).toEqual([0, 1]);
+  });
+
+  it('Connect anyway ends it and connects to the other', async () => {
+    const { there } = await connectedHereAskedForThere();
+    await choose('Connect anyway');
+    expect(opened.map((s) => !!s.closed)).toEqual([true, false]);
+    expect([logins(there).length, status()]).toEqual([1, 'Connected']);
+  });
+
+  it('it drops while the question is open: the app goes back to it by itself, and the question stays', async () => {
+    const here = host(HERE, { checked: new Set([1001, 1002, 1003]) });
+    const there = host(THERE);
+    await open();
+    await pressConnect();
+    await pressConnectCommand(THERE);
+    await dropAndWait();
+    expect([logins(here).length, windows().length, status()]).toEqual([2, 1, 'Connected']);
+    await choose('Connect anyway');
+    expect(logins(there)).toHaveLength(1);
+  });
+
+  it('it drops and has something new itself: no second question, and the answer is still for the other', async () => {
+    const { here, there } = await connectedHereAskedForThere();
+    await dropAndWait();
+    expect([windows().length, logins(here).length]).toEqual([1, 1]);
+    await choose('Connect anyway');
+    expect([logins(here).length, logins(there).length]).toEqual([1, 1]);
   });
 });

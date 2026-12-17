@@ -79,7 +79,7 @@ export class ApClient {
   }
 
   /**
-   * @param {(address: string, connect: () => void) => boolean} guard - asked before every connect, the app's own
+   * @param {(address: string, connect: () => void, options?: {automatic: boolean}) => boolean} guard - asked before every connect, the app's own
    *   reconnect included, before any contact with the server. false: not now; it calls `connect` itself if the
    *   player agrees (finishedGameGuard.js).
    */
@@ -212,7 +212,8 @@ export class ApClient {
     if (!address) return false;
 
     if (this._connectGuard && !this._connectGuard(address, () => this._open(address, password))) {
-      this._stayDisconnected();
+      // Connected to another room, or on the way to one: that goes on until the player says to connect.
+      if (!this.isConnected() && !this._opening) this._stayDisconnected();
       return false;
     }
     return this._open(address, password);
@@ -220,8 +221,6 @@ export class ApClient {
 
   /** While the player is asked: no connection, and no retry. */
   _stayDisconnected() {
-    // Connected to another room, or on the way to one: that ends as it does for any new connect, and is said.
-    if (this.isConnected() || this._opening) this.disconnect();
     this.preventReconnect = true;
     this._connectGeneration++;
     this._teardownSubscriptions();
@@ -366,7 +365,7 @@ export class ApClient {
       if (this.isConnected()) return;
       if (this.preventReconnect) return;
       const address = this.serverAddress;
-      if (this._connectGuard && !this._connectGuard(address, () => this._open(address))) {
+      if (this._connectGuard && !this._connectGuard(address, () => this._open(address), { automatic: true })) {
         this._stayDisconnected();
         return;
       }

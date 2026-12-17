@@ -4,7 +4,8 @@
 // finished, and as new, is finishedGame.js; the window is ui/finishedGameWindow.js).
 //
 // apClient asks `mayConnect` before every connect: the Connect button, the `connect` command, a link that connects
-// by itself, and its own reconnect after a drop. While the question is open nothing connects and nothing retries.
+// by itself, and its own reconnect after a drop. While the question is open nothing new is contacted. A connection to
+// another server goes on until "Connect anyway" ("Don't connect" changes nothing).
 //
 // "Connect anyway" holds until a login succeeds (a wrong address or a refused login does not ask again), unless
 // checks were added to the page since. After the login everything is judged afresh.
@@ -37,18 +38,20 @@ export class FinishedGameGuard {
   /**
    * @param {string} address - the server about to be contacted
    * @param {() => void} connect - connects for real; called after "Connect anyway"
+   * @param {{automatic?: boolean}} [options] - automatic: the app's own reconnect. It leaves an open question (about
+   *   another server) as it is.
    * @returns {boolean} false: do not connect now, the player is being asked
    */
-  mayConnect(address, connect) {
+  mayConnect(address, connect, { automatic = false } = {}) {
     const { doc, player, snapshot, game } = this._page();
     if (!game.finished || !hasSomethingNew(doc, player, snapshot, address, this.getKnown())
       || this._agreedTo(doc, player, snapshot)) {
-      this._closeQuestion();
+      if (!automatic) this._closeQuestion();
       return true;
     }
     if (this._question) {
       // One window only: it now answers for the newest request.
-      this._question.connect = connect;
+      if (!automatic) this._question.connect = connect;
       return false;
     }
     const question = { doc, connect, window: null };

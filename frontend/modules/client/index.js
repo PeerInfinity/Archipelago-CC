@@ -431,13 +431,16 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     getSnapshot: () => stateManagerProxySingleton.getLatestStateSnapshot(),
     getKnown: () => messageHandler.getKnownToServer(),
     openWindow: (game, onAnswer) => openFinishedGameWindow({ doc: document, game, onAnswer }),
-    say: (which) =>
+    say: (which) => {
+      // Both lines begin "Not connected": not true while the connection to another server goes on.
+      if (coreConnection.isConnected()) return;
       moduleEventBus.publish('ui:printToConsole', {
         message: which === 'asking' ? FINISHED_GAME_TEXT.consoleAsking : FINISHED_GAME_TEXT.consoleStayed,
         type: which === 'asking' ? 'warning' : 'info',
-      }),
+      });
+    },
   });
-  coreConnection.setConnectGuard((address, connect) => finishedGameGuard.mayConnect(address, connect));
+  coreConnection.setConnectGuard((address, connect, options) => finishedGameGuard.mayConnect(address, connect, options));
   moduleEventBus.subscribe('game:connected', () => finishedGameGuard.onLogin());
   for (const event of ['stateManager:snapshotUpdated', 'stateManager:rulesLoaded']) {
     moduleEventBus.subscribe(event, () => finishedGameGuard.onPageChanged());
