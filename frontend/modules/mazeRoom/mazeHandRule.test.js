@@ -365,7 +365,7 @@ describe('⛓ the Full-check stamp (⚖ Q5 (a); design-16 E-a)', () => {
     });
     it('⛔ the check\'s source md5 is recorded against HAND_RULE_VERIFIER_VERSION (a change without a bump is red)', () => {
         const md5 = createHash('md5');
-        for (const f of ['mazeHandRule.js', 'mazeHazardRule.js', 'mazeHazardLaw.js']) md5.update(readFileSync(join(HERE, f)));
+        for (const f of ['mazeHandRule.js', 'mazeHazardRule.js', 'mazeHazardLaw.js', 'mazeForcedPush.js']) md5.update(readFileSync(join(HERE, f)));
         expect({ version: HAND_RULE_VERIFIER_VERSION, md5: md5.digest('hex') }).toEqual(VERIFIER_SOURCE);
     });
 });
@@ -428,8 +428,10 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ pi-clean-engine (2026-12-16): RE-RECORDED WITHOUT A BUMP — a comment-only change (plus the HAND_RULE_ENGINE_MD5
  * value) re-records this md5 and owes no bump: the check's code is token-identical.
  * ⛓ tile-carried-arms (2026-12-16): version 2 — the check tries the carried names that fire a trap or start a pulser.
+ * ⛓ tile-forced-push (2026-12-16): version 3 — the check tries the items that open a door a block could be knocked
+ * through; `mazeForcedPush.js`, which names them, joins the sources.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 2, md5: '442b40e93f8a4580025c4e4658505ea7' });
+const VERIFIER_SOURCE = Object.freeze({ version: 3, md5: '89a6d70b21e472eacb75f8cbe63b1f3f' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
 const BASE_FIXTURE_CHECKS = Object.freeze({

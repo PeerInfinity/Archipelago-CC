@@ -14,6 +14,7 @@ import logging
 import sys
 from typing import Any, Dict, Optional
 
+from ..object_params import OBJECT_PARAMS_KEY
 from ..utils import is_simple_value, make_json_serializable, PLAYER_PARAMS_KEY
 from ..closure_function_analyzer import ClosureFunctionAnalyzer, BunnyRulePatternMatcher
 from .base import BaseVisitorMixin
@@ -247,8 +248,15 @@ class CallVisitorMixin(BaseVisitorMixin):
             elif func_name == 'False_':
                 return {'type': 'constant', 'value': False}
 
+            # The player's world or options object under another name: dropped here, bound in the callee's body
+            callee = self.closure_vars.get(func_name) or self.expression_resolver.resolve_variable(func_name)
+            object_params = self._callee_object_params(callee, args_with_nodes, kwargs_with_nodes)
+            if not self._register_object_params(func_name, callee, object_params):
+                return self._inline_helper_call(func_name, callee, args_with_nodes, kwargs_with_nodes)
+            filtered_kwargs = {k: v for k, v in filtered_kwargs.items() if k not in object_params}
+
             # Filter arguments for game handler and result creation
-            filtered_args = self._filter_special_args(args_with_nodes)
+            filtered_args = self._filter_special_args(args_with_nodes, callee, object_params)
 
             # Note: filtered_kwargs is already computed above after collecting kwargs
 
@@ -490,7 +498,8 @@ class CallVisitorMixin(BaseVisitorMixin):
                                             if hasattr(self.game_handler, 'cache_analyzed_helper') and hasattr(resolved_func, '__code__'):
                                                 all_params = resolved_func.__code__.co_varnames[:resolved_func.__code__.co_argcount]
                                                 extra_params = [p for p in all_params if p not in ('state', 'player', 'world')
-                                                                                         and p not in param_mapping.get(PLAYER_PARAMS_KEY, ())]
+                                                                                         and p not in param_mapping.get(PLAYER_PARAMS_KEY, ())
+                                                                                         and p not in param_mapping.get(OBJECT_PARAMS_KEY, ())]
                                                 if not extra_params:
                                                     # No extra params - safe to cache the fully-resolved definition
                                                     self.game_handler.cache_analyzed_helper(actual_func_name, recursive_result)
@@ -630,7 +639,8 @@ class CallVisitorMixin(BaseVisitorMixin):
                                       if hasattr(self.game_handler, 'cache_analyzed_helper') and hasattr(actual_func, '__code__'):
                                           all_params = actual_func.__code__.co_varnames[:actual_func.__code__.co_argcount]
                                           extra_params = [p for p in all_params if p not in ('state', 'player', 'world')
-                                                                                   and p not in param_mapping.get(PLAYER_PARAMS_KEY, ())]
+                                                                                   and p not in param_mapping.get(PLAYER_PARAMS_KEY, ())
+                                                                                   and p not in param_mapping.get(OBJECT_PARAMS_KEY, ())]
                                           if not extra_params:
                                               # No extra params - safe to cache the fully-resolved definition
                                               self.game_handler.cache_analyzed_helper(closure_func_name, recursive_result)
@@ -1917,8 +1927,13 @@ class CallVisitorMixin(BaseVisitorMixin):
                 # Get the actual function object from the module
                 func_obj = getattr(module_obj, method_name, None)
                 if func_obj is not None and callable(func_obj):
+                    object_params = self._callee_object_params(func_obj, args_with_nodes, kwargs_with_nodes)
+                    if not self._register_object_params(method_name, func_obj, object_params):
+                        return self._inline_helper_call(method_name, func_obj, args_with_nodes, kwargs_with_nodes)
+                    filtered_kwargs = {k: v for k, v in filtered_kwargs.items() if k not in object_params}
+
                     # Filter out state/world/player arguments
-                    filtered_args = self._filter_special_args(args_with_nodes)
+                    filtered_args = self._filter_special_args(args_with_nodes, func_obj, object_params)
 
                     # Create helper result
                     result = self._make_helper_rule(method_name, filtered_args, filtered_kwargs)
