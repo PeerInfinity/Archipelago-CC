@@ -776,10 +776,7 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
       // log('warn', `[StateManager SelfSnapshotInterface resolveName] Unhandled name: ${name}`);
       return undefined; // Crucial: return undefined for unhandled names
     },
-    // Static data accessors (mirroring proxy's snapshot interface)
-    get staticData() {
-      return getStaticGameData(sm);
-    },
+    // Static data accessors (mirroring proxy's snapshot interface); `staticData` itself is added below
     getStaticData: () => getStaticGameData(sm),
     // Get item placed at a location (for placement_lookup rules)
     getLocationItem: (locationName) => {
@@ -889,12 +886,21 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
   // Spread contextVariables onto the interface so properties like currentLocation
   // are directly accessible (needed by ruleEngine's get_location handler)
   // Also include prog_items and playerId for prog_item_count rule evaluation
-  return {
+  const result = {
     ...anInterface,
     ...contextVariables,
     prog_items: sm.prog_items || {},
     playerId: sm.playerId
   };
+  // Built on first use, once per interface. One interface is made per rule evaluated and few rules read this, while
+  // building it walks every location, region and item: as a getter in `anInterface` the spread above ran it each time.
+  let staticData;
+  Object.defineProperty(result, 'staticData', {
+    configurable: true,
+    enumerable: true,
+    get: () => (staticData ??= getStaticGameData(sm)),
+  });
+  return result;
 }
 
 /**
