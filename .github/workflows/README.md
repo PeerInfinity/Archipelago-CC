@@ -202,6 +202,14 @@ therefore a manual local run at main with a ZIP: `docs/json/developer/procgen/cl
 | `multiworld_parallelization` | choice | `parallel-10-jobs` | Parallelization strategy |
 | `template_type` | choice | `original` | `original`, `worldgen`, or `apworld` |
 
+**What turns a run red.** The test script exits 0 however many games fail their test, so a green run does not mean that
+every game passed: read the results file on the results branch. In an `apworld` run, each combine job ends with
+`scripts/test/check-apworld-results.py`, after the results are pushed. It fails the run, by name, for every allowlisted
+game that was not installed and every installed game without a result row. Games on the template exclude list are
+printed with their reason and do not fail it. With `delete_existing_results` unticked the run starts from older results,
+and an old row can hide a game that is missing now: `combine-multiworld-single`, the job that then keeps old rows,
+prints a warning.
+
 ---
 
 ## Fuzz Testing Workflows

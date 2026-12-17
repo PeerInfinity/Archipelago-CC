@@ -1,0 +1,173 @@
+/**
+ * tile-carried-arms (⚖ the maintainer 2026-12-16) — **A TRAP OR PULSER WHOSE SIGNAL THE PLAYER BRINGS IN.**
+ *
+ * The rules cannot say "and not holding X", so a room where a carried name fires an arrow trap or starts a pulser is refused,
+ * and the hand-rule check must find it. ⛔ Every item list here is written out and the truth is the engine's own `step`:
+ * an expectation taken from `carriedSignalNames` would prove nothing about it.
+ */
+import { describe, expect, it } from 'vitest';
+
+import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
+import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
+import { deriveExportAtlasOf, engineRulesOf, exportVerdictsOf, rulesJsonOf } from './mazeAtlasDerivation.js';
+import { CLOSING, room, truthCells } from './mazeDerivationStatus.fixture.js';
+import { checkHandRuleRoom, projectHandRules, stampHandRules, substituteTokens } from './mazeHandRule.js';
+import { emptyMazeOverlay } from './mazeSetAdapter.js';
+import { deserializeMazeWorld } from './mazeRoomEngine.js';
+
+const SWORD = 'Progressive Sword';
+const TRAP_LINE = 'something the player brings into the room could set it off, and the exported rules cannot describe that';
+const PULSER_LINE = 'something the player brings into the room could start it, and the exported rules cannot describe that';
+const subsets = (names) => Array.from({ length: 2 ** names.length }, (_, m) => names.filter((__, i) => m & (1 << i)));
+
+const struck = (record) => ({
+    s: { obstacle: 'o' }, action_lib: { sword: { item: SWORD, primitive: 'strike', condition: 'strikes' } },
+    obstacleLib: { o: { id: 'o', clear_set: [], struck_by: ['sword'], at: '1,3', ...record } },
+});
+const button = (record) => ({ s: { button: 'b' }, buttonLib: { b: { kind: 'button', ...record } } });
+const lockRoom = (clear, extra = {}) => ({
+    s: { obstacle: 'o' },
+    obstacleLib: {
+        o: { id: 'o', clear_set: [[clear]], events: [{ name: 'lk', probe: 'N' }] },
+        g: { id: 'g', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'lk' } } },
+    },
+    entry_gates: [{ x: 1, y: 3, dir: 'W', gate: 'g' }], ...extra,
+});
+
+/** What fires it, the room, the carried name that does, and the items of the rest of the set. */
+const CARRIED = {
+    'a latching button\'s event': { room: { active: 'T', ...button({ holds: 'T', latch: { event: 'ev' } }) }, name: 'ev' },
+    'the trap waits for a latch\'s event name': { room: { active: 'ev', ...button({ holds: 'U', latch: { event: 'ev' } }) }, name: 'ev' },
+    'a one-sided lock\'s event': { room: { active: 'lk', ...lockRoom('key_blue') }, name: 'lk' },
+    'a strike item': { room: { active: SWORD, ...struck({ kind: 'rock' }) }, name: SWORD },
+    'a key item': { room: { active: 'key_blue', s: { obstacle: 'door_blue' } }, name: 'key_blue' },
+    'a rock\'s `events` name': { room: { active: 'rk', ...struck({ kind: 'rock', events: [{ name: 'rk' }] }) }, name: 'rk' },
+    'a rock that sends a signal, with an event': { room: { active: 'T', ...struck({ kind: 'rock', activates: 'T', event: 'ev' }) }, name: 'ev' },
+    'a rock that sends a signal, with opened_by': { room: { active: 'T', ...struck({ kind: 'rock', activates: 'T', opened_by: 'ob' }) }, name: 'ob' },
+    'a door that sends a signal, with an event': { room: { active: 'T', ...struck({ kind: 'door', activates: 'T', event: 'ev' }) }, name: 'ev' },
+    'a door that sends a signal, with opened_by': { room: { active: 'T', ...struck({ kind: 'door', activates: 'T', opened_by: 'ob' }) }, name: 'ob' },
+    'an item of another room': { room: { active: 'Coin' }, name: 'Coin', gameItems: ['Coin'] },
+    'an item of another room named like a button\'s signal': { room: { active: 'T', ...button({ holds: 'T' }) }, name: 'T', gameItems: ['T'] },
+    'a pulser: a key item': { room: { active: 'key_blue', pulser: true, s: { obstacle: 'door_blue' } }, name: 'key_blue' },
+    'a pulser: a rock\'s `events` name': { room: { active: 'rk', pulser: true, ...struck({ kind: 'rock', events: [{ name: 'rk' }] }) }, name: 'rk' },
+    'a pulser in an unpriced room: a key item': { room: { active: 'key_blue', pulser: true, priced: false, s: { obstacle: 'door_blue' } }, name: 'key_blue' },
+    'a pulser: an item of another room': { room: { active: 'Coin', pulser: true }, name: 'Coin', gameItems: ['Coin'] },
+};
+/** Nothing here can be carried in: these export as they always did. */
+const NOT_CARRIED = {
+    'a hold button': { active: 'T', ...button({ holds: 'T' }) },
+    'a latching button without an event': { active: 'T', ...button({ holds: 'T', latch: {} }) },
+    'a rope without a name': { active: 'T', ...struck({ kind: 'rope', activates: 'T' }) },
+    'no source at all': { active: 'T' },
+    'a pulser on a hold button': { active: 'T', pulser: true, ...button({ holds: 'T' }) },
+};
+
+const exitTruth = (payload, list) => {
+    const { cells, capped } = truthCells(deserializeMazeWorld(payload), new Set(list));
+    expect(capped).toBeFalsy();
+    return cells.has('6,1');
+};
+const looserLists = (payload, names) => {
+    const rule = engineRulesOf(payload).exits.get('exit_0');
+    return subsets(names).filter((l) => evaluateRuleAgainstInventory(rule, new Set(l)) && !exitTruth(payload, l));
+};
+const refusalsOf = (payload, gameItems = []) => exportVerdictsOf(payload, { gameItems }).refusals;
+
+describe('a carried name that closes the way is refused, and the rule it would have had is looser', () => {
+    it.each(Object.keys(CARRIED))('%s', (what) => {
+        const { room: spec, name, gameItems } = CARRIED[what];
+        const pp = CLOSING(spec);
+        expect(looserLists(pp, [...new Set([SWORD, 'key_red', name])])).toContainEqual([name]);
+        const refusals = refusalsOf(pp, gameItems);
+        expect(refusals.map((r) => r.feature)).toEqual([spec.pulser ? 'pulser' : 'arrow_trap']);
+        expect(refusals[0].detail).toBe(`${spec.priced === false ? 'unpriced' : 'priced'} room: refuse — ${spec.pulser ? PULSER_LINE : TRAP_LINE}`);
+        // a trap that the signal SILENCES only gets safer: nothing to refuse, and never looser
+        if (!spec.pulser) {
+            const silenced = CLOSING({ ...spec, fires: 'unless_active' });
+            expect(refusalsOf(silenced, gameItems)).toEqual([]);
+            expect(looserLists(silenced, [...new Set([SWORD, 'key_red', name])])).toEqual([]);
+        }
+    });
+
+    it('two steps: a carried latch event clears a one-sided lock, whose event fires the trap', () => {
+        const pp = CLOSING({ active: 'lk', ...lockRoom('U') });
+        pp.buttons.push({ x: 6, y: 3, id: 'b' });
+        pp.buttonLib.b = { kind: 'button', holds: 'U', latch: { event: 'ev' } };
+        pp.entrance = { x: 1, y: 2 };
+        expect(looserLists(pp, [SWORD, 'key_red', 'ev'])).toContainEqual(['ev']);
+        expect(refusalsOf(pp).map((r) => r.feature)).toEqual(['arrow_trap']);
+    });
+
+    it.each(Object.keys(NOT_CARRIED))('%s: exports as before, never looser', (what) => {
+        const pp = CLOSING(NOT_CARRIED[what]);
+        expect(refusalsOf(pp, ['Gem', SWORD])).toEqual([]);
+        expect(looserLists(pp, [SWORD, 'key_red', 'key_blue', 'Gem'])).toEqual([]);
+        expect(engineRulesOf(pp).exits.get('exit_0')).toEqual({ rule: 'True_' });
+    });
+
+    it('one cause, one reason: a rope\'s own name shows the rope\'s line only; a second cause shows both', () => {
+        const pp = CLOSING({ active: 'T', ...struck({ kind: 'rope', activates: 'T', event: 'ev' }) });
+        expect(refusalsOf(pp).map((r) => r.feature)).toEqual(['rope']);
+        expect(refusalsOf(pp, ['T']).map((r) => r.feature).sort()).toEqual(['arrow_trap', 'rope']);
+    });
+});
+
+/** Two linked rooms; room 0 places `item`. */
+const twoRooms = (trapRoom, item) => {
+    const payloads = [room(['P.L.X', '#####']), { ...trapRoom, exits: [...trapRoom.exits, { exit_id: 'back', ...trapRoom.entrance }] }];
+    const library = { library_id: 'ca', name: 'ca', entries: payloads.map((payload, i) => ({ entry_id: `r${i}`, substrate: 'maze', payload })) };
+    const overlay = {
+        ...emptyMazeOverlay(), start: 0, links: [{ from: [0, 'exit_0'], to: [1, 'back'], one_way: false }],
+        rooms: { 0: { locations: [{ item: 0, name: 'the only check', vanilla_item: item }] } },
+    };
+    return { library, overlay };
+};
+
+describe('the whole export knows every room\'s items', () => {
+    const compile = (record) => rulesJsonOf({ record: () => record, ops: () => [] }, {}, { compileRegionAtlas });
+    it.each([
+        ['arrow trap', { active: 'Coin' }, TRAP_LINE],
+        ['arrow trap on a hold button', { active: 'Coin', ...button({ holds: 'Coin' }) }, TRAP_LINE],
+        ['pulser', { active: 'Coin', pulser: true }, PULSER_LINE],
+        ['pulser, unpriced', { active: 'Coin', pulser: true, priced: false }, PULSER_LINE],
+    ])('%s: refused when another room places an item of that name, exported when none does', (_, spec, line) => {
+        expect(() => compile(twoRooms(CLOSING(spec), 'Coin'))).toThrow(line);
+        const { rules } = compile(twoRooms(CLOSING(spec), 'Gem'));
+        // what the export could see IS what the game has
+        expect(Object.keys(rules.items['1'])).toEqual(['Gem']);
+    });
+});
+
+describe('the hand-rule check tries the carried names', () => {
+    const withHandRule = (spec) => {
+        const pp = CLOSING(spec);
+        const covers = spec.pulser ? [{ field: 'pulsers', x: 3, y: 0 }] : [{ field: 'traps', id: 't' }, { lib: 'trapLib', id: 't' }];
+        return { ...pp, hand_rules: [{ id: 'h', at: { x: 3, y: 1 }, opens_from: null, rule: { rule: 'True_' }, covers }] };
+    };
+    const check = (payload, gameItems) => {
+        const { payload: projected, tokens } = projectHandRules(payload);
+        const rule = substituteTokens(engineRulesOf(projected).exits.get('exit_0'), tokens);
+        return checkHandRuleRoom(payload, [['6,1', rule, 'exit "exit_0"']], { starts: [payload.entrance], gameItems });
+    };
+    it.each(Object.keys(CARRIED))('%s: looser, with the name as the witness', (what) => {
+        const { room: spec, name, gameItems } = CARRIED[what];
+        expect(check(withHandRule(spec), gameItems)).toMatchObject({ verdict: 'looser', reason: 'reach', items: `{${name}}` });
+    });
+    it.each(Object.keys(NOT_CARRIED))('%s: still verified', (what) => {
+        expect(check(withHandRule(NOT_CARRIED[what]), ['Gem']).verdict).toBe('verified');
+    });
+
+    it('a stamp made for the room alone is not trusted when another room\'s item fires the trap', () => {
+        // unpriced: an arrow trap is refused there whatever fires it, so the hand rule is used in both sets
+        const handRulesWith = (item) => {
+            const record = twoRooms(withHandRule({ active: 'Coin', priced: false }), item);
+            // ⛔ stamped LAST: a stamp is keyed on the room as it is exported, or it is never trusted at all
+            record.library.entries[1].payload = stampHandRules(record.library.entries[1].payload, { verdict: 'verified', detail: 'the room alone' });
+            const { derivation } = deriveExportAtlasOf(record);
+            expect(derivation.refused).toBe(null);
+            return derivation.handRules.map(({ verdict, source }) => ({ verdict, source }));
+        };
+        expect(handRulesWith('Gem')).toEqual([{ verdict: 'verified', source: 'stamp' }]);
+        expect(handRulesWith('Coin')).toEqual([{ verdict: 'looser', source: 'export' }]);
+    });
+});

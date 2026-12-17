@@ -19,6 +19,12 @@
  * <name>` prints the battery's matrix as JSON, or exits 1 with the refusals.
  * A `.js`, not an `.mjs`, so it enrols in no gate roster (`headlessChromium.js`
  * says why).
+ *
+ * ⛓ THE JOB'S OWN FLAG GOES ONLY TO A PROBE THAT READS IT (`jobArgsFor`). Every
+ * probe refuses a flag it does not read (`argvStrict.js`), so a `--host` passed
+ * to all of them made each one without it exit 2 before it measured anything.
+ * The run step asks `--job-args <probe>` for each probe, whichever way it came
+ * in (a battery, an ad hoc `probes=` list, a push).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -30,8 +36,10 @@ export const BATTERIES_FILE = join(HERE, 'seedling-probe-batteries.json');
 export const PROBE_NAME_RE = /^probe-seedling-[a-z0-9-]+\.mjs$/;
 /** One token: `--flag` or `--flag=value`, value without shell metacharacters. */
 const TOKEN_RE = /^--([a-zA-Z][a-zA-Z0-9-]*)(?:=([A-Za-z0-9_.,:/@+-]*))?$/;
-/** Set by the job itself; a battery that passes it would point the probe elsewhere. */
-export const JOB_OWNED_FLAGS = Object.freeze(['host']);
+/** The flags the job itself sets, with the value it gives: the server its run step starts. */
+export const JOB_FLAG_VALUES = Object.freeze({ host: 'http://localhost:8000' });
+/** A battery that passes one of these would point the probe elsewhere. */
+export const JOB_OWNED_FLAGS = Object.freeze(Object.keys(JOB_FLAG_VALUES));
 
 /** Split an args string into tokens; `{ tokens, problems }`. */
 export function parseArgs(args) {
@@ -76,6 +84,19 @@ export function batteryProblems(name, entries, { dir = HERE, readProbe = (p) => 
     return problems;
 }
 
+/**
+ * The arguments the job adds for `probe`: each job-owned flag the probe itself
+ * reads (`flagsIn`), and no other. Throws for a name that is not a probe here.
+ * @returns {string[]}
+ */
+export function jobArgsFor(probe, { dir = HERE } = {}) {
+    if (!PROBE_NAME_RE.test(probe ?? '')) throw new Error(`"${probe}" is not a probe-seedling-*.mjs name`);
+    const path = join(dir, probe);
+    if (!existsSync(path)) throw new Error(`${probe} does not exist under scripts/procgen/`);
+    const reads = new Set(flagsIn(readFileSync(path, 'utf8'), { file: path }).map((f) => f.name));
+    return JOB_OWNED_FLAGS.filter((f) => reads.has(f)).map((f) => `--${f}=${JOB_FLAG_VALUES[f]}`);
+}
+
 /** The parsed file. */
 export const readBatteries = (file = BATTERIES_FILE) => JSON.parse(readFileSync(file, 'utf8')).batteries ?? {};
 
@@ -89,13 +110,15 @@ export function batteryMatrix(name, { batteries = readBatteries(), dir = HERE } 
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const name = process.argv[2];
-    if (!name || name.startsWith('--')) {
+    const jobArgs = name === '--job-args';
+    if (!name || (name.startsWith('--') && !jobArgs)) {
         console.log('Usage: node scripts/procgen/seedlingProbeBatteries.js <battery>   (prints the matrix JSON)');
+        console.log('       node scripts/procgen/seedlingProbeBatteries.js --job-args <probe>   (prints the flags the job adds for it)');
         console.log(`Batteries: ${Object.keys(readBatteries()).join(', ')}`);
         process.exit(name === '--help' ? 0 : 1);
     }
     try {
-        console.log(JSON.stringify(batteryMatrix(name)));
+        console.log(jobArgs ? jobArgsFor(process.argv[3]).join(' ') : JSON.stringify(batteryMatrix(name)));
     } catch (e) {
         console.error(e.message);
         process.exit(1);
