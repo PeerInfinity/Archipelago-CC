@@ -56,6 +56,9 @@ export class MazeRoomVisualizer {
         // The loop-mode gate of that crossing, asked BEFORE the step: `true`,
         // or the reason it is refused (the walk then stops where it stands).
         crossGate = null,
+        // The same for an EXIT: `() => ask | null`, where `ask(exit, regionId)` answers `true` or the reason. Null: nothing
+        // can refuse an exit now (loop mode off, or the loop queue drives this walk).
+        exitGate = null,
         // OBSTACLE EVENTS: called with (world, stateBefore, stateAfter) right after every accepted step, BEFORE the
         // region-cross / exit / pickup callbacks, so what the step opened is reported before the room is left.
         onStep = null,
@@ -63,6 +66,7 @@ export class MazeRoomVisualizer {
         this._eventBus = eventBus;
         this._onRegionCross = onRegionCross;
         this._crossGate = crossGate;
+        this._exitGate = exitGate;
         this._onStep = onStep;
         this._onStateChange = onStateChange;
         // Called when the visualizer steps onto an exit tile that has
@@ -245,6 +249,7 @@ export class MazeRoomVisualizer {
         this._stuck = false;
         this._awaitingRegionLoad = false;
         this._externallyControlled = false;
+        this._stoppedByGate = false;
         this._publishSnapshot();
         if (!silent) this._notifyChange();
     }
@@ -356,6 +361,9 @@ export class MazeRoomVisualizer {
     walkToTile({ x, y, name = null } = {}) {
         this._externallyControlled = true;
         if (!this._world || !this._state) return;
+        // The gate's answer was about that moment: a new walk asks again. (A walk the LEVEL stopped stays stopped.)
+        if (this._stoppedByGate) this._stuck = false;
+        this._stoppedByGate = false;
         if (x === this._state.player_pos.x && y === this._state.player_pos.y) {
             // Already on the target tile. Two cases:
             //   - It's a regular floor / location tile: nothing to do.
@@ -378,6 +386,12 @@ export class MazeRoomVisualizer {
             //     visualizer sits idle until the bot times out.
             const exit = getExitAt(this._world, x, y);
             if (exit?.targetRegion && this._onExitCross) {
+                const verdict = this._exitGate?.()?.(exit, this._regionId) ?? true;
+                if (verdict !== true) {
+                    this._stopGated(null, { x, y }, { x, y }, exit.targetRegion, verdict);
+                    this._notifyChange();
+                    return;
+                }
                 this._visitedExits.add(exit.exit_id);
                 this._log.push({
                     type: 'exit_cross',
@@ -512,21 +526,28 @@ export class MazeRoomVisualizer {
         const crossing = sharedWorldCrossing(this._world, this._regionId, next.player_pos.x, next.player_pos.y);
         const verdict = crossing && this._crossGate ? this._crossGate(crossing) : true;
         if (verdict !== true) {
-            this._log.push({
-                type: 'blocked',
-                input,
-                from: oldPos,
-                attempted: { ...next.player_pos },
-                obstacleId: null,
-                obstacleRule: null,
-                inventory: [...this._inventory.keys()],
-                reason: 'gated',
-                description: `Tried ${input} from (${oldPos.x},${oldPos.y}) into ${crossing.targetRegion} — ${verdict}.`,
-            });
-            this._stuck = true;
-            this._clock.stop();
+            this._stopGated(input, oldPos, next.player_pos, crossing.targetRegion, verdict);
             this._notifyChange();
             return;
+        }
+
+        // An exit the gate refuses does not move the walker. A crossing in the same step is told first, then the exit
+        // is asked about, once (`mazeRoomUI._executeMoveAction` does the same for a key press).
+        const exit = this._exitTakenBy(oldPos, next.player_pos);
+        const askExit = exit ? this._exitGate?.() ?? null : null;
+        if (askExit) {
+            if (crossing) {
+                const { _world: world, _state: state, _plan: plan } = this;
+                this._crossInto(crossing);
+                // whoever heard it may have loaded a world or planned a new walk: this step belongs to the old one
+                if (this._world !== world || this._state !== state || this._plan !== plan) return;
+            }
+            const answer = askExit(exit, this._regionId);
+            if (answer !== true) {
+                this._stopGated(input, oldPos, next.player_pos, exit.targetRegion, answer);
+                this._notifyChange();
+                return;
+            }
         }
 
         const before = this._state;
@@ -536,15 +557,7 @@ export class MazeRoomVisualizer {
 
         // Region first, so the step's own events (a pickup on the boundary
         // cell) are filed under the region the player is now in.
-        if (crossing) {
-            this._regionId = crossing.targetRegion;
-            this._log.push({
-                type: 'region_cross',
-                ...crossing,
-                description: `Crossed into ${crossing.targetRegion} at (${crossing.boundary}).`,
-            });
-            if (this._onRegionCross) this._onRegionCross(crossing);
-        }
+        if (crossing && !askExit) this._crossInto(crossing);
 
         const events = detectStepEvents(this._world, oldPos, next.player_pos, this._inventory);
         const eventDescriptions = [];
@@ -570,6 +583,44 @@ export class MazeRoomVisualizer {
 
         this._publishSnapshot();
         this._notifyChange();
+    }
+
+    /** The walk is in the crossing's target region now; the world, and so the walker's state, is the same. */
+    _crossInto(crossing) {
+        this._regionId = crossing.targetRegion;
+        this._log.push({
+            type: 'region_cross',
+            ...crossing,
+            description: `Crossed into ${crossing.targetRegion} at (${crossing.boundary}).`,
+        });
+        if (this._onRegionCross) this._onRegionCross(crossing);
+    }
+
+    /** The exit with a region behind it that a step takes, or `null`. */
+    _exitTakenBy(from, to) {
+        const ev = detectStepEvents(this._world, from, to, this._inventory).find((e) => e.type === 'exit_cross');
+        const exit = ev ? this._world.exits?.get(ev.exit_id) : null;
+        return exit?.targetRegion && this._onExitCross ? exit : null;
+    }
+
+    /** The loop-mode gate refused where this step leads: the walk stops where it stands and says why. */
+    _stopGated(input, from, attempted, target, why) {
+        this._log.push({
+            type: 'blocked',
+            input,
+            from,
+            attempted: { ...attempted },
+            obstacleId: null,
+            obstacleRule: null,
+            inventory: [...this._inventory.keys()],
+            reason: 'gated',
+            description: input === null
+                ? `Stopped at (${from.x},${from.y}), not into ${target} — ${why}.`
+                : `Tried ${input} from (${from.x},${from.y}) into ${target} — ${why}.`,
+        });
+        this._stuck = true;
+        this._stoppedByGate = true;
+        this._clock.stop();
     }
 
     /**
@@ -677,6 +728,15 @@ export class MazeRoomVisualizer {
         }
         if (ev.type === 'exit_cross') {
             const exit = this._world.exits?.get(ev.exit_id);
+            // A Bot block whose action is the check on this very cell: the check ended the action, so the exit is no
+            // longer the queue's own and can be refused. The check counts and the walker stays here, waiting for no load.
+            const verdict = exit?.targetRegion && this._onExitCross
+                ? this._exitGate?.()?.(exit, this._regionId) ?? true : true;
+            if (verdict !== true) {
+                const { x, y } = this._state.player_pos;
+                this._stopGated(null, { x, y }, { x, y }, exit.targetRegion, verdict);
+                return null;
+            }
             this._visitedExits.add(ev.exit_id);
             this._log.push({
                 type: 'exit_cross',

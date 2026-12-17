@@ -142,7 +142,7 @@ import {
  * declaration, so the field a row drops is picked off the substrate's own
  * declaration rather than typed.
  */
-import { describeLostEvents, lostEvents } from '../../apworldEditor/lostEvents.js';
+import { describeLostEvents, describeLostRoom, lostEvents } from '../../apworldEditor/lostEvents.js';
 import { validateRules } from '../../apworldEditor/rulesUtils.js';
 import { SIDECAR_ISSUE_KINDS, sidecarIssues } from '../../apworldEditor/sidecarIssues.js';
 import { sidecarFieldsOf } from '../../procgenCore/sidecarFields.js';
@@ -2590,6 +2590,76 @@ registerTest({
                + 'with the substrate\'s OWN sentence about its payload, which is the one case '
                + 'the refusal comes from a declaration rather than from an absence.',
     testFunction: apworldEditButtonIsOfferedPerRegionAndRefusedByName,
+    category: 'apworldEditor',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
+ * ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f) — **Edit ▸ PRESSED, THEN REFUSED.** The whole round-trip
+ * check runs on the press, and since F1 no committed room fails it, so the row above lost its last subject. This one makes
+ * its own: the atlas maze with `starting_house`'s exits given a side, loaded in memory (never a committed byte). ⛔
+ * MUTANT: `_handleEditRoom` ignores `inspection.ok` — the lab is asked for the room and nothing says "Edit refused": red.
+ */
+export async function apworldEditIsRefusedOnThePress(testController) {
+    const region = 'starting_house';
+    let loaded = false;
+    try {
+        if (!await openHub(testController, ATLAS_MAZE_PRESET_PATH)) return testController.getOverallResult();
+        loaded = true;
+        const doc = await (await fetch(ATLAS_MAZE_PRESET_PATH)).json();
+        const slot = Object.keys(doc.preset_sidecars)[0];
+        const payload = doc.preset_sidecars[slot][region].playable_payload;
+        payload.exits = payload.exits.map((x) => ({ ...x, side: 'N' }));
+        const want = JSON.stringify(payload);
+        const expected = await inspectRegionRoom(doc, slot, region);
+        testController.reportCondition(`premise: this document's room does not round-trip (${String(expected.why).slice(0, 90)})`,
+            expected.ok === false && String(expected.why).includes('UNCHANGED would already rewrite'));
+
+        const rulesLoaded = testController.waitForEvent('stateManager:rulesLoaded', 8000);
+        testController.eventBus.publish('files:jsonLoaded', { jsonData: doc, selectedPlayerId: slot, sourceName: 'apworld-edit-refused-on-press' });
+        await rulesLoaded;
+        await testController.stateManager.pingWorker('after-rules-load', 3000);
+        const held = () => JSON.stringify(document.querySelector(PANEL_SELECTOR)?.__panel?.rulesDoc
+            ?.preset_sidecars?.[slot]?.[region]?.playable_payload ?? null);
+        const ready = await testController.pollForCondition(() => held() === want, 'the hub holds the edited document', 8000, 50);
+        testController.reportCondition('the hub holds the edited document', !!ready);
+        if (!ready) return testController.getOverallResult();
+        const panel = document.querySelector(PANEL_SELECTOR).__panel;
+        selectTab(panel, 'regions');
+        const btn = await testController.pollForValue(() => editButtonFor(region), `"${region}" has an Edit button`, 8000, 50);
+        testController.reportCondition('before the press Edit ▸ is offered (the check has not run)', !!btn && !btn.disabled);
+        if (!btn) return testController.getOverallResult();
+        const ops = panel.session.ops().length;
+        btn.click();
+        await testController.pollForCondition(
+            () => /^(Edit refused|Editing|Edit failed)/.test(String(panel._opMessage ?? '')), 'the press answered', 15000, 50);
+        testController.assertEqual('the press is REFUSED, by the check\'s own sentence', `Edit refused: ${expected.why}`,
+            String(panel._opMessage ?? ''));
+        testController.reportCondition('…and the page shows it',
+            document.querySelector(PANEL_SELECTOR).textContent.includes(`Edit refused: ${expected.why}`));
+        const after = editButtonFor(region);
+        testController.reportCondition('the button is now disabled, with the reason in its title',
+            !!after && after.disabled && after.title === expected.why);
+        testController.assertEqual('no editor opened, no op was taken, and the room is byte-equal',
+            JSON.stringify([null, ops, true]),
+            JSON.stringify([panel.roomEditorSession ?? null, panel.session.ops().length, held() === want]));
+    } catch (error) {
+        testController.log(`ERROR: ${error.message}`);
+        testController.reportCondition('Edit-refused-on-the-press test error-free', false);
+    } finally {
+        // the committed document back, so no later row meets the edited one
+        if (loaded) await openHub(testController, ATLAS_MAZE_PRESET_PATH);
+    }
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'apworld-edit-is-refused-on-the-press',
+    name: 'APWorld hub: Edit ▸ on a room that does not round-trip is refused on the press, then disabled with the reason',
+    description: 'lab-maze-small-fixes: seedling_atlas_maze with starting_house\'s exits given a side, loaded in memory. Edit ▸ '
+               + 'starts enabled; the press says "Edit refused: …" with the check\'s own sentence, no editor opens and no op is '
+               + 'taken, and the button is then disabled with that sentence in its title. The committed document is loaded again.',
+    testFunction: apworldEditIsRefusedOnThePress,
     category: 'apworldEditor',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
@@ -11115,12 +11185,16 @@ export async function apworldALibraryFetchFailurePrintsItsSentence(testControlle
  * maintainer 2026-12-16, 14503ae4-fbc1-460f-8a2b-9755d26cc179: "The replacement still goes through"). The row opens the
  * committed maze document itself, presses the real form, reads the warning beside the block and in the status line, and
  * undoes its one replacement.
+ * ⛓ LOST-ROOM-WARNING-1 — L19's room is also the room of the level's other regions, so a second line says they have none
+ * now, ABOVE the event's line in both places (⚖ the maintainer 2026-12-16, c486f3d3-7625-49cc-818b-982b3ade4ffd).
  * ⛓ Only L19's rooms and, as plain regions, the ones its exits lead to are opened (through the editor's hand-off
  * door): the editor redraws every region on every edit, and all 262 cost seconds per redraw, near the 8 s waits here.
  */
 export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController) {
     const region = 'level_19__r1c1';
     const warningOf = () => sidecarBlockFor(region)?.querySelector('.apworld-sidecar-lost-events')?.textContent ?? null;
+    const linesOf = () => [...(sidecarBlockFor(region)
+        ?.querySelectorAll('.apworld-sidecar-lost-rooms, .apworld-sidecar-lost-events') ?? [])].map((el) => el.textContent);
     const status = () => String(document.querySelector(`${PANEL_SELECTOR} .apworld-status`)?.textContent);
     try {
         const full = await (await fetch('./presets/seedling_playthrough_maze/AP_1/AP_1_rules.json')).json();
@@ -11151,7 +11225,12 @@ export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController)
             substrateRegistry.get(own).apLocationNamesOf(room.playable_payload).includes(event));
         testController.reportCondition('…and a rule asks for it', JSON.stringify(panel.rulesDoc.regions['1'][region].exits
             .find((e) => e.name === 'level_19__r1c1 -> level_19__r3c3')?.access_rule ?? null).includes(event));
-        testController.assertEqual('no warning before the replacement', 'null', String(warningOf()));
+        // …and it is the room of the level's other regions, which have none of their own
+        const slot = panel.rulesDoc.preset_sidecars['1'];
+        const sharers = level.filter((r) => r !== region && !slot[r].playable_payload
+            && slot[r].shared_world === room.playable_payload.shared_world?.key);
+        testController.reportCondition('other regions share the unreplaced room', sharers.length > 0);
+        testController.assertEqual('no warning before the replacement', '[]', JSON.stringify(linesOf()));
         const before = JSON.parse(JSON.stringify(panel.rulesDoc));
         const opsBefore = panel.session.ops().length;
         const said = sidecarMessageFor(region)?.textContent ?? null;
@@ -11163,9 +11242,15 @@ export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController)
             want.includes(`"${event}"`) && want.includes('exit "level_19__r1c1 -> level_19__r3c3"'));
         testController.assertEqual('the warning stands beside the block', want, String(warningOf()));
         testController.reportCondition('…and in the status line', status().endsWith(want));
+        const roomLine = describeLostRoom({ regions: sharers });
+        testController.reportCondition('the second line names the regions without a room',
+            sharers.slice(0, 3).every((r) => roomLine.includes(`"${r}"`)));
+        testController.assertEqual('both lines stand beside the block, the rooms first', JSON.stringify([roomLine, want]),
+            JSON.stringify(linesOf()));
+        testController.reportCondition('…and in the status line, the rooms first', status().endsWith(`${roomLine} · ${want}`));
         document.querySelector(`${PANEL_SELECTOR} .apworld-undo`)?.click();
         testController.assertEqual('Undo restores the document', JSON.stringify(before), JSON.stringify(panel.rulesDoc));
-        testController.assertEqual('…and takes the warning beside the block away', 'null', String(warningOf()));
+        testController.assertEqual('…and takes both lines beside the block away', '[]', JSON.stringify(linesOf()));
         testController.reportCondition('…and out of the status line', !status().includes('⚠'));
     } catch (error) {
         testController.log(`ERROR: ${error.message}`);
@@ -11174,7 +11259,75 @@ export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController)
     return testController.getOverallResult();
 }
 
+/**
+ * ⛓ LOST-ROOM-WARNING-1 — **THE STATUS TEXT HAS ITS OWN LINE UNDER THE BUTTONS** (⚖ the maintainer 2026-12-16,
+ * 97918515-aa84-4b1d-b072-64b3bd8cdfbd: "under the buttons, across the full width, and wraps there"). At the panel's own
+ * width and at 400 px: a long message leaves the button row as high as a short one does, and neither the buttons nor
+ * the message pass the panel's right edge. The row sets the message and the width itself and puts both back.
+ */
+export async function apworldTheStatusTextHasItsOwnLine(testController) {
+    let panel = null;
+    const restore = {};
+    try {
+        panel = await openHub(testController);
+        if (!panel) return testController.getOverallResult();
+        const root = panel.rootElement;
+        Object.assign(restore, { width: root.style.width, message: panel._opMessage });
+        const bar = root.querySelector('.apworld-toolbar');
+        const line = root.querySelector('.apworld-status');
+        const box = () => [root, bar, line].map((el) => el.getBoundingClientRect())
+            .map((r) => [r.left, r.right, r.top, r.bottom].map(Math.round));
+        /** Show `message`, wait until the layout stopped moving, and measure. */
+        const measure = async (message) => {
+            panel._opMessage = message;
+            panel._renderChrome();
+            let last = null;
+            let same = 0;
+            const still = await testController.pollForCondition(() => {
+                const now = JSON.stringify(box());
+                same = now === last ? same + 1 : 0;
+                last = now;
+                return same >= 4 && root.getBoundingClientRect().width > 0;
+            }, 'the layout stopped moving', 8000, 50);
+            testController.reportCondition('the layout stopped moving', still);
+            const [panelBox, barBox, lineBox] = box();
+            return { panelBox, barBox, lineBox, barHeight: barBox[3] - barBox[2], lineHeight: lineBox[3] - lineBox[2],
+                past: [...bar.querySelectorAll('*')].filter((el) => el.offsetParent !== null
+                    && Math.round(el.getBoundingClientRect().right) > panelBox[1]).map((el) => el.className || el.tagName) };
+        };
+        const long = `${'A long message about the last edit. '.repeat(20)}${'unbroken'.repeat(30)}`;
+        for (const width of [restore.width, '400px']) {
+            root.style.width = width;
+            const short = await measure('Short.');
+            const wide = await measure(long);
+            const at = `at ${wide.panelBox[1] - wide.panelBox[0]} px`;
+            testController.assertEqual(`${at}: a long message leaves the button row's height alone`,
+                String(short.barHeight), String(wide.barHeight));
+            testController.reportCondition(`${at}: the message wraps in its own line (${short.lineHeight} → ${wide.lineHeight} px)`,
+                wide.lineHeight > short.lineHeight);
+            testController.reportCondition(`${at}: …which lies under the buttons`, wide.lineBox[2] >= wide.barBox[3]);
+            testController.assertEqual(`${at}: …across the panel's full width`, JSON.stringify(wide.panelBox.slice(0, 2)),
+                JSON.stringify(wide.lineBox.slice(0, 2)));
+            testController.reportCondition(`${at}: …with no text past its edge`, line.scrollWidth <= line.clientWidth);
+            testController.assertEqual(`${at}: no button passes the panel's right edge`, '[]', JSON.stringify(wide.past));
+        }
+    } catch (error) {
+        testController.log(`ERROR: ${error.message}`);
+        testController.reportCondition('status line test error-free', false);
+    } finally {
+        if (panel) {
+            panel.rootElement.style.width = restore.width;
+            panel._opMessage = restore.message;
+            panel._renderChrome();
+        }
+    }
+    return testController.getOverallResult();
+}
+
 const R5A_TESTS = [
+    ['apworld-the-status-text-has-its-own-line',
+        'APWorld hub: a long status text wraps in its own line under the buttons, at the panel\'s width and at 400 px',
+        apworldTheStatusTextHasItsOwnLine],
     ['apworld-the-source-row-appears-only-for-a-target-with-the-library-hook',
         'APWorld hub: the Region generation form draws a Source row for a target with the library hook, and none without',
         apworldTheSourceRowAppearsOnlyForATargetWithTheLibraryHook],

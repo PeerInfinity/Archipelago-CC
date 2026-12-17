@@ -388,13 +388,14 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
         // ⛓ lab-maze-export-worker: the export-worker row reads rules.json's provenance verdicts (the heavy room's nine)
         'frontend/modules/tests/testCases/labMazeExportWorkerTests.js',
     ];
+    // ⛓ `frontend/dist` is untracked build output (`npm run build`): a bundle names everything the sources do.
     it('the only files naming `hand_rules` are F7\'s own', () => {
         const found = [];
         const walk = (rel) => {
             for (const d of readdirSync(join(REPO, rel), { withFileTypes: true })) {
                 const r = `${rel}/${d.name}`;
                 if (d.isDirectory()) {
-                    if (d.name === 'node_modules' || d.name === '__pycache__' || r === 'frontend/modules/shared' || r === 'frontend/presets' || d.name.startsWith('.')) continue;
+                    if (d.name === 'node_modules' || d.name === '__pycache__' || r === 'frontend/modules/shared' || r === 'frontend/presets' || r === 'frontend/dist' || d.name.startsWith('.')) continue;
                     walk(r);
                 } else if (/\.(js|mjs|py|json)$/.test(d.name) && readFileSync(join(REPO, r), 'latin1').includes('hand_rules')) {
                     found.push(r);

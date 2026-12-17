@@ -120,7 +120,7 @@ import { rulesJsonSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
  * substrate is read off the registry entry.
  */
 import { describeSidecarIssue, sidecarIssues } from './sidecarIssues.js';
-import { describeLostEvents, lostEvents } from './lostEvents.js';
+import { describeLostEvents, describeLostRoom, lostEvents, lostRooms } from './lostEvents.js';
 /**
  * ⛓⛓ PRESET SIDECARS D1 — the block's FIELDS view, read off the declaration
  * (`sidecarFieldsOf`) and the entry subschema: which rows exist, which control
@@ -442,8 +442,8 @@ class ApworldEditorUI {
      */
     this._opRowMessage = null;
     /**
-     * ⛓ The lost-event warnings of the edit that produced `doc`, or null:
-     * `{doc, slots: [{player, regions, text}]}`. They belong to that record
+     * ⛓ The lost-room and lost-event warnings of the edit that produced `doc`,
+     * or null: `{doc, slots: [{player, regions, text, kind}]}`. They belong to that record
      * alone, so the next edit, an undo and a new document each leave them
      * behind without anybody clearing them (`_lostEventWarnings`).
      */
@@ -931,18 +931,21 @@ class ApworldEditorUI {
   }
 
   /**
-   * ⛓ Ask `lostEvents` about the edit that was just applied, for every slot
-   * with rooms (a whole-key edit can touch any of them). The edit has landed
-   * and stays: this only warns.
+   * ⛓ Ask `lostRooms` and `lostEvents` about the edit that was just applied, for
+   * every slot with rooms (a whole-key edit can touch any of them). The edit has
+   * landed and stays: this only warns. Regions left without a room come first,
+   * the bigger loss.
    */
   _noteLostEvents(before) {
     const doc = this.rulesDoc;
-    const slots = Object.keys(before?.preset_sidecars ?? {})
-      .map((player) => ({ player, lost: lostEvents(before, doc, player) }))
-      .filter(({ lost }) => lost.length > 0)
-      .map(({ player, lost }) => ({
-        player, regions: lost.flatMap((l) => l.regions), text: describeLostEvents(lost),
-      }));
+    const slots = Object.keys(before?.preset_sidecars ?? {}).flatMap((player) => {
+      const rooms = lostRooms(before, doc, player).map((lost) => (
+        { player, regions: [lost.room], text: describeLostRoom(lost), kind: 'rooms' }));
+      const lost = lostEvents(before, doc, player);
+      const events = lost.length === 0 ? [] : [{
+        player, regions: lost.flatMap((l) => l.regions), text: describeLostEvents(lost), kind: 'events' }];
+      return [...rooms, ...events];
+    });
     this._lostEvents = { doc, slots };
   }
 
@@ -1155,11 +1158,12 @@ class ApworldEditorUI {
 
   _buildChrome() {
     const toolbar = document.createElement('div');
+    toolbar.className = 'apworld-toolbar';
     Object.assign(toolbar.style, {
       padding: '6px 8px',
       backgroundColor: '#222',
-      borderBottom: '1px solid #333',
       display: 'flex',
+      flexWrap: 'wrap',
       alignItems: 'center',
       gap: '8px',
       flex: '0 0 auto',
@@ -1310,14 +1314,16 @@ class ApworldEditorUI {
     playerWrap.appendChild(this.playerSlotsNote);
     toolbar.appendChild(playerWrap);
 
-    this.statusLabel = document.createElement('span');
-    this.statusLabel.className = 'apworld-status';
-    this.statusLabel.style.color = '#888';
-    this.statusLabel.style.marginLeft = 'auto';
-    this.statusLabel.textContent = 'No rules loaded';
-    toolbar.appendChild(this.statusLabel);
-
     this.rootElement.appendChild(toolbar);
+
+    // ⛓ the status text has its own line, the panel's full width, and wraps there: inside the toolbar a long one
+    //   squeezed the buttons and swelled their row (⚖ the maintainer 2026-12-16, 97918515-aa84-4b1d-b072-64b3bd8cdfbd)
+    this.statusLabel = document.createElement('div');
+    this.statusLabel.className = 'apworld-status';
+    Object.assign(this.statusLabel.style, { padding: '0 8px 6px', color: '#888', backgroundColor: '#222',
+      borderBottom: '1px solid #333', flex: '0 0 auto', overflowWrap: 'anywhere' });
+    this.statusLabel.textContent = 'No rules loaded';
+    this.rootElement.appendChild(this.statusLabel);
 
     // ⛓ rule-node R2c — the last lossy build's record (hidden until one ran).
     this.apworldLossyRecord = document.createElement('div');
@@ -6698,11 +6704,11 @@ class ApworldEditorUI {
       });
       box.appendChild(msg);
     }
-    // ⛓ the lost-event warning, on the region whose old room gave the event
+    // ⛓ the lost-room and lost-event warnings, on the region whose old room it was
     for (const w of this._lostEventWarnings()) {
       if (w.player !== String(player) || !w.regions.includes(regionName)) continue;
       const warning = document.createElement('div');
-      warning.className = 'apworld-sidecar-lost-events';
+      warning.className = `apworld-sidecar-lost-${w.kind}`;
       warning.textContent = w.text;
       Object.assign(warning.style, {
         color: '#f0c674', fontSize: '11px', margin: '5px 0 0', padding: '3px 6px', borderRadius: '3px',

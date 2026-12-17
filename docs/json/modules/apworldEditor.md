@@ -22,7 +22,7 @@ document.
 | `documentKeys.js` | the top-level **key registry**, derived from `rules.schema.json` |
 | `documentLinks.js` | the **Links** tab's rows |
 | `sidecarIssues.js` | (V0) the **sidecar validity report** — `sidecarIssues(doc, slot)`, the fourth validator: one pure function the validation bar, the per-region block and `check-sidecar-fields.mjs` all read |
-| `lostEvents.js` | the **lost-event warning** — `lostEvents(before, after, slot)` (the events a replaced room gave that nothing gives now and a rule still asks for) and `describeLostEvents` (its words); asked by the panel's `_applyOp` after every applied edit |
+| `lostEvents.js` | the **lost-event warning** — `lostEvents(before, after, slot)` (the events a replaced room gave that nothing gives now and a rule still asks for) and `describeLostEvents` (its words), and the **lost-room warning** — `lostRooms` (the other regions a replaced room was the room of, which have none now) and `describeLostRoom`; asked by the panel's `_applyOp` after every applied edit |
 | `sidecarRuleAgreement.js` | (G2b-1) `regionRuleAgreement(doc, slot, region)` — the payload's re-derived rules against the document's, per endpoint; `authored` disagreements fail, `derived` ones are counted. `check-sidecar-fields.mjs`' third layer |
 | `sidecarForm.js` | (D1) the sidecar block's **fields view** model — `sidecarFormModel(entry, {rulesSchema})`: the rows (the entry subschema's fields, then the substrate's declaration), the control each type draws, and `withSidecarField`, the whole entry one control's change writes |
 | `regionRoundTrip.js` | the per-region **Edit ▸** door — resolves the substrate's declarations, runs the baseline, folds a save into ONE op; (S0) `sidecarEntryFacts`, what a region's sidecar block says about its entry; and (S2) `deriveRegionRules`, the derivation half alone — a payload's own rules, named by the document |
@@ -1152,6 +1152,35 @@ back.
   (`flash_seedling`).
 - **The rules read** are the slot's exits, locations and goal, at any depth. A
   document's `helpers` are not read.
+
+#### The lost-room warning
+
+Some levels are one room that several regions share: one region's entry has the
+room, the others name it (`shared_world`) and have none of their own. Replacing
+that room leaves the others without one. The replacement goes through, and a
+line of its own says so, in the same two places and for as long as the lost-event
+line (⚖ the maintainer 2026-12-16). Where both apply this one comes first,
+because it is the bigger loss:
+
+> ⚠ The old room was also the room of region "level_3__r8c6", which has no room now.
+
+> ⚠ The old room was also the room of 3 other regions, which have no room now:
+> "level_19__r1c5", "level_19__r3c3", "level_19__r5c5".
+
+At most three regions are named, then a count (`, and 2 more`). An edit that
+replaces several shared rooms (a whole key in the Document tab) gives one line
+for each, beside its own region.
+
+- **What counts** is what the issue list counts: `lostRooms` asks
+  `sharedWorldAliasError` (`procgenCore/sidecarFields.js`), without the substrate
+  label, so the picker's relabel stays silent and Generate warns.
+- **It stays silent** for a region that had no room before the edit, one that got
+  its own room in the same edit, a deleted region, and a room edit that keeps the
+  payload's `shared_world`.
+- ⚠ The player looks at the entry's `shared_world`, the issue list at the
+  payload's. A hand edit that removes only the payload's gives this line and the
+  issue list's errors, though the player would put the other regions in the new
+  room.
 
 #### The library entry source (substrate change R5a)
 
