@@ -19,6 +19,7 @@ import os
 import pkgutil
 
 from exporter.foreign_rule_builder import is_foreign_resolved_rule, serialize_foreign_resolved_rule
+from exporter.games.base.collect_counters import find_additive_counters
 from exporter.games.base.rule_expansion import RuleExpansionMixin
 from exporter.games.base.world_data import WorldDataMixin
 from exporter.games.base.helper_discovery import HelperDiscoveryMixin
@@ -1403,10 +1404,12 @@ class BaseGameExportHandler(
         This method auto-detects progressive items by probing the world's
         collect_item method at runtime. This approach doesn't rely on naming
         conventions - it uses the actual game behavior to discover which items
-        are progressive and what concrete items they map to.
+        are progressive and what concrete items they map to. Counters the
+        world's own collect() adds up are added as "additive" entries
+        (see _find_collect_counters).
 
         Game-specific handlers can override this method if they need custom
-        logic (e.g., for additive progression like REP or Time Shards).
+        logic.
 
         Returns:
             Dict mapping progressive item names to their progression data:
@@ -1446,7 +1449,33 @@ class BaseGameExportHandler(
                 mapping[prog_name] = data
                 logger.debug(f"Added {prog_name} from world.progression_mapping ClassVar")
 
+        mapping.update(self._find_collect_counters(world, mapping))
         return mapping
+
+    def _find_collect_counters(self, world, mapping: Dict[str, Any]) -> Dict[str, Any]:
+        """The counters the world's own ``collect()`` adds up, as ``additive`` mapping entries.
+
+        See ``collect_counters.py``. A counter that does not simply add up is left out. So is one that
+        ``mapping`` or an accumulator rule already resolves.
+        """
+        covered = set(mapping)
+        for entry in mapping.values():
+            levels = entry.get("items")
+            if isinstance(levels, list):
+                covered.update(level["name"] for level in levels)
+        rules = self.ACCUMULATOR_RULES or getattr(world, "accumulator_rules", None) or []
+        covered.update(rule["target"] for rule in rules if rule.get("target"))
+        covered.update(self.PROG_ITEMS_INIT or {}, getattr(world, "prog_items_init", None) or {})
+
+        try:
+            counters, left_out = find_additive_counters(world, covered)
+        except Exception as e:
+            logger.warning(f"{world.game}: could not check collect() for counters, none exported: {e!r}")
+            return {}
+        for counter, reason in left_out.items():
+            logger.debug(f"{world.game}: counter '{counter}' not exported: {reason}")
+        return {counter: {"type": "additive", "items": amounts, "base_item": counter}
+                for counter, amounts in counters.items()}
 
     def _find_world_classvar_progression_data(self, world) -> Dict[str, Any]:
         """Read a ``progression_mapping`` ClassVar baked onto the world.

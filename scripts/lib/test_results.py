@@ -12,7 +12,10 @@ This module handles loading, saving, merging, and analyzing test results includi
 import json
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Dict, List
+
+from .test_utils import without_local_paths
 
 
 def is_test_passing(template_file: str, test_results: Dict, multiclient: bool = False, multiworld: bool = False) -> bool:
@@ -472,9 +475,27 @@ def merge_results(existing_results: Dict, new_results: Dict, templates_tested: L
     return merged
 
 
+# The fields that hold raw command output or exception text; error_text is cleaned before it is cut to length
+ERROR_FIELDS = ('error', 'first_error_line', 'first_warning_line', 'first_failure_reason')
+
+
+def clean_error_fields(node) -> None:
+    """Remove local paths from every error field of a results structure, in place."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in ERROR_FIELDS and isinstance(value, str):
+                node[key] = without_local_paths(value, str(Path(__file__).resolve().parents[2]))
+            else:
+                clean_error_fields(value)
+    elif isinstance(node, list):
+        for value in node:
+            clean_error_fields(value)
+
+
 def save_results(results: Dict, results_file: str, batch_processing_time: float = None, timestamped_file: str = None):
     """Save results to JSON file and optionally to a timestamped file."""
     results['metadata']['last_updated'] = datetime.now(timezone.utc).isoformat()
+    clean_error_fields(results)
 
     # Add batch processing time if provided
     if batch_processing_time is not None:

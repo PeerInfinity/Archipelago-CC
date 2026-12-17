@@ -1,0 +1,381 @@
+{
+ "source": "a recorded browser game (2026-12-15): an ahead solve of level 61 that ran out of its 640 work units; the same request, asked live on arrival, was solved by the held retry at 2560",
+ "request": {
+  "capabilities": [
+   "arm",
+   "apitem",
+   "hold",
+   "tag",
+   "freeze",
+   "sincebegin",
+   "bossreport"
+  ],
+  "scratchPersistence": true,
+  "budgetWork": 640,
+  "upgradeWindowWork": 85,
+  "staging": {
+   "boot": {
+    "level": 61,
+    "x": 16,
+    "y": 160
+   },
+   "noclip": false,
+   "noDamage": false,
+   "noHazards": [],
+   "grants": [],
+   "persistence": [
+    {
+     "level": 5,
+     "tag": 0
+    },
+    {
+     "level": 8,
+     "tag": 0
+    },
+    {
+     "level": 8,
+     "tag": 1
+    },
+    {
+     "level": 3,
+     "tag": 0
+    },
+    {
+     "level": 0,
+     "tag": 1
+    },
+    {
+     "level": 36,
+     "tag": 2
+    },
+    {
+     "level": 36,
+     "tag": 4
+    },
+    {
+     "level": 36,
+     "tag": 3
+    },
+    {
+     "level": 15,
+     "tag": 2
+    },
+    {
+     "level": 15,
+     "tag": 3
+    },
+    {
+     "level": 15,
+     "tag": 0
+    },
+    {
+     "level": 16,
+     "tag": 4
+    },
+    {
+     "level": 16,
+     "tag": 3
+    },
+    {
+     "level": 16,
+     "tag": 0
+    },
+    {
+     "level": 16,
+     "tag": 6
+    },
+    {
+     "level": 16,
+     "tag": 7
+    },
+    {
+     "level": 18,
+     "tag": 0
+    },
+    {
+     "level": 19,
+     "tag": 1
+    },
+    {
+     "level": 19,
+     "tag": 0
+    },
+    {
+     "level": 20,
+     "tag": 0
+    },
+    {
+     "level": 20,
+     "tag": 4
+    },
+    {
+     "level": 20,
+     "tag": 1
+    },
+    {
+     "level": 12,
+     "tag": 10
+    },
+    {
+     "level": 12,
+     "tag": 5
+    },
+    {
+     "level": 26,
+     "tag": 0
+    },
+    {
+     "level": 31,
+     "tag": 0
+    },
+    {
+     "level": 30,
+     "tag": 2
+    },
+    {
+     "level": 32,
+     "tag": 1
+    },
+    {
+     "level": 32,
+     "tag": 0
+    },
+    {
+     "level": 32,
+     "tag": 3
+    },
+    {
+     "level": 32,
+     "tag": 4
+    },
+    {
+     "level": 30,
+     "tag": 0
+    },
+    {
+     "level": 24,
+     "tag": 0
+    },
+    {
+     "level": 12,
+     "tag": 3
+    },
+    {
+     "level": 12,
+     "tag": 2
+    },
+    {
+     "level": 37,
+     "tag": 1
+    },
+    {
+     "level": 37,
+     "tag": 4
+    },
+    {
+     "level": 38,
+     "tag": 5
+    },
+    {
+     "level": 38,
+     "tag": 0
+    },
+    {
+     "level": 38,
+     "tag": 3
+    },
+    {
+     "level": 44,
+     "tag": 0
+    },
+    {
+     "level": 39,
+     "tag": 8
+    },
+    {
+     "level": 38,
+     "tag": 4
+    },
+    {
+     "level": 39,
+     "tag": 9
+    },
+    {
+     "level": 39,
+     "tag": 6
+    },
+    {
+     "level": 39,
+     "tag": 3
+    },
+    {
+     "level": 39,
+     "tag": 0
+    },
+    {
+     "level": 39,
+     "tag": 2
+    },
+    {
+     "level": 39,
+     "tag": 1
+    },
+    {
+     "level": 40,
+     "tag": 16
+    },
+    {
+     "level": 53,
+     "tag": 0
+    },
+    {
+     "level": 53,
+     "tag": 1
+    },
+    {
+     "level": 53,
+     "tag": 2
+    },
+    {
+     "level": 56,
+     "tag": 0
+    },
+    {
+     "level": 57,
+     "tag": 0
+    },
+    {
+     "level": 58,
+     "tag": 0
+    },
+    {
+     "level": 58,
+     "tag": 1
+    },
+    {
+     "level": 91,
+     "tag": 29
+    },
+    {
+     "level": 39,
+     "tag": 4
+    },
+    {
+     "level": 40,
+     "tag": 12
+    },
+    {
+     "level": 40,
+     "tag": 0
+    },
+    {
+     "level": 40,
+     "tag": 15
+    },
+    {
+     "level": 40,
+     "tag": 11
+    },
+    {
+     "level": 40,
+     "tag": 9
+    },
+    {
+     "level": 40,
+     "tag": 10
+    },
+    {
+     "level": 40,
+     "tag": 21
+    },
+    {
+     "level": 60,
+     "tag": 0
+    }
+   ],
+   "despawn": [],
+   "equips": [],
+   "pins": [
+    "dead_frames",
+    "sound"
+   ],
+   "save": {
+    "totem_parts": [
+     0,
+     1
+    ],
+    "keys": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "seal_parts": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14
+    ]
+   },
+   "rng": {
+    "seed": 1960547773,
+    "split": true,
+    "cosmetic": 0
+   },
+   "seam": {
+    "items": {
+     "hasSword": true,
+     "hasDarkSword": false,
+     "hasGhostSword": false,
+     "hasShield": true,
+     "hasDarkShield": false,
+     "hasFire": true,
+     "hasWand": false,
+     "hasFireWand": false,
+     "canSwim": true,
+     "hasFeather": true,
+     "hasSpear": false,
+     "hasDarkSuit": false,
+     "hasTorch": true,
+     "hitsMax": 3
+    },
+    "time": 64654,
+    "primary": 0
+   },
+   "inventory_slots": [
+    0,
+    1
+   ]
+  },
+  "perTick": [],
+  "live": {
+   "digest": "{\"L\":61,\"s\":{\"x\":24,\"y\":168,\"vx\":0,\"vy\":0,\"terrain\":0,\"hazard\":{\"onIce\":false,\"onWaterfall\":false,\"inWater\":false,\"inLava\":false},\"drown\":{\"timer\":0,\"drowning\":false},\"direction\":3,\"latched\":{},\"hitX\":null,\"hitY\":null},\"t\":0,\"d\":0,\"p\":0,\"tr\":0,\"c\":[],\"sb\":[]}",
+   "row": {
+    "level": 61,
+    "x": 24,
+    "y": 168,
+    "deaths": 0
+   }
+  },
+  "solverGoal": {
+   "kind": "reach-exit",
+   "exit": {
+    "x": 224,
+    "y": 96
+   }
+  },
+  "name": "js-runtime-L61-exit",
+  "equips": null
+ }
+}
