@@ -1158,11 +1158,12 @@ class ApworldEditorUI {
 
   _buildChrome() {
     const toolbar = document.createElement('div');
+    toolbar.className = 'apworld-toolbar';
     Object.assign(toolbar.style, {
       padding: '6px 8px',
       backgroundColor: '#222',
-      borderBottom: '1px solid #333',
       display: 'flex',
+      flexWrap: 'wrap',
       alignItems: 'center',
       gap: '8px',
       flex: '0 0 auto',
@@ -1313,14 +1314,16 @@ class ApworldEditorUI {
     playerWrap.appendChild(this.playerSlotsNote);
     toolbar.appendChild(playerWrap);
 
-    this.statusLabel = document.createElement('span');
-    this.statusLabel.className = 'apworld-status';
-    this.statusLabel.style.color = '#888';
-    this.statusLabel.style.marginLeft = 'auto';
-    this.statusLabel.textContent = 'No rules loaded';
-    toolbar.appendChild(this.statusLabel);
-
     this.rootElement.appendChild(toolbar);
+
+    // ⛓ the status text has its own line, the panel's full width, and wraps there: inside the toolbar a long one
+    //   squeezed the buttons and swelled their row (⚖ the maintainer 2026-12-16, 97918515-aa84-4b1d-b072-64b3bd8cdfbd)
+    this.statusLabel = document.createElement('div');
+    this.statusLabel.className = 'apworld-status';
+    Object.assign(this.statusLabel.style, { padding: '0 8px 6px', color: '#888', backgroundColor: '#222',
+      borderBottom: '1px solid #333', flex: '0 0 auto', overflowWrap: 'anywhere' });
+    this.statusLabel.textContent = 'No rules loaded';
+    this.rootElement.appendChild(this.statusLabel);
 
     // ⛓ rule-node R2c — the last lossy build's record (hidden until one ran).
     this.apworldLossyRecord = document.createElement('div');

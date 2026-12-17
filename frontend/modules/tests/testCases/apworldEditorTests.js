@@ -11189,7 +11189,75 @@ export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController)
     return testController.getOverallResult();
 }
 
+/**
+ * ⛓ LOST-ROOM-WARNING-1 — **THE STATUS TEXT HAS ITS OWN LINE UNDER THE BUTTONS** (⚖ the maintainer 2026-12-16,
+ * 97918515-aa84-4b1d-b072-64b3bd8cdfbd: "under the buttons, across the full width, and wraps there"). At the panel's own
+ * width and at 400 px: a long message leaves the button row as high as a short one does, and neither the buttons nor
+ * the message pass the panel's right edge. The row sets the message and the width itself and puts both back.
+ */
+export async function apworldTheStatusTextHasItsOwnLine(testController) {
+    let panel = null;
+    const restore = {};
+    try {
+        panel = await openHub(testController);
+        if (!panel) return testController.getOverallResult();
+        const root = panel.rootElement;
+        Object.assign(restore, { width: root.style.width, message: panel._opMessage });
+        const bar = root.querySelector('.apworld-toolbar');
+        const line = root.querySelector('.apworld-status');
+        const box = () => [root, bar, line].map((el) => el.getBoundingClientRect())
+            .map((r) => [r.left, r.right, r.top, r.bottom].map(Math.round));
+        /** Show `message`, wait until the layout stopped moving, and measure. */
+        const measure = async (message) => {
+            panel._opMessage = message;
+            panel._renderChrome();
+            let last = null;
+            let same = 0;
+            const still = await testController.pollForCondition(() => {
+                const now = JSON.stringify(box());
+                same = now === last ? same + 1 : 0;
+                last = now;
+                return same >= 4 && root.getBoundingClientRect().width > 0;
+            }, 'the layout stopped moving', 8000, 50);
+            testController.reportCondition('the layout stopped moving', still);
+            const [panelBox, barBox, lineBox] = box();
+            return { panelBox, barBox, lineBox, barHeight: barBox[3] - barBox[2], lineHeight: lineBox[3] - lineBox[2],
+                past: [...bar.querySelectorAll('*')].filter((el) => el.offsetParent !== null
+                    && Math.round(el.getBoundingClientRect().right) > panelBox[1]).map((el) => el.className || el.tagName) };
+        };
+        const long = `${'A long message about the last edit. '.repeat(20)}${'unbroken'.repeat(30)}`;
+        for (const width of [restore.width, '400px']) {
+            root.style.width = width;
+            const short = await measure('Short.');
+            const wide = await measure(long);
+            const at = `at ${wide.panelBox[1] - wide.panelBox[0]} px`;
+            testController.assertEqual(`${at}: a long message leaves the button row's height alone`,
+                String(short.barHeight), String(wide.barHeight));
+            testController.reportCondition(`${at}: the message wraps in its own line (${short.lineHeight} → ${wide.lineHeight} px)`,
+                wide.lineHeight > short.lineHeight);
+            testController.reportCondition(`${at}: …which lies under the buttons`, wide.lineBox[2] >= wide.barBox[3]);
+            testController.assertEqual(`${at}: …across the panel's full width`, JSON.stringify(wide.panelBox.slice(0, 2)),
+                JSON.stringify(wide.lineBox.slice(0, 2)));
+            testController.reportCondition(`${at}: …with no text past its edge`, line.scrollWidth <= line.clientWidth);
+            testController.assertEqual(`${at}: no button passes the panel's right edge`, '[]', JSON.stringify(wide.past));
+        }
+    } catch (error) {
+        testController.log(`ERROR: ${error.message}`);
+        testController.reportCondition('status line test error-free', false);
+    } finally {
+        if (panel) {
+            panel.rootElement.style.width = restore.width;
+            panel._opMessage = restore.message;
+            panel._renderChrome();
+        }
+    }
+    return testController.getOverallResult();
+}
+
 const R5A_TESTS = [
+    ['apworld-the-status-text-has-its-own-line',
+        'APWorld hub: a long status text wraps in its own line under the buttons, at the panel\'s width and at 400 px',
+        apworldTheStatusTextHasItsOwnLine],
     ['apworld-the-source-row-appears-only-for-a-target-with-the-library-hook',
         'APWorld hub: the Region generation form draws a Source row for a target with the library hook, and none without',
         apworldTheSourceRowAppearsOnlyForATargetWithTheLibraryHook],
