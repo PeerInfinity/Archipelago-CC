@@ -656,6 +656,16 @@ jobs:
             git push origin ${{ inputs.template_type == 'worldgen' && 'test-results-worldgen' || inputs.template_type == 'apworld' && 'test-results-apworld' || 'test-results-original' }}
           fi
 
+      # After the results are pushed, so that a run that fails here keeps them
+      - name: Check that every apworld has a result
+        if: ${{ !cancelled() && inputs.template_type == 'apworld' }}
+        env:
+          IGNORE_EXCLUDES: ${{ inputs.ignore_exclude_list && '--ignore-exclude-list' || '' }}
+        run: |
+          python scripts/test/check-apworld-results.py \
+            --custom-worlds artifacts/custom-worlds \
+            --results scripts/output/spoiler-minimal-apworld/test-results.json ${IGNORE_EXCLUDES}
+
   # Full Spoiler Tests (10 parallel jobs)
   test-full-spoiler:
     name: Test Full Spoiler Split ${{ matrix.split_num }} (${{ inputs.template_type }})
@@ -973,6 +983,16 @@ jobs:
             git push origin ${{ inputs.template_type == 'worldgen' && 'test-results-worldgen' || inputs.template_type == 'apworld' && 'test-results-apworld' || 'test-results-original' }}
           fi
 
+      # After the results are pushed, so that a run that fails here keeps them
+      - name: Check that every apworld has a result
+        if: ${{ !cancelled() && inputs.template_type == 'apworld' }}
+        env:
+          IGNORE_EXCLUDES: ${{ inputs.ignore_exclude_list && '--ignore-exclude-list' || '' }}
+        run: |
+          python scripts/test/check-apworld-results.py \
+            --custom-worlds artifacts/custom-worlds \
+            --results scripts/output/spoiler-full-apworld/test-results.json ${IGNORE_EXCLUDES}
+
   # Multiclient Tests (10 parallel jobs)
   test-multiclient:
     name: Test Multiclient Split ${{ matrix.split_num }} (${{ inputs.template_type }})
@@ -1236,6 +1256,16 @@ jobs:
             git push origin ${{ inputs.template_type == 'worldgen' && 'test-results-worldgen' || inputs.template_type == 'apworld' && 'test-results-apworld' || 'test-results-original' }}
           fi
 
+      # After the results are pushed, so that a run that fails here keeps them
+      - name: Check that every apworld has a result
+        if: ${{ !cancelled() && inputs.template_type == 'apworld' }}
+        env:
+          IGNORE_EXCLUDES: ${{ inputs.ignore_exclude_list && '--ignore-exclude-list' || '' }}
+        run: |
+          python scripts/test/check-apworld-results.py \
+            --custom-worlds artifacts/custom-worlds \
+            --results scripts/output/multiclient-apworld/test-results.json ${IGNORE_EXCLUDES}
+
   # Multiworld Test (single job version) - Original templates
   test-multiworld-single:
     name: Test Multiworld (Single Job) (${{ inputs.template_type }})
@@ -1423,6 +1453,13 @@ jobs:
           name: test-results-multiworld-single-${{ inputs.template_type }}
           path: artifacts
 
+      - name: Download custom worlds artifact
+        if: inputs.template_type == 'apworld'
+        uses: actions/download-artifact@v8.0.1
+        with:
+          name: custom-worlds
+          path: artifacts/custom-worlds
+
       - name: Download world mapping for apworlds
         if: inputs.template_type == 'apworld'
         uses: actions/download-artifact@v8.0.1
@@ -1460,6 +1497,17 @@ jobs:
             "
             git push origin ${{ inputs.template_type == 'worldgen' && 'test-results-worldgen' || inputs.template_type == 'apworld' && 'test-results-apworld' || 'test-results-original' }}
           fi
+
+      # After the results are pushed, so that a run that fails here keeps them
+      - name: Check that every apworld has a result
+        if: ${{ !cancelled() && inputs.template_type == 'apworld' }}
+        env:
+          # This job alone starts from the results branch's file, so old rows survive when it was not deleted
+          OLD_RESULTS: ${{ !inputs.delete_existing_results && '--kept-old-results' || '' }}
+        run: |
+          python scripts/test/check-apworld-results.py \
+            --custom-worlds artifacts/custom-worlds \
+            --results scripts/output/multiworld-apworld/test-results.json ${OLD_RESULTS}
 
   # Multiworld Tests (10 parallel jobs)
   test-multiworld:
@@ -1700,4 +1748,12 @@ jobs:
             "
             git push origin ${{ inputs.template_type == 'worldgen' && 'test-results-worldgen' || inputs.template_type == 'apworld' && 'test-results-apworld' || 'test-results-original' }}
           fi
+
+      # After the results are pushed, so that a run that fails here keeps them
+      - name: Check that every apworld has a result
+        if: ${{ !cancelled() && inputs.template_type == 'apworld' }}
+        run: |
+          python scripts/test/check-apworld-results.py \
+            --custom-worlds artifacts/custom-worlds \
+            --results scripts/output/multiworld-apworld/test-results.json
 
