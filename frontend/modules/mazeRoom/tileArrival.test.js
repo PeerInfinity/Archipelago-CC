@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ARRIVAL_TILE_EXCEPTIONS, arrivalTileException, sharedWorldResetCell } from './mazeArrival.js';
 import { createState, getExitAt, getObstacle, isFloor, sharedWorldCrossing, sharedWorldOwnerAt, step } from './mazeRoomEngine.js';
-import { CROSSINGS, G, REPO, RULES, SIDECARS, WAREHOUSE, landOf } from './tileArrival.fixture.js';
+import { ATLAS, CROSSINGS, G, REPO, RULES, SIDECARS, WAREHOUSE, landOf } from './tileArrival.fixture.js';
 
 const same = (a, b) => a?.x === b?.x && a?.y === b?.y;
 /**
@@ -181,7 +181,7 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
     // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-17 "Remove all 8"): the ground of a pruned dead sub-region is still floor.
     it('(f) on the ground of a pruned sub-region the player keeps the region they came from, and Reset Player goes there', () => {
         const PARTITION = JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/atlases/seedling-subregion-partition.json'), 'utf8'));
-        const levels = PARTITION.atlases[RULES.region_atlas['1'].atlas_id].regions;
+        const levels = PARTITION.atlases[ATLAS.atlas_id].regions;
         let cells = 0;
         for (const [level, entry] of Object.entries(levels)) {
             const region = [...WAREHOUSE.keys()].find((r) => r.split('__')[0] === level);

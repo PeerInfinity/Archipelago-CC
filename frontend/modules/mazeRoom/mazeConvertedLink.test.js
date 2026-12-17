@@ -94,7 +94,8 @@ describe('maze converted link — the resolver over the real preset', () => {
         // ⛓ tile-k-bprime-lure (K-b′; measured at the tip): 61 -> 62, L98 is a shared level world now (split at its jellyfish's gate).
         // ⛓ tile-dead-prune (59 dead sub-regions pruned; 8 dead members kept because the maze would project differently without them): 62 -> 61, every room-less region of L45 (r4c18, r6c15, r14c2) was dead (pruned),
         //   so its world is reached via no holder now.
-        expect(holders.size).toBe(61);
+        // ⛓ tile-dead-kept-cleanup: 61 -> 59, L47's and L98's worlds have one member left, which holds its own room.
+        expect(holders.size).toBe(59);
     });
 
     it('a trap room opens BY LINK with its traps, the same level LOAD gives the sidecar', async () => {
