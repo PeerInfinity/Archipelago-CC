@@ -76,6 +76,13 @@
  *   2  the PAGE REFUSED (its message on stderr; nothing written)
  *   3  the page never reached readiness within --timeout (nothing written)
  *   4  the view was written, but the page logged errors (see stderr)
+ *   5  the ARTWORK did not load, or a sheet did not decode (nothing written)
+ *
+ * ⛓ THE ARTWORK IS WAITED FOR (⚖ the maintainer 2026-12-16). The page loads
+ * it beside the frame and repaints, so after readiness the CLI waits, inside
+ * the same `--timeout`, until the canvas has been drawn with it. Artwork
+ * still missing at the end of the timeout is exit 3. `--art=off` waits for
+ * nothing (`exportSeedlingView.artVerdict`).
  *
  * ⚖ RULED (2026-08-12): **exit 4 keeps its file.** A real frame plus a
  * non-zero exit is the honest pair when the page logged errors — the picture
@@ -108,8 +115,8 @@ import { fileURLToPath } from 'node:url';
 import { closeServer, serveRepoRoot } from './serveRepoRoot.js';
 
 import {
-    EXIT, GENERATED_ROUTE, buildViewUrl, classify, isExpectedSidecar404, parseArgs,
-    readPngHeader, wantsLastTick,
+    ART_WAIT_LINE, EXIT, GENERATED_ROUTE, artVerdict, buildViewUrl, classify, isExpectedSidecar404,
+    isUnneededArtError, parseArgs, readPngHeader, wantsLastTick,
 } from './exportSeedlingView.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 
@@ -239,8 +246,8 @@ page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
  *
  * ⛓ THE WAIT IS A RACE, AND WHY IT IS A RACE.
  *
- * `body[data-shot-ready="1"]` is the readiness contract (kickoff §10.6) and
- * is the ONLY thing a successful export waits for. But a refused page never
+ * `body[data-shot-ready="1"]` is the readiness contract (kickoff §10.6): the
+ * frame is drawn. (The artwork is waited for AFTER it.) But a refused page never
  * raises it — `fatal()` writes the message into `#status.bad` and stops —
  * so waiting on readiness alone would turn every named refusal into a
  * `--timeout` wait and a message about the wrong thing.
@@ -253,6 +260,7 @@ page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
  */
 async function load(url) {
     errors = [];
+    const deadline = Date.now() + opts.timeout;
     if (!opts.quiet) console.log(`page: ${url}`);
     try {
         await page.goto(url, { waitUntil: 'domcontentloaded' });
@@ -269,6 +277,14 @@ async function load(url) {
         // collected is drawn. A short grace so the final read sees both facts.
         await page.waitForSelector('body[data-shot-ready="1"]', { timeout: 10000 }).catch(() => {});
     }
+    // ⛓ THE ARTWORK, once the frame is drawn and the page has not refused it.
+    const artNow = () => page.evaluate(() => window.__labArt ?? null);
+    if (first === 'ready' && !artVerdict(await artNow()).settled) {
+        if (!opts.quiet) console.log(ART_WAIT_LINE);
+        await page.waitForFunction(`(${artVerdict})(window.__labArt).settled`, null,
+            { timeout: Math.max(1, deadline - Date.now()) }).catch(() => {});
+    }
+    const art = await artNow();
     // `first === null` means both waits hit `--timeout`; the read below
     // reports that as the timeout it is, with the page's last status attached.
     const state = await page.evaluate(() => ({
@@ -281,7 +297,7 @@ async function load(url) {
         markers: window.__editorOverlays?.markers?.length ?? null,
         traceRows: window.__editorOverlays?.trace?.rows ?? null,
     }));
-    const unexpected = errors.filter((e) => !isExpectedSidecar404(e));
+    const unexpected = errors.filter((e) => !isExpectedSidecar404(e) && !isUnneededArtError(e, art));
     return {
         state,
         unexpected,
@@ -290,6 +306,7 @@ async function load(url) {
             refused: state.refused,
             message: [state.status, state.detail].filter(Boolean).join(' — '),
             pageErrors: unexpected,
+            art: artVerdict(art),
         }),
     };
 }
