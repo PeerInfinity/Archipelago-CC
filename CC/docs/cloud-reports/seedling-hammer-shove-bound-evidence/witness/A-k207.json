@@ -1,0 +1,44 @@
+{
+ "ask": "204",
+ "spec": "k207",
+ "shield": "ds",
+ "prefix": 207,
+ "l74Plan": 119,
+ "l75Plan": null,
+ "status": {
+  "level": 75,
+  "x": 72,
+  "y": 24,
+  "finished": true,
+  "tick": 326,
+  "hits": 0
+ },
+ "modelEnd": {
+  "t": 326,
+  "level": 75,
+  "x": 72,
+  "y": 24,
+  "hits": 0,
+  "gt": 110227
+ },
+ "modelHitsTotal": 0,
+ "gameHitsAtPrefix": 0,
+ "modelHitsAtPrefix": 0,
+ "compared": 326,
+ "ticks": 326,
+ "firstPlayerDiff": null,
+ "clockOffsetAtStart": 175,
+ "clockAt1": {
+  "seam": 109860,
+  "game": 110057,
+  "model": 109882,
+  "gameFirstTick": 0
+ },
+ "firstClockShift": {
+  "t": 326,
+  "game": 110403,
+  "model": 110227,
+  "level": 75,
+  "offBefore": 175
+ }
+}

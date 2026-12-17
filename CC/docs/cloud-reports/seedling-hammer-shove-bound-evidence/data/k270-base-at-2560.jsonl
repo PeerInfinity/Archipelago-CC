@@ -1,0 +1,2 @@
+{"name":"204-ds-k270","seam":109860,"arm":"on","tries":[{"B":2560,"start":{"level":74,"hits":0},"ok":true,"work":1164,"sec":3.296,"asked":2,"previews":128,"kept":2,"driven":2,"threw":null,"dl":null,"ticks":105,"hits":0,"deaths":0,"level":75,"plan":"529b02c0"}]}
+{"name":"204-nods-k270","seam":109860,"arm":"on","tries":[{"B":2560,"start":{"level":74,"hits":0},"ok":true,"work":651,"sec":2.935,"asked":2,"previews":64,"kept":2,"driven":2,"threw":null,"dl":null,"ticks":106,"hits":0,"deaths":0,"level":75,"plan":"2f6d8741"}]}
