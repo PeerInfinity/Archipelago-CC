@@ -30,6 +30,8 @@ import { describe, expect, it } from 'vitest';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { AXE_PARTIAL_STALL_COUNTS, resetAxePartialStallCounts, withAxePartialStall } from './axePartialStall.js';
+import { withAxeHubHug } from './axeHubHug.js';
+import { withBulbShove } from './bulbShove.js';
 import { withContactFidelity } from './contactFidelity.js';
 import { ANYTIME_PASSES, solveAnytime } from './jsRuntimeSolver.js';
 
@@ -47,8 +49,10 @@ function solve(on) {
     const { passes = ANYTIME_PASSES, source, ...tape } = restoreRequest(req);
     const levelSource = levelSourceFromAtlas(source.records);
     resetAxePartialStallCounts();
-    const answer = withContactFidelity({ partialDodgeReprobe: true }, () => withAxePartialStall(on,
-        () => solveAnytime({ ...tape, source, levelSource }, { passes })));
+    // recorded before the L74/L75 pair went ON (2026-12-16): both pinned OFF, the BEFORE values kept (ON, both still
+    // refuse at the axe, with another text: report `seedling-hammer-l74-l75.md`)
+    const answer = withBulbShove(false, () => withAxeHubHug(false, () => withContactFidelity({ partialDodgeReprobe: true },
+        () => withAxePartialStall(on, () => solveAnytime({ ...tape, source, levelSource }, { passes })))));
     const text = answer.ok ? JSON.stringify(answer.plan.solution.map((k) => [...k])) : String(answer.message ?? '');
     return { answer, text, hash: sha(text), counts: { ...AXE_PARTIAL_STALL_COUNTS } };
 }

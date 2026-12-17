@@ -359,14 +359,14 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
             dashAsks += 1;
             if (dashAsks > windowAt) { limit.first ??= 'window'; return true; }
             return false;
-        }, () => budgetWork - work.units);
+        }, () => budgetWork - work.units, work);
     }
     return withUnitsLeft((site) => {
         const n = work.tick();
         if (n > budgetWork) { limit.first ??= 'budget'; return true; }
         if (windowAt !== null && n > windowAt) { limit.first ??= 'window'; return true; }
         return false;
-    }, () => Math.min(budgetWork, windowAt ?? budgetWork) - work.units);
+    }, () => Math.min(budgetWork, windowAt ?? budgetWork) - work.units, work);
 }
 
 /**
@@ -375,8 +375,11 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
  * every ask). Asking it spends nothing and decides nothing here; the solver reads it only inside `PIT_LANDING_PICK`
  * (OFF) to give each sibling pit attempt a share (`pitLandingPick.pitSiblingShare`).
  */
-function withUnitsLeft(shouldStop, left) {
+function withUnitsLeft(shouldStop, left, work) {
     Object.defineProperty(shouldStop, 'unitsLeft', { value: () => Math.max(0, left()) });
+    // ⛓ hammer-phase SHOVE BOUND — the work clock every pass of this request ticks (a read: the solver keys the shove
+    // rung's pool on it, so one request's passes share one pool; `bulbShove.bulbShovePool`)
+    Object.defineProperty(shouldStop, 'workClock', { value: work });
     return shouldStop;
 }
 
@@ -594,7 +597,7 @@ export function hitAvoidPass({ tape, pass, budgetWork = null, windowWork = null,
     const stopAt = budgeted ? Math.min(budgetWork, w0 + upgradeWindowWork(budgetWork, windowWork)) : null;
     let cut = null;
     const shouldStop = budgeted ? withUnitsLeft(() => { const n = work.tick(); if (n > stopAt) { cut ??= n > budgetWork ? 'budget' : 'window'; return true; } return false; },
-        () => stopAt - work.units) : null;
+        () => stopAt - work.units, work) : null;
     const { live: _live, ...rest } = tape;
     const run = replayTape({ staging: rest.staging, perTick: rest.perTick, levelSource: rest.levelSource,
         scratchPersistence: rest.scratchPersistence ?? false, equips: rest.equips ?? null, holds: rest.holds ?? null,
@@ -714,7 +717,7 @@ export function standBombsPass({ tape, pass, budgetWork = null, work = createWor
     if (PRESS_KILL_STRIKE_BOMBS.enabled) return { answer: null, row: { pass: 'stand-bombs', ok: false, kind: 'skipped', ticks: null, ms: 0 } };
     let cut = null;
     const shouldStop = budgeted ? withUnitsLeft(() => { if (work.tick() > budgetWork) { cut ??= 'budget'; return true; } return false; },
-        () => budgetWork - work.units) : null;
+        () => budgetWork - work.units, work) : null;
     const one = withPressKillStrikeBombs(true, () => settleSolve(() => solveFromTape({ ...tape, clock, dashMode: pass.dashMode,
         adds: pass.adds ?? null, shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS })));
     const hitless = one.ok && !one.plan.deadline && planTakesHit(one.plan) === false;

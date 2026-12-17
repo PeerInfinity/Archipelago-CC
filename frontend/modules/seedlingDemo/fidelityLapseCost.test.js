@@ -147,17 +147,19 @@ describe('LAPSECOST D1 — the narrow strike policy', () => {
     // ALREADY-TRUE refusal: bob@208,448 has already left the world), not at the DETOUR rung's budget; the full pass then
     // spends the rest at `kill-chaser`. No single flip switch taken out restores the DETOUR refusal (measured: each of
     // the twelve OFF alone; CHOOSER_CUT OFF moves it to the ladder's EXHAUSTED at work 19, the rest keep the bait).
-    it('AFTER (the shipped defaults) of the MUTANT: still refused at 160 (the companion still solves it, 776 t) — but by the dashless pass\'s `bait` refusal at work 113, then the full pass\'s budget at `kill-chaser`', () => {
+    it('AFTER (the shipped defaults) of the MUTANT: still refused at 183 (the companion still solves it, 776 t) — but by the dashless pass\'s `bait` refusal at work 136, then the full pass\'s budget at `kill-chaser`', () => {
         const req = leg403();
         LAPSE_NARROW_RETRY.enabled = false;
         let on;
         try {
-            on = withContactFidelity({ strikeIframeLapse: true }, () => solve(req, { budgetWork: 160 }));
+            on = withContactFidelity({ strikeIframeLapse: true }, () => solve(req, { budgetWork: 183 }));
         } finally {
             LAPSE_NARROW_RETRY.enabled = true;
         }
         expect(on.ok).toBe(false);
-        expect(on.passes[0]).toMatchObject({ pass: 'dashless', ok: false, kind: 'refusal', work: 113 });
+        // work 113 at budget 160 until BULB_SHOVE shipped ON (2026-12-16): its rung is asked before BAIT and spends 23
+        // units, so the budget is 23 higher too: the full pass has the same units left and stops where it did
+        expect(on.passes[0]).toMatchObject({ pass: 'dashless', ok: false, kind: 'refusal', work: 136 });
         expect(on.passes[0].deadline).toBeUndefined();
         expect(on.passes[1]).toMatchObject({ pass: 'full', ok: false, deadline: 'kill-chaser', limit: 'budget' });
         expect(on.message).toContain('-> bait (bob@208,448): the dwell\'s condition (bob@208,448 has left the world');

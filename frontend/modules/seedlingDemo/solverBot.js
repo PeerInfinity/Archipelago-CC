@@ -243,8 +243,10 @@ import {
 } from './strikePolicy.js';
 // ⛓⛓⛓ seedling-fidelity-bulb D3: a Bulb's kill is PLACED — the strike policy's veto and the segment's needs.
 import { carryDropKillNeeds, dropKillVetoFor, setDropKillNeeds } from './bulbPlacement.js';
-// ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF): the shield bump into a killing tile, a ladder rung before BAIT.
-import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js';
+// ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, ON by default): the shield bump into a killing tile, a ladder rung before BAIT.
+import {
+    BULB_SHOVE, BULB_SHOVE_COUNTS, BULB_SHOVE_TRACE, bulbShovePool, deriveHazardShove, driveHazardShove,
+} from './bulbShove.js';
 import { AXE_HUB_HUG, AXE_HUB_HUG_COUNTS, entryShifts, hubHugCorridor, hubHugCrossing, noteAxeHubHug, passThroughSteer, planLegClear } from './axeHubHug.js';
 // ⛓ hammer-phase L101 (`AXE_TURN_SIDE`, OFF): the AXE arm's corridor round the other side of the hub, with the blade's turn.
 import { AXE_TURN_SIDE, AXE_TURN_SIDE_COUNTS, noteAxeTurnSide, turnSideCandidates, turnsAgainst, viasNear } from './axeTurnSide.js';
@@ -648,6 +650,69 @@ function withPitSiblingShare(share, fn) {
             d.sites = latch.sites;
         }
     }
+}
+
+/**
+ * ⛓ hammer-phase SHOVE BOUND (slice `seedling-hammer-shove-bound`, inside `BULB_SHOVE`) — run the shove rung `fn` with
+ * at most `share` units of the active deadline, the way `withPitSiblingShare` runs a sibling: every ask still goes to
+ * the caller's `shouldStop` first; past `share` asks every site answers "stop" for the rung only, and the deadline's
+ * latch is put back afterwards unless the CALLER's own `shouldStop` answered stop. Unlike the pit's, it COUNTS the
+ * rung's units whenever a deadline is active, `share === null` included (the instrument; the answers are unchanged).
+ * Returns `{out, units, over, outer}`; a throw while `over` and not `outer` is the share's stop, answered as
+ * `{out: null, …}`: the caller words it. No deadline: `fn()` exactly, `units: null`.
+ */
+function withShoveShare(share, fn) {
+    const d = activeDeadline;
+    if (d === null) return { out: fn(), units: null, over: false, outer: false };
+    const ask = d.shouldStop;
+    const latch = { first: d.first, tripped: new Set(d.tripped), sites: { ...d.sites } };
+    let units = 0;
+    let over = false;
+    let outer = false;
+    d.shouldStop = (site) => {
+        units += 1;
+        if (ask(site)) {
+            outer = true;
+            return true;
+        }
+        if (share !== null && units > share) over = true;
+        return over;
+    };
+    try {
+        return { out: fn(), units, over, outer };
+    } catch (e) {
+        if (over && !outer) return { out: null, units, over, outer, threw: e };
+        throw e;
+    } finally {
+        d.shouldStop = ask;
+        if (!outer) {
+            d.first = latch.first;
+            d.tripped = latch.tripped;
+            d.sites = latch.sites;
+        }
+    }
+}
+
+/**
+ * ⛓ SHOVE BOUND (c) — the shove rung's pool in the active REQUEST: `{pool, spent}`, `pool` = `bulbShovePool` of the
+ * units the pass had left at the rung's FIRST ask in the request (null: uncapped). Keyed by the work clock all the
+ * request's passes tick (`shouldStop.workClock`, jsRuntimeSolver), else by the pass's own `shouldStop`: the passes of
+ * one request share one pool (MEASURED: a pool per pass let the chest from L39 at 5233 pay the shove in the dashless
+ * pass AND again in the full pass, 509 + 226 units, and lose the full pass's 1317-t plan), while the 640 try and the
+ * held 2560 retry, two requests, each start their own. No deadline, or one whose `shouldStop` does not say what it has
+ * left: null, nothing is capped.
+ */
+const SHOVE_POOLS = new WeakMap();
+function shovePoolOf(left) {
+    const d = activeDeadline;
+    if (d === null || left === null) return null;
+    const key = d.shouldStop.workClock ?? d.shouldStop;
+    let p = SHOVE_POOLS.get(key);
+    if (p === undefined) {
+        p = { pool: bulbShovePool(left), spent: 0 };
+        SHOVE_POOLS.set(key, p);
+    }
+    return p;
 }
 
 /** `run.advance(held)`, a coded throw named on its way out (the solve's own advance: `solveSegment`'s view). */
@@ -31759,6 +31824,16 @@ function solveSegmentUnder({
      */
     const viewOf = (inner, startTick) => {
         let tapeTick = startTick;
+        /**
+         * ⛓ hammer-phase L74 — THE LIVE DRIVE'S NO-FACING PRESS, NAMED. A press on a tick that starts with no facing
+         * (`pressNoFacing.js`: the tick after a hit that parked none ends with `direction = -1`) latches -1, and the
+         * run's own thrust then throws `slashRect: direction -1` from `applyThrust` on a later advance of this view.
+         * The press guards cover the forecasts; this is the drive. The view remembers the last such press (read before
+         * the advance: `slash()` latches the facing the previous tick ended with) and turns that rect throw into the
+         * `PRESS_NO_FACING` refusal through `refuseNoFacing`. Nothing is planned differently and the model is not
+         * touched: only a throw that already ended the solve changes its name. Any other throw passes unchanged.
+         */
+        let noFacingPress = null;
         const advance = (held) => {
             // ⛓ hammer-phase B3 — the exactness gate's probe (`REWIND_PROBE`): read only, inert unless a sink is set
             if (REWIND_PROBE.sink !== null && rewind !== null && REWIND_PROBE.ticks?.has(tapeTick)) {
@@ -31790,7 +31865,12 @@ function solveSegmentUnder({
                     + `previewed states the drive spent (PREVIEW_METER: one ask per ${PREVIEW_METER.statesPerUnit})`);
             }
             const deaths0 = DRIVE_DEATH_REFUSED.enabled ? inner.ledger('playerDeaths').length : 0;
-            const out = advanceNamingRefusals(inner, held); // ⛓ housekeep D1: a coded throw named on its way out
+            if (held.has('primary') && !isFacing(inner.state.direction)) {
+                noFacingPress = { direction: inner.state.direction, pressAt: tapeTick, caller: 'drive' };
+            }
+            const out = noFacingPress === null
+                ? advanceNamingRefusals(inner, held) // ⛓ housekeep D1: a coded throw named on its way out
+                : refuseNoFacing(SolverRefusal, noFacingPress, () => advanceNamingRefusals(inner, held));
             if (activeProgress !== null) progressTick(inner.level);
             if (!dashedBefore && inner.progress('slashInfo').state.slashDashed === true) {
                 dashesPressed += 1;
@@ -34221,7 +34301,7 @@ function solveSegmentUnder({
                         why: turnWhy });
                 }
                 /**
-                 * ⛓ AXE_HUB_HUG (OFF: not asked) — THE U ROUND THE HUB, WALKED TIGHT AND WITHOUT STOPS (`axeHubHug.js`).
+                 * ⛓ AXE_HUB_HUG (ON by default; `=0`: not asked) — THE U ROUND THE HUB, WALKED TIGHT AND WITHOUT STOPS (`axeHubHug.js`).
                  * Asked before the stall search when the corridor has an interior bend inside a named axe's reach: the
                  * corridor pulled toward the hub, walked through its intermediate waypoints without the full stop, from a
                  * doorstep stall, certified by the probe over every danger; the crossing is DRIVEN and the walk re-plans
@@ -35205,11 +35285,17 @@ function solveSegmentUnder({
         // ⛓ BAIT and the ceiling arm read the head of the ordered set, which
         // is the body the single-return chooser used to hand them.
         const body = removable[0] ?? null;
-        // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF: not asked) — a shield bump that puts the body into terrain that kills it
+        // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, ON by default; `=0`: not asked) — a shield bump that puts the body into terrain that kills it
         if (BULB_SHOVE.enabled && body && body.stepped !== false) {
-            const shove = deriveHazardShove(run, body, {
+            const shoveLeft = pitDeadlineUnitsLeft();
+            const shovePool = shovePoolOf(shoveLeft);
+            const shoveShare = shovePool === null || shovePool.pool === null ? null : Math.max(0, shovePool.pool - shovePool.spent);
+            const shared = withShoveShare(shoveShare, () => deriveHazardShove(run, body, {
                 inventory: run.progress('inventory'),
-                fork,
+                // ⛓ SHOVE BOUND: the deadline is asked before each fork, as every fork caller here does; null = tripped
+                fork: fork === null ? null : () => (fineDeadlineReached('crusher-fork') ? null : fork()),
+                // a preview's throw refuses its program, unless the pass's deadline has tripped: that goes through
+                mayCatch: () => !(activeDeadline !== null && activeDeadline.first !== null),
                 knocksBack: (() => { try { return chaserKnocksBack(body.tag); } catch { return false; } })(),
                 terrainKills: (t) => terrainKillsTag(body.tag, t),
                 corridorFrom: (f) => {
@@ -35240,13 +35326,29 @@ function solveSegmentUnder({
                     }
                     return { ok: true, keys };
                 },
-            });
+            }));
+            if (shovePool !== null && shared.units !== null) shovePool.spent += shared.units;
+            if (BULB_SHOVE_TRACE.on && BULB_SHOVE_TRACE.rows.length > 0) {
+                Object.assign(BULB_SHOVE_TRACE.rows.at(-1), { units: shared.units, left: shoveLeft, share: shoveShare, over: shared.over,
+                    seg: perTick.length });
+            }
+            // ⛓ SHOVE BOUND: the rung's share ran out (the pass's own deadline did not): a refusal of the rung, named
+            if (shared.over && !shared.outer) BULB_SHOVE_COUNTS.shareStops += 1;
+            const shove = shared.over && !shared.outer
+                ? { keys: null, why: `the shove's share of the pass ran out: ${shoveShare} unit(s) left of its ${shovePool.pool} `
+                    + `(${shared.units} asked)`
+                    + `${shared.out?.why ? `: ${shared.out.why}` : ''}` }
+                : shared.out;
+            // ⛓ SHOVE BOUND: a fork stopped by the deadline ends the pass as a deadline (`withSolveDeadline` names it)
+            if (shove.deadline) refuse(`${what}: the shove rung (shove-hazard): ${shove.why}`, { goal });
             if (shove.keys) {
                 rowFor('shove-hazard', refused, { target: body.id, program: shove.program.join('+') });
                 const rec = driveHazardShove(run, perTick, body, shove, (m) => refuse(`${what}: ${m}`, { goal }));
                 records.push({ goal: goal.kind, strategy: 'shove-hazard', ...rec, why: shove.why });
                 return { escalations };
             }
+            // the rung below's refusal (TIME's) is rowed before this one replaces it, as TIME, BAIT, DODGE and PULL do
+            rowFor('shove-hazard', refused);
             refused = { rung: 'shove-hazard', why: shove.why };
         }
         // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF: not asked) — shoot a chaser into its harmless window, walk past
