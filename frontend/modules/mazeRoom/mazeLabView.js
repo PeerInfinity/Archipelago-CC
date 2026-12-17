@@ -3176,11 +3176,12 @@ export function main() {
              * `say` only stores the message and `render()` paints it, and a map gesture (select, a DISCONNECT pick
              * and its preview, a refused CONNECT) re-renders the MOUNT but not the page, so its sentence would wait
              * for the next hover — measured: the status still read the previous Escape's line. ⛔ Map-only, so
-             * the strip's status path is byte-for-byte what it was.
+             * the strip's status path is byte-for-byte what it was, but for a sentence the mount marks `now` (a refused
+             * CLOSE, lab-maze-small-fixes): nothing renders the page after it.
              */
-            say: (text, bad = false) => {
+            say: (text, bad = false, { now = false } = {}) => {
                 say(text, bad);
-                if (setUi?.map()) {
+                if (now || setUi?.map()) {
                     $('status').textContent = message || '—';
                     $('status').className = messageBad ? 'bad' : 'ok';
                 }

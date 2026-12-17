@@ -346,7 +346,7 @@ const seedlingHarness = ({
             return null;
         },
         emptyLevel: () => emptyLevel({ level: session.record().set.rooms.length }),
-        say: (text, bad) => said.push({ text, bad: Boolean(bad) }),
+        say: (text, bad, { now = false } = {}) => said.push({ text, bad: Boolean(bad), ...(now ? { now } : {}) }),
         roomSession: () => open,
         openRoomAt: (index) => { open = openStub(index); return true; },
         // ⛓ Seedling editor E3 — `false` unless a row asks, so every older row drives the strip it always did.
@@ -1642,7 +1642,7 @@ const mazeHarness = ({
             canvas.height = 32;
             return null;
         },
-        say: (text, bad) => said.push({ text, bad: Boolean(bad) }),
+        say: (text, bad, { now = false } = {}) => said.push({ text, bad: Boolean(bad), ...(now ? { now } : {}) }),
         roomSession: () => open,
         openRoomAt: () => false,
         discardRoom: () => { open = null; },
@@ -2595,6 +2595,7 @@ describe('⛓⛓ lab-maze-small-fixes — a refused CLOSE is said on the page, i
         h.ui.render();
         expect(pressRefused(h, seen)).toEqual({
             bad: true,
+            now: true, // painted at once: the maze page's `say` otherwise waits for a render that never comes
             text: 'Room 0 ("mz_cross") was not closed, and your edits are still open. Exit exit_1 was deleted but is still linked to '
                 + 'another room. Undo the deletion (Ctrl+Z), or pick exit_1 in room 0\'s exit list and press "DISCONNECT the selected '
                 + 'exit". Then close the room.',
@@ -2618,6 +2619,7 @@ describe('⛓⛓ lab-maze-small-fixes — a refused CLOSE is said on the page, i
         h.ui.render();
         expect(pressRefused(h, seen)).toEqual({
             bad: true,
+            now: true, // painted at once: the maze page's `say` otherwise waits for a render that never comes
             text: 'seedlingSetAdapter: room 0 — ⛔ not saved: <rope> at (32,32) has no <node>: the game\'s level loader dies on it '
                 + '(`Game.as:2427` reads `pt.x` of a point it never set). Give it an end with NODE.',
         });

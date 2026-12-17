@@ -2043,7 +2043,8 @@ export function mountSetEditor({
         } catch (e) {
             if (!(e instanceof Error)) throw e;
             console.error(`the room session on room ${open.room} was not closed:`, e);
-            say(adapterFns.closeRefusalText?.(e, session, open.session, open.room) ?? e.message, true);
+            // ⛓ `now`: nothing re-renders the page after a refusal, so a page whose `say` waits for its render must paint
+            say(adapterFns.closeRefusalText?.(e, session, open.session, open.room) ?? e.message, true, { now: true });
             return;
         }
         discardRoom();
