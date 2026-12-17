@@ -17,6 +17,8 @@
  * already has. There is no second renderer and no second handshake.
  */
 
+import { packsBaseUrl } from '../../frontend/modules/contentPacks/contentPacks.js';
+
 /**
  * The CLI's OWN flags. Everything else the caller passes as `--name=value`
  * is forwarded to the page verbatim as a URL parameter.
@@ -201,6 +203,48 @@ export function buildViewUrl(origin, page, { tick } = {}) {
  */
 export const isExpectedSidecar404 = (line) => /\.trace\.json/.test(line);
 
+/** The path the page's artwork (`packs.json`, the packs, the sheets) is served under: the pack loader's own base. */
+export const ART_PATH = packsBaseUrl().slice(new URL('../../', import.meta.url).href.length - 1);
+
+/** What the CLI prints when the frame is drawn and the artwork is not; its check releases held art on it. */
+export const ART_WAIT_LINE = 'the frame is drawn; waiting for the artwork';
+
+/** With the art off, a FAILED REQUEST for an artwork file is nothing this picture needs. Any other error counts. */
+export const isUnneededArtError = (line, art) => art?.on === false
+    && line.startsWith('Failed to load resource') && line.includes(ART_PATH);
+
+/**
+ * ⛓ IS THE ARTWORK IN THE PICTURE? — read off `window.__labArt`, the page's own readout.
+ *
+ * `data-shot-ready` says the requested FRAME is drawn; the artwork loads beside it and repaints the frame
+ * when it is done, so a slow load used to be photographed as flat colours. `drawn` is what the MAIN canvas's
+ * last draw painted with the art, so `drawn !== null` is the frame itself and not merely the load.
+ *
+ * ⛔ DERIVED FROM THE READOUT, never from a list of arms. Only `on === false` goes without waiting (asked
+ * FIRST, because the sheets load either way). Every arm publishes the readout before it is ready, so a MISSING
+ * one is something broken: it is waited for and then refused, never photographed.
+ * ⛔ SELF-CONTAINED: the CLI also sends this function's source into the page as its wait condition, so it
+ * may name nothing outside itself.
+ *
+ * @returns {{settled: boolean, ok: boolean, why: string|null}}
+ */
+export function artVerdict(art) {
+    if (!art) return { settled: false, ok: false, why: 'the page published no artwork readout' };
+    if (art.on === false) return { settled: true, ok: true, why: null };
+    if (art.status === 'failed') {
+        return { settled: true, ok: false, why: `the artwork did not load: ${art.why}` };
+    }
+    if (art.status === 'ready' && art.failedSheets > 0) {
+        return { settled: true, ok: false, why: `${art.failedSheets} artwork sheet(s) did not load or decode` };
+    }
+    if (art.active && art.drawn) return { settled: true, ok: true, why: null };
+    return {
+        settled: false, ok: false,
+        why: art.status === 'ready' ? 'the artwork loaded but the frame was not redrawn with it'
+            : `the artwork is still ${art.status}`,
+    };
+}
+
 /** Exit codes, named once so the docblock, the CLI and its check agree. */
 export const EXIT = Object.freeze({
     ok: 0,
@@ -208,6 +252,7 @@ export const EXIT = Object.freeze({
     refused: 2,
     timeout: 3,
     pageErrors: 4,
+    art: 5,
 });
 
 /**
@@ -219,7 +264,7 @@ export const EXIT = Object.freeze({
  * and exit NON-ZERO. A blank or partial frame with exit 0 is the defect,
  * because the caller of an exporter reads the PNG, not the log.
  *
- * Hence three facts, not one:
+ * Hence four facts, not one:
  *
  *  - `refused`  the page put a message in its own status bar (`#status.bad`).
  *               ⚠ THIS OUTRANKS A DRAWN FRAME. A run that threw mid-way
@@ -227,13 +272,15 @@ export const EXIT = Object.freeze({
  *               so "there are pixels" is NOT evidence that the view is the
  *               one that was asked for.
  *  - `ready`    the readiness contract fired, so a painted canvas exists.
+ *  - `art`      `artVerdict`'s answer: a frame whose artwork failed, or never
+ *               arrived, is not the view that was asked for.
  *  - `pageErrors` console/page errors beyond the sidecar class.
  *
- * `write` is deliberately false for every refusal and every timeout: the
+ * `write` is deliberately false for every refusal, every timeout and missing art: the
  * one thing this tool must never do is leave a plausible-looking PNG behind
  * for a view the page refused to produce.
  */
-export function classify({ ready, refused, message = '', pageErrors = [] }) {
+export function classify({ ready, refused, message = '', pageErrors = [], art = null }) {
     if (refused) {
         return {
             code: EXIT.refused,
@@ -247,6 +294,13 @@ export function classify({ ready, refused, message = '', pageErrors = [] }) {
             code: EXIT.timeout,
             write: false,
             why: `the page never raised its readiness flag${message ? ` — last status: ${message}` : ''}`,
+        };
+    }
+    if (art && !art.ok) {
+        return {
+            code: art.settled ? EXIT.art : EXIT.timeout,
+            write: false,
+            why: art.settled ? art.why : `timed out waiting for the artwork: ${art.why}`,
         };
     }
     if (pageErrors.length) {

@@ -156,6 +156,9 @@ python scripts/test/test-all-templates.py --include-pattern "*WorldGen.yaml" -p
 python scripts/test/test-all-templates.py --custom-worlds-only -p
 ```
 
+Run `python scripts/build/build-world-mapping.py --apworlds-only` first, after generating the templates. If an apworld's
+manifest and its world class name the game differently, the mapping uses the name that has a template.
+
 ### All Types
 
 ```bash

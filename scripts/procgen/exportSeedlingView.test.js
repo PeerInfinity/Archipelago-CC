@@ -16,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 
 import {
-    CLI_FLAGS, EXIT, PAGE_PARAMS, PAGE_PATH, TICK_LAST, buildViewUrl, classify,
-    isExpectedSidecar404, parseArgs, readPngHeader, wantsLastTick,
+    ART_PATH, CLI_FLAGS, EXIT, PAGE_PARAMS, PAGE_PATH, TICK_LAST, artVerdict, buildViewUrl, classify,
+    isExpectedSidecar404, isUnneededArtError, parseArgs, readPngHeader, wantsLastTick,
 } from './exportSeedlingView.js';
 
 const WATCH_HTML = fileURLToPath(
@@ -170,8 +170,72 @@ describe('classify — ⛓⛓⛓ trap 184: a named refusal never exits 0', () =>
         expect(v.why).toMatch(/boom/);
     });
 
-    it('every exit code is distinct — a caller can tell the four apart', () => {
+    it('every exit code is distinct — a caller can tell them apart', () => {
         expect(new Set(Object.values(EXIT)).size).toBe(Object.values(EXIT).length);
+    });
+});
+
+describe('artVerdict — is the artwork in the picture?', () => {
+    /** `window.__labArt` mid-load, as `watchArt.publishLabArtDraw` writes it. */
+    const loading = { status: 'loading', on: true, active: false, why: null, failedSheets: 0, drawn: null };
+    const ready = { ...loading, status: 'ready', active: true };
+    const settledOk = { settled: true, ok: true, why: null };
+
+    it('waits while the art loads, and while it is loaded but not yet drawn', () => {
+        expect(artVerdict(loading).settled).toBe(false);
+        expect(artVerdict(ready).settled).toBe(false);
+        expect(artVerdict({ ...ready, drawn: { tiles: 1 } })).toEqual(settledOk);
+    });
+
+    it('never waits for art the picture does not use — even art that failed', () => {
+        expect(artVerdict({ ...loading, on: false })).toEqual(settledOk);
+        expect(artVerdict({ ...loading, on: false, status: 'failed', why: 'HTTP 404' })).toEqual(settledOk);
+    });
+
+    it('a MISSING readout is unfinished, never a licence to go', () => {
+        for (const none of [null, undefined]) {
+            const v = artVerdict(none);
+            expect(v).toMatchObject({ settled: false, ok: false });
+            expect(classify({ ready: true, refused: false, art: v })).toMatchObject({ code: EXIT.timeout, write: false });
+            expect(v.why).toMatch(/no artwork readout/);
+        }
+    });
+
+    it('a failed load and undecoded sheets are refusals by name, the drawn frame notwithstanding', () => {
+        const failed = artVerdict({ ...loading, status: 'failed', why: 'HTTP 404' });
+        expect(failed).toMatchObject({ settled: true, ok: false });
+        expect(failed.why).toMatch(/HTTP 404/);
+        const sheets = artVerdict({ ...ready, failedSheets: 3, drawn: { tiles: 1 } });
+        expect(sheets).toMatchObject({ settled: true, ok: false });
+        expect(sheets.why).toMatch(/^3 artwork sheet/);
+    });
+
+    it('is self-contained: its source alone answers the same, which is how the page runs it', () => {
+        const alone = new Function(`return (${artVerdict});`)();
+        for (const a of [null, loading, ready, { ...ready, drawn: {} }, { ...ready, failedSheets: 1 }]) {
+            expect(alone(a)).toEqual(artVerdict(a));
+        }
+    });
+
+    it('classify: failed art outranks the console error it logs (5, not 4); a page refusal outranks both', () => {
+        const failed = artVerdict({ ...loading, status: 'failed', why: 'HTTP 404' });
+        expect(classify({ ready: true, refused: false, art: failed, pageErrors: ['404'] }))
+            .toEqual({ code: EXIT.art, write: false, why: failed.why });
+        const late = classify({ ready: true, refused: false, art: artVerdict(loading) });
+        expect(late).toMatchObject({ code: EXIT.timeout, write: false });
+        expect(late.why).toMatch(/still loading/);
+        expect(classify({ ready: true, refused: true, art: failed }).code).toBe(EXIT.refused);
+        expect(classify({ ready: true, refused: false, art: artVerdict({ ...loading, on: false }) }).code).toBe(EXIT.ok);
+    });
+
+    it('an art file that would not load is excused only with the art off', () => {
+        const line = `Failed to load resource: 404 [http://127.0.0.1:1${ART_PATH}packs.json]`;
+        expect(ART_PATH).toBe('/frontend/packs/');
+        expect(isUnneededArtError(line, { on: false })).toBe(true);
+        expect(isUnneededArtError(line, { on: true })).toBe(false);
+        expect(isUnneededArtError(line, null)).toBe(false);
+        expect(isUnneededArtError('pageerror: boom', { on: false })).toBe(false);
+        expect(isUnneededArtError(`a sheet threw [http://127.0.0.1:1${ART_PATH}packs.json]`, { on: false })).toBe(false);
     });
 });
 

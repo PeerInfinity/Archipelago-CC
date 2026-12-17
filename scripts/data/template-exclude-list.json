@@ -186,6 +186,18 @@
     {
       "name": "Super Metroid.yaml",
       "reason": "Support dropped 2026-11-29 (js-helpers-decision.md): its per-game JavaScript helpers, preset and custom exporter were removed, with no port (the maintainer's ruling)."
+    },
+    {
+      "name": "Yacht Dice Bliss.yaml",
+      "reason": "Rules simulate dice odds from large probability tables; the export holds only the cached result. Same family as Yacht Dice."
+    },
+    {
+      "name": "Iji.yaml",
+      "reason": "Most location rules are over the exporter's 100 KB limit and are dropped, so locations open too early."
+    },
+    {
+      "name": "ChecksMate.yaml",
+      "reason": "Its Material counter has limits and paired pieces that the exporter can't express."
     }
   ],
   "worldgen_test_exclude_list_comment": "Excluded from world-generator tests and worldgen preset generation.",

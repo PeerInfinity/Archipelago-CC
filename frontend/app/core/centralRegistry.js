@@ -557,6 +557,11 @@ class CentralRegistry {
     }
   }
 
+  /**
+   * ⛓ When a file with rules is loaded, the data waits until those rules are loaded, because loading
+   * rules empties the state of the world (utils/dataApplicator.js). A handler whose data does not
+   * belong to the world, and must not wait, says so: `waitsForRules: false`.
+   */
   registerJsonDataHandler(moduleId, dataKey, handlerObject) {
     if (this.jsonDataHandlers.has(dataKey)) {
       log(

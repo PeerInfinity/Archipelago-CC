@@ -167,7 +167,7 @@ Beyond class attributes, handlers can override these methods for custom behavior
 | `get_item_data(world)` | Customize item data export (e.g., add virtual event items). |
 | `get_game_info(world)` | Add game-specific metadata to the export. |
 | `get_helper_definitions(world)` | Add custom helper definitions beyond auto-discovery. |
-| `get_progression_mapping(world)` | Export progressive item mappings. |
+| `get_progression_mapping(world)` | Export progressive item mappings, and the counters the world's own `collect()` adds up (`type: "additive"`, found by `exporter/games/base/collect_counters.py`; a counter that does not simply add up is left out). |
 | `should_preserve_as_helper(func_name)` | Return True to keep a specific function as a helper call. |
 | `get_collection_length(name)` | Return known collection lengths for binary op optimization. |
 | `clear_discovered_helpers()` | Reset caches between player exports. |
