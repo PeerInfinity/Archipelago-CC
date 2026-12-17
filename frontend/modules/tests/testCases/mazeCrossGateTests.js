@@ -7,7 +7,7 @@
  *     loop mode on with nothing parked, the step that would push a block, open a chest, press a latch, pick up an item or
  *     take an exit on the far side is refused, and the player, their facing, the block, the AP state and the mana are as
  *     before; a bot-style walk over the same boundary stops at it. Parked on A's Manual block, and with loop mode off,
- *     the same press crosses and does all of it.
+ *     the same press crosses and does all of it. One step that crosses and lands on an exit is told as two moves, in order.
  *   maze-cross-gate-loops-replay — a visit that crosses A -> B is recorded in loop mode (B's recording holds A's moves and
  *     the crossing), then B's block plays it back while A is walked by hand: as a Playback block, with Instant, and as a
  *     custom-queue entry. Where the recorded moves can be made from B's side too, the block finishes: the replay is the
@@ -131,6 +131,13 @@ async function refusedChangesNothing(tc) {
                 loops.stopProcessing?.();
             }
         }
+
+        if (!await standAt(LANE.exit, 'crossing onto an exit')) return tc.getOverallResult();
+        press('ArrowRight');
+        await tc.pollForCondition(() => getPanelInstance().currentRegionId === 'Out' && gs.getCurrentRegion() === 'Out', 'the player is in Out', 10000, 50);
+        const hops = gs.getPath().filter((e) => e.type === 'regionMove').slice(-2).map((e) => e.destinationRegion);
+        tc.assertEqual('one step that crosses and takes an exit: the app has both moves, in order', 'B,Out', hops.join(','));
+        tc.assertEqual('and both stand in Out', 'Out,Out', [getPanelInstance().currentRegionId, gs.getCurrentRegion()].join(','));
     } finally {
         loops.stopProcessing?.();
         gs.setLoopModeActive(false);
