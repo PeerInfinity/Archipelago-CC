@@ -331,13 +331,17 @@ export function rulesWithoutLocalNames(extracted, obstacleLib) {
  * These flags touch ONLY this hook; generated-maze output never reads them, so the
  * default flip is byte-inert for every non-library path. The ENTRANCE side carries
  * no forward exit here — the driver's guaranteed back-portal (applySphereBackExit)
- * provides the return route to the parent. Slots take the node's items in order
- * (filler on the surplus). Draws no rng (captured positions).
+ * provides the return route to the parent. With `ctx.entranceSide` the hook picks
+ * the captured opening that portal sits on and returns its tile as `library_way_in`.
+ * Slots take the node's items in order (filler on the surplus). Draws no rng
+ * (captured positions).
  *
  * @param entry  the maze library entry
- * @param ctx    { region_id, exitSides, locationSpecs, fillerItem, regionParams }
+ * @param ctx    { region_id, exitSides, entranceSide, locationSpecs, fillerItem, regionParams }
  *   exitSides     — sides this region needs (entrance FIRST, then child sides).
  *   locationSpecs — [{ item }] the node's items to place, in order.
+ *   entranceSide  — the side the player comes in by; absent or null for a start room,
+ *     and for the APWorld editor, whose document has a real exit to the parent.
  *   fillerItem    — engine filler stamped on captured slots beyond the node items.
  *   regionParams  — world-level params (mazeRequireSameWall / mazeRequireTileAlign).
  * @param deps   { deserialize, extract, substrate }
@@ -418,6 +422,26 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
         });
     }
 
+    // The way in (⚖ the maintainer 2026-12-17): the player comes in, and goes back, by one of
+    // the room's own openings, one no child uses. The grid mirror of the parent's exit tile,
+    // where a generated room is opened, can be inside a captured room's wall. The room's
+    // entrance moves there BEFORE the rules are extracted, so they say what a player arriving
+    // by that opening needs. Best opening first: nothing stands on it, then it is on the
+    // entrance wall. A start room has no way in (`entranceSide` null) and keeps its entrance.
+    let wayIn = null;
+    if (ctx.entranceSide) {
+        const blocked = (ex) => (world.obstacles.has(`${ex.x},${ex.y}`) ? 2 : 0);
+        const rank = (ex) => blocked(ex) + (ex.side === ctx.entranceSide ? 0 : 1);
+        const free = capturedExits.filter((ex) => !assigned.has(ex.exit_id)).sort((a, b) => rank(a) - rank(b))[0];
+        if (!free) {
+            throw new Error(`instantiateLibraryEntryForSpecs(${substrate}): entry '${entry.entry_id}' has `
+                + `${capturedExits.length} captured opening(s), all taken by child side(s) `
+                + `[${childSides.join(',')}] — none is left for the way in`);
+        }
+        wayIn = { x: free.x, y: free.y };
+        world.entrance = { ...wayIn };
+    }
+
     // Prune the openings we didn't assign (their holes stay as geometry but they are
     // NOT routing exits — no neighbour to route to), and relabel the assigned ones
     // onto their needed side. The captured TILE is kept (tile-align off).
@@ -456,6 +480,7 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
         placed_obstacles: [],
         exits_placed,
         render_hint: substrate,
+        ...(wayIn ? { library_way_in: wayIn } : {}),
         sidecar_filename: `${region_id}.json`,
         wall_stats: null,
         biome: world.biome ?? null,

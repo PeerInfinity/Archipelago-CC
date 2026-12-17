@@ -5950,6 +5950,7 @@ function buildSphereLibraryRegion(sourceId, entry, {
             locationSpecs: locations.map((l) => ({ item: l.item })),
             fillerItem: LIBRARY_SLOT_FILLER_ITEM,
             regionParams,
+            entranceSide: entranceSide ?? null,
             ...(held ? { held } : {}),
         });
         // Overlay each child exit's gate onto its extracted exit (matched by side via
@@ -7092,6 +7093,9 @@ function* realiseOneSphereNode(grid, node, tree, rng, {
             region_id, regionSize, exitPlans, locations, entranceSide,
             entryGate: node.gate, entryGateCounts: node.gateCounts, regionParams, ...heldSpec,
         });
+        // A captured tile room is entered by one of its own openings, not at the
+        // grid mirror of the parent's exit, which can be inside its wall.
+        if (region.library_way_in) specs.entranceTile = { ...region.library_way_in };
     } else {
         const adapter = getAdapter(node.substrate);
         if (typeof adapter.generateRegionCore === 'function') {
