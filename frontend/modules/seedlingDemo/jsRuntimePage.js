@@ -171,6 +171,8 @@ import { createJsRuntime, IN_PLACE_REBOOT_WHY } from './jsRuntimeCore.js';
 import { createWorkerSolveService } from './jsRuntimeSolveService.js';
 import { createSolveAhead } from './solveAheadCore.js';
 import { predictJsArrivalRequest, predictJsRequest } from './solveAheadPredict.js';
+import { createAheadRetry } from './solveAheadRetry.js';
+import { heldRetryPasses } from './jsRuntimeSolver.js';
 import { solveWorkerUrl } from './solverEnvChannel.js';
 import { applyKillLockBodies, parseKillLockBodies } from './killLockBodies.js';
 import { applyContactFidelity, parseContactFidelity } from './contactFidelity.js';
@@ -285,6 +287,7 @@ export function mountJsRuntimePage(win = window) {
             predict: (prev, plan, goal) => (goal?.arrivalBoot === true ? predictJsArrivalRequest : predictJsRequest)(prev, plan, goal, {
                 levelSource: aheadRuntime?.levelSource ?? null, roomRecord: (level) => aheadRuntime?.roomRecord(level) ?? null,
                 pageSnapshot: () => aheadRuntime?.bootSnapshot?.() ?? null }),
+            retry: createAheadRetry({ orderPasses: heldRetryPasses }),
             onEvent: (e) => { if (e.type === 'adopted' || e.type === 'mismatch' || e.type === 'chain-stopped') {
                 win.console?.log?.(`[js runtime] solve ahead: ${e.type}${e.level !== undefined ? ` (level ${e.level})` : ''}`
                     + `${e.fields ? ` — differs at ${e.fields.join(', ')}` : ''}${e.why ? ` — ${e.why}` : ''}`); } },

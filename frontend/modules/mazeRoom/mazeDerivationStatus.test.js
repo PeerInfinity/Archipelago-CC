@@ -79,12 +79,13 @@ const STALE_REFUSES = [
 ];
 
 describe('the table', () => {
-    it('every row is {unpriced, priced}, each a verdict row or a boolean condition over two', () => {
+    /** ⛓ F4: a side of a condition may be another condition. */
+    const leavesOf = (r) => (r.condition ? [...leavesOf(r.true), ...leavesOf(r.false)] : [r]);
+    it('every row is {unpriced, priced}, each a verdict row or a boolean condition over two (nested or not)', () => {
         for (const [id, entry] of Object.entries(MAZE_DERIVATION_STATUS)) {
             expect(Object.keys(entry).sort(), id).toEqual(['priced', 'unpriced']);
             for (const r of Object.values(entry)) {
-                const leaves = r.condition ? [r.true, r.false] : [r];
-                for (const l of leaves) {
+                for (const l of leavesOf(r)) {
                     expect(DERIVATION_VERDICTS, id).toContain(l.verdict);
                     expect(typeof l.why === 'string' && l.why.length > 0, id).toBe(true);
                 }
@@ -95,7 +96,7 @@ describe('the table', () => {
 
     it('every verdict word is used, and the maze edit half names only rows the table holds', () => {
         const used = new Set(Object.values(MAZE_DERIVATION_STATUS).flatMap((e) => Object.values(e)
-            .flatMap((r) => (r.condition ? [r.true.verdict, r.false.verdict] : [r.verdict]))));
+            .flatMap((r) => leavesOf(r).map((l) => l.verdict))));
         expect([...used].sort()).toEqual([...DERIVATION_VERDICTS].sort());
         for (const half of Object.values(MAZE_FEATURE_REALISATIONS)) expect(DERIVATION_FEATURES).toContain(half.derivation);
     });
@@ -114,6 +115,8 @@ describe('the table', () => {
         expect(() => derivationStatus('door', {})).toThrow(/needs the room context `\{priced: boolean\}`/);
         expect(() => derivationStatus('rule_gate', { priced: true })).toThrow(/depends on `counted`; pass it as a boolean/);
         expect(() => derivationStatus('entry_gate', { priced: true, gated: 'yes' })).toThrow(/depends on `gated`/);
+        expect(() => derivationStatus('arrow_trap', { priced: true })).toThrow(/depends on `carried`; pass it as a boolean/);
+        for (const priced of [true, false]) expect(() => derivationStatus('pulser', { priced })).toThrow(/depends on `carried`/);
         expect(derivationStatus('rule_gate', { priced: false })).toMatchObject({ verdict: 'derives', context: 'unpriced' });
         expect(derivationStatus('rule_gate', { priced: true, counted: true })).toMatchObject({ verdict: 'refuse', context: 'priced' });
         expect(derivationStatus('door', { priced: true }).census).toMatch(/tile derivability census, 2026-12-05/);
@@ -164,8 +167,9 @@ describe('never looser than the label', () => {
         const missing = [];
         for (const [id, entry] of Object.entries(MAZE_DERIVATION_STATUS)) {
             for (const ctx of ['unpriced', 'priced']) {
-                const r = entry[ctx];
-                const cases = r.condition ? [[{ [r.condition]: true }, r.true], [{ [r.condition]: false }, r.false]] : [[{}, r]];
+                const casesOf = (r, cond = {}) => (r.condition
+                    ? [true, false].flatMap((v) => casesOf(r[v], { ...cond, [r.condition]: v })) : [[cond, r]]);
+                const cases = casesOf(entry[ctx]);
                 for (const [cond, leaf] of cases) {
                     if (leaf.verdict === 'not_applicable' || leaf.verdict === 'not_derivable') continue;
                     const hit = PINNING.some((p) => p.feature === id && p.ctx === ctx

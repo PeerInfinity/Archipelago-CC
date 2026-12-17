@@ -700,6 +700,12 @@
             "_comment": "Tile-primitives Stage 2: Seedling L15 as ONE shared level world — sword refused, then granted; rocks struck, block pushed onto the button, the held lock crossed into r1c9 with the level's state kept."
         },
         {
+            "id": "maze-obstacle-events-stay-open",
+            "enabled": true,
+            "category": "Seedling atlas maze",
+            "_comment": "tile-maze-obstacle-events: on seedling_playthrough_maze, one obstacle of each kind the maze knows (struck rope or pole, struck rock, latching button, key-side lock, step-onto obstacle, pick-up cell; the smallest room of each, read off the live world) is opened with real key presses, its event collected; the room is left and re-entered and a fresh visit finds it open; then save, rules loaded again (none held), save loaded. Loads its own rules. Batch fast (on push, normal + bundled)."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
@@ -1244,6 +1250,12 @@
             "enabled": true,
             "category": "Lab sets: maze",
             "_comment": "F7 lab-maze-hand-rules (⚖ the maintainer R8, 9696ab76 S1–S16). The hosted maze lab on the row's own library database (asserted absent). A one-room library (HAND_RULE_FIXTURES.trap_false_verified's always-armed arrow trap, without its hand rule, its exit on the east edge): the Hand rule tool opens a hand rule at the trap's lane cell covering the trap row and its trapLib entry; Save → Checking… → Verified (the module worker), saved to Lab sets; the saved library read back and pasted again exports provenance verified with no S15 note. Edited to Has(Progressive Shield): Looser than the room; rules.json is still written, its verdict looser, the REPORT carries hand_rule_looser, and the S15 note is shown. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-strike-rock",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "F4 lab-maze-strike-family (⚖ the maintainer 3e17f274). The hosted maze lab on the row's own library database (asserted absent). A one-room corridor: the Breakable rock tool refuses with no strike item (T12), then with a typed item places a rock (T14); a click selects it (T15), the Key select sets X, the Strike stance tool adds one stance. CLOSE, REPORT: rules.json asks for the item; the library read back and pasted again exports the same; the rock erased, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-export-worker",
@@ -3408,6 +3420,11 @@
         },
         {
             "id": "mystery-mode-bot-same-monday",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-bot-route-clicks",
             "enabled": true,
             "category": "Mystery mode"
         }

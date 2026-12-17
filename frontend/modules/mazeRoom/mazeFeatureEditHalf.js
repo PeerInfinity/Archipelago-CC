@@ -9,7 +9,8 @@
  *
  * C0 DECLARED and migrated nothing: the lab palette, edit ops, capture, link wires, validator and renderer legend
  * keep their own code until the slice named in each `pending` reads them from here (F3–F7 tools and ops, by feature
- * group). A filled slot names its code, `{modules: {<module>: [<export>, …]}}`, resolved by the contract.
+ * group). ⛓ F4 filled its five halves' tool, ops and format, and declared the tool and ops F3 had built for its two
+ * (and `entry_gate`'s format, the engine's own check). A filled slot names its code, `{modules: {<module>: [<export>, …]}}`, resolved by the contract.
  * ⛓ DRAW-FILL-1: every `draw` slot is filled from lab slice F2's table (`mazeLabFeatureDraw.FEATURE_DRAW`, keyed by
  * these ids): `byWorld` for what `mazeRoomRender.drawWorld` draws, `byLab(fn)` for an F2 export drawn by the lab-only
  * pass `drawLabFeatures`, and `onCell: false` (with the export that shows it instead) for a feature drawn on no cell.
@@ -29,12 +30,17 @@
 const freeze = (o) => Object.freeze(o);
 const claim = (c) => freeze({ ...c, keys: freeze([...c.keys]) });
 /* ⛓ F1 delivered interior_exit only; any other feature's format rule lands with its tool slice. */
-const pendingTools = (tools, filled = []) => freeze(Object.fromEntries(
+const pendingTools = (tools, filled) => freeze(Object.fromEntries(
     Object.entries({ tool: tools, ops: tools, draw: 'F2', format: tools }).filter(([slot]) => !filled.includes(slot)),
 ));
 /* ⛓ DRAW-FILL-1: the two shapes of a drawn `draw` slot (F2's `{by: 'drawWorld'}` and `{by: '<lab export>'}`). */
 const byWorld = { modules: { mazeRoomRender: ['drawWorld'] } };
 const byLab = (fn) => ({ modules: { mazeLabFeatureDraw: [fn, 'drawLabFeatures'] } });
+/* ⛓ F4 lab-maze-strike-family: the tool slots. F3's and F4's tools are one box of the lab (`mazeLabFeatureTools`). */
+const byFeatureTool = { modules: { mazeLabFeatureTools: ['createLabFeatureTool'] } };
+const byStrikeTool = { modules: { mazeLabStrikeTools: ['createLabStrikeTool'], mazeLabFeatureTools: ['createLabFeatureTool'] } };
+/* ⛓ the check a save runs on a strike feature, for what the engine's loader accepts silently. */
+const strikeFormat = { modules: { mazeStrikeFeatures: ['strikeFeatureProblem'] } };
 const freezeSlot = (v) => (v === null ? null : freeze({ ...v, modules: freeze(Object.fromEntries(
     Object.entries(v.modules).map(([m, names]) => [m, freeze([...names])]))) }));
 
@@ -42,7 +48,7 @@ const freezeSlot = (v) => (v === null ? null : freeze({ ...v, modules: freeze(Ob
  * ⛓ One edit half. `tools` is the slice that adds its palette tool and edit ops (the features plan § 6: F3 exits +
  * entry gates, F4 the strike family, F5 mechanisms, F6 hazards).
  */
-const half = ({ fields, tile, exports, runtime, none, linkRole = null, claimsCells, derivation, tools, format = null, draw = null }) => freeze({
+const half = ({ fields, tile, exports, runtime, none, linkRole = null, claimsCells, derivation, tools, tool = null, ops = [], format = null, draw = null }) => freeze({
     fields: freeze(fields.map(claim)),
     primitive: freeze({
         tile, exports: freeze([...exports]),
@@ -51,11 +57,13 @@ const half = ({ fields, tile, exports, runtime, none, linkRole = null, claimsCel
     }),
     linkRole,
     claimsCells,
-    tool: null,
-    ops: freeze([]),
+    tool: freezeSlot(tool),
+    ops: freeze([...ops]),
     draw: freezeSlot(draw),
     format: freezeSlot(format),
-    pending: pendingTools(tools, Object.entries({ format, draw }).filter(([, v]) => v !== null).map(([slot]) => slot)),
+    pending: pendingTools(tools, [
+        ...Object.entries({ tool, format, draw }).filter(([, v]) => v !== null).map(([slot]) => slot), ...(ops.length > 0 ? ['ops'] : []),
+    ]),
     derivation,
 });
 
@@ -91,6 +99,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
             match: (e) => e.side === null,
         }],
         tile: 'cell', exports: ['getExitAt'], claimsCells: true, derivation: 'interior_exit', tools: 'F3',
+        tool: byFeatureTool, ops: ['setExit', 'clearExit'],
         draw: byWorld,
         /* ⛓ F1 lab-maze-interior-exits (⚖ the maintainer R3): the capture writes the count of side-null exits as
          * `interior_exits` (edge sides only in `exit_sides`), the tile entry's content check holds it equal to the
@@ -106,6 +115,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     entry_gate: half({
         fields: [{ field: 'entry_gates', keys: ['x', 'y', 'dir', 'gate'] }],
         tile: 'cell', exports: ['checkEntryGates'], claimsCells: true, derivation: 'entry_gate', tools: 'F3',
+        tool: byFeatureTool, ops: ['setEntryGate', 'clearEntryGate'], format: { modules: { mazeRoomEngine: ['checkEntryGates'] } },
         draw: byLab('drawEntryGates'),
     }),
     rule_gate: half({
@@ -121,6 +131,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     breakable_rock: half({
         fields: [{ lib: 'obstacleLib', keys: ['kind', 'clear_set', 'struck_by', 'struck_from', 'at'], match: kindIs('rock') }],
         tile: 'cell', exports: ['checkActionLib', 'strikeTargets', 'stanceStrikes'], claimsCells: true, derivation: 'breakable_rock', tools: 'F4',
+        tool: byStrikeTool, ops: ['setStruck', 'setStance', 'clearStance', 'setStruckBy'], format: strikeFormat,
         draw: byWorld,
     }),
     light_pole: half({
@@ -130,16 +141,20 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
             match: kindIs('pole'),
         }],
         tile: 'rope', exports: ['ropeLatch', 'stanceStrikes'], linkRole: 'both', claimsCells: true, derivation: 'light_pole', tools: 'F4',
+        tool: byStrikeTool, ops: ['setStruck', 'setStance', 'clearStance', 'setStruckBy'], format: strikeFormat,
         draw: byWorld,
     }),
     rope: half({
         fields: [{ lib: 'obstacleLib', keys: ['kind', 'clear_set', 'struck_by', 'at', 'activates', 'event'], match: kindIs('rope') }],
         tile: 'rope', exports: ['ropeLatch'], linkRole: 'both', claimsCells: true, derivation: 'rope', tools: 'F4',
+        tool: byStrikeTool, ops: ['setStruck', 'setStruckBy'], format: strikeFormat,
         draw: byWorld,
     }),
     one_sided_lock: half({
         fields: [{
             lib: 'obstacleLib',
+            /* ⛓ each entry `{name, side, probe?, opens_from?, rule?, local?}`; `local`: a placed library room's own name, no
+             * AP event (`mazeLibraryEntry.withoutEventNames`). */
             keys: ['events'],
             match: (e) => Array.isArray(e.events) && e.events.some((ev) => ev?.probe !== undefined || ev?.opens_from !== undefined),
         }],
@@ -149,6 +164,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     strike_action: half({
         fields: [{ lib: 'action_lib', keys: ['item', 'primitive', 'condition', 'key', 'footprint', 'rule'] }],
         tile: null, exports: ['checkActionLib', 'actionItems', 'useInput'], claimsCells: false, derivation: 'strike_action', tools: 'F4',
+        tool: byStrikeTool, ops: ['setStrikeItem'], format: strikeFormat,
         draw: { modules: { mazeLabFeatureDraw: ['strikeLegendOf'] }, onCell: false },
     }),
     button: half({
@@ -164,6 +180,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     block_kind: half({
         fields: [{ field: 'blocks', keys: ['x', 'y', 'kind'] }, { lib: 'block_lib', keys: ['walk', 'struck_by'] }],
         tile: 'block', exports: ['checkBlockLib'], claimsCells: true, derivation: 'block_kind', tools: 'F4',
+        tool: byStrikeTool, ops: ['setBlockKind'], format: { modules: { mazeRoomEngine: ['checkBlockLib'] } },
         draw: byWorld,
     }),
     block_sink: half({
