@@ -374,10 +374,12 @@ describe('asked while connected to another server', () => {
 
   it("the first connection goes on; Don't connect changes nothing, and nothing reaches the other server", async () => {
     const { here, there } = await connectedHereAskedForThere();
+    const [socket] = opened;
     expect([windows().length, app.client.isConnected(), status()]).toEqual([1, true, 'Connected']);
     await choose("Don't connect");
     expect([app.client.isConnected(), status(), app.client.getServerAddress()]).toEqual([true, 'Connected', HERE]);
     expect([opened.length, logins(here).length, there.received]).toEqual([1, 1, []]);
+    expect([opened[0] === socket, app.client.client.socket.url === socket.url, !!socket.closed]).toEqual([true, true, false]);
     expect(lines().filter((l) => l.startsWith('Not connected'))).toEqual([]);
     const before = here.received.length;
     app.client.send({ cmd: 'Sync' }); // still the same live connection
