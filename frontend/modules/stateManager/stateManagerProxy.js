@@ -1436,10 +1436,6 @@ export class StateManagerProxy {
   // --- Public API Methods ---
 
   /**
-   * Sends the initial rules and player info to the worker.
-   * Returns a promise that resolves when the worker confirms loading is complete.
-   */
-  /**
    * The next load of exactly this document object keeps the state of the world it replaces (keptItems.js). Any other
    * load before it, or cancelCarry(), ends the request.
    */
@@ -1451,6 +1447,10 @@ export class StateManagerProxy {
     this._carryIntoLoadOf = null;
   }
 
+  /**
+   * Sends the initial rules and player info to the worker.
+   * Returns a promise that resolves when the worker confirms loading is complete.
+   */
   async loadRules(rulesData, playerInfo, sourceFileName = 'unknown') {
     const carryState = !!rulesData && this._carryIntoLoadOf === rulesData;
     this._carryIntoLoadOf = null;
