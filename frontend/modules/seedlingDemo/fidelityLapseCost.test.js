@@ -41,6 +41,9 @@ import { createRunForStaging, createTapeStepper, stagingFromTape } from './tapeR
 import { chaserDanger } from './dangerMap.js';
 import { playerBoxAt } from './playerPhysicsV2.js';
 import { LAPSE_NARROW_RETRY } from './solverBot.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 import { strikeCandidates } from './strikePolicy.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 
@@ -56,7 +59,8 @@ const leg403 = () => {
 
 const solve = (req, over = {}) => {
     const { passes = ANYTIME_PASSES, source, ...tape } = req;
-    return solveAnytime({ ...tape, ...over, source, levelSource: levelSourceFromAtlas(source.records) }, { passes });
+    return withDashWindowRefill(false, () => solveAnytime({ ...tape, ...over, source,
+        levelSource: levelSourceFromAtlas(source.records) }, { passes }));
 };
 
 const keysOf = (answer) => answer.plan.solution.map((k) => [...k].sort().join('+'));

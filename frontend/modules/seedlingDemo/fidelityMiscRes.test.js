@@ -39,6 +39,9 @@ import { levelSourceFromAtlas } from './atlasSource.js';
 import { solveAnytime, ANYTIME_PASSES } from './jsRuntimeSolver.js';
 import { withPhaseDodgeAskPerPreview } from './phaseDodgeAskPerPreview.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 
 const loadSkin = (name) => JSON.parse(readFileSync(join(SKINSWING_WITNESS_DIR, `${name}.json`), 'utf8'));
 const loadDrill = (name) => JSON.parse(readFileSync(join(DRILLKILL_WITNESS_DIR, `${name}.json`), 'utf8'));
@@ -226,8 +229,8 @@ function solve637(over) {
     const { passes = ANYTIME_PASSES, source, ...tape } = req;
     // ⛓ recorded with the PHASE arm asking its deadline once per stall length: wrapped OFF since the
     // PHASE_DODGE_ASK_PER_PREVIEW flip (L72 SERIES STAND), which moves only where these budgets run out
-    const answer = withPhaseDodgeAskPerPreview(false, () => withContactFidelity(over, () => solveAnytime({ ...tape, source,
-        levelSource: levelSourceFromAtlas(source.records) }, { passes })));
+    const answer = withPhaseDodgeAskPerPreview(false, () => withDashWindowRefill(false, () => withContactFidelity(over, () => solveAnytime({ ...tape,
+        source, levelSource: levelSourceFromAtlas(source.records) }, { passes }))));
     return { seam: tape.staging.seam.time, budget: tape.budgetWork, ok: answer.ok,
         passes: (answer.passes ?? []).map((p) => ({ pass: p.pass, ok: p.ok, ticks: p.ticks, work: p.work, deadline: p.deadline ?? null })) };
 }

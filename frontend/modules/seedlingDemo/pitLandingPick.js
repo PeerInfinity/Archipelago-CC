@@ -1,6 +1,6 @@
 /**
  * pitLandingPick — ⛓⛓⛓ SEEDLING HAMMER-PHASE L16 PIT: A PIT CROSSING WHOSE LANDING IS HIT TAKES A SIBLING PIT TILE
- * OF THE SAME LEVEL WHOSE LANDING IS CLEAR (`PIT_LANDING_PICK`, OFF).
+ * OF THE SAME LEVEL WHOSE LANDING IS CLEAR (`PIT_LANDING_PICK`, ON by default since the speed-pit flip).
  *
  * ⚖ The user approved the slice on 2026-12-07 (*"Measure other pit tiles (Recommended)"*): measure first; a rung only
  * if a clear tile exists, switch OFF. Report: `CC/docs/cloud-reports/seedling-hammer-l16-pit.md`.
@@ -35,8 +35,15 @@
  * ⛓ THE THREAD: read inside `solveSegment` (solverBot), i.e. the page's SOLVE WORKER and node. Since the PIT PIN slice
  * the page's MAIN thread reads it too (`pitLandingPickMapperOn`, through `solverEnvChannel.pageSolverEnvSwitchOn`,
  * YETI-TALK's pattern): the source guard's producer runs in the goal mapper. One URL entry
- * (`?seedlingSolverEnv=SEEDLING_PIT_LANDING_PICK=1`) turns both sides on together.
+ * (`?seedlingSolverEnv=SEEDLING_PIT_LANDING_PICK=1`) turned both sides on together while it shipped OFF.
  * `withPitLandingPick(enabled, fn)` for a row or a witness. OFF nothing here is read.
+ *
+ * ⚖ ON BY DEFAULT since the speed-pit flip (the maintainer 2026-12-16, slice `seedling-hammer-flip-speed-pit`; the
+ * maintainer's ruling: the swap is allowed only where both tiles lead to the same place, which the PIN below holds for
+ * every committed world). The opt-out is the TALK / ROCKLOCK flips' pattern, so the page's two threads agree:
+ * `SEEDLING_PIT_LANDING_PICK=0` opts a node process out; `?seedlingSolverEnv=SEEDLING_PIT_LANDING_PICK=0` opts the page
+ * out on BOTH threads — the worker through its env (`solverEnvShim.js`) and its own URL, the main thread through
+ * `pageSolverEnvSwitchOff` (read at load by the switch itself and again by `pitLandingPickMapperOn`).
  *
  * ⛓⛓ PIT PIN + SOURCE GUARD (slice `seedling-hammer-pit-pin`; ⚖ the user, 2026-12-08: *"CI pin now, channel later"*;
  * report `CC/docs/cloud-reports/seedling-hammer-pit-pin.md`). Two halves:
@@ -53,10 +60,10 @@
  *     sibling at all (stricter): the goal's own attempt stands, as OFF.
  */
 
-import { pageSolverEnvSwitchOn } from './solverEnvChannel.js';
+import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 
 export const PIT_LANDING_PICK = {
-    enabled: globalThis.process?.env?.SEEDLING_PIT_LANDING_PICK === '1',
+    enabled: globalThis.process?.env?.SEEDLING_PIT_LANDING_PICK !== '0' && !pageSolverEnvSwitchOff('SEEDLING_PIT_LANDING_PICK'),
     /** the sibling pit tiles tried at most */
     maxSiblings: 8,
     /** the landing's look-ahead: idle ticks after the landing, on a fork, whose hits rank a sibling LAST */
@@ -75,7 +82,7 @@ export const PIT_LANDING_PICK = {
      */
     starvedRetry: true,
 };
-export const PIT_LANDING_PICK_DEFAULT = false;
+export const PIT_LANDING_PICK_DEFAULT = true;
 
 /**
  * The instrument (ON only): `asked` (a landing hit seen), `tried` (sibling attempts), `picked`, `sourceRefused` (sibling
@@ -280,10 +287,12 @@ export function pitSiblingAllow(goal) {
 
 /**
  * The goal MAPPER's switch read (the page's MAIN thread; node and the worker read the env through the switch itself):
- * `PIT_LANDING_PICK.enabled`, else `SEEDLING_PIT_LANDING_PICK=1` in the page URL's `?seedlingSolverEnv=`.
+ * `PIT_LANDING_PICK.enabled` (ON by default), or `SEEDLING_PIT_LANDING_PICK=1` in `scope`'s `?seedlingSolverEnv=`; and
+ * never when that URL says `SEEDLING_PIT_LANDING_PICK=0` (the opt-out, so the mapper agrees with the worker).
  */
 export function pitLandingPickMapperOn(scope = globalThis) {
-    return PIT_LANDING_PICK.enabled || pageSolverEnvSwitchOn('SEEDLING_PIT_LANDING_PICK', scope);
+    return (PIT_LANDING_PICK.enabled || pageSolverEnvSwitchOn('SEEDLING_PIT_LANDING_PICK', scope))
+        && !pageSolverEnvSwitchOff('SEEDLING_PIT_LANDING_PICK', scope);
 }
 
 /** The playback map's field (ON only): `{pitExits: pitExitRows(rules, player)}`; OFF `{}` (the map byte-identical). */

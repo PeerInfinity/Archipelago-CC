@@ -219,7 +219,7 @@ import { SPEAR_PRESS_GATE_WAIT, waitSpearPressGate } from './spearPressGateWait.
 // ⛓ hammer-phase ENTRY-38 STEP 2: a push chain's glide wait leans toward the next stance (`PRESS_GLIDE_FOLLOW`, a family file, OFF).
 import { PRESS_GLIDE_FOLLOW, blockSettledOn, pressGlideFollowHook } from './pressGlideFollow.js';
 import { PRESS_WAIT_HIT_REFUSED, pressWaitHitRefusal } from './pressWaitHitRefused.js';
-// ⛓ hammer-phase L40 CHEST RACE: the rung's stall search shares its stall prefix (`HAMMER_RUNG_STALL_SHARE`, a family file, OFF).
+// ⛓ hammer-phase L40 CHEST RACE: the rung's stall search shares its stall prefix (`HAMMER_RUNG_STALL_SHARE`, a family file, ON by default).
 import { HAMMER_RUNG_STALL_SHARE, stallShareSearch } from './hammerRungStallShare.js';
 import { STAGED_HUNT_SCAN_MEMO_COUNTS, newStagedHuntScanMemo, stagedScanEntry } from './stagedHuntScanMemo.js';
 import { OPP_PRESS_FALLBACK, OPP_PRESS_FALLBACK_COUNTS, oppPressFallbackSentence } from './oppPressFallback.js';
@@ -263,7 +263,7 @@ import { PHASE_DODGE_ASK_PER_PREVIEW } from './phaseDodgeAskPerPreview.js';
 import { DETOUR_LAZY_VIAS, LAZY_ROOT_SLACK } from './detourLazyVias.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
-// ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
+// ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, ON by default): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
 import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings, pitSiblingAllow,
     pitRungStarved, pitSiblingShare } from './pitLandingPick.js';
 import { planTilePath } from './botDriverV2.js';
@@ -580,7 +580,7 @@ function nameModelLimit(e) {
 }
 
 /**
- * ⛓ hammer-phase PIT RUNG CATCH (inside `PIT_LANDING_PICK`, OFF; slice `seedling-hammer-pit-rung`) — the error classes
+ * ⛓ hammer-phase PIT RUNG CATCH (inside `PIT_LANDING_PICK`, ON by default; slice `seedling-hammer-pit-rung`) — the error classes
  * that make ONE sibling attempt of `execReachPitLandingPick` a failed try (`row.ok = false`) instead of the whole
  * leg's refusal: the goal's own attempt already SOLVED, so a sibling the solver, the driver or the model cannot do is
  * a sibling not taken. Returns the class name (`row.error`), or `null` for anything that must propagate.
@@ -601,7 +601,7 @@ export function pitSiblingTryFailure(e) {
 }
 
 /**
- * ⛓ hammer-phase PIT RUNG BUDGET (inside `PIT_LANDING_PICK`, OFF; slice `seedling-hammer-pit-budget`) — the units the
+ * ⛓ hammer-phase PIT RUNG BUDGET (inside `PIT_LANDING_PICK`, ON by default; slice `seedling-hammer-pit-budget`) — the units the
  * active deadline's pass has left (`shouldStop.unitsLeft()`, a read that spends nothing), or `null`: no deadline, or a
  * caller whose `shouldStop` does not say (the in-place service, node, every committed solve) — then nothing is capped.
  */
@@ -8544,8 +8544,9 @@ export function withDashKeepPartial(enabled, fn) {
 /**
  * ⛓ SEEDLING HAMMER-PHASE L12-DASH (`seedling-hammer-l12-dash`; ⚖ the user 2026-12-05: *"Investigate why the solver
  * gives up on finding dash opportunities in L12."*) — **THE DASH-ONLY WINDOW REFILLS ON EVERY ACCEPTED DASH WINDOW.**
- * OFF by default.
- *  - OFF (today): the full pass's dash-only window (`DASH_ONLY_WINDOW`, `jsRuntimeSolver.passShouldStop`) trips at the
+ * ON by default (⚖ the maintainer 2026-12-16, flip slice `seedling-hammer-flip-speed-pit`); `SEEDLING_DASH_WINDOW_REFILL=0` opts a node process
+ * out, and `?seedlingSolverEnv=SEEDLING_DASH_WINDOW_REFILL=0` the page's solve worker (no main-thread reader).
+ *  - OFF (the opt-out): the full pass's dash-only window (`DASH_ONLY_WINDOW`, `jsRuntimeSolver.passShouldStop`) trips at the
  *    pass's 86th `sword-dash` ask, however many windows the scan was still accepting. A corridor longer than ~85/4
  *    rejected start ticks (four prefixes a tick) keeps only the windows found before the cut (`DASH_KEEP_PARTIAL`).
  *  - ON: when the window cut a full pass's scan, `jsRuntimeSolver.dashRefillPass` asks that pass ONCE MORE after the
@@ -8555,8 +8556,8 @@ export function withDashKeepPartial(enabled, fn) {
  * The counter is read only by that pass's window (worker thread: `solveAnytime` → `passShouldStop`); incrementing it
  * decides nothing. Under the whole-pass window (`DASH_ONLY_WINDOW` OFF) the switch does nothing.
  */
-export const DASH_WINDOW_REFILL = { enabled: globalThis.process?.env?.SEEDLING_DASH_WINDOW_REFILL === '1' };
-export const DASH_WINDOW_REFILL_DEFAULT = false;
+export const DASH_WINDOW_REFILL = { enabled: globalThis.process?.env?.SEEDLING_DASH_WINDOW_REFILL !== '0' };
+export const DASH_WINDOW_REFILL_DEFAULT = true;
 
 /** Run `fn` with `DASH_WINDOW_REFILL` set to `enabled`, restoring the previous value (also on a throw). */
 export function withDashWindowRefill(enabled, fn) {
@@ -8569,8 +8570,10 @@ export const dashWindowAcceptCount = () => dashWindowAccepts;
 
 /**
  * ⛓ SEEDLING HAMMER-PHASE L12-DOOR (`seedling-hammer-l12-door`; ⚖ the user 2026-12-06: *"L12 wrong-door dash
- * crossing"*) — **A DASHED CORRIDOR MUST LEAVE THROUGH THE DOOR THE UNDASHED ONE LEAVES THROUGH.** OFF by default.
- *  - OFF (today): `planSwordDash`'s crossing check compares crossed with not-crossed (`truncated.kind`) only. A dash
+ * crossing"*) — **A DASHED CORRIDOR MUST LEAVE THROUGH THE DOOR THE UNDASHED ONE LEAVES THROUGH.** ON by default
+ * (⚖ the maintainer 2026-12-16, flip slice `seedling-hammer-flip-speed-pit`); `SEEDLING_DASH_DOOR_CHECK=0` opts a node
+ * process out, and `?seedlingSolverEnv=SEEDLING_DASH_DOOR_CHECK=0` the page's solve worker (no main-thread reader).
+ *  - OFF (the opt-out): `planSwordDash`'s crossing check compares crossed with not-crossed (`truncated.kind`) only. A dash
  *    that carries the player through ANOTHER door certifies on its shorter length, and the drive arrives in the
  *    wrong level (MEASURED: `level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_0_80`, the unwindowed scan's
  *    window at walk-offset 251 crosses to level 35, the undashed walk to level 0; the re-planned corridor stalls).
@@ -8580,8 +8583,8 @@ export const dashWindowAcceptCount = () => dashWindowAccepts;
  * beside `truncated` in a WeakMap so `truncated`'s shape is unchanged for its other readers. Worker thread (the
  * solver; node).
  */
-export const DASH_DOOR_CHECK = { enabled: globalThis.process?.env?.SEEDLING_DASH_DOOR_CHECK === '1' };
-export const DASH_DOOR_CHECK_DEFAULT = false;
+export const DASH_DOOR_CHECK = { enabled: globalThis.process?.env?.SEEDLING_DASH_DOOR_CHECK !== '0' };
+export const DASH_DOOR_CHECK_DEFAULT = true;
 
 /** Run `fn` with `DASH_DOOR_CHECK` set to `enabled`, restoring the previous value (also on a throw). */
 export function withDashDoorCheck(enabled, fn) {
@@ -9174,7 +9177,7 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
                     + 'the player past the trigger, so its length is about a different journey'
                 : 'the dashed corridor crosses where the undashed one did not';
         } else if (wrongDoor && DASH_DOOR_CHECK.enabled) {
-            // ⛓ L12-DOOR (`DASH_DOOR_CHECK`, OFF ⇒ not taken)
+            // ⛓ L12-DOOR (`DASH_DOOR_CHECK`, ON by default; `=0` ⇒ not taken)
             DASH_DOOR_CHECK_COUNTS.rejected += 1;
             const d = crossedDoorOf(walk);
             row.kind = 'wrong-door';
@@ -17495,7 +17498,7 @@ function previewPressApproach(run, { index, hitsTimer, lastPressAt, strike, stal
     let hold = null;
     for (let o = from; o < limit; o += 1) {
         if (trail) trail[o] = st;
-        // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE` ON only; OFF `known` is null): a state this tick
+        // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE` ON only, the default; OFF `known` is null): a state this tick
         // that an earlier walk of the same rung ask walked into a corner from
         if (known) { const c = known(o, st); if (c !== null) return { end: 'corner', at: c }; }
         const bodies = o === 0 ? live.map((b) => b.rect) : rows[o - 1];
@@ -17608,7 +17611,7 @@ function hammerPhaseRung(run, { index, hitsTimer, lastPressAt, strike, alternati
     const ahead = clearAhead(run, { index, hitsTimer, lastPressAt, strike, alternatives }, cache);
     if (ahead.end !== 'corner') return { fired: false };
     const corner = ahead.at;
-    // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE`, OFF ⇒ not reached): the same search, the stall walked once
+    // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE`, ON by default; `=0` ⇒ not reached): the same search, the stall walked once
     if (HAMMER_RUNG_STALL_SHARE.enabled) {
         return stallShareSearch({ corner, rung: HAMMER_PHASE_RUNG, start: (at) => cache.last.trail[at],
             walk: (w) => previewPressApproach(run, { index, hitsTimer, lastPressAt, strike, alternatives, ...w }) });
@@ -39088,7 +39091,7 @@ function solveSegmentUnder({
             });
         };
         /**
-         * ⛓⛓⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF; `pitLandingPick.js`) — the goal's own pit first; when that
+         * ⛓⛓⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, ON by default; `pitLandingPick.js`) — the goal's own pit first; when that
          * landing billed a hit in the destination level, each sibling pit tile of the level (same destination) is
          * tried from the same tick on the rewind, and the fewest-ticks sibling that bills no hit and lands where the
          * goal's landing is reachable by a static tile path is driven instead. None: the goal's own attempt stands.
@@ -39280,7 +39283,7 @@ function solveSegmentUnder({
                 });
                 records.push(...enc.records);
             }
-            // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a landing that is hit tries a sibling pit tile's landing.
+            // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, ON by default): a landing that is hit tries a sibling pit tile's landing.
             if (PIT_LANDING_PICK.enabled && rewind) execReachPitLandingPick(goal);
             else execReachPit(goal, goal);
             continue;

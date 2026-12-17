@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 32,
         "headings": 1390,
         "indexHeadings": 2,
-        "lines": 37867,
+        "lines": 37869,
         "pages": 4,
-        "words": 612967
+        "words": 613226
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -375,7 +375,7 @@ export const DOCS_INDEX = frz({
             "file": "seedling-bot.md",
             "h1": "The Seedling Real-Game Bot",
             "headings": 40,
-            "lines": 966,
+            "lines": 968,
             "links": [
                 "architecture.md",
                 "flash.md",
@@ -385,7 +385,7 @@ export const DOCS_INDEX = frz({
                 "seedling-solve-progress.md"
             ],
             "path": "docs/json/developer/procgen/seedling-bot.md",
-            "words": 59221
+            "words": 59480
         },
         {
             "description": "The Seedling solver reaches the simulation through a single run object and a set of imported helpers.",

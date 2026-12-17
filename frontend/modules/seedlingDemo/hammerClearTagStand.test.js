@@ -19,6 +19,9 @@
 
 import { describe, expect, it, beforeAll, afterAll } from 'vitest';
 import { FADE_MOVE as __FADE_MOVE_HOLD } from './solverBot.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 
 // ⛓ `FADE_MOVE` held OFF for this whole file: it ships ON since the ROCKLOCK + FADE flip (⚖ the user, 2026-11-22).
 // ON, L35 leg 127's OFF arm waits the keylock fade out and takes 0 punches (was 2: t433, t474). These rows pin other switches;
@@ -59,7 +62,8 @@ function solveLeg(leg, on) {
     const req = restoreRequest(leg.requests[0].request);
     const { passes = ANYTIME_PASSES, source, ...tape } = req;
     const levelSource12 = levelSourceFromAtlas(source.records);
-    const answer = withClearTagStand(on, () => solveAnytime({ ...tape, source, levelSource: levelSource12 }, { passes }));
+    const answer = withDashWindowRefill(false, () => withClearTagStand(on, () => solveAnytime({ ...tape, source,
+        levelSource: levelSource12 }, { passes })));
     expect(answer.ok).toBe(true);
     const shadow = replayTape({ staging: tape.staging, perTick: [...tape.perTick, ...answer.plan.solution],
         levelSource: levelSource12, scratchPersistence: tape.scratchPersistence });
