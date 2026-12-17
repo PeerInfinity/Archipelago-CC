@@ -141,6 +141,15 @@ describe('⛓ the adapter speaks the editor\'s OWN vocabulary', () => {
         expect(res.description).toContain('Unknown edit op');
         for (const name of EDIT_OPS) expect(res.description).toContain(name);
     });
+
+    /** ⛓ MUTANT: `maze: ${res.description}` back in the adapter — red. */
+    it('a refusal is the editor\'s own sentence, with nothing in front (⚖ the maintainer 2026-12-16, fc7f67d7)', () => {
+        const w = world();
+        const exit = [...w.exits.values()][0];
+        const op = { op: 'setTile', x: exit.x, y: exit.y, tile: 'wall' };
+        expect(createEditSession(mazeEditAdapter, w).apply(op).description).toBe('Cannot place wall on an exit tile.');
+        expect(applyEditOp(cloneWorld(w), op).description).toBe('Cannot place wall on an exit tile.');
+    });
 });
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -288,8 +297,8 @@ describe('⛓ floodOps on a real maze', () => {
         const s = createEditSession(mazeEditAdapter, base);
         const res = s.apply(g);
         expect(res.ok).toBe(false);
-        expect(res.description).toContain('member #30');
-        expect(res.description).toContain('Cannot place wall on an exit tile');
+        // ⛓ MUTANTS: the hook gone (editCore's own words come back), and the `maze: ` prefix back: red
+        expect(res.description).toBe('Cannot place wall on an exit tile. Nothing was changed.');
         expect(s.ops()).toHaveLength(0);
         expect(worldsEqual(s.record(), base)).toBe(true);
     });
