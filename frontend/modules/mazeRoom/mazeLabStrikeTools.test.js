@@ -15,6 +15,7 @@ import {
 } from './mazeLabStrikeTools.js';
 import { MAZE_DERIVATION_STATUS } from './mazeDerivationStatus.js';
 import { room } from './mazeDerivationStatus.fixture.js';
+import { FORCED_PUSH_ROOMS } from './mazeForcedPush.fixture.js';
 
 const ROWS = ['########', '#P.....X', '#......#', '#......#', '########'];
 const fresh = (extra = {}, legend = {}, rows = ROWS) => deserializeMazeWorld(room(rows, legend, extra));
@@ -200,6 +201,23 @@ describe('the lines after a press', () => {
         expect(lines).toEqual([STRIKE_TOOL_TEXTS.refused('arrow trap at (4,0)')]);
         const s = trap();
         expect(strikeLinesAfter(s, s, { op: 'setTile', x: 2, y: 2, tile: 'wall' })).toEqual([]);
+    });
+    it('T19: a block a needed strike could knock through a key door is named by its starting tile', () => {
+        const before = deserializeMazeWorld(structuredClone(FORCED_PUSH_ROOMS.find(([n]) => n === 'a key door')[1]));
+        before.obstacles.delete('3,2');
+        const after = cloneWorld(before);
+        after.obstacles.set('3,2', 'door_blue');
+        const op = { op: 'setStruck', x: 2, y: 1, feature: 'rope' };
+        expect(strikeLinesAfter(before, after, op)).toEqual(['⚠ This room cannot be exported as it is now, because of: block at (2,2). Press REPORT to see why.']);
+        expect(strikeLinesAfter(after, after, op)).toEqual([]);
+    });
+    it('T19: "Add strike item" on the rope can be what makes the block\'s strike a needed one', () => {
+        const payload = structuredClone(FORCED_PUSH_ROOMS.find(([n]) => n === 'a key door')[1]);
+        payload.action_lib.spear = { ...payload.action_lib.sword, item: 'Spear' };
+        payload.obstacleLib.r.struck_by = ['spear'];
+        const w = deserializeMazeWorld(payload);
+        expect(press(w, { op: 'setStruckBy', x: 2, y: 1, action: 'sword', on: true }))
+            .toEqual(['⚠ This room cannot be exported as it is now, because of: block at (2,2). Press REPORT to see why.']);
     });
 });
 
