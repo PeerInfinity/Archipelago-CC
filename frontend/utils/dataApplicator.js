@@ -72,6 +72,7 @@ async function worldIsReady(ownLoad) {
  * last, once the file's own rules are loaded, whatever the order of the keys. If those rules fail
  * to load, or another file's rules replace them, it is not applied: its world is not there.
  * (⚖ the maintainer 2026-12-16.) Nor is it applied while connected: the server's state is the record.
+ * (⚖ the maintainer 2026-12-17.)
  * Settings, modules and layout do not wait.
  *
  * Handles rulesConfig, userSettings, layoutConfig, and any registered
