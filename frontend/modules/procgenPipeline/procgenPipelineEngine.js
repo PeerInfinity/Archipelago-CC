@@ -5934,6 +5934,11 @@ const tileLibraryExitSides = (neededSides, entranceSide) => (entranceSide ? need
 // hook for geometry, OVERLAY each gate as an access_rule (the driver's gate,
 // composed engine-side), then assemble the descriptor via the shared
 // assembleZoneRegion tail. Draws no rng.
+function roomRuleOf(region, ex) {
+    const own = compileRegion({ ...region.extracted_rules, exits: [ex], locations: [] }, {
+        obstacleLib: { ...DEFAULT_OBSTACLES, ...region.obstacle_defs, ...region.playable_payload?.obstacleLib } }).exits[0].rule;
+    return own?.rule === 'True_' ? null : own;
+}
 function buildSphereLibraryRegion(sourceId, entry, {
     region_id, regionSize, exitPlans, locations, entranceSide,
     entryGate = [], entryGateCounts = {}, regionParams = {}, neededSides, held = null,
@@ -5976,7 +5981,7 @@ function buildSphereLibraryRegion(sourceId, entry, {
             const r = e.rule ?? sphereGateRule(e.gate, e.gateCounts ?? {});
             if (!r) continue;
             const ex = exitById.get(sideToExitId.get(e.side));
-            if (ex) ex.access_rule = keepAuthoredRule(ex, r);
+            if (ex) ex.access_rule = andComposeRules(r, roomRuleOf(region, ex));
         }
         region.placed_logic_gates = region.placed_logic_gates ?? [];
         return region;
