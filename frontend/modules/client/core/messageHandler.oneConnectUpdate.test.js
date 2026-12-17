@@ -343,6 +343,24 @@ describe('one state update per connect', () => {
       expect(timeline).not.toContain('network:connectionRefused');
     });
 
+    it('a file loaded while the notice waits: it still ends once, and only with the worker\'s answer', async () => {
+      let answer;
+      await build(received(0, ITEMS));
+      proxy.pingWorker = () => new Promise((r) => { answer = r; });
+      deliver(LOCATION_INFO);
+      await flush();
+      timeline.length = 0;
+      bus.publish('files:jsonLoaded', { jsonData: DOC, selectedPlayerId: '1', sourceName: 'a file' });
+      await flush();
+      expect(timeline).toContain('stateManager:rulesLoaded');
+      expect(getSlotRulesPending()).not.toBe(null);
+      expect(timeline).not.toContain('client:slotRulesPendingCleared');
+      answer();
+      await flush();
+      expect(getSlotRulesPending()).toBe(null);
+      expect(timeline.filter((e) => e === 'client:slotRulesPendingCleared')).toHaveLength(1);
+    });
+
     it('a reopened socket keeps its "looking for the rules" notice when the old answer comes late', async () => {
       let answer;
       await build(received(0, ITEMS));
