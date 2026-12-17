@@ -18,6 +18,7 @@
     "analyzer/cache.py",
     "analyzer/closure_function_analyzer.py",
     "analyzer/expression_resolver.py",
+    "analyzer/object_params.py",
     "analyzer/rule_analyzer.py",
     "analyzer/source_extraction.py",
     "analyzer/utils.py",
