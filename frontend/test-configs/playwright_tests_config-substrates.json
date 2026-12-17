@@ -706,6 +706,18 @@
             "_comment": "tile-maze-obstacle-events: on seedling_playthrough_maze, one obstacle of each kind the maze knows (struck rope or pole, struck rock, latching button, key-side lock, step-onto obstacle, pick-up cell; the smallest room of each, read off the live world) is opened with real key presses, its event collected; the room is left and re-entered and a fresh visit finds it open; then save, rules loaded again (none held), save loaded. Loads its own rules. Batch fast (on push, normal + bundled)."
         },
         {
+            "id": "maze-cross-gate-refused-changes-nothing",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "tile-cross-gate-name: on a small shared world made in memory, a hand-played step (and a bot-style walk) from region A into region B that the loop-mode gate refuses leaves the player, their facing, the block, the AP state and the mana as they were; parked on a Manual block, and with loop mode off, the same press crosses. JS view only. No batch claims the category, so it rides `fast` (on push, normal + bundled)."
+        },
+        {
+            "id": "maze-cross-gate-loops-replay",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "tile-cross-gate-name: a visit that crosses between two regions of one level is recorded in loop mode and its block played back (Playback, Instant, a custom-queue entry): the block finishes where the recorded moves can be made. An ordinary recording of this kind does not replay (a known problem, pinned as it is). JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
@@ -782,6 +794,18 @@
             "enabled": true,
             "category": "NES Maze view",
             "_comment": "nes-maze-rom S11 (owed from S10): view = nes on seedling_atlas_maze AP_1, whose start room is bigger than the screen. A walk with the panel's keys moves the view both ways; the cell the app reads is the packed stepper's after every step, and the canvas is the start's picture moved by the view's own move. Each press waits for data-rom-ready. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-opened-stays-open",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S11: a small shared world made in memory (no committed world the NES can hold has an obstacle that remembers), the same key presses in the JS view and in the NES view: opens a latch, a key-side lock and a chest, leaves by an exit, comes back and goes through the lock from its far side. The AP state is the same in both views at each point. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-opened-in-loop-mode",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S11: loop mode on, the queue parked on a Manual block: the crossing the gate accepts opens a chest, and the AP state and the player's region equal the JS view's. Rides `fast`."
         },
         {
             "id": "maze-thing-shows-text",
@@ -1832,6 +1856,12 @@
             "enabled": true,
             "category": "apworldEditor",
             "_comment": "R5a (e). A catalog whose fetch throws: the form prints the fetch-failure sentence, no Generate, nothing recorded."
+        },
+        {
+            "id": "apworld-a-ready-made-room-that-loses-an-event-warns",
+            "enabled": true,
+            "category": "apworldEditor",
+            "_comment": "LOST-EVENT-WARNING-1. A ready-made room over L19 of seedling_playthrough_maze (L19 and its neighbours only), through the real form: the replacement lands, the warning stands beside the block and in the status line, Undo takes both away."
         },
         {
             "id": "apworld-the-source-row-offers-zone-n-for-a-jta-target-only",

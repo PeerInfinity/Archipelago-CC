@@ -77,7 +77,9 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // room's edges, 4 frames a step; a press meanwhile is held and an item waits; a 15-wide room fills the picture; the
     // room is drawn from a look table (a shorter blank). The mirror's blocks move to 0x174 as 16 x u16. A 0.9.0 release
     // reads data format 5 and draws one screen: refused.
-    engine_version: ['0.10.0'],
+    // 0.11.0 (S11, ⚖ the maintainer 248d671d + 1b6adaa2): OPENED OBSTACLES, data format 7: a step reports the rock, latch,
+    // key-side lock or stepped-onto obstacle it opened as a check with no cell. A 0.10.0 release reads data format 6: refused.
+    engine_version: ['0.11.0'],
     mapper: [4],
 });
 

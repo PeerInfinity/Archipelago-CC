@@ -33,6 +33,7 @@ from lib.test_utils import (
     test_port,
     load_template_exclude_list,
     cleanup_empty_worldgen_dirs,
+    get_world_info,
 )
 from lib.test_results import (
     is_test_passing,
@@ -40,7 +41,8 @@ from lib.test_results import (
     get_failing_seed_info,
     load_existing_results,
     merge_results,
-    save_results
+    save_results,
+    clean_error_fields
 )
 from lib.test_runner import (
     test_template_single_seed,
@@ -97,6 +99,20 @@ def apply_exclude_patterns(yaml_files: List[str], patterns) -> tuple:
     kept = [f for f in yaml_files if not any(p in f for p in patterns)]
     counts = [(p, sum(1 for f in yaml_files if p in f)) for p in patterns]
     return kept, counts
+
+
+def select_by_world_source(yaml_files: List[str], templates_dir: str, world_mapping: Dict, custom: bool) -> List[str]:
+    """
+    The templates whose game comes from an apworld (custom=True) or from worlds/ (custom=False).
+
+    The game is the one named inside the template: a file name loses the characters a path cannot hold.
+    """
+    selected = []
+    for yaml_file in yaml_files:
+        world_info = get_world_info(yaml_file, templates_dir, world_mapping)
+        if bool(world_info.get('apworld_path')) == custom:
+            selected.append(yaml_file)
+    return selected
 
 
 def main():
@@ -1029,22 +1045,7 @@ def main():
     # Apply --builtin-worlds-only or --custom-worlds-only filtering
     if args.builtin_worlds_only or args.custom_worlds_only:
         before_filter = len(yaml_files)
-        filtered_yaml_files = []
-
-        for yaml_file in yaml_files:
-            # Derive game name from yaml filename (remove .yaml extension)
-            game_name = yaml_file[:-5] if yaml_file.endswith('.yaml') else yaml_file
-
-            # Look up in world mapping
-            world_info = world_mapping.get(game_name, {})
-            is_custom_world = 'apworld_path' in world_info and world_info['apworld_path'] is not None
-
-            if args.builtin_worlds_only and not is_custom_world:
-                filtered_yaml_files.append(yaml_file)
-            elif args.custom_worlds_only and is_custom_world:
-                filtered_yaml_files.append(yaml_file)
-
-        yaml_files = filtered_yaml_files
+        yaml_files = select_by_world_source(yaml_files, templates_dir, world_mapping, args.custom_worlds_only)
         filter_type = "custom_worlds only" if args.custom_worlds_only else "builtin worlds only"
         excluded_count = before_filter - len(yaml_files)
         print(f"World source filter ({filter_type}): {len(yaml_files)} templates included, {excluded_count} excluded")
@@ -1480,6 +1481,7 @@ def main():
                         # Note: Don't save to results_file here - incremental_merged was already saved above
                         if timestamped_file:
                             try:
+                                clean_error_fields(results)
                                 with open(timestamped_file, 'w') as f:
                                     json.dump(results, f, indent=2, sort_keys=True)
                                 print(f"Timestamped results saved to: {timestamped_file}")

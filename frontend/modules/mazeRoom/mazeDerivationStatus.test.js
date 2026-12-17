@@ -115,6 +115,9 @@ describe('the table', () => {
         expect(() => derivationStatus('door', {})).toThrow(/needs the room context `\{priced: boolean\}`/);
         expect(() => derivationStatus('rule_gate', { priced: true })).toThrow(/depends on `counted`; pass it as a boolean/);
         expect(() => derivationStatus('entry_gate', { priced: true, gated: 'yes' })).toThrow(/depends on `gated`/);
+        expect(() => derivationStatus('arrow_trap', { priced: true })).toThrow(/depends on `carried`; pass it as a boolean/);
+        for (const priced of [true, false]) expect(() => derivationStatus('pulser', { priced })).toThrow(/depends on `carried`/);
+        expect(() => derivationStatus('block_kind', { priced: true })).toThrow(/depends on `knocked`; pass it as a boolean/);
         expect(derivationStatus('rule_gate', { priced: false })).toMatchObject({ verdict: 'derives', context: 'unpriced' });
         expect(derivationStatus('rule_gate', { priced: true, counted: true })).toMatchObject({ verdict: 'refuse', context: 'priced' });
         expect(derivationStatus('door', { priced: true }).census).toMatch(/tile derivability census, 2026-12-05/);
