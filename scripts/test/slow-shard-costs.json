@@ -73,7 +73,8 @@
     "frontend/modules/mazeRoom/mazeExitPocket.slow.test.js": 16,
     "frontend/modules/mazeRoom/mazeExportDerived.slow.test.js": 15,
     "frontend/modules/seedlingDemo/strategySwitchApproach.slow.test.js": 15,
-    "frontend/modules/nesRom/sharedWorldLevels.slow.test.js": 15,
+    "frontend/modules/nesRom/sharedWorldLevels.slow.test.js": 80,
+    "frontend/modules/nesRom/romItemWait.slow.test.js": 33,
     "frontend/modules/bounceDemo/braidRegime2.slow.test.js": 14,
     "frontend/modules/seedlingDemo/strategySwitchTable.slow.test.js": 14,
     "frontend/modules/actionNodes/actionNodesTownScale.slow.test.js": 13,
@@ -150,12 +151,21 @@
     },
     "frontend/modules/nesRom/sharedWorldLevels.slow.test.js": {
       "runs": [
-        49653806459
+        49909881352
       ],
       "samplesSeconds": [
-        14.7
+        80.4
       ],
-      "note": "new in nes-maze-rom S9; one serial slow-tier per-file line, from the S11 push run at 80053d615c (the harness starts at every member entrance and holds real item counts since S11)"
+      "note": "new in nes-maze-rom S9, grown in S11 (18 more levels, uncapped); one serial slow-tier per-file line, from the S11 push run at 1bbdb880c5"
+    },
+    "frontend/modules/nesRom/romItemWait.slow.test.js": {
+      "runs": [
+        49909881352
+      ],
+      "samplesSeconds": [
+        33.2
+      ],
+      "note": "new in nes-maze-rom S11; one serial slow-tier per-file line, from the S11 push run at 1bbdb880c5"
     },
     "frontend/modules/seedlingDemo/fidelityCrusherJam.slow.test.js": {
       "runs": [

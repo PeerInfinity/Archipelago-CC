@@ -36,6 +36,7 @@
  *
  * Node only (the adapter imports jsnes); no browser, no box lock.
  */
+import { sidedOpeners } from '../../frontend/modules/mazeRoom/mazeRoomEngine.js';
 import { createHash } from 'node:crypto';
 import { createNesEmulator, loadJsnes, SPACE_PRG_RAM } from '../../frontend/modules/nesEmulator/nesEmulator.js';
 import { buildRomImage } from '../../frontend/modules/nesRom/romImage.js';
@@ -193,6 +194,9 @@ export function createRig(world, o = {}) {
     const stableMirror = () => (dbg(DBF.seq) & 1) === 0;
 
     const gateBits = new Uint8Array(Math.max(1, (t.gateCount + 7) >> 3));
+    // the host's answer with nothing held: an always-open gate (a chest, S11) is open before the first item
+    const none = new Uint8Array(t.itemCount + 1);
+    for (let g = 1; g <= t.gateCount; g++) if (gateOpen(t, g, none)) gateBits[(g - 1) >> 3] |= 1 << ((g - 1) & 7);
     const model = createEngine(t, vanilla);
     const host = vanilla ? null : createApnesHost({ mem: emu, header: H, gateMode, gateBits });
     const rig = {
@@ -350,7 +354,13 @@ export function createRig(world, o = {}) {
                 const key = (c) => `${c % w},${Math.floor(c / w)}`;
                 const blocks = [...m.blocks].filter((c, i) => i < room.blocks.length && c !== NO_CELL).map(key).sort();
                 if (blocks.join('|') !== [...js.state.blocks].sort().join('|')) bad.push('step:blocks');
-                const latched = room.buttons.filter((_, i) => (m.latched[i >> 3] >> (i & 7)) & 1).map((b) => key(b.cell)).sort();
+            }
+            if (m.room && js.state.latched !== undefined) { // the latching buttons, and (S11) the key-side locks after them
+                const room = t.rooms[m.room - 1], w = worldOf(js.room).width;
+                const key = (c) => `${c % w},${Math.floor(c / w)}`;
+                const sided = sidedOpeners(worldOf(js.room));
+                const latched = [...room.buttons.map((b) => key(b.cell)), ...room.openers.map((_, i) => sided[i].key)]
+                    .filter((_, i) => (m.latched[i >> 3] >> (i & 7)) & 1).sort();
                 if (latched.join('|') !== [...(js.state.latched ?? [])].sort().join('|')) bad.push('step:latched');
             }
             const held = rig.held();
