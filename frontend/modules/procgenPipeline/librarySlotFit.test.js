@@ -65,6 +65,12 @@ describe('which openings and places serve', () => {
         ['a wall without an opening, when walls must match', { sameWall: true }, SLOT_MISS.onward(2)],
     ])('%s', (_, over, miss) => { expect(fit(over)).toEqual({ miss }); });
 
+    it('the words fit the numbers', () => {
+        expect([[1, 2], [0, 2], [0, 1]].map(([n, all]) => SLOT_MISS.reach(n, all).reason.split(' be reached')[0]))
+            .toEqual(['only 1 of its 2 item places can', 'none of its 2 item places can', "its item place can't"]);
+        expect(SLOT_MISS.missing(2).reason).toBe("2 item places need items this world doesn't have");
+    });
+
     it('the first way in that suits is used; when none does, the one that came closest says why', () => {
         const tried = (answers) => firstWayThatFits(Object.keys(answers), (w) => answers[w]);
         expect(tried({ a: { miss: SLOT_MISS.back }, b: { places: [1] }, c: { places: [2] } })).toEqual({ places: [1], way: 'b' });

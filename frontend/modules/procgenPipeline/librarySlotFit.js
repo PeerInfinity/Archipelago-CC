@@ -21,7 +21,8 @@ export const SLOT_MISS = Object.freeze({
     openings: miss(0, 'it has too few openings'),
     places: miss(0, 'it has too few item places'),
     back: miss(1, 'you could not go back the way you came'),
-    reach: (n, all) => miss(2, `only ${n} of its ${all} item places can be reached with what the player has by then`),
+    reach: (n, all) => miss(2, `${n > 0 ? `only ${n} of its ${all} item places can`
+        : all === 1 ? "its item place can't" : `none of its ${all} item places can`} be reached with what the player has by then`),
     missing: (n) => miss(3, n === 1 ? "an item place needs an item this world doesn't have" : `${n} item places need items this world doesn't have`),
     onward: (n) => miss(4, `${n === 1 ? "the way on can't be opened" : "not every way on can be opened"} with what the player has by then`),
 });
