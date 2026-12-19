@@ -10,7 +10,10 @@
  * maps every region (members included, a plain room to itself) to the name its world is under; `regionOrder` is every
  * region in sidecar order (the manifest's region ids). A member whose key names no carrier, or a carrier whose
  * `shared_world.regions` leaves out a member, is refused by name.
+ *
+ * ⛓ OBSTACLE MEMORY: the maze page's `memory` marks are dropped here (`withoutMemory`), for every later pass at once.
  */
+import { withoutMemory } from '../mazeRoom/mazeObstacleMemory.js';
 import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
 
 /**
@@ -27,7 +30,7 @@ export function readMazeRules(rules, player = '1') {
     const members = [];
     for (const [name, sidecar] of Object.entries(sidecars)) {
         if (sidecar?.playable_payload === undefined && typeof sidecar?.shared_world === 'string') { members.push([name, sidecar.shared_world]); continue; }
-        const world = deserializeMazeWorld(sidecar.playable_payload);
+        const world = deserializeMazeWorld(withoutMemory(sidecar.playable_payload));
         rooms.set(name, world);
         carrier.set(name, name);
         if (world.sharedWorld) {

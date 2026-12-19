@@ -203,6 +203,44 @@ describe.each([['two'], ['one']])('reconnects, a connect of %s update(s)', (conn
     });
 });
 
+describe('offline checks whose items stay over a connect (stateManager/core/keptItems.js)', () => {
+    const back = (app, at) => at.map((l) => ({ itemName: app.itemAt[l], locationNameToMark: l, senderSlot: 1, fromOwnLocation: true }));
+    /** The client's one update: the server's checks and items, and the offline checks it lacks. */
+    const login = (app, at) => app.sm.applyRuntimeState({
+        serverCheckedLocationNames: [...app.server.checked], startingItemsFromServer: true, receivedItemsForProcessing: back(app, app.server.checked),
+        offline: { checks: at.filter((l) => !app.server.checked.includes(l)), events: [] },
+    });
+    const confirm = (app, l) => {
+        app.server.checked.push(l);
+        app.sm.applyRuntimeState({ resetInventory: false, receivedItemsForProcessing: back(app, [l]) });
+        app.sm.checkLocation(l, false, true);
+    };
+
+    it.each([['the example', EXAMPLE], ['Omsi town', OMSI]])('%s: no boost goes away before its check is confirmed, and none is given twice', (_, doc) => {
+        const app = makeApp(doc);
+        // In logic from the start, so the connect keeps them all.
+        const at = placedIn(doc).filter((l) => boostsOf(doc)[l.item.name] && app.sm.getSnapshot().locationReachability[l.name] === 'reachable')
+            .slice(0, 4).map((l) => l.name);
+        expect(at.length).toBeGreaterThan(1);
+        at.forEach((l) => app.offline(l));
+        app.gs.deductMana(5);
+        const want = totals(doc, itemsAt(app, at), { spent: 5 });
+        expect(want).not.toEqual(totals(doc, [], { spent: 5 }));
+        login(app, at);
+        expect(app.now(), 'connected, nothing confirmed').toEqual(want);
+        confirm(app, at[0]);
+        expect(app.now(), 'one confirmed').toEqual(want);
+        login(app, at);
+        expect(app.now(), 'reconnect, one confirmed').toEqual(want);
+        at.slice(1).forEach((l) => confirm(app, l));
+        expect(app.now(), 'all confirmed').toEqual(want);
+        login(app, at);
+        expect(app.now(), 'reconnect, all confirmed').toEqual(want);
+        app.gs.triggerLoopReset();
+        expect(app.now(), 'the next loop').toEqual(totals(doc, itemsAt(app, at)));
+    });
+});
+
 describe('inside a loop', () => {
     it('a second copy gives its boost once, at once; the next loop has both', () => {
         const app = makeApp(OMSI);
