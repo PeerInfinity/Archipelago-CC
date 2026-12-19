@@ -14,6 +14,8 @@ import { oneRoomLibrary } from '../mazeRoom/mazeHandRule.fixtures.js';
 import { room } from '../mazeRoom/mazeDerivationStatus.fixture.js';
 import { parseRegionLibrary } from './regionLibraryLoader.js';
 import { buildRunFromState, runPresetHeadless } from './presetRun.js';
+import { SLOT_MISS } from './librarySlotFit.js';
+import { substrateRegistryEntry as MAZE } from '../mazeRoom/mazeRoomLibrary.js';
 import { growSpheres } from './procgenPipelineEngine.js';
 import { unwinnableWorldSentence } from './spherePlanner.js';
 import { playMazeWorld } from './mazeWorldPlay.fixture.js';
@@ -147,9 +149,34 @@ describe('a pack room with a door of its own', () => {
     });
 });
 
-describe('a place in a room that nothing in the world can open', () => {
+describe('a room with a door on every opening', () => {
+    const door = (exit) => ({ obstacle: 'door_red', exit });
+    const SHUT = pack('Shut', ['###a###', '#..P..#', '#.....#', 'b..L..c', '#.....#', '#.....#', '###d###'],
+        { a: door('exit_0'), b: door('exit_1'), c: door('exit_2'), d: door('exit_3') });
+    const fits = (sure) => MAZE.libraryEntryRefusal(SHUT.entries[0], {
+        entranceSide: 'W', exitPlans: [{ side: 'E', held: new Map([['key_red', 1]]) }], locationSpecs: [{ item: 'x' }],
+        slot: { held: new Map([['key_red', 1]]), sure: new Map(sure), world: new Map([['key_red', 1]]) },
+    });
+    it('is used only when the player surely carries the key, not when they merely can have it', () => {
+        expect(fits([])).toEqual(SLOT_MISS.back);
+        expect(fits([['key_red', 1]])).toBeNull();
+    });
+});
+
+describe('a place in a room that can\'t be reached at once, or ever', () => {
     const closets = (items) => Promise.all(seeds(20).map((s) => world(s, CLOSET, { items, params: { startSubstrate: 'maze' } })
         .then((doc) => payloadsOf(doc).filter(([, p]) => roomOf(CLOSET, p)).length, (e) => e.message)));
+    it('a place that only opens later takes no item of the plan: the worlds are won', async () => {
+        const later = pack('Later', ['###X###', '#.P.rL#', '#...###', 'X.....X', '#..####', '#....L#', '###X###'], { r: { obstacle: 'door_red' } });
+        let placed = 0;
+        for (const s of seeds(20)) {
+            const doc = await world(s, later, { count: 3, params: { startSubstrate: 'maze' } });
+            placed += payloadsOf(doc).filter(([, p]) => roomOf(later, p)).length;
+            expect(playMazeWorld(doc), `seed ${s}`).toEqual({ goal: true, inWall: [] });
+        }
+        expect(placed).toBeGreaterThan(10);
+    });
+
     it('rules the room out, and the stop says so; with the key in the world the room is used', async () => {
         const without = await closets(ITEMS);
         const stops = without.filter((r) => typeof r === 'string');

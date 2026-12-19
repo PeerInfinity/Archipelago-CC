@@ -58,6 +58,7 @@ describe('which openings and places serve', () => {
     });
     it.each([
         ['too few openings', { children: [...base.children, { side: 'W', held: new Map() }] }, SLOT_MISS.openings],
+        ['too few places', { nItems: 3 }, SLOT_MISS.places],
         ['too few places reached', { nItems: 2 }, SLOT_MISS.reach(1, 2)],
         ['a place no item of the world opens', { places: [null, has('gold')] }, SLOT_MISS.missing(1)],
         ['a way on that stays shut', { children: base.children.map((c) => ({ ...c, held: bag('red') })) }, SLOT_MISS.onward(2)],

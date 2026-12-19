@@ -80,6 +80,7 @@ export function sphereSlot(plan, node, nodes, { startingItems = [], heldAt }) {
  */
 export function placeInSlot({ slot, nItems, places, exits, children, sameWall = false }) {
     if (exits.length < children.length) return { miss: SLOT_MISS.openings };
+    if (places.length < nItems) return { miss: SLOT_MISS.places };
     const open = places.map((_, i) => i).filter((i) => ruleHolds(places[i], slot.held));
     if (open.length < nItems) return { miss: SLOT_MISS.reach(open.length, places.length) };
     const shut = places.filter((rule) => !ruleHolds(rule, slot.world)).length;
