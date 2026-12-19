@@ -401,6 +401,8 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
         'frontend/schema/region-library.schema.json', 'scripts/procgen/verifyHandRules.test.js',
         // ⛓ lab-maze-export-worker: the export-worker row reads rules.json's provenance verdicts (the heavy room's nine)
         'frontend/modules/tests/testCases/labMazeExportWorkerTests.js',
+        // a placed copy would not use them, so a room with hand rules is refused (⚖ the maintainer 2026-12-19)
+        'frontend/modules/mazeRoom/mazeLostParts.test.js', 'frontend/modules/procgenPipeline/libraryEntryLoss.test.js',
     ];
     // ⛓ `frontend/dist` is untracked build output (`npm run build`): a bundle names everything the sources do.
     it('the only files naming `hand_rules` are F7\'s own', () => {

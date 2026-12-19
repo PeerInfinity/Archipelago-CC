@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 126,
+        "fields": 127,
         "fieldsRead": 42,
-        "fieldsUnread": 81,
+        "fieldsUnread": 82,
         "statements": 32,
         "substrates": 11
     },
@@ -6324,6 +6324,7 @@ export const CAPABILITIES = frz({
         "itemIntroduction.introducibleItems",
         "itemIntroduction.replayableItems",
         "label",
+        "libraryEntryLoss",
         "libraryEntryRefusal",
         "loadRegionEvent",
         "loopBot",

@@ -880,6 +880,11 @@ export function libraryEntryPrecheck(doc, player, region, target, entry, regionP
     return check(entry, libraryHookCtx(doc, player, region, target, entry, regionParams).ctx) ?? null;
 }
 
+/** What a placed copy of this library room would lose (the target's declared `libraryEntryLoss`), or null. */
+export function libraryEntryLossOf(target, entry) {
+    return substrateRegistry.get(target)?.libraryEntryLoss?.(entry) ?? null;
+}
+
 function regenerateFromLibraryEntry({ doc, player, region, substrate, regionParams, source }) {
     const old = doc.preset_sidecars[player][region];
     const target = substrate ?? old.substrate;
