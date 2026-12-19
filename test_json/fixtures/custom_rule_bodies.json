@@ -1,0 +1,1872 @@
+{
+ "_about": "Written by test_json/exporter/custom_rule_shapes.py --write",
+ "inventories": [
+  {
+   "A": 0,
+   "B": 0,
+   "C": 0
+  },
+  {
+   "A": 0,
+   "B": 0,
+   "C": 1
+  },
+  {
+   "A": 0,
+   "B": 1,
+   "C": 0
+  },
+  {
+   "A": 0,
+   "B": 1,
+   "C": 1
+  },
+  {
+   "A": 0,
+   "B": 2,
+   "C": 0
+  },
+  {
+   "A": 0,
+   "B": 2,
+   "C": 1
+  },
+  {
+   "A": 1,
+   "B": 0,
+   "C": 0
+  },
+  {
+   "A": 1,
+   "B": 0,
+   "C": 1
+  },
+  {
+   "A": 1,
+   "B": 1,
+   "C": 0
+  },
+  {
+   "A": 1,
+   "B": 1,
+   "C": 1
+  },
+  {
+   "A": 1,
+   "B": 2,
+   "C": 0
+  },
+  {
+   "A": 1,
+   "B": 2,
+   "C": 1
+  },
+  {
+   "A": 2,
+   "B": 0,
+   "C": 0
+  },
+  {
+   "A": 2,
+   "B": 0,
+   "C": 1
+  },
+  {
+   "A": 2,
+   "B": 1,
+   "C": 0
+  },
+  {
+   "A": 2,
+   "B": 1,
+   "C": 1
+  },
+  {
+   "A": 2,
+   "B": 2,
+   "C": 0
+  },
+  {
+   "A": 2,
+   "B": 2,
+   "C": 1
+  },
+  {
+   "A": 3,
+   "B": 0,
+   "C": 0
+  },
+  {
+   "A": 3,
+   "B": 0,
+   "C": 1
+  },
+  {
+   "A": 3,
+   "B": 1,
+   "C": 0
+  },
+  {
+   "A": 3,
+   "B": 1,
+   "C": 1
+  },
+  {
+   "A": 3,
+   "B": 2,
+   "C": 0
+  },
+  {
+   "A": 3,
+   "B": 2,
+   "C": 1
+  }
+ ],
+ "cases": [
+  {
+   "name": "FallsOff",
+   "readable": true,
+   "rule": {
+    "rule": "FallsOff"
+   },
+   "open": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "FallsOffAfterAssignment",
+   "readable": true,
+   "rule": {
+    "rule": "FallsOffAfterAssignment"
+   },
+   "open": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "LocalNamedLikeField",
+   "readable": true,
+   "rule": {
+    "rule": "LocalNamedLikeField",
+    "args": {
+     "count": 3
+    }
+   },
+   "open": [
+    10,
+    11,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "LongBranch",
+   "readable": true,
+   "rule": {
+    "rule": "LongBranch"
+   },
+   "open": [
+    10,
+    11,
+    16,
+    17,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "EnumAndConstant",
+   "readable": true,
+   "rule": {
+    "rule": "EnumAndConstant",
+    "args": {
+     "level": 2
+    }
+   },
+   "open": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "TableSum",
+   "readable": true,
+   "rule": {
+    "rule": "TableSum"
+   },
+   "open": [
+    4,
+    5,
+    8,
+    9,
+    10,
+    11,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "TableLoop",
+   "readable": true,
+   "rule": {
+    "rule": "TableLoop",
+    "args": {
+     "needed": 6
+    }
+   },
+   "open": [
+    4,
+    5,
+    10,
+    11,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "OwnMethod",
+   "readable": true,
+   "rule": {
+    "rule": "OwnMethod",
+    "args": {
+     "item": "A"
+    }
+   },
+   "open": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "RaisingMethod",
+   "readable": true,
+   "rule": {
+    "rule": "RaisingMethod"
+   },
+   "open": []
+  },
+  {
+   "name": "ModuleFunction",
+   "readable": true,
+   "rule": {
+    "rule": "ModuleFunction"
+   },
+   "open": [
+    16,
+    17,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "ExactlyOne",
+   "readable": true,
+   "rule": {
+    "rule": "ExactlyOne",
+    "args": {
+     "children": {
+      "rule": "List",
+      "args": {
+       "value": [
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "A"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "B"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "C"
+         }
+        }
+       ]
+      }
+     }
+    }
+   },
+   "open": [
+    1,
+    2,
+    4,
+    6,
+    12,
+    18
+   ]
+  },
+  {
+   "name": "RulesInField",
+   "readable": true,
+   "rule": {
+    "rule": "RulesInField",
+    "args": {
+     "children": {
+      "rule": "List",
+      "args": {
+       "value": [
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "A"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "B"
+         }
+        }
+       ]
+      }
+     }
+    }
+   },
+   "open": [
+    8,
+    9,
+    10,
+    11,
+    14,
+    15,
+    16,
+    17,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "NoneOf",
+   "readable": true,
+   "rule": {
+    "rule": "NoneOf",
+    "args": {
+     "children": {
+      "rule": "List",
+      "args": {
+       "value": [
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "A"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "B"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "C"
+         }
+        }
+       ]
+      }
+     }
+    }
+   },
+   "open": [
+    0
+   ]
+  },
+  {
+   "name": "CountDown",
+   "readable": true,
+   "rule": {
+    "rule": "CountDown",
+    "args": {
+     "children": {
+      "rule": "List",
+      "args": {
+       "value": [
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "A"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "B"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "C"
+         }
+        }
+       ]
+      }
+     },
+     "need": 2
+    }
+   },
+   "open": [
+    3,
+    5,
+    7,
+    8,
+    9,
+    10,
+    11,
+    13,
+    14,
+    15,
+    16,
+    17,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "FloorAssign",
+   "readable": true,
+   "rule": {
+    "rule": "FloorAssign"
+   },
+   "open": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "FieldRange",
+   "readable": true,
+   "rule": {
+    "rule": "FieldRange",
+    "args": {
+     "rounds": 2
+    }
+   },
+   "open": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "HasAny",
+   "readable": true,
+   "rule": {
+    "rule": "HasAny__2",
+    "args": {
+     "item_names": [
+      "A",
+      "B"
+     ]
+    }
+   },
+   "open": [
+    16,
+    17,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "WhileLoop",
+   "readable": false,
+   "rule": {
+    "rule": "WhileLoop__unresolved"
+   },
+   "open": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "name": "TryStatement",
+   "readable": false,
+   "rule": {
+    "rule": "TryStatement__unresolved"
+   },
+   "open": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "name": "PlainEnum",
+   "readable": false,
+   "rule": {
+    "rule": "PlainEnum__unresolved"
+   },
+   "open": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "ChildAsValue",
+   "readable": false,
+   "rule": {
+    "rule": "ChildAsValue__unresolved",
+    "args": {
+     "children": {
+      "rule": "List",
+      "args": {
+       "value": [
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "A"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "B"
+         }
+        },
+        {
+         "rule": "Has",
+         "args": {
+          "item_name": "C"
+         }
+        }
+       ]
+      }
+     }
+    }
+   },
+   "open": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "SuperCall",
+   "readable": false,
+   "rule": {
+    "rule": "SuperCall__unresolved"
+   },
+   "open": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "UnknownFunction",
+   "readable": false,
+   "rule": {
+    "rule": "UnknownFunction__unresolved"
+   },
+   "open": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "ComputedRange",
+   "readable": false,
+   "rule": {
+    "rule": "ComputedRange__unresolved"
+   },
+   "open": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "LongFieldRange",
+   "readable": false,
+   "rule": {
+    "rule": "LongFieldRange__unresolved"
+   },
+   "open": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "LongTable",
+   "readable": false,
+   "rule": {
+    "rule": "LongTable__unresolved"
+   },
+   "open": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "name": "Recursive",
+   "readable": false,
+   "rule": {
+    "rule": "Recursive__unresolved"
+   },
+   "open": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "name": "UsesWorld",
+   "readable": false,
+   "rule": {
+    "rule": "UsesWorld__unresolved"
+   },
+   "open": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ]
+  }
+ ],
+ "helpers": {
+  "CountDown": {
+   "params": [
+    "children",
+    "need"
+   ],
+   "body": {
+    "type": "block",
+    "statements": [
+     {
+      "type": "assign",
+      "name": "left",
+      "value": {
+       "type": "name",
+       "name": "need"
+      }
+     },
+     {
+      "type": "for_iter",
+      "iterable": {
+       "type": "name",
+       "name": "children"
+      },
+      "body": [
+       {
+        "type": "assign",
+        "name": "left",
+        "value": {
+         "type": "conditional",
+         "test": {
+          "type": "name",
+          "name": "c"
+         },
+         "if_true": {
+          "type": "binary_op",
+          "left": {
+           "type": "name",
+           "name": "left"
+          },
+          "op": "-",
+          "right": {
+           "type": "constant",
+           "value": 1
+          }
+         },
+         "if_false": {
+          "type": "name",
+          "name": "left"
+         }
+        }
+       }
+      ],
+      "var": "c"
+     },
+     {
+      "type": "return",
+      "value": {
+       "type": "and",
+       "conditions": [
+        {
+         "type": "compare",
+         "left": {
+          "type": "name",
+          "name": "left"
+         },
+         "op": "<=",
+         "right": {
+          "type": "constant",
+          "value": 0
+         }
+        },
+        {
+         "type": "compare",
+         "left": {
+          "type": "helper",
+          "name": "len",
+          "args": [
+           {
+            "type": "name",
+            "name": "children"
+           }
+          ]
+         },
+         "op": "==",
+         "right": {
+          "type": "constant",
+          "value": 3
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "EnumAndConstant": {
+   "params": [
+    "level"
+   ],
+   "body": {
+    "type": "conditional",
+    "test": {
+     "type": "compare",
+     "left": {
+      "type": "name",
+      "name": "level"
+     },
+     "op": "==",
+     "right": {
+      "type": "constant",
+      "value": 2
+     }
+    },
+    "if_true": {
+     "type": "compare",
+     "left": {
+      "type": "state_method",
+      "method": "count",
+      "args": [
+       {
+        "type": "constant",
+        "value": "A"
+       }
+      ]
+     },
+     "op": ">=",
+     "right": {
+      "type": "constant",
+      "value": 3
+     }
+    },
+    "if_false": {
+     "type": "name",
+     "name": "__undetermined__"
+    }
+   }
+  },
+  "ExactlyOne": {
+   "params": [
+    "children"
+   ],
+   "body": {
+    "type": "compare",
+    "left": {
+     "type": "sum_of",
+     "element_rule": {
+      "type": "constant",
+      "value": 1
+     },
+     "iterator_info": {
+      "type": "comprehension_details",
+      "target": {
+       "type": "name",
+       "name": "c"
+      },
+      "iterator": {
+       "type": "name",
+       "name": "children"
+      },
+      "condition": {
+       "type": "name",
+       "name": "c"
+      }
+     }
+    },
+    "op": "==",
+    "right": {
+     "type": "constant",
+     "value": 1
+    }
+   }
+  },
+  "FallsOff": {
+   "type": "conditional",
+   "test": {
+    "type": "compare",
+    "left": {
+     "type": "state_method",
+     "method": "count",
+     "args": [
+      {
+       "type": "constant",
+       "value": "A"
+      }
+     ]
+    },
+    "op": ">",
+    "right": {
+     "type": "constant",
+     "value": 2
+    }
+   },
+   "if_true": {
+    "type": "constant",
+    "value": true
+   },
+   "if_false": {
+    "type": "constant",
+    "value": false
+   }
+  },
+  "FallsOffAfterAssignment": {
+   "type": "block",
+   "statements": [
+    {
+     "type": "assign",
+     "name": "n",
+     "value": {
+      "type": "state_method",
+      "method": "count",
+      "args": [
+       {
+        "type": "constant",
+        "value": "A"
+       }
+      ]
+     }
+    },
+    {
+     "type": "if_statement",
+     "test": {
+      "type": "compare",
+      "left": {
+       "type": "name",
+       "name": "n"
+      },
+      "op": ">",
+      "right": {
+       "type": "constant",
+       "value": 2
+      }
+     },
+     "body": [
+      {
+       "type": "return",
+       "value": {
+        "type": "constant",
+        "value": true
+       }
+      }
+     ]
+    },
+    {
+     "type": "assign",
+     "name": "n",
+     "value": {
+      "type": "binary_op",
+      "left": {
+       "type": "name",
+       "name": "n"
+      },
+      "op": "+",
+      "right": {
+       "type": "constant",
+       "value": 1
+      }
+     }
+    },
+    {
+     "type": "return",
+     "value": {
+      "type": "constant",
+      "value": false
+     }
+    }
+   ]
+  },
+  "FieldRange": {
+   "params": [
+    "rounds"
+   ],
+   "body": {
+    "type": "block",
+    "statements": [
+     {
+      "type": "assign",
+      "name": "n",
+      "value": {
+       "type": "constant",
+       "value": 0
+      }
+     },
+     {
+      "type": "for_range",
+      "body": [
+       {
+        "type": "assign",
+        "name": "n",
+        "value": {
+         "type": "binary_op",
+         "left": {
+          "type": "name",
+          "name": "n"
+         },
+         "op": "+",
+         "right": {
+          "type": "state_method",
+          "method": "count",
+          "args": [
+           {
+            "type": "constant",
+            "value": "A"
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "count": {
+       "type": "name",
+       "name": "rounds"
+      },
+      "var": "_"
+     },
+     {
+      "type": "return",
+      "value": {
+       "type": "compare",
+       "left": {
+        "type": "name",
+        "name": "n"
+       },
+       "op": ">=",
+       "right": {
+        "type": "constant",
+        "value": 4
+       }
+      }
+     }
+    ]
+   }
+  },
+  "FloorAssign": {
+   "type": "block",
+   "statements": [
+    {
+     "type": "assign",
+     "name": "n",
+     "value": {
+      "type": "state_method",
+      "method": "count",
+      "args": [
+       {
+        "type": "constant",
+        "value": "A"
+       }
+      ]
+     }
+    },
+    {
+     "type": "assign",
+     "name": "n",
+     "value": {
+      "type": "binary_op",
+      "left": {
+       "type": "name",
+       "name": "n"
+      },
+      "op": "//",
+      "right": {
+       "type": "constant",
+       "value": 2
+      }
+     }
+    },
+    {
+     "type": "return",
+     "value": {
+      "type": "compare",
+      "left": {
+       "type": "name",
+       "name": "n"
+      },
+      "op": ">=",
+      "right": {
+       "type": "constant",
+       "value": 1
+      }
+     }
+    }
+   ]
+  },
+  "HasAny__2": {
+   "params": [
+    "item_names"
+   ],
+   "body": {
+    "type": "compare",
+    "left": {
+     "type": "sum_of",
+     "element_rule": {
+      "type": "state_method",
+      "method": "count",
+      "args": [
+       {
+        "type": "name",
+        "name": "i"
+       }
+      ]
+     },
+     "iterator_info": {
+      "type": "comprehension_details",
+      "target": {
+       "type": "name",
+       "name": "i"
+      },
+      "iterator": {
+       "type": "name",
+       "name": "item_names"
+      }
+     }
+    },
+    "op": ">=",
+    "right": {
+     "type": "constant",
+     "value": 4
+    }
+   }
+  },
+  "LocalNamedLikeField": {
+   "params": [
+    "count"
+   ],
+   "body": {
+    "type": "block",
+    "statements": [
+     {
+      "type": "assign",
+      "name": "count__local",
+      "value": {
+       "type": "constant",
+       "value": 0
+      }
+     },
+     {
+      "type": "for_iter",
+      "iterable": {
+       "type": "tuple",
+       "elements": [
+        {
+         "type": "constant",
+         "value": "A"
+        },
+        {
+         "type": "constant",
+         "value": "B"
+        }
+       ]
+      },
+      "body": [
+       {
+        "type": "assign",
+        "name": "count__local",
+        "value": {
+         "type": "binary_op",
+         "left": {
+          "type": "name",
+          "name": "count__local"
+         },
+         "op": "+",
+         "right": {
+          "type": "state_method",
+          "method": "count",
+          "args": [
+           {
+            "type": "name",
+            "name": "item"
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "var": "item"
+     },
+     {
+      "type": "return",
+      "value": {
+       "type": "compare",
+       "left": {
+        "type": "name",
+        "name": "count__local"
+       },
+       "op": ">=",
+       "right": {
+        "type": "name",
+        "name": "count"
+       }
+      }
+     }
+    ]
+   },
+   "defaults": {
+    "count": 3
+   }
+  },
+  "LongBranch": {
+   "type": "block",
+   "statements": [
+    {
+     "type": "assign",
+     "name": "_",
+     "value": {
+      "type": "constant",
+      "value": null
+     }
+    },
+    {
+     "type": "if_statement",
+     "test": {
+      "type": "item_check",
+      "item": "A"
+     },
+     "body": [
+      {
+       "type": "assign",
+       "name": "n",
+       "value": {
+        "type": "state_method",
+        "method": "count",
+        "args": [
+         {
+          "type": "constant",
+          "value": "B"
+         }
+        ]
+       }
+      },
+      {
+       "type": "return",
+       "value": {
+        "type": "compare",
+        "left": {
+         "type": "name",
+         "name": "n"
+        },
+        "op": ">=",
+        "right": {
+         "type": "constant",
+         "value": 2
+        }
+       }
+      }
+     ]
+    },
+    {
+     "type": "return",
+     "value": {
+      "type": "constant",
+      "value": false
+     }
+    }
+   ]
+  },
+  "LongFieldRange": {
+   "params": [
+    "rounds"
+   ],
+   "body": {
+    "type": "block",
+    "statements": [
+     {
+      "type": "for_range",
+      "body": [
+       {
+        "type": "if_statement",
+        "test": {
+         "type": "and",
+         "conditions": [
+          {
+           "type": "compare",
+           "left": {
+            "type": "name",
+            "name": "i"
+           },
+           "op": "==",
+           "right": {
+            "type": "constant",
+            "value": 2500
+           }
+          },
+          {
+           "type": "not",
+           "condition": {
+            "type": "item_check",
+            "item": "A"
+           }
+          }
+         ]
+        },
+        "body": [
+         {
+          "type": "return",
+          "value": {
+           "type": "constant",
+           "value": false
+          }
+         }
+        ]
+       }
+      ],
+      "count": {
+       "type": "name",
+       "name": "rounds"
+      },
+      "var": "i"
+     },
+     {
+      "type": "return",
+      "value": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ]
+   }
+  },
+  "ModuleFunction": {
+   "type": "compare",
+   "left": {
+    "type": "helper",
+    "name": "total"
+   },
+   "op": ">=",
+   "right": {
+    "type": "constant",
+    "value": 4
+   }
+  },
+  "NoneOf": {
+   "params": [
+    "children"
+   ],
+   "body": {
+    "type": "not",
+    "condition": {
+     "type": "any_of",
+     "element_rule": {
+      "type": "name",
+      "name": "c"
+     },
+     "iterator_info": {
+      "type": "comprehension_details",
+      "target": {
+       "type": "name",
+       "name": "c"
+      },
+      "iterator": {
+       "type": "name",
+       "name": "children"
+      }
+     }
+    }
+   }
+  },
+  "OwnMethod": {
+   "params": [
+    "item"
+   ],
+   "body": {
+    "type": "helper",
+    "name": "OwnMethod__enough",
+    "args": [
+     {
+      "type": "name",
+      "name": "item"
+     },
+     {
+      "type": "constant",
+      "value": 2
+     }
+    ]
+   }
+  },
+  "OwnMethod__enough": {
+   "params": [
+    "item",
+    "need"
+   ],
+   "body": {
+    "type": "compare",
+    "left": {
+     "type": "state_method",
+     "method": "count",
+     "args": [
+      {
+       "type": "name",
+       "name": "item"
+      }
+     ]
+    },
+    "op": ">=",
+    "right": {
+     "type": "name",
+     "name": "need"
+    }
+   }
+  },
+  "PlainEnum": {
+   "params": [
+    "colour"
+   ],
+   "body": {
+    "type": "or",
+    "conditions": [
+     {
+      "type": "compare",
+      "left": {
+       "type": "state_method",
+       "method": "count",
+       "args": [
+        {
+         "type": "constant",
+         "value": "A"
+        }
+       ]
+      },
+      "op": ">",
+      "right": {
+       "type": "constant",
+       "value": 2
+      }
+     },
+     {
+      "type": "compare",
+      "left": {
+       "type": "name",
+       "name": "colour"
+      },
+      "op": "==",
+      "right": {
+       "type": "constant",
+       "value": 1
+      }
+     }
+    ]
+   }
+  },
+  "RaisingMethod": {
+   "type": "not",
+   "condition": {
+    "type": "helper",
+    "name": "RaisingMethod__never"
+   }
+  },
+  "RaisingMethod__never": {
+   "type": "name",
+   "name": "__undetermined__"
+  },
+  "RulesInField": {
+   "params": [
+    "children"
+   ],
+   "body": {
+    "type": "block",
+    "statements": [
+     {
+      "type": "for_iter",
+      "iterable": {
+       "type": "name",
+       "name": "children"
+      },
+      "body": [
+       {
+        "type": "if_statement",
+        "test": {
+         "type": "not",
+         "condition": {
+          "type": "name",
+          "name": "part"
+         }
+        },
+        "body": [
+         {
+          "type": "return",
+          "value": {
+           "type": "constant",
+           "value": false
+          }
+         }
+        ]
+       }
+      ],
+      "var": "part"
+     },
+     {
+      "type": "return",
+      "value": {
+       "type": "constant",
+       "value": true
+      }
+     }
+    ]
+   }
+  },
+  "TableLoop": {
+   "params": [
+    "needed"
+   ],
+   "body": {
+    "type": "block",
+    "statements": [
+     {
+      "type": "assign",
+      "name": "remaining",
+      "value": {
+       "type": "name",
+       "name": "needed"
+      }
+     },
+     {
+      "type": "for_iter",
+      "iterable": {
+       "type": "list",
+       "value": [
+        {
+         "type": "list",
+         "value": [
+          {
+           "type": "constant",
+           "value": "A"
+          },
+          {
+           "type": "constant",
+           "value": 2
+          }
+         ]
+        },
+        {
+         "type": "list",
+         "value": [
+          {
+           "type": "constant",
+           "value": "B"
+          },
+          {
+           "type": "constant",
+           "value": 3
+          }
+         ]
+        }
+       ]
+      },
+      "body": [
+       {
+        "type": "assign",
+        "name": "held",
+        "value": {
+         "type": "state_method",
+         "method": "count",
+         "args": [
+          {
+           "type": "name",
+           "name": "name"
+          }
+         ]
+        }
+       },
+       {
+        "type": "if_statement",
+        "test": {
+         "type": "compare",
+         "left": {
+          "type": "name",
+          "name": "held"
+         },
+         "op": "==",
+         "right": {
+          "type": "constant",
+          "value": 0
+         }
+        },
+        "body": [
+         {
+          "type": "continue"
+         }
+        ]
+       },
+       {
+        "type": "assign",
+        "name": "remaining",
+        "value": {
+         "type": "binary_op",
+         "left": {
+          "type": "name",
+          "name": "remaining"
+         },
+         "op": "-",
+         "right": {
+          "type": "binary_op",
+          "left": {
+           "type": "name",
+           "name": "held"
+          },
+          "op": "*",
+          "right": {
+           "type": "name",
+           "name": "weight"
+          }
+         }
+        }
+       },
+       {
+        "type": "if_statement",
+        "test": {
+         "type": "compare",
+         "left": {
+          "type": "name",
+          "name": "remaining"
+         },
+         "op": "<=",
+         "right": {
+          "type": "constant",
+          "value": 0
+         }
+        },
+        "body": [
+         {
+          "type": "return",
+          "value": {
+           "type": "constant",
+           "value": true
+          }
+         }
+        ]
+       }
+      ],
+      "vars": [
+       "name",
+       "weight"
+      ]
+     },
+     {
+      "type": "return",
+      "value": {
+       "type": "constant",
+       "value": false
+      }
+     }
+    ]
+   }
+  },
+  "TableSum": {
+   "type": "compare",
+   "left": {
+    "type": "sum_of",
+    "element_rule": {
+     "type": "binary_op",
+     "left": {
+      "type": "state_method",
+      "method": "count",
+      "args": [
+       {
+        "type": "name",
+        "name": "k"
+       }
+      ]
+     },
+     "op": "*",
+     "right": {
+      "type": "name",
+      "name": "v"
+     }
+    },
+    "iterator_info": {
+     "type": "comprehension_details",
+     "target": {
+      "type": "tuple",
+      "elements": [
+       {
+        "type": "name",
+        "name": "k"
+       },
+       {
+        "type": "name",
+        "name": "v"
+       }
+      ]
+     },
+     "iterator": {
+      "type": "list",
+      "value": [
+       {
+        "type": "list",
+        "value": [
+         {
+          "type": "constant",
+          "value": "A"
+         },
+         {
+          "type": "constant",
+          "value": 2
+         }
+        ]
+       },
+       {
+        "type": "list",
+        "value": [
+         {
+          "type": "constant",
+          "value": "B"
+         },
+         {
+          "type": "constant",
+          "value": 3
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "op": ">=",
+   "right": {
+    "type": "constant",
+    "value": 5
+   }
+  },
+  "total": {
+   "type": "binary_op",
+   "left": {
+    "type": "state_method",
+    "method": "count",
+    "args": [
+     {
+      "type": "constant",
+      "value": "A"
+     }
+    ]
+   },
+   "op": "+",
+   "right": {
+    "type": "state_method",
+    "method": "count",
+    "args": [
+     {
+      "type": "constant",
+      "value": "B"
+     }
+    ]
+   }
+  }
+ }
+}

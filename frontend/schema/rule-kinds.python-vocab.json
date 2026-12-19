@@ -196,6 +196,7 @@
    "HasAll",
    "HasAny",
    "ItemCheck",
+   "List",
    "Or",
    "StateMethod",
    "True_",

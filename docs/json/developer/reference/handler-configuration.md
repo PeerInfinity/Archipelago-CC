@@ -54,6 +54,25 @@ module. In those cases the analyzer hands over the very function the rule calls,
 - What cannot be exported safely is exported as a call without a body. Such a call is undetermined, so
   the rule stays closed.
 
+### Rule types a game defines itself
+
+A Rule Builder world can define its own `Rule` classes. The exporter writes such a rule as
+`{"rule": "<class name>", "args": {<its fields>}}` and reads the class's `Resolved._evaluate` into a helper
+of that name (`exporter/analyzer/custom_rules.py`), so the page needs no knowledge of it:
+
+- Fields become parameters. A field that holds rules is passed as a list of their answers.
+- A method called on `self` becomes a second helper, `<class name>__<method>`.
+- Module constants, `int`/`str` enum members and tables become their values.
+- A class with a name the page already uses (`frontend/schema/rule-kinds.json`) is exported as `<class name>__2`.
+- What has no certain equivalent (`while`, `try`, plain enums, recursion, loops of unknown length, built-in
+  functions the page lacks) leaves the whole rule without a body. It is then named `<class name>__unresolved`,
+  which nothing defines, so it stays closed.
+- If such a rule never looks at the state, its answer is fixed, and `True_` or `False_` is written. The game's own
+  method is asked twice, with a stand-in that notes every use of the state. A method that can read
+  anything besides its plain fields and fixed tables gets no fixed answer.
+
+`test_json/exporter/custom_rule_shapes.py` holds made-up rule types and compares the page with Python on them.
+
 ### Helper names are not guessed
 
 `GenericGameExportHandler` does not turn a helper named `has_x`, `defeat_x` or `slay_x` into an item or
