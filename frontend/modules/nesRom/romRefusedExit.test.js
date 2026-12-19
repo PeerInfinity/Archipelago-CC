@@ -6,12 +6,13 @@
  * is new (⚖ the maintainer 2026-12-17 452d67bc).
  */
 import { describe, expect, it } from 'vitest';
+import { jsInput } from '../../../scripts/nesrom/jsReference.mjs';
 import { MB } from './apnesHost.js';
 import { buildWorld, createRig, runStayParkWalk } from '../../../scripts/nesrom/nesMazeDiff.mjs';
 import { EXIT_CELL, EXIT_NAMES, WAYS, refusedExitRules, worstExitRules } from './refusedExit.testkit.js';
 import { DIR_BUTTONS, rel } from './scroll.testkit.js';
 
-const worldOf = (way) => buildWorld({ engine: rel.engine, layout: rel.layout, rules: refusedExitRules(way) });
+const worldOf = (way, o) => buildWorld({ engine: rel.engine, layout: rel.layout, rules: refusedExitRules(way, o) });
 const toldBy = (rig) => rig.world.built.packed.manifest.locations.filter((l) => rig.host.checks.has(l.id)).map((l) => l.name).sort();
 const at = (m) => ({ x: m.x, y: m.y, turn: m.turn, facing: m.facing, blocks: [...m.blocks], latched: [...m.latched], checked: [...m.locChecked] });
 
@@ -21,6 +22,12 @@ function beside(way, world = worldOf(way)) {
     for (const d of way.walk) rig.press(d);
     expect({ x: rig.model.x, y: rig.model.y }).toEqual(way.from);
     return rig;
+}
+/** The maze walker's state after the step, on a copy. */
+function stepWith(rig, d) {
+    const js = { ...structuredClone({ ...rig.js, rooms: null }), rooms: rig.js.rooms };
+    jsInput(js, d);
+    return js.state;
 }
 const refusing = (rig) => { rig.exitsPolicy = 'cycle'; rig.exitCycle = 1; rig.crossCycle = 0; }; // the crossing ARRIVE, the exit STAY
 
@@ -43,6 +50,23 @@ describe('a refused exit changes nothing', () => {
             expect(rig.divergences).toEqual([]);
             expect(rig.js.room).toBe('Out');
             expect(toldBy(rig)).toEqual([...EXIT_NAMES].sort());
+        }, 60_000);
+
+        it(`${way.name}: a block pushed into a sink is out of it again`, () => {
+            const rig = beside(way, worldOf(way, { sink: true }));
+            const before = at(rig.model);
+            const stepped = stepWith(rig, way.step);
+            refusing(rig);
+            rig.press(way.step);
+            expect(rig.divergences).toEqual([]);
+            expect(at(rig.model)).toEqual(before);
+            expect(toldBy(rig)).toEqual([]);
+            rig.exitsPolicy = 'vanilla-arrive';
+            rig.press(way.step);
+            expect(rig.divergences).toEqual([]);
+            expect(rig.js.room).toBe('Out');
+            // the step does sink the block: the maze's own step from the same state
+            expect(stepped.blocks).toEqual([]);
         }, 60_000);
 
         it(`${way.name}: a check made before the step is not taken back`, () => {

@@ -743,6 +743,8 @@ async function refusedExit(tc) {
     const KEYS = [UP, RIGHT, DOWN, LEFT], STEP = [[0, -1], [1, 0], [0, 1], [-1, 0]];
     const checked = () => { const c = checkedSet(snapshotOf(tc)); return EXIT_NAMES.filter((n) => c.has(n)); };
     const now = () => { const p = getPanelInstance(); return [placeIn(p), facingIn(p), blocksIn(p), checked().join('+')]; };
+    /** Where the loop queue is, and the moves the app has counted. */
+    const queue = () => [loops.livePlayRegion(), gs.getPath().map((e) => `${e.type}:${e.destinationRegion ?? e.region ?? ''}`).join(' ')];
     const parkedOn = async (view, region) => {
         const ok = await tc.pollForCondition(() => loops.livePlayRegion() === region, `${view}: the queue parks on ${region}`, 10000, 50);
         tc.reportCondition(`${view}: the queue is parked on ${region}'s Manual block`, !!ok);
@@ -798,11 +800,13 @@ async function refusedExit(tc) {
                     const after = now();
                     tc.assertEqual(`${what}: the player, their facing, the block and the checks are as before`, JSON.stringify(before), JSON.stringify(after));
                     tc.assertEqual(`${what}: the app has the player in B`, 'B', gs.getCurrentRegion());
-                    if (way.crosses) { if (!await parkedOn(what, 'B')) return; } else gs.setLoopModeActive(false);
+                    if (way.crosses) { if (!await parkedOn(what, 'B')) return; }
+                    const refusedQueue = queue();
+                    if (!way.crosses) gs.setLoopModeActive(false);
                     if (!await walkKeys(tc, view, `${way.name}: the next press takes the exit`, [[KEYS[way.step], '1,1']])) return;
                     await tc.pollForCondition(() => checked().length === EXIT_NAMES.length, `${what}: the checks arrive`, 10000, 50);
                     tc.assertEqual(`${what}: the app is in Out and has all the checks`, `Out ${EXIT_NAMES}`, `${gs.getCurrentRegion()} ${checked()}`);
-                    said[view] = JSON.stringify([before, after, gs.getCurrentRegion(), checked()]);
+                    said[view] = JSON.stringify([before, after, refusedQueue, gs.getCurrentRegion(), checked(), queue()]);
                 });
             } finally {
                 loops.stopProcessing?.();

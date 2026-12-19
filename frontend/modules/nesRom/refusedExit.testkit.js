@@ -24,13 +24,15 @@ export const WAYS = Object.freeze([
     { name: 'a crossing and an exit in one step', walk: TO_WEST_SIDE, step: EAST, from: { x: 4, y: LANE.exit }, crosses: true },
 ]);
 
-export function refusedExitRules(way) {
+/** `sink`: the block is pushed into a sink instead, and the button stays off the way, on its own row. */
+export function refusedExitRules(way, { sink = false } = {}) {
     const rules = crossGateRules();
     const p = rules.preset_sidecars['1'].A.playable_payload;
     // row 2's chest and row 1's block go: the way to the east side runs along row 2 and must open nothing
     p.obstacles = [...p.obstacles.filter((o) => o.id !== 'chest'), { ...EXIT_CELL, id: 'chest' }];
     p.items = p.items.map((i) => ({ ...i, ...EXIT_CELL }));
-    p.buttons = p.buttons.map((b) => ({ ...b, x: way.crosses ? 6 : 4, y: LANE.exit }));
+    const onto = { x: way.crosses ? 6 : 4, y: LANE.exit };
+    if (sink) p.block_sinks = [onto]; else p.buttons = p.buttons.map((b) => ({ ...b, ...onto }));
     p.blocks = [{ ...EXIT_CELL }];
     return rules;
 }
