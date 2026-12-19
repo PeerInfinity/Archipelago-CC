@@ -7,43 +7,27 @@ used in game rules.
 import ast
 import dataclasses
 import enum
+import functools
 import importlib
 import inspect
+import json
 import logging
-import textwrap
 import types
-from typing import Any, Callable, Dict, List, Optional, Set, TYPE_CHECKING
+from pathlib import Path
+from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, TYPE_CHECKING
 
 from exporter.constants import MAX_HELPER_DISCOVERY_ITERATIONS
 
 logger = logging.getLogger(__name__)
 
-# Dataclass fields on a Rule.Resolved that are infrastructure, not rule
-# parameters - excluded when deriving a custom rule's helper parameters/args.
-_CUSTOM_RULE_INFRA_FIELDS = frozenset({"player", "caching_enabled"})
-
-
-class _SelfAttrRewriter(ast.NodeTransformer):
-    """Rewrites ``self.<attr>`` references inside a custom rule's ``_evaluate``.
-
-    ``self.player`` becomes the bare name ``player`` and each ``self.<field>``
-    (a dataclass field of the resolved rule) becomes the bare parameter name so
-    the method body can be analyzed as an ordinary ``(state, player, *fields)``
-    helper. Any ``self.<other>`` is recorded in ``unmapped`` so the caller can
-    fall back to leaving the rule opaque rather than emit a wrong body.
-    """
-
-    def __init__(self, allowed: Set[str]):
-        self.allowed = allowed
-        self.unmapped: Set[str] = set()
-
-    def visit_Attribute(self, node: ast.Attribute) -> ast.AST:
-        self.generic_visit(node)
-        if isinstance(node.value, ast.Name) and node.value.id == "self":
-            if node.attr in self.allowed:
-                return ast.copy_location(ast.Name(id=node.attr, ctx=node.ctx), node)
-            self.unmapped.add(node.attr)
-        return node
+@functools.lru_cache(maxsize=None)
+def _page_rule_names() -> Optional[FrozenSet[str]]:
+    """Every rule name a layer of this project handles, from the rule-kind registry; None without it."""
+    path = Path(__file__).resolve().parents[3] / 'frontend' / 'schema' / 'rule-kinds.json'
+    try:
+        return frozenset(json.loads(path.read_text(encoding='utf-8'))['kinds']['rb'])
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 class HelperDiscoveryMixin:
@@ -55,6 +39,9 @@ class HelperDiscoveryMixin:
     _discovered_helper_modules: Dict[str, str]
     _auto_preserved_helpers: Set[str]
     _lost_helpers: Dict[str, Any]
+    _custom_rule_bodies: Dict[str, Optional[Dict[str, Any]]]
+    _custom_rule_fields: Dict[str, FrozenSet[str]]
+    _custom_rule_ranges: Dict[str, FrozenSet[str]]
     _helper_module_cache: Dict[str, Any]
     _analyzed_helper_cache: Dict[str, Any]
     AUTO_EXPORT_DISCOVERED_HELPERS: bool
@@ -168,134 +155,136 @@ class HelperDiscoveryMixin:
 
         return helper_definitions
 
-    def _build_custom_rule_helper_def(self, rule_cls, world) -> Optional[Dict[str, Any]]:
-        """Analyze a rule_builder custom Rule subclass's ``Resolved._evaluate``
-        into a frontend-evaluable helper definition.
-
-        Mirrors :meth:`_analyze_worldgen_helpers` but adapts the
-        ``_evaluate(self, state)`` method shape: ``self.player`` -> ``player``
-        and each ``self.<field>`` (resolved dataclass field) -> a helper
-        parameter. The resulting ``{params, body}`` is keyed (by the caller) on
-        the rule's qualname, which matches the ``"rule"`` value the exporter
-        emits for the rule node, so the frontend's generic helper machinery can
-        evaluate it.
-
-        Returns ``None`` when the rule can't be analyzed (no
-        ``Resolved._evaluate``, references ``self`` attributes that aren't
-        dataclass fields, unreadable source, or the analyzer errors). In that
-        case the rule node is simply left opaque - the pre-existing behaviour,
-        so there is no regression.
-        """
-        from exporter.analyzer import analyze_rule
-
-        resolved = getattr(rule_cls, "Resolved", None)
-        evaluate = getattr(resolved, "_evaluate", None)
-        if resolved is None or evaluate is None:
-            return None
-        try:
-            fields = dataclasses.fields(resolved)
-        except TypeError:
-            return None
-        params = [f.name for f in fields if f.name not in _CUSTOM_RULE_INFRA_FIELDS]
-
-        try:
-            source = textwrap.dedent(inspect.getsource(evaluate))
-            tree = ast.parse(source)
-        except (OSError, TypeError, SyntaxError) as e:
-            logger.debug(f"Custom rule '{rule_cls.__qualname__}': cannot read _evaluate source: {e}")
-            return None
-
-        fn = tree.body[0] if tree.body else None
-        if not isinstance(fn, ast.FunctionDef):
-            return None
-        # _evaluate(self, state[, ...]) - the second positional arg is the state object.
-        posargs = fn.args.args
-        if len(posargs) < 2 or posargs[0].arg != "self":
-            logger.debug(f"Custom rule '{rule_cls.__qualname__}': unexpected _evaluate signature")
-            return None
-        state_name = posargs[1].arg
-
-        rewriter = _SelfAttrRewriter(set(params) | {"player"})
-        new_body = [rewriter.visit(stmt) for stmt in fn.body]
-        if rewriter.unmapped:
-            logger.debug(
-                f"Custom rule '{rule_cls.__qualname__}': leaving opaque - "
-                f"unmappable self attrs {sorted(rewriter.unmapped)}"
-            )
-            return None
-
-        # Synthesize `def _custom_rule(state, player, *fields): <rewritten body>`
-        # as source text and re-parse it. The function name is irrelevant (the
-        # caller keys the result on the rule's qualname); analyze_rule reads the
-        # body from the node we hand it.
-        arg_list = ", ".join([state_name, "player"] + params)
-        body_src = textwrap.indent("\n".join(ast.unparse(stmt) for stmt in new_body), "    ")
-        try:
-            synth = ast.parse(f"def _custom_rule({arg_list}):\n{body_src}\n").body[0]
-        except SyntaxError as e:
-            logger.debug(f"Custom rule '{rule_cls.__qualname__}': could not re-parse synthesized helper: {e}")
-            return None
-
-        try:
-            rule = analyze_rule(
-                ast_node=synth,
-                game_handler=self,
-                player_context=world.player if hasattr(world, "player") else None,
-                preserve_parameter_names=True,
-            )
-        except Exception as e:
-            logger.debug(f"Custom rule '{rule_cls.__qualname__}': analyze_rule failed: {e}")
-            return None
-        if not rule or rule.get("type") == "error":
-            return None
-
-        rule = self._clean_helper_rule(rule, world)
-        if rule is not None and hasattr(self, "expand_rule") and callable(self.expand_rule):
-            rule = self.expand_rule(rule)
-
-        if not params:
-            return rule
-
-        helper_def: Dict[str, Any] = {"params": params, "body": rule}
-        defaults = {
-            f.name: f.default
-            for f in fields
-            if f.name in params and isinstance(f.default, (bool, int, float, str))
-        }
-        if defaults:
-            helper_def["defaults"] = defaults
-        return helper_def
-
-    def _analyze_custom_rules(self, world) -> Dict[str, Any]:
-        """Auto-extract helper definitions for a world's rule_builder custom Rule
-        subclasses (e.g. Baba Is You's ``HasBlossoms``).
-
-        Custom rules serialize to an opaque ``{"rule": "<Name>", "args": {...}}``
-        leaf the frontend can't evaluate on its own; this gives it a helper body
-        to evaluate against. Returns ``{}`` for non-rule_builder worlds or worlds
-        with no custom rules. Unanalyzable rules are skipped (left opaque).
-        """
-        game = getattr(world, "game", None)
-        if not game:
-            return {}
+    def _custom_rule_classes(self) -> Dict[str, Any]:
+        """The rule types this game registered with the Rule Builder, by name."""
+        game = getattr(self.world, "game", None)
         try:
             from rule_builder.rules import CustomRuleRegister
         except ImportError:
             return {}
-        custom_rules = CustomRuleRegister.custom_rules.get(game, {})
-        if not custom_rules:
-            return {}
+        return CustomRuleRegister.custom_rules.get(game, {}) if game else {}
 
+    @staticmethod
+    def _custom_rule_export_name(qualname: str) -> str:
+        """
+        The name a game's own rule type is exported under.
+
+        The page evaluates the names it knows itself, so a rule type that has one of those gets a
+        number. Where the list of names is not there to read (the packed exporter), every one does.
+        """
+        kinds = _page_rule_names()
+        return f'{qualname}__2' if kinds is None or qualname in kinds else qualname
+
+    def _custom_rule_definitions(self, qualname: str, rule_fields: FrozenSet[str]) -> Optional[Dict[str, Any]]:
+        """
+        The helper definitions (the rule's body, and the methods it calls) for one of the game's
+        own rule types, or None when the class can't be read with certainty.
+        """
+        from exporter.analyzer import analyze_rule
+        from exporter.analyzer.custom_rules import CustomRuleReader, Unreadable, check_body
+
+        if qualname in self._custom_rule_bodies:
+            return self._custom_rule_bodies[qualname]
+        self._custom_rule_bodies[qualname] = None
+        name = self._custom_rule_export_name(qualname)
         definitions: Dict[str, Any] = {}
-        for qualname, rule_cls in custom_rules.items():
-            try:
-                helper_def = self._build_custom_rule_helper_def(rule_cls, world)
-            except Exception as e:
-                logger.debug(f"Custom rule '{qualname}': extraction error: {e}")
-                helper_def = None
-            if helper_def is not None:
-                definitions[qualname] = helper_def
-                logger.debug(f"Extracted custom rule helper '{qualname}'")
+        try:
+            reader = CustomRuleReader(self._custom_rule_classes()[qualname].Resolved, name, rule_fields)
+            for export_name, (params, node, module_globals) in reader.read().items():
+                functions = {n.id: module_globals[n.id] for n in ast.walk(node) if isinstance(n, ast.Name)
+                             and n.id not in params and isinstance(module_globals.get(n.id), types.FunctionType)}
+                rule = analyze_rule(ast_node=node, closure_vars=functions, game_handler=self,
+                                    player_context=getattr(self.world, "player", None),
+                                    preserve_parameter_names=True)
+                check_body(rule, params)
+                rule = self.expand_rule(self._clean_helper_rule(rule, self.world))
+                check_body(rule, params)
+                if not params:
+                    definitions[export_name] = rule
+                    continue
+                definitions[export_name] = {"params": params, "body": rule}
+                if export_name == name:
+                    defaults = {f.name: f.default for f in reader.fields
+                                if isinstance(f.default, (bool, int, float, str))}
+                    if defaults:
+                        definitions[export_name]["defaults"] = defaults
+        except Unreadable as e:
+            logger.info(f"Rule type '{qualname}' is exported without its body, so it stays closed: {e}")
+            return None
+        except Exception as e:
+            logger.warning(f"Rule type '{qualname}' is exported without its body, so it stays closed: "
+                           f"{type(e).__name__}: {e}")
+            return None
+        self._custom_rule_bodies[qualname] = definitions
+        self._custom_rule_ranges[qualname] = frozenset(reader.range_fields)
+        return definitions
+
+    def custom_rule_node(self, rule: Any) -> Optional[Dict[str, Any]]:
+        """The node for a rule of one of the game's own types; None for any other rule."""
+        qualname = getattr(type(rule), 'rule_name', '')
+        custom = self._custom_rule_classes().get(qualname)
+        if custom is None or getattr(custom, 'Resolved', None) is not type(rule):
+            return None
+        return self._custom_rule_node(rule, qualname)
+
+    def rule_to_dict(self, rule: Any) -> Dict[str, Any]:
+        """A Rule Builder rule as JSON, with the game's own rule types carrying what their body needs."""
+        from exporter.analyzer.custom_rules import is_rule, is_rule_list
+        from exporter.foreign_rule_builder import serialize_foreign_resolved_rule
+
+        node = self.custom_rule_node(rule)
+        if node is not None:
+            return node
+        if not callable(getattr(rule, 'to_dict', None)):
+            return serialize_foreign_resolved_rule(rule, self.custom_rule_node)
+        node = dict(rule.to_dict())
+        children = getattr(rule, 'children', None)
+        if is_rule_list(children) and len(node.get('children') or ()) == len(children):
+            node['children'] = [self.rule_to_dict(child) for child in children]
+        if is_rule(getattr(rule, 'child', None)) and isinstance(node.get('child'), dict):
+            node['child'] = self.rule_to_dict(rule.child)
+        return node
+
+    def _custom_rule_node(self, rule: Any, qualname: str) -> Dict[str, Any]:
+        from exporter.analyzer.custom_rules import (INFRA_FIELDS, MAX_ITEMS, Unreadable, fixed_answer, is_rule,
+                                                    is_rule_list, plain_value)
+        name = self._custom_rule_export_name(qualname)
+        values = {f.name: getattr(rule, f.name) for f in dataclasses.fields(rule) if f.name not in INFRA_FIELDS}
+        rules = frozenset(k for k, v in values.items() if is_rule(v) or is_rule_list(v))
+        known = self._custom_rule_fields.setdefault(qualname, rules)
+        readable = self._custom_rule_definitions(qualname, known) is not None
+        args: Dict[str, Any] = {}
+        try:
+            if not (rules <= known and all(values[k] == () for k in known - rules)):
+                raise Unreadable('a field holds rules in one rule and something else in another')
+            for key, value in values.items():
+                if is_rule(value):
+                    args[key] = self.rule_to_dict(value)
+                elif key in known:
+                    args[key] = {"rule": "List", "args": {"value": [self.rule_to_dict(v) for v in value]}}
+                else:
+                    args[key] = plain_value(value)
+                length = value if key in self._custom_rule_ranges.get(qualname, ()) else (
+                    len(value) if isinstance(value, (tuple, list, set, frozenset)) else 0)
+                if not isinstance(length, int) or length > MAX_ITEMS:
+                    raise Unreadable(f"'{key}' makes a loop too long for the page")
+        except Unreadable as e:
+            logger.info(f"Rule '{qualname}' has a value the page can't hold, so it stays closed: {e}")
+            readable, args = False, {}
+        if not readable:
+            answer = fixed_answer(rule)
+            if answer is not None:
+                return {"rule": "True_" if answer else "False_"}
+            # A name nothing defines, so no function of the page's own answers for it
+            name = f'{name}__unresolved'
+        return {"rule": name, "args": args} if args else {"rule": name}
+
+    def _analyze_custom_rules(self) -> Dict[str, Any]:
+        """The bodies of the game's own rule types. One that can't be read has none and stays closed."""
+        definitions: Dict[str, Any] = {}
+        for qualname in self._custom_rule_classes():
+            rule_fields = self._custom_rule_fields.get(qualname, frozenset())
+            definitions.update(self._custom_rule_definitions(qualname, rule_fields) or {})
         return definitions
 
     def _strip_worldgen_prefixes_from_rules(self, helper_definitions: Dict[str, Any]) -> Dict[str, Any]:
@@ -471,7 +460,7 @@ class HelperDiscoveryMixin:
         # Is You's HasBlossoms). Empty for non-rule_builder worlds. Seeded into
         # the result so it survives every return path below; explicit helper
         # analysis wins on a name collision (handled by the merges below).
-        custom_rule_helpers = self._analyze_custom_rules(world)
+        custom_rule_helpers = self._analyze_custom_rules()
 
         # Check for worldgen worlds first - analyze helper functions from their Rules.py module
         try:

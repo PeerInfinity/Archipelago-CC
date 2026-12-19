@@ -17,6 +17,7 @@
     "analyzer/binary_ops.py",
     "analyzer/cache.py",
     "analyzer/closure_function_analyzer.py",
+    "analyzer/custom_rules.py",
     "analyzer/expression_resolver.py",
     "analyzer/object_params.py",
     "analyzer/rule_analyzer.py",
