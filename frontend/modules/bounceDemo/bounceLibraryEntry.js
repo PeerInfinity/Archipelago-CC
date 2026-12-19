@@ -16,7 +16,7 @@
 // that constraint — deferred with F6.) Instantiate draws no rng.
 
 import { compileAccessRule } from '../shared/procgen/pathsAndObstaclesCompiler.js';
-import { SLOT_REASONS, placeInSlot, ruleHolds, slotRefusal } from '../procgenPipeline/librarySlotFit.js';
+import { SLOT_MISS, firstWayThatFits, placeInSlot, ruleHolds, slotMissSentence } from '../procgenPipeline/librarySlotFit.js';
 import { assembleZoneRegion } from '../procgenPipeline/procgenPipelineEngine.js';
 import { SIDE_DIRECTIONS } from './sideExits.js';
 
@@ -160,10 +160,7 @@ export function instantiateBounceLibraryEntry(entry, ctx = {}, deps) {
  * the precheck and the throw are one rule in one wording.
  */
 export function bounceLibraryEntryRefusal(entry, ctx = {}) {
-    if (ctx.slot) {
-        const { reason } = bounceSlotFit(entry, ctx);
-        return reason ? slotRefusal(entry, reason) : null;
-    }
+    if (ctx.slot) return bounceSlotFit(entry, ctx).miss ?? null;
     const exitSides = ctx.exitSides ?? [];
     const capturedSides = Object.keys(entry?.payload?.sidePortals ?? {});
     return capturedSides.length < exitSides.length
@@ -182,9 +179,9 @@ export function instantiateLibraryEntryForSpecs(entry, ctx = {}, deps) {
 
     const capturedPortals = entry.payload?.sidePortals ?? {};
     const capturedSides = Object.keys(capturedPortals);
-    const refusal = bounceLibraryEntryRefusal(entry, ctx);
-    if (refusal) throw new Error(refusal);
     const fit = ctx.slot ? bounceSlotFit(entry, ctx) : null;
+    const refusal = fit ? fit.miss && slotMissSentence(entry, fit.miss) : bounceLibraryEntryRefusal(entry, ctx);
+    if (refusal) throw new Error(refusal);
     const capturedSlots = entry.carried_rules?.locations ?? [];
     if (locationSpecs.length > capturedSlots.length) {
         throw new Error(
@@ -261,7 +258,7 @@ export function validateBounceLibraryEntry(entry) {
  * How this level fits a place in the sphere plan (`ctx.slot`, `procgenPipeline/librarySlotFit.js`). The player always starts
  * at the level's own start, whichever side they come in by, so what the file says each exit and place needs holds for
  * every side. The way back is an exit of the level too, and may ask for no more than what the player certainly carries.
- * @returns {{portal: Map<string, string>, places: number[]} | {reason: string}} `portal`: side of the region → captured side
+ * @returns {{portal: Map<string, string>, places: number[]} | {miss: object}} `portal`: side of the region → captured side
  */
 function bounceSlotFit(entry, ctx) {
     const { slot, entranceSide = null } = ctx;
@@ -269,23 +266,17 @@ function bounceSlotFit(entry, ctx) {
     const needOf = (paths) => (paths ? compileAccessRule(paths, carried.obstacleDefs ?? {}) : null);
     const exits = Object.keys(entry.payload?.sidePortals ?? {}).map((side) => ({ id: side, side, need: needOf(carried.exitPaths?.[side]) }));
     const places = (carried.locations ?? []).map((l) => needOf(l.paths));
-    let closest = { stage: -1, reason: SLOT_REASONS.openings };
-    for (const back of entranceSide ? exits : [null]) {
-        const fit = back && !ruleHolds(back.need, slot.sure)
-            ? { stage: 0, reason: SLOT_REASONS.back }
-            : placeInSlot({
-                slot,
-                nItems: (ctx.locationSpecs ?? []).length,
-                places,
-                exits: exits.filter((e) => e !== back),
-                children: (ctx.exitPlans ?? []).map((e) => ({ side: e.side, held: e.held })),
-            });
-        if (!fit.reason) {
-            const portal = new Map([...fit.exits].map(([id, side]) => [side, id]));
-            if (back) portal.set(entranceSide, back.id);
-            return { portal, places: fit.places };
-        }
-        if (fit.stage > closest.stage) closest = fit;
-    }
-    return { reason: closest.reason };
+    const fit = firstWayThatFits(entranceSide ? exits : [null], (back) => (back && !ruleHolds(back.need, slot.sure)
+        ? { miss: SLOT_MISS.back }
+        : placeInSlot({
+            slot,
+            nItems: (ctx.locationSpecs ?? []).length,
+            places,
+            exits: exits.filter((e) => e !== back),
+            children: ctx.exitPlans ?? [],
+        })));
+    if (fit.miss) return fit;
+    const portal = new Map([...fit.exits].map(([id, side]) => [side, id]));
+    if (fit.way) portal.set(entranceSide, fit.way.id);
+    return { portal, places: fit.places };
 }

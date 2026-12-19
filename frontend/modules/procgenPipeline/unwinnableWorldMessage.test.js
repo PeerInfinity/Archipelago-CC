@@ -113,16 +113,31 @@ describe('after Compile (Generate, Run next step, Previous sphere)', () => {
 });
 
 describe('after Append sphere', () => {
-    it.each(['unwinnable', 'missed'])('%s: the line follows the world that Append made', async (kind) => {
-        const { seed, key } = found[kind];
-        const appended = async () => appendSphere(await runToStep(await edited(seed, key), 'compile'), { items: ['key_yellow'] });
-        const { compile } = await appended();
+    // Append works out the rules of the room it attaches to afresh, and with them goes a rule planted there by hand. So
+    // the worlds are sorted by what Append made of them, not by what they were before.
+    const appended = async ({ seed, key }) => (await appendSphere(
+        await runToStep(await edited(seed, key), 'compile'), { items: ['key_yellow'] })).compile;
+    const after = {};
+    beforeAll(async () => {
+        for (let seed = 1; seed <= 40 && !(after.unwinnable && after.missed && after.realised); seed++) {
+            for (const key of KEYS) {
+                const { rulesJson, oracleErrors } = await appended({ seed, key });
+                const kind = !collectsVictory(rulesJson) ? 'unwinnable' : oracleErrors.length > 0 ? 'missed' : 'realised';
+                after[kind] ??= { seed, key, oracleErrors };
+            }
+        }
+    });
+
+    it.each([
+        ['unwinnable', () => TEXT],
+        ['missed', (errors) => `SPHERE ORACLE MISMATCH: ${errors[0]}`],
+        ['realised', () => expect.stringMatching(/^Appended sphere: /)],
+    ])('a world that is %s after the append: the line says so, and the world is offered', async (kind, line) => {
+        const { seed, key, oracleErrors } = after[kind];
         const ctx = panel(await runToStep(await edited(seed, key), 'compile'));
         ctx._appendItemsDraft = 'key_yellow';
         await ctx._appendSphere();
-        expect(compile.oracleErrors.length).toBeGreaterThan(0);
-        expect(ctx.message).toBe(collectsVictory(compile.rulesJson) ? `SPHERE ORACLE MISMATCH: ${compile.oracleErrors[0]}` : TEXT);
-        expect(collectsVictory(compile.rulesJson)).toBe(kind === 'missed');
+        expect(ctx.message).toEqual(line(oracleErrors));
         expect(ctx.result.rulesJson).toBe(ctx._stepState.compile.rulesJson);
     });
 });

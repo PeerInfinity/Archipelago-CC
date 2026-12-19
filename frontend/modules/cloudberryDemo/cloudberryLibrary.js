@@ -25,7 +25,7 @@ import { createFlashSubstrateEntry, FLASH_SIDECAR_FIELDS } from '../flashSubstra
 import { REGION_GEOMETRY } from '../procgenCore/regionGeometry.js';
 import { REQUIRED_ENVELOPE_FIELD } from '../procgenCore/sidecarFields.js';
 import { assembleZoneRegion } from '../procgenPipeline/procgenPipelineEngine.js';
-import { SLOT_REASONS, slotRefusal } from '../procgenPipeline/librarySlotFit.js';
+import { SLOT_MISS, slotMissSentence } from '../procgenPipeline/librarySlotFit.js';
 import {
     DEFAULT_CLOUDBERRY_PROCGEN_PARAMS, buildCloudberryRegionParams, cloudberryProcgenParamsFromPayload,
     renderCloudberryProcgenParams,
@@ -285,7 +285,7 @@ export function cloudberryLibraryEntryRefusal(entry, ctx = {}) {
     const wanted = (ctx.locationSpecs ?? []).length;
     const reachable = reachableSlots(entry, ctx.entryGate).length;
     if (reachable < wanted) {
-        if (ctx.slot) return slotRefusal(entry, SLOT_REASONS.reach(reachable, (entry.payload.checks ?? []).length));
+        if (ctx.slot) return SLOT_MISS.reach(reachable, (entry.payload.checks ?? []).length);
         return `instantiateLibraryEntryForSpecs(cloudberry): entry '${id}' has ${reachable} check slot(s)`
             + `${sphere ? ` reachable with [${entryGate.join(', ')}] (of ${(entry.payload.checks ?? []).length})` : ''} `
             + `but the node needs ${wanted}`;
@@ -293,10 +293,10 @@ export function cloudberryLibraryEntryRefusal(entry, ctx = {}) {
     if (!sphere) return null;
     const last = exitItems(facts);
     for (const e of ctx.exitPlans ?? []) {
-        const held = new Set([...heldGameItems(entryGate), ...heldGameItems(e.gate), ...heldGameItems([...(ctx.slot ? e.held.keys() : [])])]);
+        const held = new Set([...heldGameItems(entryGate), ...heldGameItems(e.gate), ...heldGameItems([...(e.held?.keys() ?? [])])]);
         const missing = last.filter((it) => !held.has(it));
         if (missing.length) {
-            if (ctx.slot) return slotRefusal(entry, SLOT_REASONS.onward(ctx.exitPlans.length));
+            if (ctx.slot) return SLOT_MISS.onward(ctx.exitPlans.length);
             return `cloudberry: entry '${id}''s end door needs [${missing.map((m) => CLOUDBERRY_ITEM_NAMES[m] ?? m).join(', ')}], `
                 + `which the ${e.side ?? '?'} exit's gate [${(e.gate ?? []).join(', ')}] and the entry gate `
                 + `[${entryGate.join(', ')}] do not hold`;
@@ -322,7 +322,7 @@ export function instantiateCloudberryLibraryEntryForSpecs(entry, ctx = {}) {
     const slots = entry.payload?.checks ?? [];
     const reachable = reachableSlots(entry, ctx.entryGate);
     const refusal = cloudberryLibraryEntryRefusal(entry, { ...ctx, exitPlans: [] });
-    if (refusal) throw new Error(refusal);
+    if (refusal) throw new Error(ctx.slot ? slotMissSentence(entry, refusal) : refusal);
     // In a sphere slot a coin the entry gate does not reach is NOT a location: it stays an
     // ordinary coin. As a filler location it would need items the world may never have,
     // and AP's fill refuses the world (measured: "Could not access required locations …

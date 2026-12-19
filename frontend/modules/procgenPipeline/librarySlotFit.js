@@ -10,18 +10,24 @@ import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 /** Does `held` (item name → count) satisfy the rule? No rule is a free way. */
 export const ruleHolds = (rule, held) => evaluateRuleAgainstInventory(rule ?? { rule: 'True_' }, held);
 
-/** Why a room doesn't suit, as a person reads it after the room's name. The later the check, the closer the room came. */
-export const SLOT_REASONS = Object.freeze({
-    openings: 'it has too few openings',
-    places: 'it has too few item places',
-    back: 'you could not go back the way you came',
-    reach: (n, all) => `only ${n} of its ${all} item places can be reached with what the player has by then`,
-    missing: (n) => (n === 1 ? "an item place needs an item this world doesn't have" : `${n} item places need items this world doesn't have`),
-    onward: (n) => `${n === 1 ? "the way on can't be opened" : "not every way on can be opened"} with what the player has by then`,
+/**
+ * Why a room doesn't suit, as a person reads it after the room's name. `stage` is the check it failed: the later, the
+ * closer the room came (a stop names the closest rooms first).
+ * @typedef {{stage: number, reason: string}} SlotMiss
+ */
+const miss = (stage, reason) => Object.freeze({ stage, reason });
+export const SLOT_MISS = Object.freeze({
+    inside: miss(0, 'it has exits that are not at its edge'),
+    openings: miss(0, 'it has too few openings'),
+    places: miss(0, 'it has too few item places'),
+    back: miss(1, 'you could not go back the way you came'),
+    reach: (n, all) => miss(2, `only ${n} of its ${all} item places can be reached with what the player has by then`),
+    missing: (n) => miss(3, n === 1 ? "an item place needs an item this world doesn't have" : `${n} item places need items this world doesn't have`),
+    onward: (n) => miss(4, `${n === 1 ? "the way on can't be opened" : "not every way on can be opened"} with what the player has by then`),
 });
 
 /** One room's sentence in the stop text (`libraryEntryLoss.noRoomSuitsSentence`). */
-export const slotRefusal = (entry, reason) => `"${entry.name ?? entry.entry_id}": ${reason}.`;
+export const slotMissSentence = (entry, { reason }) => `"${entry.name ?? entry.entry_id}": ${reason}.`;
 
 /**
  * The plan's side of one node. All are maps item name → count.
@@ -69,15 +75,15 @@ export function sphereSlot(plan, node, nodes, { startingItems = [], heldAt }) {
  * @param {{id: string, side: string, need: object}[]} o.exits the openings left for the ways on
  * @param {{side: string, held: Map}[]} o.children
  * @param {boolean} [o.sameWall] a child takes only an opening on its own wall
- * @returns {{exits: Map<string, string>, places: number[]} | {stage: number, reason: string}} `exits`: opening → the
- *   child side it serves; `places`: the reachable ones, in order; or how far the room came and why it doesn't suit
+ * @returns {{exits: Map<string, string>, places: number[]} | {miss: SlotMiss}} `exits`: opening → the child side it
+ *   serves; `places`: the reachable ones, in order
  */
 export function placeInSlot({ slot, nItems, places, exits, children, sameWall = false }) {
+    if (exits.length < children.length) return { miss: SLOT_MISS.openings };
     const open = places.map((_, i) => i).filter((i) => ruleHolds(places[i], slot.held));
-    if (open.length < nItems) return { stage: 1, reason: SLOT_REASONS.reach(open.length, places.length) };
+    if (open.length < nItems) return { miss: SLOT_MISS.reach(open.length, places.length) };
     const shut = places.filter((rule) => !ruleHolds(rule, slot.world)).length;
-    if (shut > 0) return { stage: 2, reason: SLOT_REASONS.missing(shut) };
-    if (exits.length < children.length) return { stage: 3, reason: SLOT_REASONS.openings };
+    if (shut > 0) return { miss: SLOT_MISS.missing(shut) };
     const onOwnWall = (e, c) => (e.side === c.side ? 1 : 0);
     const can = children.map((c) => exits.filter((e) => ruleHolds(e.need, c.held) && (!sameWall || e.side === c.side))
         .sort((a, b) => onOwnWall(b, c) - onOwnWall(a, c)));
@@ -95,5 +101,21 @@ export function placeInSlot({ slot, nItems, places, exits, children, sameWall = 
         }
     };
     share(0, 0);
-    return best ? { exits: best.exits, places: open } : { stage: 4, reason: SLOT_REASONS.onward(children.length) };
+    return best ? { exits: best.exits, places: open } : { miss: SLOT_MISS.onward(children.length) };
+}
+
+/**
+ * The first way in that suits, or the miss of the one that came closest.
+ * @template W
+ * @param {W[]} ways
+ * @param {(way: W) => ({miss: SlotMiss}|object)} tryWay
+ */
+export function firstWayThatFits(ways, tryWay) {
+    let closest = SLOT_MISS.openings;
+    for (const way of ways) {
+        const fit = tryWay(way);
+        if (!fit.miss) return { ...fit, way };
+        if (fit.miss.stage > closest.stage) closest = fit.miss;
+    }
+    return { miss: closest };
 }

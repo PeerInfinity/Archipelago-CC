@@ -16,7 +16,7 @@
 // (keeping the spiral ③ step deterministic — the plan's rng-free-instantiate
 // discipline).
 
-import { SLOT_REASONS, placeInSlot, ruleHolds, slotRefusal } from '../procgenPipeline/librarySlotFit.js';
+import { SLOT_MISS, firstWayThatFits, placeInSlot, ruleHolds, slotMissSentence } from '../procgenPipeline/librarySlotFit.js';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { compileAccessRule } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
@@ -184,10 +184,7 @@ export function tileLibraryOpeningsSentence(substrate, entryId, offered, childSi
  */
 export function tileGridLibraryEntryRefusal(entry, ctx = {}, deps) {
     const { substrate } = deps;
-    if (ctx.slot) {
-        const { reason } = tileSlotFit(entry, ctx, deps);
-        return reason ? slotRefusal(entry, reason) : null;
-    }
+    if (ctx.slot) return tileSlotFit(entry, ctx, deps).miss ?? null;
     const childSides = (ctx.exitSides ?? []).slice(1);
     const offered = Array.isArray(entry?.payload?.exits) ? entry.payload.exits.length : 0;
     return offered < childSides.length
@@ -382,7 +379,7 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     // the CHILD sides need a forward opening here.
     const childSides = neededSides.slice(1);
     const fit = ctx.slot ? tileSlotFit(entry, ctx, deps) : null;
-    if (fit?.reason) throw new Error(slotRefusal(entry, fit.reason));
+    if (fit?.miss) throw new Error(slotMissSentence(entry, fit.miss));
 
     const world = deserialize(placedRoomPayload(entry.payload));
     // Reset stitching identity on every exit — targets resolved fresh by stitchGrid.
@@ -804,28 +801,24 @@ function needsFrom(payload, at, { deserialize, extract }) {
  * the way in, first those without a door, then the one on the entrance wall, then in file order. The rules are worked out
  * from that opening, so they say what a player who comes in there needs. Coming back from a child the same rules hold,
  * because every step of a room that is placed can be walked both ways (`mazeLostParts.js` refuses the others).
- * @returns {{wayIn: object|null, exits: Map, places: number[]} | {reason: string}} `wayIn`: null in a start room
+ * @returns {{wayIn: object|null, exits: Map, places: number[]} | {miss: object}} `wayIn`: null in a start room
  */
 function tileSlotFit(entry, ctx, deps) {
     const { slot } = ctx;
     const { payload } = entry;
     const rank = (e) => (e.door ? 2 : 0) + (e.side === ctx.entranceSide ? 0 : 1);
     const ways = ctx.entranceSide ? [...needsFrom(payload, null, deps).exits].sort((a, b) => rank(a) - rank(b)) : [null];
-    let closest = { stage: -1, reason: SLOT_REASONS.openings };
-    for (const wayIn of ways) {
+    const fit = firstWayThatFits(ways, (wayIn) => {
+        if (wayIn?.door && !ruleHolds(wayIn.door, slot.sure)) return { miss: SLOT_MISS.back };
         const from = needsFrom(payload, wayIn, deps);
-        const fit = wayIn?.door && !ruleHolds(wayIn.door, slot.sure)
-            ? { stage: 0, reason: SLOT_REASONS.back }
-            : placeInSlot({
-                slot,
-                nItems: (ctx.locationSpecs ?? []).length,
-                places: from.places,
-                exits: from.exits.filter((e) => e.id !== wayIn?.id),
-                children: (ctx.exitPlans ?? []).map((e) => ({ side: e.side, held: e.held })),
-                sameWall: ctx.regionParams?.mazeRequireSameWall === true,
-            });
-        if (!fit.reason) return { wayIn, exits: fit.exits, places: fit.places };
-        if (fit.stage > closest.stage) closest = fit;
-    }
-    return { reason: closest.reason };
+        return placeInSlot({
+            slot,
+            nItems: (ctx.locationSpecs ?? []).length,
+            places: from.places,
+            exits: from.exits.filter((e) => e.id !== wayIn?.id),
+            children: ctx.exitPlans ?? [],
+            sameWall: ctx.regionParams?.mazeRequireSameWall === true,
+        });
+    });
+    return fit.miss ? fit : { wayIn: fit.way, exits: fit.exits, places: fit.places };
 }

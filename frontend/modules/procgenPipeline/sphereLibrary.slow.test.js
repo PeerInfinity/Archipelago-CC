@@ -114,15 +114,16 @@ describe('sphere-growth library placement (F6a, bounce, overlay gates)', () => {
         }
     });
 
-    it('overlays each entry gate as an access_rule on the entrance exit', () => {
-        // At least one library node carries a non-empty entry gate; its entrance
-        // exit must carry a Has-rule referencing that gate item (the overlay).
+    it('each entry gate is in the rule of the entrance exit', () => {
+        // At least one library node carries a non-empty entry gate; in the world's rules its
+        // entrance exit asks for that gate item, beside what the level itself needs there.
+        const regions = buildRulesJson(result.grid, { startCell: result.startCell, worldName: 'SphLib' }).regions['1'];
         const gatedNodes = libNodes.filter((n) => (n.gate?.length ?? 0) > 0);
         expect(gatedNodes.length).toBeGreaterThan(0);
         for (const n of gatedNodes) {
             const region = result.grid.getRegion(n.cell);
             const entranceSide = OPPOSITE_SIDE[n.side];
-            const entExit = region.extracted_rules.exits.find((e) => e.id === `exit_${entranceSide}`);
+            const entExit = regions[region.region_id].exits.find((e) => e.name === `exit_${entranceSide}`);
             expect(entExit?.access_rule).toBeTruthy();
             const ruleStr = JSON.stringify(entExit.access_rule);
             for (const item of n.gate) expect(ruleStr).toContain(item);
@@ -164,7 +165,7 @@ describe('sphere-growth library placement (F6a, bounce, overlay gates)', () => {
         };
         expect(() => growMixed(
             { bounce: 2, 'library:tiny': 6 }, { 'library:tiny': { libraryDoc: tiny } }))
-            .toThrow(/no entry fits sphere slot/);
+            .toThrow(/^No room in "Tiny" suits region_\d+_\d+\. It needs /);
     });
 
     /**
@@ -180,7 +181,7 @@ describe('sphere-growth library placement (F6a, bounce, overlay gates)', () => {
         };
         expect(() => growMixed(
             { bounce: 3, 'library:interior': 5 }, { 'library:interior': { libraryDoc: marked } }))
-            .toThrow(/no entry fits sphere slot/);
+            .toThrow(/"[^"]+": it has exits that are not at its edge\./);
         // control: the same entries, unmarked, grow (the refusal is the field's, not the entries')
         const plain = { ...marked, entries: marked.entries.map(({ interior_exits: _n, ...e }) => e) };
         expect(() => growMixed(
@@ -204,7 +205,7 @@ describe('sphere-growth library placement (F6a, bounce, overlay gates)', () => {
         });
         expect(() => growMixed(
             { bounce: 3, 'library:interior': 5 }, { 'library:interior': { libraryDoc: interior } }))
-            .toThrow(/no entry fits sphere slot/);
+            .toThrow(/"[^"]+": it has exits that are not at its edge\./);
     });
 
     it('rejects a library quota with no libraryDoc in substrateConfig', () => {
