@@ -23,7 +23,6 @@ import {
 import { deriveEntryLogic, deriveLevelWorldLogic } from './deriveLevelWorldLogic.js';
 import { scriptedStep, ruleToClearSet } from './tileStep.js';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
-import { buildPlaythroughMaze } from '../../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
 import { readFileSync } from 'node:fs';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
 import { itemActionPicture, SWORD } from '../mazeItemActions.fixtures.js';
@@ -31,6 +30,13 @@ import { itemActionPicture, SWORD } from '../mazeItemActions.fixtures.js';
 const SHIELD = 'Progressive Shield';
 const has = (item, count) => ({ rule: 'Has', args: count ? { item_name: item, count } : { item_name: item } });
 const ATLAS = JSON.parse(readFileSync(new URL('../../flashPanel/atlases/seedling-playthrough.json', import.meta.url), 'utf8'));
+
+// Read from the committed preset: compiling any level first analyses the whole atlas (over a minute).
+// ⛔ That the preset IS the compiler's output is pinned by `procgenPipeline/regionAtlasLevelWorld.test.js`
+// ("is byte-identical to its compile"): without that row, a compiler change would not show here.
+const PRESET = readFileSync(new URL('../../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url), 'utf8');
+/** The region names of one level (the level, or its sub-regions `level_N__rXcY`). */
+const regionsOf = (rules, level) => Object.keys(rules.regions['1']).filter((n) => n.split('__')[0] === level);
 
 /** The tile-logic suite's generated guard room (seed 2), with obstacle `id` = `rule` on the block lane (8,4). */
 function guardRoomWith(rule) {
@@ -166,7 +172,7 @@ describe('count 1 is always a level', () => {
     });
 
     it('certifier: an AP Has(Wand, 2) against a world gate one Wand opens is a LOOSER-world problem at 1 Wand', () => {
-        const RULES = JSON.parse(buildPlaythroughMaze({ levels: ['level_18'] }).text);
+        const RULES = JSON.parse(PRESET);
         const exit = RULES.regions['1'].level_18__r1c1.exits.find((e) => e.connected_region === 'level_18__r7c10');
         exit.access_rule = { rule: 'Or', children: [has(SHIELD, 2), has('Ghost Spear'), has('Progressive Sword'), has('Wand', 2)] };
         const { problems } = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, regions: ['level_18__r1c1'] });
@@ -177,8 +183,8 @@ describe('count 1 is always a level', () => {
     // rule is Has(Shield, 2). Holding the event with ONE Shield is no AP state (counts only grow), so the certifier's
     // `impossible` must read the event's rule with its count — it read "a counted Has asks for one".
     it('certifier: an event whose own rule counts is never held below that count (L71 shieldlock)', () => {
-        const RULES = JSON.parse(buildPlaythroughMaze({ levels: ['level_71'] }).text);
-        const { problems } = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS });
+        const RULES = JSON.parse(PRESET);
+        const { problems } = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, regions: regionsOf(RULES, 'level_71') });
         const E = 'L71 flag 2: shieldlock@288,256 cleared';
         expect(problems.filter((p) => p.includes(`${E},${SHIELD}]`)), JSON.stringify(problems)).toEqual([]);
         expect(RULES.regions['1'].level_71__r0c6.locations.find((l) => l.name === E).access_rule).toEqual(has(SHIELD, 2));
@@ -186,7 +192,7 @@ describe('count 1 is always a level', () => {
 });
 
 describe('L18: Or(two Shields, Ghost Spear, Sword, Wand) between r1c1 and r7c10', () => {
-    const RULES = JSON.parse(buildPlaythroughMaze({ levels: ['level_18'] }).text);
+    const RULES = JSON.parse(PRESET);
     const SIDECARS = RULES.preset_sidecars['1'];
 
     it('the compiled gate is the counted one this test was written against', () => {
@@ -210,7 +216,7 @@ describe('L18: Or(two Shields, Ghost Spear, Sword, Wand) between r1c1 and r7c10'
     });
 
     it('the certifier prices L18 at 0, 1 and 2 Shields — no throw, no problem', () => {
-        const { problems, lines } = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS });
+        const { problems, lines } = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, regions: regionsOf(RULES, 'level_18') });
         expect(problems).toEqual([]);
         expect(lines.some((l) => l.includes(`"${SHIELD}","${SHIELD}"`))).toBe(true);
     });
