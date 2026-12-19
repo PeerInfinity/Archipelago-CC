@@ -182,6 +182,18 @@ that call's only use is `Or(has_combat_reqs("Swamp"), Not(0))`, which is true wi
 The rule-tree display (`commonUI.js`) never evaluates statements. It now reads the condition from
 `test`, the field the exporter writes; before, it read `condition` and so never showed one.
 
+**As built (2026-12-16): named arguments and three Python operations on the page.**
+
+- **A helper call's `kwargs`** are placed into the helper's parameter order before the call is evaluated
+  (`bindNamedArguments`, `shared/ruleEngine/helpers.js`); they used to be dropped. A name that is no parameter, or
+  that a positional argument already gave, is ignored with a warning.
+- **A loop or comprehension over a dict** visits its keys in insertion order. It is undetermined when a key may not have
+  been a string (it reads as a number, `true`, `false` or `null`) or starts with `_` (an engine marker), when the loop
+  unpacks the keys, and for `state.prog_items[player]` itself, of which the page lists only the counters.
+- **`list + list`** is a new joined list; it used to become a string.
+- **`state.prog_items[player][item]`** is the number held, 0 for none, as `state.count` reads it.
+- Tests: `shared/ruleEngine/namedArguments.test.js`, `shared/ruleEngine/pythonOperations.test.js`.
+
 **As built (R2c, 2026-10-24): the remaining silent-wrong-answer gaps.**
 
 - **Loops follow F4's rule** (`shared/ruleEngine/loopUndetermined.test.js`). A `while_loop` whose

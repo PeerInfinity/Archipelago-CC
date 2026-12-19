@@ -444,9 +444,10 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ tile-carried-arms (2026-12-16): version 2 — the check tries the carried names that fire a trap or start a pulser.
  * ⛓ tile-forced-push (2026-12-16): version 3 — the check tries the items that open a door a block could be knocked
  * through; `mazeForcedPush.js`, which names them, joins the sources.
+ * ⛓ rule-page-python-ops (2026-12-19): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
  * ⛓ tile-maze-obstacle-memory (2026-12-19): RE-RECORDED WITHOUT A BUMP — one comment (how play rebuilds a room on entry).
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 3, md5: 'b094915c5bb5567a06bc999ac85c0c03' });
+const VERIFIER_SOURCE = Object.freeze({ version: 3, md5: '1700ee49765dcf9d1df28d69f2a63f18' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
 const BASE_FIXTURE_CHECKS = Object.freeze({
