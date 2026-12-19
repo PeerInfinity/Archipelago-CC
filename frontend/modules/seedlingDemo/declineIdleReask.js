@@ -1,11 +1,14 @@
 /**
  * ⛓⛓ seedlingDemo/declineIdleReask — **AFTER A ROOM REFUSAL THE PLAYER STANDS STILL AND THE PAGE ASKS AGAIN**
- * (slice `seedling-js-decline-idle-reask`; `DECLINE_IDLE_REASK`, OFF). ⚖ The maintainer 2026-12-15: *"Build it, OFF
- * (Recommended)"*.
+ * (slice `seedling-js-decline-idle-reask`; `DECLINE_IDLE_REASK`, ON by default since 2026-12-19). ⚖ The maintainer
+ * 2026-12-15: *"Build it, OFF (Recommended)"*; 2026-12-19, on the measure below: ON as built.
  *
  * MEASURED (`Archipelago-CC-history:CC/docs/cloud-reports/seedling-hammer-l40-totem-measure.md`): L40's Totem Part is
  * refused or solved by the MOMENT the page asks. Both recorded refusals solve hitless when the same goal is asked
- * later from the same spot: the continuation 32 idle ticks on, the re-arrival 24.
+ * later from the same spot: the continuation 32 idle ticks on, the re-arrival 24. Over 202 asks recorded in browser games,
+ * 114 captured requests and level 75 at 60 arrival moments
+ * (`Archipelago-CC-history:CC/docs/cloud-reports/seedling-hammer-reask-cuts-measure.md`): 10 more solves, every one
+ * hitless; no solve lost and no plan changed.
  *
  * ON, when an ask ends in a ROOM REFUSAL (`roomRefusal`), before that refusal's own outcome (a forced re-arrival, a
  * decline, or the named failure of a second budget cut):
@@ -21,14 +24,15 @@
  * At most one schedule for a goal's refused continuation and one for its first refused fresh solve.
  *
  * ⛓ THE THREAD: `createRuntimeSolver` (the one reader) runs on the page's MAIN thread, which has no `process`, so the
- * read also asks the page URL's `?seedlingSolverEnv=` (`pageSolverEnvSwitchOn`). ⛔ The JS page only: the wasm page
- * does not read it. OFF: no request, tick or outcome
- * changes; `createRuntimeSolver` still notes where the last plan tick was (`planTickEnd`), which only the cap reads.
+ * read also asks the page URL's `?seedlingSolverEnv=`: `SEEDLING_DECLINE_IDLE_REASK=0` there opts the page out
+ * (`pageSolverEnvSwitchOff`), in the environment a node process. ⛔ The JS page only: the wasm page does not read it.
+ * OFF: no request, tick or outcome changes; `createRuntimeSolver` still notes where the last plan tick was (`planTickEnd`), which only the cap reads.
  */
-import { pageSolverEnvSwitchOn } from './solverEnvChannel.js';
+import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 
-export const DECLINE_IDLE_REASK = { enabled: globalThis.process?.env?.SEEDLING_DECLINE_IDLE_REASK === '1' };
-export const DECLINE_IDLE_REASK_DEFAULT = false;
+const NAME = 'SEEDLING_DECLINE_IDLE_REASK';
+export const DECLINE_IDLE_REASK = { enabled: globalThis.process?.env?.[NAME] !== '0' };
+export const DECLINE_IDLE_REASK_DEFAULT = true;
 
 /** Run `fn` with `DECLINE_IDLE_REASK` set to `enabled`, restoring the previous value. */
 export function withDeclineIdleReask(enabled, fn) {
@@ -37,9 +41,9 @@ export function withDeclineIdleReask(enabled, fn) {
     try { return fn(); } finally { DECLINE_IDLE_REASK.enabled = was; }
 }
 
-/** The switch, or the page URL's own. */
-export const declineIdleReaskOn = (scope = globalThis) => DECLINE_IDLE_REASK.enabled
-    || pageSolverEnvSwitchOn('SEEDLING_DECLINE_IDLE_REASK', scope);
+/** The switch; the page URL's own word wins over it, either way. */
+export const declineIdleReaskOn = (scope = globalThis) => (DECLINE_IDLE_REASK.enabled || pageSolverEnvSwitchOn(NAME, scope))
+    && !pageSolverEnvSwitchOff(NAME, scope);
 
 /**
  * The idle ticks after the refused ask at which it is asked again. A SEARCH bound, not a game value: strides 4 to 16

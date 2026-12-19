@@ -1790,7 +1790,7 @@ export function createInPlaceSolveService({ clock = () => Date.now() } = {}) {
  * own `boot(arrival)` (`jsRuntimeCore`), in page; the "held room" is the session not ticking while `solving`; and a
  * refusal that is NOT a cut stays a decline on a fresh solve (the JS walker's decline policy), where wasm fails it.
  *
- * ⛓⛓ seedling-js-decline-idle-reask (`declineIdleReask.js` has the rule; `DECLINE_IDLE_REASK`, OFF) — ON, a ROOM REFUSAL
+ * ⛓⛓ seedling-js-decline-idle-reask (`declineIdleReask.js` has the rule; `DECLINE_IDLE_REASK`, ON by default) — ON, a ROOM REFUSAL
  * (`refused`, the one place `take` ends one) may open a SCHEDULE (`reask`) before its outcome: `keysFor` answers idle key
  * sets and asks the goal again at each offset (a pending solve carrying `reask`), and `endReask` runs the first
  * refusal's kept `outcome`. A re-ask is never a continuation and never sets `lastPlayed`.
