@@ -130,9 +130,18 @@ describe('a ready-made room over every room that gives an event', () => {
 });
 
 describe('a room\'s own copy, placed over that room', () => {
-    it('gives its events no more: L19 warns, though the copy keeps a private name for its lock', () => {
+    it('is refused at L19: it would lose its one-sided lock', () => {
         const region = 'level_19__r1c1';
         const { entry } = derivedRoomCopyOf(ROOMS[region].playable_payload, { regionId: region });
+        const res = replaceWith({ pack: { library_id: 'own-copy' }, entry }, region);
+        expect(res.ok).toBe(false);
+        expect(res.error).toBe(`"${entry.name ?? entry.entry_id}" can't be used here: it would lose its one-sided locks.`);
+    });
+
+    it('gives its events no more: L19 without the closed sides warns, though the copy keeps a private name for its lock', () => {
+        const region = 'level_19__r1c1';
+        const { entry } = derivedRoomCopyOf(ROOMS[region].playable_payload, { regionId: region });
+        delete entry.payload.entry_gates;
         const res = replaceWith({ pack: { library_id: 'own-copy' }, entry }, region);
         expect(res.ok, res.error).toBe(true);
         const [event] = roomGives(ROOMS[region]);

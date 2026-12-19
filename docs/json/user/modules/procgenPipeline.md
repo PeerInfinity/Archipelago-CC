@@ -40,7 +40,7 @@ What goes into the world.
 
 - **Substrates** — the kinds of room. Click one in the left list to add it; it then appears on the right with a number box (how many rooms of that kind, or — in Grid growth's *Mix* and in Top-down — its weight in a random mix) and **×** to remove it. With nothing chosen, every room is a maze. Hover a substrate to see what it supports.
 - **Start substrate** — the kind of room the player starts in; **Auto** lets the pipeline choose.
-- **Region libraries** (Sphere growth and Shuffled spiral) — ready-made rooms to mix in. Tick a library to add it, then set how many of its rooms to use.
+- **Region libraries** (Sphere growth and Shuffled spiral) — ready-made rooms to mix in. Tick a library to add it, then set how many of its rooms to use. A room that would lose some of its parts in a generated world, such as buttons, arrow traps or pushable blocks, isn't used. The same goes for a room whose hand rules wouldn't be used. If no other room of the library fits, the message names the rooms and what they would lose.
 - **Library** and **Scenario (counts)** — the items and obstacles to place: keys and their doors, Victory, and the substrate-specific ones. Click an entry to add one; set the count or remove it on the right. The world's goal is the **Victory** item.
 
 ### Top-down source (Top-down mode only)

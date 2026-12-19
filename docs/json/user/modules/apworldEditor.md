@@ -73,7 +73,7 @@ In a generated world, each region also shows its **room** — what kind (maze, t
 |---|---|
 | **Edit ▸** | Opens the room in its own editor, for example the [Bounce Region Editor](../tutorials/procgen-bounce-region-editor.md). |
 | **Re-derive rules ▸** | Rebuilds the region's access rules from its room. |
-| **Re-roll ▸** | Generates a new room for the region: pick the source and the settings, then **Generate ▸**. |
+| **Re-roll ▸** | Generates a new room for the region: pick the source and the settings, then **Generate ▸**. A library room that would lose some of its parts, such as buttons or pushable blocks, can't be used; the line under the list says what it would lose. |
 | **Regenerate in the pipeline ▸** | Sends the whole world back to the Procgen Pipeline to regenerate it there. |
 
 **Exit sides** moves an exit to another side of the room, or swaps two.

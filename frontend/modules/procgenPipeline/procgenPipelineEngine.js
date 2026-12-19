@@ -41,6 +41,7 @@ import { unplacedGoalSentence } from '../procgenCore/goalItem.js';
 import { SUBSTRATE_CONFIGS_KEY, recordableConfigsFor } from '../procgenCore/substrateConfigRecord.js';
 import { ROUND_TRIP_RULES, roundTripRulesOf } from '../procgenCore/roundTripRules.js';
 import { extractItemRequirementFromRule } from './ruleRequirements.js';
+import { LOSS_PLACES, libraryEntryLossSentence, noRoomSuitsSentence } from './libraryEntryLoss.js';
 import { declareReturnToMenu } from '../procgenCore/restartWarp.js';
 import { authoredRuleOf } from '../procgenCore/authoredRule.js';
 import {
@@ -4435,6 +4436,20 @@ export function librarySourceId(libraryId) {
     return `${LIBRARY_SOURCE_PREFIX}${libraryId}`;
 }
 
+// The entries a growth mode passes over because a placed copy would lose parts of the room (⚖ the maintainer 2026-12-19;
+// the registry's `libraryEntryLoss`), each with its sentence. Asked once per generation, at the first slot: the answer is
+// the room's own, whatever the slot.
+function libraryLosses(entries) {
+    let losses = null;
+    return () => {
+        losses ??= new Map(entries.flatMap((e) => {
+            const loss = substrateRegistry.get(e.substrate)?.libraryEntryLoss?.(e);
+            return loss ? [[e, libraryEntryLossSentence(e, loss, LOSS_PLACES.world)]] : [];
+        }));
+        return losses;
+    };
+}
+
 // Build a content source backed by a loaded region-library document. Fit-based
 // selection (§2c): an entry fits a slot iff the slot's required exitSides ⊆ the
 // entry's exit_sides (surplus sides are walled off by wallOffUnusedExits).
@@ -4445,12 +4460,14 @@ export function librarySourceId(libraryId) {
 // memoizes). Instantiation draws no rng.
 function buildLibraryContentSource(sourceId, doc) {
     const entries = Array.isArray(doc.entries) ? doc.entries : [];
+    const losses = libraryLosses(entries);
     const usage = new Map(); // entry_id -> times used
     return {
         poolSize: entries.length,
         instantiate: ({ region_id, regionSize, exitSides, held = null, introduced = null }) => {
             const need = new Set(exitSides);
             const fitting = entries.filter((e) => {
+                if (losses().has(e)) return false;
                 // ⛓ F1 lab-maze-interior-exits (⚖ design-13): an entry with INTERIOR exits (teleporters / doors /
                 //   seams, `interior_exits`) is never a candidate — the stitcher joins EDGE sides only, and today every
                 //   such entry is a Seedling-derived room. Identity on every library without the field.
@@ -4460,6 +4477,7 @@ function buildLibraryContentSource(sourceId, doc) {
                 return true;
             });
             if (fitting.length === 0) {
+                if (losses().size > 0) throw new Error(noRoomSuitsSentence(doc.name ?? doc.library_id, region_id, [...losses().values()]));
                 throw new Error(
                     `${sourceId}: no entry fits slot sides [${[...need].join(',')}] `
                     + `for region '${region_id}' (library '${doc.name ?? doc.library_id}', `
@@ -5858,6 +5876,7 @@ function sphereGateRule(gate, gateCounts = {}) {
 // worlds are byte-identical.
 function buildSphereLibrarySource(sourceId, doc) {
     const entries = Array.isArray(doc.entries) ? doc.entries : [];
+    const losses = libraryLosses(entries);
     const usage = new Map(); // entry_id -> times used
     return {
         poolSize: entries.length,
@@ -5884,6 +5903,7 @@ function buildSphereLibrarySource(sourceId, doc) {
             // a substrate that declares none is asked nothing.
             const refusals = [];
             const fitting = entries.filter((e) => {
+                if (losses().has(e)) return false;
                 if (e.interior_exits > 0) return false; // ⛓ F1 — interior exits are never a candidate (as the spiral's)
                 if ((e.exit_sides?.length ?? 0) < neededSides.length || (e.location_slots ?? 0) < nLocs) return false;
                 const refuse = substrateRegistry.get(e.substrate)?.libraryEntryRefusal;
@@ -5896,6 +5916,7 @@ function buildSphereLibrarySource(sourceId, doc) {
                 return !why;
             });
             if (fitting.length === 0) {
+                if (losses().size > 0) throw new Error(noRoomSuitsSentence(doc.name ?? doc.library_id, region_id, [...losses().values()]));
                 throw new Error(
                     `${sourceId}: no entry fits sphere slot (needs ${neededSides.length} `
                     + `side(s) [${neededSides.join(',')}] + ${nLocs} location(s)) for region `

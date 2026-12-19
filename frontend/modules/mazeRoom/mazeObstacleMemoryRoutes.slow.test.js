@@ -32,6 +32,16 @@ const copyOf = (region, payload) => {
     if (!copy.ok) throw new Error(copy.why);
     return copy.entry;
 };
+/**
+ * The marked room as far as it can be placed at all: without the parts a finished world would not keep (`mazeLostParts.js`;
+ * a room that holds any is refused). Its obstacles keep their marks.
+ */
+const placeable = (payload) => {
+    const p = structuredClone(payload);
+    for (const k of ['blocks', 'block_lib', 'block_sinks', 'buttons', 'buttonLib', 'traps', 'trapLib', 'pulls', 'pulsers', 'action_lib', 'entry_gates']) delete p[k];
+    for (const entry of Object.values(p.obstacleLib)) delete entry.struck_from; // it names an action of `action_lib`
+    return p;
+};
 const placeBySides = (entry, payload) => MAZE.instantiateLibraryEntryForSpecs(entry, { region_id: 'x', exitSides: [payload.exits?.[0]?.side ?? 'N'], regionParams: {} });
 
 describe('obstacle memory: no copy of a room remembers', () => {
@@ -42,10 +52,10 @@ describe('obstacle memory: no copy of a room remembers', () => {
     it.each([
         ['an editable copy in the lab', copyOf, 17],
         ['a library capture', (region, p) => MAZE.captureLibraryEntry({ region_id: region, playable_payload: deserializeMazeWorld(p) }), 14],
-        ['a placed copy', (region, p) => MAZE.instantiateLibraryEntry(copyOf(region, p), { region_id: 'x' }), 14],
-        ['a placed copy by sides', (region, p) => placeBySides(copyOf(region, p), p), 13],
-        ['a placed entry that holds the marked room itself', (region, p) => MAZE.instantiateLibraryEntry({ ...copyOf(region, p), payload: p }, { region_id: 'x' }), 14],
-        ['the same, by sides', (region, p) => placeBySides({ ...copyOf(region, p), payload: p }, p), 13],
+        ['a placed copy', (region, p) => MAZE.instantiateLibraryEntry(copyOf(region, placeable(p)), { region_id: 'x' }), 17],
+        ['a placed copy by sides', (region, p) => placeBySides(copyOf(region, placeable(p)), p), 17],
+        ['a placed entry that holds the marked room itself', (region, p) => MAZE.instantiateLibraryEntry({ ...copyOf(region, p), payload: placeable(p) }, { region_id: 'x' }), 17],
+        ['the same, by sides', (region, p) => placeBySides({ ...copyOf(region, p), payload: placeable(p) }, p), 17],
         ['an exported set', (region, p) => {
             const library = { schema_version: 1, library_id: 't', name: 't', entries: [copyOf(region, p)] };
             const { rules } = rulesJsonOf({ record: () => ({ library, overlay: { ...emptyMazeOverlay(), start: 0, links: [] } }), ops: () => [] }, {}, { compileRegionAtlas });

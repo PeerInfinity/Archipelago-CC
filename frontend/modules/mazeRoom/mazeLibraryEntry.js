@@ -115,7 +115,7 @@ export function captureTileGridLibraryEntry(region, meta = {}, deps) {
 export function instantiateTileGridLibraryEntry(entry, ctx = {}, deps) {
     const { deserialize, extract, substrate } = deps;
     const region_id = ctx.region_id ?? entry.entry_id;
-    const world = deserialize(withoutEventNames(withoutMemory(entry.payload)));
+    const world = deserialize(placedRoomPayload(entry.payload));
     // Reset stitching identity on the live exits — targets resolved by stitchGrid.
     for (const ex of world.exits.values()) {
         ex.targetRegion = null;
@@ -231,7 +231,7 @@ function rewriteRuleItems(rule, gone, to) {
  *     names a one-sided lock's event: the engine asks it of the CARRIED items alone (`ropeLatch`), never of what opened this
  *     visit, so the real name is the only one that could ever answer, and the room's rules ask for the same name.
  *
- * Both LIBRARY placements call it: the spiral hook and the sphere hook. `instantiateAtlasEntryForSpecs` does not: it places
+ * Both LIBRARY placements call it (`placedRoomPayload`): the spiral hook and the sphere hook. `instantiateAtlasEntryForSpecs` does not: it places
  * the game's own room under its authored rules, not a copy of it. Placing a placed room again changes nothing.
  *
  * @param {object} payload a serialized maze room (not mutated)
@@ -262,6 +262,9 @@ export function withoutEventNames(payload) {
     for (const u of out.pulsers ?? []) if (u?.token) u.token = to(u.token);
     return out;
 }
+
+/** The payload a placement starts from: a library room without event names and without obstacle memory. */
+export const placedRoomPayload = (payload) => withoutEventNames(withoutMemory(payload));
 
 /**
  * ⛓ THE RULES GENERATION GETS FROM A PLACED LIBRARY ROOM: no item is ever called by a `local` name (`withoutEventNames`), so
@@ -366,7 +369,7 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     // the CHILD sides need a forward opening here.
     const childSides = neededSides.slice(1);
 
-    const world = deserialize(withoutEventNames(withoutMemory(entry.payload)));
+    const world = deserialize(placedRoomPayload(entry.payload));
     // Reset stitching identity on every exit — targets resolved fresh by stitchGrid.
     for (const ex of world.exits.values()) {
         ex.targetRegion = null;
