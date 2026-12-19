@@ -4006,6 +4006,7 @@ export async function handleUserLocationCheckForClient(
           // Judged by THIS connect's state, never by the one before it. Connection gone meanwhile: the check is
           // handled again from the start, as one made offline (or held for the next login).
           const status = await messageHandlerSingleton._connectStateSettled();
+          if (status === 'closed' && !stillWanted()) return;
           if (status === 'closed') return handleUserLocationCheckForClient(eventData, eventName);
           if (status === 'failed') reason = REFUSAL.REACHABILITY_UNKNOWN;
         }

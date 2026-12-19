@@ -325,6 +325,16 @@ describe("a late state (the worker answers no ping in time): nothing is judged b
     expect(dispatcher.publishToNextModule.mock.calls.map((c) => c[2].locationName)).toEqual([A]);
   });
 
+  it("the connection ends first: an offline pass's check is left for the next connection's pass", async () => {
+    await late();
+    const pushed = handleUserLocationCheckForClient({ locationName: A, originator: 'OfflineProgress' }, 'user:locationCheck', { stillWanted: () => false });
+    connectionMock.isConnected.mockReturnValue(false);
+    messageHandler.eventBus.publish('connection:close', {});
+    await pushed;
+    expect(sentIds()).toEqual([]);
+    expect(dispatcher.publishToNextModule).not.toHaveBeenCalled();
+  });
+
   it('the update fails in the worker: the click is refused, and no offline check is sent', async () => {
     await late();
     const clicked = click(A);
