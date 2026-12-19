@@ -1,0 +1,30 @@
+wait 1 hits 0 false  2564 [["dashless",false,2563,"axe-dodge",null],["full",false,1,"walk",null]] solverBot(js-runtime-L75-exit): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site be
+wait 3 hits 0 false  2564 [["dashless",false,2563,"axe-dodge",null],["full",false,1,"walk",null]] solverBot(js-runtime-L75-exit): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site be
+wait 5 hits 0 true 300 1493 [["dashless",true,664,null,0],["full",true,829,null,0]] 
+wait 7 hits 0 true 307 1745 [["dashless",true,860,null,0],["full",true,885,null,0]] 
+wait 9 hits 0 true 409 1184 [["dashless",true,516,null,0],["full",true,668,null,0]] 
+wait 11 hits 0 true 407 1032 [["dashless",true,440,null,0],["full",true,592,null,0]] 
+wait 13 hits 0 true 405 1182 [["dashless",true,515,null,0],["full",true,667,null,0]] 
+wait 15 hits 0 true 403 1182 [["dashless",true,515,null,0],["full",true,667,null,0]] 
+wait 17 hits 0 true 401 1184 [["dashless",true,516,null,0],["full",true,668,null,0]] 
+wait 19 hits 0 true 399 1184 [["dashless",true,516,null,0],["full",true,668,null,0]] 
+wait 21 hits 0 true 397 1184 [["dashless",true,516,null,0],["full",true,668,null,0]] 
+wait 23 hits 0 true 395 1032 [["dashless",true,440,null,0],["full",true,592,null,0]] 
+wait 25 hits 0 false  2564 [["dashless",false,2563,"axe-dodge",null],["full",false,1,"walk",null]] solverBot(js-runtime-L75-exit): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site be
+wait 27 hits 0 true 391 1058 [["dashless",true,453,null,0],["full",true,605,null,0]] 
+wait 29 hits 0 true 389 1056 [["dashless",true,452,null,0],["full",true,604,null,0]] 
+wait 31 hits 0 false  2564 [["dashless",false,2563,"axe-dodge",null],["full",false,1,"walk",null]] solverBot(js-runtime-L75-exit): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site be
+wait 33 hits 0 false  2564 [["dashless",false,2563,"axe-dodge",null],["full",false,1,"walk",null]] solverBot(js-runtime-L75-exit): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site be
+wait 35 hits 0 false  2564 [["dashless",false,2563,"axe-dodge",null],["full",false,1,"walk",null]] solverBot(js-runtime-L75-exit): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site be
+wait 37 hits 0 false  2563 [["dashless",false,2562,"detour",null],["full",false,1,"walk",null]] solverBot(js-runtime-L75-exit): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site be
+wait 39 hits 0 false  2564 [["dashless",false,2563,"axe-dodge",null],["full",false,1,"walk",null]] solverBot(js-runtime-L75-exit): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site be
+wait 41 hits 0 false  2563 [["dashless",false,2562,"detour",null],["full",false,1,"walk",null]] solverBot(js-runtime-L75-exit): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site be
+wait 43 hits 0 true 386 1205 [["dashless",true,520,null,0],["full",true,685,null,0]] 
+wait 45 hits 0 true 384 1202 [["dashless",true,519,null,0],["full",true,683,null,0]] 
+wait 47 hits 0 false  2564 [["dashless",false,2563,"axe-dodge",null],["full",false,1,"walk",null]] solverBot(js-runtime-L75-exit): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site be
+wait 49 hits 0 true 380 1050 [["dashless",true,443,null,0],["full",true,607,null,0]] 
+wait 51 hits 0 true 378 1050 [["dashless",true,443,null,0],["full",true,607,null,0]] 
+wait 53 hits 0 false  1834 [["dashless",false,917,null,null],["full",false,917,null,null]] solverBot(js-runtime-L75-exit) reach-exit (64,224)->L71: the combat ladder is EXHAUSTED. The corridor passes t
+wait 55 hits 0 false  1982 [["dashless",false,991,null,null],["full",false,991,null,null]] solverBot(js-runtime-L75-exit) reach-exit (64,224)->L71: the combat ladder is EXHAUSTED. The corridor passes t
+wait 57 hits 0 false  1982 [["dashless",false,991,null,null],["full",false,991,null,null]] solverBot(js-runtime-L75-exit) reach-exit (64,224)->L71: the combat ladder is EXHAUSTED. The corridor passes t
+wait 59 hits 0 false  1814 [["dashless",false,907,null,null],["full",false,907,null,null]] solverBot(js-runtime-L75-exit) reach-exit (64,224)->L71: the combat ladder is EXHAUSTED. The corridor passes t
