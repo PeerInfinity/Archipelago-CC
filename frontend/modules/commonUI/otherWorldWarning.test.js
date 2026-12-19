@@ -71,18 +71,20 @@ describe('the words', () => {
 
 describe('the window', () => {
   // The few DOM calls the window makes.
-  let body; let keyListeners;
+  let body; let listeners;
   const element = (tag) => {
     const el = {
       tag, style: {}, attributes: {}, children: [], listeners: {}, textContent: '', parent: null,
       setAttribute(k, v) { el.attributes[k] = v; },
       addEventListener(type, fn) { el.listeners[type] = fn; },
       append(...kids) { for (const k of kids) { k.parent = el; el.children.push(k); } },
+      contains(other) { return other === el || el.children.some((k) => k.contains(other)); },
       remove() { el.parent?.children.splice(el.parent.children.indexOf(el), 1); },
-      focus() { globalThis.document.focused = el; },
+      focus() { globalThis.document.activeElement = el; fire('focusin', { target: el }); },
     };
     return el;
   };
+  const fire = (type, event) => { for (const [t, fn] of [...listeners]) if (t === type) fn(event); };
   const overlays = () => body.children.filter((c) => c.className === OTHER_WORLD_OVERLAY_CLASS);
   const buttons = () => overlays()[0].children[0].children[2].children;
   const press = (choice) => buttons().find((b) => b.attributes['data-choice'] === choice).listeners.click();
@@ -90,10 +92,11 @@ describe('the window', () => {
 
   beforeEach(() => {
     body = element('body');
-    keyListeners = new Set();
+    listeners = [];
     vi.stubGlobal('document', {
       body, createElement: element,
-      addEventListener: (type, fn) => keyListeners.add(fn), removeEventListener: (type, fn) => keyListeners.delete(fn),
+      addEventListener: (type, fn) => listeners.push([type, fn]),
+      removeEventListener: (type, fn) => { listeners = listeners.filter(([t, f]) => t !== type || f !== fn); },
     });
     slot = ben();
     setConnectedSlotSource(() => slot);
@@ -112,17 +115,17 @@ describe('the window', () => {
   it.each([['cancel', false, 0], ['load', true, 0], ['disconnect', true, 1]])('%s', async (choice, loads, disconnects) => {
     const answer = confirmRulesLoad(doc(), 1);
     expect(overlays()).toHaveLength(1);
-    expect(document.focused.attributes['data-choice']).toBe('cancel');
+    expect(document.activeElement.attributes['data-choice']).toBe('cancel');
     press(choice);
     expect(await answer).toBe(loads);
     expect(slot.disconnect).toHaveBeenCalledTimes(disconnects);
     expect(overlays()).toHaveLength(0);
-    expect(keyListeners.size).toBe(0);
+    expect(listeners).toEqual([]);
   });
 
   it('Escape and a click outside are Cancel; a click inside is nothing', async () => {
     const byKey = confirmRulesLoad(doc(), 1);
-    for (const fn of [...keyListeners]) fn({ key: 'Escape', stopPropagation() {} });
+    fire('keydown', { key: 'Escape', stopPropagation() {} });
     expect(await byKey).toBe(false);
     const byClick = confirmRulesLoad(doc(), 1);
     const [overlay] = overlays();
@@ -140,6 +143,17 @@ describe('the window', () => {
     expect(confirmRulesLoad(doc(), 2)).toBe(true); // a load that needs no question replaces it too
     expect(await second).toBe(false);
     expect(overlays()).toHaveLength(0);
+  });
+
+  it('another window opened under it does not get the keys; it has the focus afterwards', async () => {
+    const answer = confirmRulesLoad(doc(), 1);
+    const under = element('button');
+    body.append(under);
+    under.focus();
+    expect(document.activeElement.attributes['data-choice']).toBe('cancel');
+    press('cancel');
+    expect(await answer).toBe(false);
+    expect(document.activeElement).toBe(under);
   });
 
   it('the connection drops while it is open: the window stays, and Load anyway loads', async () => {

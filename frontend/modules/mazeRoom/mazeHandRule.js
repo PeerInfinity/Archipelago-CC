@@ -73,7 +73,7 @@ export const HAND_RULE_VERIFIER_VERSION = 3;
  * last measured against; part of every stamp key (design-16 E-a). `mazeHandRule.test.js` holds it equal to the live
  * `engineMd5()`, so an engine change re-records it here and every stamp made before goes stale.
  */
-export const HAND_RULE_ENGINE_MD5 = '78e5a689f303c84e294982358f5414fb';
+export const HAND_RULE_ENGINE_MD5 = '7ea3be715e1294650532c6d2104b4d77';
 
 /** ⛓ The payload field. */
 export const HAND_RULES_FIELD = 'hand_rules';
@@ -457,8 +457,9 @@ function strandingIn(graph, heldExits) {
  * ⛓ STRANDING (S10; ⚖ design-16 rulings on the F7 stranding fixes). An exit is TAKEN only by a move onto it from
  * another cell — play's own `detectStepEvents` (mazeRoomEngine) fires `exit_cross` that way and never on a spawn. A
  * state that takes ANY exit continues at its START, in a FRESH room: play rebuilds the room on every region load
- * (`mazeRoomUI` `this.state = createState(this.world)`, the v1 region-reset model; blocks back on `world.blocks`,
- * nothing broken, no latch held), so nothing pushed or pressed survives a leave and a re-entry (C1).
+ * (`mazeRoomUI._freshState`, the v1 region-reset model: `createState`, so blocks back on `world.blocks`, nothing broken,
+ * no latch held), so nothing pushed or pressed survives a leave and a re-entry (C1). Only a room with `memory` marks
+ * starts with its remembered rocks open, and no room with hand rules has marks (`mazeObstacleMemory.js`).
  * ⛓ (b) ⚖ the maintainer c0e00b94 + design-16's set tightening: the rules are charged with a stranding only for an exit the
  * real room loses that the room WITHOUT them (the projection, every token false) holds and does not lose — same
  * inventory, same start, its own reach. ⚠ Declared limit: an exit the room ALREADY loses on its own at that inventory

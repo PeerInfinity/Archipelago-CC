@@ -869,12 +869,60 @@ export function buildPlaythroughMaze({
         const names = apExitNamesByEndpoint(rules, '1', { endpoints });
         rekey = { moved, apExitOf: (rid, eid) => names.get(`${rid}/${eid}`) ?? null };
     }
+    markRememberedObstacles(rules);
     const override = applyDerivedRuleTable(rules, derivedTable, rekey ? { partial, rekey } : { partial });
     if (override.composedDisagrees.length) throw new Error(override.composedDisagrees.map(composedDisagreeMessage).join('\n'));
     return {
         text: `${stringifyRulesJson(rules)}\n`, report, unresolved: mazeProjection.unresolved ?? [], levelWorlds: plant ? levelWorlds : decided,
         moved: [...moved], skipped: override.skipped,
     };
+}
+
+/**
+ * ⛓ OBSTACLE MEMORY (⚖ the maintainer 2026-12-16): the obstacles the game keeps open by its own save flag but that carry no
+ * event are marked `memory: true` (`mazeRoom/mazeObstacleMemory.js` reads the mark). Read off the map, never listed:
+ *   - a ROCK: an obstacle of kind 'rock' without an event whose map entity has a save flag (`tag` >= 0; a rock with tag -1,
+ *     L92's two, comes back on each visit in the game as well). The mark goes on its library entry; rocks that share one
+ *     entry must agree, and the memory tells them apart by their cells;
+ *   - a CHEST: an item on a tagged chest whose cell has a SHUT side (an `entry_gates` row with no gate; with an event the
+ *     projection already gates it). Those sides ask for a name of the chest's own, as an event's would, but it is no AP
+ *     item: only the maze's memory ever holds it. A chest open on every side the map allows has nothing to remember.
+ * AFTER the projection and only onto payloads: no rule, region, location or exit is read or changed. Returns what it marked.
+ */
+export function markRememberedObstacles(rules, map = PLAYTHROUGH_MAP) {
+    const marked = { rocks: [], chests: [] };
+    for (const [region, sidecar] of Object.entries(rules.preset_sidecars?.['1'] ?? {})) {
+        const p = sidecar.playable_payload;
+        if (!p || p.level === undefined) continue;
+        const level = map.levels.find((l) => l.level === p.level);
+        if (!level) throw new Error(`obstacle memory: ${region} is on level ${p.level}, which the map has not`);
+        const tagAt = (type, x, y) => {
+            const at = level.entities.filter((e) => type.test(e.type) && Math.floor(e.x / SEEDLING_TILE_SIZE) === x + (p.origin?.x ?? 0)
+                && Math.floor(e.y / SEEDLING_TILE_SIZE) === y + (p.origin?.y ?? 0));
+            if (at.length > 1) throw new Error(`obstacle memory: ${region} has ${at.length} of ${type} on (${x},${y})`);
+            return at.length === 1 ? Number(at[0].attrs?.tag ?? -1) : null;
+        };
+        const saved = new Map();
+        for (const { x, y, id } of p.obstacles ?? []) {
+            const entry = p.obstacleLib[id];
+            if (entry.kind !== 'rock' || entry.event || entry.events?.length) continue;
+            const tag = tagAt(/^breakablerock/, x, y);
+            if (tag === null) throw new Error(`obstacle memory: ${region}'s rock on (${x},${y}) is no rock of the map`);
+            if (saved.has(id) && saved.get(id) !== tag >= 0) throw new Error(`obstacle memory: ${region}'s rocks "${id}" differ in their save flag`);
+            saved.set(id, tag >= 0);
+            if (tag >= 0) { entry.memory = true; marked.rocks.push(`L${p.level} ${x},${y}`); }
+        }
+        for (const { x, y } of p.items ?? []) {
+            const shut = (p.entry_gates ?? []).filter((g) => g.x === x && g.y === y && g.gate === null);
+            if (shut.length === 0 || !(tagAt(/^chest$/, x, y) >= 0)) continue;
+            const name = `L${p.level} chest ${x},${y} open`;
+            p.obstacleLib[name] = { id: name, name, clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: name } },
+                color: '#b06eb8', display: { mode: 'tree' }, memory: true };
+            for (const gate of shut) gate.gate = name;
+            marked.chests.push(`L${p.level} ${x},${y}`);
+        }
+    }
+    return marked;
 }
 
 /** The CLI's flags: `{check, quiet, source, out}` (`source`/`out` absolute paths or null). Refuses a `--source` without `--out`. */

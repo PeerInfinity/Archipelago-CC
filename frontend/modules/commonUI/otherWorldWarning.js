@@ -131,10 +131,20 @@ function showWindow(words) {
     const row = document.createElement('div');
     Object.assign(row.style, { display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'flex-end' });
 
+    // The keys belong to this window while it is open. After a dropped connection the client may put its own
+    // question ("Connect with a finished game?") under it; that one gets the focus when this one is answered.
+    let focusAfter = document.activeElement;
+    const onFocusIn = (event) => {
+      if (overlay.contains(event.target)) return;
+      focusAfter = event.target;
+      buttons[0].focus();
+    };
     const finish = (choice) => {
       document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('focusin', onFocusIn);
       overlay.remove();
       cancelOpenQuestion = null;
+      focusAfter?.focus?.();
       resolve(choice);
     };
     const onKeyDown = (event) => {
@@ -157,6 +167,7 @@ function showWindow(words) {
       if (event.target === overlay) finish(OTHER_WORLD_CHOICE.CANCEL);
     });
     document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('focusin', onFocusIn);
     row.append(...buttons);
     dialog.append(title, text, row);
     overlay.append(dialog);

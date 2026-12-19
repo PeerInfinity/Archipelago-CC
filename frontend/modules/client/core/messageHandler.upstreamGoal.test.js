@@ -284,7 +284,7 @@ describe('what still decides', () => {
     expect(goalFrames()).toHaveLength(1);
   });
 
-  it('offline: the check is passed up locally, nothing is reported (it is offered at the next connect: messageHandler.offlineProgress.test.js)', async () => {
+  it('offline: the check is passed up locally, nothing is reported (it is sent at the next connect: messageHandler.offlineProgress.test.js)', async () => {
     arm();
     connectionMock.isConnected.mockReturnValue(false);
     await handleUserLocationCheckForClient({ ...CARD }, 'user:locationCheck');
@@ -301,5 +301,39 @@ describe('what still decides', () => {
 
   it('the derivation the handler uses is the module\'s', () => {
     expect(deriveUpstreamGoal(addonDoc(), String(SLOT)).goal.location).toBe(GOAL);
+  });
+});
+
+describe('getKnownToServer: what the page knows the server has', () => {
+  it('the goal is open until this page reports it; a game whose goal it cannot report has none', async () => {
+    messageHandler._goalReportedRooms.clear();
+    messageHandler._connectedAddress = 'ws://host:1';
+    messageHandler._roomCheckedIds = new Set([1001]);
+    expect(messageHandler.getKnownToServer().goalOpen).toBe(false); // no goal record
+    arm();
+    expect(messageHandler.getKnownToServer()).toEqual({
+      address: 'ws://host:1', seedName: '1234', player: String(SLOT), names: new Set(['Bottom Left Chest']), goalOpen: true,
+    });
+    await handleUserLocationCheckForClient({ ...CARD }, 'user:locationCheck');
+    expect(goalFrames()).toHaveLength(1);
+    expect(messageHandler.getKnownToServer().goalOpen).toBe(false);
+  });
+
+  it('a check this page sent counts before the server confirms it', () => {
+    messageHandler._connectedAddress = 'ws://host:1';
+    messageHandler._roomCheckedIds = new Set([1001]);
+    messageHandler._sentLocationIds = new Set([NAME_TO_ID['Top Middle Chest']]);
+    expect([...messageHandler.getKnownToServer().names].sort()).toEqual(['Bottom Left Chest', 'Top Middle Chest']);
+  });
+
+  it('a goal reported on an earlier connection of this page, or known to the server, is not open', () => {
+    messageHandler._connectedAddress = 'ws://host:1';
+    messageHandler._roomCheckedIds = new Set();
+    messageHandler._goalReportedRooms = new Set([`1234|${SLOT}`]);
+    arm();
+    expect(messageHandler.getKnownToServer().goalOpen).toBe(false);
+    messageHandler._goalReportedRooms.clear();
+    messageHandler._goalReported = true; // the server's client status said so (_onServerClientStatus)
+    expect(messageHandler.getKnownToServer().goalOpen).toBe(false);
   });
 });

@@ -49,7 +49,7 @@ export const GOAL_EVENT_KIND = 'goal';
 const ITEM_RULES = new Set(['Has', 'HasAll', 'HasAny', 'HasAllCounts']);
 
 /** Item names a rule names (Rule Builder and the exporter's item_check/count_check shapes). */
-export function itemNamesInRule(rule, out = new Set()) {
+function itemNamesInRule(rule, out = new Set()) {
   if (Array.isArray(rule)) {
     for (const value of rule) itemNamesInRule(value, out);
   } else if (rule !== null && typeof rule === 'object') {
