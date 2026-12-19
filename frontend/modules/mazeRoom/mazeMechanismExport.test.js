@@ -198,6 +198,43 @@ describe('a room the tools make exports, is never looser, and names no signal', 
     });
 });
 
+/**
+ * ⛓ The key-door example (`tile-forced-push`): a strike that lights the pole also hits the block on the exit door's button, and the
+ * open door behind the block lets it be pushed away. Each shape refuses for THAT reason, whatever opens the door behind the block.
+ */
+describe('a block on a button, before a door the player can open', () => {
+    const KNOCKED = 'it could be knocked through a door the player has opened, and the exported rules cannot describe that';
+    const st = { action: 'strike_1', item: 'Sword', key: null };
+    const AREA = ['#######', '#..P..#', '#.#.###', '#.#..X#', '#.###.#', '#.....#', '#######'];
+    /** `behind`: the ops that close the way behind the block at (5,1). */
+    const example = (behind, tweak = null) => made([
+        button(4, 1), { op: 'setSignalDoor', x: 4, y: 3, signal: 'button_1_held' }, ...behind, { op: 'setObstacle', x: 1, y: 2, id: 'door_red' },
+        { op: 'setStruck', x: 3, y: 2, feature: 'pole', ...st }, { op: 'setStance', x: 3, y: 1, dir: 'E', of: '3,2', action: 'strike_1' },
+        { op: 'setBlockKind', x: 4, y: 1, kind: 'struck_1', ...st },
+    ], tweak, AREA);
+    const key = [{ op: 'setObstacle', x: 5, y: 1, id: 'door_blue' }];
+    const behindLock = [lock(2, 1, 'E'), { op: 'setSignalDoor', x: 5, y: 1, signal: 'lock_1_open' }];
+    const SHAPES = {
+        'a key door behind it': [example(key), ['Sword', 'key_blue', KEY], true],
+        'a door a one-sided lock opens behind it': [example(behindLock), ['Sword', 'Shield', KEY], true],
+        'the same lock with an event of the game': [example(behindLock, (p) => { delete p.obstacleLib.lock_1.events[0].local; }), ['Sword', 'Shield', KEY], true],
+        'an item named like the pole\'s event opens it': [example(key, (p) => {
+            p.obstacleLib.door_blue = { ...p.obstacleLib.door_blue, id: 'door_blue', clear_set: [['ev']] };
+            Object.values(p.obstacleLib).find((e) => e.kind === 'pole').event = 'ev';
+        }), ['Sword', 'ev', KEY], false, ['ev']],
+    };
+    it.each(Object.keys(SHAPES))('%s', (name) => {
+        const [p, items, looser, gameItems = []] = SHAPES[name];
+        const rule = engineRulesOf(p).exits.get('exit_0');
+        const w = deserializeMazeWorld(p);
+        const bad = subsets(items).filter((l) => evaluateRuleAgainstInventory(rule, new Set(l)) && !truthCells(w, new Set(l)).cells.has(`${p.exits[0].x},${p.exits[0].y}`));
+        expect(bad.length > 0).toBe(looser);
+        const { refusals } = exportVerdictsOf(p, { gameItems });
+        expect(refusals.map((r) => r.feature)).toEqual(['block_kind']);
+        expect(JSON.stringify(refusals)).toContain(KNOCKED);
+    });
+});
+
 describe('the whole export', () => {
     it('a game that passes a lock from its shut side: the exit behind it is ruled, and no private name is in rules.json', () => {
         const far = made([lock(5, 1, 'E')]);

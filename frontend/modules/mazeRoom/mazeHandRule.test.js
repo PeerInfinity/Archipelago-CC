@@ -402,7 +402,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
         // ⛓ lab-maze-export-worker: the export-worker row reads rules.json's provenance verdicts (the heavy room's nine)
         'frontend/modules/tests/testCases/labMazeExportWorkerTests.js',
         // a placed copy would not use them, so a room with hand rules is refused (⚖ the maintainer 2026-12-19)
-        'frontend/modules/mazeRoom/mazeLostParts.test.js', 'frontend/modules/procgenPipeline/libraryEntryLoss.test.js',
+        'frontend/modules/mazeRoom/mazeLostParts.test.js', 'frontend/modules/mazeRoom/mazeUnusedRecords.test.js', 'frontend/modules/procgenPipeline/libraryEntryLoss.test.js',
     ];
     // ⛓ `frontend/dist` is untracked build output (`npm run build`): a bundle names everything the sources do.
     it('the only files naming `hand_rules` are F7\'s own', () => {
@@ -449,7 +449,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ rule-page-python-ops (2026-12-19): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
  * ⛓ tile-maze-obstacle-memory (2026-12-19): RE-RECORDED WITHOUT A BUMP — one comment (how play rebuilds a room on entry).
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 3, md5: '1700ee49765dcf9d1df28d69f2a63f18' });
+const VERIFIER_SOURCE = Object.freeze({ version: 4, md5: 'e6c62dbcf5c2b254b22f7b1fd8c8e0ab' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
 const BASE_FIXTURE_CHECKS = Object.freeze({

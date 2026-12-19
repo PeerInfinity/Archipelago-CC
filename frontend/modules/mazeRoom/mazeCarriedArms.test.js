@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { deriveExportAtlasOf, engineRulesOf, exportVerdictsOf, rulesJsonOf } from './mazeAtlasDerivation.js';
+import { carriedClosingNames } from './mazeDerivationStatus.js';
 import { CLOSING, room, truthCells } from './mazeDerivationStatus.fixture.js';
 import { checkHandRuleRoom, projectHandRules, stampHandRules, substituteTokens } from './mazeHandRule.js';
 import { emptyMazeOverlay } from './mazeSetAdapter.js';
@@ -155,6 +156,66 @@ describe('the hand-rule check tries the carried names', () => {
     });
     it.each(Object.keys(NOT_CARRIED))('%s: still verified', (what) => {
         expect(check(withHandRule(NOT_CARRIED[what]), ['Gem']).verdict).toBe('verified');
+    });
+
+    /**
+     * ⛓ F5 lab-maze-mechanisms: the trap or pulser waits for a one-sided lock with a name of the room's own, and what opens the lock is
+     * a SIGNAL the room makes. The lock stands beside the entrance (1,2), so whoever carries what keeps that signal on opens it at once.
+     */
+    const signalLock = ({ holds = 'T', latch, rule = { rule: 'Has', args: { item_name: 'T' } }, second = false, ...more }) => {
+        const pp = withHandRule({
+            active: second ? 'lk2' : 'lk', s: { obstacle: 'o' },
+            buttonLib: { b: { kind: 'button', holds, ...(latch ? { latch } : {}) } },
+            obstacleLib: {
+                o: { id: 'o', clear_set_type: 'rule', clear_rule: rule, events: [{ name: 'lk', probe: 'N', local: true }] },
+                g: { id: 'g', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'lk' } } },
+                ...(second ? {
+                    o2: { id: 'o2', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'lk' } }, events: [{ name: 'lk2', probe: 'N', local: true }] },
+                    g2: { id: 'g2', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'lk2' } } },
+                } : {}),
+            },
+            entry_gates: [{ x: 1, y: 3, dir: 'W', gate: 'g' }, ...(second ? [{ x: 2, y: 2, dir: 'W', gate: 'g2' }] : [])], ...more,
+        });
+        pp.entrance = { x: 1, y: 2 };
+        pp.buttons = [...(pp.buttons ?? []), { x: 5, y: 3, id: 'b' }];
+        if (second) { pp.tiles[2 * pp.width + 2] = 0; pp.obstacles.push({ x: 2, y: 2, id: 'o2' }); }
+        return pp;
+    };
+    const OR = { rule: 'Or', children: [{ rule: 'Has', args: { item_name: 'T' } }, { rule: 'Has', args: { item_name: 'Shield' } }] };
+    const KEPT = {
+        'the signal is also an item of another room': [signalLock({}), 'T', ['T']],
+        'the same, a pulser': [signalLock({ pulser: true }), 'T', ['T']],
+        'a latching button\'s event keeps the signal on': [signalLock({ latch: { event: 'ev' } }), 'ev', []],
+        'signal OR item, the signal carried': [signalLock({ rule: OR }), 'T', ['T']],
+        'through a second lock': [signalLock({ second: true }), 'T', ['T']],
+    };
+    it.each(Object.keys(KEPT))('⛓ a lock opened by a signal: %s: shut for who carries it, so looser, and the name is tried', (what) => {
+        const [pp, name, gameItems] = KEPT[what];
+        expect(exitTruth(pp, [])).toBe(true);
+        expect(exitTruth(pp, [name])).toBe(false);
+        const { payload: projected, tokens } = projectHandRules(pp);
+        const rule = substituteTokens(engineRulesOf(projected).exits.get('exit_0'), tokens);
+        const r = checkHandRuleRoom(pp, [['6,1', rule, 'exit "exit_0"']], { starts: [pp.entrance], gameItems });
+        expect(r).toMatchObject({ verdict: 'looser', reason: 'reach' });
+        if (!['signal OR item, the signal carried', 'through a second lock'].includes(what)) expect(r.items).toBe(`{${name}}`);
+        expect(carriedClosingNames(deserializeMazeWorld(pp), { gameItems })).toContain(name);
+    });
+    it('⛓ the same locks with nothing carried: still verified', () => {
+        for (const pp of [signalLock({}), signalLock({ pulser: true }), signalLock({ latch: {} })]) {
+            expect(check(pp, ['Gem']).verdict).toBe('verified');
+        }
+    });
+    it('⛓ a stamp for the room alone is not trusted when another room\'s item is the signal that opens the lock', () => {
+        // refused in both sets (Shield opens it too), so the hand rule is used in both
+        const handRulesWith = (item) => {
+            const record = twoRooms(signalLock({ rule: OR }), item);
+            record.library.entries[1].payload = stampHandRules(record.library.entries[1].payload, { verdict: 'verified', detail: 'the room alone' });
+            const { derivation } = deriveExportAtlasOf(record);
+            expect(derivation.refused).toBe(null);
+            return derivation.handRules.map(({ verdict, source }) => ({ verdict, source }));
+        };
+        expect(handRulesWith('Gem')).toEqual([{ verdict: 'verified', source: 'stamp' }]);
+        expect(handRulesWith('T')).toEqual([{ verdict: 'looser', source: 'export' }]);
     });
 
     it('a stamp made for the room alone is not trusted when another room\'s item fires the trap', () => {

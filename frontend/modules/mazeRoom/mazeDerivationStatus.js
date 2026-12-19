@@ -198,7 +198,10 @@ export function isCountedRule(rule) {
         || Object.values(rule.args ?? {}).some((v) => v && typeof v === 'object' && isCountedRule(v));
 }
 
-/** ⛓ Is an entry gate GATED (names a gate, rather than `null`: one-way)? The `gated` condition of `entry_gate`. */
+/**
+ * ⛓ Is an entry gate GATED (names a gate, rather than `null`: one-way)? The `gated` condition of `entry_gate`, less a
+ * lab-made lock's own gates (`isOwnLockGate`).
+ */
 export const isGatedEntry = (entryGate) => entryGate?.gate !== null && entryGate?.gate !== undefined;
 
 /** The payload's obstacle records of `kind` (`'rope'` or `'pole'`). */
@@ -281,20 +284,26 @@ export function carriedSignalNames(world, feature, { gameItems = [], strikeFamil
 }
 
 /**
- * ⛓ F5 lab-maze-mechanisms (⚖ the maintainer 2026-12-17, 1f216e17 Q5): does a `while_active` arrow trap (`'arrow_trap'`) or a
- * pulser (`'pulser'`) wait for a ONE-SIDED LOCK that something carried opens, directly or through another lock? Standing
- * beside the lock with its item opens it without a press, so the item forces the signal on, and the rule would be LOOSER.
- * The lock's name is no item (`local`), so `carriedSignalNames` cannot say this; the export ORs the two into `carried`.
- * It reads the links, not the player's route, so it errs STRICTER. A name only the room makes opens nothing for an item; one
- * kept on by a carried event, or that the game also has as an item, does.
+ * ⛓ F5 lab-maze-mechanisms (⚖ the maintainer 2026-12-17, 1f216e17 Q5): the CARRIED names that open a ONE-SIDED LOCK a `while_active`
+ * arrow trap (`'arrow_trap'`) or a pulser (`'pulser'`) waits for, directly or through another lock. Standing beside the lock with
+ * its item opens it without a press, so the item forces the signal on, and the rule would be LOOSER. The lock's name is no item
+ * (`local`), so `carriedSignalNames` cannot say this.
+ * It reads the links, not the player's route, so it errs STRICTER. A name only the room makes opens nothing for an item; but the
+ * event that keeps such a signal on does (it is the name listed), and so does the signal itself when the game has an item so called.
  */
-export function lockArmsSignal(world, feature, { gameItems = [] } = {}) {
+export function lockOpeningNames(world, feature, { gameItems = [] } = {}) {
     const signals = closingSignals(world, feature);
     const locks = signals.size > 0 ? sidedOpeners(world) : [];
-    if (locks.length === 0) return false;
+    const out = new Set();
+    if (locks.length === 0) return [];
     const given = new Set([...gameItems, ...(world.items?.values() ?? [])]);
-    const made = new Set();
-    const makes = (name, carried) => { if (!name) return; if (carried) given.add(name); else made.add(name); };
+    /** signal the room makes → the carried names that keep it on (none for most) */
+    const made = new Map();
+    const makes = (name, carried) => {
+        if (!name) return;
+        if (!made.has(name)) made.set(name, new Set());
+        if (carried) made.get(name).add(carried);
+    };
     for (const id of new Set(world.buttons?.values() ?? [])) {
         const b = world.buttonLib?.[id];
         makes(b?.holds, b?.latch?.event);
@@ -303,21 +312,26 @@ export function lockArmsSignal(world, feature, { gameItems = [] } = {}) {
         const e = world.obstacleLib?.[id];
         if (e?.activates) makes(e.activates, ropeLatch(e));
     }
-    const byCarried = (lock, seen) => {
-        if (seen.has(lock)) return false;
+    const seen = new Set();
+    const follow = (lock) => {
+        if (seen.has(lock)) return;
         seen.add(lock);
         const e = world.obstacleLib[lock.id];
         const names = lock.rule ? ruleNames(lock.rule, new Set())
             : (e.clear_set_type ?? 'combo_list') === 'rule' ? ruleNames(e.clear_rule, new Set()) : new Set((e.clear_set ?? []).flat());
-        return [...names].some((n) => {
-            if (given.has(n)) return true;
+        for (const n of names) {
             const before = locks.filter((l) => l.event === n);
-            if (before.length > 0) return before.some((l) => l !== lock && byCarried(l, seen));
-            return !made.has(n);
-        });
+            before.forEach(follow);
+            for (const c of made.get(n) ?? []) out.add(c);
+            if (given.has(n) || (before.length === 0 && !made.has(n))) out.add(n);
+        }
     };
-    return locks.some((l) => signals.has(l.event) && byCarried(l, new Set()));
+    for (const l of locks) if (signals.has(l.event)) follow(l);
+    return [...out].sort();
 }
+
+/** ⛓ Does something carried open a lock that a trap or pulser waits for? The export ORs it into `carried`. */
+export const lockArmsSignal = (world, feature, opts) => lockOpeningNames(world, feature, opts).length > 0;
 
 /**
  * ⛓ F5 — is entry gate `gateId`, on the tile of obstacle `obstacleId`, one of a one-sided lock's OWN gates? Only one that asks for
@@ -332,9 +346,9 @@ export function isOwnLockGate(lib, obstacleId, gateId) {
         && lock.events.some((v) => v?.local === true && v.probe !== undefined && v.name === args?.item_name);
 }
 
-/** ⛓ `carriedSignalNames` of both features, ropes and poles included: what the hand-rule check must try. */
+/** ⛓ `carriedSignalNames` and `lockOpeningNames` of both features, ropes and poles included: what the hand-rule check must try. */
 export const carriedClosingNames = (world, { gameItems = [] } = {}) => [...new Set(['arrow_trap', 'pulser']
-    .flatMap((f) => carriedSignalNames(world, f, { gameItems })))].sort();
+    .flatMap((f) => [...carriedSignalNames(world, f, { gameItems }), ...lockOpeningNames(world, f, { gameItems })]))].sort();
 
 /**
  * ⛓⛓⛓ **THE ACCESSOR** (lab rules export, F7). The verdict for one feature in one room context.
@@ -342,7 +356,7 @@ export const carriedClosingNames = (world, { gameItems = [] } = {}) => [...new S
  * @param {string} featureId a `DERIVATION_FEATURES` key
  * @param {{priced: boolean, counted?: boolean, gated?: boolean, carried?: boolean, knocked?: boolean, arms?: boolean, uncredited?: boolean}} context
  *        `derivationContext(payload)` plus each condition the feature's priced row reaches (`rule_gate`: `counted`;
- *        `entry_gate`: `gated`; `arrow_trap` and `pulser`: `carried` (`carriedSignalNames` or `lockArmsSignal`); `block_kind`: `knocked`; `rope` and `light_pole`: `arms`, then `uncredited`)
+ *        `entry_gate`: `gated` (a gated entry that is not a lab lock's own gate: `isGatedEntry` and not `isOwnLockGate`); `arrow_trap` and `pulser`: `carried` (`carriedSignalNames` or `lockArmsSignal`); `block_kind`: `knocked`; `rope` and `light_pole`: `arms`, then `uncredited`)
  * @returns {{feature: string, context: 'priced'|'unpriced', verdict: string, why: string, census: string}}
  */
 export function derivationStatus(featureId, context) {

@@ -126,6 +126,8 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
         draw: byLab('drawEntryGates'),
     }),
     rule_gate: half({
+        /* ⛓ a lab-made lock's own entry gates (`lock_N_side`) are `rule` records too, so this half claims them; the lock tool
+         * (F5) makes them, not F8. */
         fields: [{ lib: 'obstacleLib', keys: ['clear_set_type', 'clear_rule', 'display'], match: (e) => e.clear_set_type === 'rule' && e.kind === undefined }],
         tile: 'cell', exports: ['extractPathsAndObstacles'], claimsCells: false, derivation: 'rule_gate', tools: 'F8',
         draw: byWorld,

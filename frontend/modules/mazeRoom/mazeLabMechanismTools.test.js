@@ -115,8 +115,35 @@ describe('what the selects offer', () => {
         click(w, t, 2, 1);
         click(w, t, 2, 1);
         expect(buttonSignalChoices(w, false, t.selectedIn(w))).toEqual([{ value: 'button_1_held', label: 'new signal' }]);
+    });
+
+    it('⛓ the only sender of a signal something waits for keeps it; after any change the form offers, no line says a button still there is gone', () => {
+        const w = fresh();
+        const t = armed('mechButton');
+        click(w, t, 2, 1);
+        click(w, t, 2, 3);
         ok(w, { op: 'setSignalDoor', x: 6, y: 1, signal: 'button_1_held' });
-        expect(labels(buttonSignalChoices(w, false, t.selectedIn(w)))).toEqual(['new signal', 'same as door at (6,1)']);
+        const said = [];
+        const everyChange = (world) => {
+            for (const [x, y] of [[2, 1], [2, 3]]) {
+                click(world, t, x, y);
+                const on = t.selectedIn(world);
+                for (const change of [{ latch: !on.latch }, ...buttonSignalChoices(world, on.latch, on).map((c) => ({ signal: c.value }))]) {
+                    const next = cloneWorld(world);
+                    const r = ok(next, t.changeOp(next, change));
+                    said.push(...strikeLinesAfter(world, next, r.op));
+                }
+            }
+        };
+        click(w, t, 2, 1);
+        expect(buttonSignalChoices(w, false, t.selectedIn(w))).toEqual([{ value: 'button_1_held', label: 'same as door at (6,1)' }]);
+        everyChange(w);
+        // both buttons on the one signal: either may leave it
+        ok(w, { op: 'setMechButton', x: 2, y: 3, id: 'button_2', latch: false, signal: 'button_1_held' });
+        click(w, t, 2, 1);
+        expect(labels(buttonSignalChoices(w, false, t.selectedIn(w)))).toEqual(['new signal', 'same as door at (6,1), button at (2,3)']);
+        everyChange(w);
+        expect(said.filter((l) => l.includes('is gone'))).toEqual([]);
     });
 
     it('a lock: the room\'s items, never a signal\'s name', () => {
