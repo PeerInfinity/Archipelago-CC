@@ -16,8 +16,11 @@ ARMS = ['off', 'on', 'cuts']
 
 
 def load(name):
-    p = D / name
-    return [json.loads(l) for l in p.read_text().splitlines() if l.strip()] if p.exists() else []
+    p, z = D / name, D / (name + '.gz')
+    if p.exists(): text = p.read_text()
+    elif z.exists(): text = gzip.open(z, 'rt').read()
+    else: return []
+    return [json.loads(l) for l in text.splitlines() if l.strip()]
 
 
 asks_in = {}
