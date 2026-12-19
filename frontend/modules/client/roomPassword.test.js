@@ -26,7 +26,10 @@ vi.mock('../stateManager/index.js', () => {
   return { stateManagerProxySingleton: proxy, getLastRawJsonData: () => world.raw };
 });
 vi.mock('../stateManager/stateManagerProxySingleton.js', () => ({
-  default: { ensureReady: async () => true, getGameName: () => world.staticData?.game_name ?? null },
+  default: {
+    ensureReady: async () => true, getGameName: () => world.staticData?.game_name ?? null,
+    getLatestStateSnapshot: () => ({ checkedLocations: world.checked, inventory: {} }),
+  },
 }));
 vi.mock('./ui/consoleUI.js', () => ({ default: { registerCommands() {} } }));
 vi.mock('../commonUI/checksLine.js', () => ({ mountChecksLine: () => ({ dispose() {} }) }));
@@ -138,7 +141,7 @@ async function open(search = '', { panel = true } = {}) {
   vi.stubGlobal('window', page);
   vi.stubGlobal('sessionStorage', page.sessionStorage);
   vi.stubGlobal('localStorage', page.localStorage);
-  vi.stubGlobal('document', { createElement: () => new El(), createTextNode: (t) => ({ textContent: t }) });
+  vi.stubGlobal('document', { createElement: () => new El(), createTextNode: (t) => ({ textContent: t }), head: new El() });
   vi.stubGlobal('prompt', (_question, proposed) => { prompts.asked.push(proposed); return prompts.answer ?? proposed; });
   vi.stubGlobal('fetch', async () => ({ ok: false, status: 404 }));
   for (const level of ['log', 'debug', 'info', 'warn', 'error']) vi.spyOn(console, level).mockImplementation(record(level));
@@ -626,7 +629,7 @@ describe('never saved, never shown', () => {
 describe('checks made offline', () => {
   const doc = {
     seed_name: SEED, player_names: { 1: 'Detective' }, world: { 1: { game: 'APQuest' } },
-    regions: { 1: { Overworld: { locations: Object.entries(LOCATIONS).map(([name, id]) => ({ name, id, item: { name: 'Sword', player: 1 } })) } } },
+    regions: { 1: { Overworld: { locations: Object.entries(LOCATIONS).map(([name, id]) => ({ name, id, item: { name: 'Sword', player: 1 } })).concat({ name: 'Left Open', id: 1003 }) } } }, // never checked: an unfinished game
     items: { 1: { Sword: { name: 'Sword', id: 7 } } }, game_info: { 1: {} },
   };
 
@@ -643,7 +646,6 @@ describe('checks made offline', () => {
     world.checked = [...world.checked, 'Top Middle Chest']; // one more while the box waits
     for (const text of [...wrong, 'sesame']) { type(text); await pressConnect(); }
     expect(status()).toBe('Connected');
-    await app.handler.respondToOfflineProgress?.('send');
     await settle(200);
     const sent = room.received.filter((p) => p.cmd === 'LocationChecks').flatMap((p) => p.locations);
     expect(sent.sort()).toEqual(Object.values(LOCATIONS));

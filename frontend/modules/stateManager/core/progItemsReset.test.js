@@ -86,6 +86,65 @@ describe('a connect counts every item once', () => {
   });
 });
 
+describe('items kept over a connect (keptItems.js) are counted once', () => {
+  /** Every own check in logic, made offline; `server` = what the server has got of them so far. */
+  const playAll = async (rules) => {
+    const sm = await load(rules);
+    for (let more = true; more;) {
+      more = false;
+      for (const l of sm.locations.values()) {
+        if (!l.id || sm.checkedLocations.has(l.name) || !sm.knownReachableRegions.has(l.region) || !sm.isLocationAccessible(l)) continue;
+        sm.checkLocation(l.name, true);
+        sm.computeReachableRegions();
+        more = true;
+      }
+    }
+    return { sm, places: [...sm.locations.values()].filter((l) => l.id && sm.checkedLocations.has(l.name)) };
+  };
+  const back = (l) => ({ itemName: l.item.name, locationNameToMark: l.name, senderSlot: 1, fromOwnLocation: true });
+
+  it.each(Object.keys(GAMES))('%s: before a check is confirmed, after it, over a reconnect and a /sync', async (name) => {
+    const game = GAMES[name];
+    const { sm, places } = await playAll(rulesOf(name));
+    const right = counter(sm, game);
+    expect(right).toBeGreaterThan(0);
+    expect(right).toBe(held(sm, game));
+    const server = [];
+    const login = () => sm.applyRuntimeState({
+      serverCheckedLocationNames: server.map((l) => l.name), startingItemsFromServer: true,
+      receivedItemsForProcessing: server.map(back), offline: { checks: places.filter((l) => !server.includes(l)).map((l) => l.name), events: [] },
+    });
+    const sync = () => sm.applyRuntimeState({
+      resetInventory: true, rederiveIdlessLocations: true, startingItemsFromServer: true,
+      receivedItemsForProcessing: server.map(back), offline: { checks: places.filter((l) => !server.includes(l)).map((l) => l.name), events: [] },
+    });
+    const same = (what) => expect([what, counter(sm, game), held(sm, game)]).toEqual([what, right, right]);
+    login();
+    same('connected, nothing confirmed');
+    expect(sm.keptItems.size).toBeGreaterThan(0);
+    const half = places.filter((_, i) => i % 2);
+    for (const l of half) {
+      server.push(l);
+      sm.applyRuntimeState({ resetInventory: false, receivedItemsForProcessing: [back(l)] });
+      sm.checkLocation(l.name, false, true);
+      same(`${l.name} confirmed`);
+    }
+    login();
+    same('reconnect, half confirmed');
+    sync();
+    same('/sync, half confirmed');
+    for (const l of places) {
+      if (server.includes(l)) continue;
+      server.push(l);
+      sm.applyRuntimeState({ resetInventory: false, receivedItemsForProcessing: [back(l)] });
+    }
+    same('all confirmed');
+    expect(sm.keptItems.size).toBe(0);
+    login();
+    same('reconnect, all confirmed');
+  });
+});
+
 describe('what the reset starts from', () => {
   it('prog_items_init: the counter starts at it on every reset', async () => {
     const rules = rulesOf('dlcquest');

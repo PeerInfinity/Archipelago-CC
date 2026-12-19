@@ -7,6 +7,7 @@ import { resolveFirstPresetPath } from '../../utils/presetResolver.js';
 import { FALLBACK_RULES } from '../../data/fallbackRules.js';
 import { restoreLastWorld } from '../../modules/stateManager/worldPersistence.js';
 import { AUTO_LOAD_MODE_DEFAULT } from './modePersistenceDefaults.js';
+import { readSavedPlayer } from '../../utils/savedPlayer.js';
 import { CASE_PARAM, presetForCase, unknownCaseMessage } from './mysteryCases.js';
 
 /**
@@ -278,6 +279,13 @@ export async function loadCombinedModeData(options) {
   if (playerId !== null) {
     baseCombinedData.playerId = playerId;
     logger.info('init', `Player ID from URL parameter: ${playerId}`);
+  } else if (!rulesOverride) {
+    // The saved mode's own rules open as the player they were saved as (rules from the address do not).
+    const savedPlayer = readSavedPlayer(baseCombinedData);
+    if (savedPlayer !== null) {
+      baseCombinedData.playerId = savedPlayer;
+      logger.info('init', `Player ID from the saved mode: ${savedPlayer}`);
+    }
   }
 
   // Restore the last user-loaded world (sessionStorage) ahead of the default
