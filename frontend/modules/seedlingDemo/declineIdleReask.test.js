@@ -31,6 +31,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { levelSourceFromAtlas } from './atlasSource.js';
 import {
+    cutRefusal, DECLINE_IDLE_REASK_CUTS, DECLINE_IDLE_REASK_CUTS_DEFAULT, withDeclineIdleReaskCuts,
     DECLINE_IDLE_REASK, DECLINE_IDLE_REASK_DEFAULT, declineIdleReaskOn, firstIdleHit, IDLE_REASK_CAP_TICKS, IDLE_REASK_OFFSETS,
     reaskOffsets, roomRefusal, withDeclineIdleReask,
 } from './declineIdleReask.js';
@@ -198,6 +199,40 @@ describe('⛓ (b) the page', () => {
         expect(pure.asked).toHaveLength(2);
         expect(pure.row()).toBe(null);
         expect(pure.rt.playback.state).toBe(WALK_STATES.FAILED);
+    }));
+
+    it('CUTS: ships OFF and is a solver env name; a cut is a refusal that carries its deadline', () => {
+        expect(DECLINE_IDLE_REASK_CUTS_DEFAULT).toBe(false);
+        expect(DECLINE_IDLE_REASK_CUTS.enabled).toBe(process.env[`${NAME}_CUTS`] === '1');
+        expect(SOLVER_ENV_NAMES).toContain(`${NAME}_CUTS`);
+        expect([onlyCut(), refusal(), cutAfterRefusal(), { ok: false, kind: 'budget' }, null].map(cutRefusal)).toEqual([true, false, false, false, false]);
+    });
+
+    it('CUTS ON: a pure cut opens the schedule, each re-ask at the first budget ALONE; a hitless plan plays', () => on(() => withDeclineIdleReaskCuts(true, () => {
+        const h = house([onlyCut, onlyCut, onlyCut, (q) => plan(q)]);
+        h.walk(DOOR, 22);
+        expect(h.asked.map((a) => [a.at - h.asked[0].at, a.budget, a.retry])).toEqual([[0, 640, 0], [0, 2560, 1], [8, 640, 0], [16, 640, 0]]);
+        expect(h.row().end).toBe('solved');
+    })));
+
+    it('CUTS ON: nothing shipped → today\'s named failure; a schedule a ROOM REFUSAL opened keeps its held retries', () => on(() => {
+        const off = house([onlyCut]);
+        off.walk(DOOR, 60);
+        withDeclineIdleReaskCuts(true, () => {
+            const h = house([onlyCut]);
+            h.walk(DOOR, 60);
+            expect(h.asked.map((a) => a.budget)).toEqual([640, 2560, 640, 640, 640, 640]);
+            expect(h.rt.playback.state).toBe(WALK_STATES.FAILED);
+            expect(h.rt.playback.reason).toBe(off.rt.playback.reason);
+            const room = house([cutAfterRefusal]);
+            room.walk(DOOR, 60);
+            expect(room.asked).toHaveLength(10);
+        });
+        withDeclineIdleReask(false, () => withDeclineIdleReaskCuts(true, () => {
+            const h = house([onlyCut]);
+            h.walk(DOOR, 60);
+            expect(h.asked).toHaveLength(2);
+        }));
     }));
 
     it('an ask that solves is untouched: the same requests and the same ticks ON and OFF', () => {

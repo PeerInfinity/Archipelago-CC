@@ -69,7 +69,7 @@ import {
     DASH_WINDOW_REFILL, dashWindowAcceptCount,
 } from './solverBot.js';
 import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
-import { declineIdleReaskOn, firstIdleHit, IDLE_REASK_OFFSETS, reaskOffsets, roomRefusal } from './declineIdleReask.js';
+import { cutRefusal, declineIdleReaskCutsOn, declineIdleReaskOn, firstIdleHit, IDLE_REASK_OFFSETS, reaskOffsets, roomRefusal } from './declineIdleReask.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { TILE_SIZE, combatPlacementOf } from './levelWorld.js';
 import { killLocksIn } from './combat.js';
@@ -1964,7 +1964,9 @@ export function createRuntimeSolver({
     function refused(p, answer, outcome) {
         if (p.reask && answer?.kind === 'divergence') return reaskBroke(p.reask, `a divergence: ${answer.message}`);
         if (p.reask) return nextReask(p.reask, `refused: ${String(answer?.message ?? '').split('\n')[0]}`);
-        if (!roomRefusal(answer) || !declineIdleReaskOn()) return outcome();
+        // ⛓ `DECLINE_IDLE_REASK_CUTS` (OFF ⇒ never true): an answer that only ran out of work opens a schedule too
+        const cut = declineIdleReaskCutsOn() && cutRefusal(answer);
+        if ((!roomRefusal(answer) && !cut) || !declineIdleReaskOn()) return outcome();
         const kind = p.continuation ? 'continuation' : 'fresh';
         if (reaskSpent[kind]) return outcome();
         reaskSpent[kind] = true;
@@ -1974,7 +1976,7 @@ export function createRuntimeSolver({
             hitAt: null, tried: [], end: null };
         (stats.idleReasks ??= []).push(row);
         reask = { run, session, goal: p.goal, solverGoal: p.solverGoal, outcome, from, length: from, offsets: [], asked: 0,
-            hits: modelHitCount(run), deaths: run.playerDeaths.length, deliveries: -1, stopped: false, row };
+            hits: modelHitCount(run), deaths: run.playerDeaths.length, deliveries: -1, stopped: false, row, ...(cut ? { cut } : {}) };
         if (!aimReask(reask)) return endReask('no later moment is open');
         emit({ type: 'idle-reask', message: `[js runtime] ${row.goal}: refused in level ${row.level} — standing still and asking `
             + `again after ${reask.offsets.join(', ')} idle tick(s)` });
@@ -2129,7 +2131,8 @@ export function createRuntimeSolver({
         if (expired) {
             const unanswered = (p.handle.answered ?? 0) < (p.request.passes ?? ANYTIME_PASSES).length;
             const action = expiryAction({ provisional: r, retries: p.retries, unanswered });
-            if (action === 'retry' && retryHeld(p, r)) return { solving: true };
+            // ⛓ the limit of a schedule a CUT opened: its re-asks get the first budget alone
+            if (action === 'retry' && !p.reask?.cut && retryHeld(p, r)) return { solving: true };
             if (action !== 'provisional') {
                 const refusal = betterAnswer(p.best, r) ? r : p.best;
                 const why = expiryFailure({ goal: p.goal, budgets: p.budgets, refusal });

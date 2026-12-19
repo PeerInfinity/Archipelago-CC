@@ -61,6 +61,31 @@ export const IDLE_REASK_CAP_TICKS = 40;
 export const roomRefusal = (answer) => answer?.ok === false && answer.kind === 'refusal' && !answer.deadline;
 
 /**
+ * ⛓ **AFTER A CUT TOO** (slice `seedling-js-reask-cuts`; `DECLINE_IDLE_REASK_CUTS`, OFF; ⚖ the maintainer 2026-12-19: measure
+ * a version with a limit on the extra solving). ON, with `DECLINE_IDLE_REASK` ON: an ask whose answer only ran out of work
+ * (`cutRefusal`, its held retry already spent) opens the same schedule, and THE LIMIT is that each of ITS re-asks gets the
+ * first budget alone, no held retry. A schedule a room refusal opened is unchanged.
+ * Why one budget is enough (the recorded rows of `seedling-hammer-reask-cuts-measure.md`): every L75 moment a re-ask
+ * solves, it solves inside the first budget; a re-ask that needs more finds nothing at four times the price.
+ */
+export const DECLINE_IDLE_REASK_CUTS = { enabled: globalThis.process?.env?.SEEDLING_DECLINE_IDLE_REASK_CUTS === '1' };
+export const DECLINE_IDLE_REASK_CUTS_DEFAULT = false;
+
+/** Run `fn` with `DECLINE_IDLE_REASK_CUTS` set to `enabled`, restoring the previous value. */
+export function withDeclineIdleReaskCuts(enabled, fn) {
+    const was = DECLINE_IDLE_REASK_CUTS.enabled;
+    DECLINE_IDLE_REASK_CUTS.enabled = enabled === true;
+    try { return fn(); } finally { DECLINE_IDLE_REASK_CUTS.enabled = was; }
+}
+
+/** The switch, or the page URL's own. */
+export const declineIdleReaskCutsOn = (scope = globalThis) => DECLINE_IDLE_REASK_CUTS.enabled
+    || pageSolverEnvSwitchOn('SEEDLING_DECLINE_IDLE_REASK_CUTS', scope);
+
+/** An answer that only ran out of work: a refusal carrying its deadline. */
+export const cutRefusal = (answer) => answer?.ok === false && answer.kind === 'refusal' && Boolean(answer.deadline);
+
+/**
  * The offsets worth asking. `unheld`: ticks the room has already run since its boot or its last plan tick. `hitAt`: the
  * idle tick (1 = the first) on which standing still is first hit, or null. `asked`: the last offset already asked.
  */
