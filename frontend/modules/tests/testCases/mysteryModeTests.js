@@ -29,6 +29,8 @@ const LOOP_OFF_QUIET_MS = 1500;
 const BOT_FIRST_STEP_MS = 20000;
 /** How long the bot has, with Instant, to play Custom House Fire to its end on the game's page (measured: about 35 s). */
 const BOT_WHOLE_CASE_MS = 120000;
+/** How long the bot has to play The Same Monday to its end at the pace a player gets (measured: 59 s, 8 CI runs). */
+const BOT_WHOLE_DAY_MS = 180000;
 const DEFAULT_CASE = 'custom-house-fire';
 
 /** The ruled panels: their tabs are the layout, exactly. */
@@ -38,9 +40,10 @@ const MYSTERY_PANELS = Object.freeze([
 ]);
 /**
  * Modules the ruled panels need that register a panel of their own, never opened here: the framed page's iframe
- * panel, the mana ledger, and the Menu module (Loops and procgenPlayer read its "skip the menu" setting, default on).
+ * panel, the mana ledger, the Menu module (Loops and procgenPlayer read its "skip the menu" setting, default on), and
+ * the cost debugger (the Loops panel's Generate Costs runs its planner; ⚖ the maintainer 2026-12-16).
  */
-const HELPER_PANEL_MODULES = Object.freeze(['iframePanel', 'resourceChannels', 'menuPanel']);
+const HELPER_PANEL_MODULES = Object.freeze(['iframePanel', 'resourceChannels', 'menuPanel', 'loopsCostDebugger']);
 /** centralRegistry's line for a public function of a module that is not on. */
 const MISSING_MODULE_RE = /not found for module/;
 
@@ -289,7 +292,7 @@ async function botPlays(tc, id, { prepare = null, then = null } = {}) {
             for (const [node, count] of nodeCounts(w)) if (count > (countsBefore.get(node) ?? 0)) performed.add(node);
             return performed.size > 0;
         };
-        prepare?.(w);
+        await prepare?.(w);
         play.click();
         if (then) {
             await then(w);
@@ -360,6 +363,91 @@ async function botPlaysOnThePage(tc, id) {
     return tc.getOverallResult();
 }
 
+/**
+ * LOOPBOT-INTERCEPT-1 (⚖ the maintainer 2026-12-16, 44f09dae-d082-4be1-a331-389af0d5f582 and
+ * 80a6b2ca-82e1-42f6-b5e8-5d2cc1c439b5): with "Route clicks to bot" ticked BEFORE Play the bot finishes a time-loop case.
+ * Judged by the state manager's own list of checked locations against the world's. The box still takes what it is for: a
+ * click on a location in the Locations panel, made first, is the only check it takes.
+ */
+async function botPlaysWithClicksRouted(tc, id) {
+    const taken = [];
+    const sent = [];
+    let clicked = null;
+    await botPlays(tc, id, {
+        prepare: async (w) => {
+            const box = w.document.querySelector('.playback-bot-intercept input[type="checkbox"]');
+            tc.reportCondition(`[${id}] "Route clicks to bot" starts unticked`, box?.checked === false);
+            box?.click();
+            tc.reportCondition(`[${id}] "Route clicks to bot" is ticked before Play`, box?.checked === true);
+            w.eventBus.subscribe('playback:checkIntercepted', (d) => taken.push(d?.locationName), 'tests');
+            // What the visits send, counted where they send it (the runtime's own record is not asked).
+            const rt = anRuntime(w);
+            const dispatch = rt.env.dispatch;
+            rt.env.dispatch = (event, data, opts) => {
+                if (event === 'user:locationCheck') sent.push(data?.locationName);
+                return dispatch(event, data, opts);
+            };
+            w.eventBus.publish('ui:activatePanel', { panelId: 'locationsPanel' }, 'tests');
+            // A card its own state calls available (reachable and not checked), wherever it is in the list.
+            const card = await tc.pollForValue(() => w.document.querySelector('.location-card.fully-reachable[data-location]'),
+                `[${id}] an available location in the Locations panel`, SETTLE_TIMEOUT_MS, POLL_MS);
+            clicked = card ? JSON.parse(decodeURIComponent(card.dataset.location)).name : null;
+            card?.click();
+            await tc.pollForCondition(() => taken.length > 0, `[${id}] the box to take the click`, SETTLE_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition(`[${id}] the click on "${clicked}" went to the bot ([${taken.join(' | ')}]) and checked nothing`,
+                clicked !== null && taken.length === 1 && taken[0] === clicked && !checkedOf(w).includes(clicked));
+        },
+        then: async (w) => {
+            const all = [...w.stateManagerProxy.getStaticData().locations.keys()];
+            const started = performance.now();
+            const ended = await tc.pollForCondition(() => /^(finished|failed|error)/.test(botText(w, 'status'))
+                && all.every((n) => checkedOf(w).includes(n)), `[${id}] the bot to finish the case`, BOT_WHOLE_DAY_MS, POLL_MS);
+            const open = all.filter((n) => !checkedOf(w).includes(n));
+            tc.log(`[${id}] played for ${Math.round((performance.now() - started) / 1000)} s; visits sent [${sent.join(' | ')}]`);
+            tc.reportCondition(`[${id}] the bot finished ("${botText(w, 'status')}")`, ended && /^finished/.test(botText(w, 'status')));
+            tc.reportCondition(`[${id}] every location of the world is checked (${all.length - open.length} of ${all.length}; open: [${open.join(' | ')}])`,
+                all.length > 1 && open.length === 0);
+            const twice = sent.filter((n, i) => sent.indexOf(n) !== i);
+            tc.reportCondition(`[${id}] the visits sent ${sent.length} checks, none twice ([${twice.join(' | ')}])`,
+                sent.length > 1 && twice.length === 0);
+            tc.reportCondition(`[${id}] the box took the click and no visit's check ([${taken.join(' | ')}])`,
+                taken.length === 1 && taken[0] === clicked);
+        },
+    });
+    return tc.getOverallResult();
+}
+
+// ─── 5. Generate Costs in the case whose world has no loop_costs ─────────────
+
+async function generateCosts(tc) {
+    const id = DEFAULT_CASE;
+    await withChildApps(tc, async (boot) => {
+        localStorage.clear();
+        sessionStorage.clear();
+        const w = await boot(`mode=mystery&case=${id}`);
+        if (!w || !await checkCase(tc, w, id)) return;
+        const alerts = [];
+        w.alert = (text) => { alerts.push(String(text)); };
+        w.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' }, 'tests');
+        const button = await tc.pollForValue(() => w.document.querySelector('#loop-ui-generate-costs-inline'),
+            `[${id}] the Generate Costs button`, SETTLE_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition(`[${id}] the Loops panel offers Generate Costs`, !!button);
+        if (!button) return;
+        const hasLog = await tc.pollForCondition(
+            () => (w.centralRegistry.getPublicFunction('sphereState', 'getSphereData')?.() ?? []).length > 0,
+            `[${id}] the sphere log to load`, SETTLE_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition(`[${id}] the world's sphere log is loaded`, hasLog);
+        button.click();
+        await tc.pollForCondition(() => loopModeOf(w) || alerts.length > 0, `[${id}] the costs to be generated`, SETTLE_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition(`[${id}] no message refused it ([${alerts.join(' | ')}])`, alerts.length === 0);
+        tc.reportCondition(`[${id}] the costs are in: Loop mode is on`, loopModeOf(w));
+        tc.reportCondition(`[${id}] the panel no longer says there is no cost data`, !w.document.querySelector('.loop-no-costs-message'));
+        const costs = w.centralRegistry.getPublicFunction('loops', 'getCostDataManager')?.()?.getCostData?.();
+        tc.reportCondition(`[${id}] the costs come from the planner (${costs?.generatedFrom ?? 'no source'})`, !!costs && JSON.stringify(costs).includes('Question 01'));
+    });
+    return tc.getOverallResult();
+}
+
 const TESTS = [
     ['mystery-mode-cases', 'Mystery mode: each case link opens its world, the ruled panels, its Loop state and its case',
         'Boots ?mode=mystery&case=<id> for each of the 7 cases in an off-screen iframe: mode mystery, layout "mystery", the '
@@ -385,6 +473,15 @@ const TESTS = [
         'Opens ?mode=mystery&case=same-monday with empty storages and presses the bot\'s Play: a location that was not '
         + 'checked just before Play is checked, and a node is performed. Storages and host layout put back.',
         (tc) => botPlays(tc, 'same-monday')],
+    ['mystery-mode-bot-route-clicks', 'Mystery mode: with "Route clicks to bot" ticked, the Playback Bot finishes a time-loop case (The Same Monday)',
+        'Opens ?mode=mystery&case=same-monday with empty storages, ticks "Route clicks to bot", clicks a location in the '
+        + 'Locations panel (the box takes it) and presses the bot\'s Play: the bot finishes, every location is checked, no '
+        + 'visit sent a check twice and the box took none of theirs. Storages and host layout put back.',
+        (tc) => botPlaysWithClicksRouted(tc, 'same-monday')],
+    ['mystery-mode-generate-costs', 'Mystery mode: Generate Costs works in Custom House Fire',
+        'Opens ?mode=mystery&case=custom-house-fire with empty storages and presses the Loops panel\'s Generate Costs: no '
+        + 'message refuses it, the case\'s locations get costs and Loop mode turns on. Storages and host layout put back.',
+        generateCosts],
 ];
 
 for (const [id, name, description, testFunction] of TESTS) {

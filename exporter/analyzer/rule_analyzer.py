@@ -14,6 +14,7 @@ from .expression_resolver import ExpressionResolver
 from .binary_ops import BinaryOpProcessor
 from .ast_visitors import ASTVisitorMixin
 from exporter.constants import MAX_ANALYZER_OPERATIONS
+from .object_params import OBJECT_PARAMS_KEY, positional_params, rebinds, resolve_player_object
 from .utils import PLAYER_PARAMS_KEY
 
 
@@ -154,16 +155,93 @@ class RuleAnalyzer(ASTVisitorMixin, ast.NodeVisitor):
         is_state, is_player, is_world = self._is_state_or_player_or_world_arg(arg_node, arg_result)
         return (is_state, is_player)
 
-    def _filter_special_args(self, args_with_nodes):
+    def _player_object(self, arg_node):
+        """The player's own world or options object when ``arg_node`` is a name holding it, else None."""
+        if not isinstance(arg_node, ast.Name):
+            return None
+        return resolve_player_object(arg_node.id, self.rule_func, self.closure_vars,
+                                     getattr(self.game_handler, 'world', None))
+
+    def _callee_object_params(self, func, args_with_nodes, kwargs_with_nodes=()):
+        """
+        Map the callee's parameters that receive the player's world or options object to it.
+
+        A parameter the callee assigns itself is left out: its value is not fixed.
+        """
+        names = positional_params(func)
+        pairs = [(names[i], node) for i, (node, _) in enumerate(args_with_nodes) if i < len(names)]
+        pairs += [(kw.arg, kw.value) for kw, _ in kwargs_with_nodes]
+        found = {}
+        for param, node in pairs:
+            value = self._player_object(node) if param not in ('state', 'player', 'world', 'self') else None
+            if value is not None and not rebinds(func, param):
+                found[param] = value
+        return found
+
+    def _register_object_params(self, name, func, object_params):
+        """
+        Record which parameters of helper ``name`` hold the player's objects.
+
+        The helper is exported once, so every call must agree. The first call decides;
+        False means this one differs and has to carry its own body.
+        """
+        register = getattr(self.game_handler, 'register_object_params', None)
+        if not callable(register) or not callable(func):
+            return not object_params
+        names = {name, getattr(func, '__name__', name)} - {'<lambda>'}
+        return all([register(n, object_params) for n in sorted(names)])
+
+    def _inline_helper_call(self, name, func, args_with_nodes, kwargs_with_nodes):
+        """
+        The callee's body with this call's arguments in place, for a call that does not
+        agree with the exported helper (see _register_object_params).
+
+        An argument that has no value here makes the whole call unknown: a reference to
+        a helper that is not exported, so the rule stays closed.
+        """
+        from .analysis import analyze_rule
+        from .cache import closure_func_identity_cache
+        logging.warning(f"Helper '{name}' gets the player's world or options object in some calls only; "
+                        f"inlining this call")
+        unknown = {'type': 'helper', 'name': f'{name}__unresolved'}
+        mapping = self._build_parameter_mapping(func, args_with_nodes)
+        mapping[OBJECT_PARAMS_KEY] = self._callee_object_params(func, args_with_nodes, kwargs_with_nodes)
+        mapping.update(mapping[OBJECT_PARAMS_KEY])
+        names = positional_params(func)
+        given = [(names[i], node, result) for i, (node, result) in enumerate(args_with_nodes) if i < len(names)]
+        given += [(kw.arg, kw.value, result) for kw, result in kwargs_with_nodes]
+        for param, node, result in given:
+            if param in mapping or any(self._is_state_or_player_or_world_arg(node, result)):
+                continue
+            if result.get('type') != 'constant':
+                return unknown
+            mapping[param] = result['value']
+        # The identity cache ignores the arguments, so it must neither answer nor remember this call.
+        closure_func_identity_cache.pop(id(func), None)
+        result = analyze_rule(rule_func=func, closure_vars={**self.closure_vars, **mapping},
+                              seen_funcs=self.seen_funcs, game_handler=self.game_handler,
+                              player_context=self.player_context, rule_target_name=self.rule_target_name,
+                              target_type=self.target_type)
+        closure_func_identity_cache.pop(id(func), None)
+        return unknown if result.get('type') == 'error' else result
+
+    def _filter_special_args(self, args_with_nodes, func=None, object_params=()):
         """
         Filter out state, player, and world arguments.
 
         Args:
             args_with_nodes: List of (arg_node, arg_result) tuples
+            func: The callee, when object_params is given
+            object_params: The callee's parameters that hold the player's objects; their
+                arguments are filtered too
 
         Returns:
             List of arg_results with state/player/world filtered out
         """
+        if object_params:
+            names = positional_params(func)
+            args_with_nodes = [pair for i, pair in enumerate(args_with_nodes)
+                               if i >= len(names) or names[i] not in object_params]
         filtered = []
         for arg_node, arg_result in args_with_nodes:
             is_state, is_player, is_world = self._is_state_or_player_or_world_arg(arg_node, arg_result)
@@ -285,6 +363,9 @@ class RuleAnalyzer(ASTVisitorMixin, ast.NodeVisitor):
         # Overwrite an inherited key too: the caller's aliases are not the callee's.
         if player_params or PLAYER_PARAMS_KEY in self.closure_vars:
             param_mapping[PLAYER_PARAMS_KEY] = frozenset(player_params)
+        object_params = self._callee_object_params(func, args_with_nodes)
+        if object_params or OBJECT_PARAMS_KEY in self.closure_vars:
+            param_mapping[OBJECT_PARAMS_KEY] = object_params
         logging.debug(f"_build_parameter_mapping: Final mapping: {param_mapping}")
         return param_mapping
 

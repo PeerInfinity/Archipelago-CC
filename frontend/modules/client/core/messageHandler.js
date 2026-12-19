@@ -139,6 +139,10 @@ const SCOUT_TIMEOUT_MS = 30_000;
 // How long a build waits for the server's item groups (a `Get` answer) before
 // it goes on with the rules' own (see _requestServerItemGroups).
 export const GROUPS_TIMEOUT_MS = 10_000;
+/** The status line when a room needs a password, and after a wrong one (⚖ the maintainer 2026-12-16, fed5202d-0139-404a-99dd-c185e7f07e19). */
+export const PASSWORD_NEEDED_TEXT = 'This room needs a password.';
+export const PASSWORD_WRONG_TEXT = 'Wrong password.';
+
 // Packets that change runtime state. While rules are being built from server
 // data they are held, then applied against the built rules.
 const HELD_DURING_BUILD = new Set(['ReceivedItems', 'RoomUpdate']);
@@ -308,6 +312,10 @@ export class MessageHandler {
     // Connected says whether the room sends another world (_roomRulesReplaceExactSeed; sdc-room-rules-first).
     this._exactSeedRules = null;
     this._awaitingGameChoice = false;
+    // The room waits for a password the player types: { serverAddress, message, slotRefused }, or null
+    // (_setPasswordRequest). Never the password itself: that is apClient's.
+    this._passwordRequest = null;
+    this._passwordSent = false; // whether the last Connect carried one
     // Finding the slot's game by asking the server, one game of the room after another
     // (_tryRoomGames): { seq, current, left, accepted, held } while that runs, else null.
     this._gameTries = null;
@@ -453,6 +461,10 @@ export class MessageHandler {
       return;
     }
     log('info', '[MessageHandler] Subscribing to connection events...');
+    this.eventBus.subscribe('connection:connecting', (data) => {
+      // Another server: the question was the other one's.
+      if (this._passwordRequest && this._passwordRequest.serverAddress !== data?.serverAddress) this._setPasswordRequest(null);
+    });
     this.eventBus.subscribe('connection:open', () => {
       // The websocket is open but the AP handshake has not run yet. Slot and
       // team stay null until the server answers Connect — they are what
@@ -511,6 +523,8 @@ export class MessageHandler {
   }
 
   processMessage(command) {
+    // Logged in: the password was right (the packet itself may be held below until the rules load).
+    if (command.cmd === 'Connected') this._setPasswordRequest(null);
     if (this._holdForAcceptedGame(command)) return;
     const build = this._serverBuild;
     if (build?.connected && HELD_DURING_BUILD.has(command.cmd)) {
@@ -658,6 +672,18 @@ export class MessageHandler {
   // Private message handlers
   _handleRoomInfo(data) {
     log('info', '[MessageHandler] Received RoomInfo:', data);
+
+    if (!data.password) {
+      this._setPasswordRequest(null);
+    } else if (!connection.getPassword?.()) {
+      // Nothing is sent. Asked before anything looks for rules, which may load a preset for a login that cannot
+      // succeed. The next attempt starts at its own RoomInfo; a lookup of an earlier one must not go on.
+      this._roomInfoSeq += 1;
+      this._gameTries = null;
+      this._awaitingGameChoice = false;
+      this._askForPassword({ errors: ['InvalidPassword'] }, PASSWORD_NEEDED_TEXT);
+      return undefined;
+    }
 
     // Always request a fresh data package on connect. The localStorage cache
     // was removed in the archipelago.js migration (see
@@ -1312,6 +1338,8 @@ export class MessageHandler {
 
     log('info', `[MessageHandler] Connecting as game: ${gameName}, player: ${this.clientSlotName}`);
 
+    const password = (this.roomInfo?.password && connection.getPassword?.()) || null;
+    this._passwordSent = password !== null;
     // Authenticate with the server
     const connectionData = {
       cmd: 'Connect',
@@ -1319,7 +1347,7 @@ export class MessageHandler {
       name: this.clientSlotName,
       uuid: this._getClientId(),
       tags: ['JSON Web Client'],
-      password: connection.getPassword?.() || null,
+      password,
       version: Config.PROTOCOL_VERSION,
       items_handling: 0b111,
     };
@@ -2574,9 +2602,41 @@ export class MessageHandler {
     if (this._retryAfterInvalidGame(data)) return;
     this._invalidGameRetried = false;
 
+    const errors = data.errors || [];
+    if (errors.includes('InvalidPassword')) {
+      // The server does not say whether the password was wrong or missing; only this client knows if it sent one.
+      this._askForPassword(data, this._passwordSent ? PASSWORD_WRONG_TEXT : PASSWORD_NEEDED_TEXT);
+      return;
+    }
+    this._setPasswordRequest(null);
+    this._publishRefusal(data, `Connection refused: ${errors.join(', ') || 'unknown reason'}`);
+  }
+
+  /** The room waits for the player to type its password; `message` says why. This attempt is over. */
+  _askForPassword(data, message) {
+    this._setPasswordRequest({
+      serverAddress: connection.serverAddress ?? null, message, slotRefused: data.errors.includes('InvalidSlot'),
+    });
+    this._publishRefusal(data, message);
+  }
+
+  _setPasswordRequest(request) {
+    if (!request && !this._passwordRequest) return;
+    this._passwordRequest = request;
+    this.eventBus?.publish('client:passwordRequest', { request });
+  }
+
+  /** @returns {{serverAddress: string|null, message: string, slotRefused: boolean}|null} The room waiting for a password. */
+  getPasswordRequest() {
+    return this._passwordRequest;
+  }
+
+  /** The login failed for good: the connection ends (apClient), and the status line and the console say why. */
+  _publishRefusal(data, message) {
+    // A build for this login will not finish: its "rules not loaded yet" notice ends with it.
+    this._cancelServerBuild();
     // Use injected eventBus
-    this.eventBus?.publish('network:connectionRefused', data);
-    const message = `Connection refused: ${(data.errors || []).join(', ') || 'unknown reason'}`;
+    this.eventBus?.publish('network:connectionRefused', { ...data, message });
     log('error', '[MessageHandler]', message);
     // Publish event instead of directly printing
     this.eventBus?.publish('ui:printToConsole', {

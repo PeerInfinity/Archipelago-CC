@@ -1711,6 +1711,7 @@ async function handleMessage(message) {
       errorMessage: error.message,
       errorStack: error.stack,
       queryId: message.queryId,
+      loadSeq: message.payload?.loadSeq, // set on loadRules only
       timestamp: Date.now(),
       queueStatus: {
         pending: queueStatus.pending,

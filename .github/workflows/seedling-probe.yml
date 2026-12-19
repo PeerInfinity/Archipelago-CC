@@ -15,6 +15,9 @@ name: Seedling wasm probe (manual)
 #   - push to a ref named `seedling-probe/**`: runs the DEFAULT probe list at that SHA (a workflow_dispatch file
 #     must be on the default branch to be dispatched; a push trigger runs from the pushed commit's own file).
 #
+# The job serves the repo on :8000 and adds `--host=http://localhost:8000` ONLY for a probe that reads `--host`
+# (`seedlingProbeBatteries.js --job-args <probe>`, read off the probe's own text): a probe refuses a flag it does not read.
+#
 # Each probe prints PASS:/FAIL: rows and `ALL CHECKS PASSED` / `N CHECK(S) FAILED` and exits non-zero on a fail;
 # the job also requires its `CHANNEL: headless logic-only` line (a run that silently rasterised is not a
 # measurement — scripts/procgen/seedlingChannel.js). ⛔ A probe with NO `PASS:` row is RED by name (the PASS FLOOR):
@@ -35,7 +38,7 @@ on:
         type: string
         default: probe-seedling-lethal-landings.mjs,probe-seedling-tentacle-mouth.mjs
       args:
-        description: Extra arguments passed to EVERY probe of an ad hoc list (e.g. --only=50,54). --host is set by the job.
+        description: Extra arguments passed to EVERY probe of an ad hoc list (e.g. --only=50,54). The job adds --host itself, for a probe that reads it.
         type: string
         default: ''
   push:
@@ -126,6 +129,9 @@ jobs:
           ARGS: ${{ matrix.args }}
         run: |
           set -o pipefail
+          # The job's own flags, only those this probe reads; a failed lookup fails the step here.
+          JOB_ARGS=$(node scripts/procgen/seedlingProbeBatteries.js --job-args "$PROBE")
+          echo "JOB-ARGS: ${JOB_ARGS:-(none)}"
           python3 -m http.server 8000 >/tmp/httpd.log 2>&1 &
           echo $! > /tmp/httpd.pid
           for i in $(seq 1 30); do
@@ -136,9 +142,9 @@ jobs:
           L="test-results/seedling-probe/${ID}.log"
           S=$(date +%s)
           set +e
-          # ARGS is word-split on purpose (several flags); it is never evaluated as shell.
+          # JOB_ARGS and ARGS are word-split on purpose (several flags); neither is ever evaluated as shell.
           # shellcheck disable=SC2086
-          node "scripts/procgen/$PROBE" --host=http://localhost:8000 $ARGS 2>&1 | tee "$L"
+          node "scripts/procgen/$PROBE" $JOB_ARGS $ARGS 2>&1 | tee "$L"
           RC=$?
           set -e
           W=$(( $(date +%s) - S ))

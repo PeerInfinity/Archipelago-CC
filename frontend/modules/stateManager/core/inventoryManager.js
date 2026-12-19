@@ -163,6 +163,87 @@ export function addItemToInventoryByName(sm, itemName, count = 1, fromServer = f
 }
 
 /**
+ * Resets the counters a game adds up from its items (prog_items, e.g. DLCQuest's coins) to their
+ * initial values: 0, or the loaded slot's prog_items_init. Call it wherever the inventory is emptied
+ * and refilled through _addItemToInventory, which adds each item to its counter again.
+ *
+ * @param {Object} sm - StateManager instance
+ */
+export function resetProgItems(sm) {
+  if (!sm.prog_items) return;
+  for (const counters of Object.values(sm.prog_items)) {
+    for (const name of Object.keys(counters)) counters[name] = 0;
+  }
+  const init = sm.gameInfo?.[sm.playerId]?.prog_items_init;
+  if (init) {
+    sm.prog_items[sm.playerId] = Object.assign(sm.prog_items[sm.playerId] || {}, init);
+  }
+}
+
+/**
+ * Adds an item to the counters it feeds (game_info's accumulator_rules; the first matching rule counts).
+ *
+ * @param {Object} sm - StateManager instance
+ * @param {string} itemName - Name of the item
+ * @param {number} count - How many of it
+ */
+function addToProgItems(sm, itemName, count) {
+  // Handle prog_items accumulation based on game metadata (generic for all games)
+  const gameInfo = sm.gameInfo?.[sm.playerId]; // gameInfo uses string keys from Python export
+
+  if (gameInfo?.accumulator_rules && sm.prog_items) {
+    const playerId = sm.playerId; // prog_items uses string keys
+
+    for (const rule of gameInfo.accumulator_rules) {
+      const match = itemName.match(new RegExp(rule.pattern));
+
+      if (match) {
+        // Extract value (default to count if not extracting from pattern)
+        const extractedValue = rule.extract_value && match[1]
+          ? parseInt(match[1], 10)
+          : 1;
+        const totalValue = extractedValue * count;
+
+        // Determine target accumulator (could be dynamic based on discriminator)
+        const target = rule.discriminator
+          ? rule.discriminator(itemName, sm)
+          : rule.target;
+
+        // Ensure structure exists
+        if (!sm.prog_items[playerId]) {
+          sm.prog_items[playerId] = {};
+        }
+        if (!(target in sm.prog_items[playerId])) {
+          sm.prog_items[playerId][target] = 0;
+        }
+
+        // Accumulate
+        sm.prog_items[playerId][target] += totalValue;
+
+        sm._logDebug(
+          `[InventoryManager] Accumulated ${totalValue} into prog_items["${playerId}"]["${target}"] (now ${sm.prog_items[playerId][target]})`
+        );
+
+        break; // Only apply first matching rule
+      }
+    }
+  }
+}
+
+/**
+ * Sets the counters from the items now held. For a saved inventory, which sets the item counts directly.
+ * Copies received past an item's max_count are not held, so a save can't bring their share back.
+ *
+ * @param {Object} sm - StateManager instance
+ */
+export function recountProgItems(sm) {
+  resetProgItems(sm);
+  for (const [itemName, count] of Object.entries(sm.inventory)) {
+    if (count > 0) addToProgItems(sm, itemName, count);
+  }
+}
+
+/**
  * Clears all items from inventory (resets all to 0)
  *
  * @param {Object} sm - StateManager instance
@@ -187,31 +268,7 @@ export function clearInventory(sm) {
     }
   }
 
-  // Also clear prog_items accumulator values
-  if (sm.prog_items) {
-    for (const playerId in sm.prog_items) {
-      if (Object.hasOwn(sm.prog_items, playerId)) {
-        for (const itemName in sm.prog_items[playerId]) {
-          if (Object.hasOwn(sm.prog_items[playerId], itemName)) {
-            sm.prog_items[playerId][itemName] = 0;
-          }
-        }
-      }
-    }
-  }
-
-  // Re-initialize prog_items from prog_items_init (e.g., for precollected coins)
-  const gameInfo = sm.gameInfo?.[sm.playerId];
-  if (gameInfo?.prog_items_init && sm.prog_items) {
-    const playerId = sm.playerId;
-    if (!sm.prog_items[playerId]) {
-      sm.prog_items[playerId] = {};
-    }
-    for (const [accumulatorName, initialValue] of Object.entries(gameInfo.prog_items_init)) {
-      sm.prog_items[playerId][accumulatorName] = initialValue;
-    }
-    sm._logDebug(`[InventoryManager] Re-initialized prog_items from prog_items_init`);
-  }
+  resetProgItems(sm);
 
   sm._logDebug('[InventoryManager] Inventory and prog_items cleared.');
 
@@ -299,46 +356,7 @@ export function _addItemToInventory(sm, itemName, count = 1) {
     }
   }
 
-  // Handle prog_items accumulation based on game metadata (generic for all games)
-  const gameInfo = sm.gameInfo?.[sm.playerId]; // gameInfo uses string keys from Python export
-
-  if (gameInfo?.accumulator_rules && sm.prog_items) {
-    const playerId = sm.playerId; // prog_items uses string keys
-
-    for (const rule of gameInfo.accumulator_rules) {
-      const match = itemName.match(new RegExp(rule.pattern));
-
-      if (match) {
-        // Extract value (default to count if not extracting from pattern)
-        const extractedValue = rule.extract_value && match[1]
-          ? parseInt(match[1], 10)
-          : 1;
-        const totalValue = extractedValue * count;
-
-        // Determine target accumulator (could be dynamic based on discriminator)
-        const target = rule.discriminator
-          ? rule.discriminator(itemName, sm)
-          : rule.target;
-
-        // Ensure structure exists
-        if (!sm.prog_items[playerId]) {
-          sm.prog_items[playerId] = {};
-        }
-        if (!(target in sm.prog_items[playerId])) {
-          sm.prog_items[playerId][target] = 0;
-        }
-
-        // Accumulate
-        sm.prog_items[playerId][target] += totalValue;
-
-        sm._logDebug(
-          `[InventoryManager] Accumulated ${totalValue} into prog_items["${playerId}"]["${target}"] (now ${sm.prog_items[playerId][target]})`
-        );
-
-        break; // Only apply first matching rule
-      }
-    }
-  }
+  addToProgItems(sm, itemName, count);
 
   // Call the logic module's item-addition hook, if it defines one (no registered module does today)
   if (sm.logicModule && typeof sm.logicModule.afterItemAdded === 'function') {

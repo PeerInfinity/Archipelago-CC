@@ -21,6 +21,7 @@ import { gunzipSync } from 'node:zlib';
 import { withChaserStagedHunt, withClearTagChain, withHammerBodyGate, withStanceBurn } from './solverBot.js';
 import { withOpportunisticStrike } from './pressKillCost.js';
 import { withPressEscapeExact } from './pressEscapeExact.js';
+import { withBulbShove } from './bulbShove.js';
 import { withContactFidelity } from './contactFidelity.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
@@ -96,7 +97,10 @@ describe('HAMMER_BODY_GATE — leg 871 (… flag 12 <- L39)', () => {
 
 describe('PRESS_KILL_CHASERS (ships ON since the PKC + FH flip) — leg 871, HAMMER_BODY_GATE OFF', () => {
     it('ON: the refusal at work 885 becomes a hitless solve — 1287 t, rows exact on a fresh run, flag 12 earned', () => {
-        const on = withPressKillChasers(true, () => solveLeg('leg871-l39-l40-request.json.gz', false));
+        // recorded before BULB_SHOVE went ON (2026-12-16): pinned OFF, the BEFORE values kept (ON: the same plan, sha
+        // edaf487e71ac, 1287 t, 0 hits, at work 3215: the shove's previews keep nothing here; report `seedling-hammer-l74-l75.md`)
+        const on = withBulbShove(false, () => withPressKillChasers(true,
+            () => solveLeg('leg871-l39-l40-request.json.gz', false)));
         expect(on).toMatchObject({ ok: true, work: 2715, ticks: 1287, sha: 'edaf487e71ac', mismatches: 0, hits: 0,
             deaths: 0 });
         expect(on.clears).toEqual(['40:0', '40:12']);

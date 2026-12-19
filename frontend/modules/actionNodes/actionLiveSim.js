@@ -59,6 +59,11 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
     const inventory = {};
     const checked = new Set();
     let mana = 0;
+    /** One item arrives: its mana is in the pool at once, as in gameState. */
+    const receive = (item) => {
+        inventory[item] = (inventory[item] ?? 0) + 1;
+        mana += runtime.model.boons.find((b) => b.name === item)?.mana ?? 0;
+    };
     const ledger = new ResourceLedger();
     const price = (time, nodeId) => applyRegionXpCostEffect(time, levelFromXP(xp[nodeId] ?? 0), settings.xpEffect);
     const runtime = new ActionNodesRuntime({
@@ -68,7 +73,7 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
             if (event !== 'user:locationCheck') return;
             checked.add(data.locationName);
             const item = itemAt[data.locationName];
-            if (item) inventory[item] = (inventory[item] ?? 0) + 1;
+            if (item) receive(item);
             runtime.onSnapshot({ inventory: { ...inventory }, checkedLocations: [...checked] });
         },
         gameState: () => ({ getCurrentMana: () => mana, setPerItemManaTable: () => {} }),
@@ -94,7 +99,7 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
                 if (solved.has(q.id) || !questionReady(q, byId, solved)) continue;
                 checked.add(q.location);
                 const item = itemAt[q.location];
-                if (item) inventory[item] = (inventory[item] ?? 0) + 1;
+                if (item) receive(item);
                 row?.checks.push(q.location);
                 runtime.onSnapshot({ inventory: { ...inventory }, checkedLocations: [...checked] });
                 grew = true;

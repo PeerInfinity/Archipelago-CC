@@ -157,7 +157,9 @@ def set_rules(world) -> None:
 usage: python -m world_generator [-h] [-o OUTPUT]
                                                      [--game-name NAME]
                                                      [--force] [--dry-run]
-                                                     [--canonical-seed [N]] input
+                                                     [--canonical-seed [N]]
+                                                     [--apply-name-substitutions]
+                                                     [--apworld DIR] input
 
 Generate Archipelago world from JSON rules file
 
@@ -170,9 +172,16 @@ optional arguments:
                         Output directory (default: worlds/{game_name}/)
   --game-name NAME      Override the game name (to avoid conflicts)
   --force               Overwrite existing files
-  --dry-run             Show what would be generated without writing files
+  --dry-run             Show what would be generated without writing files.
+                        With --apworld: print the path and size of the file it
+                        would write
   --canonical-seed [N]  Enable canonical placement for seed N (default: 1).
                         Places items in original locations when seed matches.
+  --apply-name-substitutions
+                        Use the names the rules file publishes in
+                        name_substitutions (see Name Substitutions below)
+  --apworld DIR         Write <game_directory>.apworld into DIR instead of a
+                        world directory
 ```
 
 ### Examples
@@ -357,7 +366,7 @@ The exporter auto-discovers this attribute (via `AUTO_DISCOVER_WORLD_ATTRIBUTES`
 
 **2. The world generator applies substitutions before extraction**
 
-In `WorldGenerator.load()`, before `extract_all()` processes the JSON, `apply_name_substitutions()` replaces every occurrence of each generic name with its meaningful counterpart. This is done at the raw JSON level so all downstream code — extractors, rule codegen, templates — automatically gets correct names.
+With `--apply-name-substitutions` (a world directory or an `--apworld`; `apply_name_substitutions=True` in the Python API), in `WorldGenerator.load()`, before `extract_all()` processes the JSON, `apply_name_substitutions()` replaces every occurrence of each generic name with its meaningful counterpart. This is done at the raw JSON level so all downstream code — extractors, rule codegen, templates — automatically gets correct names.
 
 ### What Gets Substituted
 
@@ -415,7 +424,7 @@ Name substitutions are useful when a world:
 - Has meaningful names available at runtime (e.g. from parsing game data)
 - Wants WorldGen worlds to use those meaningful names instead
 
-The pattern is general-purpose — any world can publish `name_substitutions` and the world generator will apply them automatically.
+The pattern is general-purpose — any world can publish `name_substitutions` and the world generator applies them when asked with `--apply-name-substitutions`.
 
 ## Rule Caching
 

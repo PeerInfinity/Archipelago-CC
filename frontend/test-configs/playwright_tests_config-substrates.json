@@ -706,6 +706,30 @@
             "_comment": "tile-maze-obstacle-events: on seedling_playthrough_maze, one obstacle of each kind the maze knows (struck rope or pole, struck rock, latching button, key-side lock, step-onto obstacle, pick-up cell; the smallest room of each, read off the live world) is opened with real key presses, its event collected; the room is left and re-entered and a fresh visit finds it open; then save, rules loaded again (none held), save loaded. Loads its own rules. Batch fast (on push, normal + bundled)."
         },
         {
+            "id": "maze-cross-gate-refused-changes-nothing",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "tile-cross-gate-name: on a small shared world made in memory, a hand-played step (and a bot-style walk) from region A into region B that the loop-mode gate refuses leaves the player, their facing, the block, the AP state and the mana as they were; parked on a Manual block, and with loop mode off, the same press crosses. JS view only. No batch claims the category, so it rides `fast` (on push, normal + bundled)."
+        },
+        {
+            "id": "maze-cross-gate-loops-replay",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "tile-cross-gate-name: a visit that crosses between two regions of one level is recorded in loop mode and its block played back (Playback, Instant, a custom-queue entry): the block finishes where the recorded moves can be made. An ordinary recording of this kind does not replay (a known problem, pinned as it is). JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-exit-gate-refused-changes-nothing",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "tile-refused-exits: on the same small world, an exit cell with a chest and an item is pressed in loop mode with nothing parked: refused, and nothing changes; with loop mode off it is taken. One step that crosses a border and lands on the exit: the crossing counts, the player stays one step before the exit, and once the queue is parked there the next press takes it. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-exit-gate-recording",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "tile-refused-exits: a visit whose crossing also led onto a refused exit is recorded in loop mode and its block played back (Playback, Instant): the recording says so and the block finishes. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
@@ -782,6 +806,18 @@
             "enabled": true,
             "category": "NES Maze view",
             "_comment": "nes-maze-rom S11 (owed from S10): view = nes on seedling_atlas_maze AP_1, whose start room is bigger than the screen. A walk with the panel's keys moves the view both ways; the cell the app reads is the packed stepper's after every step, and the canvas is the start's picture moved by the view's own move. Each press waits for data-rom-ready. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-opened-stays-open",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S11: a small shared world made in memory (no committed world the NES can hold has an obstacle that remembers), the same key presses in the JS view and in the NES view: opens a latch, a key-side lock and a chest, leaves by an exit, comes back and goes through the lock from its far side. The AP state is the same in both views at each point. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-opened-in-loop-mode",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S11: loop mode on, the queue parked on a Manual block: the crossing the gate accepts opens a chest, and the AP state and the player's region equal the JS view's. Rides `fast`."
         },
         {
             "id": "maze-thing-shows-text",
@@ -1246,6 +1282,12 @@
             "_comment": "lab-maze-capture-complete (⚖ the maintainer 02b836f8 'Capture fix first'). The hosted maze lab on the row's own library database (asserted absent). The demo pack's room 0 (edge exits only) with blocks, block_lib, buttons, buttonLib and action_lib in its payload, pasted as a one-room library: REPORT writes rules.json; room 0 opened and closed unedited (the capture runs), REPORT's rules.json regions equal the file's; the saved library read back from the database holds the five fields byte-equal; pasted back, it exports the same. At base the close dropped all five. Frame put back; world reloaded; databases deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-refused-close-is-said",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f). The hosted maze lab on the row's own library database (asserted absent): the demo pack with an interior exit in room 0 linked to room 2. The exit is deleted with Delete exit and CLOSE pressed: the status line says why by exact text, the room stays open with its edit, nothing is filed and the host hears nothing. DISCONNECT the selected exit, then CLOSE works, the host hears it and the writer files it. At base the click threw and the page said nothing. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-hand-rule-trap",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1430,6 +1472,12 @@
             "enabled": true,
             "category": "apworldEditor",
             "_comment": "APWorld hub H4b. Three shapes of answer on two documents: a sidecar-bearing region offers its room, a sidecar-less one draws NO button (an absence, not a disabled control), a substrate with no roomEditor (jta) is disabled without being pressed, and a region whose payload does not round-trip is disabled only AFTER the press — the expensive half of the check deserializes a world, so it runs on demand. H6b moved that case: it used to be the fixture's slot-3 region_1_1 (its spring_gap level's north portal is authored as exit_up and the bounce re-assembly minted side_exit_<side> for every exit), but H6b made the assembler read the level's own portal ids, the bounce door went 15/25 to 25/25 over the committed corpus, and slot 3 now asserts the opposite. The press-then-refuse arm drives a seedling_atlas_maze room instead - the ten rooms written by the atlas derivation rather than serializeMazeWorld, which is the refusal that remains (H6a's to fix). A Seedling region is the fourth shape — its substrate HAS a room editor and declares regionRoundTrip: {refused}, so the title is the substrate's OWN sentence about its payload. Driving that is what kills the mutant that ignores the declaration: without it the button-side use of regionRoundTripOf was uncovered and the mutant stayed green."
+        },
+        {
+            "id": "apworld-edit-is-refused-on-the-press",
+            "enabled": true,
+            "category": "apworldEditor",
+            "_comment": "lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f). The press-then-refuse arm the row above lost with F1: seedling_atlas_maze with starting_house's exits given a side, loaded in memory through files:jsonLoaded (never a committed byte). Edit ▸ starts enabled; the press says Edit refused with the round-trip check's own sentence, no editor opens and no op is taken, and the button is then disabled with that sentence in its title. The committed document is loaded again."
         },
         {
             "id": "apworld-edit-opens-the-lab-door-and-its-save-is-one-op",
@@ -1832,6 +1880,18 @@
             "enabled": true,
             "category": "apworldEditor",
             "_comment": "R5a (e). A catalog whose fetch throws: the form prints the fetch-failure sentence, no Generate, nothing recorded."
+        },
+        {
+            "id": "apworld-the-status-text-has-its-own-line",
+            "enabled": true,
+            "category": "apworldEditor",
+            "_comment": "LOST-ROOM-WARNING-1. At the panel's own width and at 400 px: a long status text leaves the button row's height alone, wraps under it across the full width, and nothing passes the right edge."
+        },
+        {
+            "id": "apworld-a-ready-made-room-that-loses-an-event-warns",
+            "enabled": true,
+            "category": "apworldEditor",
+            "_comment": "LOST-EVENT-WARNING-1. A ready-made room over L19 of seedling_playthrough_maze (L19 and its neighbours only), through the real form: the replacement lands, the warning stands beside the block and in the status line, Undo takes both away. LOST-ROOM-WARNING-1: the line about the level's other regions, which have no room now, stands above it in both places."
         },
         {
             "id": "apworld-the-source-row-offers-zone-n-for-a-jta-target-only",
@@ -3420,6 +3480,16 @@
         },
         {
             "id": "mystery-mode-bot-same-monday",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-bot-route-clicks",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-generate-costs",
             "enabled": true,
             "category": "Mystery mode"
         }

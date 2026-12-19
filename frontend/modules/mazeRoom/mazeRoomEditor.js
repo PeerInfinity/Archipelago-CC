@@ -738,6 +738,8 @@ export const EXIT_GATE_REFUSALS = Object.freeze({
     edgeExit: (id, side) => `Exit "${id}" is an edge exit (side ${side}): the exit tool places, moves and deletes `
         + "interior exits only, and no tool changes an exit's kind.",
     noInteriorExit: (x, y) => `No interior exit at (${x},${y}).`,
+    // ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f): exact text
+    onlyExit: () => "This is the room's only exit, so it can't be deleted. To move it, select it and click an empty floor tile.",
     badDir: () => "An entry gate's direction must be N, E, S or W.",
     unknownGate: (id) => `Gate "${id}" is not an obstacle this room declares; pick a gate or "${ONE_WAY_LABEL}".`,
     noEntryGate: (x, y, dir) => `No entry gate at (${x},${y}) for entering moving ${dir}.`,
@@ -783,6 +785,8 @@ function clearInteriorExit(world, x, y) {
     const at = getExitAt(world, x, y);
     if (!at) return notOk('no-exit', EXIT_GATE_REFUSALS.noInteriorExit(x, y));
     if (at.side !== null) return notOk('edge-exit', EXIT_GATE_REFUSALS.edgeExit(at.exit_id, at.side));
+    // ⛓ a room with no exit is neither a level (its file does not load) nor a library entry (the set does not validate)
+    if (world.exits.size === 1) return notOk('only-exit', EXIT_GATE_REFUSALS.onlyExit());
     replaceExits(world, [...world.exits].filter(([k]) => k !== at.exit_id));
     return ok('exit', `Deleted interior exit ${at.exit_id} at (${x},${y}).`, { op: 'clearExit', x, y });
 }

@@ -199,6 +199,22 @@ describe('one state update per connect', () => {
     expect(seen).toEqual(['game:connected', 'apply', 'client:connectedStateApplied', 'game:itemsReceived', 'snapshot']);
   });
 
+  it('a Connected that answers a password request, with its list in the same message: one update', async () => {
+    await roomInfo();
+    timeline.length = 0;
+    deliver({ cmd: 'ConnectionRefused', errors: ['InvalidPassword'] });
+    await flush();
+    expect(handler.getPasswordRequest()).not.toBe(null);
+    expect(timeline).toContain('network:connectionRefused');
+    expect(timeline.filter((e) => ['apply', 'snapshot', 'game:connected', 'client:connectedStateApplied'].includes(e))).toEqual([]);
+    deliver(connected(), received(0, ITEMS));
+    expect(handler.getPasswordRequest()).toBe(null); // at once, before the state update
+    await flush();
+    expect(applies()).toBe(1);
+    expect(snapshots.map(held)).toEqual([[1, 1, 1]]);
+    same(sm, twoUpdates(ITEMS));
+  });
+
   describe('a build from the server\'s data (packets held)', () => {
     const build = async (...packets) => {
       otherWorldLoaded();
@@ -282,6 +298,67 @@ describe('one state update per connect', () => {
       answer();
       await flush();
       expect(getSlotRulesPending()).toMatchObject({ game: 'Metamath' });
+    });
+
+    it.each([
+      ['a login refused for good', () => deliver({ cmd: 'ConnectionRefused', errors: ['InvalidSlot'] })],
+      ['a refused password', () => deliver({ cmd: 'ConnectionRefused', errors: ['InvalidPassword'] })],
+      ['a stop to ask for the password', () => handler._askForPassword({ errors: ['InvalidPassword'] }, 'This room needs a password.')],
+    ])('%s ends the waiting notice once and for good; the late answer changes nothing', async (_, refuse) => {
+      let answer;
+      await build(received(0, ITEMS));
+      proxy.pingWorker = () => new Promise((r) => { answer = r; });
+      deliver(LOCATION_INFO);
+      await flush();
+      expect(handler._serverBuild).toBe(null); // the build is over, only its notice waits
+      expect(getSlotRulesPending()).not.toBe(null);
+      timeline.length = 0;
+      refuse();
+      expect(getSlotRulesPending()).toBe(null);
+      const cleared = timeline.indexOf('client:slotRulesPendingCleared');
+      expect(cleared).toBeGreaterThan(-1);
+      expect(cleared).toBeLessThan(timeline.indexOf('network:connectionRefused'));
+      setSlotRulesPending({ game: null, kind: 'lookup' }); // a notice that is not this build's
+      answer();
+      await flush();
+      expect(getSlotRulesPending()).toMatchObject({ kind: 'lookup' });
+      expect(timeline.filter((e) => e === 'client:slotRulesPendingCleared')).toHaveLength(1);
+    });
+
+    it('a refusal the client handles itself does not end the notice', async () => {
+      let answer;
+      await build(received(0, ITEMS));
+      proxy.pingWorker = () => new Promise((r) => { answer = r; });
+      deliver(LOCATION_INFO);
+      await flush();
+      timeline.length = 0;
+      handler._connectGameFromLoadedRules = true;
+      handler._connectWithoutRules = () => new Promise(() => {}); // still looking for this slot's rules
+      deliver({ cmd: 'ConnectionRefused', errors: ['InvalidGame'] });
+      expect(getSlotRulesPending()).toMatchObject({ kind: 'lookup' });
+      answer();
+      await flush();
+      expect(getSlotRulesPending()).toMatchObject({ kind: 'lookup' });
+      expect(timeline).not.toContain('client:slotRulesPendingCleared');
+      expect(timeline).not.toContain('network:connectionRefused');
+    });
+
+    it('a file loaded while the notice waits: it still ends once, and only with the worker\'s answer', async () => {
+      let answer;
+      await build(received(0, ITEMS));
+      proxy.pingWorker = () => new Promise((r) => { answer = r; });
+      deliver(LOCATION_INFO);
+      await flush();
+      timeline.length = 0;
+      bus.publish('files:jsonLoaded', { jsonData: DOC, selectedPlayerId: '1', sourceName: 'a file' });
+      await flush();
+      expect(timeline).toContain('stateManager:rulesLoaded');
+      expect(getSlotRulesPending()).not.toBe(null);
+      expect(timeline).not.toContain('client:slotRulesPendingCleared');
+      answer();
+      await flush();
+      expect(getSlotRulesPending()).toBe(null);
+      expect(timeline.filter((e) => e === 'client:slotRulesPendingCleared')).toHaveLength(1);
     });
 
     it('a reopened socket keeps its "looking for the rules" notice when the old answer comes late', async () => {

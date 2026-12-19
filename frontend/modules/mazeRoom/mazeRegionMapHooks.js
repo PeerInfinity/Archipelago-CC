@@ -106,7 +106,8 @@ export function mazeLocationTiles(region, { rules = null, playerId = null } = {}
         if (def?.activates) push(def.event, o.x, o.y, 'event');
         // ⛓ an atlas lock / rock / tree whose clearing IS an AP event (`events[] {name, side}`, the atlas maze
         //   projection's shape): the event sits on the obstacle's own tile. Two events on one obstacle share it.
-        for (const ev of Array.isArray(def?.events) ? def.events : []) push(ev?.name, o.x, o.y, 'event');
+        // A `local` name is a placed library room's own, no event (`mazeLibraryEntry.withoutEventNames`).
+        for (const ev of Array.isArray(def?.events) ? def.events : []) if (!ev?.local) push(ev?.name, o.x, o.y, 'event');
     }
     // ⛓ a button whose press latches an AP event (`buttons[] {x, y, id}`, `buttonLib[id].latch.event`): on the button.
     const buttonLib = p?.buttonLib ?? {};

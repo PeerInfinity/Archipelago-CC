@@ -365,7 +365,7 @@ describe('⛓ the Full-check stamp (⚖ Q5 (a); design-16 E-a)', () => {
     });
     it('⛔ the check\'s source md5 is recorded against HAND_RULE_VERIFIER_VERSION (a change without a bump is red)', () => {
         const md5 = createHash('md5');
-        for (const f of ['mazeHandRule.js', 'mazeHazardRule.js', 'mazeHazardLaw.js']) md5.update(readFileSync(join(HERE, f)));
+        for (const f of ['mazeHandRule.js', 'mazeHazardRule.js', 'mazeHazardLaw.js', 'mazeForcedPush.js']) md5.update(readFileSync(join(HERE, f)));
         expect({ version: HAND_RULE_VERIFIER_VERSION, md5: md5.digest('hex') }).toEqual(VERIFIER_SOURCE);
     });
 });
@@ -378,7 +378,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
      */
     const REPO = join(HERE, '../../..');
     const F7 = [
-        'frontend/modules/mazeRoom/mazeAtlasDerivation.js', 'frontend/modules/mazeRoom/mazeFeatureEditHalf.js',
+        'frontend/modules/mazeRoom/mazeAtlasDerivation.js', 'frontend/modules/mazeRoom/mazeCarriedArms.test.js', 'frontend/modules/mazeRoom/mazeFeatureEditHalf.js',
         'frontend/modules/mazeRoom/mazeFeatureEditHalf.test.js', 'frontend/modules/mazeRoom/mazeHandRule.fixtures.js',
         'frontend/modules/mazeRoom/mazeHandRule.js', 'frontend/modules/mazeRoom/mazeHandRule.slow.test.js', 'frontend/modules/mazeRoom/mazeHandRule.test.js',
         'frontend/modules/mazeRoom/mazeHandRuleTool.js', 'frontend/modules/mazeRoom/mazeHandRuleTool.test.js',
@@ -388,13 +388,14 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
         // ⛓ lab-maze-export-worker: the export-worker row reads rules.json's provenance verdicts (the heavy room's nine)
         'frontend/modules/tests/testCases/labMazeExportWorkerTests.js',
     ];
+    // ⛓ `frontend/dist` is untracked build output (`npm run build`): a bundle names everything the sources do.
     it('the only files naming `hand_rules` are F7\'s own', () => {
         const found = [];
         const walk = (rel) => {
             for (const d of readdirSync(join(REPO, rel), { withFileTypes: true })) {
                 const r = `${rel}/${d.name}`;
                 if (d.isDirectory()) {
-                    if (d.name === 'node_modules' || d.name === '__pycache__' || r === 'frontend/modules/shared' || r === 'frontend/presets' || d.name.startsWith('.')) continue;
+                    if (d.name === 'node_modules' || d.name === '__pycache__' || r === 'frontend/modules/shared' || r === 'frontend/presets' || r === 'frontend/dist' || d.name.startsWith('.')) continue;
                     walk(r);
                 } else if (/\.(js|mjs|py|json)$/.test(d.name) && readFileSync(join(REPO, r), 'latin1').includes('hand_rules')) {
                     found.push(r);
@@ -426,8 +427,11 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * those outputs owes the bump.
  * ⛓ pi-clean-engine (2026-12-16): RE-RECORDED WITHOUT A BUMP — a comment-only change (plus the HAND_RULE_ENGINE_MD5
  * value) re-records this md5 and owes no bump: the check's code is token-identical.
+ * ⛓ tile-carried-arms (2026-12-16): version 2 — the check tries the carried names that fire a trap or start a pulser.
+ * ⛓ tile-forced-push (2026-12-16): version 3 — the check tries the items that open a door a block could be knocked
+ * through; `mazeForcedPush.js`, which names them, joins the sources.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 1, md5: '6c0c16cf311b1dfd72c621dffbba8063' });
+const VERIFIER_SOURCE = Object.freeze({ version: 3, md5: '89a6d70b21e472eacb75f8cbe63b1f3f' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
 const BASE_FIXTURE_CHECKS = Object.freeze({

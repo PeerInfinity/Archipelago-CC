@@ -1,6 +1,6 @@
 /**
  * axeHubHug — ⛓⛓⛓ SEEDLING HAMMER-PHASE AXE HUB HUG: THE AXE ARM'S CORRIDOR, PULLED TOWARD THE HUB IT BENDS ROUND
- * (`AXE_HUB_HUG`, OFF).
+ * (`AXE_HUB_HUG`, ON by default since 2026-12-16).
  *
  * ⚖ The user approved the slice on 2026-12-06 (*"L75→L71 spinning-axe wall (Recommended)"*): whole-game re-measure-15's
  * next wall, the L75 → L71 exit, where the combat ladder is EXHAUSTED on one spinning axe at every budget.
@@ -26,15 +26,19 @@
  * Nothing here reads a level, a coordinate or a class name: the axes the probe named, the corridor, the caller's
  * leg test, and `SPINNING_AXE`'s geometry (the model's own reach and hub size).
  *
+ * ⚖ ON BY DEFAULT since the maintainer's 2026-12-16 ruling (with `BULB_SHOVE`, the L74/L75 pair): it lands ON only if no
+ * route of the sweeps and surveys is lost and no new hit appears (the node measures: report `seedling-hammer-l74-l75.md`).
+ * `SEEDLING_AXE_HUB_HUG=0` turns it OFF in a node process.
+ *
  * ⛓ THE THREAD: read inside `solveSegment`'s ladder (solverBot), i.e. the page's SOLVE WORKER and node; no
- * main-thread mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_AXE_HUB_HUG=1`) is the whole
+ * main-thread mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_AXE_HUB_HUG=0`) is the whole
  * page wiring. `withAxeHubHug(enabled, fn)` for a row or a witness. OFF nothing here is read.
  */
 import { SPINNING_AXE } from './solverView.js';
 import { controllerPathClear } from './botDriverV2.js';
 
 export const AXE_HUB_HUG = {
-    enabled: globalThis.process?.env?.SEEDLING_AXE_HUB_HUG === '1',
+    enabled: globalThis.process?.env?.SEEDLING_AXE_HUB_HUG !== '0',
     /** the farthest a waypoint moves toward the hub, px (a tile centre's slack is half a tile each way) */
     maxPull: 16,
     /** the clearance kept between a pulled point and the hub's own hit rect, px (the player box's half-diagonal and a pixel) */
@@ -44,7 +48,7 @@ export const AXE_HUB_HUG = {
     /** the entry waypoint's shifts across its approach leg, px, in the order asked (a tile centre's box slack is ±6) */
     entryShifts: Object.freeze([0, -2, 2, -4, 4, -6, 6]),
 };
-export const AXE_HUB_HUG_DEFAULT = false;
+export const AXE_HUB_HUG_DEFAULT = true;
 
 /** The instrument (ON only): `asked`, `pulled` (corridors with a moved point), `crossed` (crossings driven). */
 export const AXE_HUB_HUG_COUNTS = { asked: 0, pulled: 0, crossed: 0, rows: [] };

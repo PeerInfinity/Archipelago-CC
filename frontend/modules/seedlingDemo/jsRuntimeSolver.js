@@ -91,7 +91,8 @@ import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_ST
 // (`expiryAction` reads `MAX_SOLVE_RETRIES`) and the named failure. ⚠ An import CYCLE (wasmPlayback → wasmArrival →
 // this module): every name below is read inside `createRuntimeSolver`'s closures only, never at module top level.
 import { expiryAction, expiryFailure, SOLVE_RETRY_BUDGET_FACTOR } from './wasmPlayback.js';
-// ⛓ PIT HITLESS COST (inside `PIT_LANDING_PICK`, OFF): a pass whose pit rung was starved by its share is a budget cut
+import { takeHeldRetry } from './solveAheadCore.js';
+// ⛓ PIT HITLESS COST (inside `PIT_LANDING_PICK`, ON by default): a pass whose pit rung was starved by its share is a budget cut
 import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS } from './pitLandingPick.js';
 
 /** Refutations of one goal's plans before the goal FAILS, by name (§2.2 step 5). */
@@ -347,7 +348,7 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
     const windowAt = p.stop === 'window' && planInHand ? upgradeWindowWork(budgetWork, windowWork) : null;
     if (dashOnly && windowAt !== null) {
         let dashAsks = 0;
-        // ⛓ L12-DASH — the `dash-refill` pass only (`refill`; `DASH_WINDOW_REFILL`, OFF ⇒ never asked): an accepted
+        // ⛓ L12-DASH — the `dash-refill` pass only (`refill`; `DASH_WINDOW_REFILL`, `=0` ⇒ never asked): an accepted
         // dash window refills the window
         let accepts = refill ? dashWindowAcceptCount() : null;
         return withUnitsLeft((site) => {
@@ -358,14 +359,14 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
             dashAsks += 1;
             if (dashAsks > windowAt) { limit.first ??= 'window'; return true; }
             return false;
-        }, () => budgetWork - work.units);
+        }, () => budgetWork - work.units, work);
     }
     return withUnitsLeft((site) => {
         const n = work.tick();
         if (n > budgetWork) { limit.first ??= 'budget'; return true; }
         if (windowAt !== null && n > windowAt) { limit.first ??= 'window'; return true; }
         return false;
-    }, () => Math.min(budgetWork, windowAt ?? budgetWork) - work.units);
+    }, () => Math.min(budgetWork, windowAt ?? budgetWork) - work.units, work);
 }
 
 /**
@@ -374,8 +375,11 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
  * every ask). Asking it spends nothing and decides nothing here; the solver reads it only inside `PIT_LANDING_PICK`
  * (OFF) to give each sibling pit attempt a share (`pitLandingPick.pitSiblingShare`).
  */
-function withUnitsLeft(shouldStop, left) {
+function withUnitsLeft(shouldStop, left, work) {
     Object.defineProperty(shouldStop, 'unitsLeft', { value: () => Math.max(0, left()) });
+    // ⛓ hammer-phase SHOVE BOUND — the work clock every pass of this request ticks (a read: the solver keys the shove
+    // rung's pool on it, so one request's passes share one pool; `bulbShove.bulbShovePool`)
+    Object.defineProperty(shouldStop, 'workClock', { value: work });
     return shouldStop;
 }
 
@@ -593,7 +597,7 @@ export function hitAvoidPass({ tape, pass, budgetWork = null, windowWork = null,
     const stopAt = budgeted ? Math.min(budgetWork, w0 + upgradeWindowWork(budgetWork, windowWork)) : null;
     let cut = null;
     const shouldStop = budgeted ? withUnitsLeft(() => { const n = work.tick(); if (n > stopAt) { cut ??= n > budgetWork ? 'budget' : 'window'; return true; } return false; },
-        () => stopAt - work.units) : null;
+        () => stopAt - work.units, work) : null;
     const { live: _live, ...rest } = tape;
     const run = replayTape({ staging: rest.staging, perTick: rest.perTick, levelSource: rest.levelSource,
         scratchPersistence: rest.scratchPersistence ?? false, equips: rest.equips ?? null, holds: rest.holds ?? null,
@@ -624,7 +628,7 @@ export function hitAvoidPass({ tape, pass, budgetWork = null, windowWork = null,
 
 /**
  * ⛓⛓ SEEDLING HAMMER-PHASE L12-DASH — **A FULL PASS THE DASH-ONLY WINDOW CUT IS ASKED ONCE MORE, WITH A WINDOW THAT
- * REFILLS** (`DASH_WINDOW_REFILL`, solverBot, OFF; `SEEDLING_DASH_WINDOW_REFILL=1`, `withDashWindowRefill`). ⚖ The user,
+ * REFILLS** (`DASH_WINDOW_REFILL`, solverBot, ON by default; `SEEDLING_DASH_WINDOW_REFILL=0` opts out, `withDashWindowRefill`). ⚖ The user,
  * 2026-12-05: *"Investigate why the solver gives up on finding dash opportunities in L12."* (the JS runtime page).
  *
  * MEASURED (`Archipelago-CC-history:CC/docs/cloud-reports/seedling-hammer-l12-dash.md`): the long L12 corridors' full pass is cut by the
@@ -639,7 +643,7 @@ export function hitAvoidPass({ tape, pass, budgetWork = null, windowWork = null,
  * `refill`). Its plan replaces the one in hand only when `betterAnswer` prefers it (strictly fewer ticks; a hitless
  * plan over a hit one under `HIT_AWARE_ANSWER`), so it only ever ADDS a candidate: never a longer plan, never a hit
  * over a hitless one. Its row is `{pass: 'dash-refill', …, cut}` (never `limit`/`deadline`, which name a cut of the
- * shipped passes to a held retry). OFF: never runs — byte-identical. ⛓ THE THREAD: inside `solveAnytime`, i.e. the
+ * shipped passes to a held retry). OFF (`=0`): never runs. ⛓ THE THREAD: inside `solveAnytime`, i.e. the
  * page's SOLVE WORKER (and node); the worker's env channel is the whole page wiring. It posts no `onPass`.
  */
 export function dashRefillPass({ tape, pass, budgetWork = null, windowWork = null, work = createWorkClock(), clock = () => Date.now() }) {
@@ -660,6 +664,14 @@ export function dashRefillPass({ tape, pass, budgetWork = null, windowWork = nul
 /** ⛓ L12-DASH — does `DASH_WINDOW_REFILL` ask its pass of these rows? (a `window` pass cut by the dash-only window) */
 export const dashRefillAsks = (rows, best) => best?.ok === true && best.kind !== 'divergence'
     && rows.some((r) => r.limit === 'window' && r.deadline === 'sword-dash');
+
+/**
+ * ⛓ L12-DASH — the pass `DASH_WINDOW_REFILL` asks once more: the `stop: 'window'` pass of `passes` whose row the window
+ * cut, or null when none of `passes` matches (the caller's list no longer holds it, or names it otherwise). Null ⇒ no
+ * refill: before this guard `dashRefillPass` was handed `undefined` and threw out of `solveAnytime` (`p.stop`).
+ */
+export const dashRefillPassOf = (passes, rows) => (passes ?? [])
+    .find((q) => q?.stop === 'window' && rows.some((r) => r.pass === q.pass && r.limit === 'window')) ?? null;
 
 /** ⛓⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF): the switch lives in `hitPlanRetry.js` (read on the page's main thread). */
 export { HIT_PLAN_RETRY, HIT_PLAN_RETRY_DEFAULT, hitPlanHeldOpen, hitPlanRetryAsks, withHitPlanRetry } from './hitPlanRetry.js';
@@ -705,7 +717,7 @@ export function standBombsPass({ tape, pass, budgetWork = null, work = createWor
     if (PRESS_KILL_STRIKE_BOMBS.enabled) return { answer: null, row: { pass: 'stand-bombs', ok: false, kind: 'skipped', ticks: null, ms: 0 } };
     let cut = null;
     const shouldStop = budgeted ? withUnitsLeft(() => { if (work.tick() > budgetWork) { cut ??= 'budget'; return true; } return false; },
-        () => budgetWork - work.units) : null;
+        () => budgetWork - work.units, work) : null;
     const one = withPressKillStrikeBombs(true, () => settleSolve(() => solveFromTape({ ...tape, clock, dashMode: pass.dashMode,
         adds: pass.adds ?? null, shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS })));
     const hitless = one.ok && !one.plan.deadline && planTakesHit(one.plan) === false;
@@ -965,10 +977,12 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
             }
         }
     }
-    // ⛓ L12-DASH (`DASH_WINDOW_REFILL`, OFF): the window cut a full pass's dash scan — that pass once more, the window refilling.
-    if (DASH_WINDOW_REFILL.enabled && DASH_ONLY_WINDOW.enabled && budgetLimited(budgetWork) && dashRefillAsks(rows, best)) {
-        const p = passes.find((q) => q.stop === 'window' && rows.some((r) => r.pass === q.pass && r.limit === 'window'));
-        const rf = dashRefillPass({ tape, pass: p, budgetWork, windowWork, work, clock });
+    // ⛓ L12-DASH (`DASH_WINDOW_REFILL`, ON by default): the window cut a full pass's dash scan — that pass once more, the window refilling.
+    // No pass in `passes` matches the cut row (`dashRefillPassOf` → null): the refill is skipped, the plan in hand stands.
+    const refillPass = DASH_WINDOW_REFILL.enabled && DASH_ONLY_WINDOW.enabled && budgetLimited(budgetWork)
+        && dashRefillAsks(rows, best) ? dashRefillPassOf(passes, rows) : null;
+    if (refillPass) {
+        const rf = dashRefillPass({ tape, pass: refillPass, budgetWork, windowWork, work, clock });
         rows.push(rf.row);
         if (rf.answer && betterAnswer(best, rf.answer)) best = rf.answer;
     }
@@ -2062,7 +2076,10 @@ export function createRuntimeSolver({
             refute('the run was re-booted while the solver thought (an item flag or a host teleport) — its answer is stale');
             return null;
         }
-        if (!p.handle.settled) {
+        const settled = p.handle.settled;
+        // ⛓ SOLVE AHEAD, RETRY — an adopted ahead solve may have sent its held retry already: this solve is that retry
+        if (takeHeldRetry(p, p.handle)) { p.askedAt = now; p.startedAt = null; }
+        if (!settled) {
             // ⛓ DETERMINISTIC BUDGET — the page WAITS for the worker's answer: its budget is work, bounded in
             // the worker (`passShouldStop`). The wall clock is only a BACKSTOP, and it never picks an answer —
             // past it the goal FAILS by name, and a plan already in hand is NOT played.

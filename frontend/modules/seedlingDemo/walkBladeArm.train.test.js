@@ -23,6 +23,9 @@ import { ANYTIME_PASSES, budgetCut, liveOf, replayTape, solveAnytime } from './j
 import { withAxeTimingSwordSwap } from './solverBot.js';
 import { WALK_BLADE_ARM_COUNTS, resetWalkBladeArmCounts, withWalkBladeArm } from './walkBladeArm.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EVIDENCE = join(HERE, 'fixtures', 'whole-game-wasm-remeasure-10-evidence');
@@ -57,7 +60,7 @@ describe('L65 → L68 (184,64), chained from S1 37:8, both wand keys ON', () => 
     const captured = load('S1.stop-requests-32-33-37.jsonl.gz', 37, 8);
     const { passes = ANYTIME_PASSES, source, ...tape0 } = restoreRequest(captured);
     const levelSource = levelSourceFromAtlas(source.records);
-    const solve = (t) => solveAnytime({ ...t, source, levelSource }, { passes });
+    const solve = (t) => withDashWindowRefill(false, () => solveAnytime({ ...t, source, levelSource }, { passes }));
     // the prefix leg, with the swap ON and the arm OFF (the arrival the brief names: the wand selected at t617)
     let leg = null;
     const legOf = () => {

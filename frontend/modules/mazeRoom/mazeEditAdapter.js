@@ -249,10 +249,16 @@ export function createMazeEditAdapter({ locationNameFormat = undefined, tileKind
             const next = cloneWorld(record);
             const res = applyEditOp(next, op, optsNow());
             if (!res.ok) {
-                return { ok: false, description: `maze: ${res.description}`, reason: res.reason };
+                // ⛓ the editor's own sentence, with no prefix (⚖ the maintainer 2026-12-16, fc7f67d7 "Drop the prefix")
+                return { ok: false, description: res.description, reason: res.reason };
             }
             return { ok: true, op: res.op, description: res.description, record: next };
         },
+        /**
+         * ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f, question 4) — a refused paste, fill, move, clear or
+         * stroke says the editor's own sentence and that nothing changed (`editCore.applyOne`'s optional hook).
+         */
+        groupRefusalText: (res) => `${res.description} Nothing was changed.`,
         equal: worldsEqual,
         bounds: (record) => ({ w: record.width, h: record.height }),
         // ⛓ LEDGE-1 — with the declared kinds, so a turned one-way kind's dirs ride the descriptor (`readMazeCell`).

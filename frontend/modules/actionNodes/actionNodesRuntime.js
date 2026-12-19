@@ -24,11 +24,12 @@
  *   - **In Loop mode** Loops runs the `act` entries (cost `loop_costs[p].regions[<node>].actions.act`) and publishes
  *     `loop:actionCompleted`; the runtime performs on it. **Outside Loop mode** `actNow(nodeId)` charges the same
  *     shared pool itself (`chargeMana`, the XP-adjusted price) and, at zero, fires the loop-reset teleport.
- *   - **Boosts (A4)**: an Archipelago item named in `action_nodes[p].boosts` adds its stats and resources to the
- *     ledger at once when received and again at the start of every loop; its `mana` is the per-item starting mana
- *     (the gameState table, set on load in place of the flat +10) and is also gained at once when received.
+ *   - **Boosts (A4)**: an Archipelago item named in `action_nodes[p].boosts` counts from the moment it is held, in
+ *     this loop and in every later one. The runtime only STATES what is held (`setBoosts`) and what each item's mana is
+ *     (the gameState table, set on load in place of the flat +10): the ledger and gameState work the totals out, and
+ *     nothing is added here, so an item that goes away and comes back is never counted twice.
  *   - **Both resets** (`gameState:loopReset`, `loopState:loopReset`) and a world load start a new loop: counts to
- *     zero, the ledger to its base plus the held boosts.
+ *     zero, the ledger's own part to 0 (the held boosts stay).
  *
  * ⛓ TIME (AN-TIME-2). The runtime keeps the loop's CLOCK (time spent this loop: every price paid plus every wait,
  *   zero at each loop's start) and reads each node's `window` from its payload, so the gate and `whyNotAct` apply the
@@ -274,7 +275,7 @@ export class ActionNodesRuntime {
         this.playerId = null;
         this.counts = [];
         this.held = new Map();
-        this.applied = null;
+        this.snapshotSeen = false;
         this.sentChecks = new Set();
         this.discovered = new Set();
         this.checked = new Set();
@@ -471,7 +472,7 @@ export class ActionNodesRuntime {
 
     // ── Loops, boosts ────────────────────────────────────────────────────
 
-    /** Counts to zero (the start cleared), the ledger to its base plus every held boost. */
+    /** Counts to zero (the start cleared), the ledger's own part to 0; the held boosts are stated again. */
     _startLoop(source) {
         if (!this.model) return;
         this.counts = this.model.nodes.map(() => 0);
@@ -480,16 +481,7 @@ export class ActionNodesRuntime {
         // AN-REGIONS-1: a loop begins in the travel start.
         this.at = this.model.regioned ? this.model.travelStart : null;
         this._applyLoopPool();
-        const totals = { stats: {}, resources: {} };
-        for (const b of this.model.boons) {
-            const k = this.held.get(b.name) ?? 0;
-            if (!k) continue;
-            for (const [s, n] of b.stats) totals.stats[this.model.statIds[s]] = (totals.stats[this.model.statIds[s]] ?? 0) + n * k;
-            for (const [r, n] of b.resources) totals.resources[this.model.resourceIds[r]] = (totals.resources[this.model.resourceIds[r]] ?? 0) + n * k;
-        }
-        const ledger = this.env.ledger?.();
-        ledger?.resetRun(totals, { source });
-        if (this.applied !== null) this.applied = new Map(this.held);
+        this.env.ledger?.()?.resetRun({ source });
         this._publishBoosts();
         this._changed(source);
     }
@@ -529,9 +521,9 @@ export class ActionNodesRuntime {
     }
 
     /**
-     * A state snapshot: the inventory (boosts) and the checked locations. The FIRST snapshot after a load is the
-     * baseline (its boosts are in the loop's start already: the starting mana includes them, so nothing is gained);
-     * after it, a rise in a boost's count applies the difference AT ONCE (A4), mana included.
+     * A state snapshot: the inventory (boosts) and the checked locations. What is held is
+     * stated to the ledger; a change counts at once (A4). gameState reads the same snapshot for the mana, before this.
+     * The first snapshot after a load is one like any other (nothing guarantees one before the first performance).
      */
     onSnapshot(snapshot) {
         if (!this.model || !snapshot) return;
@@ -553,37 +545,11 @@ export class ActionNodesRuntime {
             const n = snapshot.inventory?.[b.name] ?? 0;
             if (n > 0) held.set(b.name, n);
         }
+        const same = this.model.boons.every((b) => (held.get(b.name) ?? 0) === (this.held.get(b.name) ?? 0));
+        const first = !this.snapshotSeen;
+        this.snapshotSeen = true;
+        if (same && !first) return;
         this.held = held;
-        if (this.applied === null) {
-            // ⛓ A BASELINE THAT ARRIVES LATE (found by AN-3a's an-node-card row). Nothing guarantees a snapshot between
-            // a load and the first performance: when the first one comes with a check's own item, restarting the loop
-            // here wiped the loop's counts mid-loop and swallowed the item's boost. So the baseline restarts the loop
-            // only while nothing has been performed; after that, the loop began with nothing applied, and what is held
-            // now was received during it (A4: at once).
-            const progressed = this.counts.some((c, i) => i !== this.model.startIndex && c > 0);
-            if (!progressed) {
-                this.applied = new Map(held);
-                this._startLoop('baseline');
-                return;
-            }
-            this.applied = new Map();
-        }
-        const delta = { stats: {}, resources: {} };
-        let mana = 0;
-        let any = false;
-        for (const b of this.model.boons) {
-            const d = (held.get(b.name) ?? 0) - (this.applied.get(b.name) ?? 0);
-            if (d <= 0) continue;
-            any = true;
-            for (const [s, n] of b.stats) delta.stats[this.model.statIds[s]] = (delta.stats[this.model.statIds[s]] ?? 0) + n * d;
-            for (const [r, n] of b.resources) delta.resources[this.model.resourceIds[r]] = (delta.resources[this.model.resourceIds[r]] ?? 0) + n * d;
-            mana += b.mana * d;
-        }
-        this.applied = new Map(held);
-        if (!any) return;
-        const res = this.env.ledger?.()?.apply(delta, { source: 'boost' });
-        if (res && !res.ok) this._log('warn', `[actionNodes] a boost could not be applied: ${res.text}`);
-        if (mana > 0) this.env.gainMana?.({ substrateId: ACTION_NODES_SUBSTRATE_ID, amount: mana });
         this._publishBoosts();
         this._changed('boost');
     }
@@ -908,7 +874,9 @@ export class ActionNodesRuntime {
         if (node.location && !this.sentChecks.has(node.location) && !this.checked.has(node.location)) {
             this.sentChecks.add(node.location);
             checkSent = node.location;
-            this.env.dispatch?.('user:locationCheck', { locationName: node.location, regionName: nodeId, fromLoop }, { initialTarget: 'bottom' });
+            // `fromVisit`: the finished visit made this check, nobody clicked the location, so the Playback Bot's "Route
+            // clicks to bot" lets it through, whoever made the visit (⚖ the maintainer 2026-12-16, 80a6b2ca).
+            this.env.dispatch?.('user:locationCheck', { locationName: node.location, regionName: nodeId, fromLoop, fromVisit: true }, { initialTarget: 'bottom' });
         }
         this._changed(`act:${nodeId}`);
         return { ok: true, cleared, checkSent, learned, wait };

@@ -116,7 +116,7 @@ import {
  * plan here and for slice S2b's hand walk.
  */
 import { moveEntry } from './mazeKeys.js';
-import { executeMazeEntry, expandEntries, isRefused } from './mazeQueueExecutor.js';
+import { executeMazeEntry, expandEntries, isExitRefused, isRefused } from './mazeQueueExecutor.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { SEED_MAX, rngFor } from './procgenRng.js';
 /**
@@ -1607,7 +1607,7 @@ export function framesForActions(state, entries) {
         if (next === null) {
             // ⛔ A refusal the entry ALREADY CARRIES is a completion; any other
             //   refusal means this walk does not replay through this world.
-            if (!isRefused(entry)) return null;
+            if (!isRefused(entry) && !isExitRefused(entry)) return null;
             if (faced) s = faced;   // ⚖ "Refusal + facing"
         } else {
             s = next;
