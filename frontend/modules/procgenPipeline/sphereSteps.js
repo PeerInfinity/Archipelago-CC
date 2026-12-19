@@ -425,6 +425,7 @@ async function stepRegions(env, { onProgress = null } = {}) {
     // mid-loop continuation carries a non-zero prevCount.
     const prevCount = batchStart === 0 ? 0 : (env.prevCount ?? 0);
 
+    Object.defineProperty(env.plan, 'startingItems', { value: env.startingItems ?? [], configurable: true, enumerable: false });
     const gen = realiseSphereBatchGen(grid, env.nodes, env.tree, rng, {
         prevCount,
         placed,

@@ -16,6 +16,9 @@
 // (keeping the spiral ③ step deterministic — the plan's rng-free-instantiate
 // discipline).
 
+import { SLOT_REASONS, placeInSlot, ruleHolds, slotRefusal } from '../procgenPipeline/librarySlotFit.js';
+import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
+import { compileAccessRule } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
 import { withoutMemory } from './mazeObstacleMemory.js';
@@ -179,7 +182,12 @@ export function tileLibraryOpeningsSentence(substrate, entryId, offered, childSi
  * `mazeRequireSameWall` / `mazeRequireTileAlign` refusals are knob-dependent and
  * stay the hook's own at the press.
  */
-export function tileGridLibraryEntryRefusal(entry, ctx = {}, { substrate }) {
+export function tileGridLibraryEntryRefusal(entry, ctx = {}, deps) {
+    const { substrate } = deps;
+    if (ctx.slot) {
+        const { reason } = tileSlotFit(entry, ctx, deps);
+        return reason ? slotRefusal(entry, reason) : null;
+    }
     const childSides = (ctx.exitSides ?? []).slice(1);
     const offered = Array.isArray(entry?.payload?.exits) ? entry.payload.exits.length : 0;
     return offered < childSides.length
@@ -335,13 +343,18 @@ export function rulesWithoutLocalNames(extracted, obstacleLib) {
  * These flags touch ONLY this hook; generated-maze output never reads them, so the
  * default flip is byte-inert for every non-library path. The ENTRANCE side carries
  * no forward exit here — the driver's guaranteed back-portal (applySphereBackExit)
- * provides the return route to the parent. Slots take the node's items in order
- * (filler on the surplus). Draws no rng (captured positions).
+ * provides the return route to the parent. With `ctx.slot` the hook picks the captured
+ * opening that portal sits on and returns its tile as `library_way_in`.
+ * Slots take the node's items in order (filler on the surplus). Draws no rng
+ * (captured positions).
  *
  * @param entry  the maze library entry
- * @param ctx    { region_id, exitSides, locationSpecs, fillerItem, regionParams }
+ * @param ctx    { region_id, exitSides, locationSpecs, fillerItem, regionParams, slot, entranceSide, exitPlans }
  *   exitSides     — sides this region needs (entrance FIRST, then child sides).
  *   locationSpecs — [{ item }] the node's items to place, in order.
+ *   slot, entranceSide, exitPlans — sphere growth only (`tileSlotFit`): the plan's side of the
+ *     node, the side the player comes in by (null: start room), and each child's `{side, held}`.
+ *     The APWorld editor passes none: its document has a real exit to the parent.
  *   fillerItem    — engine filler stamped on captured slots beyond the node items.
  *   regionParams  — world-level params (mazeRequireSameWall / mazeRequireTileAlign).
  * @param deps   { deserialize, extract, substrate }
@@ -368,6 +381,8 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     // Entrance side is served by the driver's back-portal (applySphereBackExit); only
     // the CHILD sides need a forward opening here.
     const childSides = neededSides.slice(1);
+    const fit = ctx.slot ? tileSlotFit(entry, ctx, deps) : null;
+    if (fit?.reason) throw new Error(slotRefusal(entry, fit.reason));
 
     const world = deserialize(placedRoomPayload(entry.payload));
     // Reset stitching identity on every exit — targets resolved fresh by stitchGrid.
@@ -380,46 +395,55 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     }
     const capturedExits = [...world.exits.values()];
 
-    // Assign a captured opening to each needed child side, BEST-EFFORT: first give
+    // In a sphere plan (`ctx.slot`) the openings are the fit's, and the player comes in, and goes back, by one of the room's
+    // own that no child uses (⚖ the maintainer 2026-12-17): the grid mirror of the parent's exit tile, where a generated
+    // room is opened, can be inside a captured room's wall. The room's entrance moves there BEFORE the rules are extracted.
+    // A start room has no way in and keeps its entrance.
+    const wayIn = fit?.wayIn ? { x: fit.wayIn.x, y: fit.wayIn.y } : null;
+    if (wayIn) world.entrance = { ...wayIn };
+
+    // Without a plan: assign a captured opening to each needed child side, BEST-EFFORT: first give
     // each side an opening ALREADY on that wall (aligned), then — unless same-wall is
     // required — relabel leftover openings onto the still-unserved sides (fallback).
-    const assigned = new Map(); // exit_id -> new side
-    const usedIds = new Set();
-    const bySide = new Map();
-    for (const ex of capturedExits) {
-        if (!bySide.has(ex.side)) bySide.set(ex.side, []);
-        bySide.get(ex.side).push(ex);
-    }
-    const unmatched = [];
-    // Pass 1: aligned (same-wall) assignment.
-    for (const side of childSides) {
-        const pool = bySide.get(side);
-        if (pool && pool.length) {
-            const ex = pool.shift();
-            assigned.set(ex.exit_id, side);
-            usedIds.add(ex.exit_id);
-        } else {
-            unmatched.push(side);
+    const assigned = new Map(fit?.exits ?? []); // exit_id -> new side
+    if (!fit) {
+        const usedIds = new Set();
+        const bySide = new Map();
+        for (const ex of capturedExits) {
+            if (!bySide.has(ex.side)) bySide.set(ex.side, []);
+            bySide.get(ex.side).push(ex);
         }
-    }
-    // Pass 2: fall back to relabelling leftover openings (unless same-wall required).
-    if (unmatched.length) {
-        if (requireSameWall) {
-            throw new Error(
-                `instantiateLibraryEntryForSpecs(${substrate}): entry '${entry.entry_id}' has `
-                + `no captured opening on wall(s) [${unmatched.join(',')}] (mazeRequireSameWall `
-                + `is ON; captured sides [${[...bySide.keys()].join(',')}]). Leave `
-                + 'mazeRequireSameWall off to relabel a captured opening onto any needed side.');
+        const unmatched = [];
+        // Pass 1: aligned (same-wall) assignment.
+        for (const side of childSides) {
+            const pool = bySide.get(side);
+            if (pool && pool.length) {
+                const ex = pool.shift();
+                assigned.set(ex.exit_id, side);
+                usedIds.add(ex.exit_id);
+            } else {
+                unmatched.push(side);
+            }
         }
-        const leftover = capturedExits.filter((ex) => !usedIds.has(ex.exit_id));
-        if (leftover.length < unmatched.length) {
-            throw new Error(tileLibraryOpeningsSentence(substrate, entry.entry_id, capturedExits.length, childSides));
+        // Pass 2: fall back to relabelling leftover openings (unless same-wall required).
+        if (unmatched.length) {
+            if (requireSameWall) {
+                throw new Error(
+                    `instantiateLibraryEntryForSpecs(${substrate}): entry '${entry.entry_id}' has `
+                    + `no captured opening on wall(s) [${unmatched.join(',')}] (mazeRequireSameWall `
+                    + `is ON; captured sides [${[...bySide.keys()].join(',')}]). Leave `
+                    + 'mazeRequireSameWall off to relabel a captured opening onto any needed side.');
+            }
+            const leftover = capturedExits.filter((ex) => !usedIds.has(ex.exit_id));
+            if (leftover.length < unmatched.length) {
+                throw new Error(tileLibraryOpeningsSentence(substrate, entry.entry_id, capturedExits.length, childSides));
+            }
+            unmatched.forEach((side, i) => {
+                const ex = leftover[i];
+                assigned.set(ex.exit_id, side);
+                usedIds.add(ex.exit_id);
+            });
         }
-        unmatched.forEach((side, i) => {
-            const ex = leftover[i];
-            assigned.set(ex.exit_id, side);
-            usedIds.add(ex.exit_id);
-        });
     }
 
     // Prune the openings we didn't assign (their holes stay as geometry but they are
@@ -428,6 +452,17 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     for (const ex of capturedExits) {
         if (assigned.has(ex.exit_id)) ex.side = assigned.get(ex.exit_id);
         else world.exits.delete(ex.exit_id);
+    }
+    // Fresh names: a room saved from a generated world names its exits after ITS neighbours (region_2_2), and in a grown
+    // world the way back is named after the parent region, so two exits could share one name and one would be lost.
+    if (fit) {
+        const kept = capturedExits.filter((ex) => world.exits.has(ex.exit_id));
+        world.exits.clear();
+        for (const ex of kept) {
+            ex.exit_id = `exit_${capturedExits.indexOf(ex)}`;
+            ex.exitName = ex.exit_id;
+            world.exits.set(ex.exit_id, ex);
+        }
     }
 
     const extracted = extract(world, { regionId: region_id });
@@ -442,7 +477,9 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     }
     locs.forEach((loc, i) => {
         loc.id = `${region_id}__slot_${i}`;
-        loc.item = i < locationSpecs.length ? locationSpecs[i].item : fillerItem;
+        // the node's items go on the places the player can reach by then
+        const k = fit ? fit.places.indexOf(i) : i;
+        loc.item = k >= 0 && k < locationSpecs.length ? locationSpecs[k].item : fillerItem;
     });
     extracted.locations = locs;
 
@@ -460,6 +497,7 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
         placed_obstacles: [],
         exits_placed,
         render_hint: substrate,
+        ...(wayIn ? { library_way_in: wayIn } : {}),
         sidecar_filename: `${region_id}.json`,
         wall_stats: null,
         biome: world.biome ?? null,
@@ -729,4 +767,65 @@ export function blankTileGridLibraryEntry({ width, height, entrance = { x: 0, y:
     //    bottom-right, which would be a door the author did not draw.
     const world = createWorld(width, height, { entrance: { ...entrance }, exits: [] });
     return serialize(world, extract(world, { regionId: null }));
+}
+
+const needs = new WeakMap(); // payload → cell of the way in → what `needsFrom` found
+/**
+ * What every opening and item place of the room needs, for a player who comes in at `at` (null: the room's own entrance).
+ * `door`: what standing on the opening itself needs. A library's payload is replaced by an edit, never changed.
+ */
+function needsFrom(payload, at, { deserialize, extract }) {
+    if (!needs.has(payload)) needs.set(payload, new Map());
+    const known = needs.get(payload);
+    const key = at ? `${at.x},${at.y}` : '';
+    if (known.has(key)) return known.get(key);
+    const world = deserialize(placedRoomPayload(payload));
+    if (at) world.entrance = { x: at.x, y: at.y };
+    const { extracted_rules: rules, obstacle_defs: defs = {} } = rulesWithoutLocalNames(extract(world, { regionId: 'r' }), world.obstacleLib);
+    const lib = { ...DEFAULT_OBSTACLES, ...world.obstacleLib, ...defs };
+    const ruleOf = (t) => t.access_rule ?? compileAccessRule(t.paths, lib);
+    const found = {
+        exits: [...world.exits.values()].map((e) => {
+            const on = world.obstacles.get(`${e.x},${e.y}`);
+            return {
+                id: e.exit_id, side: e.side, x: e.x, y: e.y,
+                door: on ? compileAccessRule([{ obstacles: [on] }], lib) : null,
+                need: ruleOf(rules.exits.find((r) => r.id === e.exit_id)),
+            };
+        }),
+        places: [...rules.locations].sort(byPosition).map(ruleOf),
+    };
+    known.set(key, found);
+    return found;
+}
+
+/**
+ * How this room fits a place in the sphere plan (`ctx.slot`, `procgenPipeline/librarySlotFit.js`): every opening is tried as
+ * the way in, first those without a door, then the one on the entrance wall, then in file order. The rules are worked out
+ * from that opening, so they say what a player who comes in there needs. Coming back from a child the same rules hold,
+ * because every step of a room that is placed can be walked both ways (`mazeLostParts.js` refuses the others).
+ * @returns {{wayIn: object|null, exits: Map, places: number[]} | {reason: string}} `wayIn`: null in a start room
+ */
+function tileSlotFit(entry, ctx, deps) {
+    const { slot } = ctx;
+    const { payload } = entry;
+    const rank = (e) => (e.door ? 2 : 0) + (e.side === ctx.entranceSide ? 0 : 1);
+    const ways = ctx.entranceSide ? [...needsFrom(payload, null, deps).exits].sort((a, b) => rank(a) - rank(b)) : [null];
+    let closest = { stage: -1, reason: SLOT_REASONS.openings };
+    for (const wayIn of ways) {
+        const from = needsFrom(payload, wayIn, deps);
+        const fit = wayIn?.door && !ruleHolds(wayIn.door, slot.sure)
+            ? { stage: 0, reason: SLOT_REASONS.back }
+            : placeInSlot({
+                slot,
+                nItems: (ctx.locationSpecs ?? []).length,
+                places: from.places,
+                exits: from.exits.filter((e) => e.id !== wayIn?.id),
+                children: (ctx.exitPlans ?? []).map((e) => ({ side: e.side, held: e.held })),
+                sameWall: ctx.regionParams?.mazeRequireSameWall === true,
+            });
+        if (!fit.reason) return { wayIn, exits: fit.exits, places: fit.places };
+        if (fit.stage > closest.stage) closest = fit;
+    }
+    return { reason: closest.reason };
 }

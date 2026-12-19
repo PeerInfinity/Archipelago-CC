@@ -42,6 +42,7 @@ import { SUBSTRATE_CONFIGS_KEY, recordableConfigsFor } from '../procgenCore/subs
 import { ROUND_TRIP_RULES, roundTripRulesOf } from '../procgenCore/roundTripRules.js';
 import { extractItemRequirementFromRule } from './ruleRequirements.js';
 import { LOSS_PLACES, libraryEntryLossSentence, noRoomSuitsSentence } from './libraryEntryLoss.js';
+import { sphereSlot } from './librarySlotFit.js';
 import { declareReturnToMenu } from '../procgenCore/restartWarp.js';
 import { authoredRuleOf } from '../procgenCore/authoredRule.js';
 import {
@@ -4481,7 +4482,7 @@ function buildLibraryContentSource(sourceId, doc) {
                 throw new Error(
                     `${sourceId}: no entry fits slot sides [${[...need].join(',')}] `
                     + `for region '${region_id}' (library '${doc.name ?? doc.library_id}', `
-                    + `${entries.length} entries)`);
+                    + `${entries.length} entries${lossy.length ? `; ${lossy[0]}` : ''})`);
             }
             // Least-used-then-declaration-order.
             let pick = fitting[0];
@@ -5883,7 +5884,7 @@ function buildSphereLibrarySource(sourceId, doc) {
         instantiate: (specs) => {
             const {
                 region_id, regionSize, exitPlans, locations, entranceSide,
-                entryGate = [], entryGateCounts = {}, regionParams = {}, held = null,
+                entryGate = [], entryGateCounts = {}, regionParams = {}, held = null, slot = null,
             } = specs;
             // Sides this region needs, ORDERED (entrance first so its portal
             // assignment is stable, then children in exit-plan order). The
@@ -5934,19 +5935,33 @@ function buildSphereLibrarySource(sourceId, doc) {
             usage.set(pick.entry_id, (usage.get(pick.entry_id) ?? 0) + 1);
             return buildSphereLibraryRegion(sourceId, pick, {
                 region_id, regionSize, exitPlans, locations, entranceSide,
-                entryGate, entryGateCounts, regionParams, neededSides, held,
+                entryGate, entryGateCounts, regionParams, neededSides, held, slot,
             });
         },
     };
 }
 
+// A tile substrate (maze): its library hook returns a full region, not zoneRules.
+const isTileLibraryAdapter = (adapter) => typeof adapter?.generateRegionCore === 'function';
+
+// The sides a TILE library hook is handed: slot 0 is the way in, which the hook opens no
+// child exit for, then the child sides. A start room has no way in, so its slot 0 is null;
+// without it the hook took the first child's side for the way in and that child had no exit.
+// (The APWorld editor fills the same slot the same way, `regionRegenerate.libraryExitSides`.)
+const tileLibraryExitSides = (neededSides, entranceSide) => (entranceSide ? neededSides : [null, ...neededSides]);
+
 // Realise ONE sphere library node: call the entry's requirement-aware substrate
 // hook for geometry, OVERLAY each gate as an access_rule (the driver's gate,
 // composed engine-side), then assemble the descriptor via the shared
 // assembleZoneRegion tail. Draws no rng.
+function roomRuleOf(region, ex) {
+    const own = compileRegion({ ...region.extracted_rules, exits: [ex], locations: [] }, {
+        obstacleLib: { ...DEFAULT_OBSTACLES, ...region.obstacle_defs, ...region.playable_payload?.obstacleLib } }).exits[0].rule;
+    return own?.rule === 'True_' ? null : own;
+}
 function buildSphereLibraryRegion(sourceId, entry, {
     region_id, regionSize, exitPlans, locations, entranceSide,
-    entryGate = [], entryGateCounts = {}, regionParams = {}, neededSides, held = null,
+    entryGate = [], entryGateCounts = {}, regionParams = {}, neededSides, held = null, slot = null,
 }) {
     const adapter = getAdapter(entry.substrate);
     if (typeof adapter.instantiateLibraryEntryForSpecs !== 'function') {
@@ -5963,14 +5978,15 @@ function buildSphereLibraryRegion(sourceId, entry, {
     // descriptors. Both overlay the DRIVER's per-child gate as an access_rule
     // (logic-looser-than-physics) — the tile branch onto the extracted exits
     // directly, the zone branch via the zoneRules → assembleZoneRegion attach.
-    if (typeof adapter.generateRegionCore === 'function') {
+    if (isTileLibraryAdapter(adapter)) {
         const region = adapter.instantiateLibraryEntryForSpecs(entry, {
             region_id,
             regionSize,
-            exitSides: neededSides,
+            exitSides: tileLibraryExitSides(neededSides, entranceSide),
             locationSpecs: locations.map((l) => ({ item: l.item })),
             fillerItem: LIBRARY_SLOT_FILLER_ITEM,
-            regionParams,
+            regionParams, slot, exitPlans,
+            entranceSide: entranceSide ?? null,
             ...(held ? { held } : {}),
         });
         // Overlay each child exit's gate onto its extracted exit (matched by side via
@@ -5985,7 +6001,7 @@ function buildSphereLibraryRegion(sourceId, entry, {
             const r = e.rule ?? sphereGateRule(e.gate, e.gateCounts ?? {});
             if (!r) continue;
             const ex = exitById.get(sideToExitId.get(e.side));
-            if (ex) ex.access_rule = keepAuthoredRule(ex, r);
+            if (ex) ex.access_rule = andComposeRules(r, roomRuleOf(region, ex));
         }
         region.placed_logic_gates = region.placed_logic_gates ?? [];
         return region;
@@ -6003,7 +6019,7 @@ function buildSphereLibraryRegion(sourceId, entry, {
         // What a requirement-aware hook needs to place items soundly (cloudberry):
         // the side it is entered by and what every player entering holds.
         entranceSide: entranceSide ?? null,
-        entryGate,
+        entryGate: slot ? [...slot.held.keys()] : entryGate, slot, exitPlans,
         ...(held ? { held } : {}),
     });
 
@@ -7109,10 +7125,20 @@ function* realiseOneSphereNode(grid, node, tree, rng, {
                 + `content source for '${node.substrate}' — a selected library must ride `
                 + 'growthParams.substrateConfig');
         }
+        const kids = childrenByParent?.get(node.index) ?? tree.nodes.filter((n) => n.parent === node.index);
+        const slot = spherePlan ? sphereSlot(spherePlan, node, tree.nodes, {
+            startingItems: spherePlan.startingItems ?? [],
+            heldAt: (n) => sphereHeldItems(spherePlan, n, tree.nodes),
+        }) : null;
         region = source.instantiate({
-            region_id, regionSize, exitPlans, locations, entranceSide,
+            region_id, regionSize, locations, entranceSide,
+            exitPlans: slot ? exitPlans.map((e, i) => ({ ...e, held: slot.onward(kids[i]) })) : exitPlans,
             entryGate: node.gate, entryGateCounts: node.gateCounts, regionParams, ...heldSpec,
+            ...(slot ? { slot } : {}),
         });
+        // A captured tile room is entered by one of its own openings, not at the
+        // grid mirror of the parent's exit, which can be inside its wall.
+        if (region.library_way_in) specs.entranceTile = { ...region.library_way_in };
     } else {
         const adapter = getAdapter(node.substrate);
         if (typeof adapter.generateRegionCore === 'function') {

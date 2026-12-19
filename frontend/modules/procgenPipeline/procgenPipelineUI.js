@@ -28,6 +28,7 @@ import {
     resolveSpheresPerBatch, truncateSphereWorld, appendSphere,
     SPHERE_EDIT_BINDING, sphereNodeKey, sphereUndoStep,
 } from './sphereSteps.js';
+import { sphereWorldProblem, unwinnableWorldSentence } from './spherePlanner.js';
 // The top-down pipeline steps live in their own shared runner (same pattern as
 // sphereSteps): layout → realise (streamed) → finalize → compile.
 import {
@@ -3553,6 +3554,14 @@ export class ProcgenPipelineUI {
         const wrap = document.createElement('div');
         const { rulesJson, oracleErrors } = compile;
         const ok = oracleErrors.length === 0;
+        const unwinnable = unwinnableWorldSentence(rulesJson);
+        if (unwinnable) {
+            const line = document.createElement('div');
+            line.className = 'procgen-pipeline-unwinnable';
+            line.textContent = unwinnable;
+            line.style.cssText = 'color:#d04040;';
+            wrap.appendChild(line);
+        }
         const oracle = document.createElement('div');
         oracle.textContent = ok
             ? '✓ oracle: plan realised exactly'
@@ -4615,12 +4624,11 @@ export class ProcgenPipelineUI {
         const cfg = st.cfg;
         await runStep('compile', st);
         const { grid, stats } = st.grow;
-        const { rulesJson, oracleErrors } = st.compile;
+        const { rulesJson } = st.compile;
 
         const elapsedNote = st.seconds ? ` (${st.seconds.toFixed(1)}s)` : '';
-        this.message = oracleErrors.length > 0
-            ? `SPHERE ORACLE MISMATCH: ${oracleErrors[0]}`
-            : `Sphere plan realised${elapsedNote}: ${st.plan.spheres
+        this.message = sphereWorldProblem(st.compile)
+            ?? `Sphere plan realised${elapsedNote}: ${st.plan.spheres
                 .map((s) => `S${s.sphere}=[${s.items.join(', ')}]`).join('  ')}`
                 + (st.prep.note ? ` — ${st.prep.note}` : '');
         if (stats.quotaFallbacks > 0) {
@@ -4741,10 +4749,9 @@ export class ProcgenPipelineUI {
                 onProgress: (ev) => this._onGenerationProgress(ev),
             });
             const { grid, stats } = st.grow;
-            const { rulesJson, oracleErrors } = st.compile;
-            this.message = oracleErrors.length > 0
-                ? `SPHERE ORACLE MISMATCH: ${oracleErrors[0]}`
-                : `Appended sphere: ${st.plan.spheres
+            const { rulesJson } = st.compile;
+            this.message = sphereWorldProblem(st.compile)
+                ?? `Appended sphere: ${st.plan.spheres
                     .map((s) => `S${s.sphere}=[${s.items.join(', ')}]`).join('  ')}`;
             this.result = {
                 grid,
@@ -4999,7 +5006,7 @@ export class ProcgenPipelineUI {
             ? `${srcLabel} — all 6 steps present (pipeline complete).`
             : `${srcLabel} — ${completed + 1}/6 steps present; resume from `
                 + `${SPHERE_STEPS[next]} (next step).`;
-        this.warning = '';
+        this.warning = unwinnableWorldSentence(env.compile?.rulesJson ?? (isRulesJson ? rawJson : null)) ?? '';
         this.render();
     }
 

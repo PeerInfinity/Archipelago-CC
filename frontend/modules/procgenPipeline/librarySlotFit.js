@@ -1,0 +1,99 @@
+/**
+ * DOES A READY-MADE ROOM SUIT A PLACE IN THE SPHERE PLAN (⚖ the maintainer 2026-12-19)? The plan says what a player holds
+ * when they first reach a node and when they first go on to each child; the room says what its openings and item places
+ * need. A room suits when the player can get back out, reach the places the node's items take, and go on to every child,
+ * and when no place needs an item the world lacks. Each substrate reads its own rooms and asks here; the engine passes
+ * over a room that doesn't suit and says why when none does.
+ */
+import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
+
+/** Does `held` (item name → count) satisfy the rule? No rule is a free way. */
+export const ruleHolds = (rule, held) => evaluateRuleAgainstInventory(rule ?? { rule: 'True_' }, held);
+
+/** Why a room doesn't suit, as a person reads it after the room's name. The later the check, the closer the room came. */
+export const SLOT_REASONS = Object.freeze({
+    openings: 'it has too few openings',
+    places: 'it has too few item places',
+    back: 'you could not go back the way you came',
+    reach: (n, all) => `only ${n} of its ${all} item places can be reached with what the player has by then`,
+    missing: (n) => (n === 1 ? "an item place needs an item this world doesn't have" : `${n} item places need items this world doesn't have`),
+    onward: (n) => `${n === 1 ? "the way on can't be opened" : "not every way on can be opened"} with what the player has by then`,
+});
+
+/** One room's sentence in the stop text (`libraryEntryLoss.noRoomSuitsSentence`). */
+export const slotRefusal = (entry, reason) => `"${entry.name ?? entry.entry_id}": ${reason}.`;
+
+/**
+ * The plan's side of one node. All are maps item name → count.
+ * @param {object} plan the sphere plan
+ * @param {object} node
+ * @param {object[]} nodes the whole tree
+ * @param {{startingItems?: string[], heldAt: (node: object) => ({items: object}|null)}} opts `heldAt`: what is
+ *   collectable when a node is first reached (`sphereHeldItems`)
+ * @returns {{held: Map, sure: Map, world: Map, onward: (child: object) => Map}} `held`: what the player can have on
+ *   first reaching the node; `sure`: what they certainly carry there, the locks on the way and the starting items, so
+ *   the way back may ask for no more; `world`: every item there is; `onward(child)`: what they can have when the plan
+ *   first takes them to that child
+ */
+export function sphereSlot(plan, node, nodes, { startingItems = [], heldAt }) {
+    const plus = (counts, more) => {
+        const m = new Map(counts);
+        for (const i of more) m.set(i, (m.get(i) ?? 0) + 1);
+        return m;
+    };
+    const locksTo = (from) => {
+        const m = plus([], startingItems);
+        for (let n = from; n; n = n.parent == null ? null : nodes.find((x) => x.index === n.parent)) {
+            for (const i of n.gate ?? []) m.set(i, Math.max(m.get(i) ?? 0, n.gateCounts?.[i] ?? 1));
+        }
+        return m;
+    };
+    const at = (n) => {
+        const held = heldAt(n);
+        return held ? plus(Object.entries(held.items), startingItems) : locksTo(n);
+    };
+    return {
+        held: at(node),
+        sure: locksTo(node),
+        world: plus([], [...startingItems, ...plan.spheres.flatMap((s) => [...(s.items ?? []), ...(s.introduced ?? [])])]),
+        onward: at,
+    };
+}
+
+/**
+ * The openings and places one room gives one node, entered one way.
+ * @param {object} o
+ * @param {{held: Map, world: Map}} o.slot
+ * @param {number} o.nItems how many items the node puts here
+ * @param {object[]} o.places one rule per item place
+ * @param {{id: string, side: string, need: object}[]} o.exits the openings left for the ways on
+ * @param {{side: string, held: Map}[]} o.children
+ * @param {boolean} [o.sameWall] a child takes only an opening on its own wall
+ * @returns {{exits: Map<string, string>, places: number[]} | {stage: number, reason: string}} `exits`: opening → the
+ *   child side it serves; `places`: the reachable ones, in order; or how far the room came and why it doesn't suit
+ */
+export function placeInSlot({ slot, nItems, places, exits, children, sameWall = false }) {
+    const open = places.map((_, i) => i).filter((i) => ruleHolds(places[i], slot.held));
+    if (open.length < nItems) return { stage: 1, reason: SLOT_REASONS.reach(open.length, places.length) };
+    const shut = places.filter((rule) => !ruleHolds(rule, slot.world)).length;
+    if (shut > 0) return { stage: 2, reason: SLOT_REASONS.missing(shut) };
+    if (exits.length < children.length) return { stage: 3, reason: SLOT_REASONS.openings };
+    const onOwnWall = (e, c) => (e.side === c.side ? 1 : 0);
+    const can = children.map((c) => exits.filter((e) => ruleHolds(e.need, c.held) && (!sameWall || e.side === c.side))
+        .sort((a, b) => onOwnWall(b, c) - onOwnWall(a, c)));
+    // every way to share the openings out (a room has few); the one with most children on their own wall, first found wins
+    let best = null;
+    const used = new Map();
+    const share = (i, score) => {
+        if (best && score + (children.length - i) <= best.score) return;
+        if (i === children.length) { best = { score, exits: new Map(used) }; return; }
+        for (const e of can[i]) {
+            if (used.has(e.id)) continue;
+            used.set(e.id, children[i].side);
+            share(i + 1, score + onOwnWall(e, children[i]));
+            used.delete(e.id);
+        }
+    };
+    share(0, 0);
+    return best ? { exits: best.exits, places: open } : { stage: 4, reason: SLOT_REASONS.onward(children.length) };
+}
