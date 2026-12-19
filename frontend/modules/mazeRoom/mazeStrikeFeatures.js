@@ -104,18 +104,19 @@ export function usersOfAction(world, action) {
     return out;
 }
 
-/** Every in-room signal: what a button holds, a pole or rope sends, and a trap or pulser waits for. */
+/** Every in-room signal: what a button holds, a pole or rope sends, a lab-made lock's own name, and what a trap or pulser waits for. */
 export function signalNames(world) {
     return new Set([
         ...Object.values(world.buttonLib ?? {}).map((e) => e?.holds),
         ...Object.values(world.obstacleLib ?? {}).map((e) => e?.activates),
+        ...Object.values(world.obstacleLib ?? {}).flatMap((e) => (Array.isArray(e?.events) ? e.events : []).filter((v) => v?.local === true).map((v) => v.name)),
         ...Object.values(world.trapLib ?? {}).map((e) => e?.active),
         ...(world.pulsers ?? []).map((p) => p?.token),
     ].filter((n) => typeof n === 'string' && n !== ''));
 }
 
 /** Every name a new signal must not take. */
-function takenNames(world) {
+export function takenNames(world) {
     const out = signalNames(world);
     const add = (n) => { if (typeof n === 'string') out.add(n); };
     for (const lib of [world.itemLib, world.obstacleLib, world.buttonLib, world.trapLib]) Object.keys(lib ?? {}).forEach(add);
@@ -130,7 +131,7 @@ function takenNames(world) {
     return out;
 }
 
-const nextFree = (prefix, taken) => { for (let n = 1; ; n += 1) if (!taken(`${prefix}_${n}`)) return `${prefix}_${n}`; };
+export const nextFree = (prefix, taken) => { for (let n = 1; ; n += 1) if (!taken(`${prefix}_${n}`)) return `${prefix}_${n}`; };
 /** ⛔ An id a cut took away stays taken: its record may still be pasted back, and must not find another one there. */
 export const nextStruckId = (world, feature) => nextFree(feature,
     (id) => Object.hasOwn(world.obstacleLib ?? {}, id) || recall(world, 'obstacles', id) !== null);
@@ -292,7 +293,7 @@ function ownRecordAt(world, key) {
 }
 
 /** Can anything new stand on (x, y)? A refusal, or null. */
-function standRefusal(world, x, y) {
+export function standRefusal(world, x, y) {
     if (getTile(world, x, y) === TILE_WALL) return refuse('wall-tile', 'Obstacle must be on a floor tile.');
     if (isExit(world, x, y) || (world.entrance.x === x && world.entrance.y === y)
         || getItem(world, x, y) || getObstacle(world, x, y) || getBlock(world, x, y) || getButton(world, x, y)) {

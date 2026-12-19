@@ -10,7 +10,8 @@
  * C0 DECLARED and migrated nothing: the lab palette, edit ops, capture, link wires, validator and renderer legend
  * keep their own code until the slice named in each `pending` reads them from here (F3–F7 tools and ops, by feature
  * group). ⛓ F4 filled its five halves' tool, ops and format, and declared the tool and ops F3 had built for its two
- * (and `entry_gate`'s format, the engine's own check). A filled slot names its code, `{modules: {<module>: [<export>, …]}}`, resolved by the contract.
+ * (and `entry_gate`'s format, the engine's own check). ⛓ F5's first landing filled held_door, button, latching_button and
+ * one_sided_lock; arrow_trap and pulser wait for its second. A filled slot names its code, `{modules: {<module>: [<export>, …]}}`, resolved by the contract.
  * ⛓ DRAW-FILL-1: every `draw` slot is filled from lab slice F2's table (`mazeLabFeatureDraw.FEATURE_DRAW`, keyed by
  * these ids): `byWorld` for what `mazeRoomRender.drawWorld` draws, `byLab(fn)` for an F2 export drawn by the lab-only
  * pass `drawLabFeatures`, and `onCell: false` (with the export that shows it instead) for a feature drawn on no cell.
@@ -39,6 +40,10 @@ const byLab = (fn) => ({ modules: { mazeLabFeatureDraw: [fn, 'drawLabFeatures'] 
 /* ⛓ F4 lab-maze-strike-family: the tool slots. F3's and F4's tools are one box of the lab (`mazeLabFeatureTools`). */
 const byFeatureTool = { modules: { mazeLabFeatureTools: ['createLabFeatureTool'] } };
 const byStrikeTool = { modules: { mazeLabStrikeTools: ['createLabStrikeTool'], mazeLabFeatureTools: ['createLabFeatureTool'] } };
+/* ⛓ F5 lab-maze-mechanisms, landing 1: buttons, signal doors and one-sided locks. */
+const byMechanismTool = { modules: { mazeLabMechanismTools: ['createLabMechanismTool'], mazeLabFeatureTools: ['createLabFeatureTool'] } };
+/* ⛓ the check a save runs on them, for what the engine's loader accepts silently. */
+const mechanismFormat = { modules: { mazeMechanisms: ['mechanismProblems'] } };
 /* ⛓ the check a save runs on a strike feature, for what the engine's loader accepts silently. */
 const strikeFormat = { modules: { mazeStrikeFeatures: ['strikeFeatureProblem'] } };
 const freezeSlot = (v) => (v === null ? null : freeze({ ...v, modules: freeze(Object.fromEntries(
@@ -128,6 +133,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     held_door: half({
         fields: [{ lib: 'obstacleLib', keys: ['kind', 'clear_set'], match: kindIs('door') }],
         tile: 'cell', exports: ['isFloor'], linkRole: 'responder', claimsCells: false, derivation: 'held_door', tools: 'F5',
+        tool: byMechanismTool, ops: ['setSignalDoor'], format: mechanismFormat,
         draw: byWorld,
     }),
     breakable_rock: half({
@@ -155,12 +161,14 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     one_sided_lock: half({
         fields: [{
             lib: 'obstacleLib',
-            /* ⛓ each entry `{name, side, probe?, opens_from?, rule?, local?}`; `local`: a placed library room's own name, no
-             * AP event (`mazeLibraryEntry.withoutEventNames`). */
+            /* ⛓ each entry `{name, side, probe?, opens_from?, rule?, local?}`; `local`: a name of the room's own, no AP event
+             * (a placed library room's, `mazeLibraryEntry.withoutEventNames`, or a lock made in the maze lab,
+             * `mazeMechanisms`). */
             keys: ['events'],
             match: (e) => Array.isArray(e.events) && e.events.some((ev) => ev?.probe !== undefined || ev?.opens_from !== undefined),
         }],
         tile: 'lock', exports: ['sidedOpeners'], claimsCells: false, derivation: 'one_sided_lock', tools: 'F5',
+        tool: byMechanismTool, ops: ['setSidedLock'], format: mechanismFormat,
         draw: byWorld,
     }),
     strike_action: half({
@@ -172,11 +180,13 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     button: half({
         fields: [{ field: 'buttons', keys: ['x', 'y', 'id'] }, { lib: 'buttonLib', keys: ['kind', 'holds'] }],
         tile: 'button', exports: ['checkButtonLib'], linkRole: 'presser', claimsCells: true, derivation: 'button', tools: 'F5',
+        tool: byMechanismTool, ops: ['setMechButton'], format: mechanismFormat,
         draw: byWorld,
     }),
     latching_button: half({
         fields: [{ lib: 'buttonLib', keys: ['latch'], match: (e) => e.latch !== undefined }],
         tile: 'button', exports: ['latchCells', 'checkButtonLib'], linkRole: 'presser', claimsCells: false, derivation: 'latching_button', tools: 'F5',
+        tool: byMechanismTool, ops: ['setMechButton'], format: mechanismFormat,
         draw: byWorld,
     }),
     block_kind: half({

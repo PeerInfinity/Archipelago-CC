@@ -62,6 +62,7 @@ import {
 import {
     getBlock, getButton, getItem, getObstacle, getTile, isEntrance,
 } from './mazeRoomEngine.js';
+import { lockGatesAt } from './mazeMechanisms.js';
 import { isStruckRecord } from './mazeStrikeFeatures.js';
 import { tileKindDirsAt, tileKindGateId, tileKindPassAt } from './mazeSerializer.js';
 import { ONE_WAY_PASS, kindTurningOf } from './mazeTileKinds.js';
@@ -105,11 +106,16 @@ export function readMazeCell(world, x, y, { tileKinds = null } = {}) {
         parts.obstacle = obstacle;
         // ⛓ F4 — a rock, pole or rope is pasted as a record of its own, its stances moved from THIS tile.
         if (isStruckRecord(world.obstacleLib?.[obstacle])) parts.obstacleFrom = `${x},${y}`;
+        // ⛓ F5 — a one-sided lock goes with its own entry gates, or the pasted one would open from every side.
+        const gates = lockGatesAt(world, x, y);
+        if (Object.keys(gates).length > 0) parts.obstacleGates = gates;
     }
     const block = getBlock(world, x, y);
     if (block) parts.block = block; // ⛓ F4: its kind, when the room has kinds — a struck block never pastes as a walked one
     const button = getButton(world, x, y);
-    if (button) parts.button = indexOfGuardId(button);
+    // ⛓ F5 — only the older tool's buttons have an index; any other is pasted by its own id, with its own record.
+    if (button && indexOfGuardId(button) === null) parts.mechButton = button;
+    else if (button) parts.button = indexOfGuardId(button);
     // ⛓ CONTENT SETS TILE-3 — a placed tile kind is a part of the cell like any entity (it never shares one).
     const tileKind = world.tileKinds?.get(`${x},${y}`);
     if (tileKind) parts.tileKind = tileKind;
@@ -162,10 +168,11 @@ export function mazeWriteOps(desc, x, y) {
         if (e.item !== undefined) out.push({ op: 'setItem', x, y, id: e.item });
         if (e.flag !== undefined) out.push({ op: 'setFlag', x, y, index: e.flag });
         if (e.obstacle !== undefined) {
-            out.push({ op: 'setObstacle', x, y, id: e.obstacle, ...(e.obstacleFrom ? { from: e.obstacleFrom } : {}) });
+            out.push({ op: 'setObstacle', x, y, id: e.obstacle, ...(e.obstacleFrom ? { from: e.obstacleFrom } : {}), ...(e.obstacleGates ? { gates: e.obstacleGates } : {}) });
         }
         if (e.block) out.push(typeof e.block === 'string' ? { op: 'setBlockKind', x, y, kind: e.block } : { op: 'setBlock', x, y });
         if (e.button !== undefined) out.push({ op: 'setButton', x, y, index: e.button });
+        if (e.mechButton !== undefined) out.push({ op: 'setMechButton', x, y, copy: e.mechButton });
         if (e.tileKind !== undefined) {
             out.push({ op: 'setTileKind', x, y, kind: e.tileKind, ...(e.tileKindDirs ? { dirs: e.tileKindDirs } : {}) });
         }
