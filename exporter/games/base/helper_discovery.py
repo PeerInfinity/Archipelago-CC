@@ -209,10 +209,10 @@ class HelperDiscoveryMixin:
                     if defaults:
                         definitions[export_name]["defaults"] = defaults
         except Unreadable as e:
-            logger.info(f"Rule type '{qualname}' is exported without its body, so it stays closed: {e}")
+            logger.info(f"Rule type '{qualname}' can't be read, so it has no body: {e}")
             return None
         except Exception as e:
-            logger.warning(f"Rule type '{qualname}' is exported without its body, so it stays closed: "
+            logger.warning(f"Rule type '{qualname}' can't be read, so it has no body: "
                            f"{type(e).__name__}: {e}")
             return None
         self._custom_rule_bodies[qualname] = definitions
@@ -269,7 +269,7 @@ class HelperDiscoveryMixin:
                 if not isinstance(length, int) or length > MAX_ITEMS:
                     raise Unreadable(f"'{key}' makes a loop too long for the page")
         except Unreadable as e:
-            logger.info(f"Rule '{qualname}' has a value the page can't hold, so it stays closed: {e}")
+            logger.info(f"Rule '{qualname}' has a value the page can't hold: {e}")
             readable, args = False, {}
         if not readable:
             answer = fixed_answer(rule)
