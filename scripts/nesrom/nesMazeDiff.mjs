@@ -217,6 +217,7 @@ export function createRig(world, o = {}) {
         exitCycle: 0,
         exitsPolicy: o.exits ?? 'vanilla-arrive',
         goalFrame: null,
+        rewound: false, // S12: a save state was loaded under a host that went on (runSaveStateLeg)
     };
     let lastState = -1;
 
@@ -372,6 +373,12 @@ export function createRig(world, o = {}) {
             const checked = [];
             for (let id = 1; id <= t.locationCount; id++) if ((m.locChecked[(id - 1) >> 3] >> ((id - 1) & 7)) & 1) checked.push(locName.get(id));
             if (checked.length !== js.checked.size || checked.some((n) => !js.checked.has(n))) bad.push('step:checked');
+            // S12: what the host passed on is what the maze has checked: none of a step whose answer is still open or was a
+            // refusal (`rig.rewound`: a loaded save state's host keeps what it told before the load)
+            if (host && !host.pendingExit && !host.pendingCross && !host.afterStay) {
+                const told = new Set([...host.checks].map((id) => locName.get(id)));
+                if ([...js.checked].some((n) => !told.has(n)) || (!rig.rewound && [...told].some((n) => !js.checked.has(n)))) bad.push('step:told');
+            }
         }
         if (bad.length && rig.divergences.length < maxDiv) {
             rig.divergences.push({ frame: emu.frames, label, fields: bad, got, want, js: js && { room: js.room, ...js.state.player_pos, turn: js.state.turn } });
@@ -580,7 +587,7 @@ export function createRig(world, o = {}) {
      * fields) and back: a load puts every reference where the machine is. `rig.restore` is a WHOLE rewind (the host
      * included), unlike runSaveStateLeg's load, where the host keeps its received list and refills.
      */
-    const HOST_KEYS = ['received', 'known', 'checks', 'newChecks', 'attached', 'nonce', 'lastTick', 'cmdSeq', 'lastLocSeq', 'pendingExit', 'pendingCross', 'answer'];
+    const HOST_KEYS = ['received', 'known', 'checks', 'newChecks', 'attached', 'nonce', 'lastTick', 'cmdSeq', 'lastLocSeq', 'pendingExit', 'pendingCross', 'answer', 'heldChecks', 'afterStay'];
     rig.snapshot = () => ({
         emu: emu.saveState(), model: structuredClone(model), js: rig.js && structuredClone({ ...rig.js, rooms: null }),
         host: host && structuredClone(Object.fromEntries(HOST_KEYS.map((k) => [k, host[k]]))), menuOpen: !!rig.menuOpen,
@@ -846,6 +853,7 @@ export function runSaveStateLeg(o) {
         rig.emu.loadState(saved.emu);
         Object.assign(rig.model, structuredClone(saved.model));
         rig.js = { ...structuredClone(saved.js), rooms: rig.rooms };
+        rig.rewound = true;
         rig.host.afterLoadState();
         const resent = rig.host.resent;
         engineCommand(t, rig.model, CMD_ARRIVE, rig.pk.ids.entrances.get(exitNow.arrival.entrance));

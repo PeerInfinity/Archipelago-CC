@@ -18,8 +18,10 @@
  * of `sharedWorldCrossing` before the step; VANILLA switches the region; a host answers it (`jsCross` / `jsStay`).
  * S11, OPENED OBSTACLES: the events a step opened are `obstacleEventsOpened`'s (the maze's own answer), checked once each
  * as the panel's collector does; VANILLA holds the event's item at once. A host answers a crossing first, and a
- * refused one (`jsStay`) is no step: it latched and opened nothing (as `executeMazeEntry` when its gate refuses; what the
- * app's JS panel does today is in packedStepper.js, "The answer").
+ * refused one (`jsStay`) is no step: it latched and opened nothing (as `executeMazeEntry` when its gate refuses).
+ * S12, a REFUSED EXIT is no step either (⚖ the maintainer 2026-12-16 691fd225): `jsStay` puts back the state before it and
+ * takes back the checks the step made. The app's panel asks first and makes none; here they are made and taken back, as
+ * the ROM does it, so that a check told before the answer shows as a difference (`rig.compare`'s `told`).
  * An exit lands where the panel's `mazeSpawn` (over procgenPlayer's `arrivedFromFor`) puts the player.
  */
 import {
@@ -119,11 +121,11 @@ export function jsInput(w, input) {
     }
     const opened = obstacleEventsOpened(world, w.state, next);
     const before = w.state;
-    const prev = w.state.player_pos;
-    w.prev = { x: prev.x, y: prev.y };
     w.state = next;
-    w.asked = null;
-    if (crossing && !w.vanilla) w.asked = { before, opened }; else jsOpen(w, opened);
+    w.before = before; // what a refusal puts back
+    w.made = []; // the checks this step made
+    w.asked = crossing && !w.vanilla ? { opened } : null;
+    if (!w.asked) jsOpen(w, opened);
     if (input >= INPUT_OF.WAIT) return { loc: null, exit: null, cross: null, opened };
     let cross = null;
     if (crossing) {
@@ -137,7 +139,7 @@ export function jsInput(w, input) {
     let loc = null;
     if (locName && !w.checked.has(locName)) {
         // a host answers a crossing first: its check waits for jsCross
-        if (cross && !w.vanilla) cross.loc = locName; else { w.checked.add(locName); loc = locName; }
+        if (cross && !w.vanilla) cross.loc = locName; else { jsCheck(w, locName); loc = locName; }
     }
     const e = getExitAt(world, p.x, p.y);
     let exit = null;
@@ -148,11 +150,16 @@ export function jsInput(w, input) {
     return { loc, exit, cross, opened };
 }
 
+function jsCheck(w, name) {
+    w.checked.add(name);
+    w.made.push(name);
+}
+
 /** S11: the events a step opened, each checked once (the panel's collector); VANILLA holds its item. */
 function jsOpen(w, names) {
     for (const name of names) {
         if (w.checked.has(name)) continue;
-        w.checked.add(name);
+        jsCheck(w, name);
         if (w.vanilla) w.state = { ...w.state, inventory: new Set([...w.state.inventory, name]) };
     }
 }
@@ -162,7 +169,7 @@ export function jsCross(w, targetRegion, loc = null) {
     w.room = targetRegion;
     jsOpen(w, w.asked?.opened ?? []);
     w.asked = null;
-    if (loc && !w.checked.has(loc)) w.checked.add(loc); // the crossing step's location (jsInput's `cross.loc`)
+    if (loc && !w.checked.has(loc)) jsCheck(w, loc); // the crossing step's location (jsInput's `cross.loc`)
 }
 
 /** ARRIVE: the walker lands on `{room, x, y}`; the turn and (vanilla) inventory carry over. */
@@ -177,12 +184,12 @@ export function jsArrive(w, at) {
 }
 
 /**
- * STAY: back on the cell the step left. A refused exit's step stays counted (the panel steps, then asks); a refused
- * crossing is no step at all: the state before it, with what is held now (S11).
+ * STAY: the refused step did not happen (a crossing S11, an exit S12): the state before it, with what is held now, and
+ * without the checks it made. The region stays what it is: a crossing the step made and the host accepted stands.
  */
 export function jsStay(w) {
-    if (w.asked) {
-        w.state = { ...w.asked.before, inventory: w.state.inventory };
-    } else w.state = { ...w.state, player_pos: { x: w.prev.x, y: w.prev.y } };
+    w.state = { ...w.before, inventory: w.state.inventory };
+    for (const name of w.made) w.checked.delete(name);
+    w.made = [];
     w.asked = null;
 }
