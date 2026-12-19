@@ -820,6 +820,18 @@
             "_comment": "nes-maze-rom S11: loop mode on, the queue parked on a Manual block: the crossing the gate accepts opens a chest, and the AP state and the player's region equal the JS view's. Rides `fast`."
         },
         {
+            "id": "nes-maze-refused-crossing-puts-block-back",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S11, on since S12 (the JS panel asks the gate before the step now): loop mode on, nothing parked: the gate refuses a hand-played crossing; the block it would push and the player stand where they were, and the chest it would step onto stays closed, in both views. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-refused-exit-changes-nothing",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S12 (⚖ the maintainer 2026-12-16 691fd225, 2026-12-17 452d67bc): an exit the loop-mode gate refuses changes nothing in both views (player, facing, block, AP state); one step that crosses a border and lands on the exit keeps the crossing only, and the next accepted press takes the exit with its checks. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",

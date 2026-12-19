@@ -44,10 +44,13 @@
  *   nes-maze-refused-crossing-puts-block-back — loop mode on with nothing parked: the app refuses a hand-played crossing,
  *     so the block it would push is where it was and the chest it would step onto is not opened, in both views; with loop
  *     mode off the same press crosses and pushes the block.
- *     ⚠ NOT IN THE BATCH CONFIG: its JS half fails on main (measured 2026-12-16). The JS panel's `_crossGate` asks the
- *     loop-mode gate without `exitName`, which the gate allows as a "syntheticMove"; the step runs (the player is across,
- *     the block pushed, the opening collected), and only the `user:regionMove` after it, which names the exit, is refused.
- *     Add the row to playwright_tests_config-substrates.json once the panel refuses before the step.
+ *
+ * Slice S12 (⚖ the maintainer 2026-12-16 691fd225, 2026-12-17 452d67bc):
+ *   nes-maze-refused-exit-changes-nothing — a small world made in memory (`nesRom/refusedExit.testkit.js`) whose exit cell
+ *     has a chest, the location and a block that is pushed onto a button. Loop mode on, nothing parked: the gate refuses
+ *     the exit, and the player, their facing, the block and the AP state are as before, in both views. With the queue
+ *     parked on A, one step that crosses into B and lands on the exit: the crossing counts, the rest is as before, and
+ *     once the queue is parked on B the next press takes the exit.
  */
 import { registerTest } from '../testRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
@@ -57,10 +60,12 @@ import {
 } from '../../mazeRoom/mazeRoomUI.js';
 import { romFileName, fetchEngineRelease, checkNesBuildable, NesRomRefusal } from '../../nesMaze/nesMazeRom.js';
 import { evaluateRuleWithInventory } from '../../shared/procgen/library.js';
+import { MB } from '../../nesRom/apnesHost.js';
 import { unpackWorld } from '../../nesRom/packWorld.js';
 import { arrive, stepPacked } from '../../nesRom/packedStepper.js';
 import { CHEST_EVENT, KEY, LOCK_EVENT, pushCrossRules, rememberRules } from '../../nesRom/openedWorld.testkit.js';
 import { EVENT as LATCH_EVENT } from '../../nesRom/sharedWorld.testkit.js';
+import { EXIT_NAMES, WAYS, refusedExitRules } from '../../nesRom/refusedExit.testkit.js';
 
 const AP3 = './presets/procgen_maze/AP_3/AP_3_rules.json';
 const AP1 = './presets/procgen_maze/AP_1/AP_1_rules.json';
@@ -722,6 +727,95 @@ async function refusedCrossing(tc) {
     return tc.getOverallResult();
 }
 
+/** The way the player faces, N E S W = 0..3: the JS panel's state, or the ROM's mailbox. */
+function facingIn(panel) {
+    const session = panel._nesView?.session;
+    if (!session) return 'NESW'.indexOf(panel.state?.facing);
+    return session.emu.readMem(session.header.mailbox_space, session.header.mailbox_offset + MB.facing);
+}
+
+async function refusedExit(tc) {
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const loops = (await import('../../loops/loopStateSingleton.js')).default;
+    const { resolveQueueBlocks } = await import('../../loops/blockIdentity.js');
+    const gs = getGameStateSingleton();
+    const saved = { noReset: gs.noManaDepletionReset, speed: loops.gameSpeed };
+    const KEYS = [UP, RIGHT, DOWN, LEFT], STEP = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    const checked = () => { const c = checkedSet(snapshotOf(tc)); return EXIT_NAMES.filter((n) => c.has(n)); };
+    const now = () => { const p = getPanelInstance(); return [placeIn(p), facingIn(p), blocksIn(p), checked().join('+')]; };
+    const parkedOn = async (view, region) => {
+        const ok = await tc.pollForCondition(() => loops.livePlayRegion() === region, `${view}: the queue parks on ${region}`, 10000, 50);
+        tc.reportCondition(`${view}: the queue is parked on ${region}'s Manual block`, !!ok);
+        return !!ok;
+    };
+    for (const way of WAYS) {
+        const said = {};
+        for (const view of ['js', 'nes']) {
+            try {
+                await withView(tc, view, async () => {
+                    const what = `${view}, ${way.name}`;
+                    const rules = refusedExitRules(way);
+                    await loadFresh(tc, rules, `nes-maze-refused-exit-${view}`);
+                    if (view === 'nes') await nesViewFor(tc, rules.game_name);
+                    const up = await tc.pollForCondition(() => {
+                        const p = getPanelInstance();
+                        return !!p?._nesView === (view === 'nes') && placeIn(p) === '1,1' && checked().length === 0;
+                    }, `${what}: the player stands on the start, nothing checked`, 20000, 50);
+                    tc.reportCondition(`${what}: the view is up, nothing checked`, !!up);
+                    if (!up) return;
+                    if (way.crosses) {
+                        gs.noManaDepletionReset = true;
+                        gs.setLoopModeActive(true);
+                        gs.refillMana?.();
+                        gs.updatePath('B', 'A -> B', 'A');
+                        gs.updatePath('Out', 'B -> Out', 'B');
+                        for (const region of ['A', 'B']) {
+                            const visit = [...resolveQueueBlocks(loops.getActionQueue()).visits].reverse().find((v) => v.name === region);
+                            loops.setBlockMode(region, visit?.instance, 'manual');
+                        }
+                        loops.setGameSpeed(10000);
+                        loops.startProcessing();
+                        if (!await parkedOn(what, 'A')) return;
+                    }
+                    let [x, y] = [1, 1];
+                    const walk = way.walk.map((d) => { x += STEP[d][0]; y += STEP[d][1]; return [KEYS[d], `${x},${y}`]; });
+                    if (!await walkKeys(tc, view, `${way.name}: walks beside the exit`, walk)) return;
+                    if (!way.crosses) gs.setLoopModeActive(true);
+                    const panel = getPanelInstance();
+                    const before = now();
+                    const answers = panel._nesView?.session.exitsAnswered.length ?? 0;
+                    panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: KEYS[way.step], bubbles: true }));
+                    const refused = await tc.pollForCondition(() => {
+                        const session = panel._nesView?.session;
+                        if (session) return session.exitsAnswered.slice(answers).some((a) => a.exit && a.answer === 'STAY');
+                        return way.crosses ? gs.getCurrentRegion() === 'B' : !!panel._queueRefusal;
+                    }, `${what}: the exit is refused`, 10000, 20);
+                    panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: KEYS[way.step], bubbles: true }));
+                    await padReleased(tc, panel);
+                    tc.reportCondition(`${what}: the gate refuses the exit`, !!refused);
+                    await tc.stateManager.pingWorker('after-refused-exit', 5000);
+                    await tc.pollForCondition(() => false, 'room for a late change', 500, 100);
+                    const after = now();
+                    tc.assertEqual(`${what}: the player, their facing, the block and the checks are as before`, JSON.stringify(before), JSON.stringify(after));
+                    tc.assertEqual(`${what}: the app has the player in B`, 'B', gs.getCurrentRegion());
+                    if (way.crosses) { if (!await parkedOn(what, 'B')) return; } else gs.setLoopModeActive(false);
+                    if (!await walkKeys(tc, view, `${way.name}: the next press takes the exit`, [[KEYS[way.step], '1,1']])) return;
+                    await tc.pollForCondition(() => checked().length === EXIT_NAMES.length, `${what}: the checks arrive`, 10000, 50);
+                    tc.assertEqual(`${what}: the app is in Out and has all the checks`, `Out ${EXIT_NAMES}`, `${gs.getCurrentRegion()} ${checked()}`);
+                    said[view] = JSON.stringify([before, after, gs.getCurrentRegion(), checked()]);
+                });
+            } finally {
+                loops.stopProcessing?.();
+                gs.setLoopModeActive(false);
+                gs.noManaDepletionReset = saved.noReset;
+                loops.setGameSpeed(saved.speed);
+            }
+        }
+        tc.reportCondition(`${way.name}: both views say the same (js ${said.js}; nes ${said.nes})`, !!said.js && said.js === said.nes);
+    }
+    return tc.getOverallResult();
+}
+
 const ROWS = [
     ['nes-maze-ap3-tape-victory', 'Maze NES view: procgen_maze AP_3 played to victory from its tape, items from the AP state', ap3TapeVictory,
         'view = nes; loads procgen_maze AP_3 fresh; the Maze panel builds its ROM in the browser and replays the committed sphere tape '
@@ -750,6 +844,9 @@ const ROWS = [
     ['nes-maze-refused-crossing-puts-block-back', 'Maze NES view: a crossing the loop-mode gate refuses leaves the block it would push where it was', refusedCrossing,
         'Loop mode on, nothing parked: the gate refuses a crossing that pushes a block; player and block stand where they were in both views, and with '
         + 'loop mode off the same press crosses and pushes it.'],
+    ['nes-maze-refused-exit-changes-nothing', 'Maze NES view: an exit the loop-mode gate refuses changes nothing, as in the JS view', refusedExit,
+        'The same presses in both views: an exit whose cell has a chest, a location and a block is refused, and player, facing, block and AP state are '
+        + 'as before; one step that crosses and lands on the exit keeps the crossing only; the next accepted press takes the exit with all its checks.'],
 ];
 for (const [id, name, testFunction, description] of ROWS) {
     registerTest({ id, name, description, testFunction, category: 'NES Maze view', enabled: false });
