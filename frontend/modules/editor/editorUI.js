@@ -9,6 +9,7 @@ import { getModuleEventBus } from './index.js';
 import { editorDataService, EDITOR_EVENTS } from '../editorCore/index.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { applyLoadedData } from '../../utils/dataApplicator.js';
+import { confirmRulesLoad } from '../commonUI/otherWorldWarning.js';
 
 // Modes that support the Apply button
 const APPLY_SUPPORTED_MODES = ['rules', 'localStorageMode', 'dataForExport', 'metaGameJsFile', 'latestSnapshot'];
@@ -321,6 +322,8 @@ class EditorUI {
 
   async _applyRules(jsonText) {
     const rulesData = JSON.parse(jsonText);
+    const answer = confirmRulesLoad(rulesData, '1');
+    if (answer !== true && !(await answer)) throw { _handled: true }; // cancelled: nothing applied, no feedback
     log('info', '[EditorUI] Applying edited rules...');
 
     // Publish the files:jsonLoaded event to trigger rules loading
@@ -363,6 +366,7 @@ class EditorUI {
     const loadedData = JSON.parse(jsonText);
     log('info', '[EditorUI] Applying data for export...');
     const result = await applyLoadedData(loadedData, 'editor');
+    if (result.cancelled) throw { _handled: true }; // nothing applied, no feedback
     if (result.requiresReload) {
       this._showApplyFeedback(true, 'Applied! (reload needed)');
       throw { _handled: true }; // skip default feedback

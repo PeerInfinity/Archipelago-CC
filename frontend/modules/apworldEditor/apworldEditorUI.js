@@ -230,6 +230,7 @@ import {
  */
 import { EditorState, EditorView } from '../editorCodeMirror6/codemirror6Imports.js';
 import { jsonEditorExtensions } from '../editorCodeMirror6/jsonEditorExtensions.js';
+import { confirmRulesLoad } from '../commonUI/otherWorldWarning.js';
 import {
   parseRawView,
   rawViewText,
@@ -1667,12 +1668,14 @@ class ApworldEditorUI {
    * node row below pins that pairing so a future change to the fallback reds
    * here rather than in a hand-run browser gate.
    */
-  _handleApply() {
+  async _handleApply() {
     if (!this.rulesDoc) {
       this._flashButton(this.applyButton, false);
       return;
     }
     try {
+      const answer = confirmRulesLoad(this.rulesDoc, this.playerId);
+      if (answer !== true && !(await answer)) return;
       // Emit a full-doc clone so preserved keys (procgen_metadata etc.) survive
       // the apply round-trip alongside the edited regions/items/rules.
       const published = cloneFullRulesDoc(this.rulesDoc);

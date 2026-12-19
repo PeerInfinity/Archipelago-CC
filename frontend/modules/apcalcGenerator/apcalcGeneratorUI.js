@@ -12,6 +12,7 @@ import {
     DEFAULT_RULES_JSON_INDENT, RULES_JSON_INDENT_KEY,
 } from '../presets/documentBundle.js';
 import { stringifyRulesJson } from '../shared/rulesJsonBuilder.js';
+import { confirmRulesLoad } from '../commonUI/otherWorldWarning.js';
 import { buildApworld, downloadBytes } from '../apworldBuild/apworldBuild.js';
 
 const LS_KEY = 'apcalcGenerator_params';
@@ -369,7 +370,7 @@ export class APCalcGeneratorUI {
 
     // --- Load into frontend ---
 
-    _loadIntoFrontend() {
+    async _loadIntoFrontend() {
         if (!this.generatedRulesJson) return;
 
         const { eventBus } = this.apis;
@@ -378,6 +379,9 @@ export class APCalcGeneratorUI {
             this.render();
             return;
         }
+
+        const answer = confirmRulesLoad(this.generatedRulesJson, '1');
+        if (answer !== true && !(await answer)) return;
 
         try {
             // Use the same event the Editor and JSON panels use
