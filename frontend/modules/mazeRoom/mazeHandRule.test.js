@@ -22,6 +22,8 @@ import { engineMd5 } from '../../../scripts/procgen/seedlingDerivedRuleTable.js'
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { createState, deserializeMazeWorld, detectStepEvents, step } from './mazeRoomEngine.js';
 import { mazeSpawn } from './mazeArrival.js';
+import { rememberedCells, withoutMemory } from './mazeObstacleMemory.js';
+import { RULES } from './tileArrival.fixture.js';
 import {
     deriveAtlasOf, deriveExportAtlas, deriveExportAtlasOf, emptyMazeOverlay, engineRulesOf, rulesJsonOf,
 } from './mazeAtlasDerivation.js';
@@ -320,7 +322,19 @@ describe('⛓ stranding follows PLAY (⚖ design-16: fix (i) pinned from play\'s
     it('(ii) C1: play reloads a region FRESH — mazeRoomUI\'s region load rebuilds the state, and createState reads the payload, never a visit', () => {
         const ui = readFileSync(join(HERE, 'mazeRoomUI.js'), 'utf8');
         const load = ui.slice(ui.indexOf('resetHazards(payload?.world?.hazards);'), ui.indexOf('mazeSpawn(this.world, payload.arrivedFrom'));
-        expect(load, 'stranding continuation assumes play resets the room; re-examine mazeHandRule').toContain('this.state = createState(this.world);');
+        expect(load, 'stranding continuation assumes play resets the room; re-examine mazeHandRule').toContain('this.state = this._freshState(this.world, payload.region_id ?? null);');
+        // ⛓ OBSTACLE MEMORY: `_freshState` is `createState` plus the remembered rocks, and only a MARKED obstacle is ever
+        //   remembered. Marks stand on the playthrough preset's own rooms, which have no hand rules, and every copy drops them.
+        const fresh = ui.slice(ui.indexOf('    _freshState(world, regionId) {'), ui.indexOf('    _takeChestNames(regionId) {'));
+        expect(fresh).toContain('const state = createState(world);');
+        expect(fresh).toContain('openCells(state, rememberedCells(world, regionId, mazeObstacleMemory.has))');
+        const rooms = Object.entries(RULES.preset_sidecars['1']).filter(([, s]) => s.playable_payload).map(([region, s]) => [region, s.playable_payload]);
+        const marked = rooms.filter(([, r]) => Object.values(r.obstacleLib ?? {}).some((e) => e.memory));
+        expect(marked.length).toBeGreaterThan(0);
+        expect(marked.filter(([, r]) => r.hand_rules?.length > 0)).toEqual([]);
+        for (const [region, r] of marked) {
+            expect(rememberedCells(deserializeMazeWorld(withoutMemory(r)), region, () => true), region).toEqual([]);
+        }
         // a push changes the STATE, never the world: the next visit's createState has the block back where it started
         const p = { width: 5, height: 3, tiles: [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1], entrance: { x: 1, y: 1 },
             exits: [{ exit_id: 'e', x: 3, y: 1 }], obstacles: [], items: [], blocks: [{ x: 2, y: 1 }] };
@@ -431,8 +445,9 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ tile-forced-push (2026-12-16): version 3 — the check tries the items that open a door a block could be knocked
  * through; `mazeForcedPush.js`, which names them, joins the sources.
  * ⛓ rule-page-python-ops (2026-12-19): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
+ * ⛓ tile-maze-obstacle-memory (2026-12-19): RE-RECORDED WITHOUT A BUMP — one comment (how play rebuilds a room on entry).
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 3, md5: 'a364a20e684b85116035bffb62834ad5' });
+const VERIFIER_SOURCE = Object.freeze({ version: 3, md5: '1700ee49765dcf9d1df28d69f2a63f18' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
 const BASE_FIXTURE_CHECKS = Object.freeze({

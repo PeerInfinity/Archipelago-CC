@@ -102,6 +102,19 @@ describe('nesRom features (acceptance 4)', () => {
         expect(() => checkWorldFeatures(room({ obstacleLib: { [gate.id]: gate } }))).toThrow(/uses obstacle.strikes/);
     });
 
+    it('the maze page\'s obstacle memory: `memory: true` needs no feature, any other value is refused by name', () => {
+        const gate = (memory) => room({ obstacleLib: { g: { id: 'g', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'x' } }, memory } } });
+        const plain = worldFeatures(gate(true)).map((f) => f.feature);
+        expect(plain).not.toContain('obstacle:memory');
+        expect(() => checkWorldFeatures(gate(true))).not.toThrow();
+        for (const other of [false, null, 1, 'yes', { on: true }]) {
+            expect(() => checkWorldFeatures(gate(other)), JSON.stringify(other)).toThrow(/room r uses obstacle:memory \(obstacle g key "memory"\)/);
+        }
+        // inside an `events` entry it is no such mark
+        const inside = room({ obstacleLib: { g: { id: 'g', clear_set: [], events: [{ name: 'e', memory: true }] } } });
+        expect(worldFeatures(inside).map((f) => f.feature)).toContain('obstacle:event_memory');
+    });
+
     it('an engine that lists a feature accepts it (the list is the engine\'s, not the checker\'s)', () => {
         expect(checkWorldFeatures(room({ blocks: [{ x: 1, y: 1 }] }), [...ENGINE_FEATURES_V1, 'blocks'])).toContain('blocks');
     });

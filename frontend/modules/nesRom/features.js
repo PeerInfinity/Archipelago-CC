@@ -200,6 +200,10 @@ export function worldFeatures(sidecars) {
                     }
                     continue;
                 }
+                // The maze page's obstacle memory (`mazeRoom/mazeObstacleMemory.js`): `true` says the page keeps this rock or
+                // chest side open between visits. The ROM does not: `readMazeRules` reads the room without the marks, so it
+                // needs no feature and converts as it did before it was marked. Any other value is refused by name.
+                if (k === 'memory' && entry.memory === true) continue;
                 if (OBSTACLE_ITEM_ACTION_KEYS.has(k)) { add('item_actions', `obstacle ${id} key "${k}"`); continue; }
                 if (k === 'kind') {
                     if (STRUCK_KINDS.includes(entry.kind)) add('item_actions', `obstacle ${id} kind "${entry.kind}"`);

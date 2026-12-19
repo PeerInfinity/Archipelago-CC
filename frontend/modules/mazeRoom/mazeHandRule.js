@@ -457,8 +457,9 @@ function strandingIn(graph, heldExits) {
  * ⛓ STRANDING (S10; ⚖ design-16 rulings on the F7 stranding fixes). An exit is TAKEN only by a move onto it from
  * another cell — play's own `detectStepEvents` (mazeRoomEngine) fires `exit_cross` that way and never on a spawn. A
  * state that takes ANY exit continues at its START, in a FRESH room: play rebuilds the room on every region load
- * (`mazeRoomUI` `this.state = createState(this.world)`, the v1 region-reset model; blocks back on `world.blocks`,
- * nothing broken, no latch held), so nothing pushed or pressed survives a leave and a re-entry (C1).
+ * (`mazeRoomUI._freshState`, the v1 region-reset model: `createState`, so blocks back on `world.blocks`, nothing broken,
+ * no latch held), so nothing pushed or pressed survives a leave and a re-entry (C1). Only a room with `memory` marks
+ * starts with its remembered rocks open, and no room with hand rules has marks (`mazeObstacleMemory.js`).
  * ⛓ (b) ⚖ the maintainer c0e00b94 + design-16's set tightening: the rules are charged with a stranding only for an exit the
  * real room loses that the room WITHOUT them (the projection, every token false) holds and does not lose — same
  * inventory, same start, its own reach. ⚠ Declared limit: an exit the room ALREADY loses on its own at that inventory
