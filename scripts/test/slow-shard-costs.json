@@ -63,6 +63,7 @@
     "scripts/procgen/mazeInputOutputSplit.slow.test.js": 31,
     "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.slow.test.js": 29,
     "frontend/modules/seedlingDemo/jsRuntimeTape.slow.test.js": 29,
+    "frontend/modules/mazeRoom/mazeObstacleMemoryRoutes.slow.test.js": 27,
     "frontend/modules/nesRom/scrollLevels.slow.test.js": 26,
     "frontend/modules/mazeRoom/mazeHazardRule.slow.test.js": 25,
     "frontend/modules/seedlingDemo/strategySwitchGrade.slow.test.js": 22,
@@ -157,6 +158,15 @@
         80.4
       ],
       "note": "new in nes-maze-rom S9, grown in S11 (18 more levels, uncapped); one serial slow-tier per-file line, from the S11 push run at 1bbdb880c5"
+    },
+    "frontend/modules/mazeRoom/mazeObstacleMemoryRoutes.slow.test.js": {
+      "runs": [
+        49964349934
+      ],
+      "samplesSeconds": [
+        27.1
+      ],
+      "note": "new in tile-maze-obstacle-memory; one serial slow-tier per-file line, from the push run at e5ae1af15d"
     },
     "frontend/modules/nesRom/romItemWait.slow.test.js": {
       "runs": [
