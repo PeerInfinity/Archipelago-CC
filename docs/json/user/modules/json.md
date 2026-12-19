@@ -25,7 +25,7 @@ Each item has an **Edit** button that sends that item's data to the Editor panel
 ### Save/Load as a File
 
 - **Save Combined to File** — Downloads the selected data as a `.json` file to your computer. Good for backups or sharing a session with someone else.
-- **Load Combined from File** — Opens a `.json` file you previously saved and applies it. Rules, settings and layout changes are applied live; the game state follows once the file's rules have loaded. Settings in the file also **replace** the current mode's saved settings; the other sections are not saved in your browser until you use **Save to LocalStorage**.
+- **Load Combined from File** — Opens a `.json` file you previously saved and applies it. Rules, settings and layout changes are applied live; the game state follows once the file's rules have loaded. A file that contains the rules opens as the player you saved it as; a file saved before the app stored the player opens as player 1. Settings in the file also **replace** the current mode's saved settings; the other sections are not saved in your browser until you use **Save to LocalStorage**.
 
 ### Export/Import via the Editor
 
@@ -34,7 +34,7 @@ Each item has an **Edit** button that sends that item's data to the Editor panel
 
 ### Loading a game state while connected to a server
 
-While you are connected to a server, the items and checks in a file are not loaded, because the server keeps the record of your game. The Console and the message after loading say so; the rest of the file is applied as usual. To bring saved progress to a server, disconnect, load the file, then connect: the app offers to send your checks.
+While you are connected to a server, the items and checks in a file are not loaded, because the server keeps the record of your game. The Console and the message after loading say so; the rest of the file is applied as usual. The file's rules open as the player you saved it as only if that is the player you are connected as, otherwise as player 1. To bring saved progress to a server, disconnect, load the file, then connect: the app offers to send your checks.
 
 ### When a layout is applied live
 
