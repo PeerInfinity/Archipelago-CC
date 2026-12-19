@@ -14,7 +14,8 @@ from .expression_resolver import ExpressionResolver
 from .binary_ops import BinaryOpProcessor
 from .ast_visitors import ASTVisitorMixin
 from exporter.constants import MAX_ANALYZER_OPERATIONS
-from .object_params import OBJECT_PARAMS_KEY, positional_params, rebinds, resolve_player_object
+from .object_params import (
+    OBJECT_PARAMS_KEY, arguments_line_up, own_function, positional_params, rebinds, resolve_method, resolve_player_object)
 from .utils import PLAYER_PARAMS_KEY
 
 
@@ -224,6 +225,28 @@ class RuleAnalyzer(ASTVisitorMixin, ast.NodeVisitor):
                               target_type=self.target_type)
         closure_func_identity_cache.pop(id(func), None)
         return unknown if result.get('type') == 'error' else result
+
+    def _lost_helper(self, name, func, node, args_with_nodes, kwargs_with_nodes):
+        """
+        Hand the handler the function behind helper ``name`` when its own search would not find it.
+
+        Returns (name to call, object params), or None to export the call as it always was.
+        The name is one without a body, so the rule stays closed, when the arguments cannot be
+        matched to the exported parameters or two calls disagree about them.
+        """
+        register = getattr(self.game_handler, 'register_lost_helper', None)
+        if not callable(register) or own_function(func, getattr(self.game_handler, 'world', None)) is None:
+            return None
+        exported = register(name, func)
+        if exported is None:
+            return None
+        object_params = self._callee_object_params(func, args_with_nodes, kwargs_with_nodes)
+        if not (arguments_line_up(node, func, args_with_nodes, kwargs_with_nodes, object_params,
+                                  lambda arg, result: any(self._is_state_or_player_or_world_arg(arg, result)))
+                and self.game_handler.register_object_params(exported, object_params)):
+            return f'{name}__unresolved', object_params
+        self._register_helper_usage(exported)
+        return exported, object_params
 
     def _filter_special_args(self, args_with_nodes, func=None, object_params=()):
         """

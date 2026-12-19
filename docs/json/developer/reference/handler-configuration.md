@@ -38,6 +38,28 @@ These attributes control how helper functions are found and exported to JSON.
 | `ITEM_NAME_MODULES` | `List[str]` | `[]` | Modules containing item name classes/constants for attribute resolution (e.g., `ItemName.Sword`). |
 | `DICT_SUM_HELPERS` | `Dict[str, str]` | `{}` | Maps `helper_name` to `world_attribute_name` for auto-generating dict-sum helpers. |
 
+### Helpers the search by name does not find
+
+Discovered helpers are looked up by name in the world's own modules. That search finds nothing for a
+world loaded from a zip (an `.apworld`), and it can find a different function of the same name in another
+module. In those cases the analyzer hands over the very function the rule calls, and its body is exported:
+
+- Followed: a function called by name, and a method called on `self`, `cls` or `logic`. It must be written
+  in the world's own package, outside any other function, and have no decorator except `@staticmethod` or
+  `@classmethod`.
+- A method's body is exported with its object's own values filled in.
+- Its name is numbered (`can_pay__2`, then `can_pay__3` for a second object), unless the plain name leads to
+  that very function anyway. A call that could not be followed keeps the plain name, so it never gets
+  another function's body.
+- What cannot be exported safely is exported as a call without a body. Such a call is undetermined, so
+  the rule stays closed.
+
+### Helper names are not guessed
+
+`GenericGameExportHandler` does not turn a helper named `has_x`, `defeat_x` or `slay_x` into an item or
+enemy check: without a body it stays a call. `can_x` is still written as `{"type": "capability"}`, which is
+no guess: the page turns it back into a call of `can_x`.
+
 ### Example: ALttP
 
 ```python

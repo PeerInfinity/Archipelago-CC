@@ -3,9 +3,7 @@
 This is the recommended base class for new game export handlers.
 
 GenericGameExportHandler extends BaseGameExportHandler with:
-- Intelligent rule analysis that attempts to infer meaning from patterns
-- Recognition of common helper naming patterns (has_*, can_*, defeat_*, etc.)
-- Special handling for __analyzed_func__ and other edge cases
+- Recognition of common helper naming patterns (can_*, is_*, open_*, unlock_*)
 - LogicMixin pattern expansion (_*_has_item, _*_has_region, etc.)
 - AUTO_EXPORT_DISCOVERED_HELPERS enabled by default
 
@@ -46,24 +44,14 @@ class GenericGameExportHandler(BaseGameExportHandler):
     # Hook implementations - these extend Base's expand_rule behavior
     # =========================================================================
 
-    def _handle_analyzed_func(self, rule: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        """Handle __analyzed_func__ state methods with intelligent fallback.
-
-        Attempts to extract meaningful information from rules that couldn't
-        be fully analyzed.
-        """
-        # Try to extract more detailed information from original rule if available
-        if 'original' in rule:
-            return self._analyze_original_rule(rule['original'])
-
-        # Attempt to infer rule type from any available information
-        return self._infer_rule_type(rule)
-
     def _expand_helper_by_pattern(self, helper_name: str, args: List[Any]) -> Optional[Dict[str, Any]]:
-        """Expand helper functions by common naming patterns.
+        """Relabel a helper call by common naming patterns, without guessing what it checks.
 
-        Recognizes patterns like has_*, can_*, defeat_*, etc. and expands
-        them to appropriate rule types.
+        `can_x` becomes the capability "x", which the page turns straight back into a call
+        of `can_x`, and `is_x`, `open_x`, `unlock_x` become a generic_helper, also a call.
+        `has_x`, `defeat_x` and `slay_x` stay calls: a name says nothing about the item or
+        enemy behind it, and a made-up item counts as missing, which opens a `not has_x`.
+        Without an exported body the call is undetermined, so the rule stays closed.
         """
         # Check if helper was auto-preserved or explicitly preserved
         is_auto_preserved = (hasattr(self, 'is_auto_preserved_helper') and
@@ -90,23 +78,25 @@ class GenericGameExportHandler(BaseGameExportHandler):
 
         Many games define wrapper methods like _game_has_item(player, item) that
         delegate to state.has(). We expand these inline to their underlying rule types.
+        A call with more arguments (a count, say) is left alone: dropping one could open
+        the rule too early.
         """
         # Pattern: _*_has_item(player, item) -> item_check
-        if method_name.endswith('_has_item') and len(args) >= 1:
+        if method_name.endswith('_has_item') and len(args) == 1:
             item = args[0]
             item_name = item.get('value') if isinstance(item, dict) else item
             logger.debug(f"Expanding LogicMixin {method_name} to item_check for '{item_name}'")
             return {'type': 'item_check', 'item': item_name}
 
         # Pattern: _*_has_region(player, region) -> can_reach
-        if method_name.endswith('_has_region') and len(args) >= 1:
+        if method_name.endswith('_has_region') and len(args) == 1:
             region = args[0]
             region_name = region.get('value') if isinstance(region, dict) else region
             logger.debug(f"Expanding LogicMixin {method_name} to can_reach for '{region_name}'")
             return {'type': 'can_reach', 'region': region_name}
 
         # Pattern: _*_has_item_and_region(player, item, region) -> and(item_check, can_reach)
-        if method_name.endswith('_has_item_and_region') and len(args) >= 2:
+        if method_name.endswith('_has_item_and_region') and len(args) == 2:
             item = args[0]
             region = args[1]
             item_name = item.get('value') if isinstance(item, dict) else item
@@ -125,65 +115,6 @@ class GenericGameExportHandler(BaseGameExportHandler):
     # =========================================================================
     # Helper methods for the hooks above
     # =========================================================================
-
-    def _analyze_original_rule(self, original_rule: Dict[str, Any]) -> Dict[str, Any]:
-        """Analyze the original rule structure before it became __analyzed_func__."""
-        # Look for state method calls in the original rule
-        if original_rule.get('type') == 'state_method':
-            method = original_rule.get('method', '')
-            args = original_rule.get('args', [])
-
-            # Handle 'has' method for item requirements
-            if method == 'has' and len(args) >= 1:
-                return {
-                    'type': 'item_check',
-                    'item': args[0]
-                }
-
-            # Handle other known state methods
-            if method in ['can_reach', 'has_group', 'has_any']:
-                return {
-                    'type': 'game_specific_check',
-                    'method': method,
-                    'args': args,
-                    'description': f"Requires {method}({', '.join(str(a) for a in args)})"
-                }
-
-        return {
-            'type': 'generic_rule',
-            'description': 'Game-specific rule',
-            'details': 'This rule could not be fully analyzed due to game-specific implementation'
-        }
-
-    def _infer_rule_type(self, rule: Dict[str, Any]) -> Dict[str, Any]:
-        """Infer rule type based on context clues when original data is unavailable."""
-        # Look for keywords in rule name or source code if available
-        rule_str = str(rule)
-
-        # Item check patterns
-        if 'has(' in rule_str.lower() or 'state.has' in rule_str.lower():
-            item_match = re.search(r"has\(['\"](.*?)['\"]\s*,", rule_str)
-            if item_match:
-                return {
-                    'type': 'item_check',
-                    'item': item_match.group(1),
-                    'inferred': True
-                }
-
-        # Location access patterns
-        if 'can_reach' in rule_str.lower():
-            return {
-                'type': 'can_reach',
-                'inferred': True,
-                'description': 'Requires reaching a specific location'
-            }
-
-        # Return a more descriptive generic rule
-        return {
-            'type': 'generic_rule',
-            'description': 'Game-specific rule',
-            'details': 'This rule could not be fully analyzed but may involve item requirements'
-        }
 
     def _is_common_helper_pattern(self, helper_name: str) -> bool:
         """Check if a helper name matches common naming patterns across games."""
@@ -220,26 +151,14 @@ class GenericGameExportHandler(BaseGameExportHandler):
             return None
 
         # Create appropriate rule based on helper type
-        if action == 'has':
-            return {
-                'type': 'item_check',
-                'item': subject.title(),
-                'inferred': True,
-                'description': f"Requires having {subject.replace('_', ' ').title()}"
-            }
-        elif action == 'can':
+        if action in ('has', 'defeat', 'slay'):
+            return None
+        if action == 'can':
             return {
                 'type': 'capability',
                 'capability': subject,
                 'inferred': True,
                 'description': f"Requires ability to {subject.replace('_', ' ')}"
-            }
-        elif action in ['defeat', 'slay']:
-            return {
-                'type': 'enemy_requirement',
-                'enemy': subject,
-                'inferred': True,
-                'description': f"Requires defeating {subject.replace('_', ' ').title()}"
             }
 
         # Generic helper description when we can't infer more

@@ -378,6 +378,10 @@ class BaseGameExportHandler(
         # Set of helper names that were auto-preserved due to HELPER_INLINE_THRESHOLD
         # These helpers should not be expanded by common pattern matching
         self._auto_preserved_helpers: Set[str] = set()
+
+        # Functions behind helper calls that the search by name does not find (register_lost_helper)
+        self._lost_helpers: Dict[str, Any] = {}
+        self._helper_module_cache: Dict[str, Any] = {}
         # Cache of analyzed helper definitions (for auto-preserved large helpers)
         self._analyzed_helper_cache: Dict[str, Any] = {}
         # Cache for worldgen detection result
@@ -578,6 +582,7 @@ class BaseGameExportHandler(
         self._analyzed_helper_cache = {}
         self._discovered_param_mappings = {}
         self._helper_object_params = {}
+        self._lost_helpers = {}
 
     def get_effective_state_method_replacements(self) -> Dict[str, Dict[str, Any]]:
         """Get the effective STATE_METHOD_REPLACEMENTS combining auto-detected and manual.
