@@ -157,10 +157,11 @@ describe('a one-sided lock keeps a name of the room\'s own', () => {
         expect(carriedSignalNames(placed, 'arrow_trap', { gameItems: ['lk (this visit)'] })).toEqual(['lk (this visit)']);
     });
 
-    it('entered from the closed side, its rules ask for the private name: false for every real item, as in the engine', () => {
+    it('entered from the closed side, its rules ask for no private name and are false for every real item, as in the engine', () => {
         const after = withoutEventNames({ ...lockRoom(), entrance: { x: 4, y: 1 }, exits: [{ ...lockRoom().exits[0], x: 0, y: 1 }] });
         const rule = engineRulesOf(after).exits.get('exit_0');
-        expect(JSON.stringify(rule)).toContain('lk (this visit)');
+        expect(JSON.stringify(rule)).toContain('False_');
+        expect(JSON.stringify(rule)).not.toContain('lk (this visit)');
         const real = ['key_blue', 'key_red', 'lk', SWORD];
         for (let m = 0; m < 2 ** real.length; m++) {
             const items = real.filter((_, i) => m & (1 << i));
@@ -251,7 +252,7 @@ describe('the committed rooms', () => {
             const world = cloneWorld(original);
             const { x, y } = world.entrance;
             const put = [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([dx, dy]) => applyEditOp(world, {
-                op: 'setObstacle', x: x + dx, y: y + dy, id, ...(rec.kind ? { from: cell } : {}),
+                op: 'setObstacle', x: x + dx, y: y + dy, id, ...(rec.kind ? { from: cell } : {}), gates: {}, // a lock without its entry gates opens from any side
             }).ok);
             if (!put || openedWithin(world, items, 2).length === 0) continue;
             controls += 1;

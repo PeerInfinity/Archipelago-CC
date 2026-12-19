@@ -254,9 +254,25 @@ const closingSignals = (world, feature) => new Set(feature === 'pulser' ? (world
  * `strikeFamily: false` leaves out what only a rope or a pole carries: their own rows refuse that (`carriedEventArms`).
  */
 export function carriedSignalNames(world, feature, { gameItems = [], strikeFamily = true } = {}) {
-    const lib = world.obstacleLib ?? {};
     const signals = closingSignals(world, feature);
     if (signals.size === 0) return [];
+    const { given, own } = carriedNames(world, { gameItems, strikeFamily });
+    const out = new Set();
+    for (const t of signals) {
+        if (given.has(t)) out.add(t);
+        for (const { entry } of latchCells(world)) if (entry.holds === t && entry.latch.event) out.add(entry.latch.event);
+        for (const e of own) if (e.activates === t && ropeLatch(e)) out.add(ropeLatch(e));
+    }
+    return [...out].sort();
+}
+
+/**
+ * ⛓ EVERY NAME A PLAYER COULD ALREADY HOLD ON ARRIVAL (`given`): the items of the game, the room and its actions, every event a placed
+ * record gives, and the keys its obstacles ask for that the room does not make itself. One list for `carriedSignalNames` and
+ * `lockOpeningNames`. `own`: the placed records it read events from (`strikeFamily: false`: without ropes and poles).
+ */
+function carriedNames(world, { gameItems = [], strikeFamily = true } = {}) {
+    const lib = world.obstacleLib ?? {};
     const placed = [...new Set([...(world.obstacles?.values() ?? []), ...(world.entryGates?.values() ?? [])])].map((id) => lib[id]).filter(Boolean);
     const own = placed.filter((e) => strikeFamily || !(e.kind === 'rope' || e.kind === 'pole'));
     const inRoom = new Set([...(world.buttons?.values() ?? [])].map((id) => world.buttonLib?.[id]?.holds));
@@ -274,13 +290,7 @@ export function carriedSignalNames(world, feature, { gameItems = [], strikeFamil
         else for (const combo of e.clear_set ?? []) for (const i of combo) keys.add(i);
     }
     for (const k of keys) if (!inRoom.has(k)) given.add(k);
-    const out = new Set();
-    for (const t of signals) {
-        if (given.has(t)) out.add(t);
-        for (const { entry } of latchCells(world)) if (entry.holds === t && entry.latch.event) out.add(entry.latch.event);
-        for (const e of own) if (e.activates === t && ropeLatch(e)) out.add(ropeLatch(e));
-    }
-    return [...out].sort();
+    return { given, own };
 }
 
 /**
@@ -289,14 +299,15 @@ export function carriedSignalNames(world, feature, { gameItems = [], strikeFamil
  * its item opens it without a press, so the item forces the signal on, and the rule would be LOOSER. The lock's name is no item
  * (`local`), so `carriedSignalNames` cannot say this.
  * It reads the links, not the player's route, so it errs STRICTER. A name only the room makes opens nothing for an item; but the
- * event that keeps such a signal on does (it is the name listed), and so does the signal itself when the game has an item so called.
+ * event that keeps such a signal on does (it is the name listed), and so does the signal itself when a player can carry something so
+ * called (`carriedNames`): an item, or an event from an earlier visit.
  */
 export function lockOpeningNames(world, feature, { gameItems = [] } = {}) {
     const signals = closingSignals(world, feature);
     const locks = signals.size > 0 ? sidedOpeners(world) : [];
     const out = new Set();
     if (locks.length === 0) return [];
-    const given = new Set([...gameItems, ...(world.items?.values() ?? [])]);
+    const { given } = carriedNames(world, { gameItems });
     /** signal the room makes → the carried names that keep it on (none for most) */
     const made = new Map();
     const makes = (name, carried) => {
@@ -323,9 +334,7 @@ export function lockOpeningNames(world, feature, { gameItems = [] } = {}) {
             const before = locks.filter((l) => l.event === n);
             before.forEach(follow);
             for (const c of made.get(n) ?? []) out.add(c);
-            // an earlier lock's name that is an AP event (not `local`) can also come in from an earlier visit
-            const event = before.some((l) => (world.obstacleLib[l.id].events ?? []).some((v) => v?.name === n && !v.local));
-            if (given.has(n) || event || (before.length === 0 && !made.has(n))) out.add(n);
+            if (given.has(n) || (before.length === 0 && !made.has(n))) out.add(n);
         }
     };
     for (const l of locks) if (signals.has(l.event)) follow(l);

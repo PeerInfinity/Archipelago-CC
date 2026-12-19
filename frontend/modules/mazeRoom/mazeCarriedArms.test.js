@@ -51,6 +51,7 @@ const CARRIED = {
     'an item of another room named like a button\'s signal': { room: { active: 'T', ...button({ holds: 'T' }) }, name: 'T', gameItems: ['T'] },
     'a pulser: a key item': { room: { active: 'key_blue', pulser: true, s: { obstacle: 'door_blue' } }, name: 'key_blue' },
     'a pulser: a rock\'s `events` name': { room: { active: 'rk', pulser: true, ...struck({ kind: 'rock', events: [{ name: 'rk' }] }) }, name: 'rk' },
+    'a pulser: a one-sided lock\'s event': { room: { active: 'lk', pulser: true, ...lockRoom('key_blue') }, name: 'lk' },
     'a pulser in an unpriced room: a key item': { room: { active: 'key_blue', pulser: true, priced: false, s: { obstacle: 'door_blue' } }, name: 'key_blue' },
     'a pulser: an item of another room': { room: { active: 'Coin', pulser: true }, name: 'Coin', gameItems: ['Coin'] },
 };
@@ -162,13 +163,14 @@ describe('the hand-rule check tries the carried names', () => {
      * ⛓ F5 lab-maze-mechanisms: the trap or pulser waits for a one-sided lock with a name of the room's own, and what opens the lock is
      * a SIGNAL the room makes. The lock stands beside the entrance (1,2), so whoever carries what keeps that signal on opens it at once.
      */
-    const signalLock = ({ holds = 'T', latch, rule = { rule: 'Has', args: { item_name: 'T' } }, second = false, event = false, ...more }) => {
+    const signalLock = ({ holds = 'T', latch, rule = { rule: 'Has', args: { item_name: 'T' } }, second = false, event = false, giver = null, ...more }) => {
         const pp = withHandRule({
             active: second ? 'lk2' : 'lk', s: { obstacle: 'o' },
             buttonLib: { b: { kind: 'button', holds, ...(latch ? { latch } : {}) } },
             obstacleLib: {
                 o: { id: 'o', clear_set_type: 'rule', clear_rule: rule, events: [{ name: 'lk', probe: 'N', ...(event ? {} : { local: true }) }] },
                 g: { id: 'g', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'lk' } } },
+                ...(giver ? { giver: { id: 'giver', clear_set: [['key_blue']], ...giver } } : {}),
                 ...(second ? {
                     o2: { id: 'o2', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'lk' } }, events: [{ name: 'lk2', probe: 'N', local: true }] },
                     g2: { id: 'g2', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'lk2' } } },
@@ -178,6 +180,7 @@ describe('the hand-rule check tries the carried names', () => {
         });
         pp.entrance = { x: 1, y: 2 };
         pp.buttons = [...(pp.buttons ?? []), { x: 5, y: 3, id: 'b' }];
+        if (giver) { pp.tiles[2 * pp.width + 4] = 0; pp.obstacles.push({ x: 4, y: 2, id: 'giver' }); }
         if (second) { pp.tiles[2 * pp.width + 2] = 0; pp.obstacles.push({ x: 2, y: 2, id: 'o2' }); }
         return pp;
     };
@@ -190,6 +193,8 @@ describe('the hand-rule check tries the carried names', () => {
         'signal OR item, the signal carried': [signalLock({ rule: OR }), 'T', ['T']],
         'through a second lock': [signalLock({ second: true }), 'T', ['T']],
         // `event`: the first lock's name is an AP event, so a player can bring it in from an earlier visit
+        'another thing in the room gives an event called like the signal': [signalLock({ giver: { events: [{ name: 'T' }] } }), 'T', []],
+        'a rope or pole gives one': [signalLock({ giver: { kind: 'pole', activates: 'U', event: 'T' } }), 'T', []],
         'the first lock\'s event opens the second, a signal opens the first': [signalLock({ second: true, event: true }), 'lk', []],
         'the first lock\'s event opens the second, Shield opens the first': [signalLock({ second: true, event: true, rule: SHIELD }), 'lk', []],
     };
@@ -205,7 +210,7 @@ describe('the hand-rule check tries the carried names', () => {
         expect(carriedClosingNames(deserializeMazeWorld(pp), { gameItems })).toContain(name);
     });
     it('⛓ the same locks with nothing carried: still verified', () => {
-        for (const pp of [signalLock({}), signalLock({ pulser: true }), signalLock({ latch: {} })]) {
+        for (const pp of [signalLock({}), signalLock({ pulser: true }), signalLock({ latch: {} }), signalLock({ giver: { events: [{ name: 'other' }] } })]) {
             expect(check(pp, ['Gem']).verdict).toBe('verified');
         }
     });
