@@ -729,11 +729,6 @@ export class JsonUI {
       const modeName =
         loadedData.modeName || this.modeNameInput.value.trim() || 'default';
 
-      if (this.modeNameInput && modeName) {
-        this.modeNameInput.value = modeName;
-        this.updateCurrentModeDisplay(modeName);
-      }
-
       // Construct dataToStore by including only what's in loadedData, plus meta fields
       const dataToStore = {
         modeName: modeName,
@@ -751,7 +746,13 @@ export class JsonUI {
       }
 
       // Apply non-reloadable data
-      const { notLoaded } = await applyLoadedData(loadedData, 'json');
+      const { notLoaded, cancelled } = await applyLoadedData(loadedData, 'json');
+      if (cancelled) return;
+
+      if (this.modeNameInput && modeName) {
+        this.modeNameInput.value = modeName;
+        this.updateCurrentModeDisplay(modeName);
+      }
 
       // Show success alert
       alert(
@@ -833,11 +834,6 @@ export class JsonUI {
         //   return;
         // }
 
-        if (this.modeNameInput && modeName) {
-          this.modeNameInput.value = modeName;
-          this.updateCurrentModeDisplay(modeName); // Also update the <span>
-        }
-
         // Construct dataToStore by including only what's in loadedData, plus meta fields
         const dataToStore = {
           modeName: modeName,
@@ -869,7 +865,13 @@ export class JsonUI {
         //   );
 
         // --- Apply non-reloadable data ---
-        const { notLoaded } = await applyLoadedData(loadedData, 'json');
+        const { notLoaded, cancelled } = await applyLoadedData(loadedData, 'json');
+        if (cancelled) return;
+
+        if (this.modeNameInput && modeName) {
+          this.modeNameInput.value = modeName;
+          this.updateCurrentModeDisplay(modeName); // Also update the <span>
+        }
 
         // Show alert (might need adjustment based on requiresReload checks)
         alert(

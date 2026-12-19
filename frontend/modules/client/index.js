@@ -16,6 +16,9 @@ import stateManagerProxySingleton from '../stateManager/stateManagerProxySinglet
 import eventBus, { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { getPanelOpener, whenPanelsCanOpen } from '../../app/core/panelOpener.js';
 import { showPasswordBox } from './ui/showPasswordBox.js';
+import { connectedSlot } from './core/connectedSlot.js';
+import { setConnectedSlotSource } from '../commonUI/otherWorldWarning.js';
+import { getLastRawJsonData } from '../stateManager/index.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 
 // Helper function for logging with fallback
@@ -409,6 +412,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
       '[Client Module] coreMessageHandler does not have setDispatcher method.'
     );
   }
+  setConnectedSlotSource(() => connectedSlot(messageHandler, connection, getLastRawJsonData));
   // A password box nobody can see: the Console comes to the front.
   moduleEventBus.subscribe('client:passwordRequest', () =>
     showPasswordBox({
@@ -429,6 +433,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
 
   return () => {
     log('info', '[Client Module] Cleaning up... (Placeholder)');
+    setConnectedSlotSource(null);
     coreConnection?.disconnect?.();
     coreLocationManager?.dispose?.();
     // coreTimerState?.dispose?.(); // Removed
