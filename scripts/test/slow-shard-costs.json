@@ -87,6 +87,7 @@
     "frontend/modules/actionNodes/actionEffects.slow.test.js": 9,
     "frontend/modules/seedlingDemo/lightsRolloutShare.slow.test.js": 7,
     "frontend/modules/bounceDemo/generator.slow.test.js": 5,
+    "frontend/modules/procgenPipeline/libraryPackWorlds.slow.test.js": 5,
     "frontend/modules/bounceDemo/braidGenerator.slow.test.js": 4,
     "frontend/modules/bounceDemo/deriveBraidRules.slow.test.js": 4,
     "frontend/modules/seedlingDemo/jsRuntimeSolverCalibration.slow.test.js": 4,
@@ -167,6 +168,13 @@
         27.1
       ],
       "note": "new in tile-maze-obstacle-memory; one serial slow-tier per-file line, from the push run at e5ae1af15d"
+    },
+    "frontend/modules/procgenPipeline/libraryPackWorlds.slow.test.js": {
+      "runs": [],
+      "samplesSeconds": [
+        5.2
+      ],
+      "note": "new in room-packs-build2; one serial sample from a local run (no CI run yet)"
     },
     "frontend/modules/nesRom/romItemWait.slow.test.js": {
       "runs": [
