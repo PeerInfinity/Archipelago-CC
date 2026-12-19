@@ -9,6 +9,9 @@ import { describe, expect, it } from 'vitest';
 
 import { withDeclineIdleReask } from './declineIdleReask.js';
 import { budgetedAnswer, totemAsks, totemRig } from './declineIdleReaskRig.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const { continuation, reArrival, levelSource } = totemAsks(ROOT);
@@ -18,7 +21,7 @@ const SLOW = 600000;
 
 /** The goal's asks with the real solver: `[idle ticks since the first ask, budget, work, plan ticks or null, hits]`, and how it ended. `scripted(n)`: the n-th ask refuses without the solver. */
 function measure(enabled, ask, { scripted = () => false, ...options } = {}) {
-    return withDeclineIdleReask(enabled, () => {
+    return withDashWindowRefill(false, () => withDeclineIdleReask(enabled, () => {
         const answers = [];
         const rig = totemRig({ ask, levelSource, ...options, answer: (request, n) => {
             const a = scripted(n) ? { result: { ok: false, kind: 'refusal', message: 'scripted', passes: [], work: 0 } } : budgetedAnswer(request, levelSource);
@@ -29,7 +32,7 @@ function measure(enabled, ask, { scripted = () => false, ...options } = {}) {
         const asks = rig.asked().map((a, i) => [a.ticks - rig.start, a.budgetWork, answers[i].work,
             answers[i].ok ? answers[i].plan.solution.length : null, answers[i].ok ? answers[i].plan.modelHits.hits : null]);
         return { rig, asks, out, first: answers[0], row: rig.solver.stats.idleReasks?.[0] ?? null };
-    });
+    }));
 }
 
 describe('⛓ the recorded refusals', () => {

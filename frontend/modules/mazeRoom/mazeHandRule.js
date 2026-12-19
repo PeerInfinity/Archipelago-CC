@@ -48,6 +48,7 @@ import { HAZARD_RULE_MAX_STATES, hazardReachCells, readableHazards } from './maz
 import { HAZARD_LAW_MAX_AXIS, hazardLawAxis, lawHeldSignals } from './mazeHazardLaw.js';
 import { mazeSpawn } from './mazeArrival.js';
 import { carriedClosingNames, mazeFeaturesOfRecord } from './mazeDerivationStatus.js';
+import { knockingItems } from './mazeForcedPush.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
@@ -57,7 +58,9 @@ import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
  * version is stale. `mazeHandRule.test.js` holds the source md5 of the check's modules against the version: a source
  * change without a bump is a red row.
  */
-export const HAND_RULE_VERIFIER_VERSION = 2;
+export const HAND_RULE_VERIFIER_VERSION = 3;
+// ⛓ 3 (tile-forced-push, 2026-12-16): the check also tries the items that open a door a block could be knocked through
+//   (`knockingItems`); before, it left out an item of the set named like a signal the room makes.
 // ⛓ 2 (tile-carried-arms, 2026-12-16): the check also tries the CARRIED names that set an arrow trap off or start a
 //   pulser (`carriedClosingNames`); before, it called a rule "verified" that such a name makes looser.
 // ⛓ lab-maze-export-worker (⚖ design-16 C2, 2026-12-13): the clock left this check WITHOUT a bump. The premise: a stamp
@@ -357,7 +360,7 @@ function coveredRecordItems(payload, handRules, out) {
  * items as the hazard law reads them on the PROJECTION (whose covered records — a counted rule the law cannot read
  * among them — are gone), plus every item a covered record names, every hand rule's items and every item an exported
  * rule names; tokens and the real room's own signals (`lawHeldSignals`) are never items, unless the player can bring the
- * signal in (`carriedClosingNames`; `gameItems` are the items of the whole exported set).
+ * signal in (`carriedClosingNames`, `knockingItems`; `gameItems` are the items of the whole exported set).
  */
 export function handRuleAxis(world, handRules, exportedRules, { payload, projectedWorld, gameItems = [] } = {}) {
     const law = hazardLawAxis(projectedWorld ?? world);
@@ -368,8 +371,8 @@ export function handRuleAxis(world, handRules, exportedRules, { payload, project
     for (const r of exportedRules) ruleItemCounts(r, items);
     const held = lawHeldSignals(world);
     for (const name of [...items.keys()]) if (isToken(name) || held.has(name)) items.delete(name);
-    // …except a signal the player can BRING IN: held on arrival, it sets a trap off or starts a pulser
-    for (const n of carriedClosingNames(world, { gameItems })) if (!items.has(n)) items.set(n, 1);
+    // …except a signal the player can BRING IN: held on arrival, it sets a trap off, starts a pulser or opens a door a block is knocked through
+    for (const n of [...carriedClosingNames(world, { gameItems }), ...knockingItems(world, { gameItems })]) if (!items.has(n)) items.set(n, 1);
     if (items.size > HAZARD_LAW_MAX_AXIS) return { unverified: 'axis', detail: `${items.size} items > ${HAZARD_LAW_MAX_AXIS}` };
     let n = 1;
     for (const c of items.values()) n *= c + 1;

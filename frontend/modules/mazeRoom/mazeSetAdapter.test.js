@@ -1074,3 +1074,14 @@ describe('⛓⛓ F3 — `maze_native`: written by the close of an editable room 
         expect(viewOnlyKindOf(entry)).toBeNull();
     });
 });
+
+describe('⛓ lab-maze-small-fixes — a refused set edit is its own sentence (⚖ the maintainer 2026-12-17, 618b202f, question 4)', () => {
+    /** ⛔ MUTANT: `maze-set: ` or `mazeSetAdapter: ` back in front — red. */
+    it('nothing in front; the rest of the sentence is the one the adapter throws', () => {
+        const record = setRecord({ schema_version: 1, library_id: 't', name: 't', entries: [] });
+        const adapter = createMazeSetAdapter();
+        const said = (op) => { const r = adapter.apply(record, op); expect(r.ok).toBe(false); return r.description; };
+        expect(said({ op: 'disconnect', room: 0, exit_id: 'x' })).toBe('disconnect names room 0; this library has 0');
+        expect(said({ op: 'nope' })).toBe(`no op "nope" — the vocabulary is ${SET_OP_KINDS.join(', ')}`);
+    });
+});

@@ -44,10 +44,29 @@ describe('the host ledger', () => {
         expect(ledger.apply({ resources: { gold: 1 } })).toMatchObject({ ok: false, code: LEDGER_REFUSALS.notConfigured });
     });
 
-    it('resetRun sets every value to 0 plus the totals given (unknown ids and negatives ignored)', () => {
+    const held = (n) => [{ item: 'Pocket Money', held: n, gives: { stats: { strength: 1 }, resources: { gold: 5, wood: 3 }, mana: 0 } }];
+
+    it('resetRun sets the loop\'s own part to 0; what the held items give stays (an unknown id is ignored)', () => {
+        ledger.setBoosts(held(2));
         ledger.apply({ stats: { strength: 2 }, resources: { gold: 9, bread: 1 } });
-        ledger.resetRun({ stats: { strength: 1 }, resources: { gold: 5, wood: 3, bread: -2 } }, { source: 'reset' });
-        expect(ledger.snapshot()).toMatchObject({ stats: { strength: 1 }, resources: { gold: 5, bread: 0 }, lastSource: 'reset' });
+        expect(ledger.snapshot()).toMatchObject({ stats: { strength: 4 }, resources: { gold: 19, bread: 1 } });
+        ledger.resetRun({ source: 'reset' });
+        expect(ledger.snapshot()).toMatchObject({ stats: { strength: 2 }, resources: { gold: 10, bread: 0 }, lastSource: 'reset' });
+        expect(ledger.getResource('wood')).toBe(0);
+        expect(Object.keys(ledger.snapshot().resources)).not.toContain('wood');
+    });
+
+    it('an item that goes away and comes back gives the same totals; below 0 reads as 0 and refuses a spend, not a gain', () => {
+        ledger.setBoosts(held(1));
+        expect(ledger.apply({ resources: { gold: -4 } })).toEqual({ ok: true });
+        ledger.setBoosts(held(0));
+        expect([ledger.getStat('strength'), ledger.getResource('gold'), ledger.snapshot().resources.gold]).toEqual([0, 0, 0]);
+        expect(ledger.whyNot({ resources: { gold: -1 } })).toEqual({
+            code: LEDGER_REFUSALS.resourceBelowZero, text: 'Gold would go below 0 (has 0, change -1)',
+        });
+        expect(ledger.apply({ resources: { gold: 2 } })).toEqual({ ok: true });
+        ledger.setBoosts(held(1));
+        expect([ledger.getStat('strength'), ledger.getResource('gold')]).toEqual([1, 3]);
     });
 });
 
@@ -70,7 +89,7 @@ describe('the Resources panel model (driven by the sharing declarations)', () =>
         expect(m.sections.map((s) => s.id)).toEqual(['action_nodes', 'maze']);
         const an = m.sections[0];
         expect(an.categories).toEqual(['mana', 'items', 'stats', 'resources']);
-        expect(an.rows.find((r) => r.id === 'gold')).toMatchObject({ kind: 'resource', label: 'Gold', value: 3 });
+        expect(an.rows.find((r) => r.id === 'gold')).toMatchObject({ kind: 'resource', label: 'Gold', value: 3 + 5 });
         expect(an.rows.find((r) => r.kind === 'boost').value).toBe('1 held: Gold +5');
         expect(m.sections[1].rows).toEqual([]);
     });

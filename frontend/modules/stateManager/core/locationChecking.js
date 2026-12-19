@@ -52,6 +52,8 @@
  * @module stateManager/core/locationChecking
  */
 
+import { settleKept } from './keptItems.js';
+
 // Module-level helper for logging
 function log(level, message, ...data) {
   console[level === 'info' ? 'log' : level]?.(message, ...data);
@@ -125,7 +127,9 @@ export function checkLocation(sm, locationName, addItems = true, forceCheck = fa
         locationWasActuallyChecked = true;
 
         // Grant item from location (if addItems is true)
-        if (addItems && location && location.item && typeof location.item.name === 'string') {
+        if (addItems && settleKept(sm, locationName)) {
+          sm._logDebug(`[StateManager Class] The item of ${locationName} is in the inventory already (kept).`);
+        } else if (addItems && location && location.item && typeof location.item.name === 'string') {
           sm._logDebug(
             `[StateManager Class] Location ${locationName} contains item: ${location.item.name}`
           );
@@ -224,7 +228,7 @@ export function batchCheckLocations(sm, locationNames, addItems = true) {
     checked.push(locationName);
 
     // Grant item from location (if addItems is true)
-    if (addItems && location.item && typeof location.item.name === 'string') {
+    if (addItems && !settleKept(sm, locationName) && location.item && typeof location.item.name === 'string') {
       const itemPlayerId = location.item.player;
       const isCrossPlayerItem = itemPlayerId !== undefined && String(itemPlayerId) !== String(currentPlayerId);
 

@@ -103,6 +103,8 @@ export class StateManagerProxy {
     // Set when the worker names a failed load; cleared by the next loadRules, which
     // re-arms initialLoadPromise because of it.
     this.lastLoadFailure = null;
+    // The latest load: {seq, settled, settle}. See _beginRulesLoad.
+    this.rulesLoad = null;
     this.config = null; // To store initial config like playerId
 
     // Track worker initialization state
@@ -273,6 +275,7 @@ export class StateManagerProxy {
         // fields, are still there for anyone who does expand it.
         log('error', `[stateManagerProxy] Worker global error: ${describeWorkerError(errorDetails)}`,
           errorDetails);
+        this.rulesLoad?.settle('failed'); // whoever waits for it must not wait forever
         const errorMessage = `Worker error: ${errorDetails.message} at ${errorDetails.filename}:${errorDetails.lineno}:${errorDetails.colno}`;
 
         // Reject all pending queries with tracking
@@ -559,6 +562,7 @@ export class StateManagerProxy {
         }
 
         this._checkAndPublishReady(); // Ensure this is the correct place relative to logic
+        this.rulesLoad?.settle('loaded');
         break;
       }
       case 'stateSnapshot':
@@ -653,6 +657,11 @@ export class StateManagerProxy {
           '[StateManagerProxy] General worker error (from new handler):',
           message
         );
+        // A loadRules that threw outside the part rulesLoadFailed reports. The seq keeps an
+        // overtaken load's error from ending the newer one.
+        if (message.loadSeq !== undefined && message.loadSeq === this.rulesLoad?.seq) {
+          this.rulesLoad.settle('failed');
+        }
         this.eventBus.publish('stateManager:workerError', {
           message: message.errorMessage,
           stack: message.errorStack,
@@ -1436,10 +1445,26 @@ export class StateManagerProxy {
   // --- Public API Methods ---
 
   /**
+   * The next load of exactly this document object keeps the state of the world it replaces (keptItems.js). Any other
+   * load before it, or cancelCarry(), ends the request.
+   */
+  carryStateIntoLoadOf(rulesData) {
+    this._carryIntoLoadOf = rulesData;
+  }
+
+  cancelCarry() {
+    this._carryIntoLoadOf = null;
+  }
+
+  /**
    * Sends the initial rules and player info to the worker.
-   * Returns a promise that resolves when the worker confirms loading is complete.
+   * The returned promise resolves when the command is SENT, with {settled}: a promise of how this
+   * load ended, 'loaded' | 'failed' | 'overtaken' (a newer loadRules replaced it). It never rejects.
+   * Resolves with undefined when there was nothing to send.
    */
   async loadRules(rulesData, playerInfo, sourceFileName = 'unknown') {
+    const carryState = !!rulesData && this._carryIntoLoadOf === rulesData;
+    this._carryIntoLoadOf = null;
     if (!this.worker) {
       log(
         'error',
@@ -1486,18 +1511,50 @@ export class StateManagerProxy {
     log('info', '[StateManagerProxy] Sending loadRules command to worker...');
     // Send the rules data and player info to the worker
     this.rulesLoadSeq += 1;
-    await this._sendCommand(StateManagerProxy.COMMANDS.LOAD_RULES, {
-      loadSeq: this.rulesLoadSeq,
-      rulesData,
-      playerInfo: {
-        // Ensure playerInfo is structured as expected by the worker
-        playerId: String(playerInfo.playerId), // Ensure playerId is a string
-        playerName:
-          playerInfo.playerName || `Player ${String(playerInfo.playerId)}`,
-      },
-    });
+    const load = this._beginRulesLoad(this.rulesLoadSeq);
+    try {
+      await this._sendCommand(StateManagerProxy.COMMANDS.LOAD_RULES, {
+        loadSeq: this.rulesLoadSeq,
+        rulesData,
+        ...(carryState ? { carryState: true } : {}),
+        playerInfo: {
+          // Ensure playerInfo is structured as expected by the worker
+          playerId: String(playerInfo.playerId), // Ensure playerId is a string
+          playerName:
+            playerInfo.playerName || `Player ${String(playerInfo.playerId)}`,
+        },
+      });
+    } catch (error) {
+      load.settle('failed'); // never sent, so no answer will come
+      throw error;
+    }
     log('info', '[StateManagerProxy] loadRules command sent.');
     // Note: The actual confirmation and caching happen in handleWorkerMessage when 'rulesLoadedConfirmation' is received.
+    return { settled: load.settled };
+  }
+
+  /**
+   * Starts the record of one load and ends the previous one as 'overtaken' if it was still open.
+   * @private
+   */
+  _beginRulesLoad(seq) {
+    this.rulesLoad?.settle('overtaken');
+    const load = { seq, open: true };
+    load.settled = new Promise((resolve) => {
+      load.settle = (outcome) => { load.open = false; resolve(outcome); };
+    });
+    this.rulesLoad = load;
+    return load;
+  }
+
+  /**
+   * Waits while a rules load is running, through newer ones that overtake it.
+   * @returns {Promise<'loaded'|'failed'|null>} how the last one ended; null when none was running
+   */
+  async rulesLoadSettled() {
+    let outcome = null;
+    while (this.rulesLoad?.open) outcome = await this.rulesLoad.settled;
+    return outcome;
   }
 
   /**
@@ -1539,6 +1596,7 @@ export class StateManagerProxy {
       this.initialLoadResolver = null;
     }
     this.eventBus.publish('stateManager:loadFailed', failure, 'stateManager');
+    this.rulesLoad?.settle('failed');
   }
 
   /**
@@ -1940,6 +1998,7 @@ export class StateManagerProxy {
       this.pendingQueries.clear();
 
       this.worker.terminate();
+      this.rulesLoad?.settle('failed');
       this.worker = null;
       log('info', '[StateManagerProxy] Worker terminated and pending queries cleared.');
     }

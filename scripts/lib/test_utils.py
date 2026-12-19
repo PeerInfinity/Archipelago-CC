@@ -833,7 +833,7 @@ HOME_PATH = re.compile(r'(?<![\w.])(?:/mnt/[a-z]|[A-Za-z]:)?[/\\](?:home|Users)[
 
 def without_local_paths(text: str, project_root: str) -> str:
     """The text with the checkout's path removed and every home directory as ~. Results files are committed."""
-    text = text.replace(str(project_root).rstrip('/') + '/', '')
+    text = re.sub(re.escape(str(project_root).rstrip('/\\')) + r'[/\\]', '', text)
     return HOME_PATH.sub('~', text.replace(str(Path.home()), '~'))
 
 

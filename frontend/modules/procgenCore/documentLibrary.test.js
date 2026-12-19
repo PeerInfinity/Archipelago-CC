@@ -856,8 +856,6 @@ describe('documentLibrary — source pins', () => {
             'modules/tests/testCases/documentLibraryTests.js',
             // B5: the in-app library-play rows (each on its own database)
             'modules/tests/testCases/labLibraryPlayTests.js',
-            // F2: the maze lab rows read the copies back from the page's database and delete it at the end
-            'modules/tests/testCases/labMazeLibraryTests.js',
         ]);
     });
 });

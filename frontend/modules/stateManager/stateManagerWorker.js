@@ -570,7 +570,8 @@ async function handleMessage(message) {
           rulesData,
           playerId,
           message.payload.loadSeq,
-          (failure) => self.postMessage(failure)
+          (failure) => self.postMessage(failure),
+          { carryState: message.payload.carryState === true }
         );
 
         log(
@@ -1710,6 +1711,7 @@ async function handleMessage(message) {
       errorMessage: error.message,
       errorStack: error.stack,
       queryId: message.queryId,
+      loadSeq: message.payload?.loadSeq, // set on loadRules only
       timestamp: Date.now(),
       queueStatus: {
         pending: queueStatus.pending,

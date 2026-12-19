@@ -803,7 +803,7 @@ export function createMazeSetAdapter({
             if (!fn) {
                 return {
                     ok: false,
-                    description: `maze-set: no op "${kind}" — the vocabulary is `
+                    description: `no op "${kind}" — the vocabulary is `
                         + `${SET_OP_KINDS.join(', ')}`,
                 };
             }
@@ -812,7 +812,9 @@ export function createMazeSetAdapter({
                 return { ok: true, op, record: next, description };
             } catch (err) {
                 if (isMazeSetRefusal(err)) {
-                    return { ok: false, description: `maze-set: ${err.message}`, reason: err.name };
+                    // ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f, question 4): the sentence, without
+                    //   the adapter's names in front
+                    return { ok: false, description: err.message.replace(/^mazeSetAdapter: /, ''), reason: err.name };
                 }
                 throw err;
             }

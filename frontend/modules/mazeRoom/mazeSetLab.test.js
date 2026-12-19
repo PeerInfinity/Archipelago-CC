@@ -288,7 +288,8 @@ describe('mazeSetLab — the base tag and the binding list', () => {
     it('supplies every `ADAPTER_FNS` name the mount checks for', () => {
         const b = mazeSetBindings({});
         for (const name of ADAPTER_FNS) expect(typeof b.adapterFns[name]).toBe('function');
-        expect(Object.keys(b.adapterFns).sort()).toEqual([...ADAPTER_FNS].sort());
+        // ⛓ …and the one OPTIONAL name, the words for a refused close (lab-maze-small-fixes)
+        expect(Object.keys(b.adapterFns).sort()).toEqual([...ADAPTER_FNS, 'closeRefusalText'].sort());
         expect(b.document).toMatchObject({
             kind: 'region-library', noun: 'library', validator: 'validateRegionLibrary',
         });
@@ -765,6 +766,32 @@ describe('⛓⛓⛓ W4 — `worldSetBindings` over a Seedling set and a maze lib
 /* ══════════════════════════════════════════════════════════════════════
  * ⛓⛓⛓ W4 — CROSS-PART DOORS
  * ══════════════════════════════════════════════════════════════════════ */
+
+describe('⛓ lab-maze-small-fixes — a refused CLOSE in a WORLD, worded by the part that refused it', () => {
+    const closing = (h, room, record) => {
+        const { closeRoomSession, closeRefusalText } = w4Bindings(h).adapterFns;
+        const open = { record: () => record };
+        let error = null;
+        try { closeRoomSession(h.session, open, room); } catch (e) { error = e; }
+        return { error, said: error && closeRefusalText(error, h.session, open, room) };
+    };
+    /** ⛔ MUTANT: the part's own room number shown — "Room 0", which is a Seedling room on this strip: red. */
+    it('a maze room: the maze lab\'s words, with the number the strip shows', () => {
+        const h = w4Session();
+        const world = deserializeMazeWorld(structuredClone(h.session.record().parts.mz.entries[0].payload));
+        world.exits = new Map([...world.exits].filter(([id]) => id !== 'exit_1'));
+        expect(closing(h, 2, world).said).toBe('Room 2 ("mz_cross") was not closed, and your edits are still open. Exit exit_1 was '
+            + 'deleted but is still linked to another room. Undo the deletion (Ctrl+Z), or pick exit_1 in room 2\'s exit list and '
+            + 'press "DISCONNECT the selected exit". Then close the room.');
+    });
+    it('a Seedling room: no words of its own here, so the page shows the close\'s', () => {
+        const h = w4Session();
+        const base = h.session.record().parts.seed.rooms[0].source.record;
+        const { error, said } = closing(h, 0, { ...base, entities: [...base.entities, { type: 'rope', x: 32, y: 32, attrs: {}, nodes: [] }] });
+        expect(error.message).toMatch(/^seedlingSetAdapter: room 0 — ⛔ not saved: <rope> at \(32,32\) has no <node>/);
+        expect(said).toBeUndefined();
+    });
+});
 
 describe('⛓⛓⛓ W4 — the cross-part door', () => {
     /**

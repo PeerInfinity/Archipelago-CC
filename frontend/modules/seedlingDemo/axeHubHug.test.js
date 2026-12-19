@@ -1,5 +1,5 @@
 /**
- * seedlingDemo/axeHubHug.test — the `AXE_HUB_HUG` switch (OFF) and its pure pieces on synthetic geometry. The witness
+ * seedlingDemo/axeHubHug.test — the `AXE_HUB_HUG` switch (ON by default since 2026-12-16) and its pure pieces on synthetic geometry. The witness
  * solve (request A1 40:2, L75) is the train row `hammerAxeHubHug.train.test.js`.
  */
 import { describe, expect, it } from 'vitest';
@@ -14,9 +14,9 @@ const always = () => true;
 const AXE = { cx: 100, cy: 100 };
 
 describe('AXE_HUB_HUG switch', () => {
-    it('is OFF by default and named once in the worker env channel', () => {
-        expect(AXE_HUB_HUG_DEFAULT).toBe(false);
-        expect(AXE_HUB_HUG.enabled).toBe(globalThis.process?.env?.SEEDLING_AXE_HUB_HUG === '1');
+    it('is ON by default (`SEEDLING_AXE_HUB_HUG=0` turns it off) and named once in the worker env channel', () => {
+        expect(AXE_HUB_HUG_DEFAULT).toBe(true);
+        expect(AXE_HUB_HUG.enabled).toBe(globalThis.process?.env?.SEEDLING_AXE_HUB_HUG !== '0');
         expect(SOLVER_ENV_NAMES.filter((n) => n === 'SEEDLING_AXE_HUB_HUG')).toHaveLength(1);
     });
 

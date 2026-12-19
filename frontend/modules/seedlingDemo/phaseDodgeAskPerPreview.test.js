@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/phaseDodgeAskPerPreview.test — ⛓ SEEDLING HAMMER L104 COST: the switch `PHASE_DODGE_ASK_PER_PREVIEW`
- * (OFF): its default, its env-channel name, and its wrapper. The solve rows are `hammerPhaseDodgeAskPerPreview.test.js`.
+ * (ON by default): its default, its env-channel name, and its wrapper. The solve rows are `hammerPhaseDodgeAskPerPreview.test.js`.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -9,10 +9,10 @@ import { PHASE_DODGE_ASK_PER_PREVIEW, PHASE_DODGE_ASK_PER_PREVIEW_DEFAULT, withP
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 
 describe('PHASE_DODGE_ASK_PER_PREVIEW — the switch', () => {
-    it('is OFF by default and named once in the solve worker\'s env channel', () => {
-        expect(PHASE_DODGE_ASK_PER_PREVIEW_DEFAULT).toBe(false);
+    it('is ON by default (L72 SERIES STAND, ⚖ the maintainer 2026-12-16) and named once in the solve worker\'s env channel', () => {
+        expect(PHASE_DODGE_ASK_PER_PREVIEW_DEFAULT).toBe(true);
         if (globalThis.process?.env?.SEEDLING_PHASE_DODGE_ASK_PER_PREVIEW === undefined) {
-            expect(PHASE_DODGE_ASK_PER_PREVIEW.enabled).toBe(false);
+            expect(PHASE_DODGE_ASK_PER_PREVIEW.enabled).toBe(true);
         }
         expect(SOLVER_ENV_NAMES.filter((n) => n === 'SEEDLING_PHASE_DODGE_ASK_PER_PREVIEW')).toHaveLength(1);
     });

@@ -24,12 +24,16 @@ Each item has an **Edit** button that sends that item's data to the Editor panel
 ### Save/Load as a File
 
 - **Save Combined to File** — Downloads the selected data as a `.json` file to your computer. Good for backups or sharing a session with someone else.
-- **Load Combined from File** — Opens a `.json` file you previously saved and applies it. Game state, rules, and settings are applied immediately; layout changes are applied live. Settings in the file also **replace** the current mode's saved settings; the other sections are not saved in your browser until you use **Save to LocalStorage**.
+- **Load Combined from File** — Opens a `.json` file you previously saved and applies it. Rules, settings and layout changes are applied live; the game state follows once the file's rules have loaded. Settings in the file also **replace** the current mode's saved settings; the other sections are not saved in your browser until you use **Save to LocalStorage**.
 
 ### Export/Import via the Editor
 
 - **Export to Text** — Sends the selected data to the [Editor](./editor.md) panel as JSON text, where you can inspect or edit it before applying.
 - **Import from Text** — Reads JSON from the Editor panel and applies it. Paste your JSON into the Editor first, then click this button. As with loading a file, settings in it replace the current mode's saved settings, and the other sections are not saved until you use **Save to LocalStorage**.
+
+### Loading a game state while connected to a server
+
+While you are connected to a server, the items and checks in a file are not loaded, because the server keeps the record of your game. The Console and the message after loading say so; the rest of the file is applied as usual. To bring saved progress to a server, disconnect, load the file, then connect: the app sends your checks.
 
 ### When a layout is applied live
 

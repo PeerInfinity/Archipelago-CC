@@ -206,7 +206,6 @@ beforeEach(() => {
   messageHandler._offlinePassChain = Promise.resolve();
   messageHandler._offlinePassWaiting = false;
   messageHandler._offlineCountSaid = false;
-  messageHandler._itemListsInHand = 0;
   messageHandler._offlineStepTimeoutMs = 50;
   messageHandler._clientRulesSources = new Set();
   messageHandler._goalReportedRooms = new Set();
@@ -365,30 +364,17 @@ describe('the send: passes through the ordinary path, never out of logic', () =>
     const apply = vi.spyOn(messageHandler.stateManager, 'applyRuntimeStateData').mockImplementation((p) => {
       if (p.receivedItemsForProcessing) smState.reachability['Top Middle Chest'] = after;
     });
-    // The first pass reads its snapshot before the list is applied, as measured live.
-    let calls = 0;
-    const name = vi.spyOn(messageHandler, '_getStateManager').mockImplementation(async () => {
-      calls += 1;
-      if (calls > 1) await tick(10); // 1: Connected; 2: the item list
-      return messageHandler.stateManager;
-    });
-    const passes = vi.spyOn(messageHandler, '_offlineProgressPass');
     try {
       playOffline(questDoc(), 1, ['Top Middle Chest'], { 'Top Middle Chest': 'unreachable' });
       roomInfo();
       messageHandler.processMessage(connectedPacket());
       messageHandler.processMessage({ cmd: 'ReceivedItems', index: 0, items: [{ item: 8, location: -1, player: 2 }] });
-      await tick(5);
-      expect(passes).toHaveBeenCalledTimes(1); // ran without the items, and said nothing
-      expect(sentLines()).toEqual([]);
-      await tick(30);
-      expect(passes).toHaveBeenCalledTimes(2);
+      await tick(40);
+      await messageHandler._offlinePassChain;
       expect(sentLines()).toHaveLength(1);
       expect(sentLines()[0]).toMatch(line);
     } finally {
       apply.mockRestore();
-      name.mockRestore();
-      passes.mockRestore();
     }
   });
 
@@ -544,15 +530,14 @@ describe('the goal', () => {
     expect(goalFrames()).toEqual([]);
     await connected({ slot: 1 });
     expect(sentIds()).toEqual([1001, 1002]);
-    expect(goalFrames()).toHaveLength(1);
-    const order = connectionMock.send.mock.calls.flatMap(([f]) => f).map((f) => f.cmd).filter((c) => c === 'LocationChecks' || c === 'StatusUpdate');
-    expect(order).toEqual(['LocationChecks', 'LocationChecks', 'StatusUpdate']); // the goal last
+    expect(goalFrames()).toEqual([]); // ⚖ the maintainer 2026-12-16: only after the server has confirmed the others
     await received(1, [{ item: 7, location: 1001, player: 1 }]);
-    expect(goalFrames()).toHaveLength(1);
+    expect(goalFrames()).toEqual([]);
     // Live-found (APQ-s1): the ID-less goal stays checked locally and the server never echoes it, so the next
     // RoomInfo re-captures it. A goal this session already reported is never sent again.
     await messageHandler._handleRoomUpdate({ cmd: 'RoomUpdate', checked_locations: [1001, 1002] });
     await messageHandler._offlinePassChain;
+    expect(goalFrames()).toHaveLength(1);
     expect(messageHandler._offlineRecords.size).toBe(0);
     smState.checked = ['Bottom Left Chest', 'Top Middle Chest', GOAL];
     roomInfo();
@@ -638,5 +623,37 @@ describe('other rules, a reconnect', () => {
     expect(seen).toEqual([OFFLINE_ORIGINATOR]);
     expect(sentIds()).toEqual([]);
     expect(messageHandler._offlineInFlight.has('Bottom Left Chest')).toBe(false); // retried on the next pass
+  });
+});
+
+describe("the state manager is slow to apply the connect", () => {
+  it.each([
+    ['the first connect', false],
+    ['a reconnect whose sending had started, with items arriving meanwhile', true],
+  ])('%s: nothing is judged by the snapshot from before the connect, where every offline check reads checked', async (_l, started) => {
+    const proxy = messageHandler.stateManager;
+    const answers = [];
+    const ping = vi.spyOn(proxy, 'pingWorker').mockImplementation(() => new Promise((r) => answers.push(r)));
+    playOffline(questDoc(), 1, ['Bottom Left Chest', 'Top Middle Chest'], { 'Bottom Left Chest': 'checked', 'Top Middle Chest': 'checked' });
+    roomInfo();
+    try {
+      await messageHandler._handleConnected(connectedPacket()); // goes on after the first ping's time limit
+      if (started) {
+        for (const r of messageHandler._offlineRecords.values()) r.started = true;
+        messageHandler._queueOfflinePass(); // as each ReceivedItems and RoomUpdate does
+      }
+      await tick(150);
+      expect(sentIds()).toEqual([]);
+      expect(sentLines()).toEqual([]);
+      expect(messageHandler._offlineTries.size).toBe(0);
+      smState.checked = [];
+      smState.reachability = { 'Bottom Left Chest': 'reachable', 'Top Middle Chest': 'unreachable' };
+    } finally {
+      ping.mockRestore();
+    }
+    answers.forEach((answer) => answer(true));
+    await tick(150);
+    await messageHandler._offlinePassChain;
+    expect(sentIds()).toEqual([1001]);
   });
 });

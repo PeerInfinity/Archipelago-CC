@@ -85,7 +85,7 @@ export function legRulesPath(repo, preset) {
 }
 
 /**
- * An exit leg's goal (the controller's exit-resolve shape). ⛓ PIT PIN SOURCE GUARD (`SEEDLING_PIT_LANDING_PICK`, OFF;
+ * An exit leg's goal (the controller's exit-resolve shape). ⛓ PIT PIN SOURCE GUARD (`SEEDLING_PIT_LANDING_PICK`, ON by default;
  * slice `seedling-hammer-bare-pit`): ON, the goal carries `pitSiblings` from the AP rules of the leg's own `preset`
  * (`rulesOf(preset)`, read only ON), through the survey's helper `pitSiblingsFromRules`. OFF, or a leg with no `preset`,
  * the goal is the four fields alone and no rules are read (no field → the rung tries no sibling: stricter).
