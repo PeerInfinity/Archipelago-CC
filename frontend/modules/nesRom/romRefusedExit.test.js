@@ -6,9 +6,10 @@
  * is new (⚖ the maintainer 2026-12-17 452d67bc).
  */
 import { describe, expect, it } from 'vitest';
+import { MB } from './apnesHost.js';
 import { buildWorld, createRig, runStayParkWalk } from '../../../scripts/nesrom/nesMazeDiff.mjs';
-import { EXIT_CELL, EXIT_NAMES, WAYS, refusedExitRules } from './refusedExit.testkit.js';
-import { rel } from './scroll.testkit.js';
+import { EXIT_CELL, EXIT_NAMES, WAYS, refusedExitRules, worstExitRules } from './refusedExit.testkit.js';
+import { DIR_BUTTONS, rel } from './scroll.testkit.js';
 
 const worldOf = (way) => buildWorld({ engine: rel.engine, layout: rel.layout, rules: refusedExitRules(way) });
 const toldBy = (rig) => rig.world.built.packed.manifest.locations.filter((l) => rig.host.checks.has(l.id)).map((l) => l.name).sort();
@@ -74,6 +75,37 @@ describe('a refused exit changes nothing', () => {
             }
             expect(stays).toBeGreaterThan(0);
             expect(parks).toBeGreaterThan(0);
+        }, 120_000);
+    }
+});
+
+describe('the frame budget of a refused exit: the main loop completes every frame (the mailbox tick moves by 1 a frame)', () => {
+    for (const vertical of [false, true]) {
+        it(`the fullest room, ${vertical ? 'south' : 'east'}: a push, a scroll, two openings, a location and the exit, an item and a second press on every frame around it`, () => {
+            const world = buildWorld({ engine: rel.engine, layout: rel.layout, rules: worstExitRules({ vertical }) });
+            const rig = createRig(world, { gateMode: 0, exits: 'manual' });
+            rig.boot();
+            const items = world.built.packed.manifest.items.filter((i) => !i.event);
+            for (const i of items) rig.grant(i.id);
+            const start = rig.snapshot();
+            const tick = () => rig.emu.readMem(rig.H.mailbox_space, rig.H.mailbox_offset + MB.tick);
+            const stalls = [];
+            let stays = 0;
+            for (const at of [-1, 0, 1, 2, 3]) for (const gap of [2, 3, 4, 5]) for (const second of DIR_BUTTONS) {
+                rig.restore(start);
+                let last = tick();
+                for (let f = Math.min(0, at); f < 16; f++) {
+                    if (f === at) rig.host.grant(items[0].id);
+                    rig.emu.setButtons(f === 0 ? [DIR_BUTTONS[vertical ? 2 : 1]] : f === gap ? [second] : []);
+                    rig.emu.frame();
+                    rig.host.poll();
+                    if (rig.host.pendingExit) { rig.host.stay(); stays += 1; }
+                    if (((tick() - last) & 0xFF) !== 1) stalls.push(`item on frame ${at}, ${second} on frame ${gap}: frame ${f}`);
+                    last = tick();
+                }
+            }
+            expect(stays).toBeGreaterThan(0);
+            expect(stalls).toEqual([]);
         }, 120_000);
     }
 });

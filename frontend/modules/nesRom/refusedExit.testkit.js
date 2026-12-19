@@ -7,6 +7,8 @@
  * block that the step pushes on (east to (6, 4), or west to (4, 4)), onto a latching button (an opening too).
  * The world has an item action, so the player has a facing.
  */
+import { twoRoomRules } from './blockWorld.testkit.js';
+import { worstOpeningRules } from './openedWorld.testkit.js';
 import { CHEST_EVENT, ITEM_LOCATION, KEY, LANE, LATCH_EVENT, crossGateRules } from '../mazeRoom/crossGateWorld.testkit.js';
 
 export { CHEST_EVENT, ITEM_LOCATION, KEY, LATCH_EVENT };
@@ -30,5 +32,22 @@ export function refusedExitRules(way) {
     p.items = p.items.map((i) => ({ ...i, ...EXIT_CELL }));
     p.buttons = p.buttons.map((b) => ({ ...b, x: way.crosses ? 6 : 4, y: LANE.exit }));
     p.blocks = [{ ...EXIT_CELL }];
+    return rules;
+}
+
+/**
+ * The frame budget's worst exit: the fullest opening room (openedWorld.testkit.js), whose first step scrolls, pushes a
+ * block, opens a chest and a lock, and here lands on a location and an exit too.
+ */
+export function worstExitRules({ vertical }) {
+    const rules = worstOpeningRules({ vertical, locks: 1 }), two = twoRoomRules();
+    const r = rules.regions['1'], p = rules.preset_sidecars['1'].room.playable_payload;
+    const at = vertical ? { x: p.entrance.x, y: p.entrance.y + 1 } : { x: p.entrance.x + 1, y: p.entrance.y };
+    p.exits = [{ exit_id: 'to_hall', ...at, exitName: 'to_hall', targetRegion: 'hall' }];
+    p.items.push({ ...at, id: 'Small Key', locationName: 'On the exit' });
+    r.room.exits = [{ name: 'to_hall', connected_region: 'hall' }];
+    r.room.locations.push({ name: 'On the exit', id: 900, item: { name: 'Small Key', player: 1 } });
+    r.hall = two.regions['1'].hall;
+    rules.preset_sidecars['1'].hall = two.preset_sidecars['1'].hall;
     return rules;
 }
