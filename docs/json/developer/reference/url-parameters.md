@@ -178,6 +178,7 @@ These parameters control automatic connection to an Archipelago server.
 - Must be set to `true` to enable auto-connection
 - Works with `server` and `playerName` parameters
 - If `server` is not provided, uses the default server from client settings
+- A password can't be put in a link. If the room has one, the Console panel comes to the front and asks for it
 
 #### `server`
 

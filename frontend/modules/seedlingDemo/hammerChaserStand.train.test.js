@@ -22,6 +22,9 @@ import {
     OPP_AIM_CHASERS_COUNTS, resetOppAimChasersCounts, withDashStandSight, withOppAimChasers,
     withPressKillRefugeBombs, withPressKillStartWait, withPressKillStrikeBombs,
 } from './solverBot.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 
 const F1 = TOTEM64_SEAM.P1 - 97;
 const P1_PLUS_7 = TOTEM64_SEAM.P1 + 7;
@@ -32,7 +35,8 @@ const solveAll4 = ({ oac = false, psb = false, hsb = false, seam }) => {
         return solveCapturedTotem64(seam);
     };
     const withMine = () => withOppAimChasers(oac, () => withPressKillStrikeBombs(psb, () => withHitAvoidStandBombs(hsb, solve)));
-    return withWbaFlip(false, () => withPressKillStartWait(true, () => withPressKillRefugeBombs(true, () => withDashStandSight(true, withMine))));
+    return withDashWindowRefill(false, () => withWbaFlip(false, () => withPressKillStartWait(true,
+        () => withPressKillRefugeBombs(true, () => withDashStandSight(true, withMine)))));
 };
 
 const hitless = (r) => {

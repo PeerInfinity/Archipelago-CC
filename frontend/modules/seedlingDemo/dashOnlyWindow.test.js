@@ -33,7 +33,7 @@ import {
     SOLVER_UPGRADE_WINDOW_WORK,
 } from './jsRuntimeSolver.js';
 import { createWorkerSolveService, stampHooks } from './jsRuntimeSolveService.js';
-import { DEADLINE_SITES } from './solverBot.js';
+import { DEADLINE_SITES, withDashWindowRefill } from './solverBot.js';
 import { indexLevels, levelSourceFromAtlas } from './atlasSource.js';
 import { register } from '../flashPanel/index.js';
 import {
@@ -182,8 +182,10 @@ describe('the solver honours it — L4 stairs with the sword (the full pass: 61 
     }, 120000);
 
     it('ON: the smallest window that holds the full pass\'s dash asks is 39 (219 t); at 38 the full pass trips at `sword-dash` (never `walk`), keeping the partial schedule that dash scan returns', () => {
-        const at = (w) => solveAnytime({ ...l4StairsSword(), budgetWork: SOLVER_BUDGET_WORK, upgradeWindowWork: w, dashOnlyWindow: true },
-            { clock: counter() });
+        // ⛓ a recorded BEFORE row: `DASH_WINDOW_REFILL` OFF (ON by default since the speed-pit flip, ⚖ the maintainer
+        // 2026-12-16; ON, the refill pass ships 219 t at 38 too)
+        const at = (w) => withDashWindowRefill(false, () => solveAnytime({ ...l4StairsSword(), budgetWork: SOLVER_BUDGET_WORK,
+            upgradeWindowWork: w, dashOnlyWindow: true }, { clock: counter() }));
         const fits = at(39);
         expect(rows(fits)[1]).toEqual({ pass: 'full', ok: true, kind: null, ticks: 219, work: 61 });
         const short = at(38);

@@ -12,8 +12,13 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { L39_SEAM, solveCapturedL39 } from './hammerHitPlanRetryRows.js';
+import { L39_SEAM, solveCapturedL39 as solveCapturedL39AtDefaults } from './hammerHitPlanRetryRows.js';
 import { withHitPlanRetry } from './jsRuntimeSolver.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
+
+const solveCapturedL39 = (...args) => withDashWindowRefill(false, () => solveCapturedL39AtDefaults(...args));
 
 describe('HIT_PLAN_RETRY — re-measure-11 S1 18:11 (L39 Totem 72,40, seam 29994)', () => {
     it('OFF: the budget-cut dashless plan plays with its hit — the page\'s answer', () => {

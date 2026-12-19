@@ -408,14 +408,10 @@ async function testMazeLoadedRoomLabDoor(tc) {
     tc.reportCondition(`the lab opened ${region} in its SET arm (room 0 of the door's one-room library)`, !!opened);
     if (!opened) return tc.getOverallResult();
 
-    // ⛓ The door's `navigate ?source=set&room=0` is the host's `replaceState`, which drops `libraryDb=`, and the
-    //   writer fixes its database at its FIRST save (this close). So the row puts its database back on the frame's
-    //   address before the close: the close lands in the row's database, never a shared one (asserted below).
-    {
-      const u = new URL(win().location.href);
-      u.searchParams.set('libraryDb', dbName);
-      win().history.replaceState(win().history.state, '', u.href);
-    }
+    // ⛓ The door's `navigate ?source=set&room=0` keeps the row's `?libraryDb=` (lab-maze-small-fixes), and the writer
+    //   fixes its database at its FIRST save (this close), so the close lands in the row's database (asserted below).
+    tc.assertEqual('the lab\'s address still names the row\'s database after the door\'s navigate', dbName,
+      new URL(win().location.href).searchParams.get('libraryDb'));
 
     // ── one wall, on that cell ──
     doc().querySelector('#labSetPalette button[data-type="wall"]')?.click();
@@ -632,8 +628,7 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
   } catch (e) {
     tc.reportCondition(`the counted-room door row ran without throwing: ${e.message}`, false);
   } finally {
-    // ⛓ F2 (⚖ lab-16 (3)): the page's writer files outside the row's database after the door's navigate — read its
-    //   name before the frame goes back, delete it after
+    // ⛓ read the writer's database before the frame goes back: the door's navigate keeps the row's
     try { pageDb = win()?.__labLibrary?.dbName ?? null; } catch { /* the frame may be gone */ }
     try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
     await tc.pollForCondition(() => {
@@ -641,7 +636,7 @@ async function testMazeLoadedRoomLabDoorCountedRoom(tc) {
     }, 'the maze lab frame is back on its boot src', 30000, 100);
     await restoreWorld(tc, ctx, before);
     clearCaches();
-    await deletePageDb(tc, pageDb, dbName);
+    tc.assertEqual('the page filed in the row\'s own database', dbName, pageDb);
     await endRowDb(tc, dbName);
   }
   return tc.getOverallResult();
@@ -677,18 +672,6 @@ registerTest({
  * `solverRouteTilesTests` stays LAST).
  */
 const COPY_ROW_ID = 'maze-lab-derived-room-editable-copy';
-/**
- * ⛓ F2 (⚖ lab-16 (3)) — the row's residue: the PAGE's database (`__labLibrary.dbName`, or a press's), which after a door's
- * navigate is the page's per-load one, not the row's (the navigate drops `?libraryDb=`). Deleted at the end and
- * asserted gone; never the reader's database (only a test or per-load `-auto-` name is touched).
- */
-async function deletePageDb(tc, pageDb, rowDb) {
-  if (!pageDb || pageDb === rowDb) return;
-  if (!/-auto-|-test-/.test(pageDb)) { tc.log(`the page database ${pageDb} is not a per-load or test one: left alone`, 'warn'); return; }
-  const idb = await import(/* @vite-ignore */ appUrl('./modules/procgenCore/documentLibraryIdb.js'));
-  try { await idb.deleteLibraryDatabase(pageDb); } catch (e) { tc.log(`deleting ${pageDb}: ${e.message}`, 'warn'); }
-  tc.assertEqual(`the page's own database ${pageDb} was deleted at the end`, false, await idb.libraryDatabaseExists(pageDb));
-}
 const COPY_PRESET = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
 const COPY_ROOM = 'level_4';
 const HUB_SELECTOR = '.apworld-editor-panel';
@@ -797,9 +780,8 @@ async function testMazeLabDerivedRoomEditableCopy(tc) {
 
     // ── the row's database: the two copies, each its own lineage, each the copy alone ──
     // ⛓ the copies went to the PAGE's own database — the one its writer and Recent sets use (`libraryDbName`, fixed at
-    //   its first use). ⚠ The door's navigate drops `?libraryDb=` (it keeps only iframeId/hostOrigin), so after an
-    //   Edit ▸ that is the page's per-load database, not the row's: read where the page says it filed, and check that
-    //   the page's writer (it filed the close) uses the same one.
+    //   its first use), which is the row's: the door's navigate keeps `?libraryDb=`. Read where the page says it filed,
+    //   and check that the page's writer (it filed the close) uses the same one.
     copyDb = one?.dbName ?? null;
     tc.reportCondition(`both presses filed in ONE database, the page writer's (${copyDb})`, !!copyDb && two?.dbName === copyDb
       && (await tc.pollForValue(() => win()?.__labLibrary?.dbName ?? null, 'the page writer filed the close', WAIT, 100)) === copyDb);
@@ -832,8 +814,7 @@ async function testMazeLabDerivedRoomEditableCopy(tc) {
     }, 'the maze lab frame is back on its boot src', 30000, 100);
     await restoreWorld(tc, ctx, before);
     clearCaches();
-    // ⛓ the page's database the copies went to is the row's to delete too (it is never the reader's)
-    await deletePageDb(tc, copyDb, dbName);
+    tc.assertEqual('the copies were filed in the row\'s own database', dbName, copyDb);
     await endRowDb(tc, dbName);
   }
   return tc.getOverallResult();
@@ -1435,7 +1416,7 @@ async function testMazeLabAuthoredExitAndGate(tc) {
     }, 'the maze lab frame is back on its boot src', 30000, 100);
     await restoreWorld(tc, ctx, before);
     clearCaches();
-    await deletePageDb(tc, pageDb, dbName);
+    tc.assertEqual('the page filed in the row\'s own database', dbName, pageDb);
     await endRowDb(tc, dbName);
   }
   return tc.getOverallResult();
@@ -1607,7 +1588,7 @@ async function testMazeLabCaptureKeepsBlocksButtons(tc) {
     }, 'the maze lab frame is back on its boot src', 30000, 100);
     await restoreWorld(tc, ctx, before);
     clearCaches();
-    await deletePageDb(tc, pageDb, dbName);
+    tc.assertEqual('the page filed in the row\'s own database', dbName, pageDb);
     await endRowDb(tc, dbName);
   }
   return tc.getOverallResult();
@@ -1622,6 +1603,152 @@ registerTest({
     + 'equals the file\'s; the saved library read back from the database holds the five fields byte-equal; pasted back, it exports '
     + 'the same again. The frame is put back, the world reloaded, the databases deleted.',
   testFunction: testMazeLabCaptureKeepsBlocksButtons,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/* ══════════════════════════════════════════════════════════════════════
+ * lab-maze-small-fixes — A REFUSED ROOM CLOSE IS SAID ON THE PAGE (⚖ the maintainer 2026-12-17, 618b202f)
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ * The hosted maze lab, on the row's OWN library database (asserted absent): the demo pack with an interior exit in room 0
+ * linked to room 2. The exit is deleted with the lab's own tool and CLOSE pressed. The close is refused: the status line
+ * says why by exact text, the room stays open with its edit, the writer files nothing and the host hears nothing. Then
+ * the way out the sentence names: DISCONNECT the selected exit, and CLOSE works (the host hears both, and the writer
+ * files the close). The frame is put back, the world reloaded, the database deleted.
+ */
+const REFUSED_CLOSE_ROW_ID = 'maze-lab-refused-close-is-said';
+
+async function testMazeLabRefusedCloseIsSaid(tc) {
+  const dbName = dbNameOf(REFUSED_CLOSE_ROW_ID);
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
+  tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
+  if (!lab) return tc.getOverallResult();
+  const bootSrc = lab.initialSrc;
+  const win = () => lab.iframe?.contentWindow ?? null;
+  const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
+  const L = () => win()?.__labLibrary ?? null;
+  const S = () => win()?.__mazeLab?.set ?? null;
+  const status = () => doc()?.getElementById('status')?.textContent ?? '';
+  const saves = () => (L()?.saves ?? []).filter((x) => x.status === 'saved').length;
+  let heard = 0;
+  const off = tc.eventBus.subscribe('procgenLab:levelChanged', (e) => { if (e?.substrate === 'maze') heard += 1; }, 'tests');
+  try {
+    const { emptyMazeOverlay } = await rowModules();
+    const { stampLibraryIdentity } = await import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionLibraryValidator.js'));
+    const pack = await (await fetch(appUrl('./region-libraries/demo-maze-pack.json'))).json();
+    const p0 = pack.entries[0].payload;
+    const taken = new Set([...p0.exits, p0.entrance, ...(p0.items ?? []), ...(p0.obstacles ?? [])].map((c) => `${c.x},${c.y}`));
+    const i0 = p0.tiles.findIndex((t, i) => t === 0 && !taken.has(`${i % p0.width},${Math.floor(i / p0.width)}`));
+    const at = { x: i0 % p0.width, y: Math.floor(i0 / p0.width) };
+    const library = stampLibraryIdentity({
+      ...pack, library_id: 'refused-close', name: 'Demo pack, an interior exit in room 0',
+      entries: pack.entries.map((e, i) => (i === 0 ? {
+        ...e, maze_native: true, interior_exits: 1,
+        payload: { ...p0, exits: [...p0.exits, { ...p0.exits[0], exit_id: 'exit_4', exitName: 'exit_4', ...at, side: null }] },
+      } : e)),
+    });
+    const overlay = {
+      ...emptyMazeOverlay(),
+      links: [...RING, [0, 'exit_4', 2, 'exit_0']].map(([a, ea, b, eb]) => ({ from: [a, ea], to: [b, eb], one_way: false })),
+    };
+
+    clearCaches();
+    await startRowDb(tc, dbName); // ⛓ asserts the row's database is ABSENT
+    lab.iframe.src = `${bootSrc}&source=set&libraryDb=${encodeURIComponent(dbName)}`;
+    const fresh = await tc.pollForValue(() => {
+      try {
+        const w = win();
+        return w?.location?.search?.includes(`libraryDb=${dbName}`) && w.document.readyState === 'complete'
+          && doc()?.getElementById('labSetText') ? w : null;
+      } catch { return null; }
+    }, 'the maze lab frame reloaded on the row\'s database, its SET arm ready', 60000, 100);
+    tc.reportCondition('the maze lab frame reloaded on the row\'s database', !!fresh);
+    if (!fresh) return tc.getOverallResult();
+    for (const [value, until, label] of [
+      [library, () => S()?.library_id === library.library_id, 'the SET arm holds the pack with the interior exit'],
+      [overlay, () => S()?.links === overlay.links.length, 'the overlay is drawn (five links)'],
+    ]) {
+      doc().getElementById('labSetText').value = json(value);
+      doc().getElementById('labSetLoad').click();
+      const ok = await tc.pollForCondition(() => until() && S()?.mounted === true, label, 30000, 100);
+      tc.reportCondition(`${label} (${doc()?.getElementById('labSetLoadNote')?.textContent?.slice(0, 120) ?? ''})`, !!ok);
+      if (!ok) return tc.getOverallResult();
+    }
+
+    // ── room 0 opened; exit_4 selected with the Exit tool, then Delete exit ──
+    doc().getElementById('editSetRowOpen_0').click();
+    const opened = await tc.pollForCondition(() => S()?.openRoom === 0, 'room 0 opens', WAIT, 100);
+    tc.reportCondition('room 0 opens in the SET arm', !!opened);
+    if (!opened) return tc.getOverallResult();
+    const tool = (kind) => doc().querySelector(`#labSetFeatureTools button[data-feature="${kind}"]`);
+    tool('exit')?.click();
+    const canvas = doc().getElementById('canvas');
+    const r = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(new (win().MouseEvent)('click', {
+      bubbles: true, clientX: r.left + ((at.x + 0.5) * r.width) / p0.width, clientY: r.top + ((at.y + 0.5) * r.height) / p0.height,
+    }));
+    await tc.pollForCondition(() => S()?.featureTool?.selectedExit === 'exit_4', 'exit_4 is selected', WAIT, 50);
+    const ops0 = S()?.openRoomOps ?? 0;
+    tool('deleteExit')?.click();
+    const deleted = await tc.pollForCondition(() => S()?.openRoomOps === ops0 + 1, 'the exit was deleted (one room op)', WAIT, 50);
+    tc.reportCondition(`exit_4 is deleted in the open room: ${status().slice(0, 80)}`,
+      !!deleted && status().startsWith(`Deleted interior exit exit_4 at (${at.x},${at.y}).`));
+    if (!deleted) return tc.getOverallResult();
+
+    // ── CLOSE: refused, and the page says why ──
+    const was = { ops: S()?.openRoomOps, set: S()?.ops, heard, saves: saves() };
+    doc().getElementById('editRoomClose').click();
+    await tc.pollForCondition(() => status().includes('was not closed'), 'the page answered the close', WAIT, 50);
+    tc.assertEqual('the status line says why, by exact text', `Room 0 ("${ROOM0_REGION}") was not closed, and your edits are still open. `
+      + 'Exit exit_4 was deleted but is still linked to another room. Undo the deletion (Ctrl+Z), or pick exit_4 in room 0\'s exit '
+      + 'list and press "DISCONNECT the selected exit". Then close the room.', status());
+    await new Promise((res) => { setTimeout(res, 500); }); // the window a wrongly sent close or save would land in
+    tc.assertEqual('the room is still open with its edit; the set took no op; nothing was filed; the host heard nothing',
+      json([0, was.ops, was.set, was.saves, was.heard]), json([S()?.openRoom, S()?.openRoomOps, S()?.ops, saves(), heard]));
+
+    // ── the way out it names ──
+    const list = doc().getElementById('editSetExitList');
+    tc.reportCondition('room 0\'s exit list still offers exit_4', [...(list?.options ?? [])].some((o) => o.value === 'exit_4'));
+    list.value = 'exit_4';
+    list.dispatchEvent(new (win().Event)('change', { bubbles: true }));
+    tc.assertEqual('the button is named as the sentence names it', 'DISCONNECT the selected exit',
+      doc().getElementById('editSetDisconnect')?.textContent ?? null);
+    doc().getElementById('editSetDisconnect').click();
+    const unlinked = await tc.pollForCondition(() => S()?.links === RING.length, 'the link is gone', WAIT, 50);
+    tc.reportCondition('DISCONNECT removed the link, with the room still open', !!unlinked && S()?.openRoom === 0);
+    doc().getElementById('editRoomClose').click();
+    const closed = await tc.pollForCondition(() => S()?.openRoom === null, 'the room closed', WAIT, 100);
+    tc.reportCondition(`now CLOSE works: ${status().slice(0, 100)}`, !!closed);
+    const told = await tc.pollForCondition(() => heard > was.heard && saves() > was.saves && L()?.inFlight === 0,
+      'the host heard the change and the writer filed the close', WAIT, 100);
+    tc.reportCondition('the host heard it and the writer filed it (so the silence above means something)', !!told);
+    tc.assertEqual('the page filed in the row\'s own database', dbName, L()?.dbName ?? null);
+  } catch (e) {
+    tc.reportCondition(`the refused-close row ran without throwing: ${e.message}`, false);
+  } finally {
+    off?.();
+    try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
+    await tc.pollForCondition(() => {
+      try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
+    }, 'the maze lab frame is back on its boot src', 30000, 100);
+    await restoreWorld(tc, ctx, before);
+    clearCaches();
+    await endRowDb(tc, dbName);
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: REFUSED_CLOSE_ROW_ID,
+  name: 'Maze lab: a refused room CLOSE says why on the page, the room stays open, and the way out it names works',
+  description: 'lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f): the hosted maze lab on the row\'s own database (asserted '
+    + 'absent), the demo pack with a linked interior exit in room 0. The exit is deleted and CLOSE pressed: the status line says '
+    + 'why by exact text, the room stays open with its edit, nothing is filed and the host hears nothing. DISCONNECT the selected '
+    + 'exit, then CLOSE: the room closes. The frame is put back, the world reloaded, the database deleted.',
+  testFunction: testMazeLabRefusedCloseIsSaid,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });

@@ -271,7 +271,7 @@ export function payloadBuiltBy(payload) {
 /* ── one entry ─────────────────────────────────────────────────────────── */
 
 /** A declared carrier, asked: `{names}` | `{absent: true}` | `{notCarried: true}` | `{error}`. */
-function askCarrier(reg, slot, payload) {
+export function askCarrier(reg, slot, payload) {
     const fn = reg[slot];
     if (fn === undefined) return { absent: true };
     if (typeof fn !== 'function') return { error: `its \`${slot}\` is a ${typeof fn}, not a function` };

@@ -1,6 +1,6 @@
 /**
  * hammerRungStallShare — ⛓⛓⛓ SEEDLING HAMMER-PHASE L40 CHEST BACKSTOP RACE: THE RUNG's STALL SEARCH SHARES ITS STALL
- * PREFIX (`HAMMER_RUNG_STALL_SHARE`, OFF).
+ * PREFIX (`HAMMER_RUNG_STALL_SHARE`, ON by default since the speed-pit flip).
  *
  * ⚖ The user approved the slice on 2026-12-04 (*"L40 chest backstop race"*): half the ALL+ whole-game walks stop at
  * 18/48 because the L40 chest's retry (seed 1, entry 19, request 19:2) does not finish inside the page's 300 s
@@ -42,16 +42,17 @@
  *
  * ⛓ THE THREAD: read inside `hammerPhaseRung` (solverBot, the press kill's approach), i.e. the page's SOLVE WORKER and
  * node; no main-thread mapper reads it, so the worker's env channel
- * (`?seedlingSolverEnv=SEEDLING_HAMMER_RUNG_STALL_SHARE=1`) is the whole page wiring. `withHammerRungStallShare(enabled,
- * fn)` for a row. OFF nothing here is read.
+ * (`?seedlingSolverEnv=SEEDLING_HAMMER_RUNG_STALL_SHARE=0` opts the page's worker out) is the whole page wiring.
+ * `withHammerRungStallShare(enabled, fn)` for a row. OFF nothing here is read.
  *
  * ⚖ No single-game constant: the search reads the rung's own bounds and the caller's walk.
  */
 
+/** ⚖ ON by default since the speed-pit flip (the maintainer 2026-12-16, slice `seedling-hammer-flip-speed-pit`); `SEEDLING_HAMMER_RUNG_STALL_SHARE=0` opts a node process out (the page's worker has no `process`, so it is ON there unless the env channel says `=0`). */
 export const HAMMER_RUNG_STALL_SHARE = {
-    enabled: globalThis.process?.env?.SEEDLING_HAMMER_RUNG_STALL_SHARE === '1',
+    enabled: globalThis.process?.env?.SEEDLING_HAMMER_RUNG_STALL_SHARE !== '0',
 };
-export const HAMMER_RUNG_STALL_SHARE_DEFAULT = false;
+export const HAMMER_RUNG_STALL_SHARE_DEFAULT = true;
 
 /**
  * The instrument (ON only): `asks` stall searches run, `stalls` shared stall walks (one per `at`), `tails` tail walks,

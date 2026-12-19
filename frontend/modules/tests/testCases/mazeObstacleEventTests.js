@@ -309,8 +309,10 @@ async function openedRocksAndChestsAreRemembered(tc) {
     const plain = (x) => JSON.parse(JSON.stringify(x, (key, value) => (value instanceof Set ? [...value] : value)));
     const file = plain({ modeName: 'test', rulesConfig: rules, stateManagerRuntime: await handlers.get('stateManagerRuntime').getSaveDataFunction(), mazeObstacleMemory: list() });
     const remembered = JSON.stringify(file.mazeObstacleMemory.open);
+    const held = () => JSON.stringify(Object.entries(tc.stateManager.getSnapshot()?.inventory ?? {}).filter(([, n]) => Number(n) > 0).sort(([a], [b]) => (a < b ? -1 : 1)));
+    const heldBefore = held();
 
-    // The loader does not wait for the rules: the panel still shows the old world for a moment, in the same region.
+    // The panel still shows the old world for a moment after the load, in the same region.
     const loadFile = async (data) => {
         const before = getPanelInstance()?.world;
         const loaded = tc.waitForEvent('stateManager:rulesLoaded', 15000);
@@ -330,10 +332,8 @@ async function openedRocksAndChestsAreRemembered(tc) {
     tc.assertEqual('a file without the list brings nothing', '[]', JSON.stringify(list().open));
     if (!await loadFile(file)) return fail('the file with the list loaded');
     tc.assertEqual('the file brings the list back, after its rules', remembered, JSON.stringify(list().open));
-    // The loader hands over the state before the rules are in, so the rules load can empty the items again: not this row's claim.
-    const kept = await tc.pollForCondition(() => Number(tc.stateManager.getSnapshot()?.inventory?.Fire ?? 0) > 0, 'the file brings the items back', 5000, 100);
-    tc.log(`the loaded file's items are ${kept ? 'held' : 'NOT held after the rules load'}`);
-    if (!kept) await giveEveryItem(tc, rules);
+    await tc.pollForCondition(() => held() === heldBefore, 'the file brings the items back', 10000, 100);
+    tc.assertEqual('the file brings every item back, after its rules', heldBefore, held());
     await revisit('after loading the file', true);
     return tc.getOverallResult();
 }

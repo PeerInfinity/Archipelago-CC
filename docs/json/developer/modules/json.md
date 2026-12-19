@@ -40,6 +40,8 @@ The `applyLoadedData()` function in `frontend/utils/dataApplicator.js` is the si
 - `layoutConfig` — Applied live via `applyLayoutConfig()`, which transforms the config for Golden Layout 2.x compatibility and calls `goldenLayoutInstance.loadLayout()`. After loading, `app:readyForUiDataLoad` is re-published (deferred by one animation frame) so newly created panels populate their data.
 - **Registered module handlers** — Applied via each handler's `applyLoadedDataFunction()` if `requiresReload` is `false`
 
+Loading rules empties the world's state, so handler data is applied last, whatever the order of the keys in the file: it waits until the file's own rules have loaded (a file without rules waits only for a load already running). It is left out when those rules fail to load or another load replaces them, and while the client is connected to a server; in that last case `applyLoadedData()` returns the sentence to show as `notLoaded` and prints it in the Console. A handler whose data does not belong to the world registers with `waitsForRules: false`, as the Tests module does. Rules, settings, modules and layout do not wait.
+
 The utility also exports `transformLayoutConfigSizes()` for use when saving/exporting layout configs.
 
 #### Events Published

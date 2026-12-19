@@ -50,6 +50,9 @@ import {
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { HIT_AVOID_PASS as __HIT_AVOID_PASS_HOLD } from './jsRuntimeSolver.js';
 import { FADE_MOVE as __FADE_MOVE_HOLD } from './solverBot.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 
 // ⛓ `HIT_AVOID_PASS` held OFF for this whole file: it ships ON since the PKC + FH flip (⚖ the user, 2026-11-20). ON, on the non-default `previewBeamTowerDrift: false` control the third pass replaces the 2-hit 310 t plan.
 // These rows predate the flip and pin other switches; held OFF they are byte-for-byte their pre-flip selves. The
@@ -282,8 +285,8 @@ describe('hammer-phase AXIS — strikes on axis-aligned walks, aimed along the w
             const { passes = ANYTIME_PASSES, source, ...tape } = req;
             const ls = levelSourceFromAtlas(source.records);
             resetAxisStrikeCounts();
-            const answer = withKeylockWaitPriced(kwp, () => withAxisStrike(on,
-                () => solveAnytime({ ...tape, source, levelSource: ls }, { passes })));
+            const answer = withDashWindowRefill(false, () => withKeylockWaitPriced(kwp, () => withAxisStrike(on,
+                () => solveAnytime({ ...tape, source, levelSource: ls }, { passes }))));
             const policies = AXIS_STRIKE_COUNTS.policies;
             if (!answer.ok) return { ok: false, kind: answer.kind, policies };
             const shadow = replayTape({ staging: tape.staging, perTick: [...tape.perTick, ...answer.plan.solution],
