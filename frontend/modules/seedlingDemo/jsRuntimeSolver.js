@@ -908,7 +908,7 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         const solvePass = () => settleSolve(() => solveFromTape({ ...tape, clock, dashMode: p.dashMode, adds: p.adds ?? null,
             shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
         // ⛓ hammer-phase FLIPBLOCK (`GOAL_START_WAIT`, OFF ⇒ not reached): a pass a later pass follows asks no wait;
-        // ⛓ `APITEM_START_WAIT`'s bound (OFF ⇒ not reached) reads the same mark
+        // ⛓ `APITEM_START_WAIT`'s bound reads the same mark
         const starved0 = PIT_LANDING_PICK_COUNTS.starved;
         const answer = GOAL_START_WAIT.enabled || APITEM_START_WAIT.enabled
             ? withGoalStartWaitLaterPass(i < passes.length - 1, solvePass) : solvePass();
