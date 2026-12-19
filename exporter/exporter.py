@@ -1223,6 +1223,9 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
                             helper_definitions[helper_name] = game_handler.postprocess_helper(
                                 helper_name, helper_definitions[helper_name]
                             )
+                    helper_definitions = game_handler.drop_uncalled_lost_helpers(
+                        helper_definitions, [section.get(player_str) for section in export_data.values()
+                                             if isinstance(section, dict)])
                     export_data['helpers'][player_str] = helper_definitions
                     logger.debug(f"Exported {len(helper_definitions)} helper definitions for player {player}")
             except Exception as e:

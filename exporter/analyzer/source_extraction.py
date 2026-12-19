@@ -554,10 +554,11 @@ def _clean_source_impl(func: Callable) -> Optional[str]:
         logging.error(f"Unexpected error getting source for {func}: {e}")
         return None
 
-    # Handle @staticmethod decorator syntax (as opposed to staticmethod() call syntax)
+    # Handle @staticmethod and @classmethod decorator syntax (as opposed to staticmethod() call syntax)
     # inspect.getsource() returns decorator + indented method body, causing IndentationError
     # when parsed as standalone code. We strip the decorator and dedent the method.
-    if source.startswith('@staticmethod'):
+    # A class method under a second decorator stays unreadable: that decorator may change its result.
+    if source.startswith('@staticmethod') or re.match(r'@classmethod\n\s*def ', source):
         logging.debug(f"_clean_source: Detected '@staticmethod' decorator in source: {repr(source)}")
         try:
             # Split into lines, remove the decorator line(s), and dedent the rest
