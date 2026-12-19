@@ -35,6 +35,7 @@ import {
 } from '../presets/documentBundle.js';
 import { stringifyRulesJson } from '../shared/rulesJsonBuilder.js';
 import { TileMapCanvasRenderer } from './canvasRenderer.js';
+import { confirmRulesLoad } from '../commonUI/otherWorldWarning.js';
 
 function log(level, message, ...data) {
   if (typeof window !== 'undefined' && window.logger) {
@@ -668,6 +669,13 @@ export class TileMapAnalyzerUI {
     // rules are sent to the state-manager worker (postMessage requires
     // structured-cloneable data).
     const safeRules = JSON.parse(JSON.stringify(rules));
+
+    const answer = confirmRulesLoad(safeRules, '1');
+    if (answer !== true && !(await answer)) {
+      this._setStatus(this._summary || 'idle');
+      this._setProgress('');
+      return;
+    }
 
     this.eventBus.publish('files:jsonLoaded', {
       jsonData: safeRules,

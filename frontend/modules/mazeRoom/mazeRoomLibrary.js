@@ -34,6 +34,8 @@ import {
     validateTileGridLibraryEntry,
     tileGridLibraryEntryRefusal,
 } from './mazeLibraryEntry.js';
+import { mazePlacementLoss } from './mazeLostParts.js';
+import { LOSS_PLACES, libraryEntryLossSentence } from '../procgenPipeline/libraryEntryLoss.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import {
     generateConsumableTiles,
@@ -116,6 +118,28 @@ function applyHazards(world, rng) {
     if (!plan) return;
     delete world[HAZARD_PLAN_FIELD];
     placePlannedHazards(world, plan, rng);
+}
+
+const losses = new WeakMap();
+/**
+ * Registry field `libraryEntryLoss`: the room goes through the pair that writes and loads a finished world. A large room
+ * takes a tenth of a second, so each payload is asked once; a library's payload is replaced by an edit, never changed.
+ */
+function libraryEntryLoss(entry) {
+    const { payload } = entry;
+    if (!losses.has(payload)) {
+        losses.set(payload, mazePlacementLoss(payload, {
+            place: tileGridDeserializer,
+            write: substrateRegistryEntry.serializeWorld,
+            read: substrateRegistryEntry.deserializeWorld,
+        }));
+    }
+    return losses.get(payload);
+}
+function withNothingLost(entry) {
+    const loss = libraryEntryLoss(entry);
+    if (loss) throw new Error(libraryEntryLossSentence(entry, loss, LOSS_PLACES.world));
+    return entry;
 }
 
 export const substrateRegistryEntry = Object.freeze({
@@ -333,7 +357,7 @@ export const substrateRegistryEntry = Object.freeze({
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
-    instantiateLibraryEntry: (entry, ctx) => instantiateTileGridLibraryEntry(entry, ctx, {
+    instantiateLibraryEntry: (entry, ctx) => instantiateTileGridLibraryEntry(withNothingLost(entry), ctx, {
         deserialize: tileGridDeserializer,
         extract: tileGridPathExtractor,
         substrate: 'maze',
@@ -344,7 +368,7 @@ export const substrateRegistryEntry = Object.freeze({
     // the engine overlays each child gate as an access_rule. Returns a full tile
     // region descriptor (buildSphereLibraryRegion branches on region shape). See
     // mazeLibraryEntry.js.
-    instantiateLibraryEntryForSpecs: (entry, ctx) => instantiateTileGridLibraryEntryForSpecs(entry, ctx, {
+    instantiateLibraryEntryForSpecs: (entry, ctx) => instantiateTileGridLibraryEntryForSpecs(withNothingLost(entry), ctx, {
         deserialize: tileGridDeserializer,
         extract: tileGridPathExtractor,
         substrate: 'maze',
@@ -352,6 +376,9 @@ export const substrateRegistryEntry = Object.freeze({
     // ⛓ APWORLD SUBSTRATE CHANGE R6 — the hook's openings refusal, asked before
     //   it runs (the hub's library picker disables the entry in these words).
     libraryEntryRefusal: (entry, ctx) => tileGridLibraryEntryRefusal(entry, ctx, { substrate: 'maze' }),
+    // What a placed copy would lose (⚖ the maintainer 2026-12-19): asked by both growth modes and the APWorld Editor, which
+    // pass over the room and say why. Both hooks above throw the same sentence when nobody asked.
+    libraryEntryLoss,
     validateLibraryEntry: (entry) => validateTileGridLibraryEntry(entry, {
         deserialize: tileGridDeserializer,
     }),

@@ -1246,7 +1246,10 @@ the target; more document locations than the entry's `location_slots`; and
 (R6) **too few captured openings**: the target's declared `libraryEntryRefusal`,
 asked over the same `ctx` the op hands the hook, so a maze entry with fewer
 captured openings than the region has exits (or a bounce entry with fewer portals
-than sides) is refused in the HOOK's own sentence before the hook runs. The
+than sides) is refused in the HOOK's own sentence before the hook runs. Before the
+counts comes **what a copy would lose** (the target's declared `libraryEntryLoss`,
+⚖ the maintainer 2026-12-19): such a room is refused for every region, in a sentence
+that names the parts, so it does not suggest an entry with more openings. The
 picker disables on the op's refusal, so it now pre-checks openings as well as
 slots, and the note under it carries that sentence. What the hook still refuses
 at the press is knob-dependent: `mazeRequireSameWall` with no opening on a needed

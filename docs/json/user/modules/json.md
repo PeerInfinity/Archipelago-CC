@@ -14,6 +14,7 @@ Use the checkboxes to choose which items to include in save/load operations. **C
 | **User Settings** | Your application preferences (settings.json). |
 | **Snapshot (Full State)** | Your complete game state: inventory, checked locations, and reachability data. This is the main thing to save when you want to continue a session later. Unchecked by default. |
 | **Game State (Inv/Checks)** | A minimal version of the above containing only inventory and checked locations. Unchecked by default since Snapshot already covers everything it contains. |
+| **Maze: Opened Rocks and Chests** | The rocks and chests you opened in the Seedling maze that the game state does not hold. Loading it replaces what is open now; a file made in another world is ignored, and a file without it changes nothing. Unchecked by default. |
 
 Other modules may add their own entries to this list (for example, the Tests module adds its configuration).
 
@@ -24,7 +25,7 @@ Each item has an **Edit** button that sends that item's data to the Editor panel
 ### Save/Load as a File
 
 - **Save Combined to File** — Downloads the selected data as a `.json` file to your computer. Good for backups or sharing a session with someone else.
-- **Load Combined from File** — Opens a `.json` file you previously saved and applies it. Rules, settings and layout changes are applied live; the game state follows once the file's rules have loaded. Settings in the file also **replace** the current mode's saved settings; the other sections are not saved in your browser until you use **Save to LocalStorage**.
+- **Load Combined from File** — Opens a `.json` file you previously saved and applies it. Rules, settings and layout changes are applied live; the game state follows once the file's rules have loaded. A file that contains the rules opens as the player you saved it as; a file saved before the app stored the player opens as player 1. Settings in the file also **replace** the current mode's saved settings; the other sections are not saved in your browser until you use **Save to LocalStorage**.
 
 ### Export/Import via the Editor
 
@@ -33,7 +34,7 @@ Each item has an **Edit** button that sends that item's data to the Editor panel
 
 ### Loading a game state while connected to a server
 
-While you are connected to a server, the items and checks in a file are not loaded, because the server keeps the record of your game. The Console and the message after loading say so; the rest of the file is applied as usual. To bring saved progress to a server, disconnect, load the file, then connect: the app offers to send your checks.
+While you are connected to a server, the items and checks in a file are not loaded, because the server keeps the record of your game. The Console and the message after loading say so; the rest of the file is applied as usual. If the file's rules are for another player, another game or another room than the one you are connected to, the app asks first: cancel, disconnect and load, or load anyway. If you cancel, nothing from the file is loaded. To bring saved progress to a server, disconnect, load the file, then connect: the app sends your checks.
 
 ### When a layout is applied live
 

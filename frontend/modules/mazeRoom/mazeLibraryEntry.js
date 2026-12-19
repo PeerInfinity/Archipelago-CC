@@ -18,6 +18,7 @@
 
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
+import { withoutMemory } from './mazeObstacleMemory.js';
 
 // Deterministic slot order: top-to-bottom, left-to-right.
 function byPosition(a, b) {
@@ -64,7 +65,7 @@ export function captureTileGridLibraryEntry(region, meta = {}, deps) {
         throw new Error(`captureLibraryEntry(${substrate}): region.playable_payload is not a tile-grid world`);
     }
     const extracted = region.extracted_rules ?? extract(world, { regionId: region.region_id });
-    const sidecar = serialize(world, extracted);
+    const sidecar = withoutMemory(serialize(world, extracted));
 
     // Strip instance identity: exit stitching targets + back/teleporter flags
     // (resolved fresh by stitchGrid on instantiate).
@@ -114,7 +115,7 @@ export function captureTileGridLibraryEntry(region, meta = {}, deps) {
 export function instantiateTileGridLibraryEntry(entry, ctx = {}, deps) {
     const { deserialize, extract, substrate } = deps;
     const region_id = ctx.region_id ?? entry.entry_id;
-    const world = deserialize(withoutEventNames(entry.payload));
+    const world = deserialize(placedRoomPayload(entry.payload));
     // Reset stitching identity on the live exits — targets resolved by stitchGrid.
     for (const ex of world.exits.values()) {
         ex.targetRegion = null;
@@ -230,7 +231,7 @@ function rewriteRuleItems(rule, gone, to) {
  *     names a one-sided lock's event: the engine asks it of the CARRIED items alone (`ropeLatch`), never of what opened this
  *     visit, so the real name is the only one that could ever answer, and the room's rules ask for the same name.
  *
- * Both LIBRARY placements call it: the spiral hook and the sphere hook. `instantiateAtlasEntryForSpecs` does not: it places
+ * Both LIBRARY placements call it (`placedRoomPayload`): the spiral hook and the sphere hook. `instantiateAtlasEntryForSpecs` does not: it places
  * the game's own room under its authored rules, not a copy of it. Placing a placed room again changes nothing.
  *
  * @param {object} payload a serialized maze room (not mutated)
@@ -261,6 +262,9 @@ export function withoutEventNames(payload) {
     for (const u of out.pulsers ?? []) if (u?.token) u.token = to(u.token);
     return out;
 }
+
+/** The payload a placement starts from: a library room without event names and without obstacle memory. */
+export const placedRoomPayload = (payload) => withoutEventNames(withoutMemory(payload));
 
 /**
  * ⛓ THE RULES GENERATION GETS FROM A PLACED LIBRARY ROOM: no item is ever called by a `local` name (`withoutEventNames`), so
@@ -365,7 +369,7 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     // the CHILD sides need a forward opening here.
     const childSides = neededSides.slice(1);
 
-    const world = deserialize(withoutEventNames(entry.payload));
+    const world = deserialize(placedRoomPayload(entry.payload));
     // Reset stitching identity on every exit — targets resolved fresh by stitchGrid.
     for (const ex of world.exits.values()) {
         ex.targetRegion = null;
@@ -514,7 +518,7 @@ export function instantiateAtlasEntryForSpecs(entry, ctx = {}, deps) {
     // need a forward opening out of this region.
     const childSides = neededSides.slice(1);
 
-    const world = deserialize(entry.payload);
+    const world = deserialize(withoutMemory(entry.payload));
     for (const ex of world.exits.values()) {
         // The exit-id invariant (Phase 5b): a maze payload's exit_id IS its
         // exitName, because procgenPlayer resolves an arrival by asking the
@@ -635,7 +639,7 @@ export function validateTileGridLibraryEntry(entry, deps) {
     const errors = [];
     let world;
     try {
-        world = deserialize(entry.payload);
+        world = deserialize(withoutMemory(entry.payload));
     } catch (e) {
         return { errors: [`payload failed to deserialize: ${e.message}`] };
     }

@@ -116,7 +116,8 @@ describe('L80 in the maze (L71 + L79 + L80)', () => {
         const out = certifyPlaythroughMaze(copy, HELPERS, { native: true, atlas: ATLAS, regions });
         // ⛓ rules-k-pursuit-resume: 6 -> 9 — K's re-cut gives r16c1 three more members past the pull (r9c5, r13c3, r14c2);
         //   the cheapest set the atlas grants is now the suit with the arm, so every row reads holding the full set.
-        expect(out.problems).toContain('level_80__r17c2 → level_80__r14c2 holding [Dark Suit,Ghost Spear,Progressive Shield,Progressive Sword]: derived false, atlas true');
+        // ⛓ tile-maze-obstacle-memory: the full set also names L80's remembered chest; the same six rows.
+        expect(out.problems).toContain('level_80__r17c2 → level_80__r14c2 holding [Dark Suit,Ghost Spear,L80 chest 1,8 open,Progressive Shield,Progressive Sword]: derived false, atlas true');
         // ⛓ rules-ap-chest-solid: 9 -> 8 — r16c1's member r8c1 (the chest's own one-tile sub-region) is gone.
         // ⛓ tile-t-every-trap: 8 -> 6 — r17c2's (was r16c1) members r8c4 and r13c3 dissolve into rule T's gated discs.
         expect(out.problems).toHaveLength(6);

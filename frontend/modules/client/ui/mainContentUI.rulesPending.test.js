@@ -39,7 +39,6 @@ vi.mock('../index.js', () => ({ setMainContentUIInstance: () => {}, getClientMod
 vi.mock('../../../app/core/centralRegistry.js', () => ({ centralRegistry: {} }));
 vi.mock('../../../app/config/docsBase.js', () => ({ docsBase: '' }));
 vi.mock('../../commonUI/checksLine.js', () => ({ mountChecksLine: () => ({ dispose() {} }) }));
-vi.mock('./offerTabMarker.js', () => ({ createOfferTabMarker: () => ({ dispose() {} }) }));
 
 import MainContentUI from './mainContentUI.js';
 import { setSlotRulesPending, rulesPendingText } from '../../commonUI/rulesPendingNotice.js';

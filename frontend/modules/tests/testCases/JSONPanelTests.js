@@ -5,6 +5,8 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { LAYOUT_REPLACED_EVENT } from '../../../app/core/panelManager.js';
 import { openComponentTypes } from '../../../app/layout/moduleLayoutSync.js';
 import { applyLayoutConfig } from '../../../utils/dataApplicator.js';
+import { OTHER_WORLD_OVERLAY_CLASS, setConnectedSlotSource } from '../../commonUI/otherWorldWarning.js';
+import { getLastRawJsonData } from '../../stateManager/index.js';
 
 // Helper function for logging
 function log(level, message, ...data) {
@@ -1303,6 +1305,84 @@ export async function testLayoutImportKeepsModuleStateInSync(testController) {
 }
 
 // Register the tests
+/**
+ * "Load another player's world?" (⚖ the maintainer 2026-12-19): a file opened in the JSON panel and in Presets while
+ * the client is logged in as somebody else. The login is a stand-in; the files are the loaded world itself under
+ * another seed name, so the world stays the same. Ends on the rules it started with.
+ */
+export async function testOtherWorldWarning(testController) {
+  const start = getLastRawJsonData();
+  testController.reportCondition('rules are loaded', !!start?.rawJsonData);
+  if (!start?.rawJsonData) return testController.getOverallResult();
+  const playerId = String(start.selectedPlayerInfo?.playerId ?? '1');
+  let disconnects = 0;
+  let connected = true;
+  const published = [];
+  const onLoad = ({ sourceName }) => { published.push(sourceName); };
+  const alerts = [];
+  const originalAlert = window.alert;
+  const overlays = () => document.querySelectorAll(`.${OTHER_WORLD_OVERLAY_CLASS}`);
+  const press = (choice) => overlays()[0].querySelector(`[data-choice="${choice}"]`).click();
+  const give = (selector, name, doc) => {
+    const input = document.querySelector(selector);
+    const files = new DataTransfer();
+    files.items.add(new File([JSON.stringify(doc)], name, { type: 'application/json' }));
+    input.files = files.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const until = (check, what) => testController.pollForCondition(check, what, 15000, 100);
+  const world = (seed) => ({ ...start.rawJsonData, seed_name: seed });
+  const JSON_FILE = '#json-btn-load-file';
+  const PRESETS_FILE = '#json-file-input';
+
+  const before = setConnectedSlotSource(() => (connected ? {
+    name: 'Somebody Else', game: 'Another Game', seed: 'room', waitingForRules: false, loaded: null,
+    disconnect: () => { disconnects++; connected = false; },
+  } : null));
+  testController.eventBus.subscribe('files:jsonLoaded', onLoad, 'tests');
+  window.alert = (message) => { alerts.push(message); };
+  try {
+    testController.eventBus.publish('ui:activatePanel', { panelId: 'jsonPanel' });
+    testController.reportCondition('the JSON panel is open', await until(() => document.querySelector(JSON_FILE), 'the JSON panel'));
+
+    give(JSON_FILE, 'save.json', { modeName: 'other-world', rulesConfig: world('a'), savedPlayerId: playerId });
+    testController.reportCondition('JSON panel: it asks', await until(() => overlays().length === 1, 'the question'));
+    testController.reportCondition('it names the login', overlays()[0].textContent.includes('Somebody Else (Another Game)'));
+    press('cancel');
+    await new Promise((resolve) => { setTimeout(resolve, 300); });
+    testController.assertEqual('Cancel loads nothing and says nothing', '0 0 0', `${published.length} ${alerts.length} ${overlays().length}`);
+
+    give(JSON_FILE, 'save.json', { modeName: 'other-world', rulesConfig: world('a'), savedPlayerId: playerId });
+    await until(() => overlays().length === 1, 'the question again');
+    press('load');
+    testController.reportCondition('Load anyway loads', await until(() => published.length === 1 && alerts.length === 1, 'the load'));
+    testController.assertEqual('still connected', 0, disconnects);
+
+    testController.eventBus.publish('ui:activatePanel', { panelId: 'presetsPanel' });
+    testController.reportCondition('the Presets panel is open', await until(() => {
+      document.querySelector('#back-to-presets')?.click();
+      return document.querySelector(PRESETS_FILE);
+    }, 'the Presets panel'));
+    give(PRESETS_FILE, `AP_1_P${playerId}_rules.json`, world('b'));
+    testController.reportCondition('Presets: it asks', await until(() => overlays().length === 1, 'the question'));
+    testController.assertEqual('nothing is loaded before the answer', 1, published.length);
+    press('disconnect');
+    testController.reportCondition('Disconnect and load loads', await until(() => published.length === 2, 'the load'));
+    testController.assertEqual('the connection was ended once', 1, disconnects);
+  } finally {
+    setConnectedSlotSource(before);
+    overlays().forEach((overlay) => overlay.querySelector('[data-choice="cancel"]').click());
+    testController.eventBus.unsubscribe('files:jsonLoaded', onLoad);
+    window.alert = originalAlert;
+    document.querySelector('#back-to-presets')?.click();
+    const reloaded = testController.waitForEvent('stateManager:rulesLoaded', 15000);
+    testController.eventBus.publish('files:jsonLoaded',
+      { jsonData: start.rawJsonData, selectedPlayerId: playerId, sourceName: start.source }, 'json');
+    await reloaded;
+  }
+  return testController.getOverallResult();
+}
+
 registerTest({
   id: 'test_json_panel_import_from_text',
   name: 'JSON Panel - Import from Text',
@@ -1340,4 +1420,14 @@ registerTest({
   category: 'JSON Panel',
   enabled: false, // runs where a roster enrols it (the regression config)
   testFunction: testLayoutImportKeepsModuleStateInSync
+});
+
+registerTest({
+  id: 'other-world-warning-json-and-presets',
+  name: 'JSON Panel and Presets - the question before another world is loaded',
+  description: 'With a stand-in login as another player: a file in the JSON panel and one in Presets open "Load another '
+    + 'player\'s world?" first; Cancel loads nothing, Load anyway loads, Disconnect and load ends the connection and loads.',
+  category: 'JSON Panel',
+  enabled: false, // runs where a roster enrols it (the regression config)
+  testFunction: testOtherWorldWarning
 });

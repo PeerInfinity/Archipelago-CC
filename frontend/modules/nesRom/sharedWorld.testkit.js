@@ -10,6 +10,7 @@
  *     Q4 (a)). Nothing is pinned from the preset's bytes: tests read the level's shape from it.
  *   `SHARED_GADGET`             this slice's own fixture (`sharedGadgetRules()`), below.
  */
+import { withoutMemory } from '../mazeRoom/mazeObstacleMemory.js';
 import { makeRulesJsonScaffold } from '../shared/rulesJsonBuilder.js';
 
 export const GOAL_ITEM = 'Goal';
@@ -26,7 +27,7 @@ function ruleItems(rule, out = new Set()) {
 /** The item names a maze payload's mechanisms need: gate rules, clear sets, actions. */
 export function payloadItemNames(payload) {
     const out = new Set();
-    for (const e of Object.values(payload.obstacleLib ?? {})) {
+    for (const e of Object.values(withoutMemory(payload).obstacleLib ?? {})) { // the converter drops the maze page's marks
         if (e.clear_set_type === 'rule') ruleItems(e.clear_rule, out);
         else for (const combo of e.clear_set ?? []) for (const n of combo) out.add(n);
     }
@@ -46,7 +47,7 @@ export function payloadItemCounts(payload) {
         if (typeof name === 'string') out.set(name, Math.max(out.get(name) ?? 1, rule.args.count ?? 1));
         for (const c of rule.children ?? []) walk(c);
     };
-    for (const e of Object.values(payload.obstacleLib ?? {})) walk(e.clear_rule);
+    for (const e of Object.values(withoutMemory(payload).obstacleLib ?? {})) walk(e.clear_rule);
     for (const a of Object.values(payload.action_lib ?? {})) walk(a.rule);
     return out;
 }
