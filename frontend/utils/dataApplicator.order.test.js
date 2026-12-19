@@ -17,6 +17,7 @@ vi.mock('../modules/stateManager/stateManagerProxySingleton.js', async () => {
 });
 
 vi.mock('../modules/client/core/apClient.js', () => ({ default: { isConnected: () => connected } }));
+vi.mock('../modules/client/core/messageHandler.js', () => ({ default: { getClientSlot: () => slot } }));
 
 import eventBus from '../app/core/eventBus.js';
 import { centralRegistry } from '../app/core/centralRegistry.js';
@@ -25,8 +26,10 @@ import { applyLoadedData, NOT_LOADED_WHILE_CONNECTED } from './dataApplicator.js
 
 var log = [];
 var connected = false;
+var slot = null;
 let world;
 let unsubscribe;
+let openedAs;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 const handler = (apply, more = {}) => ({
   displayName: 'x', defaultChecked: false, requiresReload: false,
@@ -46,6 +49,7 @@ const settled = async (promise) => {
 beforeEach(() => {
   log.length = 0;
   connected = false;
+  slot = null;
   world = { rules: null, items: null };
   proxy.rulesLoad = null;
   proxy.rulesLoadSeq = 0;
@@ -57,6 +61,7 @@ beforeEach(() => {
   eventBus.registerPublisher('files:jsonLoaded', 'json');
   // The handler in app/initialization/index.js: it reaches the proxy only after an await.
   const onFile = (event) => event.onLoad((async () => {
+    openedAs = event.selectedPlayerId;
     await Promise.resolve();
     try { return (await (await proxy.loadRules(event.jsonData, { playerId: '1' }, 'json')).settled); } catch { return 'failed'; }
   })());
@@ -229,5 +234,43 @@ describe('applyLoadedData: while connected to a server the server\'s state stays
     await tick();
     answer(2, 'rulesLoadFailed');
     expect((await failed).notLoaded).toBeNull();
+  });
+});
+
+describe('applyLoadedData: the player a file opens as (⚖ the maintainer 2026-12-16)', () => {
+  const rulesConfig = { name: 'A', player_names: { 1: 'One', 2: 'Two', 3: 'Three' } };
+  const openAs = (file) => { openedAs = undefined; applyLoadedData(file, 'json'); return openedAs; };
+  afterEach(async () => { await tick(); if (openedAs) answer(proxy.rulesLoadSeq); await tick(); }); // no load is left running
+
+  it('is the one it was saved as, wherever the key stands in the file', () => {
+    expect(openAs({ rulesConfig, savedPlayerId: '2' })).toBe('2');
+    expect(openAs({ savedPlayerId: '3', rulesConfig })).toBe('3');
+    expect(openAs({ rulesConfig, savedPlayerId: 2 })).toBe('2');
+  });
+
+  it('is player 1 for an older file and for a player the rules do not have', () => {
+    expect(openAs({ rulesConfig })).toBe('1');
+    expect(openAs({ rulesConfig, savedPlayerId: null })).toBe('1');
+    expect(openAs({ rulesConfig, savedPlayerId: '4' })).toBe('1');
+    expect(openAs({ rulesConfig: { name: 'A' }, savedPlayerId: '2' })).toBe('1');
+  });
+
+  it('a file without rules loads none, and its data is applied as before', async () => {
+    openedAs = undefined;
+    await applyLoadedData({ savedPlayerId: '2', state: 'bow' }, 'json');
+    expect(openedAs).toBeUndefined();
+    expect(world.items).toBe('bow');
+  });
+
+  it('while connected: the stored player only if it is the slot of the login', () => {
+    connected = true;
+    slot = 2; // the server sends a number
+    expect(openAs({ rulesConfig, savedPlayerId: '2' })).toBe('2');
+    expect(openAs({ rulesConfig, savedPlayerId: '3' })).toBe('1');
+    expect(openAs({ rulesConfig })).toBe('1');
+    slot = 1;
+    expect(openAs({ rulesConfig, savedPlayerId: '2' })).toBe('1');
+    slot = null; // connected, not logged in yet
+    expect(openAs({ rulesConfig, savedPlayerId: '2' })).toBe('1');
   });
 });
