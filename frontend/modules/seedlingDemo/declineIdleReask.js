@@ -30,8 +30,7 @@
  */
 import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 
-const NAME = 'SEEDLING_DECLINE_IDLE_REASK';
-export const DECLINE_IDLE_REASK = { enabled: globalThis.process?.env?.[NAME] !== '0' };
+export const DECLINE_IDLE_REASK = { enabled: globalThis.process?.env?.SEEDLING_DECLINE_IDLE_REASK !== '0' };
 export const DECLINE_IDLE_REASK_DEFAULT = true;
 
 /** Run `fn` with `DECLINE_IDLE_REASK` set to `enabled`, restoring the previous value. */
@@ -42,8 +41,8 @@ export function withDeclineIdleReask(enabled, fn) {
 }
 
 /** The switch; the page URL's own word wins over it, either way. */
-export const declineIdleReaskOn = (scope = globalThis) => (DECLINE_IDLE_REASK.enabled || pageSolverEnvSwitchOn(NAME, scope))
-    && !pageSolverEnvSwitchOff(NAME, scope);
+export const declineIdleReaskOn = (scope = globalThis) => (DECLINE_IDLE_REASK.enabled || pageSolverEnvSwitchOn('SEEDLING_DECLINE_IDLE_REASK', scope))
+    && !pageSolverEnvSwitchOff('SEEDLING_DECLINE_IDLE_REASK', scope);
 
 /**
  * The idle ticks after the refused ask at which it is asked again. A SEARCH bound, not a game value: strides 4 to 16
