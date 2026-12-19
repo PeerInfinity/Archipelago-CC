@@ -1445,12 +1445,26 @@ export class StateManagerProxy {
   // --- Public API Methods ---
 
   /**
+   * The next load of exactly this document object keeps the state of the world it replaces (keptItems.js). Any other
+   * load before it, or cancelCarry(), ends the request.
+   */
+  carryStateIntoLoadOf(rulesData) {
+    this._carryIntoLoadOf = rulesData;
+  }
+
+  cancelCarry() {
+    this._carryIntoLoadOf = null;
+  }
+
+  /**
    * Sends the initial rules and player info to the worker.
    * The returned promise resolves when the command is SENT, with {settled}: a promise of how this
    * load ended, 'loaded' | 'failed' | 'overtaken' (a newer loadRules replaced it). It never rejects.
    * Resolves with undefined when there was nothing to send.
    */
   async loadRules(rulesData, playerInfo, sourceFileName = 'unknown') {
+    const carryState = !!rulesData && this._carryIntoLoadOf === rulesData;
+    this._carryIntoLoadOf = null;
     if (!this.worker) {
       log(
         'error',
@@ -1502,6 +1516,7 @@ export class StateManagerProxy {
       await this._sendCommand(StateManagerProxy.COMMANDS.LOAD_RULES, {
         loadSeq: this.rulesLoadSeq,
         rulesData,
+        ...(carryState ? { carryState: true } : {}),
         playerInfo: {
           // Ensure playerInfo is structured as expected by the worker
           playerId: String(playerInfo.playerId), // Ensure playerId is a string
