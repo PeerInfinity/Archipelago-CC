@@ -78,8 +78,10 @@ export const MAZE_BASE_PAYLOAD_FIELDS = freeze({
     records: freeze([
         claim({ field: 'items', keys: ['x', 'y', 'id', 'locationName'] }),
         claim({ field: 'obstacles', keys: ['x', 'y', 'id'] }),
-        /* ⛓ shared by every library obstacle: its identity and colour, and the event that opens it (`opened_by`). */
-        claim({ lib: 'obstacleLib', keys: ['id', 'name', 'color', 'opened_by'] }),
+        /* ⛓ shared by every library obstacle: its identity and colour, the event that opens it (`opened_by`), and the
+         * Seedling preset's mark "the game saves this, and it has no event" (`memory`, `mazeObstacleMemory.js`: on rocks
+         * and on a chest's side gates; no lab room ever carries it). */
+        claim({ lib: 'obstacleLib', keys: ['id', 'name', 'color', 'opened_by', 'memory'] }),
         /* ⛓ lab-maze-hand-rules F7 (⚖ the maintainer R8, 9696ab76): a room's hand-entered lock rules — the room's own data, no
          * feature's. Top-level record keys only; the rest is `mazeHandRule.handRuleShapeErrors`'. */
         claim({ field: 'hand_rules', keys: ['id', 'at', 'opens_from', 'covers', 'rule', 'checked'] }),
