@@ -106,6 +106,7 @@ import {
 } from './regionLibraryLoader.js';
 import { stampLibraryIdentity, REGION_LIBRARY_SCHEMA_VERSION } from './regionLibraryValidator.js';
 import { reportStorageWriteFailure } from '../../app/core/storageQuota.js';
+import { confirmRulesLoad } from '../commonUI/otherWorldWarning.js';
 
 const LS_KEY = 'procgenPipeline_params';
 /** ⛓ CONTENT SETS R3 — the class of the Parameters section's content-set row (`_renderContentField`). */
@@ -4086,7 +4087,9 @@ export class ProcgenPipelineUI {
         return true;
     }
 
-    _loadIntoFrontend(rulesJson, button) {
+    async _loadIntoFrontend(rulesJson, button) {
+        const answer = confirmRulesLoad(rulesJson, '1');
+        if (answer !== true && !(await answer)) return;
         const restore = () => { button.textContent = 'Load into frontend'; };
         if (!this._publishRulesToFrontend(rulesJson)) {
             button.textContent = 'No eventBus';

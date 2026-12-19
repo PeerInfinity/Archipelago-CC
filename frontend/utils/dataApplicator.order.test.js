@@ -17,7 +17,7 @@ vi.mock('../modules/stateManager/stateManagerProxySingleton.js', async () => {
 });
 
 vi.mock('../modules/client/core/apClient.js', () => ({ default: { isConnected: () => connected } }));
-vi.mock('../modules/client/core/messageHandler.js', () => ({ default: { getClientSlot: () => slot } }));
+vi.mock('../modules/commonUI/otherWorldWarning.js', () => ({ confirmRulesLoad: (...args) => ask(...args) }));
 
 import eventBus from '../app/core/eventBus.js';
 import { centralRegistry } from '../app/core/centralRegistry.js';
@@ -26,7 +26,7 @@ import { applyLoadedData, NOT_LOADED_WHILE_CONNECTED } from './dataApplicator.js
 
 var log = [];
 var connected = false;
-var slot = null;
+var ask = () => true;
 let world;
 let unsubscribe;
 let openedAs;
@@ -49,7 +49,7 @@ const settled = async (promise) => {
 beforeEach(() => {
   log.length = 0;
   connected = false;
-  slot = null;
+  ask = () => true;
   world = { rules: null, items: null };
   proxy.rulesLoad = null;
   proxy.rulesLoadSeq = 0;
@@ -262,15 +262,41 @@ describe('applyLoadedData: the player a file opens as (⚖ the maintainer 2026-1
     expect(world.items).toBe('bow');
   });
 
-  it('while connected: the stored player only if it is the slot of the login', () => {
+  it('while connected too: the question names the player the file opens as, so none opens unasked', async () => {
     connected = true;
-    slot = 2; // the server sends a number
-    expect(openAs({ rulesConfig, savedPlayerId: '2' })).toBe('2');
-    expect(openAs({ rulesConfig, savedPlayerId: '3' })).toBe('1');
-    expect(openAs({ rulesConfig })).toBe('1');
-    slot = 1;
-    expect(openAs({ rulesConfig, savedPlayerId: '2' })).toBe('1');
-    slot = null; // connected, not logged in yet
-    expect(openAs({ rulesConfig, savedPlayerId: '2' })).toBe('1');
+    for (const [file, player] of [[{ rulesConfig, savedPlayerId: '3' }, '3'], [{ rulesConfig }, '1']]) {
+      const asked = [];
+      ask = (...args) => { asked.push(args); return true; };
+      expect(openAs(file)).toBe(player);
+      expect(asked).toEqual([[rulesConfig, player]]);
+      await tick();
+      answer(proxy.rulesLoadSeq);
+      await tick();
+    }
+  });
+
+  it('Cancel applies nothing of the file, whatever the order of its keys', async () => {
+    ask = async () => false;
+    openedAs = undefined;
+    const result = await applyLoadedData({ userSettings: { a: 1 }, free: 1, state: 'bow', rulesConfig }, 'json');
+    expect(result.cancelled).toBe(true);
+    expect(openedAs).toBeUndefined();
+    expect(log).toEqual([]);
+  });
+
+  it('waits for the answer, then loads; a file without rules is not asked about', async () => {
+    let say;
+    ask = () => new Promise((resolve) => { say = resolve; });
+    openedAs = undefined;
+    const applied = applyLoadedData({ userSettings: { a: 1 }, rulesConfig, savedPlayerId: '2' }, 'json');
+    await tick();
+    expect(log).toEqual([]);
+    say(true);
+    expect((await applied).cancelled).toBe(false);
+    expect(openedAs).toBe('2');
+    ask = () => { throw new Error('asked'); };
+    await tick();
+    answer(proxy.rulesLoadSeq);
+    expect((await applyLoadedData({ savedPlayerId: '2', state: 'bow' }, 'json')).cancelled).toBe(false);
   });
 });

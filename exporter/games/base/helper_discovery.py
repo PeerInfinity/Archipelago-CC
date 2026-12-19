@@ -11,6 +11,7 @@ import importlib
 import inspect
 import logging
 import textwrap
+import types
 from typing import Any, Callable, Dict, List, Optional, Set, TYPE_CHECKING
 
 from exporter.constants import MAX_HELPER_DISCOVERY_ITERATIONS
@@ -53,6 +54,8 @@ class HelperDiscoveryMixin:
     _discovered_helpers: Set[str]
     _discovered_helper_modules: Dict[str, str]
     _auto_preserved_helpers: Set[str]
+    _lost_helpers: Dict[str, Any]
+    _helper_module_cache: Dict[str, Any]
     _analyzed_helper_cache: Dict[str, Any]
     AUTO_EXPORT_DISCOVERED_HELPERS: bool
     HELPER_PARAM_MAPPINGS: Dict[str, Dict[str, str]]
@@ -323,6 +326,123 @@ class HelperDiscoveryMixin:
 
         return {name: transform_rule(definition) for name, definition in helper_definitions.items()}
 
+    def _import_helper_module(self, module_path: str) -> Any:
+        """The module, or None when it cannot be imported (tried and reported once)."""
+        if module_path not in self._helper_module_cache:
+            try:
+                self._helper_module_cache[module_path] = importlib.import_module(module_path)
+            except ImportError as e:
+                logger.warning(f"Could not import helper module '{module_path}': {e}")
+                self._helper_module_cache[module_path] = None
+        return self._helper_module_cache[module_path]
+
+    @staticmethod
+    def _find_in_module(module: Any, helper_name: str) -> Any:
+        """The callable of that name in the module, else in one of its classes, else None."""
+        candidate = getattr(module, helper_name, None)
+        if callable(candidate):
+            return candidate
+        for obj in vars(module).values():
+            if isinstance(obj, type):
+                method = getattr(obj, helper_name, None)
+                if callable(method):
+                    return method
+        return None
+
+    @classmethod
+    def _names_object(cls, rule: Any, name: str) -> bool:
+        """True when a name node for ``name`` is left anywhere in the rule."""
+        if isinstance(rule, dict):
+            return (rule.get('type') == 'name' and rule.get('name') == name
+                    or any(cls._names_object(v, name) for v in rule.values()))
+        return isinstance(rule, list) and any(cls._names_object(v, name) for v in rule)
+
+    @staticmethod
+    def _same_function(a: Any, b: Any) -> bool:
+        """True for one function, and for a copy of it in another module that reads the same globals."""
+        if a is b:
+            return True
+        x, y = getattr(a, '__code__', None), getattr(b, '__code__', None)
+        if x is None or y is None:
+            return False
+        parts = ('co_code', 'co_consts', 'co_names', 'co_varnames', 'co_argcount', 'co_freevars')
+        missing = object()
+        return (all(getattr(x, p) == getattr(y, p) for p in parts)
+                and a.__defaults__ == b.__defaults__ and a.__kwdefaults__ == b.__kwdefaults__
+                and all(a.__globals__.get(n, missing) is b.__globals__.get(n, missing) for n in x.co_names))
+
+    def register_lost_helper(self, helper_name: str, func: Any) -> Optional[str]:
+        """
+        Keep the function (or bound method) behind a helper call when the search by name in
+        get_helper_definitions would not export it. Returns the name to export it under.
+
+        None means the search finds exactly this function, which then exports as it always did.
+        The search finds nothing for a world loaded from a zip. It finds the wrong body when
+        another module of the world has a different function of that name. A class method is
+        always kept, since its first parameter has to be bound.
+
+        The name is a numbered one of its own, so that a call which could not be followed to its
+        function (it keeps the plain name) never reaches this body. The plain name is used only
+        when the search, or its fallback to the World's own methods, leads to this very function.
+        """
+        if (not self.AUTO_EXPORT_DISCOVERED_HELPERS or self.is_worldgen_world()
+                or helper_name in self.get_helpers_to_export_blacklist()):
+            return None
+        plain = getattr(func, '__func__', func)
+        receiver = getattr(func, '__self__', None)
+        receiver = None if receiver is self.world else receiver
+        paths = sorted(set(self.get_helper_modules()) | set(self.get_discovered_helper_modules().values()))
+        try:
+            found = [self._find_in_module(module, helper_name)
+                     for module in map(self._import_helper_module, paths) if module is not None]
+        except Exception as e:
+            # A module that crashes on import stops get_helper_definitions too; nothing to add here
+            logger.debug(f"Could not search for helper '{helper_name}': {e}")
+            return None
+        found = [f for f in found if f is not None]
+        same = all(self._same_function(getattr(f, '__func__', f), plain) for f in found)
+        known = self._lost_helpers
+        if found and same and helper_name not in known and not isinstance(receiver, type):
+            return None
+        on_world = getattr(self.world, helper_name, None)
+        if not found:
+            same = getattr(on_world, '__func__', on_world) is plain
+        plain_name = (same and (receiver is None or receiver is type(self.world))
+                      and self.get_cached_helper(helper_name) is None)
+        name, number = (helper_name, 1) if plain_name else (f'{helper_name}__2', 2)
+        while name in known:
+            other = known[name]
+            other_receiver = getattr(other, '__self__', None)
+            other_receiver = None if other_receiver is self.world else other_receiver
+            if getattr(other, '__func__', other) is plain and other_receiver is receiver:
+                return name
+            number += 1
+            name = f'{helper_name}__{number}'
+        known[name] = func
+        logger.debug(f"Keeping the function behind helper '{helper_name}' as '{name}'")
+        return name
+
+    def drop_uncalled_lost_helpers(self, definitions: Dict[str, Any], rules: Any) -> Dict[str, Any]:
+        """
+        The definitions without the numbered ones that nothing calls.
+
+        The analyzer drops an inlined call that grew too large, and with it the calls inside it.
+        """
+        def names(node: Any) -> Set[str]:
+            if isinstance(node, (dict, list)):
+                return set().union(*map(names, node.values() if isinstance(node, dict) else node))
+            return {node, f'can_{node}'} if isinstance(node, str) else set()
+
+        numbered = {name for name in definitions if name in self._lost_helpers and '__' in name}
+        if not numbered:
+            return definitions
+        kept = set(definitions) - numbered
+        reached = names(rules).union(*(names(definitions[name]) for name in kept))
+        while new := (numbered - kept) & reached:
+            kept |= new
+            reached = reached.union(*(names(definitions[name]) for name in new))
+        return {name: definition for name, definition in definitions.items() if name in kept}
+
     def get_helper_definitions(self, world) -> Dict[str, Any]:
         """
         Extract helper function definitions and return them as rule structures.
@@ -376,7 +496,7 @@ class HelperDiscoveryMixin:
 
         # Import analyze_rule here to avoid circular imports
         from exporter.analyzer import analyze_rule
-        from exporter.analyzer.object_params import OBJECT_PARAMS_KEY
+        from exporter.analyzer.object_params import OBJECT_PARAMS_KEY, RECEIVER_KEY
 
         # Seed with custom rule helpers so they're included via every return path.
         helper_definitions = dict(custom_rule_helpers)
@@ -401,19 +521,17 @@ class HelperDiscoveryMixin:
         auto_discovered_modules = set(self.get_discovered_helper_modules().values())
         all_module_paths = set(helper_modules) | auto_discovered_modules
 
-        if not helpers_to_export or not all_module_paths:
+        if not helpers_to_export or not (all_module_paths or self._lost_helpers):
             return helper_definitions
 
         # Load helper modules
         loaded_modules = []
         for module_path in all_module_paths:
-            try:
-                module = importlib.import_module(module_path)
+            module = self._import_helper_module(module_path)
+            if module is not None:
                 loaded_modules.append(module)
-            except ImportError as e:
-                logger.warning(f"Could not import helper module '{module_path}': {e}")
 
-        if not loaded_modules:
+        if not loaded_modules and not self._lost_helpers:
             return helper_definitions
 
         # Process helpers iteratively to discover nested helper dependencies
@@ -443,31 +561,25 @@ class HelperDiscoveryMixin:
             for helper_name in new_helpers:
                 processed_helpers.add(helper_name)
 
-                # Find the helper function in one of the loaded modules
-                # First check module-level functions, then class methods
-                helper_func = None
-                for module in loaded_modules:
-                    # Check module-level function
-                    if hasattr(module, helper_name):
-                        candidate = getattr(module, helper_name)
-                        # Only use callable objects (functions, methods, classes)
-                        # Skip non-callable objects like lists, dicts, strings, etc.
-                        if callable(candidate):
-                            helper_func = candidate
+                # A function the calls handed over, bound to its object when it is a method
+                lost = self._lost_helpers.get(helper_name)
+                helper_func = getattr(lost, '__func__', lost)
+                receiver_param = None
+                receiver_vars: Dict[str, Any] = {}
+                if isinstance(lost, types.MethodType):
+                    receiver_param = helper_func.__code__.co_varnames[0]
+                    receiver_vars = {RECEIVER_KEY: (helper_func, receiver_param, lost.__self__)}
+                    # The world's own attributes stay references, as in every other helper
+                    if lost.__self__ is not self.world:
+                        receiver_vars[receiver_param] = lost.__self__
+
+                # Otherwise find it in one of the loaded modules:
+                # first module-level functions, then class methods
+                if helper_func is None:
+                    for module in loaded_modules:
+                        helper_func = self._find_in_module(module, helper_name)
+                        if helper_func is not None:
                             break
-                        else:
-                            logger.debug(f"Skipping non-callable '{helper_name}' in {module.__name__}: {type(candidate).__name__}")
-                    # Check methods in classes defined in the module
-                    for name, obj in vars(module).items():
-                        if isinstance(obj, type):  # It's a class
-                            if hasattr(obj, helper_name):
-                                method = getattr(obj, helper_name)
-                                # Get the underlying function from the method
-                                if callable(method):
-                                    helper_func = method
-                                    break
-                    if helper_func is not None:
-                        break
 
                 # Fallback: check if this is a method on the World class itself
                 # This handles games like Dark Souls 3 where helper methods like _can_get
@@ -484,7 +596,7 @@ class HelperDiscoveryMixin:
                 object_params = self.get_object_params(helper_name)
 
                 # Check if we have a cached definition (from auto-preservation due to size)
-                cached_def = self.get_cached_helper(helper_name)
+                cached_def = self.get_cached_helper(helper_name) if lost is None else None
                 if cached_def is not None:
                     # Apply game-specific rule expansion to cached definitions
                     # (e.g., TWW state method replacement, civ_6 subscript resolution)
@@ -579,7 +691,8 @@ class HelperDiscoveryMixin:
                 try:
                     rule = analyze_rule(
                         rule_func=helper_func,
-                        closure_vars={**object_params, OBJECT_PARAMS_KEY: object_params} if object_params else None,
+                        closure_vars={**receiver_vars,
+                                      **({**object_params, OBJECT_PARAMS_KEY: object_params} if object_params else {})},
                         game_handler=self,
                         player_context=world.player if hasattr(world, 'player') else None,
                         preserve_parameter_names=True
@@ -592,6 +705,11 @@ class HelperDiscoveryMixin:
                     if rule is not None and hasattr(self, 'expand_rule') and callable(self.expand_rule):
                         rule = self.expand_rule(rule)
 
+                    if receiver_param in receiver_vars and self._names_object(rule, receiver_param):
+                        logger.warning(f"Helper '{helper_name}' uses '{receiver_param}' in a way that has no JSON "
+                                       f"form; leaving its body out, so the rule stays closed")
+                        continue
+
                     if rule and rule.get('type') != 'error':
                         # Extract parameter names and defaults from the function (excluding state, player, world, self)
                         params = []
@@ -599,7 +717,7 @@ class HelperDiscoveryMixin:
                         if hasattr(helper_func, '__code__'):
                             all_params = helper_func.__code__.co_varnames[:helper_func.__code__.co_argcount]
                             params = [p for p in all_params if p not in ('state', 'player', 'world', 'self')
-                                      and p not in object_params]
+                                      and p not in object_params and p != receiver_param]
 
                             # Extract default values for parameters
                             if hasattr(helper_func, '__defaults__') and helper_func.__defaults__:

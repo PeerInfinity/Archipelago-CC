@@ -14,7 +14,7 @@ import logging
 import sys
 from typing import Any, Dict, Optional
 
-from ..object_params import OBJECT_PARAMS_KEY
+from ..object_params import OBJECT_PARAMS_KEY, resolve_method
 from ..utils import is_simple_value, make_json_serializable, PLAYER_PARAMS_KEY
 from ..closure_function_analyzer import ClosureFunctionAnalyzer, BunnyRulePatternMatcher
 from .base import BaseVisitorMixin
@@ -1482,10 +1482,12 @@ class CallVisitorMixin(BaseVisitorMixin):
                 return {'rule': 'True_'}
 
             # Create helper result with filtered args and kwargs (no state/player in JSON)
-            result = self._make_helper_rule(func_name, filtered_args, filtered_kwargs)
+            lost = self._lost_helper(func_name, callee, node, args_with_nodes, kwargs_with_nodes)
+            result = self._make_helper_rule(lost[0] if lost else func_name, filtered_args, filtered_kwargs)
             logging.debug(f"Created helper result: {result}")
             # Register for automatic discovery
-            self._register_helper_usage(func_name)
+            if not lost:
+                self._register_helper_usage(func_name)
             return result # Return helper result
 
         # 2. State method call (e.g., state.has)
@@ -1830,8 +1832,18 @@ class CallVisitorMixin(BaseVisitorMixin):
             obj_name = func_info['object'].get('name') if func_info['object'].get('type') == 'name' else None
             method_name = func_info['attr']
 
+            # A method whose body the handler would not find by name: export that very method
+            method = resolve_method(obj_name, method_name, self.rule_func, self.closure_vars,
+                                    getattr(self.game_handler, 'world', None))
+            lost = self._lost_helper(method_name, method, node, args_with_nodes, kwargs_with_nodes) if method else None
+            if lost:
+                name, object_params = lost
+                filtered_args = self._filter_special_args(args_with_nodes, method, object_params)
+                filtered_kwargs = {k: v for k, v in filtered_kwargs.items() if k not in object_params}
+                return self._make_helper_rule(name, filtered_args, filtered_kwargs)
+
             # Handle self.method calls (e.g., self.has_boss_strength)
-            if obj_name == 'self':
+            if obj_name == 'self' or (obj_name == 'cls' and method is not None):
                 logging.debug(f"Processing self method call: {method_name}")
 
                 # Filter out state/player arguments
