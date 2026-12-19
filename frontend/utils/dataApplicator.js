@@ -7,10 +7,13 @@
 import eventBus from '../app/core/eventBus.js';
 import stateManagerProxySingleton from '../modules/stateManager/stateManagerProxySingleton.js';
 import serverConnection from '../modules/client/core/apClient.js';
+import messageHandler from '../modules/client/core/messageHandler.js';
+import { DEFAULT_PLAYER_ID } from '../modules/shared/playerIdUtils.js';
 import settingsManager from '../app/core/settingsManager.js';
 import { centralRegistry } from '../app/core/centralRegistry.js';
 import panelManager, { LAYOUT_REPLACED_EVENT } from '../app/core/panelManager.js';
 import { openComponentTypes } from '../app/layout/moduleLayoutSync.js';
+import { SAVED_PLAYER_KEY, readSavedPlayer } from './savedPlayer.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -31,12 +34,23 @@ export const NOT_LOADED_WHILE_CONNECTED =
 let runningFileLoad = null;
 let fileLoadCount = 0;
 
+/**
+ * The player a file's rules open as: the one the file was saved as, else player 1. While connected, the
+ * stored player counts only if it is the slot of the login, so that it never takes the page off that slot.
+ */
+function playerForFile(loadedData) {
+  const savedPlayer = readSavedPlayer(loadedData);
+  if (savedPlayer === null) return DEFAULT_PLAYER_ID;
+  if (serverConnection.isConnected() && savedPlayer !== String(messageHandler.getClientSlot())) return DEFAULT_PLAYER_ID;
+  return savedPlayer;
+}
+
 /** Loads a file's rules. `running` resolves with how that load ended: 'loaded' | 'failed' | 'overtaken'. */
-function loadFileRules(rulesConfig, sourceName) {
+function loadFileRules(rulesConfig, playerId, sourceName) {
   let outcome = Promise.resolve('failed'); // nobody took the event
   eventBus.publish('files:jsonLoaded', {
     jsonData: rulesConfig,
-    selectedPlayerId: '1',
+    selectedPlayerId: playerId,
     sourceName,
     onLoad: (promise) => { outcome = promise; },
   }, sourceName);
@@ -102,11 +116,11 @@ export async function applyLoadedData(loadedData, sourceName) {
   log('info', `Applying non-reload data (source: ${sourceName}):`, loadedData);
 
   for (const dataKey in loadedData) {
-    if (dataKey === 'modeName' || dataKey === 'savedTimestamp') continue;
+    if (dataKey === 'modeName' || dataKey === 'savedTimestamp' || dataKey === SAVED_PLAYER_KEY) continue;
 
     if (dataKey === 'rulesConfig' && loadedData.rulesConfig) {
       log('info', 'Found rulesConfig, applying via files:jsonLoaded...');
-      rulesLoad = loadFileRules(loadedData.rulesConfig, sourceName);
+      rulesLoad = loadFileRules(loadedData.rulesConfig, playerForFile(loadedData), sourceName);
     } else if (dataKey === 'userSettings' && loadedData.userSettings) {
       log('info', 'Found userSettings, applying settings...');
       try {

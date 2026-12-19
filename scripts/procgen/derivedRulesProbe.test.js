@@ -159,7 +159,8 @@ describe('a row with skipped points is PARTIAL, never overridable (L12 r42c28 fr
     it('agrees on ZERO compared points, says so, and is not overridable though its region is', () => {
         const e = flag7(rows);
         expect(e).toMatchObject({ verdict: 'agrees', partial: true, overridable: false });
-        expect(e.counts).toEqual({ compared: 0, unadmitted: 64, ownEvent: 8, of: 128 });
+        // ⛓ tile-maze-obstacle-memory: every count doubled — L12's remembered chest adds its own name to the axis.
+        expect(e.counts).toEqual({ compared: 0, unadmitted: 128, ownEvent: 16, of: 256 });
         expect(labelDerivedRows(rows, { rules, echoes: new Set() }).regions.get('level_12__r42c28').class).toBe('overridable');
     });
 

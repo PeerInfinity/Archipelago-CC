@@ -32,6 +32,7 @@
 
 import { captureSerialize, captureSerializeCore, namesOnlyExtraction } from './mazeLabCapture.js';
 import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
+import { withoutMemory } from './mazeObstacleMemory.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
 
@@ -154,7 +155,8 @@ function captureOf(payload, entryId) {
  * @param {string|null} [args.mapDocument]  the map the opener's rules proved (`mazeSeedlingLink`), else null
  * @returns {{ok: true, entry: object} | {ok: false, why: 'not-derived'|'losses'|'not-fixed', losses?: string[]}}
  */
-export function derivedRoomCopyOf(original, { regionId, mapDocument = null }) {
+export function derivedRoomCopyOf(source, { regionId, mapDocument = null }) {
+    const original = withoutMemory(source);
     if (!isDerivedPayload(original)) return { ok: false, why: 'not-derived' };
     const captured = captureOf(original, regionId);
     const payload = { ...captured.payload };
