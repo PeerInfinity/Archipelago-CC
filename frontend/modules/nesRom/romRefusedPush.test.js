@@ -3,7 +3,7 @@
  * if it sank, and the player faces as before (⚖ the maintainer 2026-12-16 59d4df8d, f0db5ddb). The maze's executor (mazeQueueExecutor.js) does the same when its gate
  * refuses, and is asked here too, beside the rig's own reference. The app's JS panel asks that
  * gate with the crossing's exit name; its own tests are mazeRoom/mazeCrossGate.test.js.
- * A refused EXIT keeps its push: there the panel steps first (romBlocks / romWalks).
+ * A refused EXIT changes nothing either (⚖ the maintainer 2026-12-16 691fd225): romRefusedExit.test.js.
  */
 import { describe, expect, it } from 'vitest';
 import { buildWorld, createRig } from '../../../scripts/nesrom/nesMazeDiff.mjs';

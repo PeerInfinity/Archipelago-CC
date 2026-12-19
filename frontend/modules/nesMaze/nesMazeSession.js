@@ -9,14 +9,19 @@
  *     a location the ROM checked (loc_checked, §6.4)  → app.checkLocation({ locationName, regionName })
  *     an obstacle the ROM opened (S11: a check with no cell, `opens: 'event'` in the manifest)
  *                                                     → app.collectEvent(name), never a server check (`reportCheck`)
- *     EXIT_TAKEN (§6.2)                               → app.moveRegion({ sourceRegion, targetRegion, exitName })
- *        answered from the APP'S answer: the region the app has the player in once the move returns. The target
- *        → ARRIVE(the exit's vanilla entrance); anything else (the loop-mode gate swallowed the move) → STAY.
+ *     EXIT_TAKEN (§6.2)                               → app.mayMove(move), then app.moveRegion(move), one same object
+ *        { sourceRegion, targetRegion, exitName }. ⛓ S12 (⚖ the maintainer 2026-12-16 691fd225: a refused exit changes
+ *        nothing): the host holds the checks of the step that raised the exit. No → they are dropped, STAY, and the ROM
+ *        takes the step back. Yes → they are reported, then the move is made: the target → ARRIVE(the exit's vanilla
+ *        entrance). An app that refuses the move after that yes → STAY: the checks stay reported, once (the host never
+ *        reports one twice, and the next snapshot marks them known in the ROM).
  *     CROSS_TAKEN (S9: a step into another region of a shared level world)
  *                                                     → app.moveRegion({ sourceRegion, targetRegion, exitName })
  *        exitName = the AP exit the world's `shared_world.links` names for that direction, or null when it names none
  *        (the maze panel's `_executeCrossAction` publishes the same). The target → ARRIVE(0) (the ROM keeps the
- *        player and the visit); anything else → STAY.
+ *        player and the visit); anything else → STAY. ⛓ S12 (⚖ the maintainer 2026-12-17 452d67bc): when that step also
+ *        stands on an exit, the app is asked about the exit at once, right after it took the crossing, as the maze panel
+ *        does; the answer is kept for the EXIT_TAKEN the ROM raises a frame or more later (`crossExit`).
  *     goal byte (§4) set                              → app.goal?.()  (shown; the AP goal itself is the goal item)
  *   app → ROM
  *     the AP snapshot's inventory                     → the host's received list → the ring (§6.3, with its
@@ -66,6 +71,10 @@ export function romTables(built) {
         itemId: new Map(items.map((e) => [e.name, e.id])),
         itemName: new Map(items.map((e) => [e.id, e.name])),
         exits,
+        exitAt: (region, x, y) => {
+            const x1 = [...exitTable.values()].find((e) => e.region === region && e.x === x && e.y === y);
+            return x1 ? [...exits.values()].find((e) => e.name === x1.name) ?? null : null;
+        },
         startEntrance: m.start_entrance,
         // S9: the AP exit a crossing between two regions of one shared world is (shared_world.links), or null
         crossLink: (from, to) => {
@@ -77,8 +86,9 @@ export function romTables(built) {
 }
 
 /**
- * @param {{ rom: Uint8Array, built: object, app: { checkLocation: Function, moveRegion: Function, collectEvent?: Function, goal?: Function },
+ * @param {{ rom: Uint8Array, built: object, app: { checkLocation: Function, moveRegion: Function, mayMove?: Function, collectEvent?: Function, goal?: Function },
  *           layout?: object, grantMode?: 'live'|'held', onFrame?: Function }} o
+ * `app.mayMove(move)` (no side effect on the AP state; absent = nothing is ever refused before the move) → boolean.
  */
 export function createNesMazeSession(o) {
     const { rom, built, app } = o;
@@ -129,55 +139,81 @@ export function createNesMazeSession(o) {
         else app.checkLocation({ locationName: loc.name, regionName: loc.region });
     }
 
+    /** S12: the exit the last crossing step stands on, and the app's answer: `{ exit, move, yes }`, or null. */
+    let crossExit = null;
+
     function newHost() {
         s.host = createApnesHost({
             mem, header, gateMode: 0,
             onLocations: (ids) => {
-                for (const id of ids) {
-                    const loc = T.locations.get(id);
-                    if (!loc) continue;
-                    reportCheck(loc);
-                }
+                // what the step opened before the location it stands on, as the maze panel reports them
+                const locs = ids.map((id) => T.locations.get(id)).filter(Boolean);
+                for (const loc of locs) if (loc.opens === 'event') reportCheck(loc);
+                for (const loc of locs) if (loc.opens !== 'event') reportCheck(loc);
             },
-            onReset: () => { s.resets += 1; },
+            onReset: () => { s.resets += 1; crossExit = null; },
         });
         for (const name of s.knownNames) { const id = T.locationId.get(name); if (id) s.host.know(id); }
     }
     newHost();
 
+    /** The region move of an exit: the ONE object the app is asked about and is then given. */
+    const exitMove = (x) => ({ sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, exitName: x.exitName });
+    const mayMove = (move) => (typeof app.mayMove === 'function' ? app.mayMove(move) !== false : true);
+
     function answerExit() {
-        const id = s.host.pendingExit;
+        const { host } = s;
+        const id = host.pendingExit;
         const x = T.exits.get(id);
-        if (!x) { s.host.stay(); s.exitsAnswered.push({ exit: id, answer: 'STAY', region: null, why: 'unknown exit id' }); return; }
-        const region = app.moveRegion({ sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, exitName: x.exitName });
-        if (region === x.targetRegion) {
-            s.host.arrive(x.entrance);
-            s.exitsAnswered.push({ exit: id, sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, answer: 'ARRIVE', region });
-        } else {
-            s.host.stay();
-            s.exitsAnswered.push({ exit: id, sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, answer: 'STAY', region });
+        if (!x) { host.stay(); s.exitsAnswered.push({ exit: id, answer: 'STAY', region: null, why: 'unknown exit id' }); return; }
+        const asked = crossExit?.exit === id ? crossExit : null;
+        crossExit = null;
+        const move = asked?.move ?? exitMove(x);
+        const yes = asked ? asked.yes : mayMove(move);
+        let region = null;
+        if (yes) {
+            host.releaseChecks();
+            region = app.moveRegion(move);
         }
+        if (s.host !== host) return; // the app's state went back meanwhile: that host and its console are gone
+        const arrive = yes && region === x.targetRegion;
+        if (arrive) host.arrive(x.entrance); else host.stay();
+        s.exitsAnswered.push({ exit: id, sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, answer: arrive ? 'ARRIVE' : 'STAY', region });
+    }
+
+    /** S12: the crossing into `region` was taken: is its step's cell an exit of that region? Ask now, keep the answer. */
+    function askCrossExit(region) {
+        const x = T.exitAt(region, mb(MB.player_x), mb(MB.player_y));
+        if (!x) return null;
+        const move = exitMove(x);
+        return { exit: x.id, move, yes: mayMove(move) };
     }
 
     /** S9: the crossing in flight, answered from the app's answer (as an exit is). */
     function answerCross() {
-        const to = s.host.pendingCross;
+        const { host } = s;
+        const to = host.pendingCross;
         const sourceRegion = T.regionName.get(mb16(MB.region_id)) ?? null;
         const targetRegion = T.regionName.get(to) ?? null;
         const exitName = sourceRegion && targetRegion ? T.crossLink(sourceRegion, targetRegion) : null;
         const region = targetRegion ? app.moveRegion({ sourceRegion, targetRegion, exitName }) : null;
+        if (s.host !== host) return;
         const arrive = region === targetRegion && targetRegion !== null;
-        if (arrive) s.host.arrive(0); else s.host.stay();
+        crossExit = arrive ? askCrossExit(targetRegion) : null;
+        if (s.host !== host) return;
+        if (arrive) host.arrive(0); else host.stay();
         s.exitsAnswered.push({ cross: to, sourceRegion, targetRegion, exitName, answer: arrive ? 'ARRIVE' : 'STAY', region });
     }
 
     /** One emulator frame, then one host pass (attach, event, checks, ring), then the answers it needs. */
-    s.frame = () => {
-        emu.frame();
+    s.frame = () => { emu.frame(); s.hostPass(); };
+    s.hostPass = () => {
         s.host.poll();
         if (!s.host.attached) return;
         if (s.host.pendingExit) answerExit();
         if (s.host.pendingCross) answerCross();
+        // the ROM raises the exit a crossing step stands on before it acks the crossing's answer: acked without it = no exit
+        else if (crossExit && s.host.acked()) crossExit = null;
         if (s.romState() === ROM_STATE.AWAIT_ARRIVAL && s.host.acked()) {
             s.host.arrive(T.startEntrance);
             s.arrivals += 1;
@@ -229,6 +265,7 @@ export function createNesMazeSession(o) {
     /** The AP state went back: a fresh host (received = the snapshot's items, loc_known = its checks), power cycle. */
     s.resyncFrom = (want, checked) => {
         s.resyncs += 1;
+        crossExit = null;
         s.given = new Map();
         s.heldGrants = [];
         s.knownNames = new Set([...checked].filter((n) => T.locationId.has(n)));
@@ -256,11 +293,13 @@ export function createNesMazeSession(o) {
     /** §7 reset, as the player's Reset button: the host re-attaches and replays; the AP side is untouched. */
     s.reset = () => { finishAnswer(); s.goalReported = false; s.powerCycle(); };
 
-    s.saveState = () => emu.saveState();
+    /** The console's state, with what only the host knows about it (S12, `unannounced` in apnesHost.js). */
+    s.saveState = () => ({ ...emu.saveState(), unannounced: s.host.unannounced() });
     s.loadState = (state) => {
         finishAnswer();
         emu.loadState(state);
-        s.host.afterLoadState();
+        crossExit = null; // the loaded step's exit is asked about anew
+        s.host.afterLoadState(state.unannounced);
         if (s.host.attached && s.host.pendingExit) answerExit();
         if (s.host.attached && s.host.pendingCross) answerCross();
     };

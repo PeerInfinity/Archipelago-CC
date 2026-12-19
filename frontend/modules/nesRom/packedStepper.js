@@ -75,7 +75,7 @@
  *   A lock or a latch whose event item is carried is open already and is not recorded.
  *   The engine loop checks them as locations, before the step's own location, exit or crossing is told. A step a host must
  *   answer as a crossing reports nothing until ARRIVE(0): a refused crossing (STAY) is no step, so it opened nothing, and
- *   what it latched is put back (the answer, and the JS panel today: "The answer" below).
+ *   what it latched is put back ("The answer" below).
  *   VANILLA (no host): the check's event item is granted at once (t.checkItem), as the maze's state manager gives it.
  */
 import { evalBytecode } from './ruleBytecode.js';
@@ -439,10 +439,14 @@ function stepCore(t, s, input, counts, gateMode, gateBits) {
  *   it once the crossing is answered (VANILLA: takes it).
  *   The answer: ARRIVE (any arg; the host sends 0) = the region is the crossed-into one, the player stays on the cell,
  *   every per-visit state is kept; STAY = back on the from-cell, the region unchanged, the exit dropped, and (S11)
- *   the step undone: blocks, latches, facing and the count are as before it; PARK parks. That is what the maze's `cross` entry does
- *   when its gate refuses (`executeMazeEntry`). ⚠ THE APP'S JS PANEL DOES NOT, measured 2026-12-16: `_crossGate` asks the
- *   loop-mode gate without the exit's name, which the gate lets through, so the panel takes the step and only the region
- *   move after it is refused (in-app row nes-maze-refused-crossing-puts-block-back).
+ *   the step undone: blocks, latches, facing and the count are as before it; PARK parks. The maze does the same when its
+ *   gate refuses a crossing (`executeMazeEntry`), and so does the app's JS panel.
+ *
+ * ⛓ S12, a REFUSED EXIT (engine 0.12.0): a refused exit changes nothing (⚖ the maintainer 2026-12-16 691fd225), so STAY
+ *   undoes the step as it does a crossing's (`undoStep`), and takes back exactly the checks the step set (`marked`: not
+ *   one that was set before it, not one in loc_known). A host sees those checks with the event and must not pass them on
+ *   before it has answered (apnesHost.js holds them). After an ACCEPTED crossing in the same step only the region stays
+ *   the new one (⚖ the maintainer 2026-12-17 452d67bc).
  */
 export const RS_BOOTING = 0;
 export const RS_BOOT_WAIT = 1;
@@ -476,7 +480,8 @@ export function createEngine(t, vanilla = false) {
         eventSeq: 0, eventType: 0, eventArg: 0,
         pendingExit: 0,
         pendingCross: 0, exitAfterCross: 0, exitAfterCrossEntrance: 0, locAfterCross: 0, // S9
-        opensAfterCross: [], beforeCross: null, // S11: what the crossing step opened, told once it is accepted; what a refusal puts back
+        opensAfterCross: [], // S11: what the crossing step opened, told once it is accepted
+        before: null, marked: [], // S12: what a refusal puts back (a step a host must answer), and the checks that step set
         itemsProcessed: 0,
         goal: 0,
         vanillaGrants: 0,
@@ -527,7 +532,21 @@ export function engineArrive(t, e, entranceId) {
 /** S11: nothing is waiting on a crossing's answer any more. */
 function dropOpens(e) {
     e.opensAfterCross = [];
-    e.beforeCross = null;
+}
+
+/** S12: the step a host refused did not happen: everything but the region is as before it, its own checks included. */
+function undoStep(e) {
+    e.x = e.fromX;
+    e.y = e.fromY;
+    if (e.before === null) return;
+    e.blocks = e.before.blocks;
+    e.latched = e.before.latched;
+    e.facing = e.before.facing;
+    e.turn -= 1;
+    for (let i = 0; i < e.marked.length; i++) e.locChecked[(e.marked[i] - 1) >> 3] &= ~(1 << ((e.marked[i] - 1) & 7));
+    if (e.marked.length !== 0) e.locSeq = (e.locSeq + 1) & 0xFF; // the bits changed: the host reads them again
+    e.before = null;
+    e.marked = [];
 }
 
 /** The exit a step landed on (spec §6.2): VANILLA takes it, a host is told (EXIT_TAKEN + EXIT_PENDING). */
@@ -556,7 +575,8 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
         if (input >= IN_N && input <= IN_W && e.facing !== NO_FACING) e.facing = input;
         return null;
     }
-    const before = { blocks: e.blocks, latched: e.latched, facing: e.facing };
+    e.before = { blocks: e.blocks, latched: e.latched, facing: e.facing };
+    e.marked = [];
     e.fromX = e.x;
     e.fromY = e.y;
     e.x = r.x;
@@ -582,7 +602,6 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
             e.exitAfterCrossEntrance = r.exitEntrance;
             e.locAfterCross = r.loc;
             e.opensAfterCross = r.opens;
-            e.beforeCross = before;
             e.romState = RS_EXIT_PENDING;
             return r;
         }
@@ -605,6 +624,7 @@ function engineCheckLoc(t, e, loc, locItem) {
     const m = 1 << (i & 7);
     if (((e.locChecked[b] | e.locKnown[b]) & m) !== 0) return;
     e.locChecked[b] |= m;
+    e.marked.push(loc);
     e.locSeq = (e.locSeq + 1) & 0xFF;
     if (e.vanilla && locItem !== 0) {
         engineGrant(t, e, locItem);
@@ -646,15 +666,11 @@ export function engineCommand(t, e, cmd, arg) {
     }
     if (cmd === CMD_STAY) {
         if (st !== RS_EXIT_PENDING) return 0;
-        e.x = e.fromX;
-        e.y = e.fromY;
+        undoStep(e);
         e.pendingExit = 0;
         e.pendingCross = 0;
         e.exitAfterCross = 0;
         e.locAfterCross = 0;
-        // a refused crossing is not a step: it latched nothing, and the block it pushed is back (sunk or not;
-        // ⚖ the maintainer 2026-12-16 59d4df8d), and the player faces as before it (f0db5ddb). A refused exit's push stays: the maze steps onto an exit, then asks
-        if (e.beforeCross !== null) { Object.assign(e, e.beforeCross); e.turn -= 1; }
         dropOpens(e);
         e.romState = RS_PLAYING;
         return 1; // the stance changed, so its tokens do; nothing new is latched (not a step)

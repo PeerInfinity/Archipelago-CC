@@ -27,6 +27,7 @@ import { loadJsnes } from '../nesEmulator/nesEmulator.js';
 import { getLastRawJsonData } from '../stateManager/index.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 import eventBus from '../../app/core/eventBus.js';
 import { buildNesRom, fetchEngineRelease, NesRomRefusal } from './nesMazeRom.js';
 import { createNesMazeSession } from './nesMazeSession.js';
@@ -167,8 +168,15 @@ export class NesMazeView {
             checkLocation: ({ locationName, regionName }) => {
                 dispatcher?.publish?.('system:locationCheck', { locationName, regionName }, { initialTarget: 'bottom' });
             },
-            moveRegion: ({ sourceRegion, targetRegion, exitName }) => {
-                dispatcher?.publish?.('user:regionMove', { sourceRegion, targetRegion, exitName }, { initialTarget: 'bottom' });
+            // S12 (⚖ the maintainer 2026-12-16 691fd225): the loop-mode gate, asked before an exit's move with the move's own
+            // data, as the maze panel asks it (mazeRoomUI `_exitGate`); without the exit's name it would always say yes. No
+            // loops module: nothing refuses.
+            mayMove: (move) => {
+                const gate = centralRegistry?.getPublicFunction?.('loops', 'gateSubstrateAction');
+                return typeof gate !== 'function' || gate({ kind: 'move', regionName: move.sourceRegion, data: { ...move } }) !== false;
+            },
+            moveRegion: (move) => {
+                dispatcher?.publish?.('user:regionMove', { ...move }, { initialTarget: 'bottom' });
                 // the dispatcher chain runs synchronously: the app's answer is where it has the player now
                 return getGameStateSingleton()?.getCurrentRegion?.() ?? null;
             },

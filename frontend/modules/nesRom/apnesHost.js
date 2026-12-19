@@ -28,6 +28,11 @@
  *      EXIT_TAKEN sets `pendingExit`; the caller answers with one command.
  *   3. CHECKS (§6.4): `loc_seq` moved → diff `loc_checked` against the checks already
  *      reported; the reported set never shrinks.
+ *      ⛓ S12 (⚖ the maintainer 2026-12-16 691fd225, "a refused exit changes nothing"): the checks of the step that
+ *      raised an exit are HELD (`heldChecks`) until the exit is answered: `releaseChecks()` (or ARRIVE / PARK) reports
+ *      them, STAY drops them, and nothing is read again until the ROM has acked that STAY, because until then it still
+ *      shows them. The ROM writes `loc_seq` after the event of the exit the step landed on, so a poll in the middle of a
+ *      frame that runs long sees neither, or the event.
  *   4. RING (§6.3): while `items_sent − items_processed < ring_slots` (u16) and the
  *      received list has more, write slot `items_sent mod ring_slots`, then `items_sent`.
  *
@@ -81,6 +86,8 @@ export function createApnesHost(o) {
         known: new Set(), // location ids the server already counts (→ loc_known)
         checks: new Set(), // location ids the ROM checked and the host reported (never shrinks)
         newChecks: [],
+        heldChecks: [], // S12: new checks that wait for the pending exit's answer
+        afterStay: false, // S12: a refused exit's STAY is on its way: read nothing until it is acked
         attached: false,
         nonce: -1,
         lastTick: 0,
@@ -114,6 +121,8 @@ export function createApnesHost(o) {
                 this.pendingExit = 0;
                 this.pendingCross = 0;
                 this.answer = null;
+                this.heldChecks = [];
+                this.afterStay = false;
                 o.onReset?.();
             }
             this.lastTick = tick;
@@ -154,10 +163,11 @@ export function createApnesHost(o) {
             if (seq === rd(MB.event_ack)) return;
             const type = rd(MB.event_type);
             const arg = rd16(MB.event_arg);
+            this.afterStay = false; // a new event: the ROM is past any STAY
+            if (type === EVENT.EXIT_TAKEN) this.pendingExit = arg; // before the checks: they are held for its answer
             this.readChecks(true); // payload first: the checks before the event are complete
             wr(MB.event_ack, seq);
             if (type === EVENT.EXIT_TAKEN) {
-                this.pendingExit = arg;
                 this.answer = null;
                 o.onExit?.(arg);
             } else if (type === EVENT.CROSS_TAKEN) {
@@ -167,18 +177,49 @@ export function createApnesHost(o) {
             }
         },
 
-        readChecks(force = false) {
+        /** The checks the ROM shows that were not reported. */
+        unreported() {
+            const ids = [];
+            for (let id = 1; id <= H.location_count; id++) if (!this.checks.has(id) && this.locChecked(id)) ids.push(id);
+            return ids;
+        },
+
+        /** `except`: ids to leave for later (a save state's unannounced ones, `afterLoadState`). */
+        readChecks(force = false, except = []) {
+            if (this.afterStay) {
+                if (!this.acked()) return;
+                this.afterStay = false;
+                force = true;
+            }
             const seq = rd(MB.loc_seq);
             if (!force && seq === this.lastLocSeq) return;
             this.lastLocSeq = seq;
-            const fresh = [];
-            for (let id = 1; id <= H.location_count; id++) {
-                if (!this.checks.has(id) && this.locChecked(id)) { this.checks.add(id); fresh.push(id); }
-            }
-            if (fresh.length) {
-                this.newChecks.push(...fresh);
-                o.onLocations?.(fresh);
-            }
+            const fresh = this.unreported().filter((id) => !except.includes(id));
+            if (this.pendingExit) this.heldChecks = fresh;
+            else this.report(fresh);
+        },
+
+        report(ids) {
+            if (!ids.length) return;
+            for (const id of ids) this.checks.add(id);
+            this.newChecks.push(...ids);
+            o.onLocations?.(ids);
+        },
+
+        /** S12: the pending exit is accepted: report the checks held for it (the app hears of them before it moves). */
+        releaseChecks() {
+            const ids = this.heldChecks;
+            this.heldChecks = [];
+            this.report(ids);
+        },
+
+        /**
+         * S12: the checks the ROM shows but has not announced (its frame ran long and was cut between the marks and
+         * `loc_seq` or the exit's event). A save state taken now carries them: give them to `afterLoadState`.
+         */
+        unannounced() {
+            return this.attached && !this.pendingExit && !this.afterStay && rd(MB.loc_seq) === this.lastLocSeq
+                && rd(MB.event_seq) === rd(MB.event_ack) ? this.unreported() : [];
         },
 
         /** The checks reported since the last call. */
@@ -217,6 +258,9 @@ export function createApnesHost(o) {
 
         /** Write one command: cmd_arg, cmd, then cmd_seq (§1, §6.2 step 4). */
         send(cmd, arg = 0) {
+            if (this.pendingExit) {
+                if (cmd === CMD.STAY) { this.heldChecks = []; this.afterStay = true; } else this.releaseChecks();
+            }
             wr16(MB.cmd_arg, arg);
             wr(MB.cmd, cmd);
             this.cmdSeq = (this.cmdSeq + 1) & 0xFF;
@@ -243,9 +287,10 @@ export function createApnesHost(o) {
          * before the next frame: items (items_sent := items_processed, then refill from the
          * received list), checks (any unreported bit is reported now), loc_known (from the
          * server), the pending event, and an EXIT_PENDING whose event was already acked
-         * (the command answering it is resent with a NEW cmd_seq).
+         * (the command answering it is resent with a NEW cmd_seq). S12: the checks of a pending exit's step are held
+         * again for its answer; `unannounced`: what that function returned when the state was saved.
          */
-        afterLoadState() {
+        afterLoadState(unannounced = []) {
             const st = rd(MB.rom_state);
             this.nonce = rd(MB.boot_nonce);
             this.lastTick = rd32(MB.tick);
@@ -256,10 +301,18 @@ export function createApnesHost(o) {
             this.attached = true;
             this.cmdSeq = rd(MB.cmd_seq);
             wr16(MB.items_sent, rd16(MB.items_processed));
-            this.readChecks(true);
+            this.pendingExit = 0;
+            this.pendingCross = 0;
+            this.heldChecks = [];
+            this.afterStay = false;
+            this.lastLocSeq = rd(MB.loc_seq);
+            const eventIn = rd(MB.event_seq) !== rd(MB.event_ack); // not read yet: its own checks are read with it
+            const pending = eventIn || st === ROM_STATE.EXIT_PENDING;
+            if (pending && rd(MB.event_type) === EVENT.EXIT_TAKEN) this.pendingExit = rd16(MB.event_arg);
+            this.readChecks(true, unannounced);
             this.writeKnown();
             if (this.gateMode === 1) for (let i = 0; i < gateBytes; i++) wr(H.off_gates + i, this.gateBits[i] ?? 0);
-            if (rd(MB.event_seq) !== rd(MB.event_ack)) {
+            if (eventIn) {
                 this.readEvent();
             } else if (st === ROM_STATE.EXIT_PENDING) {
                 const arg = rd16(MB.event_arg);
