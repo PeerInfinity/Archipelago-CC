@@ -14,12 +14,13 @@ import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 /**
  * A stub segment: `answers` is what each ask does in turn (`'ok'`, `'refuse'`, `'throw'`, `'deadline'`). With `budget`
  * (a pass deadline's units), ask k spends `prices[k]` of it and `unitsLeft` reads what is left; `later`: a later pass
- * follows.
+ * follows. `'ok-hit'`: solves with a player hit on the run (`harm`; a rewind takes it back).
  */
 function stub(answers, { idleWhy = () => null, canRewind = true, budget = null, prices = [], later = false } = {}) {
     const log = [];
     let stop = false;
     let k = 0;
+    let harm = 3; // hits from before the walk: never the walk's
     let left = budget;
     const ask = () => {
         if (left !== null) left -= prices[k] ?? 0;
@@ -30,6 +31,7 @@ function stub(answers, { idleWhy = () => null, canRewind = true, budget = null, 
         const deferred = apitemStartWaitDefersForcedHit();
         log.push(`ask:${deferred ? 'deferred' : 'open'}`);
         if (a === 'ok') return `plan${k}`;
+        if (a === 'ok-hit') { harm += 1; return `plan${k}`; }
         if (a === 'deadline') { stop = true; throw new SolverRefusal('deadline'); }
         if (a === 'throw') throw new TypeError('bug');
         throw new SolverRefusal(`refused ${k}`);
@@ -37,7 +39,7 @@ function stub(answers, { idleWhy = () => null, canRewind = true, budget = null, 
     const out = { log };
     out.run = () => apitemStartWaitSchedule({ t0: 7, ask, canRewind, stopped: () => stop, later,
         unitsLeft: () => (left === null ? null : Math.max(0, left)),
-        rewindTo: (t) => log.push(`rewind:${t}`), idle: (w) => { log.push(`idle:${w}`); return idleWhy(w); } });
+        harm: () => harm, rewindTo: (t) => { harm = 3; log.push(`rewind:${t}`); }, idle: (w) => { log.push(`idle:${w}`); return idleWhy(w); } });
     return out;
 }
 
@@ -122,6 +124,35 @@ describe('APITEM_START_WAIT — the schedule', () => {
         const p = stub(['ok'], { canRewind: false });
         expect(p.run()).toBe('plan1');
         expect(p.log).toEqual(['ask:open']);
+    });
+});
+
+describe('APITEM_START_WAIT — the hit refusal (a route found only by waiting is kept only when it takes no hit)', () => {
+    it('a wait that solves with a hit is a refused try: rewound, and the next wait is asked', () => {
+        resetApitemStartWaitCounts();
+        const s = stub(['refuse', 'ok-hit', 'ok']);
+        expect(s.run()).toBe('plan3');
+        expect(s.log).toEqual(['ask:deferred', 'rewind:7', 'idle:25', 'ask:deferred', 'rewind:7', 'idle:50', 'ask:deferred']);
+        expect(APITEM_START_WAIT_COUNTS.tries.map((t) => [t.wait, t.ok, t.hit ?? false])).toEqual([[25, false, true], [50, true, false]]);
+    });
+
+    it('every wait hit → the OFF ask is the last word, hit or not (it is not found by waiting)', () => {
+        const n = APITEM_START_WAIT.waits.length;
+        for (const end of ['ok', 'ok-hit']) {
+            resetApitemStartWaitCounts();
+            const s = stub(['refuse', ...Array(n).fill('ok-hit'), end]);
+            expect(s.run()).toBe(`plan${n + 2}`);
+            expect(s.log.slice(-2)).toEqual(['rewind:7', 'ask:open']);
+            expect(APITEM_START_WAIT_COUNTS.fallbacks).toBe(1);
+        }
+    });
+
+    it('a first ask that solves with a hit is kept (no wait found it); with the bound short, a hit route ends on the FIRST refusal', () => {
+        expect(stub(['ok-hit']).run()).toBe('plan1');
+        resetApitemStartWaitCounts();
+        const s = stub(['refuse', 'ok-hit', 'ok'], { budget: 250, prices: [100, 100], later: true });
+        expect(() => s.run()).toThrow('refused 1');
+        expect(APITEM_START_WAIT_COUNTS.capped).toEqual([{ t: 7, at: 50, price: 100, left: 50 }]);
     });
 });
 

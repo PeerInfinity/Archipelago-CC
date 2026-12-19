@@ -3410,6 +3410,13 @@ export function isLadderExhausted(e) {
  *     0 hits); the least left before an ask is 568.
  *   - the train witness (L1 32:12, 2560): first 1094, 1466 left ≥ 1094, the 25-tick wait solves with 929 (2153 t).
  * Nothing in the bound is a tuned number.
+ *
+ * THE HIT REFUSAL (⚖ the maintainer 2026-12-19): **A ROUTE FOUND ONLY AFTER A WAIT IS KEPT ONLY WHEN IT TAKES NO HIT.** An
+ * ask after an idle that solves with a player hit or death on the run since the walk began is a refused try (`hit: true`);
+ * the next wait is asked, under the same bound, and the closing OFF ask stays the last word. The first ask (no wait) and
+ * the closing one are not read: what they answer is not found by waiting. Witness: the L40 Totem continuation of
+ * `whole-game-wasm-remeasure-10-evidence/S1.stop-requests-32-33-37.jsonl.gz` (line 0, request 10), whose 25-tick wait
+ * solves 1097 t with one bomb hit (`hammerApitemStartWaitHit.train.test.js`).
  * OFF: never asked (`apitemStartWaitDefersForcedHit` is false). `SEEDLING_APITEM_START_WAIT=0` opts a node process out,
  * `?seedlingSolverEnv=SEEDLING_APITEM_START_WAIT=0` the page's solve worker; `withApitemStartWait(enabled, fn)`.
  */
@@ -3418,8 +3425,9 @@ export const APITEM_START_WAIT = { enabled: globalThis.process?.env?.SEEDLING_AP
     waits: [25, 50, 100, 200, 400, 800] };
 export const APITEM_START_WAIT_DEFAULT = true;
 /**
- * Per-run counts (ON only): `asked` walks, `deferred` rung-6 entries skipped, `tries` `{t, wait, ok, why}`, `fallbacks`,
- * `units` one row per walk `{t, left, steps: [[what, units]]}` (what each ask spent; null without a deadline that says),
+ * Per-run counts (ON only): `asked` walks, `deferred` rung-6 entries skipped, `tries` `{t, wait, ok, why}` (`hit: true`:
+ * solved, refused for its hit), `fallbacks`, `units` one row per walk `{t, left, steps: [[what, units]]}` (what each ask
+ * spent; null without a deadline that says),
  * `capped` one row per walk the bound ended `{t, at: wait | 'closing', price, left}`.
  */
 export const APITEM_START_WAIT_COUNTS = { asked: 0, deferred: 0, tries: [], fallbacks: 0, units: [], capped: [] };
@@ -3452,9 +3460,11 @@ export function apitemStartWaitDefersForcedHit() {
  * `APITEM_START_WAIT`'s schedule around one contact walk. `ask()` runs the walk; `rewindTo(t0)` cuts the segment back to
  * tick `t0` (the run, the keys and the per-goal state); `idle(wait)` plays `wait` no-key ticks and returns `null` or
  * why the idle failed; `stopped()` is the anytime deadline's trip; `later`: a later anytime pass follows this one;
- * `unitsLeft()`: what the pass deadline has left, or null (no bound then). Returns what the kept ask returned.
+ * `unitsLeft()`: what the pass deadline has left, or null (no bound then); `harm()`: the player hits and deaths on the
+ * run so far (a rewind takes them back). Returns what the kept ask returned.
  */
-export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canRewind, later = false, unitsLeft = () => null }) {
+export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canRewind, later = false, unitsLeft = () => null,
+    harm = () => 0 }) {
     if (!canRewind) return ask();
     APITEM_START_WAIT_COUNTS.asked += 1;
     const deferred = (fn) => {
@@ -3472,6 +3482,7 @@ export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canR
     let first = null;
     let last = null;
     const d0 = APITEM_START_WAIT_COUNTS.deferred;
+    const harm0 = harm();
     try {
         return step('first', () => deferred(ask));
     } catch (e) {
@@ -3502,6 +3513,10 @@ export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canR
         }
         try {
             const out = step(`wait ${wait}`, () => deferred(ask));
+            if (harm() > harm0) {
+                APITEM_START_WAIT_COUNTS.tries.push({ t: t0, wait, ok: false, why: 'solved, but the route takes a hit', hit: true });
+                continue;
+            }
             APITEM_START_WAIT_COUNTS.tries.push({ t: t0, wait, ok: true, why: null });
             return out;
         } catch (e) {
@@ -39005,9 +39020,10 @@ function solveSegmentUnder({
         const ask = () => {
             try { return walk(); } catch (e) { lastErr = e; throw e; }
         };
+        const harm = () => (run.ledger('playerHits') ?? []).length + (run.ledger('playerDeaths') ?? []).length;
         return apitemStartWaitSchedule({
             t0, ask, canRewind: rewind !== null, stopped: () => Boolean(activeDeadline?.first),
-            later: GOAL_START_WAIT_PASS.later, unitsLeft: pitDeadlineUnitsLeft,
+            later: GOAL_START_WAIT_PASS.later, unitsLeft: pitDeadlineUnitsLeft, harm,
             rewindTo: (t) => {
                 if (seg !== null && seg === (activeProgress?.seg ?? null) && seg.stack.length > depth) {
                     progressLeave(seg.stack[depth], lastErr);
@@ -39021,14 +39037,12 @@ function solveSegmentUnder({
                 goalRides = new Set();
             },
             idle: (wait) => {
-                const h0 = (run.ledger('playerHits') ?? []).length;
-                const d0 = (run.ledger('playerDeaths') ?? []).length;
+                const h0 = harm();
                 for (let i = 0; i < wait; i += 1) {
                     perTick.push(NO_HELD_PREVIEW);
                     const { transition } = run.advance(NO_HELD_PREVIEW);
                     if (transition) return `the idle crossed to level ${transition.to_level}`;
-                    if ((run.ledger('playerHits') ?? []).length > h0
-                        || (run.ledger('playerDeaths') ?? []).length > d0) return `the idle is hit at its tick ${i + 1}`;
+                    if (harm() > h0) return `the idle is hit at its tick ${i + 1}`;
                 }
                 return null;
             },
