@@ -1175,7 +1175,8 @@ function presserHalf(state, world, playerBox, movingSolids, events) {
             publishedButtonRoomWrites(state, world, p.t, `${p.tag}@${p.x},${p.y}`, events);
         }
         const queued = state.publishedTrue ?? [];
-        state.publishedTrue = [];
+        // Written only when there is something to drain: an empty write would put a key in every visit's digest.
+        if (queued.length) state.publishedTrue = [];
         for (const q of queued) publishedButtonRoomWrites(state, world, q.group, q.by, events);
     }
 }
