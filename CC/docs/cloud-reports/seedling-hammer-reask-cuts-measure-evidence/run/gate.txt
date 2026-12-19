@@ -1,0 +1,6 @@
+Step 1 gate (2026-12-19), `earlier/l75page.mjs <arm> 0`, one process each, three at once. MEASURED.
+off  : asks [7,640,false,643,cut] [7,2560,false,2564,cut], planning false, no idleReasks row. liveOk true.
+on   : identical to off (a cut is not a room refusal: no schedule).
+on+cuts (TREE = untracked copy with run/on-cuts.diff): +0 640/643 cut, 2560/2564 cut; +8 640/643 cut, 2560/2564 cut;
+       +16 640 ok, 642 units, 431 ticks, 0 hits -> planning true. idleReasks end 'solved'.
+Matches the brief's numbers exactly. The +16 plan replayed from a fresh tape (run/case.mjs): 0 hits, 0 deaths, end matches.

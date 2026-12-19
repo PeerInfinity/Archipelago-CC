@@ -1,0 +1,11 @@
+--- frontend/modules/seedlingDemo/declineIdleReask.js	2026-12-19 18:54:47.297611084 +0000
++++ frontend/modules/seedlingDemo/declineIdleReask.js	2026-12-19 18:56:42.513617932 +0000
+@@ -54,7 +54,7 @@
+  * itself — `expiryFailure`'s own test for the refusal that leads. An attempt whose later pass the budget cut still is
+  * one when the answer kept is an earlier pass's uncut refusal; an answer that only ran out of work is not.
+  */
+-export const roomRefusal = (answer) => answer?.ok === false && answer.kind === 'refusal' && !answer.deadline;
++export const roomRefusal = (answer) => answer?.ok === false && answer.kind === 'refusal';
+ 
+ /**
+  * The offsets worth asking. `unheld`: ticks the room has already run since its boot or its last plan tick. `hitAt`: the
