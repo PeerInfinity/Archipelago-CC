@@ -28,7 +28,7 @@
  * ⛔ Imports the engine's exports (it is OUTSIDE the engine closure; the closure never imports it).
  */
 
-import { actionItems, deserializeMazeWorld, hasItemActions, latchCells, ropeLatch } from './mazeRoomEngine.js';
+import { actionItems, deserializeMazeWorld, hasItemActions, latchCells, ropeLatch, sidedOpeners } from './mazeRoomEngine.js';
 import { featuresInPayload, featuresOfRecord } from '../procgenCore/editHalf.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 
@@ -72,6 +72,16 @@ const CARRIED_TRAP = row('refuse', 'something the player brings into the room co
 const CARRIED_PULSER = row('refuse', 'something the player brings into the room could start it, and the exported rules cannot describe that');
 
 /**
+ * ⛓ F5 lab-maze-mechanisms (M30, M31, M34; ⚖ the maintainer 51dff996-aeb7-48ca-a7ac-0705973cb38f, 2026-12-17): texts a person reads.
+ *   - NO_SOURCE_ROOM: in an unpriced room path mode never reads an arrow lane (LOOSER), and it prices a door's signal as
+ *     if it were an AP item.
+ *   - LOCK_NOT_COUNTED: an unpriced room charges a lock's event as an item when the lock is stood beside at arrival; a priced
+ *     one does not always have it on its axis (the come-back shape), nor tries waiting a turn for a lock without an event.
+ */
+const NO_SOURCE_ROOM = (what) => `the room has no button, block or strike item, and the exported rules cannot describe ${what} without one`;
+const LOCK_NOT_COUNTED = row('stricter', 'the exported rules do not always count on it being open already');
+
+/**
  * ⛓⛓⛓ **THE TABLE.** `{unpriced, priced}`, each a verdict row, or `{condition, true, false}` when the verdict
  * depends on a fact of the feature the caller supplies (`derivationStatus(id, {priced, [condition]: bool})`). Either
  * side of a condition may be another condition.
@@ -98,7 +108,7 @@ export const MAZE_DERIVATION_STATUS = Object.freeze({
             row('derives', 'a one-way (null) entry gate carries no item')),
     }),
     held_door: Object.freeze({
-        unpriced: row('refuse', 'with no presser in the room its rule names the held signal as if it were an AP item'),
+        unpriced: row('refuse', NO_SOURCE_ROOM('a door opened by a signal')),
         priced: row('derives', 'the priced search holds the signal while a presser does'),
     }),
     button: Object.freeze({ unpriced: ALWAYS_PRICED('a button'), priced: row('derives', 'held signals are priced by the engine search') }),
@@ -128,14 +138,14 @@ export const MAZE_DERIVATION_STATUS = Object.freeze({
         priced: CARRIED_PRICED,
     }),
     arrow_trap: Object.freeze({
-        unpriced: row('refuse', 'path mode never reads an arrow lane: LOOSER'),
+        unpriced: row('refuse', NO_SOURCE_ROOM('an arrow trap')),
         priced: on('carried',
             CARRIED_TRAP,
             row('derives', 'the engine search reads the lane, silenced or not')),
     }),
     one_sided_lock: Object.freeze({
-        unpriced: row('stricter', 'its event is charged as an item when the probe is stood on at arrival'),
-        priced: row('stricter', 'its event is not always on the priced axis (the come-back shape)'),
+        unpriced: LOCK_NOT_COUNTED,
+        priced: LOCK_NOT_COUNTED,
     }),
     lava_pull: Object.freeze({
         unpriced: row('refuse', 'stranding (a non-monotone pull) is undetectable without a reachability search; F7\'s verifier decides'),
@@ -229,6 +239,10 @@ function ruleNames(rule, out) {
     return out;
 }
 
+/** The signals that close a way when they come on: what the world's pulsers, or its `while_active` arrow traps, wait for. */
+const closingSignals = (world, feature) => new Set(feature === 'pulser' ? (world.pulsers ?? []).map((p) => p.token)
+    : (world.traps ?? []).map((t) => world.trapLib?.[t.id]).filter((t) => t?.fires === 'while_active').map((t) => t.active));
+
 /**
  * ⛓ The CARRIED names that turn a closing signal on: for each `while_active` arrow trap (`'arrow_trap'`) or pulser
  * (`'pulser'`) of the world, every name a player could already hold on arrival that holds its signal.
@@ -238,8 +252,7 @@ function ruleNames(rule, out) {
  */
 export function carriedSignalNames(world, feature, { gameItems = [], strikeFamily = true } = {}) {
     const lib = world.obstacleLib ?? {};
-    const signals = new Set(feature === 'pulser' ? (world.pulsers ?? []).map((p) => p.token)
-        : (world.traps ?? []).map((t) => world.trapLib?.[t.id]).filter((t) => t?.fires === 'while_active').map((t) => t.active));
+    const signals = closingSignals(world, feature);
     if (signals.size === 0) return [];
     const placed = [...new Set([...(world.obstacles?.values() ?? []), ...(world.entryGates?.values() ?? [])])].map((id) => lib[id]).filter(Boolean);
     const own = placed.filter((e) => strikeFamily || !(e.kind === 'rope' || e.kind === 'pole'));
@@ -267,6 +280,58 @@ export function carriedSignalNames(world, feature, { gameItems = [], strikeFamil
     return [...out].sort();
 }
 
+/**
+ * ⛓ F5 lab-maze-mechanisms (⚖ the maintainer 2026-12-17, 1f216e17 Q5): does a `while_active` arrow trap (`'arrow_trap'`) or a
+ * pulser (`'pulser'`) wait for a ONE-SIDED LOCK that something carried opens, directly or through another lock? Standing
+ * beside the lock with its item opens it without a press, so the item forces the signal on, and the rule would be LOOSER.
+ * The lock's name is no item (`local`), so `carriedSignalNames` cannot say this; the export ORs the two into `carried`.
+ * It reads the links, not the player's route, so it errs STRICTER. A name only the room makes opens nothing for an item; one
+ * kept on by a carried event, or that the game also has as an item, does.
+ */
+export function lockArmsSignal(world, feature, { gameItems = [] } = {}) {
+    const signals = closingSignals(world, feature);
+    const locks = signals.size > 0 ? sidedOpeners(world) : [];
+    if (locks.length === 0) return false;
+    const given = new Set([...gameItems, ...(world.items?.values() ?? [])]);
+    const made = new Set();
+    const makes = (name, carried) => { if (!name) return; if (carried) given.add(name); else made.add(name); };
+    for (const id of new Set(world.buttons?.values() ?? [])) {
+        const b = world.buttonLib?.[id];
+        makes(b?.holds, b?.latch?.event);
+    }
+    for (const id of new Set(world.obstacles?.values() ?? [])) {
+        const e = world.obstacleLib?.[id];
+        if (e?.activates) makes(e.activates, ropeLatch(e));
+    }
+    const byCarried = (lock, seen) => {
+        if (seen.has(lock)) return false;
+        seen.add(lock);
+        const e = world.obstacleLib[lock.id];
+        const names = lock.rule ? ruleNames(lock.rule, new Set())
+            : (e.clear_set_type ?? 'combo_list') === 'rule' ? ruleNames(e.clear_rule, new Set()) : new Set((e.clear_set ?? []).flat());
+        return [...names].some((n) => {
+            if (given.has(n)) return true;
+            const before = locks.filter((l) => l.event === n);
+            if (before.length > 0) return before.some((l) => l !== lock && byCarried(l, seen));
+            return !made.has(n);
+        });
+    };
+    return locks.some((l) => signals.has(l.event) && byCarried(l, new Set()));
+}
+
+/**
+ * ⛓ F5 — is entry gate `gateId`, on the tile of obstacle `obstacleId`, one of a one-sided lock's OWN gates? Only one that asks for
+ * that lock's private (`local`) name and nothing else: the lock opens it during the visit, so the rules are exact there.
+ */
+export function isOwnLockGate(lib, obstacleId, gateId) {
+    const lock = lib?.[obstacleId];
+    const gate = lib?.[gateId];
+    if (!Array.isArray(lock?.events) || lock.struck_by || gate?.clear_set_type !== 'rule') return false;
+    const { rule, args } = gate.clear_rule ?? {};
+    return rule === 'Has' && (args?.count ?? 1) === 1
+        && lock.events.some((v) => v?.local === true && v.probe !== undefined && v.name === args?.item_name);
+}
+
 /** ⛓ `carriedSignalNames` of both features, ropes and poles included: what the hand-rule check must try. */
 export const carriedClosingNames = (world, { gameItems = [] } = {}) => [...new Set(['arrow_trap', 'pulser']
     .flatMap((f) => carriedSignalNames(world, f, { gameItems })))].sort();
@@ -277,7 +342,7 @@ export const carriedClosingNames = (world, { gameItems = [] } = {}) => [...new S
  * @param {string} featureId a `DERIVATION_FEATURES` key
  * @param {{priced: boolean, counted?: boolean, gated?: boolean, carried?: boolean, knocked?: boolean, arms?: boolean, uncredited?: boolean}} context
  *        `derivationContext(payload)` plus each condition the feature's priced row reaches (`rule_gate`: `counted`;
- *        `entry_gate`: `gated`; `arrow_trap` and `pulser`: `carried`; `block_kind`: `knocked`; `rope` and `light_pole`: `arms`, then `uncredited`)
+ *        `entry_gate`: `gated`; `arrow_trap` and `pulser`: `carried` (`carriedSignalNames` or `lockArmsSignal`); `block_kind`: `knocked`; `rope` and `light_pole`: `arms`, then `uncredited`)
  * @returns {{feature: string, context: 'priced'|'unpriced', verdict: string, why: string, census: string}}
  */
 export function derivationStatus(featureId, context) {
