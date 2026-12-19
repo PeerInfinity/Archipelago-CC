@@ -76,6 +76,7 @@ import { initializeGameLogic, getGameLogic } from '../../shared/gameLogic/gameLo
 import { DEFAULT_PLAYER_ID } from '../../shared/playerIdUtils.js';
 import { buildSubstitutionMaps, getDisplayName } from '../../shared/nameSubstitutions.js';
 import { autoCollectsEvent } from './eventKinds.js';
+import { beginKeptItems, dropKept, takeReceivedItem } from './keptItems.js';
 import { recountProgItems, resetProgItems } from './inventoryManager.js';
 
 // Module-level helper for logging
@@ -775,10 +776,7 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
       // log('warn', `[StateManager SelfSnapshotInterface resolveName] Unhandled name: ${name}`);
       return undefined; // Crucial: return undefined for unhandled names
     },
-    // Static data accessors (mirroring proxy's snapshot interface)
-    get staticData() {
-      return getStaticGameData(sm);
-    },
+    // Static data accessors (mirroring proxy's snapshot interface); `staticData` itself is added below
     getStaticData: () => getStaticGameData(sm),
     // Get item placed at a location (for placement_lookup rules)
     getLocationItem: (locationName) => {
@@ -888,12 +886,21 @@ export function _createSelfSnapshotInterface(sm, contextVariables = {}) {
   // Spread contextVariables onto the interface so properties like currentLocation
   // are directly accessible (needed by ruleEngine's get_location handler)
   // Also include prog_items and playerId for prog_item_count rule evaluation
-  return {
+  const result = {
     ...anInterface,
     ...contextVariables,
     prog_items: sm.prog_items || {},
     playerId: sm.playerId
   };
+  // Built on first use, once per interface. One interface is made per rule evaluated and few rules read this, while
+  // building it walks every location, region and item: as a getter in `anInterface` the spread above ran it each time.
+  let staticData;
+  Object.defineProperty(result, 'staticData', {
+    configurable: true,
+    enumerable: true,
+    get: () => (staticData ??= getStaticGameData(sm)),
+  });
+  return result;
 }
 
 /**
@@ -1088,6 +1095,7 @@ export function applyRuntimeState(sm, payload) {
       ? sm.settings.game
       : slotGameName(sm) || 'UnknownGame';
     sm.inventory = sm._createInventoryInstance(gameNameForInventory);
+    sm.keptItems = new Map(); // gone with the old inventory, before the received items below are compared with them
     sm._logDebug(
       `[StateManager applyRuntimeState] Inventory re-initialized via _createInventoryInstance for ${gameNameForInventory}.`
     );
@@ -1213,7 +1221,7 @@ export function applyRuntimeState(sm, payload) {
       let itemsProcessedCount = 0;
       payload.receivedItemsForProcessing.forEach((itemDetail) => {
         if (itemDetail && itemDetail.itemName) {
-          sm._addItemToInventory(itemDetail.itemName, 1);
+          if (!takeReceivedItem(sm, itemDetail)) sm._addItemToInventory(itemDetail.itemName, 1);
           itemsProcessedCount++;
         }
       });
@@ -1224,6 +1232,10 @@ export function applyRuntimeState(sm, payload) {
       }
     }
   }
+
+  // 5b. Offline checks the server does not have yet (keptItems.js): the reachability pass below takes them in.
+  if (isFullReset) beginKeptItems(sm, payload.offline, payload.receivedItemsForProcessing);
+  dropKept(sm, payload.keptItemsGone);
 
   // 7. Process JSON Export Format (inventory object + checkedLocations array)
   if (payload.inventory && typeof payload.inventory === 'object') {

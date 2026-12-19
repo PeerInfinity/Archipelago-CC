@@ -1,6 +1,7 @@
 import { PlayerIdUtils } from '../../shared/playerIdUtils.js';
 import { profiler } from '../../shared/profiler.js';
 import { autoCollectsEvent } from './eventKinds.js';
+import { takeOfflineInLogic } from './keptItems.js';
 
 /**
  * StateManager Reachability Engine Module
@@ -262,6 +263,9 @@ export function computeReachableRegions(sm) {
         continueSearching = true;
       }
 
+      // Checks made offline that the server does not have yet: their items, once in logic (keptItems.js).
+      if (takeOfflineInLogic(sm)) continueSearching = true;
+
       // Auto-collect events - MODIFIED: Make conditional
       let newEventCollected = false;
       if (sm.autoCollectEventsEnabled) {
@@ -339,6 +343,7 @@ export function computeReachableRegions(sm) {
 
     sm.cacheValid = true;
   } finally {
+    sm.offlineToTake = null; // one pass only: what was not in logic stays away until the server returns it
     sm._computing = false;
     profiler.end('computeReachableRegions');
   }
