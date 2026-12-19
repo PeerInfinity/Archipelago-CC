@@ -173,7 +173,7 @@ export function buildContext({ eventBus }) {
             if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
             const jsonData = await res.json();
             const answer = confirmRulesLoad(jsonData, '1');
-            if (answer !== true && !(await answer)) return; // cancelled: the step stays open
+            if (answer !== true && !(await answer)) throw new Error('Load cancelled.'); // the step says so and stays open
             let loaded = false;
             const unsub = eventBus.subscribe('stateManager:rulesLoaded', () => { loaded = true; }, 'tutorials');
             try {

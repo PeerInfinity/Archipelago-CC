@@ -1831,7 +1831,11 @@ export class PresetUI {
     );
     try {
       const answer = confirmRulesLoad(rulesData, playerId);
-      if (answer !== true && !(await answer)) return;
+      if (answer !== true && !(await answer)) {
+        const statusElement = document.getElementById('preset-status');
+        if (statusElement) statusElement.innerHTML = '<div class="preset-loading">Load cancelled.</div>';
+        return;
+      }
       if (this.componentState) {
         this.componentState.currentRules = rulesData;
         this.componentState.currentGameName = rulesData.game_name || 'unknown_game'; // Try to get game name from JSON
@@ -2372,7 +2376,7 @@ export class PresetUI {
 
       const answer = confirmRulesLoad(rulesData, playerId);
       if (answer !== true && !(await answer)) {
-        if (!isStale()) setStatus('');
+        if (!isStale()) setStatus('<div class="preset-loading">Load cancelled.</div>');
         return;
       }
       if (isStale()) return;
