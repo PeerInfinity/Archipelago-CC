@@ -21,7 +21,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { replayTape, solveAnytime } from './jsRuntimeSolver.js';
-import { KILL_HIT_BODY, withKillHitBody } from './solverBot.js';
+import { KILL_HIT_BODY, withApitemStartWait, withKillHitBody } from './solverBot.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = (name) => restoreRequest(JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures',
@@ -66,12 +66,22 @@ afterEach(() => {
 
 describe('hammer-phase L41-PUNCHER-LADDER — L40 Totem Part 64,144 from L41 (928,96)', () => {
     it('OFF: the climb is EXHAUSTED on the puncher, and BAIT and KILL reason about the spinner by the goal', () => {
-        const off = pageSolve(L41, false);
+        // APITEM_START_WAIT OFF: ON (its default since 2026-12-19) it solves this request without KILL_HIT_BODY (next row)
+        const off = withApitemStartWait(false, () => pageSolve(L41, false));
         expect(off.answer.ok).toBe(false);
         expect(off.answer.message).toMatch(/the combat ladder is EXHAUSTED\. The corridor passes through danger at \(840\.3,120\.5\) — chaser:puncher@816,128/);
         expect(off.answer.message).toMatch(/bait: spinner@192,128 is a Spinner/);
         expect(off.answer.message).toMatch(/kill: spinner@192,128 is a live Spinner, and the press arm refused/);
         expect(off.retargets).toEqual([]);
+    }, TIMEOUT);
+
+    it('OFF, with APITEM_START_WAIT ON: the walk idles at its start and solves, no hit and no death, no retarget', () => {
+        const off = withApitemStartWait(true, () => pageSolve(L41, false));
+        expect(off.answer.ok).toBe(true);
+        expect(off.retargets).toEqual([]);
+        const d = drive(off);
+        expect(d).toMatchObject({ hits: 0, deaths: 0, level: 40 });
+        expect(Math.hypot(d.x - 64, d.y - 144)).toBeLessThan(16);
     }, TIMEOUT);
 
     it('ON: the kill rung hunts puncher@816,128, and the plan reaches the goal with no hit and no death', () => {

@@ -45,7 +45,7 @@ import { levelSourceFromAtlas } from './atlasSource.js';
 import { ANYTIME_PASSES, solveAnytime } from './jsRuntimeSolver.js';
 import { withPressKillChasers } from './pressKillCost.js';
 import {
-    CHOOSER_PAIR, CHOOSER_PAIR_COUNTS, CHOOSER_PAIR_DEFAULT, resetChooserPairCounts, solveSegment, withChooserPair,
+    CHOOSER_PAIR, CHOOSER_PAIR_COUNTS, CHOOSER_PAIR_DEFAULT, resetChooserPairCounts, solveSegment, withApitemStartWait, withChooserPair,
 } from './solverBot.js';
 import { buildTape } from './botDriverV1.js';
 import { atlasLevelSource } from './levelSource.js';
@@ -93,6 +93,13 @@ function withPairSize(size, fn) {
     }
 }
 
+/**
+ * The L40 flip set and `APITEM_START_WAIT` OFF: the 853 rows pin the chooser's own refusal. With APITEM_START_WAIT ON (its
+ * default since 2026-12-19) these single-pass asks spend their budget on the idles and end at the deadline, still refused.
+ * On the page's ladder (two passes, 640 then 2560, every switch at its default) 853 gives the same answer either way.
+ */
+const before = (fn) => withApitemStartWait(false, () => withL40Flip(false, fn));
+
 const SILENT = 'NO LIVE BODY\'s removal admits a corridor';
 
 describe('hammer-phase CPAIR — the removal chooser answers a chaser pair (`CHOOSER_PAIR`)', () => {
@@ -104,7 +111,7 @@ describe('hammer-phase CPAIR — the removal chooser answers a chaser pair (`CHO
 
     it('853 at 5196: OFF the burn stance\'s walk refuses on bob@736,752 with the chooser silent; ON the set '
         + 'bob@736,752 + bob@736,800 + bobsoldier@880,832 admits (a TRIPLE since chaserSpinnerWalls: no pair does), the '
-        + 'chaser arm kills the bob in the model, and the chain moves on to the spinner@816,848 press kill', () => withL40Flip(false, () => {
+        + 'chaser arm kills the bob in the model, and the chain moves on to the spinner@816,848 press kill', () => before(() => {
         const off = solveLeg(LEG853, 5196, false);
         expect(off.ok).toBe(false);
         expect(off.message).toContain('-> burn stance (burnabletree@872,784): the combat ladder is EXHAUSTED');
@@ -123,7 +130,7 @@ describe('hammer-phase CPAIR — the removal chooser answers a chaser pair (`CHO
     }), 240_000);
 
     it('853 at 5172: every empty climb needs a TRIPLE (the bobsoldier and both bobs) — no pair admits, and the pair arm = OFF',
-        () => withL40Flip(false, () => {
+        () => before(() => {
             const off = solveLeg(LEG853, 5172, false);
             // ⛓ CPWIT flip: the PAIR arm's question (size 2); the shipped triple arm admits here
             const on = withPairSize(2, () => solveLeg(LEG853, 5172, true));
