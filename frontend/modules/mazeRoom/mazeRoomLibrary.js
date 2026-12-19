@@ -375,7 +375,11 @@ export const substrateRegistryEntry = Object.freeze({
     }),
     // ⛓ APWORLD SUBSTRATE CHANGE R6 — the hook's openings refusal, asked before
     //   it runs (the hub's library picker disables the entry in these words).
-    libraryEntryRefusal: (entry, ctx) => tileGridLibraryEntryRefusal(entry, ctx, { substrate: 'maze' }),
+    libraryEntryRefusal: (entry, ctx) => tileGridLibraryEntryRefusal(entry, ctx, {
+        deserialize: tileGridDeserializer,
+        extract: tileGridPathExtractor,
+        substrate: 'maze',
+    }),
     // What a placed copy would lose (⚖ the maintainer 2026-12-19): asked by both growth modes and the APWorld Editor, which
     // pass over the room and say why. Both hooks above throw the same sentence when nobody asked.
     libraryEntryLoss,

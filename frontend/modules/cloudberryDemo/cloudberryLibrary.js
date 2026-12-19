@@ -25,6 +25,7 @@ import { createFlashSubstrateEntry, FLASH_SIDECAR_FIELDS } from '../flashSubstra
 import { REGION_GEOMETRY } from '../procgenCore/regionGeometry.js';
 import { REQUIRED_ENVELOPE_FIELD } from '../procgenCore/sidecarFields.js';
 import { assembleZoneRegion } from '../procgenPipeline/procgenPipelineEngine.js';
+import { SLOT_MISS, slotMissSentence } from '../procgenPipeline/librarySlotFit.js';
 import {
     DEFAULT_CLOUDBERRY_PROCGEN_PARAMS, buildCloudberryRegionParams, cloudberryProcgenParamsFromPayload,
     renderCloudberryProcgenParams,
@@ -269,7 +270,8 @@ function reachableSlots(entry, entryGate) {
  * when (1) fewer of its check slots are reachable with `ctx.entryGate` than the node has
  * locations, or (2) a forward exit's gate (`ctx.exitPlans[].gate`), with the entry gate,
  * misses an item of S_last. Both rules are SPHERE rules: they apply when the caller
- * passes `ctx.entryGate` (the engine's sphere source does; the APWorld editor does not,
+ * passes `ctx.entryGate` (the engine's sphere source does, with everything the player can have
+ * by then, and gives `ctx.slot` and each exit's `held`, `procgenPipeline/librarySlotFit.js`; the APWorld editor does not,
  * and there every coin keeps its own emitted rule, so any slot is sound). Without this the sphere source picked by sides and slot count
  * alone, and the demo pack's sphere worlds were unwinnable (measured: the oracle "sphere
  * count mismatch: computed 1, planned 3", Victory never placed).
@@ -283,6 +285,7 @@ export function cloudberryLibraryEntryRefusal(entry, ctx = {}) {
     const wanted = (ctx.locationSpecs ?? []).length;
     const reachable = reachableSlots(entry, ctx.entryGate).length;
     if (reachable < wanted) {
+        if (ctx.slot) return SLOT_MISS.reach(reachable, (entry.payload.checks ?? []).length);
         return `instantiateLibraryEntryForSpecs(cloudberry): entry '${id}' has ${reachable} check slot(s)`
             + `${sphere ? ` reachable with [${entryGate.join(', ')}] (of ${(entry.payload.checks ?? []).length})` : ''} `
             + `but the node needs ${wanted}`;
@@ -290,9 +293,10 @@ export function cloudberryLibraryEntryRefusal(entry, ctx = {}) {
     if (!sphere) return null;
     const last = exitItems(facts);
     for (const e of ctx.exitPlans ?? []) {
-        const held = new Set([...heldGameItems(entryGate), ...heldGameItems(e.gate)]);
+        const held = new Set([...heldGameItems(entryGate), ...heldGameItems(e.gate), ...heldGameItems([...(e.held?.keys() ?? [])])]);
         const missing = last.filter((it) => !held.has(it));
         if (missing.length) {
+            if (ctx.slot) return SLOT_MISS.onward(ctx.exitPlans.length);
             return `cloudberry: entry '${id}''s end door needs [${missing.map((m) => CLOUDBERRY_ITEM_NAMES[m] ?? m).join(', ')}], `
                 + `which the ${e.side ?? '?'} exit's gate [${(e.gate ?? []).join(', ')}] and the entry gate `
                 + `[${entryGate.join(', ')}] do not hold`;
@@ -318,7 +322,7 @@ export function instantiateCloudberryLibraryEntryForSpecs(entry, ctx = {}) {
     const slots = entry.payload?.checks ?? [];
     const reachable = reachableSlots(entry, ctx.entryGate);
     const refusal = cloudberryLibraryEntryRefusal(entry, { ...ctx, exitPlans: [] });
-    if (refusal) throw new Error(refusal);
+    if (refusal) throw new Error(ctx.slot ? slotMissSentence(entry, refusal) : refusal);
     // In a sphere slot a coin the entry gate does not reach is NOT a location: it stays an
     // ordinary coin. As a filler location it would need items the world may never have,
     // and AP's fill refuses the world (measured: "Could not access required locations …

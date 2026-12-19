@@ -84,10 +84,12 @@ describe.each(['sphereGrowth', 'shuffledSpiral'])('%s', (mode) => {
         expect(fromPack(control).withButtons).toBeGreaterThan(0);
     });
 
-    it('the stop text of a pack that loses nothing is the old one', async () => {
+    it('a pack that loses nothing and still has no room that suits stops too', async () => {
         const nub = pack({ Nub: {} });
         for (const e of nub.entries) e.exit_sides = [];
-        await expect(grow(mode, nub)).rejects.toThrow(/no entry fits (sphere slot|slot sides)/);
+        await expect(grow(mode, nub)).rejects.toThrow(mode === 'shuffledSpiral'
+            ? /no entry fits slot sides/
+            : /^No room in "My rooms" suits region_\d+_\d+\. It needs .*\. "Nub": it has too few openings\. Try another seed/);
     });
 });
 
@@ -145,9 +147,17 @@ describe('the words', () => {
         expect(say({ parts: ['buttons'], unnamed: ['foo_bar'] })).toContain('its buttons and a part this version has no name for ("foo_bar").');
     });
     it('names three rooms and counts the rest', () => {
-        const rooms = (n) => noRoomSuitsSentence('My rooms', 'region_2_3', Array.from({ length: n }, (_, i) => `Room ${i}.`));
+        const rooms = (n) => noRoomSuitsSentence(['My rooms'], 'region_2_3', Array.from({ length: n }, (_, i) => `Room ${i}.`));
         expect(rooms(3)).toBe('No room in "My rooms" suits region_2_3. Room 0. Room 1. Room 2. Try another seed, add generated rooms, or tick another pack.');
         expect(rooms(4)).toContain(`Room 2. 1 more room can't be used for a similar reason. Try`);
         expect(rooms(8)).toContain(`Room 2. 5 more rooms can't be used for similar reasons. Try`);
+    });
+    it('names every pack tried, and what the place needs when that is why', () => {
+        const say = (packs, need) => noRoomSuitsSentence(packs, 'region_2_1', ['R.'], need).replace(/ R\. .*/, '');
+        expect(say(['A'])).toBe('No room in "A" suits region_2_1.');
+        expect(say(['A', 'B'], { places: 1, ways: 1 })).toBe('No room in "A" or "B" suits region_2_1. It needs 1 item place and 1 way on.');
+        expect(say(['A', 'B', 'C'], { places: 2, ways: 3 })).toBe('No room in "A", "B" or "C" suits region_2_1. It needs 2 item places and 3 ways on.');
+        expect(say(['A'], { places: 2, ways: 0 })).toBe('No room in "A" suits region_2_1. It needs 2 item places.');
+        expect(say(['A'], { places: 0, ways: 0 })).toBe('No room in "A" suits region_2_1.');
     });
 });

@@ -441,6 +441,7 @@ async function stepRegions(env, { onProgress = null } = {}) {
         stats,
         librarySources: env.librarySources,
         spherePlan: env.plan,
+        startingItems: env.startingItems ?? [],
     });
     let r = gen.next();
     while (!r.done) {

@@ -30,7 +30,7 @@
  */
 
 import { createRng } from '../shared/rng.js';
-import { generateSphereLog } from '../shared/procgen/forwardSimulator.js';
+import { generateSphereLog, SphereLogNotEvaluableError } from '../shared/procgen/forwardSimulator.js';
 
 /**
  * Plan the spheres.
@@ -339,4 +339,35 @@ export function compareSpheresToPlan(computed, plan) {
         }
     }
     return errors;
+}
+
+/** What the panel says for a world whose goal can't be reached (⚖ the maintainer 2026-12-17, word for word). */
+export const UNWINNABLE_WORLD_SENTENCE = "This world can't be won: the goal can't be reached. "
+    + 'Try another seed, or change a room.';
+
+/**
+ * `UNWINNABLE_WORLD_SENTENCE` when the same sweep as the oracle's never collects the goal
+ * item of `rulesJson`, else null. This is NOT the oracle: a world can miss its plan and
+ * still be won. Null too when the world names no goal item, or when a rule needs more than
+ * the items held to decide (the sweep refuses to guess, and so does this).
+ */
+export function unwinnableWorldSentence(rulesJson, { playerId = '1' } = {}) {
+    const goal = rulesJson?.game_info?.[playerId]?.completion_condition;
+    if (goal?.type !== 'item_check' || typeof goal.item !== 'string') return null;
+    const starting = rulesJson.starting_items?.[playerId] ?? [];
+    if (starting.some((s) => (s?.name ?? s) === goal.item)) return null;
+    let spheres;
+    try {
+        spheres = computeItemSpheres(rulesJson, { playerId });
+    } catch (e) {
+        if (e instanceof SphereLogNotEvaluableError) return null;
+        throw e;
+    }
+    return spheres.some((s) => s.items.includes(goal.item)) ? null : UNWINNABLE_WORLD_SENTENCE;
+}
+
+/** The panel's headline for a compiled sphere world that is not simply "plan realised": can't be won, or missed its plan. */
+export function sphereWorldProblem({ rulesJson, oracleErrors = [] }) {
+    return unwinnableWorldSentence(rulesJson)
+        ?? (oracleErrors.length > 0 ? `SPHERE ORACLE MISMATCH: ${oracleErrors[0]}` : null);
 }
