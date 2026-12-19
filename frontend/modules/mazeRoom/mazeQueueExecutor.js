@@ -118,8 +118,8 @@ function refusalReason(world, state, dir, inventoryOverride, clearanceOpts, inpu
  * @param {object} [opts.clearanceOpts] - `{evaluateRule}` for logic gates.
  * @param {Function} [opts.gate] - a `cross` entry's loop-mode gate,
  *   `({boundary, sourceRegion, targetRegion}) => true | false | string`; asked
- *   BEFORE the in-world step, and anything but `true` refuses (a string is the
- *   reason). Absent → no gate (the standalone panel, the lab).
+ *   of a step the engine accepts, before anything is returned to adopt, and
+ *   anything but `true` refuses (a string is the reason). Absent → no gate (the standalone panel, the lab).
  * @returns {{next: object|null, reason: string|null}} `next === state` means
  *   the verb passes a turn the ENGINE has no opinion about (`locationCheck`
  *   — a panel-side publish); `next === null` means the entry was REFUSED and
@@ -129,7 +129,8 @@ function refusalReason(world, state, dir, inventoryOverride, clearanceOpts, inpu
  *   — ask the ENTRY (`actionType`) or compare positions.
  *   ⛓ ITEM ACTIONS: a refused move (or cross) on an item-action world also
  *   carries `faced` — the state turned toward the bump (⚖ "Refusal + facing");
- *   the caller adopts it in place of `next`. A `cross` that ran carries
+ *   the caller adopts it in place of `next`. A `cross` the GATE refused carries
+ *   `gated: true`: not even a turn passes for it. A `cross` that ran carries
  *   `crossing: {boundary, sourceRegion, targetRegion}` for the caller to
  *   publish.
  */
@@ -155,16 +156,6 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
                 };
             }
             crossing = { boundary: p.boundary, sourceRegion: p.sourceRegion, targetRegion: p.targetRegion };
-            // ⛓ The loop-mode gate runs BEFORE the in-world step: a gated
-            // crossing must not move the player onto the far side's floor.
-            const verdict = gate ? gate(crossing) : true;
-            if (verdict !== true) {
-                return {
-                    next: null,
-                    reason: `${describeMazeAction(entry)} gated: `
-                        + `${typeof verdict === 'string' ? verdict : 'the loop-mode action gate refused it'}`,
-                };
-            }
         }
         const next = step(world, state, input, inventoryOverride, clearanceOpts);
         if (next === null) {
@@ -176,6 +167,26 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
             const faced = facingAfterBump(state, input);
             if (faced !== null) out.faced = faced;
             return out;
+        }
+        // A crossing RECORDED as refused stays refused for every reader of the recording, also those with no gate to ask.
+        // So does a step onto an exit the gate refused. (A `move` merely recorded as refused was a bump: it runs again.)
+        if (entry.actionType === ACTION_CROSS ? isRefused(entry) : isExitRefused(entry)) {
+            return { next: null, gated: true, reason: `${describeMazeAction(entry)} gated: it was refused when it was recorded` };
+        }
+        // ⛓ The loop-mode gate is asked only of a crossing that would happen (a bump is a bump, gate or no gate), and
+        // before the caller has anything to adopt: a gated crossing changes nothing, the facing included.
+        const verdict = crossing !== null && gate ? gate(crossing) : true;
+        if (verdict !== true) {
+            return {
+                next: null,
+                gated: true,
+                reason: `${describeMazeAction(entry)} gated: `
+                    + `${typeof verdict === 'string' ? verdict : 'the loop-mode action gate refused it'}`,
+            };
+        }
+        // Recorded as "crossed, but the exit behind it was refused": the crossing is told again, the step is not taken.
+        if (crossing !== null && isExitRefused(entry)) {
+            return { next: null, gated: true, crossing, reason: `${describeMazeAction(entry)} gated: the exit was refused when it was recorded` };
         }
         return crossing === null ? { next, reason: null } : { next, reason: null, crossing };
     }
@@ -214,9 +225,17 @@ export function isRefused(entry) {
     return entry?.params?.refused === true;
 }
 
+/**
+ * True when the loop-mode gate refused the exit this step leads onto, so the player did not move and no turn passed. On a
+ * `cross` the region in between still counts as entered (⚖ the maintainer 2026-12-17).
+ */
+export function isExitRefused(entry) {
+    return entry?.params?.exitRefused === true;
+}
+
 /** The identity two adjacent entries must share to fold into one `loops`. */
 function foldKey(entry) {
-    return `${entry.actionType} ${entry.actionId ?? ''} ${isRefused(entry) ? '1' : '0'}`;
+    return `${entry.actionType} ${entry.actionId ?? ''} ${isRefused(entry) ? '1' : isExitRefused(entry) ? 'exit' : '0'}`;
 }
 
 /**
@@ -237,6 +256,7 @@ function storedEntry(entry, loops) {
         out.params = { boundary, sourceRegion, targetRegion };
     }
     if (isRefused(entry)) out.params = { ...(out.params ?? {}), refused: true };
+    else if (isExitRefused(entry)) out.params = { ...(out.params ?? {}), exitRefused: true };
     out.loops = loops;
     return out;
 }
@@ -265,7 +285,7 @@ export function projectActions(entries, from = 0, to = undefined) {
     let prevKey = null;
     for (const raw of slice) {
         if (!raw || typeof raw.actionType !== 'string') continue;
-        const refused = raw.status?.state === 'failed' || isRefused(raw);
+        const refused = isRefused(raw) || (raw.status?.state === 'failed' && !isExitRefused(raw));
         const entry = refused
             ? { ...raw, params: { ...(raw.params ?? {}), refused: true } }
             : raw;

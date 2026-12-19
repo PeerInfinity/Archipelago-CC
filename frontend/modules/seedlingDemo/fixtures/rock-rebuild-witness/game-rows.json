@@ -1,0 +1,55 @@
+{
+ "page": "seedling_bot_ap_p4h",
+ "recorded": "2026-12-16",
+ "by": "tile-maze-obstacle-memory: real key presses, items given, noDamage on, one run each",
+ "rows": {
+  "L92-rock-16-7": {
+   "tag": -1,
+   "before": {
+    "inside": false,
+    "x": 274.5,
+    "y": 120,
+    "level": 92
+   },
+   "strikes": 1,
+   "newFlags": [
+    "91:29"
+   ],
+   "mode": "walk",
+   "door": "L92 17,9 -> L87 -> back by 1,2",
+   "away": 87,
+   "backIn": 92,
+   "cross": {
+    "inside": false,
+    "x": 274.4,
+    "y": 118.8,
+    "level": 92
+   },
+   "stayedOpen": false
+  },
+  "L16-rock-6-4": {
+   "tag": 3,
+   "before": {
+    "inside": false,
+    "x": 104,
+    "y": 61,
+    "level": 16
+   },
+   "strikes": 1,
+   "newFlags": [
+    "16:3"
+   ],
+   "mode": "walk",
+   "door": "L16 7,4 -> L17 -> back by 2,3",
+   "away": 17,
+   "backIn": 16,
+   "cross": {
+    "inside": true,
+    "x": 97.2,
+    "y": 69.9,
+    "level": 16
+   },
+   "stayedOpen": true
+  }
+ }
+}

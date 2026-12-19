@@ -272,7 +272,9 @@ describe('hammer-phase D1 — the snapshot\'s structure', () => {
         const stream = await streamOf(s);
         const last = stream.at(-1).snap;
         const climb = nodes(last.tree).find((n) => n.role === 'climb');
-        expect(climb.children.map((c) => c.label)).toEqual(['avoid', 'pull', 'time', 'bait']);
+        // 'shove-hazard': BULB_SHOVE (ON since 2026-12-16) is asked after BAIT's node opens (`progressRung('bait')`) and
+        // before BAIT itself, so its refusal is the later row
+        expect(climb.children.map((c) => c.label)).toEqual(['avoid', 'pull', 'time', 'bait', 'shove-hazard']);
         const off = await solve(s);
         const whys = off.value.out.trace.rows.flatMap((r) => (r.rejected ?? []).map((x) => x.why));
         for (const rung of climb.children) {
@@ -381,9 +383,13 @@ const RK_SOLVES = [
         //   puncher forecast (L40 holds two punchers), so 16 more `walk` asks (61 → 77; shouldStop 167 → 183) and new v1
         //   bytes; the answer (679 t) and the kinds are unchanged. Was v1 '642785a181d63fba342dea4906adc76a'.
         asks: [{ 'walk': 77, 'kill-chaser': 97, 'sword-dash': 9 }],
-        v1: 'bc2f8a1d17bb565da65eaf9969865b3b', kinds: { danger: 1, bound: 1, exhausted: 1 } },
+        // ⛓ BULB_SHOVE ON (⚖ the maintainer 2026-12-16; attributed by `SEEDLING_BULB_SHOVE=0`, which restores the old value): the
+        //   shove rung's refusal (kind `does-not-apply`) joins the ladder's rows; the answer, shouldStop, the snapshot count and the work are unchanged.
+        //   Was v1 'bc2f8a1d17bb565da65eaf9969865b3b'.
+        v1: '0651840a5e55e6b95eb7710d9824aa73', kinds: { danger: 1, bound: 1, exhausted: 1, 'does-not-apply': 1 } },
     { what: 'L6 ladder climb', tape: 'r8-solve-6', deadline: false, goals: SOLVES[1].goals, ticks: 294,
-        v1: 'c2d3c373186a656b56bead7fe1a9530b', kinds: { exhausted: 1, bound: 1 } },
+        // ⛓ BULB_SHOVE ON, as the L40 row above. Was v1 'c2d3c373186a656b56bead7fe1a9530b'.
+        v1: 'e9cbfb0014f53307bf8f4f071861f9b1', kinds: { exhausted: 1, bound: 1, 'does-not-apply': 1 } },
     { what: 'L3 plain walk', tape: 'r8-solve-3', deadline: false, goals: SOLVES[2].goals, ticks: 245,
         v1: 'd87fd4b1e894b5a6662eb329ce035610', kinds: {} },
 ];
@@ -889,10 +895,13 @@ describe('hammer-phase TC2 — the active frame (`frame`, additive within v: 2)'
         //   15,970 → 16,506 preview states) and 16 more asks — 17 of the 18 more snapshots; the 18th is not attributed —
         //   and new pre bytes.
         //   Was pre 'ffb863ee0a956e0489b522a266fb28a7', 372 snapshots, shouldStop 167.
-        'r5-l40-part5': { pre: '2afd57e17bf1fc63aee0edba26f1caf6', snapshots: 390, work: [
+        // ⛓ BULB_SHOVE ON (see RK_SOLVES): the snapshots and the work below are unchanged.
+        //   Was pre '2afd57e17bf1fc63aee0edba26f1caf6'.
+        'r5-l40-part5': { pre: 'db67c114bfc02efff7e8da37252bcb83', snapshots: 390, work: [
             { shouldStop: 183, ticks: 679, previews: 34, previewStates: 16506, searchStates: 0, expansions: 0,
                 waypointsPlanned: 11, replans: 0, dashesPressed: 3 }] },
-        'r8-solve-6': { pre: '4225dd84ae1a1fef66fe8030ba00a40a', snapshots: 41, work: [
+        // ⛓ BULB_SHOVE ON, the same. Was pre '4225dd84ae1a1fef66fe8030ba00a40a'.
+        'r8-solve-6': { pre: 'bc2b5871e148b4121a25af02d3d1ff1d', snapshots: 41, work: [
             { shouldStop: 0, ticks: 294, previews: 5, previewStates: 988, searchStates: 0, expansions: 0,
                 waypointsPlanned: 5, replans: 0, dashesPressed: 0 }] },
         'r8-solve-3': { pre: 'b45dd8f1ad52a3a482c0c4c1a12da15d', snapshots: 27, work: [

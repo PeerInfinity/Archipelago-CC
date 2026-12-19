@@ -194,6 +194,10 @@
     {
       "name": "Iji.yaml",
       "reason": "Most location rules are over the exporter's 100 KB limit and are dropped, so locations open too early."
+    },
+    {
+      "name": "ChecksMate.yaml",
+      "reason": "Its Material counter has limits and paired pieces that the exporter can't express."
     }
   ],
   "worldgen_test_exclude_list_comment": "Excluded from world-generator tests and worldgen preset generation.",

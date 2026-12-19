@@ -26,6 +26,7 @@ import * as solverView from './solverView.js';
 import * as spinningAxe from './spinningAxe.js';
 import { atlasLevelSource } from './levelSource.js';
 import { playerBoxAt } from './playerPhysicsV2.js';
+import { withPhaseSeriesPartial } from './phaseSeriesPartial.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, createTapeStepper, stagingFromTape } from './tapeRunner.js';
 import { twoPassSolve } from './twoPassSolve.js';
@@ -148,11 +149,14 @@ describe('SPINNINGAXE D2 — a phase dodge\'s partial stall is re-probed', () =>
     const staging = stagingFromTape(parseTape(JSON.stringify(PLAN.tape)));
     // The axe's player arm pinned OFF: these rows isolate the probe (with `spinningAxePlayerHit` ON the 366-t drive is
     // hit and refuses on its own — a D1 mover).
-    const solve = (on) => withContactFidelity({ partialDodgeReprobe: on, spinningAxePlayerHit: false }, () => twoPassSolve({
+    // ⛓ recorded before PHASE_SERIES_PARTIAL: wrapped OFF since its flip (L72 SERIES STAND); ON, the same ladder refuses at
+    // the same axe on its update 222 (the series partial drives the chains first; report seedling-hammer-l72-series-stand.md)
+    const solve = (on) => withPhaseSeriesPartial(false, () => withContactFidelity({ partialDodgeReprobe: on,
+        spinningAxePlayerHit: false }, () => twoPassSolve({
         makeRun: (p) => createRunForStaging({ ...staging, persistence: p }, SRC),
         goals: [{ kind: 'reach-exit', exit: { x: 64, y: 224 } }], name: 'spinningaxe-d2',
         boot: staging.boot, persistence: staging.persistence, log: () => {},
-    }).then((s) => ({ ticks: s.out.perTick.length }), (e) => ({ refusal: e.message })));
+    }).then((s) => ({ ticks: s.out.perTick.length }), (e) => ({ refusal: e.message }))));
     it('ships ON', () => {
         expect(CONTACT_FIDELITY_DEFAULTS.partialDodgeReprobe).toBe(true);
     });

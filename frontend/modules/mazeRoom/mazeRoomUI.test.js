@@ -619,7 +619,7 @@ describe('MazeRoomUI — M2 Playback departure crossing', () => {
             // Inject a fake queue so we drive the replay driver deterministically
             // without executing real move side effects.
             panel._mazeQueue = {
-                add: () => {},
+                add: (entry) => entry, // the real queue returns what it stored
                 cursor: 0,
                 isExhausted: () => remaining <= 0,
                 stepOne: () => {
@@ -656,7 +656,7 @@ describe('MazeRoomUI — M2 Playback departure crossing', () => {
         // Fake queue: stepOne runs the executor (advances position); length
         // bounds the instant drain guard.
         panel._mazeQueue = {
-            add: () => {},
+            add: (entry) => entry, // the real queue returns what it stored
             cursor: 0,
             isExhausted: () => remaining <= 0,
             stepOne: () => {

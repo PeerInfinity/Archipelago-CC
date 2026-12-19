@@ -224,10 +224,14 @@ Examples:
                 player_id=args.player_id,
                 lossy=args.lossy,
                 victory_location=args.victory_location,
+                apply_name_substitutions=args.apply_name_substitutions,
             )
             out_dir = Path(args.apworld)
-            out_dir.mkdir(parents=True, exist_ok=True)
             out_file = out_dir / built['file_name']
+            if args.dry_run:
+                print(f"Would write {out_file} ({len(built['data'])} bytes)")
+                return 0
+            out_dir.mkdir(parents=True, exist_ok=True)
             out_file.write_bytes(built['data'])
             print(f"Wrote {out_file} ({len(built['data'])} bytes)")
             return 0

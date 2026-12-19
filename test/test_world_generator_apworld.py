@@ -228,3 +228,72 @@ def test_the_command_passes_victory_location_to_the_apworld(tmp_path):
         (location,) = [loc for region in sent['regions']['1'].values() for loc in region['locations'] if loc['name'] == goal]
         pinned[name] = ('"pinned": True' in line, location.get('pinned', False))
     assert pinned == {'with': (True, True), 'without': (False, False)}
+
+
+def _command(*args, cwd=ROOT):
+    """Run `python -m world_generator` and return what it printed."""
+    return subprocess.run([sys.executable, '-m', 'world_generator', *map(str, args)], cwd=cwd, check=True, text=True,
+                          capture_output=True, stdin=subprocess.DEVNULL, timeout=120).stdout
+
+
+#: Each substituted name of _HAND_WRITTEN_RULES: an item in rules and the pool, a location, a region an exit leads to.
+_SUBSTITUTIONS = {"items": {"Lantern": "Brass Lantern"}, "locations": {"Cave Chest": "Chest behind the Falls"},
+                  "regions": {"Cave": "Cave of Echoes"}}
+
+
+def _rules_with_substitutions(path: Path) -> Path:
+    doc = json.loads(json.dumps(_HAND_WRITTEN_RULES))
+    doc["world"]["1"]["name_substitutions"] = _SUBSTITUTIONS
+    path.write_text(json.dumps(doc))
+    return path
+
+
+def test_the_command_passes_name_substitutions_to_the_apworld(tmp_path):
+    """`--apworld --apply-name-substitutions`: every packed file is the directory build's, the embedded rules document
+    carries the new names, and without the flag the old names stay."""
+    rules = _rules_with_substitutions(tmp_path / "rules.json")
+    built = {}
+    for name, flag in (("with", ["--apply-name-substitutions"]), ("without", [])):
+        _command(rules, "--apworld", tmp_path / name, *flag)
+        packed = _entries((tmp_path / name / "tiny_mod.apworld").read_bytes())
+        directory = tmp_path / f"{name}_dir" / "tiny_mod"
+        _command(rules, "-o", directory, *flag)
+        on_disk = {f"tiny_mod/{p.relative_to(directory).as_posix()}": p.read_bytes()
+                   for p in directory.rglob("*") if p.is_file()}
+        packed.pop("tiny_mod/archipelago.json"), on_disk.pop("tiny_mod/archipelago.json")  # stamped in the archive
+        built[name] = packed
+        assert sorted(k for k in {*packed, *on_disk} if packed.get(k) != on_disk.get(k)) == [], name
+
+    def names(entries):
+        doc = json.loads(entries["tiny_mod/_worldgen_rules.json"])["doc"]
+        regions = doc["regions"]["1"]
+        return {"items": set(doc["items"]["1"]), "regions": set(regions),
+                "locations": {loc["name"] for region in regions.values() for loc in region["locations"]}}
+
+    sources = {"items": "Items.py", "locations": "Locations.py", "regions": "Regions.py"}
+    for kind, mapping in _SUBSTITUTIONS.items():
+        for old, new in mapping.items():
+            for build, present, absent in (("with", new, old), ("without", old, new)):
+                source = built[build][f"tiny_mod/{sources[kind]}"].decode()
+                assert (present in names(built[build])[kind], absent in names(built[build])[kind]) == (True, False), \
+                    (build, kind, "embedded rules document")
+                assert (f'"{present}"' in source, f'"{absent}"' in source) == (True, False), (build, sources[kind])
+
+
+def test_a_dry_run_names_the_apworld_and_writes_nothing(tmp_path):
+    """`--apworld --dry-run`: the path and size the real run then writes; no file, and no directory made."""
+    rules = _rules_with_substitutions(tmp_path / "rules.json")
+    out = tmp_path / "new" / "folder"
+    before = sorted(tmp_path.rglob("*"))
+    printed = _command(rules, "--apworld", out, "--dry-run")
+    assert sorted(tmp_path.rglob("*")) == before == [rules]
+
+    written = _command(rules, "--apworld", out)
+    (archive,) = out.iterdir()
+    assert written == f"Wrote {archive} ({archive.stat().st_size} bytes)\n"
+    assert printed == written.replace("Wrote", "Would write")
+
+    # Over an existing file too: it keeps its bytes.
+    archive.write_bytes(b"older")
+    _command(rules, "--apworld", out, "--dry-run")
+    assert archive.read_bytes() == b"older"

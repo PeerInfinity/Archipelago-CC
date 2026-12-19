@@ -24,6 +24,10 @@
  * world's region glue places an arrival by the region the player left, so after the first walk (to level 33) a second
  * staging would land beside the goal; the panel refuses that by name (`solveDemoMoved`).
  *
+ * ⛓ The refill (`DASH_WINDOW_REFILL`, ON since 2026-12-16): a full pass whose dash scan the dash-only window cut is
+ * asked once more after the passes, so section 2's solve has a third segment and its final note names segment 2.
+ * Section 1's whole-pass window never asks it.
+ *
  * The numbers in the text were measured (`seedling-bot-log.md`, SLOWSOLVE, re-measured by Seedling DF): the work units and ticks are
  * the same on every machine, the seconds are not. The steps assert the view's lifecycle and its outcome only.
  */
@@ -89,7 +93,8 @@ const stageStep = (id, text) => ({
     },
 });
 
-const finalStep = (id, text, { outcome, window }) => ({
+// `segment`: the index of the solve's LAST segment, which the final note names (one per pass the solver ran).
+const finalStep = (id, text, { outcome, window, segment }) => ({
     step: {
         id,
         text,
@@ -97,7 +102,7 @@ const finalStep = (id, text, { outcome, window }) => ({
             const d = view(ctx);
             const t = viewText(ctx);
             return sawRunning && d.final === 'true' && d.outcome === outcome && d.visible === 'true'
-                && t.includes('segment 1 (full)') && t.includes(`upgrade window ${window}`);
+                && t.includes(`segment ${segment} (full)`) && t.includes(`upgrade window ${window}`);
         },
         failed: (ctx) => {
             const d = view(ctx);
@@ -183,7 +188,7 @@ export const CHECK_SEEDLING_DASH_WINDOW = Object.freeze({
                 listeningStep('listening', 'Open the **Flash Panel** tab and its **Solver** section: the Solve Progress view is open, waiting for a solve.'),
                 swordStep('sword', 'In the **Inventory** panel, tick **Show unowned** if it is off, then click **Progressive Sword**. The sword reaches the game in a slot of its own, which the solver needs to plan a sword-dash.'),
                 stageStep('stage-cut', 'Stage the solve: the player enters level 12 from level 0, holding the sword, and the solver plans a way to the teleporter at (432, 352). The view starts reporting: the tree of goals, the tiles the search has reached, and the work meter against the 640-unit budget.'),
-                finalStep('cut', 'Watch the two passes. The **dashless** pass finds a 561-tick walk at 36 units. The **full** pass, which may dash, gets only the first **85** units of the whole solve, so it is **cut** (the view\'s last note: the full segment, *refused*, "upgrade window 85"). The view keeps that note on screen while the bot plays the dashless walk.', { outcome: 'refused', window: DEFAULT_WINDOW }),
+                finalStep('cut', 'Watch the two passes. The **dashless** pass finds a 561-tick walk at 36 units. The **full** pass, which may dash, gets only the first **85** units of the whole solve, so it is **cut** (the view\'s last note: the full segment, *refused*, "upgrade window 85"). The view keeps that note on screen while the bot plays the dashless walk.', { outcome: 'refused', window: DEFAULT_WINDOW, segment: 1 }),
                 walkStep('walk-cut', 'The bot walks the 561-tick plan to the teleporter and crosses to level 33.'),
             ],
         },
@@ -204,7 +209,7 @@ export const CHECK_SEEDLING_DASH_WINDOW = Object.freeze({
                 listeningStep('listening-full', 'Back on the **Flash Panel** tab, the Solver section\'s view is open and waiting again.'),
                 swordStep('sword-full', 'The reload dropped the sword: click **Progressive Sword** in the **Inventory** panel again.'),
                 stageStep('stage-full', 'Stage the same solve again. The dashless pass runs exactly as before; this time the full pass runs past 85 units of the solve, and the work meter climbs past 85.'),
-                finalStep('full', 'The **full** pass finishes, at 115 units (151 for the whole solve): the view\'s last note is the full segment, *solved*, "upgrade window 85". Its dash scan reached the window, and kept the dashes it had found, which were all it needed: a **328-tick** walk with dashes, 233 ticks shorter, the same walk the whole budget finds (window 0: 238 units).', { outcome: 'solved', window: DEFAULT_WINDOW }),
+                finalStep('full', 'The **full** pass finishes, at 115 units. Its dash scan reached the window, and kept the dashes it had found, which were all it needed: a **328-tick** walk with dashes, 233 ticks shorter, the same walk the whole budget finds (window 0: 238 units). Because the window cut that scan, the solver then runs the pass **once more** with a window that refills at every dash it finds (200 units, 351 for the whole solve). Here that finds the same 328 ticks, so the first plan stays. The view\'s last note is that second run: segment 2, still labelled full, *solved*, "upgrade window 85".', { outcome: 'solved', window: DEFAULT_WINDOW, segment: 2 }),
                 walkStep('walk-full', 'The bot walks the 328-tick plan to the teleporter and crosses to level 33.'),
                 {
                     step: {

@@ -87,6 +87,10 @@ export class GameState {
         // Per-item counts from the last snapshot (name → count > 0), cached
         // beside `_itemCount` so the table can be applied without a fresh one.
         this._inventoryCounts = new Map();
+        // Copies (name → count) held when this loop's pool was filled while
+        // the items did not count into it (`includePerItemMaxMana` off): they
+        // give this loop no mana. null = none.
+        this._unpaidCounts = null;
         // Monotonic count of loop resets, incremented by triggerLoopReset.
         // A substrate that was inactive across resets can compare its
         // last-seen count and apply its internal reset logic once per
@@ -111,6 +115,60 @@ export class GameState {
     }
 
     // -------------------- Mana API --------------------
+
+    /**
+     * The pool. While a world states a per-item table it is WORKED OUT from
+     * two parts (⚖ the maintainer 2026-12-16, 37e85a52-d8dd-4227-b668-e98dc8976401):
+     * `_loopMana`, what this loop started with, gained and spent, and what
+     * each held item gives. An item that goes away and comes back (a
+     * reconnect) so gives the same pool as before. Without a table
+     * `_loopMana` IS the pool. Writing the pool sets the loop's own part.
+     */
+    get currentMana() {
+        return this._perItemManaTable ? this._loopMana + this._heldItemMana() : this._loopMana;
+    }
+
+    set currentMana(value) {
+        this._loopMana = this._perItemManaTable ? value - this._heldItemMana() : value;
+    }
+
+    /**
+     * What the held items give this loop's pool: copies × the item's row. An
+     * item with NO row gives nothing mid-loop; it counts through `maxMana`
+     * when the pool is filled, and is then part of the loop's own mana.
+     */
+    _heldItemMana() {
+        let sum = 0;
+        for (const [name, count] of this._inventoryCounts) {
+            const unpaid = Math.min(count, this._unpaidCounts?.get(name) ?? 0);
+            sum += (count - unpaid) * (this._perItemManaTable.get(name) ?? 0);
+        }
+        return sum;
+    }
+
+    /** Fill the pool for a new loop. Items that do not count into `maxMana` give this loop nothing. */
+    _fillPool() {
+        this._unpaidCounts = this.includePerItemMaxMana ? null : new Map(this._inventoryCounts);
+        this.currentMana = this.maxMana;
+    }
+
+    /**
+     * What a save keeps: the pool without the mana of any item with a row.
+     * The items themselves come back from the server or the saved inventory,
+     * before or after the load, and bring their mana with them.
+     */
+    getOwnMana() {
+        if (!this._perItemManaTable) return this._loopMana;
+        let own = this.currentMana;
+        for (const [name, count] of this._inventoryCounts) own -= count * (this._perItemManaTable.get(name) ?? 0);
+        return own;
+    }
+
+    /** Restore a saved `getOwnMana()`. */
+    setOwnMana(value) {
+        this._unpaidCounts = null;
+        this._loopMana = value;
+    }
 
     getCurrentMana() {
         return this.currentMana;
@@ -180,8 +238,11 @@ export class GameState {
             // keep ~1e-14 where it should hold 0, and every `<= 0` depletion
             // test then fires one spend late. Float noise is not mana: a
             // result within the tolerance of 0 IS 0 (and below 0 clamps, as
-            // ever).
-            this.currentMana = 0;
+            // ever). ⛓ With a per-item table the pool can already be below 0:
+            // an item whose mana is spent is away for a moment. There is
+            // nothing to spend, and the shortfall is kept, so the pool is
+            // right again when the item returns.
+            this.currentMana = this._perItemManaTable ? Math.min(this.currentMana, 0) : 0;
         } else {
             this.currentMana = newMana;
         }
@@ -234,7 +295,7 @@ export class GameState {
      * Refill mana to max. Used by loop reset.
      */
     refillMana() {
-        this.currentMana = this.maxMana;
+        this._fillPool();
         this.emitManaChanged();
     }
 
@@ -274,8 +335,10 @@ export class GameState {
      * or Map of item name → mana per copy. `defaultMana` is what an item
      * with no row adds (default: the flat `manaPerItem`). Recomputes maxMana.
      * With no table the item term is `items × manaPerItem`, unchanged.
+     * The pool itself does not move.
      */
     setPerItemManaTable(table, defaultMana = this.manaPerItem) {
+        const pool = this.currentMana;
         if (table == null) {
             this._perItemManaTable = null;
         } else {
@@ -286,6 +349,7 @@ export class GameState {
         }
         this._perItemManaDefault = typeof defaultMana === 'number' && Number.isFinite(defaultMana)
             ? defaultMana : this.manaPerItem;
+        this.currentMana = pool;
         this._recomputeMaxMana();
     }
 
@@ -421,7 +485,7 @@ export class GameState {
      * unchanged.
      */
     triggerLoopReset() {
-        this.currentMana = this.maxMana;
+        this._fillPool();
         this.manaDebt = 0;
         this.loopResetCount += 1;
         if (this.eventBus) {
@@ -1259,6 +1323,7 @@ export class GameState {
         this._substrateBonuses.clear();
         this._itemCount = 0;
         this._inventoryCounts = new Map();
+        this._unpaidCounts = null;
         this.loopResetCount = 0;
         this.maxMana = this.defaultMaxMana;
         this.currentMana = this.maxMana;
@@ -1315,7 +1380,7 @@ export class GameState {
             path: [...this.path],
             regionInstanceCounts: Array.from(this.regionInstanceCounts.entries()),
             startRegions: [...this.startRegions],
-            currentMana: this.currentMana,
+            ownMana: this.getOwnMana(),
             maxMana: this.maxMana,
             substrateBonuses: Array.from(this._substrateBonuses.entries()),
             itemCount: this._itemCount,
@@ -1343,8 +1408,8 @@ export class GameState {
             if (data.regionInstanceCounts) {
                 this.regionInstanceCounts = new Map(data.regionInstanceCounts);
             }
-            if (typeof data.currentMana === 'number') {
-                this.currentMana = data.currentMana;
+            if (typeof data.ownMana === 'number') {
+                this.setOwnMana(data.ownMana);
             }
             if (typeof data.maxMana === 'number') {
                 this.maxMana = data.maxMana;

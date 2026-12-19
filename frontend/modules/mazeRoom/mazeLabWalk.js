@@ -55,6 +55,7 @@ import { MAZE_SUBSTRATE, ACTION_LOCATION_CHECK, ACTION_WAIT } from './mazeKeys.j
 import {
     executeMazeEntry,
     expandedLength,
+    isExitRefused,
     isRefused,
     projectActions,
     refuseReplayPreconditions,
@@ -369,7 +370,7 @@ export function describeReplayRefusal(state, actions) {
     for (const entry of expandOne(actions)) {
         const { next, reason } = executeMazeEntry(world, engine, entry);
         if (next === null) {
-            if (!isRefused(entry)) {
+            if (!isRefused(entry) && !isExitRefused(entry)) {
                 const said = entry.actionId ? ` (${entry.actionId})` : '';
                 return `input ${index} (${entry.actionType}${said}) is illegal on this level — `
                     + `${reason}. The walk was driven on a different level, or the level moved.`;

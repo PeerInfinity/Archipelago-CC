@@ -1,7 +1,9 @@
 /**
- * apworldEditor/lostEvents — the warning for a replaced room that took an event with it (LOST-EVENT-WARNING-1).
+ * apworldEditor/lostEvents — the warnings for a replaced room that took an event with it (LOST-EVENT-WARNING-1), or that
+ * was also the room of other regions (LOST-ROOM-WARNING-1).
  *
- * ⛓ What a replacement SHOULD lose is worked out here from the raw JSON of rooms and rules (`roomGives`, `asksFor`),
+ * ⛓ What a replacement SHOULD lose is worked out here from the raw JSON of rooms and rules (`roomGives`, `asksFor`,
+ * `expectedRoomless`),
  * never through the module under test or the registry's readers. Every population is derived from the committed files.
  */
 
@@ -21,7 +23,9 @@ import { StateManager } from '../stateManager/stateManager.js';
 import { derivedRoomCopyOf } from '../mazeRoom/mazeDerivedCopy.js';
 import { deserializeMazeWorld, detectStepEvents, isFloor } from '../mazeRoom/mazeRoomEngine.js';
 import ApworldEditorUI from './apworldEditorUI.js';
-import { LOST_EVENTS_LISTED, LOST_EVENT_RULES_LISTED, describeLostEvents, lostEvents } from './lostEvents.js';
+import {
+    LOST_EVENTS_LISTED, LOST_EVENT_RULES_LISTED, describeLostEvents, describeLostRoom, lostEvents, lostRooms,
+} from './lostEvents.js';
 import { applyRulesDocOp } from './rulesDocOps.js';
 import { rulesEditAdapter } from './rulesEditAdapter.js';
 import { SIDECAR_ISSUE_KINDS, sidecarIssues } from './sidecarIssues.js';
@@ -226,10 +230,148 @@ describe('every committed preset, with no room replaced', () => {
         }
         expect(mazeEvents).toBeGreaterThan(0);
     });
+
+    it('no region is said to have lost its room, untouched or after an edit that replaces none', () => {
+        let borrowers = 0;
+        for (const [file, doc] of docs) {
+            for (const [p, slot] of Object.entries(doc.preset_sidecars)) {
+                borrowers += Object.values(slot).filter((e) => e.shared_world && !e.playable_payload).length;
+                expect(lostRooms(doc, structuredClone(doc), p), `${file} ${p}`).toEqual([]);
+                const edited = structuredClone(doc);
+                for (const e of Object.values(edited.preset_sidecars[p])) { e.biome = 'another'; e.substrate = 'another'; }
+                expect(lostRooms(doc, edited, p), `${file} ${p}, edited`).toEqual([]);
+            }
+        }
+        expect(borrowers, 'premise: some preset has regions that share a room').toBeGreaterThan(0);
+    });
+});
+
+/* ── a room several regions share ──────────────────────────────────────── */
+
+/** The regions whose entry has no room and names `key`, from the raw JSON. */
+const borrowersOf = (doc, key) => Object.keys(doc.preset_sidecars[P]).filter((r) => {
+    const e = doc.preset_sidecars[P][r];
+    return e.shared_world === key && !('playable_payload' in e);
+});
+const worldKeyOf = (entry) => entry?.playable_payload?.shared_world?.key;
+const CARRIERS = Object.keys(ROOMS).filter((r) => borrowersOf(MAZE, worldKeyOf(ROOMS[r])).length > 0);
+/** What replacing `carrier`'s room with one that names no shared world must report. */
+const expectedRoomless = (carrier) => [{ room: carrier, regions: borrowersOf(MAZE, worldKeyOf(ROOMS[carrier])) }];
+const opOn = (region, op, doc = MAZE) => applyRulesDocOp(doc, { player: P, region, ...op });
+
+describe('replacing a room that other regions share', () => {
+    const PLACED = CARRIERS.map((carrier) => ({ carrier, res: replaceWith(READY_MADE[0], carrier) })).filter((x) => x.res.ok);
+    const { carrier: CARRIER, res: { doc: AFTER } } = PLACED[0];
+    const [BORROWER] = expectedRoomless(CARRIER)[0].regions;
+    const but = (change) => { const doc = structuredClone(AFTER); change(doc); return lostRooms(MAZE, doc, P); };
+
+    it('names every region left without one: a ready-made room over every shared room', () => {
+        for (const { carrier, res } of PLACED) {
+            expect(worldKeyOf(res.doc.preset_sidecars[P][carrier]), `premise: ${carrier}`).toBeUndefined();
+            expect(lostRooms(MAZE, res.doc, P), carrier).toEqual(expectedRoomless(carrier));
+        }
+    });
+
+    it('so do Generate, a zone, a hand edit that drops the shared world, and a whole-key edit', () => {
+        const handEdit = structuredClone(ROOMS[CARRIER]);
+        delete handEdit.playable_payload.shared_world;
+        const zone = { locations: [], payload: { jtaZone: 0 }, itemClasses: {}, fillerItems: [] };
+        const routes = {
+            generate: opOn(CARRIER, { op: 'regenerate-region-sidecar', substrate: 'maze', seed: 1 }),
+            zone: opOn(CARRIER, { op: 'replace-region-content', source: { kind: 'zone', substrate: 'jta', zoneIdx: 0, zone } }),
+            handEdit: opOn(CARRIER, { op: 'set-region-sidecar', entry: handEdit }),
+            wholeKey: opOn(CARRIER, { op: 'set-key', key: 'preset_sidecars', value: AFTER.preset_sidecars }),
+        };
+        for (const [route, res] of Object.entries(routes)) {
+            expect(res.ok, `${route}: ${res.error}`).toBe(true);
+            expect(lostRooms(MAZE, res.doc, P), route).toEqual(expectedRoomless(CARRIER));
+        }
+    });
+
+    it('a region that gets its own room in the same edit is not named', () => {
+        const rest = expectedRoomless(CARRIER)[0].regions.filter((r) => r !== BORROWER);
+        expect(but((d) => { d.preset_sidecars[P][BORROWER] = structuredClone(AFTER.preset_sidecars[P][CARRIER]); }))
+            .toEqual(rest.length > 0 ? [{ room: CARRIER, regions: rest }] : []);
+    });
+
+    it('nor one that moves to another level\'s room, nor a deleted one', () => {
+        const other = CARRIERS.find((r) => r !== CARRIER);
+        const moved = but((d) => { d.preset_sidecars[P][BORROWER] = { substrate: 'maze', shared_world: worldKeyOf(ROOMS[other]) }; });
+        expect(moved.flatMap((l) => l.regions)).not.toContain(BORROWER);
+        const deleted = but((d) => { delete d.regions[P][BORROWER]; delete d.preset_sidecars[P][BORROWER]; });
+        expect(deleted.flatMap((l) => l.regions)).not.toContain(BORROWER);
+    });
+
+    it('quiet: the old room stands in another region now, or its own region was deleted', () => {
+        expect(but((d) => { d.preset_sidecars[P][BORROWER] = structuredClone(ROOMS[CARRIER]); })).toEqual([]);
+        expect(but((d) => { delete d.regions[P][CARRIER]; delete d.preset_sidecars[P][CARRIER]; })).toEqual([]);
+    });
+
+    it('quiet: a room that already had no borrower left, replaced again', () => {
+        const again = replaceWith(READY_MADE[1], CARRIER, AFTER);
+        expect(again.ok, again.error).toBe(true);
+        expect(JSON.stringify(again.doc)).not.toBe(JSON.stringify(AFTER));
+        expect(lostRooms(AFTER, again.doc, P)).toEqual([]);
+    });
+
+    it('quiet: undo; a relabel; a room edit that keeps the shared world; a rename; another slot', () => {
+        expect(lostRooms(AFTER, MAZE, P)).toEqual([]);
+        const quiet = {
+            relabel: opOn(CARRIER, { op: 'set-region-sidecar', entry: { ...ROOMS[CARRIER], substrate: 'bounce' } }),
+            relabelBorrower: opOn(BORROWER, { op: 'set-region-sidecar', entry: { ...ROOMS[BORROWER], substrate: 'bounce' } }),
+            edit: opOn(CARRIER, { op: 'set-region-sidecar',
+                entry: { ...ROOMS[CARRIER], playable_payload: { ...ROOMS[CARRIER].playable_payload, obstacles: [] } } }),
+            rename: opOn(CARRIER, { op: 'rename-region', from: CARRIER, to: 'another name' }),
+        };
+        for (const [what, res] of Object.entries(quiet)) {
+            expect(res.ok, `${what}: ${res.error}`).toBe(true);
+            expect(JSON.stringify(res.doc), what).not.toBe(JSON.stringify(MAZE));
+            expect(lostRooms(MAZE, res.doc, P), what).toEqual([]);
+        }
+        expect(lostRooms(MAZE, AFTER, '2')).toEqual([]);
+    });
+
+    it('quiet: a room nobody shares, and a borrower that gets a room of its own', () => {
+        const shared = (r) => CARRIERS.includes(r);
+        const plain = Object.keys(ROOMS).filter((r) => ROOMS[r].playable_payload && !shared(r));
+        const borrowers = CARRIERS.flatMap((c) => expectedRoomless(c)[0].regions);
+        for (const list of [plain, borrowers]) {
+            const tried = list.slice(0, 20).map((r) => replaceWith(READY_MADE[0], r)).filter((res) => res.ok);
+            expect(tried.length).toBeGreaterThan(0);
+            for (const res of tried) expect(lostRooms(MAZE, res.doc, P)).toEqual([]);
+        }
+    });
+
+    it('several rooms replaced in one edit: one row for each', () => {
+        const [a, b] = PLACED;
+        const both = structuredClone(a.res.doc);
+        both.preset_sidecars[P][b.carrier] = b.res.doc.preset_sidecars[P][b.carrier];
+        expect(lostRooms(MAZE, both, P)).toEqual([...expectedRoomless(a.carrier), ...expectedRoomless(b.carrier)]);
+    });
 });
 
 describe('the words', () => {
     const over = (region) => describeLostEvents(lostEvents(MAZE, replaceWith(READY_MADE[0], region).doc, P));
+
+    // ⚖ the maintainer 2026-12-16 (c486f3d3-7625-49cc-818b-982b3ade4ffd), "Use this": both texts below, at most three
+    // names, then a count.
+    const left = (...regions) => describeLostRoom({ room: 'r', regions });
+    it('one region without a room', () => {
+        expect(left('level_3__r8c6'))
+            .toBe('⚠ The old room was also the room of region "level_3__r8c6", which has no room now.');
+    });
+
+    it('several regions without a room', () => {
+        expect(left('level_19__r1c5', 'level_19__r3c3', 'level_19__r5c5')).toBe('⚠ The old room was also the room of 3 '
+            + 'other regions, which have no room now: "level_19__r1c5", "level_19__r3c3", "level_19__r5c5".');
+        expect(left('a', 'b')).toBe('⚠ The old room was also the room of 2 other regions, which have no room now: "a", "b".');
+    });
+
+    it('more than three: three names, then how many more', () => {
+        expect(left('a', 'b', 'c', 'd')).toBe('⚠ The old room was also the room of 4 other regions, which have no room now: '
+            + '"a", "b", "c", and 1 more.');
+        expect(left('a', 'b', 'c', 'd', 'e')).toMatch(/of 5 other regions, .*: "a", "b", "c", and 2 more\.$/);
+    });
 
     // ⚖ the maintainer 2026-12-16T20:59:39Z (14503ae4-fbc1-460f-8a2b-9755d26cc179): "This text, the version for several
     // events, and this place. The replacement still goes through."
@@ -299,6 +441,8 @@ describe('the panel', () => {
     const landed = replaceWith(READY_MADE[0], REGION).doc;
     const op = { op: 'set-region-sidecar', region: REGION, entry: landed.preset_sidecars[P][REGION] };
     const TEXT = describeLostEvents(lostEvents(MAZE, landed, P));
+    const ROOM_TEXT = describeLostRoom(expectedRoomless(REGION)[0]);
+    const texts = (self) => self._lostEventWarnings().map((w) => w.text);
 
     it('lands the replacement unchanged, and warns beside its region and in the status line', () => {
         const self = panel();
@@ -306,9 +450,12 @@ describe('the panel', () => {
         expect(res).toMatchObject({ ok: true, applied: true });
         expect(alerts).not.toHaveBeenCalled();
         expect(JSON.stringify(self.rulesDoc)).toBe(JSON.stringify(landed));
-        expect(self._lostEventWarnings()).toEqual([{ player: P, regions: [REGION], text: TEXT }]);
+        // the regions left without a room come first: the bigger loss
+        expect(self._lostEventWarnings()).toEqual([
+            { player: P, regions: [REGION], text: ROOM_TEXT, kind: 'rooms' },
+            { player: P, regions: [REGION], text: TEXT, kind: 'events' }]);
         self._opMessage = 'the answer';
-        expect(self._status('summary')).toBe(`summary · the answer · ${TEXT}`);
+        expect(self._status('summary')).toBe(`summary · the answer · ${ROOM_TEXT} · ${TEXT}`);
     });
 
     it('drops the warning on undo, and on the next edit', () => {
@@ -318,7 +465,7 @@ describe('the panel', () => {
         expect(JSON.stringify(self.rulesDoc)).toBe(JSON.stringify(MAZE));
         expect(self._lostEventWarnings()).toEqual([]);
         self._applyOp(op);
-        expect(self._lostEventWarnings()).toHaveLength(1);
+        expect(texts(self)).toEqual([ROOM_TEXT, TEXT]);
         self._applyOp({ op: 'set-meta', key: 'game_name', value: 'Another' });
         expect(self.rulesDoc.game_name, 'premise: the next edit landed').toBe('Another');
         expect(self._lostEventWarnings()).toEqual([]);
@@ -335,7 +482,7 @@ describe('the panel', () => {
                 op: 'regenerate-region-sidecar', player: P, region: REGION, substrate, seed: 1 });
             if (!built.ok) continue;
             self._applyOp({ op: 'set-region-sidecar', region: REGION, entry: built.doc.preset_sidecars[P][REGION] });
-            expect(self._lostEventWarnings().map((w) => w.text), substrate).toEqual([TEXT]);
+            expect(texts(self), substrate).toEqual([ROOM_TEXT, TEXT]);
             landedOnes += 1;
         }
         expect(landedOnes).toBeGreaterThan(0);
@@ -344,14 +491,16 @@ describe('the panel', () => {
     it('warns for a whole-key edit and for a save from the room editor too', () => {
         const key = panel();
         key._applyOp({ op: 'set-key', key: 'preset_sidecars', value: landed.preset_sidecars });
-        expect(key._lostEventWarnings().map((w) => w.text)).toEqual([TEXT]);
+        expect(texts(key)).toEqual([ROOM_TEXT, TEXT]);
         const room = panel();
         const { exits, locations } = MAZE.regions[P][REGION];
         const rules = { exits: Object.fromEntries(exits.map((e) => [e.name, e.access_rule])),
             locations: Object.fromEntries((locations ?? []).map((l) => [l.name, l.access_rule])) };
         room._applyOp({ op: 'replace-region-sidecar', region: REGION, rules,
             payload: { ...structuredClone(ROOMS[REGION].playable_payload), obstacles: [], buttons: [] } });
-        expect(room._lostEventWarnings()[0].text).toContain(TEXT.slice(0, TEXT.indexOf(', and nothing')));
+        // the save keeps the shared world, so only the event is gone
+        expect(texts(room)).toHaveLength(1);
+        expect(texts(room)[0]).toContain(TEXT.slice(0, TEXT.indexOf(', and nothing')));
     });
 });
 

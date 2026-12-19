@@ -385,6 +385,9 @@ class BaseGameExportHandler(
         # Dict of auto-discovered param_mappings from call-site analysis
         # Maps helper_name -> {param_name: slot_data_key}
         self._discovered_param_mappings: Dict[str, Dict[str, str]] = {}
+
+        # helper name -> {parameter: the player's world or options object it holds}
+        self._helper_object_params: Dict[str, Dict[str, Any]] = {}
         # Cache for auto-detected LogicMixin state method replacements
         self._auto_detected_replacements_cache: Optional[Dict[str, Dict[str, Any]]] = None
 
@@ -516,6 +519,29 @@ class BaseGameExportHandler(
             return self._discovered_param_mappings.get(helper_name, {})
         return self._discovered_param_mappings
 
+    def register_object_params(self, helper_name: str, object_params: Dict[str, Any]) -> bool:
+        """
+        Record the helper's parameters that hold the player's own world or options object.
+
+        Calls drop those arguments and the exported body reads their values, so all calls
+        have to agree. The first call decides.
+
+        Args:
+            helper_name: The name of the helper function
+            object_params: Dict mapping parameter name -> object (empty when there are none)
+
+        Returns:
+            False if an earlier call to the same helper passed its objects differently
+        """
+        if not hasattr(self, '_helper_object_params'):
+            self._helper_object_params = {}
+        known = self._helper_object_params.setdefault(helper_name, object_params)
+        return known.keys() == object_params.keys() and all(known[k] is v for k, v in object_params.items())
+
+    def get_object_params(self, helper_name: str) -> Dict[str, Any]:
+        """The helper's parameters registered by register_object_params."""
+        return getattr(self, '_helper_object_params', {}).get(helper_name, {})
+
     def register_auto_preserved_helper(self, helper_name: str) -> None:
         """
         Register that a helper was auto-preserved due to HELPER_INLINE_THRESHOLD.
@@ -551,6 +577,7 @@ class BaseGameExportHandler(
         self._auto_preserved_helpers = set()
         self._analyzed_helper_cache = {}
         self._discovered_param_mappings = {}
+        self._helper_object_params = {}
 
     def get_effective_state_method_replacements(self) -> Dict[str, Dict[str, Any]]:
         """Get the effective STATE_METHOD_REPLACEMENTS combining auto-detected and manual.

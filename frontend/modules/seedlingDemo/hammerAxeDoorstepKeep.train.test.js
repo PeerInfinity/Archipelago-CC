@@ -11,8 +11,8 @@
  * exactly this ladder, so these are the answers it starts from).
  *   - d=68: OFF, the PHASE arm's lane walk is cut inside `spinningaxe@112,144`'s reach and the ladder refuses at the
  *     axe. ON, the cut stops short of the axe's doorstep (`cut` ≥ 1) and the leg solves, hitless, into L104.
- *   - d=74: OFF, the far-side corridors (AXE_TURN_SIDE) meet a beam tower before the axe and the ladder refuses at the
- *     axe. ON, they keep the corridor's own waypoints up to the reach (`kept` ≥ 1) and the leg solves, hitless, into L104.
+ *   - d=74: OFF, (until L72 SERIES STAND) the far-side corridors (AXE_TURN_SIDE) met a beam tower before the axe and the
+ *     ladder refused at the axe; with the series partial's first stop it solves hitless into L104 without the switch. ON, they keep the corridor's own waypoints up to the reach (`kept` ≥ 1) and the leg solves, hitless, into L104.
  * ⛔ Mutants (report §5): `axeDoorstepCut` returning its `at` unchanged turns d=68 ON red; `withCorridorPrefix` asking
  * from the stance with the whole corridor turns d=74 ON red.
  * TRAIN tier: four solves of up to ~20 s each on one core.
@@ -101,10 +101,15 @@ describe('AXE_DOORSTEP_KEEP — the walk up to the axe\'s reach stays the corrid
         expect(r.level).toBe(104);
     }, TIMEOUT);
 
-    it('d=74 OFF: refused at the axe', () => {
+    // ⛓ RE-RECORDED for L72 SERIES STAND (2026-12-16): the refusal at the axe was the OLD series stop's (driven to the gap's
+    // last sample). With PHASE_SERIES_PARTIAL OFF this leg solves (871 units, 557 t) at the slice's base too, so no wrap
+    // keeps it; the first stop solves it without AXE_DOORSTEP_KEEP. d=68 keeps the switch's OFF/ON contrast.
+    it('d=74 OFF: solves hitless into L104 with the series partial\'s first stop (was: refused at the axe)', () => {
         const r = solve(74, false);
-        expect(r.answer.ok).toBe(false);
-        expect(r.text).toMatch(AT_AXE);
+        expect(r.answer.ok).toBe(true);
+        expect(r.hits).toBe(0);
+        expect(r.deaths).toBe(0);
+        expect(r.level).toBe(104);
     }, TIMEOUT);
 
     it('d=74 ON: the far-side corridors keep the corridor\'s prefix, and the leg solves hitless into L104', () => {

@@ -4715,7 +4715,8 @@ export class LoopState {
     const gs = this._gs();
     return {
       // Don't save maxMana as it should be calculated dynamically based on inventory
-      currentMana: gs ? gs.currentMana : 100,
+      // The loop's own mana, without what the held items give: they come back on their own
+      ownMana: gs ? gs.getOwnMana() : 100,
       regionXP: gs ? Array.from(gs.regionXP.entries()) : [],
       gameSpeed: this.gameSpeed,
       autoRestartQueue: this.autoRestartQueue,
@@ -4744,8 +4745,8 @@ export class LoopState {
     if (!state) return;
 
     const gs = this._gs();
-    // Load current mana, cap at a reasonable default if needed (e.g., 100) until snapshot arrives
-    if (gs) gs.currentMana = state.currentMana ?? 100;
+    // Load the loop's own mana; a save without it starts at 100
+    if (gs) gs.setOwnMana(state.ownMana ?? 100);
 
     // Load region XP
     if (gs) gs.regionXP = new Map(state.regionXP || []);
