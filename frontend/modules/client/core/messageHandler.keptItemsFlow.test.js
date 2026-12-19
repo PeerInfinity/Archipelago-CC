@@ -97,9 +97,11 @@ beforeEach(async () => {
     subscribe: (e, cb) => { subs.set(e, [...(subs.get(e) ?? []), cb]); return () => subs.set(e, subs.get(e).filter((x) => x !== cb)); },
     publish: (e, d) => {
       for (const cb of subs.get(e) ?? []) cb(d);
-      if (e === 'files:jsonLoaded') post(async () => {
-        loads += 1;
+      if (e !== 'files:jsonLoaded') return;
+      const seq = loads += 1;
+      post(async () => {
         await load(d.jsonData);
+        if (seq !== loads) return; // a newer load overtook it: stateManagerProxy drops its confirmation
         proxy.raw = { rawJsonData: d.jsonData, source: d.sourceName, selectedPlayerInfo: { playerId: '1' } };
         bus.publish('stateManager:rulesLoaded', { source: d.sourceName });
       });
@@ -178,6 +180,57 @@ describe('no snapshot on the way is without the items', () => {
     await send();
     expect(server.checked).toHaveLength(4);
     expectHeld(held, again);
+  });
+});
+
+describe('a file loaded around the connect', () => {
+  const file = (doc = structuredClone(DOC)) => bus.publish('files:jsonLoaded', { jsonData: doc, selectedPlayerId: '1', sourceName: 'file' });
+
+  it('rules and state loaded before the connect: their checks are offline checks, and the items stay', async () => {
+    const held = await playOffline(4);
+    const { inventory, checkedLocations } = structuredClone(snaps.at(-1));
+    file();
+    await flush();
+    expect(items(snaps.at(-1))).toEqual({});
+    proxy.applyRuntimeStateData({ inventory, checkedLocations }); // what the JSON panel does (utils/dataApplicator.js)
+    await flush(); const from = snaps.length;
+    await open();
+    await send();
+    expect(server.checked).toHaveLength(4);
+    expectHeld(held, from);
+  });
+
+  it('rules loaded between RoomInfo and the login: the old offline play does not come back', async () => {
+    await playOffline(4);
+    const connect = conn.send;
+    conn.send = (packets) => connect(packets.filter((p) => p.cmd !== 'Connect'));
+    await open(); // loaded again for the goal, then waiting for the login
+    expect(Object.keys(items(snaps.at(-1))).length).toBeGreaterThan(0);
+    file();
+    await flush();
+    expect(items(snaps.at(-1))).toEqual({});
+    login();
+    await flush();
+    await send();
+    expect(items(snaps.at(-1))).toEqual({});
+    expect(server.sent).toEqual([]);
+  });
+
+  it('rules that overtake the reload for the goal: nothing is carried into them, and the login still comes', async () => {
+    await playOffline(4);
+    const real = globalThis.setTimeout; // the client waits a minute for a confirmation that never comes
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation((f, ms, ...a) => real(f, ms === 60_000 ? 30 : ms, ...a));
+    const opening = open();
+    while (loads === 0) await Promise.resolve();
+    file();
+    await opening;
+    await flush(150);
+    expect(loads).toBe(2);
+    expect(handler.clientSlot).toBe(1);
+    expect(items(snaps.at(-1))).toEqual({});
+    await send();
+    expect(items(snaps.at(-1))).toEqual({});
+    expect(server.sent).toEqual([]);
   });
 });
 
