@@ -818,6 +818,7 @@ function tileSlotFit(entry, ctx, deps) {
             exits: from.exits.filter((e) => e.id !== wayIn?.id),
             children: ctx.exitPlans ?? [],
             sameWall: ctx.regionParams?.mazeRequireSameWall === true,
+            wayInSide: wayIn?.side ?? null,
         });
     });
     return fit.miss ? fit : { wayIn: fit.way, exits: fit.exits, places: fit.places };

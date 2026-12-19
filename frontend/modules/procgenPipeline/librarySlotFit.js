@@ -24,7 +24,8 @@ export const SLOT_MISS = Object.freeze({
     reach: (n, all) => miss(2, `${n > 0 ? `only ${n} of its ${all} item places can`
         : all === 1 ? "its item place can't" : `none of its ${all} item places can`} be reached with what the player has by then`),
     missing: (n) => miss(3, n === 1 ? "an item place needs an item this world doesn't have" : `${n} item places need items this world doesn't have`),
-    onward: (n) => miss(4, `${n === 1 ? "the way on can't be opened" : "not every way on can be opened"} with what the player has by then`),
+    wall: miss(4, 'it has no opening on a wall that needs one ("Require same wall" is ticked)'),
+    onward: (n) => miss(5, `${n === 1 ? "the way on can't be opened" : "not every way on can be opened"} with what the player has by then`),
 });
 
 /** One room's sentence in the stop text (`libraryEntryLoss.noRoomSuitsSentence`). */
@@ -76,10 +77,11 @@ export function sphereSlot(plan, node, nodes, { startingItems = [], heldAt }) {
  * @param {{id: string, side: string, need: object}[]} o.exits the openings left for the ways on
  * @param {{side: string, held: Map}[]} o.children
  * @param {boolean} [o.sameWall] a child takes only an opening on its own wall
+ * @param {string} [o.wayInSide] the wall of the opening the player comes in by, which is not in `exits`
  * @returns {{exits: Map<string, string>, places: number[]} | {miss: SlotMiss}} `exits`: opening → the child side it
  *   serves; `places`: the reachable ones, in order
  */
-export function placeInSlot({ slot, nItems, places, exits, children, sameWall = false }) {
+export function placeInSlot({ slot, nItems, places, exits, children, sameWall = false, wayInSide = null }) {
     if (exits.length < children.length) return { miss: SLOT_MISS.openings };
     if (places.length < nItems) return { miss: SLOT_MISS.places };
     const open = places.map((_, i) => i).filter((i) => ruleHolds(places[i], slot.held));
@@ -103,7 +105,12 @@ export function placeInSlot({ slot, nItems, places, exits, children, sameWall = 
         }
     };
     share(0, 0);
-    return best ? { exits: best.exits, places: open } : { miss: SLOT_MISS.onward(children.length) };
+    if (best) return { exits: best.exits, places: open };
+    const bare = sameWall ? children.filter((c) => !exits.some((e) => e.side === c.side)) : [];
+    if (bare.some((c) => c.side !== wayInSide)) return { miss: SLOT_MISS.wall };
+    // the wall has an opening, and the player came in by it: this way in leaves one too few, another may do better
+    if (bare.length > 0) return { miss: SLOT_MISS.openings };
+    return { miss: SLOT_MISS.onward(children.length) };
 }
 
 /**

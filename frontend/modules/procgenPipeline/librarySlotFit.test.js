@@ -62,12 +62,16 @@ describe('which openings and places serve', () => {
         ['too few places reached', { nItems: 2 }, SLOT_MISS.reach(1, 2)],
         ['a place no item of the world opens', { places: [null, has('gold')] }, SLOT_MISS.missing(1)],
         ['a way on that stays shut', { children: base.children.map((c) => ({ ...c, held: bag('red') })) }, SLOT_MISS.onward(2)],
-        ['a wall without an opening, when walls must match', { sameWall: true }, SLOT_MISS.onward(2)],
+        ['a wall without an opening, when walls must match', { sameWall: true }, SLOT_MISS.wall],
+        ['an opening on the right wall that stays shut, when walls must match',
+            { sameWall: true, children: [{ side: 'N', held: bag('red') }] }, SLOT_MISS.onward(1)],
+        ['a wall whose only opening is the way in, when walls must match', { sameWall: true, wayInSide: 'S' }, SLOT_MISS.openings],
     ])('%s', (_, over, miss) => { expect(fit(over)).toEqual({ miss }); });
 
     it('the words fit the numbers', () => {
         expect([[1, 2], [0, 2], [0, 1]].map(([n, all]) => SLOT_MISS.reach(n, all).reason.split(' be reached')[0]))
             .toEqual(['only 1 of its 2 item places can', 'none of its 2 item places can', "its item place can't"]);
+        expect(SLOT_MISS.wall.reason).toBe('it has no opening on a wall that needs one ("Require same wall" is ticked)');
         expect(SLOT_MISS.missing(2).reason).toBe("2 item places need items this world doesn't have");
     });
 
