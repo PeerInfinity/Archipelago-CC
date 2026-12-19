@@ -28,9 +28,11 @@
 /** @type {(() => ConnectedSlot|null)|null} */
 let connectedSlotSource = null;
 
-/** Set by the client only. */
+/** Set by the client (and by the in-app row, which puts the returned one back). Returns the source before it. */
 export function setConnectedSlotSource(source) {
+  const before = connectedSlotSource;
   connectedSlotSource = source;
+  return before;
 }
 
 const known = (value) => (value === null || value === undefined || value === '' ? null : String(value));

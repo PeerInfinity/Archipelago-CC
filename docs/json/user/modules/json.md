@@ -33,7 +33,7 @@ Each item has an **Edit** button that sends that item's data to the Editor panel
 
 ### Loading a game state while connected to a server
 
-While you are connected to a server, the items and checks in a file are not loaded, because the server keeps the record of your game. The Console and the message after loading say so; the rest of the file is applied as usual. If the file's rules are for another player, another game or another room than the one you are connected to, the app asks first: cancel, disconnect and load, or load anyway. Cancel applies nothing of the file. To bring saved progress to a server, disconnect, load the file, then connect: the app offers to send your checks.
+While you are connected to a server, the items and checks in a file are not loaded, because the server keeps the record of your game. The Console and the message after loading say so; the rest of the file is applied as usual. If the file's rules are for another player, another game or another room than the one you are connected to, the app asks first: cancel, disconnect and load, or load anyway. If you cancel, nothing from the file is loaded. To bring saved progress to a server, disconnect, load the file, then connect: the app offers to send your checks.
 
 ### When a layout is applied live
 
