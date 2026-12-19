@@ -4,6 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { createEditSession, rectCopy, rectMoveOps, rectPasteOps } from '../procgenCore/editCore.js';
+import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { PALETTE_ENTRIES, applyEditOp } from './mazeRoomEditor.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { cloneWorld } from './procgenMaze.js';
@@ -144,6 +146,33 @@ describe('what the selects offer', () => {
         expect(labels(buttonSignalChoices(w, false, t.selectedIn(w)))).toEqual(['new signal', 'same as door at (6,1), button at (2,3)']);
         everyChange(w);
         expect(said.filter((l) => l.includes('is gone'))).toEqual([]);
+    });
+
+    it('⛓ a group: moving or copying a sender never says it is gone; one that another is pasted over is', () => {
+        const THINGS = {
+            'a held button': { op: 'setMechButton', latch: false, signal: null }, 'a button that stays down': { op: 'setMechButton', latch: true, signal: null },
+            'a lock': { op: 'setSidedLock', side: 'S', item: 'Shield' },
+        };
+        const at = (x, y, width = 1) => ({ x, y, w: width, h: 1 });
+        for (const [what, op] of Object.entries(THINGS)) {
+            for (const waitsFor of [0, 1]) {
+                const w = fresh();
+                const signals = [2, 3].map((x) => { const r = ok(w, { ...op, x, y: 1 }).op; return r.signal; });
+                ok(w, { op: 'setSignalDoor', x: 7, y: 3, signal: signals[waitsFor] });
+                const said = (build) => {
+                    const session = createEditSession(mazeEditAdapter, w);
+                    const r = session.apply(build());
+                    expect(r.ok, r.description).toBe(true);
+                    return strikeLinesAfter(w, session.record(), session.ops().at(-1)).filter((l) => l.includes('is gone'));
+                };
+                const move = (x, y) => () => rectMoveOps(mazeEditAdapter, w, rectCopy(mazeEditAdapter, w, at(2, 1, 2)), { x: 2, y: 1 }, x, y);
+                expect(said(move(4, 3)), what).toEqual([]);
+                expect(said(move(3, 1)), what).toEqual([]);
+                expect(said(() => rectPasteOps(mazeEditAdapter, w, rectCopy(mazeEditAdapter, w, at(2, 1, 2)), 4, 3)), what).toEqual([]);
+                // the first one's copy takes the second one's tile, with a signal of its own: nothing sends the second one's any more
+                expect(said(() => rectPasteOps(mazeEditAdapter, w, rectCopy(mazeEditAdapter, w, at(2, 1)), 3, 1)), what).toHaveLength(waitsFor);
+            }
+        }
     });
 
     it('a lock: the room\'s items, never a signal\'s name', () => {

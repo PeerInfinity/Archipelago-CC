@@ -323,7 +323,9 @@ export function lockOpeningNames(world, feature, { gameItems = [] } = {}) {
             const before = locks.filter((l) => l.event === n);
             before.forEach(follow);
             for (const c of made.get(n) ?? []) out.add(c);
-            if (given.has(n) || (before.length === 0 && !made.has(n))) out.add(n);
+            // an earlier lock's name that is an AP event (not `local`) can also come in from an earlier visit
+            const event = before.some((l) => (world.obstacleLib[l.id].events ?? []).some((v) => v?.name === n && !v.local));
+            if (given.has(n) || event || (before.length === 0 && !made.has(n))) out.add(n);
         }
     };
     for (const l of locks) if (signals.has(l.event)) follow(l);

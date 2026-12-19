@@ -162,12 +162,12 @@ describe('the hand-rule check tries the carried names', () => {
      * ⛓ F5 lab-maze-mechanisms: the trap or pulser waits for a one-sided lock with a name of the room's own, and what opens the lock is
      * a SIGNAL the room makes. The lock stands beside the entrance (1,2), so whoever carries what keeps that signal on opens it at once.
      */
-    const signalLock = ({ holds = 'T', latch, rule = { rule: 'Has', args: { item_name: 'T' } }, second = false, ...more }) => {
+    const signalLock = ({ holds = 'T', latch, rule = { rule: 'Has', args: { item_name: 'T' } }, second = false, event = false, ...more }) => {
         const pp = withHandRule({
             active: second ? 'lk2' : 'lk', s: { obstacle: 'o' },
             buttonLib: { b: { kind: 'button', holds, ...(latch ? { latch } : {}) } },
             obstacleLib: {
-                o: { id: 'o', clear_set_type: 'rule', clear_rule: rule, events: [{ name: 'lk', probe: 'N', local: true }] },
+                o: { id: 'o', clear_set_type: 'rule', clear_rule: rule, events: [{ name: 'lk', probe: 'N', ...(event ? {} : { local: true }) }] },
                 g: { id: 'g', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'lk' } } },
                 ...(second ? {
                     o2: { id: 'o2', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'lk' } }, events: [{ name: 'lk2', probe: 'N', local: true }] },
@@ -182,12 +182,16 @@ describe('the hand-rule check tries the carried names', () => {
         return pp;
     };
     const OR = { rule: 'Or', children: [{ rule: 'Has', args: { item_name: 'T' } }, { rule: 'Has', args: { item_name: 'Shield' } }] };
+    const SHIELD = { rule: 'Has', args: { item_name: 'Shield' } };
     const KEPT = {
         'the signal is also an item of another room': [signalLock({}), 'T', ['T']],
         'the same, a pulser': [signalLock({ pulser: true }), 'T', ['T']],
         'a latching button\'s event keeps the signal on': [signalLock({ latch: { event: 'ev' } }), 'ev', []],
         'signal OR item, the signal carried': [signalLock({ rule: OR }), 'T', ['T']],
         'through a second lock': [signalLock({ second: true }), 'T', ['T']],
+        // `event`: the first lock's name is an AP event, so a player can bring it in from an earlier visit
+        'the first lock\'s event opens the second, a signal opens the first': [signalLock({ second: true, event: true }), 'lk', []],
+        'the first lock\'s event opens the second, Shield opens the first': [signalLock({ second: true, event: true, rule: SHIELD }), 'lk', []],
     };
     it.each(Object.keys(KEPT))('⛓ a lock opened by a signal: %s: shut for who carries it, so looser, and the name is tried', (what) => {
         const [pp, name, gameItems] = KEPT[what];
@@ -197,13 +201,21 @@ describe('the hand-rule check tries the carried names', () => {
         const rule = substituteTokens(engineRulesOf(projected).exits.get('exit_0'), tokens);
         const r = checkHandRuleRoom(pp, [['6,1', rule, 'exit "exit_0"']], { starts: [pp.entrance], gameItems });
         expect(r).toMatchObject({ verdict: 'looser', reason: 'reach' });
-        if (!['signal OR item, the signal carried', 'through a second lock'].includes(what)) expect(r.items).toBe(`{${name}}`);
+        if (!['signal OR item, the signal carried', 'through a second lock', 'the first lock\'s event opens the second, Shield opens the first'].includes(what)) expect(r.items).toBe(`{${name}}`);
         expect(carriedClosingNames(deserializeMazeWorld(pp), { gameItems })).toContain(name);
     });
     it('⛓ the same locks with nothing carried: still verified', () => {
         for (const pp of [signalLock({}), signalLock({ pulser: true }), signalLock({ latch: {} })]) {
             expect(check(pp, ['Gem']).verdict).toBe('verified');
         }
+    });
+    it('⛓ two locks in a row: the export refuses when the first one\'s name is an event, and not when it is the room\'s own', () => {
+        const refused = (more) => exportVerdictsOf({ ...signalLock({ second: true, ...more }), hand_rules: [] }).refusals.some((r) => r.feature === 'arrow_trap');
+        expect(refused({ event: true })).toBe(true);
+        expect(refused({ event: true, rule: SHIELD })).toBe(true);
+        expect(refused({})).toBe(false);
+        expect(carriedClosingNames(deserializeMazeWorld(signalLock({ second: true })))).toEqual([]);
+        expect(carriedClosingNames(deserializeMazeWorld(signalLock({ second: true, event: true, rule: SHIELD })))).toEqual(['Shield', 'lk']);
     });
     it('⛓ a stamp for the room alone is not trusted when another room\'s item is the signal that opens the lock', () => {
         // refused in both sets (Shield opens it too), so the hand rule is used in both
