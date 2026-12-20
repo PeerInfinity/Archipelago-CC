@@ -96,6 +96,7 @@ import {
   DEFAULT_LOCATION_COST, DEFAULT_REGION_COST,
 } from '../shared/procgen/loopCostDefaults.js';
 import { getRegionEditor } from '../procgenPipeline/regionEditors.js';
+import { createOpenRooms } from '../procgenPipeline/openRooms.js';
 import { leftWithoutCloseText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
 /**
  * ⛓ H4b — the per-region Edit door. `regionRoundTrip` names NO substrate: it
@@ -593,10 +594,11 @@ class ApworldEditorUI {
      * it here would shut the room the reader is standing in the moment an
      * unrelated field re-rendered the Regions tab.
      *
-     * ⇒ it is closed in exactly two places: when a SECOND room is opened, and
-     * in `onPanelDestroy`.
+     * ⛓ One per editor can be open at once, so all of them are kept (`openRooms.js`):
+     * each until it is saved or left, the panel is closed, or another document is
+     * loaded. `roomEditorSession` answers the one opened last.
      */
-    this.roomEditorSession = null;
+    this._openRooms = createOpenRooms();
     /**
      * ⛓ Per-region verdicts the ASYNC inspection produced, `key → {doc, why}`.
      * The cheap half of the check (does this substrate have a room editor and
@@ -902,10 +904,10 @@ class ApworldEditorUI {
      * land an op built against a document nobody is editing any more.
      */
     this._roomVerdicts.clear();
-    const waiting = this.roomEditorSession?.handle ? this.roomEditorSession.region : null;
+    const waiting = this._openRooms.all().filter((room) => room.handle);
     this._closeRoomEditor();
-    // ⚖ the maintainer 2026-12-20 — a room still open in a lab has no document to come back to: said now, once
-    if (waiting) this._opMessage = leftWithoutCloseText(waiting, { reopen: false });
+    // ⚖ the maintainer 2026-12-20 — a room still open in a lab has no document to come back to: said now, once for each
+    if (waiting.length) this._opMessage = waiting.map((room) => leftWithoutCloseText(room.region, { reopen: false })).join(' ');
     // ⛓ S0 — and the sidecar view's disclosures: a new document's list starts
     //   collapsed, and a `slot|region` key from the old one names nothing here.
     this._expandedSidecarJson.clear();
@@ -6390,7 +6392,6 @@ class ApworldEditorUI {
       this._render();
       return { refused: inspection.why };
     }
-    const parked = this.roomEditorSession;
     const editing = (frozen) => {
       this._opMessage = `Editing "${regionName}" in the ${inspection.substrate} editor. `
         + `Save there to return ONE edit here.${frozen
@@ -6401,28 +6402,26 @@ class ApworldEditorUI {
       return { opened: true };
     };
     // ⚖ the maintainer 2026-12-20 — the same room again, still open in the lab: nothing is reloaded, the lab comes forward
-    if (parked?.key === key && parked.handle?.isOpen?.()) {
-      parked.handle.raise();
-      return editing(parked.frozen);
+    const open = this._openRooms.openAt(key);
+    if (open) {
+      open.handle.raise();
+      return editing(open.frozen);
     }
-    // ⛔ A room that is really open in a lab is NOT given up for this one: the lab refuses the second
-    if (!parked?.handle?.isOpen?.()) this._closeRoomEditor();
-    const mine = { key, region: regionName, handle: null, frozen: inspection.frozen.length };
+    const mine = this._openRooms.start(key, inspection.substrate, { region: regionName, frozen: inspection.frozen.length });
     const ended = (text) => {
-      mine.over = true;
-      if (this.roomEditorSession === mine) this.roomEditorSession = null;
+      if (mine.over) return; // given up for a later press, which has its own line
+      this._openRooms.end(mine);
       this._opMessage = text;
       this._render();
     };
     let handle;
     try {
-      handle = await openRegionRoom(inspection, (out) => this._onRoomEdited(regionName, out), {
+      handle = await openRegionRoom(inspection, (out) => this._onRoomEdited(mine, out), {
         onLeft: () => ended(leftWithoutCloseText(regionName)),
         onRefused: (why, page) => ended(notOpenedText(regionName, page, why)),
       });
     } catch (err) {
-      this._opMessage = `Edit failed: ${err.message}`;
-      this._render();
+      ended(`Edit failed: ${err.message}`);
       return { refused: err.message };
     }
     // ⛓ The LAB door answers `{ok, why, close}` synchronously; the PANEL door
@@ -6431,13 +6430,10 @@ class ApworldEditorUI {
     //   NOT cached: it is about the app's layout right now, not this document.
     if (handle && handle.ok === false) {
       const why = handle.refused ? notOpenedText(regionName, handle.page, handle.refused) : handle.why;
-      this._opMessage = handle.refused ? why : `Edit refused: ${why}`;
-      this._render();
+      ended(handle.refused ? why : `Edit refused: ${why}`);
       return { refused: why };
     }
-    if (mine.over) return { opened: false };
-    mine.handle = handle ?? null;
-    this.roomEditorSession = mine;
+    if (!this._openRooms.opened(mine, handle)) return { opened: false };
     return editing(mine.frozen);
   }
 
@@ -6445,8 +6441,9 @@ class ApworldEditorUI {
    * ⛓ The save, arriving as `{op, moved}` or `{error}` — the linked editors'
    * single return path, wrapped in the hub's single op.
    */
-  _onRoomEdited(regionName, out) {
-    this.roomEditorSession = null;
+  _onRoomEdited(room, out) {
+    const regionName = room.region;
+    this._openRooms.end(room);
     if (out.error) {
       this._opMessage = `Save refused: ${out.error}`;
       log('warn', `room save refused: ${out.error}`);
@@ -6581,12 +6578,12 @@ class ApworldEditorUI {
     this._render();
   }
 
-  /** ⛓ Give up on the parked room. ⛔ Its `onSave` never fires afterwards. */
+  /** The room session opened last and not ended yet, or null. */
+  get roomEditorSession() { return this._openRooms.last(); }
+
+  /** ⛓ Give up on every room open in another editor. ⛔ A lab's `onSave` never fires afterwards. */
   _closeRoomEditor() {
-    try {
-      this.roomEditorSession?.handle?.close?.();
-    } catch (_) { /* the other panel may be mid-teardown */ }
-    this.roomEditorSession = null;
+    for (const room of this._openRooms.all()) this._openRooms.close(room);
   }
 
   /**

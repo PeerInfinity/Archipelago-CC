@@ -93,6 +93,7 @@ import {
     assertWorldNumbers, attachEnvelopeContent, browserPackIo, loadContentSet, loadSelectableContentPacks, pickedContentList,
 } from './worldContent.js';
 import { getRegionEditor, openRoomEditor, roomEditorKindOf } from './regionEditors.js';
+import { createOpenRooms } from './openRooms.js';
 import { leftWithoutCloseText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
 import { openPipelineRoom, regionFromPipelineSave } from './pipelineRoomEdit.js';
 import { peekSphereStateSingleton } from '../sphereState/singleton.js';
@@ -285,6 +286,8 @@ export class ProcgenPipelineUI {
 
     constructor(container, componentState) {
         this.container = container;
+        /** The rooms this panel has open in the labs, one per lab at most. */
+        this._labRooms = createOpenRooms();
         this.params = this._defaultParams();
         this.scenario = {
             items: { ...DEFAULT_SCENARIO.items },
@@ -512,14 +515,14 @@ export class ProcgenPipelineUI {
         if (this._unsubSphereLog) { this._unsubSphereLog(); this._unsubSphereLog = null; }
         if (this._unsubHandoff) { this._unsubHandoff(); this._unsubHandoff = null; }
         // ⛓ A lab must not wait for a panel that is gone (its own load buttons would stay refused)
-        this._closeLabRoom();
+        this._closeLabRooms();
         setPanelInstance(null);
     }
     onPanelShow() { this.render(); }
     onPanelResize() {}
 
     render() {
-        this._dropLabRoomOffGrid();
+        this._dropLabRoomsOffGrid();
         this.rootElement.innerHTML = '';
         // Preset bar, mode toggle and the Generate-button row stay
         // unwrapped — they anchor the panel and shouldn't be foldable.
@@ -3417,11 +3420,6 @@ export class ProcgenPipelineUI {
             this.warning = '';
             this.render();
         };
-        // ⚖ The same room again, still open: nothing is reloaded, the lab comes to the front
-        if (this._labRoom?.region === region && this._labRoom.handle.isOpen()) {
-            this._labRoom.handle.raise();
-            return editing();
-        }
         let opened;
         try {
             opened = await openPipelineRoom(region, ctxOpts);
@@ -3429,47 +3427,49 @@ export class ProcgenPipelineUI {
             opened = { ok: false, why: err.message };
         }
         if (!opened.ok) return this._showEditRefusal(opened.why);
-        // ⛔ A room that is really open is NOT given up for this one: the lab refuses the second (⚖ one room at a time)
-        if (!this._labRoom?.handle.isOpen()) this._closeLabRoom();
-        const mine = { region, name, stillThere, handle: null };
-        const ended = () => { mine.over = true; if (this._labRoom === mine) this._labRoom = null; };
-        const say = (text) => {
+        // ⚖ The same room again, still open: nothing is reloaded, the lab comes to the front
+        const open = this._labRooms.openAt(region);
+        if (open) {
+            open.handle.raise();
+            return editing();
+        }
+        const mine = this._labRooms.start(region, region.substrate, { name, stillThere });
+        const ended = (text) => {
+            if (mine.over) return; // given up for a later press, which has its own line
+            this._labRooms.end(mine);
             this.message = text;
             this.warning = '';
             this.render();
         };
         const handle = await openRoomEditor(region.substrate, {
             ...opened.session,
-            onLeft: () => { ended(); say(leftWithoutCloseText(name)); },
-            onRefused: (why, page) => { ended(); say(notOpenedText(name, page, why)); },
+            onLeft: () => ended(leftWithoutCloseText(name)),
+            onRefused: (why, page) => ended(notOpenedText(name, page, why)),
             onSave: (saved) => {
-                ended();
+                this._labRooms.end(mine);
                 regionFromPipelineSave(opened, saved).then(
                     (out) => (out.error ? this._showEditRefusal(out.error, 'Save') : writeBack(out.region)),
                     (err) => this._showEditRefusal(err.message, 'Save'),
                 );
             },
         });
-        if (handle?.refused) return say(notOpenedText(name, handle.page, handle.refused));
+        if (handle?.refused) return ended(notOpenedText(name, handle.page, handle.refused));
+        if (handle?.ok === false) this._labRooms.end(mine);
         if (!this._reportEditDoor(handle, region)) return;
-        if (mine.over) return;
-        mine.handle = handle;
-        this._labRoom = mine;
-        editing();
+        if (this._labRooms.opened(mine, handle)) editing();
     }
 
-    /** Give up on the room open in a lab: nothing is written back, and the lab is told. */
-    _closeLabRoom() {
-        this._labRoom?.handle.close();
-        this._labRoom = null;
+    /** Give up on every room open in a lab: nothing is written back, and the labs are told. */
+    _closeLabRooms() {
+        for (const room of this._labRooms.all()) this._labRooms.close(room);
     }
 
     /** ⚖ A run that replaced the region took the open room's way back with it: said now, once, in front of the run's own line. */
-    _dropLabRoomOffGrid() {
-        const room = this._labRoom;
-        if (!room || room.stillThere()) return;
-        this._closeLabRoom();
-        this.message = [leftWithoutCloseText(room.name, { reopen: false }), this.message].filter(Boolean).join(' ');
+    _dropLabRoomsOffGrid() {
+        const gone = this._labRooms.all().filter((room) => !room.stillThere());
+        for (const room of gone) this._labRooms.close(room);
+        const open = gone.filter((room) => room.handle);
+        if (open.length) this.message = [...open.map((room) => leftWithoutCloseText(room.name, { reopen: false })), this.message].filter(Boolean).join(' ');
     }
 
     // ⛓ A `kind: 'panel'` door (bounce), through the ONE opener: its panel is

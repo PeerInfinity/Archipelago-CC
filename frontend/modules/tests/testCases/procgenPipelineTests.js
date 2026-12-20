@@ -262,7 +262,7 @@ async function procgenPipelineMazeEditRoundTrip(testController) {
         testController.reportCondition('…and the room is open there, with no refusal', !!editing && !panel.warning);
         // ⛓ The real lab stays on screen (the layout is put back); for the
         //   round trips it is stood aside behind the stub, as before.
-        panel._closeLabRoom();
+        panel._closeLabRooms();
         const displaced = labPanelInstances().filter((p) => p.substrate === 'maze');
         for (const p of displaced) unregisterLabPanelInstance(p);
         restore = () => { for (const p of displaced) registerLabPanelInstance(p); };
