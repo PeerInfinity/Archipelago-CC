@@ -588,6 +588,12 @@ export function main() {
     let heldOriginal = null;
     let pendingOriginal = null;
     /**
+     * pipeline-edit-lost-parts — room 0 as the host sent it, when its load said that the closed room goes into a generated
+     * world (`destination`); else null. Held, replaced and dropped with `heldOriginal`.
+     */
+    let heldForWorld = null;
+    let pendingDestination = null;
+    /**
      * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE WORLD, BESIDE THE LIBRARY.** A world
      * is held INSTEAD of a library, never as well: its parts ARE the documents,
      * and a library loaded under a world would be a third document the world's
@@ -3207,6 +3213,7 @@ export function main() {
                 : mazeSetBindings({
                     rulesSchema,
                     exportDerivations: ensureExportRuns(),
+                    openedForWorld: () => heldForWorld,
                     drawRoomStill: makeDrawRoomStill(),
                     blankSize: () => ({
                         width: Number($('editSetNewW').value),
@@ -3293,6 +3300,7 @@ export function main() {
     const holdLibrary = (res, how) => {
         if (!res.ok) {
             pendingOriginal = null;
+            pendingDestination = null;
             setNote(`⛔ REFUSED — \`validateRegionLibrary\` says: ${res.errors.join(' · ')}`, true);
             return false;
         }
@@ -3309,6 +3317,8 @@ export function main() {
         // ⛓ F2 — the host's original rides THIS load only; any other load drops the one held before
         heldOriginal = pendingOriginal;
         pendingOriginal = null;
+        heldForWorld = pendingDestination === null ? null : structuredClone(res.library.entries[0]?.payload ?? null);
+        pendingDestination = null;
         setSource = how;
         try {
             openSetSession();
@@ -3410,12 +3420,13 @@ export function main() {
             setNote(`⛔ NOT LOADED — ${bound.errors.join(' · ')}`, true);
             return false;
         }
-        const previous = { heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal };
+        const previous = { heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal, heldForWorld };
         heldWorld = world;
         heldWorldDocs = bound.docs;
         heldLibrary = null;
         heldOverlay = null;
         heldOriginal = null; // ⛓ F2 — a world is another load: the original held beside a library goes
+        heldForWorld = null;
         worldNotes = bound.notes;
         setSource = how;
         try {
@@ -3424,7 +3435,7 @@ export function main() {
             /** ⛔ EVERY HELD DOCUMENT GOES BACK, not just the world: a refusal
              *  must leave the arm exactly as it found it, and the LIBRARY it was
              *  showing is part of that. */
-            ({ heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal } = previous);
+            ({ heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal, heldForWorld } = previous);
             openSetSession();
             remountSetEditor();
             setNote(`⛔ NOT LOADED — this world does not open: ${e.message}`, true);
@@ -6165,20 +6176,23 @@ export function main() {
      * make the host's next navigate a second, contradictory decision about what
      * the reader is looking at.
      */
-    const loadFromHost = (payload, { original = null } = {}) => {
+    const loadFromHost = (payload, { original = null, destination = null } = {}) => {
         const sniff = sniffSetDocument(payload);
         if (sniff.kind === 'library' || sniff.kind === 'overlay') {
             $('labSetText').value = JSON.stringify(payload, null, 2);
             ensureSetSchemas().then(() => {
                 // ⛓ F2 — a VIEW-ONLY room's original, beside the document: held by `holdLibrary` for THIS load only
                 pendingOriginal = sniff.kind === 'library' ? original : null;
+                pendingDestination = sniff.kind === 'library' ? destination : null;
                 takeSetJson(payload, 'the HOST');
                 pendingOriginal = null;
+                pendingDestination = null;
                 render();
             });
             return;
         }
         heldOriginal = null;
+        heldForWorld = null;
         $('labText').value = JSON.stringify(payload, null, 2);
         loadFromBox();
     };
