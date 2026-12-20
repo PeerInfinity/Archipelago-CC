@@ -2358,15 +2358,18 @@ describe('PlaybackBotUI — target source "any reachable location"', () => {
     const statusOf = (bot) => bot.getElement().queryAll((el) => el.className === 'playback-bot-status')[0].textContent;
 
     // Menu --> Hall --> Cave; the sphere log is empty, so nothing here can come from it.
-    function makeReachableWorld({ reachable, connected = false, loopMode = false } = {}) {
+    // Menu --> Hall --> Cave, and (when asked) Menu --> Stair: Hall and Stair one change away, Cave two.
+    function makeReachableWorld({ reachable, connected = false, loopMode = false, sphereData = [] } = {}) {
         const world = { checked: [], reachable, connected, loopMode, paths: [], published: [], batches: [] };
-        const locs = [['Cave chest', 'Cave', 'Coin'], ['Hall chest', 'Hall', 'Coin'], ['Boss', 'Hall', 'Boss Defeated']]
+        const stair = reachable.includes('Stair chest');
+        const locs = [['Cave chest', 'Cave', 'Coin'], ['Hall chest', 'Hall', 'Coin'], ['Boss', 'Hall', 'Boss Defeated'],
+            ...(stair ? [['Stair chest', 'Stair', 'Coin']] : [])]
             .map(([name, region, item]) => ({ name, region, item: { name: item } }));
-        const exits = { Menu: [{ name: 'in', to: 'Hall' }], Hall: [{ name: 'down', to: 'Cave' }] };
+        const exits = { Menu: [{ name: 'in', to: 'Hall' }, ...(stair ? [{ name: 'up', to: 'Stair' }] : [])], Hall: [{ name: 'down', to: 'Cave' }] };
         const staticData = {
             locations: new Map(locs.map((l) => [l.name, l])),
             items: new Map([['Coin', { event: false }], ['Boss Defeated', { event: true }]]),
-            regions: new Map(['Menu', 'Hall', 'Cave'].map((r) => [r, {
+            regions: new Map(['Menu', 'Hall', 'Cave', 'Stair'].map((r) => [r, {
                 locations: locs.filter((l) => l.region === r),
                 exits: (exits[r] ?? []).map((e) => ({ name: e.name, connected_region: e.to })),
             }])),
@@ -2380,7 +2383,7 @@ describe('PlaybackBotUI — target source "any reachable location"', () => {
         const isOpen = (n) => world.reachable.includes(n) && !world.checked.includes(n);
         const controller = makeFakeController();
         const bot = new PlaybackBotUI({
-            getSphereData: () => [],
+            
             getStaticData: () => staticData,
             getActiveController: () => controller,
             stateManagerProxy: {
@@ -2388,10 +2391,29 @@ describe('PlaybackBotUI — target source "any reachable location"', () => {
                 getLatestStateSnapshot: () => ({
                     checkedLocations: world.checked.slice(),
                     locationReachability: Object.fromEntries(locs.map((l) => [l.name, isOpen(l.name) ? 'reachable' : 'unreachable'])),
-                    regionReachability: { Menu: 'reachable', Hall: 'reachable', Cave: 'reachable' },
+                    regionReachability: { Menu: 'reachable', Hall: 'reachable', Cave: 'reachable', Stair: 'reachable' },
                 }),
             },
+            getSphereData: () => sphereData,
             getCurrentRegion: () => 'Menu',
+            pathFinder: {
+                findPathWithExits(from, to) {
+                    const prev = new Map([[from, null]]);
+                    const queue = [from];
+                    while (queue.length) {
+                        const u = queue.shift();
+                        for (const e of exits[u] ?? []) {
+                            if (prev.has(e.to)) continue;
+                            prev.set(e.to, { u, exit: e.name });
+                            queue.push(e.to);
+                        }
+                    }
+                    if (!prev.has(to)) return null;
+                    const steps = [];
+                    for (let r = to; r !== null; r = prev.get(r)?.u ?? null) steps.unshift({ region: r, exitUsed: prev.get(r)?.exit ?? null });
+                    return { steps, length: steps.length - 1 };
+                },
+            },
             isLoopModeActive: () => world.loopMode,
             isConnected: () => world.connected,
             publish: (ev, payload) => { world.published.push([ev, payload]); world.checked.push(payload.locationName); },
@@ -2416,21 +2438,58 @@ describe('PlaybackBotUI — target source "any reachable location"', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
 
-    it('Play checks one at a time at the Speed, nearest first, as the bot\'s own checks; events never', async () => {
+    it('Play checks one at a time at the Speed, in the Walk order, as the bot\'s own checks; events never', async () => {
         const { bot, world, controller } = makeReachableWorld({ reachable: ['Boss', 'Cave chest', 'Hall chest'] });
         expect(statusOf(bot)).toMatch(/^Any reachable location/);
+        expect(bot.getWalkOrder()).toBe('sphere-in-order');
         bot.setRate(2);
         controller.calls.length = 0;
         await bot.play(2);
         await vi.advanceTimersByTimeAsync(100);
-        expect(singles(world)).toEqual(['Hall chest']);
-        expect(world.published[0]).toEqual(['user:locationCheck', expect.objectContaining({ regionName: 'Hall', fromBot: true })]);
+        // In order, with no sphere log: the rules' order.
+        expect(singles(world)).toEqual(['Cave chest']);
+        expect(world.published[0]).toEqual(['user:locationCheck', expect.objectContaining({ regionName: 'Cave', fromBot: true })]);
         await vi.advanceTimersByTimeAsync(500);
-        expect(singles(world)).toEqual(['Hall chest', 'Cave chest']);
+        expect(singles(world)).toEqual(['Cave chest', 'Hall chest']);
         expect(world.batches).toEqual([]);
         expect(controller.calls).toEqual([]);   // no region's game was played
         await vi.advanceTimersByTimeAsync(1000);
         expect(bot.getStatus()).toMatch(/^finished/);
+    });
+
+    it.each([
+        ['sphere-in-order', ['Cave chest', 'Hall chest', 'Stair chest']],
+        ['sphere-cheapest', ['Hall chest', 'Stair chest', 'Cave chest']],
+        ['reachable-cheapest', ['Hall chest', 'Stair chest', 'Cave chest']],
+        ['reachable-cheapest+lookahead', ['Hall chest', 'Stair chest', 'Cave chest']],
+    ])('Walk order %s sets the order of single checks', async (order, expected) => {
+        const { bot, world } = makeReachableWorld({ reachable: ['Cave chest', 'Hall chest', 'Stair chest'] });
+        bot.setWalkOrder(order);
+        for (let i = 0; i < 3; i += 1) await bot.step();
+        expect(singles(world)).toEqual(expected);
+    });
+
+    it('in order follows the sphere log where one is loaded, then the rules\' order', async () => {
+        const { bot, world } = makeReachableWorld({
+            reachable: ['Cave chest', 'Hall chest', 'Stair chest'],
+            sphereData: [{ sphereIndex: '1', locations: ['Stair chest'] }],
+        });
+        for (let i = 0; i < 3; i += 1) await bot.step();
+        expect(singles(world)).toEqual(['Stair chest', 'Cave chest', 'Hall chest']);
+    });
+
+    it('the Walk order is read at every check, and its box is open for this source', async () => {
+        const { bot, world } = makeReachableWorld({ reachable: ['Cave chest', 'Hall chest', 'Stair chest'] });
+        const select = bot.getElement().queryAll((el) => el.className === 'playback-bot-walk-order')[0]
+            .children.find((el) => el.tagName === 'SELECT');
+        expect(select.disabled).toBe(false);
+        bot.setRate(2);
+        await bot.play(2);
+        await vi.advanceTimersByTimeAsync(100);
+        bot.setWalkOrder('reachable-cheapest');
+        await vi.advanceTimersByTimeAsync(500);
+        expect(singles(world)).toEqual(['Cave chest', 'Hall chest']);
+        bot.stop();
     });
 
     it('with Instant ticked it checks everything reachable at once', async () => {
