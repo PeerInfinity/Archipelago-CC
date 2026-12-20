@@ -10,8 +10,12 @@ import './mazeRoomLibrary.js';
 import '../textAdventureSubstrateWrapper/textAdventureSubstrateWrapperLibrary.js';
 import { substrateRegistry as registry } from '../shared/procgen/substrateRegistry.js';
 import { derive, room, truthCells } from './mazeDerivationStatus.fixture.js';
+import { createEditSession } from '../procgenCore/editCore.js';
+import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
+import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { looserRulesOf } from './mazeRoomPromises.js';
+import { serializeMazeLevel } from './procgenMaze.js';
 
 const has = (item_name, count) => ({ rule: 'Has', args: count ? { item_name, count } : { item_name } });
 const TRUE = { rule: 'True_' };
@@ -144,6 +148,41 @@ describe('looserRulesOf: the rules as they stand, whoever wrote them', () => {
 
     it('a rule too loose from the entrance is named too', () => {
         expect(names(worldOf(['#######', 'W.P.RLE', '#######'], { ...RED, shortcut: false, rules: loose }))).toEqual(['check Chest 1']);
+    });
+
+    it('a one-sided lock whose open signal sets a trap off on the only way on: the entrance alone breaks the rule', () => {
+        const session = createEditSession(mazeEditAdapter, deserializeMazeWorldWithKinds(room(['#########', '#.P....E#', '#########'],
+            { E: { exit: 'east' } })));
+        for (const op of [{ op: 'setSidedLock', x: 4, y: 1, side: 'W', item: 'key_red' },
+            { op: 'setArrowTrap', x: 6, y: 0, id: null, signal: 'lock_1_open', fires: 'while_active', lane: ['6,1'] }]) {
+            const r = session.apply(op);
+            expect(r.ok, r.description).toBe(true);
+        }
+        const { tiles: _t, exits: _e, ...extra } = serializeMazeLevel(session.record());
+        const record = worldOf(['#########', '#.P....E#', '#########'], { extra });
+        // no door leads to the entrance: a player comes in at the far door, beyond the trap, and presses Reset Player
+        record.regions[1].Home.exits = record.regions[1].Home.exits.filter((e) => e.connected_region !== 'Room');
+        expect(JSON.stringify(record.regions[1].Room.exits[0].access_rule)).toContain('key_red');
+        expect(names(record)).toEqual(['exit to Far']);
+    });
+
+    it('a hand rule in the room, stricter than the saved rule and right about the trap, does not silence it', () => {
+        const trap = { trapLib: { t: { kind: 'arrow_trap', active: 'sw_T', fires: 'unless_active' } }, traps: [{ x: 4, y: 0, id: 't', lane: [{ x: 4, y: 1 }] }] };
+        const hand_rules = [{ id: 'trap_rule', at: { x: 4, y: 1 }, opens_from: null,
+            covers: [{ field: 'traps', id: 't' }, { lib: 'trapLib', id: 't' }], rule: { rule: 'False_' } }];
+        const record = worldOf(['#######', 'W.P..LE', '#######'], { extra: { ...trap, hand_rules } });
+        expect(record.preset_sidecars[1].Room.playable_payload.hand_rules).toEqual(hand_rules);
+        expect(record.regions[1].Room.exits.find((e) => e.name === 'to Far').access_rule).toEqual(TRUE);
+        expect(names(record)).toEqual(['exit to Home', 'exit to Far', 'check Chest 1']);
+    });
+
+    it('known limit: a pull into a dead end beside the way strands the player, and is not named', () => {
+        const pull = { obstacleLib: gate('pull_1', has('key_red')), pulls: [{ x: 5, y: 3, gate: 'pull_1', from: [{ x: 2, y: 2 }] }] };
+        const record = worldOf(['#######', 'W.P.L.E', '##.####', '#####.#'], { extra: pull });
+        const world = deserializeMazeWorld(record.preset_sidecars[1].Room.playable_payload);
+        expect([...truthCells(world, new Set(['key_red'])).cells]).toContain('5,3');
+        expect([...truthCells({ ...world, entrance: { x: 5, y: 3 } }, new Set(['key_red'])).cells]).toEqual(['5,3']);
+        expect(names(record)).toEqual([]);
     });
 
     it('a counted rule: one of two', () => {
