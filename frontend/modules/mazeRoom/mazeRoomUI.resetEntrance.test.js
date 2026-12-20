@@ -210,12 +210,17 @@ describe('Reset Player in a split level: back to the entrance the player came in
         expect(panel.levelEntrance).toBeNull();
     });
 
-    it('a room that isn\'t split is as it was: the room\'s entrance, no region move, the walker left alone', () => {
+    it('a room that isn\'t split: the room\'s entrance, no region move, and the walker goes on from there', () => {
         move({ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' });
-        panel._visualizer.restartAt = () => { throw new Error('the walker of a room that is not split was touched'); };
+        panel._visualizer.walkToTile({ x: 2, y: 1 });
+        panel._visualizer.step();
+        panel.world.entrance = { x: 1, y: 1 }; // away from where the walker went
+        expect(panel.state.player_pos).toEqual({ x: 2, y: 1 });
         moves.length = 0;
         reset();
+        const { x, y } = panel.world.entrance;
         expect(panel.state).toEqual(createState(panel.world));
+        expect(where()).toEqual(stands(x, y, 'Out'));
         expect(panel.levelEntrance).toBeNull();
         expect(moves).toEqual([]);
     });

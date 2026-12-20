@@ -2547,13 +2547,12 @@ export class MazeRoomUI {
 
     /**
      * Reset Player takes the walker (Explore, the playback bar, the Playback Bot) along: it keeps a state of its own and
-     * would go on from the old place, in the old part. Returns what sets its walk going again once the region is told,
-     * or undefined. Not in loop mode: there the walker may be playing a block.
+     * would go on from the old place. In every room (⚖ the maintainer 2026-12-20). Returns what sets its walk going
+     * again once the region is told, or undefined. Not in loop mode: there the walker may be playing a block.
      */
     _restartWalker(regionChanged) {
         const walker = this._visualizer;
         if (!walker || this._loopModeOn()) return undefined;
-        if (!this.world?.sharedWorld) return undefined; // a room that isn't split: as before
         const { target } = walker.getState();
         walker.restartAt(this.currentRegionId, this.state.player_pos);
         if (walker.isWaiting()) return undefined; // it plans again, from here, when Archipelago answers
