@@ -307,6 +307,13 @@
     color: #e04040;
 }
 
+/* Another region library filled in: how many rooms of each were used. */
+.procgen-pipeline-fill-in {
+    flex-basis: 100%;
+    font-size: 12px;
+    color: #e6a817;
+}
+
 .procgen-pipeline-stats {
     padding: 4px 8px;
     border-bottom: 1px solid #333;

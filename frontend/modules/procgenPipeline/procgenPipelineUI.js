@@ -29,6 +29,7 @@ import {
     SPHERE_EDIT_BINDING, sphereNodeKey, sphereUndoStep,
 } from './sphereSteps.js';
 import { sphereWorldProblem, unwinnableWorldSentence } from './spherePlanner.js';
+import { sphereFillInLine } from './libraryFillIn.js';
 // The top-down pipeline steps live in their own shared runner (same pattern as
 // sphereSteps): layout → realise (streamed) → finalize → compile.
 import {
@@ -2630,6 +2631,14 @@ export class ProcgenPipelineUI {
             warn.className = 'procgen-pipeline-warning';
             warn.textContent = this.warning;
             section.appendChild(warn);
+        }
+        // A line of its own, so it never takes the place of the message or the warning.
+        const fillIn = sphere && !this.isGenerating ? sphereFillInLine(this._stepState) : null;
+        if (fillIn) {
+            const line = document.createElement('div');
+            line.className = 'procgen-pipeline-fill-in';
+            line.textContent = fillIn;
+            section.appendChild(line);
         }
         return section;
     }
