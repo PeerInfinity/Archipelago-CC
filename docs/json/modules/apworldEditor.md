@@ -2877,6 +2877,8 @@ editor warns, in lines of their own directly under the status text (⚖ the main
 - **About one document.** The next edit, an Undo, another world or a closed panel ends the check or takes the lines
   away; a late answer is dropped. The lines hide while another player slot is selected.
 - **No answer** (undecided, over the time limit, a failed worker) shows nothing; the log says why.
+- **A world rule the check can't read** (a game's own helper, as in A Link to the Past) counts as open when it asks
+  whether a player can come into the room. The log names the first one it needed.
 
 Known limits: nothing on the page says the check is still running, and a second save before the first answer ends the
 first check. The second check asks about the second room only, so a rule line about the first one is never shown.

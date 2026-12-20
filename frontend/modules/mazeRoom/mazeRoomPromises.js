@@ -9,17 +9,19 @@
  * ── THE DOORS THAT COUNT ────────────────────────────────────────────────────────────────────────────────────────
  * The entrance, and every crossing of the world that lands in the room, from a region the player reaches WITHOUT crossing
  * this room. The player holds the asked set of the room's items and every other item of the world that is theirs.
+ * A world rule nothing can decide (a game's own helper) counts as OPEN here, the warning is about the room; `assumed` names the
+ * first one that was needed to come in, for the log.
  * ⚠ Known limit: a player who crosses the room, comes back by its far door and finds it reset is not seen.
  *
  * ── THE ROOM ────────────────────────────────────────────────────────────────────────────────────────────────────
  * The truth is `mazeHazardRule.hazardReachCells` (the engine's own `step`, waiting, moving hazards), from the cell play
  * lands on (`arrivedFromFor` + `mazeSpawn`). Where more items can only OPEN more of the room (nothing carried sets a trap
- * or a pulser off, no block is knocked through a door), a rule is asked with its smallest item sets only. Elsewhere every
- * set of the hand-rule check's axis is asked, within that check's bounds.
+ * or a pulser off, no block is knocked through a door, no trap pulls the player), a rule is asked with its smallest item
+ * sets only. Elsewhere every set of the hand-rule check's axis is asked, within that check's bounds.
  *
  * ── WHAT IT CANNOT READ ─────────────────────────────────────────────────────────────────────────────────────────
  * A condition outside the readable kinds is an unknown yes/no, the same one in the rule and in the room: a rule counts as
- * too loose only when the room fails with every unknown true. A world rule nothing can decide counts as closed.
+ * too loose only when the room fails with every unknown true.
  * `undecided` names the first thing that stopped an answer; nobody shows it, the caller logs it.
  *
  * ⛔ OUTSIDE THE ENGINE CLOSURE: it only calls the engine, and never writes to the record.
@@ -134,7 +136,7 @@ function endpointsOf(regionName, region, payload) {
 
 /* ── the world around the room ──────────────────────────────────────── */
 
-/** Every crossing that lands in the room: `[{from, rule, x, y}]`, the cell play's own (`arrivedFromFor` + `mazeSpawn`). */
+/** Every crossing that lands in the room: `[{from, name, rule, x, y}]`, the cell play's own (`arrivedFromFor` + `mazeSpawn`). */
 function arrivalsInto(record, player, region, world, registry) {
     const regions = record.regions[player];
     const sources = new Set(Object.keys(regions).filter((n) => (regions[n].exits ?? []).some((e) => e.connected_region === region)));
@@ -148,7 +150,7 @@ function arrivalsInto(record, player, region, world, registry) {
         for (const e of regions[from].exits ?? []) {
             if (e.connected_region !== region) continue;
             const at = mazeSpawn(world, arrivedFromFor(warehouse, { sourceRegion: from, exitName: e.name }), region).spawnAt ?? world.entrance;
-            out.push({ from, rule: e.access_rule ?? TRUE, x: at.x, y: at.y });
+            out.push({ from, name: e.name, rule: e.access_rule ?? TRUE, x: at.x, y: at.y });
         }
     }
     return out;
@@ -171,7 +173,8 @@ function itemsOfPlayer(record, player) {
 
 /**
  * `around(inventory, axis) → {start, arrivals} | null`: the arrivals open to a player who holds exactly `inventory` of the
- * `axis` names and every other item of `total`, and has not crossed the room. null: nobody can hold that set.
+ * `axis` names and every other item of `total`, and has not crossed the room: a Map from each to the exit whose unreadable
+ * rule it needs, or to null. A null answer: nobody can hold that set.
  */
 function worldAround(record, player, region, arrivals, total) {
     const model = buildAccessibilityModel(record, player);
@@ -181,6 +184,30 @@ function worldAround(record, player, region, arrivals, total) {
     const startsHere = model.startRegions.includes(region);
     const outside = { ...model, regions, startRegions: model.startRegions.filter((n) => n !== region) };
     const memo = new Map();
+    /** Where a player with these items gets to, by what can be read first, then past the rules nothing can decide. */
+    const arrivalsWith = (held) => {
+        const reached = new Map([...computeReachableRegions(outside, held)].map((n) => [n, null]));
+        const isReached = (n) => (regions.has(n) ? reached.has(n) : undefined);
+        const holds = (rule) => evaluateRuleWithInventory(rule, held, player, isReached, mapping);
+        for (let grew = true; grew;) {
+            grew = false;
+            for (const [from, needs] of reached) { // a Map visits what is added while it is walked
+                for (const e of regions.get(from)?.exits ?? []) {
+                    if (reached.has(e.connected_region) || !regions.has(e.connected_region)) continue;
+                    const open = holds(e.access_rule);
+                    if (open === false) continue;
+                    reached.set(e.connected_region, needs ?? (open === undefined ? `${from}: ${e.name}` : null));
+                    grew = true;
+                }
+            }
+        }
+        const open = new Map();
+        for (const a of arrivals) {
+            const answer = reached.has(a.from) ? holds(a.rule) : false;
+            if (answer !== false) open.set(a, reached.get(a.from) ?? (answer === undefined ? `${a.from}: ${a.name}` : null));
+        }
+        return open;
+    };
     const heldWith = (inventory, axis) => {
         const held = new Map();
         for (const [name, count] of total) {
@@ -205,14 +232,7 @@ function worldAround(record, player, region, arrivals, total) {
         const key = JSON.stringify([entriesOf(inventory).sort(), [...axis].sort()]);
         if (!memo.has(key)) {
             const held = heldWith(inventory, axis);
-            let open = null;
-            if (held) {
-                const reached = computeReachableRegions(outside, held);
-                const isReached = (n) => (regions.has(n) ? reached.has(n) : undefined);
-                open = { start: startsHere, arrivals: new Set(arrivals.filter((a) => reached.has(a.from)
-                    && evaluateRuleWithInventory(a.rule, held, player, isReached, mapping) === true)) };
-            }
-            memo.set(key, open);
+            memo.set(key, held ? { start: startsHere, arrivals: arrivalsWith(held) } : null);
         }
         return memo.get(key);
     };
@@ -228,13 +248,13 @@ function worldAround(record, player, region, arrivals, total) {
  * @param {string} o.player the slot
  * @param {string} o.region the region whose rules are asked, as they stand in `record`
  * @param {object} o.registry the substrate registry (the neighbours' own readers say where a crossing lands)
- * @returns {{looser: Array<{kind: 'exit'|'check', name: string}>, undecided: string|null}}
+ * @returns {{looser: Array<{kind: 'exit'|'check', name: string}>, undecided: string|null, assumed: string|null}}
  */
 export function looserRulesOf({ record, player, region, registry }) {
     const p = String(player);
     const payload = record.preset_sidecars[p][region].playable_payload;
     const { ends, missing } = endpointsOf(region, record.regions[p][region], payload);
-    const answer = { looser: [], undecided: missing.length > 0 ? `not in the room: ${missing.join(', ')}` : null };
+    const answer = { looser: [], undecided: missing.length > 0 ? `not in the room: ${missing.join(', ')}` : null, assumed: null };
     const undecided = (why) => { answer.undecided ??= why; };
 
     const unknowns = new Map();
@@ -262,7 +282,13 @@ export function looserRulesOf({ record, player, region, registry }) {
     const around = worldAround(record, p, region, arrivals, total);
     const canComeIn = (start, inventory, axis) => {
         const open = around(inventory, axis);
-        return !!open && start.ways.some((way) => (way === null ? open.start || open.arrivals.size > 0 : open.arrivals.has(way)));
+        if (!open) return false;
+        const needs = start.ways.flatMap((way) => {
+            if (way === null) return [...(open.start ? [null] : []), ...open.arrivals.values()];
+            return open.arrivals.has(way) ? [open.arrivals.get(way)] : [];
+        });
+        if (needs.length > 0 && !needs.includes(null)) answer.assumed ??= needs[0];
+        return needs.length > 0;
     };
 
     const cellsFrom = new Map();
@@ -305,10 +331,13 @@ export function looserRulesOf({ record, player, region, registry }) {
                 // the room breaks the rule here; does a player get here, still without what would open the room?
                 if (!canComeIn(start, new Set(), new Set())) continue;
                 const law = hazardLawAxis(world);
-                const all = ruleItemCounts(promise.rule, new Map((law.skip ? gameItems : law.items).map((n) => [n, 1])));
-                const most = asInventory([...all].filter(([n]) => !isUnknown(n)));
-                if (!reaches(start, withUnknowns(most), promise.at)
-                    && canComeIn(start, most, new Set(entriesOf(most).map(([n]) => n)))) return true;
+                // where the room's items can't be listed: every item of the world, one of each, then all of them
+                const alls = law.skip ? [new Map(gameItems.map((n) => [n, 1])), new Map(total)] : [new Map(law.items.map((n) => [n, 1]))];
+                if (alls.some((all) => {
+                    const most = asInventory([...ruleItemCounts(promise.rule, all)].filter(([n]) => !isUnknown(n)));
+                    return !reaches(start, withUnknowns(most), promise.at)
+                        && canComeIn(start, most, new Set(entriesOf(most).map(([n]) => n)));
+                })) return true;
                 if (axis === undefined) axis = axisOf([promise.rule]);
                 if (!axis) continue;
                 const holdsRule = (inv) => [...set].every(([n, c]) => isUnknown(n) || countIn(inv, n) >= c);
@@ -337,7 +366,9 @@ export function looserRulesOf({ record, player, region, registry }) {
         return false;
     };
 
-    const onlyOpens = carriedClosingNames(world, { gameItems }).length === 0 && knockingItems(world, { gameItems }).length === 0;
+    // a pull takes whoever holds its item off the tile, so that item can close a way
+    const onlyOpens = (world.pulls ?? []).length === 0 && carriedClosingNames(world, { gameItems }).length === 0
+        && knockingItems(world, { gameItems }).length === 0;
     let everyAxis;
     for (const promise of promises) {
         try {

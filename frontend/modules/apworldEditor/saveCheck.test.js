@@ -76,7 +76,7 @@ describe('answerSaveCheck', () => {
 
     it('the rules of the document AFTER the save are asked, with the slot, the region and the registry', () => {
         const ask = vi.fn(() => ({ looser, undecided: null }));
-        expect(answer(WON, LOST, ask)).toEqual({ ok: true, looser, undecided: null, lostGoal: true });
+        expect(answer(WON, LOST, ask)).toEqual({ ok: true, looser, undecided: null, assumed: null, lostGoal: true });
         const { record, player, region, registry } = ask.mock.calls[0][0];
         expect([player, region]).toEqual(['1', 'R']);
         expect(record.regions).toEqual(LOST.regions);
@@ -88,13 +88,13 @@ describe('answerSaveCheck', () => {
     });
 
     it('a substrate that declares no such question is not asked; the goal still is', () => {
-        expect(answer(WON, world({ key: false, substrate: 'silent' }))).toEqual({ ok: true, looser: [], undecided: null, lostGoal: true });
+        expect(answer(WON, world({ key: false, substrate: 'silent' }))).toEqual({ ok: true, looser: [], undecided: null, assumed: null, lostGoal: true });
     });
 
     it('undecided or failed rules do not hide the lost goal', () => {
-        expect(answer(WON, LOST, () => ({ looser: [], undecided: 'why' }))).toEqual({ ok: true, looser: [], undecided: 'why', lostGoal: true });
+        expect(answer(WON, LOST, () => ({ looser: [], undecided: 'why' }))).toEqual({ ok: true, looser: [], undecided: 'why', assumed: null, lostGoal: true });
         expect(answer(WON, LOST, () => { throw new Error('boom'); }))
-            .toEqual({ ok: true, looser: [], undecided: 'the rule check threw: boom', lostGoal: true });
+            .toEqual({ ok: true, looser: [], undecided: 'the rule check threw: boom', assumed: null, lostGoal: true });
     });
 });
 

@@ -391,15 +391,19 @@ that promises more than the room allows?
   crossing this room. Where a crossing lands is play's own answer (`arrivedFromFor`, `mazeSpawn`), from a room of any
   substrate.
 - **The player** holds a set of the room's items that makes the rule true, and every other item of the world that is
-  theirs. A set nobody can hold does not count.
+  theirs. A set nobody can hold does not count. A world rule nothing can decide (a game's own helper) counts as open
+  when the question is whether the player can come in; the answer names the first one it needed (`assumed`).
 - **The room** is searched with the engine's own step (`mazeHazardRule.hazardReachCells`: waiting, moving hazards).
-  Where more items can only open more of the room, a rule is asked with its smallest item sets; elsewhere with every
-  set of the hand-rule check's axis.
+  Where more items can only open more of the room, a rule is asked with its smallest item sets; elsewhere (an item sets
+  a trap or a pulser off, or a trap pulls whoever holds its item) with every set of the hand-rule check's axis.
+- **A hand rule** in the room is not read: the question is about the rule the world ends up with.
 - **Undecided** is an answer of its own, with its reason: a condition it cannot read decides the case, an item axis
   past the hand-rule check's bounds, or a search over its state limit.
 
-Known limits, both silent: a player who crosses the room, comes back by its far door and finds it reset; and a way in
-that hangs on a world rule nothing can decide, which counts as closed. The warning is also given where a player could
+Known limits, all silent: a player who crosses the room, comes back by its far door and finds it reset; a trap that
+pulls the player into a dead end beside the way, when every exit can be reached without stepping there; and an item that
+sets a trap or a pulser off in a room whose items can't all be listed (undecided).
+The warning is also given where a player could
 not get stuck, for example because they always hold the missing item by then: the rules are still too loose
 there.
 

@@ -12,6 +12,7 @@ import { substrateRegistry as registry } from '../shared/procgen/substrateRegist
 import { derive, room, truthCells } from './mazeDerivationStatus.fixture.js';
 import { createEditSession } from '../procgenCore/editCore.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { HAND_RULES_FIELD } from './mazeHandRule.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { looserRulesOf } from './mazeRoomPromises.js';
@@ -168,12 +169,24 @@ describe('looserRulesOf: the rules as they stand, whoever wrote them', () => {
 
     it('a hand rule in the room, stricter than the saved rule and right about the trap, does not silence it', () => {
         const trap = { trapLib: { t: { kind: 'arrow_trap', active: 'sw_T', fires: 'unless_active' } }, traps: [{ x: 4, y: 0, id: 't', lane: [{ x: 4, y: 1 }] }] };
-        const hand_rules = [{ id: 'trap_rule', at: { x: 4, y: 1 }, opens_from: null,
+        const handRules = [{ id: 'trap_rule', at: { x: 4, y: 1 }, opens_from: null,
             covers: [{ field: 'traps', id: 't' }, { lib: 'trapLib', id: 't' }], rule: { rule: 'False_' } }];
-        const record = worldOf(['#######', 'W.P..LE', '#######'], { extra: { ...trap, hand_rules } });
-        expect(record.preset_sidecars[1].Room.playable_payload.hand_rules).toEqual(hand_rules);
+        const record = worldOf(['#######', 'W.P..LE', '#######'], { extra: { ...trap, [HAND_RULES_FIELD]: handRules } });
+        expect(record.preset_sidecars[1].Room.playable_payload[HAND_RULES_FIELD]).toEqual(handRules);
         expect(record.regions[1].Room.exits.find((e) => e.name === 'to Far').access_rule).toEqual(TRUE);
         expect(names(record)).toEqual(['exit to Home', 'exit to Far', 'check Chest 1']);
+    });
+
+    it('a pull that takes the player off the only way on: an item can close a way, and a hand rule does not change that', () => {
+        const pull = { obstacleLib: gate('pull_1', has('key_red')), pulls: [{ x: 4, y: 3, gate: 'pull_1', from: [{ x: 4, y: 1 }] }] };
+        const handRules = [{ id: 'pull_rule', at: { x: 4, y: 1 }, opens_from: null,
+            covers: [{ field: 'pulls', x: 4, y: 3 }, { lib: 'obstacleLib', id: 'pull_1' }], rule: { rule: 'False_' } }];
+        const rows = ['#######', '#.P...E', '#######', '####.##'];
+        for (const extra of [pull, { ...pull, [HAND_RULES_FIELD]: handRules }]) {
+            const record = worldOf(rows, { extra: structuredClone(extra) });
+            expect(record.regions[1].Room.exits[0].access_rule).toEqual(TRUE);
+            expect(names(record)).toEqual(['exit to Far']);
+        }
     });
 
     it('known limit: a pull into a dead end beside the way strands the player, and is not named', () => {
@@ -204,7 +217,7 @@ describe('looserRulesOf: what it cannot read', () => {
         const w = worldOf(['#######', 'W.P.GL#', '#######'], {
             ...G, shortcut: false, rules: (r) => ({ ...r, locations: r.locations.map((l) => ({ ...l, access_rule: odd })) }),
         });
-        expect(ask(w)).toEqual({ looser: [], undecided: null });
+        expect(ask(w)).toEqual({ looser: [], undecided: null, assumed: null });
     });
 
     it('a break that hangs on one is undecided and not named; a wall is a break whatever it says', () => {
@@ -215,9 +228,44 @@ describe('looserRulesOf: what it cannot read', () => {
         expect(ask(worldOf(['#######', 'W.PG#L#', '#######'], { ...G, shortcut: false, rules: free })).looser).toEqual([{ kind: 'check', name: 'Chest 1' }]);
     });
 
+    it('a rule on the way in that nothing can decide counts as open, and the answer names it', () => {
+        const helper = { rule: 'can_use_bombs', args: {} };
+        const behind = (rows, o) => {
+            const record = worldOf(rows, { shortcut: false, ...o });
+            record.regions[1].Home.exits[0].access_rule = helper;
+            return ask(record);
+        };
+        expect(behind(['#######', 'W.P#L.E', '#######'])).toEqual({ looser: [], undecided: null, assumed: null }); // the save's own rules close them
+        const open = (r) => ({ exits: r.exits.map((e) => ({ ...e, access_rule: TRUE })), locations: r.locations });
+        expect(behind(['#######', 'W.P#L.E', '#######'], { rules: open }))
+            .toEqual({ looser: [{ kind: 'exit', name: 'to Far' }], undecided: null, assumed: 'Home: Home to room' });
+        expect(behind(['#######', 'W.P.L.E', '#######'], { rules: open })).toEqual({ looser: [], undecided: null, assumed: null });
+        // beside a way in that can be read, it is not needed and not named
+        const two = worldOf(['#######', 'W.P#L.E', '#######'], { shortcut: false, rules: open });
+        two.regions[1].Home.exits.unshift({ name: 'back door', connected_region: 'Room', access_rule: helper });
+        expect(ask(two)).toEqual({ looser: [{ kind: 'exit', name: 'to Far' }], undecided: null, assumed: null });
+        // one region further: what lies behind the rule is open too
+        const far = worldOf(['#######', 'W.P#L.E', '#######'], { rules: open, farRule: helper });
+        far.regions[1].Home.exits = far.regions[1].Home.exits.filter((e) => e.connected_region !== 'Room');
+        expect(ask(far)).toMatchObject({ undecided: null, assumed: 'Home: Home to Far' });
+        // a rule that can be read and does not hold stays closed
+        const shut = worldOf(['#######', 'W.P#L.E', '#######'], { shortcut: false, rules: open });
+        shut.regions[1].Home.exits[0].access_rule = { rule: 'And', children: [helper, { rule: 'False_' }] };
+        expect(ask(shut)).toEqual({ looser: [], undecided: null, assumed: null });
+    });
+
+    it('a room whose items cannot be listed: a way in that needs two of an item counts', () => {
+        const record = worldOf(['#######', 'W.P#L.E', '##G####', '##.####'], {
+            legend: { G: { obstacle: 'g' } }, extra: { obstacleLib: gate('g', has('Rope', 2)) }, shortcut: false, pool: ['Rope', 'Rope'],
+            rules: (r) => ({ exits: r.exits.map((e) => ({ ...e, access_rule: TRUE })), locations: [] }),
+        });
+        record.regions[1].Home.exits[0].access_rule = has('Rope', 2);
+        expect(names(record)).toEqual(['exit to Far']);
+    });
+
     it('an endpoint the room does not hold is undecided by name', () => {
         const w = worldOf(OPEN, { rules: (r) => ({ ...r, locations: [...r.locations, { name: 'Elsewhere', access_rule: TRUE }] }) });
-        expect(ask(w)).toEqual({ looser: [], undecided: 'not in the room: Elsewhere' });
+        expect(ask(w)).toEqual({ looser: [], undecided: 'not in the room: Elsewhere', assumed: null });
     });
 });
 

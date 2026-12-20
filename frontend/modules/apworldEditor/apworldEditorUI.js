@@ -1005,6 +1005,7 @@ class ApworldEditorUI {
     check.answer = answer;
     const why = answer.ok ? answer.undecided : answer.threw ?? (answer.timedOut ? `more than ${budgetS} s` : 'no answer');
     if (why) log('info', `the check of the saved room "${region}" has no full answer: ${why}`);
+    if (answer.assumed) log('info', `the check of the saved room "${region}" counted a rule it cannot read as open: ${answer.assumed}`);
     this._drawSaveCheck();
   }
 

@@ -65,9 +65,10 @@ export function saveCheckJob({ before, after, player, region }) {
 /** One slot's goal by the rules; null ("cannot say") in a world of several players, whose items lie in each other's slots. */
 const goalOf = (doc, player) => (Object.keys(doc.regions ?? {}).length > 1 ? null : goalReachedByRules(doc, { playerId: player }));
 
-/** ⛓ THE WORKER'S ANSWER: `{ok: true, looser: [{kind, name}], undecided: string|null, lostGoal: boolean}`. */
+/** ⛓ THE WORKER'S ANSWER: `{ok: true, looser: [{kind, name}], undecided: string|null, assumed: string|null, lostGoal: boolean}`
+ * (`assumed`: the first world rule counted as open because nothing can decide it, for the log). */
 export function answerSaveCheck({ before, after, player, region }, { registry }) {
-    const out = { ok: true, looser: [], undecided: null, lostGoal: false };
+    const out = { ok: true, looser: [], undecided: null, assumed: null, lostGoal: false };
     const failed = (what, e) => { out.undecided ??= `${what} threw: ${e?.message ?? e}`; };
     try {
         const substrate = after.preset_sidecars[player]?.[region]?.substrate;
