@@ -1029,18 +1029,23 @@ export function wallOffUnusedExits(grid) {
  *
  * `mode` decides how to reconcile:
  *   - 'add' (default): create a reciprocal back-exit on the target.
- *     The back-exit lands on the opposite side at the mirrored
- *     tile, matching the existing parent-child back-exit shape so
- *     the runtime and the rules compiler see the same structure.
+ *     The back-exit stands on the opposite side, in the existing
+ *     parent-child back-exit shape, so the runtime and the rules
+ *     compiler see the same structure.
  *   - 'remove': null the source exit's target_region. The next call
  *     to wallOffUnusedExits drops it from playable_payload,
  *     extracted_rules, and exits_placed.
+ *
+ * A target that stores its exits as TILES (a maze) is always 'remove', whatever the mode (⚖ the maintainer 2026-12-20:
+ * "Always remove the door"): its floor is already laid, so a tile added now mostly has no floor leading to it, the player
+ * who comes through the one-way door stands walled in, and the added rule knows nothing of the room's doors. A room of
+ * SIDES has its exit by being named.
  *
  * Must run after stitchGrid (so targetRegion fields are resolved)
  * and before wallOffUnusedExits (so 'remove' mode's nulled targets
  * get cleaned up in one place).
  */
-export function reconcileBidirectionalExits(grid, regionSize, mode = 'add') {
+export function reconcileBidirectionalExits(grid, mode = 'add') {
     if (mode !== 'add' && mode !== 'remove') {
         throw new Error(`reconcileBidirectionalExits: unknown mode '${mode}'`);
     }
@@ -1069,10 +1074,8 @@ export function reconcileBidirectionalExits(grid, regionSize, mode = 'add') {
                 }
             }
             if (hasReciprocal) continue;
-            if (mode === 'add') {
-                addReciprocalBackExit(
-                    sourceRegion, sourceExit, sourceExitId, target, regionSize,
-                );
+            if (mode === 'add' && !carriesExitTiles(target.substrate)) {
+                addReciprocalBackExit(sourceRegion, sourceExit, sourceExitId, target);
             } else {
                 removeAsymmetricExit(sourceRegion, sourceExit, sourceExitId);
             }
@@ -1080,18 +1083,10 @@ export function reconcileBidirectionalExits(grid, regionSize, mode = 'add') {
     }
 }
 
-function addReciprocalBackExit(sourceRegion, sourceExit, sourceExitId, targetRegion, regionSize) {
+// The target is a room of SIDES (`reconcileBidirectionalExits`), so the exit is given no tile.
+function addReciprocalBackExit(sourceRegion, sourceExit, sourceExitId, targetRegion) {
     const backSide = OPPOSITE_SIDE[sourceExit.side];
     if (!backSide) return;  // null/unknown side — can't mirror
-    // ⛓ G0: a SIDES-only source stores no tile — mirror its side's midpoint.
-    const backTile = mirrorTileAcrossSide(
-        exitTileForMirror(sourceRegion.substrate, { x: sourceExit.x, y: sourceExit.y },
-            sourceExit.side, regionSize),
-        sourceExit.side,
-        regionSize,
-    );
-    // ⛓ G0: and a SIDES-only TARGET is given no tile at all.
-    const tiles = carriesExitTiles(targetRegion.substrate);
     const backExitId = sourceRegion.region_id;
     // Don't collide with an existing exit of the same id. Should be
     // rare — region ids are unique — but a defensive guard.
@@ -1099,7 +1094,6 @@ function addReciprocalBackExit(sourceRegion, sourceExit, sourceExitId, targetReg
     if (targetExits.has(backExitId)) return;
     targetExits.set(backExitId, {
         exit_id: backExitId,
-        ...(tiles ? { x: backTile.x, y: backTile.y } : {}),
         side: backSide,
         exitName: backExitId,
         targetRegion: sourceRegion.region_id,
@@ -1110,7 +1104,6 @@ function addReciprocalBackExit(sourceRegion, sourceExit, sourceExitId, targetReg
     if (Array.isArray(targetRegion.extracted_rules?.exits)) {
         targetRegion.extracted_rules.exits.push({
             id: backExitId,
-            ...(tiles ? { position: { x: backTile.x, y: backTile.y } } : {}),
             target_region: sourceRegion.region_id,
             paths: [{ path_id: 'p1', obstacles: [] }],
         });
@@ -1677,7 +1670,7 @@ export function* growMazeGen(config) {
     // before walling off unused exits — 'remove' mode nulls the
     // target_region, and wallOff then drops it.
     if (assumeBidirectional) {
-        reconcileBidirectionalExits(grid, regionSize, asymmetricExits);
+        reconcileBidirectionalExits(grid, asymmetricExits);
     }
 
     wallOffUnusedExits(grid);
@@ -4635,7 +4628,7 @@ export function realiseSpiralRegions(plan, config) {
     // by ID, so zone regions' synthetic tile positions are irrelevant to it.
     stitchGrid(grid);
     if (assumeBidirectional) {
-        reconcileBidirectionalExits(grid, regionSize, 'add');
+        reconcileBidirectionalExits(grid, 'add');
     }
     wallOffUnusedExits(grid);
 
