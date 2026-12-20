@@ -922,10 +922,10 @@
         "director.js": 4,
         "forcedHit.js": 2,
         "oppFallbackHits.js": 1,
-        "solverBot.js": 167,
+        "solverBot.js": 165,
         "wandChaserWindow.js": 6
       },
-      "sites": 243,
+      "sites": 241,
       "seen": "both",
       "via": [
         "direct",
@@ -993,7 +993,7 @@
           "bulbShove.js": 2,
           "dangerMap.js": 1,
           "forcedHit.js": 1,
-          "solverBot.js": 28,
+          "solverBot.js": 27,
           "wandChaserWindow.js": 3
         },
         "playerHits": {
@@ -1001,7 +1001,7 @@
           "bulbShove.js": 2,
           "forcedHit.js": 1,
           "oppFallbackHits.js": 1,
-          "solverBot.js": 98,
+          "solverBot.js": 97,
           "wandChaserWindow.js": 3
         },
         "presses": {
