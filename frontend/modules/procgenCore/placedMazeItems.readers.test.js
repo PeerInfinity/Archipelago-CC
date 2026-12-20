@@ -23,7 +23,7 @@ const READERS = {
     'frontend/modules/regionMap/regionMapModel.js': placed, // also the Region Graph's map look
     'frontend/modules/mazeRoom/mazeLoadedRoomDoor.js': placed, // opens and saves the document's room; hands play a placed one
     'frontend/modules/procgenCore/placedMazeItems.js': 'the helper itself',
-    'frontend/modules/procgenPipeline/compositeMapDocument.js': 'draws the document it is given: the pipeline hands it a placed one, the APWorld Editor the one it edits',
+    'frontend/modules/procgenPipeline/compositeMapDocument.js': 'draws the document it is given: the pipeline\'s loaded map and the APWorld Editor\'s Map hand it a placed one (below)',
     'frontend/modules/apworldEditor/regionLayout.js': EDITOR,
     'frontend/modules/apworldEditor/regionRegenerate.js': EDITOR,
     'frontend/modules/apworldEditor/sidecarIssues.js': EDITOR,
@@ -75,7 +75,9 @@ describe('who reads the items of a maze room', () => {
         expect(code(file)).toMatch(/\b(rulesWithPlacedMazeItems|placedMazePayload)\(/);
     });
 
-    it('the pipeline\'s map of the loaded world is made of a placed document', () => {
-        expect(code('frontend/modules/procgenPipeline/procgenPipelineUI.js')).toMatch(/reconstructResultFromSidecars\(rulesWithPlacedMazeItems\(/);
+    it.each([
+        'frontend/modules/procgenPipeline/procgenPipelineUI.js', 'frontend/modules/apworldEditor/apworldEditorUI.js',
+    ])('%s draws its map of a loaded world from a placed document', (file) => {
+        expect(code(file)).toMatch(/reconstructResultFromSidecars\(rulesWithPlacedMazeItems\(/);
     });
 });

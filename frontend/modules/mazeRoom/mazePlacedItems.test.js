@@ -160,7 +160,7 @@ describe('every path that writes a room out keeps the room\'s own items', () => 
         expect(cells(payload)).toEqual([...own].sort());
     });
 
-    it('the pipeline\'s map of the loaded world, which its edits and exports start from, holds the room\'s own items', () => {
+    it('a map reconstructed from the document, as edits and exports start from it, holds the room\'s own items', () => {
         const rules = shuffledRules();
         rules.preset_sidecars['1'][ROOM].grid_cell = { gx: 0, gy: 0 };
         const result = reconstructResultFromSidecars(rules, { playerId: '1' });
