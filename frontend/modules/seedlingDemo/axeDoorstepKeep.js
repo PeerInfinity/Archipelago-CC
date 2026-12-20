@@ -1,6 +1,6 @@
 /**
  * axeDoorstepKeep — ⛓⛓⛓ SEEDLING HAMMER-PHASE AXE DOORSTEP KEEP: THE WALK UP TO A SPINNING AXE'S REACH STAYS THE
- * CORRIDOR'S OWN, AND A PROGRESS CUT STOPS SHORT OF THE AXE'S DOORSTEP (`AXE_DOORSTEP_KEEP`, OFF).
+ * CORRIDOR'S OWN, AND A PROGRESS CUT STOPS SHORT OF THE AXE'S DOORSTEP (`AXE_DOORSTEP_KEEP`, ON by default).
  *
  * ⚖ The user approved the slice on 2026-12-11 (*"L102 axe residue"*): the 8 arrival phases of the L102 leg
  * `level_103 <- in_L102_0_96 -> exit:out_teleporter_0_64` still refused at `spinningaxe@112,144` under the l102-clock
@@ -25,19 +25,20 @@
  * blade's length (`SPINNING_AXE`), the caller's reach test and the arm's own step.
  *
  * ⛓ THE THREAD: read inside `solveSegment`'s ladder (solverBot), i.e. the page's SOLVE WORKER and node; no main-thread
- * mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_AXE_DOORSTEP_KEEP=1`) is the whole page
+ * mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_AXE_DOORSTEP_KEEP=0`) is the whole page
  * wiring. `withAxeDoorstepKeep(enabled, fn)` for a row or a witness. OFF nothing here is read.
  */
 import { SPINNING_AXE } from './solverView.js';
 
+// ON with the other five L102-L104 switches (⚖ the maintainer 2026-12-16: on if no route is lost and no hit appears); `SEEDLING_AXE_DOORSTEP_KEEP=0` turns it off.
 export const AXE_DOORSTEP_KEEP = {
-    enabled: globalThis.process?.env?.SEEDLING_AXE_DOORSTEP_KEEP === '1',
+    enabled: globalThis.process?.env?.SEEDLING_AXE_DOORSTEP_KEEP !== '0',
     /** the reach a corridor leg must stay out of: the blade's length plus this margin, px (`AXE_TURN_SIDE.reachMargin`'s value) */
     reachMargin: 5,
     /** the step the corridor's legs are sampled at when the reach is tested, px */
     sampleStep: 1,
 };
-export const AXE_DOORSTEP_KEEP_DEFAULT = false;
+export const AXE_DOORSTEP_KEEP_DEFAULT = true;
 
 /**
  * The instrument (ON only): `kept` (far-side asks that kept a corridor prefix), `keptWps` (summed waypoints kept),

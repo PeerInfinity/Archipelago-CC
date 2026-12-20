@@ -1,6 +1,6 @@
 /**
  * wallLaneLeashStall — ⛓⛓⛓ SEEDLING HAMMER-PHASE L102 FLYER AT THE DOORSTEP: THE PHASE ARM'S WALL-LANE WAIT IS TAKEN
- * WHERE NO CHASER CAN REACH IT, AND THE WALK IS STEERED ONLY FROM THE BAND'S DOORSTEP ON (`WALL_LANE_LEASH_STALL`, OFF).
+ * WHERE NO CHASER CAN REACH IT, AND THE WALK IS STEERED ONLY FROM THE BAND'S DOORSTEP ON (`WALL_LANE_LEASH_STALL`, ON by default).
  *
  * ⚖ The user approved the slice on 2026-12-09 (*"(b) L102 flyer (Recommended)"*): measure first, switch-guarded OFF.
  *
@@ -32,19 +32,20 @@
  * ⚠ MEASURED VERDICT (report §3–§5): on the witness leg ON solves 108 of 180 phases against OFF's 120 — 40 gained, 52
  * lost, no hits either side. The loss is the selection: the first clean stall commits the walk, and whether the rest
  * solves depends on the NEXT hazard's clock at the cut (the leg's axe), which this arm does not read. Not landable as
- * built; kept OFF as the measured shape.
+ * built; kept OFF then. With the later cut series and `AXE_DOORSTEP_KEEP` the leg solves 180 of 180.
  * Nothing here reads a level, a coordinate or a class name: the room's chasers and their census leash, the hit's phase
  * sources, the corridor, the PHASE rung's own `period`.
  * ⛓ THE THREAD: read inside `solveSegment`'s PHASE arm (solverBot), i.e. the page's SOLVE WORKER and node; no main-thread
- * mapper reads it (`?seedlingSolverEnv=SEEDLING_WALL_LANE_LEASH_STALL=1`). `withWallLaneLeashStall(enabled, fn)` for a
+ * mapper reads it (`?seedlingSolverEnv=SEEDLING_WALL_LANE_LEASH_STALL=0`). `withWallLaneLeashStall(enabled, fn)` for a
  * row or a witness. OFF nothing here is read.
  */
 import { waypointReached } from './botDriverV2.js';
 
+// ON with the other five L102-L104 switches (⚖ the maintainer 2026-12-16: on if no route is lost and no hit appears); `SEEDLING_WALL_LANE_LEASH_STALL=0` turns it off.
 export const WALL_LANE_LEASH_STALL = {
-    enabled: globalThis.process?.env?.SEEDLING_WALL_LANE_LEASH_STALL === '1',
+    enabled: globalThis.process?.env?.SEEDLING_WALL_LANE_LEASH_STALL !== '0',
 };
-export const WALL_LANE_LEASH_STALL_DEFAULT = false;
+export const WALL_LANE_LEASH_STALL_DEFAULT = true;
 
 /**
  * The stall grid at the stance: 0..`periods`·period-1 ticks by `step` (the band's side follows `Game.time`).

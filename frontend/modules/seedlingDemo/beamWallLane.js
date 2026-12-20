@@ -1,6 +1,6 @@
 /**
  * beamWallLane — ⛓⛓⛓ SEEDLING HAMMER-PHASE L104 BEAM LANE WALK: A CORRIDOR ALONG ONE BEAM BAND RIDES THE FLOOR'S WALL
- * ON THE SIDE THE BAND'S FIRING NEVER REACHES, RE-READ EVERY UPDATE (`BEAM_WALL_LANE`, OFF).
+ * ON THE SIDE THE BAND'S FIRING NEVER REACHES, RE-READ EVERY UPDATE (`BEAM_WALL_LANE`, ON by default).
  *
  * ⚖ The user approved the slice on 2026-12-08 (*"L104 band lane walk (Recommended)"*): most of the L103 refusals left
  * behind `PHASE_SERIES_PARTIAL` sit in the gap between `beamtower@208,248`'s band and the row's edge, and fidelity's
@@ -34,16 +34,17 @@
  * caller's floor test and the walk's waypoints.
  *
  * ⛓ THE THREAD: read inside `solveSegment`'s PHASE arm (solverBot), i.e. the page's SOLVE WORKER and node; no
- * main-thread mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_BEAM_WALL_LANE=1`) is the
+ * main-thread mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_BEAM_WALL_LANE=0`) is the
  * whole page wiring. `withBeamWallLane(enabled, fn)` for a row or a witness. OFF nothing here is read.
  */
 import { phaseBeamTowerAt } from './dangerMap.js';
 import { waypointReached } from './botDriverV2.js';
 
+// ON with the other five L102-L104 switches (⚖ the maintainer 2026-12-16: on if no route is lost and no hit appears); `SEEDLING_BEAM_WALL_LANE=0` turns it off.
 export const BEAM_WALL_LANE = {
-    enabled: globalThis.process?.env?.SEEDLING_BEAM_WALL_LANE === '1',
+    enabled: globalThis.process?.env?.SEEDLING_BEAM_WALL_LANE !== '0',
 };
-export const BEAM_WALL_LANE_DEFAULT = false;
+export const BEAM_WALL_LANE_DEFAULT = true;
 
 /**
  * The steer's bounds. `speed`/`slack` are BEAMLANE's crossing price (`BEAM_LANE_RUNG.crossSpeed`/`crossSlack`: the
