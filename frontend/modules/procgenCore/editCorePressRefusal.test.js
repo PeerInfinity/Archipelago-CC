@@ -132,6 +132,14 @@ describe('createEditSession({edits}) — a level that already has edits', () => 
         expect(opened.record()).toEqual(pressed.record());
         expect(opened.redoCount()).toBe(4);
     });
+    /** ⛔ MUTANT: the base copied on the way in — a page that compares records by identity sees a change: red. */
+    it('with no edits the session holds the very record it was given', () => {
+        for (const adapter of [toy(), toy({ pressRefusal: NO_BAD })]) {
+            const base = ['x'];
+            expect(createEditSession(adapter, base).record()).toBe(base);
+            expect(createEditSession(adapter, base, { edits: [] }).record()).toBe(base);
+        }
+    });
     it('an edit the adapter refuses fails loudly, by its place in the list', () => {
         expect(() => createEditSession(toy(), [], { edits: [say('a'), { op: 'nope' }] })).toThrow(/op #2 \(nope\).*toyPress: no nope/);
     });
