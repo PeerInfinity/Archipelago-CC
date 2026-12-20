@@ -65,7 +65,7 @@ The map comes first. Under it are the view switches and a status line, then sect
 
 ### Runtime
 
-**Runtime** picks how the panel plays a maze: **JS** (the panel's own canvas, the default) or **NES** (the [NES view](#the-nes-view)). It is the same setting as **Maze Room › View** in the Settings panel, and it is saved. A change takes effect at the next region load; until then a line under the status line says **NES view starts at the next region** (or **ends**). The line appears however the setting changed: here, in the Settings panel, or from a tutorial.
+**Runtime** picks how the panel plays a maze: **JS** (the panel's own canvas, the default) or **NES** (the [NES view](#the-nes-view)). It is the same setting as **Maze Room › View** in the Settings panel, and it is saved. A change takes effect at the next region load; until then a line under the status line says **NES view starts at the next region** (or **ends**). Going back to JS, the NES view first finishes the step it is in: what that step opened or picked up is counted, and a step that crosses into another part of a level and onto an exit takes that exit, so the JS view starts in the room behind it. If the exit is refused, the JS view starts at the crossing. The line appears however the setting changed: here, in the Settings panel, or from a tutorial.
 
 ### Action queue
 
