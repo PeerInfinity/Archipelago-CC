@@ -259,7 +259,7 @@ describe('the two lab modules — what each declares', () => {
          */
         expect(api.seen.publishers.sort()).toEqual([
             'apworldEditor:loadRules',
-            'procgenLab:load', 'procgenLab:navigate', 'procgenLab:requestState',
+            'procgenLab:load', 'procgenLab:navigate', 'procgenLab:release', 'procgenLab:requestState',
             'ui:activatePanel',
         ]);
         expect(api.seen.subscriberIntents.sort()).toEqual([

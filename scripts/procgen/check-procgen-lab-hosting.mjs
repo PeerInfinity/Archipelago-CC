@@ -410,7 +410,7 @@ try {
         if (window.__labTap) return true;
         if (!window.eventBus?.subscribe) return false;
         window.__labTap = [];
-        const names = ['iframe:appReady', 'procgenLab:load', 'procgenLab:navigate',
+        const names = ['iframe:appReady', 'procgenLab:load', 'procgenLab:navigate', 'procgenLab:release',
             'procgenLab:requestState', 'procgenLab:ready', 'procgenLab:stateChanged',
             'procgenLab:levelChanged', 'procgenLab:selectTile',
             // ⛓ H4c — the reverse link, and the two app-side events the panel

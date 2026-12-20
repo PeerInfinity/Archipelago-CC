@@ -32,6 +32,7 @@ import {
     findLabPanel, labPanelInstances, registerLabPanelInstance, unregisterLabPanelInstance,
 } from '../../procgenLab/labRoomEditor.js';
 import { makeSetRecordEnvelope } from '../../procgenCore/labRoomEnvelope.js';
+import { stubOpening } from '../labStubPage.js';
 /**
  * ⛓⛓ H4b — **THE APP'S BUS, BECAUSE `procgenLab:levelChanged` HAS NO STATIC
  * PUBLISHER.** It is a PAGE → HOST event, and the app adapter registers its
@@ -2108,7 +2109,7 @@ export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testCo
                 substrate: 'maze',
                 iframeId: 'apworld-f1-atlas-stub',
                 // ⛓ F2 — the second argument is what travels BESIDE the document (`original` for a view-only room)
-                load: (payload, beside) => { sent.load = payload; sent.beside = beside ?? null; return true; },
+                load: (payload, beside) => { sent.load = payload; sent.beside = beside ?? null; sent.state = 'held'; return true; },
                 navigate: (search) => { sent.navigate = search; return true; },
                 raise: () => true,
                 _note: () => {},
@@ -2128,7 +2129,7 @@ export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testCo
                 const opsBefore = atlasPanel.session.ops().length;
                 const envelope = (room, record) => ({
                     substrate: 'maze', iframeId: host.iframeId,
-                    payload: makeSetRecordEnvelope({ substrate: 'maze', room, record }),
+                    payload: makeSetRecordEnvelope({ substrate: 'maze', room, record, opening: stubOpening(sent, room) }),
                 });
                 /** press Edit ▸, walk the door to "room 0 open", return the held record */
                 const pressAndOpen = async (label) => {
@@ -2327,7 +2328,7 @@ export async function apworldEditOpensTheLabDoorAndItsSaveIsOneOp(testController
         host = {
             substrate: 'maze',
             iframeId: 'apworld-h4b-stub',
-            load: (payload) => { sent.load = payload; return true; },
+            load: (payload, beside) => { sent.load = payload; sent.beside = beside; sent.state = 'held'; return true; },
             navigate: (search) => { sent.navigate = search; return true; },
             raise: () => { sent.raised += 1; return true; },
             _note: () => {},
@@ -2368,7 +2369,7 @@ export async function apworldEditOpensTheLabDoorAndItsSaveIsOneOp(testController
         // ── phase 1: the page says it holds the document with NO room open.
         const envelope = (room, record) => ({
             substrate: 'maze', iframeId: host.iframeId,
-            payload: makeSetRecordEnvelope({ substrate: 'maze', room, record }),
+            payload: makeSetRecordEnvelope({ substrate: 'maze', room, record, opening: stubOpening(sent, room) }),
         });
         const held = { library, overlay: {} };
         testController.eventBus.publishAs(

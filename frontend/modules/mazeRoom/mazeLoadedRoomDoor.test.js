@@ -65,12 +65,19 @@ function fakeLab() {
         iframeId: IFRAME,
         record: null,
         navigated: [],
-        load(record) { this.record = record; return true; },
+        load(record, { opening }) { this.record = record; this.opening = opening; return true; },
         navigate(search) { this.navigated.push(search); },
     };
-    const announce = (room, record) => bus.publish(LAB_EVENTS.levelChanged, {
-        substrate: 'maze', iframeId: IFRAME, payload: makeSetRecordEnvelope({ substrate: 'maze', room, record }),
-    });
+    /** A room is `open`; no room is `held` before it was open and `closed` after: this page leaves a room by CLOSE only. */
+    let opened = false;
+    const announce = (room, record) => {
+        opened = opened || room !== null;
+        const state = room !== null ? 'open' : (opened ? 'closed' : 'held');
+        bus.publish(LAB_EVENTS.levelChanged, {
+            substrate: 'maze', iframeId: IFRAME,
+            payload: makeSetRecordEnvelope({ substrate: 'maze', room, record, opening: { id: transport.opening.id, state } }),
+        });
+    };
     return { bus, transport, announce };
 }
 

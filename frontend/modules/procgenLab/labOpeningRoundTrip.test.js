@@ -1,0 +1,480 @@
+/**
+ * leave-lab-without-close (⚖ the maintainer 2026-12-20) — **ONLY CLOSE SAVES, AND ONLY FOR THE ROOM THAT WAS OPENED.**
+ *
+ * The REAL door (`labRoomEditor`) against the REAL page bridge (`labBridge`) and the REAL opening keeper, over one bus.
+ * What is modelled is the page between them: a document, at most one open room, and the calls `mazeLabView` /
+ * `watchViewer` make (`roomOpened` when a room session opens, `roomEnded` when it ends). Both pages' own calls are
+ * measured in a browser, not here.
+ */
+import { describe, it, expect, vi } from 'vitest';
+import {
+    clearLabPanelInstances, createPageLabBus, createPageLabTransport, openLabRoomEditor, registerLabPanelInstance,
+    unregisterLabPanelInstance,
+} from './labRoomEditor.js';
+import { createLabBridge } from '../procgenCore/labBridge.js';
+import { createOpeningKeeper, isOpeningReport, newOpeningId } from '../procgenCore/labOpening.js';
+import { LAB_EVENTS } from '../procgenCore/labProtocol.js';
+import { leftWithoutCloseText, loadRefusedText, notOpenedText } from './labOpeningTexts.js';
+
+const IFRAME = 'frame-1';
+const doc = (name) => ({ name, rooms: ['r0', 'r1', 'r2'] });
+const settle = () => new Promise((done) => { setTimeout(done, 0); });
+
+/** The page between the bridge and the person. `gate` holds a load back until it is called. */
+async function startPage(bus, substrate, { refuse = null, gate = null, opensRooms = true } = {}) {
+    const opening = createOpeningKeeper();
+    const page = { held: null, room: null, edits: 0, setArm: true, onScreen: true };
+    const end = (how) => { if (page.room !== null) opening.roomEnded(how); page.room = null; page.edits = 0; };
+    const open = (room) => { end(); page.room = room; opening.roomOpened(room); };
+    const client = {
+        connect: async () => true,
+        subscribeEventBus: (event, fn) => bus.subscribe(event, (d) => { if (!page.gone) fn(d); }),
+        publishEventBus: (event, data) => { if (!page.gone) bus.publish(event, data); },
+        notifyAppReady: () => bus.publish('iframe:appReady', { iframeId: IFRAME }),
+    };
+    const bridge = await createLabBridge({
+        substrate, client, iframeId: IFRAME,
+        page: {
+            opening,
+            roomEdits: () => page.edits,
+            summary: () => ({ url: 'u', source: 's', seed: null, step: null, identity: 'i', certified: null, edits: 0, directives: [] }),
+            payload: () => {
+                if (!page.onScreen) return null;
+                if (!page.held || !page.setArm) return { level: { ladder: true } };
+                return { kind: 'set-record', substrate, room: page.room, record: page.held, opening: opening.report() };
+            },
+            load: async (payload) => {
+                if (gate) await gate();
+                if (refuse) return { refused: refuse };
+                end();
+                page.held = structuredClone(payload);
+                return undefined;
+            },
+            navigate: async (search) => {
+                const room = Number(new URLSearchParams(search).get('room'));
+                if (opensRooms && room < page.held.rooms.length) open(room);
+                bridge.announce();
+            },
+        },
+    });
+    return {
+        page, opening, bridge, open, end,
+        edit() { page.held.draft = 'typed'; page.edits += 1; },
+        close() { page.held.saved = `room ${page.room}`; end({ closed: true }); bridge.announce(); },
+        say() { bridge.announce(); },
+    };
+}
+
+async function rig(substrate = 'maze', options = {}) {
+    clearLabPanelInstances();
+    const bus = createPageLabBus();
+    const sent = [];
+    bus.subscribe(LAB_EVENTS.load, (d) => sent.push(d));
+    const log = [];
+    for (const e of [LAB_EVENTS.stateChanged, LAB_EVENTS.levelChanged]) {
+        bus.subscribe(e, (d) => log.push([e, (d.opening ?? d.payload?.opening)?.state ?? null]));
+    }
+    const address = { substrate, iframeId: IFRAME };
+    const panel = {
+        ...address,
+        raised: 0,
+        raise() { this.raised += 1; },
+        load: (payload, beside = {}) => { bus.publish(LAB_EVENTS.load, { ...address, payload, ...beside }); return true; },
+        navigate: (search) => bus.publish(LAB_EVENTS.navigate, { ...address, search }),
+        release: (opening) => bus.publish(LAB_EVENTS.release, { ...address, opening }),
+    };
+    registerLabPanelInstance(panel);
+    const lab = await startPage(bus, substrate, options);
+    const press = (name, room = 0, extra = {}) => {
+        const calls = [];
+        const handle = openLabRoomEditor({
+            page: substrate, arm: 'set', room, record: doc(name), bus,
+            onSave: (record) => { calls.push(['save', record]); extra.then?.(); },
+            onLeft: () => { calls.push(['left']); extra.then?.(); },
+            onRefused: (why, page) => { calls.push(['refused', why, page]); extra.then?.(); },
+        });
+        return { handle, calls };
+    };
+    const opened = async (name, room) => { const h = press(name, room); await settle(); expect(h.handle.isOpen()).toBe(true); return h; };
+    return { bus, sent, log, panel, lab, press, opened };
+}
+
+describe.each(['maze', 'seedling'])('the %s lab: what ends a room another panel opened', (substrate) => {
+    it('CLOSE saves, with and without edits, once, and the next Edit ▸ opens', async () => {
+        const r = await rig(substrate);
+        for (const edits of [0, 2]) {
+            const a = await r.opened('A', 1);
+            for (let i = 0; i < edits; i += 1) r.lab.edit();
+            r.lab.close();
+            expect(a.calls).toHaveLength(1);
+            expect(a.calls[0][0]).toBe('save');
+            expect(a.calls[0][1].saved).toBe('room 1');
+            r.lab.say();
+            a.handle.close();
+            expect(a.calls).toHaveLength(1);
+        }
+    });
+
+    const WAYS = {
+        'the source is switched away': (r) => { r.lab.end(); r.lab.page.setArm = false; r.lab.say(); },
+        'the source is switched to an arm with nothing to show': (r) => { r.lab.end(); r.lab.page.onScreen = false; r.lab.say(); },
+        'another room is opened in the lab': (r) => { r.lab.open(2); r.lab.say(); },
+        'the open room is moved and opened again at its new place': (r) => { r.lab.end(); r.lab.open(1); r.lab.say(); },
+        'the same room is opened afresh': (r) => { r.lab.open(0); r.lab.say(); },
+        'the room is discarded': (r) => { r.lab.end(); r.lab.say(); },
+        'the host\'s own panel sends another document': (r) => { r.panel.load(doc('SENT')); },
+        'the lab is reloaded': async (r) => { r.lab.page.gone = true; r.lab = await startPage(r.bus, substrate); },
+        'the lab panel is closed': (r) => { unregisterLabPanelInstance(r.panel); registerLabPanelInstance(r.panel); r.lab.end(); r.lab.say(); },
+    };
+    it.each(Object.entries(WAYS))('%s: nothing is saved, the panel is told once, and Edit ▸ works again', async (_way, leave) => {
+        const r = await rig(substrate);
+        const a = await r.opened('A');
+        r.lab.edit();
+        await leave(r);
+        await settle();
+        expect(a.calls).toEqual([['left']]);
+        expect(a.handle.isOpen()).toBe(false);
+        const { lab } = r;
+        lab.page.setArm = true;
+        lab.page.onScreen = true;
+        // the room opened again in the page is the page's own: its CLOSE goes to nobody
+        if (lab.page.held) { lab.open(0); lab.edit(); lab.close(); lab.say(); }
+        expect(a.calls).toEqual([['left']]);
+        const b = await r.opened('A');
+        lab.close();
+        expect(b.calls.map((c) => c[0])).toEqual(['save']);
+        expect(a.calls).toEqual([['left']]);
+    });
+
+    it('a ladder payload while the room is open is a way out', async () => {
+        const r = await rig(substrate);
+        const a = await r.opened('A');
+        r.bus.publish(LAB_EVENTS.levelChanged, { substrate, iframeId: IFRAME, payload: { level: {} } });
+        expect(a.calls).toEqual([['left']]);
+    });
+
+    describe('one room at a time', () => {
+        it.each([0, 1])('%i edits: a second Edit ▸ is refused, the first room stays and CLOSE saves it', async (edits) => {
+            const r = await rig(substrate);
+            const a = await r.opened('A');
+            if (edits) r.lab.edit();
+            const before = r.sent.length;
+            const b = r.press('B', 1);
+            expect(b.handle).toMatchObject({ ok: false, refused: 'room-open', page: substrate });
+            expect(r.sent).toHaveLength(before); // nothing is left queued or sent
+            expect(a.handle.isOpen()).toBe(true);
+            r.lab.close();
+            expect(a.calls.map((c) => c[0])).toEqual(['save']);
+            expect(a.calls[0][1].name).toBe('A');
+            expect(b.calls).toEqual([]);
+            const again = await r.opened('B', 1);
+            r.lab.close();
+            expect(again.calls[0][1].name).toBe('B');
+        });
+
+        it('the PAGE refuses too, when the second host did not know: its own opening is untouched', async () => {
+            const r = await rig(substrate);
+            const a = await r.opened('A');
+            r.lab.edit();
+            const said = [];
+            r.bus.subscribe(LAB_EVENTS.stateChanged, (d) => said.push(d.opening));
+            r.panel.load(doc('B'), { opening: { id: 'other-host', room: 1 } });
+            await settle();
+            expect(said).toContainEqual({ id: 'other-host', state: 'refused', reason: 'room-open' });
+            expect(said.at(-1).state).toBe('open');
+            expect(r.lab.page).toMatchObject({ room: 0, edits: 1 });
+            expect(a.calls).toEqual([]);
+            r.lab.close();
+            expect(a.calls[0][1].name).toBe('A');
+        });
+
+        it('two presses before either document arrived: the first wins, the second is refused', async () => {
+            const r = await rig(substrate);
+            const a = r.press('A');
+            const b = r.press('B', 1);
+            await settle();
+            expect(a.handle.isOpen()).toBe(true);
+            expect(a.calls).toEqual([]);
+            expect(b.calls).toEqual([['refused', 'room-open', substrate]]);
+            r.lab.close();
+            expect(a.calls[0][1].name).toBe('A');
+            expect(b.calls).toHaveLength(1);
+        });
+
+        it('between held and open the page refuses as well', async () => {
+            const r = await rig(substrate);
+            r.panel.load(doc('A'), { opening: { id: 'held-host', room: 0 } }); // held, and nobody navigates
+            await settle();
+            expect(r.lab.opening.report().state).toBe('held');
+            const b = r.press('B', 1);
+            await settle();
+            expect(b.calls).toEqual([['refused', 'room-open', substrate]]);
+        });
+
+        it('after release: a room with edits still refuses, its CLOSE ends that; a room without edits is replaced', async () => {
+            const r = await rig(substrate);
+            const a = await r.opened('A');
+            r.lab.edit();
+            a.handle.close();
+            const b = r.press('B', 1);
+            await settle();
+            expect(b.calls).toEqual([['refused', 'room-open', substrate]]);
+            r.lab.close();
+            expect(a.calls).toEqual([]);
+            const c = await r.opened('C', 1);
+            c.handle.close();
+            const d = await r.opened('D');
+            expect(c.calls).toEqual([]);
+            expect(d.calls).toEqual([]);
+        });
+    });
+
+    it('the host gives up: nothing is called, the page stops waiting, and a later CLOSE reaches nobody', async () => {
+        const r = await rig(substrate);
+        const a = await r.opened('A');
+        expect(r.lab.opening.waits()).toBe(true);
+        a.handle.close();
+        expect(r.lab.opening.waits()).toBe(false);
+        expect(r.lab.page.room).toBe(0);
+        r.lab.close();
+        expect(a.calls).toEqual([]);
+    });
+
+    it.each(['unsaved-work', 'document'])('the page does not take the document (%s): said with the reason, once', async (why) => {
+        const r = await rig(substrate, { refuse: why });
+        const a = r.press('A');
+        await settle();
+        expect(a.calls).toEqual([['refused', why, substrate]]);
+        expect(r.lab.opening.report()).toBe(null);
+    });
+
+    it('the document is held but its room does not open: refused with `room`, and the next Edit ▸ works', async () => {
+        const r = await rig(substrate);
+        const a = r.press('A', 99);
+        await settle();
+        expect(a.calls).toEqual([['refused', 'room', substrate]]);
+        await r.opened('B', 1);
+    });
+});
+
+describe('the order of the messages', () => {
+    it('`closed` comes in stateChanged BEFORE the envelope: the host waits for the record', async () => {
+        const r = await rig();
+        const a = await r.opened('A');
+        r.log.length = 0;
+        r.lab.close();
+        expect(r.log).toEqual([[LAB_EVENTS.stateChanged, 'closed'], [LAB_EVENTS.levelChanged, 'closed']]);
+        expect(a.calls.map((c) => c[0])).toEqual(['save']);
+    });
+
+    it('…and in the other order it saves once as well', async () => {
+        const r = await rig();
+        const a = await r.opened('A');
+        const opening = { id: r.lab.opening.report().id, state: 'closed' };
+        const address = { substrate: 'maze', iframeId: IFRAME };
+        r.bus.publish(LAB_EVENTS.levelChanged, { ...address, payload: { kind: 'set-record', substrate: 'maze', room: null, record: { x: 1 }, opening } });
+        r.bus.publish(LAB_EVENTS.stateChanged, { ...address, opening });
+        expect(a.calls).toEqual([['save', { x: 1 }]]);
+    });
+
+    it('CLOSE and a new load in the same tick: the first host still gets its record', async () => {
+        const r = await rig();
+        const a = await r.opened('A');
+        r.lab.close();
+        const b = r.press('B', 1);
+        await settle();
+        expect(a.calls.map((c) => [c[0], c[1].name])).toEqual([['save', 'A']]);
+        expect(b.handle.isOpen()).toBe(true);
+    });
+
+    /** A bus nobody answers on: the row says every word of the page itself. */
+    const bare = (sentNow = true) => {
+        const bus = createPageLabBus();
+        const address = { substrate: 'maze', iframeId: IFRAME };
+        const ids = [];
+        const panel = { ...address, navigate() {}, release() {}, load: (_, { opening }) => { ids.push(opening.id); return sentNow; } };
+        const press = () => {
+            const calls = [];
+            const handle = openLabRoomEditor({
+                page: 'maze', arm: 'set', room: 0, record: doc('x'), bus, transport: panel,
+                onSave: () => calls.push('save'), onLeft: () => calls.push('left'), onRefused: (w) => calls.push(w),
+            });
+            return { calls, handle };
+        };
+        const state = (opening) => bus.publish(LAB_EVENTS.stateChanged, { ...address, opening });
+        const level = (opening, record = { r: 1 }) => bus.publish(LAB_EVENTS.levelChanged,
+            { ...address, payload: { kind: 'set-record', substrate: 'maze', room: null, record, opening } });
+        const ready = () => bus.publish(LAB_EVENTS.ready, { ...address, url: 'u' });
+        return { bus, ids, press, state, level, ready };
+    };
+
+    it('a waiting host: an older opening and a fresh page\'s null say nothing about it; its own `left` ends it', () => {
+        const b = bare();
+        const a = b.press();
+        const c = b.press();
+        b.state(null);
+        b.level({ id: b.ids[0], state: 'left' });
+        expect(c.calls).toEqual([]);
+        expect(a.calls).toEqual(['left']);
+        b.state({ id: b.ids[1], state: 'left' });
+        expect(c.calls).toEqual(['left']);
+    });
+
+    it.each(['held', 'open', 'closed', 'left'])('a later opening seen as `%s` has replaced ours', (state) => {
+        const b = bare();
+        const a = b.press();
+        const c = b.press();
+        b.state({ id: b.ids[1], state });
+        expect(a.calls).toEqual(['left']);
+        // ⛔ and the later one's record is never ours
+        b.level({ id: b.ids[1], state: 'closed' });
+        expect(a.calls).toEqual(['left']);
+        expect(c.calls).toEqual([state === 'left' ? 'left' : 'save']);
+    });
+
+    it('a later opening that was REFUSED leaves ours alone, waiting or open', () => {
+        const b = bare();
+        const a = b.press();
+        const c = b.press();
+        const refused = { id: b.ids[1], state: 'refused', reason: 'room-open' };
+        b.state(refused);
+        expect(a.calls).toEqual([]);
+        b.state({ id: b.ids[0], state: 'open' });
+        b.state(refused);
+        b.level({ id: b.ids[0], state: 'closed' });
+        expect(a.calls).toEqual(['save']);
+        expect(c.calls).toEqual(['room-open']);
+    });
+
+    it('null after our id was seen ends it; a new page in the frame ends it even before', () => {
+        const b = bare();
+        const a = b.press();
+        b.state({ id: b.ids[0], state: 'held' });
+        b.state(null);
+        expect(a.calls).toEqual(['left']);
+        const c = b.press();
+        b.ready();
+        expect(c.calls).toEqual(['left']);
+    });
+
+    it('a load QUEUED for a page that is starting: that page\'s first `ready` is not a reload, the second is', () => {
+        const b = bare(false);
+        const a = b.press();
+        b.ready();
+        b.state(null);
+        expect(a.calls).toEqual([]);
+        b.ready();
+        expect(a.calls).toEqual(['left']);
+    });
+
+    it('onLeft may open another room from inside the call, and nothing is called twice or left listening', () => {
+        const b = bare();
+        const inner = [];
+        const bus = b.bus;
+        const panel = { substrate: 'maze', iframeId: IFRAME, navigate() {}, release() {}, load: () => true };
+        const outer = [];
+        openLabRoomEditor({
+            page: 'maze', arm: 'set', room: 0, record: doc('x'), bus, transport: panel, onSave() {},
+            onLeft: () => {
+                outer.push('left');
+                openLabRoomEditor({ page: 'maze', arm: 'set', room: 1, record: doc('y'), bus, transport: panel, onSave() {}, onLeft: () => inner.push('left') });
+            },
+        });
+        b.ready();
+        expect(outer).toEqual(['left']);
+        expect(inner.length).toBeLessThanOrEqual(1);
+        for (const e of [LAB_EVENTS.stateChanged, LAB_EVENTS.levelChanged, LAB_EVENTS.ready]) {
+            expect(bus.count(e)).toBe(1 - inner.length);
+        }
+    });
+});
+
+describe('release', () => {
+    it('an id that is not the page\'s current one does nothing', async () => {
+        const r = await rig();
+        const a = await r.opened('A');
+        r.panel.release('somebody-else');
+        expect(r.lab.opening.report().state).toBe('open');
+        r.lab.close();
+        expect(a.calls.map((c) => c[0])).toEqual(['save']);
+    });
+
+    it('close() after a save tells the page nothing, and `closed` stays', async () => {
+        const r = await rig();
+        const released = vi.fn();
+        r.bus.subscribe(LAB_EVENTS.release, released);
+        const a = await r.opened('A');
+        r.lab.close();
+        a.handle.close();
+        expect(released).not.toHaveBeenCalled();
+        expect(r.lab.opening.report().state).toBe('closed');
+    });
+
+    it('released while the document is still on its way: nobody waits for it when it arrives', async () => {
+        let go;
+        const r = await rig('maze', { gate: () => new Promise((done) => { go = done; }) });
+        const a = r.press('A');
+        await settle();
+        a.handle.close();
+        go();
+        await settle();
+        expect(r.lab.opening.waits()).toBe(false);
+        expect(r.lab.page.held.name).toBe('A');
+    });
+
+    it('goes through the page transport, and takes the opening off a load still queued there', () => {
+        const posted = [];
+        const win = { location: { origin: 'http://x' }, handlers: [], addEventListener(_, h) { this.handlers.push(h); } };
+        const iframe = { dataset: {}, contentWindow: { postMessage: (m) => posted.push(m) } };
+        const transport = createPageLabTransport({
+            page: 'seedling', src: 'watch.html', mount: { appendChild() {} }, win, doc: { createElement: () => iframe },
+        });
+        expect(transport.load({ d: 1 }, { opening: { id: 'o', room: 0 } })).toBe(false);
+        expect(transport.release('o')).toBe(false);
+        for (const type of ['IFRAME_READY', 'IFRAME_APP_READY']) {
+            win.handlers[0]({ data: { type, iframeId: transport.iframeId, clientId: transport.iframeId, data: {} } });
+        }
+        const events = () => posted.map((m) => m.data).filter((d) => d?.eventName);
+        expect(events()).toHaveLength(1);
+        expect(events()[0].eventData).not.toHaveProperty('opening');
+        expect(transport.release('p')).toBe(true);
+        expect(events()[1]).toMatchObject({ eventName: LAB_EVENTS.release, eventData: { opening: 'p', iframeId: transport.iframeId } });
+    });
+});
+
+describe('the id and the texts', () => {
+    it('ids are distinct, need no crypto, and never reach the document', async () => {
+        vi.stubGlobal('crypto', undefined);
+        const ids = Array.from({ length: 500 }, newOpeningId);
+        vi.unstubAllGlobals();
+        expect(new Set(ids).size).toBe(500);
+        const r = await rig();
+        const a = await r.opened('A');
+        expect(r.sent[0].payload).toEqual(doc('A'));
+        r.lab.close();
+        expect(JSON.stringify(a.calls[0][1])).not.toContain(r.sent[0].opening.id);
+        expect(a.calls[0][1]).toEqual({ ...doc('A'), saved: 'room 0' });
+    });
+
+    it('a load nobody waits on behaves as before, and the page reports null', async () => {
+        const r = await rig();
+        r.panel.load(doc('SENT'));
+        await settle();
+        expect(r.lab.page.held.name).toBe('SENT');
+        expect(r.lab.opening.report()).toBe(null);
+        expect(isOpeningReport(null)).toBe(false);
+    });
+
+    it('⚖ the approved sentences, word for word', () => {
+        expect(leftWithoutCloseText('region_3_3')).toBe('"region_3_3" was left without CLOSE, so nothing was saved. Press Edit ▸ to open it again.');
+        expect(leftWithoutCloseText('room 10', { reopen: false })).toBe('"room 10" was left without CLOSE, so nothing was saved.');
+        expect(notOpenedText('region_5_1', 'seedling', 'room-open')).toBe('"region_5_1" was not opened, because another room is still open in the Seedling lab. CLOSE that one first.');
+        expect(notOpenedText('region_5_1', 'maze', 'room-open')).toBe('"region_5_1" was not opened, because another room is still open in the maze lab. CLOSE that one first.');
+        expect(notOpenedText('region_5_1', 'seedling', 'unsaved-work')).toBe('"region_5_1" was not opened: the Seedling lab still holds unsaved work. The lab\'s status line says more.');
+        for (const why of ['document', 'room']) {
+            expect(notOpenedText('region_5_1', 'maze', why)).toBe('"region_5_1" was not opened: the maze lab could not open it. The lab\'s status line says more.');
+            expect(notOpenedText('region_5_1', 'seedling', why)).toBe('"region_5_1" was not opened: the Seedling lab could not open it. The lab\'s status line says more.');
+        }
+        expect(loadRefusedText('region_3_3')).toBe('Nothing was loaded: "region_3_3" is still open for another panel. CLOSE the room first; its edits go back there.');
+    });
+});
