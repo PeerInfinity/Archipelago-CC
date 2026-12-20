@@ -1,16 +1,14 @@
 /**
  * Test helper (not a test; nes-maze-rom S15): rooms with ARROW TRAPS, each a rules.json made in memory on the block
- * pictures (blockWorld.testkit.js), and the directed search the ROM legs run. Nothing here is committed data.
+ * pictures (blockWorld.testkit.js), and the directed search the ROM legs run. Nothing here is committed data, and nothing
+ * here reads a file: the in-app row plays one of these rooms in the browser.
  */
 import { KIND_LANE } from './dataFormat.js';
 import { IN_TURN, IN_USE, IN_WAIT, lanesArmed, stepPacked } from './packedStepper.js';
 import { blockPayload, SPEAR, twoRoomRules } from './blockWorld.testkit.js';
 import { oneRoomRules } from './itemActionWorld.testkit.js';
 import { levelRules } from './sharedWorld.testkit.js';
-import { S11_FEATURES } from './sharedWorld.harness.testkit.js';
 
-/** The engine's world features since S15 (engine 0.13.0). */
-export const S15_FEATURES = [...S11_FEATURES, 'arrow_traps'];
 export const FIRES = Object.freeze(['while_active', 'unless_active']);
 
 const ROCK_COLOUR = '#7a6a55';
@@ -38,7 +36,7 @@ export const SPEAR_ROOM = Object.freeze(['#########', '#PS.....#', '#..K....#', 
 /** A latch arms the lane: for the visit, or (with its event) for good. */
 export const LATCH_ROOM = Object.freeze(['#########', '#P.L....#', '#.......#', '#......X#', '#########']);
 /**
- * Lanes over everything a cell can show: the entrance, an item, a rock, a closed door, the latch, two exits side by side,
+ * Lanes over everything a cell can show: the entrance, an item, a rock, a closed door, the latch, two different exits side by side,
  * the walls at both ends, and a column that crosses both rows. r = a rock the spear breaks, > = an exit to the hall.
  */
 export const MIXED_ROOM = Object.freeze([
@@ -61,6 +59,9 @@ export function trapFixtureRules() {
     const mixed = (fires) => {
         const rules = twoRoomRules(MIXED_ROOM, `mixed_${fires}`);
         const p = addTraps(rules.preset_sidecars['1'].room.playable_payload, [line(0, 2, 8, 2), line(0, 4, 8, 4), line(3, 2, 3, 5)], { fires });
+        // two exits, not one over two cells: each is an overlay run of its own, the second one after the lane's
+        Object.assign(p.exits[1], { exit_id: 'to_hall_too', exitName: 'to_hall_too' });
+        rules.regions['1'].room.exits.push({ name: 'to_hall_too', connected_region: 'hall' });
         p.obstacles.push({ x: 3, y: 2, id: 'rock' });
         p.obstacleLib.rock = { kind: 'rock', clear_set: [], struck_by: ['spear'], color: ROCK_COLOUR };
         p.obstacleLib.door.color = ROCK_COLOUR; // one colour: the lanes leave the palettes little room (a struck block would not fit beside them)

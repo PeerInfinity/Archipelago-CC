@@ -6,17 +6,17 @@
  * sharedWorldLevels.slow.test.js and romArrowTraps.test.js.
  */
 import { describe, expect, it } from 'vitest';
-import { createState, standsInArmedLane, step, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
+import { armedTraps, createState, standsInArmedLane, step, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
 import { COLORS } from '../mazeRoom/mazeRoomRender.js';
 import { KIND_LANE, LANE_UNLESS } from './dataFormat.js';
 import { LANE_ALPHA, LANE_ARMED_NES, LANE_COLOUR, laneDotPixels, LOOK_PX } from './chr.js';
 import { checkWorldFeatures, worldFeatures } from './features.js';
 import { arrive, IN_USE, lanesArmed, stepPacked } from './packedStepper.js';
 import { unpackWorld } from './packWorld.js';
-import { loopWalks, packS9, playthroughRules, sharedDifferential } from './sharedWorld.harness.testkit.js';
+import { loopWalks, packS9, playthroughRules, S15_FEATURES, sharedDifferential } from './sharedWorld.harness.testkit.js';
 import { levelRules } from './sharedWorld.testkit.js';
 import { blockPayload } from './blockWorld.testkit.js';
-import { addTraps, laneCells, LATCH_EVENT, line, MIXED_ROOM, PUSH_ROW, S15_FEATURES, SPEAR, trapFixtureRules, withoutLanes } from './trapWorld.testkit.js';
+import { addTraps, laneCells, LATCH_EVENT, line, MIXED_ROOM, PUSH_ROW, SPEAR, trapFixtureRules, withoutLanes } from './trapWorld.testkit.js';
 
 const FIX = trapFixtureRules();
 const pack = (rules) => packS9(rules, S15_FEATURES);
@@ -192,6 +192,25 @@ describe('what the engine does not play is refused by name', () => {
         expect(missing(payload((p) => { Object.assign(p.traps[0], { x: 1, y: 1 }); }))).toEqual(['arrow_traps:cell']);
         expect(missing(payload((p) => { p.traps[0].lane.unshift({ x: 6, y: 0 }); p.traps[0].y = 0; }))).toEqual(['arrow_traps:cell']);
         expect(missing(payload((p) => { p.trapLib.trap.period = 3; }))).toEqual(['trap:period']);
+    });
+
+    it('a trap whose token has the name of an item the player can carry (the maze would count it as held): an AP item, an event item', () => {
+        // the maze: with the item carried the lane is armed, nobody on the button
+        const named = structuredClone(FIX.push_arms), p = named.preset_sidecars['1'].room.playable_payload;
+        const world = [...pack(named).input.rooms.values()][0];
+        expect(armedTraps(world, { ...createState(world), inventory: new Set(['sw_0']) })).toEqual([true]);
+        expect(armedTraps(world, { ...createState(world), inventory: new Set() })).toEqual([false]);
+        p.items.push({ x: 2, y: 3, id: 'sw_0', locationName: 'spot' });
+        p.itemLib.sw_0 = { kind: 'item' };
+        named.regions['1'].room.locations.push({ name: 'spot', id: 77, item: { name: 'sw_0', player: 1 } });
+        named.items['1'].sw_0 = { name: 'sw_0', id: 1077, groups: [], advancement: true };
+        named.itempool_counts['1'].sw_0 = 1;
+        expect(() => pack(named)).toThrow(/room room button button_0 holds "sw_0", which is also an AP item/);
+
+        const event = structuredClone(FIX.latch_event), q = event.preset_sidecars['1'].room.playable_payload;
+        q.buttonLib.button_L.holds = LATCH_EVENT;
+        q.trapLib.trap.active = LATCH_EVENT;
+        expect(() => pack(event)).toThrow(/room room button button_L holds "F flag: trap latch pressed", which is also an event item/);
     });
 
     it('every Seedling level with a trap packs, or is refused for something that is no trap', () => {
