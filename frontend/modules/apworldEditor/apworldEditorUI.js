@@ -173,6 +173,7 @@ import {
   initialisePageRetryBound, initialiseTimeoutSeconds, regionGenerationTimeoutSeconds, runRegenerateInWorker,
   runRegenerateOnPage,
 } from './regionGenerationRun.js';
+import { EDITED_ROOM_WORDING, saveCheckWarnings, startSaveCheck } from './saveCheck.js';
 // ⛓ APWORLD SUBSTRATE CHANGE R7 — *Initialise procgen data* for a BARE slot: the
 //   door, the form's preview and answers (`initialiseFlow`), the op's record.
 import {
@@ -600,6 +601,12 @@ class ApworldEditorUI {
      */
     this._openRooms = createOpenRooms();
     /**
+     * ⛓⛓ edit-room-warn (⚖ the maintainer 2026-12-20) — the check of the last saved room (`_checkSavedRoom`), or null:
+     * `{doc, player, region, wording, handle, answer}`. It is about `doc` only, and has a worker of its own: a Generate
+     * never stops it and it never stops a Generate.
+     */
+    this._saveCheck = null;
+    /**
      * ⛓ Per-region verdicts the ASYNC inspection produced, `key → {doc, why}`.
      * The cheap half of the check (does this substrate have a room editor and
      * a round trip at all?) is two registry lookups and runs on every render;
@@ -979,6 +986,53 @@ class ApworldEditorUI {
   }
 
   /**
+   * ⛓⛓⛓ edit-room-warn — **A ROOM WAS SAVED: DOES IT FIT ITS RULES, AND CAN THE WORLD STILL BE WON?** (`saveCheck.js`;
+   * ⚖ the maintainer 2026-12-20). The save has landed and stays; this only warns, some seconds later, in two lines of
+   * its own. A newer check takes the older one's place. `before` is the document the goal is compared with.
+   */
+  async _checkSavedRoom({ before, player, region, wording }) {
+    this._endSaveCheck();
+    const check = { doc: this.rulesDoc, player: String(player), region, wording, handle: null, answer: null };
+    this._saveCheck = check;
+    this._drawSaveCheck();
+    const budgetS = regionGenerationTimeoutSeconds(await settingsManager.getSetting(
+      REGION_GENERATION_TIMEOUT_SETTING, REGION_GENERATION_TIMEOUT_DEFAULT_S));
+    if (this._saveCheck !== check) return;
+    check.handle = startSaveCheck({ before, after: check.doc, player: check.player, region }, { timeoutMs: budgetS * 1000 });
+    const answer = await check.handle.promise;
+    if (this._saveCheck !== check) return;
+    check.answer = answer;
+    const why = answer.ok ? answer.undecided : answer.threw ?? (answer.timedOut ? `more than ${budgetS} s` : 'no answer');
+    if (why) log('info', `the check of the saved room "${region}" has no full answer: ${why}`);
+    this._drawSaveCheck();
+  }
+
+  /** ⛓ Stop and forget the check: a newer one, another document, or the panel is gone. */
+  _endSaveCheck() {
+    const check = this._saveCheck;
+    this._saveCheck = null;
+    check?.handle?.cancel();
+  }
+
+  /**
+   * ⛓ Its lines, and ONLY its lines: the answer lands while a person types, so nothing else is drawn again. Asked on
+   * every chrome render too, where an edit, an Undo or a load has moved the document on and ends the check.
+   */
+  _drawSaveCheck() {
+    if (this._saveCheck && this._saveCheck.doc !== this.rulesDoc) this._endSaveCheck();
+    const check = this._saveCheck;
+    const texts = check?.answer && check.player === this.playerId
+      ? saveCheckWarnings(check.answer, check.region, check.wording) : [];
+    this.saveWarnings.innerHTML = '';
+    for (const text of texts) {
+      const line = document.createElement('div');
+      line.textContent = text;
+      this.saveWarnings.appendChild(line);
+    }
+    this.saveWarnings.hidden = texts.length === 0;
+  }
+
+  /**
    * ⛓⛓ **THE SCHEMA, FETCHED ONCE, AND A FAILURE IS NAMED RATHER THAN
    * SILENT.** The Document tab is DERIVED from it, so without it there is no
    * registry — but the tab still has to draw, because a document's own keys are
@@ -1144,6 +1198,8 @@ class ApworldEditorUI {
     this._closeRegionGeneration();
     // ⛓ R7 — and so do the Initialise form's.
     this._closeInitialise();
+    // ⛓ edit-room-warn — and so does the check of a saved room.
+    this._endSaveCheck();
     this._teardownRawEditor();
     this._closeRoomEditor();
     if (this._keyHandler) {
@@ -1348,6 +1404,14 @@ class ApworldEditorUI {
       borderBottom: '1px solid #333', flex: '0 0 auto', overflowWrap: 'anywhere' });
     this.statusLabel.textContent = 'No rules loaded';
     this.rootElement.appendChild(this.statusLabel);
+
+    // ⛓ edit-room-warn — what the check of a saved room found, one line each, directly under the status text
+    this.saveWarnings = document.createElement('div');
+    this.saveWarnings.className = 'apworld-save-warnings';
+    this.saveWarnings.hidden = true;
+    Object.assign(this.saveWarnings.style, { padding: '0 8px 6px', color: '#e8c070', backgroundColor: '#222',
+      borderBottom: '1px solid #333', flex: '0 0 auto', overflowWrap: 'anywhere' });
+    this.rootElement.appendChild(this.saveWarnings);
 
     // ⛓ rule-node R2c — the last lossy build's record (hidden until one ran).
     this.apworldLossyRecord = document.createElement('div');
@@ -1797,6 +1861,7 @@ class ApworldEditorUI {
     this._renderPlayerSelector();
     this._renderValidationBar();
     this._renderUndoButton();
+    this._drawSaveCheck();
     if (!this.rulesDoc) {
       this.statusLabel.textContent = this._opMessage ?? 'No rules loaded';
       return;
@@ -6459,11 +6524,16 @@ class ApworldEditorUI {
       const substrate = this.rulesDoc?.preset_sidecars?.[out.op?.player]?.[regionName]?.substrate;
       status = substrateRegistry.get(substrate)?.regionEditStatus?.(out.op?.payload) ?? null;
     } catch { status = null; }
-    this._applyOp(out.op, {
+    const before = this.rulesDoc;
+    const saved = this._applyOp(out.op, {
       message: (res) => `${res.description}${out.moved
         ? ` — ${out.moved} access rule${out.moved === 1 ? '' : 's'} re-derived`
         : ' — no access rule moved'}${status?.flagged ? ` ⚠ ${status.text}` : ''}`,
     });
+    // ⛓ edit-room-warn — by its rules, does the room still fit and the world still end? Asked beside the page.
+    if (saved.ok && saved.applied) {
+      this._checkSavedRoom({ before, player: out.op.player, region: regionName, wording: EDITED_ROOM_WORDING });
+    }
   }
 
   /**

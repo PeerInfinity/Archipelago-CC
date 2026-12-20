@@ -1,0 +1,256 @@
+/**
+ * apworldEditor/saveCheckPanel.test — the panel's side of the check after a save (edit-room-warn): two lines of its own,
+ * about the document that was saved and no other, drawn without touching anything else on the page.
+ *
+ * ⛓ The worker is a stand-in that answers when a row says so; what it was handed is cloned as a real one's would be. The
+ * worlds are the committed presets with maze rooms, the smallest first, picked at test time.
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import ApworldEditorUI from './apworldEditorUI.js';
+import { fakeDocument, written } from './panelDom.testkit.js';
+import {
+    answerSaveCheck, EDITED_ROOM_WORDING, LOST_GOAL_WARNING, looserRulesWarning, saveCheckJob,
+} from './saveCheck.js';
+
+const started = vi.hoisted(() => []);
+vi.mock('./saveCheck.js', async (original) => {
+    const real = await original();
+    return { ...real, startSaveCheck: (args) => {
+        const run = { args, job: structuredClone(real.saveCheckJob(args)), stopped: 0 };
+        run.promise = new Promise((resolve) => { run.answer = async (a) => { resolve(a); await run.promise; await Promise.resolve(); }; });
+        started.push(run);
+        return { promise: run.promise, cancel: () => { run.stopped += 1; run.answer({ ok: false, cancelled: true }); } };
+    } };
+});
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+for (const rel of REGISTRY_LIBRARIES) {
+    // eslint-disable-next-line no-await-in-loop
+    await import(join(ROOT, rel));
+}
+const deepFreeze = (o) => {
+    if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); Object.values(o).forEach(deepFreeze); }
+    return o;
+};
+
+/** `[{doc, player, rooms}]`: the documents with a maze room that has a check or an exit, the smallest first. */
+const WORLDS = execFileSync('git', ['-C', ROOT, 'ls-files', 'frontend/presets'], { encoding: 'utf8', maxBuffer: 1 << 28 })
+    .split('\n').filter((f) => f.endsWith('_rules.json')).map((f) => ({ f, size: statSync(join(ROOT, f)).size }))
+    .sort((a, b) => a.size - b.size).slice(0, 60).flatMap(({ f }) => {
+        const doc = JSON.parse(readFileSync(join(ROOT, f), 'utf8'));
+        return Object.entries(doc.preset_sidecars ?? {}).map(([player, entries]) => ({ doc: deepFreeze(doc), player,
+            rooms: Object.keys(entries).filter((n) => entries[n].substrate === 'maze' && entries[n].playable_payload?.tiles && doc.regions?.[player]?.[n]) }))
+            .filter((w) => w.rooms.length > 0);
+    });
+
+/** A save of the room with one floor tile walled up: the op Edit ▸ hands the panel, its rules as they were. */
+function savedRoom({ doc, player }, region) {
+    const payload = structuredClone(doc.preset_sidecars[player][region].playable_payload);
+    const taken = new Set([payload.entrance, ...payload.exits ?? [], ...payload.items ?? [], ...payload.obstacles ?? []].map((c) => `${c?.x},${c?.y}`));
+    const at = payload.tiles.findIndex((t, i) => t === 0 && !taken.has(`${i % payload.width},${Math.floor(i / payload.width)}`));
+    if (at >= 0) payload.tiles[at] = 1; else payload.tiles[payload.tiles.findIndex((t) => t === 1)] = 0;
+    const rules = (list) => Object.fromEntries((list ?? []).map((e) => [e.name, e.access_rule]));
+    const r = doc.regions[player][region];
+    return { op: { op: 'replace-region-sidecar', player, region, payload, rules: { exits: rules(r.exits), locations: rules(r.locations) } }, moved: 0 };
+}
+
+beforeAll(() => {
+    vi.stubGlobal('document', fakeDocument);
+    vi.stubGlobal('alert', () => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.stubGlobal('fetch', async () => ({ ok: true,
+        json: async () => JSON.parse(readFileSync(join(ROOT, 'frontend/schema/rules.schema.json'), 'utf8')) }));
+});
+afterAll(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+beforeEach(() => { started.length = 0; });
+
+async function open({ doc, player }) {
+    const panel = new ApworldEditorUI({ element: fakeDocument.createElement('div'), on() {} }, {},
+        { subscribe: () => () => {}, unsubscribe() {}, publish() {} });
+    panel.initialize();
+    await vi.waitFor(() => expect(panel._rulesSchema).toBeTruthy());
+    panel._chosenPlayer = player;
+    panel._openSession(doc, { kind: 'rules', source: 'test' });
+    return panel;
+}
+const lines = (panel) => panel.saveWarnings.children.map((c) => c.textContent);
+/** Save `region` through the panel's own door and wait for its check to start. */
+async function save(panel, world, region, out = savedRoom(world, region)) {
+    const n = started.length;
+    panel._onRoomEdited({ region }, out);
+    await vi.waitFor(() => expect(started.length).toBe(n + 1));
+    return started[n];
+}
+const looser = [{ kind: 'exit', name: 'east' }, { kind: 'check', name: 'Chest' }];
+const BOTH = { ok: true, looser, undecided: null, lostGoal: true };
+const W = WORLDS.find((w) => w.rooms.length > 1);
+
+describe('a saved room\'s check on the page', () => {
+    it('both lines, the rules first, directly under the status text; the status text is as without it', async () => {
+        const panel = await open(W);
+        const [region] = W.rooms;
+        const run = await save(panel, W, region);
+        const status = panel.statusLabel.textContent;
+        expect([lines(panel), panel.saveWarnings.hidden]).toEqual([[], true]);
+        await run.answer(BOTH);
+        expect(lines(panel)).toEqual([looserRulesWarning(region, looser, EDITED_ROOM_WORDING), LOST_GOAL_WARNING]);
+        expect(panel.saveWarnings.hidden).toBe(false);
+        expect(panel.statusLabel.textContent).toBe(status);
+        const kids = panel.rootElement.children;
+        expect(kids.indexOf(panel.saveWarnings)).toBe(kids.indexOf(panel.statusLabel) + 1);
+    });
+
+    it('is asked about the document after the save, against the one before it', async () => {
+        const panel = await open(W);
+        const before = panel.rulesDoc;
+        const run = await save(panel, W, W.rooms[0]);
+        expect(run.args.before).toBe(before);
+        expect(run.args.after).toBe(panel.rulesDoc);
+        expect([run.args.player, run.args.region]).toEqual([W.player, W.rooms[0]]);
+    });
+
+    it('the answer draws nothing else: every field keeps its node, its typed text and the focus', async () => {
+        const panel = await open(W);
+        const run = await save(panel, W, W.rooms[0]);
+        const field = panel.scrollContainer.querySelectorAll('input').find((i) => i.type !== 'checkbox');
+        field.focus();
+        field.value = 'half typed';
+        const nodes = panel.scrollContainer.all();
+        const page = written(panel.scrollContainer);
+        const draws = ['_render', '_renderChrome', '_renderRegionsTab'].map((m) => vi.spyOn(panel, m));
+        await run.answer(BOTH);
+        expect(lines(panel)).toHaveLength(2);
+        for (const d of draws) expect(d).not.toHaveBeenCalled();
+        const after = panel.scrollContainer.all();
+        expect(after.length).toBe(nodes.length);
+        expect(after.every((n, i) => n === nodes[i])).toBe(true);
+        expect(written(panel.scrollContainer)).toBe(page);
+        expect(field.value).toBe('half typed');
+    });
+
+    it('undecided, stopped or failed: nothing on the page', async () => {
+        for (const a of [{ ok: true, looser: [], undecided: 'why', lostGoal: false }, { ok: false, timedOut: true }, { ok: false, threw: 'x' }]) {
+            // eslint-disable-next-line no-await-in-loop
+            const panel = await open(W);
+            // eslint-disable-next-line no-await-in-loop
+            await (await save(panel, W, W.rooms[0])).answer(a);
+            expect([lines(panel), panel.saveWarnings.hidden]).toEqual([[], true]);
+        }
+    });
+
+    it('a refused save and one that changed nothing start no check', async () => {
+        const panel = await open(W);
+        panel._onRoomEdited({ region: W.rooms[0] }, { error: 'no' });
+        const same = savedRoom(W, W.rooms[0]);
+        same.op.payload = structuredClone(W.doc.preset_sidecars[W.player][W.rooms[0]].playable_payload);
+        panel._onRoomEdited({ region: W.rooms[0] }, same);
+        await new Promise((r) => { setTimeout(r, 20); });
+        expect(started).toEqual([]);
+    });
+});
+
+describe('the check is about one document', () => {
+    it('Undo takes the lines away', async () => {
+        const panel = await open(W);
+        await (await save(panel, W, W.rooms[0])).answer(BOTH);
+        expect(lines(panel)).toHaveLength(2);
+        panel._undo();
+        expect([lines(panel), panel.saveWarnings.hidden]).toEqual([[], true]);
+    });
+
+    it.each([
+        ['Undo', (panel) => panel._undo()],
+        ['another edit', (panel) => panel._applyOp({ op: 'set-key', key: 'game_name', value: 'other' })],
+        ['a new world', (panel) => panel._openSession(structuredClone(W.doc), { kind: 'rules', source: 'other' })],
+        ['a closed panel', (panel) => panel.onPanelDestroy()],
+    ])('%s stops a running check, and a late answer shows nothing', async (_, act) => {
+        const panel = await open(W);
+        const run = await save(panel, W, W.rooms[0]);
+        act(panel);
+        expect(run.stopped).toBe(1);
+        await run.answer(BOTH);
+        expect(lines(panel)).toEqual([]);
+    });
+
+    it('a late answer is dropped even where the worker could not be stopped', async () => {
+        const panel = await open(W);
+        const run = await save(panel, W, W.rooms[0]);
+        panel._saveCheck.handle.cancel = () => {};
+        panel._undo();
+        await run.answer(BOTH);
+        expect(lines(panel)).toEqual([]);
+    });
+
+    it('a second save takes the first one\'s place', async () => {
+        const panel = await open(W);
+        const first = await save(panel, W, W.rooms[0]);
+        const second = await save(panel, W, W.rooms[1]);
+        expect([first.stopped, second.stopped]).toEqual([1, 0]);
+        await second.answer({ ...BOTH, lostGoal: false });
+        expect(lines(panel)).toEqual([looserRulesWarning(W.rooms[1], looser, EDITED_ROOM_WORDING)]);
+    });
+
+    it('a second check of the same document takes the first one\'s place too', async () => {
+        const panel = await open(W);
+        const first = await save(panel, W, W.rooms[0]);
+        panel._checkSavedRoom({ before: W.doc, player: W.player, region: W.rooms[1], wording: EDITED_ROOM_WORDING });
+        await vi.waitFor(() => expect(started.length).toBe(2));
+        expect([first.stopped, started[1].stopped]).toEqual([1, 0]);
+    });
+
+    it('a Generate neither stops it nor is stopped by it', async () => {
+        const panel = await open(W);
+        const run = await save(panel, W, W.rooms[0]);
+        panel._closeRegionGeneration();
+        panel._closeInitialise();
+        expect(run.stopped).toBe(0);
+        const generate = { cancel: vi.fn() };
+        panel._regionGen = { run: { handle: generate } };
+        panel._endSaveCheck();
+        expect(generate.cancel).not.toHaveBeenCalled();
+        panel._regionGen = null;
+    });
+
+    it('shows only while its own player slot is the one on the page', async () => {
+        const panel = await open(W);
+        await (await save(panel, W, W.rooms[0])).answer(BOTH);
+        const slot = panel.playerId;
+        panel.playerId = `${slot}0`;
+        panel._drawSaveCheck();
+        expect(lines(panel)).toEqual([]);
+        panel.playerId = slot;
+        panel._drawSaveCheck();
+        expect(lines(panel)).toHaveLength(2);
+    });
+});
+
+describe('the record', () => {
+    it('is what the op made of it, before and after the real check ran on it', async () => {
+        expect(WORLDS.length).toBeGreaterThan(3);
+        for (const world of WORLDS.slice(0, 6)) {
+            const region = world.rooms[0];
+            // eslint-disable-next-line no-await-in-loop
+            const panel = await open(world);
+            const out = savedRoom(world, region);
+            // eslint-disable-next-line no-await-in-loop
+            const run = await save(panel, world, region, out);
+            const saved = JSON.stringify(panel.rulesDoc);
+            const entry = panel.rulesDoc.regions[world.player][region];
+            expect(Object.fromEntries((entry.exits ?? []).map((e) => [e.name, e.access_rule]))).toEqual(out.op.rules.exits);
+            const job = deepFreeze(saveCheckJob(run.args));
+            const answer = answerSaveCheck(job, { registry: substrateRegistry });
+            expect(answer.undecided ?? '').not.toContain('threw');
+            // eslint-disable-next-line no-await-in-loop
+            await run.answer(answer);
+            expect(JSON.stringify(panel.rulesDoc)).toBe(saved);
+        }
+    });
+});
