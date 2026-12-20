@@ -23,6 +23,7 @@
  * dispatcher through `getDispatcher` (the host panel's).
  */
 import { createObstacleEventCollector } from '../mazeRoom/mazeObstacleEvents.js';
+import { mazeObstacleMemory } from '../mazeRoom/mazeObstacleMemory.js';
 import { loadJsnes } from '../nesEmulator/nesEmulator.js';
 import { getLastRawJsonData } from '../stateManager/index.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
@@ -31,6 +32,7 @@ import { centralRegistry } from '../../app/core/centralRegistry.js';
 import eventBus from '../../app/core/eventBus.js';
 import { buildNesRom, fetchEngineRelease, NesRomRefusal } from './nesMazeRom.js';
 import { createNesMazeSession } from './nesMazeSession.js';
+import { PLACE_PREFIX } from '../nesRom/rememberedPlaces.js';
 
 export const NES_W = 256;
 export const NES_H = 240;
@@ -165,6 +167,13 @@ export class NesMazeView {
         });
         return {
             collectEvent: (name) => events.collect([name]),
+            // S14: the maze panel's own list. With no AP state the panel keeps none either.
+            remember: (place) => {
+                if (!stateManagerProxySingleton.getLatestStateSnapshot?.()) return false;
+                mazeObstacleMemory.add([place]);
+                return true;
+            },
+            remembered: (place) => mazeObstacleMemory.has(place),
             checkLocation: ({ locationName, regionName }) => {
                 dispatcher?.publish?.('system:locationCheck', { locationName, regionName }, { initialTarget: 'bottom' });
             },
@@ -341,10 +350,11 @@ export class NesMazeView {
         this.loadButton.disabled = !this.saved;
         this._mirrorState(s);
         const m = this.rom.built.manifest;
-        const locs = m.locations.filter((l) => !l.retired).length;
+        const locs = m.locations.filter((l) => !l.retired && l.opens !== 'memory').length;
+        const items = s.itemCounts();
         this.statusEl.textContent = [
             `${m.game}  rom_id ${m.rom_id}  ${this.running ? 'running' : 'paused'}  frame ${s.frames}`,
-            `state ${STATE_NAMES[s.romState()] ?? s.romState()}  room ${s.region() ?? '-'}  checks ${s.checksReported()}/${locs}  items ${s.itemsProcessed()}/${s.host.received.length}${s.goal() ? '  GOAL' : ''}`,
+            `state ${STATE_NAMES[s.romState()] ?? s.romState()}  room ${s.region() ?? '-'}  checks ${s.checksReported()}/${locs}  items ${items.done}/${items.total}${s.goal() ? '  GOAL' : ''}`,
         ].join('\n');
     }
 
@@ -384,7 +394,7 @@ export class NesMazeView {
             d.menuOpen = String(at('menu_open'));
             let kinds = 0;
             const items = at('item_count');
-            for (let id = 1; id <= items; id++) if (at('inventory', id) > 0) kinds += 1;
+            for (let id = 1; id <= items; id++) if (at('inventory', id) > 0 && !s.tables.itemName.get(id)?.startsWith(PLACE_PREFIX)) kinds += 1;
             d.heldKinds = String(kinds);
             d.romInputs = `inputs ${dbg16('inputs')} refusals ${dbg16('refusals')} last_refused ${at('last_refused')} cmds ${dbg16('cmds')} last_cmd ${at('last_cmd')}`;
         }

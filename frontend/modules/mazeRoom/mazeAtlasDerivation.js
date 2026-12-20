@@ -61,7 +61,7 @@ import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { deserializeMazeWorld, extractPathsAndObstacles } from './mazeRoomEngine.js';
 import {
     carriedClosingNames, carriedEventArms, carriedSignalNames, carriesUncredited, derivationContext, derivationStatus, isCountedRule, isGatedEntry, isOwnLockGate,
-    lockArmsSignal, mazeFeaturesOf, mazeFeaturesOfRecord,
+    lockArmsSignal, mazeFeaturesOf, mazeFeaturesOfRecord, pulserWaitsForLock,
 } from './mazeDerivationStatus.js';
 import { knockedBlocks, knockingItems } from './mazeForcedPush.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
@@ -611,6 +611,7 @@ export function exportVerdictsOf(payload, { gameItems = [] } = {}) {
                 const world = deserializeMazeWorld(payload);
                 ctx.carried = carriedSignalNames(world, feature, { gameItems, strikeFamily: false }).length > 0
                     || lockArmsSignal(world, feature, { gameItems });
+                if (feature === 'pulser') ctx.byLock = pulserWaitsForLock(world);
             }
             if (feature === 'block_kind') ctx.knocked = knockedBlocks(deserializeMazeWorld(payload), { gameItems }).length > 0;
             if (feature === 'entry_gate') { // ⛓ F5: not a lab-made lock's own gates, which the rules get exactly (⚖ the maintainer 51dff996, 2026-12-17)
@@ -765,8 +766,9 @@ function tell(listener, event) {
  * ⛓ 4: tile-forced-push — a block that could be knocked through a door an item opens refuses.
  * ⛓ 5: F5 lab-maze-mechanisms — a trap or a pulser waiting for a one-sided lock an item opens refuses; a lock's private name
  *   leaves the rules; old button and guard-door records nothing uses are not judged.
+ * ⛓ 6: F5's second landing — in a room with no button, block or strike item a pulser waiting for any one-sided lock refuses.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 5;
+export const MAZE_EXPORT_DERIVATION_VERSION = 6;
 
 /** The arrival cells of room `index`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). */
 function arrivalsOf(entries, overlay, index) {

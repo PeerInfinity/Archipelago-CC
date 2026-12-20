@@ -509,11 +509,12 @@ export class ProcgenLabPanelUI {
      * ══════════════════════════════════════════════════════════════════ */
 
     /** Load a level payload into the frame. Queued while it is not connected. */
-    load(payload, { library = null, original = null } = {}) {
+    load(payload, { library = null, original = null, destination = null } = {}) {
         // ⛓ F3 — `library` (`{lineageId, parent}`) is labProtocol's optional field, sent only when given
         // ⛓ F2 — `original` (a view-only room's ORIGINAL, beside the document) likewise: absent unless given
         const message = {
             ...this._address(), payload, ...(library ? { library } : {}), ...(original ? { original } : {}),
+            ...(destination ? { destination } : {}),
         };
         assertLoad(message);
         if (!this.connected) {

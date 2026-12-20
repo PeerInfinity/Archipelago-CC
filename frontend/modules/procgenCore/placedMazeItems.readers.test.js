@@ -51,7 +51,8 @@ const READERS = {
 
 const source = (path) => readFileSync(ROOT + path, 'utf8');
 const code = (path) => source(path).replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/[^\n]*/g, '');
-const MAKES_A_WORLD = /\bdeserialize(World|OrRefuse|MazeWorld\w*)\s*\(/;
+// `readRoomWithPlaces` is the NES converter's wrapper of `deserializeMazeWorld` (nesRom/rememberedPlaces.js).
+const MAKES_A_WORLD = /\b(deserialize(World|OrRefuse|MazeWorld\w*)|readRoomWithPlaces)\s*\(/;
 const READS_ITEMS = /\b(payload|playable_payload|pp|p|pay|pl|sc|entry|carrier|maze|MAZE)\)?\??\.items\b/;
 
 function readers() {

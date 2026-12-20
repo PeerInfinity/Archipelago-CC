@@ -12,21 +12,41 @@ export const LOSS_PLACES = Object.freeze({
 
 const listOf = (words, last = 'and') => (words.length > 1 ? `${words.slice(0, -1).join(', ')} ${last} ${words.at(-1)}` : words[0]);
 
+/** The part after the colon. */
+function lossReason({ parts, unnamed, handRules }, place) {
+    const parted = [...parts, ...unnamed.map((f) => `a part this version has no name for ("${f}")`)];
+    return parted.length > 0 ? `it would lose ${parts.length > 0 ? 'its ' : ''}${listOf(parted)}` : handRules && place.handRules;
+}
+
 /**
  * @param {object} entry the library entry
  * @param {{parts: string[], unnamed: string[], handRules: boolean}} loss
  * @param {{where: string, handRules: string}} place one of `LOSS_PLACES`
  */
-export function libraryEntryLossSentence(entry, { parts, unnamed, handRules }, place) {
-    const parted = [...parts, ...unnamed.map((f) => `a part this version has no name for ("${f}")`)];
-    const why = parted.length > 0 ? `it would lose ${parts.length > 0 ? 'its ' : ''}${listOf(parted)}` : handRules && place.handRules;
-    return `"${entry.name ?? entry.entry_id}" can't be used ${place.where}: ${why}.`;
+export function libraryEntryLossSentence(entry, loss, place) {
+    return `"${entry.name ?? entry.entry_id}" can't be used ${place.where}: ${lossReason(loss, place)}.`;
 }
+
+/** The same, for a room the maze lab was asked to close: the sentence before it names the room. */
+export const closedRoomLossSentence = (loss) => `It can't be used ${LOSS_PLACES.world.where}: ${lossReason(loss, LOSS_PLACES.world)}.`;
 
 /** How many rooms the stop text names one by one. */
 const NAMED_ROOMS = 3;
 
 const counted = (n, one, many) => (n > 0 ? [`${n} ${n === 1 ? one : many}`] : []);
+
+/** The first rooms' sentences, then how many more there are. */
+function namedRooms(rooms) {
+    const more = rooms.length - NAMED_ROOMS;
+    return [
+        ...rooms.slice(0, NAMED_ROOMS),
+        ...(more > 0 ? [more === 1 ? "1 more room can't be used for a similar reason." : `${more} more rooms can't be used for similar reasons.`] : []),
+    ];
+}
+
+/** Why rooms of a world can't go into a file: they hold parts it would lose. `losses`: `[{region_id, loss}]`, not empty. */
+export const regionLossSentence = (losses) => namedRooms(
+    losses.map(({ region_id, loss }) => libraryEntryLossSentence({ entry_id: region_id }, loss, LOSS_PLACES.world))).join(' ');
 
 /**
  * Why growth stops when no room of the ticked packs can fill a place.
@@ -37,13 +57,11 @@ const counted = (n, one, many) => (n > 0 ? [`${n} ${n === 1 ? one : many}`] : []
  *   over for what it would lose, which no other place would change
  */
 export function noRoomSuitsSentence(packNames, regionId, rooms, need = null) {
-    const more = rooms.length - NAMED_ROOMS;
     const needs = need ? [...counted(need.places, 'item place', 'item places'), ...counted(need.ways, 'way on', 'ways on')] : [];
     return [
         `No room in ${listOf(packNames.map((n) => `"${n}"`), 'or')} suits ${regionId}.`,
         ...(needs.length > 0 ? [`It needs ${listOf(needs)}.`] : []),
-        ...rooms.slice(0, NAMED_ROOMS),
-        ...(more > 0 ? [more === 1 ? "1 more room can't be used for a similar reason." : `${more} more rooms can't be used for similar reasons.`] : []),
+        ...namedRooms(rooms),
         'Try another seed, add generated rooms, or tick another pack.',
     ].join(' ');
 }

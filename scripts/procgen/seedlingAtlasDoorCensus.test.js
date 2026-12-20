@@ -153,7 +153,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ tile-weapon-effect (a LavaRunner's cut costs no Wand arm; the leash followed into lava):
         //   69f8ecdd -> 02902c68, re-recorded from the producers.
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 02902c68 -> 90cd68d6, re-recorded from the producers.
-        expect(c.atlasId).toBe('seedling-90cd68d6');
+        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): 90cd68d6 -> dde5fd62, re-recorded from the producers.
+        expect(c.atlasId).toBe('seedling-dde5fd62');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -201,9 +202,12 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         //   sub-region. Regions and the ones with a subgraph hold (a level left with one sub-region keeps its subgraph).
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 208 -> 210 sub-regions (L40 + r8c10, r8c12), 240 -> 238
         //   internal exits (L40 +2, L72 -4). Swim rows unmoved.
-        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 210, 238, 64]);
+        // ⛓ tile-dead-kept-cleanup: 210 -> 202 sub-regions, 238 -> 216 internal exits, 64 -> 45 swim rows, every row gone
+        //   naming one of the 8. Regions and the ones with a subgraph hold.
+        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 202, 216, 45]);
         // ⛓ tile-dead-prune: 24 -> 22, L30 and L45 have no swim row left (every one named a pruned sub-region).
-        expect(c.swimLevels).toHaveLength(22);
+        // ⛓ tile-dead-kept-cleanup: 22 -> 21, L47's one swim row led to its pruned islet.
+        expect(c.swimLevels).toHaveLength(21);
         // ⛓ rules-k-pursuit-resume: the second most common internal rule is now K's lava crossing, the Dark Suit AND the
         //   kill-lock arm (75 rows: a leash cut over lava, mostly L72's and L75's), above Has(Swim, 2) (32, unmoved).
         // ⛓ rules-k-exempt-fix: 75 -> 106 (the new doorway members' rows on L72-L75, L77: the step off an exempt cell into the leash).
@@ -211,7 +215,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
             // ⛓ rules-ap-chest-solid, the LATCH: 167 -> 166, L11's way round its chest is Or(Swim, the latch) now
             // ⛓ tile-k-bprime-lure (measured at the tip): 166 -> 174, L54 r20c6's Swim rows (K-b′ cuts the jellyfish cell off r18c15).
             // ⛓ tile-dead-prune: 174 -> 43 (the rows naming a pruned sub-region go with it).
-            { rule: 'Has(Progressive Swim)', count: 43 },
+            // ⛓ tile-dead-kept-cleanup: 43 -> 27.
+            { rule: 'Has(Progressive Swim)', count: 27 },
             // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): 106 -> 105. -4: L77 r2c0 -> r12c6 (the witnessed
             //   (4,11) sliver reel prices it the suit alone), L78 r0c2 -> r1c10 and r1c10 -> r8c10 (r1c10 absorbed), L80 r8c4 ->
             //   r6c5 (re-cut on the pixel disc); +2: L78 r5c6 <-> r6c9 (the new pull exits' pair).
@@ -234,20 +239,20 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
             { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Progressive Shield, 2)))', count: 20 },
         ]);
         // ⛓ tile-dead-prune: 32 -> 11 (the rows naming a pruned sub-region go with it).
-        expect(c.byRule.find((r) => r.rule === 'Has(Progressive Swim, 2)').count).toBe(11);
+        expect(c.byRule.find((r) => r.rule === 'Has(Progressive Swim, 2)').count).toBe(8); // ⛓ tile-dead-kept-cleanup: 11 -> 8
     });
 
     // ⛓ RULES logical-links: 18 -> 17, L93 has no swim row left (above). ⛓ RULES footprints: 17 -> 16, L94 neither.
     // ⛓ tile-dead-prune: 19 -> 17 uncertified (L30 and L45 have no swim row left).
-    it('the witnessed levels are derived from the tapes: 0, 37, 47, 87, 115 — the other 17 are BOT-UNCERTIFIED', () => {
-        expect([...c.witnessedLevels].sort((a, b) => a - b)).toEqual([0, 37, 47, 87, 115]);
+    it('the witnessed levels are derived from the tapes: 0, 37, 87, 115 — the other 17 are BOT-UNCERTIFIED', () => {
+        expect([...c.witnessedLevels].sort((a, b) => a - b)).toEqual([0, 37, 87, 115]); // ⛓ tile-dead-kept-cleanup: L47 has no swim row left to witness
         // ⛓ rules-l55-waterfall: 16 -> 17, L52's pools are swim rows now (uncertified: probe-seedling-l55-waterfall.mjs is a probe, not a tape).
         // ⛓ tile-primitives-pixelmask-l86: 17 -> 18, L93's door climb is a swim row again (witnessed by probe-seedling-l93-door.mjs, a probe).
         // ⛓ rules-ap-chest-solid: 18 -> 19, L11's new swim row (no tape crosses it).
         expect(c.uncertifiedLevels).toHaveLength(17);
-        expect(c.swimLevels.find((r) => r.level === 47).witnesses).toEqual(['r5-swim-cross.json', 'r5-swim-latch.json']);
-        // ⛓ swim R3: `r3-drown` (L47, no conch, the drowning death) joins `r5-swim-drown`.
-        expect(c.swimLevels.find((r) => r.level === 47).noSwimTapes).toEqual(['r3-drown.json', 'r5-swim-drown.json']);
+        // (until tile-dead-kept-cleanup this read L47: two witnesses, and two armed-less tapes that only drown there)
+        expect(c.swimLevels.find((r) => r.level === 87).witnesses).toEqual(['r5-feather.json']);
+        expect(c.swimLevels.find((r) => r.level === 87).noSwimTapes).toEqual(['frontier3-l87-pocket.json']);
     });
 
     it('ruleLabel spells nested rules in one line', () => {

@@ -485,6 +485,12 @@ export function packWorld(rules, opts = {}) {
             const [x, y] = pk.split(',').map(Number);
             entries.push([cell(x, y), KIND_OPEN, ids.locations.get(entry.events[0].name), 0]);
         }
+        // S14: a remembered chest reports its place when it is stepped onto
+        for (const [pk, name] of world.chestPlaces ?? []) {
+            const [x, y] = pk.split(',').map(Number);
+            if (entries.some((e) => e[0] === cell(x, y) && e[1] === KIND_OPEN)) throw new Error(`packWorld: room ${r.name} cell ${pk} is a remembered chest and opens an event (not packed)`);
+            entries.push([cell(x, y), KIND_OPEN, ids.locations.get(name), 0]);
+        }
         // v5: the entry gates, one entry per (cell, gate) with the moves it stands on as a mask
         const entryMasks = new Map();
         for (const [key, gate] of world.entryGates ?? []) {

@@ -124,7 +124,8 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them):
         //   every pruned one was a room-less region, roomless 203 -> 144.
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): roomless 144 -> 146 — L40 + r8c10, r8c12 (the pusher plugs the corridor).
-        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 146 });
+        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): roomless 146 -> 138, every room stays.
+        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 138 });
     });
 
     it('a level split across several maze rooms: every one links to the same level, and says how many share it', () => {

@@ -287,6 +287,18 @@ export const CLOSING = ({ active, fires = 'while_active', pulser = false, priced
 };
 const BLUE = { s: { obstacle: 'door_blue' } };
 
+/** ⛓ F5 — a pulser over the corridor waits for a one-sided lock beside the entrance that opens for anybody; no button in the room. */
+export const FREE_LOCK_PULSER = {
+  ...CLOSING({
+    active: 'lk', pulser: true, priced: false, s: { obstacle: 'o' }, entry_gates: [{ x: 1, y: 3, dir: 'W', gate: 'g' }],
+    obstacleLib: {
+      o: { id: 'o', clear_set_type: 'rule', clear_rule: { rule: 'True_' }, events: [{ name: 'lk', probe: 'N', local: true }] },
+      g: { id: 'g', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'lk' } } },
+    },
+  }),
+  entrance: { x: 1, y: 2 },
+};
+
 export const C0_ROOMS = [
   { name: 'rule obstacle (priced)', sc: forcePriced(byName('rule obstacle')) },
   { name: 'entry gate null (one-way) + door loop (priced)', sc: forcePriced(byName('entry gate null (one-way) + door loop')) },
@@ -310,6 +322,7 @@ export const C0_ROOMS = [
   { name: 'arrow trap named after a key', sc: CLOSING({ active: 'key_blue', ...BLUE }) },
   { name: 'pulser named after a key (priced)', sc: CLOSING({ active: 'key_blue', pulser: true, ...BLUE }) },
   { name: 'pulser named after a key (unpriced)', sc: CLOSING({ active: 'key_blue', pulser: true, priced: false, ...BLUE }) },
+  { name: 'pulser waits for a free lock (unpriced)', sc: FREE_LOCK_PULSER },
   // ⛓ tile-forced-push — the strike that breaks the rock also hits the block: with the blue key it goes off its button, through the door
   { name: 'block knocked through a key door', sc: room(['#######', '#PrA.X#', '#.bk#.#', '#.###.#', '#..R..#', '#######'], {
     r: { obstacle: 'rock' }, A: { obstacle: 'door_A' }, b: { button: 'button_A', block: 'sp' }, k: { obstacle: 'door_blue' }, R: { obstacle: 'door_red' },
@@ -384,7 +397,7 @@ export const PINS = {
   'sided opener: probe side, come back (priced)': [['one_sided_lock']],
   'two pulls in a row (priced)': [['lava_pull']],
   'pull island (priced)': [['lava_pull']],
-  'pulser, no button (unpriced)': [['pulser', { carried: false }]],
+  'pulser, no button (unpriced)': [['pulser', { carried: false, byLock: false }]],
   'held door, no presser (unpriced)': [['held_door']],
   'sink, no block (unpriced)': [['block_sink']],
   'rock, no action (unpriced)': [['breakable_rock']],
@@ -395,6 +408,7 @@ export const PINS = {
   'arrow trap named after a key': [['arrow_trap', { carried: true }], ['door']],
   'pulser named after a key (priced)': [['pulser', { carried: true }], ['door']],
   'pulser named after a key (unpriced)': [['pulser', { carried: true }], ['door']],
+  'pulser waits for a free lock (unpriced)': [['pulser', { carried: false, byLock: true }], ['one_sided_lock'], ['door']],
   'rope, no action (unpriced)': [['rope']],
   'pole, no action (unpriced)': [['light_pole']],
   'hazard (moving, cyclic) (priced)': [['moving_hazard']],

@@ -11,7 +11,7 @@ import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { deriveExportAtlasOf, engineRulesOf, exportVerdictsOf, rulesJsonOf } from './mazeAtlasDerivation.js';
 import { carriedClosingNames } from './mazeDerivationStatus.js';
-import { CLOSING, room, truthCells } from './mazeDerivationStatus.fixture.js';
+import { CLOSING, FREE_LOCK_PULSER, room, truthCells } from './mazeDerivationStatus.fixture.js';
 import { checkHandRuleRoom, projectHandRules, stampHandRules, substituteTokens } from './mazeHandRule.js';
 import { emptyMazeOverlay } from './mazeSetAdapter.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
@@ -154,6 +154,12 @@ describe('the hand-rule check tries the carried names', () => {
     it.each(Object.keys(CARRIED))('%s: looser, with the name as the witness', (what) => {
         const { room: spec, name, gameItems } = CARRIED[what];
         expect(check(withHandRule(spec), gameItems)).toMatchObject({ verdict: 'looser', reason: 'reach', items: `{${name}}` });
+    });
+    it('F5: a pulser that waits for a lock anybody can open, no name to try: looser with nothing held, found by the walk', () => {
+        const hand = (rule) => ({ ...structuredClone(FREE_LOCK_PULSER), hand_rules: [{ id: 'h', at: { x: 3, y: 1 }, opens_from: null, rule, covers: [{ field: 'pulsers', x: 3, y: 0 }] }] });
+        expect(carriedClosingNames(deserializeMazeWorld(FREE_LOCK_PULSER))).toEqual([]);
+        expect(check(hand({ rule: 'True_' }), [])).toMatchObject({ verdict: 'looser', reason: 'reach', items: '{}' });
+        expect(check(hand({ rule: 'False_' }), []).verdict).toBe('verified');
     });
     it.each(Object.keys(NOT_CARRIED))('%s: still verified', (what) => {
         expect(check(withHandRule(NOT_CARRIED[what]), ['Gem']).verdict).toBe('verified');

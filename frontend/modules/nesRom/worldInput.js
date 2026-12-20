@@ -11,14 +11,13 @@
  * region in sidecar order (the manifest's region ids). A member whose key names no carrier, or a carrier whose
  * `shared_world.regions` leaves out a member, is refused by name.
  *
- * ⛓ OBSTACLE MEMORY: the maze page's `memory` marks are dropped here (`withoutMemory`), for every later pass at once.
+ * ⛓ OBSTACLE MEMORY: the maze page's `memory` marks become named places here (`rememberedPlaces.js`), for every later pass.
  *
  * ⛓ SHUFFLED ITEMS (S13): each cell holds the item AP placed there (`procgenCore/placedMazeItems.js`, the function the
  * app's play side uses), so every later pass, the JS reference included, sees the placed item.
  */
 import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
-import { withoutMemory } from '../mazeRoom/mazeObstacleMemory.js';
-import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
+import { readRoomWithPlaces } from './rememberedPlaces.js';
 
 /**
  * @returns {{ game, player, sidecars: {room: sidecar}, rooms: Map<carrier, world>, carrier: Map<region, carrier>,
@@ -35,7 +34,7 @@ export function readMazeRules(document, player = '1') {
     const members = [];
     for (const [name, sidecar] of Object.entries(sidecars)) {
         if (sidecar?.playable_payload === undefined && typeof sidecar?.shared_world === 'string') { members.push([name, sidecar.shared_world]); continue; }
-        const world = deserializeMazeWorld(withoutMemory(sidecar.playable_payload));
+        const world = readRoomWithPlaces(sidecar.playable_payload, name);
         rooms.set(name, world);
         carrier.set(name, name);
         if (world.sharedWorld) {

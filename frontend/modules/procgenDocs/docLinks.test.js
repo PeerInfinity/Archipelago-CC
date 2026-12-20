@@ -401,15 +401,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   468 → 469  content sets C0 (2026-12-05): substrate-registry.md's `featureRealisations` row → concepts.md#features-and-edit-halves (`doc` 352 → 353).
          *   469 → 471  nes-maze-rom S4 (2026-12-10): pipeline-presets.md's concept_maze paragraph → concepts.md#the-maze-only-concept-world (`doc` 353 → 354), and that section → its own § Selection (`same-doc` 50 → 51).
          *   471 → 472  mystery docs (2026-12-15): action-nodes.md's opening → its player guide, user/modules/actionNodes.md (`repo` 42 → 43).
+         *   472 → 474  solve recorder (2026-12-20): seedling-solve-recording.md's progress-stream link and its README row (doc 354 → 356)
          */
         expect(by).toEqual({
             'same-doc': 51,
-            doc: 354,
+            doc: 356,
             external: 24,
             repo: 43,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(472);
+        expect(CORPUS.length).toBe(474);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -435,7 +436,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   350 → 352: loops-play-clock-tail-charge (2026-12-03): flash.md's play clock → loop-recording.md#the-play-clock, and substrate-registry.md's `settlePlayClock` row → the same (2 doc).
         //   352 → 353: content sets C0 (2026-12-05): substrate-registry.md's `featureRealisations` row → concepts.md#features-and-edit-halves (1 doc).
         //   353 → 354: nes-maze-rom S4 (2026-12-10): pipeline-presets.md → concepts.md#the-maze-only-concept-world (1 doc).
-        expect(docs).toHaveLength(354);
+        //   354 → 356: solve recorder (2026-12-20): seedling-solve-recording.md's progress-stream link and its README row
+        expect(docs).toHaveLength(356);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);
