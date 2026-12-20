@@ -232,12 +232,30 @@ describe('the ActionNodes runtime on the committed example', () => {
         expect(r1.checkSent).toBe(check.location);
         const sends = () => e.dispatched.filter((d) => d.event === 'user:locationCheck');
         expect(sends()).toHaveLength(1);
-        expect(sends()[0].data).toEqual({ locationName: check.location, regionName: check.node_id, fromLoop: true });
+        expect(sends()[0].data).toEqual({ locationName: check.location, regionName: check.node_id, fromLoop: true, fromVisit: true });
         rt.onLoopReset('gameState:loopReset');
         const r2 = doCheck();
         expect(r2.ok).toBe(true);
         expect(r2.checkSent).toBeNull();
         expect(sends()).toHaveLength(1);
+    });
+
+    it('every check a visit sends says so (`fromVisit`), in Loop mode and outside it (LOOPBOT-INTERCEPT-1)', () => {
+        for (const fromLoop of [true, false]) {
+            const own = makeEnv();
+            const r = new ActionNodesRuntime(own.env);
+            r.loadWorld(RULES, P);
+            r.onSnapshot({ inventory: {}, checkedLocations: [] });
+            // Perform whatever can be performed until nothing is left: every check in reach is sent.
+            for (let went = true; went;) {
+                went = false;
+                for (const n of r.model.nodes) if (!r.whyNotAct(n.id) && r.perform(n.id, { fromLoop }).ok) went = true;
+            }
+            const sends = own.dispatched.filter((d) => d.event === 'user:locationCheck').map((d) => d.data);
+            expect(sends.length).toBeGreaterThan(0);
+            expect(sends.map((d) => [d.fromVisit, d.fromLoop])).toEqual(sends.map(() => [true, fromLoop]));
+            expect(new Set(sends.map((d) => d.locationName)).size).toBe(sends.length);
+        }
     });
 
     it('both reset events restore the ledger to its base plus every held boost', () => {
@@ -267,7 +285,7 @@ describe('the ActionNodes runtime on the committed example', () => {
         expect(e.ledger.getStat(sid)).toBe(n);
     });
 
-    it('the FIRST snapshot after a load is the baseline: held boosts are in the start, nothing is gained twice', () => {
+    it('the FIRST snapshot after a load: every held copy counts once, and the runtime itself moves no mana', () => {
         const [item, b] = Object.entries(BLOCK.boosts).find(([, x]) => Object.keys(x.resources).length);
         const [rid, n] = Object.entries(b.resources)[0];
         const f = makeEnv();
@@ -279,8 +297,8 @@ describe('the ActionNodes runtime on the committed example', () => {
         expect(f.gs.getCurrentMana()).toBe(mana);
     });
 
-    it('⛓ a baseline that arrives AFTER a performance keeps the loop and applies what is held at once (AN-3a)', () => {
-        // Found in-app: no snapshot came between the load and a check, so the check's own snapshot was the baseline,
+    it('⛓ a first snapshot that arrives AFTER a performance keeps the loop; what is held counts at once (AN-3a)', () => {
+        // Found in-app: no snapshot came between the load and a check, so the check's own snapshot was the first,
         // and restarting the loop there wiped the counts mid-loop and swallowed the item's boost.
         const [item, b] = Object.entries(BLOCK.boosts).find(([, x]) => Object.keys(x.resources).length);
         const [rid, n] = Object.entries(b.resources)[0];
@@ -317,9 +335,10 @@ describe('the ActionNodes runtime on the committed example', () => {
         r.loadWorld(rules, P);
         r.onSnapshot({ inventory: {}, checkedLocations: [] });
         const before = f.gs.getCurrentMana();
+        // As in the app: gameState hears the snapshot first, then the runtime, which adds nothing itself.
+        f.gs.recalculateMaxMana({ inventory: { [item]: 1 } });
         r.onSnapshot({ inventory: { [item]: 1 }, checkedLocations: [] });
         expect(f.gs.getCurrentMana()).toBe(before + rules.action_nodes[P].mana_per_item_default);
-        f.gs.recalculateMaxMana({ inventory: { [item]: 1 } });
         expect(f.gs.getMaxMana()).toBe(f.gs.defaultMaxMana + rules.action_nodes[P].mana_per_item_default);
     });
 

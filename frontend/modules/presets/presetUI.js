@@ -12,6 +12,7 @@ import { putLevelSets } from '../procgenCore/levelSetReference.js';
 import { createLibraryFront } from '../procgenCore/levelSetLibrary.js';
 import { INITIALISE_DRIVER } from '../apworldEditor/initialiseDriver.js';
 import { FOLDED_JSON_CLASS, foldedJsonViewHtml, wireFoldedJsonView } from './foldedJsonView.js';
+import { confirmRulesLoad } from '../commonUI/otherWorldWarning.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 const DEV_INDEX_PATH = './presets/preset_files.json';
@@ -1829,6 +1830,12 @@ export class PresetUI {
       `Processing manually loaded rules: ${fileName} for player ${playerId}`
     );
     try {
+      const answer = confirmRulesLoad(rulesData, playerId);
+      if (answer !== true && !(await answer)) {
+        const statusElement = document.getElementById('preset-status');
+        if (statusElement) statusElement.innerHTML = '<div class="preset-loading">Load cancelled.</div>';
+        return;
+      }
       if (this.componentState) {
         this.componentState.currentRules = rulesData;
         this.componentState.currentGameName = rulesData.game_name || 'unknown_game'; // Try to get game name from JSON
@@ -2366,6 +2373,13 @@ export class PresetUI {
         return;
       }
       playerId = resolvedPlayerId;
+
+      const answer = confirmRulesLoad(rulesData, playerId);
+      if (answer !== true && !(await answer)) {
+        if (!isStale()) setStatus('<div class="preset-loading">Load cancelled.</div>');
+        return;
+      }
+      if (isStale()) return;
 
       // Ensure componentState exists before trying to set properties on it
       if (this.componentState) {

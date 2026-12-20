@@ -370,8 +370,8 @@ A pack entry's `payload` holds the original arguments, the resolved request, the
 
 - **Spiral** (`instantiateLibraryEntry`): the entry on the slot's sides (any subset of its four, since every exit leaves by the end door), keeping its captured slot items.
 - **Sphere growth** (`instantiateLibraryEntryForSpecs`): a library level is real geometry, so a pack entry is used only where it is sound. Its `libraryEntryRefusal`, which the engine's sphere source consults before it picks an entry, refuses a slot in two cases:
-  - Fewer of the entry's check coins are reachable with the slot's entry gate than the node has locations. A coin in piece k needs S_k.
-  - A forward exit's gate, together with the entry gate, does not hold S_last.
+  - Fewer of the entry's check coins are reachable with what the player can have by then (the plan's spheres so far and the starting items) than the node has locations. A coin in piece k needs S_k.
+  - What the player can have when the plan first takes them through a forward exit does not hold S_last.
 
   The node's items go on the reachable coins, in piece order, with the engine's filler on the rest. The hook returns the end door's real requirement as the forward exits' paths, and the engine ANDs its own gate onto each of them as a `logic_gate` obstacle (`buildSphereLibraryRegion`), so neither requirement is lost. The entrance side is the start door's way back and is free.
 

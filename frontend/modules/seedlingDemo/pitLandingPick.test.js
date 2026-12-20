@@ -1,5 +1,6 @@
 /**
- * seedlingDemo/pitLandingPick.test — ⛓⛓⛓ SEEDLING HAMMER-PHASE L16 PIT: the fast rows of `PIT_LANDING_PICK` (OFF).
+ * seedlingDemo/pitLandingPick.test — ⛓⛓⛓ SEEDLING HAMMER-PHASE L16 PIT: the fast rows of `PIT_LANDING_PICK` (ON by default
+ * since the speed-pit flip, ⚖ the maintainer 2026-12-16).
  * The switch's defaults and the three pure helpers, on a synthetic world. The solves are `pitLandingPick.slow.test.js`.
  * Report: `CC/docs/cloud-reports/seedling-hammer-l16-pit.md`.
  */
@@ -16,9 +17,9 @@ const ENV = globalThis.process?.env ?? {};
 const pitAt = (tx, ty) => ({ tx, ty, rect: { x: tx * 16, y: ty * 16, w: 16, h: 16 } });
 
 describe('hammer-phase L16 PIT — PIT_LANDING_PICK, the fast rows', () => {
-    it('ships OFF, the env alone turns it on, and the worker channel knows its name', () => {
-        expect(PIT_LANDING_PICK_DEFAULT).toBe(false);
-        expect(PIT_LANDING_PICK.enabled).toBe(ENV.SEEDLING_PIT_LANDING_PICK === '1');
+    it('ships ON, `=0` in the env alone turns it off, and the worker channel knows its name', () => {
+        expect(PIT_LANDING_PICK_DEFAULT).toBe(true);
+        expect(PIT_LANDING_PICK.enabled).toBe(ENV.SEEDLING_PIT_LANDING_PICK !== '0');
         withPitLandingPick(true, () => expect(PIT_LANDING_PICK.enabled).toBe(true));
         withPitLandingPick(false, () => expect(PIT_LANDING_PICK.enabled).toBe(false));
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_PIT_LANDING_PICK');
@@ -135,5 +136,38 @@ describe('hammer-phase L16 PIT — PIT_LANDING_PICK, the fast rows', () => {
             expect(pitExitsField(rules, '1', on).pitExits).toHaveLength(9);
         });
         withPitLandingPick(true, () => expect(pitExitsField(rules, '1', off).pitExits).toHaveLength(9));
+    });
+
+    it('the opt-out (main thread): `SEEDLING_PIT_LANDING_PICK=0` in the page URL turns the mapper off with the switch ON', () => {
+        const rules = splitRules();
+        const optOut = { location: { search: '?seedlingSolverEnv=SEEDLING_PIT_LANDING_PICK=0' } };
+        const other = { location: { search: '?seedlingSolverEnv=SEEDLING_DASH_DOOR_CHECK=0' } };
+        withPitLandingPick(true, () => {
+            expect(pitLandingPickMapperOn(optOut)).toBe(false);
+            expect(pitExitsField(rules, '1', optOut)).toEqual({});
+            expect(pitLandingPickMapperOn(other)).toBe(true);
+            expect(pitLandingPickMapperOn({ location: { search: '' } })).toBe(true);
+        });
+    });
+
+    it('the opt-out at load: the switch reads `=0` from the env, and from its own scope\'s URL (the worker\'s, the page\'s)', async () => {
+        const { vi } = await import('vitest');
+        const load = async () => { vi.resetModules(); return (await import('./pitLandingPick.js')).PIT_LANDING_PICK.enabled; };
+        const env = process.env.SEEDLING_PIT_LANDING_PICK;
+        const loc = Object.getOwnPropertyDescriptor(globalThis, 'location');
+        try {
+            delete process.env.SEEDLING_PIT_LANDING_PICK;
+            expect(await load()).toBe(true);
+            process.env.SEEDLING_PIT_LANDING_PICK = '0';
+            expect(await load()).toBe(false);
+            delete process.env.SEEDLING_PIT_LANDING_PICK;
+            Object.defineProperty(globalThis, 'location', { value: { search: '?seedlingSolverEnv=SEEDLING_PIT_LANDING_PICK=0' },
+                configurable: true, writable: true });
+            expect(await load()).toBe(false);
+        } finally {
+            if (env === undefined) delete process.env.SEEDLING_PIT_LANDING_PICK; else process.env.SEEDLING_PIT_LANDING_PICK = env;
+            if (loc) Object.defineProperty(globalThis, 'location', loc); else delete globalThis.location;
+            vi.resetModules();
+        }
     });
 });

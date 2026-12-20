@@ -16,6 +16,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { rulesWithPlacedMazeItems } from '../../procgenCore/placedMazeItems.js';
 
 import {
   GENERATED_WORLD_OPTION,
@@ -293,7 +294,7 @@ describe('the rules a world_generator world sends (worldgen_rules)', () => {
     expect(slotDataWithoutRules(plain)).toBe(plain);
   });
 
-  describe("a procgen pickup's sidecar id is the ROOM's item (both paths)", () => {
+  describe("a maze pickup plays as the ROOM's item, and the document keeps its own (both paths)", () => {
     // cloudberry_maze_mix: a maze region whose pickups name their item in playable_payload.items[].id.
     const local = preset('cloudberry_maze_mix_worldgen');
     const env = envelopeOf('cloudberry_maze_mix_worldgen');
@@ -322,7 +323,9 @@ describe('the rules a world_generator world sends (worldgen_rules)', () => {
     ])('%s', (_label, which) => {
       const [doc, player] = which();
       const out = overlayServerData(doc, player, { slot: 1, seedName: 'S', scouts });
-      for (const it of pickups(out)) expect(it.id).toBe(roomItem.get(it.locationName));
+      for (const it of pickups(rulesWithPlacedMazeItems(out, '1'))) expect(it.id).toBe(roomItem.get(it.locationName));
+      const own = pickups({ preset_sidecars: { 1: doc.preset_sidecars[player] } });
+      expect(pickups(out)).toEqual(own);
     });
   });
 });

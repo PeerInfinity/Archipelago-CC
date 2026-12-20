@@ -1,0 +1,57 @@
+/* The question before connecting with a finished game (finishedGameWindow.js); the Welcome card's look. */
+
+.finished-game-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.6);
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+.finished-game-card {
+    background: #1f1f24;
+    color: #e8e8e8;
+    border: 1px solid #555;
+    border-radius: 8px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+    max-width: 480px;
+    width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    padding: 20px 24px;
+    box-sizing: border-box;
+}
+
+.finished-game-card h2 {
+    margin: 0 0 10px;
+    font-size: 1.3em;
+}
+
+.finished-game-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.finished-game-buttons button {
+    padding: 8px 14px;
+    background: #2b2b33;
+    color: inherit;
+    border: 1px solid #4a4a55;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+}
+
+.finished-game-buttons button:hover,
+.finished-game-buttons button:focus {
+    background: #34343e;
+    border-color: #7aa7ff;
+    outline: none;
+}

@@ -76,7 +76,9 @@ describe('REFUSAL_STAND_BOMBS (hammer-phase F1-REFUSAL)', () => {
         expect(at).toBeGreaterThan(standBombsAt);
         expect(JSRS.slice(at, at + 200)).toContain('pass: widestPass(passes)');
         // the watch is disarmed whenever it was armed, before the decision reads it
-        expect(JSRS.indexOf('const lobberSeen = disarmStrikeStandLobber(lobberWatch);')).toBeLessThan(at);
+        const seenAt = JSRS.indexOf('const lobberSeen = disarmStrikeStandLobber(lobberWatch);');
+        expect(seenAt).toBeGreaterThan(-1); // a renamed quote fails here, not vacuously below
+        expect(seenAt).toBeLessThan(at);
         const fn = bodyIn(JSRS, 'export function refusalStandBombsPass(');
         expect(fn).toContain('standBombsPass({ tape, pass, budgetWork, work, clock })');
         expect(fn).not.toMatch(/limit\s*:/);

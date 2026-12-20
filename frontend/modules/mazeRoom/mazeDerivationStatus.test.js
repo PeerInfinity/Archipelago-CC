@@ -79,12 +79,13 @@ const STALE_REFUSES = [
 ];
 
 describe('the table', () => {
-    it('every row is {unpriced, priced}, each a verdict row or a boolean condition over two', () => {
+    /** ⛓ F4: a side of a condition may be another condition. */
+    const leavesOf = (r) => (r.condition ? [...leavesOf(r.true), ...leavesOf(r.false)] : [r]);
+    it('every row is {unpriced, priced}, each a verdict row or a boolean condition over two (nested or not)', () => {
         for (const [id, entry] of Object.entries(MAZE_DERIVATION_STATUS)) {
             expect(Object.keys(entry).sort(), id).toEqual(['priced', 'unpriced']);
             for (const r of Object.values(entry)) {
-                const leaves = r.condition ? [r.true, r.false] : [r];
-                for (const l of leaves) {
+                for (const l of leavesOf(r)) {
                     expect(DERIVATION_VERDICTS, id).toContain(l.verdict);
                     expect(typeof l.why === 'string' && l.why.length > 0, id).toBe(true);
                 }
@@ -95,7 +96,7 @@ describe('the table', () => {
 
     it('every verdict word is used, and the maze edit half names only rows the table holds', () => {
         const used = new Set(Object.values(MAZE_DERIVATION_STATUS).flatMap((e) => Object.values(e)
-            .flatMap((r) => (r.condition ? [r.true.verdict, r.false.verdict] : [r.verdict]))));
+            .flatMap((r) => leavesOf(r).map((l) => l.verdict))));
         expect([...used].sort()).toEqual([...DERIVATION_VERDICTS].sort());
         for (const half of Object.values(MAZE_FEATURE_REALISATIONS)) expect(DERIVATION_FEATURES).toContain(half.derivation);
     });
@@ -114,6 +115,9 @@ describe('the table', () => {
         expect(() => derivationStatus('door', {})).toThrow(/needs the room context `\{priced: boolean\}`/);
         expect(() => derivationStatus('rule_gate', { priced: true })).toThrow(/depends on `counted`; pass it as a boolean/);
         expect(() => derivationStatus('entry_gate', { priced: true, gated: 'yes' })).toThrow(/depends on `gated`/);
+        expect(() => derivationStatus('arrow_trap', { priced: true })).toThrow(/depends on `carried`; pass it as a boolean/);
+        for (const priced of [true, false]) expect(() => derivationStatus('pulser', { priced })).toThrow(/depends on `carried`/);
+        expect(() => derivationStatus('block_kind', { priced: true })).toThrow(/depends on `knocked`; pass it as a boolean/);
         expect(derivationStatus('rule_gate', { priced: false })).toMatchObject({ verdict: 'derives', context: 'unpriced' });
         expect(derivationStatus('rule_gate', { priced: true, counted: true })).toMatchObject({ verdict: 'refuse', context: 'priced' });
         expect(derivationStatus('door', { priced: true }).census).toMatch(/tile derivability census, 2026-12-05/);
@@ -164,8 +168,9 @@ describe('never looser than the label', () => {
         const missing = [];
         for (const [id, entry] of Object.entries(MAZE_DERIVATION_STATUS)) {
             for (const ctx of ['unpriced', 'priced']) {
-                const r = entry[ctx];
-                const cases = r.condition ? [[{ [r.condition]: true }, r.true], [{ [r.condition]: false }, r.false]] : [[{}, r]];
+                const casesOf = (r, cond = {}) => (r.condition
+                    ? [true, false].flatMap((v) => casesOf(r[v], { ...cond, [r.condition]: v })) : [[cond, r]]);
+                const cases = casesOf(entry[ctx]);
                 for (const [cond, leaf] of cases) {
                     if (leaf.verdict === 'not_applicable' || leaf.verdict === 'not_derivable') continue;
                     const hit = PINNING.some((p) => p.feature === id && p.ctx === ctx
@@ -228,10 +233,11 @@ describe('the committed corpus', () => {
         const census = new Map();
         for (const pp of corpus) for (const f of mazeFeaturesOf(pp)) census.set(f, (census.get(f) ?? 0) + 1);
         // rule_gate 82→83 (train 311, rule T on every trap): +1 = maze room level_108__r2c0, whose tongue gates cut the AP sub-region level_108__r14c8.
+        // rule_gate 83→86 (tile-maze-obstacle-memory): the remembered chests of L17, L36 and L90, whose shut sides ask for the chest's own name.
         expect(Object.fromEntries([...census].sort())).toEqual({
             // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): entry_gate 50 -> 51, level_98__r2c4 carries the K-b′ entry gate.
             arrow_trap: 5, block_kind: 10, block_sink: 8, breakable_rock: 12, button: 14, entry_gate: 51, held_door: 6,
-            interior_exit: 126, latching_button: 2, lava_pull: 4, light_pole: 4, one_sided_lock: 14, rope: 2, rule_gate: 83,
+            interior_exit: 126, latching_button: 2, lava_pull: 4, light_pole: 4, one_sided_lock: 14, rope: 2, rule_gate: 86,
             strike_action: 17,
         });
         expect(mazeFeaturesOfRecord({ kind: 'lib', name: 'obstacleLib' }, { kind: 'pole', activates: 'x' })).toEqual(['light_pole']);

@@ -36,6 +36,7 @@
  *
  * Node only (the adapter imports jsnes); no browser, no box lock.
  */
+import { sidedOpeners } from '../../frontend/modules/mazeRoom/mazeRoomEngine.js';
 import { createHash } from 'node:crypto';
 import { createNesEmulator, loadJsnes, SPACE_PRG_RAM } from '../../frontend/modules/nesEmulator/nesEmulator.js';
 import { buildRomImage } from '../../frontend/modules/nesRom/romImage.js';
@@ -193,6 +194,9 @@ export function createRig(world, o = {}) {
     const stableMirror = () => (dbg(DBF.seq) & 1) === 0;
 
     const gateBits = new Uint8Array(Math.max(1, (t.gateCount + 7) >> 3));
+    // the host's answer with nothing held: an always-open gate (a chest, S11) is open before the first item
+    const none = new Uint8Array(t.itemCount + 1);
+    for (let g = 1; g <= t.gateCount; g++) if (gateOpen(t, g, none)) gateBits[(g - 1) >> 3] |= 1 << ((g - 1) & 7);
     const model = createEngine(t, vanilla);
     const host = vanilla ? null : createApnesHost({ mem: emu, header: H, gateMode, gateBits });
     const rig = {
@@ -213,6 +217,7 @@ export function createRig(world, o = {}) {
         exitCycle: 0,
         exitsPolicy: o.exits ?? 'vanilla-arrive',
         goalFrame: null,
+        rewound: false, // S12: a save state was loaded under a host that went on (runSaveStateLeg)
     };
     let lastState = -1;
 
@@ -350,7 +355,13 @@ export function createRig(world, o = {}) {
                 const key = (c) => `${c % w},${Math.floor(c / w)}`;
                 const blocks = [...m.blocks].filter((c, i) => i < room.blocks.length && c !== NO_CELL).map(key).sort();
                 if (blocks.join('|') !== [...js.state.blocks].sort().join('|')) bad.push('step:blocks');
-                const latched = room.buttons.filter((_, i) => (m.latched[i >> 3] >> (i & 7)) & 1).map((b) => key(b.cell)).sort();
+            }
+            if (m.room && js.state.latched !== undefined) { // the latching buttons, and (S11) the key-side locks after them
+                const room = t.rooms[m.room - 1], w = worldOf(js.room).width;
+                const key = (c) => `${c % w},${Math.floor(c / w)}`;
+                const sided = sidedOpeners(worldOf(js.room));
+                const latched = [...room.buttons.map((b) => key(b.cell)), ...room.openers.map((_, i) => sided[i].key)]
+                    .filter((_, i) => (m.latched[i >> 3] >> (i & 7)) & 1).sort();
                 if (latched.join('|') !== [...(js.state.latched ?? [])].sort().join('|')) bad.push('step:latched');
             }
             const held = rig.held();
@@ -362,6 +373,12 @@ export function createRig(world, o = {}) {
             const checked = [];
             for (let id = 1; id <= t.locationCount; id++) if ((m.locChecked[(id - 1) >> 3] >> ((id - 1) & 7)) & 1) checked.push(locName.get(id));
             if (checked.length !== js.checked.size || checked.some((n) => !js.checked.has(n))) bad.push('step:checked');
+            // S12: what the host passed on is what the maze has checked: none of a step whose answer is still open or was a
+            // refusal (`rig.rewound`: a loaded save state's host keeps what it told before the load)
+            if (host && !host.pendingExit && !host.pendingCross && !host.afterStay) {
+                const told = new Set([...host.checks].map((id) => locName.get(id)));
+                if ([...js.checked].some((n) => !told.has(n)) || (!rig.rewound && [...told].some((n) => !js.checked.has(n)))) bad.push('step:told');
+            }
         }
         if (bad.length && rig.divergences.length < maxDiv) {
             rig.divergences.push({ frame: emu.frames, label, fields: bad, got, want, js: js && { room: js.room, ...js.state.player_pos, turn: js.state.turn } });
@@ -570,7 +587,7 @@ export function createRig(world, o = {}) {
      * fields) and back: a load puts every reference where the machine is. `rig.restore` is a WHOLE rewind (the host
      * included), unlike runSaveStateLeg's load, where the host keeps its received list and refills.
      */
-    const HOST_KEYS = ['received', 'known', 'checks', 'newChecks', 'attached', 'nonce', 'lastTick', 'cmdSeq', 'lastLocSeq', 'pendingExit', 'pendingCross', 'answer'];
+    const HOST_KEYS = ['received', 'known', 'checks', 'newChecks', 'attached', 'nonce', 'lastTick', 'cmdSeq', 'lastLocSeq', 'pendingExit', 'pendingCross', 'answer', 'heldChecks', 'afterStay'];
     rig.snapshot = () => ({
         emu: emu.saveState(), model: structuredClone(model), js: rig.js && structuredClone({ ...rig.js, rooms: null }),
         host: host && structuredClone(Object.fromEntries(HOST_KEYS.map((k) => [k, host[k]]))), menuOpen: !!rig.menuOpen,
@@ -836,6 +853,7 @@ export function runSaveStateLeg(o) {
         rig.emu.loadState(saved.emu);
         Object.assign(rig.model, structuredClone(saved.model));
         rig.js = { ...structuredClone(saved.js), rooms: rig.rooms };
+        rig.rewound = true;
         rig.host.afterLoadState();
         const resent = rig.host.resent;
         engineCommand(t, rig.model, CMD_ARRIVE, rig.pk.ids.entrances.get(exitNow.arrival.entrance));

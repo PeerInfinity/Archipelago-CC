@@ -415,7 +415,7 @@ describe('MessageHandler: no preset for this room (sdc-no-preset-refusal)', () =
       bus.publish('stateManager:rulesLoaded', { source: 'userLoadedFile' });
       await flush(10);
       expect(text().some((m) => m.startsWith(`Warning: the server's seed (${ROOM_SEED}) is not the loaded rules' seed (${SEED1})`))).toBe(true);
-      expect(calls.map(([kind]) => kind)).toEqual(['applyRuntimeStateData', 'applyRuntimeStateData']);
+      expect(calls.map(([kind]) => kind)).toEqual(['applyRuntimeStateData']);
       expect(handler.getAwaitedRulesGame()).toBe(null);
     });
 

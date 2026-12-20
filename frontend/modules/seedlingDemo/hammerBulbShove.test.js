@@ -1,5 +1,5 @@
 /**
- * ⛓ hammer-phase BULB SHOVE — `BULB_SHOVE` (`SEEDLING_BULB_SHOVE`, OFF): a ladder rung, before BAIT, that shoves the
+ * ⛓ hammer-phase BULB SHOVE — `BULB_SHOVE` (`SEEDLING_BULB_SHOVE`, ON by default since 2026-12-16; `=0` turns it off): a ladder rung, before BAIT, that shoves the
  * body the ladder would remove into terrain that kills its class with the shield's bump.
  *
  * The witness is the END route survey's step 195 (level 74: collect the Darkshield, then `teleporter@16,144`), staged
@@ -22,8 +22,8 @@ import { levelSourceFromAtlas } from './atlasSource.js';
 import { withRewindCarryDropKill } from './bulbPlacement.js';
 import { l25Sets } from './fidelityL25ApItem.js';
 import {
-    BULB_SHOVE, BULB_SHOVE_COUNTS, BULB_SHOVE_DEFAULT, PROGRAMS, resetBulbShoveCounts, shoveInapplicable,
-    withBulbShove,
+    BULB_SHOVE, BULB_SHOVE_COUNTS, BULB_SHOVE_DEFAULT, bulbShovePool, deriveHazardShove, PROGRAMS, pushesToward,
+    resetBulbShoveCounts, shoveInapplicable, withBulbShove,
 } from './bulbShove.js';
 import { patchedMapDocument } from './seedlingSetPatches.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
@@ -76,9 +76,9 @@ async function solveStep195(items = null, source = SOURCE) {
 afterEach(() => resetBulbShoveCounts());
 
 describe('hammer-phase BULB SHOVE — the switch', () => {
-    it('ships OFF, `SEEDLING_BULB_SHOVE=1` turns it on, and the channel carries the name', () => {
-        expect(BULB_SHOVE_DEFAULT).toBe(false);
-        expect(BULB_SHOVE.enabled).toBe(ENV.SEEDLING_BULB_SHOVE === '1');
+    it('ships ON, `SEEDLING_BULB_SHOVE=0` turns it off, and the channel carries the name', () => {
+        expect(BULB_SHOVE_DEFAULT).toBe(true);
+        expect(BULB_SHOVE.enabled).toBe(ENV.SEEDLING_BULB_SHOVE !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_BULB_SHOVE');
         expect(withBulbShove(true, () => BULB_SHOVE.enabled)).toBe(true);
         expect(withBulbShove(false, () => BULB_SHOVE.enabled)).toBe(false);
@@ -104,6 +104,111 @@ describe('hammer-phase BULB SHOVE — the switch', () => {
             terrainKills: lava })).toMatch(/no tile within 2/);
         expect(shoveInapplicable(runAt(), body, { inventory: { hasDarkShield: true }, knocksBack: true,
             terrainKills: lava })).toBeNull();
+    });
+});
+
+describe('hammer-phase SHOVE BOUND — a stopped fork and a preview\'s throw (slice `seedling-hammer-shove-bound`)', () => {
+    // One body on tile (0,0), a killing tile beside it, no admitted stance: the rung previews the 8 programs from "here".
+    const ID = 'b@0,0';
+    const world = { walkableTiles: [{ tx: 0, ty: 0, t: 16 }, { tx: 1, ty: 0, t: 17 }] };
+    // the player stands two tiles east of the body: only the three programs that walk west push toward it
+    const run = { world, level: 7, ticksCompleted: 0, state: { x: 40, y: 8 }, entities: () => [{ id: ID, x: 8, y: 8 }] };
+    const ask = (fork, mayCatch) => deriveHazardShove(run, { id: ID, tag: 'bulb' }, {
+        inventory: { hasShield: true }, fork, knocksBack: true, terrainKills: (t) => t === 17,
+        corridorFrom: () => true, approach: () => ({ ok: true, keys: [] }), standable: () => false,
+        ...(mayCatch ? { mayCatch } : {}),
+    });
+    /** A fork whose first advance throws what a preview through a door into a level the atlas lacks throws. */
+    const throwingFork = () => ({ world: { tileWrites: new Map() }, ledger: () => [], entities: () => [{ id: ID, x: 8, y: 8 }],
+        advance: () => { throw new Error('seedling atlas has no level 39 (it has 2 levels)'); } });
+
+    it('a null fork (the deadline tripped) ends the rung as a deadline at once, not as a refused program', () => {
+        let forks = 0;
+        const out = ask(() => { forks += 1; return null; }, () => true);
+        expect(out).toMatchObject({ keys: null, deadline: true });
+        expect(out.why).toMatch(/^the deadline: a fork stopped after 0 preview\(s\) of b@0,0$/);
+        expect(forks).toBe(1);
+        expect(BULB_SHOVE_COUNTS.deadline).toBe(1);
+    });
+
+    it('a throw inside a preview refuses that program with its text, and is counted', () => {
+        const out = ask(throwingFork, () => true);
+        expect(out.keys).toBeNull();
+        expect(out.deadline).toBeUndefined();
+        expect(out.why).toContain('here [left] the preview threw (Error: seedling atlas has no level 39 (it has 2 levels))');
+        expect(BULB_SHOVE_COUNTS.threw).toBe(3);
+        expect(BULB_SHOVE_COUNTS.previews).toBe(3);
+        expect(BULB_SHOVE_COUNTS.ruledOut).toBe(PROGRAMS.length - 3);
+        expect(out.why).toContain('here [right, up, down, right+up, right+down] walk away from b@0,0: not previewed');
+    });
+
+    it('a throw the caller marks as its deadline or a stop (`mayCatch` false) goes through, as with no `mayCatch`', () => {
+        expect(() => ask(throwingFork, () => false)).toThrow(/no level 39/);
+        expect(() => ask(throwingFork, null)).toThrow(/no level 39/);
+        expect(BULB_SHOVE_COUNTS.threw).toBe(0);
+    });
+});
+
+describe('hammer-phase SHOVE BOUND — what is not previewed, and the pool', () => {
+    const ID = 'b@0,0';
+    const body = { x: 8, y: 8 };
+
+    it('(a) a program is previewed only when it walks the player toward the body (a positive dot product)', () => {
+        // from two tiles east: the three programs that walk west; from straight above: the three that walk down
+        const toward = (fx, fy) => PROGRAMS.filter((p) => pushesToward(p, fx, fy, body)).map((p) => p.join('+'));
+        expect(toward(40, 8)).toEqual(['left', 'left+up', 'left+down']);
+        expect(toward(8, -24)).toEqual(['down', 'left+down', 'right+down']);
+        // a diagonal stance: the facing pair and the diagonal between them
+        expect(toward(40, 40)).toEqual(['left', 'up', 'left+up']);
+        // on the body itself the direction is unknown: nothing is ruled out
+        expect(toward(8, 8)).toHaveLength(PROGRAMS.length);
+    });
+
+    /** A fake fork: `hitOnApproach` = the approach's walk takes a hit; every advance after it throws (counted). */
+    function fakeAsk({ hitOnApproach }) {
+        const world = { walkableTiles: [{ tx: 0, ty: 0, t: 16 }, { tx: 1, ty: 0, t: 17 }, { tx: 2, ty: 0, t: 16 }] };
+        const run = { world, level: 7, ticksCompleted: 0, state: { x: 104, y: 104 }, entities: () => [{ id: ID, x: 8, y: 8 }] };
+        let forks = 0;
+        const fork = () => {
+            forks += 1;
+            const hits = [];
+            return { world: { tileWrites: new Map() }, transitions: [], ledger: (k) => (k === 'playerHits' ? hits : []),
+                entities: () => [{ id: ID, x: 8, y: 8 }], hits,
+                advance: () => { throw new Error('preview advance'); } };
+        };
+        const out = deriveHazardShove(run, { id: ID, tag: 'bulb' }, {
+            inventory: { hasShield: true }, fork, knocksBack: true, terrainKills: (t) => t === 17,
+            corridorFrom: () => true, mayCatch: () => true,
+            // only tile (2,0) is a stance; the approach walks there, hit or clean
+            standable: (x, y) => x === 40 && y === 8,
+            approach: (f) => { if (hitOnApproach) f.hits.push({ t: 1 }); return { ok: true, keys: [new Set(['left'])] }; },
+        });
+        return { out, forks };
+    }
+
+    it('a stance whose approach took a hit previews none of its programs; a clean one runs its first program on the approach\'s own fork', () => {
+        // "here" is (104,104), south-east of the body: left, up and left+up walk toward it (3 forks)
+        const hit = fakeAsk({ hitOnApproach: true });
+        expect(hit.out.why).toContain('stance (40,8): took a hit on the approach (no program previewed)');
+        expect(hit.forks).toBe(3 + 1);
+        expect(BULB_SHOVE_COUNTS.stancesRefused).toBe(1);
+        expect(BULB_SHOVE_COUNTS.previews).toBe(3);
+        resetBulbShoveCounts();
+        // clean: the stance's 3 westward programs are previewed, the first on the approach fork (3 + 1 + 2 forks)
+        const clean = fakeAsk({ hitOnApproach: false });
+        expect(clean.forks).toBe(3 + 1 + 2);
+        expect(BULB_SHOVE_COUNTS.previews).toBe(6);
+        expect(BULB_SHOVE_COUNTS.ruledOut).toBe(10);
+    });
+
+    it('(c) the pool is the share of the units left at the first ask, floored; no deadline or no share: uncapped', () => {
+        expect(BULB_SHOVE.share).toBe(0.2);
+        expect(bulbShovePool(2511)).toBe(502);
+        expect(bulbShovePool(636)).toBe(127);
+        expect(bulbShovePool(null)).toBeNull();
+        const was = BULB_SHOVE.share;
+        BULB_SHOVE.share = null;
+        try { expect(bulbShovePool(2511)).toBeNull(); } finally { BULB_SHOVE.share = was; }
     });
 });
 

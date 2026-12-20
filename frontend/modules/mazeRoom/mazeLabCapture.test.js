@@ -459,15 +459,17 @@ describe('⛓⛓ (5) — a room WITHOUT interior exits keeps its blocks, buttons
         expect(out.buttons).toBeUndefined();
         expect(out.blocks).toEqual([{ x: 2, y: 2 }, { x: 3, y: 4 }]);
         expect(sc.blocks).toEqual([{ x: 2, y: 2 }]);
-        expect(out.buttonLib).toEqual(sc.buttonLib); // the BRUSH's CLEAR leaves the library row (the engine's own note)
+        expect(Object.keys(sc.buttonLib)).toHaveLength(1);
+        expect(out.buttonLib).toBeUndefined(); // ⛓ F5 (⚖ the maintainer 1f216e17 Q2): an erased button takes its own record
     });
 
-    it('⛔ a kindless block brushed onto a block_lib room is refused at close by name, as (3) already refuses it, never dropped', () => {
+    it('⛔ a kindless block in a block_lib room (no op makes one since F4) is refused at close by name, as (3) already refuses it, never dropped', () => {
         const sc = ENTITY_ROOMS['all five']();
         const doc = mazeRegionRoundTrip.open({ regionId: 'r0', payload: JSON.parse(bytes(sc)) }, { captureDeps: LAB_CAPTURE_DEPS }).session.record;
         const set = createSetSession(createMazeSetAdapter(), { library: doc, overlay: {} });
-        const roomSession = createEditSession(mazeEditAdapter, deserializeMazeWorldWithKinds(set.record().library.entries[0].payload));
-        expect(roomSession.apply({ op: 'setBlock', x: 3, y: 4 }).ok).toBe(true);
+        const held = deserializeMazeWorldWithKinds(set.record().library.entries[0].payload);
+        held.blocks.set('3,4', true);
+        const roomSession = createEditSession(mazeEditAdapter, held);
         expect(() => closeRoomSession(set, roomSession, 0)).toThrow(/block at \(3,4\) names kind undefined, which the block_lib does not hold/);
         expect(bytes(set.record().library.entries[0].payload)).toBe(bytes(doc.entries[0].payload));
     });

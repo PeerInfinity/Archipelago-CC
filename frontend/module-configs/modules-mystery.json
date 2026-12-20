@@ -142,7 +142,7 @@
     },
     "loopsCostDebugger": {
       "path": "./modules/loopsCostDebugger/index.js",
-      "enabled": false
+      "enabled": true
     },
     "presets": {
       "path": "./modules/presets/index.js",

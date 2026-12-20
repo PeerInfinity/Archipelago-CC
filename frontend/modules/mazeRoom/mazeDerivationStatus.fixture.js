@@ -77,12 +77,17 @@ export function axisOf(world, compiled) {
   for (const a of Object.values(world.actionLib ?? {})) for (const i of actionItems(a)) out.set(i, Math.max(out.get(i) ?? 0, 1));
   for (const { entry } of latchCells(world)) if (entry.latch.event) out.set(entry.latch.event, 1);
   for (const o of sidedOpeners(world)) out.set(o.event, 1);
+  const given = new Set([
+    ...[...new Set(world.obstacles.values())].flatMap((id) => [lib[id]?.event, ...(lib[id]?.events ?? []).filter((v) => !v.local).map((v) => v.name)]),
+    ...latchCells(world).map(({ entry }) => entry.latch.event), ...Object.values(world.actionLib ?? {}).flatMap(actionItems),
+  ].filter(Boolean));
+  for (const n of given) if (!out.has(n)) out.set(n, 1);
   for (const t of [...(compiled?.exits ?? []), ...(compiled?.locations ?? [])]) ruleItems(t.rule, out);
   const held = new Set(Object.values(world.buttonLib ?? {}).map((b) => b.holds).filter(Boolean));
   for (const e of Object.values(lib)) if (e?.activates) held.add(e.activates);
-  for (const p of world.pulsers ?? []) held.add(p.token);
-  for (const t of Object.values(world.trapLib ?? {})) held.add(t.active);
-  for (const h of held) out.delete(h);
+  // ⛓ tile-carried-arms: a trap's or a pulser's signal is NOT taken off as such: named as an item, a key or an event, the
+  //   player can carry it in. A signal the room makes is, unless an event or a strike item has the same name.
+  for (const h of held) if (!given.has(h)) out.delete(h);
   return out;
 }
 
@@ -264,6 +269,24 @@ const byName = (n) => {
   return r.sc;
 };
 
+/** ⛓ F4 — a corridor under an arrow trap (armed while `T` is sent), a red door on the way round, a rope or pole sending `T`. */
+export const ARMING = (kind, names, trap = { active: 'T', fires: 'while_active' }) => room(['########', '#P....X#', '#.####.#', '#s.R...#', '########'],
+  { R: { obstacle: 'door_red' }, s: { obstacle: 'o' } }, {
+    action_lib: SWORD_LIB, obstacleLib: { o: { id: 'o', kind, clear_set: [['T']], struck_by: ['sword'], activates: 'T', at: '1,3', ...names } },
+    trapLib: { t: { kind: 'arrow_trap', ...trap } }, traps: [{ x: 3, y: 0, id: 't', lane: [{ x: 3, y: 1 }, { x: 4, y: 1 }] }],
+  });
+
+/** ⛓ tile-carried-arms — the same corridor and way round, under a trap or a pulser; `s` is what stands on the cell (1,3). */
+export const CLOSING = ({ active, fires = 'while_active', pulser = false, priced = true, s = {}, ...extra }) => {
+  const sc = room(['########', '#P....X#', '#.####.#', '#s.R...#', '########'], { R: { obstacle: 'door_red' }, s }, {
+    ...(pulser ? { pulsers: [{ x: 3, y: 0, token: active, reach: [{ x: 3, y: 1 }] }] }
+      : { trapLib: { t: { kind: 'arrow_trap', active, fires } }, traps: [{ x: 3, y: 0, id: 't', lane: [{ x: 3, y: 1 }, { x: 4, y: 1 }] }] }),
+    ...extra,
+  });
+  return priced ? FORCE_PRICED(sc) : sc;
+};
+const BLUE = { s: { obstacle: 'door_blue' } };
+
 export const C0_ROOMS = [
   { name: 'rule obstacle (priced)', sc: forcePriced(byName('rule obstacle')) },
   { name: 'entry gate null (one-way) + door loop (priced)', sc: forcePriced(byName('entry gate null (one-way) + door loop')) },
@@ -278,6 +301,23 @@ export const C0_ROOMS = [
   { name: 'rock, no action (unpriced)', sc: room(['P.r.L.X', '#######'], { r: { obstacle: 'rock' } }, { obstacleLib: { rock: { kind: 'rock', clear_set: [], struck_by: ['sword'] } } }) },
   { name: 'rope, no action (unpriced)', sc: room(['P.r.L.X', '#######'], { r: { obstacle: 'rope' } }, { obstacleLib: { rope: { id: 'rope', kind: 'rope', clear_set: [], struck_by: ['sword'], activates: 'sw_T', event: 'rope_cut' } } }) },
   { name: 'pole, no action (unpriced)', sc: room(['P.o.L.X', '#######'], { o: { obstacle: 'pole' } }, { obstacleLib: { pole: { id: 'pole', kind: 'pole', clear_set: [], struck_by: ['sword'], activates: 'lit', event: 'pole_lit' } } }) },
+  // ⛓ F4 lab-maze-strike-family — a rope and a pole already open on arrival (they carry a name) whose signal arms the trap
+  //   over the corridor; and the two that carry no name.
+  { name: 'rope, carried name arms a trap', sc: ARMING('rope', { event: 'was_cut' }) },
+  { name: 'pole, carried name arms a trap', sc: ARMING('pole', { opened_by: 'was_lit' }) },
+  { name: 'rope, no name, arms a trap', sc: ARMING('rope', {}) },
+  { name: 'pole, no name, arms a trap', sc: ARMING('pole', {}) },
+  { name: 'arrow trap named after a key', sc: CLOSING({ active: 'key_blue', ...BLUE }) },
+  { name: 'pulser named after a key (priced)', sc: CLOSING({ active: 'key_blue', pulser: true, ...BLUE }) },
+  { name: 'pulser named after a key (unpriced)', sc: CLOSING({ active: 'key_blue', pulser: true, priced: false, ...BLUE }) },
+  // ⛓ tile-forced-push — the strike that breaks the rock also hits the block: with the blue key it goes off its button, through the door
+  { name: 'block knocked through a key door', sc: room(['#######', '#PrA.X#', '#.bk#.#', '#.###.#', '#..R..#', '#######'], {
+    r: { obstacle: 'rock' }, A: { obstacle: 'door_A' }, b: { button: 'button_A', block: 'sp' }, k: { obstacle: 'door_blue' }, R: { obstacle: 'door_red' },
+  }, {
+    action_lib: { sword: { ...SWORD_LIB.sword, footprint: { E: [[1, 0], [1, 1]], N: [[0, -1]], S: [[0, 1]], W: [[-1, 0]] } } },
+    block_lib: { sp: { walk: false, struck_by: ['sword'] } }, buttonLib: BTN,
+    obstacleLib: { ...DOOR_A, rock: { id: 'rock', kind: 'rock', clear_set: [], struck_by: ['sword'] } },
+  }) },
   { name: 'hazard (moving, cyclic) (priced)', sc: forcePriced(byName('hazard (moving, cyclic)')) },
   { name: 'hazard on an item-action world', sc: room(['P.r.L.X', '#######'], { r: { obstacle: 'rock' } }, { action_lib: SWORD_LIB, obstacleLib: { rock: { kind: 'rock', clear_set: [], struck_by: ['sword'] } }, hazards: [{ shape: 'linear', length: 2, tiles: [{ x: 3, y: 0 }, { x: 4, y: 0 }], cycleLength: 2 }] }) },
 ];
@@ -297,7 +337,7 @@ export const HAZARD_ROOMS = {
 export const PINS = {
   'door': [['door'], ['interior_exit']],
   'door x2 (two routes)': [['door']],
-  'block + door_red next to it': [['door'], ['block_kind'], ['interior_exit']],
+  'block + door_red next to it': [['door'], ['block_kind', { knocked: false }], ['interior_exit']],
   'rule obstacle': [['rule_gate', { counted: false }]],
   'rule obstacle next to door': [['rule_gate', { counted: false }], ['door']],
   'counted rule (path mode)': [['rule_gate', { counted: true }]],
@@ -305,21 +345,21 @@ export const PINS = {
   'entry gate (climb E needs Feather)': [['entry_gate', { gated: true }]],
   'entry gate null (one-way) + door loop': [['entry_gate', { gated: false }]],
   'entry gate (priced: + a button)': [['entry_gate', { gated: true }]],
-  'block onto button opens door': [['block_kind'], ['button'], ['held_door']],
+  'block onto button opens door': [['block_kind', { knocked: false }], ['button'], ['held_door']],
   'button held by standing only': [['button'], ['held_door']],
-  'block walls the corridor': [['block_kind']],
-  'two blocks in a row': [['block_kind']],
-  'block sinks into water': [['block_sink'], ['block_kind']],
-  'block sinks into a pit': [['block_sink'], ['block_kind']],
+  'block walls the corridor': [['block_kind', { knocked: false }]],
+  'two blocks in a row': [['block_kind', { knocked: false }]],
+  'block sinks into water': [['block_sink'], ['block_kind', { knocked: false }]],
+  'block sinks into a pit': [['block_sink'], ['block_kind', { knocked: false }]],
   'rock struck by sword': [['breakable_rock'], ['strike_action']],
   'rock: strike OR swim': [['breakable_rock'], ['strike_action']],
   'two rocks + key door': [['breakable_rock'], ['strike_action'], ['door']],
-  'pole struck from a stance lights a door': [['light_pole'], ['held_door'], ['strike_action']],
-  'spear block (struck kind)': [['block_kind'], ['strike_action']],
-  'rope silences an arrow lane': [['rope'], ['arrow_trap']],
+  'pole struck from a stance lights a door': [['light_pole', { arms: false, uncredited: true }], ['held_door'], ['strike_action']],
+  'spear block (struck kind)': [['block_kind', { knocked: false }], ['strike_action']],
+  'rope silences an arrow lane': [['rope', { arms: false, uncredited: true }], ['arrow_trap', { carried: false }]],
   'arrow trap, no source (always armed) — path mode': [['arrow_trap']],
-  'arrow trap silenced by a held button': [['arrow_trap'], ['button']],
-  'arrow trap while_active armed by a button': [['arrow_trap'], ['button']],
+  'arrow trap silenced by a held button': [['arrow_trap', { carried: false }], ['button']],
+  'arrow trap while_active armed by a button': [['arrow_trap', { carried: false }], ['button']],
   'latching button behind a door': [['latching_button'], ['held_door'], ['door']],
   'latching button, no event': [['latching_button'], ['held_door']],
   'sided opener: arrival is the probe (L19 stairs)': [['one_sided_lock'], ['entry_gate', { gated: true }]],
@@ -332,24 +372,32 @@ export const PINS = {
   'pull (priced: + a button)': [['lava_pull']],
   'two pulls in a row (L108 ferry)': [['lava_pull']],
   'pull onto an island across the only corridor (non-monotone)': [['lava_pull']],
-  'pulser lane while a button is held': [['pulser'], ['button']],
-  'pulser shoves a block off a button': [['pulser'], ['button'], ['held_door']],
+  'pulser lane while a button is held': [['pulser', { carried: false }], ['button']],
+  'pulser shoves a block off a button': [['pulser', { carried: false }], ['button'], ['held_door']],
   'plain floor + location': [['interior_exit']],
   'hazard (moving, cyclic)': [['moving_hazard']],
   // C0's rooms
   'rule obstacle (priced)': [['rule_gate', { counted: false }]],
   'entry gate null (one-way) + door loop (priced)': [['entry_gate', { gated: false }], ['door']],
-  'arrow trap, no source + a walled button (priced)': [['arrow_trap']],
+  'arrow trap, no source + a walled button (priced)': [['arrow_trap', { carried: false }]],
   'sided opener: arrival is the probe (priced)': [['one_sided_lock']],
   'sided opener: probe side, come back (priced)': [['one_sided_lock']],
   'two pulls in a row (priced)': [['lava_pull']],
   'pull island (priced)': [['lava_pull']],
-  'pulser, no button (unpriced)': [['pulser']],
+  'pulser, no button (unpriced)': [['pulser', { carried: false }]],
   'held door, no presser (unpriced)': [['held_door']],
   'sink, no block (unpriced)': [['block_sink']],
   'rock, no action (unpriced)': [['breakable_rock']],
+  'rope, carried name arms a trap': [['rope', { arms: true, uncredited: true }], ['arrow_trap', { carried: false }], ['door'], ['strike_action']],
+  'pole, carried name arms a trap': [['light_pole', { arms: true, uncredited: false }], ['arrow_trap', { carried: false }], ['door'], ['strike_action']],
+  'rope, no name, arms a trap': [['rope', { arms: false, uncredited: false }], ['arrow_trap', { carried: false }], ['door'], ['strike_action']],
+  'pole, no name, arms a trap': [['light_pole', { arms: false, uncredited: false }], ['arrow_trap', { carried: false }], ['door'], ['strike_action']],
+  'arrow trap named after a key': [['arrow_trap', { carried: true }], ['door']],
+  'pulser named after a key (priced)': [['pulser', { carried: true }], ['door']],
+  'pulser named after a key (unpriced)': [['pulser', { carried: true }], ['door']],
   'rope, no action (unpriced)': [['rope']],
   'pole, no action (unpriced)': [['light_pole']],
   'hazard (moving, cyclic) (priced)': [['moving_hazard']],
+  'block knocked through a key door': [['block_kind', { knocked: true }], ['button'], ['held_door'], ['door'], ['breakable_rock'], ['strike_action']],
   'hazard on an item-action world': [['moving_hazard'], ['breakable_rock'], ['strike_action']],
 };

@@ -110,7 +110,7 @@ that must handle it.
 
 | Type | Description | Fields | Example |
 |------|-------------|--------|---------|
-| `helper` | Game-specific helper call | `name`, `args: []` | `{"type": "helper", "name": "can_swim", "args": []}` |
+| `helper` | Game-specific helper call; `kwargs` are bound to the helper's exported `params` as Python binds them | `name`, `args: []`, `kwargs: {}` (optional) | `{"type": "helper", "name": "can_swim", "args": []}` |
 | `generic_helper` | Unconverted helper call | `name`, `args: []` | `{"type": "generic_helper", "name": "complex_check", "args": [...]}` |
 | `function_call` | Generic function call | `function`, `args: []` | `{"type": "function_call", "function": {...}, "args": [...]}` |
 | `method_call` | Method call on object | `object`, `method`, `args: []` | `{"type": "method_call", "object": {...}, "method": "check", "args": [...]}` |
@@ -202,7 +202,7 @@ These types support complex helper functions with multi-statement bodies:
 | `aug_assign` | Augmented assignment | `target`, `op`, `value` | `count += 1` (op is `+` not `+=`) |
 | `return` | Early return from block | `value` | `return True` |
 | `for_range` | Loop N times | `count`, `var`, `body: []` | `for i in range(5):` |
-| `for_iter` | Loop over iterable | `iterable`, `var`, `body: []` | `for item in list:` or `for a, b in pairs:` (tuple unpacking) |
+| `for_iter` | Loop over iterable | `iterable`, `var`, `body: []` | `for item in list:` or `for a, b in pairs:` (tuple unpacking); over a dict, its keys |
 | `while_loop` | Loop while condition is true | `condition`, `body: []`, `orelse: []` | `while cond: stmt` |
 | `if_statement` | Conditional execution (statement) | `test`, `body: []`, `orelse: []` | `if cond: stmt` |
 | `break` | Exit enclosing loop | (none) | `break` |

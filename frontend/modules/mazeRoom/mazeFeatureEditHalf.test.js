@@ -35,6 +35,12 @@ import * as REGION_LIBRARY_VALIDATOR from '../procgenPipeline/regionLibraryValid
 import { serializeMazeWorld } from './mazeSerializer.js';
 import * as MAZE_ROOM_RENDER from './mazeRoomRender.js';
 import * as MAZE_LAB_FEATURE_DRAW from './mazeLabFeatureDraw.js';
+import * as MAZE_LAB_FEATURE_TOOLS from './mazeLabFeatureTools.js';
+import * as MAZE_LAB_STRIKE_TOOLS from './mazeLabStrikeTools.js';
+import * as MAZE_LAB_MECHANISM_TOOLS from './mazeLabMechanismTools.js';
+import * as MAZE_MECHANISMS from './mazeMechanisms.js';
+import * as MAZE_STRIKE_FEATURES from './mazeStrikeFeatures.js';
+import { EDIT_OPS } from './mazeRoomEditor.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '../../..');
@@ -43,14 +49,20 @@ export const MAZE_EDIT_CTX = Object.freeze({
     concepts: allConcepts(),
     engine: { tileLib: MAZE_TILE_LIB, exports: ENGINE, runtimes: { hazardRuntime: HAZARD_RUNTIME } },
     derivationKeys: DERIVATION_FEATURES,
-    /* ⛓ C0-FMT: the code a filled editor slot names (F1's interior-exit format; DRAW-FILL-1's draws, from F2). */
+    /* ⛓ C0-FMT: the code a filled editor slot names (F1's interior-exit format; DRAW-FILL-1's draws, from F2; F4's and F5's tools and formats). */
     slotModules: {
         mazeLibraryEntry: MAZE_LIBRARY_ENTRY, regionLibraryValidator: REGION_LIBRARY_VALIDATOR,
         mazeRoomRender: MAZE_ROOM_RENDER, mazeLabFeatureDraw: MAZE_LAB_FEATURE_DRAW,
+        mazeRoomEngine: ENGINE, mazeStrikeFeatures: MAZE_STRIKE_FEATURES,
+        mazeLabFeatureTools: MAZE_LAB_FEATURE_TOOLS, mazeLabStrikeTools: MAZE_LAB_STRIKE_TOOLS,
+        mazeMechanisms: MAZE_MECHANISMS, mazeLabMechanismTools: MAZE_LAB_MECHANISM_TOOLS,
     },
 });
 
 const ROOMS = seedlingDerivedRooms();
+/** The features the lab has a tool for: F3's two, F4's five, the four of F5's first landing. */
+const TOOLED = ['interior_exit', 'entry_gate', 'breakable_rock', 'light_pole', 'rope', 'strike_action', 'block_kind',
+    'button', 'latching_button', 'held_door', 'one_sided_lock'];
 
 /** The (container → record keys) a set of rooms carries, and the top-level fields that are not record containers. */
 function measuredKeys(rooms) {
@@ -114,7 +126,7 @@ describe('the contract', () => {
         expect(Object.keys(MAZE_FEATURE_REALISATIONS).sort()).toEqual(featureIds.sort());
     });
 
-    it('the filled slots: interior_exit.format (F1) and every draw (DRAW-FILL-1, from F2); every other slot is empty and owned by a later slice', () => {
+    it('the filled slots: interior_exit.format (F1), every draw (DRAW-FILL-1, from F2), and the tool, ops and format of the F3, F4 and F5 features; every other slot is empty and owned by a later slice', () => {
         const filled = [];
         for (const [id, h] of Object.entries(MAZE_FEATURE_REALISATIONS)) {
             for (const slot of ['tool', 'ops', 'draw', 'format']) {
@@ -125,16 +137,22 @@ describe('the contract', () => {
             expect(h.pending, id).not.toHaveProperty('draw');
             expect(h.pending.tool, id).toBe(h.pending.ops);
         }
-        expect(filled.sort()).toEqual(['interior_exit.format', ...Object.keys(MAZE_LAB_FEATURE_DRAW.FEATURE_DRAW).map((id) => `${id}.draw`)].sort());
+        expect(filled.sort()).toEqual([...TOOLED.flatMap((id) => [`${id}.tool`, `${id}.ops`, `${id}.format`]), ...Object.keys(MAZE_LAB_FEATURE_DRAW.FEATURE_DRAW).map((id) => `${id}.draw`)].sort());
         expect(MAZE_FEATURE_REALISATIONS.interior_exit.pending).not.toHaveProperty('format');
     });
 
-    it('⛓ F1 delivered interior_exit only: every other feature\'s format is pending on its own tool slice', () => {
+    it('⛓ every feature without a tool yet has its format pending on its own tool slice', () => {
         for (const [id, h] of Object.entries(MAZE_FEATURE_REALISATIONS)) {
-            if (id === 'interior_exit') continue;
+            if (TOOLED.includes(id)) continue;
             expect(h.pending.format, id).toBe(h.pending.tool);
             expect(h.pending.format, id).not.toBe('F1');
         }
+    });
+
+    it('⛓ F4: a half\'s ops are the editor\'s, and every op the lab\'s feature tools build is some half\'s', () => {
+        const claimed = new Set(Object.values(MAZE_FEATURE_REALISATIONS).flatMap((h) => h.ops));
+        expect([...claimed].filter((op) => !EDIT_OPS.includes(op))).toEqual([]);
+        expect([...claimed].sort()).toEqual([...MAZE_LAB_FEATURE_TOOLS.FEATURE_OPS, ...MAZE_STRIKE_FEATURES.STRIKE_OPS, ...MAZE_MECHANISMS.MECHANISM_OPS].sort());
     });
 
     it('a primitive that does not resolve is refused by name (mutation)', () => {

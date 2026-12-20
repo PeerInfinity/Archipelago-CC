@@ -28,6 +28,8 @@ import {
     resolveSpheresPerBatch, truncateSphereWorld, appendSphere,
     SPHERE_EDIT_BINDING, sphereNodeKey, sphereUndoStep,
 } from './sphereSteps.js';
+import { sphereWorldProblem, unwinnableWorldSentence } from './spherePlanner.js';
+import { sphereFillInLine } from './libraryFillIn.js';
 // The top-down pipeline steps live in their own shared runner (same pattern as
 // sphereSteps): layout → realise (streamed) → finalize → compile.
 import {
@@ -62,6 +64,7 @@ import {
 } from '../procgenCore/compositeMapRenderer.js';
 import { gridOriginOf } from '../procgenCore/cellExtent.js';
 import { reconstructResultFromSidecars, refusedRegionsNote } from './compositeMapDocument.js';
+import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { regionRealiserKind } from '../procgenCore/substratePredicates.js';
@@ -105,6 +108,7 @@ import {
 } from './regionLibraryLoader.js';
 import { stampLibraryIdentity, REGION_LIBRARY_SCHEMA_VERSION } from './regionLibraryValidator.js';
 import { reportStorageWriteFailure } from '../../app/core/storageQuota.js';
+import { confirmRulesLoad } from '../commonUI/otherWorldWarning.js';
 
 const LS_KEY = 'procgenPipeline_params';
 /** ⛓ CONTENT SETS R3 — the class of the Parameters section's content-set row (`_renderContentField`). */
@@ -445,7 +449,9 @@ export class ProcgenPipelineUI {
             // all regions side-by-side (`loadedMap`). The panel's own
             // generation (`this.result`) is KEPT: the map shows whichever
             // came last, the exports always act on the generation.
-            const reconstructed = reconstructResultFromSidecars(data.rawJsonData);
+            // A picture only (no edit or export starts from `loadedMap`), so its maze cells hold the placed items.
+            const slot = Object.keys(data.rawJsonData.preset_sidecars ?? {})[0] ?? '1';
+            const reconstructed = reconstructResultFromSidecars(rulesWithPlacedMazeItems(data.rawJsonData, slot));
             if (reconstructed) this._showLoaded(reconstructed);
             // ⛓ C1 — a region its substrate refused is not drawn; say which.
             const refusedNote = refusedRegionsNote(reconstructed);
@@ -2629,6 +2635,14 @@ export class ProcgenPipelineUI {
             warn.textContent = this.warning;
             section.appendChild(warn);
         }
+        // A line of its own, so it never takes the place of the message or the warning.
+        const fillIn = sphere && !this.isGenerating ? sphereFillInLine(this._stepState) : null;
+        if (fillIn) {
+            const line = document.createElement('div');
+            line.className = 'procgen-pipeline-fill-in';
+            line.textContent = fillIn;
+            section.appendChild(line);
+        }
         return section;
     }
 
@@ -3553,6 +3567,14 @@ export class ProcgenPipelineUI {
         const wrap = document.createElement('div');
         const { rulesJson, oracleErrors } = compile;
         const ok = oracleErrors.length === 0;
+        const unwinnable = unwinnableWorldSentence(rulesJson);
+        if (unwinnable) {
+            const line = document.createElement('div');
+            line.className = 'procgen-pipeline-unwinnable';
+            line.textContent = unwinnable;
+            line.style.cssText = 'color:#d04040;';
+            wrap.appendChild(line);
+        }
         const oracle = document.createElement('div');
         oracle.textContent = ok
             ? '✓ oracle: plan realised exactly'
@@ -4077,7 +4099,9 @@ export class ProcgenPipelineUI {
         return true;
     }
 
-    _loadIntoFrontend(rulesJson, button) {
+    async _loadIntoFrontend(rulesJson, button) {
+        const answer = confirmRulesLoad(rulesJson, '1');
+        if (answer !== true && !(await answer)) return;
         const restore = () => { button.textContent = 'Load into frontend'; };
         if (!this._publishRulesToFrontend(rulesJson)) {
             button.textContent = 'No eventBus';
@@ -4615,12 +4639,11 @@ export class ProcgenPipelineUI {
         const cfg = st.cfg;
         await runStep('compile', st);
         const { grid, stats } = st.grow;
-        const { rulesJson, oracleErrors } = st.compile;
+        const { rulesJson } = st.compile;
 
         const elapsedNote = st.seconds ? ` (${st.seconds.toFixed(1)}s)` : '';
-        this.message = oracleErrors.length > 0
-            ? `SPHERE ORACLE MISMATCH: ${oracleErrors[0]}`
-            : `Sphere plan realised${elapsedNote}: ${st.plan.spheres
+        this.message = sphereWorldProblem(st.compile)
+            ?? `Sphere plan realised${elapsedNote}: ${st.plan.spheres
                 .map((s) => `S${s.sphere}=[${s.items.join(', ')}]`).join('  ')}`
                 + (st.prep.note ? ` — ${st.prep.note}` : '');
         if (stats.quotaFallbacks > 0) {
@@ -4741,10 +4764,9 @@ export class ProcgenPipelineUI {
                 onProgress: (ev) => this._onGenerationProgress(ev),
             });
             const { grid, stats } = st.grow;
-            const { rulesJson, oracleErrors } = st.compile;
-            this.message = oracleErrors.length > 0
-                ? `SPHERE ORACLE MISMATCH: ${oracleErrors[0]}`
-                : `Appended sphere: ${st.plan.spheres
+            const { rulesJson } = st.compile;
+            this.message = sphereWorldProblem(st.compile)
+                ?? `Appended sphere: ${st.plan.spheres
                     .map((s) => `S${s.sphere}=[${s.items.join(', ')}]`).join('  ')}`;
             this.result = {
                 grid,
@@ -4999,7 +5021,7 @@ export class ProcgenPipelineUI {
             ? `${srcLabel} — all 6 steps present (pipeline complete).`
             : `${srcLabel} — ${completed + 1}/6 steps present; resume from `
                 + `${SPHERE_STEPS[next]} (next step).`;
-        this.warning = '';
+        this.warning = unwinnableWorldSentence(env.compile?.rulesJson ?? (isRulesJson ? rawJson : null)) ?? '';
         this.render();
     }
 

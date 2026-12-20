@@ -2484,9 +2484,10 @@ export const CONTACT_FIDELITY = {
      * (the model's standing reading, unchanged); `FinalBoss`'s sweep (not a model publish); the rope set false by the
      * answer (a second sword hit re-pulls it in the game); the Button's `Switch` sound on every held frame.
      * Composes with `presserRecursionHang` (its early return stays first). `SEEDLING_PUBLISHED_BUTTON_ROOM_SETTER=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ⛓ ON by default since the button-and-door-timing flip (⚖ the maintainer 2026-12-19: "Button and door timing"; five keys
+     * together); `0` is the old OFF arm.
      */
-    publishedButtonRoomSetter: false,
+    publishedButtonRoomSetter: true,
     /**
      * ⛓ fidelity RESPONDERORDER D2 (wave 65) — THE RESPONDERS STEP IN THE GAME'S FRAME ORDER: after the readers, before
      * the player, reading the Button's publish of the frame before (wave 64's three witnessed off-by-ones, one cause;
@@ -2562,9 +2563,10 @@ export const CONTACT_FIDELITY = {
      * dead-frame update (its pulse and its hits); a block's per-frame glide interleaved with the dead steps (the dead
      * steps read the blocks where they stand).
      * Composes with `responderStepAfterReaders` (both arms witnessed) and every key. `SEEDLING_DEAD_FRAME_RESPONDER_STEP=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ⛓ ON by default since the button-and-door-timing flip (⚖ the maintainer 2026-12-19: "Button and door timing"; five keys
+     * together); `0` is the old OFF arm.
      */
-    deadFrameResponderStep: false,
+    deadFrameResponderStep: true,
     /**
      * ⛓ fidelity DEADFRAME D2 (wave 66) — A SPINNER OR A WALLFLYER ON A FALLROCK'S BUTTON DROPS THE ROCK (wave 65's
      * named residue: `armButtonFallRocks` presses only on the player and the blocks).
@@ -2583,9 +2585,10 @@ export const CONTACT_FIDELITY = {
      * model position); a block on a FallRock's Button is read at the end of the tick (it updates before the Button too:
      * unwitnessed).
      * Needs no other key; composes with every key. `SEEDLING_ENEMY_PRESSES_FALL_ROCK_BUTTON=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ⛓ ON by default since the button-and-door-timing flip (⚖ the maintainer 2026-12-19: "Button and door timing"; five keys
+     * together); `0` is the old OFF arm.
      */
-    enemyPressesFallRockButton: false,
+    enemyPressesFallRockButton: true,
     /**
      * ⛓ fidelity WANDTRAPBODIES (wave 67) — A WAND SHOT STOPS ON A LIVE DARKTRAP OR A COLLIDABLE PLACED GRENADE, AND A
      * ROOM HOLDING ONE MAY FIRE (re-measure-10's entry-37 wall: L63, `level_63__r6c9 -> level_65__r0c8`).
@@ -2681,9 +2684,10 @@ export const CONTACT_FIDELITY = {
      * fade's, a seed's cover fade's (its reboot tears the world down anyway) and a Help's frames.
      * Needs no other key (both `responderStepAfterReaders` arms witnessed; with `deadFrameResponderStep` ON a pickup's
      * lump is that key's). `SEEDLING_FREEZE_FRAMES_STEP_RESPONDERS=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ⛓ ON by default since the button-and-door-timing flip (⚖ the maintainer 2026-12-19: "Button and door timing"; five keys
+     * together); `0` is the old OFF arm.
      */
-    freezeFramesStepResponders: false,
+    freezeFramesStepResponders: true,
     /**
      * ⛓ fidelity DEADFRAME2 D2 (wave 69) — THE PULSERS RUN THROUGH THE DEAD FRAMES (wave 66's residue: "the Pulser's
      * dead-frame update, its pulse timer and its hits").
@@ -2731,9 +2735,10 @@ export const CONTACT_FIDELITY = {
      * the player's press); a crusher or an ice turret on one (they are in `movingSolidsNow`; unwitnessed, still read at
      * the tick's end).
      * Needs no other key; composes with every key. `SEEDLING_BLOCK_PRESSES_FALL_ROCK_BUTTON_SAME_FRAME=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ⛓ ON by default since the button-and-door-timing flip (⚖ the maintainer 2026-12-19: "Button and door timing"; five keys
+     * together); `0` is the old OFF arm.
      */
-    blockPressesFallRockButtonSameFrame: false,
+    blockPressesFallRockButtonSameFrame: true,
     /**
      * ⛓ fidelity WANDCHASERHIT (wave 74) — A WAND SHOT THAT STOPS ON A BRIDGED CHASER LANDS `Enemy.hit` (L12DOORS'
      * residue: `applyWandShotToBoss` threw "… and it is not a BossTotem").

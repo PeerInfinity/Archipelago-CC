@@ -12,6 +12,9 @@ import ast
 import gc
 import json
 import logging
+import os
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 from unittest import mock
@@ -181,6 +184,50 @@ def test_fields_the_client_reads_are_never_stripped():
     assert "option_definitions" not in _unused_fields.WORLD and "options" not in _unused_fields.WORLD
     assert "type" not in _unused_fields.ITEM
     assert "dungeons" not in _unused_fields.TOP
+
+
+# ------------------------------------------------------------------------------- a game's own rule types
+OWN_RULE_TYPES = """
+import json, sys, types
+import worlds.upstream_rules_addon as addon
+addon.__path__.append(sys.argv[1] + '/upstream_rules_addon')
+from worlds.upstream_rules_addon._vendor.exporter.exporter import serialize_foreign_resolved_rule
+from worlds.upstream_rules_addon._vendor.exporter.games.base import GenericGameExportHandler
+from test_json.exporter import custom_rule_shapes as shapes
+from rule_builder.rules import DEFAULT_RULES, Rule
+
+assert '.apworld' in sys.modules[GenericGameExportHandler.__module__].__file__
+for cls in [Rule, *DEFAULT_RULES.values()]:  # upstream's resolved rules have no to_dict
+    if 'to_dict' in vars(cls.Resolved):
+        del cls.Resolved.to_dict
+h = GenericGameExportHandler()
+h.world = types.SimpleNamespace(game=shapes.GAME, player=1, options=types.SimpleNamespace())
+h.clear_discovered_helpers()
+rules = {name: serialize_foreign_resolved_rule(shapes.make(name, values), h.custom_rule_node)
+         for group in (shapes.READABLE, shapes.UNREADABLE) for name, values in group.items()}
+print('RESULT' + json.dumps([rules, h.get_helper_definitions(h.world)]))
+"""
+
+
+def test_the_packed_exporter_names_a_games_own_rule_types_the_same_in_call_and_body():
+    """The packed file used alone, on rules like upstream's: every own rule type is numbered, and every call
+    reaches its body. Without the number, the bodies are the ones the page is tested with."""
+    run = subprocess.run([sys.executable, "-c", OWN_RULE_TYPES, str(PACKED)], cwd=REPO, text=True,
+                         capture_output=True, stdin=subprocess.DEVNULL,
+                         env={**os.environ, "SKIP_REQUIREMENTS_UPDATE": "1"})
+    lines = [line for line in run.stdout.splitlines() if line.startswith("RESULT")]
+    assert lines, run.stderr[-2000:]
+    rules, helpers = json.loads(lines[0][len("RESULT"):])
+    fixture = json.loads((REPO / "test_json/fixtures/custom_rule_bodies.json").read_text(encoding="utf-8"))
+    for case in fixture["cases"]:
+        name = rules[case["name"]]["rule"]
+        assert name == (f"{case['name']}__2" if case["readable"] else f"{case['name']}__2__unresolved")
+        assert (name in helpers) == case["readable"], name
+
+    def unnumbered(value):
+        return json.loads(json.dumps(value).replace("__2", ""))
+    assert unnumbered(rules) == unnumbered({case["name"]: case["rule"] for case in fixture["cases"]})
+    assert unnumbered(helpers) == unnumbered(fixture["helpers"])
 
 
 # ------------------------------------------------------------------------------- a real room

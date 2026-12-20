@@ -50,6 +50,7 @@ import {
     DEFAULT_ITEMS, DEFAULT_OBSTACLES,
     isObstacleCleared, getItemRenderHints,
 } from '../shared/procgen/library.js';
+import { drawOtherPlayersItem, isOtherPlayersItemId } from '../procgenCore/placedMazeItems.js';
 import { TILE_PX, COLORS, compositeMapIdOf } from '../procgenCore/compositeMapRenderer.js';
 import { isConceptGate, paintConceptGate } from './mazeConcepts.js';
 import { conceptArtFrame, drawConceptArt, drawMazeTile, loadMazeTileArt } from './mazeTileArt.js';
@@ -330,7 +331,9 @@ export function drawMazeCompositeRegion(ctx, region, {
             const itemConcept = itemId ? itemLib?.[itemId]?.concept : undefined;
             const itemArt = typeof itemConcept === 'string' && tileArt !== null
                 && drawConceptArt(ctx, tileArt, 'item', itemConcept, offX + x * tilePx, offY + y * tilePx, tilePx, tilePx);
-            if (itemId && !itemArt) {
+            if (isOtherPlayersItemId(itemId)) {
+                drawOtherPlayersItem(ctx, offX + x * tilePx, offY + y * tilePx, tilePx);
+            } else if (itemId && !itemArt) {
                 const hints = getItemRenderHints(itemId, itemLib);
                 const cx = offX + x * tilePx + tilePx / 2;
                 const cy = offY + y * tilePx + tilePx / 2;

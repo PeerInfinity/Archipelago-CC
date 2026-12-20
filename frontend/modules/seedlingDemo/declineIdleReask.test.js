@@ -1,6 +1,6 @@
 /**
  * ⛓ seedling-js-decline-idle-reask (⚖ the maintainer 2026-12-15: "Build it, OFF (Recommended)") — the contract of
- * `DECLINE_IDLE_REASK` (OFF), with scripted answers; `declineIdleReask.train.test.js` asks the real solver.
+ * `DECLINE_IDLE_REASK` (ON by default since 2026-12-19), with scripted answers; `declineIdleReask.train.test.js` asks the real solver.
  *   (a) the switch, the room-refusal test and the schedule (pure);
  *   (b) the page (`createJsRuntime`, the Starting House): what is asked, when, and what follows;
  *   (c) the recorded L40 state: the fork that stands still first.
@@ -35,6 +35,7 @@ import {
     reaskOffsets, roomRefusal, withDeclineIdleReask,
 } from './declineIdleReask.js';
 import { budgetedAnswer, idleKeys, replayAsk, settledService, totemAsks, totemRig } from './declineIdleReaskRig.js';
+import { withHitPlanRetry } from './hitPlanRetry.js';
 import { createJsRuntime } from './jsRuntimeCore.js';
 import { WALK_STATES } from './jsRuntimeWalker.js';
 import { createSolveAhead } from './solveAheadCore.js';
@@ -81,12 +82,12 @@ function house(script, { around = (service) => service, ...options } = {}) {
 const on = (fn) => withDeclineIdleReask(true, fn);
 
 describe('⛓ (a) the switch, the room-refusal test, the schedule', () => {
-    it('ships OFF; its env name is in the one table; the wrapper restores the value', () => {
-        expect(DECLINE_IDLE_REASK_DEFAULT).toBe(false);
-        expect(DECLINE_IDLE_REASK.enabled).toBe(process.env[NAME] === '1');
+    it('ships ON; its env name is in the one table; the wrapper restores the value', () => {
+        expect(DECLINE_IDLE_REASK_DEFAULT).toBe(true);
+        expect(DECLINE_IDLE_REASK.enabled).toBe(process.env[NAME] !== '0');
         expect(SOLVER_ENV_NAMES).toContain(NAME);
-        expect(() => withDeclineIdleReask(true, () => { throw new Error('x'); })).toThrow('x');
-        expect(DECLINE_IDLE_REASK.enabled).toBe(process.env[NAME] === '1');
+        expect(() => withDeclineIdleReask(false, () => { throw new Error('x'); })).toThrow('x');
+        expect(DECLINE_IDLE_REASK.enabled).toBe(process.env[NAME] !== '0');
     });
 
     it('the page URL turns it on by itself (the main thread has no `process`)', () => {
@@ -94,6 +95,14 @@ describe('⛓ (a) the switch, the room-refusal test, the schedule', () => {
             const at = (search) => declineIdleReaskOn({ location: { search } });
             expect(at(`?seedlingSolverEnv=${NAME}=1`)).toBe(true);
             for (const s of ['', `?seedlingSolverEnv=${NAME}=0`, '?seedlingSolverEnv=SEEDLING_HELD_RETRY_FULL_FIRST=1']) expect(at(s)).toBe(false);
+        });
+    });
+
+    it('the page URL turns it off by itself', () => {
+        withDeclineIdleReask(true, () => {
+            const at = (search) => declineIdleReaskOn({ location: { search } });
+            expect(at(`?seedlingSolverEnv=${NAME}=0`)).toBe(false);
+            for (const s of ['', `?seedlingSolverEnv=${NAME}=1`, '?seedlingSolverEnv=SEEDLING_HELD_RETRY_FULL_FIRST=0']) expect(at(s)).toBe(true);
         });
     });
 
@@ -191,6 +200,34 @@ describe('⛓ (b) the page', () => {
         expect(pure.row()).toBe(null);
         expect(pure.rt.playback.state).toBe(WALK_STATES.FAILED);
     }));
+
+    it('with `HIT_PLAN_RETRY`: a cut plan that takes a hit gets ONE held retry and opens no schedule, whatever the retry answers', () => on(() => {
+        const cutHit = (q) => ({ ...plan(q, 1), passes: [{ pass: 'dashless', ok: true }, ...rows('budget').slice(1)] });
+        const drive = (script, ticks = 60) => { const h = house(script); h.walk(DOOR, ticks); return h; };
+        const attempts = (h) => h.asked.map((a) => [a.at - h.asked[0].at, a.budget, a.retry]);
+        const twice = [[0, 640, 0], [0, 2560, 1]];
+        const { hitless, hitAgain, word, cutAgain, off } = withHitPlanRetry(true, () => ({
+            hitless: drive([cutHit, (q) => plan(q)], 20), // inside the 40-tick plan: no later ask of the goal yet
+            hitAgain: drive([cutHit], 20),
+            word: drive([cutHit, () => refusal()], 20),
+            cutAgain: drive([cutHit, onlyCut]),
+            off: withHitPlanRetry(false, () => drive([cutHit], 20)),
+        }));
+        for (const h of [hitless, hitAgain, word, cutAgain]) { expect(attempts(h)).toEqual(twice); expect(h.row()).toBe(null); }
+        expect(attempts(off)).toEqual([[0, 640, 0]]);
+        for (const h of [hitless, hitAgain, word, off]) expect(h.rt.playback.solverStats).toMatchObject({ solves: 1, declines: 0 });
+        expect(cutAgain.rt.playback.state).toBe(WALK_STATES.FAILED); // a retry cut again with no plan: the named failure, the cut plan is not played
+        expect(cutAgain.rt.playback.solverStats.played).toBe(0);
+    }));
+
+    it('with `HIT_PLAN_RETRY`: re-asks that only ever find cut hit plans end: four offsets, two asks each, none played', () => on(() => withHitPlanRetry(true, () => {
+        const cutHit = (q) => ({ ...plan(q, 1), passes: [{ pass: 'dashless', ok: true }, ...rows('budget').slice(1)] });
+        const h = house([() => refusal('the first word'), cutHit]);
+        h.walk(DOOR, 33 + 4); // 33 as above, and one held page tick for each retry
+        expect(h.asked.map((a) => [a.at - h.asked[0].at, a.budget])).toEqual([[0, 640], ...[8, 16, 24, 32].flatMap((d) => [[d, 640], [d, 2560]])]);
+        expect(h.row()).toMatchObject({ end: 'nothing shipped' });
+        expect(h.rt.playback.solverStats).toMatchObject({ declines: 1, lastDecline: 'the first word', played: 0 });
+    })));
 
     it('an ask that solves is untouched: the same requests and the same ticks ON and OFF', () => {
         const trace = (enabled) => withDeclineIdleReask(enabled, () => {

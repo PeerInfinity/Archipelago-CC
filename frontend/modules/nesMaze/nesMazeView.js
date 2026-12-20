@@ -22,10 +22,12 @@
  * Pause, Reset, Save state, Load state) with the status and message lines, and `keysElement` the key help. The AP adapter reaches the
  * dispatcher through `getDispatcher` (the host panel's).
  */
+import { createObstacleEventCollector } from '../mazeRoom/mazeObstacleEvents.js';
 import { loadJsnes } from '../nesEmulator/nesEmulator.js';
 import { getLastRawJsonData } from '../stateManager/index.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 import eventBus from '../../app/core/eventBus.js';
 import { buildNesRom, fetchEngineRelease, NesRomRefusal } from './nesMazeRom.js';
 import { createNesMazeSession } from './nesMazeSession.js';
@@ -156,12 +158,25 @@ export class NesMazeView {
     /** The app adapter the session talks to (the dispatcher and gameState). */
     _app() {
         const dispatcher = this.getDispatcher();
+        // S11: the maze panel's own collector (forced, local, never a server check; a held event is not sent again)
+        const events = createObstacleEventCollector({
+            checkLocation: (...args) => stateManagerProxySingleton.checkLocation(...args),
+            getSnapshot: () => stateManagerProxySingleton.getLatestStateSnapshot?.() ?? null,
+        });
         return {
+            collectEvent: (name) => events.collect([name]),
             checkLocation: ({ locationName, regionName }) => {
                 dispatcher?.publish?.('system:locationCheck', { locationName, regionName }, { initialTarget: 'bottom' });
             },
-            moveRegion: ({ sourceRegion, targetRegion, exitName }) => {
-                dispatcher?.publish?.('user:regionMove', { sourceRegion, targetRegion, exitName }, { initialTarget: 'bottom' });
+            // S12 (⚖ the maintainer 2026-12-16 691fd225): the loop-mode gate, asked before an exit's move with the move's own
+            // data, as the maze panel asks it (mazeRoomUI `_exitGate`); without the exit's name it would always say yes. No
+            // loops module: nothing refuses.
+            mayMove: (move) => {
+                const gate = centralRegistry?.getPublicFunction?.('loops', 'gateSubstrateAction');
+                return typeof gate !== 'function' || gate({ kind: 'move', regionName: move.sourceRegion, data: { ...move } }) !== false;
+            },
+            moveRegion: (move) => {
+                dispatcher?.publish?.('user:regionMove', { ...move }, { initialTarget: 'bottom' });
                 // the dispatcher chain runs synchronously: the app's answer is where it has the player now
                 return getGameStateSingleton()?.getCurrentRegion?.() ?? null;
             },

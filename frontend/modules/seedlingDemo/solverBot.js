@@ -219,7 +219,7 @@ import { SPEAR_PRESS_GATE_WAIT, waitSpearPressGate } from './spearPressGateWait.
 // ⛓ hammer-phase ENTRY-38 STEP 2: a push chain's glide wait leans toward the next stance (`PRESS_GLIDE_FOLLOW`, a family file, OFF).
 import { PRESS_GLIDE_FOLLOW, blockSettledOn, pressGlideFollowHook } from './pressGlideFollow.js';
 import { PRESS_WAIT_HIT_REFUSED, pressWaitHitRefusal } from './pressWaitHitRefused.js';
-// ⛓ hammer-phase L40 CHEST RACE: the rung's stall search shares its stall prefix (`HAMMER_RUNG_STALL_SHARE`, a family file, OFF).
+// ⛓ hammer-phase L40 CHEST RACE: the rung's stall search shares its stall prefix (`HAMMER_RUNG_STALL_SHARE`, a family file, ON by default).
 import { HAMMER_RUNG_STALL_SHARE, stallShareSearch } from './hammerRungStallShare.js';
 import { STAGED_HUNT_SCAN_MEMO_COUNTS, newStagedHuntScanMemo, stagedScanEntry } from './stagedHuntScanMemo.js';
 import { OPP_PRESS_FALLBACK, OPP_PRESS_FALLBACK_COUNTS, oppPressFallbackSentence } from './oppPressFallback.js';
@@ -243,27 +243,29 @@ import {
 } from './strikePolicy.js';
 // ⛓⛓⛓ seedling-fidelity-bulb D3: a Bulb's kill is PLACED — the strike policy's veto and the segment's needs.
 import { carryDropKillNeeds, dropKillVetoFor, setDropKillNeeds } from './bulbPlacement.js';
-// ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF): the shield bump into a killing tile, a ladder rung before BAIT.
-import { BULB_SHOVE, deriveHazardShove, driveHazardShove } from './bulbShove.js';
+// ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, ON by default): the shield bump into a killing tile, a ladder rung before BAIT.
+import {
+    BULB_SHOVE, BULB_SHOVE_COUNTS, BULB_SHOVE_TRACE, bulbShovePool, deriveHazardShove, driveHazardShove,
+} from './bulbShove.js';
 import { AXE_HUB_HUG, AXE_HUB_HUG_COUNTS, entryShifts, hubHugCorridor, hubHugCrossing, noteAxeHubHug, passThroughSteer, planLegClear } from './axeHubHug.js';
 // ⛓ hammer-phase L101 (`AXE_TURN_SIDE`, OFF): the AXE arm's corridor round the other side of the hub, with the blade's turn.
 import { AXE_TURN_SIDE, AXE_TURN_SIDE_COUNTS, noteAxeTurnSide, turnSideCandidates, turnsAgainst, viasNear } from './axeTurnSide.js';
 import { AXE_DOORSTEP_KEEP, axeDoorstepCut, withCorridorPrefix } from './axeDoorstepKeep.js';
 // ⛓ hammer-phase L103 (`AXE_PARTIAL_STALL`, OFF): the AXE arm keeps an axe-clean stall that then meets a non-axe danger.
 import { AXE_PARTIAL_STALL, AXE_PARTIAL_STALL_COUNTS, axePartialOf, noteAxePartialStall } from './axePartialStall.js';
-// ⛓ hammer-phase L103 BEAM (`PHASE_SERIES_PARTIAL`, OFF): the PHASE arm keeps a stall that clears its hazards and then meets another phase hazard.
+// ⛓ hammer-phase L103 BEAM (`PHASE_SERIES_PARTIAL`, ON by default): the PHASE arm keeps a stall that clears its hazards and then meets another phase hazard.
 import { PHASE_SERIES_PARTIAL, PHASE_SERIES_PARTIAL_COUNTS, notePhaseSeriesPartial, phaseSeriesPartialOf } from './phaseSeriesPartial.js';
 // ⛓ hammer-phase L104 LANE WALK (`BEAM_WALL_LANE`, OFF): the PHASE arm's walk along ONE band rides the floor's far wall while it fires.
 import { BEAM_WALL_LANE, BEAM_WALL_LANE_COUNTS, beamWallLaneSteer, noteBeamWallLane } from './beamWallLane.js';
 // ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, OFF): the wall lane's wait at a leash-safe stance, steered from the doorstep.
 import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_STALL_RUNG, doorstepOf, gatedSteer, leashSafe,
     noteWallLaneLeashStall, WALL_LANE_LEASH_STALL_SELECT, leashCutKey, leashCutPassed } from './wallLaneLeashStall.js';
-// ⛓ hammer-phase L104 COST (`PHASE_DODGE_ASK_PER_PREVIEW`, OFF): the PHASE arm asks `phase-dodge` once per preview.
+// ⛓ hammer-phase L104 COST (`PHASE_DODGE_ASK_PER_PREVIEW`, ON by default): the PHASE arm asks `phase-dodge` once per preview.
 import { PHASE_DODGE_ASK_PER_PREVIEW } from './phaseDodgeAskPerPreview.js';
 import { DETOUR_LAZY_VIAS, LAZY_ROOT_SLACK } from './detourLazyVias.js';
 // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, ON by default): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
 import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass, wandWindowArm } from './wandChaserWindow.js';
-// ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
+// ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, ON by default): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
 import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings, pitSiblingAllow,
     pitRungStarved, pitSiblingShare } from './pitLandingPick.js';
 import { planTilePath } from './botDriverV2.js';
@@ -580,7 +582,7 @@ function nameModelLimit(e) {
 }
 
 /**
- * ⛓ hammer-phase PIT RUNG CATCH (inside `PIT_LANDING_PICK`, OFF; slice `seedling-hammer-pit-rung`) — the error classes
+ * ⛓ hammer-phase PIT RUNG CATCH (inside `PIT_LANDING_PICK`, ON by default; slice `seedling-hammer-pit-rung`) — the error classes
  * that make ONE sibling attempt of `execReachPitLandingPick` a failed try (`row.ok = false`) instead of the whole
  * leg's refusal: the goal's own attempt already SOLVED, so a sibling the solver, the driver or the model cannot do is
  * a sibling not taken. Returns the class name (`row.error`), or `null` for anything that must propagate.
@@ -601,7 +603,7 @@ export function pitSiblingTryFailure(e) {
 }
 
 /**
- * ⛓ hammer-phase PIT RUNG BUDGET (inside `PIT_LANDING_PICK`, OFF; slice `seedling-hammer-pit-budget`) — the units the
+ * ⛓ hammer-phase PIT RUNG BUDGET (inside `PIT_LANDING_PICK`, ON by default; slice `seedling-hammer-pit-budget`) — the units the
  * active deadline's pass has left (`shouldStop.unitsLeft()`, a read that spends nothing), or `null`: no deadline, or a
  * caller whose `shouldStop` does not say (the in-place service, node, every committed solve) — then nothing is capped.
  */
@@ -648,6 +650,69 @@ function withPitSiblingShare(share, fn) {
             d.sites = latch.sites;
         }
     }
+}
+
+/**
+ * ⛓ hammer-phase SHOVE BOUND (slice `seedling-hammer-shove-bound`, inside `BULB_SHOVE`) — run the shove rung `fn` with
+ * at most `share` units of the active deadline, the way `withPitSiblingShare` runs a sibling: every ask still goes to
+ * the caller's `shouldStop` first; past `share` asks every site answers "stop" for the rung only, and the deadline's
+ * latch is put back afterwards unless the CALLER's own `shouldStop` answered stop. Unlike the pit's, it COUNTS the
+ * rung's units whenever a deadline is active, `share === null` included (the instrument; the answers are unchanged).
+ * Returns `{out, units, over, outer}`; a throw while `over` and not `outer` is the share's stop, answered as
+ * `{out: null, …}`: the caller words it. No deadline: `fn()` exactly, `units: null`.
+ */
+function withShoveShare(share, fn) {
+    const d = activeDeadline;
+    if (d === null) return { out: fn(), units: null, over: false, outer: false };
+    const ask = d.shouldStop;
+    const latch = { first: d.first, tripped: new Set(d.tripped), sites: { ...d.sites } };
+    let units = 0;
+    let over = false;
+    let outer = false;
+    d.shouldStop = (site) => {
+        units += 1;
+        if (ask(site)) {
+            outer = true;
+            return true;
+        }
+        if (share !== null && units > share) over = true;
+        return over;
+    };
+    try {
+        return { out: fn(), units, over, outer };
+    } catch (e) {
+        if (over && !outer) return { out: null, units, over, outer, threw: e };
+        throw e;
+    } finally {
+        d.shouldStop = ask;
+        if (!outer) {
+            d.first = latch.first;
+            d.tripped = latch.tripped;
+            d.sites = latch.sites;
+        }
+    }
+}
+
+/**
+ * ⛓ SHOVE BOUND (c) — the shove rung's pool in the active REQUEST: `{pool, spent}`, `pool` = `bulbShovePool` of the
+ * units the pass had left at the rung's FIRST ask in the request (null: uncapped). Keyed by the work clock all the
+ * request's passes tick (`shouldStop.workClock`, jsRuntimeSolver), else by the pass's own `shouldStop`: the passes of
+ * one request share one pool (MEASURED: a pool per pass let the chest from L39 at 5233 pay the shove in the dashless
+ * pass AND again in the full pass, 509 + 226 units, and lose the full pass's 1317-t plan), while the 640 try and the
+ * held 2560 retry, two requests, each start their own. No deadline, or one whose `shouldStop` does not say what it has
+ * left: null, nothing is capped.
+ */
+const SHOVE_POOLS = new WeakMap();
+function shovePoolOf(left) {
+    const d = activeDeadline;
+    if (d === null || left === null) return null;
+    const key = d.shouldStop.workClock ?? d.shouldStop;
+    let p = SHOVE_POOLS.get(key);
+    if (p === undefined) {
+        p = { pool: bulbShovePool(left), spent: 0 };
+        SHOVE_POOLS.set(key, p);
+    }
+    return p;
 }
 
 /** `run.advance(held)`, a coded throw named on its way out (the solve's own advance: `solveSegment`'s view). */
@@ -7522,7 +7587,16 @@ export function previewWalk(run, wps, tolerance = 0,
          * truncated walk's are never taken; with no strike policy the forecasts are output only, so they too are stepped
          * at the end and never for a truncated walk (`leanDeferrable`). `false` (every other caller) changes nothing.
          */
-        lean = false } = {}) {
+        lean = false,
+        /**
+         * ⛓ hammer-phase L72 SERIES STAND (`PHASE_SERIES_PARTIAL`) — an OPT-IN let-go: `{at, ticks}` = at walk-offset
+         * `at` (counted as `stall.at` is, after any `stall`), the player LETS GO — no walk keys, the strike policy and the
+         * forecasts stepped as in a stall — until it is AT REST (its velocity is zero) or `ticks` ticks have passed, and
+         * the preview ENDS there. The samples it takes are marked `phase: 'release'`; the result carries `released`
+         * (`{at, rested, x, y}`: the offset, whether it came to rest, where it stands) or null when the walk ended
+         * first. `null` (every other caller) changes nothing.
+         */
+        release = null } = {}) {
     const startTick = run.ticksCompleted;
     const step = run.previewStepper();
     // ⛓ fidelity L105 D1 (`previewBeamTowerDrift`, OFF: the options as before): each step is told its previewed tick,
@@ -7942,15 +8016,21 @@ export function previewWalk(run, wps, tolerance = 0,
      * clock, one policy). `null` — every other caller — is byte-inert.
      */
     let stalled = stall === null;
-    const stallHere = () => {
-        stalled = true;
-        for (let i = 0; i < stall.ticks; i += 1) {
+    let released = null;
+    // ⛓ L72 SERIES STAND: `release` stands through the same loop, tagged `'release'`, and stops once at rest
+    const stallHere = (n = stall.ticks, tag = 'stall') => {
+        if (tag === 'stall') stalled = true;
+        for (let i = 0; i < n; i += 1) {
+            if (tag === 'release' && i > 0 && !st.fall && st.vx === 0 && st.vy === 0) {
+                released.rested = true;
+                return;
+            }
             tick += 1;
             const arrows = forecast ? forecast.step(st) : null;
             const chaserBodies = chasers
                 ? chasers.step(st, { slashing: slashState?.slashing === true }) : null;
             const sample = { x: st.x, y: st.y, tick, arrows, chasers: chaserBodies,
-                phase: 'stall', wp: wpIndex };
+                phase: tag, wp: wpIndex };
             if (spitForecast) {
                 sample.spits = spitForecast.step(st, { slashing: slashState?.slashing === true });
             }
@@ -7973,11 +8053,12 @@ export function previewWalk(run, wps, tolerance = 0,
                 truncated = withCrossedDoor({
                     kind: 'crossed',
                     at: { x: st.x, y: st.y },
-                    why: `the stall crossed to level ${st.transition.to_level}`,
+                    why: `the ${tag} crossed to level ${st.transition.to_level}`,
                 }, st.transition);
                 return;
             }
         }
+        if (tag === 'release' && !st.fall && st.vx === 0 && st.vy === 0) released.rested = true;
     };
     // ⛓ STRIKECACHE (`lean`): the transit's forecast inputs (`[sample, pre-move state]`), when they are output only
     const deferred = lean && leanDeferrable(run, { strike, steer, stopWhen, stall, standFor, chasers }) ? [] : null;
@@ -7994,6 +8075,14 @@ export function previewWalk(run, wps, tolerance = 0,
                 stallHere();
                 if (truncated) break;
                 if (waypointReached(st, wp, tolerance, intermediate)) break;
+            }
+            // ⛓ L72 SERIES STAND (`release`, null: not reached): let go here, stand until at rest, and end the preview
+            if (release !== null && stalled && tick - startTick === release.at) {
+                released = { at: release.at, rested: false, x: null, y: null };
+                stallHere(release.ticks, 'release');
+                released.x = st.x;
+                released.y = st.y;
+                break;
             }
             if (spent >= DEFAULT_MAX_TICKS_PER_TARGET) {
                 truncated = {
@@ -8123,7 +8212,7 @@ export function previewWalk(run, wps, tolerance = 0,
                 break;
             }
         }
-        if (truncated) break;
+        if (truncated || released !== null) break;
     }
     /**
      * ⛓⛓⛓ R9 SLICE 12b′ — **THE STANDING TAIL, ON THE SAME FORECAST AND THE
@@ -8151,9 +8240,9 @@ export function previewWalk(run, wps, tolerance = 0,
         if (!truncated) leanForecastReplay(deferred, { forecast, chasers, spitForecast, grenadeForecast, corridorForecast });
         else STRIKE_PREVIEW_LEAN_COUNTS.forecastTicksSkipped += deferred.length;
     }
-    const tailHeld = !truncated && standFor > 0 && standKeys ? standKeys() : null;
+    const tailHeld = !truncated && released === null && standFor > 0 && standKeys ? standKeys() : null;
     if (tailHeld) strikeArmed = false;
-    if (!truncated && standFor > 0) {
+    if (!truncated && released === null && standFor > 0) {
         for (let i = 0; i < standFor; i += 1) {
             tick += 1;
             const arrows = forecast ? forecast.step(st) : null;
@@ -8219,7 +8308,8 @@ export function previewWalk(run, wps, tolerance = 0,
     if (activeProgress !== null) progressPreview(run, samples);
     // ⛓ hammer-phase SPINNER880 — the preview meter's count (`PREVIEW_METER`, OFF ⇒ not reached)
     if (PREVIEW_METER.enabled) meterPreviewStates(samples.length);
-    return { samples, startTick, truncated, stood: standFor, plannedStruck };
+    return { samples, startTick, truncated, stood: standFor, plannedStruck,
+        ...(release !== null ? { released } : {}) };
 }
 
 /**
@@ -8519,8 +8609,9 @@ export function withDashKeepPartial(enabled, fn) {
 /**
  * ⛓ SEEDLING HAMMER-PHASE L12-DASH (`seedling-hammer-l12-dash`; ⚖ the user 2026-12-05: *"Investigate why the solver
  * gives up on finding dash opportunities in L12."*) — **THE DASH-ONLY WINDOW REFILLS ON EVERY ACCEPTED DASH WINDOW.**
- * OFF by default.
- *  - OFF (today): the full pass's dash-only window (`DASH_ONLY_WINDOW`, `jsRuntimeSolver.passShouldStop`) trips at the
+ * ON by default (⚖ the maintainer 2026-12-16, flip slice `seedling-hammer-flip-speed-pit`); `SEEDLING_DASH_WINDOW_REFILL=0` opts a node process
+ * out, and `?seedlingSolverEnv=SEEDLING_DASH_WINDOW_REFILL=0` the page's solve worker (no main-thread reader).
+ *  - OFF (the opt-out): the full pass's dash-only window (`DASH_ONLY_WINDOW`, `jsRuntimeSolver.passShouldStop`) trips at the
  *    pass's 86th `sword-dash` ask, however many windows the scan was still accepting. A corridor longer than ~85/4
  *    rejected start ticks (four prefixes a tick) keeps only the windows found before the cut (`DASH_KEEP_PARTIAL`).
  *  - ON: when the window cut a full pass's scan, `jsRuntimeSolver.dashRefillPass` asks that pass ONCE MORE after the
@@ -8530,8 +8621,8 @@ export function withDashKeepPartial(enabled, fn) {
  * The counter is read only by that pass's window (worker thread: `solveAnytime` → `passShouldStop`); incrementing it
  * decides nothing. Under the whole-pass window (`DASH_ONLY_WINDOW` OFF) the switch does nothing.
  */
-export const DASH_WINDOW_REFILL = { enabled: globalThis.process?.env?.SEEDLING_DASH_WINDOW_REFILL === '1' };
-export const DASH_WINDOW_REFILL_DEFAULT = false;
+export const DASH_WINDOW_REFILL = { enabled: globalThis.process?.env?.SEEDLING_DASH_WINDOW_REFILL !== '0' };
+export const DASH_WINDOW_REFILL_DEFAULT = true;
 
 /** Run `fn` with `DASH_WINDOW_REFILL` set to `enabled`, restoring the previous value (also on a throw). */
 export function withDashWindowRefill(enabled, fn) {
@@ -8544,8 +8635,10 @@ export const dashWindowAcceptCount = () => dashWindowAccepts;
 
 /**
  * ⛓ SEEDLING HAMMER-PHASE L12-DOOR (`seedling-hammer-l12-door`; ⚖ the user 2026-12-06: *"L12 wrong-door dash
- * crossing"*) — **A DASHED CORRIDOR MUST LEAVE THROUGH THE DOOR THE UNDASHED ONE LEAVES THROUGH.** OFF by default.
- *  - OFF (today): `planSwordDash`'s crossing check compares crossed with not-crossed (`truncated.kind`) only. A dash
+ * crossing"*) — **A DASHED CORRIDOR MUST LEAVE THROUGH THE DOOR THE UNDASHED ONE LEAVES THROUGH.** ON by default
+ * (⚖ the maintainer 2026-12-16, flip slice `seedling-hammer-flip-speed-pit`); `SEEDLING_DASH_DOOR_CHECK=0` opts a node
+ * process out, and `?seedlingSolverEnv=SEEDLING_DASH_DOOR_CHECK=0` the page's solve worker (no main-thread reader).
+ *  - OFF (the opt-out): `planSwordDash`'s crossing check compares crossed with not-crossed (`truncated.kind`) only. A dash
  *    that carries the player through ANOTHER door certifies on its shorter length, and the drive arrives in the
  *    wrong level (MEASURED: `level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_0_80`, the unwindowed scan's
  *    window at walk-offset 251 crosses to level 35, the undashed walk to level 0; the re-planned corridor stalls).
@@ -8555,8 +8648,8 @@ export const dashWindowAcceptCount = () => dashWindowAccepts;
  * beside `truncated` in a WeakMap so `truncated`'s shape is unchanged for its other readers. Worker thread (the
  * solver; node).
  */
-export const DASH_DOOR_CHECK = { enabled: globalThis.process?.env?.SEEDLING_DASH_DOOR_CHECK === '1' };
-export const DASH_DOOR_CHECK_DEFAULT = false;
+export const DASH_DOOR_CHECK = { enabled: globalThis.process?.env?.SEEDLING_DASH_DOOR_CHECK !== '0' };
+export const DASH_DOOR_CHECK_DEFAULT = true;
 
 /** Run `fn` with `DASH_DOOR_CHECK` set to `enabled`, restoring the previous value (also on a throw). */
 export function withDashDoorCheck(enabled, fn) {
@@ -9149,7 +9242,7 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
                     + 'the player past the trigger, so its length is about a different journey'
                 : 'the dashed corridor crosses where the undashed one did not';
         } else if (wrongDoor && DASH_DOOR_CHECK.enabled) {
-            // ⛓ L12-DOOR (`DASH_DOOR_CHECK`, OFF ⇒ not taken)
+            // ⛓ L12-DOOR (`DASH_DOOR_CHECK`, ON by default; `=0` ⇒ not taken)
             DASH_DOOR_CHECK_COUNTS.rejected += 1;
             const d = crossedDoorOf(walk);
             row.kind = 'wrong-door';
@@ -17470,7 +17563,7 @@ function previewPressApproach(run, { index, hitsTimer, lastPressAt, strike, stal
     let hold = null;
     for (let o = from; o < limit; o += 1) {
         if (trail) trail[o] = st;
-        // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE` ON only; OFF `known` is null): a state this tick
+        // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE` ON only, the default; OFF `known` is null): a state this tick
         // that an earlier walk of the same rung ask walked into a corner from
         if (known) { const c = known(o, st); if (c !== null) return { end: 'corner', at: c }; }
         const bodies = o === 0 ? live.map((b) => b.rect) : rows[o - 1];
@@ -17583,7 +17676,7 @@ function hammerPhaseRung(run, { index, hitsTimer, lastPressAt, strike, alternati
     const ahead = clearAhead(run, { index, hitsTimer, lastPressAt, strike, alternatives }, cache);
     if (ahead.end !== 'corner') return { fired: false };
     const corner = ahead.at;
-    // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE`, OFF ⇒ not reached): the same search, the stall walked once
+    // ⛓ hammer-phase L40 CHEST RACE (`HAMMER_RUNG_STALL_SHARE`, ON by default; `=0` ⇒ not reached): the same search, the stall walked once
     if (HAMMER_RUNG_STALL_SHARE.enabled) {
         return stallShareSearch({ corner, rung: HAMMER_PHASE_RUNG, start: (at) => cache.last.trail[at],
             walk: (w) => previewPressApproach(run, { index, hitsTimer, lastPressAt, strike, alternatives, ...w }) });
@@ -31731,6 +31824,16 @@ function solveSegmentUnder({
      */
     const viewOf = (inner, startTick) => {
         let tapeTick = startTick;
+        /**
+         * ⛓ hammer-phase L74 — THE LIVE DRIVE'S NO-FACING PRESS, NAMED. A press on a tick that starts with no facing
+         * (`pressNoFacing.js`: the tick after a hit that parked none ends with `direction = -1`) latches -1, and the
+         * run's own thrust then throws `slashRect: direction -1` from `applyThrust` on a later advance of this view.
+         * The press guards cover the forecasts; this is the drive. The view remembers the last such press (read before
+         * the advance: `slash()` latches the facing the previous tick ended with) and turns that rect throw into the
+         * `PRESS_NO_FACING` refusal through `refuseNoFacing`. Nothing is planned differently and the model is not
+         * touched: only a throw that already ended the solve changes its name. Any other throw passes unchanged.
+         */
+        let noFacingPress = null;
         const advance = (held) => {
             // ⛓ hammer-phase B3 — the exactness gate's probe (`REWIND_PROBE`): read only, inert unless a sink is set
             if (REWIND_PROBE.sink !== null && rewind !== null && REWIND_PROBE.ticks?.has(tapeTick)) {
@@ -31762,7 +31865,12 @@ function solveSegmentUnder({
                     + `previewed states the drive spent (PREVIEW_METER: one ask per ${PREVIEW_METER.statesPerUnit})`);
             }
             const deaths0 = DRIVE_DEATH_REFUSED.enabled ? inner.ledger('playerDeaths').length : 0;
-            const out = advanceNamingRefusals(inner, held); // ⛓ housekeep D1: a coded throw named on its way out
+            if (held.has('primary') && !isFacing(inner.state.direction)) {
+                noFacingPress = { direction: inner.state.direction, pressAt: tapeTick, caller: 'drive' };
+            }
+            const out = noFacingPress === null
+                ? advanceNamingRefusals(inner, held) // ⛓ housekeep D1: a coded throw named on its way out
+                : refuseNoFacing(SolverRefusal, noFacingPress, () => advanceNamingRefusals(inner, held));
             if (activeProgress !== null) progressTick(inner.level);
             if (!dashedBefore && inner.progress('slashInfo').state.slashDashed === true) {
                 dashesPressed += 1;
@@ -34193,7 +34301,7 @@ function solveSegmentUnder({
                         why: turnWhy });
                 }
                 /**
-                 * ⛓ AXE_HUB_HUG (OFF: not asked) — THE U ROUND THE HUB, WALKED TIGHT AND WITHOUT STOPS (`axeHubHug.js`).
+                 * ⛓ AXE_HUB_HUG (ON by default; `=0`: not asked) — THE U ROUND THE HUB, WALKED TIGHT AND WITHOUT STOPS (`axeHubHug.js`).
                  * Asked before the stall search when the corridor has an interior bend inside a named axe's reach: the
                  * corridor pulled toward the hub, walked through its intermediate waypoints without the full stop, from a
                  * doorstep stall, certified by the probe over every danger; the crossing is DRIVEN and the walk re-plans
@@ -34475,6 +34583,30 @@ function solveSegmentUnder({
                     if (deadlineReached('phase-dodge')) { tripped = true; return true; }
                     return false;
                 };
+                /**
+                 * ⛓ PHASE_SERIES_PARTIAL — can the player STOP at sample `i` of the stall `{at, ticks}`'s walk? One
+                 * preview (asked at `phase-dodge`, whatever `perPreview` says): the same walk, LET GO at `i` (`release`)
+                 * until at rest, at most the rung's `rest` ticks. It stands when the let-go came to rest, every sample
+                 * probes clean (the walk's own bodies, spits and forecasts, stepped on the same clock), none of the
+                 * let-go samples is in any phase hazard's reach, and the planner can start where it rests. `null` =
+                 * the deadline tripped.
+                 */
+                let standPlanOpts = null;
+                const seriesStands = (at, ticks, i) => {
+                    if (askPhase()) return null;
+                    previews += 1;
+                    PHASE_SERIES_PARTIAL_COUNTS.stops += 1;
+                    const opts = optsFor({ at, ticks });
+                    delete opts.stopWhen;
+                    const walk = previewWalkOrDeath(run, wps, tolerance,
+                        { ...opts, release: { at: i, ticks: PHASE_DODGE_RUNG.rest } });
+                    const rel = walk.released;
+                    if (walk.truncated || !rel || !rel.rested) return false;
+                    if (walk.samples.slice(i).some((sm) => phaseReachOf(sm).length !== 0)) return false;
+                    if (probeSamples(walk.samples, dangerExcept) !== null) return false;
+                    standPlanOpts ??= solverPlanOpts(run, new Set(), {});
+                    return plannerObstacleAt(run.world, rel.x, rel.y, null, standPlanOpts) === null;
+                };
                 const certified = (at, ticks) => {
                     if (perPreview && askPhase()) return null;
                     previews += 1;
@@ -34489,12 +34621,17 @@ function solveSegmentUnder({
                             partial = { at, ticks, walk, door, wps, partial: next.sources.map((x) => x.id) };
                         }
                     }
-                    // ⛓ PHASE_SERIES_PARTIAL (OFF: not asked) — the first stall that crosses ANOTHER phase hazard's reach first
+                    // ⛓ PHASE_SERIES_PARTIAL (OFF: not asked) — the first stall that crosses ANOTHER phase hazard's reach first,
+                    // stopped at the FIRST sample past it where the player can let go and stand (`seriesStands`)
                     if (seriesKeep && partial === null && walk.truncated?.kind === 'stopped') {
                         const next = probeSamples(walk.samples.slice(-1), dangerExcept);
+                        const met = next && probeSamples(walk.samples.slice(0, -1), dangerExcept);
+                        const clean = !next ? 0 : (met ? walk.samples.findIndex((sm) => sm.tick === met.tick)
+                            : walk.samples.length - 1);
                         const keep = next && phaseSeriesPartialOf({ walk, at, ticks, stopSources: next.sources,
-                            reachOf: phaseReachOf });
-                        if (keep && probeSamples(walk.samples.slice(0, keep.upto), dangerExcept) === null) {
+                            reachOf: phaseReachOf, standsAt: (i) => (i >= clean ? null : seriesStands(at, ticks, i)) });
+                        if (tripped) return null;
+                        if (keep) {
                             partial = { at, ticks, walk, door, wps, partial: keep.partial, series: true, upto: keep.upto };
                             PHASE_SERIES_PARTIAL_COUNTS.kept += 1;
                             notePhaseSeriesPartial({ t: run.ticksCompleted, level: run.level, at, ticks, upto: keep.upto,
@@ -34752,7 +34889,7 @@ function solveSegmentUnder({
                     ...(dodge.lane ? { lane: dodge.lane } : {}),
                     ...(dodge.partial ? { partial: dodge.partial } : {}) });
                 if (dodge.at === null) return { wps: dodge.wps, escalations };
-                const upto = dodge.upto ?? dodge.at + dodge.ticks; // ⛓ PHASE_SERIES_PARTIAL: through the gap (OFF: never set)
+                const upto = dodge.upto ?? dodge.at + dodge.ticks; // ⛓ PHASE_SERIES_PARTIAL: to the first stop (OFF: never set)
                 if (dodge.wall) BEAM_WALL_LANE_COUNTS.driven += 1; // ⛓ BEAM_WALL_LANE (OFF: never set)
                 if (dodge.leash) WALL_LANE_LEASH_STALL_COUNTS.driven += 1; // ⛓ WALL_LANE_LEASH_STALL (OFF: never set)
                 /**
@@ -35148,11 +35285,17 @@ function solveSegmentUnder({
         // ⛓ BAIT and the ceiling arm read the head of the ordered set, which
         // is the body the single-return chooser used to hand them.
         const body = removable[0] ?? null;
-        // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, OFF: not asked) — a shield bump that puts the body into terrain that kills it
+        // ⛓ hammer-phase BULB-SHOVE (`BULB_SHOVE`, ON by default; `=0`: not asked) — a shield bump that puts the body into terrain that kills it
         if (BULB_SHOVE.enabled && body && body.stepped !== false) {
-            const shove = deriveHazardShove(run, body, {
+            const shoveLeft = pitDeadlineUnitsLeft();
+            const shovePool = shovePoolOf(shoveLeft);
+            const shoveShare = shovePool === null || shovePool.pool === null ? null : Math.max(0, shovePool.pool - shovePool.spent);
+            const shared = withShoveShare(shoveShare, () => deriveHazardShove(run, body, {
                 inventory: run.progress('inventory'),
-                fork,
+                // ⛓ SHOVE BOUND: the deadline is asked before each fork, as every fork caller here does; null = tripped
+                fork: fork === null ? null : () => (fineDeadlineReached('crusher-fork') ? null : fork()),
+                // a preview's throw refuses its program, unless the pass's deadline has tripped: that goes through
+                mayCatch: () => !(activeDeadline !== null && activeDeadline.first !== null),
                 knocksBack: (() => { try { return chaserKnocksBack(body.tag); } catch { return false; } })(),
                 terrainKills: (t) => terrainKillsTag(body.tag, t),
                 corridorFrom: (f) => {
@@ -35183,13 +35326,29 @@ function solveSegmentUnder({
                     }
                     return { ok: true, keys };
                 },
-            });
+            }));
+            if (shovePool !== null && shared.units !== null) shovePool.spent += shared.units;
+            if (BULB_SHOVE_TRACE.on && BULB_SHOVE_TRACE.rows.length > 0) {
+                Object.assign(BULB_SHOVE_TRACE.rows.at(-1), { units: shared.units, left: shoveLeft, share: shoveShare, over: shared.over,
+                    seg: perTick.length });
+            }
+            // ⛓ SHOVE BOUND: the rung's share ran out (the pass's own deadline did not): a refusal of the rung, named
+            if (shared.over && !shared.outer) BULB_SHOVE_COUNTS.shareStops += 1;
+            const shove = shared.over && !shared.outer
+                ? { keys: null, why: `the shove's share of the pass ran out: ${shoveShare} unit(s) left of its ${shovePool.pool} `
+                    + `(${shared.units} asked)`
+                    + `${shared.out?.why ? `: ${shared.out.why}` : ''}` }
+                : shared.out;
+            // ⛓ SHOVE BOUND: a fork stopped by the deadline ends the pass as a deadline (`withSolveDeadline` names it)
+            if (shove.deadline) refuse(`${what}: the shove rung (shove-hazard): ${shove.why}`, { goal });
             if (shove.keys) {
                 rowFor('shove-hazard', refused, { target: body.id, program: shove.program.join('+') });
                 const rec = driveHazardShove(run, perTick, body, shove, (m) => refuse(`${what}: ${m}`, { goal }));
                 records.push({ goal: goal.kind, strategy: 'shove-hazard', ...rec, why: shove.why });
                 return { escalations };
             }
+            // the rung below's refusal (TIME's) is rowed before this one replaces it, as TIME, BAIT, DODGE and PULL do
+            rowFor('shove-hazard', refused);
             refused = { rung: 'shove-hazard', why: shove.why };
         }
         // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, ON by default; OFF: not asked) — shoot a chaser into its harmless window, walk past
@@ -39038,7 +39197,7 @@ function solveSegmentUnder({
             });
         };
         /**
-         * ⛓⛓⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF; `pitLandingPick.js`) — the goal's own pit first; when that
+         * ⛓⛓⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, ON by default; `pitLandingPick.js`) — the goal's own pit first; when that
          * landing billed a hit in the destination level, each sibling pit tile of the level (same destination) is
          * tried from the same tick on the rewind, and the fewest-ticks sibling that bills no hit and lands where the
          * goal's landing is reachable by a static tile path is driven instead. None: the goal's own attempt stands.
@@ -39230,7 +39389,7 @@ function solveSegmentUnder({
                 });
                 records.push(...enc.records);
             }
-            // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, OFF): a landing that is hit tries a sibling pit tile's landing.
+            // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, ON by default): a landing that is hit tries a sibling pit tile's landing.
             if (PIT_LANDING_PICK.enabled && rewind) execReachPitLandingPick(goal);
             else execReachPit(goal, goal);
             continue;

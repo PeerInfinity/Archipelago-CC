@@ -11,6 +11,7 @@
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
+import { mazeObstacleMemory } from './mazeObstacleMemory.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
@@ -37,6 +38,12 @@ let panelInstance = null;
 let eventBus = null;
 let dispatcher = null;
 let unsubLoadRegion = null;
+let unsubMemory = null;
+
+// OBSTACLE MEMORY: where its list follows the loaded rules. The last two are the moments the obstacle EVENTS are applied
+// again (the names are the client's and the Flash panel's; `flashPanel/seedlingRegionGlue.js` listens to the same).
+const MEMORY_RULES_EVENT = 'stateManager:rawJsonDataLoaded';
+const MEMORY_RESTORE_EVENTS = Object.freeze(['client:connectedStateApplied', 'flashSeedling:rulesReloadedInPlace']);
 
 // Buffer for a maze:loadRegion event that arrived before the panel
 // was mounted. MazeRoomUI's constructor drains it on mount via
@@ -125,6 +132,21 @@ export function register(registrationApi) {
     // entirely when no start region resolves.
     if (typeof registrationApi.registerEventBusSubscriberIntent === 'function') {
         registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'gameState:loopReset');
+        registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'connection:close');
+        for (const name of [MEMORY_RULES_EVENT, ...MEMORY_RESTORE_EVENTS]) {
+            registrationApi.registerEventBusSubscriberIntent('mazeRoom', name);
+        }
+    }
+
+    // OBSTACLE MEMORY: its own entry in the JSON panel's list (⚖ the maintainer 2026-12-16).
+    if (typeof registrationApi.registerJsonDataHandler === 'function') {
+        registrationApi.registerJsonDataHandler('mazeObstacleMemory', {
+            displayName: 'Maze: Opened Rocks and Chests',
+            defaultChecked: false,
+            requiresReload: false,
+            getSaveDataFunction: () => mazeObstacleMemory.save(),
+            applyLoadedDataFunction: (data) => { mazeObstacleMemory.load(data); },
+        });
     }
 
     // The maze panel is the original source of these AP-level events
@@ -183,6 +205,12 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
             substrateRegistryEntry.loadRegionEvent,
             handleLoadRegion,
         );
+        // Here and not in the panel: a closed panel must not miss a rules load.
+        const offs = [
+            eventBus.subscribe(MEMORY_RULES_EVENT, (payload) => mazeObstacleMemory.noteRules(payload)),
+            ...MEMORY_RESTORE_EVENTS.map((name) => eventBus.subscribe(name, () => mazeObstacleMemory.restore())),
+        ];
+        unsubMemory = () => { for (const off of offs) off?.(); };
     }
 
     // Browser-console debug accessor, mirroring window.loops. Lets
@@ -200,6 +228,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
 
     return () => {
         if (unsubLoadRegion) { unsubLoadRegion(); unsubLoadRegion = null; }
+        if (unsubMemory) { unsubMemory(); unsubMemory = null; }
         panelInstance = null;
         eventBus = null;
         dispatcher = null;

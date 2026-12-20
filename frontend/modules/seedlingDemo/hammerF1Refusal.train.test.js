@@ -18,6 +18,9 @@ import { withWbaFlip } from './wbaFlipSet.js'; // ⛓ WBA SPLIT FLIP: BEFORE pin
 import {
     withDashStandSight, withOppAimChasers, withPressKillRefugeBombs, withPressKillStartWait,
 } from './solverBot.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 
 const F1 = TOTEM64_SEAM.P1 - 97;
 const P1_PLUS_7 = TOTEM64_SEAM.P1 + 7;
@@ -28,7 +31,8 @@ const solveFive = ({ rsb = false, seam }) => {
         return solveCapturedTotem64(seam);
     };
     const withMine = () => withOppAimChasers(true, () => withHitAvoidStandBombs(true, () => withRefusalStandBombs(rsb, solve)));
-    return withWbaFlip(false, () => withPressKillStartWait(true, () => withPressKillRefugeBombs(true, () => withDashStandSight(true, withMine))));
+    return withDashWindowRefill(false, () => withWbaFlip(false, () => withPressKillStartWait(true,
+        () => withPressKillRefugeBombs(true, () => withDashStandSight(true, withMine)))));
 };
 
 describe('REFUSAL_STAND_BOMBS — re-measure-9 F1 32:10 under the five switches (L40 Totem 64,144)', () => {

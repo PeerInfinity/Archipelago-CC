@@ -62,12 +62,26 @@ const SAMPLE_OPS = {
     clearExit: { op: 'clearExit', x: 3, y: 3 },
     setEntryGate: { op: 'setEntryGate', x: 3, y: 3, dir: 'N', gate: 'door_green' },
     clearEntryGate: { op: 'clearEntryGate', x: 3, y: 3, dir: 'N' },
+    // ⛓ F4 lab-maze-strike-family — the five that need a placed rock run on a room `setStruck` prepared.
+    setStruck: { op: 'setStruck', x: 3, y: 3, feature: 'pole', action: 'strike_1', item: 'Wand', key: 'z' },
+    setStance: { op: 'setStance', x: 2, y: 3, dir: 'E', of: '3,3', action: 'strike_1' },
+    clearStance: { op: 'clearStance', x: 2, y: 3, dir: 'E', of: '3,3', action: 'strike_1' },
+    setStrikeItem: { op: 'setStrikeItem', x: 3, y: 3, action: 'strike_1', item: 'Wand', key: 'x' },
+    setBlockKind: { op: 'setBlockKind', x: 3, y: 3, kind: 'struck', action: 'strike_1', item: 'Wand', key: null },
+    setStruckBy: { op: 'setStruckBy', x: 3, y: 3, action: 'strike_2', on: true, item: 'Fire', key: null },
+    // ⛓ F5 lab-maze-mechanisms — the door listens to a button `SAMPLE_SETUP` placed.
+    setMechButton: { op: 'setMechButton', x: 3, y: 3, latch: true, signal: null },
+    setSignalDoor: { op: 'setSignalDoor', x: 3, y: 3, signal: 'button_1_held' },
+    setSidedLock: { op: 'setSidedLock', x: 3, y: 3, side: 'W', item: 'Shield' },
 };
 
 /** ⛓ F3 — the op a clear's room is prepared with, through the same `applyEditOp` (asserted ok). */
 const SAMPLE_SETUP = {
     clearExit: { op: 'setExit', x: 3, y: 3, exit_id: null },
     clearEntryGate: { op: 'setEntryGate', x: 3, y: 3, dir: 'N', gate: null },
+    setSignalDoor: { op: 'setMechButton', x: 2, y: 3, latch: false, signal: null },
+    ...Object.fromEntries(['setStance', 'clearStance', 'setStrikeItem', 'setStruckBy'].map((name) => [name,
+        { op: 'setStruck', x: 3, y: 3, feature: 'rock', action: 'strike_1', item: 'Sword', key: null }])),
 };
 const sampleWorld = (name) => {
     const w = world();
@@ -131,6 +145,15 @@ describe('⛓ the adapter speaks the editor\'s OWN vocabulary', () => {
         expect(res.ok).toBe(false);
         expect(res.description).toContain('Unknown edit op');
         for (const name of EDIT_OPS) expect(res.description).toContain(name);
+    });
+
+    /** ⛓ MUTANT: `maze: ${res.description}` back in the adapter — red. */
+    it('a refusal is the editor\'s own sentence, with nothing in front (⚖ the maintainer 2026-12-16, fc7f67d7)', () => {
+        const w = world();
+        const exit = [...w.exits.values()][0];
+        const op = { op: 'setTile', x: exit.x, y: exit.y, tile: 'wall' };
+        expect(createEditSession(mazeEditAdapter, w).apply(op).description).toBe('Cannot place wall on an exit tile.');
+        expect(applyEditOp(cloneWorld(w), op).description).toBe('Cannot place wall on an exit tile.');
     });
 });
 
@@ -279,8 +302,8 @@ describe('⛓ floodOps on a real maze', () => {
         const s = createEditSession(mazeEditAdapter, base);
         const res = s.apply(g);
         expect(res.ok).toBe(false);
-        expect(res.description).toContain('member #30');
-        expect(res.description).toContain('Cannot place wall on an exit tile');
+        // ⛓ MUTANTS: the hook gone (editCore's own words come back), and the `maze: ` prefix back: red
+        expect(res.description).toBe('Cannot place wall on an exit tile. Nothing was changed.');
         expect(s.ops()).toHaveLength(0);
         expect(worldsEqual(s.record(), base)).toBe(true);
     });

@@ -16,8 +16,12 @@
 // (keeping the spiral ③ step deterministic — the plan's rng-free-instantiate
 // discipline).
 
+import { SLOT_MISS, firstWayThatFits, placeInSlot, ruleHolds, slotMissSentence } from '../procgenPipeline/librarySlotFit.js';
+import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
+import { compileAccessRule } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
+import { withoutMemory } from './mazeObstacleMemory.js';
 
 // Deterministic slot order: top-to-bottom, left-to-right.
 function byPosition(a, b) {
@@ -64,7 +68,7 @@ export function captureTileGridLibraryEntry(region, meta = {}, deps) {
         throw new Error(`captureLibraryEntry(${substrate}): region.playable_payload is not a tile-grid world`);
     }
     const extracted = region.extracted_rules ?? extract(world, { regionId: region.region_id });
-    const sidecar = serialize(world, extracted);
+    const sidecar = withoutMemory(serialize(world, extracted));
 
     // Strip instance identity: exit stitching targets + back/teleporter flags
     // (resolved fresh by stitchGrid on instantiate).
@@ -114,7 +118,7 @@ export function captureTileGridLibraryEntry(region, meta = {}, deps) {
 export function instantiateTileGridLibraryEntry(entry, ctx = {}, deps) {
     const { deserialize, extract, substrate } = deps;
     const region_id = ctx.region_id ?? entry.entry_id;
-    const world = deserialize(entry.payload);
+    const world = deserialize(placedRoomPayload(entry.payload));
     // Reset stitching identity on the live exits — targets resolved by stitchGrid.
     for (const ex of world.exits.values()) {
         ex.targetRegion = null;
@@ -143,7 +147,7 @@ export function instantiateTileGridLibraryEntry(entry, ctx = {}, deps) {
         // buildSubstrateRegion — stitch/back-exit mutations reach the world.
         exits: world.exits,
         entrance: world.entrance,
-        extracted_rules: extracted,
+        ...rulesWithoutLocalNames(extracted, world.obstacleLib),
         placed_items: [],
         placed_obstacles: [],
         exits_placed,
@@ -178,12 +182,133 @@ export function tileLibraryOpeningsSentence(substrate, entryId, offered, childSi
  * `mazeRequireSameWall` / `mazeRequireTileAlign` refusals are knob-dependent and
  * stay the hook's own at the press.
  */
-export function tileGridLibraryEntryRefusal(entry, ctx = {}, { substrate }) {
+export function tileGridLibraryEntryRefusal(entry, ctx = {}, deps) {
+    const { substrate } = deps;
+    if (ctx.slot) return tileSlotFit(entry, ctx, deps).miss ?? null;
     const childSides = (ctx.exitSides ?? []).slice(1);
     const offered = Array.isArray(entry?.payload?.exits) ? entry.payload.exits.length : 0;
     return offered < childSides.length
         ? tileLibraryOpeningsSentence(substrate, entry?.entry_id, offered, childSides)
         : null;
+}
+
+/** The obstacle record keys that hold the name of an AP event the obstacle MAKES (its `events` list is handled apart). */
+const MADE_EVENT_KEYS = Object.freeze(['event']);
+
+const FALSE_RULE = Object.freeze({ rule: 'False_' });
+
+/** `rule` with the items in `gone` never held, and every other item name `n` written `to(n)`. A leaf left with nothing is `False_`: shut. */
+function rewriteRuleItems(rule, gone, to) {
+    if (!rule || typeof rule !== 'object') return rule;
+    const out = { ...rule };
+    if (Array.isArray(rule.children)) out.children = rule.children.map((c) => rewriteRuleItems(c, gone, to));
+    const a = rule.args;
+    if (!a || typeof a !== 'object') return out;
+    out.args = { ...a };
+    if (typeof a.item_name === 'string') {
+        if (gone.has(a.item_name)) return { ...FALSE_RULE };
+        out.args.item_name = to(a.item_name);
+    }
+    if (Array.isArray(a.item_names)) {
+        const left = a.item_names.filter((n) => !gone.has(n));
+        if (left.length === 0 || (left.length < a.item_names.length && rule.rule !== 'HasAny')) return { ...FALSE_RULE };
+        out.args.item_names = left.map(to);
+    }
+    if (a.item_counts && typeof a.item_counts === 'object') {
+        if (Object.keys(a.item_counts).some((n) => gone.has(n))) return { ...FALSE_RULE };
+        out.args.item_counts = Object.fromEntries(Object.entries(a.item_counts).map(([n, c]) => [to(n), c]));
+    }
+    return out;
+}
+
+/**
+ * ⛓ A LIBRARY ROOM PLACED INTO A WORLD GIVES NONE OF THAT WORLD'S EVENTS (⚖ the maintainer 2026-12-16: a copied room placed
+ * back no longer carries its obstacles' event names; they shut again on every visit, with no message). An editable copy
+ * keeps the names, so placed back into its own world it would give the event before the rules allow it.
+ *
+ *   - Each obstacle and latching button loses the names it MAKES, and an obstacle its own USE of them (a `clear_set`
+ *     combination, a rule leaf, `opened_by`): carried, they would hold it open on a later visit. What is left is its
+ *     normal means: the strike, the key, the press. An emptied `clear_set` or leaf never opens by carrying anything.
+ *   - A ONE-SIDED LOCK (an `events` entry with a `probe`) needs a name: the engine holds it open from the far side for the
+ *     rest of the visit through it. It gets a name of the room's own, marked `local`, wherever the room uses it;
+ *     `mazeObstacleEvents` never reports a `local` one.
+ *   - A name only READ, made by another obstacle or another room, stays: the rules ask for it. So does an `opened_by` that
+ *     names a one-sided lock's event: the engine asks it of the CARRIED items alone (`ropeLatch`), never of what opened this
+ *     visit, so the real name is the only one that could ever answer, and the room's rules ask for the same name.
+ *
+ * Both LIBRARY placements call it (`placedRoomPayload`): the spiral hook and the sphere hook. `instantiateAtlasEntryForSpecs` does not: it places
+ * the game's own room under its authored rules, not a copy of it. Placing a placed room again changes nothing.
+ *
+ * @param {object} payload a serialized maze room (not mutated)
+ * @returns {object} the payload to place
+ */
+export function withoutEventNames(payload) {
+    const out = structuredClone(payload);
+    const records = Object.values(out.obstacleLib ?? {});
+    const sided = new Set(records.filter((e) => !e.struck_by).flatMap((e) => e.events ?? []).filter((v) => v.probe).map((v) => v.name));
+    // a room placed, copied and placed again keeps the name it was given the first time
+    const local = new Set(records.flatMap((e) => e.events ?? []).filter((v) => v.local).map((v) => v.name));
+    const to = (n) => (sided.has(n) && !local.has(n) ? `${n} (this visit)` : n);
+    for (const e of records) {
+        const made = [...MADE_EVENT_KEYS.map((k) => e[k]), ...(e.events ?? []).map((v) => v.name)];
+        const gone = new Set(made.filter((n) => typeof n === 'string' && !sided.has(n)));
+        for (const k of MADE_EVENT_KEYS) delete e[k];
+        const kept = (e.events ?? []).filter((v) => sided.has(v.name))
+            .map((v) => ({ ...v, name: to(v.name), local: true, ...(v.rule ? { rule: rewriteRuleItems(v.rule, gone, to) } : {}) }));
+        if (kept.length > 0) e.events = kept;
+        else delete e.events;
+        if (made.includes(e.opened_by)) delete e.opened_by;
+        if (Array.isArray(e.clear_set)) e.clear_set = e.clear_set.filter((c) => !c.some((i) => gone.has(i))).map((c) => c.map(to));
+        if (e.clear_rule) e.clear_rule = rewriteRuleItems(e.clear_rule, gone, to);
+    }
+    for (const b of Object.values(out.buttonLib ?? {})) if (b?.latch) delete b.latch.event;
+    // a trap or a pulser that waits for the lock's event still hears it within the visit
+    for (const t of Object.values(out.trapLib ?? {})) if (t?.active) t.active = to(t.active);
+    for (const u of out.pulsers ?? []) if (u?.token) u.token = to(u.token);
+    return out;
+}
+
+/** The payload a placement starts from: a library room without event names and without obstacle memory. */
+export const placedRoomPayload = (payload) => withoutEventNames(withoutMemory(payload));
+
+/**
+ * ⛓ THE RULES GENERATION GETS FROM A PLACED LIBRARY ROOM: no item is ever called by a `local` name (`withoutEventNames`), so
+ * a leaf that asks for one can never be met and is written `False_`. Told by the `local` mark in this room, never by the
+ * name's text. The room itself keeps the name: the engine opens the lock by it during the visit.
+ *
+ * A priced target carries its rule (`access_rule`), rewritten here. A path target names obstacles, which the pipeline compiles
+ * later from the room's own records: it is pointed at a record of its own in `obstacle_defs`, the channel zone regions use.
+ * ⛔ Not by giving it an `access_rule`: that would be read as an authored rule and ANDed with the pipeline's gate.
+ *
+ * @returns {{extracted_rules: object, obstacle_defs?: object}} the same `extracted` object when the room has no `local` name
+ */
+export function rulesWithoutLocalNames(extracted, obstacleLib) {
+    const lib = obstacleLib ?? {};
+    const local = new Set(Object.values(lib).flatMap((e) => (Array.isArray(e?.events) ? e.events : [])).filter((v) => v?.local === true).map((v) => v.name));
+    if (local.size === 0) return { extracted_rules: extracted };
+    const same = (n) => n;
+    const defs = {};
+    const stand = (id) => {
+        const e = lib[id];
+        const inCombo = (e?.clear_set ?? []).some((c) => c.some((n) => local.has(n)));
+        const rule = e?.clear_rule ? rewriteRuleItems(e.clear_rule, local, same) : null;
+        const inRule = rule !== null && JSON.stringify(rule) !== JSON.stringify(e.clear_rule);
+        if (!inCombo && !inRule) return id;
+        const own = `${id} (rules)`;
+        defs[own] = {
+            ...e, id: own,
+            ...(inCombo ? { clear_set: e.clear_set.filter((c) => !c.some((n) => local.has(n))) } : {}),
+            ...(inRule ? { clear_rule: rule } : {}),
+        };
+        return own;
+    };
+    const target = (t) => ({
+        ...t,
+        ...(t.access_rule ? { access_rule: rewriteRuleItems(t.access_rule, local, same) } : {}),
+        ...(Array.isArray(t.paths) ? { paths: t.paths.map((p) => (Array.isArray(p.obstacles) ? { ...p, obstacles: p.obstacles.map(stand) } : p)) } : {}),
+    });
+    const extracted_rules = { ...extracted, exits: extracted.exits.map(target), locations: extracted.locations.map(target) };
+    return { extracted_rules, ...(Object.keys(defs).length > 0 ? { obstacle_defs: defs } : {}) };
 }
 
 /**
@@ -215,13 +340,18 @@ export function tileGridLibraryEntryRefusal(entry, ctx = {}, { substrate }) {
  * These flags touch ONLY this hook; generated-maze output never reads them, so the
  * default flip is byte-inert for every non-library path. The ENTRANCE side carries
  * no forward exit here — the driver's guaranteed back-portal (applySphereBackExit)
- * provides the return route to the parent. Slots take the node's items in order
- * (filler on the surplus). Draws no rng (captured positions).
+ * provides the return route to the parent. With `ctx.slot` the hook picks the captured
+ * opening that portal sits on and returns its tile as `library_way_in`.
+ * Slots take the node's items in order (filler on the surplus). Draws no rng
+ * (captured positions).
  *
  * @param entry  the maze library entry
- * @param ctx    { region_id, exitSides, locationSpecs, fillerItem, regionParams }
+ * @param ctx    { region_id, exitSides, locationSpecs, fillerItem, regionParams, slot, entranceSide, exitPlans }
  *   exitSides     — sides this region needs (entrance FIRST, then child sides).
  *   locationSpecs — [{ item }] the node's items to place, in order.
+ *   slot, entranceSide, exitPlans — sphere growth only (`tileSlotFit`): the plan's side of the
+ *     node, the side the player comes in by (null: start room), and each child's `{side, held}`.
+ *     The APWorld editor passes none: its document has a real exit to the parent.
  *   fillerItem    — engine filler stamped on captured slots beyond the node items.
  *   regionParams  — world-level params (mazeRequireSameWall / mazeRequireTileAlign).
  * @param deps   { deserialize, extract, substrate }
@@ -248,8 +378,10 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     // Entrance side is served by the driver's back-portal (applySphereBackExit); only
     // the CHILD sides need a forward opening here.
     const childSides = neededSides.slice(1);
+    const fit = ctx.slot ? tileSlotFit(entry, ctx, deps) : null;
+    if (fit?.miss) throw new Error(slotMissSentence(entry, fit.miss));
 
-    const world = deserialize(entry.payload);
+    const world = deserialize(placedRoomPayload(entry.payload));
     // Reset stitching identity on every exit — targets resolved fresh by stitchGrid.
     for (const ex of world.exits.values()) {
         ex.targetRegion = null;
@@ -260,46 +392,55 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     }
     const capturedExits = [...world.exits.values()];
 
-    // Assign a captured opening to each needed child side, BEST-EFFORT: first give
+    // In a sphere plan (`ctx.slot`) the openings are the fit's, and the player comes in, and goes back, by one of the room's
+    // own that no child uses (⚖ the maintainer 2026-12-17): the grid mirror of the parent's exit tile, where a generated
+    // room is opened, can be inside a captured room's wall. The room's entrance moves there BEFORE the rules are extracted.
+    // A start room has no way in and keeps its entrance.
+    const wayIn = fit?.wayIn ? { x: fit.wayIn.x, y: fit.wayIn.y } : null;
+    if (wayIn) world.entrance = { ...wayIn };
+
+    // Without a plan: assign a captured opening to each needed child side, BEST-EFFORT: first give
     // each side an opening ALREADY on that wall (aligned), then — unless same-wall is
     // required — relabel leftover openings onto the still-unserved sides (fallback).
-    const assigned = new Map(); // exit_id -> new side
-    const usedIds = new Set();
-    const bySide = new Map();
-    for (const ex of capturedExits) {
-        if (!bySide.has(ex.side)) bySide.set(ex.side, []);
-        bySide.get(ex.side).push(ex);
-    }
-    const unmatched = [];
-    // Pass 1: aligned (same-wall) assignment.
-    for (const side of childSides) {
-        const pool = bySide.get(side);
-        if (pool && pool.length) {
-            const ex = pool.shift();
-            assigned.set(ex.exit_id, side);
-            usedIds.add(ex.exit_id);
-        } else {
-            unmatched.push(side);
+    const assigned = new Map(fit?.exits ?? []); // exit_id -> new side
+    if (!fit) {
+        const usedIds = new Set();
+        const bySide = new Map();
+        for (const ex of capturedExits) {
+            if (!bySide.has(ex.side)) bySide.set(ex.side, []);
+            bySide.get(ex.side).push(ex);
         }
-    }
-    // Pass 2: fall back to relabelling leftover openings (unless same-wall required).
-    if (unmatched.length) {
-        if (requireSameWall) {
-            throw new Error(
-                `instantiateLibraryEntryForSpecs(${substrate}): entry '${entry.entry_id}' has `
-                + `no captured opening on wall(s) [${unmatched.join(',')}] (mazeRequireSameWall `
-                + `is ON; captured sides [${[...bySide.keys()].join(',')}]). Leave `
-                + 'mazeRequireSameWall off to relabel a captured opening onto any needed side.');
+        const unmatched = [];
+        // Pass 1: aligned (same-wall) assignment.
+        for (const side of childSides) {
+            const pool = bySide.get(side);
+            if (pool && pool.length) {
+                const ex = pool.shift();
+                assigned.set(ex.exit_id, side);
+                usedIds.add(ex.exit_id);
+            } else {
+                unmatched.push(side);
+            }
         }
-        const leftover = capturedExits.filter((ex) => !usedIds.has(ex.exit_id));
-        if (leftover.length < unmatched.length) {
-            throw new Error(tileLibraryOpeningsSentence(substrate, entry.entry_id, capturedExits.length, childSides));
+        // Pass 2: fall back to relabelling leftover openings (unless same-wall required).
+        if (unmatched.length) {
+            if (requireSameWall) {
+                throw new Error(
+                    `instantiateLibraryEntryForSpecs(${substrate}): entry '${entry.entry_id}' has `
+                    + `no captured opening on wall(s) [${unmatched.join(',')}] (mazeRequireSameWall `
+                    + `is ON; captured sides [${[...bySide.keys()].join(',')}]). Leave `
+                    + 'mazeRequireSameWall off to relabel a captured opening onto any needed side.');
+            }
+            const leftover = capturedExits.filter((ex) => !usedIds.has(ex.exit_id));
+            if (leftover.length < unmatched.length) {
+                throw new Error(tileLibraryOpeningsSentence(substrate, entry.entry_id, capturedExits.length, childSides));
+            }
+            unmatched.forEach((side, i) => {
+                const ex = leftover[i];
+                assigned.set(ex.exit_id, side);
+                usedIds.add(ex.exit_id);
+            });
         }
-        unmatched.forEach((side, i) => {
-            const ex = leftover[i];
-            assigned.set(ex.exit_id, side);
-            usedIds.add(ex.exit_id);
-        });
     }
 
     // Prune the openings we didn't assign (their holes stay as geometry but they are
@@ -308,6 +449,17 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     for (const ex of capturedExits) {
         if (assigned.has(ex.exit_id)) ex.side = assigned.get(ex.exit_id);
         else world.exits.delete(ex.exit_id);
+    }
+    // Fresh names: a room saved from a generated world names its exits after ITS neighbours (region_2_2), and in a grown
+    // world the way back is named after the parent region, so two exits could share one name and one would be lost.
+    if (fit) {
+        const kept = capturedExits.filter((ex) => world.exits.has(ex.exit_id));
+        world.exits.clear();
+        for (const ex of kept) {
+            ex.exit_id = `exit_${capturedExits.indexOf(ex)}`;
+            ex.exitName = ex.exit_id;
+            world.exits.set(ex.exit_id, ex);
+        }
     }
 
     const extracted = extract(world, { regionId: region_id });
@@ -322,7 +474,9 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     }
     locs.forEach((loc, i) => {
         loc.id = `${region_id}__slot_${i}`;
-        loc.item = i < locationSpecs.length ? locationSpecs[i].item : fillerItem;
+        // the node's items go on the places the player can reach by then
+        const k = fit ? fit.places.indexOf(i) : i;
+        loc.item = k >= 0 && k < locationSpecs.length ? locationSpecs[k].item : fillerItem;
     });
     extracted.locations = locs;
 
@@ -335,11 +489,12 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
         playable_payload: world,
         exits: world.exits,
         entrance: world.entrance,
-        extracted_rules: extracted,
+        ...rulesWithoutLocalNames(extracted, world.obstacleLib),
         placed_items: [],
         placed_obstacles: [],
         exits_placed,
         render_hint: substrate,
+        ...(wayIn ? { library_way_in: wayIn } : {}),
         sidecar_filename: `${region_id}.json`,
         wall_stats: null,
         biome: world.biome ?? null,
@@ -398,7 +553,7 @@ export function instantiateAtlasEntryForSpecs(entry, ctx = {}, deps) {
     // need a forward opening out of this region.
     const childSides = neededSides.slice(1);
 
-    const world = deserialize(entry.payload);
+    const world = deserialize(withoutMemory(entry.payload));
     for (const ex of world.exits.values()) {
         // The exit-id invariant (Phase 5b): a maze payload's exit_id IS its
         // exitName, because procgenPlayer resolves an arrival by asking the
@@ -519,7 +674,7 @@ export function validateTileGridLibraryEntry(entry, deps) {
     const errors = [];
     let world;
     try {
-        world = deserialize(entry.payload);
+        world = deserialize(withoutMemory(entry.payload));
     } catch (e) {
         return { errors: [`payload failed to deserialize: ${e.message}`] };
     }
@@ -609,4 +764,62 @@ export function blankTileGridLibraryEntry({ width, height, entrance = { x: 0, y:
     //    bottom-right, which would be a door the author did not draw.
     const world = createWorld(width, height, { entrance: { ...entrance }, exits: [] });
     return serialize(world, extract(world, { regionId: null }));
+}
+
+const needs = new WeakMap(); // payload → cell of the way in → what `needsFrom` found
+/**
+ * What every opening and item place of the room needs, for a player who comes in at `at` (null: the room's own entrance).
+ * `door`: what standing on the opening itself needs. A library's payload is replaced by an edit, never changed.
+ */
+function needsFrom(payload, at, { deserialize, extract }) {
+    if (!needs.has(payload)) needs.set(payload, new Map());
+    const known = needs.get(payload);
+    const key = at ? `${at.x},${at.y}` : '';
+    if (known.has(key)) return known.get(key);
+    const world = deserialize(placedRoomPayload(payload));
+    if (at) world.entrance = { x: at.x, y: at.y };
+    const { extracted_rules: rules, obstacle_defs: defs = {} } = rulesWithoutLocalNames(extract(world, { regionId: 'r' }), world.obstacleLib);
+    const lib = { ...DEFAULT_OBSTACLES, ...world.obstacleLib, ...defs };
+    const ruleOf = (t) => t.access_rule ?? compileAccessRule(t.paths, lib);
+    const found = {
+        exits: [...world.exits.values()].map((e) => {
+            const on = world.obstacles.get(`${e.x},${e.y}`);
+            return {
+                id: e.exit_id, side: e.side, x: e.x, y: e.y,
+                door: on ? compileAccessRule([{ obstacles: [on] }], lib) : null,
+                need: ruleOf(rules.exits.find((r) => r.id === e.exit_id)),
+            };
+        }),
+        places: [...rules.locations].sort(byPosition).map(ruleOf),
+    };
+    known.set(key, found);
+    return found;
+}
+
+/**
+ * How this room fits a place in the sphere plan (`ctx.slot`, `procgenPipeline/librarySlotFit.js`): every opening is tried as
+ * the way in, first those without a door, then the one on the entrance wall, then in file order. The rules are worked out
+ * from that opening, so they say what a player who comes in there needs. Coming back from a child the same rules hold,
+ * because every step of a room that is placed can be walked both ways (`mazeLostParts.js` refuses the others).
+ * @returns {{wayIn: object|null, exits: Map, places: number[]} | {miss: object}} `wayIn`: null in a start room
+ */
+function tileSlotFit(entry, ctx, deps) {
+    const { slot } = ctx;
+    const { payload } = entry;
+    const rank = (e) => (e.door ? 2 : 0) + (e.side === ctx.entranceSide ? 0 : 1);
+    const ways = ctx.entranceSide ? [...needsFrom(payload, null, deps).exits].sort((a, b) => rank(a) - rank(b)) : [null];
+    const fit = firstWayThatFits(ways, (wayIn) => {
+        if (wayIn?.door && !ruleHolds(wayIn.door, slot.sure)) return { miss: SLOT_MISS.back };
+        const from = needsFrom(payload, wayIn, deps);
+        return placeInSlot({
+            slot,
+            nItems: (ctx.locationSpecs ?? []).length,
+            places: from.places,
+            exits: from.exits.filter((e) => e.id !== wayIn?.id),
+            children: ctx.exitPlans ?? [],
+            sameWall: ctx.regionParams?.mazeRequireSameWall === true,
+            wayInSide: wayIn?.side ?? null,
+        });
+    });
+    return fit.miss ? fit : { wayIn: fit.way, exits: fit.exits, places: fit.places };
 }

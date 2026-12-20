@@ -70,6 +70,8 @@ export const TEST_CASE_FILES = [
   './testCases/mazeBlockModeTests.js',
   './testCases/manaDepletionFlagTests.js',
   './testCases/seedlingAtlasMazeTests.js',
+  './testCases/mazeObstacleEventTests.js',
+  './testCases/mazeCrossGateTests.js',
   './testCases/seedlingJsRuntimeTests.js',
   './testCases/taswBlockModeTests.js',
   './testCases/actionNodesTests.js',
@@ -108,6 +110,9 @@ export const TEST_CASE_FILES = [
   './testCases/labMazeLibraryTests.js',
   // ⛓ F7 lab-maze-hand-rules: the maze lab's Hand rule tool on its own database, after the lab door-set rows, before the routes row.
   './testCases/labMazeHandRuleTests.js',
+  // ⛓ F4 lab-maze-strike-family: the maze lab's strike tools on their own database, after the hand-rule row, before the routes row.
+  './testCases/labMazeStrikeTests.js',
+  './testCases/labMazeMechanismTests.js',
   // ⛓ lab-maze-export-worker: the maze lab's export in its worker (REPORT pending → finished, Cancel), after the hand-rule row, before the routes row.
   './testCases/labMazeExportWorkerTests.js',
   // ⛓ document library B7: Edit ▸ close → "Play it" (starts a game and closes it, J4), before the routes row.

@@ -27,8 +27,11 @@ const play = (tape, over) => withContactFidelity(over, () => {
     try { return JSON.stringify(runTape(tape, { levelSource: VANILLA })); } catch (e) { return `THROW ${e?.name}: ${e?.message}`; }
 });
 
+/** ⛓ the button-and-door-timing flip (⚖ the maintainer 2026-12-19): the flip's other three keys, pinned OFF for the `alone` arm. */
+const ALONE = { publishedButtonRoomSetter: false, freezeFramesStepResponders: false, blockPressesFallRockButtonSameFrame: false };
+
 describe('DEADFRAME — every committed tape, ON vs OFF', () => {
-    for (const [arm, base] of [['alone', {}], ['beside the last five', LAST_FIVE]]) {
+    for (const [arm, base] of [['alone', ALONE], ['beside the last five', LAST_FIVE]]) {
         it(`no tape moves (${arm})`, () => {
             const movers = [];
             let n = 0;

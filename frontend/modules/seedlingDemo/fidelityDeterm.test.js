@@ -33,6 +33,9 @@ import { rect } from './levelWorld.js';
 import { withContactFidelity } from './contactFidelity.js';
 import { stepResponder } from './seedlingSolidsSkin.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const witnessTape = (path) => JSON.parse(readFileSync(join(HERE, 'fixtures', `${path}.json`), 'utf8')).tape;
@@ -86,7 +89,7 @@ describe('DETERM (b) — L82\'s solve is a function of its request', () => {
     const levelSource = atlasLevelSource();
     const { passes = ANYTIME_PASSES, ...tape } = restoreRequest(fx.request);
     const sha = (v) => createHash('sha1').update(v).digest('hex').slice(0, 12);
-    const solve = () => solveAnytime({ ...tape, levelSource }, { passes });
+    const solve = () => withDashWindowRefill(false, () => solveAnytime({ ...tape, levelSource }, { passes }));
     /** The plan stepped from the staging the way the shadow is built; `stateDigest` per tick. */
     const digests = (solution) => {
         const run = createRunForStaging(tape.staging, levelSource, { scratchPersistence: !!tape.scratchPersistence });

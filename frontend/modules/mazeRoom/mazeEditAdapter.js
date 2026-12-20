@@ -62,6 +62,8 @@ import {
 import {
     getBlock, getButton, getItem, getObstacle, getTile, isEntrance,
 } from './mazeRoomEngine.js';
+import { lockGatesAt } from './mazeMechanisms.js';
+import { isStruckRecord } from './mazeStrikeFeatures.js';
 import { tileKindDirsAt, tileKindGateId, tileKindPassAt } from './mazeSerializer.js';
 import { ONE_WAY_PASS, kindTurningOf } from './mazeTileKinds.js';
 import { cloneWorld, worldsEqual } from './procgenMaze.js';
@@ -100,10 +102,20 @@ export function readMazeCell(world, x, y, { tileKinds = null } = {}) {
     const obstacle = getObstacle(world, x, y);
     // ⛓ PASS-2 — a needs kind's own gate is the KIND's lowering, not an entity of the cell: a paste re-lowers it under
     //   the destination's own derived id (`setTileKind`), so copying the id would plant a gate no kind owns.
-    if (obstacle && !(world.tileKinds?.has(`${x},${y}`) && obstacle === tileKindGateId(x, y))) parts.obstacle = obstacle;
-    if (getBlock(world, x, y)) parts.block = true;
+    if (obstacle && !(world.tileKinds?.has(`${x},${y}`) && obstacle === tileKindGateId(x, y))) {
+        parts.obstacle = obstacle;
+        // ⛓ F4 — a rock, pole or rope is pasted as a record of its own, its stances moved from THIS tile.
+        if (isStruckRecord(world.obstacleLib?.[obstacle])) parts.obstacleFrom = `${x},${y}`;
+        // ⛓ F5 — a one-sided lock goes with its own entry gates, or the pasted one would open from every side.
+        const gates = lockGatesAt(world, x, y);
+        if (Object.keys(gates).length > 0) parts.obstacleGates = gates;
+    }
+    const block = getBlock(world, x, y);
+    if (block) parts.block = block; // ⛓ F4: its kind, when the room has kinds — a struck block never pastes as a walked one
     const button = getButton(world, x, y);
-    if (button) parts.button = indexOfGuardId(button);
+    // ⛓ F5 — only the older tool's buttons have an index; any other is pasted by its own id, with its own record.
+    if (button && indexOfGuardId(button) === null) parts.mechButton = button;
+    else if (button) parts.button = indexOfGuardId(button);
     // ⛓ CONTENT SETS TILE-3 — a placed tile kind is a part of the cell like any entity (it never shares one).
     const tileKind = world.tileKinds?.get(`${x},${y}`);
     if (tileKind) parts.tileKind = tileKind;
@@ -155,9 +167,12 @@ export function mazeWriteOps(desc, x, y) {
         const e = desc.entity;
         if (e.item !== undefined) out.push({ op: 'setItem', x, y, id: e.item });
         if (e.flag !== undefined) out.push({ op: 'setFlag', x, y, index: e.flag });
-        if (e.obstacle !== undefined) out.push({ op: 'setObstacle', x, y, id: e.obstacle });
-        if (e.block) out.push({ op: 'setBlock', x, y });
+        if (e.obstacle !== undefined) {
+            out.push({ op: 'setObstacle', x, y, id: e.obstacle, ...(e.obstacleFrom ? { from: e.obstacleFrom } : {}), ...(e.obstacleGates ? { gates: e.obstacleGates } : {}) });
+        }
+        if (e.block) out.push(typeof e.block === 'string' ? { op: 'setBlockKind', x, y, kind: e.block } : { op: 'setBlock', x, y });
         if (e.button !== undefined) out.push({ op: 'setButton', x, y, index: e.button });
+        if (e.mechButton !== undefined) out.push({ op: 'setMechButton', x, y, copy: e.mechButton });
         if (e.tileKind !== undefined) {
             out.push({ op: 'setTileKind', x, y, kind: e.tileKind, ...(e.tileKindDirs ? { dirs: e.tileKindDirs } : {}) });
         }
@@ -241,10 +256,16 @@ export function createMazeEditAdapter({ locationNameFormat = undefined, tileKind
             const next = cloneWorld(record);
             const res = applyEditOp(next, op, optsNow());
             if (!res.ok) {
-                return { ok: false, description: `maze: ${res.description}`, reason: res.reason };
+                // ⛓ the editor's own sentence, with no prefix (⚖ the maintainer 2026-12-16, fc7f67d7 "Drop the prefix")
+                return { ok: false, description: res.description, reason: res.reason };
             }
             return { ok: true, op: res.op, description: res.description, record: next };
         },
+        /**
+         * ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f, question 4) — a refused paste, fill, move, clear or
+         * stroke says the editor's own sentence and that nothing changed (`editCore.applyOne`'s optional hook).
+         */
+        groupRefusalText: (res) => `${res.description} Nothing was changed.`,
         equal: worldsEqual,
         bounds: (record) => ({ w: record.width, h: record.height }),
         // ⛓ LEDGE-1 — with the declared kinds, so a turned one-way kind's dirs ride the descriptor (`readMazeCell`).

@@ -38,6 +38,8 @@ In loop mode the office counts only while the Loops queue is parked on it for yo
 
 The Playback Bot also works in the `?mode=mystery` links. In the Action Nodes cases it asks the page's reader to solve the questions too. Custom House Fire opened by its link is a world of its own, not a region beside others. There too the page's reader solves each question, and its check is sent when the page shows it solved. Once the goal is reached, the bot has the reader finish the case: the questions that are left, and the story to its end. At the pace you can watch, the whole case takes about a quarter of an hour; with the bot's **Instant** box ticked, under a minute.
 
+In Custom House Fire opened by its link, the Loops panel's **Generate Costs** button turns Loop mode on. Questions you solve on the page still count there, but the Playback Bot plays the Loops queue instead of the page. Press **Exit Loop Mode** in the Loops panel's controls to have it play the page again.
+
 If you click on the page while the bot is playing, the reader stops and the bot says so. Press Stop and then Play to go on. On a server, papers may still be with other players when the bot is done: it then says that the case still needs them, and you can press Play again later.
 
 ## Setting

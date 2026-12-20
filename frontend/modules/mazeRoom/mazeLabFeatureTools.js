@@ -20,6 +20,9 @@
 import { EDIT_OPS, nextFreeExitId } from './mazeRoomEditor.js';
 import { getExitAt } from './mazeRoomEngine.js';
 import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
+import { createLabMechanismTool } from './mazeLabMechanismTools.js';
+import { createLabStrikeTool } from './mazeLabStrikeTools.js';
+import { ownGateIds } from './mazeMechanisms.js';
 
 /** ⛓ The labels (⚖ the maintainer dabab599 Q4, § 6 #8), pinned by exact text. */
 export const FEATURE_TOOL_LABELS = Object.freeze({
@@ -41,9 +44,10 @@ export const GATE_DIRS = Object.freeze(['N', 'E', 'S', 'W']);
 /** The ops this file builds — each one is in the editor's `EDIT_OPS` (pinned by the test). */
 export const FEATURE_OPS = Object.freeze(['setExit', 'clearExit', 'setEntryGate', 'clearEntryGate']);
 
-/** The gate choices a room offers: its `obstacleLib` ids, then one-way (`null`). */
+/** The gate choices a room offers: its `obstacleLib` ids (⛓ F5: less a lab-made lock's own gate), then one-way (`null`). */
 export function gateChoicesOf(world) {
-    return [...Object.keys(world?.obstacleLib ?? {}).sort().map((id) => ({ value: id, label: id })),
+    const own = ownGateIds(world?.obstacleLib);
+    return [...Object.keys(world?.obstacleLib ?? {}).filter((id) => !own.has(id)).sort().map((id) => ({ value: id, label: id })),
         { value: null, label: FEATURE_TOOL_LABELS.oneWay }];
 }
 
@@ -58,8 +62,12 @@ const interiorExit = (world, id) => {
  */
 export function createLabFeatureTool() {
     const t = {
-        /** `'exit' | 'gate' | null` */
+        /** `'exit' | 'gate'`, one of F4's `STRIKE_TOOLS` or F5's `MECHANISM_TOOLS` kinds, or null */
         armed: null,
+        /** ⛓ F4 — the strike tools' own state (`mazeLabStrikeTools`), armed through this one: one tool at a time */
+        strike: createLabStrikeTool(),
+        /** ⛓ F5 — the mechanism tools' own state (`mazeLabMechanismTools`), armed the same way */
+        mechanism: createLabMechanismTool(),
         /** the selected interior exit's id */
         selectedExit: null,
         dir: 'N',
@@ -67,7 +75,9 @@ export function createLabFeatureTool() {
         gate: null,
 
         arm(kind) {
-            t.armed = kind === 'exit' || kind === 'gate' ? kind : null;
+            t.strike.arm(kind);
+            t.mechanism.arm(kind);
+            t.armed = kind === 'exit' || kind === 'gate' ? kind : t.strike.armed ?? t.mechanism.armed;
             if (t.armed !== 'exit') t.selectedExit = null;
         },
 
@@ -99,7 +109,7 @@ export function createLabFeatureTool() {
                 }
                 return { op: 'setEntryGate', x, y, dir: t.dir, gate: t.gate };
             }
-            return null;
+            return t.strike.opAt(world, x, y) ?? t.mechanism.opAt(world, x, y);
         },
 
         /** ⛓ Delete exit: the op that deletes the selected interior exit, or null when none is selected. */

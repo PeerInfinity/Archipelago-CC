@@ -15,6 +15,8 @@
 // (The moveSphereExitSide relabel the plan mentions would only be needed to lift
 // that constraint — deferred with F6.) Instantiate draws no rng.
 
+import { compileAccessRule } from '../shared/procgen/pathsAndObstaclesCompiler.js';
+import { SLOT_MISS, firstWayThatFits, placeInSlot, ruleHolds, slotMissSentence } from '../procgenPipeline/librarySlotFit.js';
 import { assembleZoneRegion } from '../procgenPipeline/procgenPipelineEngine.js';
 import { SIDE_DIRECTIONS } from './sideExits.js';
 
@@ -158,6 +160,7 @@ export function instantiateBounceLibraryEntry(entry, ctx = {}, deps) {
  * the precheck and the throw are one rule in one wording.
  */
 export function bounceLibraryEntryRefusal(entry, ctx = {}) {
+    if (ctx.slot) return bounceSlotFit(entry, ctx).miss ?? null;
     const exitSides = ctx.exitSides ?? [];
     const capturedSides = Object.keys(entry?.payload?.sidePortals ?? {});
     return capturedSides.length < exitSides.length
@@ -176,7 +179,8 @@ export function instantiateLibraryEntryForSpecs(entry, ctx = {}, deps) {
 
     const capturedPortals = entry.payload?.sidePortals ?? {};
     const capturedSides = Object.keys(capturedPortals);
-    const refusal = bounceLibraryEntryRefusal(entry, ctx);
+    const fit = ctx.slot ? bounceSlotFit(entry, ctx) : null;
+    const refusal = fit ? fit.miss && slotMissSentence(entry, fit.miss) : bounceLibraryEntryRefusal(entry, ctx);
     if (refusal) throw new Error(refusal);
     const capturedSlots = entry.carried_rules?.locations ?? [];
     if (locationSpecs.length > capturedSlots.length) {
@@ -196,7 +200,7 @@ export function instantiateLibraryEntryForSpecs(entry, ctx = {}, deps) {
     const sidePortals = {};
     for (let i = 0; i < exitSides.length; i++) {
         const side = exitSides[i];
-        const portalId = capturedPortals[capturedSides[i]];
+        const portalId = capturedPortals[fit ? fit.portal.get(side) : capturedSides[i]];
         sidePortals[side] = portalId;
         const portal = portalsById.get(portalId);
         if (portal) portal.direction = SIDE_DIRECTIONS[side];
@@ -210,14 +214,23 @@ export function instantiateLibraryEntryForSpecs(entry, ctx = {}, deps) {
     // still resolves the pickup); surplus slots take the engine filler so the item
     // pool balances 1:1 with locations. Pure geometry — no access_rule (the engine
     // overlays each GATE onto the EXIT, and locations are ungated in v1).
+    // In a sphere plan the node's items go on the places the player can reach by then.
+    const itemAt = (k) => (k >= 0 && k < locationSpecs.length ? locationSpecs[k].item : fillerItem);
     const locations = capturedSlots.map((slot, k) => ({
         id: slot.id,
-        item: k < locationSpecs.length ? locationSpecs[k].item : fillerItem,
+        item: itemAt(fit ? fit.places.indexOf(k) : k),
         position: slot.position ?? null,
         ...(slot.paths ? { paths: slot.paths } : {}),
     }));
 
-    return { locations, payload, obstacleDefs: entry.carried_rules?.obstacleDefs ?? {} };
+    // What the level needs at each exit counts beside the plan's lock (sphere growth; the engine composes the two).
+    const carried = entry.carried_rules ?? {};
+    const exitPaths = Object.fromEntries((fit ? exitSides : [])
+        .map((side) => [side, carried.exitPaths?.[fit.portal.get(side)]]).filter(([, paths]) => paths));
+    return {
+        locations, payload, obstacleDefs: carried.obstacleDefs ?? {},
+        ...(Object.keys(exitPaths).length > 0 ? { exitPaths } : {}),
+    };
 }
 
 /**
@@ -239,4 +252,31 @@ export function validateBounceLibraryEntry(entry) {
         errors.push(`location_slots ${entry.location_slots} != carried_rules.locations count ${cr.locations?.length ?? 0}`);
     }
     return { errors };
+}
+
+/**
+ * How this level fits a place in the sphere plan (`ctx.slot`, `procgenPipeline/librarySlotFit.js`). The player always starts
+ * at the level's own start, whichever side they come in by, so what the file says each exit and place needs holds for
+ * every side. The way back is an exit of the level too, and may ask for no more than what the player certainly carries.
+ * @returns {{portal: Map<string, string>, places: number[]} | {miss: object}} `portal`: side of the region → captured side
+ */
+function bounceSlotFit(entry, ctx) {
+    const { slot, entranceSide = null } = ctx;
+    const carried = entry.carried_rules ?? {};
+    const needOf = (paths) => (paths ? compileAccessRule(paths, carried.obstacleDefs ?? {}) : null);
+    const exits = Object.keys(entry.payload?.sidePortals ?? {}).map((side) => ({ id: side, side, need: needOf(carried.exitPaths?.[side]) }));
+    const places = (carried.locations ?? []).map((l) => needOf(l.paths));
+    const fit = firstWayThatFits(entranceSide ? exits : [null], (back) => (back && !ruleHolds(back.need, slot.sure)
+        ? { miss: SLOT_MISS.back }
+        : placeInSlot({
+            slot,
+            nItems: (ctx.locationSpecs ?? []).length,
+            places,
+            exits: exits.filter((e) => e !== back),
+            children: ctx.exitPlans ?? [],
+        })));
+    if (fit.miss) return fit;
+    const portal = new Map([...fit.exits].map(([id, side]) => [side, id]));
+    if (fit.way) portal.set(entranceSide, fit.way.id);
+    return { portal, places: fit.places };
 }

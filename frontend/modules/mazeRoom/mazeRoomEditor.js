@@ -66,6 +66,13 @@ import {
  */
 import { flagIdFor, guardIdsFor } from '../procgenCore/elements.js';
 import {
+    STRIKE_OPS, STRIKE_TEXTS, applyStrikeOp, isStruckId, placeStruckCopy, plainBlockKind, releaseBlockKind, releaseObstacle,
+    takenNames,
+} from './mazeStrikeFeatures.js';
+import {
+    MECHANISM_OPS, applyMechanismOp, isMechanismId, lockGatesAt, ownGateRefusal, placeMechanismCopy, releaseButton, releaseMechanism,
+} from './mazeMechanisms.js';
+import {
     BLOCKED_PASS, DEFAULT_TERRAIN_PASS, NEEDS_PASS, ONE_WAY_PASS, TERRAIN_DIRS, TILE_KIND_REFUSALS, tileKindDirsAt, declaredPassOf, liftTileKind, lowerTileKind, needsRealisationRefusal,
     kindRotations, kindTurningOf, occupiedWorldCells, passLabel, tileKindGateId, tileKindNeedsAt, tileKindPassAt, tileKindRefusal,
 } from './mazeTileKinds.js';
@@ -165,6 +172,10 @@ export const EDIT_OPS = Object.freeze([
     // ⛓ F3 lab-maze-exits-entry-gates — interior exits (place / move by id, delete) and entry gates (set, clear). Only
     //   the lab's own palette (`mazeLabFeatureTools.js`) issues them; a replay goes through this same table.
     'setExit', 'clearExit', 'setEntryGate', 'clearEntryGate',
+    // ⛓ F4 lab-maze-strike-family — rocks, poles, ropes, strike items and block kinds (`mazeStrikeFeatures.js`).
+    ...STRIKE_OPS,
+    // ⛓ F5 lab-maze-mechanisms — buttons, signal doors and one-sided locks (`mazeMechanisms.js`).
+    ...MECHANISM_OPS,
 ]);
 
 export const TILE_NAMES = Object.freeze({ floor: TILE_FLOOR, wall: TILE_WALL });
@@ -212,9 +223,7 @@ const DEFAULT_LOCATION_NAME_FORMAT = (x, y) => `Edited Location ${x},${y}`;
 export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_NAME_FORMAT, tileKinds = null } = {}) {
     if (!world) return notOk('no-world', 'No world loaded.');
     if (!op || !EDIT_OPS.includes(op.op)) {
-        return notOk('unknown-op', `Unknown edit op ${JSON.stringify(op?.op)} — the declared `
-            + `ops are [${EDIT_OPS.join(', ')}]. ⛓ An edit recorded before this shape existed `
-            + 'is a DESCRIPTION and cannot be replayed; load its level instead.');
+        return unknownOp(op?.op);
     }
     const { x, y } = op;
     if (!Number.isInteger(x) || !Number.isInteger(y)) {
@@ -238,7 +247,8 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
     if (heldKind && op.op === 'setTile' && op.tile === 'floor' && heldPass !== DEFAULT_TERRAIN_PASS) {
         return notOk(`${heldPass}-tile-kind`, TILE_KIND_REFUSALS.floorOverBlocked(x, y, heldKind, heldPass));
     }
-    if (heldKind && !['setTileKind', 'clearEntity'].includes(op.op)
+    // ⛓ F4 — a stance writes nothing on the cell the player stands on, so a kind there does not refuse it.
+    if (heldKind && !['setTileKind', 'clearEntity', 'setStance', 'clearStance'].includes(op.op)
         && !(op.op === 'setTile' && op.tile === 'floor')) {
         return notOk('occupied-tile-kind', `Tile (${x},${y}) holds the tile kind "${heldKind}"; `
             + 'erase it first.');
@@ -254,7 +264,7 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
         }
         case 'setEntrance': return ed._setEntrance(world, x, y);
         case 'setItem': return ed._setItem(world, x, y, op.id);
-        case 'setObstacle': return ed._setObstacle(world, x, y, op.id);
+        case 'setObstacle': return ed._setObstacle(world, x, y, op.id, op.from ?? null, op.gates ?? null);
         case 'setBlock': return ed._setBlock(world, x, y);
         case 'setButton': return ed._setButton(world, x, y, op.index ?? null);
         case 'setFlag': return ed._setFlag(world, x, y, op.index ?? null);
@@ -263,8 +273,15 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
         case 'clearExit': return clearInteriorExit(world, x, y);
         case 'setEntryGate': return setEntryGateAt(world, x, y, op.dir, op.gate);
         case 'clearEntryGate': return clearEntryGateAt(world, x, y, op.dir);
-        default: return ed._eraseEntity(world, x, y);
+        case 'clearEntity': return ed._eraseEntity(world, x, y);
+        default: return (MECHANISM_OPS.includes(op.op) ? applyMechanismOp(world, op) : applyStrikeOp(world, op)) ?? unknownOp(op);
     }
+}
+
+function unknownOp(op) {
+    return notOk('unknown-op', `Unknown edit op ${JSON.stringify(op)} — the declared `
+        + `ops are [${EDIT_OPS.join(', ')}]. ⛓ An edit recorded before this shape existed `
+        + 'is a DESCRIPTION and cannot be replayed; load its level instead.');
 }
 
 export class MazeRoomEditor {
@@ -441,7 +458,7 @@ export class MazeRoomEditor {
             { op: 'setItem', x, y, id: itemId });
     }
 
-    _setObstacle(world, x, y, obstacleId = this.selectedObstacleId) {
+    _setObstacle(world, x, y, obstacleId = this.selectedObstacleId, from = null, gates = null) {
         if (!obstacleId) return notOk('no-obstacle', 'No obstacle id selected.');
         if (getTile(world, x, y) === TILE_WALL) {
             return notOk('wall-tile', 'Obstacle must be on a floor tile.');
@@ -451,6 +468,17 @@ export class MazeRoomEditor {
         }
         if (world.entrance.x === x && world.entrance.y === y) {
             return notOk('protected-entrance', 'Cannot place an obstacle on the entrance.');
+        }
+        // ⛓ F4 — a rock, pole or rope gets a record of its own; an id the room does not hold (T26, ⚖ the maintainer
+        //   3e17f274) is refused, because the engine reads an unknown obstacle as open.
+        // ⛓ F5 — a button that stays down cannot share its tile with an obstacle: the engine would not load the room.
+        if (world.buttonLib?.[getButton(world, x, y)]?.latch !== undefined) return notOk('occupied', STRIKE_TEXTS.occupied());
+        if (isMechanismId(world, obstacleId)) {
+            return applyMechanismOp(world, { x, y, id: obstacleId, gates }, (w, o) => placeMechanismCopy(w, o.x, o.y, o.id, o.gates));
+        }
+        if (isStruckId(world, obstacleId)) return placeStruckCopy(world, x, y, obstacleId, from);
+        if (world.obstacleLib && !Object.hasOwn(world.obstacleLib, obstacleId)) {
+            return notOk('not-in-room', STRIKE_TEXTS.notInRoom('obstacle'));
         }
         setObstacle(world, x, y, obstacleId);
         return ok('obstacle', `Placed obstacle ${obstacleId} at (${x},${y}).`,
@@ -477,7 +505,7 @@ export class MazeRoomEditor {
         if (getBlock(world, x, y)) {
             return ok('block', `A block is already at (${x},${y}).`, op);
         }
-        setBlock(world, x, y);
+        setBlock(world, x, y, plainBlockKind(world)); // ⛓ F4: a walked block in a room with kinds (⚖ 3e17f274 Q4)
         return ok('block', `Placed a pushable block at (${x},${y}).`, op);
     }
 
@@ -514,8 +542,10 @@ export class MazeRoomEditor {
          * the one that was ALLOCATED; only a fresh press leaves it `null` and
          * asks the world for the next free one.
          */
+        // ⛓ F5: nor one whose signal is already a name here (an item, a trap's or a lock's signal): the two would mix.
+        const names = index === null ? takenNames(world) : null;
         const n = index ?? nextFreeIndex((k) => guardIdsFor(k).button in (world.buttonLib ?? {})
-            || guardIdsFor(k).door in (world.obstacleLib ?? {}));
+            || guardIdsFor(k).door in (world.obstacleLib ?? {}) || names.has(guardIdsFor(k).hold));
         const ids = guardIdsFor(n);
         setButton(world, x, y, ids.button);
         world.buttonLib = {
@@ -674,9 +704,22 @@ export class MazeRoomEditor {
             clearItem(world, x, y);
             world.itemLocationNames?.delete(`${x},${y}`);
         }
-        if (removedObstacle) clearObstacle(world, x, y);
-        if (removedBlock) clearBlock(world, x, y);
-        if (removedButton) clearButton(world, x, y);
+        // ⛓ F4 (⚖ the maintainer 3e17f274 Q3) — a rock, pole, rope or block takes its own records with it.
+        if (removedObstacle) {
+            const gates = lockGatesAt(world, x, y);
+            clearObstacle(world, x, y);
+            releaseObstacle(world, x, y, removedObstacle);
+            releaseMechanism(world, x, y, removedObstacle, gates); // ⛓ F5 (⚖ the maintainer 1f216e17 Q2)
+        }
+        if (removedBlock) {
+            clearBlock(world, x, y);
+            releaseBlockKind(world, removedBlock);
+        }
+        if (removedButton) {
+            clearButton(world, x, y);
+            // ⛓ F5 — a button takes its record; the older tool's and the generator's stay, as the note above says.
+            if (indexOfGuardId(removedButton) === null) releaseButton(world, removedButton);
+        }
         const parts = [];
         if (removedItem) parts.push(`item ${removedItem}`);
         if (removedObstacle) parts.push(`obstacle ${removedObstacle}`);
@@ -714,6 +757,8 @@ export const EXIT_GATE_REFUSALS = Object.freeze({
     edgeExit: (id, side) => `Exit "${id}" is an edge exit (side ${side}): the exit tool places, moves and deletes `
         + "interior exits only, and no tool changes an exit's kind.",
     noInteriorExit: (x, y) => `No interior exit at (${x},${y}).`,
+    // ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f): exact text
+    onlyExit: () => "This is the room's only exit, so it can't be deleted. To move it, select it and click an empty floor tile.",
     badDir: () => "An entry gate's direction must be N, E, S or W.",
     unknownGate: (id) => `Gate "${id}" is not an obstacle this room declares; pick a gate or "${ONE_WAY_LABEL}".`,
     noEntryGate: (x, y, dir) => `No entry gate at (${x},${y}) for entering moving ${dir}.`,
@@ -759,6 +804,8 @@ function clearInteriorExit(world, x, y) {
     const at = getExitAt(world, x, y);
     if (!at) return notOk('no-exit', EXIT_GATE_REFUSALS.noInteriorExit(x, y));
     if (at.side !== null) return notOk('edge-exit', EXIT_GATE_REFUSALS.edgeExit(at.exit_id, at.side));
+    // ⛓ a room with no exit is neither a level (its file does not load) nor a library entry (the set does not validate)
+    if (world.exits.size === 1) return notOk('only-exit', EXIT_GATE_REFUSALS.onlyExit());
     replaceExits(world, [...world.exits].filter(([k]) => k !== at.exit_id));
     return ok('exit', `Deleted interior exit ${at.exit_id} at (${x},${y}).`, { op: 'clearExit', x, y });
 }
@@ -770,6 +817,8 @@ function setEntryGateAt(world, x, y, dir, gate) {
     if (gate !== null && (typeof gate !== 'string' || !Object.hasOwn(world.obstacleLib ?? {}, gate))) {
         return notOk('unknown-gate', EXIT_GATE_REFUSALS.unknownGate(gate));
     }
+    const own = ownGateRefusal(world, x, y, dir); // ⛓ F5 (M35)
+    if (own) return own;
     const key = `${x},${y},${dir}`;
     const op = { op: 'setEntryGate', x, y, dir, gate };
     if (world.entryGates?.has(key) && world.entryGates.get(key) === gate) {
@@ -785,6 +834,8 @@ function clearEntryGateAt(world, x, y, dir) {
     if (!GATE_DIRS.includes(dir)) return notOk('bad-dir', EXIT_GATE_REFUSALS.badDir());
     const key = `${x},${y},${dir}`;
     if (!world.entryGates?.has(key)) return notOk('no-entry-gate', EXIT_GATE_REFUSALS.noEntryGate(x, y, dir));
+    const own = ownGateRefusal(world, x, y, dir); // ⛓ F5 (M35)
+    if (own) return own;
     const gates = new Map(world.entryGates);
     gates.delete(key);
     if (gates.size) world.entryGates = gates; else delete world.entryGates;

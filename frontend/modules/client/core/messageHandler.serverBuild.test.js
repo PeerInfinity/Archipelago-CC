@@ -200,7 +200,7 @@ describe('MessageHandler: rules built from server data', () => {
     await flush(10);
 
     const kinds = calls.map(([kind]) => kind);
-    expect(kinds).toEqual(['files:jsonLoaded', 'applyRuntimeStateData', 'applyRuntimeStateData']);
+    expect(kinds).toEqual(['files:jsonLoaded', 'applyRuntimeStateData']);
     const load = calls[0][1];
     expect(load.selectedPlayerId).toBe(1);
     expect(load.sourceName).toBe(`server:${SEED}:P1`);
@@ -215,11 +215,10 @@ describe('MessageHandler: rules built from server data', () => {
     const order = bus.published.map((p) => p.event);
     expect(order.indexOf('game:connected')).toBeGreaterThan(order.indexOf('files:jsonLoaded'));
     expect(order.lastIndexOf('game:locationsScouted')).toBeGreaterThan(order.indexOf('stateManager:rulesLoaded'));
-    // ⚖ The plain rule: Connected re-adds only the ID-less starting items from the built rules,
-    // and ReceivedItems index 0 REPLACES the inventory with the server's items.
+    // ⚖ The plain rule: the connect re-adds only the ID-less starting items from the built rules, and the
+    // server's items come in the SAME update (messageHandler.oneConnectUpdate.test.js).
     expect(calls[1][1]).toMatchObject({ startingItemsFromServer: true });
-    expect(calls[2][1]).toMatchObject({ resetInventory: true, startingItemsFromServer: true, rederiveIdlessLocations: true });
-    expect(calls[2][1].receivedItemsForProcessing.map((d) => d.itemName)).toEqual(['Statement 1', 'Statement 3']);
+    expect(calls[1][1].receivedItemsForProcessing.map((d) => d.itemName)).toEqual(['Statement 1', 'Statement 3']);
     expect(consoleLines(bus).some((m) => /Built Metamath rules for 2p2e4 \(10 statements, entrance mode 3\)/.test(m))).toBe(true);
     expect(sent('LocationScouts')).toHaveLength(1);
   });
@@ -230,7 +229,7 @@ describe('MessageHandler: rules built from server data', () => {
     await flush(10);
 
     expect(bus.published.filter((p) => p.event === 'files:jsonLoaded')).toHaveLength(0);
-    expect(calls.map(([kind]) => kind)).toEqual(['applyRuntimeStateData', 'applyRuntimeStateData']);
+    expect(calls.map(([kind]) => kind)).toEqual(['applyRuntimeStateData']);
     expect(consoleLines(bus).some((m) => /Could not build Metamath rules .*proof_structure.*Staying connected/.test(m))).toBe(true);
     expect(handler._serverBuild).toBe(null);
   });
@@ -301,7 +300,7 @@ describe('MessageHandler: rules built from server data', () => {
 
     expect(handler._serverBuild).toBe(null);
     expect(bus.published.filter((p) => p.event === 'files:jsonLoaded')).toHaveLength(0);
-    expect(calls.map(([kind]) => kind)).toEqual(['applyRuntimeStateData', 'applyRuntimeStateData']);
+    expect(calls.map(([kind]) => kind)).toEqual(['applyRuntimeStateData']);
     expect(sent('LocationScouts')).toHaveLength(1);
     // The rules loaded before Connect: no groups are asked for (static data is never patched after load).
     expect(groupGets()).toEqual([]);

@@ -5,10 +5,15 @@
  */
 
 import eventBus from '../app/core/eventBus.js';
+import stateManagerProxySingleton from '../modules/stateManager/stateManagerProxySingleton.js';
+import serverConnection from '../modules/client/core/apClient.js';
+import { DEFAULT_PLAYER_ID } from '../modules/shared/playerIdUtils.js';
 import settingsManager from '../app/core/settingsManager.js';
 import { centralRegistry } from '../app/core/centralRegistry.js';
 import panelManager, { LAYOUT_REPLACED_EVENT } from '../app/core/panelManager.js';
+import { confirmRulesLoad } from '../modules/commonUI/otherWorldWarning.js';
 import { openComponentTypes } from '../app/layout/moduleLayoutSync.js';
+import { SAVED_PLAYER_KEY, readSavedPlayer } from './savedPlayer.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -20,32 +25,99 @@ function log(level, message, ...data) {
   }
 }
 
+/** Shown when a file's world data is left out because the page is connected to a server. */
+export const NOT_LOADED_WHILE_CONNECTED =
+  'You are connected to a server, so the saved items and checks were not loaded.';
+
+// The rules load a file started, while it runs (null otherwise). It covers the moment before the load
+// reaches the state manager. The count tells a file that a later one has started.
+let runningFileLoad = null;
+let fileLoadCount = 0;
+
+/** Loads a file's rules. `running` resolves with how that load ended: 'loaded' | 'failed' | 'overtaken'. */
+function loadFileRules(rulesConfig, playerId, sourceName) {
+  let outcome = Promise.resolve('failed'); // nobody took the event
+  eventBus.publish('files:jsonLoaded', {
+    jsonData: rulesConfig,
+    selectedPlayerId: playerId,
+    sourceName,
+    onLoad: (promise) => { outcome = promise; },
+  }, sourceName);
+  fileLoadCount += 1;
+  const running = outcome.finally(() => {
+    if (runningFileLoad === running) runningFileLoad = null;
+  });
+  runningFileLoad = running;
+  return { running, count: fileLoadCount };
+}
+
+/**
+ * Whether a file's world data may be applied now.
+ * @param {{running: Promise<string>, count: number}|null} ownLoad - the load of the file's own rules, or null without rules
+ */
+async function worldIsReady(ownLoad) {
+  if (ownLoad) {
+    const ownCount = ownLoad.count;
+    // Not if a later file has started: its rules are the world now.
+    return (await ownLoad.running) === 'loaded' && fileLoadCount === ownCount;
+  }
+  // No rules in the file: it belongs to the world that is loading, if one is.
+  let outcome = null;
+  while (runningFileLoad) outcome = await runningFileLoad;
+  outcome = (await stateManagerProxySingleton.rulesLoadSettled()) ?? outcome;
+  return outcome !== 'failed';
+}
+
 /**
  * Apply loaded data to the running application without a page reload.
+ *
+ * ⛓ Loading rules empties the state of the world, so data from registered handlers is applied
+ * last, once the file's own rules are loaded, whatever the order of the keys. If those rules fail
+ * to load, or another file's rules replace them, it is not applied: its world is not there.
+ * (⚖ the maintainer 2026-12-16.) Nor is it applied while connected: the server's state is the record.
+ * (⚖ the maintainer 2026-12-17.)
+ * Settings, modules and layout do not wait.
  *
  * Handles rulesConfig, userSettings, layoutConfig, and any registered
  * module data handlers from the central registry.
  *
  * @param {object} loadedData - The data object (e.g. from a mode export).
  * @param {string} sourceName - Identifier for eventBus publish calls.
- * @returns {Promise<{requiresReload: boolean}>} Whether any data type required a reload.
+ * @returns {Promise<{requiresReload: boolean, notLoaded: string|null, cancelled: boolean}>} Whether any data
+ *   type required a reload, the sentence to show when the world data was left out because of a connection, and
+ *   whether the person cancelled the load (then nothing was applied).
  */
 export async function applyLoadedData(loadedData, sourceName) {
   const handlers = centralRegistry.getAllJsonDataHandlers();
   let requiresReload = false;
+  let notLoaded = null;
+  let rulesLoad = null;
+  const waiting = []; // keys whose data waits for the rules
+
+  const applyHandlerData = (dataKey) => {
+    log('info', `Applying non-reload data for ${dataKey}...`);
+    try {
+      handlers.get(dataKey).applyLoadedDataFunction(loadedData[dataKey]);
+    } catch (e) {
+      log('error', `Error calling applyLoadedDataFunction for ${dataKey}:`, e);
+    }
+  };
+
+  // The player the file was saved as, else player 1. Asked before anything of the file is applied.
+  const playerId = readSavedPlayer(loadedData) ?? DEFAULT_PLAYER_ID;
+  if (loadedData?.rulesConfig) {
+    const answer = confirmRulesLoad(loadedData.rulesConfig, playerId);
+    if (answer !== true && !(await answer)) return { requiresReload, notLoaded, cancelled: true };
+  }
 
   log('info', `Applying non-reload data (source: ${sourceName}):`, loadedData);
 
   for (const dataKey in loadedData) {
-    if (dataKey === 'modeName' || dataKey === 'savedTimestamp') continue;
+    if (dataKey === 'modeName' || dataKey === 'savedTimestamp' || dataKey === SAVED_PLAYER_KEY) continue;
 
     if (dataKey === 'rulesConfig' && loadedData.rulesConfig) {
       log('info', 'Found rulesConfig, applying via files:jsonLoaded...');
-      eventBus.publish('files:jsonLoaded', {
-        jsonData: loadedData.rulesConfig,
-        selectedPlayerId: '1',
-        sourceName,
-      }, sourceName);
+      rulesLoad = loadFileRules(loadedData.rulesConfig, playerId, sourceName);
     } else if (dataKey === 'userSettings' && loadedData.userSettings) {
       log('info', 'Found userSettings, applying settings...');
       try {
@@ -92,12 +164,8 @@ export async function applyLoadedData(loadedData, sourceName) {
     } else if (handlers.has(dataKey)) {
       const handler = handlers.get(dataKey);
       if (!handler.requiresReload) {
-        log('info', `Applying non-reload data for ${dataKey}...`);
-        try {
-          handler.applyLoadedDataFunction(loadedData[dataKey]);
-        } catch (e) {
-          log('error', `Error calling applyLoadedDataFunction for ${dataKey}:`, e);
-        }
+        if (handler.waitsForRules === false) applyHandlerData(dataKey);
+        else waiting.push(dataKey);
       } else {
         requiresReload = true;
         log('info', `Data type ${dataKey} requires reload.`);
@@ -105,7 +173,20 @@ export async function applyLoadedData(loadedData, sourceName) {
     }
   }
 
-  return { requiresReload };
+  if (waiting.length > 0) {
+    const ready = await worldIsReady(rulesLoad);
+    // Asked now, not when the file was chosen: a connection can open or close while the rules load.
+    // Connected = from the server's first message (RoomInfo) on, logged in or not, with rules or without.
+    // Before that the state may go in: RoomInfo records it as offline progress and the login replaces it.
+    if (ready && serverConnection.isConnected()) {
+      notLoaded = NOT_LOADED_WHILE_CONNECTED;
+      eventBus.registerPublisher('ui:printToConsole', 'dataApplicator');
+      eventBus.publish('ui:printToConsole', { message: notLoaded, type: 'warning' }, 'dataApplicator');
+    } else if (ready) waiting.forEach(applyHandlerData);
+    else log('warn', `Not applied, because the file's rules are not the loaded world: ${waiting.join(', ')}`);
+  }
+
+  return { requiresReload, notLoaded, cancelled: false };
 }
 
 /**
