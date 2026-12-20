@@ -197,7 +197,8 @@ These parameters control automatic connection to an Archipelago server.
 
 **Details:**
 - Protocol should be `ws://` for local/unencrypted or `wss://` for secure connections
-- Port is typically `38281` for Archipelago servers
+- Port is typically `38281` for Archipelago servers, and that is the port used when the address has none. A port in the address is always used, also `443` with `wss://` and `80` with `ws://`
+- An IPv6 address needs brackets: `ws://[::1]:38281`
 
 #### `playerName`
 
