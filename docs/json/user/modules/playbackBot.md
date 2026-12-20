@@ -66,12 +66,17 @@ In a world built with **Enable loop mode** (see the [Loops](../../features/loops
 
 The bot keeps going loop after loop until the world is finished or you press **⏹**.
 
-## Any reachable location (the timer)
+## Any reachable location
 
 **Check next** chooses what the bot checks:
 
 - **Sphere log, in order** (the default) — the solution path, as described above.
-- **Any reachable location (timer)** — no sphere log needed, so it works in any game, online or offline. **▶** checks the locations that are reachable now, then keeps checking as more become reachable, until nothing new is; **▶|** checks one reachable location at once; **⏹** stops. The **Instant** box changes nothing here: the timer has its own delay between checks instead of the bot's **Speed** (none by default; set one with the Console's `/set_delay` command). Whether one tick checks one location or all the reachable ones is the **Batch location checks** setting of the Timer module, in the Settings panel. With batching off, **Unbatched check order** chooses which one: `sphere-in-order` (the default) takes the first reachable location, and `reachable-cheapest` takes the one with the fewest region changes from where the player stands. In Loop mode this choice plays loops instead: each loop goes for the reachable location nearest to where loops start, with the goal's location last. When nothing is reachable, the bot waits for the next item while you are connected to a server, and ends when you are not.
+- **Any reachable location** — no sphere log needed, so it works in any game, online or offline. Outside Loop mode the bot checks the locations directly, without walking to them:
+  - **▶** checks the locations that are reachable now, one at a time at the bot's **Speed**, the one nearest to where the player stands first. It goes on as more become reachable.
+  - With **Instant** ticked it checks everything that is reachable at once, again and again. Use this for a big game. You can tick it while the bot runs.
+  - **▶|** checks one reachable location. **⏹** stops.
+  - When nothing is reachable, the bot waits for the next item while you are connected to a server, until you press **⏹**. When you are not connected, it ends and says how many locations are left.
+  - In Loop mode this choice plays loops instead: each loop goes for the reachable location nearest to where loops start, with the goal's location last. Turning Loop mode on while the bot checks directly stops it; press **▶** again to play loops.
 
 Switching **Check next** stops whatever is running. The panel remembers your choice.
 

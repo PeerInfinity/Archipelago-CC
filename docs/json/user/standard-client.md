@@ -48,8 +48,8 @@ This is your main hub for server interaction and automated checks.
 
 - **Connection Controls:** The server address input and Connect/Disconnect button are at the top.
 - **Checks:** A summary of your progress (e.g., `Checked: 50/155, Reachable: 10, Unreachable: 95, Events: 2/4`).
-- **Automatic checks** are in the [Playback Bot](modules/playbackBot.md) panel: set **Check next** to **Any reachable location (timer)** and press **▶**.
-- **Console:** The text console works just like a standard Archipelago client. You can chat, use `/` commands for the web client (like `/set_delay`), and `!` commands for the server.
+- **Automatic checks** are in the [Playback Bot](modules/playbackBot.md) panel: set **Check next** to **Any reachable location** and press **▶**.
+- **Console:** The text console works just like a standard Archipelago client. You can chat, use `/` commands for the web client (like `/help`), and `!` commands for the server.
 
 ### Right Panel Stack
 
