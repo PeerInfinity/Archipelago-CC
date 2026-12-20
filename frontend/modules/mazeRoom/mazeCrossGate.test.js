@@ -793,3 +793,54 @@ describe('Reset Player in loop mode stays in the part the player is in', () => {
         expect(moves()).toEqual([]);
     });
 });
+
+/** The playback bar's ↺ Reset while the loop queue drives the walker (a Bot block), pressed one step into the walk. */
+describe('↺ Reset in loop mode, pressed while a block walks', () => {
+    const DOOR = { x: 5, y: LANE.exit };
+    let paid, done;
+    /** In by B's door, on to `from`, then the block walks one step. */
+    const blockWalks = (from, action) => {
+        panel.fogEnabled = true;
+        panel.applyLoadedRegion({ region_id: 'B', world: deserializeMazeWorld(crossGatePayload()), arrivedFrom: { exit_id: 'Out -> B', source_region: 'Out' } });
+        gs.setCurrentRegion('B');
+        panel._visualizer.walkToTile(from);
+        for (let i = Math.abs(from.x - DOOR.x) + Math.abs(from.y - DOOR.y); i > 0; i--) panel._visualizer.step();
+        expect(panel.state.player_pos).toEqual(from);
+        gs.setLoopModeActive(true);
+        park();
+        vi.spyOn(panel, '_shouldDeductMazeMana').mockReturnValue(true);
+        paid = vi.spyOn(panel, '_deductMazeStepMana').mockReturnValue(1);
+        done = vi.spyOn(panel, '_publishLoopsCompleted').mockImplementation(() => {});
+        published.length = 0;
+        panel._onLoopsSubstrateActionBegan({ action });
+        panel._visualizer.step();
+        expect([panel._loopsDrivenAction, paid.mock.calls.length, done.mock.calls.length]).toEqual([action, 1, 0]);
+    };
+    const pressed = () => {
+        const { cursor } = panel._mazeQueue;
+        const mana = gs.getCurrentMana();
+        panel._onPlaybackResetClick();
+        // the jump is no step: no mana, no tick of the maze's own queue, no region move
+        expect([paid.mock.calls.length, panel._mazeQueue.cursor, gs.getCurrentMana(), moves()]).toEqual([1, cursor, mana, []]);
+        expect([panel.state.player_pos, panel._visualizer.getState().player_pos]).toEqual([DOOR, DOOR]);
+        expect([panel.currentRegionId, panel._visualizer.regionId]).toEqual(['B', 'B']);
+    };
+
+    it('an exit block: the walk stops and the block stays unfinished', () => {
+        const action = { type: 'regionMove', sourceRegion: 'B', destinationRegion: 'Out', exitName: 'B -> Out' };
+        blockWalks({ x: 7, y: LANE.exit }, action);
+        pressed();
+        expect([panel._visualizer.isRunning(), panel._loopsDrivenAction, done.mock.calls]).toEqual([false, action, []]);
+    });
+
+    it('an Explore block: it goes on from there', () => {
+        const action = { type: 'customAction', actionName: 'explore', sourceRegion: 'B' };
+        blockWalks({ x: 7, y: LANE.exit }, action);
+        pressed();
+        expect([panel._visualizer.isRunning(), panel._loopsDrivenAction, done.mock.calls]).toEqual([true, action, []]);
+        panel._visualizer.step();
+        expect(panel.state.player_pos).not.toEqual(DOOR);
+        expect(paid).toHaveBeenCalledTimes(2);
+        panel._visualizer.stop();
+    });
+});

@@ -226,6 +226,101 @@ describe('Reset Player in a split level: back to the entrance the player came in
     });
 });
 
+describe('the playback bar\'s ↺ Reset goes where Reset Player goes', () => {
+    /** The bar's own button callback (the tree has no jsdom: a bar of nothing but its wrapper). */
+    const barReset = () => {
+        vi.stubGlobal('document', { createElement: () => ({ appendChild: () => {}, style: {}, dataset: {}, classList: { add: () => {}, remove: () => {}, toggle: () => {} }, addEventListener: () => {}, setAttribute: () => {} }) });
+        try { panel._renderPlaybackBar(); } finally { vi.unstubAllGlobals(); }
+        panel._playbackBar._actions.reset();
+    };
+    const walkedIntoA = () => {
+        comeInByTheDoor();
+        panel._visualizer.walkToTile({ x: 2, y: DOOR.y });
+        for (let i = 0; i < 3; i++) panel._visualizer.step();
+        expect(panel.currentRegionId).toBe('A');
+        moves.length = 0;
+    };
+
+    it('in a split level: the same place, region, level and move', () => {
+        const seen = [reset, barReset].map((press) => {
+            setUp(toy());
+            walkedIntoA();
+            press();
+            return { where: where(), state: panel.state, moves, path: pathTail(9) };
+        });
+        expect(seen[1]).toEqual(seen[0]);
+        expect(seen[1].where).toEqual(stands(DOOR.x, DOOR.y, 'B'));
+    });
+
+    it('it still clears the walker\'s log and list and stops it; Reset Player keeps them', () => {
+        for (const [press, kept] of [[reset, true], [barReset, false]]) {
+            setUp(toy());
+            walkedIntoA();
+            const walker = panel._visualizer;
+            walker._checkedLocations.add('a check');
+            walker.play(1);
+            expect(walker.getState().log.length).toBeGreaterThan(0);
+            press();
+            expect([walker.getState().log.length > 0, walker._checkedLocations.has('a check'), walker.isRunning()]).toEqual([kept, kept, kept]);
+            walker.stop();
+        }
+    });
+
+    it('a running Explore goes on from there, also when the player already stands there; a walk with ▶ stays stopped', () => {
+        for (const way of [['Left'], []]) {
+            setUp(toy());
+            panel.fogEnabled = true;
+            comeInByTheDoor();
+            key(...way);
+            panel._onExploreButtonClick();
+            barReset();
+            expect(where()).toEqual(stands(DOOR.x, DOOR.y, 'B'));
+            expect([panel._directExploreActive, panel._visualizer.isRunning()]).toEqual([true, true]);
+            panel._visualizer.step();
+            const { x, y } = panel.state.player_pos;
+            expect(Math.abs(x - DOOR.x) + Math.abs(y - DOOR.y)).toBe(1);
+            panel._visualizer.stop();
+        }
+        setUp(toy());
+        walkedIntoA();
+        panel._visualizer.play(1);
+        barReset();
+        expect([panel._directExploreActive, panel._visualizer.isRunning()]).toEqual([false, false]);
+    });
+
+    it('pressed while the walker waits for Archipelago: the wait ends, and an Explore with it', () => {
+        panel.fogEnabled = true;
+        comeInByTheDoor();
+        key('Left');
+        panel._onExploreButtonClick();
+        panel._visualizer.waitForAp({ ended: () => { panel._directExploreActive = false; } });
+        barReset();
+        expect(where()).toEqual(stands(DOOR.x, DOOR.y, 'B'));
+        expect([panel._visualizer.isWaiting(), panel._visualizer.isRunning(), panel._directExploreActive]).toEqual([false, false, false]);
+    });
+
+    it('in loop mode: as Reset Player there, the part stays, and the walker stands there too', () => {
+        walkedIntoA();
+        gs.setLoopModeActive(true);
+        barReset();
+        const own = panel.world.sharedWorld.entrances.A;
+        expect(where()).toEqual(stands(own.x, own.y, 'A'));
+        expect(moves).toEqual([]);
+    });
+
+    it('in a room that isn\'t split: the room\'s entrance', () => {
+        move({ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' });
+        panel._visualizer.walkToTile({ x: 2, y: 1 });
+        panel._visualizer.step();
+        panel.world.entrance = { x: 1, y: 1 }; // away from where the walker went
+        moves.length = 0;
+        barReset();
+        const { x, y } = panel.world.entrance;
+        expect(where()).toEqual(stands(x, y, 'Out'));
+        expect(moves).toEqual([]);
+    });
+});
+
 describe('Reset Player over every committed split level', () => {
     // the entries jump from door to door, which the path names one by one
     beforeEach(() => { for (const m of ['warn', 'log']) vi.spyOn(console, m).mockImplementation(() => {}); });

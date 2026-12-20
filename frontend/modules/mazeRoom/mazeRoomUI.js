@@ -2514,6 +2514,24 @@ export class MazeRoomUI {
      */
     _onResetPlayerClick() {
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
+        this._resetPlayer();
+        this.rootElement.focus();
+    }
+
+    /**
+     * The playback bar's ↺ Reset: the walker starts over with nothing played (it stops, and its log, its checks and its
+     * pickups are forgotten), at the place Reset Player goes to, loop mode included (⚖ the maintainer 2026-12-20). An
+     * Explore, by hand or as a loop block, goes on from there, as it always did after ↺; any other walk stays stopped.
+     */
+    _onPlaybackResetClick() {
+        if (!this.world) { this._visualizer?.reset(); return; }
+        this._botWalkTarget = null;
+        // silent: told now, the panel would take the jump for a step, and a loop block would pay mana for it
+        this._visualizer?.reset({ silent: true });
+        this._resetPlayer({ walkerStartsOver: true });
+    }
+
+    _resetPlayer({ walkerStartsOver = false } = {}) {
         const from = this.currentRegionId;
         const spot = this._resetSpot();
         const region = spot?.region ?? from;
@@ -2521,7 +2539,7 @@ export class MazeRoomUI {
         this._takeChestNames(region);
         if (spot) this.state.player_pos = { x: spot.x, y: spot.y };
         this.currentRegionId = region;
-        const goOn = this._restartWalker(region !== from);
+        const goOn = walkerStartsOver ? this._startWalkerOver() : this._restartWalker(region !== from);
         if (region !== from) {
             this.apis?.dispatcher?.publish?.('user:regionMove',
                 { sourceRegion: from, targetRegion: region, exitName: null }, { initialTarget: 'bottom' });
@@ -2529,7 +2547,6 @@ export class MazeRoomUI {
         this.message = '';
         goOn?.();
         this.render();
-        this.rootElement.focus();
     }
 
     /**
@@ -2559,6 +2576,15 @@ export class MazeRoomUI {
         if (this._directExploreActive) return () => this._chainDirectExplore();
         // the Playback Bot hears a region change and plans anew; in the same region its leg is still the one it wants
         return target && !regionChanged && walker.isExternallyControlled() ? () => walker.walkToTile(target) : undefined;
+    }
+
+    /** The same for ↺ Reset, after the walker forgot everything: in loop mode too, and only an Explore goes on. */
+    _startWalkerOver() {
+        this._visualizer?.restartAt(this.currentRegionId, this.state.player_pos);
+        this._lastVisualizerTurn = null; // its turns start at 0 again, which is no wait that a loop block pays for
+        if (this._directExploreActive) return () => this._chainDirectExplore();
+        const block = this._loopsDrivenAction;
+        return block?.type === 'customAction' && block.actionName === 'explore' ? () => this._chainExploreOrComplete() : undefined;
     }
 
     /** "Edit this room": the Edit mode checkbox, then the palette + Verifier. */
@@ -3439,7 +3465,7 @@ export class MazeRoomUI {
                     step:    () => this._visualizerWalk('step'),
                     play:    (rateHz) => this._visualizerWalk('play', rateHz),
                     stop:    () => this._visualizer?.stop(),
-                    reset:   () => this._visualizer?.reset(),
+                    reset:   () => this._onPlaybackResetClick(),
                     setRate: (rateHz) => this._visualizer?.setRate(rateHz),
                 },
             });
