@@ -38,6 +38,7 @@ import { canonicalJson, crc32, sha1, utf8 } from './hash.js';
 import { clearanceRule } from './ruleBytecode.js';
 import { buildExitTable } from './exitTable.js';
 import { sharedWorldOwnerAt, sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
+import { otherPlayersItemId } from '../procgenCore/placedMazeItems.js';
 
 export const SPEC_VERSION = '1.0';
 export const ID_TABLES = Object.freeze(['regions', 'locations', 'exits', 'entrances', 'items', 'gates']);
@@ -296,16 +297,17 @@ export function buildManifest(input, opts = {}) {
         gates: idMap(gateTable),
         tokens: idMap(tokenTable),
     };
-    // the vanilla item of each location: the AP item when it is this player's own
+    // what each location grants with no host: the AP item when it is this player's own, nothing for another player's.
+    // The cell already holds the placed item (`worldInput`); a cell that holds anything else is refused.
     const locationCells = new Map();
     for (const [name, cell] of cells) {
         const ap = apLocations.get(name);
         const own = ap.player === undefined || String(ap.player) === input.player;
-        if (own && ap.item !== cell.item) {
+        if (cell.item !== (own ? ap.item : otherPlayersItemId(ap.item))) {
             throw new Error(`nesRom manifest: location ${name} holds ${ap.item} in AP but ${cell.item} on its cell`);
         }
-        const vanilla = own ? itemIds.get(cell.item) : 0;
-        if (own && !vanilla) throw new Error(`nesRom manifest: location ${name}'s item ${cell.item} is not an AP item`);
+        const vanilla = own ? itemIds.get(ap.item) : 0;
+        if (own && !vanilla) throw new Error(`nesRom manifest: location ${name}'s item ${ap.item} is not an AP item`);
         locationCells.set(name, { ...cell, room: cell.region ?? cell.room, id: ids.locations.get(name), vanillaItem: vanilla });
     }
     return { manifest, ids, exitTable, gatesByRoom, locationCells };

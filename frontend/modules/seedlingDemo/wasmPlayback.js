@@ -1129,7 +1129,7 @@ export const MAX_SOLVE_RETRIES = 1;
  * @returns {'provisional'|'retry'|'give-up'}
  */
 export function expiryAction({ provisional = null, retries = 0, unanswered = true }) {
-    // ⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF ⇒ false): a plan that bills a hit asks the held retry first
+    // ⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, ON by default; OFF ⇒ false): a plan that bills a hit asks the held retry first
     if (hitPlanRetryAsks(provisional) && unanswered && retries < MAX_SOLVE_RETRIES) return 'retry';
     // ⛓ PIT HITLESS COST (`PIT_LANDING_PICK` ON ⇒ read): a plan whose pit rung its budget share starved asks it too
     if (pitStarvedRetryAsks(provisional) && unanswered && retries < MAX_SOLVE_RETRIES) return 'retry';

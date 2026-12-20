@@ -26,6 +26,7 @@
 import { deserializeOrRefuse } from '../procgenCore/deserializeRefusal.js';
 import { displayRegionReader, resolveRegionLayout } from '../procgenCore/regionLayoutResolve.js';
 import { regionsOf } from '../procgenCore/rulesGraph.js';
+import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { DEFAULT_EXTENT } from './regionMapFrames.js';
 import { genericLocationTiles, legacyGenericLocationTiles } from './regionMapOverlay.js';
@@ -68,7 +69,8 @@ export function usesBigGenericPlaces(cell) {
 export function buildRegionMapModel({ rules, player = null, registry = substrateRegistry, hookCtx = {}, rule = 'R1', gap = 1 } = {}) {
     const layout = resolveRegionLayout({ rules, player, registry, hookCtx, rule, gap });
     const p = layout.stats.player;
-    const sidecars = rules?.preset_sidecars?.[p] ?? {};
+    // the maze cells as play shows them (the items AP placed there); the document keeps the rooms' own
+    const sidecars = rulesWithPlacedMazeItems(rules, p)?.preset_sidecars?.[p] ?? {};
     const displayOf = displayRegionReader(sidecars, registry);
     const regions = regionsOf(rules, p);
     const hooksOf = (sc) => (sc ? registry?.get?.(sc.substrate)?.compositeMap ?? null : null);

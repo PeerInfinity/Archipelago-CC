@@ -113,6 +113,7 @@ import {
  */
 import { tileAtPoint } from '../procgenCore/labView.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
+import { placedItemName, worldWithOwnItems } from '../procgenCore/placedMazeItems.js';
 import {
     tickHazards,
     resetHazards,
@@ -1093,7 +1094,7 @@ export class MazeRoomUI {
             const startState = openCells(createState(world), rec.startOpen ?? []);
             if (rec.startPos) startState.player_pos = { ...rec.startPos };
             for (const id of rec.startInventory ?? []) startState.inventory.add(id);
-            stampRecordingPreconditions(this._lastVisitRecording, world, startState);
+            stampRecordingPreconditions(this._lastVisitRecording, world, startState, { level: this._documentLevel(world, rec.regionName) });
         }
     }
 
@@ -2694,6 +2695,7 @@ export class MazeRoomUI {
         if (!recording || !this.world) return null;
         const problem = refuseReplayPreconditions(recording, {
             world: this.world,
+            level: this._documentLevel(this.world, this.currentRegionId),
             startInventory: this.externalInventory ?? this.state?.inventory ?? null,
         });
         if (problem === null) return null;
@@ -2952,7 +2954,7 @@ export class MazeRoomUI {
         // _finalizeVisitOnExit.)
         // R1: same visit-recording bookkeeping as the keyboard path's
         // _publishPlaybackEvents, so a bot-driven walk records its pickups too.
-        this._notePickupForVisit(itemId);
+        this._notePickupForVisit(itemId); // the walker hands over the item's real name
         if (this._loopsDrivenAction) {
             if (Array.isArray(this._loopsDrivenLocations)
                 && !this._loopsDrivenLocations.includes(locationName)) {
@@ -4264,6 +4266,12 @@ export class MazeRoomUI {
         }
     }
 
+    /** The room `world` as the loaded document has it (its own items, not the placed ones): what a recording's digest is of. */
+    _documentLevel(world, regionId) {
+        const { rules, player } = this._loadedRules();
+        return worldWithOwnItems(world, rules, player ?? '1', regionId);
+    }
+
     /** The loaded rules and slot: the panel's own copy of the last load, else stateManager's catch-up. */
     _loadedRules() {
         if (this._cachedRulesData) return { rules: this._cachedRulesData, player: this._cachedRulesPlayer ?? null };
@@ -4960,7 +4968,7 @@ export class MazeRoomUI {
          */
         let here;
         const digestHere = () => {
-            if (here === undefined) here = this.world ? mazeWorldDigest(this.world) : null;
+            if (here === undefined) here = this.world ? mazeWorldDigest(this._documentLevel(this.world, this.currentRegionId)) : null;
             return here;
         };
         const out = queues.map((q) => {
@@ -5590,10 +5598,11 @@ export class MazeRoomUI {
                 // than left a literal []. Unconditional (not gated on mana or
                 // on who is driving) — the recording says what the walk
                 // collected either way.
-                this._notePickupForVisit(ev.itemId);
+                const itemName = placedItemName(ev.itemId);
+                this._notePickupForVisit(itemName);
                 if (this.world?.manaEnabled && !this._loopsDrivenAction) {
-                    if (ev.itemId && !this._directWalkItems.includes(ev.itemId)) {
-                        this._directWalkItems.push(ev.itemId);
+                    if (itemName && !this._directWalkItems.includes(itemName)) {
+                        this._directWalkItems.push(itemName);
                     }
                     if (!this._directWalkLocations.includes(locationName)) {
                         this._directWalkLocations.push(locationName);
