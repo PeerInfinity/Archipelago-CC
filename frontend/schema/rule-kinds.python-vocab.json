@@ -116,6 +116,7 @@
    "continue",
    "count_check",
    "count_item",
+   "count_true",
    "counts",
    "dict_lambda_lookup",
    "error",
