@@ -8,7 +8,7 @@ puts in what BuiltRuleReader reads. A rule the reader can't read stays as it is.
 
 import logging
 from collections import Counter
-from typing import Any, Dict, FrozenSet, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from .analyzer.built_rules import BuiltRuleReader, Unreadable
 from .analyzer.rule_completeness import RuleCompleteness
@@ -24,8 +24,8 @@ class RuleSources:
     def __init__(self) -> None:
         # place -> (the function, whether its analysis failed); None for a place with two functions
         self._known: Dict[Place, Optional[Tuple[Any, bool]]] = {}
-        # player -> helper -> the parameters its Python function never reads
-        self.unread_params: Dict[int, Dict[str, FrozenSet[str]]] = {}
+        # player -> how to find the Python function behind a helper
+        self.find_helper: Dict[int, Callable[[str], Any]] = {}
 
     def add(self, player: int, kind: str, region: str, name: str, rule: Any, failed: bool) -> None:
         place = (player, kind, region, name)
@@ -42,7 +42,7 @@ def repair_incomplete_rules(export_data: Dict[str, Any], sources: RuleSources, p
         return (export_data.get(part) or {}).get(str(player)) or {}
 
     known = sources.of(player)
-    completeness = RuleCompleteness(own('helpers'), own('world'), sources.unread_params.get(player))
+    completeness = RuleCompleteness(own('helpers'), own('world'), sources.find_helper.get(player))
     reader = BuiltRuleReader(player)
     done: Counter = Counter()
     for region_name, region in own('regions').items():
@@ -55,17 +55,18 @@ def repair_incomplete_rules(export_data: Dict[str, Any], sources: RuleSources, p
                     done['two functions' if place in known else 'no function'] += 1
                 if isinstance(rule, dict) and 'rule' in rule:
                     continue  # a Rule Builder rule says itself what it is
-                if rule is None:
-                    missing = 'no rule' if source is not None and source[1] else None
-                else:
-                    missing = completeness.missing(rule)
-                if not missing:
-                    continue
-                done['incomplete'] += 1
-                if source is None:
-                    done['incomplete without a function'] += 1
-                    continue
+                missing = None
                 try:
+                    if rule is None:
+                        missing = 'no rule' if source is not None and source[1] else None
+                    else:
+                        missing = completeness.missing(rule)
+                    if not missing:
+                        continue
+                    done['incomplete'] += 1
+                    if source is None:
+                        done['incomplete without a function'] += 1
+                        continue
                     spot['access_rule'] = reader.read(source[0])
                     done['read'] += 1
                     logger.debug(f"Read the rule of {kind[:-1]} '{spot.get('name')}' from its function: {missing}")

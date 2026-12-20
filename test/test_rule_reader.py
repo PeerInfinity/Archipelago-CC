@@ -430,6 +430,18 @@ def test_a_reader_that_throws_is_a_refusal_with_one_line_in_the_log(monkeypatch,
     assert len(caplog.records) == 1 and "Old Chest" in caplog.text and "oops" in caplog.text
 
 
+def test_a_check_that_throws_breaks_no_export(caplog):
+    def broken(name):
+        raise RuntimeError("the game's module crashes")
+    data, sources = export(("Old Chest", helper("deaf", constant(2)), [has("A")], False))
+    data["helpers"] = {str(P): HELPERS}
+    sources.find_helper[P] = broken
+    with caplog.at_level(logging.WARNING):
+        repair_incomplete_rules(data, sources, P)
+    assert rules(data) == [helper("deaf", constant(2))]
+    assert len(caplog.records) == 1 and "Old Chest" in caplog.text
+
+
 def export_of_one_rule(rule):
     """A whole export of a small game, with ``rule`` on one location: what is written there, and the helpers."""
     from exporter.exporter import prepare_export_data
@@ -454,6 +466,10 @@ def test_a_whole_export_reads_an_incomplete_rule():
         assert answer(found, state) == rule(state)
 
 
+def counting_helper(state, player, coins):
+    return (state.has("Key", player) or state.has("Sword", player)) and coins > 1
+
+
 def deaf_helper(state, player, coins):
     return state.has("Key", player) or state.has("Sword", player)
 
@@ -463,6 +479,17 @@ def test_an_argument_the_python_function_ignores_too_is_not_lost():
     found, data = export_of_one_rule(lambda state: deaf_helper(state, 1, state.count("Key", 1)))
     assert found["type"] == "helper" and found["name"] == "deaf_helper" and found["args"]
     assert data["helpers"]["1"]["deaf_helper"]["params"] == ["coins"]
+
+
+def test_the_same_where_the_games_own_file_writes_the_helper(monkeypatch):
+    from exporter.games.base import GenericGameExportHandler
+
+    body = {"params": ["coins"], "body": {"type": "item_check", "item": "Key"}}
+    own = {"deaf_helper": body, "counting_helper": body}
+    monkeypatch.setattr(GenericGameExportHandler, "get_helper_definitions", lambda self, world: own)
+    assert export_of_one_rule(lambda state: deaf_helper(state, 1, state.count("Key", 1)))[0]["type"] == "helper"
+    # This function reads what the written body ignores
+    assert export_of_one_rule(lambda state: counting_helper(state, 1, state.count("Key", 1)))[0]["type"] != "helper"
 
 
 def test_which_parameters_a_function_never_reads():

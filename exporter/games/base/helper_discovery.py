@@ -16,7 +16,6 @@ import types
 from pathlib import Path
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, TYPE_CHECKING
 
-from exporter.analyzer.rule_completeness import unread_params
 from exporter.constants import MAX_HELPER_DISCOVERY_ITERATIONS
 
 logger = logging.getLogger(__name__)
@@ -40,7 +39,6 @@ class HelperDiscoveryMixin:
     _discovered_helper_modules: Dict[str, str]
     _auto_preserved_helpers: Set[str]
     _lost_helpers: Dict[str, Any]
-    _unread_params: Dict[str, FrozenSet[str]]  # per helper, what its Python function takes and never reads
     _custom_rule_bodies: Dict[str, Optional[Dict[str, Any]]]
     _custom_rule_fields: Dict[str, FrozenSet[str]]
     _custom_rule_ranges: Dict[str, FrozenSet[str]]
@@ -340,6 +338,19 @@ class HelperDiscoveryMixin:
                     return method
         return None
 
+    def find_helper_function(self, helper_name: str) -> Any:
+        """The Python function behind an exported helper, also one whose body the game's own file writes; or None."""
+        found = self._lost_helpers.get(helper_name)
+        paths = set(self.get_helper_modules()) | set(self.get_discovered_helper_modules().values())
+        for path in sorted(paths) if found is None else ():
+            module = self._import_helper_module(path)
+            found = self._find_in_module(module, helper_name) if module is not None else None
+            if found is not None:
+                break
+        if found is None:
+            found = getattr(self.world, helper_name, None)
+        return getattr(found, '__func__', found)
+
     @classmethod
     def _names_object(cls, rule: Any, name: str) -> bool:
         """True when a name node for ``name`` is left anywhere in the rule."""
@@ -582,8 +593,6 @@ class HelperDiscoveryMixin:
                             # Get the underlying function from the bound method
                             helper_func = getattr(method, '__func__', method)
                             logger.debug(f"Found helper '{helper_name}' as method on World class")
-
-                self._unread_params[helper_name] = unread_params(helper_func)
 
                 # Parameters the calls fill with the player's world or options: the body reads their values
                 object_params = self.get_object_params(helper_name)

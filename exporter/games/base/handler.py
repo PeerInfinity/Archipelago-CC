@@ -10,7 +10,7 @@ See exporter/games/generic.py for details on the enhanced functionality.
 
 from collections import Counter
 from pathlib import Path
-from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set
+from typing import Any, Callable, Dict, List, Optional, Set
 import importlib
 import importlib.resources
 import json
@@ -381,7 +381,6 @@ class BaseGameExportHandler(
 
         # Functions behind helper calls that the search by name does not find (register_lost_helper)
         self._lost_helpers: Dict[str, Any] = {}
-        self._unread_params: Dict[str, FrozenSet[str]] = {}
         # Bodies of the game's own rule types, and which of their fields hold rules (helper_discovery.py)
         self._custom_rule_bodies: Dict[str, Any] = {}
         self._custom_rule_fields: Dict[str, Any] = {}
@@ -588,7 +587,6 @@ class BaseGameExportHandler(
         self._discovered_param_mappings = {}
         self._helper_object_params = {}
         self._lost_helpers = {}
-        self._unread_params = {}
         self._custom_rule_bodies = {}
         self._custom_rule_fields = {}
         self._custom_rule_ranges = {}

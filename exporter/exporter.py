@@ -1220,13 +1220,13 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
             # Don't add error to export_data - exporter settings can fall back to defaults
 
         # Get helper definitions using handler
+        rule_sources.find_helper[player] = game_handler.find_helper_function
         # Reset counter before helper analysis to prevent false "infinite loop" detection
         # from accumulated counts during location/entrance rule analysis
         reset_analyze_rule_counter()
         with profiler.section("get_helper_definitions"):
             try:
                 helper_definitions = game_handler.get_helper_definitions(world)
-                rule_sources.unread_params[player] = game_handler._unread_params
                 if helper_definitions:
                     # Allow game handlers to post-process helper definitions
                     if hasattr(game_handler, 'postprocess_helper'):
