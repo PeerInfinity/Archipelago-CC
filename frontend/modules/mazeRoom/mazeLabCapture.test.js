@@ -459,7 +459,8 @@ describe('⛓⛓ (5) — a room WITHOUT interior exits keeps its blocks, buttons
         expect(out.buttons).toBeUndefined();
         expect(out.blocks).toEqual([{ x: 2, y: 2 }, { x: 3, y: 4 }]);
         expect(sc.blocks).toEqual([{ x: 2, y: 2 }]);
-        expect(out.buttonLib).toEqual(sc.buttonLib); // the BRUSH's CLEAR leaves the library row (the engine's own note)
+        expect(Object.keys(sc.buttonLib)).toHaveLength(1);
+        expect(out.buttonLib).toBeUndefined(); // ⛓ F5 (⚖ the maintainer 1f216e17 Q2): an erased button takes its own record
     });
 
     it('⛔ a kindless block in a block_lib room (no op makes one since F4) is refused at close by name, as (3) already refuses it, never dropped', () => {

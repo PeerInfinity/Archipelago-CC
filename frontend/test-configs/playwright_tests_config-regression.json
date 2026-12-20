@@ -522,6 +522,13 @@
       "enabled": true,
       "order": 64,
       "category": "Core"
+    },
+    {
+      "id": "other-world-warning-json-and-presets",
+      "enabled": true,
+      "order": 65,
+      "category": "JSON Panel",
+      "_comment": "connected-load-warning (2026-12-19): the question before rules of another player are loaded while connected, in the JSON panel and in Presets. The login is a stand-in (setConnectedSlotSource). Sets its own state and reloads the rules it started with."
     }
   ]
 }

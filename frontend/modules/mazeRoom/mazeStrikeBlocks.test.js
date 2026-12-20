@@ -8,6 +8,7 @@
  * by each block, and its `reach` (cells straight ahead) into the spear's own footprint — here a reach-r footprint.
  */
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
     createState, step, whyBlocked, mazeVisitedKey, worldInputs, deserializeMazeWorld, serializeMazeEntities,
     checkBlockLib, strikePushes, effectiveInventory, getExitAt,
@@ -16,7 +17,6 @@ import { scriptedStep } from './tileSpike/tileStep.js';
 import { deriveRequires } from './mazeQueueExecutor.js';
 import { useEntry } from './mazeKeys.js';
 import HELPERS from './tileSpike/maze_tiles.helpers.json' with { type: 'json' };
-import { buildPlaythroughMaze } from '../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
 
 const SPEAR = 'Ghost Spear';
 /** The cells `reach` ahead, per facing — the retired `block_strike.reach` as a footprint. */
@@ -176,7 +176,10 @@ describe('a struck block moves only by a thrust', () => {
 
 describe('L67 — the spear block projects as a struck block', () => {
     it('its world carries the spear kind (on its footprint: two cells ahead) and the block, not a Ghost Spear gate', () => {
-        const rules = JSON.parse(buildPlaythroughMaze({ levels: ['level_59', 'level_67'] }).text);
+        // Read from the committed preset: compiling any level first analyses the whole atlas (over a minute).
+        // ⛔ That the preset IS the compiler's output is pinned by `procgenPipeline/regionAtlasLevelWorld.test.js`
+        // ("is byte-identical to its compile"): without that row, a compiler change would not show here.
+        const rules = JSON.parse(readFileSync(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
         const p = Object.values(rules.preset_sidecars['1']).find((s) => s.playable_payload?.atlas_region === 'level_67').playable_payload;
         // ⛓ WEAPON FOOTPRINTS (session tile-primitives-weapon-footprints): the reach is the spear's footprint now.
         // ⛓ BLOCK KINDS (session tile-mechanisms-m1): `block_strike` retired into the `spear` kind.
@@ -186,5 +189,5 @@ describe('L67 — the spear block projects as a struck block', () => {
         expect(p.blocks).toEqual([{ x: 9, y: 7, kind: 'spear' }]);
         expect(p.action_lib.spear.item).toBe(SPEAR);
         expect(p.obstacles.find((o) => o.x === 9 && o.y === 7)).toBeUndefined();
-    }, 120000); // the first compile in the file pays the producer's cold analysis pass
+    });
 });

@@ -38,6 +38,47 @@ These attributes control how helper functions are found and exported to JSON.
 | `ITEM_NAME_MODULES` | `List[str]` | `[]` | Modules containing item name classes/constants for attribute resolution (e.g., `ItemName.Sword`). |
 | `DICT_SUM_HELPERS` | `Dict[str, str]` | `{}` | Maps `helper_name` to `world_attribute_name` for auto-generating dict-sum helpers. |
 
+### Helpers the search by name does not find
+
+Discovered helpers are looked up by name in the world's own modules. That search finds nothing for a
+world loaded from a zip (an `.apworld`), and it can find a different function of the same name in another
+module. In those cases the analyzer hands over the very function the rule calls, and its body is exported:
+
+- Followed: a function called by name, and a method called on `self`, `cls` or `logic`. It must be written
+  in the world's own package, outside any other function, and have no decorator except `@staticmethod` or
+  `@classmethod`.
+- A method's body is exported with its object's own values filled in.
+- Its name is numbered (`can_pay__2`, then `can_pay__3` for a second object), unless the plain name leads to
+  that very function anyway. A call that could not be followed keeps the plain name, so it never gets
+  another function's body.
+- What cannot be exported safely is exported as a call without a body. Such a call is undetermined, so
+  the rule stays closed.
+
+### Rule types a game defines itself
+
+A Rule Builder world can define its own `Rule` classes. The exporter writes such a rule as
+`{"rule": "<class name>", "args": {<its fields>}}` and reads the class's `Resolved._evaluate` into a helper
+of that name (`exporter/analyzer/custom_rules.py`), so the page needs no knowledge of it:
+
+- Fields become parameters. A field that holds rules is passed as a list of their answers.
+- A method called on `self` becomes a second helper, `<class name>__<method>`.
+- Module constants, `int`/`str` enum members and tables become their values.
+- A class with a name the page already uses (`frontend/schema/rule-kinds.json`) is exported as `<class name>__2`.
+- What has no certain equivalent (`while`, `try`, plain enums, recursion, loops of unknown length, built-in
+  functions the page lacks) leaves the whole rule without a body. It is then named `<class name>__unresolved`,
+  which nothing defines, so it stays closed.
+- If such a rule never looks at the state, its answer is fixed, and `True_` or `False_` is written. The game's own
+  method is asked twice, with a stand-in that notes every use of the state. A method that can read
+  anything besides its plain fields and fixed tables gets no fixed answer.
+
+`test_json/exporter/custom_rule_shapes.py` holds made-up rule types and compares the page with Python on them.
+
+### Helper names are not guessed
+
+`GenericGameExportHandler` does not turn a helper named `has_x`, `defeat_x` or `slay_x` into an item or
+enemy check: without a body it stays a call. `can_x` is still written as `{"type": "capability"}`, which is
+no guess: the page turns it back into a call of `can_x`.
+
 ### Example: ALttP
 
 ```python

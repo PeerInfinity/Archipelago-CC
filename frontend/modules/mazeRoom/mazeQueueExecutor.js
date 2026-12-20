@@ -528,9 +528,9 @@ export function deriveRequires(world, startState, actions) {
  * @param {object} startState the state it was driven from
  * @returns {object} `rec`
  */
-export function stampRecordingPreconditions(rec, world, startState) {
+export function stampRecordingPreconditions(rec, world, startState, { level = world } = {}) {
     if (!rec || !world) return rec;
-    rec.worldDigest = mazeWorldDigest(world);
+    rec.worldDigest = mazeWorldDigest(level);
     const { requires } = deriveRequires(world, startState, rec.actions);
     if (requires !== null) rec.requires = requires;
     return rec;
@@ -548,6 +548,7 @@ function andList(ids) {
  * @param {object} rec the recording envelope
  * @param {object} opts
  * @param {object} opts.world the level the replay would be driven on
+ * @param {object} [opts.level] that level as its document has it (`placedMazeItems.worldWithOwnItems`), for the digest
  * @param {Set<string>|string[]} [opts.startInventory] what the player holds now
  * @param {boolean} [opts.selfContained] the recording carries its OWN level
  *   (a lab walk document), so a digest mismatch is a self-consistency finding
@@ -555,10 +556,10 @@ function andList(ids) {
  * @returns {string|null} the refusal, or `null` — including for a recording
  *   that carries neither field, which is still replayable (R2 is the net).
  */
-export function refuseReplayPreconditions(rec, { world, startInventory, selfContained } = {}) {
+export function refuseReplayPreconditions(rec, { world, level = world, startInventory, selfContained } = {}) {
     if (!rec || !world) return null;
     if (typeof rec.worldDigest === 'string') {
-        const here = mazeWorldDigest(world);
+        const here = mazeWorldDigest(level);
         if (here !== rec.worldDigest) {
             return selfContained === true
                 ? `this walk carries a level that is not the level it was driven on `

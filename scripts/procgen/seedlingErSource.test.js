@@ -203,7 +203,7 @@ describe('the maze producer over the shuffled atlas (buildPlaythroughMaze({sourc
         // L66's Yellow Key door), so these two say only that: both sources report the empty bound. They do NOT show that the
         // `source` path reads the compile's own layer — an empty list cannot tell a read from a skipped one. The case below
         // does, with a binding that exists (rules-empty-checks). `playthroughPermissiveLocations()`'s own pin is
-        // certifyInternalOnly's.
+        // regionAtlasLevelWorld's ("the rules producer's permissive bound").
         expect(vanilla).toEqual([]);
         expect(er).toEqual(vanilla);
     }, 300_000);

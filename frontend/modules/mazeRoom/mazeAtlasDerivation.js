@@ -60,12 +60,14 @@ import { reachableFrom } from '../procgenCore/gridFlood.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { deserializeMazeWorld, extractPathsAndObstacles } from './mazeRoomEngine.js';
 import {
-    carriedClosingNames, carriedEventArms, carriedSignalNames, carriesUncredited, derivationContext, derivationStatus, isCountedRule, isGatedEntry, mazeFeaturesOf, mazeFeaturesOfRecord,
+    carriedClosingNames, carriedEventArms, carriedSignalNames, carriesUncredited, derivationContext, derivationStatus, isCountedRule, isGatedEntry, isOwnLockGate,
+    lockArmsSignal, mazeFeaturesOf, mazeFeaturesOfRecord,
 } from './mazeDerivationStatus.js';
 import { knockedBlocks, knockingItems } from './mazeForcedPush.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { derivationViewOf } from './mazeDerivedCopy.js';
 import { hazardExportRules } from './mazeHazardRule.js';
+import { rulesWithoutLocalNames } from './mazeLibraryEntry.js';
 import {
     HAND_RULES_FIELD, checkHandRuleRoom, coveredFeaturesOf, handRuleShapeErrors, handRuleStartsOf, handRulesOf,
     handRuleUnusedNote, handRuleVerdictNote, hasToken, projectHandRules, substituteTokens, trustedStampOf,
@@ -500,6 +502,56 @@ const verdictRefusal = (room, s, extra = {}) => ({
     detail: `${s.context} room: ${s.verdict} — ${s.why}`,
 });
 
+/** The mark of the older kind of button's door (`MazeRoomEditor._setButton`, and the generator's guards). */
+const GUARD_DOOR = 'element_guard';
+/** ⛓ M29 (⚖ the maintainer 51dff996-aeb7-48ca-a7ac-0705973cb38f, 2026-12-17), a text a person reads. */
+const OLD_GUARD_DOOR = 'this door belongs to an older kind of button, which the export cannot describe; replace both with the Button and Door tools';
+
+/** Every string of a saved room, values and keys. */
+function wordsOf(value, out = new Set()) {
+    if (typeof value === 'string') out.add(value);
+    else if (Array.isArray(value)) value.forEach((v) => wordsOf(v, out));
+    else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) { out.add(k); wordsOf(v, out); }
+    return out;
+}
+
+const withoutRecords = (payload, records) => {
+    const out = { ...payload };
+    for (const { lib, id } of records) out[lib] = Object.fromEntries(Object.entries(out[lib]).filter(([k]) => k !== id));
+    return out;
+};
+
+/**
+ * ⛓ F5 lab-maze-mechanisms (⚖ the maintainer 2026-12-17, 1f216e17 Q3) — THE OLD BUTTON AND GUARD-DOOR RECORDS NOTHING IN THE ROOM USES,
+ * `[{lib, id}]`: the older button tool writes both, and erasing either leaves its record. The export does not judge them, so
+ * a room whose old button and door are gone can be exported again. It only reads: the room's bytes and the extractor's input
+ * keep them (the rules are the same with and without, pinned per case in `mazeUnusedRecords.test.js`).
+ *
+ * A record is USED when its id, or its signal, occurs ANYWHERE else in the saved room, as a value or a key: no list of places
+ * to keep, and a field nobody thought of counts. Judged without its one dead partner (the other kind, same signal), so an
+ * erased button and its erased door do not keep each other alive; a third record naming the signal counts, dead or not. For
+ * a door, a signal a placed button sends is that button's, not a use of the door.
+ */
+export function unusedGuardRecords(payload) {
+    const entriesOf = (lib) => (isPlainObject(payload?.[lib]) ? Object.entries(payload[lib]) : []);
+    const sent = new Set((Array.isArray(payload?.buttons) ? payload.buttons : []).map((b) => payload.buttonLib?.[b?.id]?.holds));
+    let unused = [
+        ...entriesOf('buttonLib').filter(([, e]) => e?.kind === 'button' && e.latch === undefined)
+            .map(([id, e]) => ({ lib: 'buttonLib', id, signals: [e.holds], asks: [e.holds] })),
+        ...entriesOf('obstacleLib').filter(([, e]) => e?.feature === GUARD_DOOR && (e.clear_set_type ?? 'combo_list') === 'combo_list' && Array.isArray(e.clear_set))
+            .map(([id, e]) => { const signals = [...new Set(e.clear_set.flat())]; return { lib: 'obstacleLib', id, signals, asks: signals.filter((n) => !sent.has(n)) }; }),
+    ];
+    for (;;) {
+        const still = unused.filter((c) => {
+            const partners = unused.filter((o) => o.lib !== c.lib && o.signals.some((n) => c.signals.includes(n)));
+            const words = wordsOf(withoutRecords(payload, partners.length === 1 ? [c, partners[0]] : [c]));
+            return ![c.id, ...c.asks].some((n) => words.has(n));
+        });
+        if (still.length === unused.length) return still.map(({ lib, id }) => ({ lib, id }));
+        unused = still;
+    }
+}
+
 /**
  * ⛓⛓ **WHAT THE EXPORT DECIDES FOR ONE ROOM, BEFORE ANY ANALYSIS RUNS** — `{refusals, stricter, priced}`.
  *
@@ -529,6 +581,8 @@ export function exportVerdictsOf(payload, { gameItems = [] } = {}) {
     }
     const lib = isPlainObject(payload.obstacleLib) ? payload.obstacleLib : {};
     const libFeatures = (e) => mazeFeaturesOfRecord({ kind: 'lib', name: 'obstacleLib' }, e);
+    const unused = unusedGuardRecords(payload);
+    const isUnused = (id) => unused.some((c) => c.lib === 'obstacleLib' && c.id === id);
     const judge = (feature, ctx, extra) => {
         let s;
         try {
@@ -542,7 +596,7 @@ export function exportVerdictsOf(payload, { gameItems = [] } = {}) {
         else refusals.push(verdictRefusal(null, s, extra));
     };
     try {
-        for (const feature of mazeFeaturesOf(payload)) {
+        for (const feature of mazeFeaturesOf(withoutRecords(payload, unused))) {
             if (NOT_JUDGED_HERE.has(feature)) continue;
             const ctx = {};
             if (feature === 'rule_gate') {
@@ -554,10 +608,15 @@ export function exportVerdictsOf(payload, { gameItems = [] } = {}) {
                 ctx.uncredited = carriesUncredited(payload, kind);
             }
             if (feature === 'arrow_trap' || feature === 'pulser') {
-                ctx.carried = carriedSignalNames(deserializeMazeWorld(payload), feature, { gameItems, strikeFamily: false }).length > 0;
+                const world = deserializeMazeWorld(payload);
+                ctx.carried = carriedSignalNames(world, feature, { gameItems, strikeFamily: false }).length > 0
+                    || lockArmsSignal(world, feature, { gameItems });
             }
             if (feature === 'block_kind') ctx.knocked = knockedBlocks(deserializeMazeWorld(payload), { gameItems }).length > 0;
-            if (feature === 'entry_gate') ctx.gated = (payload.entry_gates ?? []).some(isGatedEntry);
+            if (feature === 'entry_gate') { // ⛓ F5: not a lab-made lock's own gates, which the rules get exactly (⚖ the maintainer 51dff996, 2026-12-17)
+                const on = new Map((payload.obstacles ?? []).map((o) => [`${o.x},${o.y}`, o.id]));
+                ctx.gated = (payload.entry_gates ?? []).some((g) => isGatedEntry(g) && !isOwnLockGate(lib, on.get(`${g.x},${g.y}`), g.gate));
+            }
             judge(feature, ctx);
         }
     } catch (e) {
@@ -567,9 +626,10 @@ export function exportVerdictsOf(payload, { gameItems = [] } = {}) {
     //   slice teaches the engine must not export through the extractor before somebody decides it in C0's table.
     const plainDoors = [];
     for (const [id, e] of Object.entries(lib)) {
-        if (libFeatures(e).length > 0) continue;
+        if (libFeatures(e).length > 0 || isUnused(id)) continue;
         if (isPlainDoor(e)) plainDoors.push(id);
-        else refusals.push({ derivation: true, feature: 'obstacleLib', count: 1, cell: null, detail: `"${id}" is claimed by no feature's edit half` });
+        else refusals.push({ derivation: true, feature: 'obstacleLib', count: 1, cell: null,
+            detail: e?.feature === GUARD_DOOR ? `"${id}": ${OLD_GUARD_DOOR}` : `"${id}" is claimed by no feature's edit half` });
     }
     const placed = (payload.obstacles ?? []).filter((o) => !lib[o?.id] || plainDoors.includes(o.id));
     if (placed.length > 0) judge('door', {}, { count: placed.length, cell: firstCellOf(placed) });
@@ -644,7 +704,9 @@ export function engineRulesOf(payload, { room = null, origins = [], onStart = nu
     for (const [si, o] of starts.entries()) {
         tell(onStart, { s: si + 1, S: starts.length });
         const w = o === null ? world : { ...world, entrance: { x: o.x, y: o.y } };
-        const extracted = extractPathsAndObstacles(w, { regionId: room ?? 'maze_room' });
+        // ⛓ F5: a lock's private name is no item, so no exported rule asks for it (as in a placed library room)
+        const { extracted_rules: extracted, obstacle_defs: defs = {} } = rulesWithoutLocalNames(
+            extractPathsAndObstacles(w, { regionId: room ?? 'maze_room' }), world.obstacleLib);
         // ⛓ design-11 condition 1: the MODE is read off the extractor's own result (`access_rule` rides on every
         //   target of the priced branch and on none of the path branch), never re-derived.
         const targets = [...extracted.exits, ...extracted.locations];
@@ -654,7 +716,7 @@ export function engineRulesOf(payload, { room = null, origins = [], onStart = nu
             fail(`the extractor's branch is not one branch for room ${room === null ? '(unnamed)' : `"${room}"`} (${m}/${mode})`);
         }
         mode = mode ?? m;
-        const compiled = compileRegion(extracted, { obstacleLib: world.obstacleLib });
+        const compiled = compileRegion(extracted, { obstacleLib: { ...world.obstacleLib, ...defs } });
         for (const e of compiled.exits) exits.set(e.id, [...(exits.get(e.id) ?? []), e.rule]);
         for (const l of compiled.locations) {
             const k = `${l.position.x},${l.position.y}`;
@@ -701,8 +763,10 @@ function tell(listener, event) {
  * ⛓ 2: F4 lab-maze-strike-family — a rope or pole whose carried name arms a trap or a pulser refuses.
  * ⛓ 3: tile-carried-arms — an arrow trap or a pulser whose signal the player can bring in refuses.
  * ⛓ 4: tile-forced-push — a block that could be knocked through a door an item opens refuses.
+ * ⛓ 5: F5 lab-maze-mechanisms — a trap or a pulser waiting for a one-sided lock an item opens refuses; a lock's private name
+ *   leaves the rules; old button and guard-door records nothing uses are not judged.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 4;
+export const MAZE_EXPORT_DERIVATION_VERSION = 5;
 
 /** The arrival cells of room `index`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). */
 function arrivalsOf(entries, overlay, index) {

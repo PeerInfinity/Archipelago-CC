@@ -1308,7 +1308,8 @@ async function testMazeLabAuthoredExitAndGate(tc) {
     const labels = [...doc().querySelectorAll('#labSetFeatureTools button')].map((b) => b.textContent);
     tc.assertEqual('the tool box: F3\'s Exit (interior), Entry gate, Delete exit (⚖ the maintainer Q4 #8) come first',
       json(['⊚ Exit (interior)', '⇥ Entry gate', 'Delete exit']), json(labels.slice(0, 3)));
-    tc.assertEqual('the palette box is still one button per PALETTE_ENTRIES row (10)', 10,
+    const { LAB_PALETTE_ENTRIES } = await import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeLabMechanismTools.js'));
+    tc.assertEqual('the palette box is still one button per LAB_PALETTE_ENTRIES row', LAB_PALETTE_ENTRIES.length,
       doc().querySelectorAll('#labSetPalette button').length);
     arm('exit');
     // ⛓ js-37: a CLOSED room leaves no live click listener — room 3 was opened and closed before this one, so a third

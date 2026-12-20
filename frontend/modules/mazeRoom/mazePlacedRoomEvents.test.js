@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import './mazeRoomLibrary.js';
+import { substrateRegistryEntry as MAZE } from './mazeRoomLibrary.js';
 import { applyRulesDocOp } from '../apworldEditor/rulesDocOps.js';
 import { DEFAULT_OBSTACLES, evaluateRuleAgainstInventory, isObstacleCleared } from '../shared/procgen/library.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
@@ -157,10 +157,11 @@ describe('a one-sided lock keeps a name of the room\'s own', () => {
         expect(carriedSignalNames(placed, 'arrow_trap', { gameItems: ['lk (this visit)'] })).toEqual(['lk (this visit)']);
     });
 
-    it('entered from the closed side, its rules ask for the private name: false for every real item, as in the engine', () => {
+    it('entered from the closed side, its rules ask for no private name and are false for every real item, as in the engine', () => {
         const after = withoutEventNames({ ...lockRoom(), entrance: { x: 4, y: 1 }, exits: [{ ...lockRoom().exits[0], x: 0, y: 1 }] });
         const rule = engineRulesOf(after).exits.get('exit_0');
-        expect(JSON.stringify(rule)).toContain('lk (this visit)');
+        expect(JSON.stringify(rule)).toContain('False_');
+        expect(JSON.stringify(rule)).not.toContain('lk (this visit)');
         const real = ['key_blue', 'key_red', 'lk', SWORD];
         for (let m = 0; m < 2 ** real.length; m++) {
             const items = real.filter((_, i) => m & (1 << i));
@@ -176,14 +177,16 @@ describe('a one-sided lock keeps a name of the room\'s own', () => {
         expect(mazeLocationTiles({ playable_payload: once })).toEqual([]);
     });
 
-    it('the spiral hook places it without names too', () => {
-        const seen = [];
-        instantiateTileGridLibraryEntry({ entry_id: 'e', payload: lockRoom() }, {}, {
-            substrate: 'maze', extract: extractPathsAndObstacles,
-            deserialize: (p) => { seen.push(p); return deserializeMazeWorld(p); },
-        });
-        expect(seen).toEqual([withoutEventNames(lockRoom())]);
-    });
+    it.each([['spiral', instantiateTileGridLibraryEntry, {}], ['sphere', instantiateTileGridLibraryEntryForSpecs, { exitSides: ['W', 'E'], locationSpecs: [] }]])(
+        'the %s hook places a room without names too', (_, place, ctx) => {
+            const seen = [];
+            place({ entry_id: 'e', payload: lockRoom() }, ctx, {
+                substrate: 'maze', extract: extractPathsAndObstacles,
+                deserialize: (p) => { seen.push(p); return deserializeMazeWorld(p); },
+            });
+            expect(seen).toEqual([withoutEventNames(lockRoom())]);
+        },
+    );
 
     it('a rope whose `opened_by` is the lock\'s event reads carried items only, before and after', () => {
         const pp = lockRoom({
@@ -208,7 +211,14 @@ const placeCopy = (entry, region) => {
         op: 'regenerate-region-sidecar', player: '1', region, substrate: 'maze',
         source: { kind: 'library', library_id: 't', entry_id: entry.entry_id, entry },
     });
-    return o.ok ? (o.record ?? o.doc).preset_sidecars['1'][region].playable_payload : null;
+    return o.ok ? (o.record ?? o.doc).preset_sidecars['1'][region].playable_payload : o.error;
+};
+const ONE_SIDED = /it would lose its ([a-z -]+, )*[a-z -]*(and )?one-sided locks/;
+/** The fields of a maze room that the finished file does not keep (`mazeLostParts.js`), taken out: what is left can be placed. */
+const placeable = (payload) => {
+    const p = structuredClone(payload);
+    for (const k of ['entry_gates', 'buttons', 'buttonLib', 'blocks', 'block_lib', 'block_sinks', 'traps', 'trapLib', 'pulls', 'pulsers']) delete p[k];
+    return p;
 };
 
 describe('the committed rooms', () => {
@@ -231,7 +241,7 @@ describe('the committed rooms', () => {
     // each: a copy with the obstacle beside the entrance, placed in a region the player reaches before the event's own rule holds
     it.each([
         ['level_18__r1c1', 'level_2'], ['level_19__r1c1', 'level_86'], ['level_20__r1c4', 'level_86'], ['level_25__r2c7', 'level_94__r2c16'],
-    ])('%s placed at %s gives no event early', (from, at) => {
+    ])('%s can\'t be placed at %s: it would lose its one-sided lock; what is left of it gives no event early', (from, at) => {
         const { entry } = derivedRoomCopyOf(SIDECARS[from].playable_payload, { regionId: from });
         const items = Object.values(RULES.items['1']).filter((i) => !i.event).map((i) => i.name);
         const original = deserializeMazeWorld(structuredClone(entry.payload));
@@ -242,12 +252,14 @@ describe('the committed rooms', () => {
             const world = cloneWorld(original);
             const { x, y } = world.entrance;
             const put = [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([dx, dy]) => applyEditOp(world, {
-                op: 'setObstacle', x: x + dx, y: y + dy, id, ...(rec.kind ? { from: cell } : {}),
+                op: 'setObstacle', x: x + dx, y: y + dy, id, ...(rec.kind ? { from: cell } : {}), gates: {}, // a lock without its entry gates opens from any side
             }).ok);
             if (!put || openedWithin(world, items, 2).length === 0) continue;
             controls += 1;
-            const placed = placeCopy({ ...entry, payload: { ...entry.payload, ...serializeMazeLevel(world) } }, at);
-            expect(placed, `${id} placed`).not.toBe(null);
+            const copy = { ...entry, payload: { ...entry.payload, ...serializeMazeLevel(world) } };
+            expect(placeCopy(copy, at)).toMatch(ONE_SIDED);
+            const placed = placeCopy({ ...copy, payload: placeable(copy.payload) }, at);
+            expect(typeof placed, `${id}: ${placed}`).toBe('object');
             expect(madeNames(placed)).toEqual([]);
             expect(openedWithin(deserializeMazeWorld(placed), items, 2)).toEqual([]);
             break;
@@ -290,7 +302,21 @@ describe('the rules generation gets say False_ where the room asks for its own p
         ['level_19__r1c1', copyOf('level_19__r1c1'), 'spiral', 3], ['level_19__r1c1', copyOf('level_19__r1c1'), 'sphere', 3],
         ['level_68__r1c1', copyOf('level_68__r1c1'), 'spiral', 1], ['level_68__r1c1', copyOf('level_68__r1c1'), 'sphere', 1],
     ];
-    it.each(ROWS)('%s (%#): same answer for every item list, no private name left, the room keeps it', (_, entry, hook, asking) => {
+    const registry = {
+        spiral: (entry) => MAZE.instantiateLibraryEntry(entry, { region_id: 'R' }),
+        sphere: (entry) => MAZE.instantiateLibraryEntryForSpecs(entry, { region_id: 'R', exitSides: ['N', 'S'], locationSpecs: [] }),
+    };
+    it.each(ROWS)('%s (%#): refused, it would lose its one-sided lock', (_, entry, hook) => {
+        expect(() => registry[hook](entry)).toThrow(ONE_SIDED);
+    });
+
+    // without its closed side a lock still has its private name, and its room is not refused
+    const OPEN_ROWS = ['spiral', 'sphere'].map((hook) => ['synthetic, no closed side', { ...flipped, payload: placeable(flipped.payload) }, hook, 1]);
+    it.each(OPEN_ROWS)('%s (%#): placed', (_, entry, hook) => {
+        expect(registry[hook](entry).playable_payload.width).toBe(entry.payload.width);
+    });
+
+    it.each([...ROWS, ...OPEN_ROWS])('%s (%#): same answer for every item list, no private name left, the room keeps it', (_, entry, hook, asking) => {
         let raw = null;
         const got = hooks[hook](entry, { ...deps, extract: (w, o) => { raw = extractPathsAndObstacles(w, o); return raw; } });
         const lib = got.playable_payload.obstacleLib;

@@ -23,15 +23,23 @@
         "frontend/modules/seedlingDemo/solveProgress.slow.test.js"
       ],
       "note": "moved from the default tier (⚖ the maintainer 2026-12-13, \"Move them after B\"); one serial sample each, from that run's slow-shard per-file lines"
+    },
+    "nesRomS12": {
+      "run": 50533113727,
+      "sha": "e76300efb1",
+      "files": [
+        "frontend/modules/nesRom/romDifferential.slow.test.js"
+      ],
+      "note": "one sample on engine 0.12.0, in place of the older median (129 s)"
     }
   },
   "seconds": {
+    "frontend/modules/nesRom/romDifferential.slow.test.js": 213,
     "frontend/modules/mazeRoom/mazeLoadedRoomDoor.slow.test.js": 185,
     "frontend/modules/seedlingDemo/strikePreviewLean.slow.test.js": 181,
     "frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js": 179,
     "frontend/modules/seedlingDemo/fidelityWandTrapBodies.slow.test.js": 157,
     "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js": 134,
-    "frontend/modules/nesRom/romDifferential.slow.test.js": 129,
     "frontend/modules/seedlingDemo/fidelityFirePush.slow.test.js": 120,
     "frontend/modules/seedlingDemo/fidelityL40Res.slow.test.js": 117,
     "scripts/procgen/seedlingDeadPruneProjection.slow.test.js": 108,
@@ -87,6 +95,7 @@
     "frontend/modules/actionNodes/actionEffects.slow.test.js": 9,
     "frontend/modules/seedlingDemo/lightsRolloutShare.slow.test.js": 7,
     "frontend/modules/bounceDemo/generator.slow.test.js": 5,
+    "frontend/modules/procgenPipeline/libraryPackWorlds.slow.test.js": 5,
     "frontend/modules/bounceDemo/braidGenerator.slow.test.js": 4,
     "frontend/modules/bounceDemo/deriveBraidRules.slow.test.js": 4,
     "frontend/modules/seedlingDemo/jsRuntimeSolverCalibration.slow.test.js": 4,
@@ -167,6 +176,13 @@
         27.1
       ],
       "note": "new in tile-maze-obstacle-memory; one serial slow-tier per-file line, from the push run at e5ae1af15d"
+    },
+    "frontend/modules/procgenPipeline/libraryPackWorlds.slow.test.js": {
+      "runs": [],
+      "samplesSeconds": [
+        5.2
+      ],
+      "note": "new in room-packs-build2; one serial sample from a local run (no CI run yet)"
     },
     "frontend/modules/nesRom/romItemWait.slow.test.js": {
       "runs": [

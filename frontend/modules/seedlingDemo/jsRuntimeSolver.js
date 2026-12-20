@@ -673,7 +673,7 @@ export const dashRefillAsks = (rows, best) => best?.ok === true && best.kind !==
 export const dashRefillPassOf = (passes, rows) => (passes ?? [])
     .find((q) => q?.stop === 'window' && rows.some((r) => r.pass === q.pass && r.limit === 'window')) ?? null;
 
-/** ⛓⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF): the switch lives in `hitPlanRetry.js` (read on the page's main thread). */
+/** ⛓⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, ON by default): the switch lives in `hitPlanRetry.js` (read on the page's main thread). */
 export { HIT_PLAN_RETRY, HIT_PLAN_RETRY_DEFAULT, hitPlanHeldOpen, hitPlanRetryAsks, withHitPlanRetry } from './hitPlanRetry.js';
 
 /**
@@ -1792,7 +1792,7 @@ export function createInPlaceSolveService({ clock = () => Date.now() } = {}) {
  * own `boot(arrival)` (`jsRuntimeCore`), in page; the "held room" is the session not ticking while `solving`; and a
  * refusal that is NOT a cut stays a decline on a fresh solve (the JS walker's decline policy), where wasm fails it.
  *
- * ⛓⛓ seedling-js-decline-idle-reask (`declineIdleReask.js` has the rule; `DECLINE_IDLE_REASK`, OFF) — ON, a ROOM REFUSAL
+ * ⛓⛓ seedling-js-decline-idle-reask (`declineIdleReask.js` has the rule; `DECLINE_IDLE_REASK`, ON by default) — ON, a ROOM REFUSAL
  * (`refused`, the one place `take` ends one) may open a SCHEDULE (`reask`) before its outcome: `keysFor` answers idle key
  * sets and asks the goal again at each offset (a pending solve carrying `reask`), and `endReask` runs the first
  * refusal's kept `outcome`. A re-ask is never a continuation and never sets `lastPlayed`.

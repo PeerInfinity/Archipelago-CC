@@ -44,6 +44,10 @@ import { createJsRuntime } from './jsRuntimeCore.js';
 import { createRuntimeWalker, nearestPitAt, WALK_STATES } from './jsRuntimeWalker.js';
 import { replayShadow, runDigest, solverGoalFor } from './jsRuntimeSolver.js';
 import { indexLevels, levelSourceFromAtlas } from './atlasSource.js';
+import { withDeclineIdleReask } from './declineIdleReask.js';
+
+/** These rows pin a refusal's OWN outcome, at once; ON (the default) it comes after the idle re-asks (`declineIdleReask.test.js`). */
+const reaskOff = (fn) => withDeclineIdleReask(false, fn);
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const readJson = (rel) => JSON.parse(readFileSync(join(ROOT, rel), 'utf8'));
@@ -231,12 +235,12 @@ describe('S4 — chests and pickups through collect-placement (beyond S1\'s L86)
     // ⛓ rules-ap-chest-solid: L11 is two sub-regions (the chest opens only from below); the chest's is the lower one, L10's landing
     it('L11 chest (kit)', () => expectCollected({ region: 'level_11__r4c2', level: 11, tag: 0, entityType: 'chest', kit: true, verbs: ['chest'] }));
 
-    it('L12 chest behind the SHIELD LOCK (bare): the solver declines naming the `touch` and the shield; the walker walks', () => {
+    it('L12 chest behind the SHIELD LOCK (bare): the solver declines naming the `touch` and the shield; the walker walks', () => reaskOff(() => {
         const { rt } = arrive({ region: 'level_12__r0c19', at: { x: 16, y: 80 } });
         midRoomThenSolver(rt, { kind: 'location', level: 12, tag: 9, entityType: 'chest' }, 3);
         for (let t = 0; t < 5 && rt.playback.solverStats.declines === 0; t += 1) rt.tick();
         expect(rt.playback.state).toBe(WALK_STATES.WALKING);
         expect(rt.playback.reason).toMatch(/^the solver declined — solverBot\(.*\) chest \(320,816\) stance -> touch: shieldlocknorm@288,704 needs `Player.hasShield`.*; walking instead$/);
         expect(rt.playback.solverStats).toMatchObject({ solves: 0, declines: 1, played: 0 });
-    });
+    }));
 });

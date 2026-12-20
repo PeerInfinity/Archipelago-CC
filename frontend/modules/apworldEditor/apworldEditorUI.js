@@ -208,6 +208,7 @@ import {
   TILE_PX, drawCompositeMap, canvasPointOf, cellAtPoint, substrateArtToggle,
 } from '../procgenCore/compositeMapRenderer.js';
 import { reconstructResultFromSidecars, refusedRegionsNote } from '../procgenPipeline/compositeMapDocument.js';
+import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
 import { gridOriginOf } from '../procgenCore/cellExtent.js';
 import { SHOW_MENU_ON_MAP_SETTING, menuMarkerFor, showMenuOnMap } from './menuMarker.js';
 import { LOSSY_BUILD_KEY, LOSSY_BUILD_SETTING, isLossyRefusal, lossyBuildOn, lossyRecordView } from './lossyBuild.js';
@@ -230,6 +231,7 @@ import {
  */
 import { EditorState, EditorView } from '../editorCodeMirror6/codemirror6Imports.js';
 import { jsonEditorExtensions } from '../editorCodeMirror6/jsonEditorExtensions.js';
+import { confirmRulesLoad } from '../commonUI/otherWorldWarning.js';
 import {
   parseRawView,
   rawViewText,
@@ -1667,12 +1669,14 @@ class ApworldEditorUI {
    * node row below pins that pairing so a future change to the fallback reds
    * here rather than in a hand-run browser gate.
    */
-  _handleApply() {
+  async _handleApply() {
     if (!this.rulesDoc) {
       this._flashButton(this.applyButton, false);
       return;
     }
     try {
+      const answer = confirmRulesLoad(this.rulesDoc, this.playerId);
+      if (answer !== true && !(await answer)) return;
       // Emit a full-doc clone so preserved keys (procgen_metadata etc.) survive
       // the apply round-trip alongside the edited regions/items/rules.
       const published = cloneFullRulesDoc(this.rulesDoc);
@@ -4737,7 +4741,8 @@ class ApworldEditorUI {
     if (!doc) return null;
     const c = this._mapCache;
     if (c && c.doc === doc && c.playerId === this.playerId) return c.result;
-    const result = reconstructResultFromSidecars(doc, { playerId: this.playerId, fallback: false });
+    // A picture only (moves and edits are ops on the document), so its maze cells show the placed items.
+    const result = reconstructResultFromSidecars(rulesWithPlacedMazeItems(doc, this.playerId), { playerId: this.playerId, fallback: false });
     this._mapCache = { doc, playerId: this.playerId, result };
     return result;
   }

@@ -34,6 +34,10 @@ import {
 import { DEADLINE_SITES } from './solverBot.js';
 import { indexLevels, levelSourceFromAtlas } from './atlasSource.js';
 import { returnKey, returnSpawnTable } from '../flashPanel/seedlingReturnSpawns.js';
+import { withDeclineIdleReask } from './declineIdleReask.js';
+
+/** These rows pin a refusal's OWN outcome, at once; ON (the default) it comes after the idle re-asks (`declineIdleReask.test.js`). */
+const reaskOff = (fn) => withDeclineIdleReask(false, fn);
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const readJson = (rel) => JSON.parse(readFileSync(join(ROOT, rel), 'utf8'));
@@ -171,7 +175,7 @@ describe('jsRuntimeSolver — a LIVE mid-room state is solved, played on the pag
 });
 
 describe('jsRuntimeSolver — refusal, refutation, instant, and OFF', () => {
-    it('⛓ FALLBACK HONESTY (R1) — a refusal that names a PRICED DANGER FAILS the goal by the solver\'s whole reason, and never walks (L6 W=71)', () => {
+    it('⛓ FALLBACK HONESTY (R1) — a refusal that names a PRICED DANGER FAILS the goal by the solver\'s whole reason, and never walks (L6 W=71)', () => reaskOff(() => {
         // From this state the solver declines (the danger map forbids its corridor), with `obstacle.kind: 'danger'`.
         // ⛓ W=71, not §1.6's W=60: swim R4's i-frame preview fix made W=60 SOLVE;
         // the R4 sweep (W 0–240) leaves W=71 as the danger-map decline.
@@ -195,7 +199,7 @@ describe('jsRuntimeSolver — refusal, refutation, instant, and OFF', () => {
         expect(rt.playback.state).toBe(WALK_STATES.FAILED);
         expect(rt.playback.stats).toMatchObject({ plans: before.plans, walked: before.walked });
         expect(rt.events.filter((e) => e.type === 'solver').map((e) => e.solver)).toEqual(['declined']);
-    });
+    }));
 
     it('a forced mismatch (a re-boot in place mid-plan) refutes the plan and RE-SOLVES from the live state to the crossing', () => {
         // ⛓ seedling-js-item-live-delivery — restated from "an item re-boot mid-plan": an item is written into the live
@@ -321,7 +325,7 @@ describe('jsRuntimeSolver — refusal, refutation, instant, and OFF', () => {
  * never "walking instead" from inside a solid to the give-up clock.
  */
 describe('jsRuntimeSolver — an arrival inside a solid (wave 6) fails the walk at once, with the obstacle', () => {
-    it('L0 (288,176) bare, the back door to L12: declined `arrival-inside-solid`, FAILED on the first ticks', () => {
+    it('L0 (288,176) bare, the back door to L12: declined `arrival-inside-solid`, FAILED on the first ticks', () => reaskOff(() => {
         const rt = createJsRuntime();
         rt.setVanilla(MAP);
         rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [0, 288, 176] }]);
@@ -342,7 +346,7 @@ describe('jsRuntimeSolver — an arrival inside a solid (wave 6) fails the walk 
         expect(failed[0].obstacle.wayOut.map((w) => w.kind)).toEqual(['restart', 'another-route']);
         expect(rt.playback.solverStats.lastDeclineObstacle).toEqual(failed[0].obstacle);
         expect(rt.run.state).toMatchObject({ x: 296, y: 184 });   // nothing walked
-    });
+    }));
 });
 
 describe('jsRuntimeSolver — wave 6\'s new deadline site passes through the notes', () => {

@@ -290,7 +290,8 @@ A **region library** stores a generated region as an entry and re-instantiates i
 | `captureLibraryEntry(region, meta)` | Turn a region into an entry. The maze stores geometry only (`carried_rules: null`); bounce and cloudberry store their rules verbatim (`carried_rules`). |
 | `instantiateLibraryEntry(entry, ctx)` | Rebuild a region from an entry for a slot, drawing no rng. |
 | `instantiateLibraryEntryForSpecs(entry, ctx)` | Requirement-aware variant, used by sphere placement (`buildSphereLibraryRegion`) and the APWorld editor's *Library entry* source (`apworldEditor/regionRegenerate.js`): relabels openings onto the slot's sides and reassigns items. |
-| `libraryEntryRefusal(entry, ctx)` | Why `instantiateLibraryEntryForSpecs` would refuse this entry for `ctx`, or `null`. The editor's picker disables such entries, and the engine's sphere library source does not pick them; there `ctx` also carries `entranceSide`, `entryGate` and `exitPlans`. Cloudberry uses it to refuse slots where its level's geometry is not sound. |
+| `libraryEntryRefusal(entry, ctx)` | Why `instantiateLibraryEntryForSpecs` would refuse this entry for `ctx`, or `null`. The editor's picker disables such entries, and the engine's sphere library source does not pick them; there `ctx` also carries `entranceSide`, `entryGate`, `exitPlans` and `slot` (what the plan says the player holds, `procgenPipeline/librarySlotFit.js`), and the answer is one of that file's `SLOT_MISS` (`{stage, reason}`) instead of a sentence. Maze, bounce and Cloudberry check there that the player can get back out, reach the node's items and go on to every child. |
+| `libraryEntryLoss(entry)` | What a placed copy of this entry would lose in a finished world, whatever the place, or `null`: `{parts, unnamed, handRules}` (plain words, fields without a plain word, and whether its hand rules would go unused). Sphere growth, the shuffled spiral and the editor don't use such an entry and say why in the sentence of `procgenPipeline/libraryEntryLoss.js`. The maze writes and reads the room back to find out (`mazeRoom/mazeLostParts.js`); a substrate without the field is asked nothing. |
 | `validateLibraryEntry(entry)` | Refuse an entry this substrate cannot instantiate. |
 | `instantiateAtlasEntryForSpecs(entry, ctx)` | Instantiate a region-atlas entry (a piece of a real map): rules come with the entry, surplus exits are pruned, locations keep their names. |
 
@@ -327,7 +328,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 126 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 127 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -516,6 +517,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `instantiateAtlasEntryForSpecs` | — | — | — | — | — | — | fn | — | — | — | — |
 | `instantiateLibraryEntry` | — | fn | fn | — | — | — | fn | — | — | — | — |
 | `instantiateLibraryEntryForSpecs` | — | fn | fn | — | — | — | fn | — | — | — | — |
+| `libraryEntryLoss` | — | — | — | — | — | — | fn | — | — | — | — |
 | `libraryEntryRefusal` | — | fn | fn | — | — | — | fn | — | — | — | — |
 | `validateLibraryEntry` | — | fn | fn | — | — | — | fn | — | — | — | — |
 

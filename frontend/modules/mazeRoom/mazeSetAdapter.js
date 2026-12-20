@@ -65,6 +65,7 @@ import {
 import { createWorld } from './mazeRoomEngine.js';
 import { captureExtract, captureSerialize, carryHandRules, withHandRuleCount } from './mazeLabCapture.js';
 import { COPY_MARKER, NATIVE_MARKER, viewOnlySentence } from './mazeDerivedCopy.js';
+import { newMechanismProblem, openedMechanismProblems } from './mazeMechanisms.js';
 import { strikeFeatureProblem } from './mazeStrikeFeatures.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import {
@@ -930,8 +931,9 @@ export function closeRoomSession(setSession, roomSession, room, { capture = null
             + 'was handed over instead, and re-serialising one would be a second spelling of '
             + 'the capture path.');
     }
-    // ⛓ F4 — a half-built strike feature the engine would load is never saved.
-    const problem = strikeFeatureProblem(world);
+    // ⛓ F4 — a half-built strike feature the engine would load is never saved. ⛓ F5 — nor a button, door or lock, unless the
+    //   room already had it when it was opened.
+    const problem = strikeFeatureProblem(world) ?? newMechanismProblem(world, openedMechanismProblems(entry));
     if (problem !== null) {
         fail(`mazeSetAdapter: closing room ${room} ("${entry.entry_id}") into the library `
             + `session was REFUSED — ${problem}`);

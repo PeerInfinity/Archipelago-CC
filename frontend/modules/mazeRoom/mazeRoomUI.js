@@ -113,6 +113,7 @@ import {
  */
 import { tileAtPoint } from '../procgenCore/labView.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
+import { placedItemName, worldWithOwnItems } from '../procgenCore/placedMazeItems.js';
 import {
     tickHazards,
     resetHazards,
@@ -230,6 +231,12 @@ const SEEDLING_MARKER_ALPHA = 0.8;
 
 
 
+
+/**
+ * How long the walker waits, when connected, for the server to answer a check. Chosen, not measured: well over a slow
+ * round trip, and short enough that a bot or a loop queue whose answer was lost says so while somebody still looks.
+ */
+const SERVER_ANSWER_WAIT_MS = 10000;
 
 export class MazeRoomUI {
     static moduleApis = null;
@@ -369,12 +376,15 @@ export class MazeRoomUI {
 
         // Playthrough visualizer — Phase 3. Owns its own clock, state
         // and step log. Publishes playback:snapshotUpdated for opt-in
-        // subscribers (this panel itself, for inventory display) and
-        // does NOT touch stateManager. The instance lives across
+        // subscribers and does NOT touch stateManager. This panel does
+        // not listen to it: what is held and what is taken is AP's word
+        // (`apState`), as in keyboard play. The instance lives across
         // renders; setWorld is called from _adoptLoadedRegion.
         this._visualizer = new MazeRoomVisualizer({
             eventBus,
             freshState: (world, regionId) => this._freshState(world, regionId),
+            apState: () => (this.externalInventory === null ? null
+                : { inventory: this.externalInventory, checked: this._currentCheckedLocations() }),
             onStateChange: () => this._onVisualizerChange(),
             onExitCross: (exit, sourceRegion) => this._onVisualizerExitCross(exit, sourceRegion),
             onLocationCheck: (locationName, itemId, regionId) =>
@@ -571,22 +581,17 @@ export class MazeRoomUI {
             if (this.externalInventory === null) return;
             this.externalInventory = inventoryFromSnapshot(data?.snapshot);
             this.externalCheckedLocations = checkedLocationsFromSnapshot(data?.snapshot);
+            this._refreshWalkerEvaluator();
+            this._visualizer?.onApSnapshot?.();
             this.render();
         };
         eventBus.subscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
-        this._unsubSnapshot = () => eventBus.unsubscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
-
-        // Phase 1.1 playback event — handler shape mirrors the live
-        // snapshot subscription so the renderer is idempotent across
-        // both sources.
-        const playbackHandler = (data) => {
-            if (this.externalInventory === null) return;
-            this.externalInventory = inventoryFromSnapshot(data?.snapshot);
-            this.externalCheckedLocations = checkedLocationsFromSnapshot(data?.snapshot);
-            this.render();
+        const onClose = () => this._visualizer?.settleAllChecks?.();
+        eventBus.subscribe('connection:close', onClose, 'mazeRoom');
+        this._unsubSnapshot = () => {
+            eventBus.unsubscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
+            eventBus.unsubscribe('connection:close', onClose, 'mazeRoom');
         };
-        eventBus.subscribe('playback:snapshotUpdated', playbackHandler, 'mazeRoom');
-        this._unsubPlaybackSnapshot = () => eventBus.unsubscribe('playback:snapshotUpdated', playbackHandler, 'mazeRoom');
     }
 
     _subscribeToDiscoveryEvents() {
@@ -896,7 +901,7 @@ export class MazeRoomUI {
             halted = true;
         }
         const v = this._visualizer;
-        if (typeof v?.isRunning === 'function' && v.isRunning()) {
+        if ((typeof v?.isRunning === 'function' && v.isRunning()) || v?.isWaiting?.()) {
             v.stop();
             halted = true;
         }
@@ -1089,7 +1094,7 @@ export class MazeRoomUI {
             const startState = openCells(createState(world), rec.startOpen ?? []);
             if (rec.startPos) startState.player_pos = { ...rec.startPos };
             for (const id of rec.startInventory ?? []) startState.inventory.add(id);
-            stampRecordingPreconditions(this._lastVisitRecording, world, startState);
+            stampRecordingPreconditions(this._lastVisitRecording, world, startState, { level: this._documentLevel(world, rec.regionName) });
         }
     }
 
@@ -1648,8 +1653,8 @@ export class MazeRoomUI {
         const key = `${newPos.x},${newPos.y}`;
         const locationName = this.world?.itemLocationNames?.get(key);
         let isUncheckedLocation;
-        if (opts.freshLocationCheck) {
-            isUncheckedLocation = !!locationName;
+        if ('freshLocationCheck' in opts) { // a walker's step: it knows, also while AP's answer is on its way
+            isUncheckedLocation = !!locationName && !!opts.freshLocationCheck;
         } else {
             const checked = this._currentCheckedLocations();
             isUncheckedLocation = locationName && !checked.has(locationName);
@@ -1908,6 +1913,14 @@ export class MazeRoomUI {
     }
 
     /**
+     * Give the walker the evaluator of NOW. One evaluator answers for the snapshot it was made from, so the walker needs
+     * a new one with every snapshot, or a door stays shut for it after the key arrived.
+     */
+    _refreshWalkerEvaluator() {
+        this._visualizer?.setClearanceOpts?.(this._planningClearanceOpts() ?? null);
+    }
+
+    /**
      * The clearance bag every PLANNER in this panel must use, so a route is
      * planned against the same gate verdicts the engine will enforce when it
      * walks it. Undefined when stateManager isn't loaded — callers then fall
@@ -2155,6 +2168,8 @@ export class MazeRoomUI {
         const snapshot = stateManagerProxySingleton.getSnapshot();
         this.externalInventory = inventoryFromSnapshot(snapshot);
         this.externalCheckedLocations = checkedLocationsFromSnapshot(snapshot);
+        this._refreshWalkerEvaluator();
+        this._visualizer?.takeApInventory?.();
         // ⛓ SLICE R-b: the world, the spawn cell and the entry inventory are all
         // settled now — remember them for this visit's `requires` derivation.
         this._noteVisitStart();
@@ -2190,7 +2205,6 @@ export class MazeRoomUI {
         this._closeNesView();
         if (this._unsubViewSetting) { this._unsubViewSetting(); this._unsubViewSetting = null; }
         if (this._unsubSnapshot) { this._unsubSnapshot(); this._unsubSnapshot = null; }
-        if (this._unsubPlaybackSnapshot) { this._unsubPlaybackSnapshot(); this._unsubPlaybackSnapshot = null; }
         if (this._unsubDiscoveryMode) { this._unsubDiscoveryMode(); this._unsubDiscoveryMode = null; }
         if (this._unsubDiscoveryChanged) { this._unsubDiscoveryChanged(); this._unsubDiscoveryChanged = null; }
         if (this._unsubLoopMode) { this._unsubLoopMode(); this._unsubLoopMode = null; }
@@ -2626,8 +2640,7 @@ export class MazeRoomUI {
         // over stateManager's snapshot interface); the walkTo path planned and
         // stepped with only the procgen-local subset evaluator, so the two
         // could disagree about any gate the subset cannot express — and did.
-        const ruleEvaluator = this._currentRuleEvaluator();
-        this._visualizer.setClearanceOpts?.(ruleEvaluator ? { evaluateRule: ruleEvaluator } : null);
+        this._refreshWalkerEvaluator();
         // Set BEFORE walkToTile: an unreachable tile sets the visualizer stuck
         // synchronously, and _onVisualizerChange reports it to the bot then.
         this._botWalkTarget = { ...target };
@@ -2682,6 +2695,7 @@ export class MazeRoomUI {
         if (!recording || !this.world) return null;
         const problem = refuseReplayPreconditions(recording, {
             world: this.world,
+            level: this._documentLevel(this.world, this.currentRegionId),
             startInventory: this.externalInventory ?? this.state?.inventory ?? null,
         });
         if (problem === null) return null;
@@ -2912,10 +2926,11 @@ export class MazeRoomUI {
      * benign no-op.
      */
     _onVisualizerLocationCheck(locationName, itemId, regionId) {
-        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
+        // `false`: nothing was sent, so the walker waits for no answer.
+        if (this._nesView) return false; // ⛓ S5: the NES view publishes; the JS engine does not
         const dispatcher = this.apis?.dispatcher;
-        if (!dispatcher?.publish) return;
-        if (!locationName) return;
+        if (!dispatcher?.publish) return false;
+        if (!locationName) return false;
         // Phase 6c: substrate-driven walk under loops queue → fromLoop
         // so gameState skips path-add (the queue already enqueued the
         // original locationCheck).
@@ -2939,7 +2954,7 @@ export class MazeRoomUI {
         // _finalizeVisitOnExit.)
         // R1: same visit-recording bookkeeping as the keyboard path's
         // _publishPlaybackEvents, so a bot-driven walk records its pickups too.
-        this._notePickupForVisit(itemId);
+        this._notePickupForVisit(itemId); // the walker hands over the item's real name
         if (this._loopsDrivenAction) {
             if (Array.isArray(this._loopsDrivenLocations)
                 && !this._loopsDrivenLocations.includes(locationName)) {
@@ -2957,6 +2972,7 @@ export class MazeRoomUI {
             itemId: itemId ?? null,
             ...(fromLoop ? { fromLoop: true } : {}),
         }, { initialTarget: 'bottom' });
+        this._settleCheckInTime(locationName);
 
         // Only the location the queue specifically asked for completes
         // the action. Incidental pickups along the way (a regionMove
@@ -2971,6 +2987,21 @@ export class MazeRoomUI {
             this._clearLoopsDrivenTracking();
             this._publishLoopsCompleted(true);
         }
+        return true;
+    }
+
+    /**
+     * An answer may never come (a gate swallowed the check, the connection went), and no walk waits for ever. The state
+     * manager's worker answers a ping after everything sent to it before, so offline its pong settles the check. A server
+     * answers in its own time: the wait for that one is bounded.
+     */
+    _settleCheckInTime(locationName) {
+        const settle = () => this._visualizer?.settleCheck?.(locationName);
+        if (centralRegistry.getPublicFunction?.('client', 'isConnected')?.()) {
+            setTimeout(settle, SERVER_ANSWER_WAIT_MS);
+            return;
+        }
+        stateManagerProxySingleton.pingWorker('mazeRoom:check').then(settle, settle);
     }
 
     /**
@@ -3084,12 +3115,9 @@ export class MazeRoomUI {
 
     /**
      * Visualizer ticked — mirror its player_pos into the panel's
-     * state so the canvas redraws show the bot moving. The
-     * visualizer's inventory + checkedLocations flow through the
-     * playback:snapshotUpdated event into externalInventory /
-     * externalCheckedLocations (see _subscribeToSnapshotUpdates),
-     * but player_pos isn't carried in the snapshot — the substrate
-     * tracks it on its own state object. We bridge that here.
+     * state so the canvas redraws show the bot moving. (What is
+     * held and what is taken comes from stateManager's snapshots,
+     * see _subscribeToSnapshotUpdates.)
      */
     _onVisualizerChange() {
         const vState = this._visualizer?.getState();
@@ -3147,10 +3175,10 @@ export class MazeRoomUI {
         // Phase 6d: per-step mana deduction during queue-driven walks.
         // The visualizer's tick fires (a) _handleEvent → onLocationCheck
         // (which sets _pendingFreshLocationCheck for fresh pickups)
-        // (b) _publishSnapshot, then (c) _notifyChange → us. By here
-        // the externalCheckedLocations already reflects any pickup,
-        // so we use the pending flag to charge location vs move cost
-        // correctly.
+        // (b) _publishSnapshot, then (c) _notifyChange → us. The
+        // pending flag says this step was a fresh check, so location
+        // vs move cost is charged correctly whether or not AP's
+        // snapshot is here already.
         if (stepHappened && newPos && this._loopsDrivenAction) {
             const fresh = this._pendingFreshLocationCheck;
             const cost = this._deductMazeStepMana(newPos, { freshLocationCheck: fresh });
@@ -3299,6 +3327,18 @@ export class MazeRoomUI {
 
     _chainExploreOrComplete() {
         const next = this._resolveExploreTarget();
+        if (next?.alreadyComplete && this._visualizer?.hasOpenCheck?.()) {
+            const action = this._loopsDrivenAction;
+            this._visualizer.waitForAp({
+                resume: () => { if (this._loopsDrivenAction === action) this._chainExploreOrComplete(); },
+                ended: () => {
+                    if (!action || this._loopsDrivenAction !== action) return;
+                    this._clearLoopsDrivenTracking();
+                    this._publishLoopsCompleted(false);
+                },
+            });
+            return;
+        }
         if (next?.alreadyComplete) {
             this._mazeQueue?.drainPending();
             this._clearLoopsDrivenTracking();
@@ -3360,7 +3400,7 @@ export class MazeRoomUI {
         // status line stay in sync after each tick.
         const vState = this._visualizer?.getState();
         if (this._playbackBar) {
-            this._playbackBar.setRunning(!!vState?.running);
+            this._playbackBar.setRunning(!!vState?.running || !!vState?.waiting);
             const status = this._buildPlaybackStatus(vState);
             this._playbackBar.setStatus(status);
         }
@@ -3639,6 +3679,7 @@ export class MazeRoomUI {
         if (!vState) return '';
         if (vState.stuck) return 'Stuck — reset to retry.';
         if (vState.completed) return 'Done.';
+        if (vState.waiting) return 'Waiting for Archipelago to answer a check…';
         if (vState.target) {
             return `seeking ${vState.target.kind}: ${vState.target.name} at (${vState.target.x},${vState.target.y})`;
         }
@@ -4225,6 +4266,12 @@ export class MazeRoomUI {
         }
     }
 
+    /** The room `world` as the loaded document has it (its own items, not the placed ones): what a recording's digest is of. */
+    _documentLevel(world, regionId) {
+        const { rules, player } = this._loadedRules();
+        return worldWithOwnItems(world, rules, player ?? '1', regionId);
+    }
+
     /** The loaded rules and slot: the panel's own copy of the last load, else stateManager's catch-up. */
     _loadedRules() {
         if (this._cachedRulesData) return { rules: this._cachedRulesData, player: this._cachedRulesPlayer ?? null };
@@ -4341,6 +4388,13 @@ export class MazeRoomUI {
     _chainDirectExplore() {
         if (!this._directExploreActive) return;
         const next = this._resolveExploreTarget();
+        if (next?.alreadyComplete && this._visualizer?.hasOpenCheck?.()) {
+            this._visualizer.waitForAp({
+                resume: () => this._chainDirectExplore(),
+                ended: () => { this._directExploreActive = false; },
+            });
+            return;
+        }
         if (next?.alreadyComplete) {
             this._directExploreActive = false;
             this.message = 'Explore complete: no reachable un-seen tiles.';
@@ -4914,7 +4968,7 @@ export class MazeRoomUI {
          */
         let here;
         const digestHere = () => {
-            if (here === undefined) here = this.world ? mazeWorldDigest(this.world) : null;
+            if (here === undefined) here = this.world ? mazeWorldDigest(this._documentLevel(this.world, this.currentRegionId)) : null;
             return here;
         };
         const out = queues.map((q) => {
@@ -5544,10 +5598,11 @@ export class MazeRoomUI {
                 // than left a literal []. Unconditional (not gated on mana or
                 // on who is driving) — the recording says what the walk
                 // collected either way.
-                this._notePickupForVisit(ev.itemId);
+                const itemName = placedItemName(ev.itemId);
+                this._notePickupForVisit(itemName);
                 if (this.world?.manaEnabled && !this._loopsDrivenAction) {
-                    if (ev.itemId && !this._directWalkItems.includes(ev.itemId)) {
-                        this._directWalkItems.push(ev.itemId);
+                    if (itemName && !this._directWalkItems.includes(itemName)) {
+                        this._directWalkItems.push(itemName);
                     }
                     if (!this._directWalkLocations.includes(locationName)) {
                         this._directWalkLocations.push(locationName);

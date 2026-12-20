@@ -1,5 +1,5 @@
 /**
- * seedlingDemo/hitPlanRetry.test — ⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF): the decision, no solve.
+ * seedlingDemo/hitPlanRetry.test — ⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, ON by default): the decision, no solve.
  * `wasmPlayback.expiryAction` over a budget-cut answer, with the switch OFF and ON (`hitPlanRetryAsks`), and the solve
  * service's `answered` (`hitPlanHeldOpen`: a plan that bills a hit is not a final word, so the held retry re-runs it).
  * The witness (a captured L39 request through the page's expiry branch) is `hammerHitPlanRetry.train.test.js`.
@@ -17,15 +17,16 @@ const HIT = plan({ hits: 1, deaths: 0 });
 const DEATH = plan({ hits: 0, deaths: 1 });
 const CLEAN = plan({ hits: 0, deaths: 0 });
 const UNSTAMPED = plan(null);
+const off = (fn) => withHitPlanRetry(false, fn);
 const REFUSAL = { ok: false, kind: 'refusal', message: 'cut' };
 
 describe('HIT_PLAN_RETRY — the switch', () => {
-    it('ships OFF, is a channel name, and its wrapper restores the value', () => {
-        expect(HIT_PLAN_RETRY_DEFAULT).toBe(false);
-        expect(HIT_PLAN_RETRY.enabled).toBe(false);
+    it('ships ON, is a channel name, and its wrapper restores the value', () => {
+        expect(HIT_PLAN_RETRY_DEFAULT).toBe(true);
+        expect(HIT_PLAN_RETRY.enabled).toBe(process.env.SEEDLING_HIT_PLAN_RETRY !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_HIT_PLAN_RETRY');
-        expect(withHitPlanRetry(true, () => HIT_PLAN_RETRY.enabled)).toBe(true);
-        expect(HIT_PLAN_RETRY.enabled).toBe(false);
+        expect(off(() => HIT_PLAN_RETRY.enabled)).toBe(false);
+        expect(HIT_PLAN_RETRY.enabled).toBe(process.env.SEEDLING_HIT_PLAN_RETRY !== '0');
         // the worker's closure holds the read (re-exported by the solver: the one table)
         expect(solver.HIT_PLAN_RETRY).toBe(HIT_PLAN_RETRY);
     });
@@ -39,7 +40,7 @@ describe('HIT_PLAN_RETRY — the switch', () => {
 
 describe('HIT_PLAN_RETRY — hitPlanRetryAsks', () => {
     it('OFF: never', () => {
-        for (const a of [HIT, DEATH, CLEAN, UNSTAMPED, REFUSAL, null]) expect(hitPlanRetryAsks(a)).toBe(false);
+        for (const a of [HIT, DEATH, CLEAN, UNSTAMPED, REFUSAL, null]) expect(off(() => hitPlanRetryAsks(a))).toBe(false);
     });
     it('ON: a plan the model plays into a hit or a death; never a hitless, unstamped, refused or divergent answer', () => {
         withHitPlanRetry(true, () => {
@@ -59,12 +60,12 @@ describe('HIT_PLAN_RETRY — expiryAction', () => {
     const grid = () => cases.flatMap((provisional) => [0, MAX_SOLVE_RETRIES].flatMap((retries) => [true, false]
         .map((unanswered) => expiryAction({ provisional, retries, unanswered }))));
 
-    it('OFF: every plan is played; a refusal retries while a retry is left and a pass is unanswered (unchanged)', () => {
+    it('OFF: every plan is played; a refusal retries while a retry is left and a pass is unanswered (unchanged)', () => off(() => {
         expect(expiryAction({ provisional: HIT, retries: 0, unanswered: true })).toBe('provisional');
         expect(expiryAction({ provisional: REFUSAL, retries: 0, unanswered: true })).toBe('retry');
         expect(expiryAction({ provisional: REFUSAL, retries: MAX_SOLVE_RETRIES, unanswered: true })).toBe('give-up');
         expect(expiryAction({ provisional: REFUSAL, retries: 0, unanswered: false })).toBe('give-up');
-    });
+    }));
 
     it('ON: a hit plan asks the held retry while one is left and a pass is unanswered — else it is played', () => {
         withHitPlanRetry(true, () => {
@@ -76,9 +77,9 @@ describe('HIT_PLAN_RETRY — expiryAction', () => {
     });
 
     it('ON differs from OFF only where a hit plan has a retry left and a pass unanswered (a hitless plan is never retried)', () => {
-        const off = grid();
+        const today = off(grid);
         const on = withHitPlanRetry(true, grid);
-        const changed = off.map((a, i) => (a === on[i] ? null : [i, a, on[i]])).filter(Boolean);
+        const changed = today.map((a, i) => (a === on[i] ? null : [i, a, on[i]])).filter(Boolean);
         // cases × retries {0, max} × unanswered {true, false}: HIT is cell 0, DEATH cell 4 — each (retries 0, unanswered)
         expect(changed).toEqual([[0, 'provisional', 'retry'], [4, 'provisional', 'retry']]);
     });
@@ -103,12 +104,12 @@ describe('HIT_PLAN_RETRY — the solve service\'s `answered` (what a held retry 
     };
 
     it('OFF: a dashless plan is answered whatever it bills (unchanged); ON: a hit plan is held open, a hitless one answered', () => {
-        expect(drive()).toEqual([1, 1]);
+        expect(off(drive)).toEqual([1, 1]);
         expect(withHitPlanRetry(true, drive)).toEqual([0, 1]);
     });
 
     it('hitPlanHeldOpen: ON only, a plan that bills a hit or a death', () => {
-        for (const a of [HIT, DEATH, CLEAN, UNSTAMPED, REFUSAL, null]) expect(hitPlanHeldOpen(a)).toBe(false);
+        for (const a of [HIT, DEATH, CLEAN, UNSTAMPED, REFUSAL, null]) expect(off(() => hitPlanHeldOpen(a))).toBe(false);
         withHitPlanRetry(true, () => {
             expect([HIT, DEATH, CLEAN, UNSTAMPED, REFUSAL, null].map(hitPlanHeldOpen)).toEqual([true, true, false, false, false, false]);
         });

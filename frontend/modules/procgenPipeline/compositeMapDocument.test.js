@@ -189,8 +189,9 @@ describe('reconstructResultFromSidecars — the player slot', () => {
      */
     it('the APWorld hub\'s Map tab asks for NO fallback', () => {
         const hub = readFileSync(join(REPO, 'frontend/modules/apworldEditor/apworldEditorUI.js'), 'utf8');
-        const calls = [...hub.matchAll(/reconstructResultFromSidecars\(([^)]*)\)/g)].map((m) => m[1].replace(/\s+/g, ' '));
-        expect(calls).toEqual(['doc, { playerId: this.playerId, fallback: false }']);
+        const calls = [...hub.matchAll(/reconstructResultFromSidecars\((.*)\);/g)].map((m) => m[1]);
+        // one call, on the selected slot (its maze cells placed for that same slot), and no fallback to another
+        expect(calls).toEqual(['rulesWithPlacedMazeItems(doc, this.playerId), { playerId: this.playerId, fallback: false }']);
     });
 });
 

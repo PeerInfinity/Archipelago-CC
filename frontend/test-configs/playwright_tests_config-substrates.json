@@ -826,6 +826,18 @@
             "_comment": "nes-maze-rom S11: loop mode on, the queue parked on a Manual block: the crossing the gate accepts opens a chest, and the AP state and the player's region equal the JS view's. Rides `fast`."
         },
         {
+            "id": "nes-maze-refused-crossing-puts-block-back",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S11, on since S12 (the JS panel asks the gate before the step now): loop mode on, nothing parked: the gate refuses a hand-played crossing; the block it would push and the player stand where they were, and the chest it would step onto stays closed, in both views. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-refused-exit-changes-nothing",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S12 (⚖ the maintainer 2026-12-16 691fd225, 2026-12-17 452d67bc): an exit the loop-mode gate refuses changes nothing in both views (player, facing, block, AP state); one step that crosses a border and lands on the exit keeps the crossing only, and the next accepted press takes the exit with its checks. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",
@@ -1304,6 +1316,12 @@
             "enabled": true,
             "category": "Lab sets: maze",
             "_comment": "F4 lab-maze-strike-family (⚖ the maintainer 3e17f274). The hosted maze lab on the row's own library database (asserted absent). A one-room corridor: the Breakable rock tool refuses with no strike item (T12), then with a typed item places a rock (T14); a click selects it (T15), the Key select sets X, the Strike stance tool adds one stance. CLOSE, REPORT: rules.json asks for the item; the library read back and pasted again exports the same; the rock erased, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-mechanism-tools",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "F5 lab-maze-mechanisms (⚖ the maintainer 1f216e17, 51dff996). The hosted maze lab on the row's own library database (asserted absent). A one-room corridor: the Door tool refuses with nothing to listen to (M19); a button that stays down (M12), the door it opens (M13) and a one-sided lock with a typed item (M20, M14) are placed; the lock's own entry gate cannot be changed by hand (M35). CLOSE, REPORT: rules.json asks for the item and names no signal; the library read back and pasted again exports the same; all three erased, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-export-worker",
