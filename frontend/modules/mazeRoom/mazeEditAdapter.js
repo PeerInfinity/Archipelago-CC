@@ -60,12 +60,13 @@ import {
     indexOfGuardId,
 } from './mazeRoomEditor.js';
 import {
-    getBlock, getButton, getItem, getObstacle, getTile, isEntrance,
+    getBlock, getButton, getItem, getObstacle, getTile, isEntrance, sinksBlock,
 } from './mazeRoomEngine.js';
 import { lockGatesAt, pulserAt, trapAt } from './mazeMechanisms.js';
 import { isStruckRecord } from './mazeStrikeFeatures.js';
 import { tileKindDirsAt, tileKindGateId, tileKindPassAt } from './mazeSerializer.js';
 import { ONE_WAY_PASS, kindTurningOf } from './mazeTileKinds.js';
+import { pressRefusalBy, roomLoadError, setRoomLoadError } from './mazePressRefusal.js';
 import { cloneWorld, worldsEqual } from './procgenMaze.js';
 
 /**
@@ -121,6 +122,8 @@ export function readMazeCell(world, x, y, { tileKinds = null } = {}) {
     if (trap) parts.trap = { id: trap.id, label: trap.label, from: `${x},${y}`, lane: trap.lane };
     const pulser = pulserAt(world, x, y);
     if (pulser) parts.pulser = { signal: pulser.token, from: `${x},${y}`, reach: pulser.reach };
+    // ⛓ F6 — a place where blocks sink goes with its tile, under whatever else the tile holds.
+    if (sinksBlock(world, x, y)) parts.sink = true;
     // ⛓ CONTENT SETS TILE-3 — a placed tile kind is a part of the cell like any entity (it never shares one).
     const tileKind = world.tileKinds?.get(`${x},${y}`);
     if (tileKind) parts.tileKind = tileKind;
@@ -160,7 +163,7 @@ function placedTurnDirs(world, x, y, declared) {
  *      before the tile or a floor→wall paste dies on its own leftovers;
  *   2. `setTile` — every entity op refuses a WALL tile, so the tile goes before
  *      the entities or an entity→floor paste dies the other way;
- *   3. the entity ops;
+ *   3. the entity ops, a place where blocks sink first: it may not be put under the others, which may be put on it;
  *   4. `setEntrance` LAST — it refuses a wall tile too, and it is the one op
  *      that touches the world outside this cell (bound 2 in the file docblock).
  *
@@ -176,6 +179,7 @@ export function mazeWriteOps(desc, x, y) {
     if (hasTile) out.push({ op: 'setTile', x, y, tile: desc.tile });
     if (hasEntity && desc.entity) {
         const e = desc.entity;
+        if (e.sink) out.push({ op: 'toggleSink', x, y, on: true });
         if (e.item !== undefined) out.push({ op: 'setItem', x, y, id: e.item });
         if (e.flag !== undefined) out.push({ op: 'setFlag', x, y, index: e.flag });
         if (e.obstacle !== undefined) {
@@ -212,8 +216,8 @@ export function mazeWriteOps(desc, x, y) {
  *    has no tile to clear.
  *
  * ⛔ THE ORDER IS `mazeWriteOps`' ORDER, for the same refusal: entities first,
- * then the tile. (A wall cannot hold an entity, so on a valid world the two
- * never meet in one cell; the order is kept so a world that broke that rule
+ * then the tile. (A wall holds no entity but a pulser or a place where blocks
+ * sink, which do not mind the order; the order is kept so a world that broke that rule
  * still clears instead of refusing on its own leftovers.)
  *
  * ⚠ `incoming` (the descriptor a REPLACE paste is about to write) skips a
@@ -241,7 +245,9 @@ export function mazeClearOps(record, x, y, { fields = null, incoming = null } = 
  * does not carry (`applyEditOp`'s own note), so it is a construction parameter
  * here rather than a default this file invents.
  */
-export function createMazeEditAdapter({ locationNameFormat = undefined, tileKinds = undefined } = {}) {
+export function createMazeEditAdapter({ locationNameFormat = undefined, tileKinds = undefined, loadError = roomLoadError } = {}) {
+    // ⛓ lab-maze-pull-edits — which loader must open the room again: the single-room page's, or a set's (`setRoomLoadError`)
+    const pressRefusal = pressRefusalBy(loadError);
     const base = locationNameFormat ? { locationNameFormat } : {};
     // ⛓ TILE-3 — the loaded packs' declared tile kinds, which `setTileKind` is checked against: an object, or a
     //   function answering the current one (a page whose packs load after the adapter is built).
@@ -279,6 +285,11 @@ export function createMazeEditAdapter({ locationNameFormat = undefined, tileKind
          * stroke says the editor's own sentence and that nothing changed (`editCore.applyOne`'s optional hook).
          */
         groupRefusalText: (res) => `${res.description} Nothing was changed.`,
+        /**
+         * ⛓ lab-maze-pull-edits (⚖ the maintainer 2026-12-20, 77eb540a) — a press that would make a room the lab can't open again.
+         * ⛔ Not asked in `apply`: undo replays every edit through that, and a paste may pass through a broken middle step.
+         */
+        pressRefusal,
         equal: worldsEqual,
         bounds: (record) => ({ w: record.width, h: record.height }),
         // ⛓ LEDGE-1 — with the declared kinds, so a turned one-way kind's dirs ride the descriptor (`readMazeCell`).
@@ -290,6 +301,9 @@ export function createMazeEditAdapter({ locationNameFormat = undefined, tileKind
 
 /** ⛓ The default adapter — every caller that has no page convention to carry. */
 export const mazeEditAdapter = createMazeEditAdapter();
+
+/** ⛓ lab-maze-pull-edits — the same for a room OF A SET: its presses are judged by the set's loader. */
+export const mazeSetRoomEditAdapter = createMazeEditAdapter({ loadError: setRoomLoadError });
 
 /** ⛓ Re-exported so a caller can read the vocabulary off the adapter's own
  *  module rather than reaching past it into the editor. ⛔ The SAME frozen

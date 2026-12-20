@@ -67,6 +67,7 @@ export const MAZE_ART_KEYS = Object.freeze({
     blockDormant: Object.freeze({ key: 'maze:object/block-dormant', colors: ['blockDormant', 'blockEdge'], base: 'marker', what: 'a dormant block kind (a turret)' }),
     button: Object.freeze({ key: 'maze:object/button', colors: ['button'], base: 'marker', what: 'a button, UP' }),
     buttonDown: Object.freeze({ key: 'maze:object/button-down', colors: ['button'], base: 'marker', what: 'a button, DOWN (held by the player, a block or a latch)' }),
+    blockSink: Object.freeze({ key: 'maze:object/block-sink', colors: ['blockSink', 'blockSinkEdge'], base: 'marker', what: 'a place where blocks sink, under whatever stands on the tile (never drawn over Seedling graphics)' }),
     pulser: Object.freeze({ key: 'maze:object/pulser', colors: ['pulser'], base: 'marker', what: 'a pulser\'s body on its wall cell (its ring stays the armed/silent signal)' }),
     pull: Object.freeze({ key: 'maze:object/pull', colors: ['pullTrap', 'pullMouth'], base: 'marker', what: 'a pull\'s trap cell (its disc stays the live/inert tint)' }),
     // ⛓ CONTENT SETS S2 — a region's thing (`mazeThings.js`) that is a piece of information no character or object

@@ -55,13 +55,14 @@ describe('⛓ FEATURE_DRAW — one row per C0 realisation, both ways', () => {
 });
 
 describe('⛓ drawLabFeatures — draws what the world carries', () => {
-    it('level_67__r3c2: 47 block sinks, its shared world\'s owner edges; level_90: its 3 entry gates', () => {
+    it('level_67__r3c2: its 47 block sinks are drawWorld\'s, its shared world\'s owner edges; level_90: its 3 entry gates', () => {
         const w67 = worldOf('level_67__r3c2');
         const ctx = countingCtx();
         const drawn = drawLabFeatures(ctx, w67, { tilePx: 20 });
-        expect(drawn.block_sink).toBe(featureCellsOf(w67).block_sink);
-        expect(drawn.block_sink).toBe(47);
-        expect(ctx.calls.strokeRect).toBe(47);
+        expect(featureCellsOf(w67).block_sink).toBe(47);
+        expect(FEATURE_DRAW.block_sink).toEqual({ by: 'drawWorld' });
+        expect(drawn).not.toHaveProperty('block_sink');
+        expect(ctx.calls.strokeRect).toBe(0);
         expect(drawn.entry_gate).toBe(0);
         expect(drawn.shared_world).toBe(ctx.calls.moveTo);
         expect(drawn.shared_world).toBeGreaterThan(0); // its owned cells are outlined
@@ -74,7 +75,7 @@ describe('⛓ drawLabFeatures — draws what the world carries', () => {
     it('a room with none of them draws nothing; the strike legend lists the room\'s rows', () => {
         const plain = { width: 3, height: 3, entryGates: new Map(), blockSinks: new Set(), sharedWorld: undefined };
         const ctx = countingCtx();
-        expect(drawLabFeatures(ctx, plain, { tilePx: 20 })).toEqual({ shared_world: 0, block_sink: 0, entry_gate: 0 });
+        expect(drawLabFeatures(ctx, plain, { tilePx: 20 })).toEqual({ shared_world: 0, entry_gate: 0 });
         expect(ctx.calls).toEqual({ fillRect: 0, strokeRect: 0, moveTo: 0 });
         expect(strikeLegendOf(worldOf('level_67__r3c2')).length).toBe(Object.keys(SC.level_67__r3c2.playable_payload.action_lib).length);
     });

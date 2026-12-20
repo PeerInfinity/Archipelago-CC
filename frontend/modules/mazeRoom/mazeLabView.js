@@ -132,10 +132,12 @@ import { seedlingLinkFor, seedlingOriginOf } from './mazeSeedlingLink.js';
 import { REDO_COMMAND_ID, UNDO_COMMAND_ID, mountEditorView } from '../procgenCore/editorView.js';
 import { describeOps } from '../procgenCore/editCore.js';
 import { createMazeEditAdapter } from './mazeEditAdapter.js';
+import { setRoomLoadError } from './mazePressRefusal.js';
 import { placeableTileKinds } from './mazeRoomEditor.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { placedTileKindDrift } from './mazeTileKinds.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
+import { HAZARD_TOOLS } from './mazeLabHazardTools.js';
 import { drawEntryGates, drawLabFeatures, drawSelectedExit, featureCellsOf } from './mazeLabFeatureDraw.js';
 import {
     copyFiledSentence, copyInvalidSentence, copyLibraryOf, copyNotFiledSentence, copyOpenedHereSentence, derivedBannerOf, editableCopyPress, seedlingLinkLabel, viewOnlyKindOf,
@@ -400,6 +402,7 @@ export function main() {
     let labTileArt = null;
     let labPackNote = '';
     const labEditAdapter = createMazeEditAdapter({ tileKinds: () => labTileKinds });
+    const setRoomEditAdapter = createMazeEditAdapter({ tileKinds: () => labTileKinds, loadError: setRoomLoadError });
     /**
      * ⛓⛓⛓ EDITOR v3 SLICE A2 — **THE EDIT SESSION IS THE HOME FOR `record`,
      * `edits` AND `certified`**, for the whole page life and not only in the
@@ -979,7 +982,7 @@ export function main() {
             tileArt: labTileArt, tileKinds: labTileKinds ?? {},
         });
         // ⛓ F2 lab-maze-derived-view-copy (⚖ the maintainer R5 "with every feature drawn") — the features `drawWorld` has no art
-        //   for (entry gates, block sinks, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
+        //   for (entry gates, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
         //   ⛔ Not in `drawWorld`: that is the panel's draw too. Draw only (⚖ design-13 D13-4).
         lastFeatureDraw = params.source === SOURCES.SET ? drawLabFeatures(ctx, w, { tilePx: TILE_PX }) : null;
         // ⛓ F3 lab-maze-exits-entry-gates — TOOL-TIME overlays, only while an exit / gate tool is armed (so no canvas
@@ -1445,6 +1448,7 @@ export function main() {
         renderStrikeForm(box, feature.strike, current, applyHere);
         for (const m of MECHANISM_TOOLS) box.appendChild(toolButton(m));
         renderMechanismForm(box, feature.mechanism, current, applyHere);
+        for (const h of HAZARD_TOOLS) box.appendChild(toolButton(h));
     };
 
     const OTHER = Symbol('other');
@@ -3005,7 +3009,7 @@ export function main() {
          * (`mazeSetAdapter.viewOnlyRefusal`), so no other route edits it either.
          */
         const viewOnly = viewOnlyRefusal(entry, index);
-        const roomAdapter = viewOnly ? viewOnlyEditAdapter(labEditAdapter, viewOnly) : labEditAdapter;
+        const roomAdapter = viewOnly ? viewOnlyEditAdapter(setRoomEditAdapter, viewOnly) : setRoomEditAdapter;
         setRoomSess = createEditSession(roomAdapter, world, {
             base: roomBaseTag(library, local, entry),
         });
