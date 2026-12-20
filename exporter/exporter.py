@@ -16,6 +16,7 @@ import Utils
 from .analyzer import analyze_rule, reset_analyze_rule_counter
 from .analyzer.cache import clear_caches as clear_analyzer_caches, closure_func_identity_cache
 from .games import get_game_export_handler, clear_handler_cache
+from .rule_repair import RuleSources, repair_incomplete_rules
 from . import format_fallback
 # The import failure, kept AS TEXT: when it is set, a rule_builder/both export
 # falls back to AST format and says why (format_fallback.py).
@@ -1103,6 +1104,8 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
                 name: id for id, name in world.location_id_to_name.items()
             }
 
+    rule_sources = RuleSources()
+
     for player in multiworld.player_ids:
         player_str = str(player) # Use player_str consistently
 
@@ -1125,7 +1128,7 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
         # Process all regions and their connections
         # Also extract dungeons to separate structure
         with profiler.section("process_regions"):
-            regions_data, dungeons_data = process_regions(multiworld, player, game_handler, location_id_mappings.get(player, {}))
+            regions_data, dungeons_data = process_regions(multiworld, player, game_handler, location_id_mappings.get(player, {}), rule_sources)
 
         export_data['regions'][player_str] = regions_data
 
@@ -1441,6 +1444,11 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
             except Exception as e:
                 logger.warning(f"Error in post_process_data for {game_name}: {e}")
 
+    # Last, with the finished rules and helpers: read again what is visibly incomplete
+    with profiler.section("repair_incomplete_rules"):
+        for player in multiworld.player_ids:
+            repair_incomplete_rules(export_data, rule_sources, player)
+
     return export_data
 
 def _make_rule_dict_serializable(obj: Any, to_dict: Any = None) -> Any:
@@ -1465,15 +1473,23 @@ def _make_rule_dict_serializable(obj: Any, to_dict: Any = None) -> Any:
         return obj
 
 
-def process_regions(multiworld, player: int, game_handler=None, location_name_to_id: Optional[Dict[str, int]] = None) -> tuple:
+def process_regions(multiworld, player: int, game_handler=None, location_name_to_id: Optional[Dict[str, int]] = None,
+                    rule_sources: Optional[RuleSources] = None) -> tuple:
     """
     Process complete region data including all available backend data.
     Returns (regions_data, dungeons_data) tuple with separate structures.
 
     Args:
         location_name_to_id: Pre-computed mapping from location names to IDs (optimization)
+        rule_sources: Where to note the function behind each location's and exit's rule
     """
-    
+
+    def note_source(kind: str, region_name: str, name: Any, rule_func: Any, result: Any) -> None:
+        """A rule of None is a failure, unless the game's own exporter file gave it (then it is in the cache)."""
+        if rule_sources is not None and rule_func is not None:
+            known = _rule_analysis_cache.get((id(rule_func), id(game_handler), player, name))
+            rule_sources.add(player, kind, region_name, name, rule_func, result is None and known is None)
+
     def safe_expand_rule(game_handler, rule_func,
                          rule_target_name: Optional[str] = None,
                          target_type: Optional[str] = None,
@@ -1960,6 +1976,8 @@ def process_regions(multiworld, player: int, game_handler=None, location_name_to
                                               'rule' not in expanded_rule):
                                             expanded_rule = game_handler.postprocess_rule(expanded_rule)
 
+                                note_source('exits', region_name, exit_name, getattr(exit, 'access_rule', None),
+                                            expanded_rule)
                                 exit_data = {
                                     'name': exit_name,
                                     'connected_region': getattr(exit.connected_region, 'name', None) if hasattr(exit, 'connected_region') else None,
@@ -2031,6 +2049,9 @@ def process_regions(multiworld, player: int, game_handler=None, location_name_to
                                         isinstance(access_rule_result, dict) and
                                         'rule' not in access_rule_result):
                                         access_rule_result = game_handler.postprocess_rule(access_rule_result)
+
+                                note_source('locations', region.name, location_name,
+                                            getattr(location, 'access_rule', None), access_rule_result)
 
                                 if hasattr(location, 'item_rule') and location.item_rule is not None:
                                     item_rule_result = safe_expand_rule(

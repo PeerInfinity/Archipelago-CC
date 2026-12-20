@@ -1,0 +1,137 @@
+"""
+Whether the page can answer an exported rule: the signs that the exporter lost a part of it.
+
+- a helper without a body (also a function in a variable, which the file can't hold);
+- an argument that a helper needs and the call doesn't give;
+- an argument that the helper's body never reads, although the call gives something special;
+- a name that nothing sets;
+- a sum of yes/no answers: the page adds only numbers.
+
+A rule without any of these can still be wrong. It only isn't visibly incomplete.
+"""
+
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Set
+
+# Helpers the page answers without a body (astHelpers.js, genericLogic.js)
+PAGE_HELPERS = frozenset({
+    'any', 'all', 'min', 'max', 'set', 'list', 'tuple', 'int', 'bool', 'len', 'sqrt', 'floor', 'ceil', 'getattr',
+    'hasattr', 'iter', 'next', 'can_buy', 'can_buy_unlimited', 'has', 'count', 'location_item_name'})
+# Names the page knows by itself (snapshotInterface.js). It also answers to logic, StateLogic, Bosses, sm and
+# smbm, but only with the few general helpers, so a rule that needs one of those is incomplete.
+PAGE_NAMES = frozenset({
+    'True', 'False', 'None', 'state', 'self', 'player', 'world', 'location', 'inventory', 'settings', 'flags',
+    'regions', 'locations', 'items', 'groups', 'dungeons', 'hat_type_to_item'})
+# Names the exporter itself writes for something the page resolves from the attribute that follows
+EXPORTER_NAMES = frozenset({'multiworld', 'options', 'logic'})
+
+_YES_NO = frozenset({'item_check', 'and', 'or', 'not', 'compare', 'can_reach'})
+
+
+class RuleCompleteness:
+    """Looks for what is missing in the finished rules of one player."""
+
+    def __init__(self, helpers: Optional[Dict[str, Any]], world_data: Optional[Dict[str, Any]] = None):
+        self.helpers = helpers or {}
+        world = world_data if isinstance(world_data, dict) else {}
+        # A name, or a parameter without an argument, can stand for one of the player's settings
+        self.settings: Set[str] = set(world)
+        for part in ('options', 'slot_data'):
+            if isinstance(world.get(part), dict):
+                self.settings |= set(world[part])
+        self._verdicts: Dict[str, Optional[str]] = {}
+
+    def missing(self, rule: Any) -> Optional[str]:
+        """What the rule lacks, in words; None if nothing is visibly missing."""
+        return self._missing(rule, ())
+
+    def _missing(self, rule: Any, params: Iterable[str]) -> Optional[str]:
+        nodes = list(_nodes(rule))
+        bound = set(params).union(*(_binds(node) for node in nodes))
+        for node in nodes:
+            kind = node.get('type')
+            if kind == 'helper':
+                reason = self._call(node)
+                if reason:
+                    return reason
+            elif kind == 'name':
+                name = node.get('name')
+                if name not in bound and name not in PAGE_NAMES and name not in EXPORTER_NAMES \
+                        and name not in self.settings:
+                    return f"nothing sets '{name}'"
+            elif kind == 'sum_of' and _kind(node.get('element_rule')) in _YES_NO:
+                return 'a sum of yes/no answers'
+        return None
+
+    def _call(self, node: Dict[str, Any]) -> Optional[str]:
+        name = node.get('name')
+        if not isinstance(name, str) or 'body' in node:
+            return None
+        definition = self.helpers.get(name)
+        if definition is None:
+            return None if name in PAGE_HELPERS else f"helper '{name}' has no body"
+        if isinstance(definition, dict) and definition.get('params') is not None:
+            reason = self._arguments(node, name, definition)
+            if reason:
+                return reason
+        if name not in self._verdicts:
+            self._verdicts[name] = None  # for a helper that calls itself
+            own = isinstance(definition, dict) and 'body' in definition
+            reason = self._missing(definition['body'] if own else definition,
+                                   definition.get('params') or () if own else ())
+            self._verdicts[name] = reason and f"{reason} (in helper '{name}')"
+        return self._verdicts[name]
+
+    def _arguments(self, node: Dict[str, Any], name: str, definition: Dict[str, Any]) -> Optional[str]:
+        args: List[Any] = node.get('args') or []
+        named: Dict[str, Any] = node.get('kwargs') or {}
+        defaults: Dict[str, Any] = definition.get('defaults') or {}
+        read = {n.get('name') for n in _nodes(definition.get('body')) if n.get('type') in ('name', 'helper')}
+        for i, param in enumerate(definition['params']):
+            given = args[i] if i < len(args) else named.get(param)
+            if param in read:
+                if given is None and param not in defaults and param not in self.settings:
+                    return f"helper '{name}' gets no '{param}'"
+            elif given is not None and not (_kind(given) == 'constant' and param in defaults
+                                            and given.get('value') == defaults[param]):
+                return f"helper '{name}' ignores its '{param}'"
+        return None
+
+
+def _kind(node: Any) -> Any:
+    return node.get('type') if isinstance(node, dict) else None
+
+
+def _nodes(value: Any) -> Iterator[Dict[str, Any]]:
+    """All parts of a rule, without the plain data in its constants."""
+    todo = [value]
+    while todo:
+        value = todo.pop()
+        if isinstance(value, dict):
+            yield value
+            if value.get('type') != 'constant':
+                todo.extend(reversed(list(value.values())))
+        elif isinstance(value, (list, tuple)):
+            todo.extend(reversed(value))
+
+
+def _binds(node: Dict[str, Any]) -> Set[str]:
+    """The names this one part sets."""
+    kind = node.get('type')
+    if kind == 'comprehension_details':
+        return _targets(node.get('target'))
+    if kind in ('lambda', 'helper'):
+        return _targets(node.get('params'))
+    if kind in ('assign', 'aug_assign', 'tuple_assign', 'for_iter', 'for_range'):
+        return set().union(*(_targets(node.get(key)) for key in ('name', 'target', 'targets', 'var', 'vars')))
+    return set()
+
+
+def _targets(value: Any) -> Set[str]:
+    if isinstance(value, str):
+        return {value}
+    if isinstance(value, (list, tuple)):
+        return set().union(*map(_targets, value))
+    if isinstance(value, dict):
+        return _targets(value.get('name')) if value.get('type') == 'name' else \
+            _targets(value.get('elements') or value.get('value'))
+    return set()
