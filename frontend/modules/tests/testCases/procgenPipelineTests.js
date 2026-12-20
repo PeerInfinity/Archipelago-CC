@@ -23,6 +23,7 @@ import {
     labPanelInstances, registerLabPanelInstance, unregisterLabPanelInstance,
 } from '../../procgenLab/labRoomEditor.js';
 import { makeSetRecordEnvelope } from '../../procgenCore/labRoomEnvelope.js';
+import { stubOpening } from '../labStubPage.js';
 import appEventBus from '../../../app/core/eventBus.js';
 import {
     declaredDefaultContentPacks, defaultContentPreloadCalls, preloadedDefaultContentPacks,
@@ -261,8 +262,7 @@ async function procgenPipelineMazeEditRoundTrip(testController) {
         testController.reportCondition('…and the room is open there, with no refusal', !!editing && !panel.warning);
         // ⛓ The real lab stays on screen (the layout is put back); for the
         //   round trips it is stood aside behind the stub, as before.
-        panel._labRoomHandle?.close?.();
-        panel._labRoomHandle = null;
+        panel._closeLabRoom();
         const displaced = labPanelInstances().filter((p) => p.substrate === 'maze');
         for (const p of displaced) unregisterLabPanelInstance(p);
         restore = () => { for (const p of displaced) registerLabPanelInstance(p); };
@@ -272,7 +272,7 @@ async function procgenPipelineMazeEditRoundTrip(testController) {
         host = {
             substrate: 'maze',
             iframeId: 'pipeline-maze-edit-stub',
-            load: (payload) => { sent.load = payload; return true; },
+            load: (payload, beside) => { sent.load = payload; sent.beside = beside; sent.state = 'held'; return true; },
             navigate: (search) => { sent.navigate = search; return true; },
             raise: () => true,
             _note: () => {},
@@ -281,7 +281,7 @@ async function procgenPipelineMazeEditRoundTrip(testController) {
         appEventBus.registerPublisher('procgenLab:levelChanged', 'tests');
         const envelope = (room, record) => ({
             substrate: 'maze', iframeId: host.iframeId,
-            payload: makeSetRecordEnvelope({ substrate: 'maze', room, record }),
+            payload: makeSetRecordEnvelope({ substrate: 'maze', room, record, opening: stubOpening(sent, room) }),
         });
         const session = async (edit) => {
             sent.load = null; sent.navigate = null;

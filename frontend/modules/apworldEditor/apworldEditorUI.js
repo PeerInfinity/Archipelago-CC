@@ -96,6 +96,7 @@ import {
   DEFAULT_LOCATION_COST, DEFAULT_REGION_COST,
 } from '../shared/procgen/loopCostDefaults.js';
 import { getRegionEditor } from '../procgenPipeline/regionEditors.js';
+import { leftWithoutCloseText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
 /**
  * ⛓ H4b — the per-region Edit door. `regionRoundTrip` names NO substrate: it
  * resolves `roomEditor` and `regionRoundTrip` off the registry, so this panel
@@ -901,7 +902,10 @@ class ApworldEditorUI {
      * land an op built against a document nobody is editing any more.
      */
     this._roomVerdicts.clear();
+    const waiting = this.roomEditorSession?.handle ? this.roomEditorSession.region : null;
     this._closeRoomEditor();
+    // ⚖ the maintainer 2026-12-20 — a room still open in a lab has no document to come back to: said now, once
+    if (waiting) this._opMessage = leftWithoutCloseText(waiting, { reopen: false });
     // ⛓ S0 — and the sidecar view's disclosures: a new document's list starts
     //   collapsed, and a `slot|region` key from the old one names nothing here.
     this._expandedSidecarJson.clear();
@@ -6386,10 +6390,36 @@ class ApworldEditorUI {
       this._render();
       return { refused: inspection.why };
     }
-    this._closeRoomEditor();
+    const parked = this.roomEditorSession;
+    const editing = (frozen) => {
+      this._opMessage = `Editing "${regionName}" in the ${inspection.substrate} editor. `
+        + `Save there to return ONE edit here.${frozen
+          ? ` ⚠ ${frozen} access rule${frozen === 1 ? '' : 's'} here cannot be re-derived from `
+            + 'the room and will be left exactly as they are.'
+          : ''}`;
+      this._render();
+      return { opened: true };
+    };
+    // ⚖ the maintainer 2026-12-20 — the same room again, still open in the lab: nothing is reloaded, the lab comes forward
+    if (parked?.key === key && parked.handle?.isOpen?.()) {
+      parked.handle.raise();
+      return editing(parked.frozen);
+    }
+    // ⛔ A room that is really open in a lab is NOT given up for this one: the lab refuses the second
+    if (!parked?.handle?.isOpen?.()) this._closeRoomEditor();
+    const mine = { key, region: regionName, handle: null, frozen: inspection.frozen.length };
+    const ended = (text) => {
+      mine.over = true;
+      if (this.roomEditorSession === mine) this.roomEditorSession = null;
+      this._opMessage = text;
+      this._render();
+    };
     let handle;
     try {
-      handle = await openRegionRoom(inspection, (out) => this._onRoomEdited(regionName, out));
+      handle = await openRegionRoom(inspection, (out) => this._onRoomEdited(regionName, out), {
+        onLeft: () => ended(leftWithoutCloseText(regionName)),
+        onRefused: (why, page) => ended(notOpenedText(regionName, page, why)),
+      });
     } catch (err) {
       this._opMessage = `Edit failed: ${err.message}`;
       this._render();
@@ -6400,19 +6430,15 @@ class ApworldEditorUI {
     //   door's own sentence — "no Procgen Lab panel is mounted", say — and is
     //   NOT cached: it is about the app's layout right now, not this document.
     if (handle && handle.ok === false) {
-      this._opMessage = `Edit refused: ${handle.why}`;
+      const why = handle.refused ? notOpenedText(regionName, handle.page, handle.refused) : handle.why;
+      this._opMessage = handle.refused ? why : `Edit refused: ${why}`;
       this._render();
-      return { refused: handle.why };
+      return { refused: why };
     }
-    this.roomEditorSession = { key, region: regionName, handle: handle ?? null };
-    const frozen = inspection.frozen.length;
-    this._opMessage = `Editing "${regionName}" in the ${inspection.substrate} editor. `
-      + `Save there to return ONE edit here.${frozen
-        ? ` ⚠ ${frozen} access rule${frozen === 1 ? '' : 's'} here cannot be re-derived from `
-          + 'the room and will be left exactly as they are.'
-        : ''}`;
-    this._render();
-    return { opened: true };
+    if (mine.over) return { opened: false };
+    mine.handle = handle ?? null;
+    this.roomEditorSession = mine;
+    return editing(mine.frozen);
   }
 
   /**
