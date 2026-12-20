@@ -25,6 +25,7 @@ import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { LoopModeRunner } from './loopModeRunner.js';
 import { DEFAULT_MANA_STRATEGY, MANA_STRATEGIES, MANA_STRATEGY_LABELS } from './loopDriver.js';
 import { WALK_ORDERS, WALK_ORDER_LABELS, chooseWalkTarget, frozenFindPath, hypotheticalFindPath, parseWalkOrder, rowMetaOf } from './walkOrder.js';
+import { isAutoCollectedEvent, nearestReachable } from './reachableTargets.js';
 import { routeEventsPlan } from './routeEvents.js';
 import { planDiscoveryGoal } from './discoveryPlanner.js';
 import { planFromDiscoveryGoal, planFromRoute, shrinkPlan, emptyPlanPayload, samePlan } from './botPlan.js';
@@ -427,7 +428,7 @@ export class PlaybackBotUI {
 
     async play(rateHz = this._rate) {
         this._rate = rateHz;
-        if (this._usesTimer()) return this._timerBegin();
+        if (this._usesReachable()) return this._inLoopMode() ? this._playLoops() : this._timerBegin();
         if (this._usesDiscovery()) return this._playDiscovery('play');
         if (this._inLoopMode()) return this._playLoops();
         this._syncCurrentRegion();
@@ -486,7 +487,7 @@ export class PlaybackBotUI {
     }
 
     async step() {
-        if (this._usesTimer()) return this._timerQuickCheck();
+        if (this._usesReachable()) return this._inLoopMode() ? this._playLoops({ once: true }) : this._timerQuickCheck();
         if (this._usesDiscovery()) return this._playDiscovery('step');
         if (this._inLoopMode()) return this._playLoops({ once: true });
         this._syncCurrentRegion();
@@ -1239,13 +1240,13 @@ export class PlaybackBotUI {
         return (exits.find((e) => e?.name === 'GameStart') ?? exits[0])?.connected_region ?? null;
     }
 
-    /** The 'reachable' source, and the panel wired a timer. */
     /** The panel wired a timer: the 'reachable' source is available. */
     hasTimer() {
         return !!this._timer;
     }
 
-    _usesTimer() {
+    /** The 'reachable' source. Loop mode plays it through the Loops queue, like the sphere log; else the timer checks. */
+    _usesReachable() {
         return this._targetSource === TARGET_SOURCES.reachable && !!this._timer;
     }
 
@@ -1470,7 +1471,8 @@ export class PlaybackBotUI {
             this._loopRunner = new LoopModeRunner({
                 ...this._loopRunnerDeps,
                 flush: () => this._flushSnapshot(),
-                nextTarget: () => this._nextLoopTarget(),
+                nextTarget: () => (this._usesReachable() ? this._nextReachableLoopTarget() : this._nextLoopTarget()),
+                whenNoTarget: () => (this._usesReachable() ? this._nothingReachable() : null),
                 getStrategy: () => this._manaStrategy,
                 onStatus: (text) => { this._setStatus(text); this._render(); },
                 onReasoning: (lines) => this._onReasoning(lines),
@@ -1489,14 +1491,17 @@ export class PlaybackBotUI {
 
     /**
      * ⛓ LOOP MODE — play loops: the runner writes one loop at a time into the Loops queue and runs it, until every
-     * sphere-log location is checked (or the user stops it — it never gives up). `once` plays a single loop.
+     * sphere-log location is checked (or the user stops it — it never gives up). `once` plays a single loop. The
+     * 'reachable' source needs no sphere log: each loop goes for the nearest location reachable then.
      */
     async _playLoops({ once = false } = {}) {
-        this._ensureQueueBuilt();
-        if (!this._queue.length) {
-            this._setStatus('no sphere log');
-            this._render();
-            return;
+        if (!this._usesReachable()) {
+            this._ensureQueueBuilt();
+            if (!this._queue.length) {
+                this._setStatus('no sphere log');
+                this._render();
+                return;
+            }
         }
         const runner = this.getLoopRunner();
         if (runner.isActive()) return;
@@ -1513,6 +1518,41 @@ export class PlaybackBotUI {
         this._advanceCursor();
         const head = this._queue?.[this._cursor];
         return head ? { locationName: head.locationName, regionName: head.regionName } : null;
+    }
+
+    /** The locations the player checks (never an auto-collected event) that the snapshot does not hold as checked. */
+    _uncheckedLocations() {
+        const staticData = this._getStaticData?.() ?? null;
+        const checked = new Set(this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations ?? []);
+        const out = [];
+        for (const loc of staticData?.locations?.values?.() ?? []) {
+            if (!loc?.name || checked.has(loc.name) || isAutoCollectedEvent(loc, staticData.items)) continue;
+            out.push({ name: loc.name, region: loc.parent_region ?? loc.region ?? null });
+        }
+        return out;
+    }
+
+    /** ⛓ TARGET SOURCE 'reachable' in Loop mode — the checkable location nearest to the loop start, or null. */
+    _nextReachableLoopTarget() {
+        const d = this._loopRunnerDeps;
+        const meta = rowMetaOf(this._getRulesJson?.() ?? null, String(this._getPlayerId?.() ?? '1'));
+        return nearestReachable({
+            startRegion: d.getStartRegion(),
+            locations: this._uncheckedLocations().filter((l) => d.isLocationCheckable(l.name)),
+            exitsOf: d.exitsOf,
+            isGoal: (name) => meta.get(name)?.goal === true,
+        });
+    }
+
+    /**
+     * Nothing is reachable for the 'reachable' source: while connected, another player's item may still open something
+     * (⚖ the maintainer 2026-12-20, 1adb5c20), so the runner waits; offline the run is over, and says what is left.
+     */
+    _nothingReachable() {
+        const left = this._uncheckedLocations().length;
+        if (left === 0) return null;
+        if (this._connected()) return { wait: 'nothing is reachable until another item arrives' };
+        return { note: `nothing more is reachable, ${left} location${left === 1 ? '' : 's'} left` };
     }
 
     /**
@@ -2862,8 +2902,10 @@ export class PlaybackBotUI {
             if (this._status && this._status !== 'idle') {
                 // ⛓ S2 — a live walk's note ("solving…") rides after the status.
                 this._statusEl.textContent = this._walkNote ? `${this._status} — ${this._walkNote}` : this._status;
-            } else if (this._usesTimer()) {
-                this._statusEl.textContent = 'Any reachable location: Play checks them on the timer, Step checks one now.';
+            } else if (this._usesReachable()) {
+                this._statusEl.textContent = this._inLoopMode()
+                    ? 'Any reachable location: Play plays loops to the nearest one, Step plays one loop.'
+                    : 'Any reachable location: Play checks them on the timer, Step checks one now.';
             } else if (this._usesDiscovery()) {
                 // ⛓ DISCOVERY — never reads the sphere log, not even for the idle line.
                 this._statusEl.textContent = this._discoveryActive()

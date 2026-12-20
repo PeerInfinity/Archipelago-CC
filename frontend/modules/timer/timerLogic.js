@@ -5,7 +5,7 @@ import settingsManager from '../../app/core/settingsManager.js';
 import { PathFinder } from '../shared/pathfinder.js';
 import { frozenFindPath } from '../playbackBot/walkOrder.js';
 import { DEFAULT_TIMER_CHECK_ORDER, TIMER_CHECK_ORDERS, picksByCost, pickTimerCheck } from './checkOrder.js';
-import { playerChecksEvent } from '../stateManager/core/eventKinds.js';
+import { isAutoCollectedEvent } from '../playbackBot/reachableTargets.js';
 
 // settingsManager key for the batch-checks toggle (schema registered in
 // timer/index.js). When true (default) the timer batch-checks all accessible
@@ -25,33 +25,6 @@ function log(level, message, ...data) {
     const consoleMethod = console[level === 'info' ? 'log' : level] || console.log;
     consoleMethod(`[timerLogic] ${message}`, ...data);
   }
-}
-
-/**
- * Determines if a location is an "event location" that should be auto-collected.
- * Event locations are those whose items have event=true in the item data.
- *
- * This is different from locations with id=null, which in Archipelago just means
- * the location is not reported to the multiworld server. For example, DLCQuest's
- * coin pickup locations have id=null but should be manually checkable because
- * their items have event=false.
- *
- * @param {Object} loc - The location object
- * @param {Object} itemData - Map or object of item name -> item data
- * @returns {boolean} True if this is an event location (auto-collected)
- */
-function isEventLocation(loc, itemData) {
-  if (!loc.item || !loc.item.name) {
-    return false;
-  }
-  // An event the player checks like a location (event_kind 'goal': an add-on slot's goal) is not skipped.
-  if (playerChecksEvent(loc)) return false;
-
-  const fullItemData = itemData instanceof Map
-    ? itemData.get(loc.item.name)
-    : itemData[loc.item.name];
-
-  return fullItemData && fullItemData.event === true;
 }
 
 export class TimerLogic {
@@ -222,7 +195,7 @@ export class TimerLogic {
             // Event locations are determined by the item's event flag, NOT by location.id
             // Locations with id=null may still be manually checkable (e.g., DLCQuest coin pickups)
             const manuallyCheckableLocations = locationsArray.filter(
-              loc => !isEventLocation(loc, staticData.items)
+              loc => !isAutoCollectedEvent(loc, staticData.items)
             );
             const totalCheckable = manuallyCheckableLocations.length;
 
@@ -283,7 +256,7 @@ export class TimerLogic {
 
               // Use item's event flag to determine manually-checkable locations
               const manuallyCheckableLocations = locationsArray.filter(
-                loc => !isEventLocation(loc, staticData.items)
+                loc => !isAutoCollectedEvent(loc, staticData.items)
               );
               const checkedSet = new Set(snapshot.checkedLocations || []);
               const checkedManualLocations = manuallyCheckableLocations.filter(
@@ -480,7 +453,7 @@ export class TimerLogic {
 
       // Skip event locations (determined by item's event flag, not location.id)
       // Locations with id=null may still be manually checkable (e.g., DLCQuest coin pickups)
-      if (isEventLocation(loc, staticData.items)) {
+      if (isAutoCollectedEvent(loc, staticData.items)) {
         skippedEventCount++;
         continue;
       }
@@ -634,7 +607,7 @@ export class TimerLogic {
             if (updatedCheckedSet.has(loc.name)) continue;
 
             // Skip event locations (determined by item's event flag)
-            if (isEventLocation(loc, updatedStaticData.items)) continue;
+            if (isAutoCollectedEvent(loc, updatedStaticData.items)) continue;
             if (this.attemptedChecks.has(loc.name)) continue;
 
             const isAccessible = updatedSnapshotInterface.isLocationAccessible(loc.name);
