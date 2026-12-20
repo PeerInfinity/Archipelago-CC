@@ -1,6 +1,6 @@
 /**
  * ⛓ seedling-js-decline-idle-reask (⚖ the maintainer 2026-12-15: "Build it, OFF (Recommended)") — the contract of
- * `DECLINE_IDLE_REASK` (OFF), with scripted answers; `declineIdleReask.train.test.js` asks the real solver.
+ * `DECLINE_IDLE_REASK` (ON by default since 2026-12-19), with scripted answers; `declineIdleReask.train.test.js` asks the real solver.
  *   (a) the switch, the room-refusal test and the schedule (pure);
  *   (b) the page (`createJsRuntime`, the Starting House): what is asked, when, and what follows;
  *   (c) the recorded L40 state: the fork that stands still first.
@@ -81,12 +81,12 @@ function house(script, { around = (service) => service, ...options } = {}) {
 const on = (fn) => withDeclineIdleReask(true, fn);
 
 describe('⛓ (a) the switch, the room-refusal test, the schedule', () => {
-    it('ships OFF; its env name is in the one table; the wrapper restores the value', () => {
-        expect(DECLINE_IDLE_REASK_DEFAULT).toBe(false);
-        expect(DECLINE_IDLE_REASK.enabled).toBe(process.env[NAME] === '1');
+    it('ships ON; its env name is in the one table; the wrapper restores the value', () => {
+        expect(DECLINE_IDLE_REASK_DEFAULT).toBe(true);
+        expect(DECLINE_IDLE_REASK.enabled).toBe(process.env[NAME] !== '0');
         expect(SOLVER_ENV_NAMES).toContain(NAME);
-        expect(() => withDeclineIdleReask(true, () => { throw new Error('x'); })).toThrow('x');
-        expect(DECLINE_IDLE_REASK.enabled).toBe(process.env[NAME] === '1');
+        expect(() => withDeclineIdleReask(false, () => { throw new Error('x'); })).toThrow('x');
+        expect(DECLINE_IDLE_REASK.enabled).toBe(process.env[NAME] !== '0');
     });
 
     it('the page URL turns it on by itself (the main thread has no `process`)', () => {
@@ -94,6 +94,14 @@ describe('⛓ (a) the switch, the room-refusal test, the schedule', () => {
             const at = (search) => declineIdleReaskOn({ location: { search } });
             expect(at(`?seedlingSolverEnv=${NAME}=1`)).toBe(true);
             for (const s of ['', `?seedlingSolverEnv=${NAME}=0`, '?seedlingSolverEnv=SEEDLING_HELD_RETRY_FULL_FIRST=1']) expect(at(s)).toBe(false);
+        });
+    });
+
+    it('the page URL turns it off by itself', () => {
+        withDeclineIdleReask(true, () => {
+            const at = (search) => declineIdleReaskOn({ location: { search } });
+            expect(at(`?seedlingSolverEnv=${NAME}=0`)).toBe(false);
+            for (const s of ['', `?seedlingSolverEnv=${NAME}=1`, '?seedlingSolverEnv=SEEDLING_HELD_RETRY_FULL_FIRST=0']) expect(at(s)).toBe(true);
         });
     });
 

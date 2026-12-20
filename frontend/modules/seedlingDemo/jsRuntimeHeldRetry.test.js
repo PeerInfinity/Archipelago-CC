@@ -30,6 +30,10 @@ import { createJsRuntime } from './jsRuntimeCore.js';
 import { ANYTIME_PASSES, SOLVER_BUDGET_WORK } from './jsRuntimeSolver.js';
 import { WALK_STATES } from './jsRuntimeWalker.js';
 import { expiryFailure, MAX_SOLVE_RETRIES, SOLVE_RETRY_BUDGET_FACTOR } from './wasmPlayback.js';
+import { withDeclineIdleReask } from './declineIdleReask.js';
+
+/** These rows pin a refusal's OWN outcome, at once; ON (the default) it comes after the idle re-asks (`declineIdleReask.test.js`). */
+const reaskOff = (fn) => withDeclineIdleReask(false, fn);
 
 const MAP = JSON.parse(readFileSync(new URL('../flashPanel/atlases/seedling-map.json', import.meta.url), 'utf8'));
 const DOOR = { kind: 'exit', level: 86, tiles: [[3, 4]], name: 'stub door' };
@@ -123,7 +127,7 @@ describe('⛓ (a) THE HELD RETRY — a cut refusal is asked once more, held, at 
         expect(rt.playback.solverStats).toMatchObject({ retries: 1, expiries: 2, fallbacks: [] });
     });
 
-    it('no cut → no re-ask (a named refusal is the existing decline)', () => {
+    it('no cut → no re-ask (a named refusal is the existing decline)', () => reaskOff(() => {
         const service = scripted([() => namedRefusal()]);
         const rt = house(service);
         rt.playback.walkTo(DOOR);
@@ -132,7 +136,7 @@ describe('⛓ (a) THE HELD RETRY — a cut refusal is asked once more, held, at 
         expect(service.asked).toHaveLength(1);
         expect(rt.playback.solverStats).toMatchObject({ retries: 0, expiries: 0, declines: 1 });
         expect(declinedWalking(rt, 'the combat ladder is EXHAUSTED (stub)')).toBe(true);
-    });
+    }));
 
     it('a cut with a PLAN in hand plays it (provisional), no re-ask; no work limit never re-asks', () => {
         const provisional = (q) => ({ ...idlePlan(q), passes: [{ pass: 'dashless', ok: true }, { pass: 'full', ok: false, limit: 'budget' }] });
@@ -173,7 +177,7 @@ function continuation(script) {
 }
 
 describe('⛓ (b) CONTINUATION → FRESH SOLVE (W7) — one forced re-arrival, then a fresh solve', () => {
-    it('a refused continuation → ONE forced re-arrival (the room re-booted at its arrival) + a fresh solve, named and counted', () => {
+    it('a refused continuation → ONE forced re-arrival (the room re-booted at its arrival) + a fresh solve, named and counted', () => reaskOff(() => {
         const { rt, service, session, prefix } = continuation([() => namedRefusal(), (q) => idlePlan(q)]);
         ticks(rt, 10);
         expect(service.asked).toHaveLength(3);
@@ -190,7 +194,7 @@ describe('⛓ (b) CONTINUATION → FRESH SOLVE (W7) — one forced re-arrival, t
         expect(b.message).toMatch(/^\[js runtime\] boot level 86 at \(48, 48\) — re-entering level 86 \(forced re-arrival: the solver declined /);
         expect(rt.events.some((e) => e.solver === 'fallback' && /falling back to a forced re-arrival$/.test(e.message))).toBe(true);
         expect(rt.playback.state).toBe(WALK_STATES.WALKING);
-    });
+    }));
 
     it('a continuation cut twice falls back too (`continuation-budget`), after its held retry', () => {
         const { rt, service, p0, prefix } = continuation([cutRefusal, cutRefusal, (q) => idlePlan(q)]);
@@ -203,7 +207,7 @@ describe('⛓ (b) CONTINUATION → FRESH SOLVE (W7) — one forced re-arrival, t
         expect(rt.playback.state).toBe(WALK_STATES.WALKING);
     });
 
-    it('a refused FRESH solve → the existing path (a decline), never a second re-arrival', () => {
+    it('a refused FRESH solve → the existing path (a decline), never a second re-arrival', () => reaskOff(() => {
         const { rt, service } = continuation([() => namedRefusal(), () => namedRefusal('fresh: no corridor (stub)')]);
         const before = boots(rt).length;
         ticks(rt, 10);
@@ -212,9 +216,9 @@ describe('⛓ (b) CONTINUATION → FRESH SOLVE (W7) — one forced re-arrival, t
         expect(rt.playback.solverStats).toMatchObject({ continuations: 1, declines: 1 });
         expect(rt.playback.solverStats.fallbacks).toHaveLength(1);
         expect(declinedWalking(rt, 'fresh: no corridor (stub)')).toBe(true);
-    });
+    }));
 
-    it('a goal\'s FIRST solve in a room no plan played in is not a continuation: its refusal is the existing decline', () => {
+    it('a goal\'s FIRST solve in a room no plan played in is not a continuation: its refusal is the existing decline', () => reaskOff(() => {
         const service = scripted([() => namedRefusal()]);
         const rt = house(service);
         rt.playback.walkTo(OTHER);
@@ -224,5 +228,5 @@ describe('⛓ (b) CONTINUATION → FRESH SOLVE (W7) — one forced re-arrival, t
         expect(service.asked).toHaveLength(1);
         expect(boots(rt).length).toBe(before);
         expect(rt.playback.solverStats).toMatchObject({ continuations: 0, declines: 1, fallbacks: [] });
-    });
+    }));
 });
