@@ -44,7 +44,7 @@
 import eventBus from '../../app/core/eventBus.js';
 import {
     LAB_EVENTS, SUBSTRATES, addressedTo, assertLoad, assertNavigate,
-    assertOpenInApworldEditor, assertRequestState, labAtlasRefusal, labLevelSetVerdicts, summarizeValue,
+    assertOpenInApworldEditor, assertRelease, assertRequestState, labAtlasRefusal, labLevelSetVerdicts, summarizeValue,
 } from '../procgenCore/labProtocol.js';
 import { putAtlases } from '../procgenCore/atlasCache.js';
 import { levelSetCache } from '../procgenCore/levelSetCache.js';
@@ -505,16 +505,16 @@ export class ProcgenLabPanelUI {
     _address() { return { substrate: this.substrate, iframeId: this.iframeId }; }
 
     /* ══════════════════════════════════════════════════════════════════
-     * THE THREE VERBS
+     * THE FOUR VERBS
      * ══════════════════════════════════════════════════════════════════ */
 
     /** Load a level payload into the frame. Queued while it is not connected. */
-    load(payload, { library = null, original = null, destination = null } = {}) {
+    load(payload, { library = null, original = null, destination = null, opening = null } = {}) {
         // ⛓ F3 — `library` (`{lineageId, parent}`) is labProtocol's optional field, sent only when given
         // ⛓ F2 — `original` (a view-only room's ORIGINAL, beside the document) likewise: absent unless given
         const message = {
             ...this._address(), payload, ...(library ? { library } : {}), ...(original ? { original } : {}),
-            ...(destination ? { destination } : {}),
+            ...(destination ? { destination } : {}), ...(opening ? { opening } : {}),
         };
         assertLoad(message);
         if (!this.connected) {
@@ -536,6 +536,17 @@ export class ProcgenLabPanelUI {
             return false;
         }
         this._publish(LAB_EVENTS.navigate, message, assertNavigate);
+        return true;
+    }
+
+    /**
+     * Tell the frame that nobody waits for this opening any more. A load still queued for it goes out WITHOUT the
+     * opening (the document is still shown, as before). Nothing to tell a frame that is not connected.
+     */
+    release(opening) {
+        if (this.pendingLoad?.opening?.id === opening) delete this.pendingLoad.opening;
+        if (!this.connected) return false;
+        this._publish(LAB_EVENTS.release, { ...this._address(), opening }, assertRelease);
         return true;
     }
 

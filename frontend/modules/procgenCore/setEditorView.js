@@ -205,7 +205,8 @@ const el = (doc, tag, className, text) => {
  * @param {Function} o.say         the status line
  * @param {Function} o.roomSession `() => {room, ops, session}|null`
  * @param {Function} o.openRoomAt  `(index) => boolean`
- * @param {Function} o.discardRoom `() => void`
+ * @param {Function} o.discardRoom `({closed}) => void`, `closed: true` only from the CLOSE button, after its fold worked:
+ *   a panel that opened the room saves on that and on nothing else (`labOpening.js`)
  * @param {Function} o.download    `(name, text, type) => void`
  * @param {Function} [o.onSetChange] `({why}) => void` — the page re-renders its
  *   own readouts. ⛔ **ONE ORDERING RULE, AND IT IS THE CONTRACT** (EDITOR v3
@@ -2047,7 +2048,7 @@ export function mountSetEditor({
             say(adapterFns.closeRefusalText?.(e, session, open.session, open.room) ?? e.message, true, { now: true });
             return;
         }
-        discardRoom();
+        discardRoom({ closed: true });
         stills.clear();
         say(`the room session on room ${open.room} was CLOSED into the ${NOUN} — ${open.ops} room `
             + 'edit(s) became ONE `replace-room`');

@@ -6,9 +6,10 @@
  *  · the door REFUSES rather than hanging, in every way it can fail before the
  *    document is in the page (an unknown page, no panel mounted, a payload the
  *    panel throws on);
- *  · the OUT path is the envelope's `room` TRANSITION `n → null` and nothing
- *    else — not a count of edits (trap 599's family), not the first
- *    `levelChanged` after the load;
+ *  · the OUT path is the page's `closed` for THIS opening and nothing else:
+ *    not "no room is open", not a count of edits (trap 599's family), not the
+ *    first `levelChanged` after the load (every other ending:
+ *    `labOpeningRoundTrip.test.js`);
  *  · `onSave` fires EXACTLY ONCE and the subscription is gone afterwards;
  *  · this module imports nothing from a substrate.
  *
@@ -64,7 +65,14 @@ function fakePanel({ substrate = 'maze', iframeId = IFRAME_ID, onNavigate = null
         raised: 0,
         notes: [],
         loadArgs: [],
-        load(...args) { this.loads.push(args[0]); this.loadArgs.push(args); return true; },
+        load(...args) {
+            this.loads.push(args[0]);
+            this.loadArgs.push(args);
+            this.opening = args[1].opening;
+            lastOpening = this.opening;
+            wasOpen = false;
+            return true;
+        },
         navigate(search) {
             if (onNavigate) onNavigate(search);
             this.navigates.push(search);
@@ -79,9 +87,14 @@ const announce = (payload, iframeId = IFRAME_ID, substrate = 'maze') => {
     eventBus.publish('procgenLab:levelChanged', { substrate, iframeId, payload }, 'testFrame');
 };
 
-const envelope = (room, record) => envelopeMod.makeSetRecordEnvelope({
-    substrate: 'maze', room, record,
-});
+/** What a page that leaves a room only by CLOSE reports about the last opening it was sent: held → open → closed. */
+let lastOpening = null;
+let wasOpen = false;
+const envelope = (room, record, substrate = 'maze') => {
+    wasOpen = wasOpen || room !== null;
+    const state = room !== null ? 'open' : (wasOpen ? 'closed' : 'held');
+    return envelopeMod.makeSetRecordEnvelope({ substrate, room, record, opening: { id: lastOpening.id, state } });
+};
 
 const LIBRARY = { library: { library_id: 'demo', entries: [{}, {}, {}] }, overlay: {} };
 
@@ -166,21 +179,21 @@ describe('labRoomEditor — it refuses by name and never throws', () => {
 describe('labRoomEditor — document in, ONE room, folded document out', () => {
     /**
      * ⛓ F3 — the library version an edit continues travels BESIDE the document, as `load`'s second argument, and only
-     * when given: without it the panel gets the ONE-argument call every host made before (the maze page included).
+     * when given.
      * MUTANT: always pass `{library}` (or never) reds one of the two.
      */
     it('⛓ F3: `library` reaches panel.load as a second argument only when given; the document is untouched', () => {
         const plain = fakePanel();
         mod.registerLabPanelInstance(plain);
         expect(mod.openLabRoomEditor({ page: 'maze', arm: 'set', room: 0, record: LIBRARY, onSave() {} }).ok).toBe(true);
-        expect(plain.loadArgs).toEqual([[LIBRARY]]);
+        expect(plain.loadArgs).toEqual([[LIBRARY, { opening: { id: expect.any(String), room: 0 } }]]);
         mod.clearLabPanelInstances();
         const named = fakePanel({ substrate: 'seedling' });
         mod.registerLabPanelInstance(named);
         const library = { lineageId: 'L', parent: 'E' };
         const before = JSON.stringify(LIBRARY);
         expect(mod.openLabRoomEditor({ page: 'seedling', arm: 'edit', room: 0, record: LIBRARY, onSave() {}, library }).ok).toBe(true);
-        expect(named.loadArgs).toEqual([[LIBRARY, { library }]]);
+        expect(named.loadArgs).toEqual([[LIBRARY, { library, opening: expect.anything() }]]);
         expect(JSON.stringify(LIBRARY)).toBe(before);
     });
 
@@ -195,14 +208,14 @@ describe('labRoomEditor — document in, ONE room, folded document out', () => {
         const before = JSON.stringify(LIBRARY);
         expect(mod.openLabRoomEditor({ page: 'maze', arm: 'set', room: 0, record: LIBRARY, onSave() {}, original }).ok)
             .toBe(true);
-        expect(p1.loadArgs).toEqual([[LIBRARY, { original }]]);
+        expect(p1.loadArgs).toEqual([[LIBRARY, { original, opening: expect.anything() }]]);
         mod.clearLabPanelInstances();
         const p2 = fakePanel();
         mod.registerLabPanelInstance(p2);
         const library = { lineageId: 'L', parent: 'E' };
         expect(mod.openLabRoomEditor({ page: 'maze', arm: 'set', room: 0, record: LIBRARY, onSave() {}, library, original })
             .ok).toBe(true);
-        expect(p2.loadArgs).toEqual([[LIBRARY, { library, original }]]);
+        expect(p2.loadArgs).toEqual([[LIBRARY, { library, original, opening: expect.anything() }]]);
         expect(JSON.stringify(LIBRARY)).toBe(before);
     });
 
@@ -213,13 +226,13 @@ describe('labRoomEditor — document in, ONE room, folded document out', () => {
             const panel = fakePanel();
             mod.registerLabPanelInstance(panel);
             expect(mod.openLabRoomEditor({ page: 'maze', arm: 'set', room: 0, record: LIBRARY, onSave() {}, ...beside }).ok).toBe(true);
-            expect(panel.loadArgs).toEqual([[LIBRARY, beside]]);
+            expect(panel.loadArgs).toEqual([[LIBRARY, { ...beside, opening: expect.anything() }]]);
             mod.clearLabPanelInstances();
         }
     });
 
     it('⛓⛓⛓ loads the document, navigates to the room, and calls onSave ONCE on the '
-        + 'room → null transition', () => {
+        + 'page\'s CLOSE', () => {
         const panel = fakePanel();
         mod.registerLabPanelInstance(panel);
         const saved = [];
@@ -374,10 +387,10 @@ describe('labRoomEditor — the panel registry and the binding', () => {
         expect(openSeed({ room: 3, record: LIBRARY, onSave: () => {} }).ok).toBe(true);
         expect(maze.loads.length).toBe(1);
         expect(seed.loads.length).toBe(1);
+        lastOpening = maze.opening;
         announce(envelope(null, LIBRARY));
-        announce(envelopeMod.makeSetRecordEnvelope({
-            substrate: 'seedling', room: null, record: LIBRARY,
-        }), 'procgenLab-seedling-2', 'seedling');
+        lastOpening = seed.opening;
+        announce(envelope(null, LIBRARY, 'seedling'), 'procgenLab-seedling-2', 'seedling');
         expect(maze.navigates).toEqual(['?source=set&room=0']);
         expect(seed.navigates).toEqual(['?source=edit&room=3']);
     });
@@ -430,6 +443,8 @@ describe('labRoomEditor — what it is allowed to know', () => {
          */
         expect(specs).toEqual([
             '../procgenCore/labProtocol.js',
+            // ⛓ leave-lab-without-close: the opening ids and states. Pure state, no imports.
+            '../procgenCore/labOpening.js',
             '../procgenCore/labRoomEnvelope.js',
             // ⛓ procgen-lab-split: the lab names for the refusal. Pure data, no imports (its docblock says why).
             './labModules.js',
