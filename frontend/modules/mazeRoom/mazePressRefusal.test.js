@@ -67,7 +67,7 @@ function refusedWith(s, op, said) {
     return res;
 }
 
-describe('the five sentences, through a real session', () => {
+describe('each approved sentence, through a real session', () => {
     /** ⛔ MUTANT: no check — every row of this block is accepted: red. */
     it('1: an arrow trap in a room with a trap that pulls', () => {
         const s = open(ONE);
@@ -105,7 +105,7 @@ describe('the five sentences, through a real session', () => {
         expect(mazePressRefusal(s.record(), walled).description).toBe(WALL_ON(3, 2));
         expect(mazePressRefusal(s.record(), kind).description).toBe(UNOPENABLE);
     });
-    it('the preset has rooms with pulls, and each one\'s editable copy says 1, 2 and 3 about its own traps', () => {
+    it('the preset has rooms with pulls, and each one\'s editable copy says the sentence for its wall, its exit and its arrow trap', () => {
         expect(PULL_ROOMS.length).toBeGreaterThan(0);
         for (const [, payload] of PULL_ROOMS) {
             const s = open(payload);
