@@ -29,6 +29,8 @@ import {
 import { validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
+import { applyRulesDocOp } from '../apworldEditor/rulesDocOps.js';
+import { buildSidecarOp, inspectRegionRoom } from '../apworldEditor/regionRoundTrip.js';
 import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
@@ -599,18 +601,16 @@ describe('a world with shuffled items (nes-maze-rom S13): play shows the placed 
 });
 
 describe('F6 lab-maze-hazards: a block and a place where it sinks, made in the lab, played on the panel', () => {
-    it('the pushed block sinks, the tile is marked, and Reset Player brings the block back', () => {
-        // ⛓ a room with a straight way of four open tiles from its entrance to the east; the block goes on the second, the sink on the third
-        const rules = rulesOf('procgen_maze/AP_1/AP_1_rules.json');
-        const [R, { x: ex, y }] = Object.entries(rules.preset_sidecars['1']).map(([id, { playable_payload: p }]) => [id, p.entrance, p])
-            .find(([, e, p]) => [0, 1, 2, 3].every((d) => e.x + d < p.width && p.tiles[e.y * p.width + e.x + d] === 0)
-                && p.items.length === 0 && p.obstacles.length === 0);
-        const panel = panelOn(rules, R);
-        const { res, results } = drive(panel, (session) => {
-            for (const op of [{ op: 'setBlock', x: ex + 1, y }, { op: 'toggleSink', x: ex + 2, y }]) expect(session.apply(op).ok).toBe(true);
-        });
-        expect(res.ok, res.why).toBe(true);
-        expect(results).toEqual([{ ok: true, regionId: R, changed: true }]);
+    // ⛓ a room with a straight way of four open tiles from its entrance to the east; the block goes on the second, the sink on the third
+    const rules = rulesOf('procgen_maze/AP_1/AP_1_rules.json');
+    const [R, { x: ex, y }] = Object.entries(rules.preset_sidecars['1']).map(([id, { playable_payload: p }]) => [id, p.entrance, p])
+        .find(([, e, p]) => [0, 1, 2, 3].every((d) => e.x + d < p.width && p.tiles[e.y * p.width + e.x + d] === 0)
+            && p.items.length === 0 && p.obstacles.length === 0);
+    const author = (session) => {
+        for (const op of [{ op: 'setBlock', x: ex + 1, y }, { op: 'toggleSink', x: ex + 2, y }]) expect(session.apply(op).ok).toBe(true);
+    };
+    /** The pushed block sinks, the tile is marked all along, and Reset Player brings the block back. */
+    const plays = (panel) => {
         panel.rootElement ??= { focus() {} };
         panel.fogEnabled = false; // ⛓ fog hides the marker of a tile not seen yet, like everything on it
         const marks = () => {
@@ -624,5 +624,28 @@ describe('F6 lab-maze-hazards: a block and a place where it sinks, made in the l
         expect([panel.state.player_pos, panel.state.blocks, marks()]).toEqual([{ x: ex + 2, y }, [], 1]);
         panel._onResetPlayerClick();
         expect([panel.state.player_pos, panel.state.blocks]).toEqual([{ x: ex, y }, [`${ex + 1},${y}`]]);
+    };
+
+    it('through the loaded room\'s own door, which no button of the app calls yet', () => {
+        const panel = panelOn(rules, R);
+        const { res, results } = drive(panel, author);
+        expect(res.ok, res.why).toBe(true);
+        expect(results).toEqual([{ ok: true, regionId: R, changed: true }]);
+        plays(panel);
+    });
+
+    it('through the APWorld Editor, the way a person has: Edit ▸ on the region, close the room, then load the changed world', async () => {
+        const inspection = await inspectRegionRoom(rules, '1', R);
+        expect(inspection.why ?? null).toBeNull();
+        const set = createSetSession(createMazeSetAdapter(), { library: structuredClone(inspection.session.record), overlay: {} });
+        const session = createEditSession(mazeEditAdapter, deserializeMazeWorldWithKinds(set.record().library.entries[0].payload));
+        author(session);
+        closeRoomSession(set, session, 0);
+        const { op, error } = await buildSidecarOp({ saved: set.record(), inspection });
+        expect(error).toBeUndefined();
+        const changed = applyRulesDocOp(rules, op);
+        expect(changed.ok, changed.error).toBe(true);
+        plays(panelOn(JSON.parse(bytes(changed.doc)), R));
+        expect((await inspectRegionRoom(changed.doc, '1', R)).why ?? null).toBeNull(); // ⛓ and Edit ▸ takes the room again
     });
 });

@@ -88,6 +88,14 @@ describe('toggleSink', () => {
         for (const [x, y] of [[4, 0], [6, 0], [2, 2]]) expect(applyEditOp(w, sink(x, y)), `${x},${y}`).toMatchObject({ ok: false, description: T21 });
     });
 
+    it('a thing placed on it later does not keep it from being taken back, and stays itself', () => {
+        const w = fresh();
+        ok(w, sink(4, 1));
+        ok(w, { op: 'setBlock', x: 4, y: 1 });
+        expect(ok(w, sink(4, 1)).description).toBe('Blocks no longer sink at (4,1).');
+        expect([w.blockSinks, w.blocks.has('4,1')]).toEqual([undefined, true]);
+    });
+
     it('an op that says what it means, where it already is so, changes nothing and says nothing', () => {
         const w = fresh();
         ok(w, sink(4, 1));
