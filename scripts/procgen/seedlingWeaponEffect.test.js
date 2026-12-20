@@ -61,9 +61,10 @@ describe('the weapon table applies only where a game witness agrees', () => {
         expect(mutant('jellyfish')).toEqual(['L54 r20c6->r18c15 jellyfish@136,360 hasWand', 'L54 r20c6->r27c8 jellyfish@136,360 hasWand',
             'L98 r2c4->r3c3 jellyfish@56,48 hasWand']);
     });
-    // tile-dead-prune removed L54 r20c6, so its two rows left the atlas; their charge is held on the K-b′ record
-    // (seedlingChaserPursuitGuard.test.js), and a row may be missing here only for a pruned endpoint.
-    it('the delivered rows hold it: L40 and L98 still name the weapon, and the LavaRunner crossing on L72 does not name the Wand', () => {
+    // tile-dead-prune removed L54 r20c6 and tile-dead-kept-cleanup L98 r2c4, so L54's two rows and L98's one left the atlas;
+    // their charge is held on the K-b′ record (seedlingChaserPursuitGuard.test.js), and a row may be missing here only for a
+    // pruned endpoint.
+    it('the delivered rows hold it: L40 still names the weapon, and the LavaRunner crossing on L72 does not name the Wand', () => {
         const ITEM = { hasSpear: '"Ghost Spear"', hasWand: '"Wand"' };
         const graph = (level) => ATLAS.regions.find((r) => r.region_id === `level_${level}`).subgraph;
         const rule = (level, pair) => {
@@ -72,7 +73,7 @@ describe('the weapon table applies only where a game witness agrees', () => {
         };
         const missing = WITNESS_COUNTEREXAMPLES.filter((c) => rule(c.level, c.pair) === null);
         for (const c of missing) expect(c.pair.split('->').every((x) => graph(c.level).sub_regions.includes(x)), c.pair).toBe(false);
-        expect(WITNESS_COUNTEREXAMPLES.filter((c) => !missing.includes(c)).map((c) => `L${c.level} ${c.flag}`)).toEqual(['L40 hasSpear', 'L40 hasWand', 'L98 hasWand']);
+        expect(WITNESS_COUNTEREXAMPLES.filter((c) => !missing.includes(c)).map((c) => `L${c.level} ${c.flag}`)).toEqual(['L40 hasSpear', 'L40 hasWand']);
         for (const c of WITNESS_COUNTEREXAMPLES) if (!missing.includes(c)) expect(rule(c.level, c.pair), `L${c.level} ${c.pair}`).toContain(ITEM[c.flag]);
         const l72 = rule(72, 'r0c11->r6c17'); // the witnessed crossing: GAME NO for the Wand
         expect(l72).toContain(ITEM.hasSpear);

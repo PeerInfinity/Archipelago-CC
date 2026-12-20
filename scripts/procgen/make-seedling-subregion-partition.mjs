@@ -104,6 +104,15 @@ function atlasPartition(file, atlas, analyze) {
             sub_regions: subs,
             rows: partitionRows(a.componentsResult, a.width, a.height, subs),
         };
+        // the members the rules producer pruned as dead: still floor, so the maze projection reads where they stand
+        const pruned = region.subgraph.pruned_sub_regions ?? [];
+        if (pruned.length) {
+            entry.pruned = pruned.map(({ sub_region, index }) => {
+                const comp = a.componentsResult.components.find((c) => c.id === sub_region);
+                if (!comp) throw new Error(`${region.region_id}: pruned sub-region "${sub_region}" is no component`);
+                return { sub_region, index, tiles: comp.tiles.map(([x, y]) => [x - a.origin[0], y - a.origin[1]]).sort((p, q) => p[1] - q[1] || p[0] - q[0]) };
+            });
+        }
         const problems = partitionProblems(region, entry);
         if (problems.length) throw new Error(`the ${file} partition disagrees with its atlas:\n  ${problems.join('\n  ')}`);
         checked += 1;

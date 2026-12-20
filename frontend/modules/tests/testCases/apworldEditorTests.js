@@ -14523,3 +14523,81 @@ registerTest({
     category: 'apworldEditor',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
+
+/* ══════════════════════════════════════════════════════════════════════
+ * APWORLD-EDITOR-SPEED-1 — what the node-side page cannot show: the layout
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * The Regions tab draws only the blocks that changed (`regionBlocks.test.js` asks that the page is the fresh one; a fake
+ * DOM has no layout). Here, on the real page: whatever is drawn ABOVE the region being read, and however much taller it
+ * gets, the scroll position stays where a full draw leaves it; a region that was not edited keeps its very element; and a
+ * closed destination picker is exactly as wide as the full list it gets when pressed.
+ */
+export async function apworldARegionEditKeepsTheScrollPosition(testController) {
+    try {
+        const panel = await openHub(testController, FOUR_PLAYER_PATH);
+        if (!panel) return testController.getOverallResult();
+        const doc = panel.rulesDoc;
+        const roomy = Object.keys(doc.preset_sidecars)
+            .reduce((a, b) => (Object.keys(doc.preset_sidecars[b]).length > Object.keys(doc.preset_sidecars[a]).length ? b : a));
+        testController.reportCondition(`slot ${roomy} (the most rooms) selected`, await onRegionsTabFor(testController, panel, roomy));
+        const c = panel.scrollContainer;
+        const names = Object.keys(doc.regions[roomy]);
+        const read = names[Math.floor(names.length / 2)];
+        const above = names.slice(0, names.indexOf(read)).find((n) => doc.preset_sidecars[roomy][n] && doc.regions[roomy][n].exits?.length);
+        testController.reportCondition(`premise: "${above}" stands above "${read}" and has a room and an exit`, !!above);
+        if (!above) return testController.getOverallResult();
+        const blockOf = (name) => c.querySelector(`.apworld-region-block[data-region-name="${CSS.escape(name)}"]`);
+        const frames = async () => { for (let i = 0; i < 3; i += 1) await new Promise((r) => { requestAnimationFrame(r); }); };
+
+        blockOf(read).scrollIntoView({ block: 'start' });
+        await frames();
+        const at = c.scrollTop;
+        testController.reportCondition(`premise: the tab is scrolled (${at})`, at > 0);
+        const json = `regions|${roomy}|${above}`;
+        const steps = [
+            ['an exit above is renamed', () => panel._applyOp({ op: 'set-exit-field', region: above, index: 0, field: 'name', value: 'Another exit' })],
+            ['a room above shows its JSON', () => { panel._expandedSidecarJson.add(json); panel._render(); }],
+            ['…and hides it', () => { panel._expandedSidecarJson.delete(json); panel._render(); }],
+            ['the edit is undone', () => panel._undo()],
+            ['the region above is renamed', () => panel._applyOp({ op: 'rename-region', from: above, to: `${above} renamed` })],
+            ['…and the rename undone', () => panel._undo()],
+        ];
+        for (const [what, act] of steps) {
+            const whole = /renamed|rename undone/.test(what) && !/exit/.test(what);
+            const kept = blockOf(read);
+            const height = c.scrollHeight;
+            act();
+            await frames();
+            testController.assertEqual(`${what}: the scroll position stays`, String(at), String(c.scrollTop));
+            if (!whole) testController.reportCondition(`${what}: "${read}" keeps its element`, blockOf(read) === kept);
+            if (/shows/.test(what)) testController.reportCondition('premise: the page above got taller', c.scrollHeight > height);
+        }
+
+        const pick = [...blockOf(above).querySelectorAll('select')].find((s) => s.options[0]?.textContent === '(select destination)');
+        const closed = { width: pick.getBoundingClientRect().width, shown: pick.value, options: pick.options.length };
+        pick.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        testController.assertEqual('a pressed picker offers every region', String(names.length + 1), String(pick.options.length));
+        testController.reportCondition(`…and held fewer while closed (${closed.options})`, closed.options <= 3);
+        testController.assertEqual('…the same one is picked', closed.shown, pick.value);
+        testController.assertEqual('…and it is exactly as wide', String(closed.width), String(pick.getBoundingClientRect().width));
+        testController.assertEqual('the document is as it was', JSON.stringify(doc), JSON.stringify(panel.rulesDoc));
+    } catch (error) {
+        testController.log(`ERROR: ${error.message}`);
+        testController.reportCondition('scroll position test error-free', false);
+    }
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'apworld-a-region-edit-keeps-the-scroll-position',
+    name: 'APWorld hub: an edit above the region being read leaves the scroll position, and only the edited block is drawn',
+    description: 'APWORLD-EDITOR-SPEED-1. On the four-player fixture: an exit renamed, a room\'s JSON opened and closed, an undo and '
+               + 'a region renamed, all above the region in view: the scroll position stays each time. A destination picker is as '
+               + 'wide closed as with its full list, which a press gives it. Mutants: the browser\'s own scroll shift left on; the '
+               + 'blocks of a full draw swapped one by one.',
+    testFunction: apworldARegionEditKeepsTheScrollPosition,
+    category: 'apworldEditor',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});

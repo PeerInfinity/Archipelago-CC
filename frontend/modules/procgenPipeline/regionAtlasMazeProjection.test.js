@@ -46,6 +46,7 @@ import {
     MAZE_SUBSTRATE,
     ATLAS_LOCATION_SLOT_ITEM,
     unifyEntityGates,
+    rebindToAtlas,
 } from './regionAtlasMazeProjection.js';
 
 const read = (relative) => JSON.parse(readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8'));
@@ -1227,5 +1228,26 @@ describe('unifyEntityGates', () => {
         const b = builderOf({ '0,0': 'r', '1,0': 'a' }, { r: rock, a: gate('a', 'X') });
         unifyEntityGates(b, new Map([['0,0', [ev('E')]], ['1,0', [ev('E')]]]));
         expect([...b.obstacles.values()]).toEqual(['r', 'a']);
+    });
+});
+
+describe('rebindToAtlas — a binding with several ways follows the atlas\'s own sub_region', () => {
+    const way = (id, n) => ({ component: { id }, free: false, manual: false, conditionSets: [{ conditions: [n] }] });
+    const region = { exits: [{ exit_id: 'door', sub_region: 'b' }], locations: [{ name: 'Feather', sub_region: 'b' }] };
+    const binding = (over) => ({ id: 'Feather', kind: 'location', exact: false, ...way('a', 1), alternatives: [way('c', 3), way('b', 2)], ...over });
+    const after = (b, r = region) => { rebindToAtlas(r, { bindings: [b] }); return b; };
+
+    it.each([['an exit', { id: 'door', kind: 'exit' }], ['a location', {}]])('%s moves to the atlas\'s piece, and its old way stays an alternative', (_, over) => {
+        const b = after(binding(over));
+        expect([b.component.id, b.conditionSets]).toEqual(['b', way('b', 2).conditionSets]);
+        expect(b.alternatives.map((a) => a.component.id)).toEqual(['a', 'c']);
+    });
+
+    it('left alone: an exact binding, one already there, a piece that does not reach it, one the atlas does not place', () => {
+        const kept = (b, r) => { const was = structuredClone(b); expect(after(b, r)).toEqual(was); };
+        kept(binding({ exact: true }));
+        kept(binding({ ...way('b', 2), alternatives: [way('a', 1)] }));
+        kept(binding({ alternatives: [way('c', 3)] }));
+        kept(binding({}), { exits: [], locations: [{ name: 'Feather' }] });
     });
 });

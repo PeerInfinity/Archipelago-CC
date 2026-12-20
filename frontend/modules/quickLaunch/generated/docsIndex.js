@@ -528,6 +528,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "What the Seedling solver reports while it solves: one hook, called at fixed points in the search, and a snapshot that holds a tree of the solver's goals and rungs, a tile map of the states it…"
     },
     {
+        "path": "docs/json/developer/procgen/seedling-solve-recording.md",
+        "title": "Recording a Seedling Solve",
+        "section": "developer/procgen",
+        "summary": "How to save everything one Seedling solve did to a file, look at it on a page, and ask questions about it. Use it to find out why a solve is slow. It never changes a solve: the recorder only…"
+    },
+    {
         "path": "docs/json/developer/procgen/seedling-solver-surface.md",
         "title": "The Seedling Solver's Surface",
         "section": "developer/procgen",
@@ -1750,6 +1756,7 @@ export const HELP_SECTIONS = Object.freeze([
             "docs/json/developer/procgen/seedling-derived-rules.md",
             "docs/json/developer/procgen/seedling-editor.md",
             "docs/json/developer/procgen/seedling-solve-progress.md",
+            "docs/json/developer/procgen/seedling-solve-recording.md",
             "docs/json/developer/procgen/seedling-solver-surface.md",
             "docs/json/developer/procgen/sphere-growth.md",
             "docs/json/developer/procgen/stepped-pipeline.md",

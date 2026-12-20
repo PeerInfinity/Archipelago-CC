@@ -98,7 +98,7 @@ describe('MazeRoomUI: obstacle memory', () => {
     it('a replay walks through a rock that is open now, and stops by name where the recorded one is shut again', () => {
         const walk = { actions: [moveEntry('E')], openAtStart: ['12,2'] };
         const replay = () => {
-            enter('level_0__r1c6');
+            enter('level_0__r2c13');
             panel.state = { ...panel.state, player_pos: { x: 11, y: 2 } };
             let completed = false;
             panel._replaySavedActions(walk.actions, { instant: true, recording: walk, onComplete: () => { completed = true; } });

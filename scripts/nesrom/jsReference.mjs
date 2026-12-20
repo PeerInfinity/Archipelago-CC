@@ -16,7 +16,7 @@
  * S9, a SHARED LEVEL WORLD: the walker's `room` is the AP region; its world is the carrier's (`carrier`). A move onto
  * a cell another region owns is a crossing, as the maze panel's `_executeCrossAction` makes it: the crossing is asked
  * of `sharedWorldCrossing` before the step; VANILLA switches the region; a host answers it (`jsCross` / `jsStay`).
- * S11, OPENED OBSTACLES: the events a step opened are `obstacleEventsOpened`'s (the maze's own answer), checked once each
+ * S11, OPENED OBSTACLES: the events a step opened are `obstacleEventsOpened`'s (the maze's own answer; S14 `stepOpens` adds a remembered chest), checked once each
  * as the panel's collector does; VANILLA holds the event's item at once. A host answers a crossing first, and a
  * refused one (`jsStay`) is no step: it latched and opened nothing (as `executeMazeEntry` when its gate refuses).
  * S12, a REFUSED EXIT is no step either (⚖ the maintainer 2026-12-16 691fd225): `jsStay` puts back the state before it and
@@ -28,7 +28,7 @@ import {
     createState, facingAfterBump, getExitAt, INPUT_E, INPUT_N, INPUT_S, INPUT_W, INPUT_WAIT, posKey, step,
     TURN_PREFIX, USE_PREFIX, sharedWorldCrossing,
 } from '../../frontend/modules/mazeRoom/mazeRoomEngine.js';
-import { obstacleEventsOpened } from '../../frontend/modules/mazeRoom/mazeObstacleEvents.js';
+import { stepOpens } from '../../frontend/modules/nesRom/rememberedPlaces.js';
 import { mazeSpawn } from '../../frontend/modules/mazeRoom/mazeArrival.js';
 import { arrivedFromFor } from '../../frontend/modules/procgenPlayer/procgenPlayerEngine.js';
 import { entranceName, exitName } from '../../frontend/modules/nesRom/exitTable.js';
@@ -119,7 +119,7 @@ export function jsInput(w, input) {
         if (input < INPUT_OF.WAIT) w.state = facingAfterBump(w.state, mi) ?? w.state;
         return null;
     }
-    const opened = obstacleEventsOpened(world, w.state, next);
+    const opened = stepOpens(world, w.state, next);
     const before = w.state;
     w.state = next;
     w.before = before; // what a refusal puts back

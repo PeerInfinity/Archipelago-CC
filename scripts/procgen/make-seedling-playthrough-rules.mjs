@@ -40,6 +40,7 @@
  * Usage:
  *   node scripts/procgen/make-seedling-playthrough-rules.mjs [--check] [--quiet] [--rule-k-dstar]   (--rule-k-dstar: Rule K's no-weapon D* term ON; default OFF, see RULE_K_DSTAR_ENV)
  */
+import { rebindToAtlas } from '../../frontend/modules/procgenPipeline/regionAtlasMazeProjection.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -731,7 +732,7 @@ function stampDoorSinks(level, grid, arrivals) {
  * a game-used exit. So the binding moves to the piece holding the door's own landing when that piece is one of the
  * candidates that reach the door (its ways then price the step). A sink door whose landing piece is not a candidate is a
  * REFUSAL, by name: nothing is left stranded silently. The maze compile follows the atlas's `sub_region` the same way
- * (`make-seedling-playthrough-maze.mjs`, `rebindSinkDoorsToAtlas`).
+ * (`regionAtlasMazeProjection.js`, `rebindToAtlas`).
  */
 export const playthroughDoorRebinds = [];
 function bindSinkDoorsToLanding(level, region, analysis) {
@@ -1950,59 +1951,35 @@ export function buildPlaythroughAtlas() {
     return session.toDocument();
 }
 
-/**
- * ⛓ tile-dead-prune: drop every DEAD sub-region (`seedlingDeadSubRegions.js`: empty + adds no path, exact and
- * seed-free, inside its level) with its rows. Decided on a compile of the finished atlas, because events and the lock,
- * button and pole gates exist only there. Order (design-16 (B)): fewest tiles first, ties by name — the smallest empty
- * island goes first, so of two alternate ways through the larger one stays. STRICTER (rows only go) and reach-EQUAL.
- */
-/**
- * The dead members the maze projection would project differently without (design-16 ruling (C)):
- *   (a) a SEAL: the member's cell is 4-adjacent to an exit opened on a cell no sub-region owns (a pit, a teleporter in water)
- *       and bound to ANOTHER sub-region; the projection refuses that step from a sub-region's ground ("own opened exit
- *       cells", regionAtlasMazeProjection), and a pruned member's cells belong to none, so the seal would go;
- *   (b) a PHYSICS-ONLY crossing: the member is an endpoint of a crossing between two sub-regions through material the
- *       grid cannot price (the PLAIN analysis's `needs_authoring`: the maze analyses without the physics model), which keeps the maze's level per sub-region
- *       (regionAtlasMazeProjection's `unwalkable`); pruning the endpoint would re-project the level as one world.
- *   (c) the CARRIER: the level's first sub-region, whose entrance the maze's level-world payload takes.
- * The measured set (the maze presets with and without the prune, every payload field but the shared_world member list
- * compared per level) is exactly these.
- */
 const plainAnalyses = new WeakMap();
 /** The maze projection's own analysis of a region: the plain analyzer, no physics model (memoized per atlas region object). */
 function plainAnalysisOf(region) {
     if (!plainAnalyses.has(region)) {
-        plainAnalyses.set(region, analyzeRegion(region, analysisGridFor(levelOf(region.map_ref)), {
+        const analysis = analyzeRegion(region, analysisGridFor(levelOf(region.map_ref)), {
             conditionKey: analyzerOptions.conditionKey, resolveCondition: analyzerOptions.resolveCondition,
-        }));
+        });
+        rebindToAtlas(region, analysis);
+        plainAnalyses.set(region, analysis);
     }
     return plainAnalyses.get(region);
 }
 
+/**
+ * The dead members the maze projection would project differently without, so they are KEPT (design-16 ruling (C)): an
+ * endpoint of a PHYSICS-ONLY crossing — one between two sub-regions through material the grid cannot price (the PLAIN
+ * analysis's `needs_authoring`: the maze analyses without the physics model). Its maze room and the way into it go with it.
+ *
+ * ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): a dead member that borders a SEAL, or is its level's
+ * first (the level world's CARRIER), is pruned like any other. The atlas RECORDS what was pruned
+ * (`subgraph.pruned_sub_regions`, with each member's old place in the list), the partition carries its tiles (`pruned`),
+ * and `regionAtlasMazeProjection` reads them: the seal, the level world and its entrance stay as they were.
+ */
 function seedKeptByProjection(atlas, deadNames) {
     const out = [];
     for (const region of atlas.regions) {
         const regionId = region.region_id;
         const comps = regionAnalyses.get(regionId)?.components ?? [];
         if (!comps.some((c) => deadNames.has(`${regionId}__${c.id}`))) continue;
-        const owner = new Map();
-        for (const c of comps) for (const [x, y] of c.tiles) owner.set(`${x},${y}`, c.id);
-        for (const e of region.exits ?? []) {
-            if (!e.sub_region) continue;
-            for (const [x, y] of e.exit_tiles ?? []) {
-                if (owner.has(`${x},${y}`)) continue;
-                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                    const m = owner.get(`${x + dx},${y + dy}`);
-                    if (m && m !== e.sub_region && deadNames.has(`${regionId}__${m}`)) {
-                        out.push({ name: `${regionId}__${m}`, why: `seal: its cell [${x + dx},${y + dy}] borders ${e.exit_id}'s unowned cell [${x},${y}], bound to ${e.sub_region}` });
-                    }
-                }
-            }
-        }
-        // (c) the CARRIER: the level's first sub-region carries its maze level world, and that payload's entrance is the
-        //     carrier's own; pruning it would move the entrance to the next member (design-16: hold entrances EQUAL).
-        const first = region.subgraph?.sub_regions?.[0];
-        if (first && deadNames.has(`${regionId}__${first}`)) out.push({ name: `${regionId}__${first}`, why: `carrier: the level's first sub-region, whose entrance the maze level world takes` });
         const subs = new Set(region.subgraph?.sub_regions ?? []);
         for (const n of plainAnalysisOf(region).needs_authoring ?? []) {
             if (!subs.has(n.from) || !subs.has(n.to)) continue;
@@ -2014,6 +1991,12 @@ function seedKeptByProjection(atlas, deadNames) {
     return out;
 }
 
+/**
+ * ⛓ tile-dead-prune: drop every DEAD sub-region (`seedlingDeadSubRegions.js`: empty + adds no path, exact and
+ * seed-free, inside its level) with its rows. Decided on a compile of the finished atlas, because events and the lock,
+ * button and pole gates exist only there. Order (design-16 (B)): fewest tiles first, ties by name — the smallest empty
+ * island goes first, so of two alternate ways through the larger one stays. STRICTER (rows only go) and reach-EQUAL.
+ */
 function pruneDeadSubRegions(session) {
     deadSubRegions.length = 0;
     deadKeptByPlainBinder.length = 0;
@@ -2038,7 +2021,7 @@ function pruneDeadSubRegions(session) {
         let grew = false;
         const deadNames = new Set(dead.map((d) => d.name));
         // ⛓ design-16 ruling (C), 2026-12-12: a dead member whose removal would change the maze projection is KEPT, so the
-        // maze world stays exactly base (stricter, never looser). Two ways a member's cells shape the projection:
+        // maze world stays exactly base (stricter, never looser).
         for (const name of seedKeptByProjection(pre, deadNames)) {
             if (alsoOwned.has(name.name)) continue;
             alsoOwned.add(name.name);
@@ -2070,6 +2053,8 @@ function pruneDeadSubRegions(session) {
     for (const [regionId, subsDead] of byRegion) {
         const region = session.atlas.regions.find((r) => r.region_id === regionId);
         const rows = region.subgraph.internal_exits ?? [];
+        // ⛓ the record the maze projection reads (the member's cells and its place in the list outlive its name)
+        region.subgraph.pruned_sub_regions = region.subgraph.sub_regions.map((s, index) => ({ sub_region: s, index })).filter((p) => subsDead.has(p.sub_region));
         region.subgraph.sub_regions = region.subgraph.sub_regions.filter((s) => !subsDead.has(s));
         region.subgraph.internal_exits = rows.filter((r) => !subsDead.has(r.from) && !subsDead.has(r.to));
         // a pruned HAND row can leave only analyzer rows: rules_source is derived from the rows (as l.2352 does)

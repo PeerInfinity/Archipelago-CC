@@ -62,7 +62,7 @@ import {
 import {
     getBlock, getButton, getItem, getObstacle, getTile, isEntrance,
 } from './mazeRoomEngine.js';
-import { lockGatesAt } from './mazeMechanisms.js';
+import { lockGatesAt, pulserAt, trapAt } from './mazeMechanisms.js';
 import { isStruckRecord } from './mazeStrikeFeatures.js';
 import { tileKindDirsAt, tileKindGateId, tileKindPassAt } from './mazeSerializer.js';
 import { ONE_WAY_PASS, kindTurningOf } from './mazeTileKinds.js';
@@ -116,6 +116,11 @@ export function readMazeCell(world, x, y, { tileKinds = null } = {}) {
     // ⛓ F5 — only the older tool's buttons have an index; any other is pasted by its own id, with its own record.
     if (button && indexOfGuardId(button) === null) parts.mechButton = button;
     else if (button) parts.button = indexOfGuardId(button);
+    // ⛓ F5 — a trap goes with its lane, a pulser with its reach; `from` is the tile they are measured from.
+    const trap = trapAt(world, x, y);
+    if (trap) parts.trap = { id: trap.id, label: trap.label, from: `${x},${y}`, lane: trap.lane };
+    const pulser = pulserAt(world, x, y);
+    if (pulser) parts.pulser = { signal: pulser.token, from: `${x},${y}`, reach: pulser.reach };
     // ⛓ CONTENT SETS TILE-3 — a placed tile kind is a part of the cell like any entity (it never shares one).
     const tileKind = world.tileKinds?.get(`${x},${y}`);
     if (tileKind) parts.tileKind = tileKind;
@@ -130,6 +135,12 @@ export function readMazeCell(world, x, y, { tileKinds = null } = {}) {
         tile: tileKind ? 'floor' : (NAME_OF_TILE[getTile(world, x, y)] ?? null),
         entity: Object.keys(parts).length === 0 ? null : parts,
     };
+}
+
+/** ⛓ F5 — `keys` ("x,y"), measured from tile `from`, moved along to (x, y). */
+function movedKeys(keys, from, x, y) {
+    const [fx, fy] = from.split(',').map(Number);
+    return keys.map((key) => { const [cx, cy] = key.split(',').map(Number); return `${cx - fx + x},${cy - fy + y}`; });
 }
 
 /** ⛓ LEDGE-1 — (x, y)'s baked one-way dirs when they are an allowed turn of `declared` other than its base, else null. */
@@ -173,6 +184,8 @@ export function mazeWriteOps(desc, x, y) {
         if (e.block) out.push(typeof e.block === 'string' ? { op: 'setBlockKind', x, y, kind: e.block } : { op: 'setBlock', x, y });
         if (e.button !== undefined) out.push({ op: 'setButton', x, y, index: e.button });
         if (e.mechButton !== undefined) out.push({ op: 'setMechButton', x, y, copy: e.mechButton });
+        if (e.trap) out.push({ op: 'setArrowTrap', x, y, copy: e.trap.id, label: e.trap.label, lane: movedKeys(e.trap.lane, e.trap.from, x, y) });
+        if (e.pulser) out.push({ op: 'setPulser', x, y, copy: true, signal: e.pulser.signal, reach: movedKeys(e.pulser.reach, e.pulser.from, x, y) });
         if (e.tileKind !== undefined) {
             out.push({ op: 'setTileKind', x, y, kind: e.tileKind, ...(e.tileKindDirs ? { dirs: e.tileKindDirs } : {}) });
         }

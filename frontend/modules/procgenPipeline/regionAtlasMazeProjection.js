@@ -620,6 +620,25 @@ function collidingCrossings(planned) {
 }
 
 /**
+ * A non-exact binding (an exit's, or a location's: Seedling L89's Feather) follows the atlas's own `sub_region` when that
+ * piece is one of the candidates that reach the tile. A binding already on its atlas piece, or one the atlas does not
+ * place, is left as the analyzer made it.
+ */
+export function rebindToAtlas(region, analysis) {
+    for (const b of analysis.bindings) {
+        if (b.exact || !b.component) continue;
+        const want = b.kind === 'exit' ? (region.exits ?? []).find((e) => e.exit_id === b.id)?.sub_region
+            : (region.locations ?? []).find((l) => l.name === b.id)?.sub_region;
+        if (!want || want === b.component.id) continue;
+        const alt = (b.alternatives ?? []).find((a) => a.component?.id === want);
+        if (!alt) continue;
+        const prev = { component: b.component, free: b.free, manual: b.manual, conditionSets: b.conditionSets };
+        Object.assign(b, { component: alt.component, free: alt.free, manual: alt.manual, conditionSets: alt.conditionSets,
+            alternatives: [prev, ...b.alternatives.filter((a) => a !== alt)] });
+    }
+}
+
+/**
  * Project ONE atlas region into maze sidecars — one per AP (sub-)region.
  *
  * @param {object} region the atlas region
@@ -650,6 +669,7 @@ export function projectRegionToMaze(region, grid, ctx) {
     // TEST-ONLY (session tile-rules-automation-r-a2, the designer's red-first pin): a hook that may rewrite the analyzer's
     // PRICING output (`bindings[].conditionSets/necessary/sealedIn`, `crossings[].conditionSets`) — the binder the rules
     // producer composes its charges from. The worlds must not read it: a world is built from geometry and the grid only.
+    rebindToAtlas(region, analysis);
     ctx.analysisHook?.(region, analysis);
     const components = analysis.components;
     const bindings = bindingsFor(region);
@@ -1878,13 +1898,16 @@ export function projectLevelWorld(region, grid, ctx, entities) {
     // sub-region (⚖ "Own opened exit cells"), so it is taken from that sub-region only: stepping onto it from
     // another's ground is refused (session tile-primitives-water-exits — L58 r2c5 fell into r1c4's pit, an
     // exit AP gives r1c4 alone). A wall can only make the world harder.
+    // ⛓ ... and from the ground of a member the rules pruned (`partition.pruned`): it is still floor a player stands on.
+    const prunedGround = new Set((partition?.pruned ?? []).flatMap((p) => p.tiles.map(([tx, ty]) => keyOf(tx + px - ox, ty + py - oy))));
     const refused = new Set();
     for (const key of exitAt) {
         if (!boundAt.has(key)) continue;
         const [x, y] = key.split(',').map(Number);
         for (const [dir, dx, dy] of MOVES) {
             const ch = rows[y - dy]?.[x - dx];
-            if (ch && ch !== '.' && ch !== rows[y][x] && builder.isFloor(x - dx, y - dy)) refused.add(`${x},${y},${dir}`);
+            const other = ch && ch !== '.' ? ch !== rows[y][x] : prunedGround.has(keyOf(x - dx, y - dy));
+            if (other && builder.isFloor(x - dx, y - dy)) refused.add(`${x},${y},${dir}`);
         }
     }
     const entryGates = levelWorldEntryGates(builder, grid, claimed, resolveCondition, refused,
@@ -1953,13 +1976,17 @@ export function projectLevelWorld(region, grid, ctx, entities) {
 
     // --- assemble: ONE payload, carried by the first sub-region --------------
     const carrier = bindings[0].apName;
+    // ⛓ The world's own `entrance` is the level's FIRST member's, a pruned one included (it holds no exit, so its first floor cell).
+    const firstPruned = (partition?.pruned ?? []).find((p) => p.index === 0);
+    const firstPrunedAt = firstPruned?.tiles.map(([tx, ty]) => [tx + px - ox, ty + py - oy]).find(([x, y]) => builder.isFloor(x, y));
+    const worldEntrance = firstPrunedAt ? { x: firstPrunedAt[0], y: firstPrunedAt[1] } : entrances[carrier];
     const sortRows = (a, b) => (a.y - b.y) || (a.x - b.x);
     const struckKinds = Object.values(blockLib).some((e) => !e.walk);
     const payload = {
         width: grid.width,
         height: grid.height,
         tiles: builder.tiles,
-        entrance: entrances[carrier],
+        entrance: worldEntrance,
         exits,
         obstacles: [...builder.obstacles].map(([key, id]) => {
             const [x, y] = key.split(',').map(Number);

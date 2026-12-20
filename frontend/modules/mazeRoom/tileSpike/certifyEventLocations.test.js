@@ -48,7 +48,7 @@ describe('rock events: L0 breakablerock@80,112, gating L1 → L0 r6c5 (the house
     });
 
     it('the world\'s rock carries the event: carried, it is open (struck on an earlier visit)', () => {
-        const payload = RULES.preset_sidecars['1'].level_0__r1c6.playable_payload;
+        const payload = RULES.preset_sidecars['1'].level_0__r2c13.playable_payload;
         const id = payload.obstacles.find((o) => o.x === 5 && o.y === 7).id;
         expect(payload.obstacleLib[id]).toMatchObject({ kind: 'rock', clear_set: [[E]], events: [{ name: E, side: 'level_0__r7c6' }] });
     });

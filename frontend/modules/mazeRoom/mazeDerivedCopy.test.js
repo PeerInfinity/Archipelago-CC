@@ -290,11 +290,15 @@ describe('⛔ F2 — the derivation\'s input for a VIEW-ONLY room is the pre-F2 
  * Committed presets ADDED since that base: their rooms are new, so they are not in the base digest; each must still
  * capture (a line is written for it) and they are counted apart. A new committed preset is an ENROLMENT here: add its
  * game id (nes-maze-rom S4: `concept_maze`, 5 maze rooms; the 1,066 base lines measured unchanged).
+ *
+ * maze-one-way-doors (2026-12-20): the digest is RE-RECORDED because procgen_maze AP_3 is. Measured line by line: the ids
+ * of the 4 rooms that lost a door moved (region_0_1, region_0_2, region_2_3, region_3_3), the other 1,062 are the base's;
+ * with the former AP_3 the former digest (7cbccceb…) still comes out.
  */
 const ADDED_SINCE_BASE = new Set(['concept_maze']);
 
-describe('⛔ F2 — the 1,066 non-derived rooms\' library ids are unchanged (measured at base)', () => {
-    it('digest of every non-derived room\'s stamped library_id = base\'s', () => {
+describe('⛔ F2 — the 1,066 non-derived rooms\' library ids are the recorded ones (measured at base, AP_3 re-recorded)', () => {
+    it('digest of every non-derived room\'s stamped library_id = the record\'s', () => {
         const P = fileURLToPath(new URL('../../presets/', import.meta.url));
         const deps = { serialize: captureSerialize, extract: namesOnlyExtraction, substrate: 'maze' };
         const lines = [];
@@ -324,7 +328,7 @@ describe('⛔ F2 — the 1,066 non-derived rooms\' library ids are unchanged (me
         const base = lines.filter((l) => !ADDED_SINCE_BASE.has(l.split('/')[0]));
         const added = lines.length - base.length;
         expect(base.length).toBe(1066);
-        expect(createHash('md5').update(base.join('\n')).digest('hex')).toBe('7cbccceb421e528dbdd14997aaa3ee24');
+        expect(createHash('md5').update(base.join('\n')).digest('hex')).toBe('48d2db78a55f69a7cb15df4838dffe78');
         for (const g of ADDED_SINCE_BASE) expect(lines.some((l) => l.startsWith(`${g}/`)), `${g} has no captured room`).toBe(true);
         expect(added).toBeGreaterThan(0);
     });
