@@ -115,11 +115,14 @@ def test_a_remembered_method_keeps_its_instance():
     assert alive() is not None
 
 
-def test_an_entry_under_the_same_id_is_not_this_functions_answer():
-    first, second = rule_for('Sword'), rule_for('Axe')
+@pytest.mark.parametrize('first, second, key', [
+    (rule_for('Sword'), rule_for('Axe'), id),
+    (Gate('Sword').rule, Gate('Axe').rule, lambda method: (id(method.__self__), id(method.__func__))),
+], ids=['function', 'method'])
+def test_an_entry_under_the_same_id_is_not_this_functions_answer(first, second, key):
     analyze(first)
     [entry] = closure_func_identity_cache.values()
-    closure_func_identity_cache[id(second)] = entry
+    closure_func_identity_cache[key(second)] = entry
     assert analyze(second)['item'] == 'Axe'
 
 
