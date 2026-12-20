@@ -12,6 +12,7 @@
  *   a reworded engine sentence turns a row red.
  */
 import { BLOCK_WORLD_MAX_ITEMS } from './mazeRoomEngine.js';
+import { newMechanismProblem, openedMechanismProblems } from './mazeMechanisms.js';
 import { strikeFeatureProblem } from './mazeStrikeFeatures.js';
 
 export const CLOSE_REFUSAL_TEXTS = Object.freeze({
@@ -58,8 +59,8 @@ export function mazeCloseRefusalText(error, { record, room, world, shown = room 
 
 function reasonOf(message, { record, room, world, shown }) {
     if (!(world?.exits instanceof Map)) return CLOSE_REFUSAL_TEXTS.other();
-    // the close asks this one first, so it is the reason whenever it answers
-    const halfBuilt = strikeFeatureProblem(world);
+    // the close asks these first, so they are the reason whenever they answer
+    const halfBuilt = strikeFeatureProblem(world) ?? newMechanismProblem(world, openedMechanismProblems(record?.library?.entries?.[room]));
     if (halfBuilt !== null) return halfBuilt;
     if (world.blocks?.size > 0) {
         for (const [re, say] of ENGINE_REASONS) {

@@ -827,11 +827,15 @@ def get_world_directory_name(game_name: str) -> str:
 
 # --- Configuration for Excluded Fields ---
 # Add keys here to exclude them from the final JSON output (e.g., to reduce size)
-# This applies recursively to nested structures.
+# This applies recursively to nested structures, except inside VERBATIM_KEYS.
 EXCLUDED_FIELDS = {
     'item_rule',
     'entrances',  # Exclude entrance arrays from regions (redundant with exits)
 }
+
+# Top-level blocks that are another program's documents, carried value for value: the names above mean something else in
+# them (a maze sidecar's `shared_world.entrances` is where the player stands on arrival, and the app refuses it without).
+VERBATIM_KEYS = ('preset_sidecars',)
 
 # Context-specific exclusions
 CONTEXT_EXCLUDED_FIELDS = {
@@ -2646,6 +2650,23 @@ def remove_excluded_fields(data, excluded_keys):
     else:
         return data
 
+def apply_field_exclusions(data):
+    """ The export data without the excluded fields; the VERBATIM_KEYS blocks are kept as they are. """
+    filtered_data = remove_excluded_fields(data, EXCLUDED_FIELDS)
+
+    # Apply context-specific exclusions
+    if CONTEXT_EXCLUDED_FIELDS:
+        filtered_data = process_field_exclusions(
+            filtered_data,
+            context_excluded_fields=CONTEXT_EXCLUDED_FIELDS,
+            global_excluded_fields=EXCLUDED_FIELDS
+        )
+
+    for key in VERBATIM_KEYS:
+        if key in data:
+            filtered_data[key] = data[key]
+    return filtered_data
+
 # --- Helper function for common data processing steps ---
 def _get_cleaned_rules_data(multiworld) -> Dict[str, Any]:
     """
@@ -3041,16 +3062,7 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
             Boolean indicating success
         """
         try:
-            # Apply field exclusions
-            filtered_data = remove_excluded_fields(data, EXCLUDED_FIELDS)
-
-            # Apply context-specific exclusions
-            if CONTEXT_EXCLUDED_FIELDS:
-                filtered_data = process_field_exclusions(
-                    filtered_data,
-                    context_excluded_fields=CONTEXT_EXCLUDED_FIELDS,
-                    global_excluded_fields=EXCLUDED_FIELDS
-                )
+            filtered_data = apply_field_exclusions(data)
 
             # Write to file. For procgen output (rules.json with
             # preset_sidecars), collapse each sidecar's `tiles` array

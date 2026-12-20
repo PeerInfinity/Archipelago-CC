@@ -50,6 +50,10 @@ import { spawnFromBoot } from './playerPhysicsV1.js';
 import { rectsOverlap, TILE_SIZE } from './levelWorld.js';
 import { returnSpawnTable } from '../flashPanel/seedlingReturnSpawns.js';
 import { resolveArrivalSpawn } from '../flashPanel/seedlingRegionBinding.js';
+import { IDLE_REASK_CAP_TICKS, withDeclineIdleReask } from './declineIdleReask.js';
+
+/** These rows pin a refusal's OWN outcome, at once; ON (the default) it comes after the idle re-asks (`declineIdleReask.test.js`). */
+const reaskOff = (fn) => withDeclineIdleReask(false, fn);
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const readJson = (rel) => JSON.parse(readFileSync(join(ROOT, rel), 'utf8'));
@@ -269,11 +273,23 @@ const SOLVER_OBSTACLE = {
 };
 
 describe('S5 — a closed pocket fails by NAME, at once (no 1800-tick stall, no solve)', () => {
+    it('with the idle re-asks ON (the default): the same named failure, at the schedule\'s last offset, the player never moved', () => {
+        const rt = bootAt(3, 96, 128);
+        const { goal } = latchedDoorGoal(rt);
+        const at = { x: rt.run.state.x, y: rt.run.state.y };
+        const { ticks } = withDeclineIdleReask(true, () => walk(rt, goal, true));
+        expect(rt.playback.state).toBe(WALK_STATES.FAILED);
+        expect(ticks).toBeLessThan(IDLE_REASK_CAP_TICKS);
+        expect(rt.playback.reason).toMatch(/; the solver declined: .*closed — the run stands LATCHED on/);
+        expect(rt.playback.solverStats).toMatchObject({ solves: 0, declines: 1 });
+        expect(rt.run.state).toMatchObject(at);
+    });
+
     // ⛓ STEP-OFF RETIRE — solver ON, the SOLVER is asked first and refuses by its own name
     // (`closed — the run stands LATCHED …`: one decline, no plan); the walker then fails by its own.
     for (const key of Object.entries(ARRIVALS_ON_A_DOOR).filter(([, k]) => k === 'closed').map(([k]) => k)) {
         for (const solver of [false, true]) {
-            it(`${key}, solver ${solver ? 'ON' : 'OFF'}`, () => {
+            it(`${key}, solver ${solver ? 'ON' : 'OFF'}`, () => reaskOff(() => {
                 const [level, x, y] = key.split('|').map(Number);
                 const rt = bootAt(level, x, y);
                 const { tp, goal } = latchedDoorGoal(rt);
@@ -295,7 +311,7 @@ describe('S5 — a closed pocket fails by NAME, at once (no 1800-tick stall, no 
                     expect(rt.playback.reason).toBe(walkerSaid);
                     expect(rt.playback.solverStats.declines).toBe(0);
                 }
-            });
+            }));
         }
     }
 });
