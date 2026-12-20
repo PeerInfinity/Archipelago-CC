@@ -104,6 +104,17 @@ describe('the L63/L65 pocket landings (L61 + L63 + L65)', () => {
             //   take the same excuse (stricter side only)
             `level_63__r6c9 @ ${F7}`,
         ].sort());
+        // ⛓ rules-checker-fixes F4: each accepted row names EVERY excuse at each excused point. The fresh arrival covers every
+        //   point of r6c9's rows (the real excuse); the Swim / Spear ones ride along at some (coincidental: L63 sits behind both).
+        //   MUTANT (first excuse only, as `accepted` keeps it): no point would list a second excuse.
+        const rows = out.acceptedRows.filter((r) => r.source === 'level_63__r6c9');
+        expect(rows.map((r) => r.label).sort()).toEqual(excused);
+        for (const r of rows) {
+            expect(r.points.length).toBeGreaterThan(0);
+            for (const p of r.points) expect(p.by).toContain(fresh);
+            expect(r.by).toContain(fresh);
+        }
+        expect(rows.some((r) => r.points.some((p) => p.by.length > 1))).toBe(true);
         const named = (label, why) => out.skipped.some((k) => k.label === label && (k.why ?? null) === why);
         expect(named(`level_63__r6c9 @ ${F7}`, 'own event')).toBe(true); // ⛓ tile-door-sink: (8,18) is its entrance now
         expect(named(`level_63__r10c2 @ ${F6} (landing 2,18)`, 'own event')).toBe(true);

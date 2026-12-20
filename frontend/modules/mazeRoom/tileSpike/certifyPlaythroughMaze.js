@@ -221,6 +221,8 @@ export function certifyPlaythroughMaze(rules, helpers, {
     const problems = [];
     const lines = [];
     const accepted = [];
+    const acceptedRows = [];
+    const impossibleSkipped = [];
     const skipped = [];
     // ⛓ DERIVED ROWS (session tile-rules-automation-r-a1, ⚖ the maintainer 2026-11-02 "Route A, R-A1 first"): with `rows`, every
     // compared row is also RETURNED — its derived rule, the AP rule it was compared with, its arrival and its verdict — so a
@@ -315,9 +317,24 @@ export function certifyPlaythroughMaze(rules, helpers, {
         // ⛓ What the verdict rests on (designer review, R-A1): a row that agrees on the points it COMPARED says so with its
         // counts, so an all-skipped row never reads as proven (`counts` rides on every returned verdict).
         const counts = () => ({ compared, unadmitted, ownEvent, of: points });
+        // ⛓ EVERY EXCUSE, EVERY SILENT SKIP (slice rules-checker-fixes, F4; ⚖ the maintainer 2026-12-20). `accepted` keeps ONE
+        // entry per (row, excuse) for the FIRST excuse of each point, exactly as before, so its pinned total stays comparable;
+        // `acceptedRows` holds ONE entry per accepted row, naming at each excused point EVERY excuse that covers it (each implied
+        // item, the permissive entry, the unadmitted fresh arrival). An auditor then sees which excuse is the real one (L63
+        // r6c9: the fresh arrival covers every point; its Swim and Spear excuses are coincidental). The points `impossible`
+        // drops (an event held whose own rule fails) are counted and named in `impossibleSkipped`, shaped as the `skipped` entries
+        // (`why: 'impossible'`) but kept apart: `skipped` stays the census of rows that skip REAL arrivals' points.
+        let impossibleN = 0;
+        const excusedPoints = [];
+        const skipNotes = (partial) => {
+            const p = partial ? { partial: true } : {};
+            if (unadmitted > 0) skipped.push({ label, points: unadmitted, of: points, ...p });
+            if (ownEvent > 0) skipped.push({ label, points: ownEvent, of: points, ...p, why: 'own event' });
+            if (impossibleN > 0) impossibleSkipped.push({ label, points: impossibleN, of: points, ...p, why: 'impossible' });
+        };
         for (const inv of allPoints(axis)) {
             points += 1;
-            if (impossible(inv)) continue;
+            if (impossible(inv)) { impossibleN += 1; continue; }
             if (notHere?.unadmitted?.(inv)) { unadmitted += 1; continue; }
             if (notHere?.ownEvent?.(inv)) { ownEvent += 1; continue; }
             if (notHere?.(inv)) continue;
@@ -326,19 +343,25 @@ export function certifyPlaythroughMaze(rules, helpers, {
             const atlas = atlasAt(inv);
             if (derived === atlas) continue;
             const held = new Set(inv);
-            const excuse = derived ? null : items.find((i) => !held.has(i) && needs(source, i)) ?? stricterOk ?? notHere?.unadmittedFresh?.(inv) ?? null;
+            const every = derived ? [] : [
+                ...items.filter((i) => !held.has(i) && needs(source, i)), ...(stricterOk ? [stricterOk] : []),
+                ...[notHere?.unadmittedFresh?.(inv) ?? null].filter(Boolean),
+            ];
+            const excuse = every[0] ?? null;
             if (!excuse) {
                 const problem = `${label} holding [${formatPoint(inv)}]: derived ${derived}, atlas ${atlas}${why}`;
                 problems.push(problem);
-                if (unadmitted > 0) skipped.push({ label, points: unadmitted, of: points, partial: true });
-                if (ownEvent > 0) skipped.push({ label, points: ownEvent, of: points, partial: true, why: 'own event' });
+                skipNotes(true);
                 return { verdict: 'problem', problem, by: [], counts: counts() };
             }
             by.add(excuse);
+            excusedPoints.push({ point: formatPoint(inv), by: every });
         }
-        if (unadmitted > 0) skipped.push({ label, points: unadmitted, of: points });
-        if (ownEvent > 0) skipped.push({ label, points: ownEvent, of: points, why: 'own event' });
+        skipNotes(false);
         for (const item of by) accepted.push({ label, source, by: item });
+        if (by.size > 0) {
+            acceptedRows.push({ label, source, by: [...new Set(excusedPoints.flatMap((p) => p.by))].sort(), points: excusedPoints });
+        }
         if (stricterOk !== null && by.has(stricterOk)) lines.push(`accepted: ${label} — ${stricterOk}`);
         return { verdict: by.size > 0 ? 'accepted' : 'agrees', problem: null, by: [...by], counts: counts() };
     };
@@ -650,7 +673,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
         const into = world.sharedWorld ? enteredAt(world, name) : world;
         for (const arrival of distinctArrivals(into, arrivalsOf(world, name))) priceFrom(world, name, arrival);
     }
-    return wantRows ? { problems, lines, accepted, skipped, rows: rowsOut } : { problems, lines, accepted, skipped };
+    return wantRows ? { problems, lines, accepted, acceptedRows, skipped, impossibleSkipped, rows: rowsOut } : { problems, lines, accepted, acceptedRows, skipped, impossibleSkipped };
 
     /**
      * The returned ROW shapes (`rows`). `arrival` is where the row was priced from: 'entrance' (the region's entrance cell),
