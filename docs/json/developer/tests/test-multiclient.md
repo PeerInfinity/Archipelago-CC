@@ -44,7 +44,7 @@ This test runs two browser clients simultaneously:
 ┌─────────────────────────────────────────────────────────────────────┐
 │  3. Launch Client 1 (Playwright)                                    │
 │     - Connects to server as Player1                                 │
-│     - Sends location checks on timer                                │
+│     - Checks every location, in batches                             │
 │     - Tracks manually-checkable and event locations                 │
 └─────────────────────────────────────────────────────────────────────┘
                                   │
@@ -78,7 +78,7 @@ The multiclient test distinguishes between two types of locations:
 ### Manually-Checkable Locations (Non-event)
 
 These are locations the player actively "checks" in the game (e.g., opening a chest, defeating a boss, completing a quest). In the test:
-- Client 1 sends check messages for these locations on a timer
+- Client 1 checks these locations in batches (`checkEveryLocation` in `multiclientTests.js`, with the Playback Bot's checker) and sends the checks
 - These represent actual player actions in the game
 
 ### Event Locations
@@ -147,7 +147,7 @@ This shows:
 
 | Mode | URL Parameter | Purpose |
 |------|---------------|---------|
-| Client 1 | `mode=test-multiclient-client1` | Sends location checks on timer |
+| Client 1 | `mode=test-multiclient-client1` | Checks every location and sends the checks |
 | Client 2 | `mode=test-multiclient-client2` | Receives and validates location checks |
 
 ### Results

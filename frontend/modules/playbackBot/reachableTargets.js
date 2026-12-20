@@ -23,6 +23,43 @@ export function isAutoCollectedEvent(loc, itemData) {
 }
 
 /**
+ * The locations the player checks (never an auto-collected event) that the snapshot does not hold as checked.
+ *
+ * @param {{locations?: Map, items?: Map|Object}|null} staticData
+ * @param {{checkedLocations?: string[]}|null} snapshot
+ * @returns {Array<{name: string, region: string|null}>}
+ */
+export function uncheckedLocations(staticData, snapshot) {
+    const checked = new Set(snapshot?.checkedLocations ?? []);
+    const out = [];
+    for (const loc of staticData?.locations?.values?.() ?? []) {
+        if (!loc?.name || checked.has(loc.name) || isAutoCollectedEvent(loc, staticData.items)) continue;
+        out.push({ name: loc.name, region: loc.parent_region ?? loc.region ?? null });
+    }
+    return out;
+}
+
+/** The `view` a ReachableChecker reads: how many locations are unchecked, and those of them reachable now. */
+export function reachableView(staticData, snapshot) {
+    const unchecked = uncheckedLocations(staticData, snapshot);
+    const reach = snapshot?.locationReachability ?? {};
+    return { left: unchecked.length, reachable: unchecked.filter((l) => reach[l.name] === 'reachable') };
+}
+
+/**
+ * Check many locations at once: one pass in the state manager's worker, then the server is told of them all.
+ *
+ * @param {string[]} names
+ * @param {Object} deps
+ * @param {Object} deps.stateManager  the state manager proxy
+ * @param {(names: string[]) => Promise} [deps.sendToServer]  the client's `sendBatchLocationChecks`
+ */
+export async function checkInOneBatch(names, { stateManager, sendToServer = null }) {
+    await stateManager.batchCheckLocations(names);
+    await sendToServer?.(names);
+}
+
+/**
  * The checkable location nearest to `startRegion`: fewest region changes over the exits open now, ties in the region's
  * own order, the goal's location only when nothing else is left. A location no exit leads to from there comes after
  * every one with a route (the loop runner then names it), the goal included.

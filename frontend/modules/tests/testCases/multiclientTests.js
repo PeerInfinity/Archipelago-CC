@@ -1,6 +1,8 @@
 // frontend/modules/tests/testCases/multiclientTests.js
 
 import { registerTest } from '../testRegistry.js';
+import { ReachableChecker } from '../../playbackBot/reachableChecker.js';
+import { checkInOneBatch, reachableView } from '../../playbackBot/reachableTargets.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -32,16 +34,68 @@ export function describeMissingLocations(locations, checkedNames, snapshot) {
 }
 
 /**
- * Timer Send Test - Client 1
+ * Check every location this page can reach, in batches (one at a time is far too slow for a game with over 1000
+ * locations), with the Playback Bot's checker. Connected, the checker waits for items for ever, so the end is decided
+ * here: every location is checked, events included, or nothing new was checked for `stallMs`. The second one THROWS and
+ * names what is missing.
  *
- * This test connects to an Archipelago server and initiates the timer
- * to automatically check all locations. It sets the timer delay to 5 seconds,
- * then presses the "Begin" button to start checking locations.
+ * @param {Object} args
+ * @param {Object} args.stateManager                        the state manager proxy
+ * @param {(names: string[]) => Promise} args.sendToServer  the client's `sendBatchLocationChecks`
+ * @param {(text: string, level?: string) => void} args.log
+ * @returns {Promise<number>} how many locations are checked
+ */
+export async function checkEveryLocation({ stateManager, sendToServer, log, stallMs = 10000, pollMs = 100 }) {
+  const staticData = stateManager.getStaticData();
+  const locations = [...(staticData?.locations?.values?.() ?? [])];
+  if (locations.length === 0) throw new Error('The loaded rules have no locations (0/0)');
+
+  const checker = new ReachableChecker({
+    view: () => reachableView(staticData, stateManager.getSnapshot()),
+    checkAll: (names) => checkInOneBatch(names, { stateManager, sendToServer }),
+    checkOne: () => { throw new Error('this test checks in batches only'); },
+    flush: () => stateManager.pingWorker('multiclientTest:flush').catch(() => { /* a slow worker: look again */ }),
+    isConnected: () => true,
+    onStatus: (text) => log(`Checker: ${text}`),
+  });
+  const checkedNow = () => {
+    const names = new Set(stateManager.getSnapshot()?.checkedLocations ?? []);
+    return { names, count: locations.filter((loc) => names.has(loc.name)).length };
+  };
+
+  let best = 0;
+  let lastProgress = Date.now();
+  checker.start({ batch: () => true });
+  try {
+    for (;;) {
+      const { names, count } = checkedNow();
+      if (count === locations.length) {
+        log(`Checking ended: every location is checked (${count})`);
+        return count;
+      }
+      if (count > best) {
+        best = count;
+        lastProgress = Date.now();
+        log(`Progress: ${count}/${locations.length} locations checked`);
+      } else if (Date.now() - lastProgress > stallMs) {
+        const missing = describeMissingLocations(locations, names, stateManager.getSnapshot());
+        log(`Checking ended: no progress for ${stallMs / 1000} seconds (${count}/${locations.length})`, 'error');
+        throw new Error(`no progress for ${stallMs / 1000} seconds (${count}/${locations.length} locations checked; `
+          + `missing: ${missing.join('; ')})`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, pollMs));
+    }
+  } finally {
+    checker.stop();
+  }
+}
+
+/**
+ * Send Test - Client 1
  *
- * The test passes if:
- * - Successfully connects to the server
- * - Timer starts successfully
- * - All locations are eventually checked
+ * Connects to an Archipelago server and checks every location in batches (`checkEveryLocation`).
+ *
+ * The test passes if it connects to the server and every location, events included, ends checked.
  */
 export async function timerSendTest(testController) {
   try {
@@ -171,282 +225,17 @@ export async function timerSendTest(testController) {
     // Clean up the playerJoined subscription we no longer need
     unsubSecondClient();
 
-    // Get the timer logic from central registry (the timer is headless: the
-    // Playback Bot's "any reachable location" mode is its UI)
-    const getTimerLogic = window.centralRegistry.getPublicFunction('timer', 'getTimerLogic');
-
-    if (!getTimerLogic) {
-      throw new Error('Timer functions not found in central registry');
+    const sendToServer = window.centralRegistry.getPublicFunction('client', 'sendBatchLocationChecks');
+    if (!sendToServer) {
+      throw new Error('sendBatchLocationChecks not found in central registry');
     }
 
-    const timerLogic = getTimerLogic();
-
-    if (!timerLogic) {
-      throw new Error('Timer logic not available');
-    }
-
-    testController.reportCondition('Timer components available', true);
-
-    // Set timer delay to 0.1 seconds between checks
-    // The timer uses minCheckDelay and maxCheckDelay in seconds
-    timerLogic.minCheckDelay = 0.0;
-    timerLogic.maxCheckDelay = 0.0;
-
-    testController.log('Timer delay set to 0.1 seconds');
-    testController.reportCondition('Timer delay configured', true);
-
-    testController.log('Starting timer (Begin)...');
-    timerLogic.begin();
-
-    // Wait for timer to start
-    await testController.waitForEvent('timer:started', 2000);
-    testController.reportCondition('Timer started successfully', true);
-
-    // Monitor location checks - wait for all locations to be checked
-    // We'll wait for the timer to stop, which happens when no more checks can be dispatched
-    testController.log('Waiting for timer to complete all checks...');
-
-    const maxStallTime = 10000; // 10 seconds without progress = stalled
-    const timerStartTime = Date.now();
-
-    let timerStopped = false;
-    const stopHandler = () => {
-      timerStopped = true;
-    };
-
-    const unsubStop = testController.eventBus.subscribe('timer:stopped', stopHandler);
-
-    // Wait for timer to stop (indicating all checks are done)
-    let lastCheckedCount = 0;
-    let lastProgressTime = Date.now();
-
-    while (!timerStopped) {
-      await new Promise(resolve => setTimeout(resolve, 1000)); // Check every second
-
-      const snapshot = stateManager.getSnapshot();
-      const currentCheckedCount = snapshot?.checkedLocations?.length || 0;
-
-      // Check if progress has stalled
-      if (currentCheckedCount > lastCheckedCount) {
-        lastCheckedCount = currentCheckedCount;
-        lastProgressTime = Date.now();
-      } else {
-        const timeSinceProgress = Date.now() - lastProgressTime;
-        if (timeSinceProgress > maxStallTime) {
-          throw new Error(
-            `Test appears to be stalled - no progress for ${Math.floor(timeSinceProgress / 1000)} seconds ` +
-            `(${currentCheckedCount} locations checked)`
-          );
-        }
-      }
-
-      // Log progress periodically
-      if ((Date.now() - timerStartTime) % 10000 < 1000) { // Every 10 seconds
-        if (snapshot) {
-          testController.log(`Progress: ${currentCheckedCount} locations checked`);
-        }
-      }
-    }
-
-    unsubStop();
-
-    if (!timerStopped) {
-      throw new Error('Timer did not stop within timeout period');
-    }
-
-    testController.reportCondition('Timer completed all checks', true);
-
-    // Multi-pass timer logic to handle locations that become reachable after event propagation
-    // The timer might stop before all regions become reachable (via event auto-collection)
-    // This is needed for games like Pokemon RB with complex event dependency chains
-    // Scale passes based on location count - large games (1000+ locations) need more passes
-    // since items received unlock new regions which unlock more locations
-    const locationCount = staticData?.locations?.size || 0;
-    const maxTimerPasses = locationCount > 500 ? 20 : 5;
-    let timerPassCount = 1;
-
-    while (timerPassCount <= maxTimerPasses) {
-      testController.log(`Timer pass ${timerPassCount}: Waiting for event propagation to stabilize...`);
-
-      // Wait for location checks to stabilize
-      const maxCycles = 20;
-      let previousCheckedCount = 0;
-      let stableCount = 0;
-
-      for (let cycle = 1; cycle <= maxCycles; cycle++) {
-        await new Promise(resolve => setTimeout(resolve, 500));
-
-        const snapshot = stateManager.getSnapshot();
-        const currentCheckedCount = snapshot?.checkedLocations?.length || 0;
-
-        if (currentCheckedCount === previousCheckedCount) {
-          stableCount++;
-          if (stableCount >= 3) {
-            testController.log(`Pass ${timerPassCount} Cycle ${cycle}: ${currentCheckedCount} locations checked - stable`);
-            break;
-          }
-        } else {
-          stableCount = 0;
-          previousCheckedCount = currentCheckedCount;
-          testController.log(`Pass ${timerPassCount} Cycle ${cycle}: ${currentCheckedCount} locations checked`);
-        }
-      }
-
-      // Check if there are unchecked manually-checkable locations that are now accessible
-      const currentSnapshot = stateManager.getSnapshot();
-      const checkedSet = new Set(currentSnapshot?.checkedLocations || []);
-      const locationsArray = Array.from(staticData.locations.values());
-      const manualLocations = locationsArray.filter(loc => loc.id !== null && loc.id !== undefined);
-      const uncheckedManual = manualLocations.filter(loc => !checkedSet.has(loc.name));
-
-      // Check if any unchecked manual locations are now accessible (region is reachable)
-      const regionReach = currentSnapshot?.regionReachability || {};
-      const newlyAccessible = uncheckedManual.filter(loc =>
-        regionReach[loc.region] === 'reachable'
-      );
-
-      testController.log(`Pass ${timerPassCount}: ${uncheckedManual.length} unchecked manual, ${newlyAccessible.length} newly accessible`);
-
-      if (newlyAccessible.length === 0) {
-        testController.log(`No more newly accessible locations. Event propagation complete.`);
-        break;
-      }
-
-      // Restart timer to check newly accessible locations
-      testController.log(`Restarting timer to check ${newlyAccessible.length} newly accessible locations...`);
-      timerPassCount++;
-
-      // Re-run timer check
-      timerLogic.begin();
-
-      // Wait for timer to stop again
-      timerStopped = false;
-      const unsubStopPass = testController.eventBus.subscribe('timer:stopped', () => {
-        timerStopped = true;
-      });
-
-      const passTimeout = Date.now() + 60000;  // 60 second timeout for each pass
-      while (!timerStopped && Date.now() < passTimeout) {
-        await new Promise(resolve => setTimeout(resolve, 200));
-      }
-
-      unsubStopPass();
-
-      if (!timerStopped) {
-        testController.log(`Timer pass ${timerPassCount} timed out`);
-        break;
-      }
-    }
-
-    // Verify that locations were actually checked
-    const finalSnapshot = stateManager.getSnapshot();
-
-    if (!finalSnapshot) {
-      throw new Error('Could not get final snapshot');
-    }
-
-    const checkedCount = finalSnapshot.checkedLocations?.length || 0;
-
-    // staticData was already loaded at the start of the test
-    if (staticData && staticData.locations) {
-      // staticData.locations is always a Map after initialization
-      const locationsArray = Array.from(staticData.locations.values());
-
-      // Count total locations
-      const totalLocations = locationsArray.length;
-
-      // Count manually-checkable locations (those with IDs > 0)
-      // Locations with id=null are events that get checked automatically, not by the timer
-      const manuallyCheckableLocations = locationsArray.filter(
-        loc => loc.id !== null && loc.id !== undefined && loc.id !== 0
-      );
-      const totalManuallyCheckable = manuallyCheckableLocations.length;
-
-      // Get event locations from staticData (pre-computed Map for efficiency)
-      const eventLocations = staticData.eventLocations
-        ? Object.values(staticData.eventLocations)
-        : [];
-      const totalEventLocations = eventLocations.length;
-
-      // Count how many of each type were checked
-      const checkedSet = new Set(finalSnapshot.checkedLocations || []);
-      const checkedManualLocations = manuallyCheckableLocations.filter(
-        loc => checkedSet.has(loc.name)
-      ).length;
-      const checkedEventLocations = eventLocations.filter(
-        loc => checkedSet.has(loc.name)
-      ).length;
-
-      testController.log(`Final result: ${checkedCount} locations checked`);
-      testController.log(`Total locations: ${totalLocations}`);
-      testController.log(`Manually-checkable locations: ${totalManuallyCheckable}`);
-      testController.log(`Manually-checkable locations checked: ${checkedManualLocations}`);
-      testController.log(`Event locations: ${totalEventLocations}`);
-      testController.log(`Event locations checked: ${checkedEventLocations}`);
-
-      // Diagnostic: Log unchecked event locations
-      const uncheckedEvents = eventLocations.filter(loc => !checkedSet.has(loc.name));
-
-      if (uncheckedEvents.length > 0) {
-        testController.log(`Unchecked event locations: ${uncheckedEvents.length}`);
-
-        // Group by region to understand accessibility patterns
-        const byRegion = {};
-        for (const loc of uncheckedEvents) {
-          const region = loc.region || 'unknown';
-          if (!byRegion[region]) byRegion[region] = [];
-          byRegion[region].push(loc);
-        }
-
-        // Log region summary
-        const regionSummary = Object.entries(byRegion)
-          .map(([region, locs]) => `${region}(${locs.length})`)
-          .join(', ');
-        testController.log(`Unchecked by region: ${regionSummary}`);
-
-        // Log first 20 unchecked events with their access rules
-        testController.log('Sample unchecked events:');
-        for (let i = 0; i < Math.min(20, uncheckedEvents.length); i++) {
-          const loc = uncheckedEvents[i];
-          const ruleType = loc.access_rule?.type || 'none';
-          const ruleStr = JSON.stringify(loc.access_rule || {}).slice(0, 100);
-          testController.log(`  ${loc.name} (region: ${loc.region}, rule: ${ruleType}) - ${ruleStr}`);
-        }
-
-        // Check if all manually-checkable locations were checked
-        const manualLocs = locationsArray.filter(loc => loc.id !== null && loc.id !== undefined);
-        const uncheckedManual = manualLocs.filter(loc => !checkedSet.has(loc.name));
-        if (uncheckedManual.length > 0) {
-          // Log diagnostic info when test is failing
-          testController.log(`UNCHECKED MANUAL LOCATIONS: ${uncheckedManual.length}`);
-          for (let i = 0; i < Math.min(10, uncheckedManual.length); i++) {
-            const loc = uncheckedManual[i];
-            testController.log(`  ${loc.name} (region: ${loc.region}, item: ${loc.item?.name})`);
-          }
-        }
-      }
-
-      // Test passes if ALL locations were checked (including auto-checked events)
-      // The timer checks manually-checkable locations, but events should also be auto-collected
-      if (checkedCount >= totalLocations) {
-        testController.reportCondition(
-          `All ${totalLocations} locations successfully checked (${totalManuallyCheckable} manual + ${totalLocations - totalManuallyCheckable} events)`,
-          true
-        );
-      } else if (checkedCount >= totalManuallyCheckable) {
-        testController.reportCondition(
-          `Only ${checkedCount}/${totalLocations} locations checked - ${totalLocations - checkedCount} event locations missing - TEST FAILED`,
-          false
-        );
-      } else {
-        testController.reportCondition(
-          `Only ${checkedCount}/${totalManuallyCheckable} manually-checkable locations were checked - TEST FAILED`,
-          false
-        );
-      }
-    } else {
-      testController.reportCondition(`${checkedCount} locations checked (no static data to verify)`, true);
-    }
+    const total = await checkEveryLocation({
+      stateManager,
+      sendToServer,
+      log: (text, level) => testController.log(text, level),
+    });
+    testController.reportCondition(`All ${total} locations successfully checked`, true);
 
     await testController.completeTest(true);
   } catch (error) {
@@ -457,7 +246,7 @@ export async function timerSendTest(testController) {
 }
 
 /**
- * Timer Receive Test - Client 2
+ * Receive Test - Client 2
  *
  * This test connects to an Archipelago server and monitors for location
  * check messages triggered by another client (running timerSendTest).
@@ -690,7 +479,7 @@ registerTest({
   id: 'timerSendTest',
   name: 'timerSendTest',
   category: 'Multiplayer',
-  description: 'Connect to server and send location checks via timer (Client 1)',
+  description: 'Connect to server, check every location and send the checks (Client 1)',
   testFunction: timerSendTest,
 });
 
