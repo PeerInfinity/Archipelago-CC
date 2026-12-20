@@ -349,6 +349,27 @@ describe('the walker in the panel: Archipelago decides', () => {
             expect(walker().waiting).toBe(false);
             expect(WALKS[who].ended()).toBe(true);
         });
+        it('an item that comes after the wait lifts "Done."', async () => {
+            connected(false);
+            WALKS.Instant.go();
+            await workerDone();
+            expect(status()).toBe('Done.');
+            say({ give: { key_red: 1 }, accept: ['at 2'] });
+            expect(status()).not.toBe('Done.');
+        });
+        it('an item that comes after the wait does not lift "Stuck" (as before): the player resets, as the line says', async () => {
+            connected(false);
+            WALKS['the Playback Bot'].go();
+            await workerDone();
+            expect(walker().stuck).toBe(true);
+            say({ give: { key_red: 1 }, accept: ['at 2'] });
+            expect(walker().stuck).toBe(true);
+            expect(status()).toBe('Stuck — reset to retry.');
+            bar('reset');
+            panel._handleWalkToCommand({ kind: 'location', name: 'at 5' });
+            bar('instant');
+            expect(walker().player_pos).toEqual({ x: 5, y: 0 });
+        });
         it('one of two checks settled: the other is still waited for', () => {
             connected(false);
             load(corridor({ items: { 1: 'gem', 2: 'key_red', 5: 'gem' } }));
