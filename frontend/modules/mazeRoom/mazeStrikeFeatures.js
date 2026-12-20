@@ -38,6 +38,8 @@ export const STRIKE_TEXTS = Object.freeze({
     noStrikeItem: (thing) => `The ${thing} has no strike item that can open it.`, // T27
     noItemName: (names) => `The strike item used by ${names} has no item name.`, // T28
     wrongTile: (thing) => `The ${thing} is stored under a tile it does not cover.`, // T29
+    // ⛓ ⚖ the maintainer 4efacdbf-609e-43ef-94df-20d97875b4dd, 2026-12-19
+    pulserOnStrike: () => 'A pulser cannot listen to a rope or a light pole.',
     // ⛓ ⚖ the maintainer 0a8311ba, 2026-12-16: said by the press that made the change, never by one that changed nothing
     stanceAdded: (thing, x, y, dir, item) => `The ${thing} can now be struck from (${x},${y}) facing ${dir} with ${item}.`,
     stanceRemoved: (thing, x, y, dir, item) => `The ${thing} can no longer be struck from (${x},${y}) facing ${dir} with ${item}.`,
@@ -292,6 +294,8 @@ function ownRecordAt(world, key) {
     return own;
 }
 
+const pulserHears = (world, signal) => signal !== undefined && (world.pulsers ?? []).some((p) => p?.token === signal);
+
 /** Can anything new stand on (x, y)? A refusal, or null. */
 export function standRefusal(world, x, y) {
     if (getTile(world, x, y) === TILE_WALL) return refuse('wall-tile', 'Obstacle must be on a floor tile.');
@@ -326,6 +330,7 @@ const OPS = {
         }
         const id = held === undefined && typeof op.id === 'string' ? op.id : nextStruckId(world, feature);
         const token = signal === null ? null : op.signal ?? freshSignal(world, id, feature);
+        if (token !== null && pulserHears(world, token)) return refuse('pulser-on-strike', STRIKE_TEXTS.pulserOnStrike());
         putObstacle(world, id, {
             id, name: said, kind: feature, clear_set: token === null ? [] : [[token]], struck_by: [action],
             ...(token === null ? {} : { activates: token }), at: keyOf(x, y), color,
@@ -509,6 +514,8 @@ export function placeStruckCopy(world, x, y, id, from = null) {
             if (stances[action].length === 0) return refuse('wall-tile', STRIKE_TEXTS.stanceOnWall());
         }
     }
+    // ⛓ F5 — its signal may have got a pulser since the cut, and the engine does not load a pulser a rope or pole lights
+    if (sourceCells.length === 0 && pulserHears(world, entry.activates)) return refuse('pulser-on-strike', STRIKE_TEXTS.pulserOnStrike());
     const no = restoreActions(world, entry.struck_by ?? []);
     if (no) return no;
     const as = sourceCells.length === 0 ? id : nextStruckId(world, entry.kind);

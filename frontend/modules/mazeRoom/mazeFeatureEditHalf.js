@@ -10,8 +10,8 @@
  * C0 DECLARED and migrated nothing: the lab palette, edit ops, capture, link wires, validator and renderer legend
  * keep their own code until the slice named in each `pending` reads them from here (F3–F7 tools and ops, by feature
  * group). ⛓ F4 filled its five halves' tool, ops and format, and declared the tool and ops F3 had built for its two
- * (and `entry_gate`'s format, the engine's own check). ⛓ F5's first landing filled held_door, button, latching_button and
- * one_sided_lock; arrow_trap and pulser wait for its second. A filled slot names its code, `{modules: {<module>: [<export>, …]}}`, resolved by the contract.
+ * (and `entry_gate`'s format, the engine's own check). ⛓ F5 filled held_door, button, latching_button,
+ * one_sided_lock, arrow_trap and pulser. A filled slot names its code, `{modules: {<module>: [<export>, …]}}`, resolved by the contract.
  * ⛓ DRAW-FILL-1: every `draw` slot is filled from lab slice F2's table (`mazeLabFeatureDraw.FEATURE_DRAW`, keyed by
  * these ids): `byWorld` for what `mazeRoomRender.drawWorld` draws, `byLab(fn)` for an F2 export drawn by the lab-only
  * pass `drawLabFeatures`, and `onCell: false` (with the export that shows it instead) for a feature drawn on no cell.
@@ -40,7 +40,7 @@ const byLab = (fn) => ({ modules: { mazeLabFeatureDraw: [fn, 'drawLabFeatures'] 
 /* ⛓ F4 lab-maze-strike-family: the tool slots. F3's and F4's tools are one box of the lab (`mazeLabFeatureTools`). */
 const byFeatureTool = { modules: { mazeLabFeatureTools: ['createLabFeatureTool'] } };
 const byStrikeTool = { modules: { mazeLabStrikeTools: ['createLabStrikeTool'], mazeLabFeatureTools: ['createLabFeatureTool'] } };
-/* ⛓ F5 lab-maze-mechanisms, landing 1: buttons, signal doors and one-sided locks. */
+/* ⛓ F5 lab-maze-mechanisms: buttons, signal doors, one-sided locks, arrow traps and pulsers. */
 const byMechanismTool = { modules: { mazeLabMechanismTools: ['createLabMechanismTool'], mazeLabFeatureTools: ['createLabFeatureTool'] } };
 /* ⛓ the check a save runs on them, for what the engine's loader accepts silently. */
 const mechanismFormat = { modules: { mazeMechanisms: ['mechanismProblems'] } };
@@ -205,6 +205,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     arrow_trap: half({
         fields: [{ field: 'traps', keys: ['x', 'y', 'id', 'label', 'lane'] }, { lib: 'trapLib', keys: ['kind', 'name', 'active', 'fires'] }],
         tile: 'trap', exports: ['checkTraps', 'armedTrapAt'], linkRole: 'responder', claimsCells: true, derivation: 'arrow_trap', tools: 'F5',
+        tool: byMechanismTool, ops: ['setArrowTrap', 'toggleLane'], format: mechanismFormat,
         draw: byWorld,
     }),
     lava_pull: half({
@@ -218,6 +219,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     pulser: half({
         fields: [{ field: 'pulsers', keys: ['x', 'y', 'token', 'reach'] }],
         tile: 'pulser', exports: ['checkPulsers'], linkRole: 'responder', claimsCells: true, derivation: 'pulser', tools: 'F5',
+        tool: byMechanismTool, ops: ['setPulser', 'toggleReach'], format: mechanismFormat,
         draw: byWorld,
     }),
     moving_hazard: half({
