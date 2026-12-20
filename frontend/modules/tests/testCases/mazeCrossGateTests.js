@@ -406,7 +406,7 @@ registerTest({
 async function resetToTheDoor(tc) {
     const gs = getGameStateSingleton();
     const press = (dirs) => { for (const d of dirs) getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: KEY_OF[d], bubbles: true })); };
-    /** panel region, app region, the player's cell, the walker's cell when asked. */
+    /** Panel region, app region, the player's cell. */
     const where = () => { const { x, y } = getPanelInstance()?.state?.player_pos ?? {}; return `${getPanelInstance()?.currentRegionId},${gs.getCurrentRegion()} ${x},${y}`; };
     const hops = () => gs.getPath().filter((e) => e.type === 'regionMove').map((e) => e.destinationRegion).join(',');
     const reaches = async (want, what) => {
@@ -451,8 +451,8 @@ async function resetToTheDoor(tc) {
 
         if (!await load('loop mode off')) return tc.getOverallResult();
         press('SSSEEEE'); // down to row 4 and east: over the border onto the exit, into Out
-        if (!await reaches('Out,Out 2,1', 'out of the level')) return tc.getOverallResult();
-        press('W');
+        if (!await reaches('Out,Out 1,1', 'out of the level')) return tc.getOverallResult();
+        press('EW'); // off Out's door and onto it again
         if (!await reaches('B,B 5,4', 'back in by B\'s door')) return tc.getOverallResult();
         press('WNNNEW'); // into A, up to row 1, push the block from B's first column, back into A
         tc.assertEqual('walked into A, the block pushed', `A,A 4,1 6,${LANE.block}`, `${where()} ${getPanelInstance().state.blocks}`);
@@ -479,7 +479,7 @@ async function resetToTheDoor(tc) {
         for (const v of resolveQueueBlocks(loops.getActionQueue()).visits) loops.setBlockMode(v.name, v.instance, 'manual');
         loops.setGameSpeed(10000);
         loops.startProcessing();
-        for (const [region, dirs] of [['A', 'SSSEEEE'], ['B', 'E'], ['Out', 'W'], ['B', 'W']]) {
+        for (const [region, dirs] of [['A', 'SSSEEEE'], ['B', 'E'], ['Out', 'EW'], ['B', 'W']]) {
             if (!await parkedOn(region, 'loop mode, the way there')) return tc.getOverallResult();
             press(dirs);
         }
