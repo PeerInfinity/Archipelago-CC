@@ -763,9 +763,20 @@ export function handRuleStampKey(payload) {
     return `v${HAND_RULE_VERIFIER_VERSION}:${HAND_RULE_ENGINE_MD5}:${fnv1a32(stableStringify(unstamped(payload)))}`;
 }
 
+/** What the report's note says of a check result (`handRuleVerdictNote`): the witness of a looser rule, beside the detail. */
+const WITNESS_FIELDS = Object.freeze(['target', 'items', 'exit']);
+
+/** ⛓ What is KEPT of a check result, in a stamp and in the lab worker's answer: all its note says, and no counts. */
+export function keptResultOf(result) {
+    return {
+        verdict: result.verdict, ...(result.reason ? { reason: result.reason } : {}), detail: result.detail ?? '',
+        ...Object.fromEntries(WITNESS_FIELDS.filter((f) => result[f] !== undefined).map((f) => [f, result[f]])),
+    };
+}
+
 /**
  * ⛓ The verdict a room's stamps carry, when EVERY hand rule carries a stamp under the current key, else null (the
- * export re-checks). `{verdict, reason?, detail}`.
+ * export re-checks). `{verdict, reason?, detail, target?, items?, exit?}`.
  */
 export function trustedStampOf(payload) {
     const rules = handRulesOf(payload);
@@ -775,14 +786,14 @@ export function trustedStampOf(payload) {
     if (!stamps.every((s) => isPlainObject(s) && s.key === key && HAND_RULE_VERDICTS.includes(s.verdict))) return null;
     const [first] = stamps;
     if (!stamps.every((s) => s.verdict === first.verdict)) return null;
-    return { verdict: first.verdict, ...(first.reason ? { reason: first.reason } : {}), detail: first.detail ?? '' };
+    return keptResultOf(first);
 }
 
 /** ⛓ `payload` with every hand rule stamped with `result` under the current key (a new payload). */
 export function stampHandRules(payload, result) {
     const base = unstamped(payload);
     const key = handRuleStampKey(base);
-    const checked = { key, verdict: result.verdict, ...(result.reason ? { reason: result.reason } : {}), detail: result.detail ?? '' };
+    const checked = { key, ...keptResultOf(result) };
     return { ...base, [HAND_RULES_FIELD]: base[HAND_RULES_FIELD].map((h) => ({ ...h, checked })) };
 }
 

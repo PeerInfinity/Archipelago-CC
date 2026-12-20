@@ -458,7 +458,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ hand-rule-check-pulls (2026-12-20): version 5 — the check tries every item the engine can ask for, and holds a stranding
  * against the room without the covered records too. Of its sources, `mazeHazardRule.js` gains two options and answers the same without them.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 5, md5: '169e6f70d23eb01412bf9aa38758ea04' });
+const VERIFIER_SOURCE = Object.freeze({ version: 5, md5: 'be8b02fda9b8d4acd19353050d00a2c7' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
 const BASE_FIXTURE_CHECKS = Object.freeze({
