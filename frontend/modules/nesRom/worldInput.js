@@ -73,13 +73,15 @@ export function readMazeRules(document, player = '1') {
  * The slot's item table without the rows a connected room's document has only because another player's item is placed
  * here (`client/core/localRulesOverlay.js` adds them): a name placed for another player and in no count of this slot's
  * pool. The player can never hold one, so it gets no id and no pause menu place, and the file of the same room, which
- * has no such row, makes the same ROM.
+ * has no such row, makes the same ROM. An item of this player that lies only in another player's world is in the counts,
+ * and stays. A document without counts cannot tell the two apart: there every row stays.
  */
 function ownItems(rules, p) {
     const items = rules.items?.[p] ?? {};
-    const counts = rules.itempool_counts?.[p] ?? {};
+    const counts = rules.itempool_counts?.[p];
+    if (!counts) return items;
     const others = new Set();
-    const own = new Set();
+    const own = new Set(rules.starting_items?.[p] ?? []);
     for (const region of Object.values(rules.regions?.[p] ?? {})) {
         for (const { item } of region.locations ?? []) {
             if (item?.name) (item.player === undefined || String(item.player) === p ? own : others).add(item.name);

@@ -117,4 +117,17 @@ describe('a shuffled world as a ROM', () => {
         expect(Object.keys(connected.items['1'])).toContain('Hookshot');
         expect(build(connected).built.packed.ids.items.has('Hookshot')).toBe(false);
     });
+
+    it('an own item that lies only in another player\'s world keeps its id, in a file and connected; so does a starting item', () => {
+        // the gem lies elsewhere; here another player's gem of the same name is in its place
+        const places = { ...PLACES, Gem: { ...PLACES.Gem, player: 3 } };
+        const idOf = (rules, name) => build(rules).built.packed.ids.items.get(name);
+        expect(idOf(shuffledRules({ places }), GEM)).toBeGreaterThan(0);
+        expect(idOf(connectedForm(shuffledRules({ places })), GEM)).toBe(idOf(shuffledRules({ places }), GEM));
+        // not in the pool: dropped, unless the player starts with it or the document has no counts to tell
+        const bare = (change) => { const r = shuffledRules({ places }); delete r.itempool_counts['1'][GEM]; change(r); return idOf(r, GEM); };
+        expect(bare(() => {})).toBe(undefined);
+        expect(bare((r) => { r.starting_items = { 1: [GEM] }; })).toBeGreaterThan(0);
+        expect(bare((r) => { delete r.itempool_counts; })).toBeGreaterThan(0);
+    });
 });
