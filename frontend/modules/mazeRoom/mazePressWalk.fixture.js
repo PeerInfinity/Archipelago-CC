@@ -1,6 +1,6 @@
 /**
  * ⛓ lab-maze-pull-edits — the test rooms and the seeded walk of the lab's own presses (`mazePressRefusal.test.js`): the two
- * palettes' brushes, the feature / strike / mechanism tools' own `opAt`, and the rectangle tools, each building an op from the
+ * palettes' brushes, the feature / strike / mechanism / hazard tools' own `opAt`, and the rectangle tools, each building an op from the
  * room on screen, as the page does.
  */
 import { readFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { createRng } from '../shared/rng.js';
 import { derivedRoomCopyOf } from './mazeDerivedCopy.js';
 import { room } from './mazeDerivationStatus.fixture.js';
 import { FEATURE_TOOLS, createLabFeatureTool } from './mazeLabFeatureTools.js';
+import { HAZARD_TOOLS } from './mazeLabHazardTools.js';
 import { MECHANISM_TOOLS } from './mazeLabMechanismTools.js';
 import { STRIKE_TOOLS } from './mazeLabStrikeTools.js';
 import { getTile, TILE_WALL } from './mazeRoomEngine.js';
@@ -47,7 +48,7 @@ export function editableCopy(regionId, payload) {
     return made.entry.payload;
 }
 
-const TOOLS = [...FEATURE_TOOLS, ...STRIKE_TOOLS, ...MECHANISM_TOOLS].map((t) => t.kind);
+const TOOLS = [...FEATURE_TOOLS, ...STRIKE_TOOLS, ...MECHANISM_TOOLS, ...HAZARD_TOOLS].map((t) => t.kind);
 const CELL_BRUSHES = [
     ['floor', (w, x, y) => ({ op: 'setTile', x, y, tile: 'floor' })],
     ['wall', (w, x, y) => ({ op: 'setTile', x, y, tile: 'wall' })],
@@ -57,7 +58,7 @@ const CELL_BRUSHES = [
     ['obstacle', (w, x, y) => ({ op: 'setObstacle', x, y, id: 'door_green' })],
     ['block', (w, x, y) => ({ op: 'setBlock', x, y })],
     ['flag', (w, x, y) => ({ op: 'setFlag', x, y, index: null })],
-    ['erase', (w, x, y) => ({ op: 'clearEntity', x, y })],
+    ['erase', (w, x, y) => ({ op: 'clearEntity', x, y, thingsFirst: true })],
 ];
 
 /**

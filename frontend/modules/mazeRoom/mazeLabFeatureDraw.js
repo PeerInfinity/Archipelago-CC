@@ -6,7 +6,7 @@
  * `FEATURE_DRAW` holds one row per maze feature realisation (`mazeFeatureEditHalf.MAZE_FEATURE_REALISATIONS`), and the
  * census test holds the two to the same ids, both ways: a row names WHICH draw shows the feature —
  *   · `{ by: 'drawWorld' }`: `mazeRoomRender.drawWorld` already draws it (the panel's own art: exits, obstacles,
- *     traps, buttons, blocks, pulls, pulsers, hazards), once the room's capture carries the field (`mazeLabCapture` (3));
+ *     traps, buttons, blocks, places where blocks sink, pulls, pulsers, hazards), once the room's capture carries the field (`mazeLabCapture` (3));
  *   · `{ by: '<export of this file>' }`: art this file adds, a LAB-ONLY pass drawn after `drawWorld`;
  *   · `{ reason: '…' }`: not drawn on a cell, and why.
  * ⛓ DRAW-FILL-1 (train 361): C0's edit halves now fill every `draw` slot FROM this table (`mazeFeatureEditHalf`
@@ -31,7 +31,7 @@ export const FEATURE_DRAW = Object.freeze({
     button: { by: 'drawWorld' },
     latching_button: { by: 'drawWorld' },
     block_kind: { by: 'drawWorld' },
-    block_sink: { by: 'drawBlockSinks' },
+    block_sink: { by: 'drawWorld' },
     arrow_trap: { by: 'drawWorld' },
     lava_pull: { by: 'drawWorld' },
     pulser: { by: 'drawWorld' },
@@ -44,7 +44,6 @@ export const BASE_FIELD_DRAW = Object.freeze({ shared_world: { by: 'drawSharedWo
 export const FEATURE_COLORS = Object.freeze({
     gateOpen: '#5fd0e0', // an entry that needs a gate's clearance
     gateShut: '#e05050', // no entry that way at all (`gate: null`)
-    sink: '#3a6fd0',
     owner: 'rgba(255,255,255,0.55)',
     selectedExit: '#f0d040', // F3: the Exit (interior) tool's selected exit
 });
@@ -89,25 +88,6 @@ export function drawEntryGates(ctx, world, { tilePx }) {
         else ctx.fillRect(x0 + tilePx - t, y0, t, tilePx);
         n++;
     }
-    return n;
-}
-
-/**
- * ⛓ BLOCK SINKS: an inset outline on each cell that swallows a pushed block. Reads `world.blockSinks` (Set of posKeys).
- * @returns {number} the sinks drawn
- */
-export function drawBlockSinks(ctx, world, { tilePx }) {
-    let n = 0;
-    const inset = Math.max(2, Math.round(tilePx / 5));
-    ctx.save();
-    ctx.strokeStyle = FEATURE_COLORS.sink;
-    ctx.lineWidth = Math.max(1, Math.round(tilePx / 10));
-    for (const key of world.blockSinks ?? []) {
-        const [x, y] = key.split(',').map(Number);
-        ctx.strokeRect(x * tilePx + inset, y * tilePx + inset, tilePx - 2 * inset, tilePx - 2 * inset);
-        n++;
-    }
-    ctx.restore();
     return n;
 }
 
@@ -161,17 +141,16 @@ export function strikeLegendOf(world) {
         .map(([id, a]) => `${id}: ${a.primitive ?? 'action'} with ${a.item ?? '?'}${a.key ? ` (key ${a.key})` : ''}`);
 }
 
-const PASSES = Object.freeze({ drawEntryGates, drawBlockSinks, drawSharedWorld });
+const PASSES = Object.freeze({ drawEntryGates, drawSharedWorld });
 
 /**
  * ⛓ The lab's feature pass: every draw this file adds, in a fixed order. Returns what it drew, per feature, so the
  * in-app row reads a readout rather than pixels.
- * @returns {{entry_gate: number, block_sink: number, shared_world: number}}
+ * @returns {{entry_gate: number, shared_world: number}}
  */
 export function drawLabFeatures(ctx, world, { tilePx }) {
     return {
         shared_world: PASSES.drawSharedWorld(ctx, world, { tilePx }),
-        block_sink: PASSES.drawBlockSinks(ctx, world, { tilePx }),
         entry_gate: PASSES.drawEntryGates(ctx, world, { tilePx }),
     };
 }

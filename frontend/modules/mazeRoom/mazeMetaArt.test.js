@@ -49,10 +49,12 @@ const PLAYTHROUGH = JSON.parse(readFileSync(join(ROOT, 'frontend/presets/seedlin
 
 /**
  * ⛓ THE ONE TABLE OF KEYS THE THEME LEAVES OUT (they fall back to the maze's own `COLORS` drawing), each with its
- * reason. Empty today: every thing of `MAZE_ART_KEYS` has a recipe that reads better than the default for this
+ * reason. Every other thing of `MAZE_ART_KEYS` has a recipe that reads better than the default for this
  * theme. A row added here must name why no simple shape does.
  */
-const OMITTED = Object.freeze({});
+const OMITTED = Object.freeze({
+    blockSink: 'the maze\'s own marker is the one picture approved for it (⚖ the maintainer 2817a95a, 2026-12-20); it reads on this theme\'s paper as on the plain floor',
+});
 
 const thingOfKey = new Map(MAZE_ART_THINGS.map((t) => [MAZE_ART_KEYS[t].key, t]));
 const CARRIED = MAZE_ART_THINGS.filter((t) => MAZE_ART_KEYS[t].key in SHAPES);
@@ -189,6 +191,8 @@ function stagedScenes() {
     world.manaTiles = new Map([[`${mana.x},${mana.y}`, 1]]);
     const pulser = free(true);
     world.pulsers = [...(world.pulsers ?? []), { x: pulser.x, y: pulser.y, reach: [], token: 'r4-staged-pulser' }];
+    const sunk = free(false);
+    world.blockSinks = new Set([`${sunk.x},${sunk.y}`]);
     // ⛓ S2 — a sign: a region's thing that is a piece of information no one holds (drawn by mazeThingOverlay).
     const sign = free(false);
     world.things = [{ id: 'thing_0', x: sign.x, y: sign.y, kind: 'info', concept: 's2-staged:info/sign', name: 'Staged',

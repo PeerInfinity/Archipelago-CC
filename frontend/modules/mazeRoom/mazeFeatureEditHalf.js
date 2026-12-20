@@ -8,10 +8,10 @@
  * `procgenCore/editHalf.assertEditHalf`; the registry entry carries this as `featureRealisations`.
  *
  * C0 DECLARED and migrated nothing: the lab palette, edit ops, capture, link wires, validator and renderer legend
- * keep their own code until the slice named in each `pending` reads them from here (F3–F7 tools and ops, by feature
+ * keep their own code until the slice named in each `pending` reads them from here (F3–F9 tools and ops, by feature
  * group). ⛓ F4 filled its five halves' tool, ops and format, and declared the tool and ops F3 had built for its two
  * (and `entry_gate`'s format, the engine's own check). ⛓ F5 filled held_door, button, latching_button,
- * one_sided_lock, arrow_trap and pulser. A filled slot names its code, `{modules: {<module>: [<export>, …]}}`, resolved by the contract.
+ * one_sided_lock, arrow_trap and pulser. ⛓ F6 filled block_sink. A filled slot names its code, `{modules: {<module>: [<export>, …]}}`, resolved by the contract.
  * ⛓ DRAW-FILL-1: every `draw` slot is filled from lab slice F2's table (`mazeLabFeatureDraw.FEATURE_DRAW`, keyed by
  * these ids): `byWorld` for what `mazeRoomRender.drawWorld` draws, `byLab(fn)` for an F2 export drawn by the lab-only
  * pass `drawLabFeatures`, and `onCell: false` (with the export that shows it instead) for a feature drawn on no cell.
@@ -42,6 +42,8 @@ const byFeatureTool = { modules: { mazeLabFeatureTools: ['createLabFeatureTool']
 const byStrikeTool = { modules: { mazeLabStrikeTools: ['createLabStrikeTool'], mazeLabFeatureTools: ['createLabFeatureTool'] } };
 /* ⛓ F5 lab-maze-mechanisms: buttons, signal doors, one-sided locks, arrow traps and pulsers. */
 const byMechanismTool = { modules: { mazeLabMechanismTools: ['createLabMechanismTool'], mazeLabFeatureTools: ['createLabFeatureTool'] } };
+/* ⛓ F6 lab-maze-hazards: places where blocks sink. */
+const byHazardTool = { modules: { mazeLabHazardTools: ['createLabHazardTool'], mazeLabFeatureTools: ['createLabFeatureTool'] } };
 /* ⛓ the check a save runs on them, for what the engine's loader accepts silently. */
 const mechanismFormat = { modules: { mazeMechanisms: ['mechanismProblems'] } };
 /* ⛓ the check a save runs on a strike feature, for what the engine's loader accepts silently. */
@@ -51,7 +53,7 @@ const freezeSlot = (v) => (v === null ? null : freeze({ ...v, modules: freeze(Ob
 
 /**
  * ⛓ One edit half. `tools` is the slice that adds its palette tool and edit ops (the features plan § 6: F3 exits +
- * entry gates, F4 the strike family, F5 mechanisms, F6 hazards).
+ * entry gates, F4 the strike family, F5 mechanisms, F6 sinks and pulls, F9 moving hazards).
  */
 const half = ({ fields, tile, exports, runtime, none, linkRole = null, claimsCells, derivation, tools, tool = null, ops = [], format = null, draw = null }) => freeze({
     fields: freeze(fields.map(claim)),
@@ -200,7 +202,8 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     block_sink: half({
         fields: [{ field: 'block_sinks', keys: ['x', 'y'] }],
         tile: 'block', exports: ['checkBlockSinks', 'sinksBlock'], claimsCells: true, derivation: 'block_sink', tools: 'F6',
-        draw: byLab('drawBlockSinks'),
+        tool: byHazardTool, ops: ['toggleSink'], format: { modules: { mazeRoomEngine: ['checkBlockSinks'] } },
+        draw: byWorld,
     }),
     arrow_trap: half({
         fields: [{ field: 'traps', keys: ['x', 'y', 'id', 'label', 'lane'] }, { lib: 'trapLib', keys: ['kind', 'name', 'active', 'fires'] }],
@@ -227,7 +230,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
         /* ⛓ `step` and the rule extractor never read them; PLAY applies them (`hazardRuntime`: a move into a hazard is
          * a no-op, no valid action sends the player back to the entrance; the autopather plans around them). */
         tile: null, exports: [], runtime: { module: 'hazardRuntime', exports: ['validateMove', 'tickHazards', 'hasAnyValidMove'] },
-        claimsCells: true, derivation: 'moving_hazard', tools: 'F6',
+        claimsCells: true, derivation: 'moving_hazard', tools: 'F9',
         draw: byWorld,
     }),
 });

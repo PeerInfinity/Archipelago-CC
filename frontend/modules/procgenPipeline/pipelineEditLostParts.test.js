@@ -35,6 +35,9 @@ const KINDS = {
     'a button and a pulser': [([x, y], [x2, y2], [wx, wy]) => [
         { op: 'setMechButton', x, y, id: 'button_1', latch: false, signal: 'sent' },
         { op: 'setPulser', x: wx, y: wy, signal: 'sent', reach: [`${x2},${y2}`] }], 'buttons and pulsers'],
+    'a place where blocks sink': [([x, y]) => [{ op: 'toggleSink', x, y }], 'places where blocks sink'],
+    'a block and a place where it sinks': [([x, y], [x2, y2]) => [
+        { op: 'setBlock', x, y }, { op: 'toggleSink', x: x2, y: y2 }], 'pushable blocks and places where blocks sink'],
 };
 
 let compiled;
