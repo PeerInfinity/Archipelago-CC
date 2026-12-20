@@ -92,7 +92,7 @@ import {
     STRIKE_FACINGS, STRIKE_KEYS, STRIKE_TOOLS, STRIKE_TOOL_LABELS, addedItemChoices, drawStrikeStances, signalChoices, strikeItemChoices, strikeLinesAfter,
 } from './mazeLabStrikeTools.js';
 import {
-    LAB_PALETTE_ENTRIES, MECHANISM_TOOLS, MECHANISM_TOOL_LABELS, buttonSignalChoices, doorSourceChoices, lockItemChoices,
+    LAB_PALETTE_ENTRIES, MECHANISM_TOOLS, MECHANISM_TOOL_LABELS, buttonSignalChoices, doorSourceChoices, lockItemChoices, pulserSourceChoices,
 } from './mazeLabMechanismTools.js';
 import { LOCK_SIDES, MECHANISM_TEXTS, brushObstacles } from './mazeMechanisms.js';
 import { strikeItemText } from './mazeStrikeFeatures.js';
@@ -995,7 +995,7 @@ export function main() {
                 const sel = feat.armed === 'exit' ? feat.selectedIn(w) : null;
                 drawSelectedExit(ctx, sel, { tilePx: TILE_PX });
                 // ⛓ F4 — the selected strike feature's outline, and the tiles a rock or pole is struck from.
-                const struck = feat.strike.selectedIn(w) ?? feat.mechanism.selectedIn(w); // ⛓ F5: or the selected button
+                const struck = feat.strike.selectedIn(w) ?? feat.mechanism.selectedIn(w); // ⛓ F5: or the selected button, trap or pulser
                 drawSelectedExit(ctx, struck, { tilePx: TILE_PX });
                 lastToolDraw = {
                     armed: feat.armed, selectedExit: sel?.exit_id ?? null, gatesDrawn: gates,
@@ -1478,8 +1478,8 @@ export function main() {
     };
 
     /**
-     * ⛓ F5 lab-maze-mechanisms — the armed mechanism tool's form: what the next click places, or, with a button selected, that
-     * button's own two choices (each change is an op).
+     * ⛓ F5 lab-maze-mechanisms — the armed mechanism tool's form: what the next click places, or, with a button, trap or pulser
+     * selected, that thing's own choices (each change is an op).
      */
     const renderMechanismForm = (box, mech, current, apply) => {
         if (mech.armed === null) return;
@@ -1498,6 +1498,22 @@ export function main() {
             const choices = doorSourceChoices(world);
             if (choices.length === 0) box.appendChild(el('span', null, MECHANISM_TEXTS.nothingToHear()));
             else field('doorSource', MECHANISM_TOOL_LABELS.openedBy, choices, mech.sourceIn(world), (s) => { mech.source = s; });
+        } else if (mech.armed === 'mechTrap' || mech.armed === 'mechPulser') {
+            const on = mech.selectedIn(world);
+            /** A select that changes the selected thing, or else what the next click places. */
+            const choose = (name, label, choices, key, mine) => field(name, label, choices, on ? on[key] : mech[mine],
+                (v) => { if (on) apply(mech.changeOp(current(), { [key]: v })); else mech[mine] = v; });
+            if (mech.armed === 'mechTrap') {
+                choose('trapFires', MECHANISM_TOOL_LABELS.fires, [{ value: 'while_active', label: MECHANISM_TOOL_LABELS.whileOn },
+                    { value: 'unless_active', label: MECHANISM_TOOL_LABELS.unlessOn }], 'fires', 'fires');
+                choose('trapFacing', MECHANISM_TOOL_LABELS.arrowsFly, LOCK_SIDES.map((d) => ({ value: d, label: d })), 'side', 'facing');
+            }
+            const sources = mech.armed === 'mechTrap' ? doorSourceChoices(world) : pulserSourceChoices(world);
+            if (sources.length === 0 && !on) box.appendChild(el('span', null, MECHANISM_TEXTS.nothingToHear()));
+            else {
+                if (!on) mech.hears = mech.hearsIn(world);
+                choose('hears', MECHANISM_TOOL_LABELS.listensTo, sources, 'signal', 'hears');
+            }
         } else {
             const items = lockItemChoices(world);
             if (mech.item && !items.includes(mech.item)) items.push(mech.item);

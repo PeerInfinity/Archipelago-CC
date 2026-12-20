@@ -44,6 +44,9 @@ const world = () => generateStep(ROOM).record;
  * in this table — the roster is READ, never retyped (trap 574's family: a
  * gate's subject frozen as a literal decays invisibly).
  */
+const BUTTON = { op: 'setMechButton', x: 2, y: 3, latch: false, signal: null };
+const WALL = { op: 'setTile', x: 3, y: 3, tile: 'wall' };
+const PULSER = { op: 'setPulser', x: 3, y: 3, signal: 'button_1_held', reach: ['2,3'] };
 const SAMPLE_OPS = {
     setTile: { op: 'setTile', x: 3, y: 3, tile: 'wall' },
     setEntrance: { op: 'setEntrance', x: 3, y: 3 },
@@ -73,19 +76,26 @@ const SAMPLE_OPS = {
     setMechButton: { op: 'setMechButton', x: 3, y: 3, latch: true, signal: null },
     setSignalDoor: { op: 'setSignalDoor', x: 3, y: 3, signal: 'button_1_held' },
     setSidedLock: { op: 'setSidedLock', x: 3, y: 3, side: 'W', item: 'Shield' },
+    setArrowTrap: { op: 'setArrowTrap', x: 3, y: 3, id: null, signal: 'button_1_held', fires: 'while_active', lane: ['3,3'] },
+    toggleLane: { op: 'toggleLane', x: 5, y: 3, of: '3,3' },
+    setPulser: PULSER,
+    toggleReach: { op: 'toggleReach', x: 5, y: 3, of: '3,3' },
 };
 
-/** ⛓ F3 — the op a clear's room is prepared with, through the same `applyEditOp` (asserted ok). */
+/** ⛓ F3 — the op or ops a clear's room is prepared with, through the same `applyEditOp` (asserted ok). */
 const SAMPLE_SETUP = {
     clearExit: { op: 'setExit', x: 3, y: 3, exit_id: null },
     clearEntryGate: { op: 'setEntryGate', x: 3, y: 3, dir: 'N', gate: null },
-    setSignalDoor: { op: 'setMechButton', x: 2, y: 3, latch: false, signal: null },
+    setSignalDoor: BUTTON,
+    setArrowTrap: BUTTON, setPulser: [BUTTON, WALL],
+    toggleLane: [BUTTON, { op: 'setArrowTrap', x: 3, y: 3, id: null, signal: 'button_1_held', fires: 'while_active', lane: ['3,3'] }],
+    toggleReach: [BUTTON, WALL, PULSER],
     ...Object.fromEntries(['setStance', 'clearStance', 'setStrikeItem', 'setStruckBy'].map((name) => [name,
         { op: 'setStruck', x: 3, y: 3, feature: 'rock', action: 'strike_1', item: 'Sword', key: null }])),
 };
 const sampleWorld = (name) => {
     const w = world();
-    if (SAMPLE_SETUP[name]) expect(applyEditOp(w, SAMPLE_SETUP[name]).ok).toBe(true);
+    for (const op of [SAMPLE_SETUP[name] ?? []].flat()) expect(applyEditOp(w, op).ok).toBe(true);
     return w;
 };
 

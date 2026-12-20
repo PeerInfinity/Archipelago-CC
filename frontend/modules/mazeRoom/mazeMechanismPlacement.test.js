@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ F5 lab-maze-mechanisms — **A ROOM THE BUTTON, DOOR AND LOCK TOOLS MADE IS NOT PLACED IN A GENERATED WORLD TODAY**, by any of the
+ * ⛓⛓ F5 lab-maze-mechanisms — **A ROOM THE BUTTON, DOOR, LOCK, TRAP AND PULSER TOOLS MADE IS NOT PLACED IN A GENERATED WORLD TODAY**, by any of the
  * three routes (spiral, sphere growth, the APWorld Editor), and the sentence names what it would lose.
  *
  * ⛔ WHOEVER MAKES THE FINISHED FILE KEEP ONE OF THESE PARTS (the world serializer's field list) owes the export's own check,
@@ -40,13 +40,24 @@ const button = (latch) => ({ op: 'setMechButton', x: 1, y: 1, latch, signal: nul
 const door = (signal) => ({ op: 'setSignalDoor', x: 2, y: 3, signal });
 const lock = { op: 'setSidedLock', x: 4, y: 3, side: 'W', item: 'key_red' };
 
+const trap = { op: 'setArrowTrap', x: 5, y: 0, id: null, signal: 'button_1_held', fires: 'while_active', lane: ['5,1'] };
+const pulser = { op: 'setPulser', x: 6, y: 5, signal: 'button_1_held', reach: ['5,5'] };
+const TOGGLES = [{ op: 'toggleLane', x: 5, y: 2, of: '5,0' }, { op: 'toggleReach', x: 5, y: 4, of: '6,5' }];
+
 /** Each tool's room, and the parts it would lose. */
+const listed = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 const MADE = {
     'a held button': [[button(false)], ['buttons']],
     'a button that stays down': [[button(true)], ['buttons']],
     'a button and the door it opens': [[button(false), door('button_1_held')], ['buttons']],
     'a one-sided lock': [[lock], ['one-sided locks']],
     'a lock and the door it opens': [[lock, door('lock_1_open')], ['one-sided locks']],
+    'an arrow trap and its button': [[button(false), trap], ['arrow traps', 'buttons']],
+    'a pulser and its button': [[button(false), pulser], ['buttons', 'pulsers']],
+    // ⛓ the trap or pulser alone, its button erased again: nothing else of the room would be refused
+    'an arrow trap whose button is erased': [[button(false), trap, { op: 'clearEntity', x: 1, y: 1 }], ['arrow traps']],
+    'a pulser whose button is erased': [[button(false), pulser, { op: 'clearEntity', x: 1, y: 1 }], ['pulsers']],
+    'both, their tiles changed one by one': [[button(false), trap, pulser, ...TOGGLES], ['arrow traps', 'buttons', 'pulsers']],
     'all three': [[button(true), lock, door('button_1_held')], ['buttons', 'one-sided locks']],
 };
 const SPECS = { region_id: 'r', exitSides: ['W', 'E'], locationSpecs: [] };
@@ -66,7 +77,7 @@ const replaceIn = (d, region, library) => applyRulesDocOp(d, {
 
 describe('every room the tools make is refused, in plain words', () => {
     it('the rooms below are made with every tool', () => {
-        const used = new Set(Object.values(MADE).flatMap(([ops]) => ops.map((o) => o.op)));
+        const used = new Set(Object.values(MADE).flatMap(([ops]) => ops.map((o) => o.op)).filter((op) => op !== 'clearEntity'));
         expect([...used].sort()).toEqual([...MECHANISM_OPS].sort());
     });
 
@@ -78,13 +89,13 @@ describe('every room the tools make is refused, in plain words', () => {
         expect(loss.unnamed).toEqual([]);
         expect([...new Set(loss.parts)].sort()).toEqual(parts);
         for (const place of [() => MAZE.instantiateLibraryEntry(entry, { region_id: 'r' }), () => MAZE.instantiateLibraryEntryForSpecs(entry, SPECS)]) {
-            expect(place).toThrow(`would lose its ${loss.parts.join(' and ')}.`);
+            expect(place).toThrow(`would lose its ${listed(loss.parts)}.`);
         }
         const d = await world();
         for (const region of Object.keys(d.preset_sidecars['1'])) {
             const res = replaceIn(d, region, library);
             expect(res.ok).toBe(false);
-            expect(res.error).toContain(`would lose its ${loss.parts.join(' and ')}.`);
+            expect(res.error).toContain(`would lose its ${listed(loss.parts)}.`);
         }
     });
 });
