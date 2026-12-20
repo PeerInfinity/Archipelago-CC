@@ -87,10 +87,19 @@ describe('nesRom manifest', () => {
         expect(b.items.length).toBe(7);
     });
 
-    it('refuses a location whose cell holds another item than AP places there', () => {
+    it('refuses a cell that does not hold the item AP places there (the reader places it: worldInput)', () => {
+        const rules = load('procgen_maze/AP_1');
+        const input = readMazeRules(rules);
+        const [name, items] = [...input.rooms].map(([n, w]) => [n, w.items]).find(([, m]) => m.size > 0);
+        const [cell, item] = [...items][0];
+        items.set(cell, Object.keys(input.items).find((n) => n !== item));
+        expect(() => buildManifest(input), name).toThrow(/holds .* in AP but .* on its cell/);
+    });
+
+    it('refuses a location whose own item is in no item table, by name', () => {
         const rules = load('procgen_maze/AP_1');
         const loc = Object.values(rules.regions['1']).flatMap((r) => r.locations)[0];
-        loc.item.name = 'victory' === loc.item.name ? 'key_red' : 'victory';
-        expect(() => buildManifest(readMazeRules(rules))).toThrow(/holds .* in AP but .* on its cell/);
+        loc.item.name = 'no such item';
+        expect(() => buildManifest(readMazeRules(rules))).toThrow(new RegExp(`${loc.name}.*no such item is not an AP item`));
     });
 });

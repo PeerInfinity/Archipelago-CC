@@ -259,7 +259,8 @@ export function perPlayerKeysOf(doc) {
  * - `world[slot].slot_data` is the server's when it sent any (minus the
  *   rules document it may carry), and each of its keys that is one of the
  *   document's options sets that option;
- * - each procgen pickup's sidecar `id` is the item placed at its location;
+ * - each Seedling generated room's location names the item placed there (a maze room's cells stay the document's:
+ *   `procgenCore/placedMazeItems.js` places the items when the world is read for play);
  * - `seed_name` is the room's, `player_names` the room's slots;
  * - `sphere_log` is dropped (it describes the file's placements, not these);
  * - starting items are left alone: ID-bearing ones arrive as ReceivedItems.
@@ -333,9 +334,9 @@ export function overlayServerData(doc, player, { slot, names = {}, seedName = nu
     }
   }
 
-  // A procgen pickup's sidecar entry names the item it shows (playable_payload.items[].id, beside its
-  // locationName): the room's item there, not the document's. A maze draws and collects a pickup only
-  // when its id is set (mazeRoomRender / detectStepEvents), and a server-sent document carries none.
+  // The maze cells are NOT written here: a document keeps its rooms' own items, and what plays or draws the world
+  // places the room's items as it reads it (procgenCore/placedMazeItems.js). The Seedling generated rooms name
+  // their item on the payload's own location list, which is written here.
   const placedItem = new Map();
   for (const region of Object.values(out.regions?.[s] || {})) {
     for (const location of region?.locations || []) {
@@ -343,12 +344,6 @@ export function overlayServerData(doc, player, { slot, names = {}, seedName = nu
     }
   }
   for (const sidecar of Object.values(out.preset_sidecars?.[s] || {})) {
-    for (const item of sidecar?.playable_payload?.items || []) {
-      if (isPlainObject(item) && item.locationName && placedItem.has(item.locationName)) {
-        item.id = placedItem.get(item.locationName);
-      }
-    }
-    // The Seedling generated rooms name it on the payload's own location list instead.
     for (const location of sidecar?.playable_payload?.locations || []) {
       if (isPlainObject(location) && location.name && placedItem.has(location.name)) {
         location.item = placedItem.get(location.name);

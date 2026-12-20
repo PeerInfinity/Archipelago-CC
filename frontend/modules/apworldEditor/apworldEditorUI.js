@@ -208,6 +208,7 @@ import {
   TILE_PX, drawCompositeMap, canvasPointOf, cellAtPoint, substrateArtToggle,
 } from '../procgenCore/compositeMapRenderer.js';
 import { reconstructResultFromSidecars, refusedRegionsNote } from '../procgenPipeline/compositeMapDocument.js';
+import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
 import { gridOriginOf } from '../procgenCore/cellExtent.js';
 import { SHOW_MENU_ON_MAP_SETTING, menuMarkerFor, showMenuOnMap } from './menuMarker.js';
 import { LOSSY_BUILD_KEY, LOSSY_BUILD_SETTING, isLossyRefusal, lossyBuildOn, lossyRecordView } from './lossyBuild.js';
@@ -4740,7 +4741,8 @@ class ApworldEditorUI {
     if (!doc) return null;
     const c = this._mapCache;
     if (c && c.doc === doc && c.playerId === this.playerId) return c.result;
-    const result = reconstructResultFromSidecars(doc, { playerId: this.playerId, fallback: false });
+    // A picture only (moves and edits are ops on the document), so its maze cells show the placed items.
+    const result = reconstructResultFromSidecars(rulesWithPlacedMazeItems(doc, this.playerId), { playerId: this.playerId, fallback: false });
     this._mapCache = { doc, playerId: this.playerId, result };
     return result;
   }
