@@ -165,7 +165,29 @@ Both the pipeline and the APWorld Editor open an editor through one call, `openR
 | `flash_seedling_gen` | `lab` | `seedlingDemo/watch.html`, EDIT arm, opened with a one-room level set built by `seedlingDemo/seedlingGenRegionRoundTrip.js` (see `seedling-editor.md` § "A generated room from a world") |
 | `flash_seedling` | `lab` | declared (`seedlingDemo/watch.html`, EDIT arm), but a real-game room does not open from a world: it is read-only by ruling and its `regionRoundTrip` refuses with the reason |
 
-Lab editors open inside that page's lab panel through `frontend/modules/procgenLab/labRoomEditor.js`: the document goes in over `load`, one room is opened over `navigate` with `?source=<arm>&room=<n>`, and the edited document comes back over `levelChanged`. `registerRegionEditor` remains as a deprecated runtime override; nothing in the repository calls it.
+Lab editors open inside that page's lab panel through `frontend/modules/procgenLab/labRoomEditor.js`: the document goes in over `load`, one room is opened over `navigate` with `?source=<arm>&room=<n>`, and the edited document comes back over `levelChanged` when the page's CLOSE is pressed (next section). `registerRegionEditor` remains as a deprecated runtime override; nothing in the repository calls it.
+
+### When an edited room is saved
+
+Only the lab's CLOSE saves a room that another panel opened there (⚖ the maintainer 2026-12-20). This holds for every host of a lab: this panel, the APWorld Editor, the Flash panel, the Maze Room panel, and the maze lab when it opens a Seedling room of a world.
+
+The host gives each opening an id and sends `{id, room}` beside the document (`load.opening`). The page keeps it (`procgenCore/labOpening.js`) and reports its state in `stateChanged.opening` and in the `labRoomEnvelope`:
+
+| State | Meaning |
+|---|---|
+| `held` | The document is in the page; the room is not open yet. |
+| `open` | The room is open. |
+| `closed` | CLOSE folded the room into the document. This is the only save. |
+| `left` | The room ended any other way: a source switch, a reload, the room moved in its list, the lab's panel closed, or a `release`. Nothing is saved. |
+| `refused` | The page did not open it. The reason is `room-open`, `unsaved-work`, `document` or `room`. |
+
+`closed`, `left` and `refused` are final. The same room opened again in the lab is the lab's own room, and its CLOSE reaches no other panel. The room index alone cannot tell a save from a room that was left, because both end with no room open.
+
+`openLabRoomEditor` (`procgenLab/labRoomEditor.js`) calls exactly one of `onSave(record)`, `onLeft()` or `onRefused(reason, page)`, and none after the host's own `close()`. The sentences the panels show are in `procgenLab/labOpeningTexts.js`.
+
+- **One room at a time.** While a panel waits for a room, a second Edit ▸ into that lab is refused and the open room stays as it is.
+- **The host gives a room up** when it loads another document, or drops the world or the region. It then calls `close()`, which sends `procgenLab:release`. The room stays open in the lab with its edits, and its CLOSE reaches nobody. Another panel's room may replace it once it has no unwritten edits.
+- **The list of rooms.** A panel with several regions keeps them in `procgenPipeline/openRooms.js`, so the end of one press does not touch another.
 
 ## Rebuilding an envelope from a compiled world
 
