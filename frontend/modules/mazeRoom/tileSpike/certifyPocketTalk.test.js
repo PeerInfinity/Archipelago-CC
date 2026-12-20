@@ -107,6 +107,11 @@ describe('the L63/L65 pocket landings (L61 + L63 + L65)', () => {
             // ⛓ tile-door-sink (N4): r6c9's entrance IS the pocket landing (8,18) now, and its own rows from that fresh entrance
             //   take the same excuse (stricter side only)
             `level_63__r6c9 @ ${F7}`,
+            // ⛓ rules-checker-fixes F3 (walk-ins): r0c1's and r10c2's own rows priced from r6c9's walk-in, from the same fresh
+            //   pocket arrival, take the same excuse (the run's level set has no L62, so r0c1 → level_62 is not asked here)
+            ...['level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared', 'level_63__r0c1 → level_61__r0c10', 'level_63__r0c1 → level_61__r6c12',
+                `level_63__r10c2 @ ${F6}`, 'level_63__r10c2 → level_61__r13c12', 'level_63__r10c2 → level_65__r0c2']
+                .map((row) => `${row} (walk-in from level_63__r6c9)`),
         ].sort());
         // ⛓ rules-checker-fixes F4: each accepted row names EVERY excuse at each excused point. The fresh arrival covers every
         //   point of r6c9's rows (the real excuse); the Swim / Spear ones ride along at some (coincidental: L63 sits behind both).

@@ -25,6 +25,7 @@ import { readFileSync } from 'node:fs';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
 import { playthroughPermissiveLocations } from '../../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
+import { OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
 
 const RULES = JSON.parse(readFileSync(
     new URL('../../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
@@ -35,8 +36,8 @@ const PERMISSIVE = playthroughPermissiveLocations();
 // file still expecting no problem at all after OPEN_L63 was named, which would red every P3 calib pass.
 // ⛓ tile-encounter-kill-arms: `OPEN_L53` and `OPEN_L60` closed (deriveLevelWorldLogic.fixture.js's CLOSED_* note).
 // ⛓ tile-weapon-effect: the two Wand-only reaches tile-k-arm-prime named are closed (the fixture's OPEN_ARM_PRIME note).
-// ⛓ rules-checker-fixes F2: OPEN_L63 closed too (the fixture's note): no row is open.
-const OPEN = [];
+// ⛓ rules-checker-fixes F2: OPEN_L63 closed too (the fixture's note). F3: the walk-in rows are open by name (OPEN_WALK_INS).
+const OPEN = OPEN_WALK_INS;
 
 const SIDECARS = RULES.preset_sidecars['1'];
 /** The level that owns sidecar region `name`: its carrier's `atlas_region` (a level world's first sub-region carries it). */

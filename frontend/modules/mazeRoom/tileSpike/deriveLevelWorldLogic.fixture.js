@@ -54,6 +54,24 @@ export const SAMPLE = ['level_14', 'level_15__r1c5', 'level_15__r1c9', 'level_15
  * their own (L18's and L26's pockets with any arm, L60's pocket with the Sword alone). The strings stay for the red-first mutants
  * in `encounterKillArms.test.js`, which strip the field and see each row come back.
  */
+/**
+ * ⛓ `OPEN_WALK_INS` (slice rules-checker-fixes, F3; ⚖ the maintainer 2026-12-20: a row the new checks reveal is REPORTED, not
+ * fixed — no excuse, no rule change). Pricing a rooted member's own rows from each sibling root's walk-in shows seven LOOSER
+ * rows (the maze reaches the target, the AP rule does not): five events the maze fires from the SIBLING's cells that AP binds
+ * to the far member (L11/L25/L38 chests opened from the line under them, `Chest.as:61-65`; L101's pole struck from r4c9;
+ * L60's lock opened by the Spear across it, the CLOSED_L60 grade below), and L16 r3c7 → L17 holding Fire, where the AP rule
+ * names the rope-cut event the walk produces (the comparison judges AP at the bare point). AP is the stricter side in all seven.
+ * The rows, their witnesses and their sources: the slice's report. Pinned here by name so a new one is a diff.
+ */
+export const OPEN_WALK_INS = Object.freeze([
+    'level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false',
+    'level_16__r3c7 → level_17 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false',
+    'level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false',
+    'level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false',
+    'level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false',
+    'level_60__r5c0 @ L60 flag 0: lock@128,80 cleared (walk-in from level_60__r5c9) holding [Ghost Spear]: derived true, atlas false',
+    'level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared (walk-in from level_101__r4c9) holding [Ghost Spear]: derived true, atlas false',
+]);
 export const CLOSED_L53 = 'level_53__r9c10 @ L53 flag 2: lock@144,208 cleared (from level_53__r14c9) holding [Ghost Spear]: derived true, atlas false';
 export const CLOSED_L60 = 'level_60__r5c9 → level_60__r5c0 holding [Ghost Spear,Progressive Swim]: derived false, atlas true';
 /**

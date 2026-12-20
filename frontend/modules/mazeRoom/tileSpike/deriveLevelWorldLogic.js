@@ -507,6 +507,8 @@ export function deriveLevelWorldLogic(world, helpers, {
  * arrival while pricing `region`'s targets — an internal-only member is entered only by walking in from one, so the
  * search from that member's arrival covers every state the walk can enter it in (blocks, cuts, facing).
  *
+ * ⛓ `owners` (slice rules-checker-fixes, F3): the targets of every member listed, in one walk (the certifier's walk-ins).
+ *
  * ⛓ `arriveAt` (session tile-primitives-pit-sinks-landings): search from this CELL — where the game lands a crossing
  * into `region` (the certifier's `atlasLandings`) — instead of the region's entrance cell.
  *
@@ -516,9 +518,12 @@ export function deriveLevelWorldLogic(world, helpers, {
  */
 export function deriveEntryLogic(world, region, helpers, {
     tileLib = MAZE_TILE_LIB, maxPoints = LEVEL_WORLD_MAX_POINTS, native = false, arrivalBlocked = null, cache = null, arriveFrom = null, arriveAt = null,
-    latchSandwich: sandwiching = true, walk: forcedWalk = null, upSetGuard = true, gateQuotient = true,
+    latchSandwich: sandwiching = true, walk: forcedWalk = null, upSetGuard = true, gateQuotient = true, owners = null,
 } = {}) {
+    // ⛓ `owners` (rules-checker-fixes F3): price the targets of SEVERAL members of a level world in one walk (each target's
+    // minimal set is its own: the walks skip a point only when every live target is covered there). Absent, `[region]`.
     const shared = Boolean(world.sharedWorld);
+    const owning = new Set(owners ?? [region]);
     if (arriveFrom !== null && !shared) throw new Error(`entry logic: arriveFrom "${arriveFrom}" needs a shared level world`);
     if (arriveFrom !== null && arriveAt !== null) throw new Error('entry logic: arriveFrom and arriveAt are exclusive');
     const into = shared ? enteredAt(world, arriveFrom ?? region) : world;
@@ -537,9 +542,9 @@ export function deriveEntryLogic(world, region, helpers, {
     const top = fullPoint(axis);
     const guard = upSetGuard === false ? null : pullUpSet(entered, axis);
     const takenAt = (reach, t, set) => reachedTarget(reach, t, set, entered) && !(t.exit && arrivalBlocked?.(t.exit, set));
-    const owns = (x, y) => !shared || sharedWorldOwnerAt(world, x, y) === region;
+    const owns = (x, y) => !shared || owning.has(sharedWorldOwnerAt(world, x, y));
     // ⛓ An event bound by the projection names the AP region whose location it is (`side`); a rope's goes by its cell.
-    const ownsTarget = (t) => (t.side ? t.side === region : owns(t.x, t.y));
+    const ownsTarget = (t) => (t.side ? owning.has(t.side) : owns(t.x, t.y));
     const exitAt = new Map([...world.exits.values()].map((e) => [`${e.x},${e.y}`, e]));
     const targets = regionTargets(world).filter(ownsTarget).flatMap((t) => {
         if (t.kind === 'exit') {
