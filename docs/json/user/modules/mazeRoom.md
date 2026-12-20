@@ -49,7 +49,7 @@ In the Seedling playthrough maze, an obstacle that the original game keeps open 
 - Two rocks in a late room come back on each visit, as they do in the game.
 - If a rock opens or closes while you are somewhere else (you loaded a file, for example), you see it the next time you enter its room.
 
-The NES view does not remember the second group yet: there they are back on each visit.
+The [NES view](#the-nes-view) keeps both groups too.
 
 In a Seedling world, the room is drawn in the original Seedling graphics, with the marks above on top. See **Seedling art** below.
 
@@ -124,7 +124,8 @@ The NES screen is at the top of the panel. Under it are three sections you can f
   - After a push, the two cells are drawn again over the next frame or two. A button you press in that time is not lost: it acts right after.
   - Some latching buttons set an event, as in Seedling. Once the AP state holds the event, the button stays down every time you enter the room. A door it opens stays open.
 - **Obstacles that stay open**: where the JS view keeps an obstacle open once you have opened it, the NES view does too: after you leave the room and come back, after **Reset**, and after **Load state**.
-  - These are the ones the world's logic tracks: some rocks, chests, trees, locks and buttons. Others are back each time you enter the room.
+  - These are the ones the world's logic tracks (some rocks, chests, trees, locks and buttons), and the other rocks and chests the maze remembers. What you opened in one view is open in the other.
+  - If the list of the other rocks and chests gets shorter (you loaded a file, for example), the ROM shuts them at the next **Reset** or **Build ROM**.
   - Some locks open only from one side. Once open, you can walk through from both.
 - **Levels with several regions**: a Seedling level can be one room split between several AP regions.
   - Walking into another region's part of the room asks the app, as an exit does. If the app moves you (in loop mode it may refuse), the ROM carries on in that region. If it refuses, you go back to the cell you came from.
