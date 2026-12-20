@@ -9,6 +9,8 @@
  *     a location the ROM checked (loc_checked, §6.4)  → app.checkLocation({ locationName, regionName })
  *     an obstacle the ROM opened (S11: a check with no cell, `opens: 'event'` in the manifest)
  *                                                     → app.collectEvent(name), never a server check (`reportCheck`)
+ *     a remembered rock or chest the ROM opened (S14: `opens: 'memory'`)
+ *                                                     → app.remember(place), the maze page's own list, and nothing else
  *     EXIT_TAKEN (§6.2)                               → app.mayMove(move), then app.moveRegion(move), one same object
  *        { sourceRegion, targetRegion, exitName }. ⛓ S12 (⚖ the maintainer 2026-12-16 691fd225: a refused exit changes
  *        nothing): the host holds the checks of the step that raised the exit. No → they are dropped, STAY, and the ROM
@@ -27,6 +29,11 @@
  *     the AP snapshot's inventory                     → the host's received list → the ring (§6.3, with its
  *        backpressure: the host writes while items_sent − items_processed < ring_slots)
  *     the AP snapshot's checked locations             → loc_known (§5)
+ *     the page's list of remembered places (S14)      → the place's hidden item, through the ring, and loc_known
+ *        Taken when the session starts, at Reset, at a resync and at a room entry (an exit's ARRIVE), as the maze panel reads
+ *        it; a crossing inside a level reads nothing. A place the list has no longer is taken back at Reset only: a
+ *        running ROM cannot lose an item (nothing is said or restarted for it; ⚖ the maintainer 2026-12-17 4131d524).
+ *        These items are no part of the AP state: the snapshot's comparison, the counts shown and `published` leave them out.
  *
  * The ROM's own start: once attached and in AWAIT_ARRIVAL with no command in flight, ARRIVE(start_entrance).
  *
@@ -37,6 +44,10 @@
  * The AP state going BACK (fewer items or checks than the ROM was given: a reload, a loop reset) cannot be
  * written into a running ROM (the inventory is exactly the applied items), so the session starts a fresh host
  * from the snapshot and power-cycles (`resyncs` counts these).
+ *
+ * ⛓ S14: a save state carries the items its ROM has applied and the places it has told. `loadState` puts those items first
+ * in the received list (0, which grants nothing, for one not held any more), because the ring goes on by index; and a
+ * place told before the state was saved is not told again: the list may have lost it since.
  *
  * Grants: `grantMode: 'live'` gives each new AP item to the host at once. `'held'` (tape replay) queues them in
  * `heldGrants`; `releaseGrant(id)` gives one at the frame the tape names, so the ROM sees its ring writes at the
@@ -66,10 +77,12 @@ export function romTables(built) {
     return {
         game: m.game,
         regionName,
-        locations: new Map(live(m.locations).map((e) => [e.id, { name: e.name, region: regionName.get(e.region), opens: e.opens ?? null }])),
+        locations: new Map(live(m.locations).map((e) => [e.id, { name: e.name, region: regionName.get(e.region), opens: e.opens ?? null, place: e.place ?? null }])),
         locationId: new Map(live(m.locations).map((e) => [e.name, e.id])),
         itemId: new Map(items.map((e) => [e.name, e.id])),
         itemName: new Map(items.map((e) => [e.id, e.name])),
+        // S14: the remembered places: `place` → its check and its hidden item
+        places: new Map(live(m.locations).filter((e) => e.opens === 'memory').map((e) => [e.place, { check: e.id, item: items.find((i) => i.name === e.name).id }])),
         exits,
         exitAt: (region, x, y) => {
             const x1 = [...exitTable.values()].find((e) => e.region === region && e.x === x && e.y === y);
@@ -86,8 +99,10 @@ export function romTables(built) {
 }
 
 /**
- * @param {{ rom: Uint8Array, built: object, app: { checkLocation: Function, moveRegion: Function, mayMove?: Function, collectEvent?: Function, goal?: Function },
+ * @param {{ rom: Uint8Array, built: object, app: { checkLocation: Function, moveRegion: Function, mayMove?: Function, collectEvent?: Function,
+ *           remember?: (place: string) => boolean, remembered?: (place: string) => boolean, goal?: Function },
  *           layout?: object, grantMode?: 'live'|'held', onFrame?: Function }} o
+ * `app.remember(place)`: a place was opened; false = the app keeps none (no AP state). `app.remembered(place)`: is it in the list.
  * `app.mayMove(move)` (no side effect on the AP state; absent = nothing is ever refused before the move) → boolean.
  */
 export function createNesMazeSession(o) {
@@ -100,6 +115,10 @@ export function createNesMazeSession(o) {
     // S11: a world with obstacles that remember needs the app's collector; without it an opening would be lost unsaid
     const opensEvents = [...T.locations.values()].some((l) => l.opens === 'event');
     if (opensEvents && typeof app.collectEvent !== 'function') throw new Error('nesMazeSession: this world reports opened obstacles: app needs collectEvent()');
+    if (T.places.size && (typeof app.remember !== 'function' || typeof app.remembered !== 'function')) {
+        throw new Error('nesMazeSession: this world has remembered places: app needs remember() and remembered()');
+    }
+    const hiddenItems = new Set([0, ...[...T.places.values()].map((p) => p.item)]);
     const header = built.scan.header;
     const layout = o.layout ?? null; // engine.layout.json (its inputs.buttons); the tape keys' defaults otherwise
     let emu = createNesEmulator(rom, o.onFrame ? { onFrame: o.onFrame } : undefined);
@@ -116,6 +135,7 @@ export function createNesMazeSession(o) {
         heldGrants: [], // item ids the AP state gave and the tape has not released yet (grantMode 'held')
         given: new Map(), // item id → copies handed to the host or held (what the AP state has given so far)
         knownNames: new Set(),
+        places: new Set(), // S14: the remembered places the ROM was given
         published: [], // location names published, in order
         exitsAnswered: [], // { exit, sourceRegion, targetRegion, answer: 'ARRIVE'|'STAY', region }
         goalReported: false,
@@ -129,11 +149,20 @@ export function createNesMazeSession(o) {
         itemsProcessed() { return mb16(MB.items_processed); },
         region() { return T.regionName.get(mb16(MB.region_id)) ?? null; },
         place() { return { region: this.region(), x: mb(MB.player_x), y: mb(MB.player_y) }; },
-        checksReported() { return this.host.checks.size; },
+        /** What the status line shows: the remembered places are in none of these numbers. */
+        checksReported() { return [...this.host.checks].filter((id) => T.locations.get(id)?.opens !== 'memory').length; },
+        itemCounts() {
+            const shown = (ids) => ids.filter((id) => !hiddenItems.has(id)).length;
+            return { done: shown(this.host.received.slice(0, this.itemsProcessed())), total: shown(this.host.received) };
+        },
     };
 
-    /** The ONE place a check the ROM reports is sent on: a location to the AP check, an opened obstacle to the collector. */
+    /**
+     * The ONE place a check the ROM reports is sent on: a location to the AP check, an opened obstacle to the collector, a
+     * remembered place to the page's list.
+     */
     function reportCheck(loc) {
+        if (loc.opens === 'memory') { if (app.remember(loc.place)) givePlace(loc.place); return; }
         s.published.push(loc.name);
         if (loc.opens === 'event') app.collectEvent(loc.name);
         else app.checkLocation({ locationName: loc.name, regionName: loc.region });
@@ -148,14 +177,43 @@ export function createNesMazeSession(o) {
             onLocations: (ids) => {
                 // what the step opened before the location it stands on, as the maze panel reports them
                 const locs = ids.map((id) => T.locations.get(id)).filter(Boolean);
-                for (const loc of locs) if (loc.opens === 'event') reportCheck(loc);
-                for (const loc of locs) if (loc.opens !== 'event') reportCheck(loc);
+                for (const loc of locs) if (loc.opens !== null) reportCheck(loc);
+                for (const loc of locs) if (loc.opens === null) reportCheck(loc);
             },
             onReset: () => { s.resets += 1; crossExit = null; },
         });
         for (const name of s.knownNames) { const id = T.locationId.get(name); if (id) s.host.know(id); }
     }
+
+    /** S14: the place is open for the ROM from now on. Straight to the ring: a step that opened it is answered before the next. */
+    function givePlace(place) {
+        if (s.places.has(place)) return;
+        s.places.add(place);
+        const { check, item } = T.places.get(place);
+        s.host.grant(item);
+        s.host.know(check);
+    }
+    /** S14: the places of the page's list the ROM does not have yet. */
+    function takePlaces() {
+        for (const place of T.places.keys()) if (app.remembered(place)) givePlace(place);
+    }
+    /**
+     * S14: before a fresh console: the places of the list as it is now, and first in the ring (one item is applied a frame:
+     * a remembered rock is open before the player has the items of a long list).
+     */
+    function renewPlaces() {
+        s.places = new Set();
+        const ap = s.host.received.filter((id) => !hiddenItems.has(id));
+        for (const { check } of T.places.values()) {
+            s.host.known.delete(check);
+            s.host.checks.delete(check); // opened again, it is told again
+        }
+        s.host.received = [];
+        takePlaces();
+        s.host.received.push(...ap);
+    }
     newHost();
+    takePlaces();
 
     /** The region move of an exit: the ONE object the app is asked about and is then given. */
     const exitMove = (x) => ({ sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, exitName: x.exitName });
@@ -177,7 +235,7 @@ export function createNesMazeSession(o) {
         }
         if (s.host !== host) return; // the app's state went back meanwhile: that host and its console are gone
         const arrive = yes && region === x.targetRegion;
-        if (arrive) host.arrive(x.entrance); else host.stay();
+        if (arrive) { takePlaces(); host.arrive(x.entrance); } else host.stay();
         s.exitsAnswered.push({ exit: id, sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, answer: arrive ? 'ARRIVE' : 'STAY', region });
     }
 
@@ -247,7 +305,7 @@ export function createNesMazeSession(o) {
         const checked = new Set(snapshot?.checkedLocations instanceof Set || Array.isArray(snapshot?.checkedLocations)
             ? snapshot.checkedLocations : []); // a copy: the snapshot is not ours to add to
         const want = new Map();
-        for (const [name, id] of T.itemId) want.set(id, Math.max(0, Math.min(255, Number(inv[name]) || 0)));
+        for (const [name, id] of T.itemId) if (!hiddenItems.has(id)) want.set(id, Math.max(0, Math.min(255, Number(inv[name]) || 0)));
         // S11: an opened obstacle is known when its event is checked or its item is held (`snapshotHoldsEvent`)
         for (const l of T.locations.values()) if (l.opens === 'event' && (Number(inv[l.name]) || 0) > 0) checked.add(l.name);
         const wentBack = [...s.given].some(([id, n]) => (want.get(id) ?? 0) < n)
@@ -272,6 +330,8 @@ export function createNesMazeSession(o) {
         s.published = s.published.filter((n) => checked.has(n));
         s.goalReported = false;
         newHost();
+        s.places = new Set();
+        takePlaces();
         for (const [id, n] of [...want].sort((a, b) => a[0] - b[0])) for (let k = 0; k < n; k++) give(id);
         s.powerCycle();
     };
@@ -291,14 +351,31 @@ export function createNesMazeSession(o) {
         emu = createNesEmulator(rom, o.onFrame ? { onFrame: o.onFrame } : undefined);
     };
     /** §7 reset, as the player's Reset button: the host re-attaches and replays; the AP side is untouched. */
-    s.reset = () => { finishAnswer(); s.goalReported = false; s.powerCycle(); };
+    s.reset = () => { finishAnswer(); s.goalReported = false; renewPlaces(); s.powerCycle(); };
 
     /** The console's state, with what only the host knows about it (S12, `unannounced` in apnesHost.js). */
-    s.saveState = () => ({ ...emu.saveState(), unannounced: s.host.unannounced() });
+    s.saveState = () => {
+        const items = s.host.received.slice(0, s.itemsProcessed());
+        const told = [...T.places.values()].filter((p) => s.host.checks.has(p.check) || items.includes(p.item)).map((p) => p.check);
+        return { ...emu.saveState(), unannounced: s.host.unannounced(), items, told };
+    };
+    /** S14: the received list for a ROM that has applied `items`: those first, then what it has not had. */
+    function receivedAfter(items) {
+        const rest = [...s.host.received];
+        const first = items.map((id) => {
+            const i = rest.indexOf(id);
+            if (i < 0) return 0;
+            rest.splice(i, 1);
+            return id;
+        });
+        return [...first, ...rest.filter((id) => id !== 0)];
+    }
     s.loadState = (state) => {
         finishAnswer();
         emu.loadState(state);
         crossExit = null; // the loaded step's exit is asked about anew
+        if (state.items) s.host.received = receivedAfter(state.items);
+        for (const id of state.told ?? []) s.host.checks.add(id);
         s.host.afterLoadState(state.unannounced);
         if (s.host.attached && s.host.pendingExit) answerExit();
         if (s.host.attached && s.host.pendingCross) answerCross();
