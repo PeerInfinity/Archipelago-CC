@@ -16,7 +16,7 @@ import { editableCopy, presetRooms } from './mazePressWalk.fixture.js';
 import { roomLoadError } from './mazePressRefusal.js';
 import { MazeRoomEditor, PALETTE_TYPES, applyEditOp } from './mazeRoomEditor.js';
 import {
-    INPUT_E, INPUT_N, INPUT_S, INPUT_W, createState, deserializeMazeWorld, mazeVisitedKey, step, worldInputs,
+    INPUT_E, INPUT_N, INPUT_S, INPUT_W, createState, deserializeMazeWorld, mazeVisitedKey, serializeMazeEntities, step, worldInputs,
 } from './mazeRoomEngine.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { scriptedStep } from './tileSpike/tileStep.js';
@@ -419,5 +419,53 @@ describe('a trap as the only way between two parts of the floor', () => {
         const open = structuredClone(ruled);
         open.tiles[1 * open.width + 3] = 0;
         expect(exportOf(open)).not.toMatch(/floor splits/);
+    });
+});
+
+/**
+ * ⛓ The same case through the APWorld Editor's route (Edit ▸, close, the one document op) on `region_1_0` of procgen_maze AP_1: a wall
+ * on (4,2) makes the tool's trap at (4,1) the only way to exit_1. The route writes the exit's rule from the engine alone, which
+ * finds no way across: `False_`, stricter than the room. That is allowed (stricter, never looser; design-26 2026-12-20), with or
+ * without the hand rule the Hand rule tool drafts. A trap off the way is the other case: its row comes with the save's rule check.
+ */
+describe('the APWorld Editor route, a trap as the only way to an exit', () => {
+    it('writes the exit as False_, never looser than the engine, with or without a hand rule', async () => {
+        const [{ readFileSync }, { applyRulesDocOp }, { buildSidecarOp, inspectRegionRoom }, { createMazeSetAdapter, createSetSession }, { truthCells }, { evaluateRuleAgainstInventory }] = await Promise.all([
+            import('node:fs'), import('../apworldEditor/rulesDocOps.js'), import('../apworldEditor/regionRoundTrip.js'),
+            import('./mazeSetAdapter.js'), import('./mazeDerivationStatus.fixture.js'), import('../shared/procgen/library.js'),
+            import('./mazeRoomLibrary.js')]);
+        const doc = JSON.parse(readFileSync('frontend/presets/procgen_maze/AP_1/AP_1_rules.json', 'utf8'));
+        const KEY = 'key_red';
+        for (const rule of [null, { rule: 'Has', args: { item_name: KEY } }]) {
+            const ins = await inspectRegionRoom(doc, '1', 'region_1_0');
+            const lib = structuredClone(ins.session.record);
+            const p0 = lib.entries[0].payload;
+            const w = deserializeMazeWorldWithKinds(structuredClone({ ...p0, tiles: p0.tiles.map((t, i) => (i === 2 * p0.width + 4 ? 1 : t)) }));
+            const placed = applyEditOp(w, { op: 'setPull', x: 4, y: 1, item: KEY });
+            expect(placed.ok, placed.description).toBe(true);
+            if (!placed.op.from.includes('4,3')) ok(w, tile(4, 3, '4,1'));
+            for (const k of placed.op.from) if (k !== '4,3') ok(w, tile(...k.split(',').map(Number), '4,1'));
+            const e = serializeMazeEntities(w);
+            lib.entries[0].payload = { ...p0, tiles: [...w.tiles], pulls: e.pulls, obstacleLib: { ...p0.obstacleLib, [placed.op.gate]: w.obstacleLib[placed.op.gate] } };
+            const set = createSetSession(createMazeSetAdapter(), { library: lib, overlay: {} });
+            if (rule) {
+                const payload = set.record().library.entries[0].payload;
+                expect(set.apply({ op: 'replace-room', room: 0, payload: withHandRule(payload, { ...handRuleDraftAt(payload, 4, 1).draft, rule }) }).ok).toBe(true);
+            }
+            const r = await buildSidecarOp({ saved: set.record(), inspection: ins });
+            expect(r.error ?? null).toBe(null);
+            const a = applyRulesDocOp(doc, r.op);
+            expect(a.ok, a.error).toBe(true);
+            const p = a.doc.preset_sidecars['1'].region_1_0.playable_payload;
+            const exit = a.doc.regions['1'].region_1_0.exits.find((x) => x.name === 'exit_1');
+            const at = p.exits.find((x) => x.exit_id === 'exit_1');
+            expect([p.pulls.length, p.hand_rules?.length ?? 0, exit.access_rule]).toEqual([1, rule ? 1 : 0, { rule: 'False_' }]);
+            for (const held of [[], [KEY]]) {
+                const reached = truthCells(deserializeMazeWorldWithKinds(structuredClone(p)), new Set(held)).cells.has(`${at.x},${at.y}`);
+                expect(!evaluateRuleAgainstInventory(exit.access_rule, new Set(held)) || reached).toBe(true); // never looser
+            }
+            // ⛓ control: with the key the engine does reach the exit, so False_ is stricter, not a match
+            expect(truthCells(deserializeMazeWorldWithKinds(structuredClone(p)), new Set([KEY])).cells.has(`${at.x},${at.y}`)).toBe(true);
+        }
     });
 });
