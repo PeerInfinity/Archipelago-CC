@@ -213,16 +213,17 @@ describe.each(['maze', 'seedling'])('the %s lab: what ends a room another panel 
         });
 
         it('a navigate still running when a document arrives does not end that document\'s opening', async () => {
-            let arrive = null;
-            const r = await rig(substrate, { navigateGate: () => new Promise((done) => { arrive = done; }) });
+            const running = [];
+            const r = await rig(substrate, { navigateGate: () => new Promise((done) => { running.push(done); }) });
             r.lab.page.held = doc('OLD');
             r.panel.navigate('?room=0');
             await settle();
             const a = r.press('A', 1);
             await settle();
-            arrive();
+            running[0](); // the old one is over
             await settle();
-            arrive(); // the door's own navigate
+            expect(a.calls).toEqual([]);
+            running[1](); // the door's own navigate
             await settle();
             expect(a.calls).toEqual([]);
             expect(a.handle.isOpen()).toBe(true);
