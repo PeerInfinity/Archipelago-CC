@@ -20,8 +20,9 @@ import { capabilityRows, cardOf, cardText } from '../../procgenCore/substrateCap
 /** ⛓ The lab door's host registry and the SET arm's envelope — the hub row's
  *  (`apworldEditorTests.js`) stub-host recipe, for the same reasons. */
 import {
-    labPanelInstances, registerLabPanelInstance, unregisterLabPanelInstance,
+    createPageLabTransport, labPanelInstances, openLabRoomEditor, registerLabPanelInstance, unregisterLabPanelInstance,
 } from '../../procgenLab/labRoomEditor.js';
+import { leftWithoutCloseText, loadRefusedText, notOpenedText } from '../../procgenLab/labOpeningTexts.js';
 import { makeSetRecordEnvelope } from '../../procgenCore/labRoomEnvelope.js';
 import { stubOpening } from '../labStubPage.js';
 import appEventBus from '../../../app/core/eventBus.js';
@@ -485,6 +486,301 @@ registerTest({
                + 'approved sentence, UNDO, the close accepted, the world compiles as before. Then a button in the grid\'s room: '
                + 'Save to library and 4 Compile refuse by name.',
     testFunction: procgenPipelineMazeEditLostPart,
+    category: 'procgenPipeline',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/**
+ * ONLY CLOSE SAVES (leave-lab-without-close, ⚖ the maintainer 2026-12-20), through the REAL maze lab that the pipeline and the
+ * APWorld Editor share. While the pipeline's room is open: the lab's own Load does nothing and says so, and the editor's
+ * Edit ▸ is refused; CLOSE then still brings the edit to the pipeline. Then the editor's room: the lab's source switched =
+ * left, said in the editor, nothing saved. Then another document in the editor: the room is given up, and the lab (told over
+ * the app's bus) loads again. ⛔ MUTANTS: `procgenLab:release` unregistered → the last Load stays refused; the save on "no
+ * room open" → the source switch writes an edit.
+ */
+async function procgenPipelineOnlyCloseSaves(testController) {
+    const tc = testController;
+    const HUB_WORLD = './presets/procgen_maze/AP_1/AP_1_rules.json';
+    const HUB = '.apworld-editor-panel';
+    let panel = null;
+    let lab = null;
+    let boot = null;
+    try {
+        const pack = await (await fetch('./region-libraries/demo-maze-pack.json')).json();
+        /* ── the two panels ── */
+        const openHub = async (tag) => {
+            await tc.loadRulesFromFile(HUB_WORLD);
+            await tc.stateManager.pingWorker(tag, 8000);
+            tc.eventBus.publish('ui:activatePanel', { panelId: 'apworldEditorPanel' });
+            return tc.pollForValue(() => {
+                const p = document.querySelector(HUB)?.__panel;
+                return p?.rulesDoc ? p : null;
+            }, 'the APWorld Editor holds a document', 8000, 50);
+        };
+        const hub = await openHub('only-close-saves');
+        tc.reportCondition('the APWorld Editor holds a document', !!hub);
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'procgenPipelinePanel' });
+        panel = await tc.pollForValue(() => document.querySelector(PANEL_SELECTOR)?.__panel ?? null, 'the Procgen Pipeline panel', 8000, 50);
+        if (!hub || !panel) { tc.reportCondition('both panels are mounted', false); return tc.getOverallResult(); }
+        panel._applyPreset('shipped:maze-sphere-demo');
+        await panel._runGeneration();
+        tc.reportCondition('Run all compiled the world', !!panel._stepState?.compile?.rulesJson);
+        // a wall cell inside the room that can become floor without opening the border
+        const wallOf = (w) => {
+            for (let y = 1; y < w.height - 1; y += 1) for (let x = 1; x < w.width - 1; x += 1) if (w.tiles[y * w.width + x] === 1) return { x, y };
+            return null;
+        };
+        const region = [...panel._stepState.grow.grid.allRegions()].find((r) => r.substrate === 'maze' && wallOf(r.playable_payload));
+        const hubRegion = Object.entries(hub.rulesDoc.preset_sidecars[hub.playerId]).find(([, e]) => e.substrate === 'maze')?.[0];
+        tc.reportCondition(`premise: a maze region in each panel (${region?.region_id}, ${hubRegion})`, !!region && !!hubRegion);
+        if (!region || !hubRegion) return tc.getOverallResult();
+        const at = wallOf(region.playable_payload);
+
+        const win = () => lab?.iframe?.contentWindow ?? null;
+        const el = (id) => lab?.iframe?.contentDocument?.getElementById(id) ?? null;
+        const set = () => win()?.__mazeLab?.set ?? null;
+        const opens = async (regionId) => {
+            const label = `the maze lab holds ${regionId} open`;
+            const ok = await tc.pollForCondition(() => set()?.openRoom === 0 && set().library_id?.startsWith(`hub-${regionId}-`)
+                && el('editRoomClose')?.disabled === false, label, 60000, 100);
+            tc.reportCondition(label, !!ok);
+            return !!ok;
+        };
+        const says = async (who, read, want) => {
+            await tc.pollForCondition(() => read() === want, `${who} says it`, 15000, 50);
+            tc.assertEqual(`${who} says`, want, String(read()));
+        };
+        const hubEdit = () => {
+            hub._selectTab('regions');
+            const btn = document.querySelector(`${HUB} .apworld-region-block[data-region-name="${hubRegion}"] .apworld-edit-room`);
+            tc.reportCondition('the editor offers Edit ▸', !!btn && !btn.disabled);
+            btn?.click();
+        };
+        const pressLoad = () => { el('labSetText').value = JSON.stringify(pack); el('labSetLoad').click(); };
+
+        /* ── (1) the pipeline's room, with one edit ── */
+        [...panel._renderRegionEditRow(panel._nodeForRegion(region), region).querySelectorAll('button')].find((b) => b.textContent === 'Edit ▸')?.click();
+        lab = await tc.pollForValue(() => labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null, 'the maze lab', 15000, 50);
+        boot = win()?.location?.search ?? null;
+        if (!await opens(region.region_id)) return tc.getOverallResult();
+        el('labSetPalette').querySelector('button[data-type="floor"]').click();
+        const box = el('canvas').getBoundingClientRect();
+        el('canvas').dispatchEvent(new (win().MouseEvent)('click', {
+            bubbles: true, clientX: box.left + ((at.x + 0.5) * box.width) / region.playable_payload.width,
+            clientY: box.top + ((at.y + 0.5) * box.height) / region.playable_payload.height,
+        }));
+        tc.reportCondition('one wall became floor in the room', !!await tc.pollForCondition(() => set()?.openRoomOps === 1, 'one edit', 8000, 50));
+
+        /* ── (2) the lab's own Load ── */
+        pressLoad();
+        await says('the lab', () => el('labSetLoadNote')?.textContent, loadRefusedText(region.region_id));
+        tc.assertEqual('the room is still open with its edit', '0/1', `${set()?.openRoom}/${set()?.openRoomOps}`);
+
+        /* ── (3) the editor's Edit ▸ while it is open ── */
+        hubEdit();
+        await says('the APWorld Editor', () => hub._opMessage, notOpenedText(hubRegion, 'maze', 'room-open'));
+        tc.assertEqual('the room is still the pipeline\'s, with its edit', `true/0/1`,
+            `${set()?.library_id?.startsWith(`hub-${region.region_id}-`)}/${set()?.openRoom}/${set()?.openRoomOps}`);
+        tc.reportCondition('…and the pipeline still says it is being edited', panel.message.startsWith(`Editing "${region.region_id}"`));
+
+        /* ── (4) CLOSE ── */
+        el('editRoomClose').click();
+        tc.reportCondition('CLOSE brings it back to the pipeline', !!await tc.pollForCondition(
+            () => panel.message?.startsWith(`Saved edits to "${region.region_id}"`), 'the pipeline saved the room', 15000, 50));
+        const now = panel._stepState.grow.grid.getRegion(region.cell).playable_payload;
+        tc.assertEqual('the edit is in the pipeline\'s world', 0, now.tiles[at.y * now.width + at.x]);
+
+        /* ── (5) the editor's room, left by a source switch ── */
+        const doc = JSON.stringify(hub.rulesDoc);
+        hubEdit();
+        if (!await opens(hubRegion)) return tc.getOverallResult();
+        tc.reportCondition('the editor says it is being edited', String(hub._opMessage).startsWith(`Editing "${hubRegion}"`));
+        const source = el('source');
+        source.value = 'generate';
+        source.dispatchEvent(new (win().Event)('change', { bubbles: true }));
+        await says('the APWorld Editor', () => hub._opMessage, leftWithoutCloseText(hubRegion));
+        tc.reportCondition('nothing was saved', hub.session.ops().length === 0 && JSON.stringify(hub.rulesDoc) === doc);
+
+        /* ── (6) the editor's room again, and then another document there ── */
+        hubEdit();
+        if (!await opens(hubRegion)) return tc.getOverallResult();
+        hub._openSession(JSON.parse(doc), { origin: 'only-close-saves' });
+        tc.assertEqual('the APWorld Editor says', leftWithoutCloseText(hubRegion, { reopen: false }), String(hub._opMessage));
+        tc.assertEqual('the room stays open in the lab, as its own', 0, set()?.openRoom ?? null);
+        const loaded = await tc.pollForCondition(() => {
+            if (set()?.library_id === pack.library_id) return true;
+            pressLoad();
+            return false;
+        }, 'the lab\'s Load works again', 15000, 500);
+        tc.reportCondition('nobody waits any more, so the lab\'s Load works again', !!loaded);
+        tc.reportCondition('…and still nothing was saved', hub.session.ops().length === 0);
+    } catch (error) {
+        tc.reportCondition(`Test error: ${error.message}`, false);
+    } finally {
+        if (panel) {
+            panel._closeLabRooms();
+            panel._stepState = null;
+            panel.message = '';
+            panel.warning = '';
+            panel.render();
+        }
+        document.querySelector(HUB)?.__panel?._closeRoomEditor();
+        if (lab && boot !== null) lab.navigate(boot || '?source=generate');
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'procgen-pipeline-only-close-saves',
+    name: 'Procgen Pipeline and APWorld Editor: only CLOSE saves a room open in the maze lab; everything else says so and writes nothing',
+    description: 'The real maze lab, shared by two panels. The pipeline\'s room open with an edit: the lab\'s own Load and the '
+               + 'APWorld Editor\'s Edit ▸ are refused with their sentences, and CLOSE still saves the edit. The editor\'s room: '
+               + 'the lab\'s source switched, then another document loaded in the editor; nothing is saved and it says so.',
+    testFunction: procgenPipelineOnlyCloseSaves,
+    category: 'procgenPipeline',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/**
+ * …AND BOTH LAB PAGES THEMSELVES, each in a frame of this row's own with the real door in front (a lab page as a host does the
+ * same): the room opens INSIDE the host's navigate, also the largest one there is; a source switched away and back is `left`, and
+ * the room that comes back is the page's own; a second Edit ▸ is refused and the first still saves; a broken document and a
+ * room number the document has not are refused, and the page's status line says why; CLOSE hands back the document that was
+ * sent, changed by nothing else. The Seedling lab keeps a person's own unsaved set.
+ */
+async function procgenPipelineLabPagesReportTheOpening(testController) {
+    const tc = testController;
+    const json = (v) => JSON.stringify(v);
+    const appUrl = (rel) => new URL(rel, document.baseURI).href;
+    const mount = document.createElement('div');
+    mount.style.cssText = 'position:fixed;left:0;top:0;width:1200px;height:800px;z-index:9999;background:#fff';
+    const style = document.createElement('style');
+    style.textContent = '.labRoomFrame{width:100%;height:100%;border:0}';
+    mount.append(style);
+    document.body.append(mount);
+    const frames = [];
+    try {
+        const [{ buildLevelSet }, { emptyLevel }, { editorVanillaSet }] = await Promise.all([
+            import(/* @vite-ignore */ appUrl('./modules/seedlingDemo/levelSetExporter.js')),
+            import(/* @vite-ignore */ appUrl('./modules/seedlingDemo/procgenLevel.js')),
+            import(/* @vite-ignore */ appUrl('./modules/seedlingDemo/watchSetEditor.js')),
+        ]);
+        const get = async (rel) => (await fetch(rel)).json();
+        const pack = await get('./region-libraries/demo-maze-pack.json');
+        const vanilla = editorVanillaSet(await get('./modules/seedlingDemo/fixtures/seedling-vanilla-set.json'),
+            await get('./modules/flashPanel/atlases/seedling-map.json')).set;
+        const largest = (rooms) => rooms.reduce((best, r, i) => (json(r).length > json(rooms[best]).length ? i : best), 0);
+        const LABS = {
+            maze: {
+                src: './modules/mazeRoom/lab.html?source=set', arm: 'set', doc: pack, big: [pack, largest(pack.entries)],
+                broken: { ...pack, entries: [{ entry_id: 'broken' }] }, other: 'generate', back: 'set',
+                state: (w) => w.__mazeLab?.set ?? null, rooms: (rec) => rec.library.entries, sent: (d) => d.entries,
+            },
+            seedling: {
+                src: './modules/seedlingDemo/watch.html?source=edit', arm: 'edit',
+                doc: buildLevelSet([0, 1].map((level) => emptyLevel({ level })), { setId: 'only-close-saves', link: true }).set,
+                big: [vanilla, largest(vanilla.rooms)], broken: null, other: 'manual', back: 'edit',
+                state: (w) => w.__editorEdit?.set ?? null, rooms: (rec) => rec.set.rooms, sent: (d) => d.rooms,
+            },
+        };
+        LABS.seedling.broken = { ...LABS.seedling.doc, content_hash: 'not-its-hash' };
+
+        for (const [page, L] of Object.entries(LABS)) {
+            const reports = [];
+            const t = createPageLabTransport({ page, src: L.src, mount });
+            frames.push(t);
+            t.bus.subscribe('procgenLab:stateChanged', (d) => reports.push(d.opening ? `${d.opening.state}${d.opening.reason ? `:${d.opening.reason}` : ''}` : 'null'));
+            const win = () => t.iframe.contentWindow;
+            const el = (id) => win().document.getElementById(id);
+            const press = (doc, room) => {
+                const calls = [];
+                const handle = openLabRoomEditor({
+                    page, arm: L.arm, room, record: structuredClone(doc), bus: t.bus, transport: t,
+                    onSave: (record) => calls.push(['save', record]), onLeft: () => calls.push(['left']), onRefused: (why) => calls.push([why]),
+                });
+                return { handle, calls, names: () => calls.map((c) => c[0]).join() };
+            };
+            const until = async (what, fn, ms = 30000) => {
+                const ok = !!await tc.pollForCondition(() => { try { return fn(); } catch { return false; } }, `${page}: ${what}`, ms, 50);
+                tc.reportCondition(`${page}: ${what}`, ok);
+                return ok;
+            };
+            const opened = async (what, doc, room) => {
+                const p = press(doc, room);
+                const ok = await until(`${what}: room ${room} opens`, () => p.handle.isOpen() && L.state(win())?.openRoom === room && !el('editRoomClose').disabled, 60000);
+                return ok ? p : null;
+            };
+
+            /* CLOSE, unedited: the record is what was sent */
+            const a = await opened('a fresh page', L.doc, 1);
+            if (!a) continue;
+            el('editRoomClose').click();
+            await until('CLOSE saves once', () => a.names() === 'save');
+            tc.reportCondition(`${page}: the rooms come back as they were sent, with nothing of the opening in the record`,
+                json(L.rooms(a.calls[0][1])) === json(L.sent(L.doc)) && !json(a.calls[0][1]).includes('opening-'));
+
+            /* refused: a broken document, a room number it has not */
+            for (const [what, doc, room, why] of [['a broken document', L.broken, 0, 'document'], ['a room it has not', L.doc, 99, 'room']]) {
+                el('status').textContent = '';
+                const p = press(doc, room);
+                await until(`${what} is refused (${why})`, () => p.names() === why);
+                await until(`${what}: the status line says why`, () => el('status').textContent.trim() !== '' && el('status').className.includes('bad'));
+                tc.log(`${page}: ${what}: "${el('status').textContent.slice(0, 160)}"`);
+            }
+
+            /* the largest room: open before the navigate is over, so never reported as a room that did not open */
+            reports.length = 0;
+            const big = await opened('the largest room', ...L.big);
+            if (!big) continue;
+            tc.reportCondition(`${page}: it opened inside the navigate (${[...new Set(reports)].join(' → ')})`, !reports.some((r) => r.startsWith('refused')));
+
+            /* a second Edit ▸ */
+            const second = press(L.doc, 0);
+            tc.assertEqual(`${page}: a second Edit ▸ is refused`, 'false/room-open', `${second.handle.ok}/${second.handle.refused}`);
+            tc.reportCondition(`${page}: …and the first room is still open`, big.handle.isOpen());
+
+            /* the source switched away and back */
+            const source = el('source') ?? [...win().document.querySelectorAll('select')].find((s) => [L.other, L.back].every((v) => [...s.options].some((o) => o.value === v)));
+            const switchTo = (value) => { source.value = value; source.dispatchEvent(new (win().Event)('change', { bubbles: true })); };
+            switchTo(L.other);
+            await until('the source switched: the room was left', () => big.names() === 'left');
+            switchTo(L.back);
+            if (await until('switched back: a room is open again, the page\'s own', () => Number.isInteger(L.state(win())?.openRoom) && !el('editRoomClose').disabled, 60000)) {
+                el('editRoomClose').click();
+                await until('its CLOSE closes it', () => L.state(win())?.openRoom === null);
+            }
+            tc.assertEqual(`${page}: …and nobody hears of it`, 'left', big.names());
+
+            /* Edit ▸ after that */
+            const after = await opened('after a room that was left', L.doc, 0);
+            el('editRoomClose').click();
+            await until('CLOSE saves again', () => after?.names() === 'save');
+
+            if (page === 'seedling') {
+                el('editSetAddRoom').click();
+                await until('a person changed the set', () => L.state(win())?.rooms === L.doc.rooms.length + 1);
+                const p = press(L.doc, 0);
+                await until('Edit ▸ is refused while the set is unsaved', () => p.names() === 'unsaved-work');
+                tc.reportCondition('seedling: the person\'s set is still there', L.state(win())?.rooms === L.doc.rooms.length + 1);
+            }
+            t.dispose();
+        }
+    } catch (error) {
+        tc.reportCondition(`Test error: ${error.message}`, false);
+    } finally {
+        for (const t of frames) t.dispose();
+        mount.remove();
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'procgen-pipeline-lab-pages-report-the-opening',
+    name: 'Both lab pages: a room another panel opened is saved by CLOSE only; leaving it, a second room and a refused document are reported as such',
+    description: 'The maze lab and the Seedling lab, each in a frame of the row\'s own, with the real door: CLOSE, a broken document, a '
+               + 'wrong room number, the largest room, a second Edit ▸, the source switched away and back, and (Seedling) a '
+               + 'person\'s own unsaved set.',
+    testFunction: procgenPipelineLabPagesReportTheOpening,
     category: 'procgenPipeline',
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)
 });
