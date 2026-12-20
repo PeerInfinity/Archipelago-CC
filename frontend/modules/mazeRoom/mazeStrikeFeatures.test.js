@@ -305,7 +305,7 @@ describe('the refusals, by exact approved text', () => {
         expect(ok(w, struck('rock', 2, 2)).description).toBe('Placed a rock at (2,2), opened by Sword.');
         expect(ok(w, struck('pole', 3, 2)).description).toBe('Placed a light pole at (3,2), opened by Sword.');
         expect(ok(w, struck('rope', 4, 2)).description).toBe('Placed a rope at (4,2), opened by Sword.');
-        expect(Object.keys(STRIKE_TEXTS)).toHaveLength(19);
+        expect(Object.keys(STRIKE_TEXTS)).toHaveLength(20); // ⛓ F5: `pulserOnStrike`, said in mazeTrapsPulsers.test.js
     });
     it('a block that is there already says so; a press that changes its kind says what pushes it now', () => {
         const w = fresh();

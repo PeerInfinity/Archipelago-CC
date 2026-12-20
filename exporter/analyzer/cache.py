@@ -6,7 +6,7 @@ and AST parsing during rule analysis.
 """
 
 import ast
-from typing import Any, Dict, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Optional, Set, Tuple
 
 # Module-level caches
 file_content_cache: Dict[str, str] = {}  # Raw file content as strings
@@ -20,20 +20,15 @@ clean_source_cache: Dict[Tuple[str, int], Optional[str]] = {}
 # This avoids re-finding and unparsing lambdas in the AST
 unparsed_lambda_cache: Dict[Tuple[str, int], Optional[str]] = {}
 
-# Cache for parameterless function analysis results
-# Key: (filename, lineno) for functions that only take state/player/world
-# This avoids re-analyzing the same helper function multiple times
-parameterless_func_cache: Dict[Tuple[str, int], Dict[str, Any]] = {}
-
-# Cache for closure function analysis results by function identity
-# Key: id(func) for regular functions, or (id(instance), id(func.__func__)) for bound methods.
-# Bound methods are ephemeral objects whose id can be reused after GC, so we use the
-# stable (instance_id, method_id) pair instead.
-# This caches results for functions with closures, where the same object
-# will always have the same closure values (unlike parameterless_func_cache
-# which caches by source location). This is especially important for
-# entrance shuffle which creates deeply nested add_rule chains.
-closure_func_identity_cache: Dict[Any, Dict[str, Any]] = {}
+# Cache for analysis results by function identity, for one player at a time (the exporter clears
+# it between players: a function shared by two players can read each one's own world and options).
+# Key: id(func) for regular functions, or (id(instance), id(func.__func__)) for bound methods
+# (every access of a bound method makes a new object).
+# Value: (the function or bound method itself, its result). An id is only unique while its
+# object lives; holding the function (and through a bound method its instance) keeps a later
+# function from getting the same id, and so this function's answer.
+# This is especially important for entrance shuffle, which creates deeply nested add_rule chains.
+closure_func_identity_cache: Dict[Any, Tuple[Callable[..., Any], Dict[str, Any]]] = {}
 
 # Source files already reported as unreadable, so rule source failures are
 # logged once per file instead of once per rule (a source-free install fails
@@ -53,6 +48,5 @@ def clear_caches():
     ast_cache.clear()
     clean_source_cache.clear()
     unparsed_lambda_cache.clear()
-    parameterless_func_cache.clear()
     closure_func_identity_cache.clear()
     source_unavailable_reported.clear()

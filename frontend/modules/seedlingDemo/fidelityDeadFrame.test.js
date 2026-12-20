@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY DEADFRAME (wave 66) — the responders step on the dead frames (`deadFrameResponderStep`), and a
- * spinner or wallflyer on a FallRock's Button drops the rock (`enemyPressesFallRockButton`); both OFF, byte-identical.
+ * spinner or wallflyer on a FallRock's Button drops the rock (`enemyPressesFallRockButton`); both ON by default, OFF byte-identical.
  *
  * The game witnesses are the staged L38 shapes of `frontend/modules/seedlingDemo/fixtures/deadframe-evidence/`
  * (`d2/witness-all.json`, `d2/witness-edges.json`; p4g, a fresh page per shape), ported in `fidelityDeadFrame.js`:
@@ -38,7 +38,9 @@ const WITNESS = new Map([...readJson(`${W66}/d2/witness-all.json`).shapes, ...re
 const VANILLA = atlasLevelSource();
 /** The base's last five OFF keys (waves 59 to 65), for the composition rows. */
 const LAST_FIVE = { plainPickupInFreeze: true, chestCoverFencepost: true, presserRecursionHang: true, publishedButtonRoomSetter: true, [RSAR]: true };
-const ALL_OFF = { [DEAD]: false, [ENEMY]: false, [RSAR]: false };
+/** ⛓ the button-and-door-timing flip (⚖ the maintainer 2026-12-19): the other three keys of the flip are pinned OFF too, so "alone" stays alone. */
+const ALL_OFF = { [DEAD]: false, [ENEMY]: false, [RSAR]: false, publishedButtonRoomSetter: false, freezeFramesStepResponders: false,
+    blockPressesFallRockButtonSameFrame: false };
 
 const replay = (name, over = {}) => withContactFidelity({ ...ALL_OFF, ...over }, () => {
     const shape = dfShape(name);
@@ -48,7 +50,7 @@ const replay = (name, over = {}) => withContactFidelity({ ...ALL_OFF, ...over },
 const AGREES = (c) => [c.worstPx, c.first, c.lockFirst, c.rockFirst];
 const AT_ZERO = [0, null, null, null];
 
-/** OFF (the shipped model), per shape: [game L opens, model L opens, game rock falls, model rock falls] (game ticks; null = never). */
+/** OFF (the model before the flip), per shape: [game L opens, model L opens, game rock falls, model rock falls] (game ticks; null = never). */
 const OFF_ROWS = {
     'd-key': [25, 102, null, null], 'd-health': [27, 102, null, null], 'd-span': [25, 102, 24, 24],
     'w-fly-rest': [116, null, null, null], 'e-fly-rock': [null, null, 15, null], 'e-spin-rock': [null, null, 72, null],
@@ -59,19 +61,20 @@ const OFF_ROWS = {
 };
 
 describe('DEADFRAME — the keys', () => {
-    it('both ship OFF, appended last in this order, each with a worker env name', () => {
-        expect([CONTACT_FIDELITY_DEFAULTS[DEAD], CONTACT_FIDELITY_DEFAULTS[ENEMY]]).toEqual([false, false]);
+    // ⛓ the button-and-door-timing flip (⚖ the maintainer 2026-12-19): both ship ON.
+    it('both ship ON, appended last in this order, each with a worker env name', () => {
+        expect([CONTACT_FIDELITY_DEFAULTS[DEAD], CONTACT_FIDELITY_DEFAULTS[ENEMY]]).toEqual([true, true]);
         expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(RSAR) + 1)).toEqual([DEAD, ENEMY, 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_DEAD_FRAME_RESPONDER_STEP');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_ENEMY_PRESSES_FALL_ROCK_BUTTON');
     });
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_DEAD_FRAME_RESPONDER_STEP
-        || !!process.env.SEEDLING_ENEMY_PRESSES_FALL_ROCK_BUTTON)('are OFF in this process', () => {
-        expect([CONTACT_FIDELITY[DEAD], CONTACT_FIDELITY[ENEMY]]).toEqual([false, false]);
+        || !!process.env.SEEDLING_ENEMY_PRESSES_FALL_ROCK_BUTTON)('are ON in this process', () => {
+        expect([CONTACT_FIDELITY[DEAD], CONTACT_FIDELITY[ENEMY]]).toEqual([true, true]);
     });
 });
 
-describe('DEADFRAME — every witnessed shape (OFF as shipped; ON = the game at 0 px, L and the rock every tick)', () => {
+describe('DEADFRAME — every witnessed shape (OFF as before the flip; ON = the game at 0 px, L and the rock every tick)', () => {
     it('the rows cover every staged shape, and every tape rebuilds the witnessed one', () => {
         expect(Object.keys(OFF_ROWS).sort()).toEqual(DF_SHAPES.map((s) => s.name).sort());
         for (const name of Object.keys(OFF_ROWS)) {

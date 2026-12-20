@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 127,
+        "fields": 128,
         "fieldsRead": 42,
-        "fieldsUnread": 82,
+        "fieldsUnread": 83,
         "statements": 32,
         "substrates": 11
     },
@@ -5916,7 +5916,7 @@ export const CAPABILITIES = frz({
                     "why": [
                         {
                             "field": "regionRoundTrip",
-                            "value": "{open, save, savePayload}"
+                            "value": "{checksDestination, open, save, savePayload}"
                         }
                     ]
                 },
@@ -6350,6 +6350,7 @@ export const CAPABILITIES = frz({
         "regionBiomeOf",
         "regionEditStatus",
         "regionGeometry",
+        "regionLoss",
         "regionSourceDefault",
         "renderLibraryProcgenParams",
         "restartWarp",

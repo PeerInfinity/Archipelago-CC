@@ -1,5 +1,5 @@
 /**
- * ⛓ F5 lab-maze-mechanisms — the Button, Door and One-sided lock tools (`mazeLabMechanismTools`): labels exactly as approved
+ * ⛓ F5 lab-maze-mechanisms — the Button, Door, One-sided lock, Arrow trap and Pulser tools (`mazeLabMechanismTools`): labels exactly as approved
  * (⚖ the maintainer 51dff996-aeb7-48ca-a7ac-0705973cb38f, 2026-12-17), what each select offers, and the ops a press builds.
  */
 import { describe, expect, it } from 'vitest';
@@ -25,11 +25,14 @@ const armed = (kind, more = {}) => { const t = createLabMechanismTool(); t.arm(k
 const labels = (choices) => choices.map((c) => c.label);
 
 describe('labels and palette', () => {
-    it('M1 to M5', () => {
+    it('M1 to M10', () => {
         expect(MECHANISM_TOOL_LABELS).toEqual({
             button: 'Button', held: 'Held down', latched: 'Stays down', door: 'Door', lock: 'One-sided lock', opensFrom: 'Opens from', openedBy: 'Opened by',
+            trap: 'Arrow trap', fires: 'Fires', whileOn: 'while the signal is on', unlessOn: 'unless the signal is on', arrowsFly: 'Arrows fly',
+            pulser: 'Pulser', listensTo: 'Listens to',
         });
-        expect(MECHANISM_TOOLS.map((t) => [t.kind, t.label])).toEqual([['mechButton', 'Button'], ['mechDoor', 'Door'], ['mechLock', 'One-sided lock']]);
+        expect(MECHANISM_TOOLS.map((t) => [t.kind, t.label])).toEqual([['mechButton', 'Button'], ['mechDoor', 'Door'], ['mechLock', 'One-sided lock'],
+            ['mechTrap', 'Arrow trap'], ['mechPulser', 'Pulser']]);
     });
 
     it('the lab\'s palette is the room palette without the older Button; the room palette keeps it (⚖ 1f216e17 Q3)', () => {

@@ -15,6 +15,24 @@ const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const load = (p) => JSON.parse(readFileSync(`${PRESETS}${p}/${p.split('/')[1]}_rules.json`, 'utf8'));
 const build = (p, opts) => buildManifest(readMazeRules(load(p)), opts);
 
+/** The six table sizes, counted from the rules.json itself (a generated world of rooms joined exit to exit; doors have one key each). */
+function countsFromRules(rules) {
+    const rooms = Object.fromEntries(Object.entries(rules.preset_sidecars['1']).map(([name, s]) => [name, s.playable_payload]));
+    const ways = Object.values(rooms).flatMap((p) => p.exits.filter((e) => e.targetRegion));
+    const cellOf = (room, { x, y }) => `${room}@${x},${y}`;
+    const start = rules.regions['1'].Menu.exits[0].connected_region;
+    const arrivals = new Set([cellOf(start, rooms[start].entrance),
+        ...ways.map((e) => cellOf(e.targetRegion, rooms[e.targetRegion].exits.find((t) => t.exit_id === e.targetExitId)))]);
+    return {
+        regions: Object.keys(rooms).length,
+        locations: Object.values(rules.regions['1']).flatMap((r) => r.locations ?? []).length,
+        exits: Object.entries(rules.regions['1']).flatMap(([name, r]) => (rooms[name] ? r.exits : [])).length,
+        entrances: arrivals.size,
+        items: Object.keys(rules.items['1']).length,
+        gates: new Set(Object.values(rooms).flatMap((p) => p.obstacles.map((o) => o.id))).size,
+    };
+}
+
 describe('nesRom manifest', () => {
     it('AP_3: every table dense from 1, ids in name order, the counts the world has', () => {
         const { manifest: m } = build('procgen_maze/AP_3');
@@ -22,7 +40,7 @@ describe('nesRom manifest', () => {
             expect(m[t].map((e) => e.id), t).toEqual(m[t].map((_, i) => i + 1));
             if (t !== 'gates') expect(m[t].map((e) => e.name), t).toEqual(m[t].map((e) => e.name).slice().sort());
         }
-        expect(ID_TABLES.map((t) => m[t].length)).toEqual([10, 17, 22, 23, 7, 6]);
+        expect(Object.fromEntries(ID_TABLES.map((t) => [t, m[t].length]))).toEqual(countsFromRules(load('procgen_maze/AP_3')));
         expect(m.regions.find((r) => r.id === m.entrances[m.start_entrance - 1].region).name).toBe('region_2_2');
         expect(m.entrances[m.start_entrance - 1].name).toBe('region_2_2@4,3');
         expect(m.goal).toEqual({ kind: 'item', item: m.items.find((i) => i.name === 'victory').id });

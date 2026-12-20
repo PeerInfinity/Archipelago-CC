@@ -34,11 +34,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { realisesOwnContent } from '../procgenCore/substratePredicates.js';
-import { mirrorTileAcrossSide } from '../shared/procgen/spatialPrimitives.js';
 import {
     DEFAULT_REGION_SIZE, Grid, REGION_GEOMETRY, SIDES, arrangeShuffledSpiral,
     assembleZoneRegion, buildRulesJson, generateRegion, generateRegionGen, geometryOf, getRegionEntrance,
-    yieldedWait,
+    exitTileForMirror, yieldedWait,
     getRegionExits, growSpheres, moveSphereExitSide, reconcileBidirectionalExits,
     topDownFromRulesJson,
 } from './procgenPipelineEngine.js';
@@ -273,8 +272,8 @@ describe('⛓⛓ the declaration decides whether assembleZoneRegion mints exit t
 
 describe('⛓⛓ the mirror fallback: a neighbour of a sides-only region mirrors the tile it '
     + 'always did', () => {
-    it.each(SIDES_ONLY.map((e) => [e.id]))('%s parent → reciprocal back-exit on a tile region: '
-        + 'mirrored off the tile the parent carried when undeclared', (id) => {
+    it.each(SIDES_ONLY.map((e) => [e.id]))('%s parent → a tile region: the neighbour mirrors off the tile the parent '
+        + 'carried when undeclared, and a one-way door into it is removed', (id) => {
         const size = DEFAULT_REGION_SIZE;
         const build = () => {
             const grid = new Grid({ width: 2, height: 1 });
@@ -289,19 +288,21 @@ describe('⛓⛓ the mirror fallback: a neighbour of a sides-only region mirrors
                 extracted_rules: { region_id: 'region_1_0', exits: [], locations: [] },
                 exits_placed: [],
             });
-            reconcileBidirectionalExits(grid, size, 'add');
             return grid;
         };
         const carried = withGeometry(id, undefined, build).getRegion({ gx: 0, gy: 0 })
             .exits.get('exit_E');
         const grid = build();
-        const back = grid.getRegion({ gx: 1, gy: 0 }).exits.get('region_0_0');
-        const expected = mirrorTileAcrossSide({ x: carried.x, y: carried.y }, 'E', size);
+        const exit = grid.getRegion({ gx: 0, gy: 0 }).exits.get('exit_E');
         expect(Number.isFinite(carried.x)).toBe(true);
-        expect({ x: back.x, y: back.y }).toEqual(expected);
-        expect(grid.getRegion({ gx: 1, gy: 0 }).extracted_rules.exits[0].position).toEqual(expected);
+        expect(exitTileForMirror(id, { x: exit.x, y: exit.y }, 'E', size)).toEqual({ x: carried.x, y: carried.y });
         // …and the sides-only source itself still carries none.
-        expect('x' in grid.getRegion({ gx: 0, gy: 0 }).exits.get('exit_E')).toBe(false);
+        expect('x' in exit).toBe(false);
+
+        reconcileBidirectionalExits(grid, 'add');
+        expect(exit.targetRegion).toBe(null);
+        expect(grid.getRegion({ gx: 1, gy: 0 }).exits.size).toBe(0);
+        expect(grid.getRegion({ gx: 1, gy: 0 }).extracted_rules.exits).toEqual([]);
     });
 
     // ⛓⛓ G1 — REPLACES G0's tripwire (*"the sphere / top-down realiser CANNOT be
