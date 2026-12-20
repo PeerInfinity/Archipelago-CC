@@ -126,7 +126,7 @@ describe('1. the plain view draws blocks and buttons at the maze\'s live state',
     });
 
     it('a world with no blocks, buttons or pulls draws no marker op at all', () => {
-        const w = regionWorld('level_0__r1c6');
+        const w = regionWorld('level_0__r2c13');
         expect(w.blocks?.size ?? 0).toBe(0);
         expect(markerLog(w, viewOf(createState(w)))).toEqual([]);
     });

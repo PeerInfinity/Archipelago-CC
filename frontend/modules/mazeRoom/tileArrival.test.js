@@ -18,8 +18,8 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { ARRIVAL_TILE_EXCEPTIONS, arrivalTileException, sharedWorldResetCell } from './mazeArrival.js';
-import { createState, getExitAt, getObstacle, isFloor, sharedWorldOwnerAt, step } from './mazeRoomEngine.js';
-import { CROSSINGS, G, REPO, RULES, SIDECARS, WAREHOUSE, landOf } from './tileArrival.fixture.js';
+import { createState, getExitAt, getObstacle, isFloor, sharedWorldCrossing, sharedWorldOwnerAt, step } from './mazeRoomEngine.js';
+import { ATLAS, CROSSINGS, G, REPO, RULES, SIDECARS, WAREHOUSE, landOf } from './tileArrival.fixture.js';
 
 const same = (a, b) => a?.x === b?.x && a?.y === b?.y;
 /**
@@ -169,12 +169,40 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them):
         //   every pruned one was a room-less shared-world member (was 203).
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 144 -> 146 — L40 + r8c10, r8c12 (the pusher plugs the corridor).
-        expect(members.length).toBe(146);
+        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): 146 -> 138, every one still lands in its own region.
+        expect(members.length).toBe(138);
         // ⛓ tile-dead-prune (59 dead sub-regions pruned; 8 dead members kept because the maze would project differently without them): measured 144, every member (was >= 199 of 203); tile-base-walls: 146, every member.
-        expect(wasElsewhere).toBeGreaterThanOrEqual(146);
+        expect(wasElsewhere).toBeGreaterThanOrEqual(138);
         // a plain world keeps createState's entrance
         const plain = WAREHOUSE.keys().find((r) => !WAREHOUSE.get(r).world.sharedWorld);
         expect(sharedWorldResetCell(WAREHOUSE.get(plain).world, plain, { x: 0, y: 0 })).toBeNull();
+    });
+
+    // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): the ground of a pruned dead sub-region is still floor.
+    it('(f) on the ground of a pruned sub-region the player keeps the region they came from, and Reset Player goes there', () => {
+        const PARTITION = JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/atlases/seedling-subregion-partition.json'), 'utf8'));
+        const levels = PARTITION.atlases[ATLAS.atlas_id].regions;
+        let cells = 0;
+        for (const [level, entry] of Object.entries(levels)) {
+            const region = [...WAREHOUSE.keys()].find((r) => r.split('__')[0] === level);
+            const w = WAREHOUSE.get(region).world;
+            if (!w.sharedWorld) continue; // a plain world holds one region's ground alone
+            for (const { sub_region, tiles } of entry.pruned ?? []) {
+                expect(w.sharedWorld.regions).not.toContain(`${level}__${sub_region}`);
+                for (const [x, y] of tiles) {
+                    if (!isFloor(w, x, y)) continue;
+                    cells += 1;
+                    expect(sharedWorldOwnerAt(w, x, y), `${level}__${sub_region} (${x},${y})`).toBeNull();
+                    for (const from of w.sharedWorld.regions) {
+                        expect(sharedWorldCrossing(w, from, x, y)).toBeNull();
+                        // an arrival cell on that ground is nobody's, so it is never the Reset cell
+                        const cell = sharedWorldResetCell(w, from, { x, y });
+                        expect(sharedWorldOwnerAt(w, cell.x, cell.y)).toBe(from);
+                    }
+                }
+            }
+        }
+        expect(cells).toBeGreaterThan(0);
     });
 });
 

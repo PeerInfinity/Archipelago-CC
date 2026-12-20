@@ -519,7 +519,9 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): re-recorded from the
             //   producers (765f71dd -> 56993094; atlas id 02902c68 -> 90cd68d6). No location rule moves (the event L40 flag 1 moves
             //   from r4c4 to r8c10).
-            .toBe('56993094effb5aba7e6896a7844a3bae');
+            // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): re-recorded from the producers (56993094 ->
+            //   0398106a; atlas id 90cd68d6 -> dde5fd62). No location rule moves.
+            .toBe('0398106a5c5d22e844352f9460967f98');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);
