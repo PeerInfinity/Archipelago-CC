@@ -348,7 +348,8 @@ describe('⛓ the links the render emits', () => {
         //   472 → 474: solve recorder (2026-12-20): seedling-solve-recording.md's progress-stream link and its README row
         //   474 → 476: sink tool (2026-12-20): maze-lab.md's link to maze.md's tile art and maze.md's link back
         //   476 → 478: maze press refusal (2026-12-20): maze-lab.md's link to editing-core.md (`pressRefusal`) and editing-core.md's link back
-        expect(checked).toBe(478);
+        //   478 → 480: pull tool (2026-12-20): maze.md → maze-lab.md (1 doc), and maze-lab.md's pull tool → its own § (1 same-doc)
+        expect(checked).toBe(480);
     });
 
     it('tags each link with the kind that produced it', () => {

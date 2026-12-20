@@ -107,12 +107,23 @@ export async function inMazeLab(tc, spec, body) {
       }
       return null;
     }) : null);
-    const reportRules = async (label) => {
+    /** ⛓ `refuses` (lab-maze-pull-tool): text the REPORT's refused compile row must hold; then no rules.json is asked for. */
+    const reportRules = async (label, { refuses = null } = {}) => {
       const n = savedCount();
       doc().getElementById('editSetReport').click();
       const saved = await savedAfter(n, `the ${label} REPORT's save landed`);
       const rows = [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent);
       const refused = rows.find((t) => t.includes('compileRegionAtlas REFUSED'));
+      if (refuses !== null) {
+        // ⛓ the export's worker may still run: the REPORT re-runs by itself when it settles, so the row is polled for
+        const said = await tc.pollForValue(() => [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent)
+          .find((t) => t.includes('compileRegionAtlas REFUSED') && t.includes(refuses)) ?? null, `the ${label} REPORT refuses`, WAIT, 100);
+        if (!said) tc.log(`${label}: ${[...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent).join(' | ')}`, 'warn');
+        tc.reportCondition(`the ${label} REPORT's refused compile row says why`, !!said);
+        tc.reportCondition(`…and rules.json can't be downloaded`, !!await tc.pollForCondition(
+          () => doc().getElementById('editDownloadRules')?.disabled === true, `the ${label} rules door is shut`, WAIT, 100));
+        return { rules: null, library: await savedLibraryOf(saved) };
+      }
       if (refused) tc.log(`${label}: ${refused}`, 'warn');
       tc.reportCondition(`the ${label} REPORT has no refused compile row`, !refused);
       const presses = win().__editorSetRulesPresses ?? 0;

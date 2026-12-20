@@ -1348,6 +1348,12 @@
             "_comment": "F6 lab-maze-hazards (⚖ the maintainer 2817a95a). The hosted maze lab on the row's own library database (asserted absent). A one-room corridor with a corner: the tool 'Place where blocks sink' refuses the entrance (T21), makes the corner such a place and the canvas marks it; a block is put before it. CLOSE, REPORT: the corridor exports as it did empty; the library read back and pasted again exports the same; the place erased, the rules change; the block erased too, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-pull-tool",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "F6 lab-maze-pull-tool (⚖ the maintainer 2817a95a, questions 2 and 3 (a)). The hosted maze lab on the row's own library database (asserted absent). A one-room corridor with a pocket: the tool 'Trap that pulls you in' refuses with no item chosen; with 'Dark Suit' typed it places the trap, selects it, and a click takes one of its tiles out. CLOSE, REPORT: the export refuses the room by the trap's sentence and rules.json stays shut; the saved room holds the trap and its record, and pasted again refuses the same; the trap erased, the saved room equals the plain one and exports the same. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-export-worker",
             "enabled": true,
             "category": "Lab sets: maze",
