@@ -155,6 +155,13 @@ describe('labProtocol — the ADDRESS is checked, not merely present', () => {
         expect(() => assertReady({ ...GOOD[LAB_EVENTS.ready], iframeId: '' }))
             .toThrow(/non-empty string/);
     });
+    it('a release names the opening it gives up', () => {
+        const release = LAB_VALIDATORS[LAB_EVENTS.release];
+        for (const opening of [null, 7, { id: 'opening-1' }]) {
+            expect(() => release({ ...GOOD[LAB_EVENTS.release], opening }), JSON.stringify(opening)).toThrow(/release.opening/);
+        }
+    });
+
     it('refuses a non-object payload before it looks at fields', () => {
         expect(() => assertLoad(null)).toThrow(/needs a payload object/);
         expect(() => assertLoad([])).toThrow(/needs a payload object/);

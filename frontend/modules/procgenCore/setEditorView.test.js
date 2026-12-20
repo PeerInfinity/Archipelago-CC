@@ -328,6 +328,8 @@ const seedlingHarness = ({
         { base: { kind: 'set', set_id: record.set.set_id } });
     const doc = new FakeDocument();
     const said = [];
+    const discards = [];
+    const reopened = [];
     const downloads = [];
     const stillCalls = [];
     const ui = mountWatchSetEditor({
@@ -348,10 +350,10 @@ const seedlingHarness = ({
         emptyLevel: () => emptyLevel({ level: session.record().set.rooms.length }),
         say: (text, bad, { now = false } = {}) => said.push({ text, bad: Boolean(bad), ...(now ? { now } : {}) }),
         roomSession: () => open,
-        openRoomAt: (index) => { open = openStub(index); return true; },
+        openRoomAt: (index) => { reopened.push(index); open = openStub(index); return true; },
         // ⛓ Seedling editor E3 — `false` unless a row asks, so every older row drives the strip it always did.
         overviewMapOn,
-        discardRoom: () => { open = null; },
+        discardRoom: ({ closed = false } = {}) => { discards.push(closed); open = null; },
         download: (name, text) => downloads.push({ name, bytes: String(text).length }),
         /**
          * ⛓ EDITOR v3 E3a — the page seam, RECORDABLE. ⛔ `null` by default, so
@@ -374,6 +376,8 @@ const seedlingHarness = ({
         adapter, session, doc, said, downloads, stillCalls, ui,
         openRoom: (i, record = null) => { open = openStub(i); if (record) open = { ...open, session: { record: () => record } }; },
         openNow: () => open,
+        discards,
+        reopened,
     };
 };
 
@@ -1605,6 +1609,8 @@ const mazeHarness = ({
     const session = createMazeSetSession(adapter, record);
     const doc = new FakeDocument();
     const said = [];
+    const discards = [];
+    const reopened = [];
     const downloads = [];
     const stillCalls = [];
     let open = null;
@@ -1644,8 +1650,8 @@ const mazeHarness = ({
         },
         say: (text, bad, { now = false } = {}) => said.push({ text, bad: Boolean(bad), ...(now ? { now } : {}) }),
         roomSession: () => open,
-        openRoomAt: () => false,
-        discardRoom: () => { open = null; },
+        openRoomAt: (index) => { reopened.push(index); return false; },
+        discardRoom: ({ closed = false } = {}) => { discards.push(closed); open = null; },
         download: (name, text) => downloads.push({ name, bytes: String(text).length }),
         loadZip,
         doc,
@@ -1660,6 +1666,8 @@ const mazeHarness = ({
         ui,
         openRoom: (room, ops = 1, record = null) => { open = { room, ops, session: { record: () => record } }; },
         openNow: () => open,
+        discards,
+        reopened,
     };
 };
 
@@ -2575,6 +2583,7 @@ describe('⛓⛓ lab-maze-small-fixes — a refused CLOSE is said on the page, i
         const said = h.said.length;
         click(h, 'editRoomClose');
         expect(h.openNow()).toBe(room); // open, with the same session, edits and undo
+        expect(h.discards).toEqual([]); // ⛔ and a panel that waits for it is told nothing
         expect([json(h.session.record()), h.session.ops().length]).toEqual([was, ops]);
         expect(seen).toEqual([]); // the one seam a page files, reports or tells its host through
         expect($(h, 'editRoomClose').disabled).toBe(false);
@@ -2623,5 +2632,30 @@ describe('⛓⛓ lab-maze-small-fixes — a refused CLOSE is said on the page, i
             text: 'seedlingSetAdapter: room 0 — ⛔ not saved: <rope> at (32,32) has no <node>: the game\'s level loader dies on it '
                 + '(`Game.as:2427` reads `pt.x` of a point it never set). Give it an end with NODE.',
         });
+    });
+});
+
+describe('leave-lab-without-close — how a room session ended, which a waiting panel goes by, in both labs', () => {
+    const LABS = { maze: (o) => mazeHarness(o), Seedling: (o) => seedlingHarness(o) };
+    it.each(Object.entries(LABS))('the %s lab: only the CLOSE button says `closed`; a room moved in the list is left, and opened again', (lab, harness) => {
+        const h = harness();
+        // the maze lab's CLOSE needs a live world
+        if (lab === 'maze') h.openRoom(1, 1, deserializeMazeWorld(structuredClone(h.session.record().library.entries[1].payload)));
+        else h.openRoom(1);
+        h.ui.render();
+        click(h, 'editRoomClose');
+        expect(h.discards).toEqual([true]);
+        h.openRoom(2);
+        h.ui.render();
+        // the reopen branch: no room edits, so the page follows the room to its new place
+        h.openNow().ops = 0;
+        click(h, 'editSetRowUp_2');
+        expect(h.discards).toEqual([true, false]);
+        expect(h.reopened).toEqual([1]);
+        // …and with edits it is left as well, and nothing is opened
+        h.openRoom(1);
+        click(h, 'editSetRowUp_1');
+        expect(h.discards).toEqual([true, false, false]);
+        expect(h.reopened).toEqual([1]);
     });
 });

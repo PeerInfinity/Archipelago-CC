@@ -44,11 +44,12 @@ bridges AND by this panel, so there is no second spelling of any field.
 
 | direction | event | payload |
 |---|---|---|
-| host → page | `procgenLab:load` | `{substrate, iframeId, payload}` |
+| host → page | `procgenLab:load` | `{substrate, iframeId, payload}`, optional `opening: {id, room}` |
 | host → page | `procgenLab:navigate` | `{substrate, iframeId, search}` |
 | host → page | `procgenLab:requestState` | `{substrate, iframeId}` |
+| host → page | `procgenLab:release` | `{substrate, iframeId, opening}` |
 | page → host | `procgenLab:ready` | `{substrate, iframeId, url}` |
-| page → host | `procgenLab:stateChanged` | `{substrate, iframeId, url, source, seed, step, identity, certified, edits, directives}` |
+| page → host | `procgenLab:stateChanged` | `{substrate, iframeId, url, source, seed, step, identity, certified, edits, directives, opening}` |
 | page → host | `procgenLab:levelChanged` | `{substrate, iframeId, payload}` |
 | page → host | `procgenLab:selectTile` | `{substrate, iframeId, tx, ty}` |
 | page → host | `procgenLab:openInApworldEditor` | `{substrate, iframeId, rules, source}` |
@@ -63,8 +64,8 @@ subscribed iframe, and an iframe publish reaches EVERY host subscriber. The
 `iframeId` is the address; `labProtocol.addressedTo` is the one routing
 predicate.
 
-**The eighth name is the only one that asks the app to DO something** (APWorld
-editor hub, H4c). The other seven are a host driving a page and a page reporting
+**One name asks the app to DO something** (APWorld
+editor hub, H4c). The others are a host driving a page and a page reporting
 what it shows; `procgenLab:openInApworldEditor` carries the document the page
 itself compiled and asks for the APWorld Editor to be opened on it. It is a
 lab-protocol name rather than a direct publish because a lab page has no app
@@ -105,17 +106,23 @@ last `levelChanged`).
 contract** (the editor-integration plan §3.2, §9): a substrate whose
 registry entry declares `roomEditor: {kind: 'lab', page, arm}` gets an
 `Edit ▸`-shaped door with **no second editor written**, because the door is the
-lab page this panel already hosts. Three moves, and **not one new
-`procgenLab:` name or field**:
+lab page this panel already hosts. Three moves:
 
-1. a SET document in over `load` — each page sniffs it through the ONE
+1. a SET document in over `load`, with the opening `{id, room}` beside it — each page sniffs it through the ONE
    classifier it already has, so it lands on that page's SET arm;
 2. ONE room over `navigate` with the page's own `?source=<arm>&room=<n>`;
 3. the folded document back out over `levelChanged`, whose payload is a
    `procgenCore/labRoomEnvelope` (`{kind:'set-record', substrate, room, record}`)
-   for as long as a SET arm holds a session. `onSave` fires on that envelope's
-   `room` going *n* → `null` — the CLOSE as a **transition**, never a count of
-   edits, because a close that folds a no-op room session moves no count at all.
+   for as long as a SET arm holds a session. `onSave` fires only when the
+   page reports THIS opening as `closed`, which only its CLOSE button does.
+
+⚖ the maintainer 2026-12-20: **only CLOSE saves.** A source switch, a reload, a
+closed lab panel or another document is `onLeft()`; a page that did not open the
+room is `onRefused(reason, page)`. Exactly one of the three is called, and none
+after the host's own `close()`, which tells the page over `release`. The page's
+half is `procgenCore/labOpening.js`, the sentences are `labOpeningTexts.js`, and
+the states are in `docs/json/developer/procgen/stepped-pipeline.md` § *When an
+edited room is saved*.
 
 ⛔ **`ui:activatePanel` RAISES THE FIRST PANEL OF A TYPE.** Each lab has its
 own type now, but a reader may still open a second lab of the same kind
@@ -130,7 +137,7 @@ entry would hand a caller an iframe that is already `about:blank`.
 zeros — an unraised lab is a canvas the page itself refuses to map a click onto.
 
 `levelChanged` therefore has TWO consumers now: this panel's TAKE box, and
-`labRoomEditor`'s wait for the room transition.
+`labRoomEditor`'s wait for the end of its opening.
 
 ## Registering it (the two places)
 

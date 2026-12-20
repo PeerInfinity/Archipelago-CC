@@ -117,6 +117,11 @@ describe('mazeLabPayload — what this page hands the host', () => {
 
         const open = mazeLabPayload(READOUT, { room: 1, record: RECORD });
         expect(open.room).toBe(1);
+
+        // how the opening another panel waits for stands, or null when nobody waits
+        expect(open.opening).toBe(null);
+        const opening = { id: 'opening-1', state: 'open' };
+        expect(mazeLabPayload(READOUT, { room: 1, record: RECORD }, opening).opening).toEqual(opening);
     });
 
     it('⛓⛓ the ENVELOPE is a payload `assertLevelChanged` accepts — the protocol gains '

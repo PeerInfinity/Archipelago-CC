@@ -348,14 +348,17 @@ and talks to it over the `iframeAdapter` bridge. A host navigate keeps the page'
 
 | Event | Direction | Extra fields |
 |---|---|---|
-| `procgenLab:load` | host → page | `payload` |
+| `procgenLab:load` | host → page | `payload`; optional `opening` (`{id, room}`): the host waits for that room's CLOSE |
 | `procgenLab:navigate` | host → page | `search` |
 | `procgenLab:requestState` | host → page | — |
+| `procgenLab:release` | host → page | `opening` (the id): the host no longer waits for it |
 | `procgenLab:ready` | page → host | `url` |
-| `procgenLab:stateChanged` | page → host | `url`, `source`, `seed`, `step`, `identity`, `certified`, `edits`, `directives` |
+| `procgenLab:stateChanged` | page → host | `url`, `source`, `seed`, `step`, `identity`, `certified`, `edits`, `directives`, `opening` (`{id, state}` or `null`) |
 | `procgenLab:levelChanged` | page → host | `payload` |
 | `procgenLab:selectTile` | page → host | `tx`, `ty` |
 | `procgenLab:openInApworldEditor` | page → host | `rules`, `source` |
+
+**A room another panel opened.** Only this page's CLOSE of that room saves it; every other way it ends saves nothing, and the panel says so (the states are in [The Stepped Pipeline](./stepped-pipeline.md#when-an-edited-room-is-saved)). While a panel waits for the room, the page's own load buttons load nothing and say *"Nothing was loaded: "<name>" is still open for another panel. CLOSE the room first; its edits go back there."*
 
 `selectTile` fires on a canvas click in every mode. `openInApworldEditor` sends the set mode's compiled `rules.json` and the region atlas it was compiled from (`atlases`; the editing core describes the field); the panel puts the atlas in the host atlas cache and forwards the rules as `apworldEditor:loadRules` plus `ui:activatePanel`. The Region Map gains from it only where it has an atlas reader: in a WORLD, the Seedling rooms get their real extents. Maze rooms are drawn as generic boxes with or without it, so a SET-arm hand-over shows the same map as before. Its button is hidden when the page is standalone. See [the APWorld editor](../../modules/apworldEditor.md#the-links-tab).
 

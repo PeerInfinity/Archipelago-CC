@@ -146,6 +146,15 @@ describe.each(['maze', 'seedling'])('the %s lab: what ends a room another panel 
         expect(a.calls).toEqual([['left']]);
     });
 
+    it('the lab panel is closed: told at once, with no word from the page that went with it', async () => {
+        const r = await rig(substrate);
+        const a = await r.opened('A');
+        r.lab.page.gone = true;
+        unregisterLabPanelInstance(r.panel);
+        expect(a.calls).toEqual([['left']]);
+        expect(a.handle.isOpen()).toBe(false);
+    });
+
     it('a ladder payload while the room is open is a way out', async () => {
         const r = await rig(substrate);
         const a = await r.opened('A');
