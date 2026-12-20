@@ -11,15 +11,15 @@
 import { describe, it, expect } from 'vitest';
 import {
     SET_RECORD_KIND, SET_RECORD_FIELDS, LabRoomEnvelopeError,
-    makeSetRecordEnvelope, isSetRecordEnvelope, openRoomOf,
+    makeSetRecordEnvelope, isSetRecordEnvelope,
 } from './labRoomEnvelope.js';
 import { SUBSTRATES } from './labProtocol.js';
 
 const RECORD = { library: { entries: [{}, {}] }, overlay: {} };
 
 describe('labRoomEnvelope — what it builds', () => {
-    it('carries exactly the four declared fields', () => {
-        const env = makeSetRecordEnvelope({ substrate: 'maze', room: 1, record: RECORD });
+    it('carries exactly the five declared fields', () => {
+        const env = makeSetRecordEnvelope({ substrate: 'maze', room: 1, record: RECORD, opening: null });
         expect(Object.keys(env).sort()).toEqual([...SET_RECORD_FIELDS].sort());
         expect(env.kind).toBe(SET_RECORD_KIND);
         expect(env.substrate).toBe('maze');
@@ -29,32 +29,46 @@ describe('labRoomEnvelope — what it builds', () => {
 
     it('builds one for every substrate the protocol names', () => {
         for (const substrate of SUBSTRATES) {
-            expect(makeSetRecordEnvelope({ substrate, room: null, record: RECORD }).substrate)
+            expect(makeSetRecordEnvelope({ substrate, room: null, record: RECORD, opening: null }).substrate)
                 .toBe(substrate);
         }
     });
 
     it('⛔ refuses a substrate the protocol does not name', () => {
-        expect(() => makeSetRecordEnvelope({ substrate: 'bounce', room: 0, record: RECORD }))
+        expect(() => makeSetRecordEnvelope({ substrate: 'bounce', room: 0, record: RECORD, opening: null }))
             .toThrow(LabRoomEnvelopeError);
-        expect(() => makeSetRecordEnvelope({ substrate: 'bounce', room: 0, record: RECORD }))
+        expect(() => makeSetRecordEnvelope({ substrate: 'bounce', room: 0, record: RECORD, opening: null }))
             .toThrow(/bounce/);
     });
 
     it('⛔ refuses a room that is neither a non-negative integer nor null', () => {
         for (const room of [-1, 1.5, '0', undefined, {}]) {
-            expect(() => makeSetRecordEnvelope({ substrate: 'maze', room, record: RECORD }))
+            expect(() => makeSetRecordEnvelope({ substrate: 'maze', room, record: RECORD, opening: null }))
                 .toThrow(LabRoomEnvelopeError);
         }
         // ⚠ `null` is a VALUE and is accepted BY NAME.
-        expect(makeSetRecordEnvelope({ substrate: 'maze', room: null, record: RECORD }).room)
+        expect(makeSetRecordEnvelope({ substrate: 'maze', room: null, record: RECORD, opening: null }).room)
             .toBe(null);
     });
 
     it('⛔ refuses a missing record — "no record" is an envelope nobody should send', () => {
         for (const record of [null, undefined, [], 'a document']) {
-            expect(() => makeSetRecordEnvelope({ substrate: 'maze', room: 0, record }))
+            expect(() => makeSetRecordEnvelope({ substrate: 'maze', room: 0, record, opening: null }))
                 .toThrow(LabRoomEnvelopeError);
+        }
+    });
+});
+
+describe('labRoomEnvelope — the opening a host waits on', () => {
+    const good = { id: 'opening-1', state: 'open' };
+    it('carries it as given', () => {
+        expect(makeSetRecordEnvelope({ substrate: 'maze', room: 0, record: RECORD, opening: good }).opening).toBe(good);
+    });
+    it('⛔ refuses a missing or malformed one: a host would wait without a word', () => {
+        for (const opening of [undefined, {}, { id: '', state: 'open' }, { id: 'a', state: 'gone' }, { id: 'a', state: 'refused' },
+            { id: 'a', state: 'open', reason: 'room' }]) {
+            expect(() => makeSetRecordEnvelope({ substrate: 'maze', room: 0, record: RECORD, opening })).toThrow(/opening/);
+            expect(isSetRecordEnvelope({ kind: SET_RECORD_KIND, substrate: 'maze', room: 0, record: RECORD, opening })).toBe(false);
         }
     });
 });
@@ -62,7 +76,7 @@ describe('labRoomEnvelope — what it builds', () => {
 describe('labRoomEnvelope — what it recognises', () => {
     it('recognises one it built', () => {
         expect(isSetRecordEnvelope(makeSetRecordEnvelope({
-            substrate: 'seedling', room: 0, record: RECORD,
+            substrate: 'seedling', room: 0, record: RECORD, opening: null,
         }))).toBe(true);
     });
 
@@ -73,19 +87,5 @@ describe('labRoomEnvelope — what it recognises', () => {
             { kind: SET_RECORD_KIND, substrate: 'maze', room: 0 }]) {
             expect(isSetRecordEnvelope(p)).toBe(false);
         }
-    });
-
-    it('⛓⛓ `openRoomOf` gives THREE answers, and they are three different facts', () => {
-        // n — this room is open.
-        expect(openRoomOf(makeSetRecordEnvelope({
-            substrate: 'maze', room: 2, record: RECORD,
-        }))).toBe(2);
-        // null — a SET arm is holding a document and no room is open.
-        expect(openRoomOf(makeSetRecordEnvelope({
-            substrate: 'maze', room: null, record: RECORD,
-        }))).toBe(null);
-        // undefined — this is not a SET envelope at all.
-        expect(openRoomOf({ level: { tiles: [] } })).toBe(undefined);
-        expect(openRoomOf(null)).toBe(undefined);
     });
 });

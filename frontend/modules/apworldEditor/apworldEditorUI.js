@@ -96,6 +96,8 @@ import {
   DEFAULT_LOCATION_COST, DEFAULT_REGION_COST,
 } from '../shared/procgen/loopCostDefaults.js';
 import { getRegionEditor } from '../procgenPipeline/regionEditors.js';
+import { createOpenRooms } from '../procgenPipeline/openRooms.js';
+import { leftWithoutCloseText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
 /**
  * ⛓ H4b — the per-region Edit door. `regionRoundTrip` names NO substrate: it
  * resolves `roomEditor` and `regionRoundTrip` off the registry, so this panel
@@ -592,10 +594,11 @@ class ApworldEditorUI {
      * it here would shut the room the reader is standing in the moment an
      * unrelated field re-rendered the Regions tab.
      *
-     * ⇒ it is closed in exactly two places: when a SECOND room is opened, and
-     * in `onPanelDestroy`.
+     * ⛓ One per editor can be open at once, so all of them are kept (`openRooms.js`):
+     * each until it is saved or left, the panel is closed, or another document is
+     * loaded. `roomEditorSession` answers the one opened last.
      */
-    this.roomEditorSession = null;
+    this._openRooms = createOpenRooms();
     /**
      * ⛓ Per-region verdicts the ASYNC inspection produced, `key → {doc, why}`.
      * The cheap half of the check (does this substrate have a room editor and
@@ -901,7 +904,10 @@ class ApworldEditorUI {
      * land an op built against a document nobody is editing any more.
      */
     this._roomVerdicts.clear();
+    const waiting = this._openRooms.all().filter((room) => room.handle);
     this._closeRoomEditor();
+    // ⚖ the maintainer 2026-12-20 — a room still open in a lab has no document to come back to: said now, once for each
+    if (waiting.length) this._opMessage = waiting.map((room) => leftWithoutCloseText(room.region, { reopen: false })).join(' ');
     // ⛓ S0 — and the sidecar view's disclosures: a new document's list starts
     //   collapsed, and a `slot|region` key from the old one names nothing here.
     this._expandedSidecarJson.clear();
@@ -6386,13 +6392,36 @@ class ApworldEditorUI {
       this._render();
       return { refused: inspection.why };
     }
-    this._closeRoomEditor();
+    const editing = (frozen) => {
+      this._opMessage = `Editing "${regionName}" in the ${inspection.substrate} editor. `
+        + `Save there to return ONE edit here.${frozen
+          ? ` ⚠ ${frozen} access rule${frozen === 1 ? '' : 's'} here cannot be re-derived from `
+            + 'the room and will be left exactly as they are.'
+          : ''}`;
+      this._render();
+      return { opened: true };
+    };
+    // ⚖ the maintainer 2026-12-20 — the same room again, still open in the lab: nothing is reloaded, the lab comes forward
+    const open = this._openRooms.openAt(key);
+    if (open) {
+      open.handle.raise();
+      return editing(open.frozen);
+    }
+    const mine = this._openRooms.start(key, inspection.substrate, { region: regionName, frozen: inspection.frozen.length });
+    const ended = (text) => {
+      if (mine.over) return; // given up for a later press, which has its own line
+      this._openRooms.end(mine);
+      this._opMessage = text;
+      this._render();
+    };
     let handle;
     try {
-      handle = await openRegionRoom(inspection, (out) => this._onRoomEdited(regionName, out));
+      handle = await openRegionRoom(inspection, (out) => this._onRoomEdited(mine, out), {
+        onLeft: () => ended(leftWithoutCloseText(regionName)),
+        onRefused: (why, page) => ended(notOpenedText(regionName, page, why)),
+      });
     } catch (err) {
-      this._opMessage = `Edit failed: ${err.message}`;
-      this._render();
+      ended(`Edit failed: ${err.message}`);
       return { refused: err.message };
     }
     // ⛓ The LAB door answers `{ok, why, close}` synchronously; the PANEL door
@@ -6400,27 +6429,21 @@ class ApworldEditorUI {
     //   door's own sentence — "no Procgen Lab panel is mounted", say — and is
     //   NOT cached: it is about the app's layout right now, not this document.
     if (handle && handle.ok === false) {
-      this._opMessage = `Edit refused: ${handle.why}`;
-      this._render();
-      return { refused: handle.why };
+      const why = handle.refused ? notOpenedText(regionName, handle.page, handle.refused) : handle.why;
+      ended(handle.refused ? why : `Edit refused: ${why}`);
+      return { refused: why };
     }
-    this.roomEditorSession = { key, region: regionName, handle: handle ?? null };
-    const frozen = inspection.frozen.length;
-    this._opMessage = `Editing "${regionName}" in the ${inspection.substrate} editor. `
-      + `Save there to return ONE edit here.${frozen
-        ? ` ⚠ ${frozen} access rule${frozen === 1 ? '' : 's'} here cannot be re-derived from `
-          + 'the room and will be left exactly as they are.'
-        : ''}`;
-    this._render();
-    return { opened: true };
+    if (!this._openRooms.opened(mine, handle)) return { opened: false };
+    return editing(mine.frozen);
   }
 
   /**
    * ⛓ The save, arriving as `{op, moved}` or `{error}` — the linked editors'
    * single return path, wrapped in the hub's single op.
    */
-  _onRoomEdited(regionName, out) {
-    this.roomEditorSession = null;
+  _onRoomEdited(room, out) {
+    const regionName = room.region;
+    this._openRooms.end(room);
     if (out.error) {
       this._opMessage = `Save refused: ${out.error}`;
       log('warn', `room save refused: ${out.error}`);
@@ -6555,12 +6578,12 @@ class ApworldEditorUI {
     this._render();
   }
 
-  /** ⛓ Give up on the parked room. ⛔ Its `onSave` never fires afterwards. */
+  /** The room session opened last and not ended yet, or null. */
+  get roomEditorSession() { return this._openRooms.last(); }
+
+  /** ⛓ Give up on every room open in another editor. ⛔ A lab's `onSave` never fires afterwards. */
   _closeRoomEditor() {
-    try {
-      this.roomEditorSession?.handle?.close?.();
-    } catch (_) { /* the other panel may be mid-teardown */ }
-    this.roomEditorSession = null;
+    for (const room of this._openRooms.all()) this._openRooms.close(room);
   }
 
   /**
