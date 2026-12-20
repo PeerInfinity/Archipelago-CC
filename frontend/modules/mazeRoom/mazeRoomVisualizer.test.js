@@ -613,6 +613,21 @@ describe('MazeRoomVisualizer — walkToTile (external control)', () => {
         expect(s.log.some((e) => e.type === 'blocked' && e.reason === 'unreachable')).toBe(true);
     });
 
+    it('a new walk after one that had no way: it is planned, and walked', () => {
+        const v = new MazeRoomVisualizer({});
+        const world = makeOpenWorld(3, 2);
+        setTile(world, 2, 1, TILE_WALL);
+        v.setWorld(world, 'R');
+        v.walkToTile({ x: 2, y: 1 });
+        expect(v.isStuck()).toBe(true);
+        v.walkToTile({ x: 1, y: 0 });
+        expect(v.isStuck()).toBe(false);
+        v.step();
+        expect(v.getState().player_pos).toEqual({ x: 1, y: 0 });
+        v.walkToTile({ x: 2, y: 1 });       // still no way there
+        expect(v.isStuck()).toBe(true);
+    });
+
     it('does not start the clock — caller drives play/step explicitly', () => {
         const v = new MazeRoomVisualizer({});
         const world = makeOpenWorld(5, 1);

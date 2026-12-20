@@ -270,7 +270,6 @@ export class MazeRoomVisualizer {
         this._stuck = false;
         this._awaitingRegionLoad = false;
         this._externallyControlled = false;
-        this._stoppedByGate = false;
         this._publishSnapshot();
         if (!silent) this._notifyChange();
     }
@@ -451,9 +450,8 @@ export class MazeRoomVisualizer {
         this._externallyControlled = true;
         if (!this._world || !this._state) return;
         this._endWaiting();
-        // The gate's answer was about that moment: a new walk asks again. (A walk the LEVEL stopped stays stopped.)
-        if (this._stoppedByGate) this._stuck = false;
-        this._stoppedByGate = false;
+        // "Stuck" was about the last walk: a new one plans again (and is stuck again when the level still refuses it).
+        this._stuck = false;
         if (x === this._state.player_pos.x && y === this._state.player_pos.y) {
             // Already on the target tile. Two cases:
             //   - It's a regular floor / location tile: nothing to do.
@@ -720,7 +718,6 @@ export class MazeRoomVisualizer {
                 : `Tried ${input} from (${from.x},${from.y}) into ${target} — ${why}.`,
         });
         this._stuck = true;
-        this._stoppedByGate = true;
         this._clock.stop();
     }
 
