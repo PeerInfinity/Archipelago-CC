@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY BUTTONROOMCLEAR (wave 63) — a ButtonRoom REACHED BY ANOTHER PRESSER'S PUBLISH runs its whole
- * setter (`CONTACT_FIDELITY.publishedButtonRoomSetter`, OFF byte-identical).
+ * setter (`CONTACT_FIDELITY.publishedButtonRoomSetter`, ON by default; OFF byte-identical).
  *
  *     Puzzlements/ButtonRoom.as:67-98  if (a): room == -1 → persist (flip 0 true, flip 1 false) to every other
  *                                      Activators of t; room >= 0 → setPersistence(t, persist, room); then :96, its
@@ -41,7 +41,10 @@ const LAG_CONTROLS = new Set(['btn-lock', 'btn-cover']);
 
 const num = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 const srcFor = (shape) => (n) => hangRecord(SETS.vanillaSource(n), shape);
-const replay = (shape, over = {}) => withContactFidelity({ [KEY]: false, ...over }, () => {
+/** ⛓ the button-and-door-timing flip (⚖ the maintainer 2026-12-19): OFF = this key and the flip's other four, so a row here is this key's alone. */
+const BEFORE = { [KEY]: false, deadFrameResponderStep: false, enemyPressesFallRockButton: false, freezeFramesStepResponders: false,
+    blockPressesFallRockButtonSameFrame: false };
+const replay = (shape, over = {}) => withContactFidelity({ ...BEFORE, ...over }, () => {
     const r = hangReplay(brTape(ROOT, shape), srcFor(shape));
     // Read the ledgers inside the switch scope (a reader is a consumer like any other).
     const cleared = new Set(shape.clears.map((t) => `38,${t}`));
@@ -65,19 +68,20 @@ const maxPx = (game, rows) => {
     }
     return px;
 };
-const tapeResult = (name, over, src = VANILLA) => withContactFidelity({ [KEY]: false, ...over }, () => {
+const tapeResult = (name, over, src = VANILLA) => withContactFidelity({ ...BEFORE, ...over }, () => {
     try { return JSON.stringify(runTape(loadTape(name), { levelSource: src })); } catch (e) { return `THROW ${e.name}: ${e.message}`; }
 });
 
 describe('BUTTONROOMCLEAR — the key', () => {
-    it('ships OFF, appended last, with a worker env name', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
+    // ⛓ the button-and-door-timing flip (⚖ the maintainer 2026-12-19): ships ON.
+    it('ships ON, appended last, with a worker env name', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
         // ⛓ wave 65 (RESPONDERORDER) appended `responderStepAfterReaders` after it.
         expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_PUBLISHED_BUTTON_ROOM_SETTER');
     });
-    it.skipIf(!!process.env.SEEDLING_PUBLISHED_BUTTON_ROOM_SETTER)('is OFF in this process', () => {
-        expect(CONTACT_FIDELITY[KEY]).toBe(false);
+    it.skipIf(!!process.env.SEEDLING_PUBLISHED_BUTTON_ROOM_SETTER)('is ON in this process', () => {
+        expect(CONTACT_FIDELITY[KEY]).toBe(true);
     });
 });
 
@@ -121,7 +125,7 @@ describe('BUTTONROOMCLEAR — the parts, on built worlds', () => {
     });
 });
 
-describe('BUTTONROOMCLEAR — every witnessed shape (ON = the game; OFF plays as today)', () => {
+describe('BUTTONROOMCLEAR — every witnessed shape (ON = the game; OFF plays as before the flip)', () => {
     for (const { name, source } of BR_SHAPES) {
         it(`${name}: ${source}`, () => {
             const shape = brShape(name);
@@ -176,7 +180,7 @@ describe('BUTTONROOMCLEAR — the near misses (ON = OFF, the whole result)', () 
 describe('BUTTONROOMCLEAR — composition', () => {
     it('with presserRecursionHang ON: every wave-62 shape is unchanged by this key (the hangs still refuse)', () => {
         for (const shape of HANG_SHAPES) {
-            const go = (over) => withContactFidelity({ [KEY]: false, presserRecursionHang: true, ...over }, () => {
+            const go = (over) => withContactFidelity({ ...BEFORE, presserRecursionHang: true, ...over }, () => {
                 const r = hangReplay(hangTape(ROOT, shape), srcFor(shape));
                 return JSON.stringify({ rows: r.rows, error: r.error });
             });
