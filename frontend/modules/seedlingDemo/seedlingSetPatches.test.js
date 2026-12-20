@@ -48,6 +48,7 @@ import {
     SetPatchError,
     applySetPatches,
     patchedMapDocument,
+    tileRow,
 } from './seedlingSetPatches.js';
 import { vanillaRecordSet } from './levelSetExporter.js';
 import { buildLevelWorld } from './levelWorld.js';
@@ -379,6 +380,72 @@ describe('the table the delivery carries', () => {
             expect(() => applySetPatches(gone, [p]), p.id)
                 .toThrow(new RegExp(`${p.id} — the levels hold 0 record\\(s\\) for level ${p.level}`));
         }
+    });
+});
+
+describe('the `tile` op: one cell of one named layer, BEFORE → AFTER', () => {
+    /** A synthetic row on L3's wall cell (7,8): stone (tx 48) → dungeon floor (tx 96). Not a table row. */
+    const ROW = tileRow('test-l3-tile', 3, 'tiles', 7, 8, [48, 0], [96, 0], 'test');
+    const tileAt = (record, layer, x, y) => Object.values(record.layers)
+        .filter((l) => l.name === layer).flatMap((l) => l.tiles.filter((t) => t[0] === x && t[1] === y));
+    const withL3 = (f) => { const m = MAP(); f(m.levels[3]); return m.levels; };
+
+    it('re-tiles exactly the one cell, in a copy; every other cell, layer, entity and record is the input\'s own', () => {
+        const levels = MAP().levels;
+        const before = JSON.stringify(levels);
+        const out = applySetPatches(levels, [ROW]);
+        expect(JSON.stringify(levels)).toBe(before);
+        expect(out).not.toBe(levels);
+        expect(out[3]).not.toBe(levels[3]);
+        expect(out[3].layers).not.toBe(levels[3].layers);
+        expect(out[3].entities).toBe(levels[3].entities);
+        expect(out.filter((r, i) => r !== levels[i]).map((r) => r.level)).toEqual([3]);
+        expect(tileAt(out[3], 'tiles', 7, 8)).toEqual([[7, 8, 96, 0]]);
+        const diff = (a, b) => a.filter((t, i) => JSON.stringify(t) !== JSON.stringify(b[i]));
+        expect(diff(out[3].layers['0'].tiles, levels[3].layers['0'].tiles)).toEqual([[7, 8, 96, 0]]);
+        expect(out[3].layers['0'].tiles).toHaveLength(levels[3].layers['0'].tiles.length);
+        // a level with two layers: the untouched layer is the input's own object
+        const l37 = applySetPatches(MAP().levels, [tileRow('t37', 37, 'tiles', 36, 8, [304, 0], [288, 0], 't')]);
+        const src = MAP().levels[37];
+        expect(l37[37].layers['1']).toEqual(src.layers['1']);
+        expect(tileAt(l37[37], 'tiles', 36, 8)).toEqual([[36, 8, 288, 0]]);
+    });
+
+    it('is IDEMPOTENT: a cell already at the AFTER is left alone (the record is the input\'s own)', () => {
+        const once = applySetPatches(MAP().levels, [ROW]);
+        const twice = applySetPatches(once, [ROW]);
+        expect(twice[3]).toBe(once[3]);
+    });
+
+    it('REFUSES BY NAME: a cell in neither state, a missing/doubled layer, an empty/doubled cell, a missing level, a malformed row', () => {
+        expect(() => applySetPatches(withL3((r) => { tileAt(r, 'tiles', 7, 8)[0][2] = 32; }), [ROW]))
+            .toThrow(SetPatchError);
+        expect(() => applySetPatches(withL3((r) => { tileAt(r, 'tiles', 7, 8)[0][2] = 32; }), [ROW]))
+            .toThrow(/test-l3-tile — level 3 holds \[32, 0\] at layer `tiles` cell \(7,8\), neither the BEFORE \[48,0\] nor the AFTER \[96,0\]/);
+        expect(() => applySetPatches(MAP().levels, [{ ...ROW, layer: 'cliffsides' }]))
+            .toThrow(/test-l3-tile — level 3 holds 0 layer\(s\) named `cliffsides`/);
+        expect(() => applySetPatches(withL3((r) => { r.layers['1'] = { ...r.layers['0'] }; }), [ROW]))
+            .toThrow(/test-l3-tile — level 3 holds 2 layer\(s\) named `tiles`/);
+        expect(() => applySetPatches(MAP().levels, [tileRow('test-l3-tile', 3, 'tiles', 7, 9, [48, 0], [96, 0], 't')]))
+            .toThrow(/test-l3-tile — level 3 holds 0 tile\(s\) at layer `tiles` cell \(7,9\)/);
+        expect(() => applySetPatches(withL3((r) => { r.layers['0'].tiles.push([7, 8, 48, 0]); }), [ROW]))
+            .toThrow(/test-l3-tile — level 3 holds 2 tile\(s\) at layer `tiles` cell \(7,8\)/);
+        expect(() => applySetPatches(withL3((r) => { delete r.layers; }), [ROW]))
+            .toThrow(/test-l3-tile — level 3's record has no `layers`/);
+        expect(() => applySetPatches(MAP().levels.filter((r) => r.level !== 3), [ROW]))
+            .toThrow(/test-l3-tile — the levels hold 0 record\(s\) for level 3/);
+        expect(() => applySetPatches(MAP().levels, [{ ...ROW, cell: undefined }]))
+            .toThrow(/test-l3-tile — a `tile` names a `layer`, a `cell: \{x, y\}`/);
+        expect(() => applySetPatches(MAP().levels, [{ ...ROW, after: [96] }]))
+            .toThrow(/test-l3-tile — a `tile` names a `layer`/);
+    });
+
+    it('the row is frozen, and its BEFORE/AFTER are copies of what it was given', () => {
+        const before = [48, 0];
+        const row = tileRow('x', 3, 'tiles', 7, 8, before, [96, 0], 'x');
+        before[0] = 0;
+        expect(row.before).toEqual([48, 0]);
+        expect(Object.isFrozen(row) && Object.isFrozen(row.cell) && Object.isFrozen(row.before)).toBe(true);
     });
 });
 

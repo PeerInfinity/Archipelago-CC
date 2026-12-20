@@ -169,6 +169,8 @@
  *   · a record in NEITHER state REFUSES BY NAME — the extract moved under the
  *     patch, and guessing which entity was meant would deliver a room nobody
  *     approved.
+ * A `tile` row (`tileRow`) reads the record's `layers` instead of its
+ * `entities`, under the same three rules, one cell of one named layer per row.
  */
 
 export class SetPatchError extends Error {
@@ -200,7 +202,10 @@ export const SET_PATCH_IDS = Object.freeze({
  * the named attrs of the one entity `match` names (the BEFORE is `match.attrs`,
  * the AFTER is `match.attrs` overlaid with `attrs`); `op: 'move'` re-places the
  * one entity `match` names at `to: {x, y}`, its attrs untouched (the BEFORE is
- * `match` at its placement, the AFTER is `match`'s type and attrs at `to`).
+ * `match` at its placement, the AFTER is `match`'s type and attrs at `to`);
+ * `op: 'tile'` re-tiles ONE cell of a named layer (`tileRow` below: the BEFORE
+ * and the AFTER are the cell's `[tx, ty]`, `cell` is in tiles, as the layer's
+ * `[x, y, tx, ty]` entries are).
  */
 export const PATCH_MOONROCK_REMOVED = Object.freeze({
     id: SET_PATCH_IDS.moonrockRemoved,
@@ -304,6 +309,19 @@ export const PATCH_L73_LAVARUNNER_MOVED = Object.freeze({
         + 'behind the Dark Stone r1c3 it no longer reaches the arrival, and it still guards the rock crossing',
 });
 
+/**
+ * One `tile` row: in `level`, the cell (`x`, `y`) — in TILES, the layer's own `[x, y, tx, ty]` units — of the
+ * layer named `layer` goes from `before` to `after`, each its `[tx, ty]` (tileset px, the extract's spelling).
+ * The contract is the entity ops': a cell already holding `after` is left alone (IDEMPOTENT); a cell holding
+ * `before` is re-tiled in a copy (record, `layers`, the layer and its `tiles` are new; the input is not
+ * mutated); and a cell holding NEITHER, a missing or doubled layer, or a cell with no tile (or two) REFUSES BY
+ * NAME. A tile row never adds or removes a cell: the room's outline stays the extract's.
+ */
+export const tileRow = (id, level, layer, x, y, before, after, why) => Object.freeze({
+    id, level, op: 'tile', layer,
+    cell: Object.freeze({ x, y }), before: Object.freeze([...before]), after: Object.freeze([...after]), why,
+});
+
 /** L110's control, repointed so its pit's fall arrives at L2 (`x`, `y`) — `xOff`/`yOff` solved from (64,64). */
 const l110RepointTo = (id, x, y, why) => Object.freeze({
     id,
@@ -348,6 +366,7 @@ const describe = (m) => `${m.type}@${m.x},${m.y} ${JSON.stringify(m.attrs)}`;
  * when the patch changed it, the input otherwise.
  */
 function applyOne(patch, record) {
+    if (patch.op === 'tile') return applyTile(patch, record);
     const entities = Array.isArray(record?.entities) ? record.entities : fail(
         `seedlingSetPatches: ${patch.id} — level ${patch.level}'s record has no \`entities\` array`);
     const before = entities.filter((e) => at(e, patch.match) && sameAttrs(e.attrs, patch.match.attrs));
@@ -414,6 +433,48 @@ function applyOne(patch, record) {
         };
     }
     return fail(`seedlingSetPatches: ${patch.id} has an unknown op ${JSON.stringify(patch.op)}`);
+}
+
+const sameTile = (t, [tx, ty]) => Number(t[2]) === tx && Number(t[3]) === ty;
+
+/**
+ * One `tile` patch against one record (the contract under `tileRow`): `{record, applied}`, `record` a copy
+ * (record, `layers`, the one layer, its `tiles`) when the cell changed, the input otherwise.
+ */
+function applyTile(patch, record) {
+    const where = `${patch.id} — level ${patch.level}`;
+    const pair = (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isInteger);
+    if (typeof patch.layer !== 'string' || !Number.isInteger(patch.cell?.x) || !Number.isInteger(patch.cell?.y)
+        || !pair(patch.before) || !pair(patch.after)) {
+        fail(`seedlingSetPatches: ${patch.id} — a \`tile\` names a \`layer\`, a \`cell: {x, y}\` and its \`before\` `
+            + 'and `after` as [tx, ty]');
+    }
+    const { layer: name, cell: { x, y }, before, after } = patch;
+    const cellName = `layer \`${name}\` cell (${x},${y})`;
+    const layers = record?.layers;
+    if (layers === null || typeof layers !== 'object') fail(`seedlingSetPatches: ${where}'s record has no \`layers\``);
+    const keys = Object.keys(layers).filter((k) => layers[k]?.name === name);
+    if (keys.length !== 1) {
+        fail(`seedlingSetPatches: ${where} holds ${keys.length} layer(s) named \`${name}\`; the patch names exactly one`);
+    }
+    const layer = layers[keys[0]];
+    const tiles = Array.isArray(layer.tiles) ? layer.tiles : fail(
+        `seedlingSetPatches: ${where}'s layer \`${name}\` has no \`tiles\` array`);
+    const hits = tiles.filter((t) => Array.isArray(t) && Number(t[0]) === x && Number(t[1]) === y);
+    if (hits.length !== 1) {
+        fail(`seedlingSetPatches: ${where} holds ${hits.length} tile(s) at ${cellName}; the patch names exactly one`);
+    }
+    const [hit] = hits;
+    if (sameTile(hit, after)) return { record, applied: false };
+    if (!sameTile(hit, before)) {
+        fail(`seedlingSetPatches: ${where} holds [${hit[2]}, ${hit[3]}] at ${cellName}, neither the BEFORE `
+            + `${JSON.stringify(before)} nor the AFTER ${JSON.stringify(after)}; the extract moved under the patch`);
+    }
+    const nextLayer = { ...layer, tiles: tiles.map((t) => (t === hit ? [t[0], t[1], after[0], after[1], ...t.slice(4)] : t)) };
+    const nextLayers = Array.isArray(layers)
+        ? layers.map((l, i) => (String(i) === keys[0] ? nextLayer : l))
+        : { ...layers, [keys[0]]: nextLayer };
+    return { record: { ...record, layers: nextLayers }, applied: true };
 }
 
 /**
