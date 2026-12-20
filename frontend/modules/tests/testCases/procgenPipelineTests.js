@@ -242,7 +242,10 @@ async function procgenPipelineMazeEditRoundTrip(testController) {
             .find((r) => r.substrate === 'maze' && (r.playable_payload?.obstacles?.size ?? 0) > 0);
         testController.reportCondition(`⛓ premise: a maze region holding an obstacle (${region?.region_id})`, !!region);
         if (!region) return testController.getOverallResult();
-        const editButton = () => [...panel._renderRegionEditRow(panel._nodeForRegion(region), region)
+        // ⛓ The row a person presses is drawn from the grid AS IT IS NOW: a save puts a new region object there, and a room
+        //   opened from the old one is given up (leave-lab-without-close, ⚖ the maintainer 2026-12-20)
+        const live = () => panel._stepState.grow.grid.getRegion(region.cell);
+        const editButton = () => [...panel._renderRegionEditRow(panel._nodeForRegion(live()), live())
             .querySelectorAll('button')].find((b) => b.textContent === 'Edit ▸');
 
         /* ── (0) ⚖ region-editor-launch Q1: NO maze lab on screen → Edit ▸ OPENS one ── */
