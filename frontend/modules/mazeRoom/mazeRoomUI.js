@@ -273,8 +273,12 @@ export class MazeRoomUI {
         this.arrivedFromExitId = null;
         this.arrivalDoorId = null;
         /** ⛓ tile-arrival-fix: the cell this visit's arrival put the player on (the game's tile, or the exit back / the
-         *  sub-region's entrance); the hazard teleport's target and, in a shared world, Reset Player's. */
+         *  sub-region's entrance); the hazard teleport's target. */
         this.arrivalSpawn = null;
+        /** ⛓ reset-to-level-door: the entrance the player came into this SHARED level world by, `{region, x, y}`: the AP
+         *  region the arrival named and the cell it landed on. Walking on into another part of the level keeps it. Null
+         *  when nothing was come in by (a game started or reloaded inside the level, a move naming no door). */
+        this.levelEntrance = null;
         this.state = null;
         this.message = '';
 
@@ -809,6 +813,7 @@ export class MazeRoomUI {
         this.currentRegionId = null;
         this.arrivalDoorId = null;
         this.arrivalSpawn = null;
+        this.levelEntrance = null;
         this.externalInventory = null;
         this.externalCheckedLocations = null;
         this.message = '';
@@ -2133,6 +2138,8 @@ export class MazeRoomUI {
         // carrier's) — `mazeSpawn`'s second arm.
         if (spawnAt) this.state.player_pos = { ...spawnAt };
         this.arrivalSpawn = spawnAt ? { ...spawnAt } : null;
+        this.levelEntrance = arrival && this.world?.sharedWorld && payload.region_id
+            ? { region: payload.region_id, x: arrival.x, y: arrival.y } : null;
         // ⛓ tile-offgrid-display: a landing by the game's own tile is drawn where the GAME puts the player (Seedling-art
         //   mode only, `_withSeedlingSprites`) for as long as THIS state object stands there: the first move replaces
         //   the state (the sprite snaps to the cell), and Reset Player makes a fresh one. Play reads `player_pos` only.
@@ -2495,22 +2502,65 @@ export class MazeRoomUI {
     }
 
     /**
-     * Reset Player: a fresh `createState` of the room on screen — the player
-     * at `world.entrance`, and the visit's pushed blocks, struck obstacles and
-     * latched buttons back as the room starts (a remembered rock starts open). Refused while the rules are pending.
+     * Reset Player: a fresh `createState` of the room on screen — the player at `world.entrance`, and the visit's pushed
+     * blocks, struck obstacles and latched buttons back as the room starts (a remembered rock starts open). Refused while
+     * the rules are pending.
+     *
+     * ⛓ reset-to-level-door (⚖ the maintainer 2026-12-20: "reset to the entrance for the region, not the tile where they
+     * entered the subregion"; replaces the 2026-12-09 "current part"): in a SHARED level world the player goes back to
+     * the entrance they came into the LEVEL by (`_resetSpot`), which can be in another part. Then the region goes with
+     * them: one `user:regionMove` with no exit name (nobody walked through a door), which procgenPlayer answers
+     * `sameWorld`, so the state made here is kept.
      */
     _onResetPlayerClick() {
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
-        this.state = this._freshState(this.world, this.currentRegionId);
-        this._takeChestNames(this.currentRegionId);
-        // ⛓ tile-arrival-fix: in a SHARED level world, back to the part of the level the player is in (this visit's
-        // arrival when the current sub-region owns it, else that sub-region's entrance) — not the carrier's entrance.
-        // A plain world keeps `world.entrance`.
-        const cell = sharedWorldResetCell(this.world, this.currentRegionId, this.arrivalSpawn);
-        if (cell) this.state.player_pos = { x: cell.x, y: cell.y };
+        const from = this.currentRegionId;
+        const spot = this._resetSpot();
+        const region = spot?.region ?? from;
+        this.state = this._freshState(this.world, region);
+        this._takeChestNames(region);
+        if (spot) this.state.player_pos = { x: spot.x, y: spot.y };
+        this.currentRegionId = region;
+        const goOn = this._restartWalker(region !== from);
+        if (region !== from) {
+            this.apis?.dispatcher?.publish?.('user:regionMove',
+                { sourceRegion: from, targetRegion: region, exitName: null }, { initialTarget: 'bottom' });
+        }
+        goOn?.();
         this.message = '';
         this.render();
         this.rootElement.focus();
+    }
+
+    /**
+     * Where Reset Player puts the player in a SHARED level world, `{region, x, y}`; `null` in a plain world (it keeps
+     * `world.entrance`). The entrance the player came into the level by; with none, the current part's own entrance.
+     * In loop mode the region never changes, because a move would end the parked block: the arrival's cell when the
+     * current part owns it, else that part's entrance.
+     */
+    _resetSpot() {
+        if (this.levelEntrance && !this._loopModeOn()) return { ...this.levelEntrance };
+        const region = this.currentRegionId;
+        const cell = sharedWorldResetCell(this.world, region, this.arrivalSpawn);
+        return cell ? { region, ...cell } : null;
+    }
+
+    /**
+     * Reset Player takes the walker (Explore, the playback bar, the Playback Bot) along: it keeps a state of its own and
+     * would go on from the old place, in the old part. Returns what sets its walk going again once the region is told,
+     * or undefined. Not in loop mode: there the walker may be playing a block.
+     */
+    _restartWalker(regionChanged) {
+        const walker = this._visualizer;
+        if (!walker || this._loopModeOn()) return undefined;
+        if (!this.world?.sharedWorld) return undefined; // a room that isn't split: as before
+        const { target } = walker.getState();
+        walker.restartAt(this.currentRegionId, this.state.player_pos);
+        this._lastVisualizerTurn = null; // the walker's turns start over: that is no WAIT
+        if (walker.isWaiting()) return undefined; // it plans again, from here, when Archipelago answers
+        if (this._directExploreActive) return () => this._chainDirectExplore();
+        // the Playback Bot hears a region change and plans anew; in the same region its leg is still the one it wants
+        return target && !regionChanged && walker.isExternallyControlled() ? () => walker.walkToTile(target) : undefined;
     }
 
     /** "Edit this room": the Edit mode checkbox, then the palette + Verifier. */
@@ -5161,6 +5211,11 @@ export class MazeRoomUI {
         };
     }
 
+    /** Is loop mode on? The panel's own flag follows an event: a panel opened with it already on has not seen that. */
+    _loopModeOn() {
+        try { return this._isLoopModeActive || getGameStateSingleton().isLoopModeActive === true; } catch { return this._isLoopModeActive; }
+    }
+
     /**
      * The loop-mode gate an EXIT asks before its step (⚖ the maintainer 2026-12-16: a refused exit changes nothing), or
      * `null` where nothing can refuse one: loop mode off, no loops module, no AP state, the NES view (which asks itself).
@@ -5168,11 +5223,8 @@ export class MazeRoomUI {
      */
     _exitGate() {
         if (this._nesView || this.externalInventory === null || !this.apis?.dispatcher?.publish) return null;
-        let loopMode = this._isLoopModeActive;
-        // the panel's own flag follows an event: a panel opened with loop mode already on has not seen it
-        try { loopMode = loopMode || getGameStateSingleton().isLoopModeActive === true; } catch { /* no game state: the flag */ }
         const gate = centralRegistry?.getPublicFunction?.('loops', 'gateSubstrateAction');
-        if (!loopMode || typeof gate !== 'function') return null;
+        if (!this._loopModeOn() || typeof gate !== 'function') return null;
         return (exit, sourceRegion = null) => {
             const data = this._exitMoveData(exit, { sourceRegion });
             return gate({ kind: 'move', regionName: data.sourceRegion, data }) === false

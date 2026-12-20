@@ -725,3 +725,71 @@ describe('a visualizer walk (the bot, Explore, Play)', () => {
 it('the fixture: the item lane holds the item the door asks for', () => {
     expect(panel.world.items.get(`5,${LANE.item}`)).toBe(KEY);
 });
+
+/**
+ * ⛓ reset-to-level-door: outside loop mode Reset Player goes back to the entrance the player came into the level by
+ * (`mazeRoomUI.resetEntrance.test.js`). In loop mode it never changes the region: a region move under a parked block is what
+ * loops reads as a wrong exit. The mode is asked at the press; the world here has no loop costs.
+ */
+describe('Reset Player in loop mode stays in the part the player is in', () => {
+    const DOOR = { x: 5, y: LANE.exit };
+    const reset = () => { panel.rootElement = { focus: () => {} }; panel._onResetPlayerClick(); };
+    /** In by B's door from Out, then one step west into A. */
+    const inByTheDoorThenIntoA = () => {
+        panel.applyLoadedRegion({ region_id: 'B', world: panel.world, arrivedFrom: { exit_id: 'Out -> B', source_region: 'Out' } });
+        gs.setCurrentRegion('B');
+        expect(panel.state.player_pos).toEqual(DOOR);
+        key('ArrowLeft');
+        expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['A', 'A']);
+        published.length = 0;
+    };
+
+    it('parked on A: A\'s own entrance, no region move, and the walker is left as it is', () => {
+        inByTheDoorThenIntoA();
+        gs.setLoopModeActive(true);
+        park();
+        const walker = structuredClone({ ...panel._visualizer._state, region: panel._visualizer.regionId });
+        reset();
+        expect(panel.state.player_pos).toEqual(panel.world.sharedWorld.entrances.A);
+        expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['A', 'A']);
+        expect([published, swallowed]).toEqual([[], []]);
+        expect({ ...panel._visualizer._state, region: panel._visualizer.regionId }).toEqual(walker);
+    });
+
+    it('in the part the arrival landed in: the arrival\'s cell', () => {
+        inByTheDoorThenIntoA();
+        key('ArrowRight'); // B again, which is also onto the door: out, and in anew
+        panel.applyLoadedRegion({ region_id: 'B', world: deserializeMazeWorld(crossGatePayload()), arrivedFrom: { exit_id: 'Out -> B', source_region: 'Out' } });
+        gs.setLoopModeActive(true);
+        panel.state.player_pos = { x: 7, y: 5 };
+        reset();
+        expect([panel.state.player_pos, panel.currentRegionId]).toEqual([DOOR, 'B']);
+    });
+
+    it('loop mode switched on by hand, then off again: the press decides', () => {
+        for (const [on, at, region] of [[true, { x: 1, y: 1 }, 'A'], [false, DOOR, 'B']]) {
+            setUp();
+            inByTheDoorThenIntoA();
+            gs.setLoopModeActive(true);
+            gs.setLoopModeActive(on);
+            reset();
+            expect([panel.state.player_pos, panel.currentRegionId, gs.getCurrentRegion()]).toEqual([at, region, region]);
+            expect(moves()).toEqual(on ? [] : [{ sourceRegion: 'A', targetRegion: 'B', exitName: null }]);
+        }
+    });
+
+    it('a loop reset after a Reset Player: the load of the start region is a new visit, with no door', () => {
+        inByTheDoorThenIntoA();
+        reset();
+        expect(panel.currentRegionId).toBe('B');
+        // the reset's move into the start region (`fromReset`): procgenPlayer loads it anew
+        panel.applyLoadedRegion({ region_id: 'A', world: panel.world, arrivedFrom: null });
+        gs.setCurrentRegion('A');
+        published.length = 0;
+        key('ArrowRight');
+        reset();
+        expect([panel.state.player_pos, panel.currentRegionId]).toEqual([panel.world.sharedWorld.entrances.A, 'A']);
+        expect(panel._visualizer.getState().player_pos).toEqual(panel.state.player_pos);
+        expect(moves()).toEqual([]);
+    });
+});
