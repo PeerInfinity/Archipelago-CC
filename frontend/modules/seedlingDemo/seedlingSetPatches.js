@@ -151,6 +151,13 @@
  *      broke the rock). The stone at (7,8) (tx 48) becomes dungeon floor (tx 96, the exit tile's own) and
  *      the water at (7,7) (tx 32) becomes stone (tx 48): the wall moves up one tile. The player steps right,
  *      then left onto the exit, and crosses to L11. The exit and the rock stay.
+ *  14–17. `l37-stairs-floor-north` + `l37-wall-north`/`-west`/`-east` — L37 (`OverWorld/region2`, answer
+ *      "Tile + 3 walls"): L97's stairs land ON `stairsdown@576,144` → L97 (tile (36,9), Igneous Stone tx 288)
+ *      with lava on all four sides, so only the Dark Suit let the player off. The lava at (36,8) becomes
+ *      Igneous Stone (tx 288), and the three lava cells around it — (36,7), (35,8), (37,8) — become Dark
+ *      Stone (tx 272, Solid), so the new cell is a dead end: up, then down onto the stairs, and the player
+ *      crosses to L97. The stairs stay; no `cliffsides` cell is touched. ⚠ The stairs' generated region
+ *      re-keys (`level_37__r9c36` → `level_37__r8c36`, the rules planner's regeneration).
  *
  * ── ⛔ WHERE THIS APPLIES, AND WHERE IT DOES NOT ─────────────────────────────
  *
@@ -205,6 +212,10 @@ export const SET_PATCH_IDS = Object.freeze({
     l73LavarunnerMoved: 'l73-lavarunner-moved',
     l3ExitFloorRight: 'l3-exit-floor-right',
     l3WallOverWater: 'l3-wall-over-water',
+    l37StairsFloorNorth: 'l37-stairs-floor-north',
+    l37WallNorth: 'l37-wall-north',
+    l37WallWest: 'l37-wall-west',
+    l37WallEast: 'l37-wall-east',
 });
 
 /**
@@ -353,6 +364,34 @@ export const PATCH_L3_WALL_OVER_WATER = tileRow(SET_PATCH_IDS.l3WallOverWater, 3
 /** L3's two rows, in the table's order (⚖ the maintainer 2026-12-20). */
 export const L3_EXIT_TILES = Object.freeze([PATCH_L3_EXIT_FLOOR_RIGHT, PATCH_L3_WALL_OVER_WATER]);
 
+/**
+ * ⚖ the maintainer 2026-12-20 (header, edits 14–17): L37's L97 landing gets a way off. In tiles: (36,9) is
+ * `stairsdown@576,144` → L97 on Igneous Stone (tx 288) in the lava (tx 304); (36,8) north of it becomes that
+ * floor, and the three lava cells around the new floor, (36,7), (35,8) and (37,8), become Dark Stone (tx 272:
+ * `Game.as` tile column 17 → type 15, Solid in `Tile.as`'s type list), so the new cell is a dead end.
+ */
+const L37_WHY_WALL = 'one of the three lava cells around the new floor north of L37\'s stairs becomes Dark Stone, the '
+    + 'lava levels\' solid wall, so the new cell opens no route but the step off the stairs (⚖ the maintainer '
+    + '2026-12-20)';
+
+export const PATCH_L37_STAIRS_FLOOR_NORTH = tileRow(SET_PATCH_IDS.l37StairsFloorNorth, 37, 'tiles', 36, 8,
+    [304, 0], [288, 0],
+    'L97\'s stairs land ON `stairsdown@576,144` → L97, in lava on every side, and a door fires again only once the '
+    + 'player\'s box has left it; only the Dark Suit freed the player. The lava at (36,8) becomes the stairs\' own '
+    + 'Igneous Stone, so a bare player steps up off the stairs and back down onto them, and leaves (⚖ the '
+    + 'maintainer 2026-12-20)');
+export const PATCH_L37_WALL_NORTH = tileRow(SET_PATCH_IDS.l37WallNorth, 37, 'tiles', 36, 7, [304, 0], [272, 0],
+    `${L37_WHY_WALL}: (36,7), north of it`);
+export const PATCH_L37_WALL_WEST = tileRow(SET_PATCH_IDS.l37WallWest, 37, 'tiles', 35, 8, [304, 0], [272, 0],
+    `${L37_WHY_WALL}: (35,8), west of it`);
+export const PATCH_L37_WALL_EAST = tileRow(SET_PATCH_IDS.l37WallEast, 37, 'tiles', 37, 8, [304, 0], [272, 0],
+    `${L37_WHY_WALL}: (37,8), east of it`);
+
+/** L37's four rows, in the table's order (⚖ the maintainer 2026-12-20). */
+export const L37_STAIRS_TILES = Object.freeze([
+    PATCH_L37_STAIRS_FLOOR_NORTH, PATCH_L37_WALL_NORTH, PATCH_L37_WALL_WEST, PATCH_L37_WALL_EAST,
+]);
+
 /** L110's control, repointed so its pit's fall arrives at L2 (`x`, `y`) — `xOff`/`yOff` solved from (64,64). */
 const l110RepointTo = (id, x, y, why) => Object.freeze({
     id,
@@ -374,7 +413,7 @@ export const PATCH_L110_FALL_OFF_STAIRS = l110RepointTo(SET_PATCH_IDS.l110FallOf
     + 'fall-from-ceiling descent does not cross L2\'s `stairsup@48,16`');
 
 /**
- * ⚖ THE TABLE THE DELIVERY CARRIES. Edits 1, 3, 4–8, 9, 10, 11 and 12–13: edit 2 is STOPPED (the
+ * ⚖ THE TABLE THE DELIVERY CARRIES. Edits 1, 3, 4–8, 9, 10, 11, 12–13 and 14–17: edit 2 is STOPPED (the
  * header above) — `PATCH_L110_FALL_TO_L2` and `PATCH_L110_FALL_OFF_STAIRS` stand
  * ready for the user's choice.
  */
@@ -386,6 +425,7 @@ export const SEEDLING_SET_PATCHES = Object.freeze([
     PATCH_L43_FALLROCK_REMOVED,
     PATCH_L73_LAVARUNNER_MOVED,
     ...L3_EXIT_TILES,
+    ...L37_STAIRS_TILES,
 ]);
 
 const sameAttrs = (have, want) => Object.entries(want)
