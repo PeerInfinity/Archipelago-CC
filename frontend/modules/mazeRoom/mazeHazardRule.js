@@ -111,8 +111,18 @@ export function readableHazards(world) {
  * indices of the states those actions continue in; a teleport (stomp, no valid move) continues in the START state
  * (index 0), which is what the runtime does. Same cap, and a capped search returns no graph. Without the option the
  * result is unchanged, byte for byte.
+ *
+ * ⛓ `graph: 'states'` (hand-rule-check-pulls) also returns what a later search needs to go on from a state of this one:
+ * `states[i]` = `[engine state, phase]`, and `moves[i]` = a Map input → the index of the state it continues in, or the
+ * cell key of the exit it left by (a refused turn or use is absent: no turn passes). They keep every engine state alive,
+ * so a caller asks for them only where it needs them and lets them go.
+ *
+ * ⛓ `seeds` = more `[engine state, phase]` to search from, beside the start. Each keeps its OWN phase (taken mod this
+ * search's period). State 0 is still the start — the player on `from`, phase 0 — and is where a teleport continues,
+ * whatever seed it came from. `graph.seeds[k]` is seed k's index (two equal seeds share one). All of them count against
+ * the one `maxStates`.
  */
-export function hazardReachCells(world, from, inventory, hazards, { maxStates = HAZARD_RULE_MAX_STATES, graph = false } = {}) {
+export function hazardReachCells(world, from, inventory, hazards, { maxStates = HAZARD_RULE_MAX_STATES, graph = false, seeds = [] } = {}) {
     const w = { ...world, items: new Map(), entrance: { x: from.x, y: from.y } }; // AP mode: a pickup grants nothing
     const s0 = createState(w);
     s0.inventory = inventory;
@@ -126,11 +136,27 @@ export function hazardReachCells(world, from, inventory, hazards, { maxStates = 
     const lands = graph ? [] : null;
     const next = graph ? [] : null;
     const at = graph ? [] : null;
+    const moves = graph === 'states' ? [] : null;
+    const seedIndex = [];
+    const HOME = 0; // where a teleport continues: the start at phase 0, never a seed
+    for (const [state, phase] of seeds) {
+        const t = phase % period;
+        const k = stateKey(state, t);
+        if (!seen.has(k)) {
+            seen.add(k);
+            if (seen.size > maxStates) return { capped: true, states: seen.size };
+            index?.set(k, queue.length);
+            queue.push([state, t]);
+            cells.add(key(state.player_pos.x, state.player_pos.y));
+        }
+        if (index) seedIndex.push(index.get(k));
+    }
     for (let i = 0; i < queue.length; i++) {
         const [s, t] = queue[i];
         const now = atPhase(hazards, t);
         const pos = s.player_pos;
         if (graph) { lands[i] = new Set(); next[i] = new Set(); at[i] = key(pos.x, pos.y); }
+        if (moves) moves[i] = new Map();
         for (const input of inputs) {
             let after;
             let moved = false;
@@ -148,20 +174,23 @@ export function hazardReachCells(world, from, inventory, hazards, { maxStates = 
             const p = after.player_pos;
             cells.add(key(p.x, p.y));
             if (graph) lands[i].add(key(p.x, p.y));
-            if (moved && getExitAt(w, p.x, p.y) !== null) continue; // the room is left
-            if (isPlayerStomped(now, p)) { if (graph) next[i].add(0); continue; } // teleport: the start state
+            if (moved && getExitAt(w, p.x, p.y) !== null) { moves?.[i].set(input, key(p.x, p.y)); continue; } // the room is left
+            if (isPlayerStomped(now, p)) { if (graph) next[i].add(HOME); moves?.[i].set(input, HOME); continue; } // teleport: the start state
             const t2 = (t + 1) % period;
-            if (!hasAnyValidMove(w, atPhase(hazards, t2), p)) { if (graph) next[i].add(0); continue; } // teleport: the start state
+            if (!hasAnyValidMove(w, atPhase(hazards, t2), p)) { if (graph) next[i].add(HOME); moves?.[i].set(input, HOME); continue; } // teleport: the start state
             const k = stateKey(after, t2);
-            if (seen.has(k)) { if (graph) next[i].add(index.get(k)); continue; }
+            if (seen.has(k)) { if (graph) next[i].add(index.get(k)); moves?.[i].set(input, index.get(k)); continue; }
             seen.add(k);
             if (seen.size > maxStates) return { capped: true, states: seen.size };
-            if (graph) { index.set(k, queue.length); next[i].add(queue.length); }
+            if (graph) { index.set(k, queue.length); next[i].add(queue.length); moves?.[i].set(input, queue.length); }
             queue.push([after, t2]);
         }
     }
     if (graph) {
-        return { cells, states: seen.size, graph: { at, lands: lands.map((l) => [...l]), next: next.map((n) => [...n]) } };
+        return { cells, states: seen.size, graph: {
+            at, lands: lands.map((l) => [...l]), next: next.map((n) => [...n]),
+            ...(moves ? { states: queue, moves } : {}), ...(seeds.length > 0 ? { seeds: seedIndex } : {}),
+        } };
     }
     return { cells, states: seen.size };
 }

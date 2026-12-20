@@ -469,8 +469,8 @@ export class ApClient {
 
   /**
    * The room password for the server this client is connected to, or null (connect() forgets one typed for another
-   * address). Only on a socket opened at exactly the URL asked for: archipelago.js can end up at another one (an IPv6
-   * address is tried as a host named "wss", then over ws).
+   * address). Only on a socket opened at exactly the URL asked for: archipelago.js can end up at another one (a
+   * host name that starts with a letter such as "ö" is tried as a host named "wss", then over ws).
    */
   getPassword() {
     if (!this._roomPassword) return null;

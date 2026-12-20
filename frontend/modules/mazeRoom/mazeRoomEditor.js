@@ -56,6 +56,7 @@ import {
     getButton,
     getExitAt,
     isExit,
+    sinksBlock,
 } from './mazeRoomEngine.js';
 /**
  * ⛔ `procgenCore/elements.js` AND NOT `procgenMaze.js`: this file is the
@@ -72,6 +73,7 @@ import {
 import {
     MECHANISM_OPS, applyMechanismOp, isMechanismId, lockGatesAt, ownGateRefusal, placeMechanismCopy, pulserAt, pulserWallRefusal, releaseButton, releaseMechanism, releaseTrapsAndPulsers, trapAt,
 } from './mazeMechanisms.js';
+import { HAZARD_OPS, HAZARD_TEXTS, applyHazardOp, setSink } from './mazeHazardFeatures.js';
 import {
     BLOCKED_PASS, DEFAULT_TERRAIN_PASS, NEEDS_PASS, ONE_WAY_PASS, TERRAIN_DIRS, TILE_KIND_REFUSALS, tileKindDirsAt, declaredPassOf, liftTileKind, lowerTileKind, needsRealisationRefusal,
     kindRotations, kindTurningOf, occupiedWorldCells, passLabel, tileKindGateId, tileKindNeedsAt, tileKindPassAt, tileKindRefusal,
@@ -150,7 +152,7 @@ function nextFreeIndex(taken) {
  *     {op:'setBlock',    x, y}
  *     {op:'setButton',   x, y, index}     → guardIdsFor(index)
  *     {op:'setFlag',     x, y, index}     → flagIdFor(`K${index}`)
- *     {op:'clearEntity', x, y}
+ *     {op:'clearEntity', x, y}            everything on the tile; with `thingsFirst`, a sink only when nothing stands on it
  *
  * ⛓⛓ **THE OP THAT IS RECORDED IS THE ONE THAT WAS PERFORMED, WITH ITS INDEX
  * RESOLVED** — the same law `applyDirective` already follows for a directive's
@@ -176,6 +178,8 @@ export const EDIT_OPS = Object.freeze([
     ...STRIKE_OPS,
     // ⛓ F5 lab-maze-mechanisms — buttons, signal doors, one-sided locks, arrow traps and pulsers (`mazeMechanisms.js`).
     ...MECHANISM_OPS,
+    // ⛓ F6 lab-maze-hazards — places where blocks sink (`mazeHazardFeatures.js`).
+    ...HAZARD_OPS,
 ]);
 
 export const TILE_NAMES = Object.freeze({ floor: TILE_FLOOR, wall: TILE_WALL });
@@ -274,7 +278,8 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
         case 'clearExit': return clearInteriorExit(world, x, y);
         case 'setEntryGate': return setEntryGateAt(world, x, y, op.dir, op.gate);
         case 'clearEntryGate': return clearEntryGateAt(world, x, y, op.dir);
-        case 'clearEntity': return ed._eraseEntity(world, x, y);
+        case 'clearEntity': return ed._eraseEntity(world, x, y, op.thingsFirst === true);
+        case 'toggleSink': return applyHazardOp(world, op);
         default: return (MECHANISM_OPS.includes(op.op) ? applyMechanismOp(world, op) : applyStrikeOp(world, op)) ?? unknownOp(op);
     }
 }
@@ -369,7 +374,7 @@ export class MazeRoomEditor {
             case PALETTE_TYPES.BLOCK: return { op: 'setBlock', x, y };
             case PALETTE_TYPES.BUTTON: return { op: 'setButton', x, y, index: null };
             case PALETTE_TYPES.FLAG: return { op: 'setFlag', x, y, index: null };
-            case PALETTE_TYPES.ERASE: return { op: 'clearEntity', x, y };
+            case PALETTE_TYPES.ERASE: return { op: 'clearEntity', x, y, thingsFirst: true };
             case PALETTE_TYPES.TILE_KIND: return { op: 'setTileKind', x, y, kind: this.selectedTileKind };
             default: return null;
         }
@@ -685,7 +690,11 @@ export class MazeRoomEditor {
         return ok('tileKind', `Placed tile kind ${kind} at (${x},${y})${said}.`, op);
     }
 
-    _eraseEntity(world, x, y) {
+    /**
+     * ⛓ F6 — a place where blocks sink lies under the things on its tile: a press takes the things, the next one the sink
+     * (`thingsFirst`, the palette's op). A paste and a clear empty the whole tile, so their op takes both at once.
+     */
+    _eraseEntity(world, x, y, thingsFirst = false) {
         const removedItem = getItem(world, x, y);
         const removedKind = world.tileKinds?.get(`${x},${y}`) ?? null;
         // ⛓ PASS-2 — a kind's own gate goes WITH the kind (`liftTileKind`), not as an entity of its own.
@@ -693,9 +702,14 @@ export class MazeRoomEditor {
         const removedObstacle = removedKind && held === tileKindGateId(x, y) ? null : held;
         const removedBlock = getBlock(world, x, y);
         const removedButton = getButton(world, x, y);
-        const op = { op: 'clearEntity', x, y };
+        const op = { op: 'clearEntity', x, y, ...(thingsFirst ? { thingsFirst: true } : {}) };
+        const sunk = sinksBlock(world, x, y);
         const armed = trapAt(world, x, y) !== null || pulserAt(world, x, y) !== null;
         if (!removedItem && !removedObstacle && !removedBlock && !removedButton && !removedKind && !armed) {
+            if (sunk) {
+                setSink(world, x, y, false);
+                return ok('erase', HAZARD_TEXTS.sinksNoMore(x, y), op);
+            }
             return ok('erase', `Nothing to erase at (${x},${y}).`, op);
         }
         if (removedKind) {
@@ -731,7 +745,10 @@ export class MazeRoomEditor {
         if (removedButton) parts.push(`button ${removedButton}`);
         if (removedKind) parts.push(`tile kind ${removedKind}`);
         parts.push(...releaseTrapsAndPulsers(world, x, y)); // ⛓ F5 (M32, M33)
-        return ok('erase', `Erased ${parts.join(' + ')} at (${x},${y}).`, op);
+        const erased = `Erased ${parts.join(' + ')} at (${x},${y}).`;
+        if (thingsFirst || !sunk) return ok('erase', erased, op);
+        setSink(world, x, y, false);
+        return ok('erase', `${erased} ${HAZARD_TEXTS.sinksNoMore(x, y)}`, op);
     }
 }
 

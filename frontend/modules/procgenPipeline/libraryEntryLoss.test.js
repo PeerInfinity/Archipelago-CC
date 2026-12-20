@@ -10,6 +10,8 @@ import { rulesEditAdapter } from '../apworldEditor/rulesEditAdapter.js';
 import { nodePackIo } from '../contentPacks/nodePackIo.js';
 import { foldEdits } from '../procgenCore/editCore.js';
 import { room } from '../mazeRoom/mazeDerivationStatus.fixture.js';
+import { applyEditOp } from '../mazeRoom/mazeRoomEditor.js';
+import { deserializeMazeWorld, serializeMazeEntities } from '../mazeRoom/mazeRoomEngine.js';
 import { oneRoomLibrary } from '../mazeRoom/mazeHandRule.fixtures.js';
 import { substrateRegistryEntry as MAZE } from '../mazeRoom/mazeRoomLibrary.js';
 import { LOSS_PLACES, libraryEntryLossSentence, noRoomSuitsSentence } from './libraryEntryLoss.js';
@@ -18,6 +20,12 @@ import { parseRegionLibrary } from './regionLibraryLoader.js';
 
 const BUTTONS = { buttons: [{ x: 2, y: 5, id: 'b' }], buttonLib: { b: { kind: 'button', holds: 'T' } } };
 const TRAPS = { traps: [{ x: 4, y: 0, id: 't', lane: [{ x: 4, y: 5 }] }], trapLib: { t: { kind: 'arrow_trap', active: 'T', fires: 'unless_active' } } };
+/** What the lab's own tool writes for a place where blocks sink, at (5,3). */
+const SINK = (() => {
+    const w = deserializeMazeWorld(room(['#######', '#.....#', '#.....#', '#P....#', '#.....#', '#######']));
+    expect(applyEditOp(w, { op: 'toggleSink', x: 5, y: 3 }).ok).toBe(true);
+    return { block_sinks: serializeMazeEntities(w).block_sinks };
+})();
 const PILLAR = { wall: true };
 const LIES = { hand_rules: [{ id: 'h', at: { x: 5, y: 3 }, opens_from: null, covers: [], rule: { rule: 'True_' } }] };
 
@@ -66,6 +74,12 @@ describe.each(['sphereGrowth', 'shuffledSpiral'])('%s', (mode) => {
         expect(said).toMatch(/^No room in "My rooms" suits region_\d+_\d+\. /);
         expect(said.replace(/region_\d+_\d+/, 'region_2_3')).toBe(`No room in "My rooms" suits region_2_3. ${LOST} `
             + 'Try another seed, add generated rooms, or tick another pack.');
+    });
+
+    it('a room with a place where blocks sink, made with the lab\'s tool, is refused by name', async () => {
+        expect(SINK.block_sinks).toEqual([{ x: 5, y: 3 }]);
+        await expect(grow(mode, pack({ 'A sink': SINK }))).rejects
+            .toThrow(`"A sink" can't be used in a generated world: it would lose its places where blocks sink.`);
     });
 
     it('a room with hand rules has a sentence of its own', async () => {

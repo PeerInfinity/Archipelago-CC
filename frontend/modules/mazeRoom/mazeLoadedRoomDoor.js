@@ -80,7 +80,7 @@ import { stampLibraryIdentity, validateRegionLibrary } from '../procgenPipeline/
 import { createEditSession } from '../procgenCore/editCore.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { closeRoomSession, createMazeSetAdapter, createSetSession } from './mazeSetAdapter.js';
-import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { mazeSetRoomEditAdapter } from './mazeEditAdapter.js';
 import { LAB_CAPTURE_DEPS, countedRequirements, countedRequirementsNote } from './mazeLabCapture.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { placedMazePayload } from '../procgenCore/placedMazeItems.js';
@@ -147,7 +147,7 @@ export function correctSavedPayload(saved, original) {
 function labClose(record, edit = null) {
     const set = createSetSession(createMazeSetAdapter(), { library: record, overlay: {} });
     const world = deserializeMazeWorldWithKinds(set.record().library.entries[0].payload);
-    const room = createEditSession(mazeEditAdapter, world);
+    const room = createEditSession(mazeSetRoomEditAdapter, world);
     edit?.(room, world);
     closeRoomSession(set, room, 0);
     return set.record();

@@ -346,8 +346,10 @@ describe('⛓ the links the render emits', () => {
         //   469 → 471: nes-maze-rom S4 (2026-12-10): pipeline-presets.md → concepts.md#the-maze-only-concept-world (1 doc), and that section → § Selection (1 same-doc).
         //   471 → 472: mystery docs (2026-12-15): action-nodes.md → its player guide (1 repo).
         //   472 → 474: solve recorder (2026-12-20): seedling-solve-recording.md's progress-stream link and its README row
-        //   474 → 477: leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced)
-        expect(checked).toBe(477);
+        //   474 → 476: sink tool (2026-12-20): maze-lab.md's link to maze.md's tile art and maze.md's link back
+        //   476 → 478: maze press refusal (2026-12-20): maze-lab.md's link to editing-core.md (`pressRefusal`) and editing-core.md's link back
+        //   478 → 481: leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced)
+        expect(checked).toBe(481);
     });
 
     it('tags each link with the kind that produced it', () => {

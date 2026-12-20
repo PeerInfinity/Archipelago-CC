@@ -402,16 +402,18 @@ describe('the corpus census — printed, then pinned', () => {
          *   469 → 471  nes-maze-rom S4 (2026-12-10): pipeline-presets.md's concept_maze paragraph → concepts.md#the-maze-only-concept-world (`doc` 353 → 354), and that section → its own § Selection (`same-doc` 50 → 51).
          *   471 → 472  mystery docs (2026-12-15): action-nodes.md's opening → its player guide, user/modules/actionNodes.md (`repo` 42 → 43).
          *   472 → 474  solve recorder (2026-12-20): seedling-solve-recording.md's progress-stream link and its README row (doc 354 → 356)
-         *   474 → 477  leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced) (doc 356 → 359)
+         *   474 → 476  sink tool (2026-12-20): maze-lab.md's link to maze.md's tile art and maze.md's link back (doc 356 → 358)
+         *   476 → 478  maze press refusal (2026-12-20): maze-lab.md's link to editing-core.md (`pressRefusal`) and editing-core.md's link back (doc 358 → 360)
+         *   478 → 481  leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced) (doc 360 → 363)
          */
         expect(by).toEqual({
             'same-doc': 51,
-            doc: 359,
+            doc: 363,
             external: 24,
             repo: 43,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(477);
+        expect(CORPUS.length).toBe(481);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -438,8 +440,10 @@ describe('the corpus census — printed, then pinned', () => {
         //   352 → 353: content sets C0 (2026-12-05): substrate-registry.md's `featureRealisations` row → concepts.md#features-and-edit-halves (1 doc).
         //   353 → 354: nes-maze-rom S4 (2026-12-10): pipeline-presets.md → concepts.md#the-maze-only-concept-world (1 doc).
         //   354 → 356: solve recorder (2026-12-20): seedling-solve-recording.md's progress-stream link and its README row
-        //   356 → 359: leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced)
-        expect(docs).toHaveLength(359);
+        //   356 → 358: sink tool (2026-12-20): maze-lab.md's link to maze.md's tile art and maze.md's link back
+        //   358 → 360: maze press refusal (2026-12-20): maze-lab.md's link to editing-core.md (`pressRefusal`) and editing-core.md's link back
+        //   360 → 363: leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced)
+        expect(docs).toHaveLength(363);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);

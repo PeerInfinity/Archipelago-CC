@@ -258,6 +258,8 @@ describe('⛔ no derivation path accepts a counted room, and none reaches the na
             'frontend/modules/mazeRoom/mazeDerivedCopy.js',
             'frontend/modules/mazeRoom/mazeLabView.js',
             'frontend/modules/mazeRoom/mazeLoadedRoomDoor.js',
+            // lab-maze-pull-edits: the capture's serializer alone, to ask a set's loader about the room after a press; it derives nothing
+            'frontend/modules/mazeRoom/mazePressRefusal.js',
             'frontend/modules/mazeRoom/mazeRegionRoundTrip.js',
             'frontend/modules/mazeRoom/mazeSetAdapter.js',
             // pipeline-edit-lost-parts: the whole room, to compare with what the world's file keeps; it derives nothing

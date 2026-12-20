@@ -6,7 +6,6 @@
  * (⚖ the maintainer R5; ⚖ design-13 D13-1..6 and Q2; ⚖ js-35 Q1/Q4 and items 1–9, 2026-12-07.)
  */
 import { withoutMemory } from './mazeObstacleMemory.js';
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -281,56 +280,99 @@ describe('⛔ F2 — the derivation\'s input for a VIEW-ONLY room is the pre-F2 
 });
 
 /**
- * ⛔ THE WIDENED CAPTURE REACHES NO NON-DERIVED ROOM (⚖ lab-16, 2026-12-07, the condition on § 1.2's OK): every committed
- * maze room WITHOUT a `level` — 1,066 — captures into a hub-shaped one-entry library whose STAMPED `library_id` is what it
- * was before F2. The digest was MEASURED AT BASE 7c5790c0f2 (the same recipe, run on a `git archive` of base: 1,066
- * rooms, 0 refused). MUTANT: `levelWorldFields` writing a field on a non-derived room (`level: null`) → this row reds. (Ungating it alone moves 0 bytes on the corpus: no non-derived room has entities, a shared world or an atlas — measured.)
+ * ⛔ THE CAPTURE WRITES NO LAB FIELD INTO A ROOM THAT IS NOT DERIVED (⚖ lab-16, 2026-12-07, the condition on § 1.2's OK): every
+ * committed maze room WITHOUT a `level`, each captured into a hub-shaped one-entry library. A property of every room, not a
+ * digest of their ids, so a new or re-recorded preset is judged by itself:
+ *   · the captured room has no field the room lacks, and every field except `exits` and `items` has the room's own value
+ *     (but `WORLDS_OWN`, which no capture holds);
+ *   · each exit (by `exit_id`) is the room's own, except the four fields a room connected to nothing has blank;
+ *   · each item (by tile) is the room's own, except `locationName` (null) and `id` (`slot_0`, `slot_1`, … by position), and the
+ *     list is in row order;
+ *   · captured and stamped a second time, it has the same bytes and the same `library_id`.
+ * ⚠ Not seen here: the order of the fields inside a room, and what the entry says around it (`exit_sides`, `region_size`, …).
+ * MUTANT: `levelWorldFields` writing a field on a non-derived room (`level: null`) → this row reds.
  */
-/**
- * Committed presets ADDED since that base: their rooms are new, so they are not in the base digest; each must still
- * capture (a line is written for it) and they are counted apart. A new committed preset is an ENROLMENT here: add its
- * game id (nes-maze-rom S4: `concept_maze`, 5 maze rooms; the 1,066 base lines measured unchanged).
- *
- * maze-one-way-doors (2026-12-20): the digest is RE-RECORDED because procgen_maze AP_3 is. Measured line by line: the ids
- * of the 4 rooms that lost a door moved (region_0_1, region_0_2, region_2_3, region_3_3), the other 1,062 are the base's;
- * with the former AP_3 the former digest (7cbccceb…) still comes out.
- */
-const ADDED_SINCE_BASE = new Set(['concept_maze']);
+describe('⛔ F2 — a room that is not derived is captured as it is: nothing added, only what ties it to its world blanked', () => {
+    const BLANK = { exits: { targetRegion: null, targetExitId: null, isTeleporter: false, isBackExit: false }, items: { locationName: null } };
+    /** Not captured: the document keeps them, and `mazeRegionRoundTrip`'s save puts them back. */
+    const WORLDS_OWN = new Set(['fogEnabled', 'manaEnabled', 'things']);
+    const tile = (o) => `${o.x},${o.y}`;
+    const keyOf = { exits: (e) => e.exit_id, items: tile };
+    /** What of the property the capture `got` of `room` breaks. */
+    const broken = (room, got) => {
+        const bad = new Set(Object.keys(got).filter((k) => !(k in room)).map((k) => `${k} added`));
+        for (const k of Object.keys(room)) if (!(k in BLANK) && !WORLDS_OWN.has(k) && bytes(got[k]) !== bytes(room[k])) bad.add(k);
+        for (const list of ['exits', 'items']) {
+            const [was, is] = [room[list] ?? [], got[list] ?? []];
+            const own = new Map(was.map((o) => [keyOf[list](o), o]));
+            if (own.size !== was.length || is.length !== was.length) bad.add(`${list} count`);
+            for (const o of is) {
+                const from = own.get(keyOf[list](o));
+                if (!from) { bad.add(`${list} unmatched`); continue; }
+                for (const k of new Set([...Object.keys(from), ...Object.keys(o)])) {
+                    if (list === 'items' && k === 'id') continue;
+                    if (k in BLANK[list] ? k in from && bytes(o[k]) !== bytes(BLANK[list][k]) : bytes(o[k]) !== bytes(from[k])) bad.add(`${list}.${k}`);
+                }
+            }
+        }
+        const items = got.items ?? [];
+        if (items.some((o, i) => o.id !== `slot_${i}`)) bad.add('items.id');
+        if (items.some((o, i) => i > 0 && (items[i - 1].y - o.y || items[i - 1].x - o.x) >= 0)) bad.add('items order');
+        return [...bad];
+    };
+    /** ⛔ The controls: each changes a capture, and the property must name every capture it changes. */
+    const WRONG = {
+        'a field added': (got) => { got.level = null; },
+        'a field lost': (got) => { delete got.tiles; },
+        'an exit loses its side': (got) => { for (const e of got.exits) delete e.side; },
+        'a new field on an exit': (got) => { for (const e of got.exits) e.lab = true; },
+        'a target is kept': (got, room) => { got.exits.forEach((e, i) => { e.targetRegion = room.exits[i].targetRegion ?? null; }); },
+        'an item keeps its name': (got, room) => { got.items?.forEach((o, i) => { o.id = room.items[i].id; }); },
+        'the items keep their old order': (got, room) => {
+            const at = new Map((room.items ?? []).map((o, i) => [tile(o), i]));
+            got.items?.sort((a, b) => at.get(tile(a)) - at.get(tile(b)));
+        },
+    };
 
-describe('⛔ F2 — the 1,066 non-derived rooms\' library ids are the recorded ones (measured at base, AP_3 re-recorded)', () => {
-    it('digest of every non-derived room\'s stamped library_id = the record\'s', () => {
+    it('every committed room without a `level`, and each control is caught in every room it changes', () => {
         const P = fileURLToPath(new URL('../../presets/', import.meta.url));
         const deps = { serialize: captureSerialize, extract: namesOnlyExtraction, substrate: 'maze' };
-        const lines = [];
+        const stamped = (region, payload) => stampLibraryIdentity({ schema_version: 1, library_id: `hub-${region}`, name: region,
+            entries: [captureTileGridLibraryEntry({ region_id: region, playable_payload: deserializeMazeWorldWithKinds(JSON.parse(bytes(payload))) },
+                { entry_id: region, name: region }, deps)] }, `hub-${region}`);
+        const wrong = [];
+        const changed = Object.fromEntries(Object.keys(WRONG).map((k) => [k, 0]));
+        let rooms = 0;
         for (const game of readdirSync(P).sort()) {
             if (!statSync(join(P, game)).isDirectory()) continue;
             for (const seed of readdirSync(join(P, game)).sort()) {
                 const f = join(P, game, seed, `${seed}_rules.json`);
                 if (!existsSync(f)) continue;
-                const rules = JSON.parse(readFileSync(f, 'utf8'));
-                for (const [pl, sc] of Object.entries(rules.preset_sidecars ?? {})) {
-                    for (const [region, sd] of Object.entries(sc ?? {})) {
-                        if (sd?.substrate !== 'maze' || sd.playable_payload === undefined
-                            || Number.isInteger(sd.playable_payload?.level)) continue;
-                        const entry = captureTileGridLibraryEntry({ region_id: region,
-                            playable_payload: deserializeMazeWorldWithKinds(JSON.parse(bytes(sd.playable_payload))) },
-                        { entry_id: region, name: region }, deps);
-                        const id = stampLibraryIdentity({ schema_version: 1, library_id: `hub-${region}`,
-                            name: `${region} (from the APWorld editor)`,
-                            description: 'One region, opened from a rules.json document by the APWorld editor. '
-                                + 'Saving returns the room to the document it came from.',
-                            entries: [entry] }, `hub-${region}`).library_id;
-                        lines.push(`${game}/${seed} p${pl} ${region} ${id}`);
+                for (const sidecars of Object.values(JSON.parse(readFileSync(f, 'utf8')).preset_sidecars ?? {})) {
+                    for (const [region, { substrate, playable_payload: room } = {}] of Object.entries(sidecars ?? {})) {
+                        if (substrate !== 'maze' || room === undefined || Number.isInteger(room?.level)) continue;
+                        rooms += 1;
+                        const library = stamped(region, room);
+                        const got = JSON.parse(bytes(library.entries[0].payload));
+                        const bad = broken(room, got);
+                        const again = stamped(region, got);
+                        if (bytes(again.entries[0].payload) !== bytes(got)) bad.push('captured twice');
+                        if (again.library_id !== library.library_id) bad.push('library_id');
+                        if (bad.length) wrong.push(`${game}/${seed} ${region}: ${bad.join(', ')}`);
+                        for (const [name, change] of Object.entries(WRONG)) {
+                            const c = JSON.parse(bytes(got));
+                            change(c, room);
+                            if (bytes(c) === bytes(got)) continue;
+                            changed[name] += 1;
+                            if (broken(room, c).length === 0) wrong.push(`${game}/${seed} ${region}: not caught: ${name}`);
+                        }
                     }
                 }
             }
         }
-        const base = lines.filter((l) => !ADDED_SINCE_BASE.has(l.split('/')[0]));
-        const added = lines.length - base.length;
-        expect(base.length).toBe(1066);
-        expect(createHash('md5').update(base.join('\n')).digest('hex')).toBe('48d2db78a55f69a7cb15df4838dffe78');
-        for (const g of ADDED_SINCE_BASE) expect(lines.some((l) => l.startsWith(`${g}/`)), `${g} has no captured room`).toBe(true);
-        expect(added).toBeGreaterThan(0);
+        expect(wrong).toEqual([]);
+        expect(rooms).toBeGreaterThan(0);
+        for (const [name, n] of Object.entries(changed)) expect(n, name).toBeGreaterThan(0);
     });
 });
 
