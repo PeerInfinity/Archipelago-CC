@@ -1,4 +1,5 @@
-// ⛓ F5 lab-maze-mechanisms — the in-app row for THE LAB'S BUTTON, DOOR AND ONE-SIDED LOCK TOOLS: the hosted maze lab, on the row's
+// ⛓ F5 lab-maze-mechanisms — the in-app rows for THE LAB'S MECHANISM TOOLS (the second: ARROW TRAP AND PULSER, by its own
+// description below). The first, BUTTON, DOOR AND ONE-SIDED LOCK: the hosted maze lab, on the row's
 // OWN database (asserted absent at the start). A one-room library, a corridor with a location and one exit at its end: the Door tool
 // refuses while nothing sends a signal (M19); a button that stays down is placed on the way (M12), a door it opens further on (M13);
 // the One-sided lock tool refuses with no item (M20), then with "Progressive Shield" typed through "Other item…" places a lock that
@@ -16,6 +17,7 @@ import { restoreWorld } from './labApworldDoorTests.js';
 import { clearCaches, dbNameOf, endRowDb, startRowDb, withLibrary } from './labLibraryPlayTests.js';
 
 const ROW_ID = 'maze-lab-mechanism-tools';
+const TRAP_ROW_ID = 'maze-lab-trap-pulser-tools';
 const WAIT = 20000;
 const SHIELD = 'Progressive Shield';
 const BUTTON = Object.freeze({ x: 2, y: 1 });
@@ -28,8 +30,12 @@ const json = (v) => JSON.stringify(v);
 const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object'
   ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
 
-async function testMazeLabMechanismTools(tc) {
-  const dbName = dbNameOf(ROW_ID);
+/**
+ * The hosted maze lab on the row's own database, holding a one-room library: `body` gets the drivers, `finally` puts everything back.
+ * `spec`: `{rowId, libraryId, name, rows, item: {x, y, name}, exit: {x, y}, obstacles}`.
+ */
+async function inMazeLab(tc, spec, body) {
+  const dbName = dbNameOf(spec.rowId);
   const ctx = buildContext({ eventBus: tc.eventBus });
   const before = ctx.rulesSource();
   const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
@@ -48,16 +54,16 @@ async function testMazeLabMechanismTools(tc) {
       import(/* @vite-ignore */ appUrl('./modules/procgenCore/labSetList.js')),
       import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeAtlasDerivation.js')),
     ]);
-    const SIZE = { width: 9, height: 3 };
-    const ROWS = ['#########', '#........', '#########'];
+    const ROWS = spec.rows;
+    const SIZE = { width: ROWS[0].length, height: ROWS.length };
     const payload = {
       width: SIZE.width, height: SIZE.height, tiles: ROWS.flatMap((r) => [...r].map((c) => (c === '#' ? 1 : 0))),
-      entrance: { x: 1, y: 1 }, obstacles: [],
+      entrance: { x: 1, y: 1 }, obstacles: spec.obstacles ?? [],
       // ⛓ the lab's own saved form (what a close writes), so the erased room can be compared with it byte for byte
-      exits: [{ exit_id: 'exit_0', x: 8, y: 1, side: 'E', exitName: 'exit_0', targetRegion: null, targetExitId: null, isBackExit: false, isTeleporter: false }],
-      items: [{ x: 7, y: 1, id: 'slot_0', locationName: null }], obstacleLib: {}, itemLib: {}, longestShortestPath: 7,
+      exits: [{ exit_id: 'exit_0', ...spec.exit, side: 'E', exitName: 'exit_0', targetRegion: null, targetExitId: null, isBackExit: false, isTeleporter: false }],
+      items: [{ x: spec.item.x, y: spec.item.y, id: 'slot_0', locationName: null }], obstacleLib: {}, itemLib: {}, longestShortestPath: 7,
     };
-    const library = stampLibraryIdentity({ ...oneRoomLibrary('mechanism_tools', payload), name: 'F5 mechanism row: a corridor' });
+    const library = stampLibraryIdentity({ ...oneRoomLibrary(spec.libraryId, payload), name: spec.name });
 
     clearCaches();
     await startRowDb(tc, dbName); // ⛓ asserts the row's database is ABSENT
@@ -83,7 +89,7 @@ async function testMazeLabMechanismTools(tc) {
       return !!ok;
     };
     /** The library, then the overlay that names its one location (an unnamed location is left out of rules.json). */
-    const named = { ...emptyMazeOverlay(), rooms: { 0: { locations: [{ item: 0, name: 'Past the lock', vanilla_item: 'Nothing' }] } } };
+    const named = { ...emptyMazeOverlay(), rooms: { 0: { locations: [{ item: 0, name: spec.item.name, vanilla_item: 'Nothing' }] } } };
     const paste = async (value, label) => await pasteText(value, () => S()?.library_id === value.library_id && S()?.mounted === true, label)
       && pasteText(named, () => S()?.mounted === true && note().startsWith('LOADED an OVERLAY'), `${label}, its location named`);
     const savedCount = () => (L()?.saves ?? []).filter((x) => x.status === 'saved').length;
@@ -151,74 +157,9 @@ async function testMazeLabMechanismTools(tc) {
       tc.assertEqual(label, want, ok ? want : status());
     };
 
-    // ── 1. the corridor as pasted ──
-    if (!await paste(library, 'the SET arm holds the one-room library')) return tc.getOverallResult();
-    const plain = await reportRules('plain');
-    tc.reportCondition('the plain corridor exports its location, and asks for no Progressive Shield',
-      json(plain.rules?.regions ?? '').includes('Past the lock') && !json(plain.rules?.regions ?? '').includes(SHIELD));
-
-    // ── 2. a button, the door it opens, and a one-sided lock, authored with the tools ──
-    if (!await openRoom('author')) return tc.getOverallResult();
-    tc.assertEqual('the palette has no older Button brush', 0, doc().querySelectorAll('#labSetPalette button[data-type="button"]').length);
-    arm('mechDoor');
-    clickCell(DOOR.x, DOOR.y);
-    await says('nothing sends a signal yet (M19)', 'There is nothing in this room to listen to yet. Place a button or a one-sided lock first.');
-    tc.assertEqual('…and nothing was placed', 0, S()?.openRoomOps ?? null);
-    arm('mechButton');
-    tc.reportCondition('the Button tool offers "Stays down"', pick('buttonLatch', 'Stays down'));
-    clickCell(BUTTON.x, BUTTON.y);
-    await says('the button is placed (M12)', `Placed a button at (${BUTTON.x},${BUTTON.y}). Once pressed, it stays down until the player leaves the room.`);
-    arm('mechDoor');
-    tc.reportCondition('"Opened by" offers the button', pick('doorSource', `button at (${BUTTON.x},${BUTTON.y})`));
-    clickCell(DOOR.x, DOOR.y);
-    await says('the door is placed (M13)', `Placed a door at (${DOOR.x},${DOOR.y}), opened by button at (${BUTTON.x},${BUTTON.y}).`);
-    arm('mechLock');
-    clickCell(LOCK.x, LOCK.y);
-    await says('no item chosen (M20)', 'Choose the item that opens the lock first.');
-    tc.reportCondition('"Opened by" offers "Other item…"', pick('lockItem', 'Other item…'));
-    const other = field('lockItemOther');
-    tc.reportCondition('…which opens a text box', !!other && !other.hidden);
-    if (!other) return tc.getOverallResult();
-    other.value = SHIELD;
-    change(other);
-    tc.reportCondition('"Opens from" offers W', pick('lockSide', 'W'));
-    clickCell(LOCK.x, LOCK.y);
-    await says('the lock is placed (M14)', `Placed a one-sided lock at (${LOCK.x},${LOCK.y}). It opens with ${SHIELD} from the W side, and stays open until the player leaves the room.`);
-    tc.assertEqual('three room ops', 3, S()?.openRoomOps ?? null);
-    arm('gate');
-    tc.reportCondition('the direction select offers W', pick('gateDir', 'entering this cell moving W'));
-    clickCell(LOCK.x, LOCK.y);
-    await says('the lock\'s own entry gate stays (M35)', `This entry gate belongs to the one-sided lock at (${LOCK.x},${LOCK.y}). Erase the lock first.`);
-    await closeRoom('author');
-    const full = await reportRules('authored');
-    tc.reportCondition('rules.json asks for the Progressive Shield', json(full.rules?.regions ?? '').includes(SHIELD));
-    tc.assertEqual('…and names no signal', json([]), json(['button_1_held', 'lock_1_open'].filter((n) => json(full.rules?.regions ?? '').includes(n))));
-    const kept = full.library?.entries?.[0]?.payload ?? null;
-    tc.assertEqual('the saved room holds the button, the door, the lock and its three entry gates', json(sorted({
-      buttonLib: { button_1: { kind: 'button', holds: 'button_1_held', latch: {} } },
-      door: [['button_1_held']], lock: [{ name: 'lock_1_open', probe: 'W', local: true }], gates: ['N', 'S', 'W'],
-    })), json(sorted({
-      buttonLib: kept?.buttonLib ?? null, door: kept?.obstacleLib?.door_1?.clear_set ?? null, lock: kept?.obstacleLib?.lock_1?.events ?? null,
-      gates: (kept?.entry_gates ?? []).filter((g) => g.gate === 'lock_1_side').map((g) => g.dir).sort(),
-    })));
-
-    // ── 3. reloaded: the saved library pasted again exports the same ──
-    if (!full.library || !await paste(full.library, 'the SET arm holds the saved library')) return tc.getOverallResult();
-    const reloaded = await reportRules('reloaded');
-    tc.assertEqual('the reloaded library exports the same regions', json(full.rules?.regions ?? null), json(reloaded.rules?.regions ?? null));
-
-    // ── 4. all three erased: the room is the one that was pasted ──
-    if (!await openRoom('erase')) return tc.getOverallResult();
-    doc().querySelector('#labSetPalette button[data-type="erase"]')?.click();
-    for (const [i, c] of [LOCK, DOOR, BUTTON].entries()) {
-      clickCell(c.x, c.y);
-      tc.reportCondition(`(${c.x},${c.y}) was erased`, !!await tc.pollForCondition(() => S()?.openRoomOps === i + 1, `erase ${i + 1}`, WAIT, 50));
-    }
-    await closeRoom('erase');
-    const erased = await reportRules('erased');
-    tc.assertEqual('the erased room is saved exactly as the plain one', json(sorted(plain.library?.entries?.[0]?.payload ?? null)),
-      json(sorted(erased.library?.entries?.[0]?.payload ?? null)));
-    tc.assertEqual('…and exports the same regions', json(plain.rules?.regions ?? null), json(erased.rules?.regions ?? null));
+    await body({
+      library, paste, reportRules, openRoom, closeRoom, arm, pick, field, change, clickCell, says, doc, ops: () => S()?.openRoomOps ?? null,
+    });
   } catch (e) {
     tc.reportCondition(`the mechanism row ran without throwing: ${e.message}`, false);
   } finally {
@@ -233,6 +174,154 @@ async function testMazeLabMechanismTools(tc) {
   return tc.getOverallResult();
 }
 
+const testMazeLabMechanismTools = (tc) => inMazeLab(tc, {
+  rowId: ROW_ID, libraryId: 'mechanism_tools', name: 'F5 mechanism row: a corridor', rows: ['#########', '#........', '#########'],
+  item: { x: 7, y: 1, name: 'Past the lock' }, exit: { x: 8, y: 1 },
+}, async ({ library, paste, reportRules, openRoom, closeRoom, arm, pick, field, change, clickCell, says, doc, ops }) => {
+  // ── 1. the corridor as pasted ──
+  if (!await paste(library, 'the SET arm holds the one-room library')) return;
+  const plain = await reportRules('plain');
+  tc.reportCondition('the plain corridor exports its location, and asks for no Progressive Shield',
+    json(plain.rules?.regions ?? '').includes('Past the lock') && !json(plain.rules?.regions ?? '').includes(SHIELD));
+
+  // ── 2. a button, the door it opens, and a one-sided lock, authored with the tools ──
+  if (!await openRoom('author')) return;
+  tc.assertEqual('the palette has no older Button brush', 0, doc().querySelectorAll('#labSetPalette button[data-type="button"]').length);
+  arm('mechDoor');
+  clickCell(DOOR.x, DOOR.y);
+  await says('nothing sends a signal yet (M19)', 'There is nothing in this room to listen to yet. Place a button or a one-sided lock first.');
+  tc.assertEqual('…and nothing was placed', 0, ops());
+  arm('mechButton');
+  tc.reportCondition('the Button tool offers "Stays down"', pick('buttonLatch', 'Stays down'));
+  clickCell(BUTTON.x, BUTTON.y);
+  await says('the button is placed (M12)', `Placed a button at (${BUTTON.x},${BUTTON.y}). Once pressed, it stays down until the player leaves the room.`);
+  arm('mechDoor');
+  tc.reportCondition('"Opened by" offers the button', pick('doorSource', `button at (${BUTTON.x},${BUTTON.y})`));
+  clickCell(DOOR.x, DOOR.y);
+  await says('the door is placed (M13)', `Placed a door at (${DOOR.x},${DOOR.y}), opened by button at (${BUTTON.x},${BUTTON.y}).`);
+  arm('mechLock');
+  clickCell(LOCK.x, LOCK.y);
+  await says('no item chosen (M20)', 'Choose the item that opens the lock first.');
+  tc.reportCondition('"Opened by" offers "Other item…"', pick('lockItem', 'Other item…'));
+  const other = field('lockItemOther');
+  tc.reportCondition('…which opens a text box', !!other && !other.hidden);
+  if (!other) return;
+  other.value = SHIELD;
+  change(other);
+  tc.reportCondition('"Opens from" offers W', pick('lockSide', 'W'));
+  clickCell(LOCK.x, LOCK.y);
+  await says('the lock is placed (M14)', `Placed a one-sided lock at (${LOCK.x},${LOCK.y}). It opens with ${SHIELD} from the W side, and stays open until the player leaves the room.`);
+  tc.assertEqual('three room ops', 3, ops());
+  arm('gate');
+  tc.reportCondition('the direction select offers W', pick('gateDir', 'entering this cell moving W'));
+  clickCell(LOCK.x, LOCK.y);
+  await says('the lock\'s own entry gate stays (M35)', `This entry gate belongs to the one-sided lock at (${LOCK.x},${LOCK.y}). Erase the lock first.`);
+  await closeRoom('author');
+  const full = await reportRules('authored');
+  tc.reportCondition('rules.json asks for the Progressive Shield', json(full.rules?.regions ?? '').includes(SHIELD));
+  tc.assertEqual('…and names no signal', json([]), json(['button_1_held', 'lock_1_open'].filter((n) => json(full.rules?.regions ?? '').includes(n))));
+  const kept = full.library?.entries?.[0]?.payload ?? null;
+  tc.assertEqual('the saved room holds the button, the door, the lock and its three entry gates', json(sorted({
+    buttonLib: { button_1: { kind: 'button', holds: 'button_1_held', latch: {} } },
+    door: [['button_1_held']], lock: [{ name: 'lock_1_open', probe: 'W', local: true }], gates: ['N', 'S', 'W'],
+  })), json(sorted({
+    buttonLib: kept?.buttonLib ?? null, door: kept?.obstacleLib?.door_1?.clear_set ?? null, lock: kept?.obstacleLib?.lock_1?.events ?? null,
+    gates: (kept?.entry_gates ?? []).filter((g) => g.gate === 'lock_1_side').map((g) => g.dir).sort(),
+  })));
+
+  // ── 3. reloaded: the saved library pasted again exports the same ──
+  if (!full.library || !await paste(full.library, 'the SET arm holds the saved library')) return;
+  const reloaded = await reportRules('reloaded');
+  tc.assertEqual('the reloaded library exports the same regions', json(full.rules?.regions ?? null), json(reloaded.rules?.regions ?? null));
+
+  // ── 4. all three erased: the room is the one that was pasted ──
+  if (!await openRoom('erase')) return;
+  doc().querySelector('#labSetPalette button[data-type="erase"]')?.click();
+  for (const [i, c] of [LOCK, DOOR, BUTTON].entries()) {
+    clickCell(c.x, c.y);
+    tc.reportCondition(`(${c.x},${c.y}) was erased`, !!await tc.pollForCondition(() => ops() === i + 1, `erase ${i + 1}`, WAIT, 50));
+  }
+  await closeRoom('erase');
+  const erased = await reportRules('erased');
+  tc.assertEqual('the erased room is saved exactly as the plain one', json(sorted(plain.library?.entries?.[0]?.payload ?? null)),
+    json(sorted(erased.library?.entries?.[0]?.payload ?? null)));
+  tc.assertEqual('…and exports the same regions', json(plain.rules?.regions ?? null), json(erased.rules?.regions ?? null));
+});
+
+/** ⛓ The second row's room: the way on is row 1; the key door on row 3 is the way round it. */
+const LATCH = Object.freeze({ x: 2, y: 1 });
+const TRAP = Object.freeze({ x: 4, y: 0 });
+const HOLD = Object.freeze({ x: 6, y: 3 });
+const PULSER = Object.freeze({ x: 8, y: 0 });
+const testMazeLabTrapPulserTools = (tc) => inMazeLab(tc, {
+  rowId: TRAP_ROW_ID, libraryId: 'trap_pulser_tools', name: 'F5 trap and pulser row: a way round',
+  rows: ['##########', '#.........', '##.###.###', '##.....###', '##########'],
+  item: { x: 7, y: 1, name: 'Past the arrows' }, exit: { x: 9, y: 1 }, obstacles: [{ x: 4, y: 3, id: 'door_red' }],
+}, async ({ library, paste, reportRules, openRoom, closeRoom, arm, pick, clickCell, says, doc, ops }) => {
+  // ── 1. as pasted: the way on is open, so nothing is asked for ──
+  if (!await paste(library, 'the SET arm holds the one-room library')) return;
+  const plain = await reportRules('plain');
+  const regionsOf = (r) => json(r.rules?.regions ?? '');
+  tc.reportCondition('the plain room exports its location, and asks for no key', regionsOf(plain).includes('Past the arrows') && !regionsOf(plain).includes('key_red'));
+
+  // ── 2. a button that stays down and its trap, a held button and its pulser ──
+  if (!await openRoom('author')) return;
+  arm('mechButton');
+  tc.reportCondition('the Button tool offers "Stays down"', pick('buttonLatch', 'Stays down'));
+  clickCell(LATCH.x, LATCH.y);
+  await says('the button that stays down is placed (M12)', `Placed a button at (${LATCH.x},${LATCH.y}). Once pressed, it stays down until the player leaves the room.`);
+  arm('mechTrap');
+  tc.reportCondition('"Arrows fly" offers S', pick('trapFacing', 'S'));
+  clickCell(TRAP.x, TRAP.y);
+  await says('the trap is placed (M15)', `Placed an arrow trap at (${TRAP.x},${TRAP.y}). It fires while the signal from button at (${LATCH.x},${LATCH.y}) is on.`);
+  arm('mechPulser');
+  clickCell(PULSER.x, PULSER.y);
+  await says('a pulser cannot listen to the button that stays down (M22)', 'A pulser cannot listen to a button that stays down.');
+  arm('mechButton');
+  tc.reportCondition('the Button tool offers "Held down"', pick('buttonLatch', 'Held down'));
+  clickCell(HOLD.x, HOLD.y);
+  await says('the held button is placed (M12)', `Placed a button at (${HOLD.x},${HOLD.y}). It sends its signal while the player or a block is on it.`);
+  arm('mechPulser');
+  tc.reportCondition('"Listens to" offers the held button', pick('hears', `button at (${HOLD.x},${HOLD.y})`));
+  clickCell(5, 1);
+  await says('a pulser stands on a wall (M24)', 'A pulser must be on a wall tile, and can only reach open tiles.');
+  clickCell(PULSER.x, PULSER.y);
+  await says('the pulser is placed (M16)', `Placed a pulser at (${PULSER.x},${PULSER.y}). It pulses while the signal from button at (${HOLD.x},${HOLD.y}) is on.`);
+  arm('mechTrap');
+  clickCell(TRAP.x, TRAP.y); // ⛓ selects it; the next click on an open tile is its lane's
+  clickCell(5, 1);
+  await says('a tile joins the trap\'s lane (M17)', 'The arrow trap now covers (5,1).');
+  tc.assertEqual('five room ops', 5, ops());
+  await closeRoom('author');
+  const full = await reportRules('authored');
+  tc.reportCondition('rules.json asks for the key of the way round', regionsOf(full).includes('key_red'));
+  tc.assertEqual('…and names no signal', json([]), json(['button_1_held', 'button_2_held'].filter((n) => regionsOf(full).includes(n))));
+  const kept = full.library?.entries?.[0]?.payload ?? null;
+  tc.assertEqual('the saved room holds the trap with its lane and the pulser with its reach', json(sorted({
+    traps: [{ ...TRAP, id: 'trap_1', label: 'trap_1', lane: [{ x: 4, y: 1 }, { x: 5, y: 1 }] }],
+    trapLib: { trap_1: { kind: 'arrow_trap', name: 'arrow trap', active: 'button_1_held', fires: 'while_active' } },
+    pulsers: [{ ...PULSER, token: 'button_2_held', reach: [{ x: 8, y: 1 }] }],
+  })), json(sorted({ traps: kept?.traps ?? null, trapLib: kept?.trapLib ?? null, pulsers: kept?.pulsers ?? null })));
+
+  // ── 3. reloaded: the same export ──
+  if (!full.library || !await paste(full.library, 'the SET arm holds the saved library')) return;
+  const reloaded = await reportRules('reloaded');
+  tc.assertEqual('the reloaded library exports the same regions', json(full.rules?.regions ?? null), json(reloaded.rules?.regions ?? null));
+
+  // ── 4. all four erased: the room is the one that was pasted ──
+  if (!await openRoom('erase')) return;
+  doc().querySelector('#labSetPalette button[data-type="erase"]')?.click();
+  for (const [i, c] of [PULSER, TRAP, HOLD, LATCH].entries()) {
+    clickCell(c.x, c.y);
+    tc.reportCondition(`(${c.x},${c.y}) was erased`, !!await tc.pollForCondition(() => ops() === i + 1, `erase ${i + 1}`, WAIT, 50));
+  }
+  await closeRoom('erase');
+  const erased = await reportRules('erased');
+  tc.assertEqual('the erased room is saved exactly as the plain one', json(sorted(plain.library?.entries?.[0]?.payload ?? null)),
+    json(sorted(erased.library?.entries?.[0]?.payload ?? null)));
+  tc.assertEqual('…and exports the same regions', json(plain.rules?.regions ?? null), json(erased.rules?.regions ?? null));
+});
+
 registerTest({
   id: ROW_ID,
   name: 'Maze lab: a button, the door it opens and a one-sided lock authored with the tools, saved, reloaded, exported; erased, the room is as it was',
@@ -242,6 +331,19 @@ registerTest({
     + 'rules.json asks for the item and names no signal; the library read back and pasted again exports the same; all three erased, the '
     + 'saved room equals the plain one. Frame put back; world reloaded; database deleted.',
   testFunction: testMazeLabMechanismTools,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+registerTest({
+  id: TRAP_ROW_ID,
+  name: 'Maze lab: an arrow trap and a pulser authored with the tools, each on its button, saved, reloaded, exported; erased, the room is as it was',
+  description: 'F5 lab-maze-mechanisms (⚖ the maintainer 1f216e17, 51dff996): the hosted maze lab on the row\'s own database (asserted absent). '
+    + 'A room with a way on and a key door round it: a button that stays down (M12) sets an arrow trap off (M15), a tile joins its lane '
+    + '(M17); a pulser refuses that button (M22) and a floor tile (M24), and is placed on a wall, listening to a held button (M16). CLOSE, '
+    + 'REPORT: rules.json asks for the key and names no signal; the library read back and pasted again exports the same; all four '
+    + 'erased, the saved room equals the plain one. Frame put back; world reloaded; database deleted.',
+  testFunction: testMazeLabTrapPulserTools,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
