@@ -225,6 +225,7 @@ import './modules/tests/testCases/labSetsListTests.js';
 import './modules/tests/testCases/labSelfContainedTests.js';
 import './modules/tests/testCases/labEditorFoldTests.js';
 import './modules/tests/testCases/labMazeLibraryTests.js';
+import './modules/tests/testCases/apworldSaveCheckTests.js';
 import './modules/tests/testCases/labMazeHandRuleTests.js';
 import './modules/tests/testCases/labMazeStrikeTests.js';
 import './modules/tests/testCases/labMazeMechanismTests.js';
