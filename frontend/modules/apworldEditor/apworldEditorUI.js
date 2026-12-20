@@ -988,7 +988,8 @@ class ApworldEditorUI {
   /**
    * ⛓⛓⛓ edit-room-warn — **A ROOM WAS SAVED: DOES IT FIT ITS RULES, AND CAN THE WORLD STILL BE WON?** (`saveCheck.js`;
    * ⚖ the maintainer 2026-12-20). The save has landed and stays; this only warns, some seconds later, in two lines of
-   * its own. A newer check takes the older one's place. `before` is the document the goal is compared with.
+   * its own. A newer check takes the older one's place. `before` is the document the goal is compared with: the world
+   * as it was OPENED (⚖ the maintainer 2026-12-20), so the line comes back after every save that leaves it lost.
    */
   async _checkSavedRoom({ before, player, region, wording }) {
     this._endSaveCheck();
@@ -6524,7 +6525,6 @@ class ApworldEditorUI {
       const substrate = this.rulesDoc?.preset_sidecars?.[out.op?.player]?.[regionName]?.substrate;
       status = substrateRegistry.get(substrate)?.regionEditStatus?.(out.op?.payload) ?? null;
     } catch { status = null; }
-    const before = this.rulesDoc;
     const saved = this._applyOp(out.op, {
       message: (res) => `${res.description}${out.moved
         ? ` — ${out.moved} access rule${out.moved === 1 ? '' : 's'} re-derived`
@@ -6532,7 +6532,7 @@ class ApworldEditorUI {
     });
     // ⛓ edit-room-warn — by its rules, does the room still fit and the world still end? Asked beside the page.
     if (saved.ok && saved.applied) {
-      this._checkSavedRoom({ before, player: out.op.player, region: regionName, wording: EDITED_ROOM_WORDING });
+      this._checkSavedRoom({ before: this._sessionBase, player: out.op.player, region: regionName, wording: EDITED_ROOM_WORDING });
     }
   }
 

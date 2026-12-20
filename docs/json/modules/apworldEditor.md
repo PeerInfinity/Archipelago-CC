@@ -2867,8 +2867,9 @@ editor warns, in lines of their own directly under the status text (⚖ the main
   before the edit, and still is, is named again. It names every such exit and check. Only a substrate that declares
   `looserRules` on its `regionRoundTrip` is asked; today that is maze
   ([how it decides](../developer/procgen/maze-lab.md#does-a-placed-room-fit-its-rules)).
-- **The goal line** stands after a save of any substrate when the rules reached the goal before that save and do not
-  after it. It is the pipeline's question (`goalReachedByRules`). "Cannot say" is silent, and so is a document
+- **The goal line** stands after a save of any substrate when the rules reached the goal in the world as it was opened
+  and do not after the save (⚖ the maintainer 2026-12-20). So it comes back after every save that leaves the world
+  lost, also one that did not cause it. It is the pipeline's question (`goalReachedByRules`). "Cannot say" is silent, and so is a document
   with several player slots.
 - **Beside the page.** The check runs in a worker of its own, with the region generation time limit as its budget. It
   never stops a Generate and is never stopped by one. Its answer draws its lines and nothing else, so a field being
@@ -2877,8 +2878,8 @@ editor warns, in lines of their own directly under the status text (⚖ the main
   away; a late answer is dropped. The lines hide while another player slot is selected.
 - **No answer** (undecided, over the time limit, a failed worker) shows nothing; the log says why.
 
-Known limits: nothing on the page says the check is still running. A second save before the first answer ends the
-first check, and if the first save lost the goal, the second one compares with a world already lost: no goal line.
+Known limits: nothing on the page says the check is still running, and a second save before the first answer ends the
+first check. The second check asks about the second room only, so a rule line about the first one is never shown.
 
 ### Where the open room lives
 

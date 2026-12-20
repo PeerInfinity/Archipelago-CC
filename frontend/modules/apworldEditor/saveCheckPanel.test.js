@@ -16,6 +16,7 @@ import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import ApworldEditorUI from './apworldEditorUI.js';
 import { fakeDocument, written } from './panelDom.testkit.js';
+import { applyRulesDocOp } from './rulesDocOps.js';
 import {
     answerSaveCheck, EDITED_ROOM_WORDING, LOST_GOAL_WARNING, looserRulesWarning, saveCheckJob,
 } from './saveCheck.js';
@@ -72,9 +73,9 @@ beforeAll(() => {
 afterAll(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 beforeEach(() => { started.length = 0; });
 
-async function open({ doc, player }) {
-    const panel = new ApworldEditorUI({ element: fakeDocument.createElement('div'), on() {} }, {},
-        { subscribe: () => () => {}, unsubscribe() {}, publish() {} });
+async function open({ doc, player }, bus = null) {
+    const panel = new ApworldEditorUI({ element: fakeDocument.createElement('div'), on() {} }, {});
+    if (bus) Object.defineProperty(panel, 'eventBus', { value: bus });
     panel.initialize();
     await vi.waitFor(() => expect(panel._rulesSchema).toBeTruthy());
     panel._chosenPlayer = player;
@@ -108,13 +109,20 @@ describe('a saved room\'s check on the page', () => {
         expect(kids.indexOf(panel.saveWarnings)).toBe(kids.indexOf(panel.statusLabel) + 1);
     });
 
-    it('is asked about the document after the save, against the one before it', async () => {
+    it('is asked about the document after the save, against the world as it was opened: after a second save too', async () => {
         const panel = await open(W);
-        const before = panel.rulesDoc;
-        const run = await save(panel, W, W.rooms[0]);
-        expect(run.args.before).toBe(before);
-        expect(run.args.after).toBe(panel.rulesDoc);
-        expect([run.args.player, run.args.region]).toEqual([W.player, W.rooms[0]]);
+        for (const region of W.rooms.slice(0, 2)) {
+            // eslint-disable-next-line no-await-in-loop
+            const run = await save(panel, W, region);
+            expect(run.args.before).toEqual(W.doc);
+            expect(run.args.after).toBe(panel.rulesDoc);
+            expect(run.args.after).not.toEqual(W.doc);
+            expect([run.args.player, run.args.region]).toEqual([W.player, region]);
+        }
+        const other = structuredClone(W.doc);
+        other.game_name = 'another world';
+        panel._openSession(other, { kind: 'rules', source: 'other' });
+        expect((await save(panel, { ...W, doc: other }, W.rooms[0])).args.before).toEqual(other);
     });
 
     it('the answer draws nothing else: every field keeps its node, its typed text and the focus', async () => {
@@ -229,6 +237,74 @@ describe('the check is about one document', () => {
         panel.playerId = slot;
         panel._drawSaveCheck();
         expect(lines(panel)).toHaveLength(2);
+    });
+});
+
+describe('the goal line, over several saves (the real answer)', () => {
+    const FALSE = { rule: 'False_' };
+    const shut = (rules) => Object.fromEntries(Object.entries(rules).map(([kind, of]) => [kind, Object.fromEntries(Object.keys(of).map((n) => [n, FALSE]))]));
+    /** The save, its rules all shut when `lost`, else as the world was opened with. */
+    const out = (world, region, lost) => {
+        const o = savedRoom(world, region);
+        if (lost) o.op.rules = shut(o.op.rules);
+        return o;
+    };
+    const real = (args) => answerSaveCheck(structuredClone(saveCheckJob(args)), { registry: substrateRegistry });
+    const after = (world, region) => applyRulesDocOp(world.doc, out(world, region, true).op).doc;
+    /** The first committed world one shut room of which loses the goal. */
+    const G = WORLDS.flatMap((w) => w.rooms.map((region) => ({ ...w, region })))
+        .find((w) => real({ before: w.doc, after: after(w, w.region), player: w.player, region: w.region }).lostGoal);
+    const goalLine = async (panel, o) => {
+        const run = await save(panel, G, G.region, o);
+        await run.answer(real(run.args));
+        return lines(panel).includes(LOST_GOAL_WARNING);
+    };
+    /** Another wall, so the second save is an edit. */
+    const again = (o) => {
+        const { tiles } = o.op.payload;
+        tiles[tiles.indexOf(1)] = 0;
+        return o;
+    };
+
+    it('a second edit that does not mend it brings the line again; one that mends it does not', async () => {
+        const panel = await open(G);
+        expect(await goalLine(panel, out(G, G.region, true))).toBe(true);
+        expect(await goalLine(panel, again(out(G, G.region, true)))).toBe(true);
+        expect(await goalLine(panel, out(G, G.region, false))).toBe(false);
+    });
+
+    it('a rule broken by hand before the edit brings it too', async () => {
+        const panel = await open(G);
+        for (const [i, e] of (G.doc.regions[G.player][G.region].exits ?? []).entries()) {
+            expect(panel._applyOp({ op: 'set-rule-tree', player: G.player, path: { region: G.region, kind: 'exit', index: i }, tree: FALSE }).ok, e.name).toBe(true);
+        }
+        expect(lines(panel)).toEqual([]);
+        expect(await goalLine(panel, out(G, G.region, true))).toBe(true);
+    });
+
+    it('Apply, whose world comes back to the editor as a load, does not open it anew', async () => {
+        const heard = new Map();
+        const published = [];
+        const panel = await open(G, {
+            subscribe: (name, fn) => { heard.set(name, fn); return () => {}; }, unsubscribe() {},
+            publish: (name, data) => {
+                if (name !== 'files:jsonLoaded') return;
+                published.push(data.jsonData);
+                heard.get('stateManager:rawJsonDataLoaded')({ rawJsonData: data.jsonData, source: data.sourceName });
+            },
+        });
+        expect(await goalLine(panel, out(G, G.region, true))).toBe(true);
+        await panel._handleApply();
+        expect(published).toHaveLength(1);
+        expect(await goalLine(panel, again(out(G, G.region, true)))).toBe(true);
+    });
+
+    it('another world loaded: its own opened state counts, so one lost when opened never brings it', async () => {
+        const panel = await open(G);
+        expect(await goalLine(panel, out(G, G.region, true))).toBe(true);
+        panel._openSession(structuredClone(after(G, G.region)), { kind: 'rules', source: 'other' });
+        expect(lines(panel)).toEqual([]);
+        expect(await goalLine(panel, again(out(G, G.region, true)))).toBe(false);
     });
 });
 

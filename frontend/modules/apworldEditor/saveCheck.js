@@ -7,7 +7,8 @@
  *   1. which rules of the region, as they stand after the save, promise more than its room allows. The substrate answers
  *      (`regionRoundTrip.looserRules`); one that declares none is not asked. The state BEFORE the save plays no part:
  *      after a first warning the person edits again, and silence would read as "fixed".
- *   2. the goal: reached by the rules of `before`, and not by the rules of `after`.
+ *   2. the goal: reached by the rules of `before`, and not by the rules of `after`. The panel hands the world as it was
+ *      opened (⚖ the maintainer 2026-12-20): a second edit that does not mend a lost world warns again.
  *
  * The answer is about `after` and nothing else. The caller shows it only while that is still its document.
  * "Cannot say" is never shown (`undecided` names why, for the log).
