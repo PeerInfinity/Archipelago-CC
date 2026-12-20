@@ -381,6 +381,10 @@ class BaseGameExportHandler(
 
         # Functions behind helper calls that the search by name does not find (register_lost_helper)
         self._lost_helpers: Dict[str, Any] = {}
+        # Bodies of the game's own rule types, and which of their fields hold rules (helper_discovery.py)
+        self._custom_rule_bodies: Dict[str, Any] = {}
+        self._custom_rule_fields: Dict[str, Any] = {}
+        self._custom_rule_ranges: Dict[str, Any] = {}
         self._helper_module_cache: Dict[str, Any] = {}
         # Cache of analyzed helper definitions (for auto-preserved large helpers)
         self._analyzed_helper_cache: Dict[str, Any] = {}
@@ -583,6 +587,9 @@ class BaseGameExportHandler(
         self._discovered_param_mappings = {}
         self._helper_object_params = {}
         self._lost_helpers = {}
+        self._custom_rule_bodies = {}
+        self._custom_rule_fields = {}
+        self._custom_rule_ranges = {}
 
     def get_effective_state_method_replacements(self) -> Dict[str, Dict[str, Any]]:
         """Get the effective STATE_METHOD_REPLACEMENTS combining auto-detected and manual.

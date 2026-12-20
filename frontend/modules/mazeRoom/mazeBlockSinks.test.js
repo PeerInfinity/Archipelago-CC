@@ -5,7 +5,7 @@
  * uncleared obstacle, so L8's lane block — which the game shoves into the water to open the way to L9 — needed Swim.
  * A world's `block_sinks` cells now take a pushed block whatever their clearance and remove it for the visit.
  */
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
     createWorld, createState, step, whyBlocked, mazeVisitedKey, worldInputs, setTile, setObstacle, setBlock,
@@ -16,7 +16,6 @@ import { scriptedStep } from './tileSpike/tileStep.js';
 import { deriveRequires } from './mazeQueueExecutor.js';
 import { moveEntry } from './mazeKeys.js';
 import HELPERS from './tileSpike/maze_tiles.helpers.json' with { type: 'json' };
-import { buildPlaythroughMaze } from '../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
 
 const SWIM = 'Progressive Swim';
 
@@ -170,17 +169,16 @@ describe('whyBlocked ⇔ step and scripted ≡ native over every reachable (stat
 });
 
 describe('Seedling L8 — the projection lays the water as sinks and the lane opens empty-handed', () => {
-    let payload;
-    beforeAll(() => {
-        const rules = JSON.parse(buildPlaythroughMaze({ levels: ['level_7', 'level_8', 'level_9'] }).text);
-        payload = rules.preset_sidecars['1'].level_8.playable_payload;
-    }, 300_000);
+    // Read from the committed preset: compiling any level first analyses the whole atlas (over a minute).
+    // ⛔ That the preset IS the compiler's output is pinned by `procgenPipeline/regionAtlasLevelWorld.test.js`
+    // ("is byte-identical to its compile"): without that row, a compiler change would not show here.
+    const committed = JSON.parse(readFileSync(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json',
+        import.meta.url), 'utf8'));
+    const payload = Object.values(committed.preset_sidecars['1']).find((s) => s.playable_payload?.atlas_region === 'level_8').playable_payload;
 
     it('block_sinks holds the water beside the lane block (5,7); a level world without a block carries none', () => {
         expect(payload.blocks).toEqual([{ x: 7, y: 3 }, { x: 6, y: 7 }]);
         expect(payload.block_sinks).toContainEqual({ x: 5, y: 7 });
-        const committed = JSON.parse(readFileSync(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json',
-            import.meta.url), 'utf8'));
         for (const [name, sc] of Object.entries(committed.preset_sidecars['1'])) {
             if (!sc.playable_payload?.blocks) expect(sc.playable_payload?.block_sinks, name).toBeUndefined();
         }

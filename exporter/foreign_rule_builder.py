@@ -26,7 +26,7 @@ import dataclasses
 import logging
 from collections.abc import Mapping
 from enum import Enum
-from typing import Any, Dict, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -110,18 +110,25 @@ def is_foreign_resolved_rule(rule_obj: Any) -> bool:
     return isinstance(rule_name, str) and bool(rule_name)
 
 
-def serialize_foreign_resolved_rule(rule_obj: Any) -> Dict[str, Any]:
+def serialize_foreign_resolved_rule(
+        rule_obj: Any, custom_node: Optional[Callable[[Any], Optional[Dict[str, Any]]]] = None) -> Dict[str, Any]:
     """Serializes a foreign Resolved rule to the fork's Rule Builder dict shape.
+
+    ``custom_node`` answers the node for a rule of a type the game defines itself, else None.
 
     Raises ForeignRuleSerializationError if any field holds a value we cannot
     represent; callers should treat that as "fall back to the normal path".
     """
-    return _serialize_rule(rule_obj, 0)
+    return _serialize_rule(rule_obj, 0, custom_node)
 
 
-def _serialize_rule(rule_obj: Any, depth: int) -> Dict[str, Any]:
+def _serialize_rule(rule_obj: Any, depth: int, custom_node: Any = None) -> Dict[str, Any]:
     if depth > _MAX_DEPTH:
         raise ForeignRuleSerializationError("Rule nesting exceeded the maximum supported depth")
+
+    custom = custom_node(rule_obj) if custom_node else None
+    if custom is not None:
+        return custom
 
     rule_name = get_rule_name(rule_obj)
     result: Dict[str, Any] = {"rule": rule_name}
@@ -145,15 +152,15 @@ def _serialize_rule(rule_obj: Any, depth: int) -> Dict[str, Any]:
 
         # NestedRule-like rules serialize their children at the top level
         if name == "children" and _is_rule_sequence(value):
-            result["children"] = [_serialize_rule(child, depth + 1) for child in value]
+            result["children"] = [_serialize_rule(child, depth + 1, custom_node) for child in value]
             continue
         if name == "count" and rule_name in _TOP_LEVEL_COUNT_RULES:
-            result["count"] = _serialize_value(value, depth + 1)
+            result["count"] = _serialize_value(value, depth + 1, custom_node)
             continue
         if allowed_args is not None and name not in allowed_args:
             continue
 
-        args[name] = _serialize_value(value, depth + 1)
+        args[name] = _serialize_value(value, depth + 1, custom_node)
 
     # Match the fork's per-rule arg conventions
     if rule_name in ("HasAllCounts", "HasAnyCount") and "item_counts" in args:
@@ -174,7 +181,7 @@ def _is_rule_sequence(value: Any) -> bool:
     )
 
 
-def _serialize_value(value: Any, depth: int) -> Any:
+def _serialize_value(value: Any, depth: int, custom_node: Any = None) -> Any:
     if depth > _MAX_DEPTH:
         raise ForeignRuleSerializationError("Rule nesting exceeded the maximum supported depth")
 
@@ -189,11 +196,11 @@ def _serialize_value(value: Any, depth: int) -> Any:
         # A rule (or field resolver) from this fork nested inside a foreign tree
         return value.to_dict()
     if is_foreign_resolved_rule(value):
-        return _serialize_rule(value, depth + 1)
+        return _serialize_rule(value, depth + 1, custom_node)
     if isinstance(value, Mapping):
-        return {_serialize_key(key): _serialize_value(item, depth + 1) for key, item in value.items()}
+        return {_serialize_key(key): _serialize_value(item, depth + 1, custom_node) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
-        return [_serialize_value(item, depth + 1) for item in value]
+        return [_serialize_value(item, depth + 1, custom_node) for item in value]
     raise ForeignRuleSerializationError(
         f"Unsupported value of type {type(value).__name__} in a foreign Rule Builder rule"
     )
