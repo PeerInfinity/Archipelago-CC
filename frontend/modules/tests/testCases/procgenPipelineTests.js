@@ -399,11 +399,13 @@ async function procgenPipelineMazeEditLostPart(testController) {
         const win = () => lab?.iframe?.contentWindow ?? null;
         const el = (id) => lab?.iframe?.contentDocument?.getElementById(id) ?? null;
         const set = () => win()?.__mazeLab?.set ?? null;
+        // the round trip stamps the id: `hub-<region>-<hash>`
+        const holds = (regionId) => !!set()?.library_id?.startsWith(`hub-${regionId}-`);
         /** The room is open in the lab, and the Button tool puts a button on `cell`. */
         const placeButton = async (regionId, cell, size) => {
             const label = `the maze lab holds ${regionId} open`;
             const isOpen = await testController.pollForCondition(
-                () => set()?.openRoom === 0 && set()?.library_id === `hub-${regionId}` && el('editRoomClose')?.disabled === false,
+                () => set()?.openRoom === 0 && holds(regionId) && el('editRoomClose')?.disabled === false,
                 label, 60000, 100);
             testController.reportCondition(label, !!isOpen);
             if (!isOpen) return false;
@@ -441,7 +443,7 @@ async function procgenPipelineMazeEditLostPart(testController) {
         const payload = JSON.parse(before).preset_sidecars['1'][second.region_id].playable_payload;
         lab.load(mazeRegionRoundTrip.open({ regionId: second.region_id, payload }).session.record);
         testController.reportCondition(`the lab took ${second.region_id}`, !!await testController.pollForCondition(
-            () => set()?.library_id === `hub-${second.region_id}`, `the lab took ${second.region_id}`, 15000, 50));
+            () => holds(second.region_id), `the lab took ${second.region_id}`, 15000, 50));
         lab.navigate('?source=set&room=0');
         if (!await placeButton(second.region_id, freeCell(deserializeMazeWorldWithKinds(payload)), payload)) return testController.getOverallResult();
         el('editRoomClose').click();
