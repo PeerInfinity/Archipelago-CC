@@ -136,6 +136,7 @@ import { placeableTileKinds } from './mazeRoomEditor.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { placedTileKindDrift } from './mazeTileKinds.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
+import { HAZARD_TOOLS } from './mazeLabHazardTools.js';
 import { drawEntryGates, drawLabFeatures, drawSelectedExit, featureCellsOf } from './mazeLabFeatureDraw.js';
 import {
     copyFiledSentence, copyInvalidSentence, copyLibraryOf, copyNotFiledSentence, copyOpenedHereSentence, derivedBannerOf, editableCopyPress, seedlingLinkLabel, viewOnlyKindOf,
@@ -979,7 +980,7 @@ export function main() {
             tileArt: labTileArt, tileKinds: labTileKinds ?? {},
         });
         // ⛓ F2 lab-maze-derived-view-copy (⚖ the maintainer R5 "with every feature drawn") — the features `drawWorld` has no art
-        //   for (entry gates, block sinks, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
+        //   for (entry gates, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
         //   ⛔ Not in `drawWorld`: that is the panel's draw too. Draw only (⚖ design-13 D13-4).
         lastFeatureDraw = params.source === SOURCES.SET ? drawLabFeatures(ctx, w, { tilePx: TILE_PX }) : null;
         // ⛓ F3 lab-maze-exits-entry-gates — TOOL-TIME overlays, only while an exit / gate tool is armed (so no canvas
@@ -1445,6 +1446,7 @@ export function main() {
         renderStrikeForm(box, feature.strike, current, applyHere);
         for (const m of MECHANISM_TOOLS) box.appendChild(toolButton(m));
         renderMechanismForm(box, feature.mechanism, current, applyHere);
+        for (const h of HAZARD_TOOLS) box.appendChild(toolButton(h));
     };
 
     const OTHER = Symbol('other');

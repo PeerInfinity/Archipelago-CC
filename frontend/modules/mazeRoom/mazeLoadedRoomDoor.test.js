@@ -21,6 +21,8 @@ import { closeRoomSession, createMazeSetAdapter, createSetSession } from './maze
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { reseatThings } from './mazeThings.js';
+import { recordingContext } from './drawOpRecorder.js';
+import { COLORS } from './mazeRoomRender.js';
 import {
     _lastSavedPayloadOf, correctSavedPayload, labLoadRefusal, labRoundTrip, openLoadedRoomInLab, roomBaseline,
 } from './mazeLoadedRoomDoor.js';
@@ -593,5 +595,34 @@ describe('a world with shuffled items (nes-maze-rom S13): play shows the placed 
         expect(panel.world.tiles[y * payload.width + x]).toBe(1);
         expect(cells(panel.world.items)).toEqual(cells(placedWorld(rules).items));
         expect(own(_lastSavedPayloadOf(panel.world))).toEqual(own(payload));
+    });
+});
+
+describe('F6 lab-maze-hazards: a block and a place where it sinks, made in the lab, played on the panel', () => {
+    it('the pushed block sinks, the tile is marked, and Reset Player brings the block back', () => {
+        // ⛓ a room with a straight way of four open tiles from its entrance to the east; the block goes on the second, the sink on the third
+        const rules = rulesOf('procgen_maze/AP_1/AP_1_rules.json');
+        const [R, { x: ex, y }] = Object.entries(rules.preset_sidecars['1']).map(([id, { playable_payload: p }]) => [id, p.entrance, p])
+            .find(([, e, p]) => [0, 1, 2, 3].every((d) => e.x + d < p.width && p.tiles[e.y * p.width + e.x + d] === 0)
+                && p.items.length === 0 && p.obstacles.length === 0);
+        const panel = panelOn(rules, R);
+        const { res, results } = drive(panel, (session) => {
+            for (const op of [{ op: 'setBlock', x: ex + 1, y }, { op: 'toggleSink', x: ex + 2, y }]) expect(session.apply(op).ok).toBe(true);
+        });
+        expect(res.ok, res.why).toBe(true);
+        expect(results).toEqual([{ ok: true, regionId: R, changed: true }]);
+        panel.rootElement ??= { focus() {} };
+        panel.fogEnabled = false; // ⛓ fog hides the marker of a tile not seen yet, like everything on it
+        const marks = () => {
+            const ctx = recordingContext();
+            panel._drawWorld({ getContext: () => ctx, width: 0, height: 0 }, null);
+            return ctx.__log.filter((op) => op === `fillStyle=${bytes(COLORS.blockSink)}`).length;
+        };
+        panel._onResetPlayerClick();
+        expect([panel.state.blocks, marks()]).toEqual([[`${ex + 1},${y}`], 1]);
+        for (let i = 0; i < 2; i += 1) panel._handleKeydown({ key: 'ArrowRight', shiftKey: false, preventDefault: () => {} });
+        expect([panel.state.player_pos, panel.state.blocks, marks()]).toEqual([{ x: ex + 2, y }, [], 1]);
+        panel._onResetPlayerClick();
+        expect([panel.state.player_pos, panel.state.blocks]).toEqual([{ x: ex, y }, [`${ex + 1},${y}`]]);
     });
 });
