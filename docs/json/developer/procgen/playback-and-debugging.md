@@ -124,7 +124,7 @@ World/state/input shapes, step functions, and goal predicates are all per-game; 
 
 ## Per-substrate visualizers
 
-The maze panel's playthrough visualizer (`frontend/modules/mazeRoom/mazeRoomVisualizer.js`) drives an automated tile-walk through the loaded region, surfacing each step's outcome (move, pickup, exit-cross, blocked — with rule-evaluation context when blocked). It owns a PlaybackClock and its *own* simulated per-region state, publishing `playback:snapshotUpdated` for opt-in subscribers rather than touching `stateManager:snapshotUpdated`. Bounce's equivalent "watch it play" surface is the bot driver itself ([Bounce Substrate](./bounce.md)).
+The maze panel's playthrough visualizer (`frontend/modules/mazeRoom/mazeRoomVisualizer.js`) drives an automated tile-walk through the loaded region, surfacing each step's outcome (move, pickup, exit-cross, blocked — with rule-evaluation context when blocked). It owns a PlaybackClock and its *own* simulated per-region state, publishing `playback:snapshotUpdated` for opt-in subscribers rather than touching `stateManager:snapshotUpdated`. Its inventory is its own only when it is used without a host. In the maze panel it holds what Archipelago's latest snapshot says, as keyboard play does: walking over a location sends the check and adds nothing. When the walk runs out of targets while one of its checks has no answer yet, it waits for the next snapshot, plans again and goes on; Stop, Reset and leaving the room end the waiting. Items that arrive after "Done." lift it, but the player presses the button. Bounce's equivalent "watch it play" surface is the bot driver itself ([Bounce Substrate](./bounce.md)).
 
 ## Headless verification
 

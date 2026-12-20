@@ -7,7 +7,9 @@
  * Owns:
  *   - PlaybackClock (Phase 1.2)
  *   - Per-region simulated state: player position, inventory,
- *     checkedLocations. Independent of stateManager — the
+ *     checkedLocations. Where Archipelago decides (`apState`), the
+ *     inventory is Archipelago's and a pickup adds nothing to it;
+ *     on its own, the cell's item counts. Either way the
  *     visualizer publishes `playback:snapshotUpdated` (Phase 1.1)
  *     for opt-in subscribers, NOT `stateManager:snapshotUpdated`.
  *   - A target source: for v1, the alphabetically-first
@@ -65,7 +67,15 @@ export class MazeRoomVisualizer {
         onStep = null,
         // OBSTACLE MEMORY: the state a room starts in; the panel's has the remembered obstacles already open.
         freshState = createState,
+        // ARCHIPELAGO DECIDES: `() => {inventory, checked}` (its latest word) or null when nobody does. While it answers,
+        // the walker's inventory is that one, and `onApSnapshot()` must be called each time it changes.
+        apState = null,
     } = {}) {
+        this._apState = apState;
+        // Checks this walker sent that Archipelago has not answered yet, oldest first.
+        this._openChecks = new Set();
+        // Null, or what waits for Archipelago's next word: `{resume?, ended?, instant?}` (`waitForAp`).
+        this._waiting = null;
         this._freshState = freshState;
         this._eventBus = eventBus;
         this._onRegionCross = onRegionCross;
@@ -113,14 +123,13 @@ export class MazeRoomVisualizer {
         // player. Null = fall back to the procgen-local subset evaluator.
         this._clearanceOpts = null;
         this._checkedLocations = new Set(); // Set<locationName>
-        this._visitedItemPositions = new Set(); // Set<"x,y"> picked up
+        this._visitedItemPositions = new Set(); // Set<"region|x,y"> picked up
         this._visitedExits = new Set(); // Set<exit_id> already crossed
         // X1 consumable tiles. Keyed by REGION + posKey rather than by
         // AP location name, because these tiles deliberately have no
         // location name to hang off stateManager's checkedLocations
         // (D10). Region-qualified so the same coordinates in two regions
-        // stay independent — unlike _visitedItemPositions, this set has
-        // to survive cross-region continuations.
+        // stay independent: the set survives cross-region continuations.
         //
         // Cleared wholesale on a loop reset (X1-R1: collected tiles are
         // always available again in the next loop). Outside loop mode
@@ -178,6 +187,7 @@ export class MazeRoomVisualizer {
         const same = this._world === world && this._regionId === regionId;
         this._world = world ?? null;
         this._regionId = regionId ?? null;
+        this._endWaiting();
         if (same) {
             // Re-entry into the same region (typical when bouncing
             // back through another substrate — e.g. maze -> text-
@@ -236,8 +246,11 @@ export class MazeRoomVisualizer {
 
     reset({ silent = false } = {}) {
         this._clock.stop();
+        this._endWaiting();
+        this._openChecks.clear();
         this._state = this._world ? this._freshState(this._world, this._regionId) : null;
         this._inventory = new Map();
+        this.takeApInventory();
         this._checkedLocations = new Set();
         this._visitedItemPositions = new Set();
         this._visitedExits = new Set();
@@ -262,12 +275,14 @@ export class MazeRoomVisualizer {
 
     play(rateHz = DEFAULT_RATE_HZ) {
         if (this._completed || this._stuck) return;
+        if (this._waiting) this._waiting.instant = false;
         this._clock.start(rateHz);
         this._notifyChange();
     }
 
     stop() {
         this._clock.stop();
+        this._endWaiting();
         this._notifyChange();
     }
 
@@ -286,9 +301,11 @@ export class MazeRoomVisualizer {
         let i = 0;
         const wasRunning = this._clock.isRunning();
         if (wasRunning) this._clock.stop();
-        while (!this._completed && !this._stuck && i++ < SAFETY) {
+        while (!this._completed && !this._stuck && !this._waiting && i++ < SAFETY) {
             this._tick();
         }
+        // It goes on, at once, when Archipelago answers.
+        if (this._waiting) this._waiting.instant = true;
         this._notifyChange();
     }
 
@@ -318,9 +335,57 @@ export class MazeRoomVisualizer {
         }
     }
 
+    /** Hold what Archipelago says is held. False when nobody decides (the walker then keeps its own). */
+    takeApInventory() {
+        const ap = this._apState?.() ?? null;
+        if (!ap) return false;
+        this.setInventory(ap.inventory);
+        return true;
+    }
+
     /**
-     * OBSTACLE EVENTS: the panel collected an event. A walk in flight keeps its own inventory, so it is told here;
-     * otherwise its next snapshot would show the opened obstacle shut again.
+     * Archipelago spoke: take its inventory, and go on if the walk was waiting for it. A snapshot answers the open checks
+     * it holds, or else the oldest one (refused), so no refusal leaves the walk waiting. A walk that is "Done." does not
+     * start again by itself: new items only lift the "Done.", and the player presses.
+     */
+    onApSnapshot() {
+        const before = this._inventory;
+        if (!this.takeApInventory()) return;
+        const { checked } = this._apState();
+        const accepted = [...this._openChecks].filter((name) => checked?.has(name));
+        for (const name of accepted.length > 0 ? accepted : [...this._openChecks].slice(0, 1)) this._openChecks.delete(name);
+        if (this._waiting) {
+            const { resume, instant } = this._waiting;
+            this._waiting = null;
+            resume?.();
+            if (instant) this.instant();
+            else this._notifyChange();
+        } else if (this._completed && !sameCounts(before, this._inventory)) {
+            this._completed = false;
+            this._notifyChange();
+        }
+    }
+
+    /** True while a check this walker sent has no answer from Archipelago: what is out of reach now may open with it. */
+    hasOpenCheck() { return this._openChecks.size > 0; }
+
+    /**
+     * Wait for Archipelago's next word. `resume` is called with it; `ended` instead when Stop, Reset or leaving the room
+     * ends the waiting first. With neither, the walker just picks its next target.
+     */
+    waitForAp({ resume = null, ended = null } = {}) {
+        this._waiting = { resume, ended, instant: false };
+        this._notifyChange();
+    }
+
+    _endWaiting() {
+        const waiting = this._waiting;
+        this._waiting = null;
+        waiting?.ended?.();
+    }
+
+    /**
+     * OBSTACLE EVENTS: the panel collected an event, so the walk in flight holds it.
      */
     noteHeldEvent(name) {
         if (!this._inventory.has(name)) this._inventory.set(name, 1);
@@ -343,6 +408,7 @@ export class MazeRoomVisualizer {
     isRunning() { return this._clock.isRunning(); }
     isCompleted() { return this._completed; }
     isStuck() { return this._stuck; }
+    isWaiting() { return this._waiting !== null; }
     isExternallyControlled() { return this._externallyControlled; }
 
     /**
@@ -367,6 +433,7 @@ export class MazeRoomVisualizer {
     walkToTile({ x, y, name = null } = {}) {
         this._externallyControlled = true;
         if (!this._world || !this._state) return;
+        this._endWaiting();
         // The gate's answer was about that moment: a new walk asks again. (A walk the LEVEL stopped stays stopped.)
         if (this._stoppedByGate) this._stuck = false;
         this._stoppedByGate = false;
@@ -423,6 +490,11 @@ export class MazeRoomVisualizer {
             this._target = target;
             this._plan = [];
             this._planIdx = 0;
+            if (this.hasOpenCheck()) {
+                const forget = () => { this._target = null; };
+                this.waitForAp({ resume: () => this.walkToTile({ x, y, name }), ended: forget });
+                return;
+            }
             this._stuck = true;
             this._clock.stop();
             this._log.push({
@@ -469,6 +541,7 @@ export class MazeRoomVisualizer {
             log: this._log.slice(),
             completed: this._completed,
             stuck: this._stuck,
+            waiting: this.isWaiting(),
             running: this._clock.isRunning(),
         };
     }
@@ -486,6 +559,7 @@ export class MazeRoomVisualizer {
             this._clock.stop();
             return;
         }
+        if (this._waiting) return; // Archipelago's next word ends it (`onApSnapshot`)
 
         if (!this._target || this._planIdx >= this._plan.length) {
             // Externally-controlled mode: an outer controller owns
@@ -494,6 +568,10 @@ export class MazeRoomVisualizer {
             // fallback, no premature "completed" state.
             if (this._externallyControlled) return;
             this._pickAndPlan();
+            if (!this._target && this.hasOpenCheck()) {
+                this.waitForAp();
+                return;
+            }
             if (!this._target) {
                 this._completed = true;
                 this._clock.stop();
@@ -681,11 +759,14 @@ export class MazeRoomVisualizer {
             // logging a "rejected" entry every time the bot walks back
             // through an already-checked tile.
             const alreadyChecked = locationName && this._checkedLocations.has(locationName);
-            // Inventory + visited-position tracking is idempotent and
-            // useful even on repeats (e.g. for fog-of-war seen-set
-            // bookkeeping), so update those unconditionally.
-            this._inventory.set(itemId, (this._inventory.get(itemId) ?? 0) + 1);
-            this._visitedItemPositions.add(key);
+            // Where Archipelago decides, the cell's item is only what the cell shows: what it gives comes with the next
+            // snapshot. With nobody to ask, the cell's item counts, once.
+            const visited = `${this._regionId ?? '?'}|${key}`;
+            const ap = this._apState?.() ?? null;
+            if (!ap && !this._visitedItemPositions.has(visited)) {
+                this._inventory.set(itemId, (this._inventory.get(itemId) ?? 0) + 1);
+            }
+            this._visitedItemPositions.add(visited);
             if (locationName) this._checkedLocations.add(locationName);
             if (alreadyChecked) return null;
             this._log.push({
@@ -699,7 +780,9 @@ export class MazeRoomVisualizer {
             // the dispatcher. Skipped on repeats above so the bot's
             // cursor doesn't process the same location twice.
             if (locationName && this._onLocationCheck) {
-                this._onLocationCheck(locationName, itemId, this._regionId);
+                const sent = this._onLocationCheck(locationName, itemId, this._regionId) !== false;
+                // A place Archipelago already has gets no answer from a server, so it is not waited for.
+                if (ap && sent && !ap.checked?.has(locationName)) this._openChecks.add(locationName);
             }
             return `pickup ${itemId}`;
         }
@@ -823,7 +906,7 @@ export class MazeRoomVisualizer {
         if (!this._world) return [];
         const items = [];
         for (const [posKey, itemId] of this._world.items ?? []) {
-            if (this._visitedItemPositions.has(posKey)) continue;
+            if (this._visitedItemPositions.has(`${this._regionId ?? '?'}|${posKey}`)) continue;
             const [xs, ys] = posKey.split(',');
             const x = Number.parseInt(xs, 10);
             const y = Number.parseInt(ys, 10);
@@ -920,6 +1003,10 @@ export class MazeRoomVisualizer {
     _notifyChange() {
         if (this._onStateChange) this._onStateChange();
     }
+}
+
+function sameCounts(a, b) {
+    return a.size === b.size && [...a].every(([id, n]) => b.get(id) === n);
 }
 
 function describeRule(rule) {
