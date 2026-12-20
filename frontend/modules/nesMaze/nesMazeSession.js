@@ -185,7 +185,10 @@ export function createNesMazeSession(o) {
         for (const name of s.knownNames) { const id = T.locationId.get(name); if (id) s.host.know(id); }
     }
 
-    /** S14: the place is open for the ROM from now on. Straight to the ring: a step that opened it is answered before the next. */
+    /**
+     * S14: the place is open for the ROM from now on. Not in `given` nor `knownNames`: the AP state never has it, and a
+     * snapshot without it is no step back.
+     */
     function givePlace(place) {
         if (s.places.has(place)) return;
         s.places.add(place);
@@ -305,7 +308,7 @@ export function createNesMazeSession(o) {
         const checked = new Set(snapshot?.checkedLocations instanceof Set || Array.isArray(snapshot?.checkedLocations)
             ? snapshot.checkedLocations : []); // a copy: the snapshot is not ours to add to
         const want = new Map();
-        for (const [name, id] of T.itemId) if (!hiddenItems.has(id)) want.set(id, Math.max(0, Math.min(255, Number(inv[name]) || 0)));
+        for (const [name, id] of T.itemId) want.set(id, Math.max(0, Math.min(255, Number(inv[name]) || 0)));
         // S11: an opened obstacle is known when its event is checked or its item is held (`snapshotHoldsEvent`)
         for (const l of T.locations.values()) if (l.opens === 'event' && (Number(inv[l.name]) || 0) > 0) checked.add(l.name);
         const wentBack = [...s.given].some(([id, n]) => (want.get(id) ?? 0) < n)
