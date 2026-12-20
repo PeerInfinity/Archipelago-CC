@@ -82,6 +82,7 @@ import { closeRoomSession, createMazeSetAdapter, createSetSession } from './maze
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { LAB_CAPTURE_DEPS, countedRequirements, countedRequirementsNote } from './mazeLabCapture.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
+import { placedMazePayload } from '../procgenCore/placedMazeItems.js';
 
 const SUBSTRATE = 'maze';
 const LSP = 'longestShortestPath';
@@ -307,7 +308,8 @@ export function openLoadedRoomInLab(panel, {
             let nextWorld;
             try {
                 next = savedPayloadOf(saved, ctx, counted);
-                nextWorld = entry.deserializeWorld(next);
+                // play shows the items AP placed there; `next`, what a later open starts from, keeps the room's own
+                nextWorld = entry.deserializeWorld(placedMazePayload(rules, player ?? '1', next));
             } catch (e) {
                 done({ ok: false, regionId, why: `the Maze Lab's save of "${regionId}" was refused — ${e.message}` });
                 return;

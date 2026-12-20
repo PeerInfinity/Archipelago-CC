@@ -2053,6 +2053,11 @@ placements, 14 items), before → after:
 
 ## The Map tab
 
+A maze cell shows the item Archipelago placed there (another player's as the white Archipelago mark), as every view
+of the loaded world does. It is a picture: the document keeps its rooms' own items, and Download, Apply and the room
+editor work on those. The cells of a connected room's document hold no items at all; its placements are in the
+locations, and the Map reads them from there.
+
 ⚖ *"One specific thing that I want to factor out of the procgen pipeline panels
 is the code to graphically display all of the regions as an interconnected map.
 I want that to be accessible directly from a tab in the APWorld editor."*

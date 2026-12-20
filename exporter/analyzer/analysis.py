@@ -6,25 +6,21 @@ point for analyzing rule functions and AST nodes.
 """
 
 import ast
-import inspect
 import json
 import logging
 import traceback
 import types
-from typing import Optional, Callable, Dict, Any, Tuple
+from typing import Optional, Callable, Dict, Any
 
 from .rule_analyzer import RuleAnalyzer
 from .source_extraction import _clean_source, report_source_unavailable
 from .utils import make_json_serializable
-from .cache import parameterless_func_cache, closure_func_identity_cache
+from .cache import closure_func_identity_cache
 from exporter.constants import MAX_ANALYZE_RULE_CALLS
 from exporter.profiling import profiler
 
 # Global counter for detecting infinite loops
 _analyze_rule_call_count = 0
-
-# Standard parameters that don't affect cacheability
-_STANDARD_PARAMS = frozenset({'state', 'player', 'world', 'self'})
 
 
 def region_can_reach_node(rule_func: Any) -> Optional[Dict[str, Any]]:
@@ -54,48 +50,11 @@ def region_can_reach_node(rule_func: Any) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _is_cacheable_function(func: Callable) -> Optional[Tuple[str, int]]:
-    """
-    Check if a function is cacheable (parameterless beyond standard params).
-
-    A function is cacheable only if:
-    1. It only takes standard parameters (state, player, world, self)
-    2. It has NO closure variables (captured from enclosing scope)
-
-    Functions with closure variables cannot be cached because different
-    invocations may have different bound values even at the same source location.
-
-    Returns:
-        (filename, lineno) tuple if cacheable, None otherwise
-    """
-    try:
-        if not hasattr(func, '__code__'):
-            return None
-
-        code = func.__code__
-        all_params = code.co_varnames[:code.co_argcount]
-
-        # Check if all parameters are standard (state, player, world, self)
-        extra_params = [p for p in all_params if p not in _STANDARD_PARAMS]
-        if extra_params:
-            return None
-
-        # Check for closure variables - if present, don't cache
-        # Closure variables mean different instances of this function
-        # at the same source location may have different bound values
-        if hasattr(func, '__closure__') and func.__closure__:
-            return None
-
-        # Also check co_freevars which lists the names of free variables
-        if code.co_freevars:
-            return None
-
-        # Get cache key
-        filename = inspect.getfile(func)
-        lineno = code.co_firstlineno
-        return (filename, lineno)
-    except (TypeError, AttributeError):
-        return None
+def _is_same_function(one: Any, other: Any) -> bool:
+    """Whether two callables are one object, or the same method of the same instance."""
+    if isinstance(one, types.MethodType) and isinstance(other, types.MethodType):
+        return one.__self__ is other.__self__ and one.__func__ is other.__func__
+    return one is other
 
 
 def reset_analyze_rule_counter():
@@ -173,30 +132,22 @@ def _analyze_rule_impl(rule_func: Optional[Callable[..., Any]] = None,
         if can_reach is not None:
             return can_reach
 
-    # Check parameterless function cache for functions that only take state/player/world
-    # This avoids re-analyzing the same helper function multiple times
-    cache_key = None
+    # An answer is remembered per function object, never per source line: the same code can ask
+    # for other things through its instance, its defaults or the world. This matters for entrance
+    # shuffle, which creates deeply nested add_rule chains with the same function objects.
     identity_cache_key = None
     if rule_func is not None and not preserve_parameter_names:
-        cache_key = _is_cacheable_function(rule_func)
-        if cache_key and cache_key in parameterless_func_cache:
-            logging.debug(f"analyze_rule: Cache hit for parameterless function at {cache_key}")
-            return parameterless_func_cache[cache_key]
-
-        # For functions with closures (cache_key is None), check identity cache
-        # This caches by function object identity, important for entrance shuffle
-        # which creates deeply nested add_rule chains with the same function objects
-        if cache_key is None:
-            # Bound methods (e.g. region.CanEnter) are ephemeral: each attribute access
-            # creates a new object whose id is reused after GC. Use (instance_id, func_id)
-            # instead so the cache key stays stable as long as the instance is alive.
-            if isinstance(rule_func, types.MethodType):
-                identity_cache_key = (id(rule_func.__self__), id(rule_func.__func__))
-            else:
-                identity_cache_key = id(rule_func)
-            if identity_cache_key in closure_func_identity_cache:
-                logging.debug(f"analyze_rule: Cache hit for closure function id={identity_cache_key}")
-                return closure_func_identity_cache[identity_cache_key]
+        # Bound methods (e.g. region.CanEnter) are ephemeral: each attribute access
+        # creates a new object whose id is reused after GC. Use (instance_id, func_id)
+        # instead, which every access of the same method shares.
+        if isinstance(rule_func, types.MethodType):
+            identity_cache_key = (id(rule_func.__self__), id(rule_func.__func__))
+        else:
+            identity_cache_key = id(rule_func)
+        known = closure_func_identity_cache.get(identity_cache_key)
+        if known is not None and _is_same_function(known[0], rule_func):
+            logging.debug(f"analyze_rule: Cache hit for function id={identity_cache_key}")
+            return known[1]
 
     logging.debug("\n--- Starting Rule Analysis ---")
 
@@ -413,16 +364,10 @@ def _analyze_rule_impl(rule_func: Optional[Callable[..., Any]] = None,
             # Successful analysis
             final_result = analysis_result
 
-            # Cache successful results for parameterless functions
-            if cache_key is not None and final_result.get('type') != 'error':
-                parameterless_func_cache[cache_key] = final_result
-                logging.debug(f"analyze_rule: Cached result for parameterless function at {cache_key}")
-
-            # Cache successful results for closure functions by identity
-            # This is important for entrance shuffle which creates deeply nested add_rule chains
+            # Cache successful results by function identity
             if identity_cache_key is not None and final_result.get('type') != 'error':
-                closure_func_identity_cache[identity_cache_key] = final_result
-                logging.debug(f"analyze_rule: Cached result for closure function id={identity_cache_key}")
+                closure_func_identity_cache[identity_cache_key] = (rule_func, final_result)
+                logging.debug(f"analyze_rule: Cached result for function id={identity_cache_key}")
 
         # Always log the final result (or error structure) being returned
         try:

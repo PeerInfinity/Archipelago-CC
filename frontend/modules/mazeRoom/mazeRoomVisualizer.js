@@ -34,6 +34,7 @@ import {
 } from './mazeRoomEngine.js';
 import { PlaybackClock } from '../shared/playbackClock.js';
 import { findPath, stepsToInputs, planItemActions } from './mazeAutopather.js';
+import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
 
 const STEP_DELTAS = {
     [INPUT_N]: { dx: 0,  dy: -1 },
@@ -785,12 +786,13 @@ export class MazeRoomVisualizer {
             this._visitedItemPositions.add(visited);
             if (locationName) this._checkedLocations.add(locationName);
             if (alreadyChecked) return null;
+            const itemName = placedItemName(itemId);
             this._log.push({
                 type: 'pickup',
-                itemId,
+                itemId: itemName,
                 locationName: locationName ?? null,
                 position: { ...ev.position },
-                description: `Picked up ${itemId}${locationName ? ` at "${locationName}"` : ''}.`,
+                description: `Picked up ${itemName}${locationName ? ` at "${locationName}"` : ''}${isOtherPlayersItemId(itemId) ? ' (another player\'s item)' : ''}.`,
             });
             // Notify the panel so it can publish user:locationCheck on
             // the dispatcher. Skipped on repeats above so the bot's
@@ -799,9 +801,9 @@ export class MazeRoomVisualizer {
                 // Open before it is sent, so an answer during the sending counts. A place Archipelago already has gets no
                 // answer from a server, so it is not waited for.
                 if (ap && !ap.checked?.has(locationName)) this._openChecks.add(locationName);
-                if (this._onLocationCheck(locationName, itemId, this._regionId) === false) this._openChecks.delete(locationName);
+                if (this._onLocationCheck(locationName, itemName, this._regionId) === false) this._openChecks.delete(locationName);
             }
-            return `pickup ${itemId}`;
+            return `pickup ${itemName}`;
         }
         if (ev.type === 'consumable_pickup') {
             // One-shot within a loop; the whole set clears on loop reset
@@ -932,8 +934,8 @@ export class MazeRoomVisualizer {
             items.push({
                 x, y,
                 kind: 'item',
-                name: locationName ?? itemId,
-                itemId,
+                name: locationName ?? placedItemName(itemId),
+                itemId: placedItemName(itemId),
                 locationName,
             });
         }

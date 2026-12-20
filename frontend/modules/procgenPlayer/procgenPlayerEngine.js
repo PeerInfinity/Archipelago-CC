@@ -9,6 +9,7 @@
 
 import { startRegionsOf } from '../procgenCore/rulesGraph.js';
 import { deserializeOrRefuse } from '../procgenCore/deserializeRefusal.js';
+import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
 
 /**
  * In-memory store of deserialized regions for the currently-loaded
@@ -54,7 +55,8 @@ export class WorldWarehouse {
  */
 export function buildWarehouse(rulesJson, playerId, registry, opts = {}) {
     const logger = opts.logger ?? console;
-    const sidecars = rulesJson?.preset_sidecars?.[playerId];
+    // the maze cells hold the items AP placed there, in a copy: the document keeps the rooms' own
+    const sidecars = rulesWithPlacedMazeItems(rulesJson, playerId)?.preset_sidecars?.[playerId];
     if (!sidecars || typeof sidecars !== 'object') return null;
 
     // Dataset carriage resolution (jta-synthetic-data-plan §4.1, ruling 4:
