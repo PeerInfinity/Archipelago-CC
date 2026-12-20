@@ -193,7 +193,7 @@ const refuse = (why) => ({ ok: false, why, close() {} });
  * @returns {{ok:boolean, why?:string, close:()=>void}}
  */
 export function openLabRoomEditor({
-    page, arm, room = 0, record, onSave, bus = null, transport = null, library = null, original = null,
+    page, arm, room = 0, record, onSave, bus = null, transport = null, library = null, original = null, destination = null,
 } = {}) {
     const theBus = bus ?? APP_BUS;
     if (!SUBSTRATES.includes(page)) {
@@ -255,7 +255,7 @@ export function openLabRoomEditor({
         //   pinned); absent, the call is the one-argument call every host made before
         // ⛓ F2 lab-maze-derived-view-copy — a VIEW-ONLY room's ORIGINAL travels beside it the same way (the round trip
         //   puts it on the session only for such a room, so every other load is the call it was)
-        const beside = { ...(library ? { library } : {}), ...(original ? { original } : {}) };
+        const beside = { ...(library ? { library } : {}), ...(original ? { original } : {}), ...(destination ? { destination } : {}) };
         sent = Object.keys(beside).length ? panel.load(record, beside) : panel.load(record);
     } catch (e) {
         return refuse(`labRoomEditor: the ${page} lab refused the document — ${e.message}`);

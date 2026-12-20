@@ -60,9 +60,9 @@ export const MAZE_EDIT_CTX = Object.freeze({
 });
 
 const ROOMS = seedlingDerivedRooms();
-/** The features the lab has a tool for: F3's two, F4's five, the four of F5's first landing. */
+/** The features the lab has a tool for: F3's two, F4's five, F5's six. */
 const TOOLED = ['interior_exit', 'entry_gate', 'breakable_rock', 'light_pole', 'rope', 'strike_action', 'block_kind',
-    'button', 'latching_button', 'held_door', 'one_sided_lock'];
+    'button', 'latching_button', 'held_door', 'one_sided_lock', 'arrow_trap', 'pulser'];
 
 /** The (container → record keys) a set of rooms carries, and the top-level fields that are not record containers. */
 function measuredKeys(rooms) {

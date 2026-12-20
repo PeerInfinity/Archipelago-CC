@@ -102,11 +102,12 @@ describe('nesRom features (acceptance 4)', () => {
         expect(() => checkWorldFeatures(room({ obstacleLib: { [gate.id]: gate } }))).toThrow(/uses obstacle.strikes/);
     });
 
-    it('the maze page\'s obstacle memory: `memory: true` needs no feature, any other value is refused by name', () => {
+    it('the maze page\'s obstacle memory: `memory: true` needs obstacle_events, any other value is refused by name', () => {
         const gate = (memory) => room({ obstacleLib: { g: { id: 'g', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'x' } }, memory } } });
-        const plain = worldFeatures(gate(true)).map((f) => f.feature);
-        expect(plain).not.toContain('obstacle:memory');
-        expect(() => checkWorldFeatures(gate(true))).not.toThrow();
+        const marked = worldFeatures(gate(true)).map((f) => f.feature);
+        expect(marked).not.toContain('obstacle:memory');
+        expect(() => checkWorldFeatures(gate(true))).toThrow(/room r uses obstacle_events \(obstacle g is remembered\)/);
+        expect(() => checkWorldFeatures(gate(true), [...ENGINE_FEATURES_V1, 'obstacle_events'])).not.toThrow();
         for (const other of [false, null, 1, 'yes', { on: true }]) {
             expect(() => checkWorldFeatures(gate(other)), JSON.stringify(other)).toThrow(/room r uses obstacle:memory \(obstacle g key "memory"\)/);
         }

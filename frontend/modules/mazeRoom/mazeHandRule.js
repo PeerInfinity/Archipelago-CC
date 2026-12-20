@@ -75,7 +75,7 @@ export const HAND_RULE_VERIFIER_VERSION = 4;
  * last measured against; part of every stamp key (design-16 E-a). `mazeHandRule.test.js` holds it equal to the live
  * `engineMd5()`, so an engine change re-records it here and every stamp made before goes stale.
  */
-export const HAND_RULE_ENGINE_MD5 = '7ea3be715e1294650532c6d2104b4d77';
+export const HAND_RULE_ENGINE_MD5 = '7a9afdb9aeb63e8f83edc4e710ae0648';
 
 /** ⛓ The payload field. */
 export const HAND_RULES_FIELD = 'hand_rules';

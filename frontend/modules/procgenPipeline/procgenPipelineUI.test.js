@@ -661,6 +661,10 @@ const PARAMETERS_SECTION_SHA256_BEFORE_R1 = Object.freeze({
  * It is NEW after the R1 capture, so the pins drop it and hold the rest of
  * the section to its fixture; that it names the key is asserted below.
  */
+/** maze-one-way-doors (2026-12-20) reworded one tooltip after the capture: [the captured words, today's]. */
+const ASYMMETRIC_EXITS_TOOLTIP = Object.freeze(['How to reconcile one-way exits created by cross-branch stitching.',
+    'How to handle a door between two rooms that only works one way. If the way back would be in a maze room, the one-way '
+    + 'door is always removed.']);
 function withoutParamKeys(el) {
     delete el.dataset?.paramKey;
     for (const c of el.children ?? []) withoutParamKeys(c);
@@ -680,7 +684,9 @@ describe('R1 — the Parameters section draws the DOM it drew before the split',
         ctx._activeSubstrateDict = () => ({ maze: 1, bounce: 1 });
         ctx._saveToLocalStorage = () => {};
         const html = withFakeDocument(() => serialize(withoutParamKeys(unwrapForms(withoutDiscoveryRow(withoutArrivalRow(withoutContentRow(withoutConceptsRow(ctx._renderParams()))))))));
-        expect(createHash('sha256').update(html).digest('hex')).toBe(PARAMETERS_SECTION_SHA256_BEFORE_R1[mode]);
+        const [captured, today] = ASYMMETRIC_EXITS_TOOLTIP;
+        expect(html.split(today).length - 1).toBe(mode === 'gridGrowth' ? 1 : 0);
+        expect(createHash('sha256').update(html.replace(today, captured)).digest('hex')).toBe(PARAMETERS_SECTION_SHA256_BEFORE_R1[mode]);
     });
 
     it.each(Object.keys(PARAMETERS_SECTION_SHA256_BEFORE_R1))('⛓ %s: every number box names the bag key it edits (data-param-key)', (mode) => {

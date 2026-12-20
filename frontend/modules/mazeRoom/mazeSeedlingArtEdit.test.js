@@ -28,7 +28,7 @@ const PACKS = pathToFileURL(`${join(ROOT, 'frontend/packs')}/`).href;
 const fsJson = async (url) => JSON.parse(readFileSync(fileURLToPath(url), 'utf8'));
 const MAP = JSON.parse(readFileSync(join(ROOT, 'frontend/modules/flashPanel/atlases/seedling-map.json'), 'utf8'));
 const RULES = JSON.parse(readFileSync(join(ROOT, 'frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json'), 'utf8'));
-const L0 = RULES.preset_sidecars['1'].level_0__r1c6.playable_payload;
+const L0 = RULES.preset_sidecars['1'].level_0__r2c13.playable_payload;
 
 /** A 2D context that keeps its fills and ignores everything else (the bake's sprites have no images here). */
 function laxContext() {

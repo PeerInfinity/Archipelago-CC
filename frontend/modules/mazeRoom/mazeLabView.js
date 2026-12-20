@@ -92,7 +92,7 @@ import {
     STRIKE_FACINGS, STRIKE_KEYS, STRIKE_TOOLS, STRIKE_TOOL_LABELS, addedItemChoices, drawStrikeStances, signalChoices, strikeItemChoices, strikeLinesAfter,
 } from './mazeLabStrikeTools.js';
 import {
-    LAB_PALETTE_ENTRIES, MECHANISM_TOOLS, MECHANISM_TOOL_LABELS, buttonSignalChoices, doorSourceChoices, lockItemChoices,
+    LAB_PALETTE_ENTRIES, MECHANISM_TOOLS, MECHANISM_TOOL_LABELS, buttonSignalChoices, doorSourceChoices, lockItemChoices, pulserSourceChoices,
 } from './mazeLabMechanismTools.js';
 import { LOCK_SIDES, MECHANISM_TEXTS, brushObstacles } from './mazeMechanisms.js';
 import { strikeItemText } from './mazeStrikeFeatures.js';
@@ -588,6 +588,12 @@ export function main() {
     let heldOriginal = null;
     let pendingOriginal = null;
     /**
+     * pipeline-edit-lost-parts — room 0 as the host sent it, when its load said that the closed room goes into a generated
+     * world (`destination`); else null. Held, replaced and dropped with `heldOriginal`.
+     */
+    let heldForWorld = null;
+    let pendingDestination = null;
+    /**
      * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE WORLD, BESIDE THE LIBRARY.** A world
      * is held INSTEAD of a library, never as well: its parts ARE the documents,
      * and a library loaded under a world would be a third document the world's
@@ -989,7 +995,7 @@ export function main() {
                 const sel = feat.armed === 'exit' ? feat.selectedIn(w) : null;
                 drawSelectedExit(ctx, sel, { tilePx: TILE_PX });
                 // ⛓ F4 — the selected strike feature's outline, and the tiles a rock or pole is struck from.
-                const struck = feat.strike.selectedIn(w) ?? feat.mechanism.selectedIn(w); // ⛓ F5: or the selected button
+                const struck = feat.strike.selectedIn(w) ?? feat.mechanism.selectedIn(w); // ⛓ F5: or the selected button, trap or pulser
                 drawSelectedExit(ctx, struck, { tilePx: TILE_PX });
                 lastToolDraw = {
                     armed: feat.armed, selectedExit: sel?.exit_id ?? null, gatesDrawn: gates,
@@ -1472,8 +1478,8 @@ export function main() {
     };
 
     /**
-     * ⛓ F5 lab-maze-mechanisms — the armed mechanism tool's form: what the next click places, or, with a button selected, that
-     * button's own two choices (each change is an op).
+     * ⛓ F5 lab-maze-mechanisms — the armed mechanism tool's form: what the next click places, or, with a button, trap or pulser
+     * selected, that thing's own choices (each change is an op).
      */
     const renderMechanismForm = (box, mech, current, apply) => {
         if (mech.armed === null) return;
@@ -1492,6 +1498,22 @@ export function main() {
             const choices = doorSourceChoices(world);
             if (choices.length === 0) box.appendChild(el('span', null, MECHANISM_TEXTS.nothingToHear()));
             else field('doorSource', MECHANISM_TOOL_LABELS.openedBy, choices, mech.sourceIn(world), (s) => { mech.source = s; });
+        } else if (mech.armed === 'mechTrap' || mech.armed === 'mechPulser') {
+            const on = mech.selectedIn(world);
+            /** A select that changes the selected thing, or else what the next click places. */
+            const choose = (name, label, choices, key, mine) => field(name, label, choices, on ? on[key] : mech[mine],
+                (v) => { if (on) apply(mech.changeOp(current(), { [key]: v })); else mech[mine] = v; });
+            if (mech.armed === 'mechTrap') {
+                choose('trapFires', MECHANISM_TOOL_LABELS.fires, [{ value: 'while_active', label: MECHANISM_TOOL_LABELS.whileOn },
+                    { value: 'unless_active', label: MECHANISM_TOOL_LABELS.unlessOn }], 'fires', 'fires');
+                choose('trapFacing', MECHANISM_TOOL_LABELS.arrowsFly, LOCK_SIDES.map((d) => ({ value: d, label: d })), 'side', 'facing');
+            }
+            const sources = mech.armed === 'mechTrap' ? doorSourceChoices(world) : pulserSourceChoices(world);
+            if (sources.length === 0 && !on) box.appendChild(el('span', null, MECHANISM_TEXTS.nothingToHear()));
+            else {
+                if (!on) mech.hears = mech.hearsIn(world);
+                choose('hears', MECHANISM_TOOL_LABELS.listensTo, sources, 'signal', 'hears');
+            }
         } else {
             const items = lockItemChoices(world);
             if (mech.item && !items.includes(mech.item)) items.push(mech.item);
@@ -3207,6 +3229,7 @@ export function main() {
                 : mazeSetBindings({
                     rulesSchema,
                     exportDerivations: ensureExportRuns(),
+                    openedForWorld: () => heldForWorld,
                     drawRoomStill: makeDrawRoomStill(),
                     blankSize: () => ({
                         width: Number($('editSetNewW').value),
@@ -3293,6 +3316,7 @@ export function main() {
     const holdLibrary = (res, how) => {
         if (!res.ok) {
             pendingOriginal = null;
+            pendingDestination = null;
             setNote(`⛔ REFUSED — \`validateRegionLibrary\` says: ${res.errors.join(' · ')}`, true);
             return false;
         }
@@ -3309,6 +3333,8 @@ export function main() {
         // ⛓ F2 — the host's original rides THIS load only; any other load drops the one held before
         heldOriginal = pendingOriginal;
         pendingOriginal = null;
+        heldForWorld = pendingDestination === null ? null : structuredClone(res.library.entries[0]?.payload ?? null);
+        pendingDestination = null;
         setSource = how;
         try {
             openSetSession();
@@ -3410,12 +3436,13 @@ export function main() {
             setNote(`⛔ NOT LOADED — ${bound.errors.join(' · ')}`, true);
             return false;
         }
-        const previous = { heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal };
+        const previous = { heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal, heldForWorld };
         heldWorld = world;
         heldWorldDocs = bound.docs;
         heldLibrary = null;
         heldOverlay = null;
         heldOriginal = null; // ⛓ F2 — a world is another load: the original held beside a library goes
+        heldForWorld = null;
         worldNotes = bound.notes;
         setSource = how;
         try {
@@ -3424,7 +3451,7 @@ export function main() {
             /** ⛔ EVERY HELD DOCUMENT GOES BACK, not just the world: a refusal
              *  must leave the arm exactly as it found it, and the LIBRARY it was
              *  showing is part of that. */
-            ({ heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal } = previous);
+            ({ heldWorld, heldWorldDocs, heldLibrary, heldOverlay, heldOriginal, heldForWorld } = previous);
             openSetSession();
             remountSetEditor();
             setNote(`⛔ NOT LOADED — this world does not open: ${e.message}`, true);
@@ -6165,20 +6192,23 @@ export function main() {
      * make the host's next navigate a second, contradictory decision about what
      * the reader is looking at.
      */
-    const loadFromHost = (payload, { original = null } = {}) => {
+    const loadFromHost = (payload, { original = null, destination = null } = {}) => {
         const sniff = sniffSetDocument(payload);
         if (sniff.kind === 'library' || sniff.kind === 'overlay') {
             $('labSetText').value = JSON.stringify(payload, null, 2);
             ensureSetSchemas().then(() => {
                 // ⛓ F2 — a VIEW-ONLY room's original, beside the document: held by `holdLibrary` for THIS load only
                 pendingOriginal = sniff.kind === 'library' ? original : null;
+                pendingDestination = sniff.kind === 'library' ? destination : null;
                 takeSetJson(payload, 'the HOST');
                 pendingOriginal = null;
+                pendingDestination = null;
                 render();
             });
             return;
         }
         heldOriginal = null;
+        heldForWorld = null;
         $('labText').value = JSON.stringify(payload, null, 2);
         loadFromBox();
     };

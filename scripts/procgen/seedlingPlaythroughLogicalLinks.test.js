@@ -53,8 +53,9 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
     it('the Sword\'s old link is gone, and nothing replaces it as a free row', () => {
         const rows = regionOf('level_0').subgraph.internal_exits;
         expect(rows.filter((e) => [e.from, e.to].includes('r1c6') && [e.from, e.to].includes('r7c6'))).toEqual([]);
-        // r1c6 is still a place: the Sword's breakable rock at (12,2) is its real way in.
-        expect(rows.find((e) => e.from === 'r1c6' && e.to === 'r2c13')).toBeTruthy();
+        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): r1c6, the strip behind the breakable rock at (12,2), is a pruned dead region.
+        expect(regionOf('level_0').subgraph.pruned_sub_regions.map((p) => p.sub_region)).toContain('r1c6');
+        expect(rows.filter((e) => [e.from, e.to].includes('r1c6'))).toEqual([]);
     });
 
     // ⛓ RULES re-closing locks: a ruleless row is now LEGITIMATE in exactly one shape — the free side of a
@@ -119,9 +120,9 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
         expect(lureLevels.size).toBeGreaterThan(0);
         expect(ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && lureFree(x)).map((x) => `${x.region} ${x.row}`).sort())
             // measured at the tip: L40's and L54's free sides were passed by the re-closing-lock reading below; named here.
-            // ⛓ tile-dead-prune: 5 -> 4, 'level_54 r18c15->r20c6' went with its pruned (dead) end; L98's r2c4 is a dead member
-            //   KEPT (its level world's carrier, sub_regions[0]), so its row stays.
-            .toEqual(['level_40 r26c13->r30c10', 'level_40 r30c10->r31c8', 'level_40 r35c20->r31c8', 'level_98 r3c3->r2c4']);
+            // ⛓ tile-dead-prune: 5 -> 4, 'level_54 r18c15->r20c6' went with its pruned (dead) end; ⛓ tile-dead-kept-cleanup:
+            //   4 -> 3, L98's r3c3 -> r2c4 went with r2c4 (dead, pruned).
+            .toEqual(['level_40 r26c13->r30c10', 'level_40 r30c10->r31c8', 'level_40 r35c20->r31c8']);
         expect(deadSubRegions.map((d) => d.name)).toContain('level_54__r20c6');
         const throughOneSided = (x) => x.oneWay && oneSidedLevels.has(x.region) && !reclosingLevels.has(x.region) && !lureFree(x);
         expect(ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && throughOneSided(x)).map((x) => `${x.region} ${x.row}`))
@@ -230,7 +231,8 @@ describe('the Sword keeps its sphere-0 route (PathFinder over the real StateMana
             nextExit: 'level_0__r7c6 -> level_2',
             length: 9,
         });
-        // r1c6 is not a sphere-0 place any more: only the Sword's rock leads there.
-        expect(pf.findPath('level_0__r7c6', 'level_0__r1c6')).toBeNull();
+        // what lies past a gate is no sphere-0 place: L0's house-door pocket r6c5 stands behind its breakable rock.
+        expect(sd.regions.has('level_0__r6c5')).toBe(true);
+        expect(pf.findPath('level_0__r7c6', 'level_0__r6c5')).toBeNull();
     }, 60_000);
 });

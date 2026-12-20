@@ -87,13 +87,15 @@ describe('maze converted link — the resolver over the real preset', () => {
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them):
         //   every pruned one was a room-less region, so viaHolder 203 -> 144 and every room stays.
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): viaHolder 144 -> 146 — L40 + r8c10, r8c12 (the pusher plugs the corridor), both room-less.
-        expect(counts).toEqual({ self: 116, viaHolder: 146 });
+        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): viaHolder 146 -> 138, every room stays (six levels' rooms are held by the next member).
+        expect(counts).toEqual({ self: 116, viaHolder: 138 });
         // ⛓ rules-k-pursuit-resume: 56 -> 59, L72, L74 and L75 are shared level worlds now (rule K splits each).
         // ⛓ rules-ap-chest-solid: 59 -> 61, L11 and L38 are shared level worlds now (each split by its one-sided chest).
         // ⛓ tile-k-bprime-lure (K-b′; measured at the tip): 61 -> 62, L98 is a shared level world now (split at its jellyfish's gate).
         // ⛓ tile-dead-prune (59 dead sub-regions pruned; 8 dead members kept because the maze would project differently without them): 62 -> 61, every room-less region of L45 (r4c18, r6c15, r14c2) was dead (pruned),
         //   so its world is reached via no holder now.
-        expect(holders.size).toBe(61);
+        // ⛓ tile-dead-kept-cleanup: 61 -> 59, L47's and L98's worlds have one member left, which holds its own room.
+        expect(holders.size).toBe(59);
     });
 
     it('a trap room opens BY LINK with its traps, the same level LOAD gives the sidecar', async () => {

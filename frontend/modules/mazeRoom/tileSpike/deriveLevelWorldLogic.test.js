@@ -184,7 +184,7 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
         // they join it with King of Fire, L98's Chest, L101's pole and L106's Ghost Sword; L96/L97 (from L37) stay out of it.
         // ⛓ tile-primitives-sphere-order-12 (sphere 11.6 joined): L107–L109 hang off L102 r5c9 and L111–L114 off L3 r0c4's ghost rock (the
         // fusion's Sword), so all join the set, with L109's Firewand, L112's Owl and the L112 rock, L113 final-door and L114 Watcher events.
-        const RING2_WEAPON_GATED = ['level_0__r1c6', 'level_0__r6c5', 'level_19__r1c5', 'level_19__r5c5'];
+        const RING2_WEAPON_GATED = ['level_0__r6c5', 'level_19__r1c5', 'level_19__r5c5'];
         const SPHERE01_WEAPON_GATED = ['level_1', 'level_67__r3c2', 'level_92__r3c12'];
         const SPHERE45_WEAPON_GATED = ['level_48__r11c9', 'level_48__r2c10', 'level_48__r4c3', 'level_48__r7c0', 'level_49'];
         // ⛓ tile-rules-automation-r-a5: + L40's r4c4 and r26c13 (its wand locks split L40; every L40 region stays weapon-gated here).
@@ -197,14 +197,14 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
             'level_40__r32c36', 'level_40__r36c35', 'level_40__r48c54', 'level_40__r4c4', 'level_40__r8c10', 'level_40__r8c12', 'level_43__r13c7', 'level_43__r3c8', 'level_43__r8c7'];
         // ⛓ rules-ap-chest-solid: - level_63__r5c14 and (below) level_80__r8c1, the AP chests' own one-tile sub-regions (each chest cell
         //   is a one-sided crossing now, its location bound beside the open side); nothing else moves.
-        const SPHERE56_WEAPON_GATED = ['level_50', 'level_51__r14c6', 'level_51__r2c6', 'level_51__r3c10', 'level_52__r0c7',
+        const SPHERE56_WEAPON_GATED = ['level_50', 'level_51__r14c6', 'level_51__r3c10', 'level_52__r0c7',
             'level_52__r2c2', 'level_52__r5c10', 'level_53__r14c9', 'level_53__r2c2', 'level_53__r9c10',
             'level_54__r18c15', 'level_54__r1c8', 'level_54__r27c8',
             // ⛓ tile-k-bprime-lure: K-b′ cuts L54's jellyfish cell off r18c15
             'level_55', 'level_56', 'level_61__r13c12', 'level_63__r10c2', 'level_63__r6c15', 'level_63__r6c9',
             'level_93__r10c7', 'level_93__r5c7'];
-        const SPHERE8_WEAPON_GATED = ['level_41__r4c15', 'level_41__r4c3', 'level_41__r7c15', 'level_42', 'level_57', 'level_58__r1c2',
-            'level_58__r1c4', 'level_58__r2c5', 'level_58__r3c3', 'level_58__r4c1', 'level_58__r6c5', 'level_65__r0c2',
+        const SPHERE8_WEAPON_GATED = ['level_41__r4c15', 'level_41__r4c3', 'level_41__r7c15', 'level_42', 'level_57',
+            'level_58__r1c4', 'level_58__r3c3', 'level_58__r4c1', 'level_58__r6c5', 'level_65__r0c2',
             'level_65__r0c8', 'level_65__r4c11', 'level_66__r5c4', 'level_66__r9c8', 'level_68__r1c1', 'level_68__r3c1'];
         // ⛓ rules-k-pursuit-resume: rule K + (b) cuts L72, L73, L74, L75 and L80's rooted half at their lavarunners' leashes:
         //   level_72 / level_74 / level_75 split into their members, L73 gains r4c4 / r5c7 / r8c2, L80's r6c4 is r6c5 now; every new
@@ -239,15 +239,16 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
         const SPHERE102_WEAPON_GATED = ['level_100__r2c3', 'level_100__r4c10', 'level_101__r0c6', 'level_101__r4c2',
             'level_101__r4c9', 'level_102__r5c3', 'level_102__r5c9', 'level_103', 'level_104', 'level_105', 'level_106', 'level_82',
             // ⛓ tile-k-bprime-lure: level_98 -> r2c4 + r3c3 (K-b′ cuts L98 at its jellyfish)
-            'level_98__r2c4', 'level_98__r3c3', 'level_99__r2c4', 'level_99__r7c5'];
+            'level_98__r3c3', 'level_99__r2c4', 'level_99__r7c5'];
         // ⛓ tile-t-every-trap: rule T gates L108's discs: r11c8 splits off r14c8 (none freed)
         const SPHERE116_WEAPON_GATED = ['level_107', 'level_108__r11c8', 'level_108__r14c8', 'level_108__r2c0', 'level_108__r5c8', 'level_108__r8c8', 'level_109',
             'level_111', 'level_112__r0c7', 'level_112__r2c2', 'level_113', 'level_114'];
-        const SPHERE122_WEAPON_GATED = ['level_110', 'level_115__r2c2', 'level_115__r4c4',
+        const SPHERE122_WEAPON_GATED = ['level_110', 'level_115__r4c4',
             'level_115__r9c4'];
         // ⛓ tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; 8 dead members kept because the maze would
         //   project differently without them): 35 pruned names leave these sets (186 -> 151 unreached), the names of the 59 the
         //   sets held; no surviving name joined or left them.
+        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): the six of the 8 these sets held leave them; no other name joined or left.
         expect(reachFromStart(REAL.filter((i) => !['Progressive Sword', 'Ghost Spear', 'Fire'].includes(i))))
             .toEqual({
                 unreached: [...RESTORED_REGIONS, ...RING2_WEAPON_GATED, ...SPHERE01_WEAPON_GATED, ...SPHERE45_WEAPON_GATED,

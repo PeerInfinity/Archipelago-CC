@@ -27,13 +27,6 @@
         "name": "region_0_1",
         "exits": [
           {
-            "name": "exit_1",
-            "connected_region": "region_0_2",
-            "access_rule": {
-              "rule": "True_"
-            }
-          },
-          {
             "name": "region_1_1",
             "connected_region": "region_1_1",
             "access_rule": {
@@ -184,13 +177,6 @@
                   }
                 }
               ]
-            }
-          },
-          {
-            "name": "region_0_1",
-            "connected_region": "region_0_1",
-            "access_rule": {
-              "rule": "True_"
             }
           }
         ],
@@ -394,27 +380,6 @@
             }
           },
           {
-            "name": "exit_1",
-            "connected_region": "region_3_3",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "key_blue"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "key_purple"
-                  }
-                }
-              ]
-            }
-          },
-          {
             "name": "region_2_2",
             "connected_region": "region_2_2",
             "access_rule": {
@@ -462,27 +427,6 @@
             "connected_region": "region_3_2",
             "access_rule": {
               "rule": "True_"
-            }
-          },
-          {
-            "name": "region_2_3",
-            "connected_region": "region_2_3",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "key_blue"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "key_purple"
-                  }
-                }
-              ]
             }
           }
         ],
@@ -875,17 +819,6 @@
               "side": "S",
               "exitName": "exit_0",
               "targetRegion": "region_2_4",
-              "targetExitId": "region_2_3",
-              "isBackExit": false,
-              "isTeleporter": false
-            },
-            {
-              "exit_id": "exit_1",
-              "x": 7,
-              "y": 2,
-              "side": "E",
-              "exitName": "exit_1",
-              "targetRegion": "region_3_3",
               "targetExitId": "region_2_3",
               "isBackExit": false,
               "isTeleporter": false
@@ -1305,17 +1238,6 @@
           },
           "exits": [
             {
-              "exit_id": "exit_1",
-              "x": 5,
-              "y": 5,
-              "side": "S",
-              "exitName": "exit_1",
-              "targetRegion": "region_0_2",
-              "targetExitId": "region_0_1",
-              "isBackExit": false,
-              "isTeleporter": false
-            },
-            {
               "exit_id": "region_1_1",
               "x": 7,
               "y": 3,
@@ -1355,7 +1277,7 @@
           ],
           "obstacleLib": {},
           "itemLib": {},
-          "longestShortestPath": 6,
+          "longestShortestPath": 1,
           "fogEnabled": true
         },
         "biome": {
@@ -1397,17 +1319,6 @@
               "exitName": "region_3_2",
               "targetRegion": "region_3_2",
               "targetExitId": "exit",
-              "isBackExit": true,
-              "isTeleporter": false
-            },
-            {
-              "exit_id": "region_2_3",
-              "x": 0,
-              "y": 2,
-              "side": "W",
-              "exitName": "region_2_3",
-              "targetRegion": "region_2_3",
-              "targetExitId": "exit_1",
               "isBackExit": true,
               "isTeleporter": false
             }
@@ -1539,17 +1450,6 @@
               "side": "E",
               "exitName": "region_1_2",
               "targetRegion": "region_1_2",
-              "targetExitId": "exit_1",
-              "isBackExit": true,
-              "isTeleporter": false
-            },
-            {
-              "exit_id": "region_0_1",
-              "x": 5,
-              "y": 0,
-              "side": "N",
-              "exitName": "region_0_1",
-              "targetRegion": "region_0_1",
               "targetExitId": "exit_1",
               "isBackExit": true,
               "isTeleporter": false

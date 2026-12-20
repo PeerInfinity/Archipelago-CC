@@ -4,6 +4,7 @@
  *
  *   refusal   a `while_active` trap or a pulser waiting for a one-sided lock an item opens (⚖ the maintainer 2026-12-17, 1f216e17 Q5):
  *             standing beside the lock opens it, so the rule would promise a way that is shut.
+ *   refusal   a pulser waiting for ANY one-sided lock in a room with no button, block or strike item.
  *   names     a lock's private name reaches no exported rule.
  *   gates     a lab-made lock's own entry gates make no "may demand more" note; any other gated entry still does.
  *
@@ -116,6 +117,44 @@ describe('a trap or pulser that waits for a lock an item opens', () => {
         expect(lockArmsSignal(deserializeMazeWorld(p), feature)).toBe(true);
     });
 
+    /**
+     * ⛓ Locks from elsewhere (the lab's tool always asks for an item): whatever opens them, a pulser waiting for one refuses in a room
+     * with no button, block or strike item, because the rules there never see the pulser. ⛔ Each shape is shown LOOSER first.
+     */
+    const opens = (id, how) => (p) => Object.assign(p.obstacleLib[id], how);
+    const ANYBODY = { clear_rule: { rule: 'True_' } };
+    const FREE = {
+        'a rule that asks for nothing': [[lock(3, 2, 'N')], opens('lock_1', ANYBODY), 'lock_1_open'],
+        'an empty list': [[lock(3, 2, 'N')], opens('lock_1', { clear_set_type: undefined, clear_rule: undefined, clear_set: [[]] }), 'lock_1_open'],
+        'another lock, which asks for nothing': [[lock(3, 2, 'N'), lock(5, 2, 'N', 'X')],
+            all(opens('lock_1', ANYBODY), opens('lock_2', { clear_rule: has('lock_1_open') })), 'lock_2_open'],
+    };
+    // ⚖ the maintainer 83a24c8a-fd2a-87e7-af37-ef1d8b0f9d9c, 2026-12-19
+    const PULSER_ROOM_LINE = 'the room has no button, block or strike item, and the exported rules cannot describe a pulser started by a one-sided lock without one';
+    it.each(Object.keys(FREE))('a pulser and a lock that opens with nothing (%s): refused without a button, exported with one', (name) => {
+        const [ops, free, signal] = FREE[name];
+        const p = made(ops, all(pulser(signal, { x: 7, y: 1 }), free));
+        expect(compare(p, [KEY]).looser).toBeGreaterThan(0);
+        const { refusals } = exportVerdictsOf(p);
+        expect(refusals.map((r) => r.feature)).toEqual(['pulser']);
+        expect(JSON.stringify(refusals)).toContain(PULSER_ROOM_LINE);
+        const priced = made([FAR, ...ops], all(pulser(signal, { x: 7, y: 1 }), free));
+        expect(refusalsOf(priced)).toEqual([]);
+        expect(compare(priced, [KEY]).looser).toBe(0);
+        // ⛓ a pulser that waits for something else beside the same lock still exports
+        const other = made(ops, all(pulser('nothing_sends_this', { x: 7, y: 1 }), free));
+        expect(refusalsOf(other)).toEqual([]);
+        expect(compare(other, [KEY]).looser).toBe(0);
+        // ⛓ a trap there refuses in both modes already (M34)
+        for (const fires of ['while_active', 'unless_active']) expect(refusalsOf(made(ops, all(trap(signal, fires), free)))).toEqual(['arrow_trap']);
+    });
+
+    it('a lock that needs an item keeps the approved line, alone or with a free lock before it', () => {
+        const rooms = [made([lock(3, 2, 'N')], pulser('lock_1_open')),
+            made([lock(3, 2, 'N', 'X'), lock(5, 2, 'N')], all(pulser('lock_2_open'), opens('lock_1', ANYBODY)))];
+        for (const p of rooms) expect(JSON.stringify(exportVerdictsOf(p).refusals)).toContain(PULSER_LINE);
+    });
+
     it('it errs stricter: a lock that needs the signal AND an item, or a counted item, refuses too', () => {
         for (const rule of [{ rule: 'And', children: [has('button_1_held'), has('Shield')] }, has('Shield', 2)]) {
             expect(refusalsOf(made([FAR, lock(3, 2, 'N')], all(trap('lock_1_open'), ruled('lock_1', rule))))).toContain('arrow_trap');
@@ -169,6 +208,33 @@ describe('a room the tools make exports, is never looser, and names no signal', 
             const said = JSON.stringify([...engineRulesOf({ ...structuredClone(p), entrance: { x, y: 1 } }).exits]);
             for (const n of local) expect(said, `from (${x},1)`).not.toContain(n);
         }
+    });
+
+    /**
+     * ⛓ Trap and pulser rooms made with THEIR tools, on `ROUND` (the way on is shut while the thing runs, and the key door is the way
+     * round). `counts`: taking the trap or pulser away CHANGES what the engine reaches, so the row is about it.
+     */
+    const trapOp = (x, y, lane, fires = 'while_active', signal = 'button_1_held') => ({ op: 'setArrowTrap', x, y, id: null, signal, fires, lane });
+    const pulserOp = (x, y, reach) => ({ op: 'setPulser', x, y, signal: 'button_1_held', reach });
+    const BLOCK = { op: 'setBlock', x: 3, y: 1 };
+    it.each(Object.entries({
+        'a button that stays down sets a trap off across the way': [[button(3, 2, true), trapOp(6, 1, ['6,2'])], 'traps'],
+        'a trap until the button is held, so never off ahead': [[button(3, 2), trapOp(6, 1, ['6,2'], 'unless_active')], 'traps'],
+        'a trap until a button is pressed that stays down': [[button(7, 2, true), trapOp(6, 1, ['6,2'], 'unless_active')], 'traps'],
+        'a lane of several tiles, one of them added by hand': [[button(3, 2, true), trapOp(6, 1, ['6,2']), { op: 'toggleLane', x: 7, y: 2, of: '6,1' }], 'traps'],
+        'a pulser while a block holds the button': [[button(3, 1), BLOCK, pulserOp(6, 1, ['6,2'])], 'pulsers'],
+        'a pulser beside the button it listens to': [[button(5, 2), pulserOp(6, 1, ['6,2'])], null],
+    }))('%s: exported, and never looser', (_name, [ops, counts]) => {
+        const map = ROUND.map((r, y) => (y === 1 ? '###.######' : r));
+        const p = made(ops, null, map);
+        expect(refusalsOf(p)).toEqual([]);
+        expect(compare(p, [KEY])).toMatchObject({ looser: 0 });
+        if (counts) {
+            const { [counts]: _gone, ...rest } = p;
+            const count = (q) => [[], [KEY]].map((l) => truthCells(deserializeMazeWorld(structuredClone(q)), new Set(l)).cells.size);
+            expect(count(rest)).not.toEqual(count(p));
+        }
+        expect(JSON.stringify([...engineRulesOf(p).exits])).not.toContain('button_1_held');
     });
 
     it('lock to door in a room with no button refuses with M30, and a trap with M34', () => {
