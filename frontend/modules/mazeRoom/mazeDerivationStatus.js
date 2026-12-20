@@ -153,9 +153,12 @@ export const MAZE_DERIVATION_STATUS = Object.freeze({
     }),
     pulser: Object.freeze({
         unpriced: on('carried', CARRIED_PULSER,
-            row('derives', 'thin: 2 hand rooms (+1 unpriced), 0 corpus — a pulser with no presser never arms')),
+            on('byLock',
+                // STAND-IN: not approved yet, must not land
+                row('refuse', 'STAND-IN: a pulser started by a one-sided lock, in a room with no button, block or strike item'),
+                row('derives', 'with nothing that sends its signal, a pulser never arms (mazeMechanismExport.test.js; 0 corpus)'))),
         priced: on('carried', CARRIED_PULSER,
-            row('derives', 'thin: 2 hand rooms, 0 corpus')),
+            row('derives', 'the engine prices it; the rule is checked against the engine\'s walk for tool-made pulser rooms (mazeMechanismExport.test.js), from every open tile; 0 corpus')),
     }),
     moving_hazard: Object.freeze({
         unpriced: row('derives', 'verified per export: the hazard rule (mazeHazardRule.hazardReachRule) is the native reach, `step` plus `hazardRuntime` time-expanded, phase 0 on entry, waits bounded by the LCM, ANDed onto the engine rule and checked over every inventory of the room\'s axis; past a bound (an unreadable hazard or axis, an axis over 10, a search over its state cap) the export refuses by name'),
@@ -345,6 +348,16 @@ export function lockOpeningNames(world, feature, { gameItems = [] } = {}) {
 export const lockArmsSignal = (world, feature, opts) => lockOpeningNames(world, feature, opts).length > 0;
 
 /**
+ * ⛓ Does a pulser wait for a ONE-SIDED LOCK, whatever opens the lock? In an unpriced room the rule does not see the pulser, and a lock
+ * that needs nothing (or only another such lock) opens for everybody, so the rule would be LOOSER with nothing carried. It asks for no
+ * more than the link: a lock that can never open counts too. (A trap never exports there; a priced room's search sees the lock open.)
+ */
+export function pulserWaitsForLock(world) {
+    const signals = closingSignals(world, 'pulser');
+    return signals.size > 0 && sidedOpeners(world).some((l) => signals.has(l.event));
+}
+
+/**
  * ⛓ F5 — is entry gate `gateId`, on the tile of obstacle `obstacleId`, one of a one-sided lock's OWN gates? Only one that asks for
  * that lock's private (`local`) name and nothing else: the lock opens it during the visit, so the rules are exact there.
  */
@@ -365,9 +378,9 @@ export const carriedClosingNames = (world, { gameItems = [] } = {}) => [...new S
  * ⛓⛓⛓ **THE ACCESSOR** (lab rules export, F7). The verdict for one feature in one room context.
  *
  * @param {string} featureId a `DERIVATION_FEATURES` key
- * @param {{priced: boolean, counted?: boolean, gated?: boolean, carried?: boolean, knocked?: boolean, arms?: boolean, uncredited?: boolean}} context
+ * @param {{priced: boolean, counted?: boolean, gated?: boolean, carried?: boolean, byLock?: boolean, knocked?: boolean, arms?: boolean, uncredited?: boolean}} context
  *        `derivationContext(payload)` plus each condition the feature's priced row reaches (`rule_gate`: `counted`;
- *        `entry_gate`: `gated` (a gated entry that is not a lab lock's own gate: `isGatedEntry` and not `isOwnLockGate`); `arrow_trap` and `pulser`: `carried` (`carriedSignalNames` or `lockArmsSignal`); `block_kind`: `knocked`; `rope` and `light_pole`: `arms`, then `uncredited`)
+ *        `entry_gate`: `gated` (a gated entry that is not a lab lock's own gate: `isGatedEntry` and not `isOwnLockGate`); `arrow_trap` and `pulser`: `carried` (`carriedSignalNames` or `lockArmsSignal`), then an unpriced `pulser`: `byLock` (`pulserWaitsForLock`); `block_kind`: `knocked`; `rope` and `light_pole`: `arms`, then `uncredited`)
  * @returns {{feature: string, context: 'priced'|'unpriced', verdict: string, why: string, census: string}}
  */
 export function derivationStatus(featureId, context) {

@@ -117,6 +117,7 @@ describe('the table', () => {
         expect(() => derivationStatus('entry_gate', { priced: true, gated: 'yes' })).toThrow(/depends on `gated`/);
         expect(() => derivationStatus('arrow_trap', { priced: true })).toThrow(/depends on `carried`; pass it as a boolean/);
         for (const priced of [true, false]) expect(() => derivationStatus('pulser', { priced })).toThrow(/depends on `carried`/);
+        expect(() => derivationStatus('pulser', { priced: false, carried: false })).toThrow(/depends on `byLock`/);
         expect(() => derivationStatus('block_kind', { priced: true })).toThrow(/depends on `knocked`; pass it as a boolean/);
         expect(derivationStatus('rule_gate', { priced: false })).toMatchObject({ verdict: 'derives', context: 'unpriced' });
         expect(derivationStatus('rule_gate', { priced: true, counted: true })).toMatchObject({ verdict: 'refuse', context: 'priced' });

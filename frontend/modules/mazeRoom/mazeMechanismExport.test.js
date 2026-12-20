@@ -4,6 +4,7 @@
  *
  *   refusal   a `while_active` trap or a pulser waiting for a one-sided lock an item opens (⚖ the maintainer 2026-12-17, 1f216e17 Q5):
  *             standing beside the lock opens it, so the rule would promise a way that is shut.
+ *   refusal   a pulser waiting for ANY one-sided lock in a room with no button, block or strike item.
  *   names     a lock's private name reaches no exported rule.
  *   gates     a lab-made lock's own entry gates make no "may demand more" note; any other gated entry still does.
  *
@@ -14,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { engineRulesOf, exportVerdictsOf, rulesJsonOf } from './mazeAtlasDerivation.js';
-import { isOwnLockGate, lockArmsSignal } from './mazeDerivationStatus.js';
+import { MAZE_DERIVATION_STATUS, isOwnLockGate, lockArmsSignal } from './mazeDerivationStatus.js';
 import { room, truthCells } from './mazeDerivationStatus.fixture.js';
 import { applyEditOp } from './mazeRoomEditor.js';
 import { deserializeMazeWorld, isFloor } from './mazeRoomEngine.js';
@@ -114,6 +115,43 @@ describe('a trap or pulser that waits for a lock an item opens', () => {
         expect(refusals.map((r) => r.feature)).toEqual([feature]);
         expect(JSON.stringify(refusals)).toContain(feature === 'pulser' ? PULSER_LINE : TRAP_LINE);
         expect(lockArmsSignal(deserializeMazeWorld(p), feature)).toBe(true);
+    });
+
+    /**
+     * ⛓ Locks from elsewhere (the lab's tool always asks for an item): whatever opens them, a pulser waiting for one refuses in a room
+     * with no button, block or strike item, because the rules there never see the pulser. ⛔ Each shape is shown LOOSER first.
+     */
+    const opens = (id, how) => (p) => Object.assign(p.obstacleLib[id], how);
+    const ANYBODY = { clear_rule: { rule: 'True_' } };
+    const FREE = {
+        'a rule that asks for nothing': [[lock(3, 2, 'N')], opens('lock_1', ANYBODY), 'lock_1_open'],
+        'an empty list': [[lock(3, 2, 'N')], opens('lock_1', { clear_set_type: undefined, clear_rule: undefined, clear_set: [[]] }), 'lock_1_open'],
+        'another lock, which asks for nothing': [[lock(3, 2, 'N'), lock(5, 2, 'N', 'X')],
+            all(opens('lock_1', ANYBODY), opens('lock_2', { clear_rule: has('lock_1_open') })), 'lock_2_open'],
+    };
+    const PULSER_ROOM_LINE = MAZE_DERIVATION_STATUS.pulser.unpriced.false.true.why;
+    it.each(Object.keys(FREE))('a pulser and a lock that opens with nothing (%s): refused without a button, exported with one', (name) => {
+        const [ops, free, signal] = FREE[name];
+        const p = made(ops, all(pulser(signal, { x: 7, y: 1 }), free));
+        expect(compare(p, [KEY]).looser).toBeGreaterThan(0);
+        const { refusals } = exportVerdictsOf(p);
+        expect(refusals.map((r) => r.feature)).toEqual(['pulser']);
+        expect(JSON.stringify(refusals)).toContain(PULSER_ROOM_LINE);
+        const priced = made([FAR, ...ops], all(pulser(signal, { x: 7, y: 1 }), free));
+        expect(refusalsOf(priced)).toEqual([]);
+        expect(compare(priced, [KEY]).looser).toBe(0);
+        // ⛓ a pulser that waits for something else beside the same lock still exports
+        const other = made(ops, all(pulser('nothing_sends_this', { x: 7, y: 1 }), free));
+        expect(refusalsOf(other)).toEqual([]);
+        expect(compare(other, [KEY]).looser).toBe(0);
+        // ⛓ a trap there refuses in both modes already (M34)
+        for (const fires of ['while_active', 'unless_active']) expect(refusalsOf(made(ops, all(trap(signal, fires), free)))).toEqual(['arrow_trap']);
+    });
+
+    it('a lock that needs an item keeps the approved line, alone or with a free lock before it', () => {
+        const rooms = [made([lock(3, 2, 'N')], pulser('lock_1_open')),
+            made([lock(3, 2, 'N', 'X'), lock(5, 2, 'N')], all(pulser('lock_2_open'), opens('lock_1', ANYBODY)))];
+        for (const p of rooms) expect(JSON.stringify(exportVerdictsOf(p).refusals)).toContain(PULSER_LINE);
     });
 
     it('it errs stricter: a lock that needs the signal AND an item, or a counted item, refuses too', () => {
