@@ -1,6 +1,5 @@
 // frontend/modules/timer/index.js
 import { TimerLogic } from './timerLogic.js';
-import { DEFAULT_TIMER_CHECK_ORDER, TIMER_CHECK_ORDERS } from './checkOrder.js';
 import { stateManagerProxySingleton } from '../stateManager/index.js'; // For dependency injection
 
 
@@ -16,7 +15,7 @@ function log(level, message, ...data) {
 
 export const moduleInfo = {
   name: 'timer',
-  description: 'The location check timer: checks reachable locations on a delay. Headless — the Playback Bot\'s "any reachable location" mode drives it.',
+  description: 'The multiplayer test\'s location checker: checks every reachable location at once, again and again. Headless.',
   requires: ['stateManager'],
 };
 
@@ -31,28 +30,6 @@ let moduleEventBus = null; // Stored from initializationApi
 export function register(registrationApi) {
   log('info', `[Timer Module] Registering module: ${moduleInfo.name}`);
 
-  registrationApi.registerPublicFunction(
-    moduleInfo.name,
-    'setCheckDelay',
-    (minSeconds, maxSeconds = null) => {
-      if (
-        timerLogicInstance &&
-        typeof timerLogicInstance.setCheckDelay === 'function'
-      ) {
-        log('info',
-          `[Timer Module] setCheckDelay called with min=${minSeconds}, max=${maxSeconds}`
-        );
-        timerLogicInstance.setCheckDelay(minSeconds, maxSeconds);
-        return true;
-      } else {
-        log('error',
-          '[Timer Module] setCheckDelay called but TimerLogic instance or method not ready.'
-        );
-        return false;
-      }
-    }
-  );
-
   // Register public functions for test access
   registrationApi.registerPublicFunction(
     moduleInfo.name,
@@ -66,41 +43,8 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('timer:progressUpdate');
   registrationApi.registerEventBusPublisher('ui:notification');
 
-  // Register events this module subscribes to
-  registrationApi.registerEventBusSubscriberIntent(
-    moduleInfo.name,
-    'settings:changed'
-  );
-
   // ADDED: Declare that this module sends 'user:locationCheck' via the dispatcher
   registrationApi.registerDispatcherSender('user:locationCheck', 'bottom', 'first');
-
-  // Timer settings. batchChecks (default true) = check all accessible
-  // locations in one tick via stateManager.batchCheckLocations (fast, bypasses
-  // the dispatcher). When false, the timer dispatches one user:locationCheck
-  // per tick through the dispatcher so the loops panel can steer it.
-  // Key: moduleSettings.timer.batchChecks (read in timerLogic).
-  registrationApi.registerSettingsSchema({
-    type: 'object',
-    properties: {
-      batchChecks: {
-        type: 'boolean',
-        default: true,
-        label: 'Batch location checks',
-      },
-      // ⛓ TIMER CHECK ORDER (bot-route-chooser-2b) — with batchChecks off, which
-      // accessible location a tick checks (checkOrder.js): the first one (default)
-      // or the cheapest walk from the player's region (routeChooser.chooseNext).
-      checkOrder: {
-        type: 'string',
-        default: DEFAULT_TIMER_CHECK_ORDER,
-        enum: [...TIMER_CHECK_ORDERS],
-        label: 'Unbatched check order',
-        description: "With batch checks off: 'sphere-in-order' checks the first accessible location; "
-          + "'reachable-cheapest' the one with the fewest region transitions from the player's region.",
-      },
-    },
-  });
 
   log('info', `[${moduleInfo.name} Module] Registration complete.`);
 }

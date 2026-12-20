@@ -194,7 +194,7 @@ export const TRACKER_TRACK_A_GAME = Object.freeze({
     outro: {
         title: 'Next',
         blocks: [
-            { prose: 'Each of the tracker\'s other panels has a short tutorial of its own: the Path Analyzer, the Region Graph, Dungeons, Helpers, the Spoiler Checklist, the Timer and the Editor.' },
+            { prose: 'Each of the tracker\'s other panels has a short tutorial of its own: the Path Analyzer, the Region Graph, Dungeons, Helpers, the Spoiler Checklist, automatic checks and the Editor.' },
             { prose: 'The **Presets** tab holds exported seeds of dozens of games to explore the same way.' },
         ],
     },

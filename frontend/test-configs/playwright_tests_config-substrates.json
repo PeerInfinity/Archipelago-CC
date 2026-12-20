@@ -2963,6 +2963,12 @@
             "_comment": "loop-mode-bot S1: the Playback Bot plays a PLAIN rules.json directly (Adventure, loop mode off, no substrate, no controller): its own checks and moves, counted only when they land. Done = every sphere-log location checked. Fast batch."
         },
         {
+            "id": "playback-bot-direct-reachable",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "The bot's 'Any reachable location' outside loop mode (Adventure): single checks at the Speed, then Instant batches. Done = every location checked."
+        },
+        {
             "id": "playback-bot-tile-kinds-demo",
             "enabled": true,
             "category": "Playback Bot",
