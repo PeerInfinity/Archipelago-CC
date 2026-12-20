@@ -256,7 +256,7 @@ export class PlaybackBotUI {
         // bot's other checks. Instant = everything reachable at once, else one at a time at the bot's Speed.
         this._checker = new ReachableChecker({
             view: () => this._reachableView(),
-            choose: (locs) => this._nearestOf(locs),
+            choose: (locs) => this._pickReachable(locs),
             checkAll: (names) => checkAll?.(names),
             checkOne: (loc) => this._publish?.('user:locationCheck',
                 { locationName: loc.name, regionName: loc.region, originator: 'PlaybackBot', fromBot: true }),
@@ -1049,16 +1049,22 @@ export class PlaybackBotUI {
         this._targetSource = source;
         saveTargetSourceToLS(source);
         if (this._targetSourceSelect) this._targetSourceSelect.value = source;
-        if (this._walkOrderSelect) this._walkOrderSelect.disabled = source !== TARGET_SOURCES.sphere;
+        if (this._walkOrderSelect) this._walkOrderSelect.disabled = !this._usesWalkOrder(source);
         this._status = 'idle';
         this._render();
     }
 
     getWalkOrder() { return this._walkOrder; }
 
+    /** Walk order applies to the sphere log and to the 'reachable' source's single checks. */
+    _usesWalkOrder(source) {
+        return source === TARGET_SOURCES.sphere || source === TARGET_SOURCES.reachable;
+    }
+
     /**
-     * ⛓ WALK ORDER — which sphere-log row the walk loop goes to next (`walkOrder.js`). A running walk stops first, as
-     * `setTargetSource` does; the next Play chooses afresh. Loop mode keeps the sphere order whatever this says.
+     * ⛓ WALK ORDER — which sphere-log row the walk loop goes to next (`walkOrder.js`), and which reachable location
+     * the 'reachable' source checks next (read at every check). A running walk stops first, as `setTargetSource` does;
+     * the next Play chooses afresh. Loop mode keeps its own order whatever this says.
      */
     setWalkOrder(order) {
         if (!Object.values(WALK_ORDERS).includes(order) || order === this._walkOrder) return;
@@ -1132,6 +1138,16 @@ export class PlaybackBotUI {
         if (this._chosen && !this._checkedSoFar.has(this._chosen.locationName)) return this._chosen;
         this._chosen = null;
         if (!this._queue.some((e) => !this._checkedSoFar.has(e.locationName))) return null;
+        this._chosen = this._pickByWalkOrder(this._queue, this._checkedSoFar);
+        return this._chosen;
+    }
+
+    /**
+     * The Walk order's pick (`walkOrder.js` `chooseWalkTarget`) among `queue`'s rows not in `checked`, priced by the
+     * bot's own routes from where the player stands. The sphere walk's choice, and the 'reachable' source's single
+     * checks (`_pickReachable`).
+     */
+    _pickByWalkOrder(queue, checked) {
         const rules = this._getRulesJson?.() ?? null;
         const playerId = String(this._getPlayerId?.() ?? '1');
         const staticData = this._getStaticData?.() ?? null;
@@ -1217,8 +1233,8 @@ export class PlaybackBotUI {
         } : null;
         const { entry, swept, grabbed } = chooseWalkTarget({
             order: this._walkOrder,
-            queue: this._queue,
-            checked: this._checkedSoFar,
+            queue,
+            checked,
             isAccessible: snapshotInterface ? (name) => {
                 try { return snapshotInterface.isLocationAccessible(name) === true; } catch { return false; }
             } : null,
@@ -1235,7 +1251,6 @@ export class PlaybackBotUI {
         const ct = this._choiceTimings ?? { choices: 0, totalMs: 0, maxMs: 0, hypotheticals: 0 };
         this._choiceTimings = { choices: ct.choices + 1, totalMs: ct.totalMs + ms, maxMs: Math.max(ct.maxMs, ms),
             hypotheticals: ct.hypotheticals + hypotheticals };
-        this._chosen = entry;
         return entry;
     }
 
@@ -1451,21 +1466,25 @@ export class PlaybackBotUI {
     }
 
     /**
-     * Of `locs`, the one nearest to where the player stands. The walk is counted over exits between regions reachable
-     * now, not over each exit's own rule: the check is made from here either way, and this runs at every single check.
+     * ⛓ WALK ORDER for the 'reachable' source's single checks (⚖ the maintainer 2026-12-20, b690cbf5: "Walk order
+     * chooses"). `locs` are reachable now. In order = the sphere log's order where a log is loaded, the rules' order for
+     * the rest; every other order is the sphere walk's own choice over these rows (`_pickByWalkOrder`), priced from where
+     * the player stands. The checks are made from there, so the player never moves between them.
      */
-    _nearestOf(locs) {
-        const regions = this._getStaticData?.()?.regions ?? null;
-        const reach = this._stateManagerProxy?.getLatestStateSnapshot?.()?.regionReachability ?? {};
-        const target = nearestReachable({
-            startRegion: this._getCurrentRegion?.() ?? null,
-            locations: locs,
-            exitsOf: (region) => (regions?.get?.(region)?.exits ?? [])
-                .filter((e) => e?.connected_region && reach[e.connected_region] === 'reachable')
-                .map((e) => ({ to: e.connected_region })),
-            isGoal: this._goalTest(),
-        });
-        return locs.find((l) => l.name === target?.locationName) ?? null;
+    _pickReachable(locs) {
+        this._syncCurrentRegion();
+        this._ensureQueueBuilt();
+        const listed = new Map((this._queue ?? []).map((e, i) => [e.locationName, { e, i }]));
+        const rows = locs.map((l, i) => ({
+            ...(listed.get(l.name)?.e ?? {}), locationName: l.name, regionName: l.region, _at: listed.get(l.name)?.i ?? Infinity, _i: i,
+        }));
+        let pick;
+        if (this._walkOrder === WALK_ORDERS.inOrder) {
+            pick = rows.reduce((a, b) => (b._at < a._at || (b._at === a._at && b._i < a._i) ? b : a), rows[0]);
+        } else {
+            pick = this._pickByWalkOrder(rows, new Set());
+        }
+        return locs.find((l) => l.name === pick?.locationName) ?? null;
     }
 
     /** Is this location the one that holds the goal? Every "nearest" choice keeps it for last. */
@@ -2696,7 +2715,7 @@ export class PlaybackBotUI {
     _mountWalkOrder() {
         const wrap = document.createElement('label');
         wrap.className = 'playback-bot-walk-order';
-        wrap.title = 'Which sphere-log location the bot walks to next. Loop mode keeps the sphere order.';
+        wrap.title = 'Which location the bot goes for next: the sphere log\'s, or with Any reachable location the one it checks next. Loop mode keeps its own order.';
         const text = document.createElement('span');
         text.textContent = 'Walk order: ';
         wrap.appendChild(text);
@@ -2708,7 +2727,7 @@ export class PlaybackBotUI {
             select.appendChild(opt);
         }
         select.value = this._walkOrder;
-        select.disabled = this._targetSource !== TARGET_SOURCES.sphere;
+        select.disabled = !this._usesWalkOrder(this._targetSource);
         select.addEventListener('change', () => this.setWalkOrder(select.value));
         wrap.appendChild(select);
         this._walkOrderSelect = select;

@@ -29,7 +29,7 @@ import { validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator
 import { reachableRegions, regionsOf } from '../procgenCore/rulesGraph.js';
 import { roomRowsOf } from '../procgenCore/setEditorCore.js';
 import { createEditSession } from '../procgenCore/editCore.js';
-import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { mazeSetRoomEditAdapter } from './mazeEditAdapter.js';
 import { deserializeMazeWorld, extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { serializeMazeLevel } from './procgenMaze.js';
@@ -677,7 +677,7 @@ describe('⛓⛓⛓ THE CHAIN — a 4-entry pack, end to end, through the shared
  *  (E2c): the LIBRARY payload through `deserializeMazeWorld`, never the lab's
  *  own `deserializeMazeLevel`. */
 const roomSessionAt = (setSession, i) => createEditSession(
-    mazeEditAdapter, deserializeMazeWorld(setSession.record().library.entries[i].payload));
+    mazeSetRoomEditAdapter, deserializeMazeWorld(setSession.record().library.entries[i].payload));
 
 const entryAt = (session, i) => session.record().library.entries[i];
 

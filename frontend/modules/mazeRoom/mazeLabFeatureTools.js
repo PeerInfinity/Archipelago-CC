@@ -20,6 +20,7 @@
 import { EDIT_OPS, nextFreeExitId } from './mazeRoomEditor.js';
 import { getExitAt } from './mazeRoomEngine.js';
 import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
+import { createLabHazardTool } from './mazeLabHazardTools.js';
 import { createLabMechanismTool } from './mazeLabMechanismTools.js';
 import { createLabStrikeTool } from './mazeLabStrikeTools.js';
 import { ownGateIds } from './mazeMechanisms.js';
@@ -62,12 +63,14 @@ const interiorExit = (world, id) => {
  */
 export function createLabFeatureTool() {
     const t = {
-        /** `'exit' | 'gate'`, one of F4's `STRIKE_TOOLS` or F5's `MECHANISM_TOOLS` kinds, or null */
+        /** `'exit' | 'gate'`, one of F4's `STRIKE_TOOLS`, F5's `MECHANISM_TOOLS` or F6's `HAZARD_TOOLS` kinds, or null */
         armed: null,
         /** ⛓ F4 — the strike tools' own state (`mazeLabStrikeTools`), armed through this one: one tool at a time */
         strike: createLabStrikeTool(),
         /** ⛓ F5 — the mechanism tools' own state (`mazeLabMechanismTools`), armed the same way */
         mechanism: createLabMechanismTool(),
+        /** ⛓ F6 — the hazard tools' own state (`mazeLabHazardTools`), armed the same way */
+        hazard: createLabHazardTool(),
         /** the selected interior exit's id */
         selectedExit: null,
         dir: 'N',
@@ -77,7 +80,8 @@ export function createLabFeatureTool() {
         arm(kind) {
             t.strike.arm(kind);
             t.mechanism.arm(kind);
-            t.armed = kind === 'exit' || kind === 'gate' ? kind : t.strike.armed ?? t.mechanism.armed;
+            t.hazard.arm(kind);
+            t.armed = kind === 'exit' || kind === 'gate' ? kind : t.strike.armed ?? t.mechanism.armed ?? t.hazard.armed;
             if (t.armed !== 'exit') t.selectedExit = null;
         },
 
@@ -109,7 +113,7 @@ export function createLabFeatureTool() {
                 }
                 return { op: 'setEntryGate', x, y, dir: t.dir, gate: t.gate };
             }
-            return t.strike.opAt(world, x, y) ?? t.mechanism.opAt(world, x, y);
+            return t.strike.opAt(world, x, y) ?? t.mechanism.opAt(world, x, y) ?? t.hazard.opAt(world, x, y);
         },
 
         /** ⛓ Delete exit: the op that deletes the selected interior exit, or null when none is selected. */

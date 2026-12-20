@@ -72,7 +72,7 @@ The bot keeps going loop after loop until the world is finished or you press **�
 
 - **Sphere log, in order** (the default) — the solution path, as described above.
 - **Any reachable location** — no sphere log needed, so it works in any game, online or offline. Outside Loop mode the bot checks the locations directly, without walking to them:
-  - **▶** checks the locations that are reachable now, one at a time at the bot's **Speed**, the one nearest to where the player stands first. It goes on as more become reachable.
+  - **▶** checks the locations that are reachable now, one at a time at the bot's **Speed**, in the **Walk order** (below). It goes on as more become reachable.
   - With **Instant** ticked it checks everything that is reachable at once, again and again. Use this for a big game. You can tick it while the bot runs.
   - **▶|** checks one reachable location. **⏹** stops.
   - When nothing is reachable, the bot waits for the next item while you are connected to a server, until you press **⏹**. When you are not connected, it ends and says how many locations are left.
@@ -82,7 +82,7 @@ Switching **Check next** stops whatever is running. The panel remembers your cho
 
 ## Walk order
 
-With **Check next** set to the sphere log, **Walk order** chooses which of its locations the bot walks to next:
+With **Check next** set to the sphere log, **Walk order** chooses which of its locations the bot walks to next. With **Any reachable location**, it chooses which reachable location the bot checks next, one at a time (Instant checks them all at once, so there it changes nothing). The bot does not move between those checks, so every route is counted from where the player stands. **Sphere log, in order** then means the sphere log's order where one is loaded, and the game's own list for the rest; the orders that look at a sphere treat every location as one sphere when no sphere log is loaded.
 
 - **Sphere log, in order** (the default) — exactly as listed.
 - **Cheapest in the current sphere** — any location of the lowest sphere not yet finished, the one with the cheapest route first: the fewest returns to the menu, then the fewest region changes. Inside one sphere every location was reachable before any of them was collected, so any order there is still a valid playthrough. Before returning to the menu from a place it cannot walk out of, the bot first collects anything else it can walk to from there.

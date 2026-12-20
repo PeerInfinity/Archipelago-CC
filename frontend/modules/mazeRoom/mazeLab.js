@@ -1456,23 +1456,19 @@ export function undoEdit(state) {
  */
 export function openEditSession(state, { adapter = mazeEditAdapter } = {}) {
     // ⛓ CONTENT SETS TILE-3 — the page passes its own adapter, which knows the loaded packs' declared tile kinds.
-    const session = createEditSession(adapter, state.baseRecord ?? state.record, {
-        base: editBaseTag(state),
-        certified: state.certified ?? null,
-    });
-    for (const edit of state.edits ?? []) {
-        const res = session.apply(edit.op);
-        if (!res.ok) {
-            fail(`mazeLab: this state's own edit #${edit.n} was REFUSED when the session `
-                + `re-folded it — ${res.description} ⛔ That is a base/ops disagreement, not `
-                + 'a user error: the state carries edits its own `baseRecord` cannot take.');
-        }
+    // ⛓ lab-maze-pull-edits — the state's edits are FOLDED in (`createEditSession`'s `edits`), never pressed again: a list
+    //   such as "arrow trap placed, then erased" passes through a room a press would be refused for, and still opens.
+    try {
+        return createEditSession(adapter, state.baseRecord ?? state.record, {
+            base: editBaseTag(state),
+            certified: state.certified ?? null,
+            edits: (state.edits ?? []).map((e) => e.op),
+        });
+    } catch (e) {
+        return fail(`mazeLab: this state's own edits were REFUSED when the session re-folded them — ${e.message} `
+            + '⛔ That is a base/ops disagreement, not a user error: the state carries edits its own `baseRecord` '
+            + 'cannot take.');
     }
-    /** ⛓ The tri-state is re-stated AFTER the replay: every applied op puts it
-     *  back to `null` by law, and a state that arrived CERTIFIED (a generated
-     *  rung with no edits) must keep saying so. */
-    session.setCertified(state.certified ?? null);
-    return session;
 }
 
 /**

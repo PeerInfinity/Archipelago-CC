@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ F5 lab-maze-mechanisms — **A ROOM THE BUTTON, DOOR, LOCK, TRAP AND PULSER TOOLS MADE IS NOT PLACED IN A GENERATED WORLD TODAY**, by any of the
+ * ⛓⛓ F5 lab-maze-mechanisms — **A ROOM THE BUTTON, DOOR, LOCK, TRAP, PULSER AND SINK TOOLS MADE IS NOT PLACED IN A GENERATED WORLD TODAY**, by any of the
  * three routes (spiral, sphere growth, the APWorld Editor), and the sentence names what it would lose.
  *
  * ⛔ WHOEVER MAKES THE FINISHED FILE KEEP ONE OF THESE PARTS (the world serializer's field list) owes the export's own check,
@@ -19,6 +19,7 @@ import { oneRoomLibrary } from './mazeHandRule.fixtures.js';
 import { applyEditOp } from './mazeRoomEditor.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { substrateRegistryEntry as MAZE } from './mazeRoomLibrary.js';
+import { HAZARD_OPS } from './mazeHazardFeatures.js';
 import { MECHANISM_OPS } from './mazeMechanisms.js';
 import { captureSerialize, namesOnlyExtraction } from './mazeLabCapture.js';
 
@@ -58,6 +59,8 @@ const MADE = {
     'an arrow trap whose button is erased': [[button(false), trap, { op: 'clearEntity', x: 1, y: 1 }], ['arrow traps']],
     'a pulser whose button is erased': [[button(false), pulser, { op: 'clearEntity', x: 1, y: 1 }], ['pulsers']],
     'both, their tiles changed one by one': [[button(false), trap, pulser, ...TOGGLES], ['arrow traps', 'buttons', 'pulsers']],
+    'a place where blocks sink': [[{ op: 'toggleSink', x: 2, y: 3 }], ['places where blocks sink']],
+    'a block and a place where it sinks': [[{ op: 'setBlock', x: 4, y: 3 }, { op: 'toggleSink', x: 2, y: 3 }], ['places where blocks sink', 'pushable blocks']],
     'all three': [[button(true), lock, door('button_1_held')], ['buttons', 'one-sided locks']],
 };
 const SPECS = { region_id: 'r', exitSides: ['W', 'E'], locationSpecs: [] };
@@ -78,7 +81,7 @@ const replaceIn = (d, region, library) => applyRulesDocOp(d, {
 describe('every room the tools make is refused, in plain words', () => {
     it('the rooms below are made with every tool', () => {
         const used = new Set(Object.values(MADE).flatMap(([ops]) => ops.map((o) => o.op)).filter((op) => op !== 'clearEntity'));
-        expect([...used].sort()).toEqual([...MECHANISM_OPS].sort());
+        expect([...used].sort()).toEqual([...MECHANISM_OPS, ...HAZARD_OPS, 'setBlock'].sort());
     });
 
     it.each(Object.keys(MADE))('%s', async (name) => {

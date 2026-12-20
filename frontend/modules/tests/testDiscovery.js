@@ -113,6 +113,8 @@ export const TEST_CASE_FILES = [
   // ⛓ F4 lab-maze-strike-family: the maze lab's strike tools on their own database, after the hand-rule row, before the routes row.
   './testCases/labMazeStrikeTests.js',
   './testCases/labMazeMechanismTests.js',
+  // ⛓ F6 lab-maze-hazards: the maze lab's tool for places where blocks sink, on its own database, after the mechanism rows.
+  './testCases/labMazeHazardTests.js',
   // ⛓ lab-maze-export-worker: the maze lab's export in its worker (REPORT pending → finished, Cancel), after the hand-rule row, before the routes row.
   './testCases/labMazeExportWorkerTests.js',
   // ⛓ document library B7: Edit ▸ close → "Play it" (starts a game and closes it, J4), before the routes row.

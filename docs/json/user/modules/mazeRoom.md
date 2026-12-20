@@ -74,8 +74,8 @@ Every move you make is an entry here: ↑ ↓ → ← for moves, ◌ for waits, 
 ### Play this room
 
 - **Explore** walks to the nearest tile you have not seen, again and again, until the room is uncovered. (With fog off, there is nothing to uncover.)
-- **Reset Player** starts your visit to this room again: you go back to the room's entrance, and blocks you pushed, obstacles you struck and buttons you latched are back where the room starts them.
-- A walker that plays **this room only**: it fetches the room's items, then visits its exits. **⏭** Instant, **⏯** Step, **▶** Play, **⏹** Stop, **↺** Reset, at the chosen **Speed** (actions per second). Its step log is shown below it.
+- **Reset Player** starts your visit to this room again: you go back to the room's entrance, and blocks you pushed, obstacles you struck and buttons you latched are back where the room starts them. Explore, the playback bar and the Playback Bot go on from there too. In a Seedling level that is split into several regions, you go back to the entrance you came into the level by, also when you have walked on into another of its regions; the Regions list then shows that region again, as if you had walked back. If you came in by no entrance (the game started or was reloaded inside the level), you go to the entrance of the region you are in, and in Loop mode you always stay in the region you are in.
+- A walker that plays **this room only**: it fetches the room's items, then visits its exits. **⏭** Instant, **⏯** Step, **▶** Play, **⏹** Stop, **↺** Reset, at the chosen **Speed** (actions per second). Its step log is shown below it. **↺** puts you where **Reset Player** does and empties the step log; an Explore goes on from there, any other walk stops.
 - **Whole world: Playback Bot ▸** brings the [Playback Bot](playbackBot.md) forward, reopening it first if its tab was closed, to play a whole world instead, following its solution from region to region.
 
 ### Edit this room
@@ -138,7 +138,8 @@ The NES screen is at the top of the panel. Under it are three sections you can f
   - A room can have up to 1,200 cells and be up to 64 cells wide or tall.
 - A door that needs an item the world does not have never opens, as in the JS view.
 - A Seedling room is drawn in the plain look: coloured squares with letters, not Seedling's pictures.
-- A world the ROM cannot hold shows the JS view instead, with one line naming the room and the feature. Examples: a room that is too big (over 1,200 cells), or a mechanism the ROM does not have yet, such as pulsers or arrow traps.
+- A world the ROM cannot hold shows the JS view instead, with one line naming the room and the feature. Examples: a room that is too big (over 1,200 cells), or a mechanism the ROM does not have yet, such as pulsers or ropes.
+- **Arrow traps** work as in the JS view: a step that would end in an armed trap's lane is refused. The lane's floor has red dots while the trap is armed and dark dots while it is silent, and a yellow bar marks the trap's own cell. A room with two groups of traps shows the JS view instead.
 - **The .nes file on its own**, in an emulator with nothing connected to it: the ROM gives you your own items as you find them, and nothing on a tile that holds another player's item. So a world made for two or more players may not be possible to finish that way: an item you need can be in another player's world.
 - When the ROM reaches its goal it says **Goal reached.** Your goal is still counted from the AP state, as it is in the JS view.
 
