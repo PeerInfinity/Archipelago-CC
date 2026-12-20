@@ -189,6 +189,9 @@ export function nesFallbackNotice(refusal) {
  * panel, a tutorial), `showing` = the view on screen ('nes' while the NES view is up, else 'js'). null when they
  * agree, while a region load is switching (`syncing`), and when the setting says nes but the last NES build was
  * refused (`fallback`: the fallback notice already says why the JS view shows).
+ * ⛓ S16 (⚖ the maintainer 2026-12-20 73852f05): a switch to the JS view lets the NES console finish its step first
+ * (`syncView`), so a step that crosses into another region of a level AND takes an exit switches at the exit's region,
+ * and what the step opened is reported; a refused exit switches at the crossing.
  */
 export const MAZE_VIEW_PENDING_CLASS = 'maze-room-view-pending';
 export const MAZE_VIEW_LABELS = Object.freeze({ js: 'JS', nes: 'NES' });
@@ -2011,17 +2014,31 @@ export class MazeRoomUI {
     /**
      * ⛓ S5: apply the `view` setting at a region load. 'nes': open the NES view (once; a region load the ROM's own
      * exit caused keeps it) and build the loaded world's ROM if it has none; a refused build closes it again and
-     * leaves the fallback notice. 'js': close the NES view if open. Renders only when the view changed.
+     * leaves the fallback notice. 'js': let the NES console finish its step (S16), then close the NES view if open.
+     * Renders only when the view changed.
      * Returns a promise (the in-app rows await it); concurrent calls share one run.
      */
     syncView() {
         if (this._viewSync) return this._viewSync;
         this._viewSync = (async () => {
-            let want = 'js';
-            try { want = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
-            this._viewSetting = want === 'nes' ? 'nes' : 'js';
+            const read = async () => {
+                let v = 'js';
+                try { v = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
+                return v === 'nes' ? 'nes' : 'js';
+            };
+            let want = await read();
+            // ⛓ S16 (⚖ the maintainer 2026-12-20 73852f05 Q1/Q2): the NES console finishes its step before it goes
+            // (`finishStep`): the step's openings and checks are reported, and an exit behind a crossing is taken, its
+            // region load nested here (it shares this run: one switch). A refused exit stays refused: the switch is then
+            // at the crossing. The drain can load a region and the setting can move meanwhile, so the LAST setting decides.
+            if (want === 'js' && this._nesView) {
+                this._nesView.session?.finishStep?.();
+                want = await read();
+            }
+            this._viewSetting = want;
             if (want !== 'nes') {
                 if (this._nesView || this._nesNotice) {
+                    this._nesView?.session?.finishStep?.(); // a step begun since the read: nothing between it and the close
                     this._closeNesView();
                     this._nesNotice = null;
                     this.render();
