@@ -28,8 +28,11 @@ export const SAMPLE = ['level_14', 'level_15__r1c5', 'level_15__r1c9', 'level_15
  * (8,17) costs f7 (or the swing); the witness pushes the block (7,6) → (5,6), where it stops at the trap, and stands on (6,6), a cell
  * of the dead end (5,5)/(5,6)/(6,6) the partition gives r0c1 — per-cell ownership, which the game agrees with (the probe's
  * east-no-f1 tape halts the block on [5,6]). AP's crossing into r0c1 proper still costs f1.
+ * ⛓ `OPEN_L63` is CLOSED (slice rules-checker-fixes, F2; ⚖ the maintainer 2026-12-20): the certifier's pairs read the FOOTHOLD
+ * rule (`deriveLevelWorldLogic`'s `foothold`): r0c1 counts as reached only where one of its arrival cells is reachable inside it,
+ * so the dead end (6,6) behind the parked block no longer counts. The pair is STRICTER from r6c9's fresh pocket arrival now (it
+ * also costs f1, as AP's does from r6c9 proper), accepted by that arrival's unadmitted-fresh excuse. No problem row is left.
  */
-export const OPEN_L63 = 'level_63__r6c9 → level_63__r0c1 holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared]: derived true, atlas false';
 /**
  * ⛓ `OPEN_ARM_PRIME` is CLOSED. It held the Wand-only reaches Rule K's ARM' (a per-ROW term) left open in the tiles, whose cut is
  * per CELL: the L78 r0c16 → r8c8 row left with r8c8 (tile-dead-prune), and L77 r18c6 → r15c6 agrees since tile-weapon-effect

@@ -203,11 +203,13 @@ export function atlasLandings(atlas, rules) {
  *   F1): an entry excuses only as `{location, derived, why?}` and only while the measured derived rule equals `derived`; a
  *   bare name excuses nothing (`fencePermissive`). `landings` = a TEST-ONLY
  *   override of `atlasLandings` (Map AP exit name → {x, y}); absent, the result is exactly what it was.
- *   `entranceLandingTerms: false` = TEST-ONLY, the mutant of a member's entrance terms (`landingTermsAt`)
+ *   `entranceLandingTerms: false` = TEST-ONLY, the mutant of a member's entrance terms (`landingTermsAt`).
+ *   `footholdRule: false` = TEST-ONLY, the mutant of F2 (rules-checker-fixes): a pair counts at any owned cell again;
+ *   `'entrance'` = TEST-ONLY, the mutant that anchors on `shared_world.entrances` alone, not the arrival cells (`arrivalCells`).
  */
 export function certifyPlaythroughMaze(rules, helpers, {
     native, regions, atlas, permissive = [], rows: wantRows = false, landings: landingsIn = null,
-    entranceLandingTerms = true,
+    entranceLandingTerms = true, footholdRule = true,
 } = {}) {
     if (!atlas) throw new Error('certifier: the atlas is required — a crossing is judged by the cell the game lands it on');
     // ⛓ `landings` (tile-arrival-fix): a TEST-ONLY map AP exit name → {x, y} judged in place of `atlasLandings` — the
@@ -655,7 +657,13 @@ export function certifyPlaythroughMaze(rules, helpers, {
         const world = worldOf(name);
         if (world.sharedWorld && !sharedDone.has(world.sharedWorld.key)) {
             sharedDone.add(world.sharedWorld.key);
-            const out = deriveLevelWorldLogic(world, helpers, { native, cache: cacheOf(world, name) });
+            // ⛓ rules-checker-fixes F2: the pairs are read by the FOOTHOLD rule (`deriveLevelWorldLogic`'s `foothold`): B is reached
+            // where one of B's ARRIVAL cells (`arrivalCells`: the cells B's own rows are priced from) is reachable inside B in the
+            // same search state, not at any cell B owns. The compile keeps the
+            // old reading, so no derived rule the table feeds back moves; only what this certifier compares does.
+            const out = deriveLevelWorldLogic(world, helpers, {
+                native, cache: cacheOf(world, name), foothold: footholdRule === 'entrance' ? true : footholdRule ? arrivalCells(world) : false,
+            });
             const closure = inWorldClosure(world.sharedWorld.regions);
             for (const p of out.pairs) {
                 // An internal-only member's own arrival is no AP state: what it reaches, its inbound members' pairs reach.
@@ -774,6 +782,19 @@ export function certifyPlaythroughMaze(rules, helpers, {
             }
         }
         return null;
+    }
+
+    /**
+     * ⛓ rules-checker-fixes F2: each member's ARRIVAL cells, as cell keys — where its own rows are priced from (`arrivalsOf`:
+     * the cells the game lands crossings from other levels on, else its entrance). Not `shared_world.entrances` alone: an
+     * entrance can sit ON a departure (L89 r1c10's (13,0) is the L91 exit tile, gated by that exit's Swim×2), which the
+     * fresh arrival stands on free but a walk-in pays to step onto; the game lands that crossing on (13,1).
+     */
+    function arrivalCells(world) {
+        return Object.fromEntries(world.sharedWorld.regions.map((m) => {
+            const home = enteredAt(world, m).entrance;
+            return [m, arrivalsOf(world, m).map((a) => (a ? `${a.x},${a.y}` : `${home.x},${home.y}`))];
+        }));
     }
 
     /** Price `name`'s targets and locations from one arrival: `null` = its entrance cell, else a landing cell. */

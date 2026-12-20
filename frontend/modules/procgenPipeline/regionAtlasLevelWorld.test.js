@@ -397,6 +397,18 @@ describe('the rules producer\'s permissive bound', () => {
         expect(out.accepted.filter((a) => a.label.startsWith('level_89'))).toEqual([]);
     });
 
+    // ⛓ rules-checker-fixes F2: the foothold anchors on the cells a member is PRICED from (its game landings), not its
+    // `shared_world` entrance: with L91 wired, r1c10's entrance (13,0) is the L91 exit tile itself, which a walk-in pays that exit's
+    // Swim×2 to step onto (the game lands L91's crossing on (13,1)). MUTANT (anchor on the entrance alone): the r1c15 walk-in with
+    // one Swim reads as not in r1c10.
+    it('the foothold rule anchors L89 r1c10 on its L91 landing, not on the exit tile its entrance sits on', () => {
+        const rules = JSON.parse(buildPlaythroughMaze({ levels: [...L89, 'level_90', 'level_91'] }).text);
+        const regions = Object.keys(rules.preset_sidecars['1']).filter((n) => n.startsWith('level_89'));
+        expect(certify(rules, { regions }).problems).toEqual([]);
+        expect(certify(rules, { regions, footholdRule: 'entrance' }).problems)
+            .toEqual(['level_89__r1c15 → level_89__r1c10 holding [Progressive Swim]: derived false, atlas true']);
+    }, 300_000);
+
     // ⛓ FENCED (slice rules-checker-fixes, F1; ⚖ the maintainer 2026-12-20): an entry excuses only the derived rule it STATES.
     it('a STRICTER Feather row is a problem, accepted only by an entry that states the measured derived rule', () => {
         const row = `level_89__r1c10 @ ${FEATHER} (from level_89__r11c12)`;
