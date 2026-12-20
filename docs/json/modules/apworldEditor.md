@@ -19,6 +19,8 @@ document.
 | `rulesEditAdapter.js` | those ops as an [`editCore`](./editorCore.md) adapter — `{name, apply, equal}` |
 | `rulesUtils.js` | `validateRules`, `cloneFullRulesDoc`, the three rename cascades |
 | `ruleTreeEditor.js` | the access-rule tree widget |
+| `regionBlockInputs.js` | **everything a region block is drawn from**, in one list — the Regions tab draws a block again only when something on it changed (see *The Regions tab draws only what changed*) |
+| `pickerFill.js` | a name picker that gets its full list when it is used (`fillOnUse`) |
 | `documentKeys.js` | the top-level **key registry**, derived from `rules.schema.json` |
 | `documentLinks.js` | the **Links** tab's rows |
 | `sidecarIssues.js` | (V0) the **sidecar validity report** — `sidecarIssues(doc, slot)`, the fourth validator: one pure function the validation bar, the per-region block and `check-sidecar-fields.mjs` all read |
@@ -142,6 +144,35 @@ reset the session, so an undo after an Apply still works. It republishes the
 | **Document** | **every** top-level key — see below |
 | **Links** | every other editor that owns part of a `rules.json` |
 | **Raw JSON** | the whole document in a CodeMirror 6 editor — see *The exits* below |
+
+## The Regions tab draws only what changed
+
+On a world with hundreds of regions, drawing every block for every edit took
+seconds (APWORLD-EDITOR-SPEED-1, ⚖ the maintainer 2026-12-19,
+64806fbd-b963-4638-a7bb-df67297f62e5). Two things keep it short:
+
+- **A block is drawn again only when something it reads changed.**
+  `_renderRegionsTab` compares what each block was drawn from with what it would be
+  drawn from now. `regionBlockInputs.js` is the one list of that: per region (its own
+  document parts, its issues, selection, messages, an open JSON view or form), and for
+  every block at once (the rest of the document, the names the pickers offer, the
+  registered substrates). ⛔ **A block that reads something new owes a line there.** A
+  forgotten part of the document, or a forgotten field of the panel, makes every block
+  be drawn when it changes: slower, not wrong. Another region's data or a module's own
+  state is not caught that way.
+- **A name picker gets its full list when it is used** (`pickerFill.js`). Closed, it
+  holds its blank option, the name it shows and the widest name, so its width does not
+  move. Code that finds a picker by its options must not expect them before it is
+  focused or pressed. The rule-type picker keeps its full list. The item boxes of all
+  rule editors share one list of suggestions.
+
+What a person sees is a full fresh draw, scroll position included. A block somebody
+pressed, typed in or focused is always drawn again, so text they did not apply goes as
+it always did. A rename still draws everything: it rebuilds the whole document.
+
+Opening the tab and renaming are the two full draws left. `regionBlocks.test.js` asks,
+for every op kind and its undo, that the page equals the fresh one, and counts blocks
+and options rather than milliseconds.
 
 ## The player selector
 
@@ -2419,10 +2450,11 @@ render would sit beside the `validateRules` pass that runs there too.
 ⛔ **R1 CORRECTION: that pass is milliseconds, not seconds.** This sentence used
 to say `validateRules` *"already costs 4.6 s on the corpus's largest document"*.
 Re-measured on `?game=stardew_valley&seed=1` (209 regions, 1,073 items, scratch
-Playwright, the app let settle first): **2.6–4.6 ms**. The seconds belong to the
-**Regions tab's own renderer** — `_selectTab('regions')` is 5.4–8.0 s there,
+Playwright, the app let settle first): **2.6–4.6 ms**. The seconds belonged to the
+**Regions tab's own renderer** — `_selectTab('regions')` was 5.4–8.0 s there,
 against 0.36–0.40 s for Items — and attributing them to the validate pass is
-what put a perf item on the wrong file.
+what put a perf item on the wrong file. That renderer no longer draws every
+block and every option: see *The Regions tab draws only what changed*.
 
 A region rebuilt from sidecars is placed **with its top-level `exits`** — the
 field the renderer's connection pass and its exit-selection highlight read, and
