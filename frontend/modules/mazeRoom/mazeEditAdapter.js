@@ -66,6 +66,7 @@ import { lockGatesAt, pulserAt, trapAt } from './mazeMechanisms.js';
 import { isStruckRecord } from './mazeStrikeFeatures.js';
 import { tileKindDirsAt, tileKindGateId, tileKindPassAt } from './mazeSerializer.js';
 import { ONE_WAY_PASS, kindTurningOf } from './mazeTileKinds.js';
+import { pressRefusalBy, roomLoadError, setRoomLoadError } from './mazePressRefusal.js';
 import { cloneWorld, worldsEqual } from './procgenMaze.js';
 
 /**
@@ -241,7 +242,9 @@ export function mazeClearOps(record, x, y, { fields = null, incoming = null } = 
  * does not carry (`applyEditOp`'s own note), so it is a construction parameter
  * here rather than a default this file invents.
  */
-export function createMazeEditAdapter({ locationNameFormat = undefined, tileKinds = undefined } = {}) {
+export function createMazeEditAdapter({ locationNameFormat = undefined, tileKinds = undefined, loadError = roomLoadError } = {}) {
+    // ⛓ lab-maze-pull-edits — which loader must open the room again: the single-room page's, or a set's (`setRoomLoadError`)
+    const pressRefusal = pressRefusalBy(loadError);
     const base = locationNameFormat ? { locationNameFormat } : {};
     // ⛓ TILE-3 — the loaded packs' declared tile kinds, which `setTileKind` is checked against: an object, or a
     //   function answering the current one (a page whose packs load after the adapter is built).
@@ -279,6 +282,11 @@ export function createMazeEditAdapter({ locationNameFormat = undefined, tileKind
          * stroke says the editor's own sentence and that nothing changed (`editCore.applyOne`'s optional hook).
          */
         groupRefusalText: (res) => `${res.description} Nothing was changed.`,
+        /**
+         * ⛓ lab-maze-pull-edits (⚖ the maintainer 2026-12-20, 77eb540a) — a press that would make a room the lab can't open again.
+         * ⛔ Not asked in `apply`: undo replays every edit through that, and a paste may pass through a broken middle step.
+         */
+        pressRefusal,
         equal: worldsEqual,
         bounds: (record) => ({ w: record.width, h: record.height }),
         // ⛓ LEDGE-1 — with the declared kinds, so a turned one-way kind's dirs ride the descriptor (`readMazeCell`).
@@ -290,6 +298,9 @@ export function createMazeEditAdapter({ locationNameFormat = undefined, tileKind
 
 /** ⛓ The default adapter — every caller that has no page convention to carry. */
 export const mazeEditAdapter = createMazeEditAdapter();
+
+/** ⛓ lab-maze-pull-edits — the same for a room OF A SET: its presses are judged by the set's loader. */
+export const mazeSetRoomEditAdapter = createMazeEditAdapter({ loadError: setRoomLoadError });
 
 /** ⛓ Re-exported so a caller can read the vocabulary off the adapter's own
  *  module rather than reaching past it into the editor. ⛔ The SAME frozen

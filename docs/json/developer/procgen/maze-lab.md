@@ -33,6 +33,24 @@ Edits go through `mazeEditAdapter.js`, which describes the maze in the terms the
 
 A loaded payload is taken as it stands: it is its own base with no edit list, since its `level` already has the edits applied.
 
+### An edit that would make a room the lab can't open again
+
+Such an edit is refused when it is made, in the `edit` mode and in a set's open room alike (⚖ the maintainer 2026-12-20). `mazePressRefusal.js` is the maze adapter's `pressRefusal` ([Editing core](./editing-core.md)): after a finished press it asks the loader of the place the room belongs to about the room's own save: the single-room page's (`deserializeMazeLevel`), or a set's (`deserializeMazeWorldWithKinds`, which also opens a room with no exit yet). Only a new failure refuses: a room that already did not load takes every press, so it can be repaired. The status line says one of five sentences, in this order when a press has several causes. A cause is named only when this press made it.
+
+| Cause | Sentence |
+|---|---|
+| Arrow traps and traps that pull in one room | An arrow trap can't be in the same room as a trap that pulls you in. |
+| The trap's own tile became a wall | The trap at (6,12) pulls you in, so its tile can't become a wall. |
+| An exit on a tile it pulls from | The trap at (6,12) pulls you in from this tile, so it can't be an exit. |
+| Two traps take one step, onto a floor tile | Two traps would pull you in from the same step onto (5,2). |
+| Anything else the loader refuses (its reason goes to the browser console) | The lab could not open this room again after this edit, so the edit was refused. |
+
+For a paste, fill, move or stroke the sentence ends with "Nothing was changed."; the group is judged by the room it ends in, so a broken step in its middle is allowed. Undo, redo, `?gen=` and opening `edit` on a state with edits replay without asking (`createEditSession`'s `edits`), so an old list such as "arrow trap placed, then erased" still opens.
+
+**Known limit.** ATTEMPT, in the `generate` mode, adds a template to the room on screen without going through the session, so it is not checked. In a loaded room with a trap that pulls it can put a wall on the trap's tile and report the template as KEPT; that room does not load again.
+
+Tests: `mazePressRefusal.test.js` (the sentences, replay, and a seeded walk of the lab's own presses) and `procgenCore/editCorePressRefusal.test.js`.
+
 ### What LOAD accepts
 
 `mazeLab.levelOfPayload` decides which object in a loaded document is the level, by its shape:

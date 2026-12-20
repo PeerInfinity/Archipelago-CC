@@ -132,6 +132,7 @@ import { seedlingLinkFor, seedlingOriginOf } from './mazeSeedlingLink.js';
 import { REDO_COMMAND_ID, UNDO_COMMAND_ID, mountEditorView } from '../procgenCore/editorView.js';
 import { describeOps } from '../procgenCore/editCore.js';
 import { createMazeEditAdapter } from './mazeEditAdapter.js';
+import { setRoomLoadError } from './mazePressRefusal.js';
 import { placeableTileKinds } from './mazeRoomEditor.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { placedTileKindDrift } from './mazeTileKinds.js';
@@ -400,6 +401,7 @@ export function main() {
     let labTileArt = null;
     let labPackNote = '';
     const labEditAdapter = createMazeEditAdapter({ tileKinds: () => labTileKinds });
+    const setRoomEditAdapter = createMazeEditAdapter({ tileKinds: () => labTileKinds, loadError: setRoomLoadError });
     /**
      * ⛓⛓⛓ EDITOR v3 SLICE A2 — **THE EDIT SESSION IS THE HOME FOR `record`,
      * `edits` AND `certified`**, for the whole page life and not only in the
@@ -3005,7 +3007,7 @@ export function main() {
          * (`mazeSetAdapter.viewOnlyRefusal`), so no other route edits it either.
          */
         const viewOnly = viewOnlyRefusal(entry, index);
-        const roomAdapter = viewOnly ? viewOnlyEditAdapter(labEditAdapter, viewOnly) : labEditAdapter;
+        const roomAdapter = viewOnly ? viewOnlyEditAdapter(setRoomEditAdapter, viewOnly) : setRoomEditAdapter;
         setRoomSess = createEditSession(roomAdapter, world, {
             base: roomBaseTag(library, local, entry),
         });
