@@ -397,6 +397,21 @@ describe('erase, undo, replay, copy on write', () => {
         expect([w.traps, w.trapLib, w.trapLanes, w.pulsers]).toEqual([undefined, undefined, undefined, undefined]);
     });
 
+    it('with two of each, an op on one writes nothing a clone shares, and an erase takes only that one\'s record', () => {
+        const { w } = withThing('mechTrap', 3, 0, { facing: 'S' });
+        click(w, armed('mechPulser'), 5, 0);
+        for (const [kind, x] of [['mechTrap', 6], ['mechPulser', 7]]) {
+            const twin = cloneWorld(w);
+            const was = bytes(twin);
+            click(w, armed(kind, { facing: 'S' }), x, 0);
+            expect(bytes(twin)).toBe(was);
+        }
+        ok(w, erase(3, 0));
+        ok(w, erase(5, 0));
+        expect([w.traps.map((t) => t.id), Object.keys(w.trapLib), w.pulsers.map((p) => p.x)]).toEqual([['trap_2'], ['trap_2'], [7]]);
+        expect(reload(w).trapLanes).toEqual(w.trapLanes);
+    });
+
     it('an erased source leaves its listeners and names them', () => {
         const { w } = withThing('mechTrap', 5, 0, { facing: 'S' });
         click(w, armed('mechPulser'), 3, 0);
