@@ -8,8 +8,57 @@ plus utility methods for converting generator expressions to all_of/any_of rules
 import ast
 import copy
 import logging
-from typing import Any, Dict, Optional
+import operator
+from typing import Any, Dict, List, Optional
 from .base import BaseVisitorMixin
+
+_COMPARISONS = {
+    '==': operator.eq, '!=': operator.ne, '<': operator.lt, '<=': operator.le, '>': operator.gt, '>=': operator.ge,
+    'in': lambda item, items: item in items, 'not in': lambda item, items: item not in items}
+
+
+def known_answer(rule: Any) -> Optional[bool]:
+    """The answer of a rule made of constants only; None where it depends on anything else."""
+    kind = rule.get('type') if isinstance(rule, dict) else None
+    if kind == 'constant':
+        return bool(rule.get('value'))
+    if kind == 'not':
+        answer = known_answer(rule.get('condition'))
+        return None if answer is None else not answer
+    if kind in ('and', 'or'):
+        answers = [known_answer(condition) for condition in rule.get('conditions', [])]
+        decisive = kind == 'or'
+        return decisive if decisive in answers else None if None in answers else not decisive
+    if kind == 'compare' and rule.get('op') in _COMPARISONS:
+        sides = [rule.get('left'), rule.get('right')]
+        if all(isinstance(side, dict) and side.get('type') == 'constant' for side in sides):
+            try:
+                return bool(_COMPARISONS[rule['op']](sides[0]['value'], sides[1]['value']))
+            except TypeError:
+                return None
+    return None
+
+
+def _substitutes_exactly(rule: Any, name: str, value: Any) -> bool:
+    """Whether `value` can stand in the rule as itself. Of an object, the substitution writes only a text."""
+    if isinstance(rule, list):
+        return all(_substitutes_exactly(part, name, value) for part in rule)
+    if not isinstance(rule, dict):
+        return True
+    if rule.get('type') == 'name' and rule.get('name') == name:
+        return is_json(value)
+    owner = rule.get('object')
+    if rule.get('type') == 'attribute' and isinstance(owner, dict) and owner.get('name') == name:
+        return type(getattr(value, str(rule.get('attr')), None)) in (str, int, float, bool)
+    return all(_substitutes_exactly(part, name, value) for part in rule.values())
+
+
+def is_json(value: Any) -> bool:
+    if isinstance(value, (list, tuple)):
+        return all(map(is_json, value))
+    if isinstance(value, dict):
+        return all(isinstance(key, str) and is_json(part) for key, part in value.items())
+    return value is None or type(value) in (str, int, float, bool)
 
 
 class ComprehensionVisitorMixin(BaseVisitorMixin):
@@ -260,6 +309,53 @@ class ComprehensionVisitorMixin(BaseVisitorMixin):
         except Exception as e:
             logging.error(f"Error in visit_comprehension: {e}")
             return None
+
+    def _filter_for(self, comprehension: Dict[str, Any], target_name: str, value: Any) -> Any:
+        """The `if` of a comprehension for one item: True or False where that is certain, a rule, or None if unknown."""
+        condition = comprehension.get('condition')
+        if not condition:
+            return True
+        if not _substitutes_exactly(condition, target_name, value):
+            return None
+        condition = self._substitute_variable_in_rule(condition, target_name, value)
+        known = known_answer(condition)
+        return condition if known is None else known
+
+    def _expand_over_known_list(self, func_name: str, gen_exp: Dict[str, Any],
+                                values: List[Any]) -> Optional[Dict[str, Any]]:
+        """
+        `all(...)` or `any(...)` over a list the exporter knows, written out item by item; None if it can't be.
+
+        With a filter, `all` asks of each item "not the filter, or the element", `any` "the filter and the element".
+        """
+        comprehension = gen_exp['comprehension']
+        target_name = comprehension.get('target', {}).get('name')
+        if not target_name:
+            logging.warning(f"{func_name}(GeneratorExp): Could not extract target variable name from comprehension")
+            return None
+        if not values or (comprehension.get('condition') and any(callable(value) for value in values)):
+            return None
+        conditions = []
+        for value in values:
+            passes = self._filter_for(comprehension, target_name, value)
+            if passes is None:
+                return None
+            if passes is False:
+                continue
+            element = self._substitute_variable_in_rule(gen_exp['element'], target_name, value)
+            if not element:
+                logging.warning(f"{func_name}(GeneratorExp): Failed to substitute {target_name}={value} in element rule")
+                return None
+            if passes is not True:
+                element = {'type': 'or', 'conditions': [{'type': 'not', 'condition': passes}, element]} \
+                    if func_name == 'all' else {'type': 'and', 'conditions': [passes, element]}
+            conditions.append(element)
+        logging.debug(f"{func_name}(GeneratorExp): Expanded to {len(conditions)} conditions")
+        if not conditions:  # the filter lets nothing through
+            return {'type': 'constant', 'value': func_name == 'all'}
+        if len(conditions) == 1:
+            return conditions[0]
+        return {'type': 'and' if func_name == 'all' else 'or', 'conditions': conditions}
 
     def _convert_generator_exp_to_all_of(self, gen_exp: Dict[str, Any]) -> Dict[str, Any]:
         """
