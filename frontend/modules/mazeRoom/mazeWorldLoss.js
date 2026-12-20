@@ -27,7 +27,7 @@ const FILE = Object.freeze({ place: readMazeWorld, write: writeMazeWorld, read: 
  */
 export function mazeRegionLoss(region) {
     const world = { ...region.playable_payload, exits: region.exits ?? region.playable_payload?.exits };
-    if (!(world.exits instanceof Map)) return null;
+    if (!(world.exits instanceof Map)) throw new Error(`mazeRegionLoss: region "${region.region_id}" is no maze region of a live world (its exits are no Map)`);
     const full = captureSerialize(world, namesOnlyExtraction(world, { regionId: region.region_id }));
     return mazePlacementLoss(JSON.parse(JSON.stringify(full)), FILE);
 }

@@ -175,6 +175,12 @@ describe('Compile and "Save to library"', () => {
         }
     });
 
+    it('a region that is no live maze world is refused by name, never taken as whole', async () => {
+        const region = mazeRegions(await grown())[0];
+        const read = { ...region, exits: undefined, playable_payload: { ...region.playable_payload, exits: [] } };
+        expect(() => regionLossRefusal([read])).toThrow(`region "${region.region_id}" is no maze region of a live world`);
+    });
+
     it('a grown world loses nothing, and asking changes no room', async () => {
         const env = await grown();
         expect(regionLossRefusal(env.grow.grid.allRegions())).toBe(null);

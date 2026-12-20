@@ -352,8 +352,9 @@ registerTest({
 /**
  * A PART THAT THE FINISHED WORLD WOULD LOSE (pipeline-edit-lost-parts, ⚖ the maintainer 2026-12-19), through the REAL maze lab:
  * Edit ▸ on a maze room, a button placed with the lab's own tool, the page's own close: refused with the approved sentence,
- * the room still open. The edit undone, the close goes through and the world compiles as before. Then a button put straight
- * into the room in the grid, as a file from the APWorld Editor brings it: Compile stops and "Save to library ▸" refuses.
+ * the room still open. The edit undone, the close goes through and the world compiles as before. Then the SAME lab gets
+ * another room from a host that names no destination, and the same edit closes there. Then a button put straight into the
+ * room in the grid, as a file from the APWorld Editor brings it: Compile stops and "Save to library ▸" refuses.
  */
 async function procgenPipelineMazeEditLostPart(testController) {
     const PRESET = 'shipped:maze-sphere-demo';
@@ -366,9 +367,10 @@ async function procgenPipelineMazeEditLostPart(testController) {
             () => document.querySelector(PANEL_SELECTOR)?.__panel ?? null, 'the Procgen Pipeline panel', 8000, 50);
         testController.reportCondition('the Procgen Pipeline panel is mounted', !!panel);
         if (!panel) return testController.getOverallResult();
-        const [{ applyEditOp }, { occupiedWorldCells }] = await Promise.all([
+        const [{ applyEditOp }, { deserializeMazeWorldWithKinds, occupiedWorldCells }, { mazeRegionRoundTrip }] = await Promise.all([
             import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeRoomEditor.js')),
             import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeTileKinds.js')),
+            import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeRegionRoundTrip.js')),
         ]);
         library = [...panel.workingLibrary.entries];
         panel._applyPreset(PRESET);
@@ -382,10 +384,10 @@ async function procgenPipelineMazeEditLostPart(testController) {
             }
             return null;
         };
-        const region = [...panel._stepState.grow.grid.allRegions()].find((r) => r.substrate === 'maze' && freeCell(r.playable_payload));
-        testController.reportCondition(`a maze region with a free floor cell (${region?.region_id})`, !!region);
-        if (!region) return testController.getOverallResult();
-        const { width, height } = region.playable_payload;
+        const [region, second] = [...panel._stepState.grow.grid.allRegions()]
+            .filter((r) => r.substrate === 'maze' && freeCell(r.playable_payload));
+        testController.reportCondition(`two maze regions with a free floor cell (${region?.region_id}, ${second?.region_id})`, !!second);
+        if (!second) return testController.getOverallResult();
         const at = freeCell(region.playable_payload);
         const why = "can't be used in a generated world: it would lose its buttons.";
 
@@ -397,19 +399,26 @@ async function procgenPipelineMazeEditLostPart(testController) {
         const win = () => lab?.iframe?.contentWindow ?? null;
         const el = (id) => lab?.iframe?.contentDocument?.getElementById(id) ?? null;
         const set = () => win()?.__mazeLab?.set ?? null;
-        const isOpen = await testController.pollForCondition(
-            () => set()?.openRoom === 0 && set()?.library_id === `hub-${region.region_id}` && el('editRoomClose')?.disabled === false,
-            'the maze lab holds the room open', 60000, 100);
-        testController.reportCondition('the maze lab holds the room open', !!isOpen);
-        if (!isOpen) return testController.getOverallResult();
-        el('labSetFeatureTools').querySelector('button[data-feature="mechButton"]').click();
-        const canvas = el('canvas');
-        const box = canvas.getBoundingClientRect();
-        canvas.dispatchEvent(new (win().MouseEvent)('click', {
-            bubbles: true, clientX: box.left + ((at.x + 0.5) * box.width) / width, clientY: box.top + ((at.y + 0.5) * box.height) / height,
-        }));
-        testController.reportCondition('the Button tool placed a button', !!await testController.pollForCondition(
-            () => set()?.openRoomOps === 1, 'the Button tool placed a button', 8000, 50));
+        /** The room is open in the lab, and the Button tool puts a button on `cell`. */
+        const placeButton = async (regionId, cell, size) => {
+            const label = `the maze lab holds ${regionId} open`;
+            const isOpen = await testController.pollForCondition(
+                () => set()?.openRoom === 0 && set()?.library_id === `hub-${regionId}` && el('editRoomClose')?.disabled === false,
+                label, 60000, 100);
+            testController.reportCondition(label, !!isOpen);
+            if (!isOpen) return false;
+            el('labSetFeatureTools').querySelector('button[data-feature="mechButton"]').click();
+            const canvas = el('canvas');
+            const box = canvas.getBoundingClientRect();
+            canvas.dispatchEvent(new (win().MouseEvent)('click', {
+                bubbles: true, clientX: box.left + ((cell.x + 0.5) * box.width) / size.width, clientY: box.top + ((cell.y + 0.5) * box.height) / size.height,
+            }));
+            const placed = await testController.pollForCondition(
+                () => set()?.openRoomOps === 1, `the Button tool placed a button in ${regionId}`, 8000, 50);
+            testController.reportCondition(`the Button tool placed a button in ${regionId}`, !!placed);
+            return !!placed;
+        };
+        if (!await placeButton(region.region_id, at, region.playable_payload)) return testController.getOverallResult();
         panel.message = 'nothing written back yet';
         el('editRoomClose').click();
         const said = `Room 0 ("${region.region_id}") was not closed, and your edits are still open. It ${why}`;
@@ -428,7 +437,18 @@ async function procgenPipelineMazeEditLostPart(testController) {
         await panel._runGeneration();
         testController.assertEqual('the world compiles as before', before, JSON.stringify(panel._stepState?.compile?.rulesJson ?? null));
 
-        /* ── (2) Compile and "Save to library" ── */
+        /* ── (2) the same lab, another room, from a host that names no destination: the earlier load's does not stick ── */
+        const payload = JSON.parse(before).preset_sidecars['1'][second.region_id].playable_payload;
+        lab.load(mazeRegionRoundTrip.open({ regionId: second.region_id, payload }).session.record);
+        testController.reportCondition(`the lab took ${second.region_id}`, !!await testController.pollForCondition(
+            () => set()?.library_id === `hub-${second.region_id}`, `the lab took ${second.region_id}`, 15000, 50));
+        lab.navigate('?source=set&room=0');
+        if (!await placeButton(second.region_id, freeCell(deserializeMazeWorldWithKinds(payload)), payload)) return testController.getOverallResult();
+        el('editRoomClose').click();
+        const closed = await testController.pollForCondition(() => set()?.openRoom === null, 'the second room closed', 8000, 50);
+        testController.reportCondition(`with no destination the room closes with its button (${el('status')?.textContent})`, !!closed);
+
+        /* ── (3) Compile and "Save to library" ── */
         const live = panel._stepState.grow.grid.getRegion(region.cell);
         const placed = applyEditOp(live.playable_payload, { op: 'setMechButton', ...at, latch: false, signal: null });
         testController.reportCondition('a button stands in the room in the grid', placed.ok);
