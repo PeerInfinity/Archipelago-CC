@@ -429,9 +429,10 @@ async function procgenPipelineMazeEditLostPart(testController) {
         testController.assertEqual('the room is still open', 0, set()?.openRoom ?? null);
         testController.assertEqual('…with its edit', 1, set()?.openRoomOps ?? null);
         testController.assertEqual('nothing was written back', 'nothing written back yet', panel.message);
-        el('labUndo').click();
-        testController.reportCondition('UNDO takes the button away', !!await testController.pollForCondition(
-            () => set()?.openRoomOps === 0, 'UNDO takes the button away', 8000, 50));
+        // an open room's undo is Ctrl+Z on the page; the "UNDO one edit" button belongs to the lab's own level
+        lab.iframe.contentDocument.dispatchEvent(new (win().KeyboardEvent)('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+        testController.reportCondition('Ctrl+Z takes the button away', !!await testController.pollForCondition(
+            () => set()?.openRoomOps === 0, 'Ctrl+Z takes the button away', 8000, 50));
         el('editRoomClose').click();
         const saved = await testController.pollForCondition(
             () => panel.message?.startsWith('Saved edits') && !panel._stepState?.compile, 'the close was written back', 15000, 50);
