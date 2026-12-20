@@ -355,6 +355,7 @@
    "continue",
    "count_check",
    "count_item",
+   "count_true",
    "dict_lambda_lookup",
    "f_string",
    "for_iter",
