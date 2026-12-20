@@ -7,6 +7,8 @@ import eventBus from '../../app/core/eventBus.js';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { MazeRoomVisualizer } from './mazeRoomVisualizer.js';
 import { _testOnly_resetModuleState } from './index.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { createGameStateSingleton } from '../gameState/singleton.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
 import {
     createWorld, setEntrance, setItem, setObstacle, setTile, TILE_FLOOR, TILE_WALL,
@@ -39,6 +41,9 @@ describe('the walker in the panel: Archipelago decides', () => {
     let panel;
     let ap;
     let sent;
+    /** The state manager's worker answers the pings sent so far (it has handled every message sent before them). */
+    let pings;
+    const workerDone = async () => { for (const r of pings.splice(0)) r(); await Promise.resolve(); await Promise.resolve(); };
 
     const snapshot = () => ({ inventory: { ...ap.inventory }, checkedLocations: [...ap.checked] });
     /** Archipelago speaks: what it gives, and which checks it accepts. */
@@ -57,8 +62,11 @@ describe('the walker in the panel: Archipelago decides', () => {
         _testOnly_resetModuleState();
         eventBus.registerPublisher?.('stateManager:snapshotUpdated', 'stateManager');
         eventBus.registerPublisher?.('playback:snapshotUpdated', 'mazeRoom');
+        eventBus.registerPublisher?.('connection:close', 'client');
         ap = { inventory: {}, checked: [] };
         sent = [];
+        pings = [];
+        vi.spyOn(stateManagerProxySingleton, 'pingWorker').mockImplementation(() => new Promise((r) => { pings.push(r); }));
         vi.spyOn(stateManagerProxySingleton, 'getSnapshot').mockImplementation(snapshot);
         vi.spyOn(stateManagerProxySingleton, 'getLatestStateSnapshot').mockImplementation(snapshot);
         vi.spyOn(MazeRoomUI.prototype, 'apis', 'get').mockReturnValue({
@@ -110,7 +118,7 @@ describe('the walker in the panel: Archipelago decides', () => {
         bar('instant');
         expect(walker().player_pos).toEqual({ x: 2, y: 0 });
         expect(walker()).toMatchObject({ waiting: true, completed: false, stuck: false });
-        expect(status()).toMatch(/waiting/i);
+        expect(status()).toBe('Waiting for Archipelago to answer a check…');
         say({ give: { key_red: 1 }, accept: ['at 2'] });
         expect(walker().player_pos).toEqual({ x: 5, y: 0 });
         expect(sent).toEqual(['at 2', 'at 5']);
@@ -201,9 +209,9 @@ describe('the walker in the panel: Archipelago decides', () => {
     ])('%s ends the waiting: the answer moves nobody', (_what, end) => {
         load(corridor());
         bar('instant');
-        expect(walker().waiting).toBe(true);
+        expect(status()).toMatch(/^Waiting/);
         end();
-        expect(walker().waiting).toBe(false);
+        expect(status()).not.toMatch(/^Waiting/);
         const before = walker().player_pos;
         say({ give: { key_red: 1 }, accept: ['at 2'] });
         expect(walker()).toMatchObject({ player_pos: before, waiting: false });
@@ -262,6 +270,135 @@ describe('the walker in the panel: Archipelago decides', () => {
         }
     });
 
+    it('an answer that comes while the check is being sent counts', () => {
+        load(corridor());
+        const apis = vi.spyOn(MazeRoomUI.prototype, 'apis', 'get');
+        apis.mockReturnValue({ dispatcher: { publish: () => say({ accept: ['at 2'] }) } });
+        bar('instant');
+        expect(walker()).toMatchObject({ waiting: false, completed: true });
+    });
+
+    describe('a check that nobody ever answers', () => {
+        let done;
+        let failed;
+        const onFailed = (data) => failed.push(data.reason);
+        const onDone = (data) => done.push(data.completed);
+        beforeEach(() => {
+            vi.useFakeTimers();
+            done = [];
+            failed = [];
+            eventBus.registerPublisher?.('playback:walkFailed', 'mazeRoom');
+            eventBus.registerPublisher?.('loops:substrateActionCompleted', 'mazeRoom');
+            eventBus.subscribe('playback:walkFailed', onFailed, 'mazeRoom');
+            eventBus.subscribe('loops:substrateActionCompleted', onDone, 'mazeRoom');
+            load(corridor());
+        });
+        afterEach(() => {
+            eventBus.unsubscribe('playback:walkFailed', onFailed, 'mazeRoom');
+            eventBus.unsubscribe('loops:substrateActionCompleted', onDone, 'mazeRoom');
+        });
+        const connected = (yes) => vi.spyOn(centralRegistry, 'getPublicFunction')
+            .mockImplementation((module, name) => (module === 'client' && name === 'isConnected' ? () => yes : null));
+        const loopAction = (x) => panel._onLoopsSubstrateActionBegan({
+            action: { type: 'locationCheck', locationName: `at ${x}`, sourceRegion: 'R' },
+        });
+        const WALKS = {
+            'the Playback Bot': {
+                go: () => {
+                    panel._handleWalkToCommand({ kind: 'location', name: 'at 2' });
+                    bar('instant');
+                    panel._handleWalkToCommand({ kind: 'location', name: 'at 5' });
+                    bar('instant');
+                },
+                ended: () => failed.length === 1 && /no path/.test(failed[0]),
+            },
+            'the loop queue': {
+                go: () => {
+                    loopAction(2);
+                    vi.advanceTimersByTime(3000);
+                    expect(done).toEqual([true]);
+                    loopAction(5);
+                },
+                ended: () => done.length === 2 && done[1] === false,
+            },
+            'Instant': { go: () => bar('instant'), ended: () => status() === 'Done.' },
+        };
+        it.each(Object.keys(WALKS))('offline, %s: waits until the worker has handled the check, then ends as before', async (who) => {
+            connected(false);
+            WALKS[who].go();
+            expect(walker().waiting).toBe(true);
+            expect(WALKS[who].ended()).toBe(false);
+            await workerDone();
+            expect(walker().waiting).toBe(false);
+            expect(WALKS[who].ended()).toBe(true);
+        });
+        it.each(Object.keys(WALKS))('connected, %s: the worker\'s word is not the server\'s; a bounded wait, then the same', async (who) => {
+            connected(true);
+            WALKS[who].go();
+            await workerDone();
+            expect(walker().waiting).toBe(true);
+            await vi.advanceTimersByTimeAsync(60000);
+            expect(walker().waiting).toBe(false);
+            expect(WALKS[who].ended()).toBe(true);
+        });
+        it.each(Object.keys(WALKS))('%s: the connection to the server drops: the waiting ends at once', (who) => {
+            connected(true);
+            WALKS[who].go();
+            expect(walker().waiting).toBe(true);
+            eventBus.publish('connection:close', {}, 'client');
+            expect(walker().waiting).toBe(false);
+            expect(WALKS[who].ended()).toBe(true);
+        });
+        it('an item that comes after the wait lifts "Done."', async () => {
+            connected(false);
+            WALKS.Instant.go();
+            await workerDone();
+            expect(status()).toBe('Done.');
+            say({ give: { key_red: 1 }, accept: ['at 2'] });
+            expect(status()).not.toBe('Done.');
+        });
+        it('an item that comes after the wait does not lift "Stuck" (as before): the player resets, as the line says', async () => {
+            connected(false);
+            WALKS['the Playback Bot'].go();
+            await workerDone();
+            expect(walker().stuck).toBe(true);
+            say({ give: { key_red: 1 }, accept: ['at 2'] });
+            expect(walker().stuck).toBe(true);
+            expect(status()).toBe('Stuck — reset to retry.');
+            bar('reset');
+            panel._handleWalkToCommand({ kind: 'location', name: 'at 5' });
+            bar('instant');
+            expect(walker().player_pos).toEqual({ x: 5, y: 0 });
+        });
+        it('one of two checks settled: the other is still waited for', () => {
+            connected(false);
+            load(corridor({ items: { 1: 'gem', 2: 'key_red', 5: 'gem' } }));
+            bar('instant');
+            panel._visualizer.settleCheck('at 1');
+            expect(walker().waiting).toBe(true);
+            panel._visualizer.settleCheck('at 2');
+            expect(status()).toBe('Done.');
+        });
+    });
+
+    it('between the check and the answer, a second pass costs a plain step, and the place is not checked again', () => {
+        const gs = createGameStateSingleton(null);
+        gs.currentMana = 1000;
+        const world = corridor({ door: null });
+        world.manaEnabled = true;
+        load(world);
+        panel._loopsDrivenAction = { type: 'customAction', actionName: 'none' };
+        panel._perTileMoveCost = () => 1;
+        panel._locationTileCost = () => 100;
+        for (const x of [2, 1, 2, 1]) {
+            panel._visualizer.walkToTile({ x, y: 0 });
+            bar('instant');
+        }
+        expect(sent).toEqual(['at 2']);
+        expect(gs.getCurrentMana()).toBe(1000 - 100 - 4);
+        panel._loopsDrivenAction = null;
+    });
+
     describe('Explore', () => {
         const explore = () => {
             vi.useFakeTimers();
@@ -312,9 +449,11 @@ describe('the walker in the panel: Archipelago decides', () => {
 
 describe('the walker on its own: the cell\'s item counts, once', () => {
     it('key, then door, in one walk, with nobody to ask', () => {
-        const v = new MazeRoomVisualizer({});
+        const sent = [];
+        const v = new MazeRoomVisualizer({ onLocationCheck: (name) => { sent.push(name); } });
         v.setWorld(corridor(), 'R');
         v.instant();
+        expect(sent).toEqual(['at 2', 'at 5']);
         expect(v.getState()).toMatchObject({ player_pos: { x: 5, y: 0 }, completed: true, waiting: false });
         expect(Object.fromEntries(v.getState().inventory)).toEqual({ key_red: 1, gem: 1 });
     });

@@ -232,6 +232,12 @@ const SEEDLING_MARKER_ALPHA = 0.8;
 
 
 
+/**
+ * How long the walker waits, when connected, for the server to answer a check. Chosen, not measured: well over a slow
+ * round trip, and short enough that a bot or a loop queue whose answer was lost says so while somebody still looks.
+ */
+const SERVER_ANSWER_WAIT_MS = 10000;
+
 export class MazeRoomUI {
     static moduleApis = null;
     static setModuleApis(apis) { MazeRoomUI.moduleApis = apis; }
@@ -580,7 +586,12 @@ export class MazeRoomUI {
             this.render();
         };
         eventBus.subscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
-        this._unsubSnapshot = () => eventBus.unsubscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
+        const onClose = () => this._visualizer?.settleAllChecks?.();
+        eventBus.subscribe('connection:close', onClose, 'mazeRoom');
+        this._unsubSnapshot = () => {
+            eventBus.unsubscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
+            eventBus.unsubscribe('connection:close', onClose, 'mazeRoom');
+        };
     }
 
     _subscribeToDiscoveryEvents() {
@@ -1642,8 +1653,8 @@ export class MazeRoomUI {
         const key = `${newPos.x},${newPos.y}`;
         const locationName = this.world?.itemLocationNames?.get(key);
         let isUncheckedLocation;
-        if (opts.freshLocationCheck) {
-            isUncheckedLocation = !!locationName;
+        if ('freshLocationCheck' in opts) { // a walker's step: it knows, also while AP's answer is on its way
+            isUncheckedLocation = !!locationName && !!opts.freshLocationCheck;
         } else {
             const checked = this._currentCheckedLocations();
             isUncheckedLocation = locationName && !checked.has(locationName);
@@ -2961,6 +2972,7 @@ export class MazeRoomUI {
             itemId: itemId ?? null,
             ...(fromLoop ? { fromLoop: true } : {}),
         }, { initialTarget: 'bottom' });
+        this._settleCheckInTime(locationName);
 
         // Only the location the queue specifically asked for completes
         // the action. Incidental pickups along the way (a regionMove
@@ -2976,6 +2988,20 @@ export class MazeRoomUI {
             this._publishLoopsCompleted(true);
         }
         return true;
+    }
+
+    /**
+     * An answer may never come (a gate swallowed the check, the connection went), and no walk waits for ever. The state
+     * manager's worker answers a ping after everything sent to it before, so offline its pong settles the check. A server
+     * answers in its own time: the wait for that one is bounded.
+     */
+    _settleCheckInTime(locationName) {
+        const settle = () => this._visualizer?.settleCheck?.(locationName);
+        if (centralRegistry.getPublicFunction?.('client', 'isConnected')?.()) {
+            setTimeout(settle, SERVER_ANSWER_WAIT_MS);
+            return;
+        }
+        stateManagerProxySingleton.pingWorker('mazeRoom:check').then(settle, settle);
     }
 
     /**
