@@ -44,4 +44,5 @@ The "Checked: …, Reachable: …" counter that used to sit beside the timer's b
 
 -   **StateManager**: Reads the snapshot and static data to find which locations are accessible and unchecked.
 -   **EventDispatcher**: Initiates `user:locationCheck`, the core action for checking a location.
+-   **Loop mode**: The Playback Bot's "any reachable location" does not use the timer there; it plays loops (`playbackBot/loopModeRunner.js`).
 -   **Playback Bot**: Its panel builds the bot's `timer` dependency from `getTimerLogic()` and `timer:started` / `timer:stopped`.

@@ -88,6 +88,8 @@ export class LoopModeRunner {
      * @param {() => Object|null} deps.getGameState        gameState's state (setPath, getMaxMana / maxMana)
      * @param {() => string|null} deps.getStartRegion      the loop start region
      * @param {() => {locationName: string, regionName: string}|null} deps.nextTarget
+     * @param {() => {wait?: string, note?: string}|null} [deps.whenNoTarget]  no target now: wait for one (`wait`), or
+     *   end and add `note` to the finished line; null = every target is checked
      * @param {(region: string) => Array<{name: string, to: string}>} deps.exitsOf    ACCESSIBLE exits now
      * @param {(region: string) => string[]} deps.locationsOf
      * @param {(location: string) => boolean} deps.isLocationCheckable              accessible and unchecked
@@ -346,7 +348,11 @@ export class LoopModeRunner {
         }
         this._lastPlan = plan;
         if (plan.kind === 'done') {
-            this._status(`finished — ${this._loops} loop${this._loops === 1 ? '' : 's'}`);
+            const end = d.whenNoTarget?.() ?? null;
+            // A Step never waits: it plays one loop or says why there is none.
+            if (end?.wait && !this._once) return this._retry(`waiting: ${end.wait}`);
+            const why = end?.wait ?? end?.note ?? null;
+            this._status(`finished — ${this._loops} loop${this._loops === 1 ? '' : 's'}${why ? `; ${why}` : ''}`);
             this.stop();
             d.onFinished?.();
             return undefined;

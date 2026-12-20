@@ -741,6 +741,18 @@ registerTest({
  * until its target is found, then a check loop — until every sphere-log location is checked.
  */
 async function playbackBotLoopModeAdventureTest(testController) {
+  return playbackBotLoopModeAdventure(testController, { source: 'sphere' });
+}
+
+/**
+ * ⛓ ANY REACHABLE LOCATION IN LOOP MODE (timer-future step 1) — the same run with the bot's `reachable` source: each loop
+ * goes for the nearest location reachable then, so it ends with EVERY location checked, not only the sphere log's.
+ */
+async function playbackBotLoopModeReachableTest(testController) {
+  return playbackBotLoopModeAdventure(testController, { source: 'reachable' });
+}
+
+async function playbackBotLoopModeAdventure(testController, { source }) {
   const api = (mod, fn) => centralRegistry.getPublicFunction(mod, fn);
   const loopModeOn = () => api('loops', 'isLoopModeActive')?.() === true;
   if (loopModeOn()) {
@@ -761,6 +773,9 @@ async function playbackBotLoopModeAdventureTest(testController) {
   const sphereLocations = (sphereState.getSphereData() ?? []).flatMap((e) => e?.locations ?? []);
   testController.reportCondition('sphere log has locations', sphereLocations.length > 0);
   bot.refresh();
+  const sourceBefore = bot.getTargetSource();
+  bot.setTargetSource(source);
+  testController.assertEqual('the bot\'s source', source, bot.getTargetSource());
 
   // Generate Costs, the Loops panel's own button (it enters Loop mode when it is done).
   testController.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' });
@@ -786,9 +801,11 @@ async function playbackBotLoopModeAdventureTest(testController) {
     testController.reportCondition(
       `bot finished in loop mode (status: "${bot.getStatus()}", loops: ${runner?.getLoopCount?.() ?? '?'})`, finished);
     const checked = new Set(testController.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []);
-    const missing = sphereLocations.filter((n) => !checked.has(n));
+    const wanted = source === 'sphere' ? sphereLocations
+      : [...(testController.stateManager.getStaticData()?.locations?.keys?.() ?? [])];
+    const missing = wanted.filter((n) => !checked.has(n));
     testController.reportCondition(
-      `every sphere-log location checked (missing: ${missing.slice(0, 5).join(', ') || 'none'})`, missing.length === 0);
+      `every ${source === 'sphere' ? 'sphere-log ' : ''}location checked (missing: ${missing.slice(0, 5).join(', ') || 'none'})`, missing.length === 0);
     testController.reportCondition('the bot played more than one loop', (runner?.getLoopCount?.() ?? 0) > 1);
     // The loops the bot planned, for the record (each line is one loop's plan).
     testController.log(`Bot loop log: ${JSON.stringify((bot.getLog?.() ?? []).map((e) => e.text ?? e).slice(-40))}`);
@@ -798,6 +815,7 @@ async function playbackBotLoopModeAdventureTest(testController) {
     testController.reportCondition('the queue spent mana (region XP earned)', xpEarned);
   } finally {
     bot.stop();
+    bot.setTargetSource(sourceBefore);
     loopState.setInstantMode(instantBefore);
     testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
   }
@@ -811,6 +829,17 @@ registerTest({
     'Loads Adventure, presses Generate Costs (enters Loop mode), sets the Loops queue to Instant and presses the '
     + 'bot\'s Play: the bot writes the Loops queue one loop at a time until every sphere-log location is checked.',
   testFunction: playbackBotLoopModeAdventureTest,
+  category: 'Playback Bot',
+  enabled: false,
+});
+
+registerTest({
+  id: 'playback-bot-loop-mode-reachable',
+  name: 'Playback Bot: Loop mode, any reachable location (Adventure, Instant)',
+  description:
+    'Loads Adventure, presses Generate Costs (enters Loop mode), sets the Loops queue to Instant, chooses "Any reachable '
+    + 'location" and presses the bot\'s Play: each loop goes for the nearest reachable location until all are checked.',
+  testFunction: playbackBotLoopModeReachableTest,
   category: 'Playback Bot',
   enabled: false,
 });

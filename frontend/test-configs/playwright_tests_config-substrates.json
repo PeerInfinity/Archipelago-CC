@@ -3000,6 +3000,12 @@
             "_comment": "loop-mode-bot S3 (⚖ first target): Adventure in Loop mode, no procgen. Generate Costs (enters Loop mode), Loops queue on Instant, bot Play: the bot writes the Loops queue one loop at a time (explore until found, then check) until every sphere-log location is checked."
         },
         {
+            "id": "playback-bot-loop-mode-reachable",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "timer-future step 1: the Adventure loop-mode run with the bot's 'Any reachable location' source: each loop goes for the reachable location nearest to the loop start, until EVERY location (not only the sphere log's) is checked."
+        },
+        {
             "id": "an-bot-plays-to-goal",
             "enabled": true,
             "category": "Playback Bot",

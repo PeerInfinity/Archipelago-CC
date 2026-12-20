@@ -2429,6 +2429,104 @@ describe('PlaybackBotUI — target source "any reachable location" drives the ti
         expect(plain.getTargetSource()).toBe('sphere');
     });
 
+    describe('in Loop mode it plays loops, and never the timer', () => {
+        // Menu --> Hall --> Cave; the sphere log is empty, so nothing here can come from it.
+        function makeLoopWorld({ reachable, connected = false, loopMode = true }) {
+            const world = { checked: [], reachable, connected, loopMode, paths: [] };
+            const locs = [['Cave chest', 'Cave', 'Coin'], ['Hall chest', 'Hall', 'Coin'], ['Boss', 'Hall', 'Boss Defeated']]
+                .map(([name, region, item]) => ({ name, region, item: { name: item } }));
+            const staticData = {
+                locations: new Map(locs.map((l) => [l.name, l])),
+                items: new Map([['Coin', { event: false }], ['Boss Defeated', { event: true }]]),
+            };
+            const loopState = {
+                autoRestartQueue: false,
+                costDataManager: { isLoaded: () => true },
+                setAutoRestartQueue() {}, restartFromStart() {}, stopProcessing() {}, setRepeatExplore() {},
+                getRepeatExplore: () => false, _calculateActionCost: () => 1,
+            };
+            const exits = { Menu: [{ name: 'in', to: 'Hall' }], Hall: [{ name: 'down', to: 'Cave' }] };
+            const timer = makeFakeTimer();
+            const bot = new PlaybackBotUI({
+                getSphereData: () => [],
+                getStaticData: () => staticData,
+                getActiveController: () => makeFakeController(),
+                stateManagerProxy: { pingWorker: () => Promise.resolve(), getLatestStateSnapshot: () => ({ checkedLocations: world.checked.slice() }) },
+                isLoopModeActive: () => world.loopMode,
+                isConnected: () => world.connected,
+                timer,
+                loopRunnerDeps: {
+                    getLoopState: () => loopState,
+                    getGameState: () => ({ isLoopModeActive: true, getMaxMana: () => 100, setPath: (p) => world.paths.push(p) }),
+                    getStartRegion: () => 'Menu',
+                    exitsOf: (r) => exits[r] ?? [],
+                    locationsOf: (r) => locs.filter((l) => l.region === r).map((l) => l.name),
+                    isLocationCheckable: (n) => world.reachable.includes(n) && !world.checked.includes(n),
+                    isDiscoveryActive: () => false,
+                    isSubstrateRegion: () => false,
+                    subscribe: () => () => {},
+                },
+            });
+            bot.setTargetSource('reachable');
+            return { bot, timer, world };
+        }
+        const checkOf = (path) => path.find((e) => e.type === 'locationCheck')?.locationName;
+
+        it('Play queues the nearest reachable location, never an event, with no sphere log', async () => {
+            const { bot, timer, world } = makeLoopWorld({ reachable: ['Boss', 'Cave chest', 'Hall chest'] });
+            expect(statusOf(bot)).toMatch(/plays loops/);
+            await bot.play();
+            expect(world.paths.map(checkOf)).toEqual(['Hall chest']);
+            expect(timer.calls).toEqual([]);
+            bot.stop();
+        });
+
+        it('Step plays one loop through the queue', async () => {
+            const { bot, timer, world } = makeLoopWorld({ reachable: ['Cave chest'] });
+            await bot.step();
+            expect(world.paths.map(checkOf)).toEqual(['Cave chest']);
+            expect(timer.calls).toEqual([]);
+            bot.stop();
+        });
+
+        it('nothing reachable: offline it ends and counts what is left (events are not left)', async () => {
+            const { bot } = makeLoopWorld({ reachable: [] });
+            await bot.play();
+            expect(bot.getStatus()).toMatch(/^finished.*2 locations left/);
+            expect(bot.isActive()).toBe(false);
+        });
+
+        it('nothing reachable while connected: Play waits and goes on when an item opens one; Step ends', async () => {
+            vi.useFakeTimers();
+            try {
+                const { bot, world } = makeLoopWorld({ reachable: [], connected: true });
+                await bot.step();
+                expect(bot.getLoopRunner().isActive()).toBe(false);
+                await bot.play();
+                expect(bot.getStatus()).toMatch(/^waiting:/);
+                world.reachable = ['Cave chest'];
+                await vi.advanceTimersByTimeAsync(1500);
+                expect(world.paths.map(checkOf)).toEqual(['Cave chest']);
+                bot.stop();
+            } finally { vi.useRealTimers(); }
+        });
+
+        it('everything checked ends plainly, connected or not', async () => {
+            const { bot, world } = makeLoopWorld({ reachable: [], connected: true });
+            world.checked.push('Cave chest', 'Hall chest');
+            await bot.play();
+            expect(bot.getStatus()).toBe('finished — 0 loops');
+        });
+
+        it('outside Loop mode the timer still checks', async () => {
+            const { bot, timer, world } = makeLoopWorld({ reachable: ['Hall chest'], loopMode: false });
+            await bot.play();
+            expect(timer.calls).toEqual(['begin']);
+            expect(world.paths).toEqual([]);
+            bot.stop();
+        });
+    });
+
     it('destroy drops the timer subscription', () => {
         const timer = makeFakeTimer();
         const bot = new PlaybackBotUI({ getSphereData: () => [], getActiveController: () => makeFakeController(), timer });
