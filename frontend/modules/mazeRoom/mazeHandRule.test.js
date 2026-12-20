@@ -458,7 +458,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ hand-rule-check-pulls (2026-12-20): version 5 — the check tries every item the engine can ask for, and holds a stranding
  * against the room without the covered records too. Of its sources, `mazeHazardRule.js` gains two options and answers the same without them.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 5, md5: '227b3096240ea8a7f614f857863ab0e0' });
+const VERIFIER_SOURCE = Object.freeze({ version: 5, md5: '169e6f70d23eb01412bf9aa38758ea04' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
 const BASE_FIXTURE_CHECKS = Object.freeze({
@@ -611,7 +611,15 @@ describe('⛓⛓⛓ "verified" means it: every shape a hand rule once got past t
         expect(verdictVia(REAL, p)).toMatchObject({ verdict: 'looser', reason: 'reach' });
     });
     it('a gate the check cannot read is named in the answer, never skipped', () => {
-        expect(soundVerdict(REAL, 'a pull\'s gate with a rule the check cannot read').detail).toBe('cannot read the rule of "g" (HasFromList)');
+        const name = 'a pull\'s gate with a rule the check cannot read';
+        expect(soundVerdict(REAL, name).detail).toBe('cannot read the rule of "g" (HasFromList)');
+        // two gates: the first is named, the rest counted
+        const p = soundRoom(name);
+        p.obstacleLib.g2 = { ...p.obstacleLib.g, id: 'g2' };
+        p.entry_gates = [{ x: 8, y: 1, dir: 'W', gate: 'g2' }];
+        const world = deserializeMazeWorld(p);
+        expect(REAL.handRuleAxis(world, p.hand_rules, [], { projectedWorld: deserializeMazeWorld(soundRoom('control: the rule says no')) }).detail)
+            .toMatch(/^cannot read the rule of "g2?" \(HasFromList\) and 1 more$/);
     });
     it('⛔ a stamp is not trusted when ANOTHER room\'s item opens a pull\'s gate', () => {
         const name = 'the same signal, also an item of the game';

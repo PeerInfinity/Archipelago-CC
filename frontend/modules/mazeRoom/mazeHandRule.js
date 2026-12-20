@@ -445,7 +445,10 @@ export function handRuleAxis(world, handRules, exportedRules, { payload, project
     // …except a signal the player can BRING IN: held on arrival, it sets a trap off, starts a pulser or opens a door a block is knocked through
     for (const n of [...carriedClosingNames(world, { gameItems }), ...knockingItems(world, { gameItems })]) if (!items.has(n)) items.set(n, 1);
     const asked = askedItems(world, { gameItems });
-    if (asked.unreadable.length > 0) return { unverified: 'axis', detail: `cannot read ${asked.unreadable.join(', ')}` };
+    if (asked.unreadable.length > 0) {
+        const [first, ...more] = asked.unreadable;
+        return { unverified: 'axis', detail: `cannot read ${first}${more.length > 0 ? ` and ${more.length} more` : ''}` };
+    }
     for (const [n, c] of asked.items) items.set(n, Math.max(items.get(n) ?? 0, c));
     if (items.size > HAZARD_LAW_MAX_AXIS) return { unverified: 'axis', detail: `${items.size} items > ${HAZARD_LAW_MAX_AXIS}` };
     let n = 1;
@@ -611,40 +614,49 @@ function roomWithoutCharge(ctx) {
     return charged ? { exit: charged[0], cell: ctx.graph.at[charged[1]] } : null;
 }
 
+/**
+ * The steps after which the real room has lost one of `exits`, and the states they start from as seeds for the room without
+ * the covered records: `{losing: [{exit, input, cell, from: [seed number]}], seeds}`. Its own search, the states kept: they are
+ * let go on return, before that room is searched (a large room's are over 100 MB).
+ */
+function losingSteps(ctx, exits, carry) {
+    const real = hazardReachCells(ctx.world, ctx.start, ctx.inventory, ctx.hazards, { graph: 'states' }).graph;
+    const prev = predecessorsOf(real, ctx.exitTiles);
+    const losing = [];
+    const seeds = [];
+    const seedsOf = new Map();
+    const seedsFrom = (i) => {
+        if (!seedsOf.has(i)) {
+            const [state, phase] = real.states[i];
+            seedsOf.set(i, carry(state).map((s) => seeds.push([s, phase]) - 1));
+        }
+        return seedsOf.get(i);
+    };
+    for (const exit of exits) {
+        const can = canStillTake(real, prev, exit);
+        real.moves.forEach((moves, i) => {
+            if (can[i]) for (const [input, j] of moves) if (typeof j === 'number' && !can[j]) losing.push({ exit, input, cell: real.at[j], from: seedsFrom(i) });
+        });
+    }
+    return { losing, seeds };
+}
+
 function stepCharge(ctx) {
     const exits = [...promisedLost(ctx).keys()];
     if (exits.length === 0) return null;
     const { start, inventory, exitTiles } = ctx;
-    // the same search as `ctx.graph`, its states kept this time
-    const real = hazardReachCells(ctx.world, start, inventory, ctx.hazards, { graph: 'states' }).graph;
-    const realPrev = predecessorsOf(real, exitTiles);
-    const losing = [];
-    for (const exit of exits) {
-        const can = canStillTake(real, realPrev, exit);
-        real.moves.forEach((moves, i) => {
-            if (can[i]) for (const [input, j] of moves) if (typeof j === 'number' && !can[j]) losing.push({ exit, i, input, j });
-        });
-    }
     const { world, hazards } = ctx.without();
-    const carry = carriedInto(world, createState({ ...world, entrance: start }), ctx.world);
-    const seeds = [];
-    const seedsOf = new Map();
-    for (const { i } of losing) {
-        if (seedsOf.has(i)) continue;
-        const [state, phase] = real.states[i];
-        seedsOf.set(i, carry(state).map((s) => seeds.push([s, phase]) - 1));
-    }
+    const { losing, seeds } = losingSteps(ctx, exits, carriedInto(world, createState({ ...world, entrance: start }), ctx.world));
     const other = hazardReachCells(world, start, inventory, hazards, { graph: 'states', seeds });
     if (other.capped) return { capped: other.states };
     const prev = predecessorsOf(other.graph, exitTiles);
     const cans = new Map(exits.map((exit) => [exit, canStillTake(other.graph, prev, exit)]));
-    const open = ({ exit, i, input }) => seedsOf.get(i).some((k) => {
-        const from = other.graph.seeds[k];
-        const to = other.graph.moves[from].get(input) ?? from; // refused: no turn passes
+    const charged = losing.find(({ exit, input, from }) => from.some((k) => {
+        const at = other.graph.seeds[k];
+        const to = other.graph.moves[at].get(input) ?? at; // refused: no turn passes
         return to === exit || !!cans.get(exit)?.[typeof to === 'number' ? to : 0]; // left by another exit: back at the start
-    });
-    const charged = losing.find(open);
-    return charged ? { exit: charged.exit, cell: real.at[charged.j] } : null;
+    }));
+    return charged ? { exit: charged.exit, cell: charged.cell } : null;
 }
 
 /**
