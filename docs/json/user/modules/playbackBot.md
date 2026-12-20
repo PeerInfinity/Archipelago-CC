@@ -32,9 +32,18 @@ When it is done, the status reads *finished — N locations visited* and the wor
 
 **Speed** sets how many actions the bot takes per second (0.5 to 30 Hz; 4 to start with). Drag the slider or type a number.
 
-### Route clicks to bot
+### Sending the bot with a click
 
-With **Route clicks to bot** ticked, clicking a location in the [Locations](locations.md) panel sends the bot to walk there and check it, instead of checking it at once. Clicking an exit in the [Exits](exits.md) panel sends the bot through that exit (exits of the region you are in). Off by default; the panel remembers your choice.
+A click in another panel can send the bot. Each panel has its own setting for that, in its **On click** strip:
+
+- the [Locations](locations.md#the-on-click-strip) panel, the [Region Graph](regionGraph.md#the-on-click-strip) and the [Region Map](regionMap.md#the-on-click-strip): **Check the location** → *Send the bot to check it*;
+- the [Exits](exits.md#the-on-click-strip) panel: **Take the exit** → *Send the bot through it* (an exit of the region you are in).
+
+The bot goes to the place you clicked, checks or takes only that, and stops. It works in a game without rooms too: the bot then goes from region to region by itself. A newer click replaces an older one, and **⏹** ends it. A place the bot cannot go to is refused, and the strip's second line says why. If the Playback Bot panel is closed, the click opens it.
+
+While the bot is in a run, a click does not send it and the run goes on; stop or reset it first. In Loop mode a click never sends the bot.
+
+With any other choice the bot leaves your clicks alone. It never takes a check that a game makes by itself.
 
 ### Manual walk-to
 

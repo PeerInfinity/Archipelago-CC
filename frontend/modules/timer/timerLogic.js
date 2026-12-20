@@ -93,7 +93,7 @@ export class TimerLogic {
     this.attemptedChecks = new Set();
 
     // Every user:locationCheck the timer dispatches carries `fromBot: true`: the Playback Bot drives the timer
-    // (its 'Any reachable location' mode), and the bot's click intercept passes fromBot checks through.
+    // (its 'Any reachable location' mode), and the mark says the check is not a click of the player's.
 
     // Track fallback delay state for zero-delay mode
     // When delay is 0 and no locations are available, we switch to 0.1s delay

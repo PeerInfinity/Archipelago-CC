@@ -1,0 +1,288 @@
+/**
+ * PANEL-CLICKS-1: "Send the bot" in a world WITHOUT rooms (a plain rules.json), over the real bot with a small world behind
+ * it that checks and moves only as its logic allows. The permission is for one click: these rows pin what it does, what it
+ * refuses (and in which words), and everything that ends it.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { FakeElement } from '../procgenCore/fakeEditorDom.testkit.js';
+import { PlaybackBotUI } from './playbackBotUI.js';
+
+class El extends FakeElement {
+    classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
+    insertBefore(c, before) { c.parentNode = this; this.children.splice(this.children.indexOf(before), 0, c); return c; }
+}
+beforeEach(() => { vi.useFakeTimers(); globalThis.document = { createElement: (t) => new El(t) }; });
+afterEach(() => { vi.useRealTimers(); delete globalThis.document; });
+
+const CLOSED = { type: 'constant', value: false };
+
+/** Start ↔ Middle → Far, and a locked exit to Vault. `Loc Out` is in Start, out of logic. */
+function world({ sphereData = [], deps = {} } = {}) {
+    const w = { here: 'Start', checked: [], sent: [], loopMode: false, controllerStops: 0 };
+    const staticData = { regions: new Map([
+        ['Start', { locations: [{ name: 'Loc Here' }, { name: 'Loc Two' }, { name: 'Loc Out', access_rule: CLOSED }],
+            exits: [{ name: 'to middle', connected_region: 'Middle' }, { name: 'to vault', connected_region: 'Vault', access_rule: CLOSED }] }],
+        ['Middle', { locations: [], exits: [{ name: 'to far', connected_region: 'Far' }, { name: 'back', connected_region: 'Start' }] }],
+        ['Far', { locations: [{ name: 'Loc Far' }], exits: [] }],
+        ['Vault', { locations: [{ name: 'Loc Vault' }], exits: [] }],
+    ]) };
+    const next = { 'Start>Middle': ['to middle'], 'Start>Far': ['to middle', 'to far'], 'Middle>Far': ['to far'], 'Middle>Start': ['back'] };
+    const told = [];
+    const bot = new PlaybackBotUI({
+        getSphereData: () => sphereData,
+        getStaticData: () => staticData,
+        getRulesJson: () => ({}),
+        pathFinder: { findPathWithExits: (a, b) => {
+            const exits = next[`${a}>${b}`];
+            return exits ? { length: exits.length, steps: [{ region: a, exitUsed: null }, ...exits.map((e) => ({ region: '?', exitUsed: e }))] } : null;
+        } },
+        stateManagerProxy: {
+            pingWorker: async () => {},
+            getLatestStateSnapshot: () => ({
+                inventory: {}, checkedLocations: [...w.checked],
+                regionReachability: { Start: 'reachable', Middle: 'reachable', Far: 'reachable', Vault: 'unreachable' },
+                locationReachability: { 'Loc Here': 'reachable', 'Loc Two': 'reachable', 'Loc Out': 'unreachable', 'Loc Far': 'reachable', 'Loc Vault': 'unreachable' },
+            }),
+        },
+        getActiveController: () => null,
+        getCurrentRegion: () => w.here,
+        isLoopModeActive: () => w.loopMode,
+        ...deps,
+        onStatusText: (t) => told.push(t),
+        publish: (event, data) => {
+            w.sent.push([event, data.locationName ?? data.exitName]);
+            if (event === 'user:locationCheck') { if (!w.refuseChecks) w.checked.push(data.locationName); bot.onLocationCheck(data); }
+            else { if (!w.refuseMoves) w.here = data.targetRegion; bot.onRegionMove(data); }
+        },
+    });
+    const run = () => vi.advanceTimersByTimeAsync(20000);
+    return { w, bot, told, run };
+}
+const loc = (name, regionName) => ({ kind: 'location', name, regionName });
+const exit = (name, regionName = 'Start') => ({ kind: 'exit', name, regionName });
+
+describe('an idle bot in a world without rooms goes where the click says', () => {
+    it('a location here: checked, once, and then nothing more; the line says where, then falls silent', async () => {
+        const { w, bot, told, run } = world();
+        expect(bot.sendByClick(loc('Loc Here', 'Start'))).toEqual({ ok: true });
+        expect(w.sent).toEqual([]);                       // the click itself checks nothing
+        expect(bot.getStatusText()).toBe('walking to "Loc Here"');
+        await run();
+        expect(w.sent).toEqual([['user:locationCheck', 'Loc Here']]);
+        expect(bot.getStatusText()).toBeNull();
+        expect(told).toEqual(['walking to "Loc Here"', null]);
+        expect(bot.isActive()).toBe(false);
+    });
+
+    it('a location two regions away: both exits, then the check', async () => {
+        const { w, bot, run } = world();
+        bot.sendByClick(loc('Loc Far', 'Far'));
+        await run();
+        expect(w.sent).toEqual([['user:regionMove', 'to middle'], ['user:regionMove', 'to far'], ['user:locationCheck', 'Loc Far']]);
+        expect(w.here).toBe('Far');
+    });
+
+    it('an open exit: through it, and no further', async () => {
+        const { w, bot, run } = world();
+        bot.sendByClick(exit('to middle'));
+        await run();
+        expect(w.sent).toEqual([['user:regionMove', 'to middle']]);
+        expect(bot.getStatusText()).toBeNull();
+    });
+
+    it('two clicks in a row: the newer one replaces the older, which checks nothing', async () => {
+        const { w, bot, run } = world();
+        bot.sendByClick(loc('Loc Far', 'Far'));
+        bot.sendByClick(loc('Loc Two', 'Start'));
+        await run();
+        expect(w.sent).toEqual([['user:locationCheck', 'Loc Two']]);
+    });
+
+    it('the same click again after a check that did not land is a new try', async () => {
+        const { w, bot, run } = world();
+        w.refuseChecks = true;
+        bot.sendByClick(loc('Loc Here', 'Start'));
+        await run();
+        expect(bot.getStatusText()).toBe('blocked: the check of "Loc Here" did not land');
+        w.refuseChecks = false;
+        bot.sendByClick(loc('Loc Here', 'Start'));
+        await run();
+        expect(w.checked).toEqual(['Loc Here']);
+    });
+
+    it('after a run has FINISHED a click sends the bot again', async () => {
+        const { w, bot, run } = world({ sphereData: [{ sphereIndex: 0, fractionalIndex: 0, locations: ['Loc Here'], accessibleLocations: [], accessibleRegions: [] }] });
+        bot.play();
+        await run();
+        expect(bot.getStatus()).toMatch(/^finished/);
+        bot.sendByClick(loc('Loc Far', 'Far'));
+        await run();
+        expect(w.checked).toEqual(['Loc Here', 'Loc Far']);
+    });
+});
+
+describe('a click and the rest of the bot', () => {
+    it('a location that is checked already: nothing to do, the walk is over at once', async () => {
+        const { w, bot, run } = world();
+        w.checked.push('Loc Here');
+        expect(bot.sendByClick(loc('Loc Here', 'Start'))).toEqual({ ok: false, reason: 'already-checked' });
+        await run();
+        expect([w.sent, bot.getStatusText(), bot._clickWalk]).toEqual([[], null, null]);
+    });
+
+    it('▶ pressed right after a click: the run takes over, the click checks nothing of its own', async () => {
+        const { w, bot, run } = world({ sphereData: [{ sphereIndex: 0, fractionalIndex: 0, locations: ['Loc Here'], accessibleLocations: [], accessibleRegions: [] }] });
+        bot.sendByClick(loc('Loc Far', 'Far'));
+        bot.play();
+        await run();
+        expect(w.checked).toEqual(['Loc Here']);
+        expect(bot.getStatus()).toMatch(/^finished/);
+    });
+
+    it('a refused click stops the older click\'s walk in the room too', () => {
+        const orders = [];
+        const { bot } = world();
+        bot._resolveController = () => ({ walkTo: (t) => { orders.push(['walkTo', t.name]); return true; }, stop: () => orders.push(['stop']) });
+        bot.sendByClick(exit('to middle'));
+        bot.sendByClick(exit('to vault'));
+        expect(orders).toEqual([['walkTo', 'to middle'], ['stop']]);
+    });
+});
+
+describe('what it refuses, and says', () => {
+    it.each([
+        ['a locked exit', exit('to vault'), 'the exit "to vault" is locked'],
+        ['an exit of another region', exit('to far', 'Middle'), 'error: Start has no exit "to far" in the static data'],
+        ['a location out of logic', loc('Loc Out', 'Start'), 'Out of logic: "Loc Out" was not checked. Logic says it is not reachable yet.'],
+        ['a location in a region it cannot reach', loc('Loc Vault', 'Vault'), 'error: no path from Start to Vault'],
+    ])('%s: nothing is sent, the line says why', async (_what, target, words) => {
+        const { w, bot, run } = world();
+        bot.sendByClick(target);
+        await run();
+        expect(w.sent).toEqual([]);
+        expect(bot.getStatusText()).toBe(words);
+    });
+
+    it('a move that does not land ends the walk', async () => {
+        const { w, bot, run } = world();
+        w.refuseMoves = true;
+        bot.sendByClick(loc('Loc Far', 'Far'));
+        await run();
+        expect(w.sent).toEqual([['user:regionMove', 'to middle']]);
+        expect(bot.getStatusText()).toBe('blocked: the move to Middle did not land (still in Start)');
+    });
+});
+
+describe('when the bot may not be sent (⚖ the maintainer 2026-12-20)', () => {
+    const LOOP = 'a click does not send the bot in Loop mode';
+    const RUN = 'sphere queue is active — stop or reset first';
+    const LOG = [{ sphereIndex: 0, fractionalIndex: 0, locations: ['Loc Here', 'Loc Two'], accessibleLocations: [], accessibleRegions: [] }];
+
+    it.each([
+        ['a location', loc('Loc Here', 'Start')], ['an open exit', exit('to middle')], ['a locked exit', exit('to vault')],
+        ['an exit of another region', exit('to far', 'Middle')], ['a location out of logic', loc('Loc Out', 'Start')], ['a checked location', loc('Loc Two', 'Start')],
+    ])('Loop mode, %s: not sent, these words before any other, also in a run; gone when Loop mode ends', async (_what, target) => {
+        const { w, bot, run } = world();
+        w.checked.push('Loc Two');
+        w.loopMode = true;
+        expect(bot.sendByClick(target)).toEqual({ ok: false, reason: LOOP });
+        bot._isActive = true;
+        expect(bot.sendByClick(target)).toEqual({ ok: false, reason: LOOP });
+        bot._isActive = false;
+        await run();
+        expect([w.sent, bot.getStatusText(), bot._clickWalk]).toEqual([[], LOOP, null]);
+        w.loopMode = false;
+        bot.onLoopModeChanged(false);
+        expect(bot.getStatusText()).toBeNull();
+    });
+
+    it('in a run of the sphere queue: refused, and the run does exactly what it does without the click', async () => {
+        const plain = world({ sphereData: LOG });
+        plain.bot.play();
+        await plain.run();
+        const { w, bot, run } = world({ sphereData: LOG });
+        bot.play();
+        await vi.advanceTimersByTimeAsync(20);
+        const last = bot._lastPublishedTarget;
+        expect(bot.sendByClick(loc('Loc Far', 'Far'))).toEqual({ ok: false, reason: RUN });
+        expect(bot.sendByClick(exit('to middle'))).toEqual({ ok: false, reason: RUN });
+        expect([bot.getStatusText(), bot.isActive(), bot._lastPublishedTarget, bot._pendingManualTarget]).toEqual([RUN, true, last, null]);
+        await run();
+        expect(w.sent).toEqual(plain.w.sent);
+        expect(w.checked).toEqual(['Loc Here', 'Loc Two']);
+        expect(bot.getStatus()).toMatch(/^finished/);
+    });
+
+    it('Stop after it: the line does not go on saying that a run is active', async () => {
+        const { bot } = world({ sphereData: LOG });
+        bot.play();
+        bot.sendByClick(exit('to middle'));
+        bot.stop();
+        expect(bot.getStatusText()).toBeNull();
+    });
+
+    it.each([['the bot\'s own Timer source', 'reachable', 'stopped'], ['the Timer started in its own panel', 'sphere', null]])(
+        'a Timer run (%s) that ends by itself: the refusal does not stay on the line', (_what, source, after) => {
+            let listener = null;
+            let running = false;
+            const { bot } = world({ deps: { timer: { begin() {}, stop() {}, quickCheck: async () => false, isRunning: () => running,
+                onRunningChanged: (fn) => { listener = fn; return () => {}; } } } });
+            bot._targetSource = source;
+            running = true;
+            listener(true);
+            expect(bot.sendByClick(exit('to middle')).reason).toBe(RUN);
+            if (source === 'reachable') bot._status = RUN;   // the click after the Timer's own line
+            running = false;
+            listener(false);
+            expect(bot.getStatusText()).toBe(after);
+        });
+
+    it('while the Timer or a loop run goes: refused, neither is stopped', () => {
+        const { w, bot } = world();
+        let stopped = 0;
+        bot._timerRunning = () => true;
+        expect(bot.sendByClick(exit('to middle')).reason).toBe(RUN);
+        bot._timerRunning = () => false;
+        bot._loopRunner = { isActive: () => true, stop: () => { stopped += 1; } };
+        expect(bot.sendByClick(exit('to middle')).reason).toBe(RUN);
+        expect([w.sent, stopped]).toEqual([[], 0]);
+    });
+});
+
+describe('what ends the permission', () => {
+    const ends = {
+        Stop: ({ bot }) => bot.stop(),
+        Reset: ({ bot }) => bot.reset(),
+        'Loop mode going on': ({ w, bot }) => { w.loopMode = true; bot.onLoopModeChanged(true); },
+    };
+    for (const [what, end] of Object.entries(ends)) {
+        it(`${what}: the bot does nothing more and its line falls silent`, async () => {
+            const t = world();
+            t.bot.sendByClick(loc('Loc Far', 'Far'));
+            end(t);
+            await t.run();
+            expect(t.w.sent).toEqual([]);
+            expect(t.bot.getStatusText()).toBeNull();
+        });
+    }
+
+    it('a check by somebody else while the bot walks does not end it', async () => {
+        const { w, bot, run } = world();
+        bot.sendByClick(loc('Loc Far', 'Far'));
+        bot.onLocationCheck({ locationName: 'Loc Out' });   // a click elsewhere, refused by logic
+        await run();
+        expect(w.checked).toEqual(['Loc Far']);
+    });
+});
+
+it('a walker that refuses at once: its reason stays on the line', () => {
+    const bot = new PlaybackBotUI({
+        getSphereData: () => [], getCurrentRegion: () => 'R',
+        getActiveController: () => ({ walkTo: () => { bot.onWalkFailed({ target: { kind: 'exit', name: 'x' }, reason: 'no path' }); return true; } }),
+    });
+    for (const send of [() => bot.walkToExit('x'), () => bot.walkToLocation('L'), () => bot.walkToTile('R', 1, 1)]) {
+        bot._currentRegion = 'R';
+        send();
+        expect(bot.getStatus()).toBe('error: R: the bot cannot walk to exit "x" — no path');
+    }
+});

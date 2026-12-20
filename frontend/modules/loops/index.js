@@ -1,7 +1,7 @@
 // Core state and UI for this module
 import loopStateSingleton from './loopStateSingleton.js';
 import { LoopUI } from './loopUI.js';
-import { handleUserLocationCheckForLoops, handleUserItemCheckForLoops, handleUserExitClickedForLoops, handleLoopExploreCompletedForLoops, initializeLoopEvents } from './loopEvents.js'; // Import handlers
+import { handleUserLocationCheckForLoops, handleUserItemCheckForLoops, handleUserExitClickedForLoops, handleLoopExploreCompletedForLoops, initializeLoopEvents, clicksGoToQueue } from './loopEvents.js'; // Import handlers
 import panelManagerInstance from '../../app/core/panelManager.js';
 
 // Cost generation and management
@@ -294,6 +294,9 @@ export function register(registrationApi) {
   registrationApi.registerPublicFunction(moduleInfo.name, 'isLoopModeActive', () => {
     return _gameStateAPI?.getState?.()?.isLoopModeActive ?? false;
   });
+
+  // The Locations and Exits panels' "On click" line: what Click-to-queue does to their clicks (PANEL-CLICKS-1).
+  registrationApi.registerPublicFunction(moduleInfo.name, 'clicksGoToQueue', clicksGoToQueue);
 
   // Substrate index modules (maze, textAdventure) consult this before
   // publishing ui:activatePanel on loadRegion — when the user has

@@ -85,7 +85,7 @@ import {
 } from './seedlingSoundSettings.js';
 import { solverEnvPageParam } from './seedlingSolverEnvCarry.js';
 import { RUFFLE_CDN } from './ruffleCdn.js';
-import { registerClickAction, unregisterClickAction, getClickAction, isMapClickOriginator } from '../regionView/clickActions.js';
+import { registerClickAction, unregisterClickAction, getClickAction, isStripClickOriginator } from '../regionView/clickActions.js';
 import { makeFlashTeleportActions } from './flashClickActions.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
@@ -2002,15 +2002,15 @@ export class FlashPanelUI {
    * dispatcher chain. Gated on the "TP on UI click" checkbox.
    * Ignores events originating from this panel so we don't
    * re-teleport when Flash itself reports a pickup.
-   * ⛓ CA-S4: ignores the two MAP panels' checks too (`isMapClickOriginator`: the Region Graph's and the Region Map's
-   * click checks and bulk checks): a map click teleports only through its own "On click" option (⚖ user
-   * 2026-11-20T16:29:00Z). Every other panel's check still follows the box.
+   * ⛓ CA-S4: ignores the clicks of the panels with their own "On click" strip too (`isStripClickOriginator`: the Region
+   * Graph, the Region Map, the Locations panel): such a click teleports only through that strip's own option (⚖ user
+   * 2026-11-20T16:29:00Z; ⚖ the maintainer 488d067e). Every other panel's check still follows the box.
    */
   handleUserLocationCheck(eventData) {
     if (!this.teleportOnClickCheckbox?.checked) return;
     if (!eventData?.locationName) return;
     if (eventData.originator === 'FlashPanel') return;
-    if (isMapClickOriginator(eventData.originator)) return;
+    if (isStripClickOriginator(eventData.originator)) return;
     this._teleportToLocation(eventData.locationName);
   }
 

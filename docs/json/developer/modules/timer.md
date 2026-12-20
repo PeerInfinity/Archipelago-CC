@@ -19,7 +19,7 @@ The "Checked: …, Reachable: …" counter that used to sit beside the timer's b
 -   **Location checking:** With the **Batch location checks** setting on (the default) a tick checks every accessible, unchecked location at once (`stateManager.batchCheckLocations`, and `client.sendBatchLocationChecks` when online). With it off, a tick dispatches one `user:locationCheck`, so loop mode's Loops panel can steer it.
 -   **Unbatched check order:** With batching off, the setting `moduleSettings.timer.checkOrder` (schema default `sphere-in-order`) chooses which location that one check is. `sphere-in-order` takes the first accessible location in the static data's order, the code path it always had. `reachable-cheapest` takes the cheapest walk from the player's current region (`gameState.getCurrentRegion`) by `procgenCore/routeChooser.chooseNext`, over one accessibility map of the tick's snapshot (`timer/checkOrder.js` `pickTimerCheck`). Ties go to progression first, then the timer's order. ⚠ Bounds: the timer has no Restart planner, so a location with no walk from here ranks after every walk. With no current region every price is 0. The goal is not held back (the timer sees no completion condition). In loop mode the Loops panel still steers the dispatched check.
 -   **Quick check:** `determineAndDispatchQuickCheck()` dispatches one `user:locationCheck` for the first accessible, unchecked location, and returns whether it found one.
--   Every `user:locationCheck` it dispatches carries `fromBot: true`, so the Playback Bot's **Route clicks to bot** intercept passes it through.
+-   Every `user:locationCheck` it dispatches carries `fromBot: true`, which says that no person clicked it.
 
 #### Events Published
 

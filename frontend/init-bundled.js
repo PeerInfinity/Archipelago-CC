@@ -176,6 +176,7 @@ import './modules/tests/testCases/timerTests.js';
 import './modules/tests/testCases/multiclientTests.js';
 import './modules/tests/testCases/spoilerTestPanelTests.js';
 import './modules/tests/testCases/playbackBotTests.js';
+import './modules/tests/testCases/panelClicksTests.js';
 import './modules/tests/testCases/discoveryModeTests.js';
 import './modules/tests/testCases/textAdventureWrapperTests.js';
 import './modules/tests/testCases/flashSubstrateTests.js';

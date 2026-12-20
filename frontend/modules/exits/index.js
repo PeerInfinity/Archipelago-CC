@@ -1,5 +1,6 @@
 // UI Class for this module
 import { ExitUI } from './exitUI.js';
+import { listClickActionsSchemaEntry } from '../regionView/panelClickStrip.js';
 import eventBus from '../../app/core/eventBus.js';
 
 
@@ -63,8 +64,10 @@ export function register(registrationApi) {
   // Uses 'bottom' so that modules loaded later (like loops) get first chance to handle
   registrationApi.registerDispatcherSender('user:exitClicked', 'bottom', 'first');
 
-  // Register settings schema if needed
-  // No specific settings schema for Exits registration.
+  registrationApi.registerSettingsSchema({
+    type: 'object',
+    properties: { clickActions: listClickActionsSchemaEntry('exits') },
+  });
 }
 
 /**

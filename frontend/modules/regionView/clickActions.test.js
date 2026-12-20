@@ -58,12 +58,14 @@ beforeEach(() => CA.resetClickActionsForTests());
 afterAll(() => CA.resetClickActionsForTests());
 
 describe('⛓ the registry', () => {
-    it('registers the three built-ins at load, owned by "path", in the R8 order', () => {
+    it('registers the built-ins at load, owned by "path", in the R8 order', () => {
         expect(CA.listClickActions('region').map((d) => [d.id, d.owner, d.kind, d.order]))
             .toEqual([[ID.route, 'path', 'choice', ORDER.path], [ID.checkAll, 'path', 'toggle', ORDER.check]]);
         expect(CA.listClickActions('location').map((d) => [d.id, d.owner, d.kind]))
             .toEqual([[ID.check, 'path', 'choice']]);
-        expect(ID).toEqual({ route: 'path.route', checkAll: 'path.checkAll', check: 'path.check' });
+        expect(CA.listClickActions('exit').map((d) => [d.id, d.owner, d.kind]))
+            .toEqual([[ID.takeExit, 'path', 'choice']]);
+        expect(ID).toEqual({ route: 'path.route', checkAll: 'path.checkAll', check: 'path.check', takeExit: 'path.takeExit' });
     });
 
     it('register / list / unregister a panel action; a panel action defaults to ORDER.panel', () => {
@@ -109,7 +111,8 @@ describe('⛓ the registry', () => {
         const ok = { id: 'x.a', owner: 'x', target: 'region', kind: 'toggle', run: () => ({}) };
         expect(() => CA.registerClickAction({ ...ok, id: 'a' })).toThrow('namespaced by its owner');
         expect(() => CA.registerClickAction({ ...ok, id: 'y.a' })).toThrow('namespaced by its owner');
-        expect(() => CA.registerClickAction({ ...ok, target: 'exit' })).toThrow('`target`');
+        expect(() => CA.registerClickAction({ ...ok, target: 'item' })).toThrow('`target`');
+        expect(() => CA.registerClickAction({ ...ok, choiceLoaded: true })).toThrow('`choiceLoaded`');
         expect(() => CA.registerClickAction({ ...ok, kind: 'radio' })).toThrow('`kind`');
         expect(() => CA.registerClickAction({ ...ok, kind: 'choice' })).toThrow('needs `choices`');
         expect(() => CA.registerClickAction({ ...ok, run: null })).toThrow('`run`');
@@ -121,7 +124,7 @@ describe('⛓ the registry', () => {
 
 describe('⛓ runClickActions', () => {
     it('R8: path first, then checks, then panel actions — whatever the registration order', () => {
-        for (const id of [ID.route, ID.checkAll, ID.check]) CA.unregisterClickAction(id);
+        for (const id of Object.values(ID)) CA.unregisterClickAction(id);
         const ran = [];
         CA.registerClickAction({ id: 'regions.open', owner: 'regions', target: 'region', kind: 'toggle',
             run: () => { ran.push('regions.open'); return { ok: true }; } });
