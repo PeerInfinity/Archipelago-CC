@@ -21,7 +21,7 @@ import { regionLossRefusal } from './procgenPipelineEngine.js';
 import { newEnvelope, runStep, runToStep } from './sphereSteps.js';
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
-/** What each tool places at two free floor cells, and its name in the sentence. */
+/** What each tool places at two free floor cells (a pulser: on a wall), and its name in the sentence. */
 const KINDS = {
     'a button': [([x, y]) => [{ op: 'setMechButton', x, y, latch: false, signal: null }], 'buttons'],
     'a block': [([x, y]) => [{ op: 'setBlock', x, y }], 'pushable blocks'],
@@ -29,6 +29,12 @@ const KINDS = {
     'a one-way step': [([x, y]) => [{ op: 'setEntryGate', x, y, dir: 'W', gate: null }], 'one-way steps'],
     'a button and a block': [([x, y], [x2, y2]) => [
         { op: 'setMechButton', x, y, latch: false, signal: null }, { op: 'setBlock', x: x2, y: y2 }], 'pushable blocks and buttons'],
+    'a button and an arrow trap': [([x, y], [x2, y2]) => [
+        { op: 'setMechButton', x, y, id: 'button_1', latch: false, signal: 'sent' },
+        { op: 'setArrowTrap', x: x2, y: y2, id: null, signal: 'sent', fires: 'while_active', lane: [`${x2},${y2}`] }], 'buttons and arrow traps'],
+    'a button and a pulser': [([x, y], [x2, y2], [wx, wy]) => [
+        { op: 'setMechButton', x, y, id: 'button_1', latch: false, signal: 'sent' },
+        { op: 'setPulser', x: wx, y: wy, signal: 'sent', reach: [`${x2},${y2}`] }], 'buttons and pulsers'],
 };
 
 let compiled;
@@ -49,6 +55,7 @@ function freeCells(world) {
     }
     return out;
 }
+const wallCell = (world) => { const i = world.tiles.indexOf(1); return [i % world.width, Math.floor(i / world.width)]; };
 const applyAll = (apply, ops) => { for (const op of ops) { const r = apply(op); expect(r.ok, r.description).toBe(true); } };
 
 /** The lab, as its page wires it: the room that the pipeline handed over, open in a set. */
@@ -82,7 +89,7 @@ describe('the lab, opened by the pipeline\'s Edit', () => {
         const lab = await openInLab(region);
         const before = JSON.stringify(lab.set.record());
         const cells = freeCells(lab.room.record());
-        const ops = make(cells[1], cells[3]);
+        const ops = make(cells[1], cells[3], wallCell(lab.room.record()));
         applyAll((op) => lab.room.apply(op), ops);
         expect(lab.close()).toBe(notClosed(region.region_id, `it would lose its ${name}`));
         expect(JSON.stringify(lab.set.record())).toBe(before);
@@ -156,7 +163,7 @@ describe('Compile and "Save to library"', () => {
         const env = await grown();
         const region = mazeRegions(env).find((r) => freeCells(r.playable_payload).length > 3);
         const cells = freeCells(region.playable_payload);
-        withPart(env, region, make(cells[1], cells[3]));
+        withPart(env, region, make(cells[1], cells[3], wallCell(region.playable_payload)));
         expect(regionLossRefusal([region])).toBe(sentence(region.region_id, name));
         await expect(runStep('compile', env)).rejects.toThrow(sentence(region.region_id, name));
         expect(env.compile).toBe(null);
