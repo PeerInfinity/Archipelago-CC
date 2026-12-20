@@ -14,6 +14,7 @@ import {
     getRegionExits,
     regionExitSides,
     buildRegionContract,
+    regionLossRefusal,
     buildTopDownRegionContract,
     sphereRebuildRefusal,
     Grid,
@@ -1431,6 +1432,12 @@ export class ProcgenPipelineUI {
             return;
         }
         try {
+            const lost = regionLossRefusal([region]);
+            if (lost) {
+                this.warning = lost;
+                this.render();
+                return;
+            }
             const entry = sub.captureLibraryEntry(region);
             const check = typeof sub.validateLibraryEntry === 'function'
                 ? sub.validateLibraryEntry(entry) : { errors: [] };
@@ -2268,7 +2275,8 @@ export class ProcgenPipelineUI {
             asymRow.className = 'procgen-pipeline-field';
             const asymLabel = document.createElement('label');
             asymLabel.textContent = 'Asymmetric exits';
-            asymLabel.title = 'How to reconcile one-way exits created by cross-branch stitching.';
+            asymLabel.title = 'How to handle a door between two rooms that only works one way. '
+                + 'If the way back would be in a maze room, the one-way door is always removed.';
             const asymSelect = document.createElement('select');
             for (const opt of [
                 { value: 'add', text: 'Add reciprocal back-exit' },

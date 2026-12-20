@@ -37,7 +37,7 @@ const payloadsOf = (rules) => Object.entries(rules.preset_sidecars?.['1'] ?? {})
 const worldOf = (payload) => deserializeMazeWorld(JSON.parse(JSON.stringify(payload)));
 
 /** The golden rooms: the start, a small room with blocks and traps, and the biggest level (one sub-region). */
-const GOLDEN_REGIONS = Object.freeze({ 0: 'level_0__r1c6', 4: 'level_4', 12: 'level_12__r0c19' });
+const GOLDEN_REGIONS = Object.freeze({ 0: 'level_0__r2c13', 4: 'level_4', 12: 'level_12__r0c19' });
 
 let art;
 beforeAll(async () => {

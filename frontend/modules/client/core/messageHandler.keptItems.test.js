@@ -3,7 +3,7 @@
  * the connect's update names the offline checks; nothing is judged before THIS connect's state is there; and the goal
  * waits until the server has the other offline checks.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const connectionMock = vi.hoisted(() => ({
   isConnected: vi.fn(() => true),
@@ -124,7 +124,12 @@ const connectedPacket = () => ({
   slot_info: { 1: { name: 'Player1', game: 'APQuest', type: 1 } },
   missing_locations: Object.values(LOC_IDS), checked_locations: [],
 });
-const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
+/**
+ * Time is the test's own: it passes only here, for the timers and Date.now together. On real time a timer can end 1 ms
+ * early by Date.now(); a check sent 1 ms after another was then left out of the question the test answers, and the goal
+ * waited for a second question that nobody answered.
+ */
+const tick = (ms) => vi.advanceTimersByTimeAsync(ms);
 
 /** The Connected reset: the state manager then holds only the server's state. Ends when the send it starts has run. */
 const connected = async ({ slot = 1, name = `Player${slot}`, game = 'APQuest', checked = [], missing } = {}) => {
@@ -155,6 +160,7 @@ const armGoal = (doc, slot = 1) => {
 };
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   connectionMock.isConnected.mockReturnValue(true);
   connectionMock.send.mockClear();
   smState.reachability = {};
@@ -209,6 +215,9 @@ beforeEach(() => {
   messageHandler._connectState = null;
   messageHandler._clearHeldGoal();
   messageHandler._goalWaitMs = 60_000;
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 
@@ -282,7 +291,9 @@ describe("a late state (the worker answers no ping in time): nothing is judged b
     playOffline(questDoc(), 1, [A, B], { [A]: 'checked', [B]: 'checked' });
     roomInfo();
     smState.slow = true;
-    await messageHandler._handleConnected(connectedPacket());
+    const handled = messageHandler._handleConnected(connectedPacket());
+    await tick(20); // the first ping runs into its time limit
+    await handled;
   };
   const arrives = async (reach) => { smState.slow = false; snapshot(reach); await tick(150); await messageHandler._offlinePassChain; };
   const click = (name) => handleUserLocationCheckForClient({ locationName: name, originator: 'test' }, 'user:locationCheck');
@@ -320,6 +331,7 @@ describe("a late state (the worker answers no ping in time): nothing is judged b
     const clicked = click(A);
     connectionMock.isConnected.mockReturnValue(false);
     messageHandler.eventBus.publish('connection:close', {});
+    await tick(100);
     await clicked;
     expect(sentIds()).toEqual([]);
     expect(dispatcher.publishToNextModule.mock.calls.map((c) => c[2].locationName)).toEqual([A]);
@@ -330,6 +342,7 @@ describe("a late state (the worker answers no ping in time): nothing is judged b
     const pushed = handleUserLocationCheckForClient({ locationName: A, originator: 'OfflineProgress' }, 'user:locationCheck', { stillWanted: () => false });
     connectionMock.isConnected.mockReturnValue(false);
     messageHandler.eventBus.publish('connection:close', {});
+    await tick(100);
     await pushed;
     expect(sentIds()).toEqual([]);
     expect(dispatcher.publishToNextModule).not.toHaveBeenCalled();
@@ -339,6 +352,7 @@ describe("a late state (the worker answers no ping in time): nothing is judged b
     await late();
     const clicked = click(A);
     messageHandler.eventBus.publish('stateManager:workerError', { originalCommand: 'applyRuntimeState' });
+    await tick(100);
     await clicked;
     await arrives({ [A]: 'checked', [B]: 'checked' });
     expect(sentIds()).toEqual([]);
@@ -407,14 +421,20 @@ describe('the goal waits until the server has the other offline checks', () => {
     await connectAfterOffline({ goal: null });
     await send();
     messageHandler.reportGoal();
-    await tick(110);
+    await tick(79);
+    expect(frames('Get').some((f) => f.goal_wait)).toBe(false);
+    await tick(1); // sent again, and the question after it
     const probe = frames('Get').filter((f) => f.goal_wait).at(-1);
+    expect(sentIds()).toEqual([1001, 1002, 1001, 1002]);
+    await tick(30);
     messageHandler.processMessage({ cmd: 'Retrieved', keys: {}, goal_wait: 'some other question' });
     expect([...messageHandler._offlineTries.values()].some((t) => t.answered)).toBe(false);
     messageHandler.processMessage({ cmd: 'Retrieved', keys: {}, goal_wait: probe.goal_wait });
     messageHandler._retryHeldGoal();
     expect(goalFrames()).toEqual([]);
-    await tick(250);
+    await tick(49);
+    expect(goalFrames()).toEqual([]);
+    await tick(1);
     expect(goalFrames()).toHaveLength(1);
   });
 

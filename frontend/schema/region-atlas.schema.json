@@ -149,6 +149,18 @@
               "items": { "type": "string", "minLength": 1, "pattern": "^(?!.*__).+$" },
               "description": "Local ids, unique within the region, no '__' (see region_id)."
             },
+            "pruned_sub_regions": {
+              "type": "array",
+              "description": "OPTIONAL record of the sub-regions a producer removed as dead (no check, no exit, no path only they give). They are no regions, and no exit, location or internal exit may name one; their ground is still floor. A maze projection reads the record to keep the level's room as it was.",
+              "items": {
+                "type": "object",
+                "required": ["sub_region", "index"],
+                "properties": {
+                  "sub_region": { "type": "string", "minLength": 1 },
+                  "index": { "type": "integer", "minimum": 0, "description": "Its place in `sub_regions` before the prune." }
+                }
+              }
+            },
             "internal_exits": {
               "type": "array",
               "description": "The traversal obstacles, as directed (or bidirectional) edges carrying the rule that crosses them. A one-way drop is bidirectional:false.",

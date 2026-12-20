@@ -838,6 +838,12 @@
             "_comment": "nes-maze-rom S12 (⚖ the maintainer 2026-12-16 691fd225, 2026-12-17 452d67bc): an exit the loop-mode gate refuses changes nothing in both views (player, facing, block, AP state); one step that crosses a border and lands on the exit keeps the crossing only, and the next accepted press takes the exit with its checks. Rides `fast`."
         },
         {
+            "id": "nes-maze-remembered-rock-and-chest",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S14 (⚖ the maintainer 2026-12-19 5c6e5dc7): the rocks and chests the maze page remembers without an event. On a small world made in memory, two rocks broken by one strike and an opened chest are open on the next visit and in the other view after the switch, both ways round (nes then js, js then nes); the AP state never has them. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",
@@ -1324,6 +1330,12 @@
             "_comment": "F5 lab-maze-mechanisms (⚖ the maintainer 1f216e17, 51dff996). The hosted maze lab on the row's own library database (asserted absent). A one-room corridor: the Door tool refuses with nothing to listen to (M19); a button that stays down (M12), the door it opens (M13) and a one-sided lock with a typed item (M20, M14) are placed; the lock's own entry gate cannot be changed by hand (M35). CLOSE, REPORT: rules.json asks for the item and names no signal; the library read back and pasted again exports the same; all three erased, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-trap-pulser-tools",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "F5 lab-maze-mechanisms (⚖ the maintainer 1f216e17, 51dff996). The hosted maze lab on the row's own library database (asserted absent). A room with a way on and a key door round it: a button that stays down (M12) sets an arrow trap off (M15), a tile joins its lane (M17); a pulser refuses that button (M22) and a floor tile (M24), and is placed on a wall, listening to a held button (M16). CLOSE, REPORT: rules.json asks for the key and names no signal; the library read back and pasted again exports the same; all four erased, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-export-worker",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1418,6 +1430,12 @@
             "enabled": true,
             "category": "apworldEditor",
             "_comment": "rule-node R2c. The .apworld build's lossy toggle on a fixture (frontend/modules/apworldEditor/fixtures/lossy_helper_without_body_rules.json: one helper call with no body, so strict fails on it by name; it replaced the yachtdice preset, removed 2026-11-29). OFF (default): fails naming the helper + game. ON (the real checkbox, saved as a setting): builds, says LOSSY, and the record block lists every placeholder with its count."
+        },
+        {
+            "id": "apworld-a-region-edit-keeps-the-scroll-position",
+            "enabled": true,
+            "category": "apworldEditor",
+            "_comment": "APWORLD-EDITOR-SPEED-1. The four-player fixture: an exit renamed, a room's JSON opened and closed, an undo and a region renamed, all above the region in view; the scroll position stays each time, an unedited region keeps its element, and a destination picker is as wide closed as with its full list."
         },
         {
             "id": "apworld-apply-keeps-the-sphere-log",
@@ -2300,6 +2318,12 @@
             "enabled": true,
             "category": "procgenPipeline",
             "_comment": "(k) 2026-10-18: Edit ▸ on a maze region in the pipeline handed the lab door a region and the door refused it to nobody. The row applies Maze demo (sphere growth), Run all, presses the region row's own Edit ▸: no lab mounted → the refusal is in the warning line; a stub host (the hub row's recipe) gets a one-entry region library and room 0; an unedited close recompiles byte-identically; a close with the obstacles removed reaches the grid and the compiled sidecar. Stands real maze lab instances aside and puts them back. Runs in fast."
+        },
+        {
+            "id": "procgen-pipeline-maze-edit-lost-part",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "pipeline-edit-lost-parts (the maintainer, 2026-12-19): a button placed in the REAL maze lab that the pipeline's Edit opened keeps the room open with the approved sentence; undone, the room closes and the world compiles as before. A button put into the grid's room stops 4 Compile and Save to library by name. Runs in fast."
         },
         {
             "id": "procgen-pipeline-bounce-edit-still-opens",

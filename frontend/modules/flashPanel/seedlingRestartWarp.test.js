@@ -134,7 +134,7 @@ describe('bootSpawnIn — the PLAYER BOX at the boot position, in the start regi
     });
 
     it('another sub-region of the boot level, another level, no partition, no atlas: null (the caller keeps its answer)', () => {
-        expect(bootSpawnIn(payload('seedling_playthrough', 'level_0__r1c6'), PARTITION)).toBe(null);
+        expect(bootSpawnIn(payload('seedling_playthrough', 'level_0__r2c13'), PARTITION)).toBe(null);
         expect(bootSpawnIn({ ...hub, level: 3 }, PARTITION)).toBe(null);
         expect(bootSpawnIn(hub, null)).toBe(null);
         expect(bootSpawnIn({ level: 0, tile_size: 16, exits: hub.exits }, PARTITION)).toBe(null);

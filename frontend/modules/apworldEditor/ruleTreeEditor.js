@@ -4,7 +4,8 @@
  * Renders and mutates a Rule Builder access-rule tree. Construct with:
  *   new RuleTreeEditor(parentObj, key, nameProviders)
  * where parentObj[key] is the rule node (or null — defaults to True_).
- * nameProviders = { getItemNames, getRegionNames, getLocationNames }.
+ * nameProviders = { getItemNames, getRegionNames, getLocationNames }, and optionally
+ * getItemListId (the id of a suggestion list the caller keeps) and getPickerFont.
  *
  * Call .getRootElement() to attach to the DOM. The editor mutates
  * parentObj[key] in place on every edit.
@@ -39,6 +40,7 @@
 import {
   removeRuleAt, replaceRuleAt, wrapRuleAt,
 } from '../procgenCore/ruleTreeOps.js';
+import { fillOnUse } from './pickerFill.js';
 
 const KNOWN_TYPES = [
   'True_', 'False_',
@@ -115,6 +117,7 @@ export default class RuleTreeEditor {
       getItemNames: () => [],
       getRegionNames: () => [],
       getLocationNames: () => [],
+      getPickerFont: () => '11px sans-serif',
       ...nameProviders,
     };
 
@@ -392,7 +395,7 @@ export default class RuleTreeEditor {
     const wrap = this._fieldRow();
     wrap.appendChild(this._label('region:'));
     const names = this.nameProviders.getRegionNames();
-    const select = this._makeNameSelect(args.region_name || '', names, '(select region)', 'missing');
+    const select = this._makeNameSelect(args.region_name || '', names, '(select region)');
     select.addEventListener('change', (e) => { args.region_name = e.target.value; });
     wrap.appendChild(select);
     return wrap;
@@ -403,7 +406,7 @@ export default class RuleTreeEditor {
     const wrap = this._fieldRow();
     wrap.appendChild(this._label('location:'));
     const names = this.nameProviders.getLocationNames();
-    const select = this._makeNameSelect(args.location_name || '', names, '(select location)', 'missing');
+    const select = this._makeNameSelect(args.location_name || '', names, '(select location)');
     select.addEventListener('change', (e) => { args.location_name = e.target.value; });
     wrap.appendChild(select);
     return wrap;
@@ -637,29 +640,11 @@ export default class RuleTreeEditor {
     return select;
   }
 
-  _makeNameSelect(currentValue, names, placeholder, danglingSuffix) {
+  _makeNameSelect(currentValue, names, placeholder) {
     const select = document.createElement('select');
     this._styleInput(select);
     select.style.minWidth = '160px';
-    const ph = document.createElement('option');
-    ph.value = '';
-    ph.textContent = placeholder;
-    select.appendChild(ph);
-    const known = new Set(names);
-    if (currentValue && !known.has(currentValue)) {
-      const missing = document.createElement('option');
-      missing.value = currentValue;
-      missing.textContent = `${currentValue} (${danglingSuffix})`;
-      missing.style.color = '#c44';
-      select.appendChild(missing);
-    }
-    for (const n of names) {
-      const o = document.createElement('option');
-      o.value = n;
-      o.textContent = n;
-      select.appendChild(o);
-    }
-    select.value = currentValue || '';
+    fillOnUse(select, { names, current: currentValue, placeholder, font: this.nameProviders.getPickerFont() });
     return select;
   }
 
@@ -677,6 +662,8 @@ export default class RuleTreeEditor {
   }
 
   _ensureItemDatalist() {
+    // ⛓ One list for every editor of the panel, when the caller keeps one; else this editor's own.
+    if (this.nameProviders.getItemListId) return this.nameProviders.getItemListId();
     const names = this.nameProviders.getItemNames();
     if (!names.length) return null;
     if (!this._itemDatalistId) {

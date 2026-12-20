@@ -109,7 +109,10 @@ describe('which plain levels become level worlds: the item-axis test, not a list
         //   L54, L61, L87 and L99 are still ONE level world each, but by this test now: the rows that collided at a shared exit
         //   tile were a pruned member's, so the colliding-crossings arm (16 -> 8) no longer takes them. Their payloads are
         //   unchanged (seedlingDeadPruneProjection.slow.test.js compares every level against the pre-prune projection).
-        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(27);
+        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): 27 -> 28. L115 is still ONE level world,
+        //   but by this test now: its row r9c4 -> r4c4 shared the exit tile [4,8] only with r9c4 -> r2c2, and r2c2 is pruned, so the
+        //   colliding-crossings arm (8 -> 7) no longer takes it. Its payload loses r2c2's shared_world membership and nothing else.
+        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(28);
         expect(report.maze_notes.some((n) => n.kind === 'plain_level_world' && n.region_id === 'level_61')).toBe(true);
         expect([...levelWorlds.values()].filter((v) => v !== true)).toEqual([]);
     });

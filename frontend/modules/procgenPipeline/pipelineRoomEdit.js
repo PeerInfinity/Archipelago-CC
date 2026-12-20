@@ -82,7 +82,8 @@ export async function openPipelineRoom(region, {
     } catch (e) {
         return { ok: false, why: `"${substrate}" refused this region's payload — ${e.message}` };
     }
-    return { ok: true, session: opened.session, ctx, rt, libs: { baseItemLib, baseObstacleLib } };
+    const session = rt.checksDestination ? { ...opened.session, destination: 'pipeline' } : opened.session;
+    return { ok: true, session, ctx, rt, libs: { baseItemLib, baseObstacleLib } };
 }
 
 /**

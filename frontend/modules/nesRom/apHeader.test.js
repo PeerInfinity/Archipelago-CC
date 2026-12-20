@@ -35,7 +35,7 @@ describe('apHeader (acceptance 5)', () => {
         expect(h.rom_id).toBe(Number(manifest.rom_id));
         expect(h.data_version).toBe(Number(manifest.data_version));
         expect([h.location_count, h.exit_count, h.entrance_count, h.item_count, h.gate_count, h.persist_bits])
-            .toEqual([17, 22, 23, 7, 6, 0]);
+            .toEqual([...['locations', 'exits', 'entrances', 'items', 'gates'].map((t) => manifest[t].length), 0]);
         expect([h.mailbox_space, h.mailbox_offset, h.ring_slots, h.tick_hz]).toEqual([1, 0, 16, 60]);
         expect(h.capabilities).toBe(PLACEHOLDER_LAYOUT.capabilities);
         expect(h.header_crc).toBe(crc16CcittFalse(header, 0, 0x3E));

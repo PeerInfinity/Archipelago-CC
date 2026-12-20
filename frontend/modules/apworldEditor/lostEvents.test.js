@@ -391,7 +391,7 @@ describe('the words', () => {
     });
 
     it('several events', () => {
-        expect(over('level_0__r1c6')).toBe('⚠ The old room gave 2 events that nothing gives now, and rules still ask for '
+        expect(over('level_0__r2c13')).toBe('⚠ The old room gave 2 events that nothing gives now, and rules still ask for '
             + 'them. "L0 flag 4: breakablerock@80,112 cleared": exit "level_0__r6c5 -> level_0__r7c6", exit "level_1 -> '
             + 'level_0__r6c5". "L0 flag 1: breakablerock@288,176 cleared": exit "level_0__r11c19 -> level_0__r7c6", exit '
             + '"level_12__r0c19 -> level_0__r11c19". Those ways may stay shut in play.');

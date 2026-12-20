@@ -18,7 +18,7 @@ import { exportVerdictsOf } from './mazeAtlasDerivation.js';
 import { knockedBlocks } from './mazeForcedPush.js';
 import { getBlock, getObstacle } from './mazeRoomEngine.js';
 import { linkGroups } from './mazeLinks.js';
-import { MECHANISM_TEXTS, shutLocks, signalSources } from './mazeMechanisms.js';
+import { MECHANISM_OPS, MECHANISM_TEXTS, shutLocks, signalSources } from './mazeMechanisms.js';
 import { serializeMazeLevel } from './procgenMaze.js';
 import {
     STRIKE_TEXTS, cellsOfObstacle, isStruckRecord, nextActionId, nextStruckId, signalNames, strikeItemText, struckKindOf,
@@ -318,7 +318,7 @@ const sends = (world, token) => signalSources(world).some((s) => s.signal === to
 
 /** The ops that can add or remove a strike feature, a mechanism, a block or a signal. */
 const WATCHED = new Set(['setStruck', 'setStrikeItem', 'setBlockKind', 'setStruckBy', 'setStance', 'clearStance',
-    'setBlock', 'setButton', 'setObstacle', 'clearEntity', 'setMechButton', 'setSignalDoor', 'setSidedLock']);
+    'setBlock', 'setButton', 'setObstacle', 'clearEntity', ...MECHANISM_OPS]);
 
 /**
  * ⛓ What a person is told after a press that changed `before` into `after` (M36, T17, T18 or M18, T19), in that order; `[]` for most.

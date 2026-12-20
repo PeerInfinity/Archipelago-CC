@@ -45,6 +45,8 @@ import {
 } from './index.js';
 import { stateManagerProxySingleton as stateManager, getLastRawJsonData } from '../stateManager/index.js';
 import RuleTreeEditor from './ruleTreeEditor.js';
+import { fillOnUse } from './pickerFill.js';
+import { regionBlockInputs, sameInputs, sharedBlockInputs } from './regionBlockInputs.js';
 import { validateRules, cloneFullRulesDoc } from './rulesUtils.js';
 import { createEditSession, describeOps, group, isGroup } from '../procgenCore/editCore.js';
 import { rulesEditAdapter } from './rulesEditAdapter.js';
@@ -535,9 +537,11 @@ class ApworldEditorUI {
      * the largest committed world (`?game=stardew_valley&seed=1`, 209 regions /
      * 1,073 items, scratch Playwright, the app let settle first):
      * `validateRules` itself is **2.6–4.6 ms**, while `_selectTab('regions')`
-     * is **5.4–8.0 s** and `_selectTab('items')` **0.36–0.40 s**. The Regions
-     * cost is the REGIONS TAB's own renderer, not this pass — a slice that
-     * wants that number has to go there. What this memo actually buys is
+     * was **5.4–8.0 s** and `_selectTab('items')` **0.36–0.40 s**. The Regions
+     * cost was the REGIONS TAB's own renderer, not this pass, and
+     * APWORLD-EDITOR-SPEED-1 took it there: the pickers get their lists when
+     * they are used (`pickerFill.js`), and a draw keeps the blocks that did not
+     * change (`_renderRegionsTab`). What this memo actually buys is
      * `_renderChrome`, which every tab pays alike: **2.2–4.0 ms → 0.3–0.7 ms**.
      *
      * ⛓ Keyed exactly like `_mapCache` above: the RECORD's identity plus the
@@ -565,6 +569,18 @@ class ApworldEditorUI {
      * touched.
      */
     this._sidecarIssueCache = null;
+    /**
+     * ⛓⛓ **THE REGION BLOCKS ON SCREEN, AND WHAT THEY WERE DRAWN FROM** (APWORLD-EDITOR-SPEED-1): `{shared, blocks: name →
+     * {el, inputs}}`, or null when the tab's container holds anything else. `_renderRegionsTab` keeps the blocks whose
+     * inputs are the same; `regionBlockInputs.js` is the one list of what a block reads.
+     */
+    this._drawnRegions = null;
+    /** ⛓ Blocks a person pressed, typed in or focused since the last draw: drawn again whatever their inputs say. */
+    this._touchedBlocks = new Set();
+    /** ⛓ The region, location and item names of the record, and the one list of item suggestions the rule editors share. */
+    this._nameCache = {};
+    this._itemList = null;
+    this._pickerFamily = null;
 
     /**
      * ⛓⛓⛓ H4b — **THE OPEN ROOM IS PARKED, NOT TORN DOWN ON A RE-RENDER.**
@@ -1381,6 +1397,14 @@ class ApworldEditorUI {
       padding: '8px',
     });
     this.rootElement.appendChild(this.scrollContainer);
+    // ⛓ A draw drops what a person left unfinished in a block (typed text, a raw rule view, focus), so it must not keep
+    //   a block they used. Capture: before the control's own handler, which may draw.
+    for (const type of ['mousedown', 'focusin', 'input', 'change', 'click']) {
+      this.scrollContainer.addEventListener(type, (e) => {
+        const block = e.target?.closest?.('.apworld-region-block');
+        if (block) this._touchedBlocks.add(block);
+      }, true);
+    }
 
     /**
      * ⛔ **THE ROOT HAS TO HOLD FOCUS OR THE KEY BINDING IS UNREACHABLE** (trap
@@ -1476,8 +1500,13 @@ class ApworldEditorUI {
     return this.rulesDoc?.regions?.[this.playerId] ?? {};
   }
 
+  /** ⛓ One array per record and slot: every name picker of a draw is built over it (`pickerFill.js`). */
   _regionNames() {
-    return Object.keys(this._regions());
+    const regions = this._regions();
+    if (this._nameCache.regionsOf !== regions) {
+      this._nameCache = { ...this._nameCache, regionsOf: regions, regions: Object.keys(regions), locations: null };
+    }
+    return this._nameCache.regions;
   }
 
   _items() {
@@ -1708,7 +1737,8 @@ class ApworldEditorUI {
   _render() {
     // ⛔ BEFORE the container is emptied — see `_teardownRawEditor`.
     this._teardownRawEditor();
-    this.scrollContainer.innerHTML = '';
+    // ⛓ The Regions tab keeps its unchanged blocks; every other draw starts from an empty container.
+    if (!this._drawnRegions || !this.rulesDoc || this.activeTab !== 'regions') this._emptyContainer();
     this._renderChrome();
 
     /**
@@ -1958,13 +1988,62 @@ class ApworldEditorUI {
     }
   }
 
+  _emptyContainer() {
+    this.scrollContainer.innerHTML = '';
+    this._drawnRegions = null;
+  }
+
+  /**
+   * ⛓⛓⛓ **ONLY THE BLOCKS THAT CHANGED ARE DRAWN AGAIN** (APWORLD-EDITOR-SPEED-1, ⚖ the maintainer 2026-12-19,
+   * 64806fbd-b963-4638-a7bb-df67297f62e5). What changed is read off the inputs each block was drawn from and the ones it
+   * has now (`regionBlockInputs.js`), never listed per op, so an undo, a message and an op all go the same way.
+   * ⛔ The page must equal a full fresh draw, scroll position included; `regionBlocks.test.js` asks that of every op kind.
+   */
   _renderRegionsTab(regions, names) {
+    const shared = sharedBlockInputs(this);
+    const inputsOf = regionBlockInputs(this);
+    const was = this._drawnRegions;
+    const touched = this._touchedBlocks;
+    // ⛔ Forgotten until this draw is complete: a draw that throws halfway leaves nothing the next one would keep.
+    this._drawnRegions = null;
+    this._touchedBlocks = new Set();
+    const blocks = new Map();
     const addBtn = this._makeButton('+ Add region', '#444', () => this._handleAddRegion());
     addBtn.style.marginBottom = '8px';
-    this.scrollContainer.appendChild(addBtn);
-    for (const regionName of names) {
-      this.scrollContainer.appendChild(this._renderRegion(regionName, regions[regionName]));
+    const c = this.scrollContainer;
+
+    if (was && sameInputs(was.shared, shared)) {
+      // ⛔ The browser would move the scroll position to keep its own choice of element in place when a block above changes
+      //   height; a full draw never does. Off until the new layout is made, which reading `scrollTop` forces; then the
+      //   element it had chosen is given up, as any scroll does, or the same shift would come with the next draw.
+      c.style.overflowAnchor = 'none';
+      c.firstChild.replaceWith(addBtn);
+      for (const name of names) {
+        const old = was.blocks.get(name);
+        const inputs = inputsOf(name);
+        let el = old.el;
+        if (touched.has(el) || !sameInputs(old.inputs, inputs)) {
+          el = this._renderRegion(name, regions[name]);
+          old.el.replaceWith(el);
+        }
+        blocks.set(name, { el, inputs });
+      }
+      const at = c.scrollTop;
+      if (at > 0) {
+        c.scrollTop = at - 1;
+        c.scrollTop = at;
+      }
+      c.style.overflowAnchor = '';
+    } else {
+      this._emptyContainer();
+      c.appendChild(addBtn);
+      for (const name of names) {
+        const el = this._renderRegion(name, regions[name]);
+        c.appendChild(el);
+        blocks.set(name, { el, inputs: inputsOf(name) });
+      }
     }
+    this._drawnRegions = { shared, blocks };
   }
 
   _renderItemsTab() {
@@ -8384,6 +8463,8 @@ class ApworldEditorUI {
 
     const tree = new RuleTreeEditor(holder, 'access_rule', {
       getItemNames: () => this._allItemNames(),
+      getItemListId: () => this._itemListId(),
+      getPickerFont: () => this._pickerFont('11px'),
       getRegionNames: () => this._regionNames(),
       getLocationNames: () => this._allLocationNames(),
       onTree: commit,
@@ -8401,13 +8482,50 @@ class ApworldEditorUI {
 
   _allLocationNames() {
     const regions = this._regions();
+    this._regionNames();
+    if (this._nameCache.locations) return this._nameCache.locations;
     const names = [];
     for (const r of Object.values(regions)) {
       for (const loc of r.locations || []) {
         if (loc && loc.name) names.push(loc.name);
       }
     }
+    this._nameCache.locations = names;
     return names;
+  }
+
+  /**
+   * ⛓ The item names the rule editors' item boxes suggest, as ONE `<datalist>` for the whole panel: one per rule was
+   * 29,295 options on the big maze world. Made or refreshed when a draw asks for it; null when the slot has no items.
+   */
+  _itemListId() {
+    const items = this.rulesDoc?.items?.[this.playerId];
+    const names = this._allItemNames();
+    if (!names.length) return null;
+    if (!this._itemList) {
+      const el = document.createElement('datalist');
+      el.id = `apworld-items-${Math.random().toString(36).slice(2, 10)}`;
+      this.rootElement.appendChild(el);
+      this._itemList = { el, items: null };
+    }
+    const list = this._itemList;
+    if (list.items !== items) {
+      list.items = items;
+      list.el.innerHTML = '';
+      for (const n of names) {
+        const o = document.createElement('option');
+        o.value = n;
+        list.el.appendChild(o);
+      }
+    }
+    return list.el.id;
+  }
+
+  /** ⛓ The font the name pickers show: the slot selector is in the same panel and inherits the same family. */
+  _pickerFont(size) {
+    // ⛔ Asked once: in the middle of a draw each question would make the browser work the styles out again.
+    this._pickerFamily ??= globalThis.getComputedStyle?.(this.playerSelect)?.fontFamily || 'sans-serif';
+    return `${size} ${this._pickerFamily}`;
   }
 
   _makeTextInput(value, width) {
@@ -8439,29 +8557,10 @@ class ApworldEditorUI {
       minWidth: '180px',
     });
 
-    const placeholder = document.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = '(select destination)';
-    select.appendChild(placeholder);
-
-    const names = this._regionNames();
-    // If current value points to a region that no longer exists, keep it so the
-    // dangling reference is visible.
-    const allOptions = new Set(names);
-    if (currentValue && !allOptions.has(currentValue)) {
-      const dangling = document.createElement('option');
-      dangling.value = currentValue;
-      dangling.textContent = `${currentValue} (missing)`;
-      dangling.style.color = '#c44';
-      select.appendChild(dangling);
-    }
-    for (const name of names) {
-      const opt = document.createElement('option');
-      opt.value = name;
-      opt.textContent = name;
-      select.appendChild(opt);
-    }
-    select.value = currentValue;
+    fillOnUse(select, {
+      names: this._regionNames(), current: currentValue, placeholder: '(select destination)',
+      font: this._pickerFont('12px'),
+    });
     return select;
   }
 }
