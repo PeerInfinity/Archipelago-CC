@@ -402,15 +402,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   469 → 471  nes-maze-rom S4 (2026-12-10): pipeline-presets.md's concept_maze paragraph → concepts.md#the-maze-only-concept-world (`doc` 353 → 354), and that section → its own § Selection (`same-doc` 50 → 51).
          *   471 → 472  mystery docs (2026-12-15): action-nodes.md's opening → its player guide, user/modules/actionNodes.md (`repo` 42 → 43).
          *   472 → 474  solve recorder (2026-12-20): seedling-solve-recording.md's progress-stream link and its README row (doc 354 → 356)
+         *   474 → 475  edit-room-warn (2026-12-20): maze-lab.md's link to the APWorld editor's warnings after a save (repo 43 → 44)
          */
         expect(by).toEqual({
             'same-doc': 51,
             doc: 356,
             external: 24,
-            repo: 43,
+            repo: 44,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(474);
+        expect(CORPUS.length).toBe(475);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -448,7 +449,7 @@ describe('the corpus census — printed, then pinned', () => {
         const repo = RESOLVED.filter((r) => r.kind === 'repo');
         //   44 → 42: history repo H-AP1 — noiz2sa.md's two links to the cloud measurement report are external now.
         //   42 → 43: mystery docs (2026-12-15) — action-nodes.md → its player guide, user/modules/actionNodes.md.
-        expect(repo).toHaveLength(43);
+        expect(repo).toHaveLength(44);
         for (const r of repo) expect(r.href.startsWith(`${REPO_URL}/`), r.href).toBe(true);
         /** ⛓ The four families the corpus actually names. */
         const tops = [...new Set(repo.map((r) => r.repoPath.split('/')[0]))].sort();

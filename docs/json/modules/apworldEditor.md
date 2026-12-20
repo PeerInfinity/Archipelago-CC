@@ -25,6 +25,7 @@ document.
 | `documentLinks.js` | the **Links** tab's rows |
 | `sidecarIssues.js` | (V0) the **sidecar validity report** — `sidecarIssues(doc, slot)`, the fourth validator: one pure function the validation bar, the per-region block and `check-sidecar-fields.mjs` all read |
 | `lostEvents.js` | the **lost-event warning** — `lostEvents(before, after, slot)` (the events a replaced room gave that nothing gives now and a rule still asks for) and `describeLostEvents` (its words), and the **lost-room warning** — `lostRooms` (the other regions a replaced room was the room of, which have none now) and `describeLostRoom`; asked by the panel's `_applyOp` after every applied edit |
+| `saveCheck.js` | the **check of a saved room** — `startSaveCheck` (the page's side: a worker of its own), `answerSaveCheck` (the worker's: the substrate's `looserRules`, and the goal before and after) and the two warnings' words; asked by the panel's `_checkSavedRoom` (see *Edit ▸ › The warnings after the save*) |
 | `sidecarRuleAgreement.js` | (G2b-1) `regionRuleAgreement(doc, slot, region)` — the payload's re-derived rules against the document's, per endpoint; `authored` disagreements fail, `derived` ones are counted. `check-sidecar-fields.mjs`' third layer |
 | `sidecarForm.js` | (D1) the sidecar block's **fields view** model — `sidecarFormModel(entry, {rulesSchema})`: the rows (the entry subschema's fields, then the substrate's declaration), the control each type draws, and `withSidecarField`, the whole entry one control's change writes |
 | `regionRoundTrip.js` | the per-region **Edit ▸** door — resolves the substrate's declarations, runs the baseline, folds a save into ONE op; (S0) `sidecarEntryFacts`, what a region's sidecar block says about its entry; and (S2) `deriveRegionRules`, the derivation half alone — a payload's own rules, named by the document |
@@ -2850,6 +2851,34 @@ op's rules map must be TOTAL in both directions:
 - a location or exit the edited room **added** is REFUSED too: a new AP location
   in a filled document needs an id and a pool entry, which is `add-location`,
   not a geometry editor.
+
+### The warnings after the save
+
+A save works the rules out from the room's entrance. A player who comes in by another door can meet a wall or a lock
+those rules do not know of. The save changes no rule for that and is never refused. Some seconds after CLOSE the
+editor warns, in lines of their own directly under the status text (⚖ the maintainer 2026-12-20):
+
+> ⚠ The edited room does not fit the rules of "region_1_2". They promise more than the room allows for:
+> exit "region_1_3", check "Chest". Undo, edit the room again, or change the rules.
+
+> ⚠ By its rules, this world can't be won any more.
+
+- **The rule line** is about the rules as they stand after the save, whoever wrote them. A rule that was too loose
+  before the edit, and still is, is named again. It names every such exit and check. Only a substrate that declares
+  `looserRules` on its `regionRoundTrip` is asked; today that is maze
+  ([how it decides](../developer/procgen/maze-lab.md#does-a-placed-room-fit-its-rules)).
+- **The goal line** stands after a save of any substrate when the rules reached the goal before that save and do not
+  after it. It is the pipeline's question (`goalReachedByRules`). "Cannot say" is silent, and so is a document
+  with several player slots.
+- **Beside the page.** The check runs in a worker of its own, with the region generation time limit as its budget. It
+  never stops a Generate and is never stopped by one. Its answer draws its lines and nothing else, so a field being
+  typed in keeps its text, its focus and its place.
+- **About one document.** The next edit, an Undo, another world or a closed panel ends the check or takes the lines
+  away; a late answer is dropped. The lines hide while another player slot is selected.
+- **No answer** (undecided, over the time limit, a failed worker) shows nothing; the log says why.
+
+Known limits: nothing on the page says the check is still running. A second save before the first answer ends the
+first check, and if the first save lost the goal, the second one compares with a world already lost: no goal line.
 
 ### Where the open room lives
 

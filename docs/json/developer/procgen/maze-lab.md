@@ -376,6 +376,33 @@ The in-page half, `mazeLabBridge.js`, is imported dynamically only when `?iframe
 
 Tests: `mazeRoom/mazeLoadedRoomDoor.test.js` (the panel's real hooks, a fake page on the page transport, the lab's own `closeRoomSession`, and the real validator on the door's document), `mazeLabCapture.test.js` (the capture deps, the hub's round trip they must not move, and the kept blocks, buttons, actions, traps and landing tiles with their export), `mazeLoadedRoomDoor.slow.test.js` (every committed maze payload) and the in-app rows `maze-loaded-room-lab-door` (a procgen room, edited) and `maze-loaded-room-lab-door-counted-room` (a Seedling room, opened view-only; an edit refused by name). F2: `mazeDerivedCopy.test.js` (the press, the sentences and the banners by exact text) and the in-app `maze-lab-derived-room-editable-copy` (APWorld editor → Edit ▸ → the banner → two copies filed as new Lab sets).
 
+### Does a placed room fit its rules?
+
+The APWorld Editor asks this after every Edit ▸ save of a maze room
+([what it shows](../../modules/apworldEditor.md#the-warnings-after-the-save)). `mazeRoom/mazeRoomPromises.js`
+answers it (`looserRulesOf`, declared as `looserRules` on `mazeRegionRoundTrip`): which exits and checks have a rule
+that promises more than the room allows?
+
+- **The doors.** The entrance, and every crossing that lands in the room from a region the player reaches without
+  crossing this room. Where a crossing lands is play's own answer (`arrivedFromFor`, `mazeSpawn`), from a room of any
+  substrate.
+- **The player** holds a set of the room's items that makes the rule true, and every other item of the world that is
+  theirs. A set nobody can hold does not count.
+- **The room** is searched with the engine's own step (`mazeHazardRule.hazardReachCells`: waiting, moving hazards).
+  Where more items can only open more of the room, a rule is asked with its smallest item sets; elsewhere with every
+  set of the hand-rule check's axis.
+- **Undecided** is an answer of its own, with its reason: a condition it cannot read decides the case, an item axis
+  past the hand-rule check's bounds, or a search over its state limit.
+
+Known limits, both silent: a player who crosses the room, comes back by its far door and finds it reset; and a way in
+that hangs on a world rule nothing can decide, which counts as closed. The warning is also given where a player could
+not get stuck, for example because they always hold the missing item by then: the rules are still too loose
+there.
+
+Tests: `mazeRoom/mazeRoomPromises.test.js` (among them every wall and red door of a small room against the engine's own
+search), `apworldEditor/saveCheck.test.js`, `apworldEditor/saveCheckPanel.test.js`, and the in-app row
+`apworld-edit-room-warns-after-the-save`.
+
 ## The browser row
 
 ```

@@ -346,7 +346,8 @@ describe('⛓ the links the render emits', () => {
         //   469 → 471: nes-maze-rom S4 (2026-12-10): pipeline-presets.md → concepts.md#the-maze-only-concept-world (1 doc), and that section → § Selection (1 same-doc).
         //   471 → 472: mystery docs (2026-12-15): action-nodes.md → its player guide (1 repo).
         //   472 → 474: solve recorder (2026-12-20): seedling-solve-recording.md's progress-stream link and its README row
-        expect(checked).toBe(474);
+        //   474 → 475: edit-room-warn (2026-12-20): maze-lab.md's link to the APWorld editor's warnings after a save
+        expect(checked).toBe(475);
     });
 
     it('tags each link with the kind that produced it', () => {
