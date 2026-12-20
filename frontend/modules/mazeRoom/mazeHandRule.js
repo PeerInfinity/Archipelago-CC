@@ -27,7 +27,8 @@
  * lands play, imported):
  *   · a target whose exported rule holds and the room does not reach from every start → LOOSER (a witness);
  *   · from any state the search accepts, an exit the room reaches at that inventory can no longer be reached →
- *     LOOSER (a stranding witness; Reset Player is not a move, design-16's stricter call).
+ *     LOOSER (a stranding witness; Reset Player is not a move, design-16's stricter call), when the covered records
+ *     cause it (`STRANDING_QUESTIONS`).
  * Verdicts (`HAND_RULE_VERDICTS`):
  *   verified    every inventory checked, from every start, every start known, stranding checked — and no witness
  *   unverified  the check could not settle it: a bound (axis, inventories, states) or an unknown start
@@ -36,14 +37,14 @@
  * report, the rules file's `provenance`). ⚠ So a proven-looser hand rule reaches the exported AP rules: a maintainer-made
  * exception to stricter-never-looser for HAND rules only. Derived rules are unchanged.
  *
- * Never looser when VERIFIED: the engine's reach depends only on the axis items (every item the room's gates, the hand
- * rules and the exported rules name), so for any whole inventory J, reach(J) = reach(J ∩ A) and every exported rule's
+ * Never looser when VERIFIED: the engine's reach depends only on the axis items (every name the engine reads off what the
+ * player carries, `askedItems`, and every item the hand rules and the exported rules name), so for any whole inventory J, reach(J) = reach(J ∩ A) and every exported rule's
  * truth on J is its truth on J ∩ A; the check visits every J ∩ A.
  *
  * ⛔ OUTSIDE THE ENGINE CLOSURE: it only CALLS `step` (through the oracle) and `resolveMazeArrival`; nothing in the
  * closure imports it. Monotone rule kinds only (S9): AP's fill assumes monotone access.
  */
-import { deserializeMazeWorld, isFloor } from './mazeRoomEngine.js';
+import { actionItems, createState, deserializeMazeWorld, isFloor, latchCells, ropeLatch, sidedOpeners } from './mazeRoomEngine.js';
 import { HAZARD_RULE_MAX_STATES, hazardReachCells, readableHazards } from './mazeHazardRule.js';
 import { HAZARD_LAW_MAX_AXIS, hazardLawAxis, lawHeldSignals } from './mazeHazardLaw.js';
 import { mazeSpawn } from './mazeArrival.js';
@@ -58,7 +59,11 @@ import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
  * version is stale. `mazeHandRule.test.js` holds the source md5 of the check's modules against the version: a source
  * change without a bump is a red row.
  */
-export const HAND_RULE_VERIFIER_VERSION = 4;
+export const HAND_RULE_VERIFIER_VERSION = 5;
+// ⛓ 5 (hand-rule-check-pulls, 2026-12-20): two ways to a wrong "verified" are closed. The check tries every item the engine can ask
+//   for (`askedItems`: before, it left out the gate of a pull no hand rule covers, what stands on a rule's own tile, and strike
+//   items); and a stranding is also held against the room without the covered records (`STRANDING_QUESTIONS`: before, a rule's
+//   tile that shut the only way hid it).
 // ⛓ 4 (F5 lab-maze-mechanisms, 2026-12-19): `carriedClosingNames` also lists what opens a one-sided lock an arrow trap or a pulser
 //   waits for; before, the check called a rule "verified" that a carried SIGNAL opening that lock makes looser.
 // ⛓ 3 (tile-forced-push, 2026-12-16): the check also tries the items that open a door a block could be knocked through
@@ -259,12 +264,10 @@ const OTHER_SIDES = Object.freeze({ N: ['S', 'E', 'W'], S: ['N', 'E', 'W'], E: [
 const MOVE_FROM = Object.freeze({ N: 'S', S: 'N', E: 'W', W: 'E' });
 
 /**
- * ⛓⛓⛓ **P**: the payload with every covered record removed (a removed `obstacleLib` entry takes its placements and
- * the entry gates naming it) and, at each hand rule's cell, a rule gate `Has(τ)` (one-sided: `null` entry gates on the
- * three other sides when `opens_from` names one). `hand_rules` itself is dropped. `{payload, tokens}` with `tokens` a
- * Map τ → the hand rule.
+ * ⛓ The payload with every covered record removed (a removed `obstacleLib` entry takes its placements and the entry gates
+ * naming it) and `hand_rules` dropped. Nothing else changes: what nobody covers on a hand rule's tile stays there.
  */
-export function projectHandRules(payload) {
+export function withoutCoveredRecords(payload) {
     const p = structuredClone(payload);
     delete p[HAND_RULES_FIELD];
     const removed = new Map();
@@ -290,6 +293,16 @@ export function projectHandRules(payload) {
         if (Array.isArray(p.obstacles)) p.obstacles = p.obstacles.filter((o) => !goneLib.has(o?.id));
         if (Array.isArray(p.entry_gates)) p.entry_gates = p.entry_gates.filter((g) => !goneLib.has(g?.gate));
     }
+    return p;
+}
+
+/**
+ * ⛓⛓⛓ **P**: the payload without its covered records (`withoutCoveredRecords`) and, at each hand rule's cell, a rule gate `Has(τ)` (one-sided: `null` entry gates on the
+ * three other sides when `opens_from` names one). What stood on the rule's own tile is replaced. `{payload, tokens}` with `tokens` a
+ * Map τ → the hand rule.
+ */
+export function projectHandRules(payload) {
+    const p = withoutCoveredRecords(payload);
     const tokens = new Map();
     p.obstacleLib = isPlainObject(p.obstacleLib) ? p.obstacleLib : {};
     p.obstacles = Array.isArray(p.obstacles) ? p.obstacles : [];
@@ -337,7 +350,10 @@ export function ruleItemCounts(rule, out = new Map()) {
     const put = (n, c) => { if (typeof n === 'string') out.set(n, Math.max(out.get(n) ?? 0, c)); };
     const a = rule.args ?? {};
     if (typeof a.item_name === 'string') put(a.item_name, a.count ?? 1);
-    for (const n of a.item_names ?? []) put(n, a.count ?? 1);
+    for (const n of Array.isArray(a.items) ? a.items : a.item_names ?? []) put(n, a.count ?? 1);
+    // the two counted lists: `{item: count}`, in either of the evaluator's spellings
+    const counts = isPlainObject(a.items) ? a.items : a.item_counts;
+    if (isPlainObject(counts)) for (const [n, c] of Object.entries(counts)) put(n, c);
     for (const c of rule.children ?? []) ruleItemCounts(c, out);
     return out;
 }
@@ -357,11 +373,64 @@ function coveredRecordItems(payload, handRules, out) {
     return out;
 }
 
+/** ⛓ The rule kinds whose items `ruleItemCounts` reads whole. Any other kind in a gate the engine asks is named, never skipped. */
+const READABLE_RULE_KINDS = Object.freeze([...HAND_RULE_KINDS, 'HasAllCounts', 'HasAnyCount']);
+
+/**
+ * ⛓⛓ **EVERY NAME THE ENGINE READS OFF WHAT THE PLAYER CARRIES** in this loaded world: `{items: Map name → highest count,
+ * unreadable: [sentence]}`. Read off the world, not the payload, so a gate that is a built-in record (`door_red`) counts:
+ *   - the gates: each obstacle placed, each entry gate, each pull's gate (`obstacles`, `entryGates` and `pulls` are the
+ *     rows that name an `obstacleLib` record by id), and a lock event's own rule;
+ *   - the carried name that keeps a rope or a pole cut, and the one that keeps a latching button down;
+ *   - the items of every strike action (they break obstacles, push blocks and wake them).
+ * A name the room makes itself (a signal, or a lock's own `local` name) is tried only when a player could bring it in: an item
+ * of the room or of the whole exported set (`gameItems`) is called so, or an event of the room is, held since an earlier visit.
+ */
+export function askedItems(world, { gameItems = [] } = {}) {
+    const items = new Map();
+    const unreadable = [];
+    const put = (n) => { if (typeof n === 'string' && !items.has(n)) items.set(n, 1); };
+    const readRule = (rule, id) => {
+        if (!rule) return; // no rule attached: never clears, whatever is carried
+        const kinds = foreignRuleKinds(rule).filter((k) => !READABLE_RULE_KINDS.includes(k));
+        if (kinds.length > 0) unreadable.push(`the rule of "${id}" (${kinds.join(', ')})`);
+        ruleItemCounts(rule, items);
+    };
+    const made = lawHeldSignals(world);
+    const given = new Set([...gameItems, ...(world.items?.values() ?? [])]);
+    const gates = new Set([...(world.obstacles?.values() ?? []), ...(world.entryGates?.values() ?? []), ...(world.pulls ?? []).map((p) => p.gate)]);
+    for (const id of gates) {
+        const entry = world.obstacleLib?.[id];
+        if (!entry) continue;
+        if ((entry.clear_set_type ?? 'combo_list') === 'rule') readRule(entry.clear_rule, id);
+        else for (const i of (entry.clear_set ?? []).flat()) put(i);
+        put(ropeLatch(entry));
+        for (const n of [entry.event, entry.opened_by]) if (n) given.add(n);
+        for (const e of entry.events ?? []) {
+            readRule(e?.rule, id);
+            if (e?.name) (e.local ? made : given).add(e.name);
+        }
+    }
+    for (const action of Object.values(world.actionLib ?? {})) actionItems(action).forEach(put);
+    for (const { entry } of latchCells(world)) {
+        put(entry.latch.event);
+        if (entry.latch.event) given.add(entry.latch.event);
+    }
+    for (const n of made) {
+        if (given.has(n)) put(n);
+        else items.delete(n);
+    }
+    return { items, unreadable };
+}
+
+/** ⛓ `askedItems`' names alone (the export compares them with and without the set's other rooms). */
+export const askedNames = (world, opts) => [...askedItems(world, opts).items.keys()].sort();
+
 /**
  * ⛓ The check's AXIS: `{items: Map name → max count}` or `{unverified: 'axis'|'inventories', detail}`. The room's own
  * items as the hazard law reads them on the PROJECTION (whose covered records — a counted rule the law cannot read
- * among them — are gone), plus every item a covered record names, every hand rule's items and every item an exported
- * rule names; tokens and the real room's own signals (`lawHeldSignals`) are never items, unless the player can bring the
+ * among them — are gone), plus every item the engine asks for in the REAL room (`askedItems`), every item a covered record
+ * names, every hand rule's items and every item an exported rule names; tokens and the real room's own signals (`lawHeldSignals`) are never items, unless the player can bring the
  * signal in (`carriedClosingNames`, `knockingItems`; `gameItems` are the items of the whole exported set).
  */
 export function handRuleAxis(world, handRules, exportedRules, { payload, projectedWorld, gameItems = [] } = {}) {
@@ -375,6 +444,9 @@ export function handRuleAxis(world, handRules, exportedRules, { payload, project
     for (const name of [...items.keys()]) if (isToken(name) || held.has(name)) items.delete(name);
     // …except a signal the player can BRING IN: held on arrival, it sets a trap off, starts a pulser or opens a door a block is knocked through
     for (const n of [...carriedClosingNames(world, { gameItems }), ...knockingItems(world, { gameItems })]) if (!items.has(n)) items.set(n, 1);
+    const asked = askedItems(world, { gameItems });
+    if (asked.unreadable.length > 0) return { unverified: 'axis', detail: `cannot read ${asked.unreadable.join(', ')}` };
+    for (const [n, c] of asked.items) items.set(n, Math.max(items.get(n) ?? 0, c));
     if (items.size > HAZARD_LAW_MAX_AXIS) return { unverified: 'axis', detail: `${items.size} items > ${HAZARD_LAW_MAX_AXIS}` };
     let n = 1;
     for (const c of items.values()) n *= c + 1;
@@ -413,40 +485,166 @@ export function handRuleStartsOf(world, arrivals = []) {
     return { starts: [...starts.values()], unknown: null };
 }
 
-/** The exits of `held` from which `graph` strands a state: `{state, exit}` or null. */
-/** ⛓ Every held exit some state LOSES: Map exit cell → the first state that cannot reach it again (same edges as `strandingIn`). */
-function strandedExits(graph, heldExits) {
+/**
+ * ⛓ Every held exit some state LOSES: Map exit cell → the first state that cannot reach it again. `back`: the exits a
+ * player who leaves by comes back in at the start; by default only the exit asked about (the tile-shut question's own
+ * reading since F7), and every exit of the room for the questions after it.
+ */
+function strandedExits(graph, heldExits, back = null) {
     const lost = new Map();
     for (const exit of heldExits) {
-        const s = strandingIn(graph, [exit]);
+        const s = strandingIn(graph, [exit], back ?? [exit]);
         if (s) lost.set(exit, s.state);
     }
     return lost;
 }
 
-function strandingIn(graph, heldExits) {
-    const n = graph.next.length;
-    const prev = Array.from({ length: n }, () => []);
+/** The predecessors of every state, leaving by one of `back` counted as a step to the start. */
+function predecessorsOf(graph, back) {
+    const prev = Array.from({ length: graph.next.length }, () => []);
     graph.next.forEach((succ, i) => { for (const j of succ) prev[j].push(i); });
     // ⛓ LEAVING IS NOT LOSING: a state that takes ANY exit by a move continues, in AP's model, at the start — a region
     //   once reached stays reachable, so the player who left comes back in (as a teleport does). Without this edge a
     //   way back ON the start tile (stepping onto it leaves the room) read every state beyond it as stranded. Reset
     //   Player is still no move: a state that can take no exit at all (a block pushed shut behind the player) strands.
-    const exitCells = new Set(heldExits);
+    const exitCells = new Set(back);
     graph.lands.forEach((cells, i) => { if (cells.some((c) => c !== graph.at[i] && exitCells.has(c))) prev[0].push(i); });
+    return prev;
+}
+
+/** Which states can still take `exit` (1) or not (0), or null when no state takes it. */
+function canStillTake(graph, prev, exit) {
+    const can = new Uint8Array(graph.next.length);
+    const queue = [];
+    // ⛓ an exit is TAKEN only by a move onto it from another cell (`at[i] !== exit`): a start ON an exit tile (a
+    //   procgen room's way back, often behind a `False_` gate) "reaches" its cell without ever leaving by it. An
+    //   exit no move takes is not one the player can lose — the reach step (HAZ-EXPORT's semantics) covers it.
+    graph.lands.forEach((cells, i) => { if (graph.at[i] !== exit && cells.includes(exit)) { can[i] = 1; queue.push(i); } });
+    if (queue.length === 0) return null;
+    for (let q = 0; q < queue.length; q++) for (const p of prev[queue[q]]) if (!can[p]) { can[p] = 1; queue.push(p); }
+    return can;
+}
+
+/** The first exit of `heldExits` that `graph` strands a state from: `{state, exit}` or null. */
+function strandingIn(graph, heldExits, back = heldExits) {
+    const prev = predecessorsOf(graph, back);
     for (const exit of heldExits) {
-        const can = new Uint8Array(n);
-        const queue = [];
-        // ⛓ an exit is TAKEN only by a move onto it from another cell (`at[i] !== exit`): a start ON an exit tile (a
-        //   procgen room's way back, often behind a `False_` gate) "reaches" its cell without ever leaving by it. An
-        //   exit no move takes is not one the player can lose — the reach step (HAZ-EXPORT's semantics) covers it.
-        graph.lands.forEach((cells, i) => { if (graph.at[i] !== exit && cells.includes(exit)) { can[i] = 1; queue.push(i); } });
-        if (queue.length === 0) continue;
-        for (let q = 0; q < queue.length; q++) for (const p of prev[queue[q]]) if (!can[p]) { can[p] = 1; queue.push(p); }
-        const stuck = can.indexOf(0);
+        const can = canStillTake(graph, prev, exit);
+        const stuck = can ? can.indexOf(0) : -1;
         if (stuck >= 0) return { state: stuck, exit };
     }
     return null;
+}
+
+/**
+ * ⛓ A state of the REAL room as states of the room WITHOUT the covered records. What that room does not have is dropped, so
+ * a carried state has exactly the fields and marks one of that room's own states would have, and `mazeVisitedKey` tells
+ * the two apart by the same things:
+ *   - a field a start of that room lacks (`pullArmed` with no pull left that passes, `broken` and `facing` with no
+ *     strike action, `latched` with no latch or lock, `blocks`);
+ *   - an armed pull that is gone, and the mark of a struck or opened record that is gone;
+ *   - the covered blocks. The state does not say which block is which, so each way of taking them out is one state (a file
+ *     only: the lab's tool covers no block). ⚠ That errs stricter.
+ */
+export function carriedInto(without, start, real) {
+    const struck = (w) => new Set([...(w.obstacles ?? [])].map(([cell, id]) => w.obstacleLib?.[id]?.at ?? cell));
+    const latches = (w) => new Set([...latchCells(w), ...sidedOpeners(w)].map((l) => l.key));
+    const goneOf = (was, is) => new Set([...was].filter((k) => !is.has(k)));
+    const struckGone = goneOf(struck(real), struck(without));
+    const latchGone = goneOf(latches(real), latches(without));
+    const pullsLeft = new Set((without.pulls ?? []).map((p) => cellKey(p.x, p.y)));
+    const blocksLeft = without.blocks?.size ?? 0;
+    const someCovered = (real.blocks?.size ?? 0) > blocksLeft;
+    const ways = (blocks, n) => (n <= 0 ? [blocks] : blocks.flatMap((_, i) => ways(blocks.filter((__, k) => k !== i), n - 1)));
+    return (state) => {
+        const s = { ...state };
+        for (const f of ['blocks', 'blockKinds', 'facing', 'broken', 'latched', 'pullArmed']) if (start[f] === undefined) delete s[f];
+        if (s.pullArmed) s.pullArmed = s.pullArmed.filter((k) => pullsLeft.has(k));
+        if (s.broken) s.broken = s.broken.filter((k) => !struckGone.has(k));
+        if (s.latched) s.latched = s.latched.filter((k) => !latchGone.has(k));
+        if (!s.blocks || !someCovered) return [s];
+        return ways(s.blocks, s.blocks.length - blocksLeft).map((blocks) => ({
+            ...s, blocks, ...(s.blockKinds ? { blockKinds: Object.fromEntries(blocks.map((b) => [b, s.blockKinds[b]])) } : {}),
+        }));
+    };
+}
+
+/**
+ * ⛓⛓ **WHOSE STRANDING IS IT?** (⚖ the maintainer c0e00b94 "Only if the rule causes it") The questions, asked in order about a real room that
+ * strands: each gives `{exit, cell}` (the exit the rules are charged with, the cell the player is stuck on), `{capped}`
+ * (a search over its bound) or null. The first charge counts; with none, the stranding is the room's own.
+ *
+ * ⛓ 1. THE TILE SHUT (design-16's set tightening): the projection with every token FALSE holds the exit and does not lose it,
+ * at the same inventory, from the same start. ⚠ It errs stricter: the shut tile also keeps a block or the player out, so a
+ * room that strands by itself may be charged. To drop it, take it off the list: nothing else depends on it
+ * (`mazeHandRule.test.js` holds the row that then changes).
+ *
+ * The other two ask about the room WITHOUT the covered records, with nothing put on the tile, and only about an exit the
+ * exported rules PROMISE at this inventory: a rule that says no claims nothing a player could lose.
+ * ⛓ 2. THE ROOM WITHOUT THEM holds the exit and does not lose it. (When a rule's tile shuts the only way, question 1 has no exit to ask about.)
+ * ⛓ 3. THE STEP: after some step the real room has lost the exit, and the same step from the same state, in the room without
+ * them, leaves it open. This finds a pull behind a block that can lose the same exit by itself.
+ */
+const STRANDING_QUESTIONS = Object.freeze([tileShutCharge, roomWithoutCharge, stepCharge]);
+
+function tileShutCharge({ projectedWorld, start, inventory, hazards, exitTiles, heldExits, graph }) {
+    const base = hazardReachCells(projectedWorld, start, inventory, hazards, { graph: true });
+    if (base.capped) return { capped: base.states };
+    const baseHeld = exitTiles.filter((t) => base.cells.has(t));
+    const baseLost = strandedExits(base.graph, baseHeld);
+    const charged = [...strandedExits(graph, heldExits)].find(([exitCell]) => baseHeld.includes(exitCell) && !baseLost.has(exitCell));
+    return charged ? { exit: charged[0], cell: graph.at[charged[1]] } : null;
+}
+
+/** The promised exits the real room loses (every exit a way back in): `strandedExits`' Map. */
+const promisedLost = ({ graph, heldExits, promised, exitTiles }) => strandedExits(graph, heldExits.filter(promised), exitTiles);
+
+function roomWithoutCharge(ctx) {
+    const lost = promisedLost(ctx);
+    if (lost.size === 0) return null;
+    const { world, hazards } = ctx.without();
+    const base = hazardReachCells(world, ctx.start, ctx.inventory, hazards, { graph: true });
+    if (base.capped) return { capped: base.states };
+    const baseHeld = ctx.exitTiles.filter((t) => base.cells.has(t));
+    const baseLost = strandedExits(base.graph, baseHeld, ctx.exitTiles);
+    const charged = [...lost].find(([exitCell]) => baseHeld.includes(exitCell) && !baseLost.has(exitCell));
+    return charged ? { exit: charged[0], cell: ctx.graph.at[charged[1]] } : null;
+}
+
+function stepCharge(ctx) {
+    const exits = [...promisedLost(ctx).keys()];
+    if (exits.length === 0) return null;
+    const { start, inventory, exitTiles } = ctx;
+    // the same search as `ctx.graph`, its states kept this time
+    const real = hazardReachCells(ctx.world, start, inventory, ctx.hazards, { graph: 'states' }).graph;
+    const realPrev = predecessorsOf(real, exitTiles);
+    const losing = [];
+    for (const exit of exits) {
+        const can = canStillTake(real, realPrev, exit);
+        real.moves.forEach((moves, i) => {
+            if (can[i]) for (const [input, j] of moves) if (typeof j === 'number' && !can[j]) losing.push({ exit, i, input, j });
+        });
+    }
+    const { world, hazards } = ctx.without();
+    const carry = carriedInto(world, createState({ ...world, entrance: start }), ctx.world);
+    const seeds = [];
+    const seedsOf = new Map();
+    for (const { i } of losing) {
+        if (seedsOf.has(i)) continue;
+        const [state, phase] = real.states[i];
+        seedsOf.set(i, carry(state).map((s) => seeds.push([s, phase]) - 1));
+    }
+    const other = hazardReachCells(world, start, inventory, hazards, { graph: 'states', seeds });
+    if (other.capped) return { capped: other.states };
+    const prev = predecessorsOf(other.graph, exitTiles);
+    const cans = new Map(exits.map((exit) => [exit, canStillTake(other.graph, prev, exit)]));
+    const open = ({ exit, i, input }) => seedsOf.get(i).some((k) => {
+        const from = other.graph.seeds[k];
+        const to = other.graph.moves[from].get(input) ?? from; // refused: no turn passes
+        return to === exit || !!cans.get(exit)?.[typeof to === 'number' ? to : 0]; // left by another exit: back at the start
+    });
+    const charged = losing.find(open);
+    return charged ? { exit: charged.exit, cell: real.at[charged.j] } : null;
 }
 
 /**
@@ -462,10 +660,8 @@ function strandingIn(graph, heldExits) {
  * (`mazeRoomUI._freshState`, the v1 region-reset model: `createState`, so blocks back on `world.blocks`, nothing broken,
  * no latch held), so nothing pushed or pressed survives a leave and a re-entry (C1). Only a room with `memory` marks
  * starts with its remembered rocks open, and no room with hand rules has marks (`mazeObstacleMemory.js`).
- * ⛓ (b) ⚖ the maintainer c0e00b94 + design-16's set tightening: the rules are charged with a stranding only for an exit the
- * real room loses that the room WITHOUT them (the projection, every token false) holds and does not lose — same
- * inventory, same start, its own reach. ⚠ Declared limit: an exit the room ALREADY loses on its own at that inventory
- * masks the covered feature losing that very same exit (a same-exit overlap only).
+ * ⛓ (b) ⚖ the maintainer c0e00b94: the rules are charged with a stranding only when the covered records cause it: `STRANDING_QUESTIONS`.
+ * ⚠ Only EXITS are asked about: a player who can no longer reach a LOCATION is not looked for.
  * ⚠ MODEL LIMIT (C2): "continues at the start" is AP's model — a region once reached stays reachable — and not a fact
  * of the room: a ONE-WAY exit out of the room (no way back in the world) still counts as a way back here. A dead end
  * BEYOND an exit is the neighbouring room's own check; a neighbour whose rules are unverified is tracked by its own
@@ -482,6 +678,15 @@ export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = 
     if (axis.unverified) return unverified(axis.unverified, axis.detail);
     const inventories = handRuleInventories(axis.items);
     const exitTiles = [...world.exits.values()].map((e) => cellKey(e.x, e.y));
+    let bare = null;
+    /** The room without the covered records and its own hazards, built when first asked for. */
+    const without = () => {
+        if (!bare) {
+            const w = deserializeMazeWorld(withoutCoveredRecords(payload));
+            bare = { world: w, hazards: readableHazards(w).hazards };
+        }
+        return bare;
+    };
     let states = 0;
     for (const [ii, inventory] of inventories.entries()) {
         // ⛓ lab-maze-export-worker progress: a COUNT, output-only (its return ignored, a throw swallowed; js-40 P2)
@@ -503,22 +708,20 @@ export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = 
             }
         }
         const heldExits = exitTiles.filter((t) => reachedFromAll.has(t));
+        const promised = (tile) => exported.some(([t, rule]) => t === tile && evaluateRuleAgainstInventory(rule, inventory));
         for (const [gi, g] of graphs.entries()) {
             const s = strandingIn(g, heldExits);
             if (s) {
-                // ⛓ (b) ⚖ the maintainer c0e00b94 "Only if the rule causes it" + design-16's SET tightening: the baseline is the
-                //   room WITHOUT the rules — the projection with every token FALSE (each covered feature never
-                //   passable) — at the same inventory, from the same start, on its OWN reach. The rules are charged with
-                //   an exit the real room LOSES that the baseline HOLDS and does NOT lose; an exit the room loses on its
-                //   own (a block pushed shut), or one the baseline never reaches, is not the rule's.
-                const base = hazardReachCells(projectedWorld, starts[gi], inventory, read.hazards, { graph: true });
-                if (base.capped) return unverified('states', `states ${base.states} > ${HAZARD_RULE_MAX_STATES} from [${starts[gi].x},${starts[gi].y}] without the hand rules`);
-                const baseHeld = exitTiles.filter((t) => base.cells.has(t));
-                const baseLost = strandedExits(base.graph, baseHeld);
-                const charged = [...strandedExits(g, heldExits)].find(([exitCell]) => baseHeld.includes(exitCell) && !baseLost.has(exitCell));
-                if (!charged) continue; [s.exit, s.state] = charged;
-                const exit = [...world.exits.values()].find((e) => cellKey(e.x, e.y) === s.exit)?.exit_id;
-                const target = `[${g.at[s.state]}]`;
+                let charged = null;
+                const ctx = { world, projectedWorld, without, start: starts[gi], inventory, hazards: read.hazards, exitTiles, heldExits, promised, graph: g };
+                for (const question of STRANDING_QUESTIONS) {
+                    charged = question(ctx);
+                    if (charged?.capped) return unverified('states', `states ${charged.capped} > ${HAZARD_RULE_MAX_STATES} from [${starts[gi].x},${starts[gi].y}] without the hand rules`);
+                    if (charged) break;
+                }
+                if (!charged) continue;
+                const exit = [...world.exits.values()].find((e) => cellKey(e.x, e.y) === charged.exit)?.exit_id;
+                const target = `[${charged.cell}]`;
                 return {
                     verdict: 'looser', reason: 'stranding', target, items: inventoryText(inventory), exit,
                     detail: `after reaching ${target} under ${inventoryText(inventory)} the room's exit "${exit}" can no longer be reached`,

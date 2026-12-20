@@ -69,7 +69,7 @@ import { derivationViewOf } from './mazeDerivedCopy.js';
 import { hazardExportRules } from './mazeHazardRule.js';
 import { rulesWithoutLocalNames } from './mazeLibraryEntry.js';
 import {
-    HAND_RULES_FIELD, checkHandRuleRoom, coveredFeaturesOf, handRuleShapeErrors, handRuleStartsOf, handRulesOf,
+    HAND_RULES_FIELD, askedNames, checkHandRuleRoom, coveredFeaturesOf, handRuleShapeErrors, handRuleStartsOf, handRulesOf,
     handRuleUnusedNote, handRuleVerdictNote, hasToken, projectHandRules, substituteTokens, trustedStampOf,
 } from './mazeHandRule.js';
 import {
@@ -900,8 +900,8 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
             // ⛓ F7 Full check (⚖ the maintainer 9696ab76 Q5 (a)): the lab's worker and `verify-hand-rules.mjs` run THIS path with
             //   `ignoreStamps: true` — one code path, no second copy of the check. With no clock, the export's check runs
             //   to the same counted bounds; a trusted stamp is the only difference.
-            const foreign = [carriedClosingNames, knockingItems].some((f) => f(world, { gameItems }).length > f(world).length);
-            // ⛓ a stamp's key is the room alone: when ANOTHER room's item can set a trap off or open a block's way, the stamp never saw it
+            const foreign = [carriedClosingNames, knockingItems, askedNames].some((f) => f(world, { gameItems }).length > f(world).length);
+            // ⛓ a stamp's key is the room alone: when ANOTHER room's item can set a trap off, open a block's way or be what a gate asks for, the stamp never saw it
             const stamped = ignoreStamps || foreign ? null : trustedStampOf(payload);
             let result;
             let source = 'stamp';
