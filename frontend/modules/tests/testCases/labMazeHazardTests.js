@@ -157,8 +157,8 @@ const testMazeLabPullTool = (tc) => inMazeLab(tc, {
   tc.assertEqual('the saved room holds one trap, on its tile', json([1, TRAP.x, TRAP.y]), json([kept?.pulls?.length ?? 0, pull?.x, pull?.y]));
   const from = new Set((pull?.from ?? []).map(({ x, y }) => `${x},${y}`));
   tc.reportCondition('…its tiles without the one taken out', from.size > 0 && !from.has(`${TAKEN_OUT.x},${TAKEN_OUT.y}`));
-  tc.assertEqual('…and its record asks for the item', json({ rule: 'Has', args: { item_name: SUIT } }),
-    json(kept?.obstacleLib?.[pull?.gate]?.clear_rule ?? null));
+  tc.assertEqual('…and its record asks for the item', json(sorted({ rule: 'Has', args: { item_name: SUIT } })),
+    json(sorted(kept?.obstacleLib?.[pull?.gate]?.clear_rule ?? null)));
 
   // ── 4. reloaded: the saved library pasted again refuses the same ──
   if (!authored.library || !await paste(authored.library, 'the SET arm holds the saved library')) return;
