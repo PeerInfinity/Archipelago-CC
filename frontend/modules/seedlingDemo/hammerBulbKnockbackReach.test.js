@@ -28,8 +28,6 @@ import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
 import { twoPassSolve } from './twoPassSolve.js';
-// The wand-shot group (⚖ the maintainer 2026-12-16) solves step 195 by the wand window: held OFF in the rows about the Bulb's kill.
-import { withWandChaserWindow } from './wandChaserWindow.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENV = globalThis.process?.env ?? {};
@@ -131,7 +129,7 @@ describe('BULB_KNOCKBACK_REACH — survey step 195 (L74), the rewind carry ON, B
     afterEach(() => resetBulbKnockbackReachCounts());
 
     it('control (reach OFF): the press decided at walk speed kills the Bulb at t395 on (3,7); refused from (4,7)', async () => {
-        const out = await withWandChaserWindow(false, () => withBulbShove(false, () => withSwitches(false, true, solveStep195)));
+        const out = await withBulbShove(false, () => withSwitches(false, true, solveStep195));
         expect(out.refusal).toMatch(/no walkable tile path in level 74 from tile \(4,7\) to \(1,8\)/);
         expect(out.kills).toEqual([{ t: 395, by: 'press' }]);
         expect(out.lava).toEqual([{ tx: 3, ty: 7 }]);
@@ -140,7 +138,7 @@ describe('BULB_KNOCKBACK_REACH — survey step 195 (L74), the rewind carry ON, B
     });
 
     it('ON: no press kills the Bulb; the walk\'s dark-shield contact does, at t411 on (1,7); refused from (2,7), 0 hits', async () => {
-        const out = await withWandChaserWindow(false, () => withBulbShove(false, () => withSwitches(true, true, solveStep195)));
+        const out = await withBulbShove(false, () => withSwitches(true, true, solveStep195));
         expect(out.refusal).toMatch(/no walkable tile path in level 74 from tile \(2,7\) to \(1,8\)/);
         expect(out.kills).toEqual([{ t: 411, by: 'shield' }]);
         expect(out.lava).toEqual([{ tx: 1, ty: 7 }]);
@@ -150,7 +148,7 @@ describe('BULB_KNOCKBACK_REACH — survey step 195 (L74), the rewind carry ON, B
     });
 
     it('carry OFF: the rewind drops the veto, so the reach is inert after it (press at t353, refused from (4,6))', async () => {
-        const out = await withWandChaserWindow(false, () => withBulbShove(false, () => withSwitches(true, false, solveStep195)));
+        const out = await withBulbShove(false, () => withSwitches(true, false, solveStep195));
         expect(out.refusal).toMatch(/no walkable tile path in level 74 from tile \(4,6\) to \(1,8\)/);
         expect(out.kills).toEqual([{ t: 353, by: 'press' }]);
         expect(out.hits).toBe(0);

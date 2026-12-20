@@ -1,6 +1,6 @@
 /**
  * wandChaserWindow — ⛓⛓⛓ SEEDLING HAMMER-PHASE WAND-VS-CHASER TIMING: SHOOT A CHASER INTO ITS HARMLESS WINDOW, THEN
- * WALK PAST IT (`WAND_CHASER_WINDOW`, ON by default since the wand-shot group, ⚖ the maintainer 2026-12-16).
+ * WALK PAST IT (`WAND_CHASER_WINDOW`, OFF).
  *
  * ⚖ The user approved the slice on 2026-12-05 (*"Wand-vs-chaser pair"*): fidelity built the MODEL half (W74,
  * `CONTACT_FIDELITY.wandShotChaserHit`: a WandShot that stops on a chaser lands `Enemy.hit`, `hitsTimer = 30`), and this
@@ -48,7 +48,7 @@ import { INVENTORY_ITEM_IDS, WAND_DIRECTIONS, WAND_SHOT, WAND_WINDOW, wandShotLi
 import { driveStepHeld, waypointReached } from './botDriverV2.js';
 
 export const WAND_CHASER_WINDOW = {
-    enabled: globalThis.process?.env?.SEEDLING_WAND_CHASER_WINDOW !== '0',
+    enabled: globalThis.process?.env?.SEEDLING_WAND_CHASER_WINDOW === '1',
     /** the corridor walk's ticks a press may branch from */
     branchTicks: 64,
     /**
@@ -64,10 +64,10 @@ export const WAND_CHASER_WINDOW = {
     /** the forks asked at most (the ranked candidates' head) */
     forks: 48,
 };
-export const WAND_CHASER_WINDOW_DEFAULT = true;
+export const WAND_CHASER_WINDOW_DEFAULT = false;
 
 /**
- * ⛓⛓⛓ SEEDLING HAMMER-PHASE WAND EQUIP ARM (`WAND_WINDOW_EQUIP`, ON by default since the wand-shot group, ⚖ the maintainer 2026-12-16; built ⚖ the user 2026-12-06, *"Wand equip arm"*).
+ * ⛓⛓⛓ SEEDLING HAMMER-PHASE WAND EQUIP ARM (`WAND_WINDOW_EQUIP`, OFF; ⚖ the user 2026-12-06, *"Wand equip arm"*).
  * Report: `CC/docs/cloud-reports/seedling-hammer-wand-equip.md`.
  *
  * OFF the rung refuses at its weapon gate when the selected weapon is not the wand ("this rung plans no equip"), which
@@ -86,9 +86,9 @@ export const WAND_CHASER_WINDOW_DEFAULT = true;
  * ⛓ THE THREAD: the solve worker and node, like the rung (`?seedlingSolverEnv=…;SEEDLING_WAND_WINDOW_EQUIP=1`).
  */
 export const WAND_WINDOW_EQUIP = {
-    enabled: globalThis.process?.env?.SEEDLING_WAND_WINDOW_EQUIP !== '0',
+    enabled: globalThis.process?.env?.SEEDLING_WAND_WINDOW_EQUIP === '1',
 };
-export const WAND_WINDOW_EQUIP_DEFAULT = true;
+export const WAND_WINDOW_EQUIP_DEFAULT = false;
 
 /** Run `fn` with `WAND_WINDOW_EQUIP` set to `enabled`, restoring the previous value. */
 export function withWandWindowEquip(enabled, fn) {
@@ -124,19 +124,6 @@ export function resetWandWindowEquipCounts() {
  */
 export function wandWindowEquipSlot(inventorySlots) {
     return (inventorySlots ?? []).indexOf(INVENTORY_ITEM_IDS.wand);
-}
-
-/**
- * How the rung would hold the wand for its press: `{slot: null}` with the wand selected, `{slot, prior, from}` when the
- * equip arm can select it, `null` when no plain wand is available (another weapon selected, and the arm OFF, without a
- * plain wand slot or without a selected slot). The LADDER asks this first: on `null` the rung does not apply, so it is
- * not asked, writes no row and leaves the refusal before it standing. `deriveWandWindowPass` gates on the same answer.
- */
-export function wandWindowArm({ weapon, inventorySlots = null, primary = null }) {
-    if (weapon === 'wand') return { slot: null };
-    if (!WAND_WINDOW_EQUIP.enabled || !Number.isInteger(primary)) return null;
-    const slot = wandWindowEquipSlot(inventorySlots);
-    return slot < 0 ? null : { slot, prior: primary, from: weapon ?? null };
 }
 
 /** The instrument (ON only): `asked`, `candidates`, `forks`, `kept`, `driven`, and the last 32 decisions. */
@@ -230,17 +217,20 @@ export function deriveWandWindowPass(run, { targets, fork, corridor, tolerance, 
             + 'that meets one throws, so no window can be planned');
     }
     // ⛓ WAND_WINDOW_EQUIP (OFF: the gate below is the rung's own, unchanged): select the wand for the press, then back
-    const held = wandWindowArm({ weapon, inventorySlots, primary });
-    if (held === null) {
-        if (!WAND_WINDOW_EQUIP.enabled) {
-            return no(`the selected weapon is ${weapon ?? 'none'}, not the wand (this rung plans no equip)`);
+    let arm = null;
+    if (weapon !== 'wand' && WAND_WINDOW_EQUIP.enabled) {
+        const slot = wandWindowEquipSlot(inventorySlots);
+        if (slot < 0 || !Number.isInteger(primary)) {
+            WAND_WINDOW_EQUIP_COUNTS.noSlot += 1;
+            return no(`the selected weapon is ${weapon ?? 'none'}, and the equip arm finds no plain wand slot to select `
+                + `(slots [${(inventorySlots ?? []).join(', ')}])`);
         }
-        WAND_WINDOW_EQUIP_COUNTS.noSlot += 1;
-        return no(`the selected weapon is ${weapon ?? 'none'}, and the equip arm finds no plain wand slot to select `
-            + `(slots [${(inventorySlots ?? []).join(', ')}])`);
+        WAND_WINDOW_EQUIP_COUNTS.armed += 1;
+        arm = { slot, prior: primary, from: weapon ?? null };
     }
-    const arm = held.slot === null ? null : held;
-    if (arm !== null) WAND_WINDOW_EQUIP_COUNTS.armed += 1;
+    if (weapon !== 'wand' && arm === null) {
+        return no(`the selected weapon is ${weapon ?? 'none'}, not the wand (this rung plans no equip)`);
+    }
     if (targets.length === 0) return no('the corridor\'s danger names no chaser');
     if (typeof fork !== 'function') return no('the segment has no fork to try a shot on');
     if (!Array.isArray(corridor) || corridor.length === 0) return no('the walk has no corridor to branch a press from');

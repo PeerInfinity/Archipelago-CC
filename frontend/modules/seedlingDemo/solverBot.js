@@ -263,8 +263,8 @@ import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_ST
 // ⛓ hammer-phase L104 COST (`PHASE_DODGE_ASK_PER_PREVIEW`, ON by default): the PHASE arm asks `phase-dodge` once per preview.
 import { PHASE_DODGE_ASK_PER_PREVIEW } from './phaseDodgeAskPerPreview.js';
 import { DETOUR_LAZY_VIAS, LAZY_ROOT_SLACK } from './detourLazyVias.js';
-// ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, ON by default): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
-import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass, wandWindowArm } from './wandChaserWindow.js';
+// ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF): a wand shot that opens a chaser's 30-tick harmless window, then the walk past it.
+import { WAND_CHASER_WINDOW, deriveWandWindowPass, driveWandWindowPass } from './wandChaserWindow.js';
 // ⛓ hammer-phase L16 PIT (`PIT_LANDING_PICK`, ON by default): a pit crossing whose landing is hit takes a sibling pit tile's clear landing.
 import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS, landingHits, notePitLandingPick, pickPitLanding, pitLandingSiblings, pitSiblingAllow,
     pitRungStarved, pitSiblingShare } from './pitLandingPick.js';
@@ -35351,12 +35351,8 @@ function solveSegmentUnder({
             rowFor('shove-hazard', refused);
             refused = { rung: 'shove-hazard', why: shove.why };
         }
-        // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, ON by default; OFF: not asked) — shoot a chaser into its harmless window, walk past
-        // (no plain wand to press, selected or by the equip arm: the rung does not apply, no row and `refused` untouched)
-        const wandHeld = WAND_CHASER_WINDOW.enabled && hit.sources.some((sx) => sx.kind === 'chaser')
-            ? { weapon: run.progress('primaryWeapon'), inventorySlots: run.progress('inventorySlots'), primary: run.progress('primary') }
-            : null;
-        if (wandHeld !== null && wandWindowArm(wandHeld) !== null) {
+        // ⛓ hammer-phase WAND-CHASER (`WAND_CHASER_WINDOW`, OFF: not asked) — shoot a chaser into its harmless window, walk past
+        if (WAND_CHASER_WINDOW.enabled && hit.sources.some((sx) => sx.kind === 'chaser')) {
             const finish = (f, keys) => {
                 try {
                     const wps = planWaypoints(f.world, f.state, aim, allowTeleporter,
@@ -35387,7 +35383,8 @@ function solveSegmentUnder({
             const pass = deriveWandWindowPass(run, {
                 targets: hit.sources.filter((sx) => sx.kind === 'chaser').map((sx) => sx.id),
                 fork, corridor: wandCorridor, tolerance, finish, modelStagesHit: CONTACT_FIDELITY.wandShotChaserHit === true,
-                classes: ENEMY_CLASSES, ...wandHeld,
+                weapon: run.progress('primaryWeapon'), classes: ENEMY_CLASSES,
+                inventorySlots: run.progress('inventorySlots'), primary: run.progress('primary'),
             });
             if (pass.keys) {
                 rowFor('wand-window', refused, { target: pass.target, direction: pass.direction, branch: pass.branch,
@@ -35397,7 +35394,6 @@ function solveSegmentUnder({
                 if (rec.transition) return { forced: { transition: rec.transition }, escalations };
                 return { escalations };
             }
-            rowFor('wand-window', refused);
             refused = { rung: 'wand-window', why: pass.why };
         }
         let baitWhy = null;

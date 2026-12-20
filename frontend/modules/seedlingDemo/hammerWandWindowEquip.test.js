@@ -1,5 +1,5 @@
 /**
- * ⛓ hammer-phase WAND EQUIP ARM — the `wand-window` rung's equip arm (`SEEDLING_WAND_WINDOW_EQUIP`, ON by default).
+ * ⛓ hammer-phase WAND EQUIP ARM — the `wand-window` rung's equip arm (`SEEDLING_WAND_WINDOW_EQUIP`, OFF).
  *
  * OFF the rung refuses at its weapon gate on a run whose selected weapon is not the wand. ON, a run that holds the
  * plain wand in a slot selects it on the press tick (a `Main.primary` write, no tick) and selects the slot it arrived
@@ -126,14 +126,14 @@ function solveRouteLeg(key, switches) {
 }
 
 describe('WAND_WINDOW_EQUIP — the switch', () => {
-    it('is one solver-env name, ON by default (the wand-shot group), and the wrapper restores', () => {
+    it('is one solver-env name, OFF by default, and the wrapper restores', () => {
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WAND_WINDOW_EQUIP');
-        expect(WAND_WINDOW_EQUIP_DEFAULT).toBe(true);
-        expect(WAND_WINDOW_EQUIP.enabled).toBe(true);
-        expect(withWandWindowEquip(false, () => WAND_WINDOW_EQUIP.enabled)).toBe(false);
-        expect(WAND_WINDOW_EQUIP.enabled).toBe(true);
-        expect(() => withWandWindowEquip(false, () => { throw new Error('x'); })).toThrow('x');
-        expect(WAND_WINDOW_EQUIP.enabled).toBe(true);
+        expect(WAND_WINDOW_EQUIP_DEFAULT).toBe(false);
+        expect(WAND_WINDOW_EQUIP.enabled).toBe(false);
+        expect(withWandWindowEquip(true, () => WAND_WINDOW_EQUIP.enabled)).toBe(true);
+        expect(WAND_WINDOW_EQUIP.enabled).toBe(false);
+        expect(() => withWandWindowEquip(true, () => { throw new Error('x'); })).toThrow('x');
+        expect(WAND_WINDOW_EQUIP.enabled).toBe(false);
     });
 
     it('the call site hands the rung the slots and the drive the segment\'s own equip (one call each)', () => {
@@ -141,9 +141,7 @@ describe('WAND_WINDOW_EQUIP — the switch', () => {
         expect(bot.match(/deriveWandWindowPass\(/g)).toHaveLength(1);
         const at = bot.indexOf('deriveWandWindowPass(');
         const block = bot.slice(at, bot.indexOf('let baitWhy = null;', at));
-        // one read of what is held, for the ladder's own question and for the rung
-        expect(bot.match(/const wandHeld = [^;]*weapon: run\.progress\('primaryWeapon'\), inventorySlots: run\.progress\('inventorySlots'\), primary: run\.progress\('primary'\)[^;]*;/g)).toHaveLength(1);
-        expect(block).toMatch(/\.\.\.wandHeld,/);
+        expect(block).toMatch(/inventorySlots: run\.progress\('inventorySlots'\), primary: run\.progress\('primary'\)/);
         expect(block).toMatch(/driveWandWindowPass\(run, perTick, pass, \([^)]*\) => refuse\([^\n]*\), equip\)/);
     });
 
@@ -169,12 +167,10 @@ describe('WAND_WINDOW_EQUIP — the switch', () => {
 });
 
 describe('WAND_WINDOW_EQUIP — fidelity\'s L74 staging with FIRE selected', () => {
-    it('OFF: no wand to press, so the rung is not asked and the ladder is exhausted without it', () => {
+    it('OFF: refused at the rung\'s weapon gate (this rung plans no equip)', () => {
         const r = solveL74('l74-wand-noshield-x72', 0, { window: true, equip: false });
         expect(r.weapon).toBe('fire');
-        expect(r.refused).toMatch(/the combat ladder is EXHAUSTED/);
-        expect(r.refused).not.toContain('wand-window');
-        expect(r.window.asked).toBe(0);
+        expect(r.refused).toMatch(/wand-window: the selected weapon is fire, not the wand \(this rung plans no equip\)/);
         expect(r.equip.armed).toBe(0);
     });
 
@@ -219,12 +215,13 @@ describe('WAND_WINDOW_EQUIP — the seed-1 route legs it is asked on (the sword 
         { key: 'level_74__r2c2 <- in_L73_64_0 ~> level_74__r8c18 -> location:Level 074 - Darkshield', ticks: 284, asks: 1 },
     ];
     for (const { key, ticks, asks } of LEGS) {
-        it(`${key}: OFF not asked and solved by the sword; ON armed, forks, keeps nothing, the same plan`, () => {
+        it(`${key}: OFF refused at the gate and solved by the sword; ON armed, forks, keeps nothing, the same plan`, () => {
             const off = solveRouteLeg(key, { window: true, equip: false });
             expect(off.weapon).toBe('sword');
             expect(off.slots).toContain(INVENTORY_ITEM_IDS.wand);
             expect(off.plan.solution.length).toBe(ticks);
-            expect(off.window.asked).toBe(0);
+            expect(off.window.asked).toBe(asks);
+            for (const row of off.window.rows) expect(row.refused).toMatch(/the selected weapon is sword, not the wand/);
             const on = solveRouteLeg(key, { window: true, equip: true });
             expect(on.plan.solution.length).toBe(ticks);
             expect(on.plan.verbs).toEqual(off.plan.verbs);
