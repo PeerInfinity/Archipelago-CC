@@ -4,18 +4,21 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { HAND_RULE_FIXTURES } from './mazeHandRule.fixtures.js';
+import { validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
+import { HAND_RULE_FIXTURES, oneRoomLibrary } from './mazeHandRule.fixtures.js';
 import {
     HAND_RULE_BADGE, HAND_RULE_UNUSED_BADGE, handRuleDownloadNote, handRuleShapeErrors, stampHandRules,
     trustedStampOf, unverifiedText,
 } from './mazeHandRule.js';
-import { emptyMazeOverlay } from './mazeAtlasDerivation.js';
+import { deriveExportAtlasOf, emptyMazeOverlay } from './mazeAtlasDerivation.js';
 import {
     FULL_CHECK_OPTIONS, HAND_RULE_SEEDLING_REFUSAL, HAND_RULE_SIDE_CHOICES, handRuleBadgeOf, handRuleCoversAt,
     handRuleDraftAt, handRuleReasonText, handRuleRowsOf, nextHandRuleId, provenanceHandRulesOf, roomVerdictOf,
     runHandRuleCheck, withHandRule, withoutHandRule,
 } from './mazeHandRuleTool.js';
 import { handRuleVerdictsOf } from './mazeHandRuleWorker.js';
+import { validateTileGridLibraryEntry } from './mazeLibraryEntry.js';
+import { deserializeMazeWorld } from './mazeRoomEngine.js';
 
 const fixture = (name) => structuredClone(HAND_RULE_FIXTURES[name].payload);
 const bare = (name) => {
@@ -123,7 +126,10 @@ describe('the worker\'s answer → the list rows and badges (the export\'s own p
         ]);
         expect(rows.map((r) => handRuleBadgeOf(r).text)).toEqual([HAND_RULE_BADGE.verified, HAND_RULE_BADGE.looser, HAND_RULE_UNUSED_BADGE]);
         expect(handRuleBadgeOf(rows[0], { checking: true }).text).toBe('Checking…');
-        expect(roomVerdictOf(result, 1)).toEqual({ verdict: 'looser', reason: 'reach', detail: '' });
+        expect(roomVerdictOf(result, 1)).toEqual({
+            verdict: 'looser', reason: 'reach', target: 'exit "exit_0"', items: '{Progressive Shield}',
+            detail: 'exit "exit_0" holds under {Progressive Shield} and the room does not reach it',
+        });
         expect(roomVerdictOf(result, 2)).toBeNull();
     });
 
@@ -141,6 +147,47 @@ describe('the worker\'s answer → the list rows and badges (the export\'s own p
         expect(trustedStampOf(stamped)).toMatchObject({ verdict: 'looser', reason: 'reach' });
         const again = handRuleVerdictsOf(recordOf([['a', stamped]]));
         expect(again.handRules).toEqual([{ room: 'a', id: 'trap_rule', verdict: 'looser', reason: 'reach', source: 'stamp' }]);
+    });
+});
+
+describe('⛓ a saved result says what the fresh check said (the note of the next export)', () => {
+    const noteOf = (record) => {
+        const { notes, handRules } = deriveExportAtlasOf(record, {}, {}).derivation;
+        return { note: notes.find((n) => n.kind === `hand_rule_${handRules[0].verdict}`).message, source: handRules[0].source };
+    };
+    const unverifiedRoom = () => {
+        const p = fixture('trap_false_verified');
+        p.hand_rules[0].rule = { rule: 'Or', children: Array.from({ length: 11 }, (_, i) => ({ rule: 'Has', args: { item_name: `Item ${i}` } })) };
+        return p;
+    };
+    /** Full check, save (the file's own JSON, through the library check), load, export. */
+    const savedNote = (payload, change = (stamp) => stamp) => {
+        const stamped = stampHandRules(payload, roomVerdictOf(handRuleVerdictsOf(recordOf([['a', payload]]), FULL_CHECK_OPTIONS), 0));
+        for (const h of stamped.hand_rules) change(h.checked);
+        const record = JSON.parse(JSON.stringify({ library: oneRoomLibrary('a', stamped), overlay: emptyMazeOverlay() }));
+        expect(validateRegionLibrary(record.library).errors).toEqual([]);
+        expect(validateTileGridLibraryEntry(record.library.entries[0], { deserialize: deserializeMazeWorld }).errors).toEqual([]);
+        return noteOf(record);
+    };
+    it.each([
+        ['looser, not reached', () => fixture('trap_shield_looser')],
+        ['looser, stranding', () => fixture('pull_pocket_looser')],
+        ['unverified', unverifiedRoom],
+    ])('%s', (_, room) => {
+        const fresh = noteOf(recordOf([['a', room()]]));
+        expect(fresh.source).toBe('export');
+        expect(savedNote(room())).toEqual({ note: fresh.note, source: 'stamp' });
+        expect(fresh.note).not.toMatch(/undefined|\(\)/);
+    });
+    it.each([
+        ['trap_shield_looser', 'target'], ['trap_shield_looser', 'items'],
+        ['pull_pocket_looser', 'target'], ['pull_pocket_looser', 'items'], ['pull_pocket_looser', 'exit'],
+    ])('⛔ MUTANT: %s saved without its %s breaks the note', (name, field) => {
+        expect(savedNote(fixture(name), (stamp) => { expect(stamp[field]).toEqual(expect.any(String)); delete stamp[field]; }).note).toContain('undefined');
+    });
+    it('the rules file gets no new field: verdict, reason and source only', () => {
+        const out = deriveExportAtlasOf(recordOf([['a', fixture('pull_pocket_looser')]]), {}, {});
+        expect(Object.keys(out.derivation.handRules[0]).sort()).toEqual(['id', 'reason', 'room', 'source', 'verdict']);
     });
 });
 
