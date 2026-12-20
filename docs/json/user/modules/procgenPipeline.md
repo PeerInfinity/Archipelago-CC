@@ -58,6 +58,7 @@ What goes into the world.
 | **Filler regions** (Sphere growth) | Extra rooms with nothing in them. |
 | **Revisit %** (Sphere growth) | How often a new room attaches to an older one instead of the newest, which makes the world less linear. |
 | **Grid width** / **Grid height** (Grid growth, Top-down) | The size of the map grid. In Top-down it follows the source world. |
+| **Asymmetric exits** (Grid growth) | How to handle a door between two rooms that only works one way: add a way back (the default) or remove the door. If the way back would be in a maze room, the one-way door is always removed. |
 | **Concepts** | What a gate may be *shown* as — a guardian that needs the sword, water that needs swimming, a door that needs a key. A concept changes the picture, never the logic; none ticked (the default) builds the plain world. |
 | **Enable loop mode** | Builds the world for [Loop mode](../tutorials/procgen-loop-mode-jta.md): each action costs mana, and a run restarts when it runs out. |
 | **Discovery mode** | **Same as loop mode** (default), **On** or **Off**. Same as loop mode: the world is in Discovery mode exactly while it is in Loop mode. On: as in Loop mode while it is on, and walk-to-reveal without it. Off: no Discovery mode, and everything counts as discovered. On and Off are saved in the world. The [Discovery panel guide](discoveryPanel.md#loop-mode-and-a-worlds-own-discovery-mode) has the full table. |

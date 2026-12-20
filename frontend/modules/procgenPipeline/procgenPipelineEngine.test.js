@@ -27,7 +27,7 @@ import {
     discoveryModeConfig,
     discoveryModeOf,
 } from './procgenPipelineEngine.js';
-import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
+import { deserializeMazeWorld, isFloor } from '../mazeRoom/mazeRoomEngine.js';
 import { nodePackIo } from '../contentPacks/nodePackIo.js';
 import { CONTENT_SET_KEY, effectiveContentStack, loadContentSet } from './worldContent.js';
 import { generateSphereLog } from '../shared/procgen/forwardSimulator.js';
@@ -618,7 +618,6 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
     it("'add' creates a reciprocal back-exit when only one direction exists", () => {
         // Build two regions with an asymmetric pair by hand.
         const grid = new Grid({ width: 2, height: 1 });
-        const sizeXY = { width: 6, height: 6 };
         const A = {
             region_id: 'A', cell: { gx: 0, gy: 0 },
             exits: new Map([['a_to_b', {
@@ -639,7 +638,7 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
             exits_placed: [],
         };
         const B = {
-            region_id: 'B', cell: { gx: 1, gy: 0 },
+            region_id: 'B', substrate: 'text_adventure', cell: { gx: 1, gy: 0 },
             exits: new Map(),
             playable_payload: {},
             extracted_rules: { exits: [] },
@@ -648,7 +647,7 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
         grid.cells.set('0,0', A);
         grid.cells.set('1,0', B);
 
-        reconcileBidirectionalExits(grid, sizeXY, 'add');
+        reconcileBidirectionalExits(grid, 'add');
 
         const back = B.exits.get('A');
         expect(back).toBeTruthy();
@@ -664,7 +663,6 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
 
     it("'remove' nulls the forward exit's target_region", () => {
         const grid = new Grid({ width: 2, height: 1 });
-        const sizeXY = { width: 6, height: 6 };
         const A = {
             region_id: 'A', cell: { gx: 0, gy: 0 },
             exits: new Map([['a_to_b', {
@@ -679,7 +677,7 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
             exits_placed: [],
         };
         const B = {
-            region_id: 'B', cell: { gx: 1, gy: 0 },
+            region_id: 'B', substrate: 'text_adventure', cell: { gx: 1, gy: 0 },
             exits: new Map(),
             playable_payload: {},
             extracted_rules: { exits: [] },
@@ -688,7 +686,7 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
         grid.cells.set('0,0', A);
         grid.cells.set('1,0', B);
 
-        reconcileBidirectionalExits(grid, sizeXY, 'remove');
+        reconcileBidirectionalExits(grid, 'remove');
 
         expect(A.exits.get('a_to_b').targetRegion).toBe(null);
         expect(A.extracted_rules.exits[0].target_region).toBe(null);
@@ -697,7 +695,7 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
 
     it('throws on unknown mode', () => {
         const grid = new Grid({ width: 1, height: 1 });
-        expect(() => reconcileBidirectionalExits(grid, { width: 6, height: 6 }, 'flip'))
+        expect(() => reconcileBidirectionalExits(grid, 'flip'))
             .toThrow(/unknown mode/);
     });
 
@@ -707,7 +705,6 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
         // hasReciprocal short-circuit — a branch the existing 'add'
         // test (empty target) never hits.
         const grid = new Grid({ width: 2, height: 1 });
-        const sizeXY = { width: 6, height: 6 };
         const A = {
             region_id: 'A', cell: { gx: 0, gy: 0 },
             exits: new Map([['a_to_b', {
@@ -722,7 +719,7 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
             exits_placed: [],
         };
         const B = {
-            region_id: 'B', cell: { gx: 1, gy: 0 },
+            region_id: 'B', substrate: 'text_adventure', cell: { gx: 1, gy: 0 },
             exits: new Map([['b_to_a', {
                 exit_id: 'b_to_a', x: 0, y: 3, side: 'W',
                 targetRegion: 'A', isBackExit: false,
@@ -737,7 +734,7 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
         grid.cells.set('0,0', A);
         grid.cells.set('1,0', B);
 
-        reconcileBidirectionalExits(grid, sizeXY, 'add');
+        reconcileBidirectionalExits(grid, 'add');
 
         // Neither side gains a back-exit; existing exits untouched.
         expect(B.exits.size).toBe(1);
@@ -757,7 +754,6 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
         // is false and we reach the collision guard, which must leave the
         // existing 'A' exit intact rather than clobber it into a back-exit.
         const grid = new Grid({ width: 2, height: 1 });
-        const sizeXY = { width: 6, height: 6 };
         const A = {
             region_id: 'A', cell: { gx: 0, gy: 0 },
             exits: new Map([['a_to_b', {
@@ -772,7 +768,7 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
             exits_placed: [],
         };
         const B = {
-            region_id: 'B', cell: { gx: 1, gy: 0 },
+            region_id: 'B', substrate: 'text_adventure', cell: { gx: 1, gy: 0 },
             exits: new Map([['A', {
                 exit_id: 'A', x: 0, y: 1, side: 'W',
                 targetRegion: 'C', isBackExit: false,
@@ -787,7 +783,7 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
         grid.cells.set('0,0', A);
         grid.cells.set('1,0', B);
 
-        reconcileBidirectionalExits(grid, sizeXY, 'add');
+        reconcileBidirectionalExits(grid, 'add');
 
         // The colliding exit is preserved, not rewritten into a back-exit.
         const collided = B.exits.get('A');
@@ -799,12 +795,8 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
         expect(A.exits.get('a_to_b').targetExitId).toBeUndefined();
     });
 
-    it("'add' mirrors the back-exit across a N/S wall, not just E/W", () => {
-        // Source exit on the N wall → back-exit lands on the S wall at
-        // the mirrored tile. The existing 'add' test only covers an
-        // E→W back-exit, so this exercises mirrorTileAcrossSide for N.
+    it("'add' puts the back-exit on the opposite side for N/S too, and gives it no tile", () => {
         const grid = new Grid({ width: 1, height: 2 });
-        const sizeXY = { width: 6, height: 6 };
         const A = {
             region_id: 'A', cell: { gx: 0, gy: 1 },
             exits: new Map([['a_to_b', {
@@ -820,7 +812,7 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
             exits_placed: [],
         };
         const B = {
-            region_id: 'B', cell: { gx: 0, gy: 0 },
+            region_id: 'B', substrate: 'text_adventure', cell: { gx: 0, gy: 0 },
             exits: new Map(),
             playable_payload: {},
             extracted_rules: { exits: [] },
@@ -829,13 +821,13 @@ describe('reconcileBidirectionalExits (direct unit)', () => {
         grid.cells.set('0,1', A);
         grid.cells.set('0,0', B);
 
-        reconcileBidirectionalExits(grid, sizeXY, 'add');
+        reconcileBidirectionalExits(grid, 'add');
 
         const back = B.exits.get('A');
         expect(back).toBeTruthy();
         expect(back.side).toBe('S');
-        expect(back.x).toBe(3);
-        expect(back.y).toBe(5);
+        expect(back).not.toHaveProperty('x');
+        expect(B.extracted_rules.exits[0]).not.toHaveProperty('position');
         expect(back.targetRegion).toBe('A');
         expect(back.isBackExit).toBe(true);
         // Round-trip link set on the forward exit.
@@ -1022,6 +1014,71 @@ describe('growMaze', () => {
                     expect(e.targetRegion).toBeTruthy();
                 }
             }
+        });
+
+        describe('a one-way door into a room of tiles (a maze) goes, whatever the mode', () => {
+            const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
+            const build = (mode, mix, seed) => growMaze({
+                ...reproConfig,
+                gridDims: { width: 4, height: 5 },
+                itemPool: { key_red: 4, key_green: 3, victory: 1 },
+                obstaclePool: { door_red: 3, door_green: 2 },
+                seed,
+                growthParams: { substrateMix: mix, assumeBidirectional: true, asymmetricExits: mode },
+            });
+            const rules = (mode, mix, seed) => {
+                const { grid, startCell } = build(mode, mix, seed);
+                return JSON.stringify(buildRulesJson(grid, { startCell, seed }));
+            };
+            /** Does floor, doors aside, join the tile to the room's entrance? */
+            const joined = (world, { x, y }) => {
+                const seen = new Set([`${world.entrance.x},${world.entrance.y}`]);
+                const queue = [world.entrance];
+                while (queue.length) {
+                    const at = queue.pop();
+                    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                        const next = { x: at.x + dx, y: at.y + dy };
+                        const key = `${next.x},${next.y}`;
+                        if (seen.has(key) || !isFloor(world, next.x, next.y)) continue;
+                        seen.add(key);
+                        queue.push(next);
+                    }
+                }
+                return seen.has(`${x},${y}`);
+            };
+
+            it.each([['add'], ['remove']])("'%s': every exit of a maze room has floor to it, every door works both ways, no room is cut off", (mode) => {
+                for (const mix of [{ maze: 1 }, { maze: 1, text_adventure: 1 }]) {
+                    for (const seed of SEEDS) {
+                        const { grid, startCell } = build(mode, mix, seed);
+                        const pairs = exitPairs(grid);
+                        for (const p of pairs) expect(pairs.some((q) => q.from === p.to && q.to === p.from)).toBe(true);
+                        for (const sidecar of Object.values(buildRulesJson(grid, { startCell, seed }).preset_sidecars['1'])) {
+                            if (sidecar.substrate !== 'maze') continue;
+                            const world = deserializeMazeWorld(sidecar.playable_payload);
+                            for (const exit of world.exits.values()) expect(joined(world, exit)).toBe(true);
+                        }
+                        const start = grid.getRegion(startCell).region_id;
+                        const reached = new Set([start]);
+                        for (const from of reached) for (const p of pairs) if (p.from === from) reached.add(p.to);
+                        expect(reached.size).toBe([...grid.allRegions()].length);
+                    }
+                }
+            });
+
+            it('mazes alone: both modes build the same world; text adventures alone: the modes still differ', () => {
+                const differ = (mix) => SEEDS.filter((seed) => rules('add', mix, seed) !== rules('remove', mix, seed));
+                expect(differ({ maze: 1 })).toEqual([]);
+                expect(differ({ text_adventure: 1 })).not.toEqual([]);
+            });
+
+            it('a text adventure still gets its way back from a one-way door out of a maze', () => {
+                const more = SEEDS.filter((seed) => {
+                    const count = (mode) => exitPairs(build(mode, { maze: 1, text_adventure: 1 }, seed).grid).length;
+                    return count('add') > count('remove');
+                });
+                expect(more).not.toEqual([]);
+            });
         });
 
         it('no-op when assumeBidirectional is false', () => {
