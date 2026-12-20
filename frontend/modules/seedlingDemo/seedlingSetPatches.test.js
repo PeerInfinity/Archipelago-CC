@@ -30,8 +30,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 
 import {
+    L3_EXIT_TILES,
     PATCH_L110_FALL_OFF_STAIRS,
     PATCH_L110_FALL_TO_L2,
+    PATCH_L3_EXIT_FLOOR_RIGHT,
+    PATCH_L3_WALL_OVER_WATER,
     PATCH_L29_BUTTON_REMOVED,
     PATCH_L29_FALLROCK_REMOVED,
     PATCH_L32_BOSSROCK_MOVED,
@@ -94,7 +97,7 @@ const BUNDLE_ROOMS = {
         { type: 'button', x: 112, y: 128, attrs: { tset: '0' } }],
     door: { type: 'stairsdown', x: 112, y: 32, to: '31' } },
 };
-const PATCHED_ROOMS = [0, 29, 32, 37, 39, 43, 73, 74];
+const PATCHED_ROOMS = [0, 3, 29, 32, 37, 39, 43, 73, 74];
 /** L43's wand-dropped rocks (tset 0): the doorway one goes, the two pocket ones stay. */
 const L43_DOORWAY_ROCK = { type: 'fallrock', x: 176, y: 384, attrs: { tset: '0', tag: '3' } };
 const L43_POCKET_ROCKS = [{ type: 'fallrock', x: 96, y: 336, attrs: { tset: '0', tag: '2' } },
@@ -108,12 +111,12 @@ const overlaps = ([ax0, ax1, ay0, ay1], [bx0, bx1, by0, by1]) => ax0 < bx1 && bx
 const largeRocksIn = (record) => record.entities.filter((e) => e.type === 'fallrocklarge');
 
 describe('the table the delivery carries', () => {
-    it('is the moonrock, L37 and ROCKMOVE bundle removals, the L32 move, L43\'s doorway rock, then the L73 runner move — the L110 repoint is stopped, its two candidates unapplied', () => {
+    it('is the moonrock, L37 and ROCKMOVE bundle removals, the L32 move, L43\'s doorway rock, the L73 runner move, then L3\'s two tiles — the L110 repoint is stopped, its two candidates unapplied', () => {
         expect(SEEDLING_SET_PATCHES.map((p) => p.id))
             .toEqual([SET_PATCH_IDS.moonrockRemoved, SET_PATCH_IDS.l37FallrockRemoved,
                 'l74-fallrock-removed', 'l74-button-removed', 'l39-fallrock-removed',
                 'l29-fallrock-removed', 'l29-button-removed', 'l32-bossrock-moved', 'l43-fallrock-removed',
-                'l73-lavarunner-moved']);
+                'l73-lavarunner-moved', 'l3-exit-floor-right', 'l3-wall-over-water']);
         expect(ROCKMOVE_REMOVE_BUNDLE.every((p) => p.op === 'remove' && Object.isFrozen(p))).toBe(true);
         expect(SEEDLING_SET_PATCHES).not.toContain(PATCH_L110_FALL_TO_L2);
         expect(SEEDLING_SET_PATCHES).not.toContain(PATCH_L110_FALL_OFF_STAIRS);
@@ -264,6 +267,22 @@ describe('the table the delivery carries', () => {
         const stacked = withL73((es) => [...es, { type: 'lavarunner', x: 32, y: 24 }]);
         expect(() => applySetPatches(stacked, [PATCH_L73_LAVARUNNER_MOVED]))
             .toThrow(/l73-lavarunner-moved — level 73 already holds a lavarunner@32,24/);
+    });
+
+    it('L3\'s exit gets a way off: (7,8) stone → the exit\'s floor, (7,7) water → stone; the exit, its rock and every other cell stay', () => {
+        const map = MAP();
+        const out = applySetPatches(map.levels);
+        const grid = (r) => new Map(r.layers['0'].tiles.map((t) => [`${t[0]},${t[1]}`, t[2]]));
+        const [a, b] = [grid(map.levels[3]), grid(out[3])];
+        const changed = [...a.keys()].filter((k) => a.get(k) !== b.get(k)).map((k) => `${k}:${a.get(k)}→${b.get(k)}`);
+        expect(changed.sort()).toEqual(['7,7:32→48', '7,8:48→96']);
+        expect([...b.keys()].sort()).toEqual([...a.keys()].sort());
+        expect(b.get('6,8')).toBe(96); // the exit tile's own floor, now also at (7,8)
+        expect(out[3].entities).toBe(map.levels[3].entities);
+        expect(out[3].entities).toContainEqual(expect.objectContaining({ type: 'teleporter', x: 96, y: 128 }));
+        expect(out[3].entities).toContainEqual({ type: 'breakablerock', x: 96, y: 112, attrs: { tag: '0' } });
+        // the whole room is one layer: nothing else to touch
+        expect(Object.keys(out[3].layers)).toEqual(['0']);
     });
 
     it('the `move` op: idempotent, and REFUSES BY NAME — moved attrs, two matches, an occupied `to`, no `to`', () => {
@@ -479,12 +498,13 @@ describe('the two L110 repoints (NOT in the table): the arithmetic of `checkFall
         expect(outs).toEqual([{ to_level: 2, ctor: { x: 64, y: 32 } }]);
     });
 
-    it('the table is PATCH_MOONROCK_REMOVED, PATCH_L37_FALLROCK_REMOVED, the five ROCKMOVE rows, the L32 move, the L43 rock and the L73 runner move, in order', () => {
+    it('the table is PATCH_MOONROCK_REMOVED, PATCH_L37_FALLROCK_REMOVED, the five ROCKMOVE rows, the L32 move, the L43 rock, the L73 runner move and L3\'s two tiles, in order', () => {
         expect(SEEDLING_SET_PATCHES).toEqual([PATCH_MOONROCK_REMOVED, PATCH_L37_FALLROCK_REMOVED,
             PATCH_L74_FALLROCK_REMOVED, PATCH_L74_BUTTON_REMOVED, PATCH_L39_FALLROCK_REMOVED,
             PATCH_L29_FALLROCK_REMOVED, PATCH_L29_BUTTON_REMOVED, PATCH_L32_BOSSROCK_MOVED, PATCH_L43_FALLROCK_REMOVED,
-            PATCH_L73_LAVARUNNER_MOVED]);
+            PATCH_L73_LAVARUNNER_MOVED, PATCH_L3_EXIT_FLOOR_RIGHT, PATCH_L3_WALL_OVER_WATER]);
         expect(ROCKMOVE_REMOVE_BUNDLE).toEqual(SEEDLING_SET_PATCHES.slice(2, 7));
+        expect(L3_EXIT_TILES).toEqual(SEEDLING_SET_PATCHES.slice(10, 12));
     });
 });
 
@@ -495,7 +515,7 @@ describe('vanillaRecordSet carries the table — the single source of the delive
         for (const level of [29, 37, 39, 74]) expect(fallrocksIn(set.rooms[level].source.record), `${level}`).toEqual([]);
         const ids = ['moonrock-removed', 'l37-fallrock-removed', 'l74-fallrock-removed', 'l74-button-removed',
             'l39-fallrock-removed', 'l29-fallrock-removed', 'l29-button-removed', 'l32-bossrock-moved',
-            'l43-fallrock-removed', 'l73-lavarunner-moved'];
+            'l43-fallrock-removed', 'l73-lavarunner-moved', 'l3-exit-floor-right', 'l3-wall-over-water'];
         expect(set.provenance.patches).toEqual(ids);
         expect(report.patches).toEqual(ids);
         expect(largeRocksIn(set.rooms[32].source.record)).toEqual([{ ...L32_ROCK, x: 88, y: 128 }]);
@@ -503,23 +523,27 @@ describe('vanillaRecordSet carries the table — the single source of the delive
         expect(set.rooms[73].source.record.entities.filter((e) => e.type === 'lavarunner')).toEqual([{ type: 'lavarunner', x: 32, y: 24 }]);
         // f5bdb07d → 5aeefc3c: the table gained L43's doorway rock (rules rules-l39)
         // 5aeefc3c → 23510f80: the table gained L73's runner move (rules rules-landing-contact-census)
-        expect(set.set_id).toBe('seedling-vanilla-record-23510f80');
+        // 23510f80 → c6d92022: the table gained L3's two tiles (⚖ the maintainer 2026-12-20, fidelity leveltiles)
+        expect(set.set_id).toBe('seedling-vanilla-record-c6d92022');
+        const noTiles = SEEDLING_SET_PATCHES.filter((p) => !L3_EXIT_TILES.includes(p));
+        // the delivery WITHOUT the L3 tiles (the leveltiles probe's control) keeps the pre-tile id
+        expect(vanillaRecordSet(EMBED, MAP(), { patches: noTiles }).set.set_id).toBe('seedling-vanilla-record-23510f80');
         // the delivery WITHOUT the L73 row (the census's vanilla control) keeps the pre-move id
         expect(vanillaRecordSet(EMBED, MAP(), {
-            patches: SEEDLING_SET_PATCHES.filter((p) => p !== PATCH_L73_LAVARUNNER_MOVED) }).set.set_id)
+            patches: noTiles.filter((p) => p !== PATCH_L73_LAVARUNNER_MOVED) }).set.set_id)
             .toBe('seedling-vanilla-record-5aeefc3c');
         // the delivery WITHOUT the L43 row (and the later L73 row: the l43 probe's control) keeps the pre-L43 id
         expect(vanillaRecordSet(EMBED, MAP(), {
-            patches: SEEDLING_SET_PATCHES.filter((p) => p !== PATCH_L43_FALLROCK_REMOVED && p !== PATCH_L73_LAVARUNNER_MOVED) }).set.set_id)
+            patches: noTiles.filter((p) => p !== PATCH_L43_FALLROCK_REMOVED && p !== PATCH_L73_LAVARUNNER_MOVED) }).set.set_id)
             .toBe('seedling-vanilla-record-f5bdb07d');
         // the delivery WITHOUT the L32 move and the L43 row (the l32 probe's control) keeps the pre-move id
         expect(vanillaRecordSet(EMBED, MAP(), {
-            patches: SEEDLING_SET_PATCHES.filter((p) => p !== PATCH_L32_BOSSROCK_MOVED && p !== PATCH_L43_FALLROCK_REMOVED
+            patches: noTiles.filter((p) => p !== PATCH_L32_BOSSROCK_MOVED && p !== PATCH_L43_FALLROCK_REMOVED
                 && p !== PATCH_L73_LAVARUNNER_MOVED) }).set.set_id)
             .toBe('seedling-vanilla-record-ce77a823');
         // the delivery WITHOUT the bundle (the rock-remove probe's control) keeps its pre-bundle id
         expect(vanillaRecordSet(EMBED, MAP(), {
-            patches: SEEDLING_SET_PATCHES.filter((p) => !ROCKMOVE_REMOVE_BUNDLE.includes(p)
+            patches: noTiles.filter((p) => !ROCKMOVE_REMOVE_BUNDLE.includes(p)
                 && p !== PATCH_L32_BOSSROCK_MOVED && p !== PATCH_L43_FALLROCK_REMOVED && p !== PATCH_L73_LAVARUNNER_MOVED) }).set.set_id)
             .toBe('seedling-vanilla-record-eb8cc643');
         // the moonrock-only delivery (the L37 probe's control) keeps its pre-L37 id
@@ -535,7 +559,7 @@ describe('vanillaRecordSet carries the table — the single source of the delive
         expect(moonrocksIn(set.rooms[0].source.record)).toHaveLength(1);
     });
 
-    it('only rooms 0, 29, 32, 37, 39, 43, 73 and 74 differ between the two', () => {
+    it('only rooms 0, 3, 29, 32, 37, 39, 43, 73 and 74 differ between the two', () => {
         const a = vanillaRecordSet(EMBED, MAP(), { patches: [] }).set;
         const b = vanillaRecordSet(EMBED, MAP()).set;
         const differ = a.rooms.filter((r, i) => JSON.stringify(r) !== JSON.stringify(b.rooms[i])).map((r) => r.id);
@@ -577,6 +601,9 @@ describe('where it does NOT apply', () => {
         }
         expect(largeRocksIn(byLevel(32))).toEqual([L32_ROCK]);
         expect(fallrocksIn(byLevel(43))).toEqual([...L43_POCKET_ROCKS, L43_DOORWAY_ROCK]);
+        // L3's two cells keep the game's own tiles
+        const l3 = new Map(byLevel(3).layers['0'].tiles.map((t) => [`${t[0]},${t[1]}`, t[2]]));
+        expect([l3.get('7,8'), l3.get('7,7')]).toEqual([48, 32]);
     });
 
     it('a GENERATED set is built without it (seedlingGeneratedSet → buildLevelSet)', () => {

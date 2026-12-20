@@ -48,8 +48,9 @@ const cell = (r, x, y) => adapter.readCell(r, x, y);
  * paste, an undone flood and a stroke on L14 (payload, OEL and the fold's sentences). MUTANT: write `which`
  * into every `attrs` op (or `layer: 'tiles'` into every erase/paint) — the digest moves.
  * ⛓ rules-remerge-fireguard: 5f49b4cd… → 476f8944…; the L73 lavarunner move patch is the only cause (with main's seedlingSetPatches.js this tree gives the old digest).
+ * ⛓ fidelity leveltiles: 476f8944… → da7beaf5…; L3's two tile rows (⚖ the maintainer 2026-12-20) are the only cause (the derived `vanillaRecordSet`).
  */
-const IDENTITY_DIGEST = '476f8944fd7b9928af9d75e4953cb995bb96e905c8113cfb07dc6bea57734261';
+const IDENTITY_DIGEST = 'da7beaf5cc78117b108015e24092a0697f9571f7f49de058aa7a6da49b112838';
 
 describe('⛓⛓⛓ IDENTITY — load/fold/save is byte-identical to main', () => {
     it('the vanilla 116, the record set and a pre-E1 op list digest exactly as on main', () => {

@@ -141,6 +141,17 @@
  *      Measured: `rules-landing-contact-census` (the cloud reports), the census probe
  *      `probe-seedling-landing-contact.mjs`.
  *
+ * ⚖ the maintainer 2026-12-20 (answer "All as recommended", the maintainer's own idea): an arrival that lands
+ * ON its exit must be able to step off it — a door fires again only after the player's box (4×5 px) has left
+ * its 16×16 tile (`Teleporter.as`) — the first `tile` rows (`tileRow`):
+ *
+ *  12–13. `l3-exit-floor-right` + `l3-wall-over-water` — L3 (`Dungeon1/1`): L11's door lands ON
+ *      `teleporter@96,128` → L11 (tile (6,8)) with `breakablerock@96,112` above, stone left and right and
+ *      the room's edge below, so a bare player could never leave the exit (only Sword, Ghost Spear or Fire
+ *      broke the rock). The stone at (7,8) (tx 48) becomes dungeon floor (tx 96, the exit tile's own) and
+ *      the water at (7,7) (tx 32) becomes stone (tx 48): the wall moves up one tile. The player steps right,
+ *      then left onto the exit, and crosses to L11. The exit and the rock stay.
+ *
  * ── ⛔ WHERE THIS APPLIES, AND WHERE IT DOES NOT ─────────────────────────────
  *
  * ONE caller: `levelSetExporter.vanillaRecordSet`, the single source of the
@@ -192,6 +203,8 @@ export const SET_PATCH_IDS = Object.freeze({
     l32BossrockMoved: 'l32-bossrock-moved',
     l43FallrockRemoved: 'l43-fallrock-removed',
     l73LavarunnerMoved: 'l73-lavarunner-moved',
+    l3ExitFloorRight: 'l3-exit-floor-right',
+    l3WallOverWater: 'l3-wall-over-water',
 });
 
 /**
@@ -322,6 +335,24 @@ export const tileRow = (id, level, layer, x, y, before, after, why) => Object.fr
     cell: Object.freeze({ x, y }), before: Object.freeze([...before]), after: Object.freeze([...after]), why,
 });
 
+/**
+ * ⚖ the maintainer 2026-12-20 (header, edits 12–13): L3's L11 landing gets a way off. The wall right of the exit
+ * moves up one tile, over the water, and dungeon floor takes its place. In tiles: (6,8) is the exit
+ * (`teleporter@96,128` → L11, floor tx 96), (6,7) holds `breakablerock@96,112`, both stay.
+ */
+export const PATCH_L3_EXIT_FLOOR_RIGHT = tileRow(SET_PATCH_IDS.l3ExitFloorRight, 3, 'tiles', 7, 8, [48, 0], [96, 0],
+    'L11\'s door lands ON `teleporter@96,128` → L11, and a door fires again only once the player\'s box has left '
+    + 'it; with the rock above and stone, water and stone around, only Sword, Ghost Spear or Fire freed the '
+    + 'player. The stone at (7,8) becomes the exit tile\'s own dungeon floor, so a bare player steps right off '
+    + 'the exit and back onto it, and leaves (⚖ the maintainer 2026-12-20)');
+
+export const PATCH_L3_WALL_OVER_WATER = tileRow(SET_PATCH_IDS.l3WallOverWater, 3, 'tiles', 7, 7, [32, 0], [48, 0],
+    'the stone that stood at (7,8) moves up one tile, over the water at (7,7), so the new floor cell is closed '
+    + 'above and the room gains no route but the step off its exit (⚖ the maintainer 2026-12-20)');
+
+/** L3's two rows, in the table's order (⚖ the maintainer 2026-12-20). */
+export const L3_EXIT_TILES = Object.freeze([PATCH_L3_EXIT_FLOOR_RIGHT, PATCH_L3_WALL_OVER_WATER]);
+
 /** L110's control, repointed so its pit's fall arrives at L2 (`x`, `y`) — `xOff`/`yOff` solved from (64,64). */
 const l110RepointTo = (id, x, y, why) => Object.freeze({
     id,
@@ -343,7 +374,7 @@ export const PATCH_L110_FALL_OFF_STAIRS = l110RepointTo(SET_PATCH_IDS.l110FallOf
     + 'fall-from-ceiling descent does not cross L2\'s `stairsup@48,16`');
 
 /**
- * ⚖ THE TABLE THE DELIVERY CARRIES. Edits 1, 3, 4–8, 9, 10 and 11: edit 2 is STOPPED (the
+ * ⚖ THE TABLE THE DELIVERY CARRIES. Edits 1, 3, 4–8, 9, 10, 11 and 12–13: edit 2 is STOPPED (the
  * header above) — `PATCH_L110_FALL_TO_L2` and `PATCH_L110_FALL_OFF_STAIRS` stand
  * ready for the user's choice.
  */
@@ -354,6 +385,7 @@ export const SEEDLING_SET_PATCHES = Object.freeze([
     PATCH_L32_BOSSROCK_MOVED,
     PATCH_L43_FALLROCK_REMOVED,
     PATCH_L73_LAVARUNNER_MOVED,
+    ...L3_EXIT_TILES,
 ]);
 
 const sameAttrs = (have, want) => Object.entries(want)
