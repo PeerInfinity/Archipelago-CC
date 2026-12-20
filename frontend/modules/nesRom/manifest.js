@@ -99,15 +99,17 @@ export function dataVersionOf(manifest) {
 /**
  * S8: the TOKENS of a world, by name: every `holds` of a PLACED button (the maze's `heldTokens` derives only those).
  * A token is never an AP item: it is the world's stance (a button pressed now, or latched this visit), so a name that
- * is also an item is refused (the maze would add the token to the carried item; the ROM keeps them apart).
+ * is also an item is refused (the maze would add the token to the carried item; the ROM keeps them apart). S15: so is the
+ * name of an event item (`events`), which is carried like one.
  */
-export function worldTokens(rooms, items) {
+export function worldTokens(rooms, items, events = new Set()) {
     const out = new Set();
     for (const [room, world] of rooms) {
         for (const id of world.buttons?.values() ?? []) {
             const token = world.buttonLib?.[id]?.holds;
             if (typeof token !== 'string' || token === '') continue;
             if (Object.hasOwn(items, token)) throw new Error(`nesRom manifest: room ${room} button ${id} holds "${token}", which is also an AP item (not packed)`);
+            if (events.has(token)) throw new Error(`nesRom manifest: room ${room} button ${id} holds "${token}", which is also an event item (not packed)`);
             out.add(token);
         }
         for (const o of sidedOpeners(world)) out.add(openedToken(o.event));
@@ -292,7 +294,7 @@ export function buildManifest(input, opts = {}) {
         persist: [],
     };
     // S8: the tokens (ids 1..n; in the bytecode item_count + id), only on a world that places a button
-    const tokenTable = assignIds(worldTokens(rooms, items), prev?.tokens);
+    const tokenTable = assignIds(worldTokens(rooms, items, eventSet), prev?.tokens);
     if (tokenTable.length) manifest.tokens = tokenTable;
     manifest.data_version = hex32(dataVersionOf(manifest));
 

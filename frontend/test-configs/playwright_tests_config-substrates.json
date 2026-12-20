@@ -844,6 +844,12 @@
             "_comment": "nes-maze-rom S14 (⚖ the maintainer 2026-12-19 5c6e5dc7): the rocks and chests the maze page remembers without an event. On a small world made in memory, two rocks broken by one strike and an opened chest are open on the next visit and in the other view after the switch, both ways round (nes then js, js then nes); the AP state never has them. Rides `fast`."
         },
         {
+            "id": "nes-maze-arrow-trap",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S15 (⚖ the maintainer 2026-12-20 2817a95a): an arrow trap in both views on a small world made in memory. A block on a button arms the lane (its red dots are on the NES canvas), the step into it is refused, the block off the button silences it and the same step is taken, to the goal; places, block and AP state are the same in both views. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",

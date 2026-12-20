@@ -31,6 +31,8 @@ export const packS9 = (rules, engineFeatures = S9_FEATURES) => packWorld(rules, 
 /** S10's scrolling, then S11's opened obstacles. */
 export const S10_FEATURES = [...S9_FEATURES, 'scrolling'];
 export const S11_FEATURES = [...S10_FEATURES, 'obstacle_events'];
+/** S15's arrow traps (engine 0.13.0): the engine's world features now. */
+export const S15_FEATURES = [...S11_FEATURES, 'arrow_traps'];
 export const packS11 = (rules) => packS9(rules, S11_FEATURES);
 
 const PLAYTHROUGH = fileURLToPath(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url));
@@ -53,6 +55,8 @@ export function rememberedLevels(rules = markedPlaythroughRules()) {
 export const s9Levels = (rules) => newLevels(S9_FEATURES, S8_FEATURES, rules);
 /** The levels remembering opened obstacles makes playable (S11). One may still not PACK (a sprite limit). */
 export const s11Levels = (rules) => newLevels(S11_FEATURES, S10_FEATURES, rules);
+/** The levels arrow traps make playable (S15). */
+export const s15Levels = (rules) => newLevels(S15_FEATURES, S11_FEATURES, rules);
 function newLevels(have, had, rules = playthroughRules()) {
     const sc = rules.preset_sidecars['1'];
     const levels = [...new Set(Object.keys(sc).map((n) => n.split('__')[0]))];

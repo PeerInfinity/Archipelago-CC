@@ -80,8 +80,10 @@
  *   ── v7, opened obstacles (S11) ──
  *   0x42 2  off_check_items 0 = no obstacle reports opening; else location_count × u8: the event item of a check an
  *                           opened obstacle reports (0 = an ordinary location). A ROM with no host grants it itself
- *   0x44 4  reserved        0
- *
+ *   ── S15, arrow traps ──
+ *   0x44 2  off_armed_palettes 0 = no room has an arrow trap; else 16 bytes: the background palettes while a room's lanes
+ *                           are armed (off_palettes' own = while they are silent)
+ *   0x46 2  reserved        0
  *
  * Room table: room_count × 8 bytes, room id r at index r-1:
  *   +0 u8 width   +1 u8 height   (a cell index is a u16 since v6; width × height ≤ 4096, the engine's tables)
@@ -97,6 +99,9 @@
  *     an entry gate (v5): a move onto the cell by a move in arg2 is refused unless the gate is open (the maze's
  *     `shutEntryAt`); a block is never pushed onto it by such a move (`hasEntryGate`), whether open or not
  *   kind 6 OPEN      arg = the check (location id) reported when a step enters the cell (v7)    arg2 = 0
+ *   kind 7 LANE      arg = the token of the room's trap group, + 256 = armed while it is NOT held   arg2 = the look (S15)
+ *     a floor cell of an arrow trap's lane: a step that would end on it while the group is armed is refused; one group a
+ *     room (features.js `trapLimits`). A lane's wall cells have no entry: they stay plain wall
  *   kind 4 ROCK      arg = the rock's index in the room's rock list (v3)   arg2 = 0
  *     a struck obstacle's cell; it also carries the obstacle's GATE entry (its clearance rule and look), which is open
  *     while the rock is broken (this visit)
@@ -142,7 +147,7 @@ import {
     KIND_EXIT, KIND_GATE, KIND_LOCATION, METATILE_ENTRY_BYTES, OVERLAY_ENTRY_BYTES, PALETTE_BYTES, ROOM_ENTRY_BYTES,
     KIND_ROCK, ROOM_EXT_BYTES, ACTION_ENTRY_BYTES, FACING_NAMES, NO_FACING, MAX_ROOM_ACTIONS, MAX_ROOM_ROCKS,
     ROOM_BLOCKS_BYTES, BLOCK_ENTRY_BYTES, BLOCK_WALK, BUTTON_ENTRY_BYTES, BUTTON_LATCH, MAX_ROOM_BLOCKS, MAX_ROOM_BUTTONS,
-    NO_CELL, KIND_ENTRY, KIND_OPEN, ENGINE_MAX_CELLS, OPENER_ENTRY_BYTES, ROCK_HEAD_BYTES,
+    NO_CELL, KIND_ENTRY, KIND_OPEN, KIND_LANE, LANE_UNLESS, BG_PALETTE_BYTES, ENGINE_MAX_CELLS, OPENER_ENTRY_BYTES, ROCK_HEAD_BYTES,
 } from './dataFormat.js';
 import { actionItems, DEFAULT_FACING, hasItemActions, sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
 import { LATCH_EVENT_PLAYED } from './features.js';
@@ -504,6 +509,18 @@ export function packWorld(rules, opts = {}) {
             if (gate !== '' && !gid) throw new Error(`packWorld: room ${r.name} entry gate ${gate} has no gate id`);
             entries.push([Number(c), KIND_ENTRY, gid, mask]);
         }
+        // S15: the floor cells of the arrow traps' lanes (one group a room: features.js `trapLimits`)
+        if (world.traps?.length) {
+            const group = world.trapLib[world.traps[0].id];
+            const token = ids.tokens.get(group.active);
+            if (!token) throw new Error(`packWorld: room ${r.name} trap token "${group.active}" is held by no button (not packed)`);
+            for (const pk of world.trapLanes.keys()) {
+                const look = art.laneLook.get(`${r.name}|${pk}`);
+                if (look === undefined) continue; // a wall cell
+                const [x, y] = pk.split(',').map(Number);
+                entries.push([cell(x, y), KIND_LANE, token + (group.fires === 'unless_active' ? LANE_UNLESS : 0), look]);
+            }
+        }
         entries.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
         const offOverlay = w.at;
         const runs = overlayRuns(entries, width);
@@ -527,6 +544,7 @@ export function packWorld(rules, opts = {}) {
     // the art blocks (chr.js)
     const offPalettes = w.at;
     w.raw(art.palettes.bytes);
+    if (art.palettes.armed) { w.patch16(0x44, w.at); w.raw(art.palettes.armed); }
     const offMetatiles = w.at;
     // v6: the table by column (every look's top-left tile, then top-right, bottom-left, bottom-right, sub-palette)
     for (let k = 0; k < METATILE_ENTRY_BYTES; k++) {
@@ -538,7 +556,7 @@ export function packWorld(rules, opts = {}) {
     for (let i = 1; i <= manifest.locations.length; i++) w.u8(art.locationLook[i]);
     const offChr = w.at;
     w.raw(art.chr);
-    sizes.palettes = PALETTE_BYTES;
+    sizes.palettes = PALETTE_BYTES + (art.palettes.armed?.length ?? 0);
     sizes.metatiles = art.metatiles.length;
     sizes.looks = offChr - offItemLooks;
     sizes.chr = art.chr.length;
@@ -767,6 +785,7 @@ export function unpackWorld(bytes) {
     const offItemLooks = u16(0x28), offLocLooks = u16(0x2A);
     t.art = {
         palettes: bytes.slice(u16(0x20), u16(0x20) + PALETTE_BYTES),
+        armedPalettes: u16(0x44) ? bytes.slice(u16(0x44), u16(0x44) + BG_PALETTE_BYTES) : null, // S15
         lookCount,
         look: { floor: bytes[0x2D], wall: bytes[0x2E], exit: bytes[0x2F], entrance: bytes[0x30], player: bytes[0x31] },
         metatiles: Array.from({ length: lookCount + 1 }, (_, id) => (id === 0 ? null : {
