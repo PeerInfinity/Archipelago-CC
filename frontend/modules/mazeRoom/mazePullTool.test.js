@@ -21,6 +21,7 @@ import {
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { scriptedStep } from './tileSpike/tileStep.js';
 import { deriveExportAtlasOf } from './mazeAtlasDerivation.js';
+import { HAND_RULES_FIELD } from './mazeHandRule.js';
 import { oneRoomLibrary } from './mazeHandRule.fixtures.js';
 import { handRuleDraftAt, withHandRule } from './mazeHandRuleTool.js';
 import { emptyMazeOverlay } from './mazeSetAdapter.js';
@@ -459,7 +460,7 @@ describe('the APWorld Editor route, a trap as the only way to an exit', () => {
             const p = a.doc.preset_sidecars['1'].region_1_0.playable_payload;
             const exit = a.doc.regions['1'].region_1_0.exits.find((x) => x.name === 'exit_1');
             const at = p.exits.find((x) => x.exit_id === 'exit_1');
-            expect([p.pulls.length, p.hand_rules?.length ?? 0, exit.access_rule]).toEqual([1, rule ? 1 : 0, { rule: 'False_' }]);
+            expect([p.pulls.length, p[HAND_RULES_FIELD]?.length ?? 0, exit.access_rule]).toEqual([1, rule ? 1 : 0, { rule: 'False_' }]);
             for (const held of [[], [KEY]]) {
                 const reached = truthCells(deserializeMazeWorldWithKinds(structuredClone(p)), new Set(held)).cells.has(`${at.x},${at.y}`);
                 expect(!evaluateRuleAgainstInventory(exit.access_rule, new Set(held)) || reached).toBe(true); // never looser
