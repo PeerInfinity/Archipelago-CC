@@ -885,15 +885,15 @@ async function rememberedRockAndChest(tc) {
             await tc.pollForCondition(() => rememberedList().length === 3, `${first}: the chest is remembered`, 5000, 20);
             same(`${first}: the rocks and the chest`, [...ROCK_PLACES, CHEST_PLACE]);
             if (!await walkKeys(tc, first, 'back in the room, the rocks are open', [...back, ...toRockFromExit, ...overRocks])) return;
-            // the other view from the next region load on
+            // the other view from the next region load on: the way back in, an exit and no crossing
+            if (!await walkKeys(tc, first, 'leaves again', [...out, [RIGHT, '2,1']])) return;
             await settingsManager.updateSetting(MAZE_VIEW_SETTING, second, { persist: false });
-            if (!await walkKeys(tc, first, 'leaves again', out.slice(0, -1))) return;
-            getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: RIGHT, bubbles: true }));
-            const other = await upIn(second, '1,1'); // the JS view stands in Out, a new console at the world's start
-            getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: RIGHT, bubbles: true }));
+            getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: LEFT, bubbles: true }));
+            const other = await upIn(second, second === 'js' ? '5,4' : '1,1'); // the JS view stands in B, a new console at the world's start
+            getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: LEFT, bubbles: true }));
             tc.reportCondition(`${first} to ${second}: the other view is up`, !!other);
             if (!other) return;
-            const route = second === 'js' ? [...back, ...toRockFromExit, ...overRocks, ...out, ...back, ...bySide] : [...toRock, ...overRocks];
+            const route = second === 'js' ? [...toRockFromExit, ...overRocks, ...out, ...back, ...bySide] : [...toRock, ...overRocks];
             if (!await walkKeys(tc, second, 'the same places are open in the other view', route)) return;
             same(`${second}: the list is the same`, [...ROCK_PLACES, CHEST_PLACE]);
             await tc.stateManager.pingWorker('after-walk', 5000);
