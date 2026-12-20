@@ -179,6 +179,23 @@ export class MazeRoomVisualizer {
         this._regionId = regionId ?? null;
     }
 
+    /**
+     * Reset Player and the bar's ↺ Reset: this visit starts over at `at`, in `regionId`, on a fresh level. The walk's
+     * plan is dropped (the caller sets a new one going); the log, the inventory, the checks, the clock and a wait for
+     * Archipelago stay.
+     */
+    restartAt(regionId, at) {
+        this._regionId = regionId ?? null;
+        this._state = this._world ? this._freshState(this._world, this._regionId) : null;
+        if (this._state) this._state.player_pos = { x: at.x, y: at.y };
+        this._target = null;
+        this._plan = [];
+        this._planIdx = 0;
+        this._completed = false;
+        this._stuck = false;
+        this._stoppedByGate = false;
+    }
+
     /** The AP region the visualizer's world is bound to (null with no world). */
     get regionId() {
         return this._regionId;
@@ -239,8 +256,9 @@ export class MazeRoomVisualizer {
 
     /**
      * Full reset entry point — clears everything including inventory.
-     * Used by the Reset button on the playback control bar and by
-     * panel-Generate (where we want a clean session).
+     * Used by the Playback Bot's controller and by panel-Generate
+     * (where we want a clean session); the playback bar's ↺ Reset calls
+     * `reset` and then `restartAt` (the panel's `_onPlaybackResetClick`).
      */
     freshStart() {
         this.reset({ silent: false });

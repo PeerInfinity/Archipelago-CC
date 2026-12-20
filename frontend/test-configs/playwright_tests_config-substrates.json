@@ -736,6 +736,12 @@
             "_comment": "tile-refused-exits: a visit whose crossing also led onto a refused exit is recorded in loop mode and its block played back (Playback, Instant): the recording says so and the block finishes. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-reset-player-level-entrance",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "reset-to-level-door: on the same small world, the player comes into the level by the door from Out, walks into region A and presses the real Reset Player button: on the door in B, the app told once, the level fresh, the next crossing works by key and by the walker. In loop mode, parked on A's Manual block, it goes to A's entrance and the block stays parked; after a loop reset the door is forgotten. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
@@ -2955,6 +2961,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "loop-mode-bot S1: the Playback Bot plays a PLAIN rules.json directly (Adventure, loop mode off, no substrate, no controller): its own checks and moves, counted only when they land. Done = every sphere-log location checked. Fast batch."
+        },
+        {
+            "id": "playback-bot-direct-reachable",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "The bot's 'Any reachable location' outside loop mode (Adventure): single checks at the Speed, then Instant batches. Done = every location checked."
         },
         {
             "id": "playback-bot-tile-kinds-demo",

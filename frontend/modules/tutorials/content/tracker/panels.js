@@ -298,8 +298,8 @@ export const TRACKER_TIMER = tracker({
     id: 'tracker-timer',
     covers: ['checksPanel'],
     title: 'Tracking: check reachable locations automatically',
-    summary: 'Let the Playback Bot check every reachable location by itself, on a timer; keep it and the count in the mini row.',
-    intro: 'The **Playback Bot** can check reachable locations by itself — a game that plays itself, for testing or for watching the logic unfold. Set it to **any reachable location** and it works as a timer: each tick it checks what is reachable now. The **Console** counts the checks.',
+    summary: 'Let the Playback Bot check every reachable location by itself; keep it and the count in the mini row.',
+    intro: 'The **Playback Bot** can check reachable locations by itself — a game that plays itself, for testing or for watching the logic unfold. Set it to **any reachable location** and it checks what is reachable now, then goes on as more opens. The **Console** counts the checks.',
     sections: [
         {
             id: 'bot',
@@ -308,7 +308,7 @@ export const TRACKER_TIMER = tracker({
                 {
                     step: {
                         id: 'source',
-                        text: 'Open the **Playback Bot** tab and set **Check next** to **Any reachable location (timer)**.',
+                        text: 'Open the **Playback Bot** tab and set **Check next** to **Any reachable location**.',
                         actions: [{ select: { ...botSource, value: 'reachable' } }],
                         done: (ctx) => ctx.query(botSource)?.value === 'reachable',
                     },
@@ -316,7 +316,7 @@ export const TRACKER_TIMER = tracker({
                 {
                     step: {
                         id: 'play',
-                        text: 'Press **▶** (Play): each tick checks the reachable locations. The **Console**\'s *Checked* count goes up; **▶|** (Step) checks one location at once instead.',
+                        text: 'Press **▶** (Play): the bot checks one reachable location after another, at its **Speed** (tick **Instant** to check them all at once). The **Console**\'s *Checked* count goes up; **▶|** (Step) checks a single one instead.',
                         actions: [{ click: botPlay }],
                         done: (ctx) => /^Checked: [1-9]/.test(ctx.text(checksLine)),
                         doneTimeoutMs: 60000,
@@ -325,9 +325,9 @@ export const TRACKER_TIMER = tracker({
                 {
                     step: {
                         id: 'stop',
-                        text: 'Press **⏹** (Stop). (The bot also stops by itself once nothing new is reachable.)',
+                        text: 'Press **⏹** (Stop). (Offline, the bot also stops by itself once nothing more is reachable; connected to a server, it waits for the next item.)',
                         actions: [{ click: botStop }],
-                        done: (ctx) => ctx.text(botStatus) === 'stopped',
+                        done: (ctx) => /^(stopped|finished)/.test(ctx.text(botStatus)),
                     },
                 },
                 {

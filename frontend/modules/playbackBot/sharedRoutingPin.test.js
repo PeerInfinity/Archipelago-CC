@@ -1,12 +1,11 @@
 /**
  * ⛓ BYTE-IDENTITY PIN (bot-discovery-mode; js-25's review addition 1) — the discovery target source shares the
- * bot's routing with Loop mode and the `sphere` / `reachable` sources. Those must not move. This file FREEZES, from
+ * bot's routing with Loop mode and the `sphere` source. Those must not move. This file FREEZES, from
  * the slice's BASE (origin/main 1e1d62594e), on the committed Adventure seed 1:
  *   - `loopDriver.findRoute` between every ordered pair of regions (all exits, then only rule-free ones);
  *   - `loopDriver.nextTask` / `planNextLoop` over a scripted sequence of growing discovery states, for every
  *     location as the target;
- *   - the `sphere` source's whole direct-play run (every event it publishes, in order) and its final status;
- *   - the `reachable` source's calls into the timer for a fixed script of presses.
+ *   - the `sphere` source's whole direct-play run (every event it publishes, in order) and its final status.
  * A change to the shared routing turns this red. Re-freeze ONLY at a base where the change is intended:
  *   UPDATE_SHARED_ROUTING_PIN=1 npx vitest run frontend/modules/playbackBot/sharedRoutingPin.test.js
  */
@@ -130,38 +129,13 @@ async function sphereSourceTrace(PlaybackBotUI) {
     return { published: world.published, status: bot.getStatus(), log: bot.getLog(), checked: world.checked };
 }
 
-async function reachableSourceTrace(PlaybackBotUI) {
-    const calls = [];
-    let running = false;
-    let listener = null;
-    const timer = {
-        begin() { calls.push('begin'); running = true; listener?.(true); },
-        stop() { calls.push('stop'); running = false; listener?.(false); },
-        quickCheck: async () => { calls.push('quickCheck'); return calls.length % 2 === 0; },
-        isRunning: () => running,
-        onRunningChanged(fn) { listener = fn; return () => { listener = null; }; },
-    };
-    const bot = new PlaybackBotUI({ getSphereData: () => loadAdventureSphereData(), getActiveController: () => null, timer });
-    const statuses = [];
-    bot.setTargetSource('reachable');
-    statuses.push(bot.getStatus());
-    for (const press of ['play', 'step', 'stop', 'instant', 'play', 'step', 'stop', 'step']) {
-        await bot[press]();
-        statuses.push(`${press}:${bot.getStatus()}`);
-    }
-    bot.setTargetSource('sphere');
-    statuses.push(bot.getStatus());
-    return { calls, statuses };
-}
-
 describe('shared routing pin (frozen from base 1e1d62594e)', () => {
-    it('loopDriver, the sphere source and the reachable source give the frozen sequences', async () => {
+    it('loopDriver and the sphere source give the frozen sequences', async () => {
         try { localStorage?.clear?.(); } catch { /* none */ }
         const { PlaybackBotUI } = await import('./playbackBotUI.js');
         const now = {
             loopDriver: loopDriverTrace(),
             sphere: await sphereSourceTrace(PlaybackBotUI),
-            reachable: await reachableSourceTrace(PlaybackBotUI),
         };
         // The loopDriver traces are large: the fixture keeps their sha256 and a readable one-line-per-task digest.
         const sha = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -174,7 +148,6 @@ describe('shared routing pin (frozen from base 1e1d62594e)', () => {
                     + Object.values(t.plans).map((p) => `${p.kind}/${p.cost ?? ''}/${p.path?.length ?? ''}`).join(' ')),
             },
             sphere: now.sphere,
-            reachable: now.reachable,
         }));
         if (process.env.UPDATE_SHARED_ROUTING_PIN === '1' || !existsSync(FIXTURE)) {
             if (process.env.UPDATE_SHARED_ROUTING_PIN !== '1') throw new Error(`fixture missing: ${FIXTURE}`);
@@ -186,7 +159,6 @@ describe('shared routing pin (frozen from base 1e1d62594e)', () => {
         // Minimal spoilers: the sphere log lists the 9 progression rows; the bot checks exactly those.
         expect(frozen.sphere.checked.length).toBe(9);
         expect(json.sphere).toEqual(frozen.sphere);
-        expect(json.reachable).toEqual(frozen.reachable);
         expect(json.loopDriver.taskLines).toEqual(frozen.loopDriver.taskLines);
         expect(json.loopDriver.tasksSha256).toBe(frozen.loopDriver.tasksSha256);
         expect(json.loopDriver.routesSha256).toBe(frozen.loopDriver.routesSha256);

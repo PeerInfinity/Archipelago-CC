@@ -338,6 +338,19 @@ class HelperDiscoveryMixin:
                     return method
         return None
 
+    def find_helper_function(self, helper_name: str) -> Any:
+        """The Python function behind an exported helper, also one whose body the game's own file writes; or None."""
+        found = self._lost_helpers.get(helper_name)
+        paths = set(self.get_helper_modules()) | set(self.get_discovered_helper_modules().values())
+        for path in sorted(paths) if found is None else ():
+            module = self._import_helper_module(path)
+            found = self._find_in_module(module, helper_name) if module is not None else None
+            if found is not None:
+                break
+        if found is None:
+            found = getattr(self.world, helper_name, None)
+        return getattr(found, '__func__', found)
+
     @classmethod
     def _names_object(cls, rule: Any, name: str) -> bool:
         """True when a name node for ``name`` is left anywhere in the rule."""
