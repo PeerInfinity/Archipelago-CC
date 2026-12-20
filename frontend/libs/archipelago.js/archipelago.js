@@ -1183,6 +1183,13 @@ class RoomStateManager extends EventBasedManager {
 }
 
 // src/classes/managers/SocketManager.ts
+
+// LOCAL CHANGE, not in archipelago.js 2.1.0 (README.md beside this file): an address goes to the port and the IPv6 host
+// that were typed. `URL` drops a scheme's own port (443 for wss, 80 for ws), so a typed one is read from the text: only
+// in the host part, after any `user@`, and after the `]` of an IPv6 address. A `URL` object that a caller passes to
+// connect() still gets 38281 when its port is empty: whether that port was typed can't be known.
+var typedPortPattern = /^[a-zA-Z]+:\/\/(?:[^/\\?#@]*@)?(?:\[[^\]]*\]|[^/\\?#:]*):\d+(?:[/\\?#\s]|$)/;
+
 class SocketManager extends EventBasedManager {
   #socket = null;
   #connected = false;
@@ -1203,20 +1210,23 @@ class SocketManager extends EventBasedManager {
     }
     throw new SocketError("Unable to send packets to the server; not connected to a server.");
   }
-  async connect(url) {
+  async connect(url, portTyped = false) {
     this.disconnect();
     if (typeof url === "string") {
-      const pattern = /^([a-zA-Z]+:)\/\/[A-Za-z0-9_.~\-:]+/i;
+      const pattern = /^([a-zA-Z]+:)\/\/[A-Za-z0-9_.~\-:[\]]+/i;
       if (!pattern.test(url)) {
         try {
-          return await this.connect(new URL(`wss://${url}`));
+          return await this.connect(new URL(`wss://${url}`), typedPortPattern.test(`wss://${url}`));
         } catch {
-          return await this.connect(new URL(`ws://${url}`));
+          return await this.connect(new URL(`ws://${url}`), typedPortPattern.test(`ws://${url}`));
         }
       }
+      portTyped = typedPortPattern.test(url);
       url = new URL(url);
     }
-    url.port = url.port || "38281";
+    if (!portTyped) {
+      url.port = url.port || "38281";
+    }
     if (url.protocol !== "wss:" && url.protocol !== "ws:") {
       throw new TypeError("Unexpected protocol. Archipelago only supports the ws:// and wss:// protocols.");
     }
