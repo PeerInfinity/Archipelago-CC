@@ -1470,7 +1470,12 @@ export function liveTurretContactRect(run, inst) {
     };
 }
 
-export function staticEnemyDanger(run, box) {
+export function staticEnemyDanger(run, box, bodies = staticEnemyBodies(run)) {
+    return bodies.filter(({ rect }) => rectsOverlap(box, rect)).map(({ source }) => source());
+}
+
+/** The bodies `staticEnemyDanger` prices: each one's contact rect, and `source()`, the row it answers with. */
+function staticEnemyBodies(run) {
     const out = [];
     const world = run.worldFor(run.level);
     const stepped = run.chaserRoomVerdict(run.level).stepped;
@@ -1522,8 +1527,9 @@ export function staticEnemyDanger(run, box) {
         const liveTurret = liveTurretContactRect(run, inst);
         const r = liveDrill ? liveDrill.rect : (liveTurret ? liveTurret.rect : contactRect(inst));
         if (!r) continue;
-        if (rectsOverlap(box, r)) {
-            out.push({
+        out.push({
+            rect: r,
+            source: () => ({
                 kind: 'enemy',
                 id: `${inst.tag}@${inst.x},${inst.y}`,
                 why: liveTurret ? liveTurret.why : liveDrill ? `a stepped drill, priced as a static box where it stands now (${liveDrill.x},${liveDrill.y}) `
@@ -1533,8 +1539,8 @@ export function staticEnemyDanger(run, box) {
                     : 'PLACEMENT — this room\'s chaser roster is REFUSED, so the model has '
                         + 'no live position for it'}, priced "${pricing.kind}" by `
                     + '`contactPricing`',
-            });
-        }
+            }),
+        });
     }
     return out;
 }
@@ -2158,11 +2164,12 @@ export function corridorBodyDanger(bodies) {
  * @param {'wait'|'transit'} [opts.mode] see `DANGER_MODES`; `wait` by default,
  *   because it is the older, wider claim and a caller that has not thought
  *   about the difference should get the one that forbids more.
+ * @param {Function} [opts.staticBodies] `() => staticEnemyBodies(run)`, already read: a search's one list for every ask
  * @returns {{danger: boolean, horizon: number, mode: string, sources: object[]}}
  */
 export function dangerAt(run, tick, box, {
     mode = 'wait', arrows = null, chasers = null, spits = null, grenades = null, swordTick = null,
-    corridorBodies = null, walkSpinners = null,
+    corridorBodies = null, walkSpinners = null, staticBodies = null,
 } = {}) {
     if (!run || typeof run.level !== 'number') {
         fail('dangerAt: needs a live run — the whole point is that the positions are the '
@@ -2199,7 +2206,7 @@ export function dangerAt(run, tick, box, {
         // carried to the cell's own ETA in transit mode exactly as an arrow is.
         // ⛓ L40BK2 D2: in TRANSIT, the walk's own spinner row when handed (`dashSpinnerForecast`; else null).
         ...spinnerDanger(run, box, horizon, mode === 'transit' ? walkSpinners : null),
-        ...staticEnemyDanger(run, box),
+        ...staticEnemyDanger(run, box, staticBodies?.()),
         // ⛓ LADDER2: the placed grenades' blast, at its own update.
         ...grenadeDanger(run, box, tick, mode, mode === 'transit' ? grenades : null),
         ...crusherDanger(run, box, horizon),
@@ -2247,6 +2254,28 @@ export function dangerWhileWaiting(run, untilTick, box) {
 }
 
 /**
+ * A run as it stands now, for MANY asks: each entity list, world and room verdict is read once, at the first ask that
+ * needs it. For a caller that does not step, rewind or write the run between its asks. Every other read goes to the
+ * run itself, the ones that depend on the asked tick among them. A read that throws is not kept: it throws again at
+ * the next ask. ⛔ The lists are shared by every ask, so no ingredient may write to a row of one.
+ *
+ * It asks the run for nothing of its own: it forwards what an ingredient asked for, so the solver-surface census, which
+ * reads the ingredients, still sees every family by name.
+ *
+ * @returns {{view: object, staticBodies: Function}}
+ */
+function standingRun(live) {
+    const read = new Map();
+    const once = (key, fn) => {
+        if (!read.has(key)) read.set(key, fn());
+        return read.get(key);
+    };
+    const keep = (method) => ({ value: (arg) => once(`${method} ${arg}`, () => live[method](arg)) });
+    const view = Object.create(live, { entities: keep('entities'), worldFor: keep('worldFor'), chaserRoomVerdict: keep('chaserRoomVerdict') });
+    return { view, staticBodies: () => once('static', () => staticEnemyBodies(view)) };
+}
+
+/**
  * `mover.findEarliestArrival`'s `forbiddenAt(tick, x, y)`, over this map.
  *
  * ⛔ THE ADAPTER EXISTS SO THE BOX IS BUILT ONE WAY. `forbiddenAt` is handed
@@ -2258,11 +2287,24 @@ export function dangerWhileWaiting(run, untilTick, box) {
  * @param {Function} playerBoxAt `(x, y) => rect` — injected rather than
  *   imported so a caller with a different mover (a block, a probe) can hand
  *   its own box builder and get the same union.
+ *
+ * ⛔ ONE SEARCH, ONE CALL: build it anew for each search. Between two asks the run may be stepped (a new tick,
+ * level or world reads the run again) but not rewound or written at the same tick (an equip is such a write).
  */
 export function forbiddenByDanger(run, playerBoxAt) {
     if (typeof playerBoxAt !== 'function') {
         fail('forbiddenByDanger: pass the box builder. Solidity — and threat — is a '
             + 'property of the thing MOVING, so the box cannot be assumed.');
     }
-    return (tick, x, y) => dangerAt(run, tick, playerBoxAt(x, y)).danger;
+    let at = null;
+    let standing = null;
+    return (tick, x, y) => {
+        // ⛓ ONE SEARCH ASKS MILLIONS OF TIMES over a run it does not step (L22, 2026-12-20: 2,146,095 asks in one TIME
+        // search), so the run's lists are read once per model tick, not once per ask.
+        if (standing === null || at.tick !== run.ticksCompleted || at.level !== run.level || at.world !== run.world) {
+            at = { tick: run.ticksCompleted, level: run.level, world: run.world };
+            standing = standingRun(run);
+        }
+        return dangerAt(standing.view, tick, playerBoxAt(x, y), { staticBodies: standing.staticBodies }).danger;
+    };
 }
