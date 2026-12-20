@@ -1,0 +1,35 @@
+--- a/frontend/modules/mazeRoom/tileSpike/certifyPlaythroughMaze.js	2026-12-20 18:14:11.819026912 +0000
++++ b/frontend/modules/mazeRoom/tileSpike/certifyPlaythroughMaze.js	2026-12-20 18:14:11.808562536 +0000
+@@ -537,7 +537,17 @@
+             }
+             return ((mask >>> index.get(to)) & 1) === 1;
+         };
+-        return { edges: [...edges, ...events], reaches };
++        /**
++         * ⛓ WHAT A WALK-IN HOLDS (rules-checker-fixes F3): the counts with which the closure stands in `to` — the point plus every
++         * event it collects on the way (an AP event is held once collected) — or null when it does not reach `to`. A walk-in row's
++         * own AP rule is judged on these: L16 r3c7 → L17 is `Has(cut)`, and a walk-in from r1c1 holding Fire cuts the rope on the
++         * way (AP grants the event), so AP admits it; judged on the bare point it read as refused (a false LOOSER row).
++         */
++        const holding = (from, to, start) => {
++            if (!reaches(from, to, start)) return null;
++            return reach(from, start).inv;
++        };
++        return { edges: [...edges, ...events], reaches, holding };
+     };
+     const agreeWithClosure = (label, closure, pair, out, members) => {
+         const derived = ruleFromMinimalSets(pair.minimal);
+@@ -656,8 +666,11 @@
+                 // ⛓ The root's fresh arrival is an AP state only where a crossing into it admits the point (`admittedFresh`).
+                 const fresh = admittedFresh(world.sharedWorld.regions, via, asked);
+                 const skip = fresh === null ? own : Object.assign((inv) => Boolean(own?.(inv)), { unadmittedFresh: fresh.unadmittedFresh });
+-                return compareRow(label, via, asked, levels, (inv) => holds(derived, inv),
+-                    (inv) => closure.reaches(via, name, inv) && holds(atlas, inv), skip, `${explain(atlas)}${fence.why}`, stricterOk);
++                const atlasAt = walkIn ? (inv) => {
++                    const got = closure.holding(via, name, inv);
++                    return got !== null && holds(atlas, got);
++                } : (inv) => closure.reaches(via, name, inv) && holds(atlas, inv);
++                return compareRow(label, via, asked, levels, (inv) => holds(derived, inv), atlasAt, skip, `${explain(atlas)}${fence.why}`, stricterOk);
+             };
+             const exitTo = new Map(REGIONS[name].exits.map((e) => [e.name, e.connected_region]));
+             const byTarget = new Map();

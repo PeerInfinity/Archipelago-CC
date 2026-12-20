@@ -1,0 +1,897 @@
+diff --git a/docs/json/developer/procgen/README.md b/docs/json/developer/procgen/README.md
+index b9b6d7c2..9a39308a 100644
+--- a/docs/json/developer/procgen/README.md
++++ b/docs/json/developer/procgen/README.md
+@@ -8,7 +8,7 @@ Developer documentation for the procedural-generation ("procgen") system: the pi
+ 
+ <!-- GENERATED:procgen-docs-index BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
+ 
+-**33 documents · 4 pages · 618,197 words.**
++**33 documents · 4 pages · 617,983 words.**
+ 
+ Order: `README_ORDER` in `scripts/procgen/reference/docsIndex.mjs` — the reading order. A document missing from that list fails the generator, so every document is indexed.
+ 
+@@ -27,7 +27,7 @@ Descriptions: the document's own first paragraph, collapsed onto one line; past
+ | [Cloudberry Substrate](./cloudberry.md) | Cloudberry (substrate id `cloudberry`, in `frontend/modules/cloudberryDemo/`) plays each region as a Cloudberry Kingdom level. | 11244 |
+ | [Playback and Debugging Tools](./playback-and-debugging.md) | Tools for watching a generated world play itself: a playback bot that walks recorded playthroughs, the controller contract and iframe proxies it drives, shared timing and UI widgets, a forward simulator that writes sphere logs, and per-substrate visualizers. | 5457 |
+ | [Loop Recording and Block Modes](./loop-recording.md) | How loop mode records what a player does in a region and plays it back: per-block modes (Manual, Record, Playback, Bot) and the Instant toggle, the saved-recording store, the capture contract that decides who records, queue annotations, summary substrates, reset handling and multi-run replay, and the strict action gate. | 5166 |
+-| [Maze Substrate](./maze.md) | The maze substrate (`frontend/modules/mazeRoom/`, substrate id `maze`) renders each region as a grid-of-tiles room: the player walks tile by tile, picks up items by stepping onto location tiles, and leaves through exit tiles. It is the only substrate with saved custom queues, and it doubles as the second binding of the procgen level generator. | 33425 |
++| [Maze Substrate](./maze.md) | The maze substrate (`frontend/modules/mazeRoom/`, substrate id `maze`) renders each region as a grid-of-tiles room: the player walks tile by tile, picks up items by stepping onto location tiles, and leaves through exit tiles. It is the only substrate with saved custom queues, and it doubles as the second binding of the procgen level generator. | 33211 |
+ | [The Maze Lab Page](./maze-lab.md) | The maze lab page (`frontend/modules/mazeRoom/lab.html`) is a standalone static page that generates, edits, solves and hand-drives maze levels from URL parameters alone, and edits region libraries and worlds. It is the maze's counterpart of Seedling's `seedlingDemo/watch.html`, and it also runs inside the frontend in a Golden Layout panel. | 12115 |
+ | [Sphere-Driven Growth](./sphere-growth.md) | Sphere growth is the primary procgen driver: instead of growing a world and then discovering its progression structure, it **plans the progression first** — which items belong to which sphere — and then grows a world guaranteed to realise that plan. The plan doubles as a verification oracle, so every generated world ships with a proof that its progression matches the intent. | 2503 |
+ | [Paths and Obstacles](./paths-and-obstacles.md) | Paths-and-obstacles is the intermediate representation procgen uses for access rules. Substrates reason spatially — "to reach this goal you cross these obstacles" — while Archipelago reasons in Boolean item logic. This representation is the bridge: rules are *authored* as paths of obstacles during generation, verified against the geometry, and *compiled* to Rule Builder JSON only at the end. | 1099 |
+diff --git a/docs/json/developer/procgen/maze.md b/docs/json/developer/procgen/maze.md
+index 837d6ef8..6f97e4d8 100644
+--- a/docs/json/developer/procgen/maze.md
++++ b/docs/json/developer/procgen/maze.md
+@@ -508,13 +508,12 @@ Some levels have an interaction that spans their sub-regions. In Seedling L15 th
+ - **One payload, aliases.** The level's first sub-region carries the payload. Every other sub-region's sidecar is `{substrate, shared_world: <key>}` with no payload. `buildWarehouse` resolves an alias to the very same world object, and refuses one whose carrier is missing. `check-sidecar-fields.mjs` checks an alias for its carrier instead of field by field.
+ - **Crossing inside the world.** Arriving on a cell another region owns is a crossing (`sharedWorldCrossing`). The panel runs it as a `cross` entry: loop-mode gate first, then the step, then `user:regionMove` with the atlas's AP exit name (`shared_world.links`). The gate is asked the very move that is published (`_crossMoveData`), name included: a move with no exit name passes it as a synthetic one. It is asked only of a step the level allows, and a refused crossing changes nothing: not the player's cell or facing, a block, an obstacle or a check (⚖ the maintainer 2026-12-16). No turn passes for it either, so no hazard moves; a step the level itself refuses is a bump, and does pass one. The entries of a replay the loops module starts (a Playback block, a custom-queue entry) are not asked: the panel walks on to the recorded exit, which finishes the block, and until then the panel and the app can disagree about the region. Hand play, the queue picker and the visualizer are always asked. An ordinary exit is different: the player steps onto its tile, and then the gate is asked. One step can do both, cross into a region and land on an exit of it: the crossing is told first, then the exit, so the region in between is in the path (⚖ the maintainer 2026-12-17). procgenPlayer sees that both regions share a world (`sharesWorld`) and publishes the load with `sameWorld: true`. `_adoptLoadedRegion` then keeps the player, blocks, breaks, queue, replay, fog and visit recording, and changes only the region. The visualizer asks the same gate (`crossGate`; refused, the walk stops where it stands) and reports crossings on its own walks (`onRegionCross`) without pausing. A fresh entry with no arrival exit lands on the entered region's own `shared_world.entrances` cell. A start hop, a reset and a restart are never same-world. **Reset Player** returns to the part of the level the player is in (`sharedWorldResetCell`, session tile-arrival-fix): this visit's arrival cell when the current sub-region owns it, else that sub-region's own `shared_world.entrances` cell. Before, it reset to the world's `entrance`, the carrier's, so for 199 of the 203 non-carrier members it gave another sub-region's ground for free. A plain world keeps its `entrance`.
+ - **The preset.** `seedling_playthrough_maze` is produced by `scripts/procgen/make-seedling-playthrough-maze.mjs [--check]`. It holds the playthrough atlas cut to the growing `LEVELS` list, played in the maze, with exits to unlisted levels unwired. `level_13`–`level_17` have been in it since session tile-primitives-grow-levels (⚖ "L13 + L17": ring 1 out from L14–L16, minus L18's counted rule), `level_18` since session tile-primitives-grow-l18 (⚖ "L18 alone": counted rules made it clean, which completes ring 1), and ring 2 — `level_0`, `level_19`, `level_20` — since session tile-primitives-grow-ring2 (⚖ "All three": water-exits made L0 and L19 clean; L0 joins by its vanilla stairs to L13, and L20's Shield is reached through L19). L18 carries the preset's first counted rule: `r1c1 ↔ r7c10` = Or(Shield×2, Ghost Spear, …). It starts in the playthrough's start when that level is listed — `level_0` r7c6 (r8c0 until session tile-primitives-pixelmask-l86 renamed the hub), where the game starts (⚖ "level_0, row walks in") — else in `START_LEVEL` (L14), pinned rather than taken as the first listed level. Since session tile-primitives-sphere-order-1 the preset grows in the FIRST-REACH order of the `seedling_playthrough` seed-1 sphere log, and the features a level needs are built when it comes up (⚖ "Start adding levels, and the features they require, in the order of the other playthrough's sphere log"). This replaces "ring by ring, clean levels only". Sphere 0's L2–L11 and L94 joined then (⚖ "L2–L11 + L94"; L3 is the hub to L4–L11). L86, the last of sphere 0, joined in session tile-primitives-pixelmask-l86 (⚖ "Pixelmask fix, then L86"): the game lands its return on L0 (10,18), under building1's sprite but outside its Pixelmask, and the playthrough grid now takes a building's footprint from the mask (`pixelMaskFootprints`: a tile wholly inside it is a wall, a tile it covers in part stays `manual`, a clear one is not claimed). Sphere 0.1 joined in session tile-primitives-sphere-order-2 (⚖ "All 14"): L1 L12 L33 L35 L36 L44 L59 L60 L67 L87 L88 L89 L92 L95, with the touched event cells (L12) and struck blocks (L67) built for them. `level_12__r0c19` is their hub: every one but L1 hangs off it. The maze seed's sphere log reaches 14 of its 23 locations (events included). Every miss needs an item the preset's pool does not carry: L12's Witch the Wand, L12's Chest, L15's Chest and L89's Feather the Swim, L67's key the Ghost Spear, and L12's Yellow- and Green-Key locks those keys. Sphere 2.2 joined in session tile-primitives-sphere-order-3 (⚖ "All 12"): L21–L31 and L37, which needed no new feature (they certify clean together, with the same two accepted rows). L12 r0c37 leads to L21 and L37, L12 r40c4 to L24, and L44 to L37. The sphere log now reaches 21 of 31: L25's Chest (a Seal), L29's Boss Key 1 (the Green Key), L30's Torchpickup (the Light), L28's rope, L30's two boss locks and L31's. L24's burnable tree needs the Fire, and L12 r40c4's Green-Key lock opens only from its south side, which is reached through that tree. Three of the batch's mechanics are laid as static gates on the rules producer's own rule rather than played (⚖ "Keep, name them"), and the fences below name them. Spheres 3.5 and 3.7 joined in session tile-primitives-sphere-order-4 (⚖ "L34 + L32"): L34, the bar reached from L12 r43c21, with no location (its teleporter to L12 r0c37 stands behind a magical lock: Wand), and L32, the Bob Boss arena above L30. The atlas puts L32's two locations on one tile, the boss rock's (5,8): Times (the third BobBoss's kill) and Bob Boss (its Fire drop). A maze cell grants one location, and the projection used to write the second over the first, so Bob Boss had no cell (the whole-game certifier's "not priced" row). A location whose cell is taken now spills to the nearest free floor cell of its own world, gated by its own rule, and the compile report names it (`location_stacked`; Times goes to (5,7)). With no free cell the projection throws (⚖ "Spill to nearest floor"). The sphere log reaches 26 of 33: Bob Boss and Times, and through the Fire, L24's tree and L12's Chest and flag 3. Sphere 4.5 joined in session tile-primitives-sphere-order-5 (⚖ "All 6"): L38 (from L37 r0c18) and L45–L49 (from L44 r0c4). Only L38 needed a feature: its ButtonRoom at (2,3) latches L39's wand lock (flag 8), a CROSS-ROOM PRESS. The press is now a location on the button's own cell in the presser's world (`pressLocations`, ⚖ "Location on the cell"), granting its event, because the game presses it when a body stands there (`ButtonRoom.update`). Its far side, L39's lock opened by the event, waits for L39 (sphere 5.3, ⚖ "Later, with L39"). L49's Swim reaches L15's Chest and L89's Feather, so the sphere log reaches 33 of 39. Sphere 5.3 joined in session tile-primitives-sphere-order-6 (⚖ "All 3"): L39 (from L38's teleporter), L40 (from L39 r0c9) and L43 (from L40). L39 brings the press's far side: its wand lock (9,37) is laid on its own cell in L39's world, opened by the event alone (`layPressTargets`, an obstacle `opened_by` it; ⚖ "Lock cell opened by event"). The lock seals a 2-tile pocket that the L38 teleporter lands in, and the rules producer gates both of its doors on the event (its cross-room-press `exitGates`). The world gates those exit cells too (mode `door`, ⚖ "Lay the producer's door gates"). L40's Fire cells carry the rules' corpse ruling (see the fences). L43's Wand and Totem of Lacste need five Totem Shards, and the preset's pool holds three. The sphere log reaches 39 of 47. Sphere 5.6 joined in session tile-primitives-sphere-order-7 (⚖ "All 13"): L50–L56 (past L49), L61–L63 (from L60), L90, L91 (from L89 r1c10) and L93 (from L87). L61's and L63's ButtonRooms light L63's and L62's lightpoles; both presses are locations on their buttons, as L38's. A lit pole's light kills the DarkTraps it reaches. L63's two in-room poles are lit by a Spear thrust from a stance that is not the faced cell, and they gate only L63's L65 landings, so with L65 unlisted their events were not carried then (⚖ "5.6 now, footprints next, then poles": weapon hit footprints came first). L91 brought the preset's one open certifier row, since closed by the rules (see the fences). The sphere log reached 44 of 52: L55's Boss Key 3, L48's boss lock with it, L90's Chest and the two presses. Sphere 6.1 joined in session tile-primitives-lightpoles (⚖ "L64 + every pole"): L64, reached from L62's pocket. With it every LightPole whose light kills a DarkTrap is laid in its level's world (⚖ "Rope-shaped, stances"). The DarkTraps are ONE obstacle on their cells, and they open to a Spear thrust from one of the pole's stances (`struck_from`) or to the event that lights the pole. L62's is lit by L63's press (`opened_by`). L63's flags 6/7 are lit in their own room, so their events are now produced and carried. L63's flag 1 is lit by L61's press. The sphere log reaches 50 of 55: L64's Ghost Spear, L63's flags 6 and 7, and through the Ghost Spear L12's flags 11/12 and L67's Boss Key 4. Spheres 6.5, 6.10 and 7.8 joined in session tile-primitives-sphere-order-8 (⚖ "All 7"): L41 and L42 (off L40), L57 and L58 (past L56), and L65, L66 and L68 (from L63's pole pockets). L58's Yeti opens its portal to L46 when its dialogue ends (`Yeti.as` `doneTalking`). The talk is now a location on a tile inside the Yeti's talk circle, and the portal's cell carries the rules producer's gate on it (⚖ "Talk location + portal door"). L65 lands in the dead ends below L63's two DarkTraps. Both worlds gate those crossings on the poles' light, with the producer's own rule (⚖ "World doors + framing"). The sphere log reaches 61 of 62: L41's and L42's Totem Shards make five, which gives L43's Wand, then L12's Witch and flag 7, plus L57's Seal, the Yeti, L65's pole, and L68's Health and boss lock. L63's Chest still needs the Dark Suit. Sphere 8.5 joined in session tile-primitives-sphere-order-9 (⚖ "All 11 + LavaTrap pull"): L69–L75, L80 and L83–L85, with L80's LavaTraps as pulls (above). Sphere 9.10 joined in session tile-primitives-sphere-order-10 (⚖ "All 4"): L76–L79. L77 and L78 have LavaTraps too, and L78's one step into two discs goes to the disc entered first (⚖ "First range entered"). L79's Dark Suit prices L80's pulls in the preset. The sphere log reaches all 68 locations: the Dark Suit, then L80's Chest and L63's Chest. Sphere 10.2 joined in session tile-primitives-sphere-order-11 (⚖ "All 12"): L82 (from L71 r14c12) and L96–L106. Only L101 needed a feature. The rules light its pole by a Spear thrust through a wall from r4c2, not from beside its DarkTrap (r4c9), and place its event there. An in-room pole's entry now carries that place as `side`, and its event is a location of that sub-region (⚖ "Producer's side, all poles"). L102's way to L107 stays unwired until sphere 11.6. The sphere log reaches all 72 locations, including L98's Chest, L101's pole and L106's Ghost Sword. Sphere 11.6 joined in session tile-primitives-sphere-order-12 (⚖ "All 7"): L107–L109 (from L102 r5c9, now wired, back to L101 r4c2) and L111–L114 (from L3 r0c4), which needed no new feature. L108's lava ferry is its LavaTraps' pulls, L112's rock is the boss-kill lock below, and L114's Watcher talk produces the event L113's final door needs. L107 plays as the rules have it (⚖ "As the rules have it"; see the fences). L3 r0c4 → L111 needs the Swim in the world but not in the rules, so it is the preset's second open certifier row. The sphere log reaches all 77 locations, including L109's Firewand, L112's Owl and the L112–L114 events. Spheres 12.2 and 12.3 joined in session tile-primitives-sphere-order-13 (⚖ "L115 + L110"): L115 (through L113's final door) and L110 (from L101 r0c6, on to L2), the last levels the sphere log reaches (L81 is not in the atlas). L110 needed nothing. L115 lands on the final door's lower row, which brought that row into L113's world, and its transcribed gate was the Seals alone where the door row's is the Seals and the Watcher's talk (`FinalDoor.as`: the 2×2 door opens whole on both). The event was therefore priced from beside the lower row without the talk, and the row was passable without it. One entity's body cells now share one gate (below; ⚖ "Switch to (B) unified gate"). The sphere log reaches all 78 locations, L115's Seed included.
+-- **Logic is certified, not emitted.** The preset's AP exit rules are the atlas's, plus the rules producer's **landing gates** (`landingGatesFor` → `playthroughLandingGates`, filtered to `LEVELS`): a crossing that lands on lethal terrain costs the item that survives it, as in the `seedling_playthrough` preset (L49 → L50 lands in water: Swim). Without them the AP layer was looser than its own world: over the whole game 17 exits said True_ where the world, and the playthrough, need the Swim (session tile-primitives-gated-tiles, ⚖ "Landing gates now"). It also carries the producer's **events** (`eventLayerFor` → `playthroughEventLayer`, the one function the producer's own compile calls): each obstacle, lock, button and talk event is an AP event location, with the exit gates and the latched locks' internal exit rules it brings. Whole game this is 24 event locations, 18 gated exits and 10 lock returns, and the maze AP layer then equals `seedling_playthrough` on every exit and location it wires (session tile-primitives-events-as-locations, ⚖ "All AP; world rocks+locks"). The WORLD models the obstacle and lock events (`bindWorldEvents`). A rock's event clears it once carried (`clear_set: [[event]]`) and is priced by the strike. A gated cell opens on `Or(its rule, event)` and is priced from a cell beside it while its rule holds, never with the event in hand. The cells of ONE entity (cells that share an event) all carry the And of their distinct gates, because the game removes the body whole (`unifyEntityGates`, session tile-primitives-sphere-order-13): L113's final door was the only entity whose cells disagreed, its lower row on the Seals alone and its door row on the Seals and the Watcher's talk. A struck body (a rock) is one cut state already and is left alone. A latched lock's far-side crossing tile takes the re-priced rule (`And(event, key)`) instead of the atlas row's `CanReachRegion`, which the search cannot price. An arrival on an event-bound obstacle is open only once its events are carried (the game lands inside the solid). An inventory that holds an event whose own location rule it fails is no AP state, so the certifier skips it. L112's rock-placement lock has no world mechanism. It is carried all the same, so the AP layer is never looser than the game, and the certifier names each of its rows (⚖ "Carry + name"). A talk was in that class until session tile-primitives-sphere-order-8. It is now produced in its writer's world as a location on the first tile of the NPC's talk circle that its side owns (`talkStances`: the NPC centres on its tile, `NPC.as:47`, and talks within `talkRange` of the player, `NPC.as:190`, 24 px or the Statue's 32; ⚖ "Talk location + portal door"). The rules producer's in-room-pole gates and talk gates are laid as doors on their exit cells, carrying the producer's rule as it stands (mode `door` with a `gate`), once every event the gate names is produced in some world. Such an event is carried only while a kept rule needs it (session tile-primitives-sphere-order-7): one whose every gate leads to an unlisted level gates nothing in the compile, and carrying it would only add a location no world prices. L58's talk without L46 is left out that way, and the whole-game compile still carries and names it. L63's in-room lightpoles were left out the same way until the maze produced them (session tile-primitives-lightpoles). A cross-room press is produced in its presser's world as a location on the button's cell (session tile-primitives-sphere-order-5). Its target is opened by it in the target's own world: a lock it removes as an obstacle `opened_by` it (sphere-order-6), and a pole it lights as that pole's `opened_by` (session tile-primitives-lightpoles). A row that needs a press no world consumes says so ("a press the maze world produces, but no world opens its target"). `tileSpike/deriveLevelWorldLogic.js` derives, for every ordered pair of sub-regions, the inventories with which a player arriving in one can stand on the other. It searches with the native `step` or the scripted tile definition. `deriveEntryLogic` prices what leaves a region: from its arrival, each outbound boundary exit and location it owns. `tileSpike/certifyPlaythroughMaze.js` holds the derived rules equal to the atlas's at every item subset and replays every witness on the engine. Inside a level world a pair is compared with the atlas's in-world CLOSURE (reach over the AP exits between that world's own sub-regions), both ways, because the search is transitive over the world's cells: once the rope lane splits L16, r1c1 reaches r4c21 only through r1c9, which no single direct row says (⚖ user 2026-10-22, rules-rope-events). A mutant control holds the comparison two-sided. Exits are grouped by the region they lead to (seven pits are one destination). A row where the world needs MORE than its AP rule is accepted only when the missing item is one every AP route into the source region already needs (AP reach from the start without it misses the source): no AP state holds that inventory there. The certifier returns those rows by name (`accepted`); every other stricter row and every looser row is a problem (⚖ "Accept if implied"; whole game: L91 → L89 r1c10, where the world needs the Swim that every way into L91 already needs, is one). A LANDING is priced only at the inventories some AP crossing that lands on that cell admits (session tile-primitives-lightpoles). L62 is one region, and the rules price the doors of the pocket its pole's DarkTrap seals, the L64 landing (7,5), on Or(the press, Ghost Spear). Holding neither, no AP state stands in the pocket, so those points are skipped in both directions. This is sound because whether that crossing's rule is right is its SOURCE's row. An item off the row's lattice axis counts as held, so it never skips a point. A mutant control holds this: a free L64 → L62 makes the pocket an arrival holding nothing, and the trap's rows return. The rule also covers a row the implied rule used to accept at a landing (L50 → L49 at (2,1), a mutant in the landing-gates suite). A skip is never silent: the certifier returns every row with skipped points (`skipped`: label, points skipped, points on the axis), the whole-game probe prints them (`SKIPPED[unadmitted]`) with a total, and the slow tier pins the preset's whole skip census, so a new skip shows up as a diff (designer review). At a landing, an event location is not asked holding its own event (session tile-primitives-sphere-order-8). The crossing that lands there may need the event: L65 → L63's pockets need the pole lit. Holding it, the event was already collected, and a cut is never reached again holding its item. Those points are skipped and named too (`why: 'own event'`, printed `SKIPPED[own event]`). Points dropped because the inventory holds an event whose own location rule it fails (no AP state) are counted as well, in a list of their own (`impossibleSkipped`, `why: 'impossible'`, printed `SKIPPED[impossible]`), so `skipped` stays the census of real arrivals' points (slice rules-checker-fixes F4). An accepted row also names EVERY excuse that covers each of its excused points (`acceptedRows`: label, source, the union `by`, and `points: [{point, by: […]}]`, printed `ACCEPTED-ROW[…]`). `accepted` keeps one entry per row and first excuse, so the pinned totals stay comparable. A level-world member's pairs run from its FRESH arrival, its `shared_world` entrance. That arrival is an AP state only where some crossing into the member from outside its world admits the inventory. L63 r6c9's entrance is the L65 pocket landing. So a STRICTER mismatch at a point no such crossing admits is excused by name in `accepted` ("no AP crossing into … admits this arrival"; ⚖ "Excuse on mismatch"). A row that agrees is never touched, and a looser mismatch stays a problem. The same holds for rows priced from such a member as an inbound root. A crossing is judged at the cell the GAME lands it on: the atlas connection's to-end `entrance_tile` (`atlasLandings`; an arrival-only `in_*` exit, never emitted). That is not the runtime's landing (whole game: 299 of 304 crossings land on a third cell), and it is where the region is priced from (landing-rooted arrivals, below). The crossing is refused at an inventory for which that cell is shut, whatever the obstacle, and a landing on a walled cell is a problem by name (session tile-primitives-landing-cells, ⚖ "Certifier only" + "Any shut obstacle"). This closed five LOOSER crossings outside `LEVELS` (L0 → L89, L12 → L5, L53 → L54, L53 → L48, L56 → L57), whose departure costs the Swim because the game lands them in water, while the world had crossed free. The certifier therefore needs the atlas (`certifyPlaythroughMaze(rules, helpers, { atlas, … })`). **Counted items** (`Has(item, count ≥ 2)`: two Shields, two Swims, sixteen Seals) are modelled end to end (session tile-primitives-counted-rules; this replaced grow-levels' "Refuse counted rules"). An inventory may be a `Map<item, count>` (`copyInventory` keeps one a Map through `step`), and a Set still means count 1 (⚖ "Count map"). The `cleared` helper reads `[item, n]` combos through `state.count` (⚖ "state.count"). The lattice gives each item the levels {0, 1} ∪ the counts its rules name (Shield 0, 1, 2; Seal 0, 1, 16; level 1 always, because a strike's item, a combo or a scripted `state.has` asks for one without naming a count), enumerated by increasing rank with dominance pruning, and an all-binary axis is the old subset order (⚖ "Threshold levels"). A derived rule writes `count` only when it is ≥ 2 (⚖ "Has count ≥2 only"). The certifier's truth table runs over the same points, with the counts of the world's obstacles and of the row's AP rules. Whole game this cleared the 18 thrown regions; every level that certified before kept its lines byte for byte. ⚖ Tiers ("Native all + scripted sample", 2026-10-21; for push, superseded by ⚖ the maintainer 2026-11-02 CI manual-only P3): the slow tier (`deriveLevelWorldLogic.slow.test.js`, every push) certifies every region natively, and the train tier (`deriveLevelWorldLogic.train.test.js`, train pushes and dispatch) runs the scripted definition on a fixed sample (L14, L15, L16, L18 for its counted rule, ⚖ "Add L18 to sample", one region per ring-2 level, ⚖ "+L0 r8c0, L19 r5c5, L20 r1c4", one per sphere-0 feature, ⚖ "The 3 feature regions": L3 r0c4, L8, L94 r3c4, two of sphere 0.1's, ⚖ "r42c28 + L67 r3c2", two of sphere 2.2's, ⚖ "Add L28 r0c6 + L30 r0c4", L32, ⚖ "Re-record + add L32", and L38's press, session tile-primitives-sphere-order-5, and the pole worlds L62 and L63 r10c2, ⚖ "Add L62 + L63 r10c2", session tile-primitives-lightpoles) that must reproduce the native lines. The sample also takes L58 r3c3 (the talk) and L65 r0c8 (a pole pocket's door; session tile-primitives-sphere-order-8). It passes the rules producer's permissive list, and accepts these rows. L0 r2c13 → r1c6 is accepted by the Swim every way into r2c13 needs. L39 r25c9 → r0c9 and → r2c11 are accepted by the press. L91 → L89 r1c10 is accepted by the Swim. L89's Feather is the permissive bound. L57's Tentacled Beast is accepted by the Swim. L63 r6c9 → r0c1, → r5c14 and → r6c15, and L63's Chest priced from r6c9, are accepted at the points no crossing into r6c9 admits (and by implied items), as is r6c9's own lightpole from its entrance since session tile-door-sink. It pins two OPEN problems by name. The second, since sphere 11.6, is `level_3__r0c4 → level_111` holding [Ghost Spear, Ghost Sword Fusion, Sword], derived false where the atlas says true: the L111 teleporter (0,4) is reached only through the water at (1,4), and a game probe drowned dry (0/3) and arrived wet (3/3). The rules charge only the ghost rock, and their producer lists that exit in its `permissiveBindings`. ⚖ The user, 2026-10-31: "Going from L3 to L111 requires swim, and the rules should model that". The rules stay unchanged until the maze arc is done, so the row is pinned, not accepted: it is a revert candidate for that later pass. The first (⚖ "Land, name it; route to rules"): `level_63__r6c9 → level_63__r10c2` holding [Ghost Spear, L63 flag 7, Swim] is derived false where the atlas says true. Arriving from the L65 pocket, r0c1's east end (5..6,6) is cut off from its west by the DarkTrap at (4,6). The spear block jams (5,6): a block never enters an Enemy's tile (`PushableBlock.as`, its solids take "Enemy"). The pole's east stance (5,5) is reached only through (5,6), so the world needs L61's press (L63 flag 1). The atlas keeps r0c1 whole. The rules are suspected looser, and that is left to a rules slice. ⛓ Both are closed now: L3 → L111 by the rules, and the L63 row by the foothold rule (below; slice rules-checker-fixes F2). The slow tier pins the seven walk-in rows instead (`OPEN_WALK_INS`, F3, below), reported and not excused. L89 r1c10 → L91, the row named before, was closed by the rules (see the fences). The full scripted pass is the calib tier (`deriveLevelWorldLogic.calib.test.js`), one test per level of the preset; what each level costs is that run's own per-test time, so no number is quoted here. Certified results: L15 `r1c5 → r1c9` = Or(Sword, Ghost Spear, Swim) and every other pair Swim; L16 `r1c9 → r4c21` = Or(Sword, Ghost Spear); every wired door is free, L16's pits to L17 included (the pits are r1c9's, the stairs r3c7's), except the stairs from r3c7's own arrival: they stand in the arrow lane and cost the cut.
++- **Logic is certified, not emitted.** The preset's AP exit rules are the atlas's, plus the rules producer's **landing gates** (`landingGatesFor` → `playthroughLandingGates`, filtered to `LEVELS`): a crossing that lands on lethal terrain costs the item that survives it, as in the `seedling_playthrough` preset (L49 → L50 lands in water: Swim). Without them the AP layer was looser than its own world: over the whole game 17 exits said True_ where the world, and the playthrough, need the Swim (session tile-primitives-gated-tiles, ⚖ "Landing gates now"). It also carries the producer's **events** (`eventLayerFor` → `playthroughEventLayer`, the one function the producer's own compile calls): each obstacle, lock, button and talk event is an AP event location, with the exit gates and the latched locks' internal exit rules it brings. Whole game this is 24 event locations, 18 gated exits and 10 lock returns, and the maze AP layer then equals `seedling_playthrough` on every exit and location it wires (session tile-primitives-events-as-locations, ⚖ "All AP; world rocks+locks"). The WORLD models the obstacle and lock events (`bindWorldEvents`). A rock's event clears it once carried (`clear_set: [[event]]`) and is priced by the strike. A gated cell opens on `Or(its rule, event)` and is priced from a cell beside it while its rule holds, never with the event in hand. The cells of ONE entity (cells that share an event) all carry the And of their distinct gates, because the game removes the body whole (`unifyEntityGates`, session tile-primitives-sphere-order-13): L113's final door was the only entity whose cells disagreed, its lower row on the Seals alone and its door row on the Seals and the Watcher's talk. A struck body (a rock) is one cut state already and is left alone. A latched lock's far-side crossing tile takes the re-priced rule (`And(event, key)`) instead of the atlas row's `CanReachRegion`, which the search cannot price. An arrival on an event-bound obstacle is open only once its events are carried (the game lands inside the solid). An inventory that holds an event whose own location rule it fails is no AP state, so the certifier skips it. L112's rock-placement lock has no world mechanism. It is carried all the same, so the AP layer is never looser than the game, and the certifier names each of its rows (⚖ "Carry + name"). A talk was in that class until session tile-primitives-sphere-order-8. It is now produced in its writer's world as a location on the first tile of the NPC's talk circle that its side owns (`talkStances`: the NPC centres on its tile, `NPC.as:47`, and talks within `talkRange` of the player, `NPC.as:190`, 24 px or the Statue's 32; ⚖ "Talk location + portal door"). The rules producer's in-room-pole gates and talk gates are laid as doors on their exit cells, carrying the producer's rule as it stands (mode `door` with a `gate`), once every event the gate names is produced in some world. Such an event is carried only while a kept rule needs it (session tile-primitives-sphere-order-7): one whose every gate leads to an unlisted level gates nothing in the compile, and carrying it would only add a location no world prices. L58's talk without L46 is left out that way, and the whole-game compile still carries and names it. L63's in-room lightpoles were left out the same way until the maze produced them (session tile-primitives-lightpoles). A cross-room press is produced in its presser's world as a location on the button's cell (session tile-primitives-sphere-order-5). Its target is opened by it in the target's own world: a lock it removes as an obstacle `opened_by` it (sphere-order-6), and a pole it lights as that pole's `opened_by` (session tile-primitives-lightpoles). A row that needs a press no world consumes says so ("a press the maze world produces, but no world opens its target"). `tileSpike/deriveLevelWorldLogic.js` derives, for every ordered pair of sub-regions, the inventories with which a player arriving in one can stand on the other. It searches with the native `step` or the scripted tile definition. `deriveEntryLogic` prices what leaves a region: from its arrival, each outbound boundary exit and location it owns. `tileSpike/certifyPlaythroughMaze.js` holds the derived rules equal to the atlas's at every item subset and replays every witness on the engine. Inside a level world a pair is compared with the atlas's in-world CLOSURE (reach over the AP exits between that world's own sub-regions), both ways, because the search is transitive over the world's cells: once the rope lane splits L16, r1c1 reaches r4c21 only through r1c9, which no single direct row says (⚖ user 2026-10-22, rules-rope-events). A mutant control holds the comparison two-sided. Exits are grouped by the region they lead to (seven pits are one destination). A row where the world needs MORE than its AP rule is accepted only when the missing item is one every AP route into the source region already needs (AP reach from the start without it misses the source): no AP state holds that inventory there. The certifier returns those rows by name (`accepted`); every other stricter row and every looser row is a problem (⚖ "Accept if implied"; whole game: L91 → L89 r1c10, where the world needs the Swim that every way into L91 already needs, is one). A LANDING is priced only at the inventories some AP crossing that lands on that cell admits (session tile-primitives-lightpoles). L62 is one region, and the rules price the doors of the pocket its pole's DarkTrap seals, the L64 landing (7,5), on Or(the press, Ghost Spear). Holding neither, no AP state stands in the pocket, so those points are skipped in both directions. This is sound because whether that crossing's rule is right is its SOURCE's row. An item off the row's lattice axis counts as held, so it never skips a point. A mutant control holds this: a free L64 → L62 makes the pocket an arrival holding nothing, and the trap's rows return. The rule also covers a row the implied rule used to accept at a landing (L50 → L49 at (2,1), a mutant in the landing-gates suite). A skip is never silent: the certifier returns every row with skipped points (`skipped`: label, points skipped, points on the axis), the whole-game probe prints them (`SKIPPED[unadmitted]`) with a total, and the slow tier pins the preset's whole skip census, so a new skip shows up as a diff (designer review). At a landing, an event location is not asked holding its own event (session tile-primitives-sphere-order-8). The crossing that lands there may need the event: L65 → L63's pockets need the pole lit. Holding it, the event was already collected, and a cut is never reached again holding its item. Those points are skipped and named too (`why: 'own event'`, printed `SKIPPED[own event]`). Points dropped because the inventory holds an event whose own location rule it fails (no AP state) are counted as well, in a list of their own (`impossibleSkipped`, `why: 'impossible'`, printed `SKIPPED[impossible]`), so `skipped` stays the census of real arrivals' points (slice rules-checker-fixes F4). An accepted row also names EVERY excuse that covers each of its excused points (`acceptedRows`: label, source, the union `by`, and `points: [{point, by: […]}]`, printed `ACCEPTED-ROW[…]`). `accepted` keeps one entry per row and first excuse, so the pinned totals stay comparable. A level-world member's pairs run from its FRESH arrival, its `shared_world` entrance. That arrival is an AP state only where some crossing into the member from outside its world admits the inventory. L63 r6c9's entrance is the L65 pocket landing. So a STRICTER mismatch at a point no such crossing admits is excused by name in `accepted` ("no AP crossing into … admits this arrival"; ⚖ "Excuse on mismatch"). A row that agrees is never touched, and a looser mismatch stays a problem. The same holds for rows priced from such a member as an inbound root. A crossing is judged at the cell the GAME lands it on: the atlas connection's to-end `entrance_tile` (`atlasLandings`; an arrival-only `in_*` exit, never emitted). That is not the runtime's landing (whole game: 299 of 304 crossings land on a third cell), and it is where the region is priced from (landing-rooted arrivals, below). The crossing is refused at an inventory for which that cell is shut, whatever the obstacle, and a landing on a walled cell is a problem by name (session tile-primitives-landing-cells, ⚖ "Certifier only" + "Any shut obstacle"). This closed five LOOSER crossings outside `LEVELS` (L0 → L89, L12 → L5, L53 → L54, L53 → L48, L56 → L57), whose departure costs the Swim because the game lands them in water, while the world had crossed free. The certifier therefore needs the atlas (`certifyPlaythroughMaze(rules, helpers, { atlas, … })`). **Counted items** (`Has(item, count ≥ 2)`: two Shields, two Swims, sixteen Seals) are modelled end to end (session tile-primitives-counted-rules; this replaced grow-levels' "Refuse counted rules"). An inventory may be a `Map<item, count>` (`copyInventory` keeps one a Map through `step`), and a Set still means count 1 (⚖ "Count map"). The `cleared` helper reads `[item, n]` combos through `state.count` (⚖ "state.count"). The lattice gives each item the levels {0, 1} ∪ the counts its rules name (Shield 0, 1, 2; Seal 0, 1, 16; level 1 always, because a strike's item, a combo or a scripted `state.has` asks for one without naming a count), enumerated by increasing rank with dominance pruning, and an all-binary axis is the old subset order (⚖ "Threshold levels"). A derived rule writes `count` only when it is ≥ 2 (⚖ "Has count ≥2 only"). The certifier's truth table runs over the same points, with the counts of the world's obstacles and of the row's AP rules. Whole game this cleared the 18 thrown regions; every level that certified before kept its lines byte for byte. ⚖ Tiers ("Native all + scripted sample", 2026-10-21; for push, superseded by ⚖ the maintainer 2026-11-02 CI manual-only P3): the slow tier (`deriveLevelWorldLogic.slow.test.js`, every push) certifies every region natively, and the train tier (`deriveLevelWorldLogic.train.test.js`, train pushes and dispatch) runs the scripted definition on a fixed sample (L14, L15, L16, L18 for its counted rule, ⚖ "Add L18 to sample", one region per ring-2 level, ⚖ "+L0 r8c0, L19 r5c5, L20 r1c4", one per sphere-0 feature, ⚖ "The 3 feature regions": L3 r0c4, L8, L94 r3c4, two of sphere 0.1's, ⚖ "r42c28 + L67 r3c2", two of sphere 2.2's, ⚖ "Add L28 r0c6 + L30 r0c4", L32, ⚖ "Re-record + add L32", and L38's press, session tile-primitives-sphere-order-5, and the pole worlds L62 and L63 r10c2, ⚖ "Add L62 + L63 r10c2", session tile-primitives-lightpoles) that must reproduce the native lines. The sample also takes L58 r3c3 (the talk) and L65 r0c8 (a pole pocket's door; session tile-primitives-sphere-order-8). It passes the rules producer's permissive list, and accepts these rows. L0 r2c13 → r1c6 is accepted by the Swim every way into r2c13 needs. L39 r25c9 → r0c9 and → r2c11 are accepted by the press. L91 → L89 r1c10 is accepted by the Swim. L89's Feather is the permissive bound. L57's Tentacled Beast is accepted by the Swim. L63 r6c9 → r0c1, → r5c14 and → r6c15, and L63's Chest priced from r6c9, are accepted at the points no crossing into r6c9 admits (and by implied items), as is r6c9's own lightpole from its entrance since session tile-door-sink. It pins two OPEN problems by name. The second, since sphere 11.6, is `level_3__r0c4 → level_111` holding [Ghost Spear, Ghost Sword Fusion, Sword], derived false where the atlas says true: the L111 teleporter (0,4) is reached only through the water at (1,4), and a game probe drowned dry (0/3) and arrived wet (3/3). The rules charge only the ghost rock, and their producer lists that exit in its `permissiveBindings`. ⚖ The user, 2026-10-31: "Going from L3 to L111 requires swim, and the rules should model that". The rules stay unchanged until the maze arc is done, so the row is pinned, not accepted: it is a revert candidate for that later pass. The first (⚖ "Land, name it; route to rules"): `level_63__r6c9 → level_63__r10c2` holding [Ghost Spear, L63 flag 7, Swim] is derived false where the atlas says true. Arriving from the L65 pocket, r0c1's east end (5..6,6) is cut off from its west by the DarkTrap at (4,6). The spear block jams (5,6): a block never enters an Enemy's tile (`PushableBlock.as`, its solids take "Enemy"). The pole's east stance (5,5) is reached only through (5,6), so the world needs L61's press (L63 flag 1). The atlas keeps r0c1 whole. The rules are suspected looser, and that is left to a rules slice. ⛓ Both are closed now: L3 → L111 by the rules, and the L63 row by the foothold rule (below; slice rules-checker-fixes F2). No problem row is pinned. L89 r1c10 → L91, the row named before, was closed by the rules (see the fences). The full scripted pass is the calib tier (`deriveLevelWorldLogic.calib.test.js`), one test per level of the preset; what each level costs is that run's own per-test time, so no number is quoted here. Certified results: L15 `r1c5 → r1c9` = Or(Sword, Ghost Spear, Swim) and every other pair Swim; L16 `r1c9 → r4c21` = Or(Sword, Ghost Spear); every wired door is free, L16's pits to L17 included (the pits are r1c9's, the stairs r3c7's), except the stairs from r3c7's own arrival: they stand in the arrow lane and cost the cut.
+ - **The arrow lane and the rope cut are modelled (session tile-primitives-arrow-rope).** They close rules-rope-events' two named gaps: the lane rocks that were plain sword/spear rocks, and the missing event location. The maker passes the rules producer's rope events (`playthroughRopeEvents`, placed by the persisted partition) and its landing gates, so `level_16__r1c1` holds the event location `L16 flag 0: rope@32,16 cleared` (Sword | Spear | Fire), and `level_17 -> level_16__r3c7` costs the cut. L17's stairs land in the lane. The certifier DERIVES the rope gate from the mechanics: `r1c1 → r1c9 / r3c7 / r6c8` = Or(cut, Sword, Ghost Spear, Fire), and every other pair the cut. From the start, every region and location is reached again, L17's Seal included.
+ - **The directional no-hit gates come from a per-room table (slice rules-no-hit-directional; ⚖ the user, 2026-11-11: "Add the directional gates for now, but make a note to reexamine this later.").** The logic never expects the player to tank a hit. `flashPanel/seedlingNoHitDirectionalGates.json` names, per room, a wallflyer band (by its flyers; the tiles come from `seedlingWallFlyerBands.wallFlyerBands`), the compass direction of movement that costs an arm, the witnessed arm set, and the witness plans in `scripts/procgen/seedling-wallflyer-nohit-plans.json` that `probe-seedling-wallflyer-nohit.mjs` plays on the game. Today it holds two gates: L22 south to north and L25 west to east, each `Progressive Sword | Ghost Spear | Progressive Shield`. The reader (`seedlingNoHitDirectionalGates.js`) refuses, by name, a gate whose witness is missing from the plans file, or whose witness is of another room, arm or direction. The rules producer stamps each band tile with a `dirs` gate (the waterfall's kind), so each room splits in two sub-regions, the blocked crossing costs the arm set, and the reverse crossing and every door stay free. The maze grid is the same grid, so the maze-derived rule agrees. ⚠ This table is the arc's one licensed per-room literal and is to be re-examined. The general rule suggested for it, not built: a band is passable with no item where the room offers a waiting spot off the ray at the far end of every flight. The Wand is unwitnessed and Fire was not found, so neither is an arm.
+ - **⚖ L16 from L17 refuses while the trap is armed** (user 2026-10-21; memory `feedback_l16_arrowtrap_from_l17_refusal_is_correct`). This holds by mechanics: an arrival standing in an armed lane reaches nothing (`standsInArmedLane`, `NOTHING_REACHED`; logic never expects tanking a hit). The certifier prices a crossing as not taken when its arrival in the target world (the game's landing cell, above) stands in an armed lane (`deriveEntryLogic`'s `arrivalBlocked`). An inventory whose OWN arrival is a hit cannot be in that region at all, so a way out (`r3c7 → L17`: atlas True_, world Has(cut)) skips it. It does so only after checking that no AP exit into the region admits that inventory. **Since rules-l16-l17-trap-transition the atlas charges that way out too** (⚖ user 2026-11-10: the L16 ↔ L17 transition is inaccessible in either direction until the rope is cut): `playthroughRopeEvents` gates, with the departure that LANDS in a charged lane, the door the landing stands beside (`doorwaysBesideLanding`, paired by the game's return-spawn table), so `level_16__r3c7 → level_17` is Has(cut) as well. L17's landing from those stairs is then admitted only with the cut, and its rows are skipped by name at the armed point.
+ - **Events in the certifier.** The in-world closure grants an event location's item once its region is reached and its rule holds. A rope's event is on the search's item axis and is priced by the CUT (`reach.cuts`), and its witness replays to the cut on `step`. A gate event whose entity opens from one side only names it (`probe`, from the semantics row): Seedling's `BossLock` tests the key on a line just below it (`BossLock.update`), so its event is priced from the cell south of the lock only (session tile-primitives-sphere-order-2; L19's lock had been priced from its north side too).
+ - **Internal-only members are priced from inbound** (session tile-primitives-sphere-order-2, ⚖ "Price from inbound"). A level-world member that no AP exit enters from outside its world (a start's excepted) is entered only by walking in from another member, so its fresh arrival is no AP state. L67's key room r3c2 is entered only after r6c11 parks the block on the button; fresh, the key sits in the armed lane. Such a member is priced from the arrival of every ROOTED member of its world (one an AP exit enters from outside) whose AP closure reaches it. The search runs from there (`deriveEntryLogic`'s `arriveFrom`), so every block position, cut and facing a walk enters it in is covered, and it is compared with that closure into it (lines `<region>@<location><<root>=…`). Its own pairs are not compared: the roots' pairs reach through it. A member with an AP entrance from outside, or a start, keeps the fresh-arrival pricing, and so does every member of a world nothing outside enters (a level compiled alone). Mutant pins hold it two-sided (`certifyInternalOnly.test.js`). On the preset before sphere 0.1 it changed no verdict (0 problems, 0 accepted; 149 → 100 lines), and it exposed the L19 lock side above.
+-- **Walk-ins: rooted members are priced from their siblings too** (slice rules-checker-fixes F3; ⚖ the maintainer 2026-12-20). A ROOTED member's own locations and cross-world exits are also priced from each sibling root's arrival whose AP closure reaches it, exactly as an internal-only member is (rows `(walk-in from <root>)`, lines `<region>@<location><~<root>=…`). Before, a state entered by walking in from a sibling was judged only from the member's own arrival, by the fresh-arrival excuse. Walk-in rows are checks, never derived-rule rows (`rows`), so the table's inputs do not move. One entry walk per (world, sibling root) prices every rooted member it reaches (`deriveEntryLogic`'s `owners`). `walkIns: false` is the test-only mutant (`certifyWalkIns.test.js`). Whole game it adds seven LOOSER rows, pinned by name (`OPEN_WALK_INS` in the fixture) and reported, not excused. In six (five events, L25's chest from two roots), the maze fires the event from the sibling's cells while AP binds it to the far member: the L11/L25/L38 chests opened from the line under them (`Chest.as`), L101's pole struck from r4c9, and L60's lock opened by the Spear across it. The seventh is L16 r3c7 → L17 holding Fire, where AP names the rope-cut event the walk produces. AP is the stricter side in all seven.
+ - **The foothold rule for in-world pairs** (slice rules-checker-fixes F2; ⚖ the maintainer 2026-12-20). A pair A → B counts B as reached only where the search stands on one of B's ARRIVAL cells (the cells B is priced from: its game landings, else its entrance), not on any cell B owns. The cells come from the world (`arrivalCells`, `deriveLevelWorldLogic`'s `foothold`), with no level literal. This closed the L63 r6c9 → r0c1 problem: the dead end (6,6) behind the parked block is r0c1's by partition, but nothing of r0c1 opens from it. The entrance alone is not the anchor, because L89 r1c10's entrance (13,0) is the L91 exit tile, which costs Swim×2, while the game lands that crossing on (13,1). A ONE-WAY member, whose anchors are never reached at the top point although its cells are, falls back to the old owned-cells reading for that pair (`foothold: 'one-way'`), so a member entered only through its back is not misjudged as unreachable (pinned with a gadget in `certifyPocketTalk.test.js`). The derived-rule table reads the same pairs, and none of its 98 rows moved.
+ - **Regions are priced from their landings** (session tile-primitives-pit-sinks-landings, ⚖ "Land it, name the 6"). A region's entrance cell is a partition's representative cell, which no crossing need land on. L31 r5c24's (24,5) sits behind the stairs exit at (24,6), and an exit tile ends a walk, so its lock and its way on derived False; the game lands L29's stairs at (24,7). A member that is not internal-only is priced from every cell the game lands its AP crossings from another level on (`atlasLandings`), via `deriveEntryLogic`'s `arriveAt`. A crossing within one level has no game landing (the player walks over a partition line) and adds no arrival. The entrance stays an arrival for a start, a region a start enters, a crossing whose landing the atlas does not say, and a region with no landing. A level-world member's OWN location and exit rows from its fresh entrance take the same excuse as its pairs (session tile-door-sink, ⚖ "N4"): a STRICTER mismatch (the maze world false, the AP rule true) at a point no crossing into the member from outside its world admits is excused by name, and a LOOSER one stays a problem. Where that entrance cell is a game landing, an event location there is not asked holding its own event, as at any landing (`landingTermsAt`). Door sinks moved 44 entrances off their doors onto the landing beside them, and a landing on the entrance folds into it. Without this, L63 r6c9's lightpole became a problem at a point no L65 → L63 crossing admits; it is now accepted by the Swim and by that name. The entrance gets no admitted-inventory skip: with one, L38 r0c9 and L39 r0c9, each entered on the other's landing, would both hide a loosened door (a pin). Rows from a landing say `(landing x,y)`, lines `<@x,y`. Arrivals that reach each other's FRESH state (`reachKey`: position, blocks, broken) holding nothing are priced once (`distinctArrivals`): reach only grows with the inventory. L12's hub has seven landings. A landing that is shut or in an armed lane at an inventory is skipped there, because `arrivalBlockedFrom` judges its crossing at the source, which reports any AP rule admitting it. Whole game (115 levels): L31 ×2 cleared; L52 ×5 new STRICTER rows, all problems: its landings are dry pockets joined only through deep water, so moves AP calls free cost Swim×2 from them (region shape). The preset: 0 problems, same 2 accepted, ~2.5× the native time. The reach cache keeps only the current world's reaches, and a landing's own are thrown away (whole game, they ran a 6 GB worker out of heap).
+ - **The rules producer's permissive bound is accepted by name** (⚖ 2026-10-26). The rules producer leaves some bindings uncharged on purpose and lists them (`permissiveBindings`: a path's conjunction, not the cell's own cost). The certifier takes that list from the producer (`playthroughPermissiveLocations()`, never a copy, option `permissive`). A row on one of those locations where the WORLD is stricter is accepted with the producer's name for it, and printed as an `accepted:` line; a looser row there is still a problem. ⛓ Since slice rules-checker-fixes F1 the excuse is FENCED: an entry states the derived rule it was written for (`{location, derived, why}`), and it excuses only while the measured derived rule equals that rule at every point of the row's axis. A bare name, or a different measured rule, stays a problem, with the entry's mismatch in the reason. The list is empty today. L89's Feather is the one in the preset: its pocket sits between two waterfalls and is entered only from above (`r5Swim.FEATHER_BLOCKER`), so from r11c12 the world needs Swim×2, while the rules say Swim. It was hidden before, because r9c6's fresh arrival stands on the Feather.
+diff --git a/frontend/modules/flashPanel/atlases/seedling-playthrough-derived-rules.json b/frontend/modules/flashPanel/atlases/seedling-playthrough-derived-rules.json
+index 3c1858d4..779ea73e 100644
+--- a/frontend/modules/flashPanel/atlases/seedling-playthrough-derived-rules.json
++++ b/frontend/modules/flashPanel/atlases/seedling-playthrough-derived-rules.json
+@@ -3,7 +3,7 @@
+  "measuredAt": "43f28f80de",
+  "inputs": {
+   "payloadMd5": "642eb91e125b297d64ae41bece474ed1",
+-  "engineMd5": "eb1e788e91bc9f51c9513682204e078a",
++  "engineMd5": "20c8597e52dc2950888a71db293ead3c",
+   "engineFiles": 43,
+   "witnessMd5": "2e4e3caad3c894a7e8877f255ae2de56"
+  },
+diff --git a/frontend/modules/mazeRoom/mazeHandRule.js b/frontend/modules/mazeRoom/mazeHandRule.js
+index 097acde5..bcae182f 100644
+--- a/frontend/modules/mazeRoom/mazeHandRule.js
++++ b/frontend/modules/mazeRoom/mazeHandRule.js
+@@ -75,7 +75,7 @@ export const HAND_RULE_VERIFIER_VERSION = 4;
+  * last measured against; part of every stamp key (design-16 E-a). `mazeHandRule.test.js` holds it equal to the live
+  * `engineMd5()`, so an engine change re-records it here and every stamp made before goes stale.
+  */
+-export const HAND_RULE_ENGINE_MD5 = 'eb1e788e91bc9f51c9513682204e078a';
++export const HAND_RULE_ENGINE_MD5 = '20c8597e52dc2950888a71db293ead3c';
+ 
+ /** ⛓ The payload field. */
+ export const HAND_RULES_FIELD = 'hand_rules';
+diff --git a/frontend/modules/mazeRoom/mazeHandRule.test.js b/frontend/modules/mazeRoom/mazeHandRule.test.js
+index e6a2a78d..7f8a5d14 100644
+--- a/frontend/modules/mazeRoom/mazeHandRule.test.js
++++ b/frontend/modules/mazeRoom/mazeHandRule.test.js
+@@ -452,7 +452,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
+  * ⛓ rules-checker-fixes (2026-12-20): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed (the certifier
+  *   and `deriveLevelWorldLogic.js` are in the engine closure); the check's code is byte-identical, so no verdict can move.
+  */
+-const VERIFIER_SOURCE = Object.freeze({ version: 4, md5: 'f52847d3d1ca16615ff6513021fea5d1' });
++const VERIFIER_SOURCE = Object.freeze({ version: 4, md5: '108dd44867017846fa68da7fbe8d3d9e' });
+ 
+ /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
+ const BASE_FIXTURE_CHECKS = Object.freeze({
+diff --git a/frontend/modules/mazeRoom/tileSpike/certifyEventLocations.test.js b/frontend/modules/mazeRoom/tileSpike/certifyEventLocations.test.js
+index 521e2d28..97164fbc 100644
+--- a/frontend/modules/mazeRoom/tileSpike/certifyEventLocations.test.js
++++ b/frontend/modules/mazeRoom/tileSpike/certifyEventLocations.test.js
+@@ -11,7 +11,6 @@ import { readFileSync } from 'node:fs';
+ import { buildPlaythroughMaze, eventLayerFor, neededEvents } from '../../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
+ import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
+ import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
+-import { OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
+ 
+ const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
+ const ATLAS = readJson('../../flashPanel/atlases/seedling-playthrough.json');
+@@ -187,9 +186,7 @@ describe('L38\'s press opens L39: carried (⚖ "Carry + name"), produced on its
+         expect(out.lines).toContain('level_38__r8c9>level_38__r0c9=[[]]');
+         // ⛓ tile-door-sink: that landing (9,1) is r0c9's entrance now (its door (9,0) is sunk): no `<@9,1` tag
+         expect(out.lines).toContain(`level_38__r0c9@${E}=[[]]`);
+-        // ⛓ rules-checker-fixes F3: r8c9's chest priced from r0c9's walk-in is LOOSER (opened from the line under it, r0c9's side)
+-        //   — the fixture's OPEN_WALK_INS, reported, not excused.
+-        expect(out.problems).toEqual(OPEN_WALK_INS.filter((row) => row.startsWith('level_38__')));
++        expect(out.problems).toEqual([]);
+         expect(out.lines).toContain(`level_38__r0c9->level_39__r25c9=${JSON.stringify([[E]])}`);
+         expect(out.lines).toContain(`level_39__r25c9->level_38__r0c9=${JSON.stringify([[E]])}`);
+     });
+@@ -205,8 +202,7 @@ describe('L38\'s press opens L39: carried (⚖ "Carry + name"), produced on its
+         }
+         const rows = certify(copy, ['level_38__r8c9', 'level_38__r0c9', 'level_39__r25c9']).problems;
+         expect(rows.filter((p) => p.endsWith(
+-            `needs "${E}", a press the maze world produces, but no world opens its target (wandlock@144,592 in L39) by it`)).length, JSON.stringify(rows)).toBe(3);
+-        // ⛓ rules-checker-fixes F3: 2 -> 3 — r0c9's way into the pocket is named from r8c9's walk-in too.
++            `needs "${E}", a press the maze world produces, but no world opens its target (wandlock@144,592 in L39) by it`)).length, JSON.stringify(rows)).toBe(2);
+         // ⛓ rules-ap-chest-solid: 2 -> 1 — the way INTO the pocket is priced from L39's landing now (r0c9 has no fresh arrival of
+         //   its own), a row the certifier does not judge; the way back (L39's pocket -> r0c9) is still named.
+         // ⛓ tile-door-sink: 1 -> 2 — that landing (9,1) IS r0c9's entrance now, priced from its fresh arrival, where a LOOSER
+diff --git a/frontend/modules/mazeRoom/tileSpike/certifyLavaPulls.test.js b/frontend/modules/mazeRoom/tileSpike/certifyLavaPulls.test.js
+index 1a907208..4bb45c2e 100644
+--- a/frontend/modules/mazeRoom/tileSpike/certifyLavaPulls.test.js
++++ b/frontend/modules/mazeRoom/tileSpike/certifyLavaPulls.test.js
+@@ -120,8 +120,7 @@ describe('L80 in the maze (L71 + L79 + L80)', () => {
+         expect(out.problems).toContain('level_80__r17c2 → level_80__r14c2 holding [Dark Suit,Ghost Spear,L80 chest 1,8 open,Progressive Shield,Progressive Sword]: derived false, atlas true');
+         // ⛓ rules-ap-chest-solid: 9 -> 8 — r16c1's member r8c1 (the chest's own one-tile sub-region) is gone.
+         // ⛓ tile-t-every-trap: 8 -> 6 — r17c2's (was r16c1) members r8c4 and r13c3 dissolve into rule T's gated discs.
+-        // ⛓ rules-checker-fixes F3: the walk-in rows of this mutant world are counted apart; the six are unchanged.
+-        expect(out.problems.filter((p) => !p.includes('(walk-in from '))).toHaveLength(6);
++        expect(out.problems).toHaveLength(6);
+     });
+ });
+ 
+diff --git a/frontend/modules/mazeRoom/tileSpike/certifyPlaythroughMaze.js b/frontend/modules/mazeRoom/tileSpike/certifyPlaythroughMaze.js
+index 82870055..e915f6e5 100644
+--- a/frontend/modules/mazeRoom/tileSpike/certifyPlaythroughMaze.js
++++ b/frontend/modules/mazeRoom/tileSpike/certifyPlaythroughMaze.js
+@@ -50,7 +50,7 @@
+  * can only under-state what is necessary — never accept a row it should not.
+  */
+ import {
+-    deserializeMazeWorld, createState, step, standsInArmedLane, getObstacle, isFloor, effectiveInventory, sharedWorldOwnerAt,
++    deserializeMazeWorld, createState, step, standsInArmedLane, getObstacle, isFloor, effectiveInventory,
+ } from '../mazeRoomEngine.js';
+ import { resolveMazeArrival } from '../mazeArrival.js';
+ import {
+@@ -206,11 +206,10 @@ export function atlasLandings(atlas, rules) {
+  *   `entranceLandingTerms: false` = TEST-ONLY, the mutant of a member's entrance terms (`landingTermsAt`).
+  *   `footholdRule: false` = TEST-ONLY, the mutant of F2 (rules-checker-fixes): a pair counts at any owned cell again;
+  *   `'entrance'` = TEST-ONLY, the mutant that anchors on `shared_world.entrances` alone, not the arrival cells (`arrivalCells`).
+- *   `walkIns: false` = TEST-ONLY, the mutant of F3: a rooted member's own rows are priced from its own arrival(s) only.
+  */
+ export function certifyPlaythroughMaze(rules, helpers, {
+     native, regions, atlas, permissive = [], rows: wantRows = false, landings: landingsIn = null,
+-    entranceLandingTerms = true, footholdRule = true, walkIns = true,
++    entranceLandingTerms = true, footholdRule = true,
+ } = {}) {
+     if (!atlas) throw new Error('certifier: the atlas is required — a crossing is judged by the cell the game lands it on');
+     // ⛓ `landings` (tile-arrival-fix): a TEST-ONLY map AP exit name → {x, y} judged in place of `atlasLandings` — the
+@@ -297,23 +296,6 @@ export function certifyPlaythroughMaze(rules, helpers, {
+     const explain = (rule) => [...ruleItems(rule)].map((i) => (unproducible.has(i)
+         ? ` — needs "${i}", which the maze world cannot produce (${unproducible.get(i)})`
+         : unconsumed.has(i) ? ` — needs "${i}", a press the maze world produces, but no world opens its target (${unconsumed.get(i)}) by it` : '')).join('');
+-    /**
+-     * ⛓ THE POINTS OF AN AXIS, kept (slice rules-checker-fixes, F3's cost): `compareRow` walks every lattice point of its row's
+-     * axis, and the rows of one member share an axis — with the walk-ins, L12's one world asks the same 32,768- to 131,072-point
+-     * axes dozens of times. The last few axes' points, and whether each is `impossible`, are kept (same points, same order).
+-     */
+-    const axisSlots = [];
+-    const pointsOf = (axis) => {
+-        const key = JSON.stringify(axis);
+-        let slot = axisSlots.find((x) => x.key === key);
+-        if (!slot) {
+-            const pts = [...allPoints(axis)];
+-            slot = { key, pts, imp: pts.map((p) => impossible(p)) };
+-            axisSlots.unshift(slot);
+-            if (axisSlots.length > 4) axisSlots.pop();
+-        }
+-        return slot;
+-    };
+     const reachWithout = new Map();
+     /** Does every AP route into `region` need `item`? */
+     const needs = (region, item) => {
+@@ -352,11 +334,9 @@ export function certifyPlaythroughMaze(rules, helpers, {
+             if (ownEvent > 0) skipped.push({ label, points: ownEvent, of: points, ...p, why: 'own event' });
+             if (impossibleN > 0) impossibleSkipped.push({ label, points: impossibleN, of: points, ...p, why: 'impossible' });
+         };
+-        const { pts, imp } = pointsOf(axis);
+-        for (let at = 0; at < pts.length; at++) {
+-            const inv = pts[at];
++        for (const inv of allPoints(axis)) {
+             points += 1;
+-            if (imp[at]) { impossibleN += 1; continue; }
++            if (impossible(inv)) { impossibleN += 1; continue; }
+             if (notHere?.unadmitted?.(inv)) { unadmitted += 1; continue; }
+             if (notHere?.ownEvent?.(inv)) { ownEvent += 1; continue; }
+             if (notHere?.(inv)) continue;
+@@ -489,27 +469,14 @@ export function certifyPlaythroughMaze(rules, helpers, {
+         return compareRow(label, source, asked, levels,
+             (inv) => holds(derived, inv), (inv) => holds(atlas, inv), notHere, `${explain(atlas)}${why}`, stricterOk);
+     };
+-    /**
+-     * The atlas's reach over the AP exits BETWEEN `members` (one level world's sub-regions), per inventory.
+-     * ⛓ Kept per world, its answers memoised per (from, point) while the point is held (rules-checker-fixes F3's cost: the
+-     * walk-in rows of every member ask the same roots at the same cached points, `pointsOf`). Same answers.
+-     */
+-    const closures = new Map();
++    /** The atlas's reach over the AP exits BETWEEN `members` (one level world's sub-regions), per inventory. */
+     const inWorldClosure = (members) => {
+-        const key = members.join('\u0001');
+-        if (!closures.has(key)) {
+-            closures.clear();
+-            closures.set(key, buildClosure(members));
+-        }
+-        return closures.get(key);
+-    };
+-    const buildClosure = (members) => {
+         const inWorld = new Set(members);
+         const edges = members.flatMap((from) => REGIONS[from].exits.filter((e) => inWorld.has(e.connected_region))
+             .map((e) => ({ from, to: e.connected_region, rule: e.access_rule ?? { rule: 'True_' } })));
+         const events = members.flatMap((at) => (REGIONS[at].locations ?? []).filter((l) => l.event)
+             .map((l) => ({ at, item: l.item?.name ?? l.name, rule: l.access_rule ?? { rule: 'True_' } })));
+-        const reach = (from, start) => {
++        const reaches = (from, to, start) => {
+             const seen = new Set([from]);
+             const inv = pointCounts(start);
+             for (let grew = true; grew;) {
+@@ -521,21 +488,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
+                     if (seen.has(ev.at) && !inv.has(ev.item) && holds(ev.rule, inv)) { inv.set(ev.item, 1); grew = true; }
+                 }
+             }
+-            return { seen, inv };
+-        };
+-        const index = new Map(members.map((m, i) => [m, i]));
+-        const memo = new Map(); // from → WeakMap(point → bitmask of the members reached)
+-        const reaches = (from, to, start) => {
+-            if (members.length > 30 || !Array.isArray(start)) return reach(from, start).seen.has(to);
+-            if (!memo.has(from)) memo.set(from, new WeakMap());
+-            const known = memo.get(from);
+-            let mask = known.get(start);
+-            if (mask === undefined) {
+-                mask = 0;
+-                for (const r of reach(from, start).seen) mask |= 1 << index.get(r);
+-                known.set(start, mask);
+-            }
+-            return ((mask >>> index.get(to)) & 1) === 1;
++            return seen.has(to);
+         };
+         return { edges: [...edges, ...events], reaches };
+     };
+@@ -616,17 +569,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
+         for (const l of r.locations ?? []) ruleLevels(l.access_rule, topLevels);
+     }
+     const everyPoint = [...everyItem].sort().flatMap((i) => Array(Math.max(1, ...(topLevels.get(i) ?? []))).fill(i));
+-    /**
+-     * ⛓ WALK-INS (slice rules-checker-fixes, F3; ⚖ the maintainer 2026-12-20). `walkIn: true` prices a ROOTED member's own
+-     * locations and cross-world exits from each SIBLING root's arrival too (every root of its world but itself whose AP closure
+-     * reaches it), exactly as an internal-only member is priced: the search from that root's arrival covers every state a walk
+-     * enters the member in, compared with the closure into it at the holdings with which a player can walk in. Before, a rooted
+-     * member's own rows were priced only from its own arrival(s), so a walk-in carrying LESS than its fresh crossing admits was
+-     * judged by nothing but the fresh-arrival excuse. These rows are labelled `(walk-in from <root>)` and are NOT returned as
+-     * `rows` (`record`): the derived-rule table reads one arrival per element from those, and a walk-in is a check, not a rule.
+-     * Excuses are the same as for internal-only members (implied by entry into the root; the root's own unadmitted fresh arrival).
+-     */
+-    const certifyFromInbound = (world, name, { walkIn = false } = {}) => {
++    const certifyFromInbound = (world, name) => {
+         const closure = inWorldClosure(world.sharedWorld.regions);
+         const priced = new Set();
+         const rowItems = (out, atlas) => {
+@@ -635,10 +578,8 @@ export function certifyPlaythroughMaze(rules, helpers, {
+             for (const e of closure.edges) { ruleItems(e.rule, asked); ruleLevels(e.rule, levels); }
+             return { asked: [...asked].sort(), levels };
+         };
+-        const tagOf = (via) => (walkIn ? `walk-in from ${via}` : `from ${via}`);
+-        const keep = walkIn ? () => {} : record;
+-        for (const via of rootsOf(world).filter((r) => r !== name && closure.reaches(r, name, everyPoint)).sort()) {
+-            const out = walkIn ? walkInsFrom(world, via, closure) : deriveEntryLogic(world, name, helpers, {
++        for (const via of rootsOf(world).filter((r) => closure.reaches(r, name, everyPoint)).sort()) {
++            const out = deriveEntryLogic(world, name, helpers, {
+                 native, arrivalBlocked: arrivalBlockedFrom(name), cache: cacheOf(world, via), arriveFrom: via,
+             });
+             const entered = enteredAt(world, via);
+@@ -662,8 +603,8 @@ export function certifyPlaythroughMaze(rules, helpers, {
+             const exitTo = new Map(REGIONS[name].exits.map((e) => [e.name, e.connected_region]));
+             const byTarget = new Map();
+             const perExit = new Map();
+-            for (const t of walkIn ? out.targets.filter((x) => x.owner === name) : out.targets) {
+-                const label = `${name} @ ${t.exitName ?? t.locationName} (${tagOf(via)})`;
++            for (const t of out.targets) {
++                const label = `${name} @ ${t.exitName ?? t.locationName} (from ${via})`;
+                 for (const w of t.witnesses) {
+                     replay(label, entered, w.inventory, w.plan, t.adjacent ? w.cell : `${t.x},${t.y}`, { cut: Boolean(t.event) && !t.adjacent });
+                 }
+@@ -679,48 +620,25 @@ export function certifyPlaythroughMaze(rules, helpers, {
+                 if (!loc) { problems.push(`${label}: no AP location of that name`); continue; }
+                 const v = row(label, loc.access_rule ?? { rule: 'True_' }, t.minimal, loc.event ? (loc.item?.name ?? loc.name) : null,
+                     permissiveWhy(name, loc.name));
+-                keep(locationRow(name, loc, `from ${via}`, label, t.minimal, v));
++                record(locationRow(name, loc, `from ${via}`, label, t.minimal, v));
+                 priced.add(loc.name);
+-                lines.push(`${name}@${t.locationName}<${walkIn ? '~' : ''}${via}=${JSON.stringify(t.minimal)}`);
++                lines.push(`${name}@${t.locationName}<${via}=${JSON.stringify(t.minimal)}`);
+             }
+             const inWorld = new Set(world.sharedWorld.regions);
+             for (const to of new Set(REGIONS[name].exits.map((e) => e.connected_region))) {
+                 if (inWorld.has(to)) continue;
+-                if (!byTarget.has(to)) { problems.push(`${name}: its exit(s) to ${to} are not priced (${tagOf(via)})`); continue; }
++                if (!byTarget.has(to)) { problems.push(`${name}: its exit(s) to ${to} are not priced (from ${via})`); continue; }
+                 const atlas = anyOf(REGIONS[name].exits.filter((e) => e.connected_region === to).map((e) => e.access_rule ?? { rule: 'True_' }));
+-                const v = row(`${name} → ${to} (${tagOf(via)})`, atlas, byTarget.get(to));
+-                keep(exitRow(name, to, `from ${via}`, `${name} → ${to} (${tagOf(via)})`, byTarget.get(to), atlas, perExit.get(to), v));
+-                lines.push(`${name}->${to}<${walkIn ? '~' : ''}${via}=${JSON.stringify(byTarget.get(to))}`);
++                const v = row(`${name} → ${to} (from ${via})`, atlas, byTarget.get(to));
++                record(exitRow(name, to, `from ${via}`, `${name} → ${to} (from ${via})`, byTarget.get(to), atlas, perExit.get(to), v));
++                lines.push(`${name}->${to}<${via}=${JSON.stringify(byTarget.get(to))}`);
+             }
+         }
+-        if (walkIn) return; // its own arrival's pricing (`priceFrom`) names an unpriced location
+         for (const l of REGIONS[name].locations ?? []) {
+             if (!priced.has(l.name)) problems.push(`${name}: location ${l.name} is not priced`);
+         }
+     };
+ 
+-    /**
+-     * ⛓ F3's cost: ONE entry walk per (world, sibling root) prices the targets of every rooted member that root's closure
+-     * reaches (`deriveEntryLogic`'s `owners`), not one walk per (member, root): the learner enumerates the whole lattice per
+-     * call (L12's one world: 32,768+ points, a dozen roots). The landing items (`arrivalBlockedFrom`) read the exits of the
+-     * WHOLE shared world, so they are the same for every member, and each target's minimal set is its own. Kept for the
+-     * current world only (as `caches`).
+-     */
+-    const walkInMemo = new Map();
+-    const walkInsFrom = (world, via, closure) => {
+-        const key = `${world.sharedWorld.key}|${via}`;
+-        if (!walkInMemo.has(key)) {
+-            if (![...walkInMemo.keys()].some((k) => k.startsWith(`${world.sharedWorld.key}|`))) walkInMemo.clear();
+-            const members = world.sharedWorld.regions;
+-            const owners = members.filter((m) => m !== via && rootedIn(members, m) && closure.reaches(via, m, everyPoint));
+-            const out = deriveEntryLogic(world, via, helpers, {
+-                native, arrivalBlocked: arrivalBlockedFrom(via), cache: cacheOf(world, via), arriveFrom: via, owners,
+-            });
+-            for (const t of out.targets) t.owner = t.side ?? sharedWorldOwnerAt(world, t.x, t.y);
+-            walkInMemo.set(key, out);
+-        }
+-        return walkInMemo.get(key);
+-    };
+     const sample = new Set(regions ?? Object.keys(SIDECARS));
+     // One reach cache per world (a shared world's key, else the region): pairs and entries share reaches. Only the
+     // CURRENT world's is kept — a world's members are certified together, and landing-rooted arrivals multiply the
+@@ -762,8 +680,6 @@ export function certifyPlaythroughMaze(rules, helpers, {
+         }
+         const into = world.sharedWorld ? enteredAt(world, name) : world;
+         for (const arrival of distinctArrivals(into, arrivalsOf(world, name))) priceFrom(world, name, arrival);
+-        // ⛓ rules-checker-fixes F3: a rooted member of a level world is priced from each sibling root's walk-in too.
+-        if (walkIns && world.sharedWorld && rootedIn(world.sharedWorld.regions, name)) certifyFromInbound(world, name, { walkIn: true });
+     }
+     return wantRows ? { problems, lines, accepted, acceptedRows, skipped, impossibleSkipped, rows: rowsOut } : { problems, lines, accepted, acceptedRows, skipped, impossibleSkipped };
+ 
+diff --git a/frontend/modules/mazeRoom/tileSpike/certifyPocketTalk.test.js b/frontend/modules/mazeRoom/tileSpike/certifyPocketTalk.test.js
+index ab4acccd..9e1e88e9 100644
+--- a/frontend/modules/mazeRoom/tileSpike/certifyPocketTalk.test.js
++++ b/frontend/modules/mazeRoom/tileSpike/certifyPocketTalk.test.js
+@@ -107,11 +107,6 @@ describe('the L63/L65 pocket landings (L61 + L63 + L65)', () => {
+             // ⛓ tile-door-sink (N4): r6c9's entrance IS the pocket landing (8,18) now, and its own rows from that fresh entrance
+             //   take the same excuse (stricter side only)
+             `level_63__r6c9 @ ${F7}`,
+-            // ⛓ rules-checker-fixes F3 (walk-ins): r0c1's and r10c2's own rows priced from r6c9's walk-in, from the same fresh
+-            //   pocket arrival, take the same excuse (the run's level set has no L62, so r0c1 → level_62 is not asked here)
+-            ...['level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared', 'level_63__r0c1 → level_61__r0c10', 'level_63__r0c1 → level_61__r6c12',
+-                `level_63__r10c2 @ ${F6}`, 'level_63__r10c2 → level_61__r13c12', 'level_63__r10c2 → level_65__r0c2']
+-                .map((row) => `${row} (walk-in from level_63__r6c9)`),
+         ].sort());
+         // ⛓ rules-checker-fixes F4: each accepted row names EVERY excuse at each excused point. The fresh arrival covers every
+         //   point of r6c9's rows (the real excuse); the Swim / Spear ones ride along at some (coincidental: L63 sits behind both).
+diff --git a/frontend/modules/mazeRoom/tileSpike/certifyWalkIns.test.js b/frontend/modules/mazeRoom/tileSpike/certifyWalkIns.test.js
+deleted file mode 100644
+index b6af3dcb..00000000
+--- a/frontend/modules/mazeRoom/tileSpike/certifyWalkIns.test.js
++++ /dev/null
+@@ -1,42 +0,0 @@
+-/**
+- * ⛓ WALK-INS (slice rules-checker-fixes, F3; ⚖ the maintainer 2026-12-20). A ROOTED member of a level world (one an AP exit
+- * enters from outside) is priced from its own arrival(s) AND from each sibling root's walk-in, as an internal-only member
+- * is priced (`certifyInternalOnly.test.js`), so the fresh-arrival excuse is not the only judge of a state a player reaches
+- * by walking. The pins:
+- *   - a walk-in row is labelled `(walk-in from <root>)`, its line `<~<root>`, and it judges a real state: L11's chest, which
+- *     the maze opens from r0c2's side (the line under it, `Chest.as:61-65`) and AP binds in r4c2, comes back LOOSER (it is
+- *     one of the fixture's OPEN_WALK_INS, reported, not excused);
+- *   - the mutant `walkIns: false` (a rooted member priced from its own arrival only, as before F3) loses those rows;
+- *   - walk-in rows never reach the derived-rule rows (`rows`): the table reads one arrival per element, and a walk-in is a
+- *     check, not a rule — so the rows with and without walk-ins are the same.
+- */
+-import { describe, it, expect } from 'vitest';
+-import { readFileSync } from 'node:fs';
+-import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
+-import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
+-import { OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
+-
+-const ATLAS = JSON.parse(readFileSync(new URL('../../flashPanel/atlases/seedling-playthrough.json', import.meta.url), 'utf8'));
+-const RULES = JSON.parse(readFileSync(new URL('../../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
+-const L11 = Object.keys(RULES.regions['1']).filter((n) => n.split('__')[0] === 'level_11');
+-const certify = (opts = {}) => certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, regions: L11, rows: true, ...opts });
+-
+-describe('a rooted member is priced from its siblings\' walk-ins too', () => {
+-    const on = certify();
+-    const off = certify({ walkIns: false });
+-    it('L11 r4c2 is priced from r0c2\'s walk-in, and its chest comes back LOOSER (reported by name)', () => {
+-        expect(L11).toEqual(['level_11__r0c2', 'level_11__r4c2']);
+-        expect(on.problems).toEqual(OPEN_WALK_INS.filter((row) => row.startsWith('level_11__')));
+-        expect(on.problems).toHaveLength(1);
+-        expect(on.lines.some((l) => l.startsWith('level_11__r4c2@L11 flag 0: chest@32,48 cleared<~level_11__r0c2='))).toBe(true);
+-    });
+-    it('the mutant walkIns: false drops every walk-in row', () => {
+-        expect(off.problems).toEqual([]);
+-        expect(off.lines.filter((l) => l.includes('<~'))).toEqual([]);
+-        expect(on.lines.filter((l) => !l.includes('<~'))).toEqual(off.lines);
+-    });
+-    it('walk-in rows are not derived-rule rows', () => {
+-        expect(on.rows).toEqual(off.rows);
+-        expect(on.rows.some((r) => /walk-in/.test(JSON.stringify(r)))).toBe(false);
+-    });
+-});
+diff --git a/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.calib.test.js b/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.calib.test.js
+index 71bd44bd..2c028290 100644
+--- a/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.calib.test.js
++++ b/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.calib.test.js
+@@ -25,7 +25,6 @@ import { readFileSync } from 'node:fs';
+ import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
+ import { playthroughPermissiveLocations } from '../../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
+ import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
+-import { OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
+ 
+ const RULES = JSON.parse(readFileSync(
+     new URL('../../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
+@@ -36,8 +35,8 @@ const PERMISSIVE = playthroughPermissiveLocations();
+ // file still expecting no problem at all after OPEN_L63 was named, which would red every P3 calib pass.
+ // ⛓ tile-encounter-kill-arms: `OPEN_L53` and `OPEN_L60` closed (deriveLevelWorldLogic.fixture.js's CLOSED_* note).
+ // ⛓ tile-weapon-effect: the two Wand-only reaches tile-k-arm-prime named are closed (the fixture's OPEN_ARM_PRIME note).
+-// ⛓ rules-checker-fixes F2: OPEN_L63 closed too (the fixture's note). F3: the walk-in rows are open by name (OPEN_WALK_INS).
+-const OPEN = OPEN_WALK_INS;
++// ⛓ rules-checker-fixes F2: OPEN_L63 closed too (the fixture's note): no row is open.
++const OPEN = [];
+ 
+ const SIDECARS = RULES.preset_sidecars['1'];
+ /** The level that owns sidecar region `name`: its carrier's `atlas_region` (a level world's first sub-region carries it). */
+diff --git a/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.fixture.js b/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.fixture.js
+index 7e7f6f2d..c87423e5 100644
+--- a/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.fixture.js
++++ b/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.fixture.js
+@@ -54,24 +54,6 @@ export const SAMPLE = ['level_14', 'level_15__r1c5', 'level_15__r1c9', 'level_15
+  * their own (L18's and L26's pockets with any arm, L60's pocket with the Sword alone). The strings stay for the red-first mutants
+  * in `encounterKillArms.test.js`, which strip the field and see each row come back.
+  */
+-/**
+- * ⛓ `OPEN_WALK_INS` (slice rules-checker-fixes, F3; ⚖ the maintainer 2026-12-20: a row the new checks reveal is REPORTED, not
+- * fixed — no excuse, no rule change). Pricing a rooted member's own rows from each sibling root's walk-in shows seven LOOSER
+- * rows (the maze reaches the target, the AP rule does not): five events the maze fires from the SIBLING's cells that AP binds
+- * to the far member (L11/L25/L38 chests opened from the line under them, `Chest.as:61-65`; L101's pole struck from r4c9;
+- * L60's lock opened by the Spear across it, the CLOSED_L60 grade below), and L16 r3c7 → L17 holding Fire, where the AP rule
+- * names the rope-cut event the walk produces (the comparison judges AP at the bare point). AP is the stricter side in all seven.
+- * The rows, their witnesses and their sources: the slice's report. Pinned here by name so a new one is a diff.
+- */
+-export const OPEN_WALK_INS = Object.freeze([
+-    'level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false',
+-    'level_16__r3c7 → level_17 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false',
+-    'level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false',
+-    'level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false',
+-    'level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false',
+-    'level_60__r5c0 @ L60 flag 0: lock@128,80 cleared (walk-in from level_60__r5c9) holding [Ghost Spear]: derived true, atlas false',
+-    'level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared (walk-in from level_101__r4c9) holding [Ghost Spear]: derived true, atlas false',
+-]);
+ export const CLOSED_L53 = 'level_53__r9c10 @ L53 flag 2: lock@144,208 cleared (from level_53__r14c9) holding [Ghost Spear]: derived true, atlas false';
+ export const CLOSED_L60 = 'level_60__r5c9 → level_60__r5c0 holding [Ghost Spear,Progressive Swim]: derived false, atlas true';
+ /**
+diff --git a/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.js b/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.js
+index 391e365f..5170c67c 100644
+--- a/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.js
++++ b/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.js
+@@ -507,8 +507,6 @@ export function deriveLevelWorldLogic(world, helpers, {
+  * arrival while pricing `region`'s targets — an internal-only member is entered only by walking in from one, so the
+  * search from that member's arrival covers every state the walk can enter it in (blocks, cuts, facing).
+  *
+- * ⛓ `owners` (slice rules-checker-fixes, F3): the targets of every member listed, in one walk (the certifier's walk-ins).
+- *
+  * ⛓ `arriveAt` (session tile-primitives-pit-sinks-landings): search from this CELL — where the game lands a crossing
+  * into `region` (the certifier's `atlasLandings`) — instead of the region's entrance cell.
+  *
+@@ -518,12 +516,9 @@ export function deriveLevelWorldLogic(world, helpers, {
+  */
+ export function deriveEntryLogic(world, region, helpers, {
+     tileLib = MAZE_TILE_LIB, maxPoints = LEVEL_WORLD_MAX_POINTS, native = false, arrivalBlocked = null, cache = null, arriveFrom = null, arriveAt = null,
+-    latchSandwich: sandwiching = true, walk: forcedWalk = null, upSetGuard = true, gateQuotient = true, owners = null,
++    latchSandwich: sandwiching = true, walk: forcedWalk = null, upSetGuard = true, gateQuotient = true,
+ } = {}) {
+-    // ⛓ `owners` (rules-checker-fixes F3): price the targets of SEVERAL members of a level world in one walk (each target's
+-    // minimal set is its own: the walks skip a point only when every live target is covered there). Absent, `[region]`.
+     const shared = Boolean(world.sharedWorld);
+-    const owning = new Set(owners ?? [region]);
+     if (arriveFrom !== null && !shared) throw new Error(`entry logic: arriveFrom "${arriveFrom}" needs a shared level world`);
+     if (arriveFrom !== null && arriveAt !== null) throw new Error('entry logic: arriveFrom and arriveAt are exclusive');
+     const into = shared ? enteredAt(world, arriveFrom ?? region) : world;
+@@ -542,9 +537,9 @@ export function deriveEntryLogic(world, region, helpers, {
+     const top = fullPoint(axis);
+     const guard = upSetGuard === false ? null : pullUpSet(entered, axis);
+     const takenAt = (reach, t, set) => reachedTarget(reach, t, set, entered) && !(t.exit && arrivalBlocked?.(t.exit, set));
+-    const owns = (x, y) => !shared || owning.has(sharedWorldOwnerAt(world, x, y));
++    const owns = (x, y) => !shared || sharedWorldOwnerAt(world, x, y) === region;
+     // ⛓ An event bound by the projection names the AP region whose location it is (`side`); a rope's goes by its cell.
+-    const ownsTarget = (t) => (t.side ? owning.has(t.side) : owns(t.x, t.y));
++    const ownsTarget = (t) => (t.side ? t.side === region : owns(t.x, t.y));
+     const exitAt = new Map([...world.exits.values()].map((e) => [`${e.x},${e.y}`, e]));
+     const targets = regionTargets(world).filter(ownsTarget).flatMap((t) => {
+         if (t.kind === 'exit') {
+diff --git a/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js b/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js
+index ac20408b..b28923f6 100644
+--- a/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js
++++ b/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js
+@@ -58,7 +58,7 @@
+ import { describe, it, expect } from 'vitest';
+ import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
+ import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
+-import { RULES, ATLAS, SAMPLE, PERMISSIVE, OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
++import { RULES, ATLAS, SAMPLE, PERMISSIVE } from './deriveLevelWorldLogic.fixture.js';
+ 
+ 
+ /** A copy of the preset with one AP exit's rule replaced — the closure comparison's mutant controls. */
+@@ -76,9 +76,8 @@ describe('seedling_playthrough_maze — every region certified against the atlas
+         const { problems, lines, accepted, skipped } = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, permissive: PERMISSIVE });
+         // ⛓ tile-encounter-kill-arms: OPEN_L53 and OPEN_L60 closed (the fixture's CLOSED_* note says how).
+         // ⛓ tile-weapon-effect: the last Wand-only reach (L77 r18c6 → r15c6) closed too (the fixture's OPEN_ARM_PRIME note).
+-        // ⛓ rules-checker-fixes F2: OPEN_L63 closed (the fixture's note). F3 (walk-ins) shows seven LOOSER rows, pinned OPEN by
+-        //   name (the fixture's OPEN_WALK_INS note: reported, not excused).
+-        expect([...problems].sort()).toEqual([...OPEN_WALK_INS].sort());
++        // ⛓ rules-checker-fixes F2: OPEN_L63 closed (the fixture's note) — no problem row is left.
++        expect(problems).toEqual([]);
+         expect(lines.length).toBeGreaterThan(0);
+         expect(accepted.map((a) => `${a.label} | ${a.by}`).sort()).toEqual([
+             // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): `level_0__r2c13 → level_0__r1c6 | Progressive Swim` went with r1c6 (15 -> 14).
+@@ -87,16 +86,6 @@ describe('seedling_playthrough_maze — every region certified against the atlas
+             'level_57 @ Level 057 - Tentacled Beast | Progressive Swim',
+             // ⛓ rules-ap-chest-solid: L63's chest cell is a one-sided crossing (no sub-region r5c14 any more), the chest is bound
+             //   in r6c15 beside its open side: its three rows are renamed, the three r6c9 → r5c14 rows go (16 -> 13).
+-            // ⛓ rules-checker-fixes F3 (16 -> 32): a rooted member's own rows priced from each sibling root's walk-in. L39 r0c9's
+-            //   from r25c9 (the L38 teleporter pocket) are implied by the press as r25c9's pairs are; L63 r0c1's and r10c2's from
+-            //   r6c9's fresh pocket arrival take the Swim and that arrival's unadmitted-fresh excuse, as r6c9's pairs into them do.
+-            'level_39__r0c9 @ Level 039 - Totem Part 72,40 (walk-in from level_39__r25c9) | L39 flag 8: wandlock@144,592 cleared',
+-            'level_39__r0c9 → level_40__r35c20 (walk-in from level_39__r25c9) | L39 flag 8: wandlock@144,592 cleared',
+-            ...['level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared', 'level_63__r0c1 → level_61__r0c10', 'level_63__r0c1 → level_61__r6c12',
+-                'level_63__r0c1 → level_62', 'level_63__r10c2 @ L63 flag 6: lightpole@48,272 cleared', 'level_63__r10c2 → level_61__r13c12',
+-                'level_63__r10c2 → level_65__r0c2'].flatMap((row) => [
+-                `${row} (walk-in from level_63__r6c9) | Progressive Swim`,
+-                `${row} (walk-in from level_63__r6c9) | no AP crossing into level_63__r6c9 from outside its world admits this arrival`]),
+             'level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9) | Ghost Spear',
+             'level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9) | Progressive Swim',
+             'level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9) | no AP crossing into level_63__r6c9 from outside its world admits this arrival',
+@@ -119,7 +108,7 @@ describe('seedling_playthrough_maze — every region certified against the atlas
+             // the Feather is bound to its cheapest way (level_89__r1c10, by Swim), so its row AGREES instead of being excused.
+             // ⛓ rules-certifier-tail: `level_91 → level_89__r1c10 (landing 15,4) | Progressive Swim` is gone — L91's door now
+             // charges the Swim every way onto it pays (`chargeNecessaryApproaches`), so the row AGREES instead of being excused.
+-        ].sort());
++        ]);
+         // ⛓ THE SKIP CENSUS (session tile-primitives-lightpoles, designer review): every row whose LANDING arrival has points no AP
+         // crossing landing there admits — counted and named, so a new skip is a diff here, never silence. L62/L63/L64 are the pole
+         // pockets; the rest are landings whose AP crossings already cost an item (water, a lock, a weapon) at that cell. `[own event]`
+@@ -320,9 +309,7 @@ describe('seedling_playthrough_maze — every region certified against the atlas
+         expect(sampleLines).toContain(`level_28__r11c4>level_28__r1c18=${JSON.stringify([[ROPE28]])}`);
+         expect(sampleLines).toContain(`level_28__r1c18>level_28__r11c4=${JSON.stringify([[ROPE28]])}`);
+         expect(sampleLines).toContain(`level_28__r0c6@${ROPE28}=${JSON.stringify([['Fire'], ['Ghost Spear'], ['Progressive Sword']])}`);
+-        // ⛓ rules-checker-fixes F3 (walk-ins): 300 → 600 s. CI took 322 s at fb47f929d0 (the serial native pass 96 → 145 s in the
+-        // container, +51%; L12's one world is most of it), so 300 s left no margin.
+-    }, 600_000);
++    }, 300_000);
+     // ⛓ The in-world CLOSURE comparison is two-sided: a mutated in-world AP row that makes the atlas stricter than
+     // the world (the world LOOSER), or looser than it, is still caught (rules-rope-events; asked by
+     // tile-primitives-design). L15 alone: its world is certified when any member is in the sample.
+diff --git a/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.train.test.js b/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.train.test.js
+index e1ec9e45..4f3662b7 100644
+--- a/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.train.test.js
++++ b/frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.train.test.js
+@@ -13,7 +13,7 @@
+ import { describe, it, expect } from 'vitest';
+ import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
+ import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
+-import { RULES, ATLAS, SAMPLE, PERMISSIVE, OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
++import { RULES, ATLAS, SAMPLE, PERMISSIVE } from './deriveLevelWorldLogic.fixture.js';
+ 
+ describe('seedling_playthrough_maze — the scripted tile definition on the sample', () => {
+     it('scripted tile definition on the sample — and it agrees with the native one', () => {
+@@ -24,14 +24,11 @@ describe('seedling_playthrough_maze — the scripted tile definition on the samp
+         // ⛓ tile-k-arm-prime added the L78 Wand-only reach ARM' (a row term) leaves in the tiles (the sample's level_78__r0c2
+         //   certifies L78's whole level world); ⛓ tile-dead-prune: that row left with r8c8, a dead sub-region (pruned), so the
+         //   L78 world has no problem now. ⛓ rules-checker-fixes F2: OPEN_L63 closed too (the fixture's note).
+-        // ⛓ rules-checker-fixes F3: the sample's two OPEN_WALK_INS rows (L38 r8c9's chest, L101 r4c2's pole; the fixture's note).
+-        expect(problems).toEqual(OPEN_WALK_INS.filter((row) => SAMPLE.some((r) => row.startsWith(`${r} `))));
++        expect(problems).toEqual([]);
+         expect(lines).toEqual(sampleLines);
+         // ⛓ RULES l63-pole-crossings: the poles' Ghost Sword arm grows L63's subset universe 4x; measured scripted on its two
+         // sample regions, main's preset 18.6 + 17.8 s → 61.7 + 58.8 s (+84 s over the ~450 s pass), so 600 s left too thin a margin.
+         // ⛓ tile-k-bprime-lure: 900 → 1,800 s — CI wall 1,103 s at fdcc3c58f5 (550 s at base 4ff463e955): the sample's
+         // level_40__r23c29 certifies L40's world, whose item axis K-b′'s lure gates grow ×6 (512 → 3,072 points); ~1.6× headroom.
+-        // ⛓ rules-checker-fixes F3 (walk-ins): measured NATIVE on the sample 72 s → 107 s (+48%; L12's one world is most of it);
+-        // the scripted pass scales with it, so 1,800 → 2,700 s keeps the ~1.6× headroom over a ~1,650 s pass.
+-    }, 2_700_000);
++    }, 1_800_000);
+ });
+diff --git a/frontend/modules/mazeRoom/tileSpike/encounterKillArms.test.js b/frontend/modules/mazeRoom/tileSpike/encounterKillArms.test.js
+index db2c0756..93319734 100644
+--- a/frontend/modules/mazeRoom/tileSpike/encounterKillArms.test.js
++++ b/frontend/modules/mazeRoom/tileSpike/encounterKillArms.test.js
+@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
+ import { playthroughEncounterLockOpeners } from '../../../../scripts/procgen/make-seedling-playthrough-rules.mjs';
+ import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
+ import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
+-import { RULES, ATLAS, PERMISSIVE, CLOSED_L53, CLOSED_L60, OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
++import { RULES, ATLAS, PERMISSIVE, CLOSED_L53, CLOSED_L60 } from './deriveLevelWorldLogic.fixture.js';
+ 
+ const AP1 = JSON.parse(readFileSync(new URL('../../../presets/seedling_playthrough/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
+ const has = (item_name) => ({ rule: 'Has', args: { item_name } });
+@@ -111,10 +111,7 @@ describe('both closed rows, each with its red-first mutant', () => {
+     });
+     it('L60: no problem at the lock\'s room; with the across gate reduced to its event, OPEN_L60 returns', () => {
+         const target = CLOSED_L60.match(/→ (level_\d+__r\d+c\d+)/)[1];
+-        // ⛓ rules-checker-fixes F3: the lock's own row priced from r5c9's walk-in is LOOSER (the Spear opens it across, as this
+-        //   grade says; AP binds it in r5c0 behind the Swim) — the fixture's OPEN_WALK_INS, reported, not excused.
+-        expect(certify(RULES, target).problems).toEqual(OPEN_WALK_INS.filter((row) => row.startsWith(`${target} `)));
+-        expect(certify(RULES, target).problems).toHaveLength(1);
++        expect(certify(RULES, target).problems).toEqual([]);
+         const eventOnly = mutant(levelOf(target), (lib) => {
+             const or = lib.clear_rule;
+             if (or?.rule === 'Or' && or.children.length === 2 && or.children[0].rule === 'Has' && / flag \d+: lock@/.test(or.children[0].args.item_name)) lib.clear_rule = or.children[0];
+diff --git a/frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.slow.test.js b/frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.slow.test.js
+index f13c39ab..d1371efb 100644
+--- a/frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.slow.test.js
++++ b/frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.slow.test.js
+@@ -27,9 +27,6 @@ import { buildPlaythroughMaze } from '../../../../scripts/procgen/make-seedling-
+ import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
+ import { pressLocations } from '../../procgenPipeline/regionAtlasMazeProjection.js';
+ import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
+-import { OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
+-/** ⛓ rules-checker-fixes F3: the walk-in rows pinned OPEN by name (the fixture's note) that fall in these levels — reported, not excused. */
+-const openWalkIns = (levels) => OPEN_WALK_INS.filter((row) => levels.some((l) => row.startsWith(`${l}__`)));
+ 
+ const ATLAS = JSON.parse(readFileSync(new URL('../../flashPanel/atlases/seedling-playthrough.json', import.meta.url), 'utf8'));
+ /** A region's played payload: its own, or (a member of a shared level world) its carrier's. */
+@@ -242,7 +239,7 @@ describe('L39 — the press opens its target; the pocket\'s doors cost it', () =
+         const into = doorOf(l38, 'level_39__r25c9');
+         expect(JSON.stringify(ruleAt(l38, into.x, into.y))).toContain(PRESS);
+         const out = certify(LV);
+-        expect(out.problems).toEqual(openWalkIns(LV));
++        expect(out.problems).toEqual([]);
+         // ⛓ rules-ap-chest-solid: r0c9 is entered only from r8c9 (internal) and from L39's landing, so its door is priced from there
+         // ⛓ tile-door-sink: that landing (9,1) IS r0c9's entrance now (its door (9,0) is sunk), so the line has no `<@9,1` tag
+         expect(line(out, 'level_38__r0c9->level_39__r25c9=')).toBe(JSON.stringify([[PRESS]]));
+@@ -263,8 +260,7 @@ describe('L39 — the press opens its target; the pocket\'s doors cost it', () =
+             p.obstacles = p.obstacles.filter((o) => o.x !== d.x || o.y !== d.y);
+         }
+         const out = certifyPlaythroughMaze(rules, HELPERS, { native: true, atlas: ATLAS });
+-        // ⛓ rules-checker-fixes F3: the walk-in rows (`(walk-in from …)`) are counted apart; the two doors are the pin.
+-        expect(out.problems.filter((p) => p.endsWith('holding []: derived true, atlas false') && !p.includes('(walk-in from ')).sort()).toEqual([
++        expect(out.problems.filter((p) => p.endsWith('holding []: derived true, atlas false')).sort()).toEqual([
+             'level_38__r0c9 → level_39__r25c9 holding []: derived true, atlas false',
+             'level_39__r25c9 → level_38__r0c9 holding []: derived true, atlas false',
+         ]);
+@@ -291,14 +287,11 @@ describe('L40 — the corpse\'s kill rides on its annotated lock and the crossin
+         expect(p.entry_gates.filter((g) => g.gate && JSON.stringify(p.obstacleLib[g.gate].clear_rule) === JSON.stringify(AND))
+             .map((g) => `${g.x},${g.y},${g.dir}`).sort()).toEqual(['32,30,E', '32,30,W']);
+         const out = certify(LV);
+-        expect(out.problems).toEqual(openWalkIns(LV));
++        expect(out.problems).toEqual([]);
+         expect(out.accepted.map((a) => `${a.label} | ${a.by}`).sort()).toEqual([
+             `level_39__r25c9 → level_39__r0c9 | L39 flag 8: wandlock@144,592 cleared`,
+             `level_39__r25c9 → level_39__r2c11 | L39 flag 8: wandlock@144,592 cleared`,
+-            // ⛓ rules-checker-fixes F3: r0c9's own rows priced from r25c9's walk-in, implied by the press as r25c9's pairs are
+-            `level_39__r0c9 @ Level 039 - Totem Part 72,40 (walk-in from level_39__r25c9) | L39 flag 8: wandlock@144,592 cleared`,
+-            `level_39__r0c9 → level_40__r35c20 (walk-in from level_39__r25c9) | L39 flag 8: wandlock@144,592 cleared`,
+-        ].sort());
++        ]);
+     }, 300_000);
+ 
+     // ⛓ tile-k-bprime-main (⚖ rules-16, "T"): the mutant (these cells back at Fire alone, caught LOOSER) moved to the train tier,
+@@ -431,7 +424,7 @@ describe('L100–L102 — L101\'s pole event is priced where the rules place it'
+         const e = rules.preset_sidecars['1'].level_101__r0c6.playable_payload.obstacleLib.pole_144_64; // the shared world's holder
+         expect(e).toMatchObject({ kind: 'pole', at: '10,5', event: F0, side: 'level_101__r4c2' });
+         const out = certify(LV);
+-        expect(out.problems).toEqual(openWalkIns(LV));
++        expect(out.problems).toEqual([]);
+         expect(line(out, `level_101__r4c2@${F0}=`)).toBe(JSON.stringify([['Ghost Spear']]));
+         expect(out.lines.some((l) => l.startsWith(`level_101__r4c9@${F0}`))).toBe(false);
+     }, 180_000);
+@@ -461,7 +454,7 @@ describe('L107–L114 — sphere 11.6 certifies, the L3 → L111 water approach
+ 
+     it('the cut certifies with no problem; the world prices the water approach And(rock, Swim), as the rules now do', () => {
+         const out = certify(LV);
+-        expect(out.problems).toEqual(openWalkIns(LV));
++        expect(out.problems).toEqual([]);
+         expect(out.accepted).toEqual([]);
+         expect(line(out, 'level_3__r0c4->level_111=')).toBe(JSON.stringify([['Ghost Spear', 'Ghost Sword Fusion', 'Progressive Swim', 'Progressive Sword']]));
+     }, 300_000);
+@@ -497,7 +490,7 @@ describe('L110 + L115 — spheres 12.2 and 12.3 certify, the FinalDoor body one
+ 
+     it('the cut certifies with no problem; the finaldoor event costs the Watcher\'s talk', () => {
+         const out = certify(LV);
+-        expect(out.problems).toEqual(openWalkIns(LV));
++        expect(out.problems).toEqual([]);
+         expect(out.accepted).toEqual([]);
+         const seals = Array(16).fill('Seal');
+         // ⛓ tile-door-sink: the landing (1,1) is L113's entrance now (its door is sunk): that line has no `<@1,1` tag
+diff --git a/frontend/modules/mazeRoom/tileSpike/tileArrival.train.test.js b/frontend/modules/mazeRoom/tileSpike/tileArrival.train.test.js
+index 00edd3f7..e8ad5bbd 100644
+--- a/frontend/modules/mazeRoom/tileSpike/tileArrival.train.test.js
++++ b/frontend/modules/mazeRoom/tileSpike/tileArrival.train.test.js
+@@ -24,7 +24,6 @@ import { ATLAS, G, REPO, RULES, SIDECARS, playLandings } from '../tileArrival.fi
+ import { evaluateRuleAgainstInventory } from '../../shared/procgen/library.js';
+ import { EXPLAINED_PROBLEMS } from '../../../../scripts/procgen/probe-seedling-derived-rules.mjs';
+ import { playthroughPermissiveLocations } from '../../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
+-import { OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
+ 
+ const HELPERS = JSON.parse(readFileSync(join(REPO, 'frontend/modules/mazeRoom/tileSpike/maze_tiles.helpers.json'), 'utf8'));
+ const REGIONS = RULES.regions['1'];
+@@ -34,10 +33,7 @@ describe('tile-arrival-fix — train pins', () => {
+         const { problems } = certifyPlaythroughMaze(RULES, HELPERS, {
+             native: true, atlas: ATLAS, permissive: playthroughPermissiveLocations(), landings: playLandings(),
+         });
+-        // ⛓ rules-checker-fixes F3: the walk-in rows are the fixture's OPEN_WALK_INS (reported, not excused), counted apart.
+-        const walkIns = problems.filter((p) => p.includes('(walk-in from '));
+-        expect([...walkIns].sort()).toEqual([...OPEN_WALK_INS].sort());
+-        expect(problems.length - walkIns.length).toBe(EXPLAINED_PROBLEMS.length);
++        expect(problems.length).toBe(EXPLAINED_PROBLEMS.length);
+         for (const x of EXPLAINED_PROBLEMS) expect(problems.some((p) => p.startsWith(`${x.label} holding`)), x.label).toBe(true);
+     }, 3_600_000);
+ 
+diff --git a/frontend/modules/procgenDocs/generated/docsIndex.js b/frontend/modules/procgenDocs/generated/docsIndex.js
+index 4f614c90..2044e1ad 100644
+--- a/frontend/modules/procgenDocs/generated/docsIndex.js
++++ b/frontend/modules/procgenDocs/generated/docsIndex.js
+@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
+         "docs": 33,
+         "headings": 1399,
+         "indexHeadings": 2,
+-        "lines": 38006,
++        "lines": 38005,
+         "pages": 4,
+-        "words": 618197
++        "words": 617983
+     },
+     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
+     "dir": "docs/json/developer/procgen",
+@@ -223,7 +223,7 @@ export const DOCS_INDEX = frz({
+             "file": "maze.md",
+             "h1": "Maze Substrate",
+             "headings": 35,
+-            "lines": 630,
++            "lines": 629,
+             "links": [
+                 "architecture.md",
+                 "concepts.md",
+@@ -236,7 +236,7 @@ export const DOCS_INDEX = frz({
+                 "substrate-registry.md"
+             ],
+             "path": "docs/json/developer/procgen/maze.md",
+-            "words": 33425
++            "words": 33211
+         },
+         {
+             "description": "The maze lab page (`frontend/modules/mazeRoom/lab.html`) is a standalone static page that generates, edits, solves and hand-drives maze levels from URL parameters alone, and edits region libraries and worlds. It is the maze's counterpart of Seedling's `seedlingDemo/watch.html`, and it also runs inside the frontend in a Golden Layout panel.",
+diff --git a/scripts/procgen/seedling-derived-rules-expected.json b/scripts/procgen/seedling-derived-rules-expected.json
+index b0e9f338..783a446b 100644
+--- a/scripts/procgen/seedling-derived-rules-expected.json
++++ b/scripts/procgen/seedling-derived-rules-expected.json
+@@ -3,9 +3,9 @@
+   "measuredAt": "d363af6c70",
+   "summary": {
+     "certifier": {
+-      "$comment": "The whole-game certifier's triple (problems / accepted / threw). At main 491f3286d9 (Q1 landed): 1 / 17 / 0, the L63 framing row only (was 2/18/0 at 1e5b7efd98 with OPEN L3→L111). RE-RECORDED by tile-encounter-kill-arms (⚖ the maintainer 2026-11-10 \"Yes, re-record (Recommended)\"; CI probe 42886614103 @96ea8331cc vs control 42886589748 @d30819a5c9, which matched the previous pin): OPEN_L53 and OPEN_L60 close, 3 / 16 / 0 → 1 / 16 / 0. RE-RECORDED by tile-k-arm-prime: 1 / 13 / 0 → 3 / 13 / 0, + level_77__r18c6 → r15c6 and level_78__r0c16 → r8c8 holding [Wand] (derived true, atlas false), both EXPLAINED (the maze tiles keep K's per-cell Wand; ARM' is a row term). RE-RECORDED by tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; CI refresh 49038971836 at 54226e76ed): 3 / 15 / 0 → 2 / 15 / 0. The problem level_78__r0c16 → level_78__r8c8 goes with r8c8 (pruned); the accepted rows are unchanged. RE-RECORDED by tile-weapon-effect (a LavaRunner's Rule K cut no longer holds the Wand, GAME NO on L72; its leash is followed into lava; STRICTER only, reach-equal; CI refresh 49541298360 at 1ef7a00b89): 2 / 15 / 0 → 1 / 15 / 0. The explained problem level_77__r18c6 → level_77__r15c6 [Wand] agrees now (the tiles stop the Wand as the atlas does); the accepted rows are unchanged. RE-RECORDED by tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 \"Remove all 8\"; CI probe 50610127453 @d363af6c70 vs a local control @4bc52c081e, which matched the previous pin, diffed row by row): accepted 15 -> 14: the row L0 r2c13 -> r1c6 goes with the pruned r1c6; the 14 others are the same. RE-RECORDED by rules-checker-fixes (⚖ the maintainer 2026-12-20, the four certifier fixes; container probe at 43f28f80de, the slice's CI cannot dispatch the probe; the table's 98 rows, counts and exclusions measured equal): 1 / 14 / 0 -> 7 / 32 / 0. F2 (the foothold rule) closes the L63 framing row level_63__r6c9 -> level_63__r0c1 and accepts that pair (+2: by Progressive Swim; by the unadmitted fresh arrival). F3 (walk-ins) adds 16 accepted walk-in rows (L39 r0c9 from r25c9 by the press, x2; L63 r0c1 and r10c2 from r6c9 by Swim and the fresh arrival, x14) and 7 LOOSER walk-in problems, reported not excused (OPEN_WALK_INS: the L11, L25 x2 and L38 chests, L101's pole, L60's lock, L16 r3c7 -> L17 holding Fire). F1 and F4 move no count. No label, echo, arrival or table count moves.",
+-      "problems": 7,
+-      "accepted": 32,
++      "$comment": "The whole-game certifier's triple (problems / accepted / threw). At main 491f3286d9 (Q1 landed): 1 / 17 / 0, the L63 framing row only (was 2/18/0 at 1e5b7efd98 with OPEN L3→L111). RE-RECORDED by tile-encounter-kill-arms (⚖ the maintainer 2026-11-10 \"Yes, re-record (Recommended)\"; CI probe 42886614103 @96ea8331cc vs control 42886589748 @d30819a5c9, which matched the previous pin): OPEN_L53 and OPEN_L60 close, 3 / 16 / 0 → 1 / 16 / 0. RE-RECORDED by tile-k-arm-prime: 1 / 13 / 0 → 3 / 13 / 0, + level_77__r18c6 → r15c6 and level_78__r0c16 → r8c8 holding [Wand] (derived true, atlas false), both EXPLAINED (the maze tiles keep K's per-cell Wand; ARM' is a row term). RE-RECORDED by tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; CI refresh 49038971836 at 54226e76ed): 3 / 15 / 0 → 2 / 15 / 0. The problem level_78__r0c16 → level_78__r8c8 goes with r8c8 (pruned); the accepted rows are unchanged. RE-RECORDED by tile-weapon-effect (a LavaRunner's Rule K cut no longer holds the Wand, GAME NO on L72; its leash is followed into lava; STRICTER only, reach-equal; CI refresh 49541298360 at 1ef7a00b89): 2 / 15 / 0 → 1 / 15 / 0. The explained problem level_77__r18c6 → level_77__r15c6 [Wand] agrees now (the tiles stop the Wand as the atlas does); the accepted rows are unchanged. RE-RECORDED by tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 \"Remove all 8\"; CI probe 50610127453 @d363af6c70 vs a local control @4bc52c081e, which matched the previous pin, diffed row by row): accepted 15 -> 14: the row L0 r2c13 -> r1c6 goes with the pruned r1c6; the 14 others are the same. RE-RECORDED by rules-checker-fixes WITHOUT F3 (⚖ the maintainer 2026-12-20, the certifier fixes F1, F4, F2; container probe; the table's 98 rows, counts and exclusions measured equal): 1 / 14 / 0 -> 0 / 16 / 0. F2 (the foothold rule) closes the L63 framing row level_63__r6c9 -> level_63__r0c1 and accepts that pair (+2: by Progressive Swim; by the unadmitted fresh arrival). F1 and F4 move no count. No label, echo, arrival or table count moves.",
++      "problems": 0,
++      "accepted": 16,
+       "threw": 0
+     },
+     "echoes": {
+diff --git a/scripts/procgen/seedling-derived-rules-expected.rule-k-dstar-on.json b/scripts/procgen/seedling-derived-rules-expected.rule-k-dstar-on.json
+index 75fc3f97..8876aa1c 100644
+--- a/scripts/procgen/seedling-derived-rules-expected.rule-k-dstar-on.json
++++ b/scripts/procgen/seedling-derived-rules-expected.rule-k-dstar-on.json
+@@ -3,9 +3,9 @@
+   "measuredAt": "5eea642dfa",
+   "summary": {
+     "certifier": {
+-      "$comment": "The whole-game certifier's triple (problems / accepted / threw). At main 491f3286d9 (Q1 landed): 1 / 17 / 0, the L63 framing row only (was 2/18/0 at 1e5b7efd98 with OPEN L3→L111). RE-RECORDED by tile-encounter-kill-arms (⚖ the maintainer 2026-11-10 \"Yes, re-record (Recommended)\"; CI probe 42886614103 @96ea8331cc vs control 42886589748 @d30819a5c9, which matched the previous pin): OPEN_L53 and OPEN_L60 close, 3 / 16 / 0 → 1 / 16 / 0. RE-RECORDED by tile-k-arm-prime: 1 / 13 / 0 → 3 / 13 / 0, + level_77__r18c6 → r15c6 and level_78__r0c16 → r8c8 holding [Wand] (derived true, atlas false), both EXPLAINED (the maze tiles keep K's per-cell Wand; ARM' is a row term). RE-RECORDED by tile-k-dstar-loosen (⚖ the maintainer 2026-12-07 \"Name them, keep going (Recommended)\", via design-13): 3 / 13 / 0 -> 3 / 35 / 0. The no-weapon term drops K's arm on 18 rows (a row term; the tiles keep the cell arm), so 20 rows (L72 r0c11 -> r2c10/r5c4/r6c17/r9c10/r9c12; L73 r0c4 -> r1c6/r2c5, r8c2 -> r2c3/r3c7/r4c4; L74 r8c18 -> r2c11/r2c2 and Darkshield from r8c18; L75 r13c3 -> r11c3/r11c5; L78 r0c16 -> r3c12/r5c12; L99 r7c5 -> r2c7/r6c12/r8c10) are derived false, atlas true at weaponless points no AP route reaches: accepted by Ghost Spear (22 excuses: L99 r7c5 -> r2c7 and -> r8c10 also by Dark Suit). No new problem. RE-RECORDED by rules-checker-fixes (⚖ the maintainer 2026-12-20, the four certifier fixes; container probe at 43f28f80de, the slice's CI cannot dispatch the probe; the table's 98 rows, counts and exclusions measured equal): 1 / 20 / 0 -> 7 / 38 / 0. F2 (the foothold rule) closes the L63 framing row level_63__r6c9 -> level_63__r0c1 and accepts that pair (+2: by Progressive Swim; by the unadmitted fresh arrival). F3 (walk-ins) adds 16 accepted walk-in rows (L39 r0c9 from r25c9 by the press, x2; L63 r0c1 and r10c2 from r6c9 by Swim and the fresh arrival, x14) and 7 LOOSER walk-in problems, reported not excused (OPEN_WALK_INS: the L11, L25 x2 and L38 chests, L101's pole, L60's lock, L16 r3c7 -> L17 holding Fire). F1 and F4 move no count. No label, echo, arrival or table count moves.",
+-      "problems": 7,
+-      "accepted": 38,
++      "$comment": "The whole-game certifier's triple (problems / accepted / threw). At main 491f3286d9 (Q1 landed): 1 / 17 / 0, the L63 framing row only (was 2/18/0 at 1e5b7efd98 with OPEN L3→L111). RE-RECORDED by tile-encounter-kill-arms (⚖ the maintainer 2026-11-10 \"Yes, re-record (Recommended)\"; CI probe 42886614103 @96ea8331cc vs control 42886589748 @d30819a5c9, which matched the previous pin): OPEN_L53 and OPEN_L60 close, 3 / 16 / 0 → 1 / 16 / 0. RE-RECORDED by tile-k-arm-prime: 1 / 13 / 0 → 3 / 13 / 0, + level_77__r18c6 → r15c6 and level_78__r0c16 → r8c8 holding [Wand] (derived true, atlas false), both EXPLAINED (the maze tiles keep K's per-cell Wand; ARM' is a row term). RE-RECORDED by tile-k-dstar-loosen (⚖ the maintainer 2026-12-07 \"Name them, keep going (Recommended)\", via design-13): 3 / 13 / 0 -> 3 / 35 / 0. The no-weapon term drops K's arm on 18 rows (a row term; the tiles keep the cell arm), so 20 rows (L72 r0c11 -> r2c10/r5c4/r6c17/r9c10/r9c12; L73 r0c4 -> r1c6/r2c5, r8c2 -> r2c3/r3c7/r4c4; L74 r8c18 -> r2c11/r2c2 and Darkshield from r8c18; L75 r13c3 -> r11c3/r11c5; L78 r0c16 -> r3c12/r5c12; L99 r7c5 -> r2c7/r6c12/r8c10) are derived false, atlas true at weaponless points no AP route reaches: accepted by Ghost Spear (22 excuses: L99 r7c5 -> r2c7 and -> r8c10 also by Dark Suit). No new problem. RE-RECORDED by rules-checker-fixes WITHOUT F3 (⚖ the maintainer 2026-12-20, the certifier fixes F1, F4, F2; container probe; the table's 98 rows, counts and exclusions measured equal): 1 / 20 / 0 -> 0 / 22 / 0. F2 (the foothold rule) closes the L63 framing row level_63__r6c9 -> level_63__r0c1 and accepts that pair (+2: by Progressive Swim; by the unadmitted fresh arrival). F1 and F4 move no count. No label, echo, arrival or table count moves.",
++      "problems": 0,
++      "accepted": 22,
+       "threw": 0
+     },
+     "echoes": {
+diff --git a/scripts/procgen/seedling-er-whole-game-certify-expected.json b/scripts/procgen/seedling-er-whole-game-certify-expected.json
+index 053dfe78..535fb8b2 100644
+--- a/scripts/procgen/seedling-er-whole-game-certify-expected.json
++++ b/scripts/procgen/seedling-er-whole-game-certify-expected.json
+@@ -1,35 +1,6 @@
+ {
+-  "$comment": "The ER arm's OWN baseline (probe-seedling-whole-game-certify.mjs --source=er; ER E4c). The whole-game maze certifier's NEW arm over the seedling_er world: the preset's shuffled atlas (make-seedling-er-preset.mjs buildSeedlingErSource) projected into the maze (make-seedling-playthrough-maze.mjs buildPlaythroughMaze({source})), every crossing judged where the SHUFFLED graph lands it. Pinned: `accepted` and `threw` (counts) and every problem row BY NAME; a drift is a FAIL row naming it. Vanilla's own triple (1/16/0) is held by seedling-derived-rules-expected.json, never here. Measured E4c at main aed20db22e + the slice (local node run, 4 shards): 1 / 16 / 0, the accepted set equal to vanilla's row for row; the one problem is vanilla's own L63 framing row (OPEN_L63, probe-seedling-derived-rules.mjs EXPLAINED_PROBLEMS), which no stair touches. A rules or shuffle slice that moves a row re-records this file and names the row. RE-RECORDED by tile-encounter-kill-arms (⚖ the maintainer 2026-11-10 \"Yes, re-record (Recommended)\"; CI ER probe 42886624428 @96ea8331cc = L60's d30819a5c9 + the slice vs control 42886599425 @d30819a5c9, which matched the previous pin): OPEN_L53 and OPEN_L60 close. The latched kill lock's event carries the rules' side grades (`opens_from`), so the L54 pocket no longer fires L53's event and L60's pocket entry is laid as Or(event, Ghost Spear). 3 / 16 / 0 → 1 / 16 / 0; the same two lines move as in the vanilla arm, no other line moves. RE-RECORDED by rules-ap-chest-solid (local node run, 4 shards, at the slice tip): a playthrough AP chest is a one-sided Solid (probe S), so L63's chest cell is a crossing instead of the one-tile sub-region r5c14; its three accepted `level_63__r6c9 → level_63__r5c14` rows go, and the three `Level 063 - Chest` rows are renamed r5c14 → r6c15. 1 / 16 / 0 → 1 / 13 / 0, the same lines as the vanilla arm; the one problem is still OPEN_L63. RE-RECORDED by tile-k-arm-prime (⚖ the maintainer 2026-12-06 \"Name them, keep going (Recommended)\"; CI probe 47616050560 @67bbab8666): Rule K's ARM' drops the Wand on 16 two-body pinch rows (a per-row term); the maze tiles keep K's per-cell Wand, so two Wand-only sub-region reaches are derived true, atlas false: 1 / 13 / 0 -> 3 / 13 / 0, the same two lines as the vanilla arm. Explained there (EXPLAINED_PROBLEMS); the tile fix is backlog. RE-RECORDED by tile-door-sink (design-15 / rules-17 'N4', CERT/ER 3/15/0; CI probe 48644826679 @80cf803c97): accepted 13 -> 15, the two excuses of 'level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared' (by Progressive Swim; by 'no AP crossing into level_63__r6c9 from outside its world admits this arrival'), both derived false / atlas true (the maze world STRICTER), the same two the vanilla arm accepts; the 3 problems do not move. RE-RECORDED by tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them; CI probe 49042195300 at c07e34cff5): 3 / 15 / 0 → 2 / 15 / 0. The problem level_78__r0c16 → level_78__r8c8 goes with r8c8 (pruned); the accepted L0 r2c13 → r1c6 (by Progressive Swim) stays, r1c6 being kept as its level world's carrier. RE-RECORDED by tile-weapon-effect (a LavaRunner's Rule K cut no longer holds the Wand; STRICTER, reach-equal): 2 / 15 / 0 → 1 / 15 / 0. The level_77__r18c6 → level_77__r15c6 [Wand] problem agrees now, as on the vanilla arm. RE-RECORDED by tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 \"Remove all 8\", uuid 516f339f; local node run, 1 shard): 1 / 15 / 0 → 1 / 14 / 0. The accepted L0 r2c13 → r1c6 (by Progressive Swim) goes with r1c6, pruned as dead; no other line moves. RE-RECORDED by rules-checker-fixes (⚖ the maintainer 2026-12-20; local node run, 4 shards, at 43f28f80de): 1 / 14 / 0 -> 7 / 32 / 0. F2 (the foothold rule) closes OPEN_L63 and accepts that pair (+2); F3 (walk-ins) adds 16 accepted walk-in rows and the 7 LOOSER walk-in problems below, reported not excused; the same lines move as in the vanilla arm, except that L16 r3c7's stairs lead to level_98__r3c3 in the shuffle. F1 and F4 move nothing.",
+-  "problems": [
+-    {
+-      "row": "level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared (walk-in from level_101__r4c9) holding [Ghost Spear]: derived true, atlas false",
+-      "$why": "F3 walk-in: L101's pole (10,5) is a cell of r4c9, struck with the Spear from r4c9's arrival; AP binds it in r4c2. AP stricter"
+-    },
+-    {
+-      "row": "level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false",
+-      "$why": "F3 walk-in: L11's chest is opened from the line under it (Chest.as:61-65), a cell of r0c2; AP binds it in r4c2 (behind r0c2 -> r4c2's Or(Swim, the chest event)). AP stricter"
+-    },
+-    {
+-      "row": "level_16__r3c7 → level_98__r3c3 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false",
+-      "$why": "F3 walk-in: from r1c1 holding Fire the walk burns the rope (L16 flag 0) and takes r3c7's stairs; the AP rule names that event, and the comparison judges AP at the bare point. In ER the stairs lead to level_98__r3c3. AP stricter"
+-    },
+-    {
+-      "row": "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false",
+-      "$why": "F3 walk-in: L25's chest is opened from the line under it (Chest.as:61-65), a cell of the walking root; AP binds it in r7c6. AP stricter"
+-    },
+-    {
+-      "row": "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false",
+-      "$why": "F3 walk-in: L25's chest is opened from the line under it (Chest.as:61-65), a cell of the walking root; AP binds it in r7c6. AP stricter"
+-    },
+-    {
+-      "row": "level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false",
+-      "$why": "F3 walk-in: L38's chest is opened from the line under it (Chest.as:61-65), a cell of r0c9; AP binds it in r8c9 (r0c9 -> r8c9 costs the chest event). AP stricter"
+-    },
+-    {
+-      "row": "level_60__r5c0 @ L60 flag 0: lock@128,80 cleared (walk-in from level_60__r5c9) holding [Ghost Spear]: derived true, atlas false",
+-      "$why": "F3 walk-in: the Spear opens L60's kill lock ACROSS it from r5c9 (the rules' own side grade, CLOSED_L60); AP binds the lock in r5c0 behind the Swim. AP stricter"
+-    }
+-  ],
+-  "accepted": 32,
++  "$comment": "The ER arm's OWN baseline (probe-seedling-whole-game-certify.mjs --source=er; ER E4c). The whole-game maze certifier's NEW arm over the seedling_er world: the preset's shuffled atlas (make-seedling-er-preset.mjs buildSeedlingErSource) projected into the maze (make-seedling-playthrough-maze.mjs buildPlaythroughMaze({source})), every crossing judged where the SHUFFLED graph lands it. Pinned: `accepted` and `threw` (counts) and every problem row BY NAME; a drift is a FAIL row naming it. Vanilla's own triple (1/16/0) is held by seedling-derived-rules-expected.json, never here. Measured E4c at main aed20db22e + the slice (local node run, 4 shards): 1 / 16 / 0, the accepted set equal to vanilla's row for row; the one problem is vanilla's own L63 framing row (OPEN_L63, probe-seedling-derived-rules.mjs EXPLAINED_PROBLEMS), which no stair touches. A rules or shuffle slice that moves a row re-records this file and names the row. RE-RECORDED by tile-encounter-kill-arms (⚖ the maintainer 2026-11-10 \"Yes, re-record (Recommended)\"; CI ER probe 42886624428 @96ea8331cc = L60's d30819a5c9 + the slice vs control 42886599425 @d30819a5c9, which matched the previous pin): OPEN_L53 and OPEN_L60 close. The latched kill lock's event carries the rules' side grades (`opens_from`), so the L54 pocket no longer fires L53's event and L60's pocket entry is laid as Or(event, Ghost Spear). 3 / 16 / 0 → 1 / 16 / 0; the same two lines move as in the vanilla arm, no other line moves. RE-RECORDED by rules-ap-chest-solid (local node run, 4 shards, at the slice tip): a playthrough AP chest is a one-sided Solid (probe S), so L63's chest cell is a crossing instead of the one-tile sub-region r5c14; its three accepted `level_63__r6c9 → level_63__r5c14` rows go, and the three `Level 063 - Chest` rows are renamed r5c14 → r6c15. 1 / 16 / 0 → 1 / 13 / 0, the same lines as the vanilla arm; the one problem is still OPEN_L63. RE-RECORDED by tile-k-arm-prime (⚖ the maintainer 2026-12-06 \"Name them, keep going (Recommended)\"; CI probe 47616050560 @67bbab8666): Rule K's ARM' drops the Wand on 16 two-body pinch rows (a per-row term); the maze tiles keep K's per-cell Wand, so two Wand-only sub-region reaches are derived true, atlas false: 1 / 13 / 0 -> 3 / 13 / 0, the same two lines as the vanilla arm. Explained there (EXPLAINED_PROBLEMS); the tile fix is backlog. RE-RECORDED by tile-door-sink (design-15 / rules-17 'N4', CERT/ER 3/15/0; CI probe 48644826679 @80cf803c97): accepted 13 -> 15, the two excuses of 'level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared' (by Progressive Swim; by 'no AP crossing into level_63__r6c9 from outside its world admits this arrival'), both derived false / atlas true (the maze world STRICTER), the same two the vanilla arm accepts; the 3 problems do not move. RE-RECORDED by tile-dead-prune (59 dead sub-regions pruned: empty, and they add no path; STRICTER, reach-equal; 8 dead members kept because the maze would project differently without them; CI probe 49042195300 at c07e34cff5): 3 / 15 / 0 → 2 / 15 / 0. The problem level_78__r0c16 → level_78__r8c8 goes with r8c8 (pruned); the accepted L0 r2c13 → r1c6 (by Progressive Swim) stays, r1c6 being kept as its level world's carrier. RE-RECORDED by tile-weapon-effect (a LavaRunner's Rule K cut no longer holds the Wand; STRICTER, reach-equal): 2 / 15 / 0 → 1 / 15 / 0. The level_77__r18c6 → level_77__r15c6 [Wand] problem agrees now, as on the vanilla arm. RE-RECORDED by tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 \"Remove all 8\", uuid 516f339f; local node run, 1 shard): 1 / 15 / 0 → 1 / 14 / 0. The accepted L0 r2c13 → r1c6 (by Progressive Swim) goes with r1c6, pruned as dead; no other line moves. RE-RECORDED by rules-checker-fixes WITHOUT F3 (⚖ the maintainer 2026-12-20; local node run, 4 shards): 1 / 14 / 0 -> 0 / 16 / 0. F2 (the foothold rule) closes OPEN_L63 and accepts that pair (+2), the same lines as the vanilla arm. F1 and F4 move nothing.",
++  "problems": [],
++  "accepted": 16,
+   "threw": 0
+ }
+diff --git a/scripts/procgen/seedling-er-whole-game-certify-expected.rule-k-dstar-on.json b/scripts/procgen/seedling-er-whole-game-certify-expected.rule-k-dstar-on.json
+index 5f46ae9c..8379a675 100644
+--- a/scripts/procgen/seedling-er-whole-game-certify-expected.rule-k-dstar-on.json
++++ b/scripts/procgen/seedling-er-whole-game-certify-expected.rule-k-dstar-on.json
+@@ -1,35 +1,6 @@
+ {
+-  "$comment": "The ER arm's OWN baseline (probe-seedling-whole-game-certify.mjs --source=er; ER E4c). The whole-game maze certifier's NEW arm over the seedling_er world: the preset's shuffled atlas (make-seedling-er-preset.mjs buildSeedlingErSource) projected into the maze (make-seedling-playthrough-maze.mjs buildPlaythroughMaze({source})), every crossing judged where the SHUFFLED graph lands it. Pinned: `accepted` and `threw` (counts) and every problem row BY NAME; a drift is a FAIL row naming it. Vanilla's own triple (1/16/0) is held by seedling-derived-rules-expected.json, never here. Measured E4c at main aed20db22e + the slice (local node run, 4 shards): 1 / 16 / 0, the accepted set equal to vanilla's row for row; the one problem is vanilla's own L63 framing row (OPEN_L63, probe-seedling-derived-rules.mjs EXPLAINED_PROBLEMS), which no stair touches. A rules or shuffle slice that moves a row re-records this file and names the row. RE-RECORDED by tile-encounter-kill-arms (⚖ the maintainer 2026-11-10 \"Yes, re-record (Recommended)\"; CI ER probe 42886624428 @96ea8331cc = L60's d30819a5c9 + the slice vs control 42886599425 @d30819a5c9, which matched the previous pin): OPEN_L53 and OPEN_L60 close. The latched kill lock's event carries the rules' side grades (`opens_from`), so the L54 pocket no longer fires L53's event and L60's pocket entry is laid as Or(event, Ghost Spear). 3 / 16 / 0 → 1 / 16 / 0; the same two lines move as in the vanilla arm, no other line moves. RE-RECORDED by rules-ap-chest-solid (local node run, 4 shards, at the slice tip): a playthrough AP chest is a one-sided Solid (probe S), so L63's chest cell is a crossing instead of the one-tile sub-region r5c14; its three accepted `level_63__r6c9 → level_63__r5c14` rows go, and the three `Level 063 - Chest` rows are renamed r5c14 → r6c15. 1 / 16 / 0 → 1 / 13 / 0, the same lines as the vanilla arm; the one problem is still OPEN_L63. RE-RECORDED by tile-k-arm-prime (⚖ the maintainer 2026-12-06 \"Name them, keep going (Recommended)\"; CI probe 47616050560 @67bbab8666): Rule K's ARM' drops the Wand on 16 two-body pinch rows (a per-row term); the maze tiles keep K's per-cell Wand, so two Wand-only sub-region reaches are derived true, atlas false: 1 / 13 / 0 -> 3 / 13 / 0, the same two lines as the vanilla arm. Explained there (EXPLAINED_PROBLEMS); the tile fix is backlog. RE-RECORDED by tile-k-dstar-loosen (⚖ the maintainer 2026-12-07 \"Name them, keep going (Recommended)\", via design-13): the no-weapon term (D* >= 25 px at every LavaChain phase, a per-row term) drops K's arm on 18 NotC2 rows; the maze tiles keep K's per-cell arm, so a loosened row is derived false, atlas true. Every route into L72-L78 needs the Ghost Spear, so 17 such rows are ACCEPTED by it (13 -> 30); in ER, L99 r7c5 is reachable without the Spear (the armless closure gains r2c7, r6c12, r8c10), so its three rows are problems: 3 / 13 / 0 -> 6 / 30 / 0. The mirror of the L77/L78 rows; a tile-level term is backlog. RE-RECORDED for tile-k-dstar-flag after tile-door-sink (train 377, main 2d707cd35d), measured locally at be4549df3e: accepted 30→33. OFF moved 13→15 (+2: L63 r6c9's lightpole, accepted twice, as on main); the +1 beyond it is level_72__r0c11 → level_72__r9c14 by Ghost Spear: the entrance move onto the landing (11,1) makes the derived rule need a weapon while the ON atlas stays looser (maze STRICTER, accepted). Problems unchanged (6, the same rows). RE-RECORDED by tile-dead-prune (CI nightly only=rule-k-dstar-on 49047455142 @3cc2cf9c7f; the prune is STRICTER (exits only removed) and reach-EQUAL): 6 / 33 / 0 → 2 / 24 / 0. The four problem rows that go each name a pruned endpoint: level_78__r8c8, and level_99__r2c7, r6c12, r8c10 (with them the loosened L99 rows themselves are pruned rows of the D* list, so nothing in L99 is loosened ON any more); accepted 33→24. The two left are the OFF arm's own (OPEN_L63, L77 r18c6 → r15c6). RE-RECORDED by tile-weapon-effect (CI nightly only=rule-k-dstar-on 49545814527 @9c412cbcc0): 2 / 24 / 0 → 1 / 21 / 0. The L77 Wand problem goes (the cell arm no longer holds the Wand for a LavaRunner, so maze and atlas agree); three L74 r8c18 excuses (→ r2c11, → r2c2, Darkshield) go because the leash now cuts L74's lava cells, so the ON atlas asks for a weapon there too. RE-RECORDED by tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 \"Remove all 8\"; the nightly job's own steps run locally @5eea642dfa): 1 / 21 / 0 -> 1 / 20 / 0. The accepted L0 r2c13 -> r1c6 (by Progressive Swim) goes with the pruned r1c6, as in the OFF arm; no other line moves. RE-RECORDED by rules-checker-fixes (⚖ the maintainer 2026-12-20; local node run, 4 shards, at 43f28f80de): 1 / 20 / 0 -> 7 / 38 / 0. F2 (the foothold rule) closes OPEN_L63 and accepts that pair (+2); F3 (walk-ins) adds 16 accepted walk-in rows and the 7 LOOSER walk-in problems below, reported not excused; the same lines move as in the vanilla arm, except that L16 r3c7's stairs lead to level_98__r3c3 in the shuffle. F1 and F4 move nothing.",
+-  "problems": [
+-    {
+-      "row": "level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared (walk-in from level_101__r4c9) holding [Ghost Spear]: derived true, atlas false",
+-      "$why": "F3 walk-in: L101's pole (10,5) is a cell of r4c9, struck with the Spear from r4c9's arrival; AP binds it in r4c2. AP stricter"
+-    },
+-    {
+-      "row": "level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false",
+-      "$why": "F3 walk-in: L11's chest is opened from the line under it (Chest.as:61-65), a cell of r0c2; AP binds it in r4c2 (behind r0c2 -> r4c2's Or(Swim, the chest event)). AP stricter"
+-    },
+-    {
+-      "row": "level_16__r3c7 → level_98__r3c3 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false",
+-      "$why": "F3 walk-in: from r1c1 holding Fire the walk burns the rope (L16 flag 0) and takes r3c7's stairs; the AP rule names that event, and the comparison judges AP at the bare point. In ER the stairs lead to level_98__r3c3. AP stricter"
+-    },
+-    {
+-      "row": "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false",
+-      "$why": "F3 walk-in: L25's chest is opened from the line under it (Chest.as:61-65), a cell of the walking root; AP binds it in r7c6. AP stricter"
+-    },
+-    {
+-      "row": "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false",
+-      "$why": "F3 walk-in: L25's chest is opened from the line under it (Chest.as:61-65), a cell of the walking root; AP binds it in r7c6. AP stricter"
+-    },
+-    {
+-      "row": "level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false",
+-      "$why": "F3 walk-in: L38's chest is opened from the line under it (Chest.as:61-65), a cell of r0c9; AP binds it in r8c9 (r0c9 -> r8c9 costs the chest event). AP stricter"
+-    },
+-    {
+-      "row": "level_60__r5c0 @ L60 flag 0: lock@128,80 cleared (walk-in from level_60__r5c9) holding [Ghost Spear]: derived true, atlas false",
+-      "$why": "F3 walk-in: the Spear opens L60's kill lock ACROSS it from r5c9 (the rules' own side grade, CLOSED_L60); AP binds the lock in r5c0 behind the Swim. AP stricter"
+-    }
+-  ],
+-  "accepted": 38,
++  "$comment": "The ER arm's OWN baseline (probe-seedling-whole-game-certify.mjs --source=er; ER E4c). The whole-game maze certifier's NEW arm over the seedling_er world: the preset's shuffled atlas (make-seedling-er-preset.mjs buildSeedlingErSource) projected into the maze (make-seedling-playthrough-maze.mjs buildPlaythroughMaze({source})), every crossing judged where the SHUFFLED graph lands it. Pinned: `accepted` and `threw` (counts) and every problem row BY NAME; a drift is a FAIL row naming it. Vanilla's own triple (1/16/0) is held by seedling-derived-rules-expected.json, never here. Measured E4c at main aed20db22e + the slice (local node run, 4 shards): 1 / 16 / 0, the accepted set equal to vanilla's row for row; the one problem is vanilla's own L63 framing row (OPEN_L63, probe-seedling-derived-rules.mjs EXPLAINED_PROBLEMS), which no stair touches. A rules or shuffle slice that moves a row re-records this file and names the row. RE-RECORDED by tile-encounter-kill-arms (⚖ the maintainer 2026-11-10 \"Yes, re-record (Recommended)\"; CI ER probe 42886624428 @96ea8331cc = L60's d30819a5c9 + the slice vs control 42886599425 @d30819a5c9, which matched the previous pin): OPEN_L53 and OPEN_L60 close. The latched kill lock's event carries the rules' side grades (`opens_from`), so the L54 pocket no longer fires L53's event and L60's pocket entry is laid as Or(event, Ghost Spear). 3 / 16 / 0 → 1 / 16 / 0; the same two lines move as in the vanilla arm, no other line moves. RE-RECORDED by rules-ap-chest-solid (local node run, 4 shards, at the slice tip): a playthrough AP chest is a one-sided Solid (probe S), so L63's chest cell is a crossing instead of the one-tile sub-region r5c14; its three accepted `level_63__r6c9 → level_63__r5c14` rows go, and the three `Level 063 - Chest` rows are renamed r5c14 → r6c15. 1 / 16 / 0 → 1 / 13 / 0, the same lines as the vanilla arm; the one problem is still OPEN_L63. RE-RECORDED by tile-k-arm-prime (⚖ the maintainer 2026-12-06 \"Name them, keep going (Recommended)\"; CI probe 47616050560 @67bbab8666): Rule K's ARM' drops the Wand on 16 two-body pinch rows (a per-row term); the maze tiles keep K's per-cell Wand, so two Wand-only sub-region reaches are derived true, atlas false: 1 / 13 / 0 -> 3 / 13 / 0, the same two lines as the vanilla arm. Explained there (EXPLAINED_PROBLEMS); the tile fix is backlog. RE-RECORDED by tile-k-dstar-loosen (⚖ the maintainer 2026-12-07 \"Name them, keep going (Recommended)\", via design-13): the no-weapon term (D* >= 25 px at every LavaChain phase, a per-row term) drops K's arm on 18 NotC2 rows; the maze tiles keep K's per-cell arm, so a loosened row is derived false, atlas true. Every route into L72-L78 needs the Ghost Spear, so 17 such rows are ACCEPTED by it (13 -> 30); in ER, L99 r7c5 is reachable without the Spear (the armless closure gains r2c7, r6c12, r8c10), so its three rows are problems: 3 / 13 / 0 -> 6 / 30 / 0. The mirror of the L77/L78 rows; a tile-level term is backlog. RE-RECORDED for tile-k-dstar-flag after tile-door-sink (train 377, main 2d707cd35d), measured locally at be4549df3e: accepted 30→33. OFF moved 13→15 (+2: L63 r6c9's lightpole, accepted twice, as on main); the +1 beyond it is level_72__r0c11 → level_72__r9c14 by Ghost Spear: the entrance move onto the landing (11,1) makes the derived rule need a weapon while the ON atlas stays looser (maze STRICTER, accepted). Problems unchanged (6, the same rows). RE-RECORDED by tile-dead-prune (CI nightly only=rule-k-dstar-on 49047455142 @3cc2cf9c7f; the prune is STRICTER (exits only removed) and reach-EQUAL): 6 / 33 / 0 → 2 / 24 / 0. The four problem rows that go each name a pruned endpoint: level_78__r8c8, and level_99__r2c7, r6c12, r8c10 (with them the loosened L99 rows themselves are pruned rows of the D* list, so nothing in L99 is loosened ON any more); accepted 33→24. The two left are the OFF arm's own (OPEN_L63, L77 r18c6 → r15c6). RE-RECORDED by tile-weapon-effect (CI nightly only=rule-k-dstar-on 49545814527 @9c412cbcc0): 2 / 24 / 0 → 1 / 21 / 0. The L77 Wand problem goes (the cell arm no longer holds the Wand for a LavaRunner, so maze and atlas agree); three L74 r8c18 excuses (→ r2c11, → r2c2, Darkshield) go because the leash now cuts L74's lava cells, so the ON atlas asks for a weapon there too. RE-RECORDED by tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 \"Remove all 8\"; the nightly job's own steps run locally @5eea642dfa): 1 / 21 / 0 -> 1 / 20 / 0. The accepted L0 r2c13 -> r1c6 (by Progressive Swim) goes with the pruned r1c6, as in the OFF arm; no other line moves. RE-RECORDED by rules-checker-fixes WITHOUT F3 (⚖ the maintainer 2026-12-20; local node run, 4 shards): 1 / 20 / 0 -> 0 / 22 / 0. F2 (the foothold rule) closes OPEN_L63 and accepts that pair (+2), the same lines as the vanilla arm. F1 and F4 move nothing.",
++  "problems": [],
++  "accepted": 22,
+   "threw": 0
+ }
+diff --git a/scripts/procgen/wholeGameTools.test.js b/scripts/procgen/wholeGameTools.test.js
+index f891d373..e72ce7de 100644
+--- a/scripts/procgen/wholeGameTools.test.js
++++ b/scripts/procgen/wholeGameTools.test.js
+@@ -47,9 +47,11 @@ describe('probe-seedling-whole-game-certify — the ER arm\'s own baseline (ER E
+         const a = arm();
+         a.problems = [...a.problems, 'level_9 → level_8 holding []: derived true, atlas false'];
+         expect(baselineDrift(a, expected).drift).toEqual(['problem only measured: level_9 → level_8 holding []: derived true, atlas false']);
+-        const b = arm();
+-        const gone = b.problems.shift();
+-        expect(baselineDrift(b, expected).drift).toEqual([`problem only pinned: ${gone}`]);
++        // A vanished row needs a pinned one: the baseline pins none since rules-checker-fixes F2, so one is planted here.
++        const pinned = { ...expected, problems: [...expected.problems, { row: 'level_9 → level_7 holding []: derived true, atlas false', $why: 'x' }] };
++        const b = { ...arm(), problems: pinned.problems.map((p) => p.row) };
++        const gone = b.problems.pop();
++        expect(baselineDrift(b, pinned).drift).toEqual([`problem only pinned: ${gone}`]);
+         const c = arm();
+         c.accepted.pop();
+         c.threw.push('shard 0: boom');

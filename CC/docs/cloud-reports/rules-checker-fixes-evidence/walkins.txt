@@ -1,0 +1,86 @@
+######## level_25__r7c6 from level_25__r2c7: L25 flag 0: chest@96,96 cleared
+WORLD level_25: members level_25__r2c7 level_25__r3c2 level_25__r7c6
+  entrances {"level_25__r2c7":{"x":8,"y":2},"level_25__r3c2":{"x":1,"y":6},"level_25__r7c6":{"x":6,"y":7}}
+AP level_25__r7c6 @ L25 flag 0: chest@96,96 cleared: {"rule":"True_"}
+  AP in-world level_25__r2c7 → level_25__r3c2: {"rule":"True_"}
+  AP in-world level_25__r2c7 → level_25__r7c6: {"rule":"Has","args":{"item_name":"L25 flag 0: chest@96,96 cleared"}}
+  AP in-world level_25__r3c2 → level_25__r2c7: {"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"Progressive Shield"}},{"rule":"Has","args":{"item_name":"Wand"}}]}
+  AP in-world level_25__r7c6 → level_25__r2c7: {"rule":"True_"}
+MAZE from level_25__r2c7's arrival {"x":8,"y":2} to location at (6,6) owned by level_25__r7c6 side level_25__r7c6: {"rule":"True_"}
+  witness [] ends 6,5 (owner level_25__r2c7); 5 inputs; owners walked: level_25__r2c7
+    last cells: 7,2[r2c7] 7,3[r2c7] 7,4[r2c7] 7,5[r2c7] 6,5[r2c7]; plan tail: S,S,S,W
+######## level_25__r7c6 from level_25__r3c2: L25 flag 0: chest@96,96 cleared
+WORLD level_25: members level_25__r2c7 level_25__r3c2 level_25__r7c6
+  entrances {"level_25__r2c7":{"x":8,"y":2},"level_25__r3c2":{"x":1,"y":6},"level_25__r7c6":{"x":6,"y":7}}
+AP level_25__r7c6 @ L25 flag 0: chest@96,96 cleared: {"rule":"True_"}
+  AP in-world level_25__r2c7 → level_25__r3c2: {"rule":"True_"}
+  AP in-world level_25__r2c7 → level_25__r7c6: {"rule":"Has","args":{"item_name":"L25 flag 0: chest@96,96 cleared"}}
+  AP in-world level_25__r3c2 → level_25__r2c7: {"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"Progressive Shield"}},{"rule":"Has","args":{"item_name":"Wand"}}]}
+  AP in-world level_25__r7c6 → level_25__r2c7: {"rule":"True_"}
+MAZE from level_25__r3c2's arrival {"x":1,"y":6} to location at (6,6) owned by level_25__r7c6 side level_25__r7c6: {"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"Progressive Shield"}},{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Wand"}}]}
+  witness [Ghost Spear] ends 6,5 (owner level_25__r2c7); 6 inputs; owners walked: level_25__r3c2 >  > level_25__r2c7
+    last cells: 2,6[r3c2] 2,5[r3c2] 3,5[-] 4,5[-] 5,5[r2c7] 6,5[r2c7]; plan tail: E,E,E,E
+  witness [Progressive Shield] ends 6,5 (owner level_25__r2c7); 6 inputs; owners walked: level_25__r3c2 >  > level_25__r2c7
+    last cells: 2,6[r3c2] 2,5[r3c2] 3,5[-] 4,5[-] 5,5[r2c7] 6,5[r2c7]; plan tail: E,E,E,E
+  witness [Progressive Sword] ends 6,5 (owner level_25__r2c7); 6 inputs; owners walked: level_25__r3c2 >  > level_25__r2c7
+    last cells: 2,6[r3c2] 2,5[r3c2] 3,5[-] 4,5[-] 5,5[r2c7] 6,5[r2c7]; plan tail: E,E,E,E
+  witness [Wand] ends 6,5 (owner level_25__r2c7); 6 inputs; owners walked: level_25__r3c2 >  > level_25__r2c7
+    last cells: 2,6[r3c2] 2,5[r3c2] 3,5[-] 4,5[-] 5,5[r2c7] 6,5[r2c7]; plan tail: E,E,E,E
+######## level_11__r4c2 from level_11__r0c2: L11 flag 0: chest@32,48 cleared
+WORLD level_11: members level_11__r0c2 level_11__r4c2
+  entrances {"level_11__r0c2":{"x":2,"y":1},"level_11__r4c2":{"x":2,"y":4}}
+AP level_11__r4c2 @ L11 flag 0: chest@32,48 cleared: {"rule":"True_"}
+  AP in-world level_11__r0c2 → level_11__r4c2: {"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Swim"}},{"rule":"Has","args":{"item_name":"L11 flag 0: chest@32,48 cleared"}}]}
+  AP in-world level_11__r4c2 → level_11__r0c2: {"rule":"True_"}
+MAZE from level_11__r0c2's arrival {"x":2,"y":1} to location at (2,3) owned by level_11__r4c2 side level_11__r4c2: {"rule":"True_"}
+  witness [] ends 2,2 (owner level_11__r0c2); 1 inputs; owners walked: level_11__r0c2
+    last cells: 2,2[r0c2]; plan tail: S
+######## level_38__r8c9 from level_38__r0c9: L38 flag 1: chest@144,112 cleared
+WORLD level_38: members level_38__r0c9 level_38__r8c9
+  entrances {"level_38__r0c9":{"x":9,"y":1},"level_38__r8c9":{"x":9,"y":18}}
+AP level_38__r8c9 @ L38 flag 1: chest@144,112 cleared: {"rule":"True_"}
+  AP in-world level_38__r0c9 → level_38__r8c9: {"rule":"Has","args":{"item_name":"L38 flag 1: chest@144,112 cleared"}}
+  AP in-world level_38__r8c9 → level_38__r0c9: {"rule":"True_"}
+MAZE from level_38__r0c9's arrival {"x":9,"y":1} to location at (9,7) owned by level_38__r8c9 side level_38__r8c9: {"rule":"True_"}
+  witness [] ends 9,6 (owner level_38__r0c9); 5 inputs; owners walked: level_38__r0c9
+    last cells: 9,2[r0c9] 9,3[r0c9] 9,4[r0c9] 9,5[r0c9] 9,6[r0c9]; plan tail: S,S,S,S
+######## level_101__r4c2 from level_101__r4c9: L101 flag 0: lightpole@144,64 cleared
+WORLD level_101: members level_101__r0c6 level_101__r4c2 level_101__r4c9
+  entrances {"level_101__r0c6":{"x":6,"y":0},"level_101__r4c2":{"x":18,"y":15},"level_101__r4c9":{"x":9,"y":5}}
+AP level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared: {"rule":"Has","args":{"item_name":"Ghost Spear"}}
+  AP in-world level_101__r0c6 → level_101__r4c2: {"rule":"And","children":[{"rule":"Has","args":{"item_name":"Fire Wand Fusion"}},{"rule":"Has","args":{"item_name":"Wand"}},{"rule":"Has","args":{"item_name":"Fire"}}]}
+  AP in-world level_101__r4c2 → level_101__r0c6: {"rule":"And","children":[{"rule":"Has","args":{"item_name":"Fire Wand Fusion"}},{"rule":"Has","args":{"item_name":"Wand"}},{"rule":"Has","args":{"item_name":"Fire"}}]}
+  AP in-world level_101__r4c2 → level_101__r4c9: {"rule":"And","children":[{"rule":"Has","args":{"item_name":"Ghost Sword Fusion"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"Progressive Sword"}}]}
+  AP in-world level_101__r4c9 → level_101__r4c2: {"rule":"And","children":[{"rule":"Has","args":{"item_name":"Ghost Sword Fusion"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"Progressive Sword"}}]}
+MAZE from level_101__r4c9's arrival {"x":9,"y":5} to location at (10,5) owned by level_101__r4c9 side level_101__r4c2: {"rule":"Has","args":{"item_name":"Ghost Spear"}}
+  witness [Ghost Spear] ends 10,5 (owner level_101__r4c9); 2 inputs; owners walked: level_101__r4c9
+    last cells: 9,5[r4c9]; plan tail: TURN_N,USE:spear
+######## level_60__r5c0 from level_60__r5c9: L60 flag 0: lock@128,80 cleared
+WORLD level_60: members level_60__r5c0 level_60__r5c9
+  entrances {"level_60__r5c0":{"x":1,"y":5},"level_60__r5c9":{"x":9,"y":5}}
+AP level_60__r5c0 @ L60 flag 0: lock@128,80 cleared: {"rule":"And","children":[{"rule":"Has","args":{"item_name":"Progressive Swim"}},{"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Shield","count":2}},{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Wand"}}]}]}
+  AP in-world level_60__r5c0 → level_60__r5c9: {"rule":"And","children":[{"rule":"Has","args":{"item_name":"Progressive Swim"}},{"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Shield","count":2}},{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Wand"}}]}]}
+  AP in-world level_60__r5c9 → level_60__r5c0: {"rule":"And","children":[{"rule":"Has","args":{"item_name":"Progressive Swim"}},{"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Shield","count":2}},{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Wand"}}]},{"rule":"Or","children":[{"rule":"Has","args":{"item_name":"L60 flag 0: lock@128,80 cleared"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}}]}]}
+MAZE from level_60__r5c9's arrival {"x":9,"y":5} to location at (8,5) owned by - side level_60__r5c0: {"rule":"Has","args":{"item_name":"Ghost Spear"}}
+  witness [Ghost Spear] ends 9,5 (owner level_60__r5c9); 0 inputs; owners walked: 
+    last cells: ; plan tail: 
+######## level_16__r3c7 from level_16__r1c1: level_17
+WORLD level_16: members level_16__r1c1 level_16__r1c9 level_16__r3c7 level_16__r4c21
+  entrances {"level_16__r1c1":{"x":2,"y":4},"level_16__r1c9":{"x":9,"y":1},"level_16__r3c7":{"x":7,"y":3},"level_16__r4c21":{"x":22,"y":6}}
+AP level_16__r3c7 → level_17: {"rule":"Has","args":{"item_name":"L16 flag 0: rope@32,16 cleared"}}
+  AP in-world level_16__r1c1 → level_16__r1c9: {"rule":"Has","args":{"item_name":"L16 flag 0: rope@32,16 cleared"}}
+  AP in-world level_16__r1c1 → level_16__r3c7: {"rule":"Has","args":{"item_name":"L16 flag 0: rope@32,16 cleared"}}
+  AP in-world level_16__r1c9 → level_16__r1c1: {"rule":"Has","args":{"item_name":"L16 flag 0: rope@32,16 cleared"}}
+  AP in-world level_16__r1c9 → level_16__r3c7: {"rule":"Has","args":{"item_name":"L16 flag 0: rope@32,16 cleared"}}
+  AP in-world level_16__r1c9 → level_16__r4c21: {"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}}]}
+  AP in-world level_16__r3c7 → level_16__r1c1: {"rule":"Has","args":{"item_name":"L16 flag 0: rope@32,16 cleared"}}
+  AP in-world level_16__r3c7 → level_16__r1c9: {"rule":"Has","args":{"item_name":"L16 flag 0: rope@32,16 cleared"}}
+MAZE from level_16__r1c1's arrival {"x":2,"y":4} to exit at (7,4) owned by level_16__r3c7: {"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Fire"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"L16 flag 0: rope@32,16 cleared"}},{"rule":"Has","args":{"item_name":"Progressive Sword"}}]}
+  witness [Fire] ends 7,4 (owner level_16__r3c7); 17 inputs; owners walked: level_16__r1c1 >  > level_16__r3c7
+    last cells: 5,3[r1c1] 5,2[r1c1] 5,3[r1c1] 6,3[-] 7,3[r3c7] 7,4[r3c7]; plan tail: S,E,E,S
+  witness [Ghost Spear] ends 7,4 (owner level_16__r3c7); 15 inputs; owners walked: level_16__r1c1 >  > level_16__r3c7
+    last cells: 5,5[r1c1] 5,4[r1c1] 5,3[r1c1] 6,3[-] 7,3[r3c7] 7,4[r3c7]; plan tail: USE:spear,E,E,S
+  witness [L16 flag 0: rope@32,16 cleared] ends 7,4 (owner level_16__r3c7); 13 inputs; owners walked: level_16__r1c1 >  > level_16__r3c7
+    last cells: 5,5[r1c1] 5,4[r1c1] 5,3[r1c1] 6,3[-] 7,3[r3c7] 7,4[r3c7]; plan tail: N,E,E,S
+  witness [Progressive Sword] ends 7,4 (owner level_16__r3c7); 17 inputs; owners walked: level_16__r1c1 >  > level_16__r3c7
+    last cells: 5,3[r1c1] 5,2[r1c1] 5,3[r1c1] 6,3[-] 7,3[r3c7] 7,4[r3c7]; plan tail: S,E,E,S

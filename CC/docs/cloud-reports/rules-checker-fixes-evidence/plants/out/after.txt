@@ -1,0 +1,39 @@
+p0-baseline: 1 / 32 / 0  BASELINE  (4181 ms)
+p1-l57-beast-no-weapon: 1 / 33 / 0  swallowed  (4116 ms)
+p2-l56-entry-no-weapon: 2 / 32 / 0  RED ×1  (4158 ms)
+    level_56 → level_57 (landing 1,7) holding [Blue Key,Progressive Swim]: derived false, atlas true
+p3-l82-king-no-weapon: 2 / 31 / 0  RED ×1  (4264 ms)
+    level_82 @ Level 082 - King of Fire holding [Dark Suit]: derived false, atlas true
+p4-l39-r25c9-to-r2c11-free: 2 / 31 / 0  RED ×1  (4028 ms)
+    level_39__r25c9 → level_39__r2c11 holding [L39 flag 8: wandlock@144,592 cleared]: derived false, atlas true
+p5-l39-entry-no-press: 6 / 29 / 0  RED ×5  (3886 ms)
+    level_38__r0c9 → level_39__r25c9 (walk-in from level_38__r8c9) holding []: derived false, atlas true
+    level_39__r25c9 → level_39__r0c9 holding [Fire]: derived false, atlas true
+    level_39__r25c9 → level_39__r2c11 holding [Fire]: derived false, atlas true
+    level_39__r0c9 @ Level 039 - Totem Part 72,40 (walk-in from level_39__r25c9) holding [Fire]: derived false, atlas true
+    level_39__r0c9 → level_40__r35c20 (walk-in from level_39__r25c9) holding [Fire]: derived false, atlas true
+p6-l63-pole7-free: 1 / 33 / 0  swallowed  (4462 ms)
+p7-l63-r6c9-to-l65-free: 1 / 33 / 0  swallowed  (3820 ms)
+p8-l63-r6c9-to-r6c15-no-suit: 4 / 29 / 0  RED ×3  (3612 ms)
+    level_63__r0c1 → level_63__r6c15 holding [Ghost Spear,Progressive Swim]: derived false, atlas true
+    level_63__r6c9 → level_63__r6c15 holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared,Progressive Swim]: derived false, atlas true
+    level_63__r10c2 → level_63__r6c15 holding [Ghost Spear,Progressive Swim]: derived false, atlas true
+p9-l63-chest-no-suit: 1 / 31 / 0  swallowed  (3904 ms)
+p10-l63-pole7-rule-fire: 4 / 30 / 0  RED ×3  (4368 ms)
+    level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared holding [Ghost Spear,Ghost Sword Fusion,Progressive Sword]: derived true, atlas false
+    level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared (walk-in from level_63__r0c1) holding [Ghost Spear]: derived true, atlas false
+    level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared (walk-in from level_63__r10c2) holding [Ghost Spear]: derived true, atlas false
+p11-l72-r0c11-to-r2c10-free: 1 / 34 / 0  swallowed  (3965 ms)
+p12-l65-entry-stricter: 3 / 32 / 0  RED ×2  (3936 ms)
+    level_65__r0c8 → level_63__r6c9 holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared]: derived true, atlas false
+    level_65__r0c8 → level_63__r6c9 (walk-in from level_65__r4c11) holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared]: derived true, atlas false
+p14-l63-r0c1-to-r6c9-free: 4 / 30 / 0  RED ×3  (3976 ms)
+    level_63__r0c1 → level_63__r6c9 holding [Progressive Swim]: derived false, atlas true
+    level_63__r0c1 → level_63__r6c15 holding [Dark Suit,Progressive Swim]: derived false, atlas true
+    level_63__r6c15 @ Level 063 - Chest (from level_63__r0c1) holding [Dark Suit,Progressive Swim]: derived false, atlas true
+p13-l82-king-no-weapon-permissive: 2 / 31 / 0  RED ×1  (3763 ms)
+    level_82 @ Level 082 - King of Fire holding [Dark Suit]: derived false, atlas true — the rules producer leaves level_82/Level 082 - King of Fire uncharged (permissiveBindings), but its entry states no expected derived rule, so it excuses nothing
+
+real	1m0.592s
+user	1m4.754s
+sys	0m1.270s

@@ -1,0 +1,33 @@
+p0-baseline: 1 / 14 / 0  BASELINE  (3463 ms)
+p1-l57-beast-no-weapon: 1 / 15 / 0  swallowed  (3184 ms)
+p2-l56-entry-no-weapon: 2 / 14 / 0  RED ×1  (3315 ms)
+    level_56 → level_57 (landing 1,7) holding [Blue Key,Progressive Swim]: derived false, atlas true
+p3-l82-king-no-weapon: 2 / 13 / 0  RED ×1  (3441 ms)
+    level_82 @ Level 082 - King of Fire holding [Dark Suit]: derived false, atlas true
+p4-l39-r25c9-to-r2c11-free: 2 / 13 / 0  RED ×1  (3131 ms)
+    level_39__r25c9 → level_39__r2c11 holding [L39 flag 8: wandlock@144,592 cleared]: derived false, atlas true
+p5-l39-entry-no-press: 3 / 13 / 0  RED ×2  (3382 ms)
+    level_39__r25c9 → level_39__r0c9 holding [Fire]: derived false, atlas true
+    level_39__r25c9 → level_39__r2c11 holding [Fire]: derived false, atlas true
+p6-l63-pole7-free: 1 / 15 / 0  swallowed  (3458 ms)
+p7-l63-r6c9-to-l65-free: 1 / 15 / 0  swallowed  (3457 ms)
+p8-l63-r6c9-to-r6c15-no-suit: 4 / 11 / 0  RED ×3  (3687 ms)
+    level_63__r0c1 → level_63__r6c15 holding [Ghost Spear,Progressive Swim]: derived false, atlas true
+    level_63__r6c9 → level_63__r6c15 holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared,Progressive Swim]: derived false, atlas true
+    level_63__r10c2 → level_63__r6c15 holding [Ghost Spear,Progressive Swim]: derived false, atlas true
+p9-l63-chest-no-suit: 1 / 13 / 0  swallowed  (4208 ms)
+p10-l63-pole7-rule-fire: 2 / 12 / 0  RED ×2  (3877 ms)
+    level_63__r6c9 → level_63__r0c1 holding [Fire,Ghost Spear,L63 flag 7: lightpole@112,272 cleared]: derived true, atlas false
+    level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared holding [Ghost Spear,Ghost Sword Fusion,Progressive Sword]: derived true, atlas false
+p11-l72-r0c11-to-r2c10-free: 1 / 16 / 0  swallowed  (3493 ms)
+p12-l65-entry-stricter: 2 / 14 / 0  RED ×1  (3949 ms)
+    level_65__r0c8 → level_63__r6c9 holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared]: derived true, atlas false
+p14-l63-r0c1-to-r6c9-free: 4 / 12 / 0  RED ×3  (3763 ms)
+    level_63__r0c1 → level_63__r6c9 holding [Progressive Swim]: derived false, atlas true
+    level_63__r0c1 → level_63__r6c15 holding [Dark Suit,Progressive Swim]: derived false, atlas true
+    level_63__r6c15 @ Level 063 - Chest (from level_63__r0c1) holding [Dark Suit,Progressive Swim]: derived false, atlas true
+p13-l82-king-no-weapon-permissive: 1 / 15 / 0  swallowed  (3641 ms)
+
+real	0m53.588s
+user	0m56.704s
+sys	0m1.398s

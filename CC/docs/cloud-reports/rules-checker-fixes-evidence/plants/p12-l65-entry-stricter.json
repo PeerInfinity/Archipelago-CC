@@ -1,0 +1,1 @@
+[{"region":"level_65__r0c8","exit_to":"level_63__r6c9","rule":{"rule":"And","children":[{"rule":"Has","args":{"item_name":"L63 flag 7: lightpole@112,272 cleared"}},{"rule":"Has","args":{"item_name":"L65 flag 0: lightpole@128,168 cleared"}},{"rule":"Has","args":{"item_name":"Fire"}}]}}]
