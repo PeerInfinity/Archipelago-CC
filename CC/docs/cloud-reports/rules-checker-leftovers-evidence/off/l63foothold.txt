@@ -1,0 +1,12 @@
+PAIR level_63__r6c9 → level_63__r0c1  minimal [["Ghost Spear","L63 flag 7: lightpole@112,272 cleared"],["Ghost Spear","Ghost Sword Fusion","Progressive Sword"]]
+r6c9 fresh arrival {"x":8,"y":18}; r0c1 entrance {"x":1,"y":3}
+WITNESS [Ghost Spear,L63 flag 7: lightpole@112,272 cleared] plan N,N,N,E,E,E,N,N,N,N,N,N,N,N,N,W,W,TURN_W,USE:spear,S,S,W,W,N,N,TURN_W,USE:spear,W
+  ends on 6,6 (owner level_63__r0c1), blocks ["5,6"], witness cell 6,6
+  from that end state: 1 r0c1 cell(s) [6,6]; r0c1 entrance 1,3 not reached; r0c1 exit cells reached: [none]; the L62 press cell 2,4 not reached
+WITNESS [Ghost Spear,Ghost Sword Fusion,Progressive Sword] plan TURN_N,USE:ghostsword,N,N,N,E,E,E,N,N,N,N,N,N,N,N,N,W,W,TURN_W,USE:spear,S,S,W,W,N,N,TURN_W,USE:spear,W
+  ends on 6,6 (owner level_63__r0c1), blocks ["5,6"], witness cell 6,6
+  from that end state: 1 r0c1 cell(s) [6,6]; r0c1 entrance 1,3 not reached; r0c1 exit cells reached: [none]; the L62 press cell 2,4 not reached
+FRESH r6c9 arrival holding [Ghost Spear, L63 flag 7: lightpole@112,272 cleared]
+  every state: 1 r0c1 cell(s) [6,6]; r0c1 entrance 1,3 not reached; r0c1 exit cells reached: [none]; the L62 press cell 2,4 not reached
+FRESH r6c9 arrival holding [Ghost Spear, L63 flag 7: lightpole@112,272 cleared, L63 flag 1: lightpole@64,88 cleared]
+  every state: 26 r0c1 cell(s) [0,3 0,6 1,0 1,1 1,3 1,6 2,1 2,2 2,3 2,4 2,5 2,6 2,7 2,8 3,7 4,0 4,1 4,2 4,3 4,4 4,6 4,7 5,4 5,5 5,6 6,6]; r0c1 entrance 1,3 REACHED; r0c1 exit cells reached: [0,3 0,6 1,0 4,0]; the L62 press cell 2,4 REACHED

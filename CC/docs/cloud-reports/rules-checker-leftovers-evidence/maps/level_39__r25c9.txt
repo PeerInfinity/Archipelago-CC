@@ -1,0 +1,63 @@
+REGION level_39__r25c9  level 39  atlas level_39  19x40  origin {"x":0,"y":0}
+shared world level_39: members level_39__r0c9, level_39__r2c11, level_39__r25c9
+member entrances {"level_39__r0c9":{"x":9,"y":1},"level_39__r2c11":{"x":11,"y":2},"level_39__r25c9":{"x":9,"y":38}}
+payload entrance {"x":9,"y":1}
+    0123456789012345678
+  0 000######X######000
+  1 00###....@#######00
+  2 0###$.###.#.....##0
+  3 0###..###.#......#0
+  4 0########.#......#0
+  5 0######......1...#0
+  6 0####............#0
+  7 0#.....##o##.....#0
+  8 0#.....##o##.....#0
+  9 0#.....oo.oo.....#0
+ 10 0##.#......##....#0
+ 11 0##1#....1.##....#0
+ 12 0#..#............#0
+ 13 0#..####...##....#0
+ 14 0##.####...##....#0
+ 15 0##.........#....#0
+ 16 0###..#.....#....#0
+ 17 0######.....#...##0
+ 18 0########.########0
+ 19 0########.########0
+ 20 00#######.#######00
+ 21 000######.######000
+ 22 00000000#.#00000000
+ 23 00000000#.#00#00000
+ 24 000000#2#3#2##00000
+ 25 000000#0#.#0##00000
+ 26 000000#0#.#0##00000
+ 27 000000#0#.#0##00000
+ 28 000000#0#.#00000000
+ 29 00000000#.#00##0000
+ 30 00000000#.#00##0000
+ 31 00000000#.#00##0000
+ 32 00000000#.#00##0000
+ 33 00000000#.#00##0000
+ 34 00000000#.#00000000
+ 35 00000000#.#00000000
+ 36 00000000#.#00000000
+ 37 00000##0#A#00000000
+ 38 00000##0#L#00000000
+ 39 00000000#X#00000000
+legend: # wall, . floor, 0-9 atlas gate N (mod 10), A.. obstacle (lowercase = a landing on it), $ item cell, o button, X exit, L landing, @ payload entrance
+  A press_target~L39 flag 8: wandlock@144,592 cleared: {"id":"press_target~L39 flag 8: wandlock@144,592 cleared","name":"L39 flag 8: wandlock@144,592 cleared","clear_set_type":"rule","clear_rule":{"rule":"Has","args":{"item_name":"L39 flag 8: wandlock@144,592 cleared"}},"opened_by":"L39 flag 8: wandlock@144,592 cleared","color":"#b06eb8","display":{"mode":"tree"}}
+  0 atlas_gate_0: {"id":"atlas_gate_0","name":"Progressive Swim","clear_set_type":"rule","clear_rule":{"rule":"Has","args":{"item_name":"Progressive Swim"}},"color":"#b06eb8","display":{"mode":"tree"}}
+  1 atlas_gate_1: {"id":"atlas_gate_1","name":"Fire","clear_set_type":"rule","clear_rule":{"rule":"Has","args":{"item_name":"Fire"}},"color":"#b06eb8","display":{"mode":"tree"}}
+  2 atlas_gate_2: {"id":"atlas_gate_2","name":"(Progressive Swim AND (Progressive Sword OR Ghost Spear OR Fire))","clear_set_type":"rule","clear_rule":{"rule":"And","children":[{"rule":"Has","args":{"item_name":"Progressive Swim"}},{"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"Fire"}}]}]},"color":"#b06eb8","display":{"mode":"tree"}}
+  3 atlas_gate_3: {"id":"atlas_gate_3","name":"(Progressive Sword OR Ghost Spear OR Fire)","clear_set_type":"rule","clear_rule":{"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"Fire"}}]},"color":"#b06eb8","display":{"mode":"tree"}}
+  4 atlas_gate_4: {"id":"atlas_gate_4","name":"L39 flag 8: wandlock@144,592 cleared","clear_set_type":"rule","clear_rule":{"rule":"Has","args":{"item_name":"L39 flag 8: wandlock@144,592 cleared"}},"color":"#b06eb8","display":{"mode":"tree"}}
+  X (9,0) level_39__r0c9 -> level_40__r35c20 → level_40__r35c20
+  X (9,39) level_39__r25c9 -> level_38__r0c9 → level_38__r0c9
+  $ (4,2) Level 039 - Totem Part 72,40
+  o (9,7) {"x":9,"y":7,"id":"button_4"} {"kind":"button","holds":"sw_4"}
+  o (9,8) {"x":9,"y":8,"id":"button_1"} {"kind":"button","holds":"sw_1"}
+  o (7,9) {"x":7,"y":9,"id":"button_3"} {"kind":"button","holds":"sw_3"}
+  o (8,9) {"x":8,"y":9,"id":"button_0"} {"kind":"button","holds":"sw_0"}
+  o (10,9) {"x":10,"y":9,"id":"button_2"} {"kind":"button","holds":"sw_2"}
+  o (11,9) {"x":11,"y":9,"id":"button_5"} {"kind":"button","holds":"sw_5"}
+  landing (9,38) ← level_38__r0c9 → level_39__r25c9
+  landing (9,1) ← level_40__r35c20 → level_39__r0c9

@@ -1,0 +1,26 @@
+REGION level_57  level 57  atlas level_57  13x13  origin {"x":0,"y":0}
+shared world level_57: members level_57
+member entrances {"level_57":{"x":6,"y":10}}
+payload entrance {"x":6,"y":10}
+    0123456789012
+  0 #00#######00#
+  1 #00#######00#
+  2 #00#######00#
+  3 #..##$00##..#
+  4 #..#00x00#..#
+  5 #00#00000#00#
+  6 #00000000000#
+  7 #00000000000#
+  8 #00000000000#
+  9 #00000000000#
+ 10 #00000@00000#
+ 11 #00000000000#
+ 12 #############
+legend: # wall, . floor, 0-9 atlas gate N (mod 10), A.. obstacle (lowercase = a landing on it), $ item cell, o button, X exit, L landing, @ payload entrance
+  0 atlas_gate_0: {"id":"atlas_gate_0","name":"Progressive Swim","clear_set_type":"rule","clear_rule":{"rule":"Has","args":{"item_name":"Progressive Swim"}},"color":"#b06eb8","display":{"mode":"tree"}}
+  2 atlas_gate_2: {"id":"atlas_gate_2","name":"(Progressive Sword OR Ghost Spear OR Wand)","clear_set_type":"rule","clear_rule":{"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"Wand"}}]},"color":"#b06eb8","display":{"mode":"tree"}}
+  1 atlas_gate_1: {"id":"atlas_gate_1","name":"(Progressive Swim AND (Progressive Sword OR Ghost Spear OR Wand))","clear_set_type":"rule","clear_rule":{"rule":"And","children":[{"rule":"Has","args":{"item_name":"Progressive Swim"}},{"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"Wand"}}]}]},"color":"#b06eb8","display":{"mode":"tree"}}
+  X (6,4) level_57 -> level_58__r4c1 → level_58__r4c1
+  $ (5,3) Level 057 - Tentacled Beast
+  landing (6,10) ← level_56 → level_57
+  landing (6,4) ← level_58__r4c1 → level_57 | level_58__r6c5 → level_57

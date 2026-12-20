@@ -1,0 +1,39 @@
+REGION level_82  level 82  atlas level_82  20x24  origin {"x":0,"y":0}
+shared world level_82: members level_82
+member entrances {"level_82":{"x":10,"y":17}}
+payload entrance {"x":10,"y":17}
+    01234567890123456789
+  0 0000000##X###0000000
+  1 0000#####00###000000
+  2 0000#####00####00000
+  3 00000##$#00######000
+  4 0000##00#00#00####00
+  5 000###00000000####00
+  6 000#####0000####0000
+  7 000####000000#####00
+  8 00####.000000..###00
+  9 00##....0000....##00
+ 10 00##............##00
+ 11 00###..........###00
+ 12 000###........###000
+ 13 0000####.....###0000
+ 14 000000##..##A##00000
+ 15 000000##..##o#000000
+ 16 0000000#.....#000000
+ 17 0000000##.@.##000000
+ 18 0000000##...#0000000
+ 19 0000000######0000000
+ 20 00000000####00000000
+ 21 00000000000000000000
+ 22 00000000000000000000
+ 23 00000000000000000000
+legend: # wall, . floor, 0-9 atlas gate N (mod 10), A.. obstacle (lowercase = a landing on it), $ item cell, o button, X exit, L landing, @ payload entrance
+  A lock_1: {"id":"lock_1","name":"lock (group 1)","kind":"door","clear_set":[["sw_1"]],"color":"#3a7"}
+  0 atlas_gate_0: {"id":"atlas_gate_0","name":"Dark Suit","clear_set_type":"rule","clear_rule":{"rule":"Has","args":{"item_name":"Dark Suit"}},"color":"#b06eb8","display":{"mode":"tree"}}
+  1 atlas_gate_1: {"id":"atlas_gate_1","name":"(Dark Suit AND (Progressive Sword OR Ghost Spear))","clear_set_type":"rule","clear_rule":{"rule":"And","children":[{"rule":"Has","args":{"item_name":"Dark Suit"}},{"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}}]}]},"color":"#b06eb8","display":{"mode":"tree"}}
+  2 atlas_gate_2: {"id":"atlas_gate_2","name":"(Progressive Sword OR Ghost Spear)","clear_set_type":"rule","clear_rule":{"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Progressive Sword"}},{"rule":"Has","args":{"item_name":"Ghost Spear"}}]},"color":"#b06eb8","display":{"mode":"tree"}}
+  X (9,0) level_82 -> level_96 → level_96
+  $ (7,3) Level 082 - King of Fire
+  o (12,15) {"x":12,"y":15,"id":"button_1"} {"kind":"button","holds":"sw_1"}
+  landing (10,17) ← level_71__r14c12 → level_82
+  landing (9,1) ← level_96 → level_82

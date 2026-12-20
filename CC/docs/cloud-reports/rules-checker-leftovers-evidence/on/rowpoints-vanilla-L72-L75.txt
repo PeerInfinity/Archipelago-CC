@@ -1,0 +1,63 @@
+TRIPLE 0 / 6 / 0 over level_72,level_73,level_75
+ACCEPTED {"label":"level_72__r0c11 → level_72__r2c10","source":"level_72__r0c11","by":"Ghost Spear"}
+ACCEPTED {"label":"level_72__r0c11 → level_72__r5c4","source":"level_72__r0c11","by":"Ghost Spear"}
+ACCEPTED {"label":"level_72__r0c11 → level_72__r6c17","source":"level_72__r0c11","by":"Ghost Spear"}
+ACCEPTED {"label":"level_73__r8c2 → level_73__r2c3","source":"level_73__r8c2","by":"Ghost Spear"}
+ACCEPTED {"label":"level_73__r8c2 → level_73__r4c4","source":"level_73__r8c2","by":"Ghost Spear"}
+ACCEPTED {"label":"level_75__r13c3 → level_75__r11c3","source":"level_75__r13c3","by":"Ghost Spear"}
+
+ROW level_72__r0c11 → level_72__r2c10  [accepted]  arrival=entrance
+  derived: Or(Ghost Spear, Progressive Sword, Progressive Shield×2)
+  ap:      T
+    exit level_72__r0c11 -> level_72__r2c10: ap T
+  counts:  {"compared":24,"unadmitted":0,"ownEvent":0,"of":24}
+  point [] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Dark Suit] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Progressive Shield] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Dark Suit,Progressive Shield] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+
+ROW level_72__r0c11 → level_72__r5c4  [accepted]  arrival=entrance
+  derived: Or(Ghost Spear, Progressive Sword, Progressive Shield×2)
+  ap:      And(Dark Suit, Or(Progressive Sword, Ghost Spear, Progressive Shield×2))
+    exit level_72__r0c11 -> level_72__r5c4: ap And(Dark Suit, Or(Progressive Sword, Ghost Spear, Progressive Shield×2))
+  counts:  {"compared":24,"unadmitted":0,"ownEvent":0,"of":24}
+  point [] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Dark Suit] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Progressive Shield] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Dark Suit,Progressive Shield] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+
+ROW level_72__r0c11 → level_72__r6c17  [accepted]  arrival=entrance
+  derived: Or(Ghost Spear, Progressive Sword, Progressive Shield×2)
+  ap:      And(Dark Suit, Or(Progressive Sword, Ghost Spear, Progressive Shield×2))
+    exit level_72__r0c11 -> level_72__r6c17: ap And(Dark Suit, Or(Progressive Sword, Ghost Spear, Progressive Shield×2))
+  counts:  {"compared":24,"unadmitted":0,"ownEvent":0,"of":24}
+  point [] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Dark Suit] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Progressive Shield] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Dark Suit,Progressive Shield] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+
+ROW level_73__r8c2 → level_73__r2c3  [accepted]  arrival=entrance
+  derived: Or(Ghost Spear, Progressive Sword, And(Dark Suit, Progressive Shield×2))
+  ap:      And(Or(Progressive Sword, Ghost Spear, Progressive Shield×2), Dark Suit)
+    exit level_73__r8c2 -> level_73__r2c3: ap And(Or(Progressive Sword, Ghost Spear, Progressive Shield×2), Dark Suit)
+  counts:  {"compared":24,"unadmitted":0,"ownEvent":0,"of":24}
+  point [Dark Suit] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Dark Suit,Progressive Shield] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+
+ROW level_73__r8c2 → level_73__r4c4  [accepted]  arrival=entrance
+  derived: Or(Ghost Spear, Progressive Sword, Progressive Shield×2)
+  ap:      And(Or(Progressive Sword, Ghost Spear, Progressive Shield×2), Dark Suit)
+    exit level_73__r8c2 -> level_73__r4c4: ap And(Or(Progressive Sword, Ghost Spear, Progressive Shield×2), Dark Suit)
+  counts:  {"compared":24,"unadmitted":0,"ownEvent":0,"of":24}
+  point [Dark Suit] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Dark Suit,Progressive Shield] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+
+ROW level_75__r13c3 → level_75__r11c3  [accepted]  arrival=entrance
+  derived: Or(Ghost Spear, Progressive Sword, Progressive Shield×2)
+  ap:      T
+    exit level_75__r13c3 -> level_75__r11c3: ap T
+  counts:  {"compared":24,"unadmitted":0,"ownEvent":0,"of":24}
+  point [] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Dark Suit] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Progressive Shield] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -
+  point [Dark Suit,Progressive Shield] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: -

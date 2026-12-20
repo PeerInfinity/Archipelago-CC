@@ -1,0 +1,563 @@
+PLANTED level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared[0]: Ghost Spear  ⇒  T
+TRIPLE 1 / 15 / 0 over level_38,level_39,level_56,level_57,level_58,level_61,level_62,level_63,level_65,level_71,level_72,level_82,level_96
+PROBLEM level_63__r6c9 → level_63__r0c1 holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared]: derived true, atlas false
+ACCEPTED {"label":"level_39__r25c9 → level_39__r0c9","source":"level_39__r25c9","by":"L39 flag 8: wandlock@144,592 cleared"}
+ACCEPTED {"label":"level_39__r25c9 → level_39__r2c11","source":"level_39__r25c9","by":"L39 flag 8: wandlock@144,592 cleared"}
+ACCEPTED {"label":"level_57 @ Level 057 - Tentacled Beast","source":"level_57","by":"Progressive Swim"}
+ACCEPTED {"label":"level_63__r6c9 → level_63__r6c15","source":"level_63__r6c9","by":"Ghost Spear"}
+ACCEPTED {"label":"level_63__r6c9 → level_63__r6c15","source":"level_63__r6c9","by":"Progressive Swim"}
+ACCEPTED {"label":"level_63__r6c9 → level_63__r6c15","source":"level_63__r6c9","by":"no AP crossing into level_63__r6c9 from outside its world admits this arrival"}
+ACCEPTED {"label":"level_63__r6c9 → level_63__r10c2","source":"level_63__r6c9","by":"Progressive Swim"}
+ACCEPTED {"label":"level_63__r6c9 → level_63__r10c2","source":"level_63__r6c9","by":"no AP crossing into level_63__r6c9 from outside its world admits this arrival"}
+ACCEPTED {"label":"level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared","source":"level_63__r6c9","by":"Ghost Spear"}
+ACCEPTED {"label":"level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared","source":"level_63__r6c9","by":"Progressive Swim"}
+ACCEPTED {"label":"level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared","source":"level_63__r6c9","by":"no AP crossing into level_63__r6c9 from outside its world admits this arrival"}
+ACCEPTED {"label":"level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9)","source":"level_63__r6c9","by":"Ghost Spear"}
+ACCEPTED {"label":"level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9)","source":"level_63__r6c9","by":"Progressive Swim"}
+ACCEPTED {"label":"level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9)","source":"level_63__r6c9","by":"no AP crossing into level_63__r6c9 from outside its world admits this arrival"}
+ACCEPTED {"label":"level_82 @ Level 082 - King of Fire","source":"level_82","by":"Dark Suit"}
+
+ROW level_39__r25c9 → level_39__r0c9  [accepted]  arrival=entrance
+  derived: And(Fire, L39 flag 8)
+  ap:      null
+  counts:  {"compared":32,"unadmitted":0,"ownEvent":0,"of":32}
+  point [Fire] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Ghost Spear] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Progressive Swim] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Ghost Spear,Progressive Swim] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Progressive Sword] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Ghost Spear,Progressive Sword] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Progressive Swim,Progressive Sword] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Ghost Spear,Progressive Swim,Progressive Sword] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+
+ROW level_39__r25c9 → level_39__r2c11  [accepted]  arrival=entrance
+  derived: Or(And(Fire, L39 flag 8), And(Ghost Spear, L39 flag 8), And(L39 flag 8, Progressive Sword))
+  ap:      Or(Progressive Sword, Ghost Spear, Fire)
+    exit level_39__r25c9 -> level_39__r2c11: ap Or(Progressive Sword, Ghost Spear, Fire)
+  counts:  {"compared":32,"unadmitted":0,"ownEvent":0,"of":32}
+  point [Fire] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Ghost Spear] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Ghost Spear] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Progressive Swim] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Progressive Swim] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Ghost Spear,Progressive Swim] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Progressive Sword] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Progressive Sword] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Progressive Sword] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Ghost Spear,Progressive Sword] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Progressive Swim,Progressive Sword] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Progressive Swim,Progressive Sword] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Progressive Swim,Progressive Sword] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+  point [Fire,Ghost Spear,Progressive Swim,Progressive Sword] derived false atlas true | implied: L39 flag 8: wandlock@144,592 cleared | permissive: - | fresh: unadmitted
+
+ROW level_57 @ Level 057 - Tentacled Beast  [accepted]  arrival=entrance
+  derived: Or(And(Ghost Spear, Progressive Swim), And(Progressive Swim, Progressive Sword), And(Progressive Swim, Wand))
+  ap:      Or(Progressive Sword, Ghost Spear, Wand)
+  counts:  {"compared":24,"unadmitted":0,"ownEvent":0,"of":24}
+  point [Ghost Spear] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Wand] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Wand] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Progressive Sword,Wand] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Progressive Sword,Wand] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+
+ROW level_63__r6c9 → level_63__r0c1  [problem]  arrival=entrance
+  derived: Or(And(Ghost Spear, L63 flag 7), And(Ghost Spear, Ghost Sword Fusion, Progressive Sword))
+  ap:      And(Ghost Spear, L63 flag 1)
+    exit level_63__r6c9 -> level_63__r0c1: ap And(Ghost Spear, L63 flag 1)
+  counts:  {"compared":27,"unadmitted":0,"ownEvent":0,"of":35}
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 7: lightpole@112,272 cleared] derived true atlas false | implied: Progressive Swim | permissive: - | fresh: -
+
+ROW level_63__r6c9 → level_63__r6c15  [accepted]  arrival=entrance
+  derived: Or(And(Dark Suit, L63 flag 7), And(Dark Suit, Ghost Spear, Ghost Sword Fusion, Progressive Sword))
+  ap:      Dark Suit
+    exit level_63__r6c9 -> level_63__r6c15: ap Dark Suit
+  counts:  {"compared":480,"unadmitted":0,"ownEvent":0,"of":768}
+  point [Dark Suit] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+
+ROW level_63__r6c9 → level_63__r10c2  [accepted]  arrival=entrance
+  derived: Or(And(Ghost Spear, L63 flag 1, L63 flag 7), And(Ghost Spear, Ghost Sword Fusion, L63 flag 1, Progressive Sword))
+  ap:      null
+  counts:  {"compared":480,"unadmitted":0,"ownEvent":0,"of":768}
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+
+ROW level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared  [accepted]  arrival=entrance
+  derived: And(Ghost Spear, Ghost Sword Fusion, Progressive Sword)
+  ap:      T
+  counts:  {"compared":240,"unadmitted":0,"ownEvent":240,"of":768}
+  point [] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Sword Fusion] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Sword Fusion,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Sword Fusion,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Sword Fusion,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Sword Fusion,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Sword Fusion,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+
+ROW level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9)  [accepted]  arrival=from level_63__r6c9
+  derived: Or(And(Dark Suit, L63 flag 7), And(Dark Suit, Ghost Spear, Ghost Sword Fusion, Progressive Sword))
+  ap:      Dark Suit
+  counts:  {"compared":480,"unadmitted":0,"ownEvent":0,"of":768}
+  point [Dark Suit] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Sword] derived false atlas true | implied: Ghost Spear + Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Sword] derived false atlas true | implied: Progressive Swim | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Sword Fusion,L63 flag 1: lightpole@64,88 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: Ghost Spear | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+  point [Dark Suit,Ghost Spear,L63 flag 1: lightpole@64,88 cleared,L63 flag 6: lightpole@48,272 cleared,L65 flag 0: lightpole@128,168 cleared,Progressive Swim×2,Progressive Sword] derived false atlas true | implied: - | permissive: - | fresh: unadmitted
+
+ROW level_82 @ Level 082 - King of Fire  [accepted]  arrival=entrance
+  derived: Or(And(Dark Suit, Ghost Spear), And(Dark Suit, Progressive Sword))
+  ap:      Or(Progressive Sword, Ghost Spear)
+  counts:  {"compared":8,"unadmitted":0,"ownEvent":0,"of":8}
+  point [Ghost Spear] derived false atlas true | implied: Dark Suit | permissive: - | fresh: -
+  point [Progressive Sword] derived false atlas true | implied: Dark Suit | permissive: - | fresh: -
+  point [Ghost Spear,Progressive Sword] derived false atlas true | implied: Dark Suit | permissive: - | fresh: -

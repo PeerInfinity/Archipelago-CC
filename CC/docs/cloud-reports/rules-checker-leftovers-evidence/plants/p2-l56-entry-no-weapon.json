@@ -1,0 +1,1 @@
+[{"region":"level_56","exit_to":"level_57","rule":{"rule":"And","children":[{"rule":"Has","args":{"item_name":"Blue Key"}},{"rule":"Has","args":{"item_name":"Progressive Swim"}}]}}]
