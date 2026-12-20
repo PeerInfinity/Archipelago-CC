@@ -20,6 +20,10 @@ import {
 } from './mazeRoomEngine.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { scriptedStep } from './tileSpike/tileStep.js';
+import { deriveExportAtlasOf } from './mazeAtlasDerivation.js';
+import { oneRoomLibrary } from './mazeHandRule.fixtures.js';
+import { handRuleDraftAt, withHandRule } from './mazeHandRuleTool.js';
+import { emptyMazeOverlay } from './mazeSetAdapter.js';
 import HELPERS from './tileSpike/maze_tiles.helpers.json' with { type: 'json' };
 import { cloneWorld, serializeMazeLevel } from './procgenMaze.js';
 
@@ -244,6 +248,20 @@ describe('Erase, copy, paste, move', () => {
         expect(r).toMatchObject({ ok: false, description: HAZARD_TEXTS.pullTileTaken(4, 3, 3, 3) });
     });
 
+    /** ⛓ lab-25: a paste that replaces a trap takes its record too, unless another trap names it (Phase 0 § 2: a left record makes the room unexportable). */
+    it('a paste over a trap\'s tile takes the trap\'s record, and keeps a record another trap still names', () => {
+        const s = createEditSession(mazeEditAdapter, fresh());
+        s.apply(place(3, 3, SUIT, { from: ['3,4'] }));
+        expect(s.apply(rectPasteOps(mazeEditAdapter, s.record(), rectCopy(mazeEditAdapter, s.record(), { x: 2, y: 2, w: 1, h: 1 }), 3, 3)).applied).toBe(true);
+        expect([s.record().pulls, s.record().obstacleLib.pull_1]).toEqual([undefined, undefined]);
+        const shared = createEditSession(mazeEditAdapter, load(room(OPEN, {}, {
+            pulls: [{ x: 3, y: 3, from: [{ x: 3, y: 4 }], gate: 'g' }, { x: 7, y: 3, from: [{ x: 7, y: 4 }], gate: 'g' }],
+            obstacleLib: { g: { id: 'g', kind: 'pull', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: SUIT } } } },
+        })));
+        expect(shared.apply(rectPasteOps(mazeEditAdapter, shared.record(), rectCopy(mazeEditAdapter, shared.record(), { x: 2, y: 2, w: 1, h: 1 }), 3, 3)).applied).toBe(true);
+        expect([shared.record().pulls.length, Boolean(shared.record().obstacleLib.g)]).toEqual([1, true]);
+    });
+
     it('a trap whose record is not in this room is refused by P12', () => {
         no(fresh(), { op: 'setPull', x: 4, y: 3, copy: 'pull_9', from: ['4,4'] }, HAZARD_TEXTS.pullNotInRoom());
     });
@@ -374,5 +392,32 @@ describe('a block on the trap\'s tile (design-25 P3, known limit)', () => {
             }
         }
         expect(seen.size).toBeGreaterThan(10);
+    });
+});
+
+/**
+ * ⛓ lab-maze-hazards' finding (landing 2 prep): a trap can't be the only way between two parts of a room's floor. Such a room isn't
+ * exported, not even with a hand rule: the floor splits into two components and the derivation refuses before any hand rule is read.
+ */
+describe('a trap as the only way between two parts of the floor', () => {
+    const exportOf = (payload) => {
+        try {
+            const d = deriveExportAtlasOf({ library: oneRoomLibrary('r', structuredClone(payload)), overlay: { ...emptyMazeOverlay(), start: 0 } });
+            return d.derivation?.refused?.message ?? (d.atlas ? 'exported' : 'no atlas');
+        } catch (e) { return e.message; }
+    };
+    it('is refused with the split-floor sentence, with and without the hand rule the Hand rule tool drafts', () => {
+        const w = load(room(['########', '#P.#...X', '#..#...#', '########']));
+        ok(w, place(4, 1));
+        ok(w, tile(2, 1, '4,1')); // ⛓ the tool lets a tile beyond the wall be added; only that step reaches the exit's side
+        const payload = serializeMazeLevel(w);
+        for (const e of payload.exits) e.side = 'E';
+        expect(roomLoadError(w)).toBe(null);
+        const ruled = withHandRule(payload, { ...handRuleDraftAt(payload, 4, 1).draft, rule: { rule: 'Has', args: { item_name: SUIT } } });
+        for (const p of [payload, ruled]) expect(exportOf(p)).toMatch(/floor splits into more than one component/);
+        // ⛓ control: with the wall opened, the same trap and hand rule reach the check (no split-floor refusal)
+        const open = structuredClone(ruled);
+        open.tiles[1 * open.width + 3] = 0;
+        expect(exportOf(open)).not.toMatch(/floor splits/);
     });
 });

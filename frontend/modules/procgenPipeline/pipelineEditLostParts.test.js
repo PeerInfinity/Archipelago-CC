@@ -38,6 +38,8 @@ const KINDS = {
     'a place where blocks sink': [([x, y]) => [{ op: 'toggleSink', x, y }], 'places where blocks sink'],
     'a block and a place where it sinks': [([x, y], [x2, y2]) => [
         { op: 'setBlock', x, y }, { op: 'toggleSink', x: x2, y: y2 }], 'pushable blocks and places where blocks sink'],
+    // ⛓ lab-maze-pull-tool — the tool's own trap, its first tiles derived as the click derives them
+    'a trap that pulls you in': [([x, y]) => [{ op: 'setPull', x, y, item: 'Dark Suit' }], 'traps that pull you in'],
 };
 
 let compiled;
