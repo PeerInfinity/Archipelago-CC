@@ -26,6 +26,7 @@
     "ghostRopeCut.js",
     "hammerRungStallShare.js",
     "hazards.js",
+    "heldRetryContinue.js",
     "lavaBossPolicy.js",
     "lightsRolloutShare.js",
     "lightsVerb.js",

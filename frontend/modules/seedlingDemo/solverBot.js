@@ -319,6 +319,7 @@ import {
     TENTACLE_BEAST_POLICY_VARIANTS, createTentacleBeastPolicy, tentacleBeastPolicyStep, tentacleBeastSettleStep,
 } from './tentacleBeastPolicy.js';
 import { pageSolverEnvSwitchOff } from './solverEnvChannel.js';
+import { HELD_RETRY_CONTINUE } from './heldRetryContinue.js';
 
 /**
  * ⛓⛓⛓ THE TRANSIT PROBE'S OWN NON-VACUITY, AS A FUNCTION.
@@ -31593,7 +31594,8 @@ function solveSegmentDeadlined(o) {
  * a rung can be driven under a deadline one layer in (the kill-chaser scan's
  * fine rows call `deriveKillByChaser` directly, as slice 12b′'s rows do). `fn`'s
  * object result gains `deadline` when a site tripped; a `SolverRefusal` it
- * throws gains the clause and `e.deadline`. Nested installs restore the outer.
+ * throws gains the clause and `e.deadline`. Nested installs restore the outer. ⛓ seedling-held-retry-continue
+ * (`HELD_RETRY_CONTINUE`, ON): a `SolverBotError` thrown after the trip gains `e.deadline` too (its message unchanged).
  *
  * ⛓⛓ SDC (⛓ FF-HARNESS hand-over 1, `CC/docs/cloud-reports/seedling-hammer-ff-harness.md` § 11.1) — A TRIPPED
  * RESULT KEEPS ITS `liveRun`. B3's contract: a rewound segment's result carries `liveRun` (not enumerable), the run
@@ -31627,6 +31629,11 @@ export function withSolveDeadline({ shouldStop, fineCheckpoints = false }, fn) {
     } catch (e) {
         if (deadline.first !== null && e instanceof SolverRefusal) {
             e.message += deadlineClause(deadline);
+            e.deadline = deadlineReport(deadline);
+        } else if (HELD_RETRY_CONTINUE.enabled && deadline.first !== null && e instanceof SolverBotError && !e.deadline) {
+            // ⛓ seedling-held-retry-continue (`HELD_RETRY_CONTINUE`, ON): a solver error after the trip is the budget's
+            // too (the press kill skips its HAMMER_SAFETY fallback once a deadline tripped): it carries the mark, so
+            // the page reads it as a cut and the held retry runs the pass again. An inner segment's own mark stands.
             e.deadline = deadlineReport(deadline);
         }
         throw e;

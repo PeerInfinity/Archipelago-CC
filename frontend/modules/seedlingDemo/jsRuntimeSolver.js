@@ -94,6 +94,7 @@ import { expiryAction, expiryFailure, SOLVE_RETRY_BUDGET_FACTOR } from './wasmPl
 import { takeHeldRetry } from './solveAheadCore.js';
 // ⛓ PIT HITLESS COST (inside `PIT_LANDING_PICK`, ON by default): a pass whose pit rung was starved by its share is a budget cut
 import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS } from './pitLandingPick.js';
+import { HELD_RETRY_CONTINUE } from './heldRetryContinue.js';
 
 /** Refutations of one goal's plans before the goal FAILS, by name (§2.2 step 5). */
 export const MAX_REFUTATIONS = 3;
@@ -307,10 +308,14 @@ export function upgradeWindowWork(budgetWork, windowWork = null) {
     return windowWork !== null && Number.isFinite(w) && w > 0 ? Math.min(w, budgetWork) : budgetWork;
 }
 
-/** ⛓ DETERMINISTIC BUDGET — one attempt's work clock: the hook calls its passes have made. */
+/**
+ * ⛓ DETERMINISTIC BUDGET — one attempt's work clock: the hook calls its passes have made. ⛓ seedling-held-retry-continue
+ * — `rebase(n)` takes `n` units off the count (a continued attempt starts its pass's count again, as a held retry's
+ * fresh clock would), and answers the new count.
+ */
 export function createWorkClock() {
     let units = 0;
-    return { tick() { units += 1; return units; }, get units() { return units; } };
+    return { tick() { units += 1; return units; }, rebase(n) { units -= n; return units; }, get units() { return units; } };
 }
 
 /**
@@ -339,11 +344,15 @@ export function createWorkClock() {
  *   `refill`          ⛓ L12-DASH (`DASH_WINDOW_REFILL`'s `dash-refill` pass only; with `dashOnly`): the dash
  *                     asks are counted since the scan's last ACCEPTED window, so a scan still certifying windows
  *                     is not cut. Absent = the rules above exactly.
+ *   `extend`          ⛓ seedling-held-retry-continue (`solveAnytime`'s continue): `(site) => newBudget | null`, asked
+ *                     ONCE, at the ask that would first trip the budget; a number is the budget from then on (the
+ *                     callee has rebased `work`, so the ask is counted again on the new count), null trips as before.
+ *                     Absent = the rules above exactly.
  * `limit` records which bound tripped first ('window' / 'budget'), for the
  * pass row. No budget (the in-place service) → no deadline at all.
  */
 export function passShouldStop(p, { budgetWork = null, windowWork = null, planInHand = false, work, limit = {}, dashOnly = false,
-    refill = false }) {
+    refill = false, extend = null }) {
     if (!(Number.isFinite(budgetWork) && budgetWork > 0)) return null;
     const windowAt = p.stop === 'window' && planInHand ? upgradeWindowWork(budgetWork, windowWork) : null;
     if (dashOnly && windowAt !== null) {
@@ -352,7 +361,12 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
         // dash window refills the window
         let accepts = refill ? dashWindowAcceptCount() : null;
         return withUnitsLeft((site) => {
-            const n = work.tick();
+            let n = work.tick();
+            if (n > budgetWork && extend !== null && limit.first === undefined) {
+                const next = extend(site);
+                extend = null; // asked once
+                if (next !== null) { budgetWork = next; n = work.units; }
+            }
             if (n > budgetWork) { limit.first ??= 'budget'; return true; }
             if (site !== 'sword-dash') return false;
             if (accepts !== null && dashWindowAcceptCount() !== accepts) { accepts = dashWindowAcceptCount(); dashAsks = 0; }
@@ -362,7 +376,12 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
         }, () => budgetWork - work.units, work);
     }
     return withUnitsLeft((site) => {
-        const n = work.tick();
+        let n = work.tick();
+        if (n > budgetWork && extend !== null && limit.first === undefined) {
+            const next = extend(site);
+            extend = null; // asked once
+            if (next !== null) { budgetWork = next; n = work.units; }
+        }
         if (n > budgetWork) { limit.first ??= 'budget'; return true; }
         if (windowAt !== null && n > windowAt) { limit.first ??= 'window'; return true; }
         return false;
@@ -891,17 +910,38 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     const rows = [];
     // ⛓ DETERMINISTIC BUDGET — the request's budget and upgrade window, in WORK units (absent in place), on
     // ONE work clock from this attempt's start. `clock` only times the rows (`ms`); it decides nothing.
-    const { budgetWork = null, upgradeWindowWork: windowWork = null, ...tape } = request;
+    // ⛓ seedling-held-retry-continue: `let` — a continued attempt raises `budgetWork`
+    let { budgetWork = null, upgradeWindowWork: windowWork = null, continueBudgetWork = null, ...tape } = request;
     const work = createWorkClock();
+    // ⛓ seedling-held-retry-continue (`HELD_RETRY_CONTINUE`, ON; heldRetryContinue.js): a request that carries
+    // `continueBudgetWork` (the JS page's first ask) continues into the held retry instead of stopping: `continued` is
+    // `{pass, site, kept, budget}` once it has (the pass, the site that would have tripped, the units it had spent
+    // there, the budget it continued on).
+    const mayContinue = HELD_RETRY_CONTINUE.enabled && budgetLimited(budgetWork) && Number.isFinite(continueBudgetWork)
+        && continueBudgetWork > budgetWork;
+    let continued = null;
+    let continuedAt = 0;
     // ⛓ hammer-phase F1-REFUSAL (`REFUSAL_STAND_BOMBS`, OFF ⇒ never armed): watch the ladder's strikes for a lobber
     const lobberWatch = REFUSAL_STAND_BOMBS.enabled ? armStrikeStandLobber() : null;
     for (let i = 0; i < passes.length; i += 1) {
         const p = passes[i];
         const t0 = clock();
-        const w0 = work.units;
+        let w0 = work.units;
         const limit = {};
+        // ⛓ seedling-held-retry-continue — with no plan in hand the held retry would run this pass again from its start
+        // with `passesAfter`, a fresh clock and `continueBudgetWork`: so here, at the would-be trip, this pass becomes that
+        // retry's first. A `sword-dash` trip keeps its rule (the pass may still return a partial dash plan the page plays).
+        const extend = mayContinue && continued === null && best?.ok !== true ? (site) => {
+            if (site === 'sword-dash' || continued !== null) return null;
+            continued = { pass: p.pass, site, kept: work.units - w0 - 1, budget: continueBudgetWork };
+            continuedAt = i;
+            work.rebase(w0);
+            w0 = 0;
+            budgetWork = continueBudgetWork;
+            return budgetWork;
+        } : null;
         const shouldStop = passShouldStop(p, { budgetWork, windowWork, planInHand: best?.ok === true, work, limit,
-            ...(DASH_ONLY_WINDOW.enabled ? { dashOnly: true } : {}) });
+            ...(DASH_ONLY_WINDOW.enabled ? { dashOnly: true } : {}), ...(extend ? { extend } : {}) });
         // ⛓ RECALIBRATE — a budgeted pass always asks the FINE checkpoints (`FINE_CHECKPOINTS`): the constants
         // above are counted in fine units, so every production path (JS page, wasm arrival, continuation,
         // held retry — all of them requests to this function) spends the unit they were calibrated in.
@@ -932,6 +972,8 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         try { onPass(answer, best, i); } catch { /* a listener's bug is not the solve's */ }
         if (answer.kind === 'divergence') { best = answer; break; }
     }
+    // ⛓ seedling-held-retry-continue — the tries after the ladder ask the passes the held retry would have held
+    if (continued !== null) passes = passes.slice(continuedAt);
     // ⛓ HIT-AVOID PASS (OFF) — every pass's plan takes a hit: try the first pass's search from a later start.
     if (HIT_AVOID_PASS.enabled && best?.ok === true && best.kind !== 'divergence' && planTakesHit(best.plan) === true) {
         if (HIT_AVOID_PLAN_PASS.enabled) {
@@ -990,6 +1032,7 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     // answer — `betterAnswer` never lets it replace what an earlier attempt's passes said.
     best ??= last ?? { ok: false, kind: 'refusal', message: 'no solver pass ran' };
     const spent = budgetLimited(budgetWork) ? { work: work.units } : {};
+    if (continued !== null) best = { ...best, continued, ...(best.ok ? { plan: { ...best.plan, continued } } : {}) };
     return { ...best, passes: rows, ...spent, ...(best.ok ? { plan: { ...best.plan, passes: rows, ...spent } } : {}) };
 }
 
@@ -1841,7 +1884,9 @@ export function createRuntimeSolver({
     const stats = { solves: 0, refutations: 0, declines: 0, played: 0, lastSolve: null, lastDecline: null, lastDeclineObstacle: null,
         expiries: 0, stale: 0, solving: false, lastWaitMs: null, provisionalPlays: 0, backstops: 0, stops: 0,
         // ⛓ seedling-js-held-retry — the held retries asked, the continuations asked, and each W7 fallback (named)
-        retries: 0, continuations: 0, fallbacks: [] };
+        retries: 0, continuations: 0, fallbacks: [],
+        // ⛓ seedling-held-retry-continue — the cut answers whose first ask had already run on into its held retry
+        continues: 0 };
 
     const emit = (e) => { try { onEvent(e); } catch { /* a listener's bug is not the solve's */ } };
 
@@ -1888,6 +1933,9 @@ export function createRuntimeSolver({
             equips: playedEquips.get(session) ?? null,
             // ⛓ DETERMINISTIC BUDGET — the worker's pass deadlines, in work units (the in-place service drops both).
             budgetWork: budget, upgradeWindowWork: upgradeWindow,
+            // ⛓ seedling-held-retry-continue (`HELD_RETRY_CONTINUE`, ON): the first ask may run on into what its held
+            // retry would ask (`solveAnytime`'s continue); `retryHeld` takes it off again
+            ...(HELD_RETRY_CONTINUE.enabled && budgetLimited(budget) ? { continueBudgetWork: budget * SOLVE_RETRY_BUDGET_FACTOR } : {}),
         };
         // ⛓ W7 — a CONTINUATION: this goal's first ask, on the run and in the level where an EARLIER goal's plan was
         // played (the wasm page's "solving on from the held room"). Every other ask (a re-solve after a refutation, a
@@ -1927,7 +1975,9 @@ export function createRuntimeSolver({
         const passes = heldRetryPasses(passesAfter(p.request.passes ?? ANYTIME_PASSES, p.handle.answered ?? 0), cut);
         if (passes.length === 0) return false;
         const next = p.budget * SOLVE_RETRY_BUDGET_FACTOR;
-        const request = { ...p.request, passes, budgetWork: next };
+        // eslint-disable-next-line no-unused-vars -- ⛓ seedling-held-retry-continue: the retry is not continued again
+        const { continueBudgetWork: _continue, ...asked } = p.request;
+        const request = { ...asked, passes, budgetWork: next };
         const budgets = [...p.budgets, next];
         const retries = p.retries + 1;
         stats.retries += 1;
@@ -2128,11 +2178,15 @@ export function createRuntimeSolver({
         // (`expiryFailure`) — or, on a continuation, falls back (W7). `seedlingWasmPlayback.pollSolve` :1544-1562.
         if (expired) {
             const unanswered = (p.handle.answered ?? 0) < (p.request.passes ?? ANYTIME_PASSES).length;
-            const action = expiryAction({ provisional: r, retries: p.retries, unanswered });
+            // ⛓ seedling-held-retry-continue — a continued answer has had its held retry (`continued`): the policy reads it so
+            const ran = r.continued ? 1 : 0;
+            if (ran) stats.continues += 1;
+            const action = expiryAction({ provisional: r, retries: p.retries + ran, unanswered });
             if (action === 'retry' && retryHeld(p, r)) return { solving: true };
             if (action !== 'provisional') {
                 const refusal = betterAnswer(p.best, r) ? r : p.best;
-                const why = expiryFailure({ goal: p.goal, budgets: p.budgets, refusal });
+                const why = expiryFailure({ goal: p.goal, budgets: ran ? [...p.budgets, r.continued.budget]
+                    : p.budgets, refusal });
                 return refused(p, refusal, () => (p.continuation && fallback(p, why, 'continuation-budget')
                     ? { solving: true } : { failed: why }));
             }

@@ -106,7 +106,10 @@ describe('⛓ (b) what the page\'s held retry sends', () => {
         const asked = withHeldRetryFullFirst(false, () => sent(firstPassCut));
         expect(asked.map((a) => a.budgetWork)).toEqual([640, 2560]);
         expect(asked[0].passes).toBeUndefined();
-        expect(JSON.parse(asked[1].json)).toEqual({ ...JSON.parse(asked[0].json), passes: JSON.parse(JSON.stringify(ANYTIME_PASSES)), budgetWork: 2560 });
+        // ⛓ seedling-held-retry-continue — the first ask's `continueBudgetWork` is not sent again
+        const { continueBudgetWork, ...first } = JSON.parse(asked[0].json);
+        expect(continueBudgetWork).toBe(2560);
+        expect(JSON.parse(asked[1].json)).toEqual({ ...first, passes: JSON.parse(JSON.stringify(ANYTIME_PASSES)), budgetWork: 2560 });
     });
 
     it('ON, the cut was in the first pass: the full pass first; the first ask and the rest of the retry are unchanged', () => {
