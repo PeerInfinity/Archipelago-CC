@@ -773,9 +773,6 @@ async function playbackBotLoopModeAdventure(testController, { source }) {
   const sphereLocations = (sphereState.getSphereData() ?? []).flatMap((e) => e?.locations ?? []);
   testController.reportCondition('sphere log has locations', sphereLocations.length > 0);
   bot.refresh();
-  const sourceBefore = bot.getTargetSource();
-  bot.setTargetSource(source);
-  testController.assertEqual('the bot\'s source', source, bot.getTargetSource());
 
   // Generate Costs, the Loops panel's own button (it enters Loop mode when it is done).
   testController.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' });
@@ -790,8 +787,11 @@ async function playbackBotLoopModeAdventure(testController, { source }) {
   if (!ready) return testController.getOverallResult();
 
   const instantBefore = !!loopState.instantMode;
+  const sourceBefore = bot.getTargetSource();
   loopState.setInstantMode(true);
   try {
+    bot.setTargetSource(source);
+    testController.assertEqual('the bot\'s source', source, bot.getTargetSource());
     testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
     await bot.play();
     const finished = await testController.pollForCondition(
