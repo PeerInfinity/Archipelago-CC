@@ -476,7 +476,9 @@ async function resetToTheDoor(tc) {
         gs.setLoopModeActive(true);
         gs.refillMana?.();
         for (const [to, exit, from] of [['B', 'A -> B', 'A'], ['Out', 'B -> Out', 'B'], ['B', 'Out -> B', 'Out'], ['A', 'B -> A', 'B'], ['B', 'A -> B', 'A']]) gs.updatePath(to, exit, from);
-        for (const v of resolveQueueBlocks(loops.getActionQueue()).visits) loops.setBlockMode(v.name, v.instance, 'manual');
+        for (const v of resolveQueueBlocks(loops.getActionQueue()).visits) {
+            if (v.name !== 'Menu') loops.setBlockMode(v.name, v.instance, 'manual'); // nobody can play Menu: it would stay parked there
+        }
         loops.setGameSpeed(10000);
         loops.startProcessing();
         for (const [region, dirs] of [['A', 'SSSEEEE'], ['B', 'E'], ['Out', 'EW'], ['B', 'W']]) {
