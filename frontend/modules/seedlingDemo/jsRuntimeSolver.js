@@ -673,7 +673,7 @@ export const dashRefillAsks = (rows, best) => best?.ok === true && best.kind !==
 export const dashRefillPassOf = (passes, rows) => (passes ?? [])
     .find((q) => q?.stop === 'window' && rows.some((r) => r.pass === q.pass && r.limit === 'window')) ?? null;
 
-/** ⛓⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF): the switch lives in `hitPlanRetry.js` (read on the page's main thread). */
+/** ⛓⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, ON by default): the switch lives in `hitPlanRetry.js` (read on the page's main thread). */
 export { HIT_PLAN_RETRY, HIT_PLAN_RETRY_DEFAULT, hitPlanHeldOpen, hitPlanRetryAsks, withHitPlanRetry } from './hitPlanRetry.js';
 
 /**
