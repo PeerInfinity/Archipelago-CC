@@ -31,15 +31,31 @@
         "frontend/modules/nesRom/romDifferential.slow.test.js"
       ],
       "note": "one sample on engine 0.12.0, in place of the older median (129 s)"
+    },
+    "slowRowLimit": {
+      "runs": [
+        50608230834,
+        50623269629,
+        50627886541
+      ],
+      "shas": [
+        "ba51a3db51",
+        "25b2eff14a",
+        "1d342997d8"
+      ],
+      "files": [
+        "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js"
+      ],
+      "note": "median of 261, 232 and 204 s (js-land trains 477 to 479, 2026-12-20), in place of the older median (134 s)"
     }
   },
   "seconds": {
+    "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js": 232,
     "frontend/modules/nesRom/romDifferential.slow.test.js": 213,
     "frontend/modules/mazeRoom/mazeLoadedRoomDoor.slow.test.js": 185,
     "frontend/modules/seedlingDemo/strikePreviewLean.slow.test.js": 181,
     "frontend/modules/seedlingDemo/seedlingGenKeyGateColours.slow.test.js": 179,
     "frontend/modules/seedlingDemo/fidelityWandTrapBodies.slow.test.js": 157,
-    "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js": 134,
     "frontend/modules/seedlingDemo/fidelityFirePush.slow.test.js": 120,
     "frontend/modules/seedlingDemo/fidelityL40Res.slow.test.js": 117,
     "scripts/procgen/seedlingDeadPruneProjection.slow.test.js": 108,
