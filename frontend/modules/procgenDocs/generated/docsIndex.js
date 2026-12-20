@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 33,
         "headings": 1399,
         "indexHeadings": 2,
-        "lines": 38004,
+        "lines": 38005,
         "pages": 4,
-        "words": 617624
+        "words": 617882
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -223,7 +223,7 @@ export const DOCS_INDEX = frz({
             "file": "maze.md",
             "h1": "Maze Substrate",
             "headings": 35,
-            "lines": 628,
+            "lines": 629,
             "links": [
                 "architecture.md",
                 "concepts.md",
@@ -236,7 +236,7 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/maze.md",
-            "words": 32852
+            "words": 33110
         },
         {
             "description": "The maze lab page (`frontend/modules/mazeRoom/lab.html`) is a standalone static page that generates, edits, solves and hand-drives maze levels from URL parameters alone, and edits region libraries and worlds. It is the maze's counterpart of Seedling's `seedlingDemo/watch.html`, and it also runs inside the frontend in a Golden Layout panel.",
