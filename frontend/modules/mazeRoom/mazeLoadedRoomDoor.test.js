@@ -22,6 +22,8 @@ import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { reseatThings } from './mazeThings.js';
 import { recordingContext } from './drawOpRecorder.js';
+import { truthCells } from './mazeDerivationStatus.fixture.js';
+import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { COLORS } from './mazeRoomRender.js';
 import {
     _lastSavedPayloadOf, correctSavedPayload, labLoadRefusal, labRoundTrip, openLoadedRoomInLab, roomBaseline,
@@ -634,18 +636,50 @@ describe('F6 lab-maze-hazards: a block and a place where it sinks, made in the l
         plays(panel);
     });
 
-    it('through the APWorld Editor, the way a person has: Edit ▸ on the region, close the room, then load the changed world', async () => {
-        const inspection = await inspectRegionRoom(rules, '1', R);
+    /** The APWorld Editor's Edit ▸ on `region`, the lab's own close, and the one op the editor makes of it: the changed world. */
+    async function editedInEditor(region, edit) {
+        const inspection = await inspectRegionRoom(rules, '1', region);
         expect(inspection.why ?? null).toBeNull();
         const set = createSetSession(createMazeSetAdapter(), { library: structuredClone(inspection.session.record), overlay: {} });
         const session = createEditSession(mazeEditAdapter, deserializeMazeWorldWithKinds(set.record().library.entries[0].payload));
-        author(session);
+        edit(session);
         closeRoomSession(set, session, 0);
         const { op, error } = await buildSidecarOp({ saved: set.record(), inspection });
         expect(error).toBeUndefined();
         const changed = applyRulesDocOp(rules, op);
         expect(changed.ok, changed.error).toBe(true);
-        plays(panelOn(JSON.parse(bytes(changed.doc)), R));
-        expect((await inspectRegionRoom(changed.doc, '1', R)).why ?? null).toBeNull(); // ⛓ and Edit ▸ takes the room again
+        return JSON.parse(bytes(changed.doc));
+    }
+
+    it('through the APWorld Editor, the way a person has: Edit ▸ on the region, close the room, then load the changed world', async () => {
+        const changed = await editedInEditor(R, author);
+        plays(panelOn(changed, R));
+        expect((await inspectRegionRoom(changed, '1', R)).why ?? null).toBeNull(); // ⛓ and Edit ▸ takes the room again
+    });
+
+    /* ⛓ region_1_0's one way to exit_1 runs north through (4,3), (4,2), (4,1) and then east: a block on (4,3) can only be pushed
+     *   north, into the corner that shuts the way. The sink on (4,2) is what keeps it open. */
+    it.each([
+        ['a sink', [{ op: 'toggleSink', x: 4, y: 2 }], { '': true, key_red: true }],
+        ['a sink under a red door', [{ op: 'setObstacle', x: 4, y: 2, id: 'door_red' }, { op: 'toggleSink', x: 4, y: 2 }], { '': false, key_red: true }],
+        ['no sink (the control)', [], { '': false, key_red: false }],
+    ])('…and the changed world has the rules of the room as edited, with %s in the block\'s way', async (_, ops, way) => {
+        const changed = await editedInEditor('region_1_0', (session) => {
+            for (const op of [{ op: 'setBlock', x: 4, y: 3 }, ...ops]) expect(session.apply(op).ok).toBe(true);
+        });
+        const { exits, locations } = changed.regions['1'].region_1_0;
+        const payload = changed.preset_sidecars['1'].region_1_0.playable_payload;
+        const at = new Map([...payload.exits.map((e) => [e.exit_id, e]), ...payload.items.map((i) => [i.locationName, i])]);
+        expect(exits.length + locations.length).toBe(4);
+        for (const held of ['', 'key_red']) {
+            const inv = new Set(held ? [held] : []);
+            const { cells, capped } = truthCells(deserialize(structuredClone(payload)), inv); // ⛓ the engine, from the region's entrance
+            expect(capped).toBeFalsy();
+            for (const e of [...exits, ...locations]) {
+                const { x, y: ey } = at.get(e.name);
+                expect(Boolean(evaluateRuleAgainstInventory(e.access_rule, inv)), `${e.name} holding "${held}"`).toBe(cells.has(`${x},${ey}`));
+            }
+            expect(Boolean(evaluateRuleAgainstInventory(exits.find((e) => e.name === 'exit_1').access_rule, inv)), held).toBe(way[held]);
+        }
     });
 });
