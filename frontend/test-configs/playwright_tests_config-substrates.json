@@ -838,6 +838,12 @@
             "_comment": "nes-maze-rom S12 (⚖ the maintainer 2026-12-16 691fd225, 2026-12-17 452d67bc): an exit the loop-mode gate refuses changes nothing in both views (player, facing, block, AP state); one step that crosses a border and lands on the exit keeps the crossing only, and the next accepted press takes the exit with its checks. Rides `fast`."
         },
         {
+            "id": "nes-maze-remembered-rock-and-chest",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S14 (⚖ the maintainer 2026-12-19 5c6e5dc7): the rocks and chests the maze page remembers without an event. On a small world made in memory, two rocks broken by one strike and an opened chest are open on the next visit and in the other view after the switch, both ways round (nes then js, js then nes); the AP state never has them. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",

@@ -51,6 +51,11 @@
  *     the exit, and the player, their facing, the block and the AP state are as before, in both views. With the queue
  *     parked on A, one step that crosses into B and lands on the exit: the crossing counts, the rest is as before, and
  *     once the queue is parked on B the next press takes the exit.
+ *
+ * Slice S14 (⚖ the maintainer 2026-12-19 5c6e5dc7: the NES view remembers the rocks and chests that have no event):
+ *   nes-maze-remembered-rock-and-chest — a small world made in memory (`nesRom/rememberedWorld.testkit.js`): one strike
+ *     breaks two rocks and the exit's cell has a chest. Opened in one view, they are open there on the next visit, and open
+ *     in the other view after the switch, both ways round; the list is the maze page's, and the AP state never has them.
  */
 import { registerTest } from '../testRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
@@ -65,6 +70,8 @@ import { unpackWorld } from '../../nesRom/packWorld.js';
 import { arrive, stepPacked } from '../../nesRom/packedStepper.js';
 import { CHEST_EVENT, KEY, LOCK_EVENT, pushCrossRules, rememberRules } from '../../nesRom/openedWorld.testkit.js';
 import { EVENT as LATCH_EVENT } from '../../nesRom/sharedWorld.testkit.js';
+import { CHEST_PLACE, rememberedRules, ROCK_PLACES, SWORD } from '../../nesRom/rememberedWorld.testkit.js';
+import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { EXIT_NAMES, WAYS, refusedExitRules } from '../../nesRom/refusedExit.testkit.js';
 
 const AP3 = './presets/procgen_maze/AP_3/AP_3_rules.json';
@@ -820,6 +827,86 @@ async function refusedExit(tc) {
     return tc.getOverallResult();
 }
 
+const rememberedList = () => centralRegistry.getAllJsonDataHandlers().get('mazeObstacleMemory').getSaveDataFunction().open;
+
+/** Strike with the sword: the JS view's key for it, or the pad's A once Select has brought it up. */
+async function strikeWithSword(tc) {
+    const panel = getPanelInstance(), view = panel._nesView;
+    const tap = async (key) => {
+        panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        if (view) { const f = view.session.frames; await tc.pollForCondition(() => view.session.frames >= f + 3, `the ROM has seen ${key}`, 5000, 10); }
+        panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+        await padReleased(tc, panel);
+    };
+    if (view) {
+        const num = (v) => (typeof v === 'string' ? parseInt(v, 16) : v);
+        const { space, offset, fields } = view.release.layout.debug_mirror;
+        const selected = () => view.session.emu.readMem(space, num(offset) + num(fields.sel_action));
+        const want = view.rom.built.manifest.actions.indexOf('sword') + 1;
+        for (let i = 0; i < 4 && selected() !== want; i++) await tap('Shift');
+        tc.assertEqual('nes: the sword is selected', want, selected());
+    }
+    await tap('z');
+}
+
+async function rememberedRockAndChest(tc) {
+    const upIn = (view, at) => tc.pollForCondition(() => !!getPanelInstance()?._nesView === (view === 'nes') && placeIn(getPanelInstance()) === at,
+        `${view}: the player stands on ${at}`, 30000, 50);
+    const toRock = [[DOWN, '1,2'], [DOWN, '1,3'], [DOWN, '1,4'], [RIGHT, '2,4'], [DOWN, '2,5']];
+    const out = [[RIGHT, '3,4'], [RIGHT, '4,4'], [RIGHT, '1,1']]; // the last step crosses, opens the chest and takes the exit
+    const back = [[RIGHT, '2,1'], [LEFT, '5,4']];
+    const toRockFromExit = [[LEFT, '4,4'], [LEFT, '3,4'], [LEFT, '2,4'], [DOWN, '2,5']];
+    const overRocks = [[DOWN, '2,6'], [RIGHT, '3,6'], [LEFT, '2,6'], [UP, '2,5'], [UP, '2,4']];
+    const bySide = [[DOWN, '5,5'], [UP, '1,1']]; // onto the chest by the side that only an open chest lets through: the exit again
+    const same = (what, places) => tc.assertEqual(what, JSON.stringify([...places].sort()), JSON.stringify([...rememberedList()].sort()));
+    const said = {};
+    for (const [first, second] of [['nes', 'js'], ['js', 'nes']]) {
+        await withView(tc, first, async () => {
+            await loadFresh(tc, rememberedRules(WAYS.find((w) => w.crosses)), `nes-maze-remembered-${first}`);
+            const up = await upIn(first, '1,1');
+            tc.reportCondition(`${first}: the view is up`, !!up);
+            if (!up) return;
+            await tc.stateManager.addItemToInventory(SWORD, 1);
+            await tc.stateManager.pingWorker('after-sword', 5000);
+            const hasSword = () => { const p = getPanelInstance(), s = p._nesView?.session; return s ? s.given.get(s.tables.itemId.get(SWORD)) === 1 : p.externalInventory?.has(SWORD); };
+            if (!await tc.pollForCondition(hasSword, `${first}: the sword has arrived`, 10000, 50)) return;
+            same(`${first}: nothing is remembered at the start`, []);
+            if (!await walkKeys(tc, first, 'walks to the rocks', toRock)) return;
+            const panel = getPanelInstance();
+            panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: DOWN, bubbles: true }));
+            await tc.pollForCondition(() => false, 'room for a step', 300, 50);
+            panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: DOWN, bubbles: true }));
+            await padReleased(tc, panel);
+            tc.assertEqual(`${first}: the rock is shut`, '2,5', placeIn(getPanelInstance()));
+            await strikeWithSword(tc);
+            await tc.pollForCondition(() => rememberedList().length === 2, `${first}: the rocks are remembered`, 5000, 20);
+            same(`${first}: one strike, both rocks`, ROCK_PLACES);
+            if (!await walkKeys(tc, first, 'leaves by the exit, over the chest', [[UP, '2,4'], ...out])) return;
+            await tc.pollForCondition(() => rememberedList().length === 3, `${first}: the chest is remembered`, 5000, 20);
+            same(`${first}: the rocks and the chest`, [...ROCK_PLACES, CHEST_PLACE]);
+            if (!await walkKeys(tc, first, 'back in the room, the rocks are open', [...back, ...toRockFromExit, ...overRocks])) return;
+            // the other view from the next region load on
+            await settingsManager.updateSetting(MAZE_VIEW_SETTING, second, { persist: false });
+            if (!await walkKeys(tc, first, 'leaves again', out.slice(0, -1))) return;
+            getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: RIGHT, bubbles: true }));
+            const other = await upIn(second, '1,1'); // the JS view stands in Out, a new console at the world's start
+            getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: RIGHT, bubbles: true }));
+            tc.reportCondition(`${first} to ${second}: the other view is up`, !!other);
+            if (!other) return;
+            const route = second === 'js' ? [...back, ...toRockFromExit, ...overRocks, ...out, ...back, ...bySide] : [...toRock, ...overRocks];
+            if (!await walkKeys(tc, second, 'the same places are open in the other view', route)) return;
+            same(`${second}: the list is the same`, [...ROCK_PLACES, CHEST_PLACE]);
+            await tc.stateManager.pingWorker('after-walk', 5000);
+            const snap = snapshotOf(tc);
+            const names = [...Object.entries(snap?.inventory ?? {}).filter(([, n]) => n > 0).map(([n, c]) => `${n} ${c}`), ...checkedSet(snap)].sort();
+            tc.reportCondition(`${first}: the AP state has none of them (${names})`, names.length > 0 && !names.some((n) => /remembered|\|/.test(n)));
+            said[first] = JSON.stringify(names);
+        });
+    }
+    tc.reportCondition(`the AP state is the same both ways round (${said.nes}; ${said.js})`, !!said.js && said.js === said.nes);
+    return tc.getOverallResult();
+}
+
 const ROWS = [
     ['nes-maze-ap3-tape-victory', 'Maze NES view: procgen_maze AP_3 played to victory from its tape, items from the AP state', ap3TapeVictory,
         'view = nes; loads procgen_maze AP_3 fresh; the Maze panel builds its ROM in the browser and replays the committed sphere tape '
@@ -851,6 +938,9 @@ const ROWS = [
     ['nes-maze-refused-exit-changes-nothing', 'Maze NES view: an exit the loop-mode gate refuses changes nothing, as in the JS view', refusedExit,
         'The same presses in both views: an exit whose cell has a chest, a location and a block is refused, and player, facing, block and AP state are '
         + 'as before; one step that crosses and lands on the exit keeps the crossing only; the next accepted press takes the exit with all its checks.'],
+    ['nes-maze-remembered-rock-and-chest', 'Maze NES view: a broken rock and an opened chest stay open, in the JS view too', rememberedRockAndChest,
+        'On a small world made in memory: breaks two rocks with one strike and opens a chest in one view, finds them open on the next visit and again in '
+        + 'the other view, both ways round; the AP state never has them.'],
 ];
 for (const [id, name, testFunction, description] of ROWS) {
     registerTest({ id, name, description, testFunction, category: 'NES Maze view', enabled: false });
