@@ -30,8 +30,11 @@ const play = (tape, over) => withContactFidelity(over, () => {
     try { return { ok: runTape(tape, { levelSource: VANILLA }) }; } catch (e) { return { throw: `${e?.name}: ${e?.message}` }; }
 });
 
+/** ⛓ the button-and-door-timing flip (⚖ the maintainer 2026-12-19): the flip's other three keys, pinned OFF for the `alone` arm. */
+const ALONE = { publishedButtonRoomSetter: false, deadFrameResponderStep: false, enemyPressesFallRockButton: false };
+
 describe('DEADFRAME2 — every committed tape, ON vs OFF', () => {
-    for (const [arm, base] of [['alone', {}], ['beside the last OFF keys', LAST_OFF]]) {
+    for (const [arm, base] of [['alone', ALONE], ['beside the last OFF keys', LAST_OFF]]) {
         it(`only the Pulser's movers move, and only in its ledgers (${arm})`, () => {
             const movers = [];
             let n = 0;
