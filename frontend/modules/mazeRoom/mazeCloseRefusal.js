@@ -11,6 +11,7 @@
  *   not changed here, so they are recognised by its text. `mazeCloseRefusal.test.js` drives the real engine into each, so
  *   a reworded engine sentence turns a row red.
  */
+import { closedRoomLossSentence } from '../procgenPipeline/libraryEntryLoss.js';
 import { BLOCK_WORLD_MAX_ITEMS } from './mazeRoomEngine.js';
 import { newMechanismProblem, openedMechanismProblems } from './mazeMechanisms.js';
 import { strikeFeatureProblem } from './mazeStrikeFeatures.js';
@@ -54,6 +55,7 @@ function linkedButGone(record, room, world) {
  */
 export function mazeCloseRefusalText(error, { record, room, world, shown = room }) {
     const opening = CLOSE_REFUSAL_TEXTS.notClosed(shown, record?.library?.entries?.[room]?.entry_id);
+    if (error?.loss) return `${opening} ${closedRoomLossSentence(error.loss)}`;
     return `${opening} ${reasonOf(String(error?.message ?? error), { record, room, world, shown })}`;
 }
 

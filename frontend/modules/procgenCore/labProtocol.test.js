@@ -20,7 +20,7 @@ import {
     ADDRESS_FIELDS, HOST_TO_PAGE, LAB_EVENTS, LAB_EVENT_PREFIX, LAB_PAYLOAD_FIELDS,
     LAB_VALIDATORS, LabProtocolError, PAGE_TO_HOST, SUBSTRATES, addressedTo, assertLabPayload,
     assertLevelChanged, assertLoad, assertNavigate, assertReady, assertRequestState,
-    assertOpenInApworldEditor, assertSelectTile, assertStateChanged, LAB_LIBRARY_REF_FIELDS, LAB_ORIGINAL_FIELDS, LAB_ORIGINAL_OPTIONAL_FIELDS,
+    assertOpenInApworldEditor, assertSelectTile, assertStateChanged, LAB_DESTINATIONS, LAB_LIBRARY_REF_FIELDS, LAB_ORIGINAL_FIELDS, LAB_ORIGINAL_OPTIONAL_FIELDS,
     LAB_OPTIONAL_PAYLOAD_FIELDS, atlasIdsNamedBy, labAtlasRefusal, labLevelSetVerdicts, levelSetRefsNamedBy,
 } from './labProtocol.js';
 import { levelSetContentHash } from './levelSetReference.js';
@@ -286,7 +286,8 @@ describe('labProtocol — the per-field types', () => {
     it('⛓ load.library: absent accepted, {lineageId, parent} accepted, anything else refused by name', () => {
         const good = GOOD[LAB_EVENTS.load];
         // ⛓ F2 lab-maze-derived-view-copy: `original` joins it (a deliberate pin move, named in its packet)
-        expect([...LAB_OPTIONAL_PAYLOAD_FIELDS[LAB_EVENTS.load]]).toEqual(['library', 'original']);
+        // pipeline-edit-lost-parts: `destination` joins them (a deliberate pin move, named in its packet)
+        expect([...LAB_OPTIONAL_PAYLOAD_FIELDS[LAB_EVENTS.load]]).toEqual(['library', 'original', 'destination']);
         expect([...LAB_LIBRARY_REF_FIELDS]).toEqual(['lineageId', 'parent']);
         expect(() => assertLoad({ ...good })).not.toThrow();
         expect(() => assertLoad({ ...good, library: { lineageId: 'L', parent: 'E' } })).not.toThrow();
@@ -325,6 +326,24 @@ describe('labProtocol — the per-field types', () => {
             .toThrow(/original carries an unexpected field "rules"/);
         // ⛔ only on `load`
         expect(() => assertNavigate({ ...GOOD[LAB_EVENTS.navigate], original })).toThrow(/unexpected field "original"/);
+    });
+
+    /** pipeline-edit-lost-parts. MUTANT: drop `assertDestination`, and the bad values are accepted. */
+    it('load.destination: absent accepted, a listed value accepted beside the other two, anything else refused by name', () => {
+        const good = GOOD[LAB_EVENTS.load];
+        const library = { lineageId: 'L', parent: 'E' };
+        const original = { region_id: 'level_4', playable_payload: { width: 1, height: 1, tiles: [0], level: 4 } };
+        expect(Object.isFrozen(LAB_DESTINATIONS)).toBe(true);
+        for (const destination of LAB_DESTINATIONS) {
+            for (const beside of [{}, { library }, { original }, { library, original }]) {
+                expect(() => assertLoad({ ...good, ...beside, destination })).not.toThrow();
+            }
+        }
+        for (const bad of [null, '', 'Pipeline', 'hub', 7, {}, ['pipeline']]) {
+            expect(() => assertLoad({ ...good, destination: bad }))
+                .toThrow(`labProtocol: procgenLab:load.destination must be one of [${LAB_DESTINATIONS.join(', ')}], got ${JSON.stringify(bad)}.`);
+        }
+        expect(() => assertNavigate({ ...GOOD[LAB_EVENTS.navigate], destination: 'pipeline' })).toThrow(/unexpected field "destination"/);
     });
 
     /**

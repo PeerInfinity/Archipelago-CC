@@ -41,7 +41,7 @@ import { unplacedGoalSentence } from '../procgenCore/goalItem.js';
 import { SUBSTRATE_CONFIGS_KEY, recordableConfigsFor } from '../procgenCore/substrateConfigRecord.js';
 import { ROUND_TRIP_RULES, roundTripRulesOf } from '../procgenCore/roundTripRules.js';
 import { extractItemRequirementFromRule } from './ruleRequirements.js';
-import { LOSS_PLACES, libraryEntryLossSentence, noRoomSuitsSentence } from './libraryEntryLoss.js';
+import { LOSS_PLACES, libraryEntryLossSentence, noRoomSuitsSentence, regionLossSentence } from './libraryEntryLoss.js';
 import { SLOT_MISS, slotMissSentence, sphereSlot } from './librarySlotFit.js';
 import { declareReturnToMenu } from '../procgenCore/restartWarp.js';
 import { authoredRuleOf } from '../procgenCore/authoredRule.js';
@@ -7689,6 +7689,18 @@ export function buildSphereAllocation(config) {
     return { plan, opts, allocation, rng };
 }
 
+/**
+ * Why these regions can't go into a file, or null (⚖ the maintainer 2026-12-19): the rules count on every part a room holds,
+ * so a room isn't written without one. What would be lost is the substrate's answer (registry field `regionLoss`).
+ */
+export function regionLossRefusal(regions) {
+    const losses = [...regions].map((region) => ({
+        region_id: region.region_id,
+        loss: substrateRegistry.get(region.substrate ?? DEFAULT_SUBSTRATE_ID)?.regionLoss?.(region) ?? null,
+    })).filter(({ loss }) => loss !== null);
+    return losses.length > 0 ? regionLossSentence(losses) : null;
+}
+
 export function buildPresetSidecars(grid, {
     playerId = '1',
     baseObstacleLib = DEFAULT_OBSTACLES,
@@ -8285,6 +8297,8 @@ export function buildRulesJson(grid, opts = {}) {
     // the menu is always possible. A flag, never an edge (⚖ the user, 2026-10-05); a world with no such substrate is
     // untouched, byte for byte.
     if (realisedSubstrates.some((id) => substrateRegistry.get(id)?.restartWarp)) declareReturnToMenu(scaffold, playerId);
+    const lost = regionLossRefusal(grid.allRegions());
+    if (lost) throw new Error(lost);
     scaffold.preset_sidecars = buildPresetSidecars(grid, {
         playerId,
         baseObstacleLib: obstacleLib,
