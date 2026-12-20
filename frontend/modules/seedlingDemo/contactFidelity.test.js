@@ -457,17 +457,17 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity PRESSERLOOP D2 (wave 62): a group whose re-publishing setters reach each other hangs the game — OFF.
             presserRecursionHang: false,
             // ⛓ fidelity BUTTONROOMCLEAR D2 (wave 63): a ButtonRoom reached by another presser's publish runs its whole setter — OFF.
-            publishedButtonRoomSetter: false,
+            publishedButtonRoomSetter: true,
             // ⛓ fidelity RESPONDERORDER D2 (wave 65): the responders step after the readers, on the previous frame's publish (the game's frame order) — OFF.
             responderStepAfterReaders: false,
             // ⛓ fidelity DEADFRAME D2 (wave 66): the responders step on the dead frames (pickup lumps, a button rock's span) — OFF.
-            deadFrameResponderStep: false,
+            deadFrameResponderStep: true,
             // ⛓ fidelity DEADFRAME D2 (wave 66): a spinner or wallflyer on a FallRock's Button drops the rock, in the enemy's frame — OFF.
-            enemyPressesFallRockButton: false,
+            enemyPressesFallRockButton: true,
             // ⛓ fidelity WANDTRAPBODIES (wave 67): a wand shot stops on a live darktrap or a collidable placed grenade — ON (the flip).
             wandShotTrapBodies: true, wandShotEnemyBodies: false,
             // ⛓ fidelity DEADFRAME2 D2 (wave 69): a seal piece's dead frames step the responders; the Pulsers run through every dead span; a block's FallRock press is read in its own frame — OFF.
-            freezeFramesStepResponders: false, pulserDeadFrameUpdate: false, blockPressesFallRockButtonSameFrame: false,
+            freezeFramesStepResponders: true, pulserDeadFrameUpdate: false, blockPressesFallRockButtonSameFrame: true,
             // ⛓ fidelity WANDCHASERHIT (wave 74): a wand shot that stops on a bridged chaser lands `Enemy.hit` — OFF.
             wandShotChaserHit: false,
             // ⛓ fidelity WANDSWINGDRILL (wave 70): a lone wand/fire press during a swing is dropped; a drill's first-tick line sees no tile — OFF.
