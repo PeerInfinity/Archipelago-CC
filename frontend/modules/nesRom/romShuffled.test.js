@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { overlayServerData } from '../client/core/localRulesOverlay.js';
-import { otherPlayersItemId } from '../procgenCore/placedMazeItems.js';
+import { TRANSPARENT } from './chr.js';
+import { OTHER_PLAYERS_ITEM_MARK, otherPlayersItemId } from '../procgenCore/placedMazeItems.js';
 import { buildWorld, createRig, runSphereWalk, runVanillaWalk } from '../../../scripts/nesrom/nesMazeDiff.mjs';
 import { INPUT_OF } from '../../../scripts/nesrom/jsReference.mjs';
 import { loadEngineRelease } from '../../../scripts/nesrom/engineRelease.mjs';
@@ -85,6 +86,10 @@ describe('a shuffled world as a ROM', () => {
         expect(look('Goal')).toBe(menu(GOAL));
         expect(look('Other')).toBe(look('Gem'));
         expect([menu(KEY), menu(GEM), menu(GOAL)]).not.toContain(look('Other'));
+        // the picture the maze views draw, in one colour, see-through around it
+        const { pixels } = packed.art.looks[look('Other') - 1];
+        const ink = pixels.find((c) => c !== TRANSPARENT);
+        expect([...pixels]).toEqual([...OTHER_PLAYERS_ITEM_MARK.join('')].map((c) => (c === '#' ? ink : TRANSPARENT)));
         expect(packed.input.rooms.get(ROOM).items.get(`${PLACES.Other.x},${PLACES.Other.y}`)).toBe(otherPlayersItemId(KEY));
     });
 

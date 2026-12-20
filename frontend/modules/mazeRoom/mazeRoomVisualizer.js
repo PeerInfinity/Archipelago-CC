@@ -34,7 +34,7 @@ import {
 } from './mazeRoomEngine.js';
 import { PlaybackClock } from '../shared/playbackClock.js';
 import { findPath, stepsToInputs, planItemActions } from './mazeAutopather.js';
-import { placedItemName } from '../procgenCore/placedMazeItems.js';
+import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
 
 const STEP_DELTAS = {
     [INPUT_N]: { dx: 0,  dy: -1 },
@@ -776,7 +776,7 @@ export class MazeRoomVisualizer {
                 itemId: itemName,
                 locationName: locationName ?? null,
                 position: { ...ev.position },
-                description: `Picked up ${itemName}${locationName ? ` at "${locationName}"` : ''}.`,
+                description: `Picked up ${itemName}${locationName ? ` at "${locationName}"` : ''}${isOtherPlayersItemId(itemId) ? ' (another player\'s item)' : ''}.`,
             });
             // Notify the panel so it can publish user:locationCheck on
             // the dispatcher. Skipped on repeats above so the bot's

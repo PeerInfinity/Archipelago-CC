@@ -8,7 +8,7 @@ import stateManagerProxySingleton from '../stateManager/stateManagerProxySinglet
 import { overlayServerData } from '../client/core/localRulesOverlay.js';
 import { GEM, KEY, PLACES, ROOM, shuffledRules } from '../nesRom/shuffledWorld.testkit.js';
 import { readMazeRules } from '../nesRom/worldInput.js';
-import { otherPlayersItemId, worldWithOwnItems } from '../procgenCore/placedMazeItems.js';
+import { drawOtherPlayersItem, OTHER_PLAYERS_ITEM_LOOK, otherPlayersItemId, worldWithOwnItems } from '../procgenCore/placedMazeItems.js';
 import { buildWarehouse } from '../procgenPlayer/procgenPlayerEngine.js';
 import { buildRegionMapModel } from '../regionMap/regionMapModel.js';
 import { reconstructResultFromSidecars } from '../procgenPipeline/compositeMapDocument.js';
@@ -17,6 +17,7 @@ import { ACTION_MOVE } from '../shared/actionQueue/actionTypes.js';
 import { isObstacleCleared } from '../shared/procgen/library.js';
 import { createState } from './mazeRoomEngine.js';
 import './mazeRoomLibrary.js';
+import { TILE_PX } from './mazeRoomRender.js';
 import { mazeWorldDigest, refuseReplayPreconditions, stampRecordingPreconditions } from './mazeQueueExecutor.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
@@ -60,6 +61,54 @@ describe('one picture of a cell, everywhere the world is played or drawn', () =>
         expect([a.color, a.symbol]).toEqual([b.color, b.symbol]);
         expect([a.name, b.name]).toEqual([KEY, 'Hookshot']);
         expect([a.color, a.symbol]).not.toEqual([itemLib[KEY].color, itemLib[KEY].symbol]);
+    });
+});
+
+describe('the picture of another player\'s item', () => {
+    /** What a painter fills: the white squares (x, y, w, h), and the colours of the discs. */
+    function canvas() {
+        const seen = { squares: [], discs: [] };
+        const state = { fillStyle: null };
+        const ctx = new Proxy(state, {
+            get: (t, k) => {
+                if (k === 'fillRect') return (...r) => { if (t.fillStyle === OTHER_PLAYERS_ITEM_LOOK.color) seen.squares.push(r); };
+                if (k === 'arc') return () => { t.arc = true; };
+                if (k === 'fill') return () => { if (t.arc) seen.discs.push(t.fillStyle); t.arc = false; };
+                if (k === 'measureText') return () => ({ width: 1 });
+                return k in t ? t[k] : () => {};
+            },
+        });
+        return { ctx, seen };
+    }
+    /** The squares the mark is, at the cell of the world whose top left is (x, y). */
+    function mark(x, y, px) {
+        const { ctx, seen } = canvas();
+        drawOtherPlayersItem(ctx, x, y, px);
+        return seen.squares;
+    }
+
+    it('the maze panel and the Region Map draw the same mark on that cell and no disc; an own item keeps its disc', () => {
+        const rules = shuffledRules();
+        const world = played(rules);
+        const own = world.itemLib[KEY].color;
+        const px = TILE_PX;
+        const panel = canvas();
+        const ui = new MazeRoomUI(null, {});
+        ui.render = () => {};
+        ui.fogEnabled = false;
+        ui.applyLoadedRegion({ region_id: ROOM, world });
+        ui._drawWorld({ getContext: () => panel.ctx });
+        ui.destroy();
+        expect(panel.seen.squares).toEqual(mark(PLACES.Other.x * px, PLACES.Other.y * px, px));
+        expect(panel.seen.discs).toContain(own);
+        expect(panel.seen.discs).not.toContain(OTHER_PLAYERS_ITEM_LOOK.color);
+
+        const cell = [...buildRegionMapModel({ rules, player: '1' }).cells.values()].find((c) => c.region?.playable_payload?.items);
+        const map = canvas();
+        maze.compositeMap.drawRegion(map.ctx, cell.region, { offX: 0, offY: 0, tilePx: px, tileArt: null, tileKinds: null });
+        expect(map.seen.squares).toEqual(mark(PLACES.Other.x * px, PLACES.Other.y * px, px));
+        expect(map.seen.discs).toContain(own);
+        expect(map.seen.discs).not.toContain(OTHER_PLAYERS_ITEM_LOOK.color);
     });
 });
 
@@ -184,6 +233,7 @@ describe('the walker\'s words and events carry the real name', () => {
         panel._visualizerWalk('instant');
         expect(sent).toContainEqual(['Other', KEY]);
         const log = JSON.stringify(panel._visualizer.getState());
+        expect(log).toContain("(another player's item).");
         expect(log).toContain(`Picked up ${KEY}`);
         expect(log).not.toContain('other player: ');
         panel.destroy();

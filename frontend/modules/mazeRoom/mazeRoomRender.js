@@ -119,6 +119,7 @@
 import {
     DEFAULT_ITEMS, DEFAULT_OBSTACLES, getItemRenderHints, isObstacleCleared,
 } from '../shared/procgen/library.js';
+import { drawOtherPlayersItem, isOtherPlayersItemId } from '../procgenCore/placedMazeItems.js';
 import { drawHazards } from '../shared/procgen/contentModules/hazardRender.js';
 import { TILE_WALL, effectiveInventory, getTile, latchesDown } from './mazeRoomEngine.js';
 import { isConceptGate, paintConceptGate } from './mazeConcepts.js';
@@ -814,7 +815,9 @@ export function drawWorld(ctx, world, view) {
             const itemConcept = itemHere ? itemLib?.[itemId]?.concept : undefined;
             const itemArt = typeof itemConcept === 'string' && locationVisible && !artOwned
                 && tileArt !== null && drawConceptArt(ctx, tileArt, 'item', itemConcept, x * px, y * px, px, px);
-            if (itemHere && locationVisible && !artOwned && !itemArt) {
+            if (itemHere && locationVisible && !artOwned && isOtherPlayersItemId(itemId)) {
+                drawOtherPlayersItem(ctx, x * px, y * px, px);
+            } else if (itemHere && locationVisible && !artOwned && !itemArt) {
                 const hints = getItemRenderHints(itemId, itemLib);
                 ctx.fillStyle = hints.color;
                 const cx = x * px + px / 2;

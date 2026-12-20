@@ -13,7 +13,8 @@
  *
  * ANOTHER PLAYER'S ITEM may have the name of one of this player's own items, so its name is never the cell's id: the
  * id is `otherPlayersItemId(name)`, which no rule, gate or item table names, and the room's `itemLib` gets a row for
- * it that keeps the real `name`. Every such row has the same colour and symbol: one picture for all of them.
+ * it that keeps the real `name`. The views draw one picture for all of them (`OTHER_PLAYERS_ITEM_MARK`); Seedling art
+ * draws its own Archipelago logo there.
  *
  * Only a room of the maze substrate, and only a cell with a `locationName` whose location holds an item, is written.
  * ⛔ PURE, no imports: the app, the NES converter and the CLIs read it.
@@ -22,8 +23,42 @@
 const MAZE_SUBSTRATE = 'maze';
 const OTHER_PREFIX = 'other player: ';
 
-/** The shared picture: white and "?" (a letter would read as an item whose name starts with it). */
+/** The colour of the shared picture, and the symbol where only text fits. */
 export const OTHER_PLAYERS_ITEM_LOOK = Object.freeze({ color: '#ffffff', symbol: '?' });
+
+/**
+ * The shared picture: the Archipelago logo's shape in one colour (⚖ the maintainer 2026-12-20, picture B). 16×16, a NES
+ * cell: the opaque pixels of `frontend/packs/archipelago/art/sheets/ArchipelagoLogo.png`, held to it by a test.
+ */
+export const OTHER_PLAYERS_ITEM_MARK = Object.freeze([
+    '......####......',
+    '.....######.....',
+    '......####......',
+    '.####..##..####.',
+    '.#####.##.#####.',
+    '######.#########',
+    '##...#....#...##',
+    '..###......###..',
+    '.#####....#####.',
+    '######....######',
+    '#####.####.#####',
+    '.###.######.###.',
+    '.###.######.###.',
+    '.....######.....',
+    '.....######.....',
+    '......####......',
+]);
+
+/** Draw the shared picture over the cell at (x0, y0), `px` wide. Edges on whole pixels, so no seam between the rows. */
+export function drawOtherPlayersItem(ctx, x0, y0, px) {
+    const at = (i) => Math.round((i * px) / OTHER_PLAYERS_ITEM_MARK.length);
+    ctx.fillStyle = OTHER_PLAYERS_ITEM_LOOK.color;
+    OTHER_PLAYERS_ITEM_MARK.forEach((row, y) => {
+        for (const run of row.matchAll(/#+/g)) {
+            ctx.fillRect(x0 + at(run.index), y0 + at(y), at(run.index + run[0].length) - at(run.index), at(y + 1) - at(y));
+        }
+    });
+}
 
 /** The cell id of another player's item `name`. (An own item with such a name would show the shared picture: not handled.) */
 export const otherPlayersItemId = (name) => `${OTHER_PREFIX}${name}`;

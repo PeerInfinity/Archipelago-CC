@@ -1,6 +1,10 @@
 /** The one place that writes the placed item into a maze cell (nes-maze-rom S13). */
 import { describe, expect, it } from 'vitest';
-import { isOtherPlayersItemId, otherPlayersItemId, placedItemName, rulesWithPlacedMazeItems } from './placedMazeItems.js';
+import { readFileSync } from 'node:fs';
+import {
+    drawOtherPlayersItem, isOtherPlayersItemId, OTHER_PLAYERS_ITEM_MARK, otherPlayersItemId, placedItemName, rulesWithPlacedMazeItems,
+} from './placedMazeItems.js';
+import { decodePng } from '../../../scripts/procgen/extract-seedling-masks.mjs';
 import { GEM, KEY, PLACES, ROOM, shuffledRules } from '../nesRom/shuffledWorld.testkit.js';
 
 const payloadOf = (rules, p = '1') => rules.preset_sidecars[p][ROOM].playable_payload;
@@ -64,5 +68,26 @@ describe('rulesWithPlacedMazeItems', () => {
         const rules = shuffledRules();
         for (const l of rules.regions['1'][ROOM].locations) delete l.item;
         expect(rulesWithPlacedMazeItems(rules, '1')).toBe(rules);
+    });
+});
+
+describe('the shared picture', () => {
+    it('is the Archipelago logo\'s shape: the opaque pixels of the pack\'s own sheet', () => {
+        const url = new URL('../../packs/archipelago/art/sheets/ArchipelagoLogo.png', import.meta.url);
+        const { width, height, rgba } = decodePng(readFileSync(url), 'ArchipelagoLogo.png');
+        const shape = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_x, x) => (rgba[(y * width + x) * 4 + 3] >= 128 ? '#' : '.')).join(''));
+        expect(OTHER_PLAYERS_ITEM_MARK).toEqual(shape);
+    });
+
+    it.each([16, 24, 33, 48])('drawn %i px wide it has no seam and no overlap: each pixel once, as the shape says', (px) => {
+        const hits = new Map();
+        drawOtherPlayersItem({ fillRect: (x, y, w, h) => {
+            for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) hits.set(`${i},${j}`, (hits.get(`${i},${j}`) ?? 0) + 1);
+        } }, 5, 7, px);
+        const edge = (i) => Math.round((i * px) / 16);
+        const cell = (v) => { let i = 0; while (edge(i + 1) <= v) i += 1; return i; };
+        for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
+            expect(hits.get(`${x + 5},${y + 7}`) ?? 0).toBe(OTHER_PLAYERS_ITEM_MARK[cell(y)][cell(x)] === '#' ? 1 : 0);
+        }
     });
 });
