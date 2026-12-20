@@ -61,7 +61,7 @@ async function inMazeLab(tc, spec, body) {
       entrance: { x: 1, y: 1 }, obstacles: spec.obstacles ?? [],
       // ⛓ the lab's own saved form (what a close writes), so the erased room can be compared with it byte for byte
       exits: [{ exit_id: 'exit_0', ...spec.exit, side: 'E', exitName: 'exit_0', targetRegion: null, targetExitId: null, isBackExit: false, isTeleporter: false }],
-      items: [{ x: spec.item.x, y: spec.item.y, id: 'slot_0', locationName: null }], obstacleLib: {}, itemLib: {}, longestShortestPath: 7,
+      items: [{ x: spec.item.x, y: spec.item.y, id: 'slot_0', locationName: null }], obstacleLib: {}, itemLib: {}, longestShortestPath: spec.exit.x - 1, // row 1 is open from the entrance on
     };
     const library = stampLibraryIdentity({ ...oneRoomLibrary(spec.libraryId, payload), name: spec.name });
 
