@@ -29,6 +29,11 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
+            "count": 1,
+            "id": "ask"
+        },
+        {
+            "browser": 0,
             "count": 2,
             "id": "attribute"
         },
@@ -58,8 +63,8 @@ export const INSTRUMENTS = frz({
             "id": "census"
         },
         {
-            "browser": 67,
-            "count": 107,
+            "browser": 68,
+            "count": 108,
             "id": "check"
         },
         {
@@ -134,7 +139,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
-            "count": 8,
+            "count": 9,
             "id": "no prefix"
         },
         {
@@ -169,7 +174,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
-            "count": 2,
+            "count": 3,
             "id": "record"
         },
         {
@@ -264,13 +269,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 553,
-        "browser": 239,
-        "cited": 301,
-        "files": 575,
+        "blockStyle": 557,
+        "browser": 240,
+        "cited": 305,
+        "files": 579,
         "lineStyle": 22,
-        "withDocblock": 575,
-        "withFlags": 507
+        "withDocblock": 579,
+        "withFlags": 510
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -456,6 +461,104 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "The Archipelago logo at 64×64 for the `archipelago` art pack (⚖ R17, the Cloudberry plan): Archipelago's application icon `data/icon.png` (512×512, MIT — this repository's root LICENSE) reduced by an 8×8 box filter, alpha-weighted so the transparent surround does not darken the edge.",
             "path": "scripts/procgen/archipelagoLogoArt.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "asks",
+                "flag",
+                "say",
+                "step"
+            ],
+            "browser": false,
+            "category": "ask",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-solve-recording.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "blocked-by",
+                "diff",
+                "file",
+                "in",
+                "slowest",
+                "why"
+            ],
+            "file": "ask-seedling-recording.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg",
+                        "asks"
+                    ],
+                    "name": "blocked-by"
+                },
+                {
+                    "how": [
+                        "arg",
+                        "asks"
+                    ],
+                    "name": "diff"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "step"
+                    ],
+                    "name": "in"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "json"
+                },
+                {
+                    "how": [
+                        "asks"
+                    ],
+                    "name": "repeats"
+                },
+                {
+                    "how": [
+                        "asks"
+                    ],
+                    "name": "routes"
+                },
+                {
+                    "how": [
+                        "arg",
+                        "asks"
+                    ],
+                    "name": "slowest"
+                },
+                {
+                    "how": [
+                        "asks"
+                    ],
+                    "name": "units-vs-seconds"
+                },
+                {
+                    "how": [
+                        "asks",
+                        "step"
+                    ],
+                    "name": "why"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "ask-seedling-recording — A SEEDLING SOLVE RECORDING IN WORDS: a one-page summary, or the answer to one question.",
+            "path": "scripts/procgen/ask-seedling-recording.mjs"
         },
         {
             "argvHelpers": [
@@ -5851,6 +5954,42 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "check-slice-records — **A FOLD WHOSE SURFACES DISAGREE IS REFUSED** (R9 slice P4b, ⚖ ruling 54 (8)).",
             "path": "scripts/procgen/check-slice-records.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-solve-recording.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "wait-for-box"
+            ],
+            "file": "check-solve-recording-page.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "check-solve-recording-page — THE SOLVE RECORDING VIEWER, DRIVEN IN A BROWSER with the small made-up recording (`seedlingSolveRecordingSample.js`): it loads, a step zooms the timeline and limits the room, every room view draws, the keys move through the routes, two recordings compare, a wrong file gets a plain messag…",
+            "path": "scripts/procgen/check-solve-recording-page.mjs"
         },
         {
             "argvHelpers": [
@@ -22720,6 +22859,128 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "record",
             "citedBy": [
+                "docs/json/developer/procgen/seedling-solve-recording.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "arrival-ticks",
+                "from",
+                "goal",
+                "i",
+                "id",
+                "level",
+                "out",
+                "requests",
+                "rooms",
+                "set-up",
+                "strip"
+            ],
+            "file": "record-seedling-solve.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "arrival-ticks"
+                },
+                {
+                    "how": [
+                        "equals",
+                        "flag"
+                    ],
+                    "name": "check"
+                },
+                {
+                    "how": [
+                        "equals",
+                        "flag"
+                    ],
+                    "name": "dry"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "first-ask-only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "from"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "goal"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "i"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "id"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "level"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "requests"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "rooms"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "set-up"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "strip"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "record-seedling-solve — RECORD EVERYTHING ONE SEEDLING SOLVE GENERATES to a file, from a captured request or from a solve set up here.",
+            "path": "scripts/procgen/record-seedling-solve.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "flag"
+            ],
+            "browser": false,
+            "category": "record",
+            "citedBy": [
                 "docs/json/developer/procgen/seedling-bot-log.md"
             ],
             "docblockStyle": "block",
@@ -24225,6 +24486,21 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "seedlingRouteGraph — the `(level, component)` reachability graph the seedling route planners walk, with ONE implementation and two callers.",
             "path": "scripts/procgen/seedlingRouteGraph.mjs"
+        },
+        {
+            "argvHelpers": [],
+            "browser": false,
+            "category": "no prefix",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-solve-recording.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "seedlingSolveRecorder.mjs",
+            "flags": [],
+            "inheritedFlags": [],
+            "oneLiner": "seedlingSolveRecorder — records everything a Seedling solve generates, for `record-seedling-solve.mjs` (node only).",
+            "path": "scripts/procgen/seedlingSolveRecorder.mjs"
         },
         {
             "argvHelpers": [],

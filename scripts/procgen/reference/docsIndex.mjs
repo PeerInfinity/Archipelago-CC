@@ -73,6 +73,7 @@ export const README_ORDER = Object.freeze([
     'seedling-bot.md',
     'seedling-solver-surface.md',
     'seedling-solve-progress.md',
+    'seedling-solve-recording.md',
     'seedling-bot-log.md',
     'seedling-constants.md',
     'seedling-derived-rules.md',
