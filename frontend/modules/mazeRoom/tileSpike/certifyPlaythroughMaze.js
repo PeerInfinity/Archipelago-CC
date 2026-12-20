@@ -198,8 +198,10 @@ export function atlasLandings(atlas, rules) {
  *   (required) = the region atlas the document was compiled from — where the game lands each crossing. `permissive` =
  *   the rules producer's OWN list of locations it leaves uncharged (`"<atlas region>/<location>"`, its
  *   `permissiveBindings`; pass it from the producer, never a copy): a row on one of those where the maze world is
- *   STRICTER is accepted by that name (⚖ 2026-10-26, session tile-primitives-sphere-order-2 — L89's Feather, entered
- *   only from above, which the rules leave at Swim); a LOOSER row there is still a problem. `landings` = a TEST-ONLY
+ *   STRICTER was accepted by that name (⚖ 2026-10-26, session tile-primitives-sphere-order-2 — L89's Feather, entered
+ *   only from above, which the rules leave at Swim); a LOOSER row there is still a problem. ⛓ FENCED (rules-checker-fixes
+ *   F1): an entry excuses only as `{location, derived, why?}` and only while the measured derived rule equals `derived`; a
+ *   bare name excuses nothing (`fencePermissive`). `landings` = a TEST-ONLY
  *   override of `atlasLandings` (Map AP exit name → {x, y}); absent, the result is exactly what it was.
  *   `entranceLandingTerms: false` = TEST-ONLY, the mutant of a member's entrance terms (`landingTermsAt`)
  */
@@ -341,10 +343,29 @@ export function certifyPlaythroughMaze(rules, helpers, {
         return { verdict: by.size > 0 ? 'accepted' : 'agrees', problem: null, by: [...by], counts: counts() };
     };
     // ⛓ The rules producer's permissive locations (see `permissive` above), by AP region name → the reason a STRICTER row is accepted.
-    const permissiveSet = new Set(permissive);
+    // ⛓ FENCED (slice rules-checker-fixes, F1; ⚖ the maintainer 2026-12-20): an entry states the exact difference it was written
+    // for — `{location, derived, why?}`, `derived` the rule the maze world is EXPECTED to derive there. It excuses a stricter
+    // point only while the measured derived rule EQUALS that one (truth table over the row's lattice points); any other
+    // mismatch at the location stays a problem, which names the fence. A bare `"<atlas region>/<location>"` (the producer's
+    // `permissiveBindings` form) states no difference, so it excuses nothing. Before, a name excused every stricter point of its
+    // location, whatever the cause (the plant that left L82's King of Fire weaponless went green by name).
+    const permissiveOf = new Map(permissive.map((p) => (typeof p === 'string' ? [p, { location: p, derived: null }] : [p.location, p])));
     const permissiveWhy = (name, location) => {
         const key = `${carrierOf(SIDECARS, name).playable_payload.atlas_region}/${location}`;
-        return permissiveSet.has(key) ? `the rules producer leaves ${key} uncharged (permissiveBindings)` : null;
+        const entry = permissiveOf.get(key);
+        return entry ? { key, ...entry } : null;
+    };
+    /**
+     * A permissive entry against the row's MEASURED derived rule: `{excuse}` (the reason a stricter point is accepted) when
+     * the entry states that rule, else `{excuse: null, why}` — the text the row's problem carries.
+     */
+    const fencePermissive = (entry, derived, asked, levels) => {
+        if (!entry) return { excuse: null, why: '' };
+        const base = `the rules producer leaves ${entry.key} uncharged (permissiveBindings)`;
+        if (!entry.derived) return { excuse: null, why: ` — ${base}, but its entry states no expected derived rule, so it excuses nothing` };
+        const same = allPoints(latticeAxis(asked, levels)).every((inv) => holds(entry.derived, inv) === holds(derived, inv));
+        return same ? { excuse: `${base}; derived ${JSON.stringify(entry.derived)} as stated${entry.why ? ` (${entry.why})` : ''}` }
+            : { excuse: null, why: ` — ${base}, but its entry states derived ${JSON.stringify(entry.derived)}, measured ${JSON.stringify(derived)}` };
     };
     const worldOf = (name) => deserializeMazeWorld(carrierOf(SIDECARS, name).playable_payload);
     /**
@@ -406,9 +427,13 @@ export function certifyPlaythroughMaze(rules, helpers, {
         blocked.levels = mergeLevels(...exits.map((e) => arrivalOf(e)?.levels ?? new Map()));
         return blocked;
     };
-    const agree = (label, source, atlas, minimal, out, { notHere = null, why = '', stricterOk = null, fresh = null } = {}) => {
+    const agree = (label, source, atlas, minimal, out, { notHere = null, why = '', permissiveEntry = null, fresh = null } = {}) => {
         const derived = ruleFromMinimalSets(minimal);
         const asked = [...new Set([...out.items, ...ruleItems(atlas)])].sort();
+        const levels = mergeLevels(out.levels, ruleLevels(atlas));
+        const fence = fencePermissive(permissiveEntry, derived, asked, levels);
+        const stricterOk = fence.excuse;
+        why = `${why}${fence.why}`;
         const f = fresh?.(asked) ?? null;
         if (f) {
             const base = notHere;
@@ -416,7 +441,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
             if (base?.unadmitted) notHere.unadmitted = base.unadmitted;
             if (base?.ownEvent) notHere.ownEvent = base.ownEvent;
         }
-        return compareRow(label, source, asked, mergeLevels(out.levels, ruleLevels(atlas)),
+        return compareRow(label, source, asked, levels,
             (inv) => holds(derived, inv), (inv) => holds(atlas, inv), notHere, `${explain(atlas)}${why}`, stricterOk);
     };
     /** The atlas's reach over the AP exits BETWEEN `members` (one level world's sub-regions), per inventory. */
@@ -538,15 +563,17 @@ export function certifyPlaythroughMaze(rules, helpers, {
             // it in the lane — the skip drops nothing that is not reported once.
             const notHere = entered.trapLanes ? (inv) => standsInArmedLane(entered, createState(entered), inventoryOf(inv)) : null;
             // An EVENT location is asked without the event in hand: holding it, it was collected already (no question).
-            const row = (label, atlas, minimal, event = null, stricterOk = null) => {
+            const row = (label, atlas, minimal, event = null, permissiveEntry = null) => {
                 const derived = ruleFromMinimalSets(minimal);
                 const { asked, levels } = rowItems(out, atlas);
+                const fence = fencePermissive(permissiveEntry, derived, asked, levels);
+                const stricterOk = fence.excuse;
                 const own = event === null ? notHere : (inv) => inv.includes(event) || Boolean(notHere?.(inv));
                 // ⛓ The root's fresh arrival is an AP state only where a crossing into it admits the point (`admittedFresh`).
                 const fresh = admittedFresh(world.sharedWorld.regions, via, asked);
                 const skip = fresh === null ? own : Object.assign((inv) => Boolean(own?.(inv)), { unadmittedFresh: fresh.unadmittedFresh });
                 return compareRow(label, via, asked, levels, (inv) => holds(derived, inv),
-                    (inv) => closure.reaches(via, name, inv) && holds(atlas, inv), skip, explain(atlas), stricterOk);
+                    (inv) => closure.reaches(via, name, inv) && holds(atlas, inv), skip, `${explain(atlas)}${fence.why}`, stricterOk);
             };
             const exitTo = new Map(REGIONS[name].exits.map((e) => [e.name, e.connected_region]));
             const byTarget = new Map();
@@ -813,7 +840,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
                 notHere.ownEvent = (inv) => inv.includes(own);
             }
             const v = agree(label, name, loc.access_rule ?? { rule: 'True_' }, t.minimal, out, {
-                stricterOk: permissiveWhy(name, loc.name), notHere, fresh: freshFor,
+                permissiveEntry: permissiveWhy(name, loc.name), notHere, fresh: freshFor,
             });
             record(locationRow(name, loc, arrivalTag, label, t.minimal, v));
             lines.push(`${name}@${t.locationName}${lineTag}=${JSON.stringify(t.minimal)}`);
