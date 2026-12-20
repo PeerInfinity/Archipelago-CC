@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seedling solve recording</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="solveRecording.css">
+</head>
+<body>
+<header>
+  <h1 id="title">Seedling solve recording</h1>
+  <p id="facts" class="quiet"></p>
+  <div class="controls">
+    <label class="file">Open a recording <input id="file" type="file" accept=".gz,.jsonl"></label>
+    <label class="file" id="compare-label" hidden>Compare with <input id="compare-file" type="file" accept=".gz,.jsonl"></label>
+  </div>
+  <p id="message" role="status">Choose a recording, or drop the file on this page.</p>
+</header>
+<main id="main" hidden>
+  <div class="controls" id="key" role="group" aria-label="Show routes by how they ended"></div>
+
+  <h2>Where the time went</h2>
+  <p class="quiet">Deeper steps are lower down. The last row is every tested route; its paler half marks an exact repeat. Drag to move through time, scroll to zoom.</p>
+  <div class="controls"><button id="whole">Show whole solve</button><span id="range" class="quiet"></span></div>
+  <canvas id="timeline" tabindex="0" aria-label="Timeline. Left and right arrows move through the tested routes."></canvas>
+
+  <div class="columns">
+    <section>
+      <h2>The room</h2>
+      <div class="controls">
+        <button id="play">Play</button>
+        <label>Speed <select id="speed"><option value="4">4x</option><option value="1" selected>real</option><option value="0.1">1/10</option><option value="0.02">1/50</option></select></label>
+        <label><input type="checkbox" id="close-up" checked> Close up</label>
+      </div>
+      <div class="controls">
+        <label>Show <select id="mode"><option value="one">one route at a time</option><option value="routes">all routes</option><option value="positions">all positions</option><option value="actions">all actions</option><option value="search">movement searches</option></select></label>
+        <label id="fade-label">Earlier routes fade after <select id="fade"><option value="0">no trail</option><option value="100">0.1 s</option><option value="500" selected>0.5 s</option><option value="2000">2 s</option><option value="10000">10 s</option><option value="Infinity">never</option></select></label>
+      </div>
+      <canvas id="room" aria-label="The room with the tested routes"></canvas>
+      <p id="room-note" class="quiet"></p>
+      <h2>At this moment</h2>
+      <div id="moment"></div>
+    </section>
+    <section>
+      <h2>What it tried, and why each attempt ended</h2>
+      <p class="quiet">Select a step to zoom the timeline and limit the room to that part.</p>
+      <div class="controls"><label><input type="checkbox" id="small"> Show small internal steps</label></div>
+      <div id="tree" role="tree" aria-label="Steps of the solve"></div>
+      <p id="words"></p>
+    </section>
+  </div>
+
+  <div class="columns">
+    <section><h2>Time by kind of step</h2><p class="quiet" id="steps-scope"></p><div id="steps" class="scroll"></div></section>
+    <section><h2>Enemies that ended routes</h2><div id="blockers" class="scroll"></div><h2>Repeated work</h2><p id="repeats"></p></section>
+  </div>
+  <section id="dash-section"><h2>Every dash the solver tried</h2><p class="quiet">Each square is one complete tested walk. Left to right: the tick at which the dash starts. Top to bottom: the dash patterns tried.</p><div id="dashes"></div></section>
+  <h2>Asks compared</h2>
+  <div id="asks"></div>
+  <section id="compare" hidden><h2>Two recordings compared</h2><p id="compare-facts" class="quiet"></p><div id="compare-asks"></div><div id="compare-steps" class="scroll"></div></section>
+</main>
+<script type="module" src="solveRecordingViewer.js"></script>
+</body>
+</html>

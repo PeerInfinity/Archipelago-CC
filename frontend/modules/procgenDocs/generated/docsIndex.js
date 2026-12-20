@@ -22,12 +22,12 @@ const frz = (v) => {
 
 export const DOCS_INDEX = frz({
     "counts": {
-        "docs": 32,
-        "headings": 1393,
+        "docs": 33,
+        "headings": 1399,
         "indexHeadings": 2,
-        "lines": 37944,
+        "lines": 38005,
         "pages": 4,
-        "words": 617089
+        "words": 617859
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -223,7 +223,7 @@ export const DOCS_INDEX = frz({
             "file": "maze.md",
             "h1": "Maze Substrate",
             "headings": 35,
-            "lines": 627,
+            "lines": 628,
             "links": [
                 "architecture.md",
                 "concepts.md",
@@ -236,7 +236,7 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/maze.md",
-            "words": 32784
+            "words": 32852
         },
         {
             "description": "The maze lab page (`frontend/modules/mazeRoom/lab.html`) is a standalone static page that generates, edits, solves and hand-drives maze levels from URL parameters alone, and edits region libraries and worlds. It is the maze's counterpart of Seedling's `seedlingDemo/watch.html`, and it also runs inside the frontend in a Golden Layout panel.",
@@ -408,6 +408,18 @@ export const DOCS_INDEX = frz({
             "links": [],
             "path": "docs/json/developer/procgen/seedling-solve-progress.md",
             "words": 15199
+        },
+        {
+            "description": "How to save everything one Seedling solve did to a file, look at it on a page, and ask questions about it. Use it to find out why a solve is slow. It never changes a solve: the recorder only observes, and no solver file is edited for it.",
+            "file": "seedling-solve-recording.md",
+            "h1": "Recording a Seedling Solve",
+            "headings": 6,
+            "lines": 60,
+            "links": [
+                "seedling-solve-progress.md"
+            ],
+            "path": "docs/json/developer/procgen/seedling-solve-recording.md",
+            "words": 702
         },
         {
             "description": "This is the chronological build log of the Seedling real-game bot (rungs R1–R9) and of the procgen arcs built on `watch.html` — each slice as it was built, with its findings, decisions and handed-on debts.",

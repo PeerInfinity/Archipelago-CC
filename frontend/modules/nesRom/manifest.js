@@ -39,6 +39,7 @@ import { clearanceRule } from './ruleBytecode.js';
 import { buildExitTable } from './exitTable.js';
 import { sharedWorldOwnerAt, sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
 import { otherPlayersItemId } from '../procgenCore/placedMazeItems.js';
+import { PLACE_PREFIX } from './rememberedPlaces.js';
 
 export const SPEC_VERSION = '1.0';
 export const ID_TABLES = Object.freeze(['regions', 'locations', 'exits', 'entrances', 'items', 'gates']);
@@ -120,11 +121,13 @@ export const openedToken = (event) => `opened: ${event}`;
 /**
  * S11: the events a world's obstacles report when they open, sorted: every event of a placed obstacle and every latching
  * button's (the maze's `obstacleEventsOpened`). Each is a CHECK: a manifest location with no cell, marked
- * `opens: 'event'` (where the host sends it; the session reads only that mark, never the name's shape).
+ * `opens: 'event'` (where the host sends it; the session reads only that mark, never the name's shape). S14: so is each
+ * place the maze page remembers (`rememberedPlaces.js`), marked `opens: 'memory'`.
  */
 export function openEvents(rooms) {
     const out = new Set(latchEvents(rooms));
     for (const world of rooms.values()) {
+        for (const name of world.places ?? []) out.add(name);
         for (const id of new Set(world.obstacles?.values() ?? [])) {
             for (const ev of world.obstacleLib?.[id]?.events ?? []) out.add(ev.name);
         }
@@ -189,6 +192,10 @@ export function buildManifest(input, opts = {}) {
     }
     const openers = openEvents(rooms);
     const openerSet = new Set(openers.filter((n) => !cells.has(n)));
+    const places = new Set([...rooms.values()].flatMap((world) => [...(world.places ?? [])]));
+    for (const n of [...cells.keys(), ...Object.keys(items), ...Object.values(regions).flatMap((r) => (r.locations ?? []).map((l) => l.name))]) {
+        if (places.has(n)) throw new Error(`nesRom manifest: "${n}" is an AP name and the name of a remembered place`);
+    }
     const openerRoom = new Map(); // the world (its carrier) an opener check belongs to when AP names no region for it
     for (const [room, world] of rooms) for (const n of openEvents(new Map([[room, world]]))) if (!openerRoom.has(n)) openerRoom.set(n, room);
     const apLocations = new Map();
@@ -262,7 +269,8 @@ export function buildManifest(input, opts = {}) {
         goal: completion?.type === 'item_check' ? { kind: 'item', item: goalItem } : { kind: completion?.type ?? 'none' },
         regions: regionTable,
         locations: locationTable.map((e) => (e.retired ? e : openerSet.has(e.name) ? {
-            ...e, region: regionIds.get(openerRoom.get(e.name)), ap_id: null, opens: 'event',
+            ...e, region: regionIds.get(openerRoom.get(e.name)), ap_id: null,
+            ...(places.has(e.name) ? { opens: 'memory', place: e.name.slice(PLACE_PREFIX.length) } : { opens: 'event' }),
         } : {
             ...e,
             region: regionIds.get(apLocations.get(e.name).region),
