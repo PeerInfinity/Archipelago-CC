@@ -212,6 +212,21 @@ describe.each(['maze', 'seedling'])('the %s lab: what ends a room another panel 
             expect(r.lab.page.held.name).toBe('SENT');
         });
 
+        it.each([
+            ['it was left', (r) => { r.lab.end(); r.lab.say(); }],
+            ['the lab was reloaded', async (r) => { r.lab.page.gone = true; r.lab = await startPage(r.bus, substrate); }],
+            ['the panel that opened it was closed', (r, a) => { a.handle.close(); }],
+            ['it did not open', (r) => { r.lab.end(); }, { opensRooms: false }],
+        ])('…and SEND loads again once %s', async (_how, how, options = {}) => {
+            const r = await rig(substrate, options);
+            const a = r.press('A');
+            await settle();
+            await how(r, a);
+            r.panel.load(doc('SENT'));
+            await settle();
+            expect(r.lab.page.held.name).toBe('SENT');
+        });
+
         it('a navigate still running when a document arrives does not end that document\'s opening', async () => {
             const running = [];
             const r = await rig(substrate, { navigateGate: () => new Promise((done) => { running.push(done); }) });

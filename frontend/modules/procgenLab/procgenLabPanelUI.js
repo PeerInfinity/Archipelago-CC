@@ -168,6 +168,8 @@ export class ProcgenLabPanelUI {
         this.connected = false;
         this.lastState = null;
         this.lastLevel = null;
+        /** ⛓ The room each opening sent from here asked for: the page reports an opening by its id alone. */
+        this.openingRooms = new Map();
         /** ⛓ lab-apworld-door-map — the last door-A hand-over's atlases: `{put: [atlas_id], refused: [{atlas_id, why}]}`. */
         this.lastAtlasHandover = { put: [], refused: [] };
         /**
@@ -525,8 +527,13 @@ export class ProcgenLabPanelUI {
                 + 'iframe:appReady');
             return false;
         }
-        this._publish(LAB_EVENTS.load, message, assertLoad);
+        this._publishLoad(message);
         return true;
+    }
+
+    _publishLoad(message) {
+        if (message.opening) this.openingRooms.set(message.opening.id, message.opening.room);
+        this._publish(LAB_EVENTS.load, message, assertLoad);
     }
 
     /** Drive the frame's URL grammar. Queued while it is not connected. */
@@ -570,7 +577,7 @@ export class ProcgenLabPanelUI {
         if (this.pendingLoad) {
             const m = this.pendingLoad;
             this.pendingLoad = null;
-            this._publish(LAB_EVENTS.load, m, assertLoad);
+            this._publishLoad(m);
         }
     }
 
@@ -580,8 +587,9 @@ export class ProcgenLabPanelUI {
 
     _sendFromBox() {
         // ⚖ the maintainer 2026-12-20 — another panel's room is open here: a load button does nothing, and says so
-        if ([OPENING_HELD, OPENING_OPEN].includes(this.lastState?.opening?.state)) {
-            this._note(loadRefusedText(`room ${this.lastLevel?.room ?? 0}`), true);
+        const now = this.lastState?.opening;
+        if ([OPENING_HELD, OPENING_OPEN].includes(now?.state)) {
+            this._note(loadRefusedText(`room ${this.openingRooms.get(now.id) ?? 0}`), true);
             return;
         }
         let payload;

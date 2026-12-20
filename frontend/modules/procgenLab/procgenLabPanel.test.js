@@ -467,15 +467,17 @@ describe('procgenLabPanel — the panel validates what it sends', () => {
             .toMatch(/that is not JSON/);
     });
 
-    it.each(['held', 'open', 'closed', 'left'])('SEND while another panel\'s room is `%s` in the lab', (state) => {
+    it.each(['held', 'open', 'closed', 'left', null])('SEND while another panel\'s room is `%s` in the lab', (state) => {
         const panel = mountPanel('maze');
         const from = `iframe_${panel.iframeId}`;
         const address = { substrate: 'maze', iframeId: panel.iframeId };
+        publishAs('iframe:appReady', { iframeId: panel.iframeId }, from);
+        panel.load({ level: {} }, { opening: { id: 'opening-1', room: 2 } });
+        panel.load({ level: {} }, { opening: { id: 'opening-2', room: 5 } }); // refused by the page, so not the one that is open
         publishAs(LAB_EVENTS.stateChanged, {
             ...address, url: 'u', source: 'set', seed: null, step: null, identity: 'i', certified: null, edits: 0,
-            directives: [], opening: { id: 'opening-1', state },
+            directives: [], opening: state && { id: 'opening-1', state },
         }, from);
-        publishAs(LAB_EVENTS.levelChanged, { ...address, payload: { kind: 'set-record', room: 2 } }, from);
         const sent = vi.spyOn(panel, 'load');
         byRole(panel.getRootElement(), 'payload').value = '{"level":{}}';
         byRole(panel.getRootElement(), 'send').onclick();
