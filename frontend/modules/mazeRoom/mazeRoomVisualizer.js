@@ -188,6 +188,7 @@ export class MazeRoomVisualizer {
         this._world = world ?? null;
         this._regionId = regionId ?? null;
         this._endWaiting();
+        // `_openChecks` stays: the answer to a check from the room before may be the key to a door in this one.
         if (same) {
             // Re-entry into the same region (typical when bouncing
             // back through another substrate — e.g. maze -> text-
@@ -355,15 +356,30 @@ export class MazeRoomVisualizer {
         const accepted = [...this._openChecks].filter((name) => checked?.has(name));
         for (const name of accepted.length > 0 ? accepted : [...this._openChecks].slice(0, 1)) this._openChecks.delete(name);
         if (this._waiting) {
-            const { resume, instant } = this._waiting;
-            this._waiting = null;
-            resume?.();
-            if (instant) this.instant();
-            else this._notifyChange();
+            this._goOn();
         } else if (this._completed && !sameCounts(before, this._inventory)) {
             this._completed = false;
             this._notifyChange();
         }
+    }
+
+    /** The waiting is over: plan again, and walk on the way the player (or the bot) had it walk. */
+    _goOn() {
+        const { resume, instant } = this._waiting;
+        this._waiting = null;
+        resume?.();
+        if (instant) this.instant();
+        else this._notifyChange();
+    }
+
+    /** No answer to this check will come any more: a waiting walk plans again without it. */
+    settleCheck(name) {
+        if (this._openChecks.delete(name) && this._waiting) this._goOn();
+    }
+
+    /** The same for every open check (the connection to the server is gone). */
+    settleAllChecks() {
+        for (const name of [...this._openChecks]) this.settleCheck(name);
     }
 
     /** True while a check this walker sent has no answer from Archipelago: what is out of reach now may open with it. */
@@ -780,9 +796,10 @@ export class MazeRoomVisualizer {
             // the dispatcher. Skipped on repeats above so the bot's
             // cursor doesn't process the same location twice.
             if (locationName && this._onLocationCheck) {
-                const sent = this._onLocationCheck(locationName, itemId, this._regionId) !== false;
-                // A place Archipelago already has gets no answer from a server, so it is not waited for.
-                if (ap && sent && !ap.checked?.has(locationName)) this._openChecks.add(locationName);
+                // Open before it is sent, so an answer during the sending counts. A place Archipelago already has gets no
+                // answer from a server, so it is not waited for.
+                if (ap && !ap.checked?.has(locationName)) this._openChecks.add(locationName);
+                if (this._onLocationCheck(locationName, itemId, this._regionId) === false) this._openChecks.delete(locationName);
             }
             return `pickup ${itemId}`;
         }
