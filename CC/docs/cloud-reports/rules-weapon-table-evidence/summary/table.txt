@@ -1,0 +1,40 @@
+i-frames 30; knockback: bob true, jellyfish true, lavarunner true, puncher false, bobsoldier true, bulb true, flyer true
+class       arm            before after  moved | before terms                 | after: deliveries onBody band  cadence per terrain
+bob         hasSword       YES    YES          | closing > iframes, on-body; landAt 6, close 65 | cadence, on-body; 3 on [6,19] walk: clears [t4@19 t68@19 t132@19]
+bob         hasSpear       YES    YES          | closing > iframes; landAt 6, close 128 | cadence; 2 -- [6,36] walk: clears [t4@36 t131@36]
+bob         hasDarkShield  YES    YES          | closing > iframes, on-body; landAt 6, close 65 | cadence, on-body; 6 on [6,9] walk: clears [t4@9 t68@9 t132@9 t196@9 t260@9 t324@9]
+bob         hasWand        YES    YES          | closing > iframes; landAt 12, close 47 | cadence; 6 -- [12,69] walk: clears [t4@69 t34@67 t64@65 t94@63 t124@61 t154@59]
+jellyfish   hasSword       YES    YES          | on-body; landAt 8, close 23  | cadence, on-body; 3 on [8,21] walk: clears [t2@21 t32@17 t62@12]
+jellyfish   hasSpear       YES    YES          | closing > iframes; landAt 8, close 44 | cadence; 2 -- [8,38] walk: clears [t2@38 t46@37]
+jellyfish   hasDarkShield  YES    YES          | on-body; landAt 8, close 23  | on-body; 6 on [8,11] walk: NO (contact t32) [t2@11]
+jellyfish   hasWand        no     YES    <--   | none; landAt 10, close 12    | cadence; 6 -- [10,71] walk: clears [t2@71 t32@59 t62@47 t92@35 t122@23 t152@11]
+lavarunner  hasSword       YES    YES          | on-body; landAt 8, close 7   | on-body; 2 on [8,21] walk: NO (contact t31) [t1@21] | swim: clears [t2@21 t32@9]
+lavarunner  hasSpear       YES    YES          | one delivery; landAt 8, close 13 | one delivery, cadence; 1 -- [8,38] walk: clears [t1@38] | swim: clears [t2@38]
+lavarunner  hasDarkShield  YES    YES          | on-body; landAt 8, close 7   | on-body; 4 on [8,11] walk: NO (contact t31) [t1@11] | swim: NO (contact t32) [t2@11]
+lavarunner  hasWand        no     no           | none; landAt 10, close 5     | none; 4 -- [10,71] walk: NO (contact t61) [t1@71 t31@37] | swim: clears [t2@71 t32@52 t62@34 t92@16]
+puncher     hasSword       YES    YES          | on-body; landAt 8, close 15  | on-body; 3 on [8,21] walk: NO (punch t39) [t2@21]
+puncher     hasSpear       no     YES    <--   | none; landAt 8, close 28     | cadence; 2 -- [8,38] walk: clears [t2@38 t32@15]
+puncher     hasDarkShield  YES    YES          | on-body; landAt 8, close 15  | on-body; 6 on [8,11] walk: NO (punch t38) [t2@11]
+puncher     hasWand        no     no           | none; landAt 10, close 9     | none; 6 -- [10,71] walk: NO (punch t94) [t2@71 t32@48 t62@26]
+bobsoldier  hasSword       YES    YES          | on-body; landAt 6, close 23  | on-body; 3 on [6,19] walk: NO (reach 16 t30) [t2@19]
+bobsoldier  hasSpear       YES    YES          | closing > iframes; landAt 6, close 44 | cadence; 2 -- [6,36] walk: clears [t2@36 t46@35]
+bobsoldier  hasDarkShield  YES    YES          | on-body; landAt 6, close 23  | on-body; 6 on [6,9] walk: NO (reach 16 t1) []
+bobsoldier  hasWand        no     no           | none; landAt 12, close 20    | none; 6 -- [12,69] walk: NO (reach 16 t140) [t2@69 t32@57 t62@45 t92@33 t122@21]
+bulb        hasSword       YES    YES          | one delivery, closing > iframes, on-body; landAt 8, close 35 | one delivery, cadence, on-body; 1 on [8,21] walk: clears [t3@21]
+bulb        hasSpear       YES    YES          | one delivery, closing > iframes; landAt 8, close 68 | one delivery, cadence; 1 -- [8,38] walk: clears [t3@38]
+bulb        hasDarkShield  YES    YES          | closing > iframes, on-body; landAt 8, close 35 | cadence, on-body; 2 on [8,11] walk: clears [t3@11 t38@11]
+bulb        hasWand        no     YES    <--   | none; landAt 10, close 18    | cadence; 2 -- [10,71] walk: clears [t3@71 t33@64]
+flyer       hasSword       YES    YES          | closing > iframes, on-body; landAt 0, close null | on-body; 3 on [0,20] walk: NO (drop t51) [t2@20 t32@7]
+flyer       hasSpear       no     no           | none; landAt null, close null | none; 2 -- [null,null] walk: NO (no landing off-body) []
+flyer       hasDarkShield  YES    YES          | on-body; landAt null, close null | on-body; 6 on [null,null] walk: NO (no landing off-body) []
+flyer       hasWand        no     no           | none; landAt null, close null | none; 6 -- [null,null] walk: NO (no landing off-body) []
+
+mutants (after-formula verdict with one term reverted): knockAll = knockback for every class; nearest = the band cut to the nearest landing; oneClosing = one closing time instead of the cadence
+bob         hasWand        after YES  nearest -> no
+jellyfish   hasWand        after YES  nearest -> no
+lavarunner  hasWand        after no   oneClosing -> YES
+puncher     hasSpear       after YES  nearest -> no
+puncher     hasWand        after no   oneClosing -> YES
+bobsoldier  hasSpear       after YES  nearest -> no
+bobsoldier  hasWand        after no   oneClosing -> YES
+bulb        hasWand        after YES  nearest -> no

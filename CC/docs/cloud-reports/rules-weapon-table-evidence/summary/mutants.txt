@@ -1,0 +1,46 @@
+== MUTANT: knockback applied to every class
+   - const knocksBack = terms.knocksBack ? terms.knocksBack(tag) : chaserKnocksBack(tag);
+   + const knocksBack = terms.knocksBack ? terms.knocksBack(tag) : true;
+     × KNOCKBACK only where the class takes it; MUTANT knockback for every class changes the Puncher's terms
+     × THE FARTHEST LANDING: the first landing is at the band's far edge (the Wand's past its spawn); MUTANT the nearest landing loses both moved rows
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 11 passed (13)
+== MUTANT: the nearest landing restored
+   - const band = terms.band ? terms.band(flag, tag) : landingBand(flag, tag);
+   + const band = terms.band ? terms.band(flag, tag) : (() => { const n = landingBand(flag, tag).near; return { near: n, far: n === null ? null : n + 1 }; })();
+     × the witness's counterexamples (L40 Puncher x Ghost Spear, x Wand; Jellyfish x Wand on L54 twice and L98) keep their weapon
+     × the target verdicts: the LavaRunner row is the witness, the Puncher x Ghost Spear and the Jellyfish x Wand clear, the Puncher x Wand does not
+     × KNOCKBACK only where the class takes it; MUTANT knockback for every class changes the Puncher's terms
+     × THE CADENCE: every delivery lands, one per i-frame window; MUTANT one closing time flips the LavaRunner x Wand to YES
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 9 passed (13)
+== MUTANT: the cadence cut to one closing time
+   - deliveries: terms.deliveries ?? null
+   + deliveries: terms.deliveries ?? 1
+     × L72: the Sword, the Ghost Spear and Shield x2 clear it, the Wand does NOT
+     × its arm loses the Wand and nothing else
+     × refuses a table that disagrees with the witness, a flag nobody witnessed, and an emptied arm; passes free and refuse on
+     × the witness's counterexamples (L40 Puncher x Ghost Spear, x Wand; Jellyfish x Wand on L54 twice and L98) keep their weapon
+     × the target verdicts: the LavaRunner row is the witness, the Puncher x Ghost Spear and the Jellyfish x Wand clear, the Puncher x Wand does not
+     × KNOCKBACK only where the class takes it; MUTANT knockback for every class changes the Puncher's terms
+     × THE FARTHEST LANDING: the first landing is at the band's far edge (the Wand's past its spawn); MUTANT the nearest landing loses both moved rows
+     × THE CADENCE: every delivery lands, one per i-frame window; MUTANT one closing time flips the LavaRunner x Wand to YES
+     × MUTANT: the LavaRunner x Wand witness flipped to YES is refused, the table says NO
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  9 failed | 4 passed (13)
+== MUTANT: LavaRunner x Wand flipped to YES
+   - verdicts: Object.freeze({ hasSword: true, hasSpear: true, hasDarkShield: true, hasWand: false }),
+   + verdicts: Object.freeze({ hasSword: true, hasSpear: true, hasDarkShield: true, hasWand: true }),
+     × L72: the Sword, the Ghost Spear and Shield x2 clear it, the Wand does NOT
+     × its arm loses the Wand and nothing else
+     × refuses a table that disagrees with the witness, a flag nobody witnessed, and an emptied arm; passes free and refuse on
+     × the target verdicts: the LavaRunner row is the witness, the Puncher x Ghost Spear and the Jellyfish x Wand clear, the Puncher x Wand does not
+     × THE CADENCE: every delivery lands, one per i-frame window; MUTANT one closing time flips the LavaRunner x Wand to YES
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  5 failed | 8 passed (13)
+== MUTANT: a punch class also judged by body overlap
+   -     const contact = !attack && chaserContactHits(tag);
+   +     const contact = chaserContactHits(tag);
+     × KNOCKBACK only where the class takes it; MUTANT knockback for every class changes the Puncher's terms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 12 passed (13)
