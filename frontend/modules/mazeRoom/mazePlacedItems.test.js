@@ -193,6 +193,16 @@ describe('recordings', () => {
         expect(refuseReplayPreconditions(old, { world: moved, level: worldWithOwnItems(moved, rules, '1', ROOM) })).toMatch(/different level/);
     });
 
+    it('a run recorded in a connected room fits after a reconnect to the same room', () => {
+        const join = () => connected(shuffledRules());
+        const [first, again] = [join(), join()];
+        const was = played(first);
+        const rec = record(was, worldWithOwnItems(was, first, '1', ROOM));
+        const now = played(again);
+        expect(refuseReplayPreconditions(rec, { world: now, level: worldWithOwnItems(now, again, '1', ROOM) })).toBe(null);
+        expect(JSON.stringify(again)).toBe(JSON.stringify(first)); // and the saved queues are filed under the same hash
+    });
+
     it('a room of a shared level finds its carrier\'s items', () => {
         const rules = shuffledRules();
         rules.preset_sidecars['1'][ROOM].shared_world = 'L';
