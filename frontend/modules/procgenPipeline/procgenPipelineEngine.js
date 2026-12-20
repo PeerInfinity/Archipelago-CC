@@ -5932,13 +5932,14 @@ function buildSphereLibrarySource(sourceId, doc) {
  * Fill a library node: from the pack the plan drew for it, or, when no room of that one suits, from another ticked pack,
  * in the order they were ticked (⚖ the maintainer 2026-12-19). When none does, the stop names every pack tried and the
  * rooms that came closest.
+ * @returns {{region: object, by: string}} `by`: the pack the room came from
  */
 function fillLibraryNode(sourceId, librarySources, specs) {
     const others = Object.keys(librarySources).filter((id) => id !== sourceId && isLibrarySourceId(id));
     const tried = [];
     for (const id of [sourceId, ...others]) {
         const answer = librarySources[id].fill(specs);
-        if (answer.region) return answer.region;
+        if (answer.region) return { region: answer.region, by: id };
         tried.push({ name: librarySources[id].name, ...answer });
     }
     const misses = tried.flatMap((t) => t.misses).sort((a, b) => b.stage - a.stage); // stable: then pack and file order
@@ -7104,6 +7105,7 @@ function* realiseOneSphereNode(grid, node, tree, rng, {
         placements: locations.length,
     };
 
+    delete node.filledBy; // the room built before, when this one replaces it
     let region;
     if (atlasSource) {
         // Region-atlas content source (region-atlas Phase 6): place a projected
@@ -7137,11 +7139,14 @@ function* realiseOneSphereNode(grid, node, tree, rng, {
             startingItems, heldAt: (n) => sphereHeldItems(spherePlan, n, tree.nodes),
         });
         const kids = childrenByParent?.get(node.index) ?? tree.nodes.filter((n) => n.parent === node.index);
-        region = fillLibraryNode(node.substrate, librarySources, {
+        const filled = fillLibraryNode(node.substrate, librarySources, {
             region_id, regionSize, locations, entranceSide, regionParams, slot, ...heldSpec,
             entryGate: node.gate, entryGateCounts: node.gateCounts,
             exitPlans: exitPlans.map((e, i) => ({ ...e, held: slot.onward(kids[i]) })),
         });
+        ({ region } = filled);
+        // what the panel's fill-in line reads (`libraryFillIn.js`); not part of the world (`compactSphereTree`)
+        if (filled.by !== node.substrate) node.filledBy = filled.by;
         // A captured tile room is entered by one of its own openings, not at the
         // grid mirror of the parent's exit, which can be inside its wall.
         if (region.library_way_in) specs.entranceTile = { ...region.library_way_in };
