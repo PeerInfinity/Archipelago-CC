@@ -40,3 +40,23 @@ describe('labOpening — a page counts its document as saved only when another p
         expect(keeper.report()).toEqual({ id: 'mine', state: 'closed' });
     });
 });
+
+describe('labOpening — whose room and whose word it is', () => {
+    it('another room opened first is the lab\'s own: the panel still waits for the one it asked for', () => {
+        const keeper = createOpeningKeeper();
+        keeper.begin({ id: 'mine', room: 2 });
+        keeper.roomOpened(1);
+        keeper.roomEnded({ closed: true });
+        expect(keeper.report()).toEqual({ id: 'mine', state: 'held' });
+        keeper.roomOpened(2);
+        expect(keeper.report()).toEqual({ id: 'mine', state: 'open' });
+    });
+
+    it('only the panel that waits can stop waiting', () => {
+        const keeper = opened();
+        keeper.release('somebody-else');
+        expect(keeper.waits()).toBe(true);
+        keeper.release('mine');
+        expect(keeper.waits()).toBe(false);
+    });
+});
