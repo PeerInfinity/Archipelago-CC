@@ -154,8 +154,7 @@ export const MAZE_DERIVATION_STATUS = Object.freeze({
     pulser: Object.freeze({
         unpriced: on('carried', CARRIED_PULSER,
             on('byLock',
-                // STAND-IN: not approved yet, must not land
-                row('refuse', 'STAND-IN: a pulser started by a one-sided lock, in a room with no button, block or strike item'),
+                row('refuse', NO_SOURCE_ROOM('a pulser started by a one-sided lock')), // ⚖ the maintainer 83a24c8a, 2026-12-19
                 row('derives', 'with nothing that sends its signal, a pulser never arms (mazeMechanismExport.test.js; 0 corpus)'))),
         priced: on('carried', CARRIED_PULSER,
             row('derives', 'the engine prices it; the rule is checked against the engine\'s walk for tool-made pulser rooms (mazeMechanismExport.test.js), from every open tile; 0 corpus')),

@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { engineRulesOf, exportVerdictsOf, rulesJsonOf } from './mazeAtlasDerivation.js';
-import { MAZE_DERIVATION_STATUS, isOwnLockGate, lockArmsSignal } from './mazeDerivationStatus.js';
+import { isOwnLockGate, lockArmsSignal } from './mazeDerivationStatus.js';
 import { room, truthCells } from './mazeDerivationStatus.fixture.js';
 import { applyEditOp } from './mazeRoomEditor.js';
 import { deserializeMazeWorld, isFloor } from './mazeRoomEngine.js';
@@ -129,7 +129,8 @@ describe('a trap or pulser that waits for a lock an item opens', () => {
         'another lock, which asks for nothing': [[lock(3, 2, 'N'), lock(5, 2, 'N', 'X')],
             all(opens('lock_1', ANYBODY), opens('lock_2', { clear_rule: has('lock_1_open') })), 'lock_2_open'],
     };
-    const PULSER_ROOM_LINE = MAZE_DERIVATION_STATUS.pulser.unpriced.false.true.why;
+    // ⚖ the maintainer 83a24c8a-fd2a-87e7-af37-ef1d8b0f9d9c, 2026-12-19
+    const PULSER_ROOM_LINE = 'the room has no button, block or strike item, and the exported rules cannot describe a pulser started by a one-sided lock without one';
     it.each(Object.keys(FREE))('a pulser and a lock that opens with nothing (%s): refused without a button, exported with one', (name) => {
         const [ops, free, signal] = FREE[name];
         const p = made(ops, all(pulser(signal, { x: 7, y: 1 }), free));
