@@ -221,32 +221,24 @@ describe('when the bot may not be sent (⚖ the maintainer 2026-12-20)', () => {
         expect(bot.getStatusText()).toBeNull();
     });
 
-    it.each([['the bot\'s own Timer source', 'reachable', 'stopped'], ['the Timer started in its own panel', 'sphere', null]])(
-        'a Timer run (%s) that ends by itself: the refusal does not stay on the line', (_what, source, after) => {
-            let listener = null;
-            let running = false;
-            const { bot } = world({ deps: { timer: { begin() {}, stop() {}, quickCheck: async () => false, isRunning: () => running,
-                onRunningChanged: (fn) => { listener = fn; return () => {}; } } } });
-            bot._targetSource = source;
-            running = true;
-            listener(true);
-            expect(bot.sendByClick(exit('to middle')).reason).toBe(RUN);
-            if (source === 'reachable') bot._status = RUN;   // the click after the Timer's own line
-            running = false;
-            listener(false);
-            expect(bot.getStatusText()).toBe(after);
-        });
+    it('a run of "Any reachable location": refused; the run ends by itself, and its own last words replace the refusal', async () => {
+        const { w, bot, run } = world();
+        bot.setTargetSource('reachable');
+        bot.play();
+        expect(bot.sendByClick(exit('to middle'))).toEqual({ ok: false, reason: RUN });
+        await run();
+        expect(bot.getStatusText()).toMatch(/^finished/);
+        expect(w.sent.filter(([e]) => e === 'user:regionMove')).toEqual([]);
+    });
 
-    it('while the Timer or a loop run goes: refused, neither is stopped', () => {
+    it('while a loop run goes: refused, it is not stopped', () => {
         const { w, bot } = world();
         let stopped = 0;
-        bot._timerRunning = () => true;
-        expect(bot.sendByClick(exit('to middle')).reason).toBe(RUN);
-        bot._timerRunning = () => false;
         bot._loopRunner = { isActive: () => true, stop: () => { stopped += 1; } };
         expect(bot.sendByClick(exit('to middle')).reason).toBe(RUN);
         expect([w.sent, stopped]).toEqual([[], 0]);
     });
+
 });
 
 describe('what ends the permission', () => {

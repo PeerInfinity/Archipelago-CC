@@ -106,7 +106,7 @@ const fail = (message) => { throw new EditCoreError(message); };
 export const GROUP_OP = 'group';
 
 /** ⛓ THE ADAPTER'S MEMBERS AND THEIR TYPES, as data — `assertAdapter` refuses
- *  from THIS rather than from a hand-written chain, so a seventh member cannot
+ *  from THIS rather than from a hand-written chain, so a new member cannot
  *  arrive in the contract and not in the check. */
 export const ADAPTER_MEMBERS = Object.freeze({
     name: 'string',
@@ -217,6 +217,14 @@ export const ADAPTER_OPTIONAL_MEMBERS = Object.freeze({
      * functions that need it refuse by name.
      */
     clearOps: 'function',
+    /**
+     * ⛓ lab-maze-pull-edits — `pressRefusal(before, after, op)` → `null`, or `{reason, description}` to refuse the
+     * FINISHED press: `before` is the record the session holds, `after` the one it would take, `op` the resolved op (a
+     * whole group, once). It may change none of them. ⛔ Asked by `session.apply` alone: `applyOne`, the fold, UNDO and
+     * REDO never ask, so a group may pass through a step it would refuse, and a recorded list always replays.
+     * Absent: the substrate has no such check.
+     */
+    pressRefusal: 'function',
 });
 
 /**
@@ -415,6 +423,18 @@ export function assertAdapterBehaviour(adapter, {
         law(5, `a REFUSED op returned ${JSON.stringify(bad)}; a refusal is `
             + '`{ok:false, description}` with a sentence a person reads — the fold quotes it.');
     }
+    /**
+     * ⛓ **LAW 8 — A DECLARED `pressRefusal` ANSWERS THE CONTRACT AND CHANGES NEITHER RECORD NOR THE OP.** An adapter
+     * without one has nothing to ask (the member is optional); it is not a cell-space law, so it runs before the cells.
+     */
+    if (adapter.pressRefusal !== undefined) {
+        const was = [record, res.record, res.op ?? op].map(canonicalJson);
+        pressRefusalOf(adapter, record, res.record, res.op ?? op);
+        if ([record, res.record, res.op ?? op].some((v, i) => canonicalJson(v) !== was[i])) {
+            law(8, '`pressRefusal` CHANGED what it was asked about. It is handed the record the session holds and the one '
+                + 'it is about to take; a check that writes is a second editor.');
+        }
+    }
     if (!cells) return true;
     const at = cell ?? { x: 0, y: 0 };
     const away = other ?? { x: b.w - 1, y: b.h - 1 };
@@ -573,6 +593,32 @@ export function applyOne(adapter, record, op, { depth = 0 } = {}) {
     };
 }
 
+/**
+ * ⛓ THE ADAPTER'S ANSWER ABOUT A FINISHED PRESS (`pressRefusal`), in a refusal's shape, or null. ⛔ Never a silent pass: a
+ * check that throws or answers anything else is a defect of the named adapter, as a malformed `apply` result is.
+ * A group's refusal is worded by the adapter's own `groupRefusalText`, where it has one.
+ */
+function pressRefusalOf(adapter, before, after, op) {
+    if (adapter.pressRefusal === undefined) return null;
+    let res;
+    try {
+        res = adapter.pressRefusal(before, after, op);
+    } catch (e) {
+        fail(`editCore: ${adapter.name}.pressRefusal THREW on a finished press — ${e?.message ?? e}. The contract is `
+            + '`null` or `{reason, description}`.');
+    }
+    if (res === null) return null;
+    const said = (v) => typeof v === 'string' && v !== '';
+    if (!said(res?.reason) || !said(res?.description)) {
+        fail(`editCore: ${adapter.name}.pressRefusal returned ${JSON.stringify(res)} — the contract is \`null\` (the press `
+            + 'stands) or `{reason, description}`, both non-empty strings.');
+    }
+    return {
+        reason: res.reason,
+        description: (isGroup(op) ? adapter.groupRefusalText?.(res) : undefined) ?? res.description,
+    };
+}
+
 /* ══════════════════════════════════════════════════════════════════════
  * ⛓⛓⛓ THE ONE RECONSTRUCTION
  * ══════════════════════════════════════════════════════════════════════ */
@@ -674,15 +720,20 @@ const CERTIFIED_VALUES = Object.freeze([null, true, false]);
  * modification, and a click that changed nothing is not an edit — dropping a
  * certification for either would be a readout announcing a fact that did not
  * happen (⚖ the maze's §3.8, trap 263).
+ *
+ * ⛓ `edits` — ops this level ALREADY HAS: the session opens on `foldEdits(baseRecord, edits)`, the fold UNDO uses, so
+ * `ops()` is the fold's `applied` and a refused one throws the fold's refusal. ⛔ They are not presses, so `pressRefusal`
+ * is not asked about them; every `apply` after is asked, and nothing here turns that off.
  */
-export function createEditSession(adapter, baseRecord, { base = null, certified = null } = {}) {
+export function createEditSession(adapter, baseRecord, { base = null, certified = null, edits = [] } = {}) {
     assertAdapter(adapter);
     if (!CERTIFIED_VALUES.includes(certified)) {
         fail(`editCore: certified must be true, false or null — got `
             + `${JSON.stringify(certified)}.`);
     }
-    let ops = Object.freeze([]);
-    let record = baseRecord;
+    const opened = foldEdits(adapter, baseRecord, edits);
+    let ops = opened.applied;
+    let record = opened.record;
     let cert = certified;
     /**
      * ⛓⛓ **THE REDO LIST — the ops UNDO took off, most recent LAST** (Seedling
@@ -704,7 +755,7 @@ export function createEditSession(adapter, baseRecord, { base = null, certified 
         /**
          * ⛓ ONE OP. ⛔ Three outcomes and they are told apart by NAME, because
          * a page prints a different sentence for each:
-         *   `{ok:false}`          the adapter refused — nothing moved;
+         *   `{ok:false}`          the adapter refused the op, or the finished press (`pressRefusal`) — nothing moved;
          *   `{ok:true, applied:false}` the record did not change — not an edit;
          *   `{ok:true, applied:true}`  the op list grew by one.
          */
@@ -731,6 +782,8 @@ export function createEditSession(adapter, baseRecord, { base = null, certified 
                     ...(res.value === undefined ? {} : { value: res.value }),
                 });
             }
+            const refused = pressRefusalOf(adapter, record, res.record, res.op ?? op);
+            if (refused) return Object.freeze({ ok: false, applied: false, ...refused });
             record = res.record;
             ops = Object.freeze([...ops, res.op ?? op]);
             undone = Object.freeze([]);
@@ -796,6 +849,8 @@ export function createEditSession(adapter, baseRecord, { base = null, certified 
          * undo contract, mirrored). A redo the adapter now REFUSES cannot happen
          * through this session (nothing but `apply` clears the list, and `apply`
          * empties it), so it is refused by name rather than skipped.
+         * ⛓ `pressRefusal` is not asked: a press it refused never entered `ops`, so it can never be undone into this
+         * list, and every op that is here was already taken onto this same record.
          */
         redo() {
             if (undone.length === 0) return false;

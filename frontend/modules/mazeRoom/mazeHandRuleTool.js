@@ -19,7 +19,7 @@
  * ⛔ No verdict is computed here, and no string the slice approved is retyped where `mazeHandRule` already holds it.
  */
 import {
-    HAND_RULES_FIELD, HAND_RULE_BADGE, HAND_RULE_SIDES, HAND_RULE_UNUSED_BADGE, handRulesOf, unverifiedText,
+    HAND_RULES_FIELD, HAND_RULE_BADGE, HAND_RULE_SIDES, HAND_RULE_UNUSED_BADGE, handRulesOf, keptResultOf, unverifiedText,
 } from './mazeHandRule.js';
 
 /** ⛓ S1: the tool's label. */
@@ -180,12 +180,12 @@ export function handRuleReasonText(row) {
     return '';
 }
 
-/** ⛓ The verdict ONE room got in a result (every hand rule a room uses shares its room's check), or null. */
+/** ⛓ The check result ONE room got (every hand rule a room uses shares its room's check), as a stamp keeps it, or null. */
 export function roomVerdictOf(result, room) {
     const mine = (result?.handRules ?? []).filter((h) => result?.rooms?.[h.room] === room);
     if (mine.length === 0) return null;
     const [first] = mine;
-    return { verdict: first.verdict, ...(first.reason ? { reason: first.reason } : {}), detail: '' };
+    return keptResultOf(result.results?.[first.room] ?? first);
 }
 
 /** The hand rules an export carried: `rules.provenance[p].hand_rules`, every player's, in one list. */

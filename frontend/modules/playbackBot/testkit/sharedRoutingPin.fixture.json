@@ -564,28 +564,5 @@
    "Credits Right Side",
    "Chalice Home"
   ]
- },
- "reachable": {
-  "calls": [
-   "begin",
-   "quickCheck",
-   "stop",
-   "begin",
-   "quickCheck",
-   "stop",
-   "quickCheck"
-  ],
-  "statuses": [
-   "idle",
-   "play:checking reachable locations…",
-   "step:checked one reachable location",
-   "stop:stopped",
-   "instant:checking reachable locations…",
-   "play:checking reachable locations…",
-   "step:no unchecked location is reachable",
-   "stop:stopped",
-   "step:no unchecked location is reachable",
-   "idle"
-  ]
  }
 }

@@ -62,6 +62,15 @@ export const KIND_ROCK = 4;
 export const KIND_ENTRY = 5;
 /** v7 (S11): stepping onto the cell opened its obstacle: arg = the check (location id) to report, arg2 = 0. */
 export const KIND_OPEN = 6;
+/**
+ * S15 (engine 0.13.0, format 7 still): a cell of an ARROW TRAP's lane: arg = the token of the room's trap group, +
+ * LANE_UNLESS when the group is armed while the token is NOT held (the maze's `fires: 'unless_active'`), arg2 = the look.
+ * Header 0x44 (reserved until then) = the background palettes while the lanes are armed.
+ */
+export const KIND_LANE = 7;
+export const LANE_UNLESS = 256;
+/** The background half of the palette block. */
+export const BG_PALETTE_BYTES = 16;
 
 /** v3: the per-room item-action record (header 0x34 off_room_ext): u8 start_facing, u8 n_actions, u16 off_actions, u16 off_rocks. */
 export const ROOM_EXT_BYTES = 6;

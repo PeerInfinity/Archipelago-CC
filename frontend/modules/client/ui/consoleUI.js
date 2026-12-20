@@ -109,11 +109,6 @@ export class ConsoleUI {
       'Recalculate region/location accessibility and scan for new event locations',
       this.handleRecalculateCommand
     );
-    register(
-      'set_delay',
-      'Set check delay (min max)',
-      this.handleSetDelayCommand
-    );
 
     // Logger commands
     register(
@@ -350,48 +345,6 @@ export class ConsoleUI {
     } catch (error) {
       consoleManager.print(`Error during recalculation: ${error.message}`, 'error');
       log('error', '[ConsoleUI] Error in handleRecalculateCommand:', error);
-    }
-  }
-
-  static handleSetDelayCommand(argsString, { centralRegistry, consoleManager }) {
-    // Access the Timer module via the central registry
-    const timerModule = centralRegistry?.getPublicFunction('timer', 'setCheckDelay');
-    if (!timerModule) {
-      consoleManager.print(
-        'Cannot set delay: Timer module not available.',
-        'error'
-      );
-      return;
-    }
-    
-    const args = argsString.split(' ').map((s) => parseInt(s, 10));
-    const minDelay = args[0];
-    const maxDelay = args.length > 1 ? args[1] : minDelay; // Use min if max not provided
-
-    if (
-      isNaN(minDelay) ||
-      minDelay <= 0 ||
-      isNaN(maxDelay) ||
-      maxDelay < minDelay
-    ) {
-      consoleManager.print(
-        'Invalid delay value(s). Usage: set_delay <min_seconds> [max_seconds]',
-        'error'
-      );
-      return;
-    }
-    
-    const success = timerModule(minDelay, maxDelay);
-    if (success) {
-      consoleManager.print(
-        `Check delay updated: ${minDelay}s - ${maxDelay}s`,
-        'success'
-      );
-    } else {
-      consoleManager.print(
-        'Failed to update check delay.',
-        'error'
-      );
     }
   }
 

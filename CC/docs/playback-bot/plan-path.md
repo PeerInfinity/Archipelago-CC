@@ -45,7 +45,7 @@ separate event census in the repo: registration plus the module docs is how even
 - `sphere` ("Sphere log, in order"): the route `_planRoute` **already computed** to choose its next exit, published after
   the choice. There is no new pathfinding, and the walk's choices and publishes are byte-identical (see Proof). A route
   whose next step is a RESTART or an obstacle BREAK step shows the goal with no hops: those steps are not walks.
-- `reachable` (the timer) and Manual walk-to: no plan. Loop mode: `loopModeRunner` publishes none. The bot's walk there
+- `reachable` and Manual walk-to: no plan. Loop mode: `loopModeRunner` publishes none. The bot's walk there
   is the Loops queue, which the graph already draws through `gameState:pathUpdated`.
 
 **The Region Graph** (`frontend/modules/regionGraph/botPlanLayer.js`) draws the plan in its own classes. Loop mode's

@@ -339,7 +339,7 @@ export const DOCS_INDEX = Object.freeze([
         "path": "docs/json/developer/modules/timer.md",
         "title": "timer",
         "section": "developer/modules",
-        "summary": "- ID: timer - Purpose: The location-check timer: on a (random, configurable) delay it checks the locations that are reachable now, until nothing new is. It is headless — it has no UI of its own. The…"
+        "summary": "- ID: timer - Purpose: The multiplayer test's location checker: it checks every location that is reachable now in one batch, until nothing new is. It is headless and no user control starts it: the…"
     },
     {
         "path": "docs/json/developer/modules/vibeCodingSim.md",

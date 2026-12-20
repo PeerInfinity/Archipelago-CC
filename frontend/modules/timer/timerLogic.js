@@ -1,20 +1,7 @@
 // frontend/modules/timer/timerLogic.js
 import { Config } from '../client/core/config.js'; // Assuming Config might be needed for defaults
 import { createSnapshotInterface } from '../shared/snapshotInterface.js'; // For evaluating rules
-import settingsManager from '../../app/core/settingsManager.js';
-import { PathFinder } from '../shared/pathfinder.js';
-import { frozenFindPath } from '../playbackBot/walkOrder.js';
-import { DEFAULT_TIMER_CHECK_ORDER, TIMER_CHECK_ORDERS, picksByCost, pickTimerCheck } from './checkOrder.js';
-import { playerChecksEvent } from '../stateManager/core/eventKinds.js';
-
-// settingsManager key for the batch-checks toggle (schema registered in
-// timer/index.js). When true (default) the timer batch-checks all accessible
-// locations in one tick; when false it dispatches one user:locationCheck per
-// tick through the dispatcher so the loops panel can steer it.
-const BATCH_CHECKS_SETTING_KEY = 'moduleSettings.timer.batchChecks';
-// ⛓ TIMER CHECK ORDER (bot-route-chooser-2b) — which location a no-batch tick
-// checks (checkOrder.js). The default keeps the first accessible one.
-const CHECK_ORDER_SETTING_KEY = 'moduleSettings.timer.checkOrder';
+import { isAutoCollectedEvent } from '../playbackBot/reachableTargets.js';
 
 
 // Helper function for logging with fallback
@@ -25,33 +12,6 @@ function log(level, message, ...data) {
     const consoleMethod = console[level === 'info' ? 'log' : level] || console.log;
     consoleMethod(`[timerLogic] ${message}`, ...data);
   }
-}
-
-/**
- * Determines if a location is an "event location" that should be auto-collected.
- * Event locations are those whose items have event=true in the item data.
- *
- * This is different from locations with id=null, which in Archipelago just means
- * the location is not reported to the multiworld server. For example, DLCQuest's
- * coin pickup locations have id=null but should be manually checkable because
- * their items have event=false.
- *
- * @param {Object} loc - The location object
- * @param {Object} itemData - Map or object of item name -> item data
- * @returns {boolean} True if this is an event location (auto-collected)
- */
-function isEventLocation(loc, itemData) {
-  if (!loc.item || !loc.item.name) {
-    return false;
-  }
-  // An event the player checks like a location (event_kind 'goal': an add-on slot's goal) is not skipped.
-  if (playerChecksEvent(loc)) return false;
-
-  const fullItemData = itemData instanceof Map
-    ? itemData.get(loc.item.name)
-    : itemData[loc.item.name];
-
-  return fullItemData && fullItemData.event === true;
 }
 
 export class TimerLogic {
@@ -80,20 +40,11 @@ export class TimerLogic {
     this.gameInterval = null;
     this.startTime = 0;
     this.endTime = 0;
-    // Whether to batch-check all accessible locations in one tick (default,
-    // current behavior) or dispatch one per tick (lets loops steer). Seeded
-    // from moduleSettings.timer.batchChecks in initialize() and kept live via
-    // settings:changed.
-    this.batchChecks = true;
-    this.checkOrder = DEFAULT_TIMER_CHECK_ORDER;
-    this.unsubscribeHandles = [];
-
     // Track locations we've attempted to check during this timer session
     // This prevents duplicate check attempts before state updates
     this.attemptedChecks = new Set();
 
-    // Every user:locationCheck the timer dispatches carries `fromBot: true`: the Playback Bot drives the timer
-    // (its 'Any reachable location' mode), and the mark says the check is not a click of the player's.
+    // Every user:locationCheck the timer dispatches carries `fromBot: true`: the mark says the check is not a click of the player's.
 
     // Track fallback delay state for zero-delay mode
     // When delay is 0 and no locations are available, we switch to 0.1s delay
@@ -108,9 +59,6 @@ export class TimerLogic {
   initialize() {
     log('info', '[TimerLogic] Initializing...');
     this.stop(); // Ensure timer is stopped initially
-    // TODO: Load minCheckDelay/maxCheckDelay from settings if they become configurable
-    // For now, using defaults.
-
     // NOTE: the timer used to subscribe to 'loop:modeChanged' to disable
     // itself while loop mode was active. That event never had a publisher
     // (dead since its introduction), and disabling the timer in loop mode is
@@ -118,37 +66,6 @@ export class TimerLogic {
     // loops panel by dispatching user:locationCheck while loop mode is
     // active. Removed 2026-06-13; the timer is now loop-mode-agnostic.
 
-    // Seed the batch-checks toggle and keep it live. getSetting is async;
-    // the default (true) holds until it resolves.
-    settingsManager.getSetting(BATCH_CHECKS_SETTING_KEY, true)
-      .then((v) => { this.batchChecks = v !== false; })
-      .catch(() => { /* keep default true */ });
-    const readCheckOrder = (v) => (TIMER_CHECK_ORDERS.includes(v) ? v : DEFAULT_TIMER_CHECK_ORDER);
-    settingsManager.getSetting(CHECK_ORDER_SETTING_KEY, DEFAULT_TIMER_CHECK_ORDER)
-      .then((v) => { this.checkOrder = readCheckOrder(v); })
-      .catch(() => { /* keep the default */ });
-    const settingsHandler = (data) => {
-      if (data?.key === BATCH_CHECKS_SETTING_KEY) {
-        this.batchChecks = data.value !== false;
-        log('info', `[TimerLogic] batchChecks set to ${this.batchChecks}`);
-      } else if (data?.key === CHECK_ORDER_SETTING_KEY) {
-        this.checkOrder = readCheckOrder(data.value);
-        log('info', `[TimerLogic] checkOrder set to ${this.checkOrder}`);
-      } else if (data?.key === '*') {
-        // Bulk write (Settings panel "Apply") — re-read the keys.
-        settingsManager.getSetting(BATCH_CHECKS_SETTING_KEY, true)
-          .then((v) => { this.batchChecks = v !== false; })
-          .catch(() => {});
-        settingsManager.getSetting(CHECK_ORDER_SETTING_KEY, DEFAULT_TIMER_CHECK_ORDER)
-          .then((v) => { this.checkOrder = readCheckOrder(v); })
-          .catch(() => {});
-      }
-    };
-    this.unsubscribeHandles.push(
-      this.eventBus.subscribe('settings:changed', settingsHandler)
-    );
-
-    // TODO: Load minCheckDelay/maxCheckDelay from settings if they become configurable
   }
 
   isRunning() {
@@ -222,7 +139,7 @@ export class TimerLogic {
             // Event locations are determined by the item's event flag, NOT by location.id
             // Locations with id=null may still be manually checkable (e.g., DLCQuest coin pickups)
             const manuallyCheckableLocations = locationsArray.filter(
-              loc => !isEventLocation(loc, staticData.items)
+              loc => !isAutoCollectedEvent(loc, staticData.items)
             );
             const totalCheckable = manuallyCheckableLocations.length;
 
@@ -283,7 +200,7 @@ export class TimerLogic {
 
               // Use item's event flag to determine manually-checkable locations
               const manuallyCheckableLocations = locationsArray.filter(
-                loc => !isEventLocation(loc, staticData.items)
+                loc => !isAutoCollectedEvent(loc, staticData.items)
               );
               const checkedSet = new Set(snapshot.checkedLocations || []);
               const checkedManualLocations = manuallyCheckableLocations.filter(
@@ -428,20 +345,6 @@ export class TimerLogic {
     }
   }
 
-  /**
-   * ⛓ TIMER CHECK ORDER — the no-batch pick by route cost (checkOrder.js), from
-   * the player's current region over ONE accessibility map of this snapshot.
-   */
-  _pickByCost(locationsToCheck, snapshotInterface) {
-    const { snapshot, staticData } = snapshotInterface;
-    const here = window.centralRegistry?.getPublicFunction?.('gameState', 'getCurrentRegion')?.() ?? null;
-    if (!this._pathFinder) this._pathFinder = new PathFinder(this.stateManager);
-    const findPath = frozenFindPath(this._pathFinder, { staticData, snapshot, snapshotInterface });
-    const loc = pickTimerCheck(locationsToCheck, { order: this.checkOrder, here, findPath });
-    log('info', `[TimerLogic] checkOrder ${this.checkOrder}: picked ${loc?.name} from ${here}`);
-    return loc;
-  }
-
   async _determineAndDispatchNextLocationCheck() {
     log('info',
       '[TimerLogic] Determining next location to check automatically...'
@@ -480,7 +383,7 @@ export class TimerLogic {
 
       // Skip event locations (determined by item's event flag, not location.id)
       // Locations with id=null may still be manually checkable (e.g., DLCQuest coin pickups)
-      if (isEventLocation(loc, staticData.items)) {
+      if (isAutoCollectedEvent(loc, staticData.items)) {
         skippedEventCount++;
         continue;
       }
@@ -506,33 +409,6 @@ export class TimerLogic {
     }
 
     if (locationsToCheck.length > 0) {
-      // No-batch mode: dispatch exactly ONE check per tick through the
-      // dispatcher, so the loops panel can steer it (build a path to that
-      // target / append it) when loop mode is active and clickToQueue ≠ off.
-      // The next tick re-evaluates and picks the next location. Only the
-      // dispatched one is marked attempted, leaving the rest for later ticks.
-      if (!this.batchChecks) {
-        const loc = picksByCost(this.checkOrder)
-          ? this._pickByCost(locationsToCheck, snapshotInterface)
-          : locationsToCheck[0];
-        this.attemptedChecks.add(loc.name);
-        log('info',
-          `[TimerLogic] No-batch: dispatching single check ${loc.name} (one per tick)`
-        );
-        this.dispatcher.publish(
-          'user:locationCheck',
-          {
-            locationName: loc.name,
-            regionName: loc.region || loc.parent_region,
-            originator: 'TimerModuleAuto',
-            fromBot: true,
-            originalDOMEvent: false,
-          },
-          { initialTarget: 'bottom' }
-        );
-        return true;
-      }
-
       // Mark all as attempted before dispatching
       for (const loc of locationsToCheck) {
         this.attemptedChecks.add(loc.name);
@@ -634,7 +510,7 @@ export class TimerLogic {
             if (updatedCheckedSet.has(loc.name)) continue;
 
             // Skip event locations (determined by item's event flag)
-            if (isEventLocation(loc, updatedStaticData.items)) continue;
+            if (isAutoCollectedEvent(loc, updatedStaticData.items)) continue;
             if (this.attemptedChecks.has(loc.name)) continue;
 
             const isAccessible = updatedSnapshotInterface.isLocationAccessible(loc.name);
@@ -697,132 +573,9 @@ export class TimerLogic {
     }
   }
 
-  async determineAndDispatchQuickCheck() {
-    log('info', '[TimerLogic] Processing Quick Check...');
-    const snapshotInterface = await this._getSnapshotInterface();
-    if (!snapshotInterface) {
-      this.eventBus.publish('ui:notification', {
-        message: 'State not ready for Quick Check.',
-        type: 'error',
-      });
-      return false;
-    }
-
-    const { snapshot, staticData } = snapshotInterface; // Destructure
-
-    if (!staticData || !staticData.locations || !staticData.regions) {
-      log('warn',
-        '[TimerLogic QuickCheck] Snapshot or static data not available.'
-      );
-      this.eventBus.publish('ui:notification', {
-        message: 'Static data not ready for Quick Check.',
-        type: 'error',
-      });
-      return false;
-    }
-
-    // Example: Using getDifficultyRequirements from the snapshotInterface
-    // const difficultyReqs = snapshotInterface.getDifficultyRequirements ? snapshotInterface.getDifficultyRequirements() : null;
-    // log('info', '[TimerLogic QuickCheck] Difficulty Requirements (via interface):', difficultyReqs);
-
-    // Logic for Quick Check:
-    // 1. Find the "next" most logical un-checked location.
-    // This could be a sophisticated algorithm or a simple one.
-    // For now, let's try to find any accessible, un-checked location.
-    // If multiple, maybe prioritize based on region exploration, or just take the first.
-
-    // staticData.locations is always a Map after initialization
-    const locationsArray = Array.from(staticData.locations.values());
-
-    let quickCheckTarget = null;
-
-    for (const loc of locationsArray) {
-      const isChecked = snapshot.checkedLocations?.includes(loc.name);
-      if (isChecked) continue;
-
-      // Use snapshotInterface for all evaluations
-      const isAccessible = snapshotInterface.isLocationAccessible(loc.name);
-
-      if (isAccessible) {
-        quickCheckTarget = loc;
-        break; // Found one
-      }
-    }
-
-    if (quickCheckTarget) {
-      log('info',
-        `[TimerLogic QuickCheck] Dispatching check for: ${quickCheckTarget.name}`
-      );
-      this.dispatcher.publish(
-        'user:locationCheck',
-        {
-          locationName: quickCheckTarget.name,
-          regionName: quickCheckTarget.region || quickCheckTarget.parent_region,
-          originator: 'TimerModuleQuickCheck',
-          fromBot: true,
-          originalDOMEvent: false, // This was triggered by a button, but not a direct location click
-        },
-        { initialTarget: 'bottom' }
-      );
-      this.eventBus.publish('ui:notification', {
-        message: `Quick Check: Sent ${quickCheckTarget.name}.`,
-        type: 'success',
-        duration: 3000,
-      });
-      return true;
-    } else {
-      log('info',
-        '[TimerLogic QuickCheck] No accessible, un-checked location found.'
-      );
-      this.eventBus.publish('ui:notification', {
-        message: 'Quick Check: No new accessible locations found.',
-        type: 'info',
-      });
-      return false;
-    }
-  }
-
-  setCheckDelay(minSeconds, maxSeconds = null) {
-    const newMin = parseInt(minSeconds, 10);
-    const newMax = maxSeconds !== null ? parseInt(maxSeconds, 10) : newMin; // If no max, set to min
-
-    if (isNaN(newMin) || newMin <= 0) {
-      log('warn', '[TimerLogic] Invalid minimum check delay provided.');
-      return;
-    }
-    if (isNaN(newMax) || newMax < newMin) {
-      log('warn', '[TimerLogic] Invalid maximum check delay provided.');
-      return;
-    }
-
-    this.minCheckDelay = newMin;
-    this.maxCheckDelay = newMax;
-    log('info',
-      `[TimerLogic] Check delay updated: ${this.minCheckDelay}s - ${this.maxCheckDelay}s`
-    );
-
-    // If timer is running, restart it with new delay logic
-    // (This might be too disruptive, consider if just next interval should use new delay)
-    if (this.isRunning()) {
-      this.stop();
-      // Decide if it should auto-begin. For now, let's not, to avoid surprising users.
-      // this.begin();
-      this.eventBus.publish('ui:notification', {
-        message: 'Timer delay updated. Restart timer to apply.',
-        type: 'info',
-      });
-    }
-  }
-
   dispose() {
     log('info', '[TimerLogic] Disposing...');
     this.stop();
-    this.unsubscribeHandles.forEach((unsub) => {
-      if (typeof unsub === 'function') {
-        unsub();
-      }
-    });
-    this.unsubscribeHandles = [];
     log('info', '[TimerLogic] Disposed.');
   }
 }

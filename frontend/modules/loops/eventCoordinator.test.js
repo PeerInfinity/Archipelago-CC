@@ -108,6 +108,7 @@ describe('EventCoordinator — subscription lifecycle', () => {
       'stateManager:ready',
       'stateManager:snapshotUpdated',
       'stateManager:rulesLoaded',
+      'costDataManager:cleared',
       'discovery:locationDiscovered',
       'discovery:exitDiscovered',
       'discovery:regionDiscovered',
@@ -358,6 +359,15 @@ describe('EventCoordinator — stateManager events', () => {
     new EventCoordinator(bus, loopUI).subscribeToEvents();
     bus.publish('stateManager:snapshotUpdated', {});
     expect(loopUI.calls.find(c => c.method === 'loopState.removeCompletedActions')).toBeDefined();
+    expect(loopUI.calls.find(c => c.method === 'renderLoopPanel')).toBeDefined();
+  });
+
+  it('cleared costs re-render the panel with loop mode off (the Generate Costs prompt is owed then)', () => {
+    const bus = makeBus();
+    const loopUI = makeStubLoopUI();
+    loopUI.isLoopModeActive = false;
+    new EventCoordinator(bus, loopUI).subscribeToEvents();
+    bus.publish('costDataManager:cleared', {});
     expect(loopUI.calls.find(c => c.method === 'renderLoopPanel')).toBeDefined();
   });
 

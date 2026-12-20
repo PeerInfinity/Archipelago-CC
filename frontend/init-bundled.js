@@ -229,6 +229,7 @@ import './modules/tests/testCases/labMazeLibraryTests.js';
 import './modules/tests/testCases/labMazeHandRuleTests.js';
 import './modules/tests/testCases/labMazeStrikeTests.js';
 import './modules/tests/testCases/labMazeMechanismTests.js';
+import './modules/tests/testCases/labMazeHazardTests.js';
 import './modules/tests/testCases/labMazeExportWorkerTests.js';
 import './modules/tests/testCases/labEditPlayItTests.js';
 import './modules/tests/testCases/labEditVersionLineageTests.js';

@@ -174,7 +174,7 @@ describe('resolveMazeArrival — the game\'s tile (tile-arrival-fix)', () => {
         expect(mazeSpawn(W, null, 'region_0_0')).toEqual({ arrival: null, spawnAt: null });
     });
 
-    it('sharedWorldResetCell: the visit\'s arrival when the current sub-region owns it, else its entrance; null for a plain world', () => {
+    it('sharedWorldResetCell (Reset Player with no door come in by, and in loop mode; ⚖ the maintainer 2026-12-20): the visit\'s arrival when the current sub-region owns it, else its entrance; null for a plain world', () => {
         expect(sharedWorldResetCell(SHARED, 'Q', { x: 5, y: 0 })).toEqual({ x: 5, y: 0 });
         expect(sharedWorldResetCell(SHARED, 'P', { x: 5, y: 0 })).toEqual({ x: 1, y: 1 }); // walked into P since
         expect(sharedWorldResetCell(SHARED, 'P', null)).toEqual({ x: 1, y: 1 });
