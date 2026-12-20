@@ -30,6 +30,10 @@ OPERATORS = {"==": lambda a, b: a == b, "!=": lambda a, b: a != b, ">": lambda a
              "in": lambda a, b: a in b, "not in": lambda a, b: a not in b, "+": lambda a, b: a + b}
 
 
+def subscript(container, key):
+    return container[str(key) if isinstance(container, dict) else key]  # the file has texts for number keys
+
+
 def answer(node, state, names):
     """What the page makes of a node; ``names`` holds the variables of the loops around it."""
     def ask(inner):
@@ -51,7 +55,7 @@ def answer(node, state, names):
         "item_check": lambda: state.has(ask(node["item"]), 1),
         "state_method": lambda: getattr(state, node["method"])(*map(ask, node["args"]), 1),
         "conditional": lambda: ask(node["if_true" if ask(node["test"]) else "if_false"]),
-        "subscript": lambda: ask(node["value"])[ask(node["index"])],
+        "subscript": lambda: subscript(ask(node["value"]), ask(node["index"])),
         "compare": lambda: OPERATORS[node["op"]](ask(node["left"]), ask(node["right"])),
         "binary_op": lambda: OPERATORS[node["op"]](ask(node["left"]), ask(node["right"])),
     }[kind]()
@@ -190,3 +194,99 @@ def test_constants_that_python_can_not_compare_have_no_known_answer():
     sides = {"left": {"type": "constant", "value": "A"}, "right": {"type": "constant", "value": 1}}
     assert known_answer({"type": "compare", "op": ">", **sides}) is None
     assert known_answer({"type": "compare", "op": "!=", **sides}) is True
+
+
+class Group:
+    def __init__(self, kind, *names):
+        self.kind, self.names, self.names_as_set = kind, names, set(names)
+
+
+def two_loops(names, bad, table, groups, some_empty, objects, pair, by_number, player):
+    """Rules with a second ``for``; the inner list is fixed, depends on the outer variable, or is unknown."""
+    return {
+        "inner list in the rule, any": lambda state: any(
+            state.has(x, player) and state.has(a, player) for a in names for x in ["B", "Z"]),
+        "inner list in the rule, all": lambda state: all(
+            state.has(x, player) or state.has(a, player) for a in names for x in ["B", "Z"]),
+        "inner list known, any": lambda state: any(
+            state.has(x, player) and state.has(a, player) for a in names for x in bad),
+        "inner list known, all": lambda state: all(
+            state.has(x, player) or state.has(a, player) for a in names for x in bad),
+        "inner list from a table, any": lambda state: any(state.has(x, player) for a in names for x in table[a]),
+        "inner list from a table, all": lambda state: all(state.has(x, player) for a in names for x in table[a]),
+        "list of lists, any": lambda state: any(state.has(x, player) for g in groups for x in g),
+        "list of lists, all": lambda state: all(state.has(x, player) for g in groups for x in g),
+        "an empty list among them, any": lambda state: any(state.has(x, player) for g in some_empty for x in g),
+        "an empty list among them, all": lambda state: all(state.has(x, player) for g in some_empty for x in g),
+        "list of an object, any": lambda state: any(state.has(x, player) for g in objects for x in g.names),
+        "list of an object, all": lambda state: all(state.has(x, player) for g in objects for x in g.names_as_set),
+        "named tuple, any": lambda state: any(
+            state.has(x, player) and state.has(a, player) for a in pair for x in ["B", "Z"]),
+        "named tuple, all": lambda state: all(state.has(x, player) for a in pair for x in table[a]),
+        "outer list in the rule, any": lambda state: any(
+            state.has(x, player) and state.has(a, player) for a in ["A", "B"] for x in names),
+        "outer list in the rule, all": lambda state: all(
+            state.has(x, player) or state.has(a, player) for a in ["A", "B"] for x in table[a]),
+        "outer list in the rule, filter": lambda state: all(
+            state.has(x, player) for a in ["A", "B"] for x in names if x != a),
+        "inner filter, any": lambda state: any(state.has(x, player) for a in names for x in ["A", "B"] if x > a),
+        "inner filter, all": lambda state: all(state.has(x, player) for a in names for x in table[a] if x != "Z"),
+        "inner filter on the state, any": lambda state: any(
+            state.has(x, player) for a in names for x in ["A", "B"] if state.has(a, player) and a != x),
+        "inner filter on the state, all": lambda state: all(
+            state.has(x, player) for a in names for x in ["A", "B"] if state.has(a, player)),
+        "outer filter, any": lambda state: any(state.has(x, player) for a in names if a not in bad for x in table[a]),
+        "outer filter, all": lambda state: all(
+            state.has(x, player) for a in names if state.has(a, player) for x in ["A", "Z"]),
+        "both filters": lambda state: any(
+            state.has(x, player) for a in names if state.has(a, player) for x in names if x != a),
+        "the same name twice": lambda state: any(state.has(x, player) for x in names for x in table[x]),
+        "three loops, any": lambda state: any(
+            state.has(x, player) and state.has(b, player) for a in names for b in ["A", "B"] for x in table[a] if b != x),
+        "three loops, all": lambda state: all(
+            state.has(x, player) or state.has(b, player) for a in names for b in bad for x in table[a]),
+        "a table with numbers as keys, any": lambda state: any(
+            state.has(x, player) for n in [1, 2] for x in by_number[n]),
+        "a table with numbers as keys, known, any": lambda state: any(
+            state.has(x, player) for n in by_number[2] for x in by_number[n]),
+        "a table with numbers as keys, known, all": lambda state: all(
+            state.has(x, player) for n in by_number[2] for x in by_number[n]),
+        "inside a not": lambda state: not any(state.has(x, player) for a in names for x in table[a]),
+        "all inside any": lambda state: any(all(state.has(x, player) for x in table[a]) for a in names),
+        "two loops inside all": lambda state: all(
+            any(state.has(x, player) for b in pair for x in table[b] if x != a) for a in names),
+    }
+
+
+TWO_LOOPS = two_loops(
+    ["A", "B", "C"], ["C"], {"A": ["B", "C"], "B": [], "C": ["A", "Z"]}, [["A", "B"], ["C"], ["A", "Z"]], [["A", "B"], []],
+    [Group(Kind.TOOL, "A", "B"), Group(Kind.JUNK, "Z")], namedtuple("Pair", "a b")("A", "C"),
+    {1: ["A", "B"], 2: [1]}, 1)
+
+
+def kinds(node):
+    if isinstance(node, list):
+        return set().union(*map(kinds, node))
+    return {node.get("type")}.union(*map(kinds, node.values())) if isinstance(node, dict) else set()
+
+
+@pytest.mark.parametrize("name", TWO_LOOPS)
+def test_two_loops(name):
+    node = check(TWO_LOOPS[name])
+    assert "generator_expression" not in str(node)
+    if not any(part in name for part in ("numbers", "outer list in the rule", "all inside any", "two loops inside")):
+        assert not {"any_of", "all_of"} & kinds(node)  # known lists are written out
+
+
+def test_two_loops_over_what_the_exporter_can_not_write_are_not_guessed():
+    """Functions in the lists, and objects it would have to compare: one loop must stay, the page has no list for it."""
+    def rules(gates, groups, objects, tool, player):
+        return (lambda state: any(gate(state) and state.has(x, player) for gate in gates for x in ["B", "Z"]),
+                lambda state: all(gate(state) or state.has(x, player) for gate in gates for x in ["B", "Z"]),
+                lambda state: any(gate(state) for group in groups for gate in group),
+                lambda state: any(state.has(x, player) for g in objects for x in g.names if g.kind == tool))
+    gates = [lambda state: state.has("A", 1), lambda state: state.has("B", 1)]
+    objects = [Group(Kind.TOOL, "A"), Group(Kind.JUNK, "B")]
+    for rule in rules(gates, [gates[:1], gates[1:]], objects, Kind.TOOL, 1):
+        node = exported(rule)
+        assert node["type"] in ("any_of", "all_of") and node["element_rule"]["type"] == node["type"]

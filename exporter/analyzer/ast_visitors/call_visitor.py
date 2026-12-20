@@ -18,6 +18,7 @@ from ..object_params import OBJECT_PARAMS_KEY, resolve_method
 from ..utils import is_simple_value, make_json_serializable, PLAYER_PARAMS_KEY
 from ..closure_function_analyzer import ClosureFunctionAnalyzer, BunnyRulePatternMatcher
 from .base import BaseVisitorMixin
+from .comprehension_visitors import is_loop
 
 logger = logging.getLogger(__name__)
 
@@ -732,13 +733,13 @@ class CallVisitorMixin(BaseVisitorMixin):
 
                 # Try to resolve the iterator if it's a name reference
                 iterator_info = gen_exp['comprehension']
-                # The shortcuts for a list of rules don't look at the filter
-                has_filter = bool(iterator_info.get('condition'))
+                # The shortcuts for a list of rules look neither at a filter nor at a second loop
+                one_plain_loop = not iterator_info.get('condition') and not is_loop(gen_exp['element'])
 
                 # Check if the iterator has already been resolved to an 'and' or 'or' rule
                 # This happens when visit_Subscript has already analyzed a list of callables
                 iterator_type = iterator_info.get('iterator', {}).get('type')
-                if iterator_type in ('and', 'or') and not has_filter:
+                if iterator_type in ('and', 'or') and one_plain_loop:
                     logging.debug(f"all(GeneratorExp): Iterator already resolved to '{iterator_type}' rule, returning it directly")
                     # The iterator has already been fully analyzed, just return it
                     return iterator_info['iterator']
@@ -750,7 +751,7 @@ class CallVisitorMixin(BaseVisitorMixin):
 
                     if isinstance(constant_value, list) and len(constant_value) > 0:
                         # Check if items are callables (bunny rules)
-                        if not has_filter and all(callable(item) for item in constant_value):
+                        if one_plain_loop and all(callable(item) for item in constant_value):
                             from ..analysis import analyze_rule
                             analyzed_items = []
                             for item_func in constant_value:
@@ -815,7 +816,7 @@ class CallVisitorMixin(BaseVisitorMixin):
                         logging.debug(f"all(GeneratorExp): Resolved '{iterator_name}' to list with {len(resolved_value)} items")
 
                         # Check if items are callables (old behavior)
-                        if not has_filter and all(callable(item) for item in resolved_value):
+                        if one_plain_loop and all(callable(item) for item in resolved_value):
                             from ..analysis import analyze_rule
                             analyzed_items = []
                             for item_func in resolved_value:
@@ -895,13 +896,13 @@ class CallVisitorMixin(BaseVisitorMixin):
 
                 # Try to resolve the iterator if it's a name reference
                 iterator_info = gen_exp['comprehension']
-                # The shortcuts for a list of rules don't look at the filter
-                has_filter = bool(iterator_info.get('condition'))
+                # The shortcuts for a list of rules look neither at a filter nor at a second loop
+                one_plain_loop = not iterator_info.get('condition') and not is_loop(gen_exp['element'])
 
                 # Check if the iterator has already been resolved to an 'and' or 'or' rule
                 # This happens when visit_Subscript has already analyzed a list of callables
                 iterator_type = iterator_info.get('iterator', {}).get('type')
-                if iterator_type in ('and', 'or') and not has_filter:
+                if iterator_type in ('and', 'or') and one_plain_loop:
                     logging.debug(f"any(GeneratorExp): Iterator already resolved to '{iterator_type}' rule, returning it directly (converting 'and' to 'or' if needed)")
                     # The iterator has already been fully analyzed
                     # For any(), we need an 'or' of all conditions
@@ -919,7 +920,7 @@ class CallVisitorMixin(BaseVisitorMixin):
 
                     if isinstance(constant_value, list) and len(constant_value) > 0:
                         # Check if items are callables (bunny rules)
-                        if not has_filter and all(callable(item) for item in constant_value):
+                        if one_plain_loop and all(callable(item) for item in constant_value):
                             from ..analysis import analyze_rule
                             analyzed_items = []
                             for item_func in constant_value:
@@ -1016,7 +1017,7 @@ class CallVisitorMixin(BaseVisitorMixin):
                         logging.debug(f"any(GeneratorExp): Resolved '{iterator_name}' to list with {len(resolved_value)} items")
 
                         # Check if items are callables (old behavior)
-                        if not has_filter and all(callable(item) for item in resolved_value):
+                        if one_plain_loop and all(callable(item) for item in resolved_value):
                             from ..analysis import analyze_rule
                             analyzed_items = []
                             for item_func in resolved_value:
@@ -1097,7 +1098,7 @@ class CallVisitorMixin(BaseVisitorMixin):
                         # NEW: Handle nested comprehensions - list of lists of callables
                         # This pattern appears in The Witness: any(all(condition(state) for condition in sub_req) for sub_req in fully_converted_rules)
                         # where fully_converted_rules is a list of lists of lambda functions
-                        elif not has_filter and all(isinstance(item, (list, tuple)) for item in resolved_value):
+                        elif one_plain_loop and all(isinstance(item, (list, tuple)) for item in resolved_value):
                             # Check if each inner list contains callables
                             if all(all(callable(inner_item) for inner_item in item) for item in resolved_value):
                                 logging.debug(f"any(GeneratorExp): Detected list of lists of callables, analyzing nested pattern")

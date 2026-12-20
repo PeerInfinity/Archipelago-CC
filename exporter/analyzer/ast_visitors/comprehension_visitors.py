@@ -49,7 +49,8 @@ def _substitutes_exactly(rule: Any, name: str, value: Any) -> bool:
         return is_json(value)
     owner = rule.get('object')
     if rule.get('type') == 'attribute' and isinstance(owner, dict) and owner.get('name') == name:
-        return type(getattr(value, str(rule.get('attr')), None)) in (str, int, float, bool)
+        attribute = getattr(value, str(rule.get('attr')), None)
+        return type(attribute) in (str, int, float, bool) or as_list(attribute) is not None
     return all(_substitutes_exactly(part, name, value) for part in rule.values())
 
 
@@ -59,6 +60,18 @@ def is_json(value: Any) -> bool:
     if isinstance(value, dict):
         return all(isinstance(key, str) and is_json(part) for key, part in value.items())
     return value is None or type(value) in (str, int, float, bool)
+
+
+def as_list(value: Any) -> Optional[List[Any]]:
+    """The items of a list, tuple or set of plain data, in a fixed order; None for anything else."""
+    if isinstance(value, (set, frozenset)):
+        value = sorted(value, key=str)
+    return list(value) if isinstance(value, (list, tuple)) and is_json(value) else None
+
+
+def is_loop(rule: Any) -> bool:
+    """A loop that is not yet the inside of an `any` or `all`: the second `for` of a comprehension."""
+    return isinstance(rule, dict) and rule.get('type') == 'generator_expression'
 
 
 class ComprehensionVisitorMixin(BaseVisitorMixin):
@@ -327,13 +340,15 @@ class ComprehensionVisitorMixin(BaseVisitorMixin):
         `all(...)` or `any(...)` over a list the exporter knows, written out item by item; None if it can't be.
 
         With a filter, `all` asks of each item "not the filter, or the element", `any` "the filter and the element".
+        A second `for` is the same question over the inner list.
         """
         comprehension = gen_exp['comprehension']
         target_name = comprehension.get('target', {}).get('name')
         if not target_name:
             logging.warning(f"{func_name}(GeneratorExp): Could not extract target variable name from comprehension")
             return None
-        if not values or (comprehension.get('condition') and any(callable(value) for value in values)):
+        two_loops = is_loop(gen_exp['element'])
+        if not values or ((comprehension.get('condition') or two_loops) and any(callable(value) for value in values)):
             return None
         conditions = []
         for value in values:
@@ -342,7 +357,11 @@ class ComprehensionVisitorMixin(BaseVisitorMixin):
                 return None
             if passes is False:
                 continue
+            if two_loops and not _substitutes_exactly(gen_exp['element'], target_name, value):
+                return None
             element = self._substitute_variable_in_rule(gen_exp['element'], target_name, value)
+            if two_loops:
+                element = self._inner_loop(func_name, element)
             if not element:
                 logging.warning(f"{func_name}(GeneratorExp): Failed to substitute {target_name}={value} in element rule")
                 return None
@@ -356,6 +375,23 @@ class ComprehensionVisitorMixin(BaseVisitorMixin):
         if len(conditions) == 1:
             return conditions[0]
         return {'type': 'and' if func_name == 'all' else 'or', 'conditions': conditions}
+
+    def _inner_loop(self, func_name: str, gen_exp: Dict[str, Any]) -> Dict[str, Any]:
+        """The second `for` of `all(...)` or `any(...)`, once the variable of the first one has its value."""
+        iterator = gen_exp['comprehension'].get('iterator') or {}
+        parts = iterator.get('value', iterator.get('elements'))
+        if iterator.get('type') in ('list', 'tuple', 'set') and isinstance(parts, list):
+            known = all(part.get('type') == 'constant' for part in parts)
+            items = as_list([part['value'] for part in parts]) if known else None
+        else:
+            items = as_list(self.expression_resolver.resolve_expression(iterator))
+        if items is not None and not items:
+            return {'type': 'constant', 'value': func_name == 'all'}
+        expanded = self._expand_over_known_list(func_name, gen_exp, items) if items else None
+        if expanded is not None:
+            return expanded
+        return self._convert_generator_exp_to_all_of(gen_exp) if func_name == 'all' else \
+            self._convert_generator_exp_to_any_of(gen_exp)
 
     def _convert_generator_exp_to_all_of(self, gen_exp: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -471,6 +507,8 @@ class ComprehensionVisitorMixin(BaseVisitorMixin):
                             # Successfully resolved - return as constant
                             if isinstance(attr_value, (str, int, float, bool)):
                                 return {'type': 'constant', 'value': attr_value}
+                            elif as_list(attr_value) is not None:
+                                return {'type': 'constant', 'value': as_list(attr_value)}
                             elif hasattr(attr_value, 'name'):
                                 # Object with name attribute (like Technology)
                                 return {'type': 'constant', 'value': attr_value.name}
@@ -531,6 +569,12 @@ class ComprehensionVisitorMixin(BaseVisitorMixin):
                         return {'type': 'constant', 'value': combined_value}
                     else:
                         return {**node, 'parts': new_parts}
+
+            # A loop inside with a variable of the same name has its own; only its list still means the outer one
+            loop = node.get('comprehension') or node.get('iterator_info')
+            if isinstance(loop, dict) and (loop.get('target') or {}).get('name') == var_name:
+                loop['iterator'] = substitute_recursive(loop.get('iterator'))
+                return node
 
             # Recursively process nested structures
             for key, val in node.items():
