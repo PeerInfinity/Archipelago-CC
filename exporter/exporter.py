@@ -14,7 +14,7 @@ from collections import defaultdict
 
 import Utils
 from .analyzer import analyze_rule, reset_analyze_rule_counter
-from .analyzer.cache import clear_caches as clear_analyzer_caches
+from .analyzer.cache import clear_caches as clear_analyzer_caches, closure_func_identity_cache
 from .games import get_game_export_handler, clear_handler_cache
 from . import format_fallback
 # The import failure, kept AS TEXT: when it is set, a rule_builder/both export
@@ -1105,6 +1105,8 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
         # Reset the analyze_rule counter for each player to prevent accumulation
         # across players in a multiworld which can cause false infinite loop detection
         reset_analyze_rule_counter()
+        # What the analyzer found for the last player's functions can hold that player's options
+        closure_func_identity_cache.clear()
 
         # Get game name, world, and handler
         game_name = multiworld.game[player]
