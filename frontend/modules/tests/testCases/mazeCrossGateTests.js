@@ -19,7 +19,8 @@
  *   maze-reset-player-level-entrance — Reset Player, the real button (⚖ the maintainer 2026-12-20): came into the level by the
  *     door from Out, walked into A, reset: on the door in B, panel and app, one region move, path as after walking back, the
  *     pushed block back; the crossing after it works, by key and by the walker. In loop mode, parked on A's Manual block, it
- *     goes to A's entrance and the block stays parked and finishes. After a loop reset the old door is forgotten.
+ *     goes to A's entrance and the block stays parked and finishes. After a loop reset the old door is forgotten. The playback
+ *     bar's ↺ Reset goes to the same places, and empties the walker's log.
  *
  * The rows load their own world and put loop mode, the speed, the mana flag, the view setting and the recordings back.
  */
@@ -427,6 +428,12 @@ async function resetToTheDoor(tc) {
         if (!btn) { tc.reportCondition('the Reset Player button is in the panel', false); return; }
         btn.click();
     };
+    /** The playback bar's own ↺ button, in the same section. */
+    const barReset = () => {
+        const btn = [...getPanelInstance().rootElement.querySelectorAll('.maze-room-playback button')].find((b) => b.textContent.includes('↺'));
+        if (!btn) { tc.reportCondition('the ↺ Reset button is in the panel', false); return; }
+        btn.click();
+    };
     const load = async (what) => {
         if (gs.isLoopModeActive) gs.setLoopModeActive(false);
         const old = getPanelInstance()?.world ?? null;
@@ -470,6 +477,13 @@ async function resetToTheDoor(tc) {
         tc.assertEqual('and by the walker, which starts from the door too', 'A,A 3,4', where());
         reset();
         tc.assertEqual('back on the door once more', 'B,B 5,4', where());
+        press('WW');
+        tc.assertEqual('in A again, for the bar\'s reset', 'A,A 3,4', where());
+        const hopsBefore = hops();
+        barReset();
+        tc.assertEqual('↺ Reset on the playback bar: on the door, in B, for the panel and the app', 'B,B 5,4', where());
+        tc.assertEqual('the path has the way back to B at its end there too', `${hopsBefore},B`, hops());
+        tc.assertEqual('the walker stands there as well, with an empty log', '5,4 0', (({ player_pos: p, log }) => `${p.x},${p.y} ${log.length}`)(walker.getState()));
 
         if (!await load('loop mode')) return tc.getOverallResult();
         gs.noManaDepletionReset = true;
@@ -491,6 +505,9 @@ async function resetToTheDoor(tc) {
         reset();
         tc.assertEqual('loop mode: Reset Player goes to A\'s entrance', 'A,A 1,1', where());
         await new Promise((resolve) => { setTimeout(resolve, 500); }); // room for a late wake
+        barReset();
+        await new Promise((resolve) => { setTimeout(resolve, 500); });
+        tc.assertEqual('loop mode: ↺ Reset goes there too', 'A,A 1,1', where());
         tc.assertEqual('the block is still parked on A and the queue is as it was', `A ${queue}`, `${loops.livePlayRegion()} ${hops()}`);
         press('EEEE');
         tc.assertEqual('and its crossing is taken as usual', 'B,B 5,1', where());
