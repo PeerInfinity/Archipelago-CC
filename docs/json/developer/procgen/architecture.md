@@ -165,7 +165,7 @@ Everything else — regions, exits, locations, items, access rules — is ordina
 **procgenPlayer** (`frontend/modules/procgenPlayer/`) is a headless coordinator. It has no panel, but it is what makes a procgen `rules.json` playable:
 
 1. On rules load it checks for `preset_sidecars[playerId]`. If there is none, it does nothing.
-2. Otherwise it builds a **warehouse** (`procgenPlayerEngine.js`): for each sidecar entry it looks up the substrate in the registry and calls the entry's `deserializeWorld(playable_payload)`.
+2. Otherwise it builds a **warehouse** (`procgenPlayerEngine.js`): for each sidecar entry it looks up the substrate in the registry and calls the entry's `deserializeWorld(playable_payload)`. A maze room's cells first get the items AP placed there, in a copy (`procgenCore/placedMazeItems.js`, which every view that plays or draws the loaded world uses); the loaded document keeps the rooms' own items.
 3. As the player moves between regions it publishes the owning substrate's load event (`maze:loadRegion`, `flashSeedling:loadRegion`, …) with the deserialised world. The substrate's panel subscribes and renders the region.
 
 **The start hop.** When the declared start region has exactly one exit and the *skip the menu* setting is on (`moduleSettings.menuPanel.skipMenu`, default `true`, owned by the [Menu panel](../../modules/menuPanel.md)), the player is moved straight to that exit's target. `menuPanelEngine.skipsStart` is the one rule; procgenPlayer publishes the hop for worlds it claims and the Menu panel for all others, so exactly one publisher acts per load. A start with several exits is a choice and is never skipped. Loop-mode resets return to the same place the load did.

@@ -1,8 +1,10 @@
 /**
  * seedlingDemo/hitPlanRetry — ⛓⛓ SEEDLING HAMMER-PHASE L39-ARRIVAL-HIT — **A BUDGET-CUT ANSWER WHOSE PLAN BILLS A HIT
- * ASKS THE HELD RETRY, THE WHOLE LADDER AGAIN, BEFORE IT IS PLAYED** (`HIT_PLAN_RETRY`, OFF; `SEEDLING_HIT_PLAN_RETRY=1`,
- * `withHitPlanRetry(enabled, fn)`). ⚖ The user, 2026-11-26: *"L39 18:11 arrival hit"*
- * (`CC/docs/cloud-reports/seedling-hammer-l39-arrival-hit.md`).
+ * ASKS THE HELD RETRY, THE WHOLE LADDER AGAIN, BEFORE IT IS PLAYED** (`HIT_PLAN_RETRY`, ON by
+ * default since 2026-12-19; `SEEDLING_HIT_PLAN_RETRY=0` turns it off; `withHitPlanRetry(enabled, fn)`). ⚖ The user,
+ * 2026-11-26: *"L39 18:11 arrival hit"* (`CC/docs/cloud-reports/seedling-hammer-l39-arrival-hit.md`); ⚖ the maintainer,
+ * 2026-12-19: *"Test it, then switch on (Recommended)"*, on level 63's exit asked 2 ticks after the arrival (760 ticks and
+ * two hits; the retry's plan is 757 ticks and hitless).
  *
  * MEASURED (re-measure-11's S1 18:11, L39 "Totem Part 72,40", the arrival at seam 29994): the dashless pass solves with
  * one model hit (536 of the 640 units), the full pass is cut at the BUDGET (`limit: 'budget'`), and the hit-avoid pass
@@ -22,14 +24,14 @@
  * up as a refusal does today (the goal fails by name); a retry that declines by name plays the cut plan, as today.
  * OFF: both reads are false — byte-identical.
  * ⛓ THE THREAD: the MAIN thread (`seedlingWasmPlayback.pollSolve`, the solve service's message handler), so the switch
- * also reads the page URL's own `?seedlingSolverEnv=` (`pageSolverEnvSwitchOn`, YETI-TALK's pattern); node reads the env.
+ * also reads the page URL's own `?seedlingSolverEnv=` (`pageSolverEnvSwitchOff`, the TALK flip's pattern); node reads the env.
  * `jsRuntimeSolver.js` re-exports it (the worker's import closure holds the name: `solverEnvChannel`'s one table).
  */
-import { pageSolverEnvSwitchOn } from './solverEnvChannel.js';
+import { pageSolverEnvSwitchOff } from './solverEnvChannel.js';
 
-export const HIT_PLAN_RETRY = { enabled: globalThis.process?.env?.SEEDLING_HIT_PLAN_RETRY === '1'
-    || pageSolverEnvSwitchOn('SEEDLING_HIT_PLAN_RETRY') };
-export const HIT_PLAN_RETRY_DEFAULT = false;
+export const HIT_PLAN_RETRY = { enabled: globalThis.process?.env?.SEEDLING_HIT_PLAN_RETRY !== '0'
+    && !pageSolverEnvSwitchOff('SEEDLING_HIT_PLAN_RETRY') };
+export const HIT_PLAN_RETRY_DEFAULT = true;
 
 /** Run `fn` with `HIT_PLAN_RETRY` set to `enabled`, restoring the previous value. */
 export function withHitPlanRetry(enabled, fn) {
