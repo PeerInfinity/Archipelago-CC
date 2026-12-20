@@ -1420,6 +1420,12 @@
             "_comment": "rule-node R2c. The .apworld build's lossy toggle on a fixture (frontend/modules/apworldEditor/fixtures/lossy_helper_without_body_rules.json: one helper call with no body, so strict fails on it by name; it replaced the yachtdice preset, removed 2026-11-29). OFF (default): fails naming the helper + game. ON (the real checkbox, saved as a setting): builds, says LOSSY, and the record block lists every placeholder with its count."
         },
         {
+            "id": "apworld-a-region-edit-keeps-the-scroll-position",
+            "enabled": true,
+            "category": "apworldEditor",
+            "_comment": "APWORLD-EDITOR-SPEED-1. The four-player fixture: an exit renamed, a room's JSON opened and closed, an undo and a region renamed, all above the region in view; the scroll position stays each time, an unedited region keeps its element, and a destination picker is as wide closed as with its full list."
+        },
+        {
             "id": "apworld-apply-keeps-the-sphere-log",
             "enabled": true,
             "category": "apworldEditor",
