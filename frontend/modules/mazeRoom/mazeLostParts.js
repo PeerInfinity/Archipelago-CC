@@ -106,12 +106,13 @@ export function lostFieldsOf(payload, { place, write, read }) {
 /**
  * Why the room can't be placed in a world, or null: `parts` in plain words, each once (`unnamed`: fields without a name
  * here), and whether it has hand rules, which a placed copy would not use.
+ * @param {(field: string) => boolean} [counts] which lost fields count; all of them by default
  * @returns {{parts: string[], unnamed: string[], handRules: boolean}|null}
  */
-export function mazePlacementLoss(payload, deps) {
+export function mazePlacementLoss(payload, deps, counts = () => true) {
     const room = placedRoomPayload(payload);
-    const fields = lostFieldsOf(payload, deps);
-    const handRules = HAND_RULES_REFUSE && isFilled(room[HAND_RULES_FIELD]);
+    const fields = lostFieldsOf(payload, deps).filter(counts);
+    const handRules = HAND_RULES_REFUSE && isFilled(room[HAND_RULES_FIELD]) && counts(HAND_RULES_FIELD);
     if (fields.length === 0 && !handRules) return null;
     return {
         parts: [...new Set(fields.flatMap((k) => PART_NAMES[k]?.(room) ?? []))],

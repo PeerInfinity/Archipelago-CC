@@ -128,6 +128,7 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
         // ⛓ F2 — and the optional `original` the same way, ONLY when sent
         const beside = {
             ...(data.library ? { library: data.library } : {}), ...(data.original ? { original: data.original } : {}),
+            ...(data.destination ? { destination: data.destination } : {}),
         };
         await (Object.keys(beside).length ? page.load(data.payload, beside) : page.load(data.payload));
         /**

@@ -14,6 +14,7 @@ import {
     getRegionExits,
     regionExitSides,
     buildRegionContract,
+    regionLossRefusal,
     buildTopDownRegionContract,
     sphereRebuildRefusal,
     Grid,
@@ -1431,6 +1432,12 @@ export class ProcgenPipelineUI {
             return;
         }
         try {
+            const lost = regionLossRefusal([region]);
+            if (lost) {
+                this.warning = lost;
+                this.render();
+                return;
+            }
             const entry = sub.captureLibraryEntry(region);
             const check = typeof sub.validateLibraryEntry === 'function'
                 ? sub.validateLibraryEntry(entry) : { errors: [] };

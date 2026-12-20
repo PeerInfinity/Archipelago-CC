@@ -419,7 +419,10 @@ function restampItems(edited, original, itemsByTile) {
     return [...out].sort((a, b) => order.get(tileKey(a)) - order.get(tileKey(b)));
 }
 
-/** ⛓ The declaration the registry entry carries. ⛔ DATA, like `roomEditor`. */
-export const mazeRegionRoundTrip = Object.freeze({ open, save, savePayload });
+/**
+ * ⛓ The declaration the registry entry carries. ⛔ DATA, like `roomEditor`. `checksDestination`: the lab asks, before it
+ * closes a room, what the place the room goes to would lose of it, so the host says which place that is.
+ */
+export const mazeRegionRoundTrip = Object.freeze({ open, save, savePayload, checksDestination: true });
 
 export default mazeRegionRoundTrip;

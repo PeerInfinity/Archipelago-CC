@@ -2308,6 +2308,12 @@
             "_comment": "(k) 2026-10-18: Edit ▸ on a maze region in the pipeline handed the lab door a region and the door refused it to nobody. The row applies Maze demo (sphere growth), Run all, presses the region row's own Edit ▸: no lab mounted → the refusal is in the warning line; a stub host (the hub row's recipe) gets a one-entry region library and room 0; an unedited close recompiles byte-identically; a close with the obstacles removed reaches the grid and the compiled sidecar. Stands real maze lab instances aside and puts them back. Runs in fast."
         },
         {
+            "id": "procgen-pipeline-maze-edit-lost-part",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "pipeline-edit-lost-parts (the maintainer, 2026-12-19): a button placed in the REAL maze lab that the pipeline's Edit opened keeps the room open with the approved sentence; undone, the room closes and the world compiles as before. A button put into the grid's room stops 4 Compile and Save to library by name. Runs in fast."
+        },
+        {
             "id": "procgen-pipeline-bounce-edit-still-opens",
             "enabled": true,
             "category": "procgenPipeline",
