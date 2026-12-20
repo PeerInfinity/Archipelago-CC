@@ -16,8 +16,14 @@
  * way) and the real `NesMazeView.prototype.destroy`; procgenPlayer is a synchronous stand-in, as the app's chain is.
  * Only the NES view's construction (canvas, buttons) is a stand-in, and the view's animation frame is a `setTimeout`.
  *
+ * Q4 (938ba0b8 "Switch if a region loads"; reset-to-level-door): Reset Player and the playback bar's ↺ in a split level
+ * take the player back to the entrance they came into the level by, loading that part when it is another one (a
+ * sameWorld `user:regionMove` with no exit name): the switch happens at that load, the drain first. A Reset in the
+ * same part, or in an unsplit room, loads nothing, and neither does the console's own Reset: the switch stays pending.
+ *
  * Mutants (each red; see the S16 as-built): no drain; the nested load starting a second run (switch twice); the drain
- * inside `NesMazeView.destroy` (teardown); the setting not read again after the drain.
+ * inside `NesMazeView.destroy` (teardown); the setting not read again after the drain; the Reset's move not published;
+ * a Reset that publishes a move in its own part too.
  */
 import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
 
@@ -59,6 +65,7 @@ const discoveryStateSingleton = (await import('../discovery/singleton.js')).defa
 const { MazeRoomUI } = await import('./mazeRoomUI.js');
 const { _testOnly_resetModuleState } = await import('./index.js');
 const { createState, deserializeMazeWorld } = await import('./mazeRoomEngine.js');
+const { arrivedFromFor } = await import('../procgenPlayer/procgenPlayerEngine.js');
 const { CHEST_EVENT, ITEM_LOCATION, LATCH_EVENT, crossGatePayload, crossGateRules } = await import('./crossGateWorld.testkit.js');
 const { loadEngineRelease } = await import('../../../scripts/nesrom/engineRelease.mjs');
 const { nesArtSourcesSync } = await import('../../../scripts/nesrom/nesArt.mjs');
@@ -81,7 +88,7 @@ const EXIT_ROM = build(refusedExitRules(CROSSING_WAY));
 /** The plain cross-gate world: a chest at (5, 2) and the item at (5, 3), each one step east of a crossing cell. */
 const PLAIN_ROM = build(crossGateRules());
 const BUTTON = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
-const N = 0, E = 1, S = 2;
+const N = 0, E = 1, S = 2, W = 3;
 const CROSS = 'move A -> B', ASK_EXIT = 'may B -> Out', EXIT = 'move B -> Out';
 const EXIT_REPORTS = [`event ${CHEST_EVENT}`, `event ${LATCH_EVENT}`, `check ${ITEM_LOCATION}`];
 
@@ -108,6 +115,7 @@ function setUp() {
     outWorld = deserializeMazeWorld(structuredClone(crossGateRules().preset_sidecars[1].Out.playable_payload));
     panel = new MazeRoomUI(null, {});
     panel.render = () => {};
+    panel.rootElement = { focus: () => {} };
     panel.world = world;
     panel.state = createState(world);
     panel.externalInventory = new Map();
@@ -149,8 +157,16 @@ afterEach(() => {
  * The panel showing the NES view of `rom`, the player walked to `from` (nothing pending yet; the log then emptied).
  * `w.gate(move)`: the app's answer to an exit question; `w.onMove(move)`: called as a move is made.
  */
-async function nesPanel({ rom, walk, from }) {
+async function nesPanel({ rom, walk, from, cameInByTheDoor = false }) {
     const regionMove = setUp();
+    if (cameInByTheDoor) {
+        // into the level by B's door from Out, with the JS view showing: the arrival names the level's entrance
+        const data = { sourceRegion: 'Out', targetRegion: 'B', exitName: 'Out -> B' };
+        gs.setCurrentRegion('B');
+        panel.applyLoadedRegion({ region_id: 'B', world, arrivedFrom: arrivedFromFor(new Map([['Out', { world: outWorld }]]), data) });
+        await flush();
+        expect(panel.levelEntrance).toEqual({ region: 'B', x: 5, y: 4 });
+    }
     const w = { log: [], gate: () => true, onMove: () => {}, frames: 0 };
     const app = {
         checkLocation: ({ locationName }) => w.log.push(`check ${locationName}`),
@@ -308,7 +324,7 @@ describe('NES showing, JS pending: the console finishes its step before the swit
         expect(panel._viewPendingNotice()).toBeNull();
     });
 
-    it('Q4 on main: a NES Reset loads no region, so the switch stays pending', async () => {
+    it('Q4: the console\'s own Reset loads no region, so the switch stays pending', async () => {
         const w = await exitWay();
         settings.value = 'js';
         await panel._refreshViewSetting();
@@ -336,6 +352,69 @@ describe('NES showing, JS pending: the console finishes its step before the swit
         expect(w.log).not.toContain(EXIT);
         expect(moves).toEqual(['A>B']);
     });
+});
+
+describe('Q4 (938ba0b8 "Switch if a region loads"): Reset Player and ↺ Reset with the NES view showing and JS pending', () => {
+    const RESETS = [['Reset Player', () => panel._onResetPlayerClick()], ['↺ Reset', () => panel._onPlaybackResetClick()]];
+    /** Came in by B's door; the console walks to (4, 2) in A by B and back (no exit on the way); then JS pending. */
+    const inA = async () => {
+        const w = await nesPanel({ rom: EXIT_ROM, walk: [S, E, E, E, E, W], from: { x: 4, y: 2 }, cameInByTheDoor: true });
+        expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['A', 'A']);
+        settings.value = 'js';
+        await panel._refreshViewSetting();
+        expect(panel._viewPendingNotice()).toBe('NES view ends at the next region');
+        return w;
+    };
+
+    for (const [name, press] of RESETS) {
+        it(`${name} in A: back on B's door, B loaded, and the switch happens at that load, the drain first`, async () => {
+            const w = await inA();
+            const order = [];
+            const finish = w.s.finishStep;
+            w.s.finishStep = () => { order.push('drain'); finish(); };
+            const destroy = w.view.destroy;
+            w.view.destroy = function () { order.push('close'); return destroy.call(this); };
+            press();
+            await settle(w);
+            expect(moves).toEqual(['A>B']);
+            expect(gs.getCurrentRegion()).toBe('B');
+            expect(panel.currentRegionId).toBe('B');
+            expect(panel.state.player_pos).toEqual({ x: 5, y: 4 });
+            expect(showing()).toBe('js');
+            expect(panel._viewPendingNotice()).toBeNull();
+            expect(order[0]).toBe('drain');
+            expect(order.filter((o) => o === 'close')).toEqual(['close']);
+            expect(order.at(-1)).toBe('close');
+            expect(new Set(runs).size).toBe(1);
+            expect(w.log).toEqual([]); // no step was in flight: the drain told nothing
+        });
+
+        it(`${name} in the entrance's own part (B) loads nothing: the switch stays pending`, async () => {
+            const w = await nesPanel({ rom: EXIT_ROM, walk: [S, E, E, E, E], from: { x: 5, y: 2 }, cameInByTheDoor: true });
+            expect(panel.currentRegionId).toBe('B');
+            settings.value = 'js';
+            await panel._refreshViewSetting();
+            press();
+            await settle(w);
+            expect(moves).toEqual([]);
+            expect(panel._nesView).toBe(w.view);
+            expect(panel._viewPendingNotice()).toBe('NES view ends at the next region');
+        });
+
+        it(`${name} in an unsplit room (Out) loads nothing: the switch stays pending`, async () => {
+            const w = await exitWay();
+            await w.press(E, 60); // the setting still nes: crossing and exit, the NES view stays, now in Out
+            expect([panel.currentRegionId, showing()]).toEqual(['Out', 'nes']);
+            moves.length = 0;
+            settings.value = 'js';
+            await panel._refreshViewSetting();
+            press();
+            await settle(w);
+            expect(moves).toEqual([]);
+            expect(panel._nesView).toBe(w.view);
+            expect(panel._viewPendingNotice()).toBe('NES view ends at the next region');
+        });
+    }
 });
 
 describe('JS showing, NES pending (pinned: right before S16 too)', () => {
