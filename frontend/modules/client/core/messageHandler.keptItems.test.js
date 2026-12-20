@@ -331,6 +331,7 @@ describe("a late state (the worker answers no ping in time): nothing is judged b
     const clicked = click(A);
     connectionMock.isConnected.mockReturnValue(false);
     messageHandler.eventBus.publish('connection:close', {});
+    await tick(100);
     await clicked;
     expect(sentIds()).toEqual([]);
     expect(dispatcher.publishToNextModule.mock.calls.map((c) => c[2].locationName)).toEqual([A]);
@@ -341,6 +342,7 @@ describe("a late state (the worker answers no ping in time): nothing is judged b
     const pushed = handleUserLocationCheckForClient({ locationName: A, originator: 'OfflineProgress' }, 'user:locationCheck', { stillWanted: () => false });
     connectionMock.isConnected.mockReturnValue(false);
     messageHandler.eventBus.publish('connection:close', {});
+    await tick(100);
     await pushed;
     expect(sentIds()).toEqual([]);
     expect(dispatcher.publishToNextModule).not.toHaveBeenCalled();
@@ -350,6 +352,7 @@ describe("a late state (the worker answers no ping in time): nothing is judged b
     await late();
     const clicked = click(A);
     messageHandler.eventBus.publish('stateManager:workerError', { originalCommand: 'applyRuntimeState' });
+    await tick(100);
     await clicked;
     await arrives({ [A]: 'checked', [B]: 'checked' });
     expect(sentIds()).toEqual([]);
