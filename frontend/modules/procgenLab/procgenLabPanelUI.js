@@ -54,6 +54,8 @@ import {
     registerAppEventBus, registerLabPanelInstance, unregisterLabPanelInstance,
 } from './labRoomEditor.js';
 import { LAB_MODULES, SHARED_LAB_MODULE_ID } from './labModules.js';
+import { loadRefusedText } from './labOpeningTexts.js';
+import { OPENING_HELD, OPENING_OPEN } from '../procgenCore/labOpening.js';
 
 /**
  * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE APP'S BUS, REGISTERED WHERE IT IS ALREADY
@@ -577,6 +579,11 @@ export class ProcgenLabPanelUI {
      * ══════════════════════════════════════════════════════════════════ */
 
     _sendFromBox() {
+        // ⚖ the maintainer 2026-12-20 — another panel's room is open here: a load button does nothing, and says so
+        if ([OPENING_HELD, OPENING_OPEN].includes(this.lastState?.opening?.state)) {
+            this._note(loadRefusedText(`room ${this.lastLevel?.room ?? 0}`), true);
+            return;
+        }
         let payload;
         try {
             payload = JSON.parse(this.box.value);

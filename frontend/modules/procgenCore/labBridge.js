@@ -127,14 +127,20 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
 
     /* ── 2. SUBSCRIBE, BEFORE notifyAppReady ──────────────────────────── */
 
-    /** The loads, one after the other: a second host's load is judged when the first one is held, not while it arrives. */
-    let loads = Promise.resolve();
+    /**
+     * The host's loads and navigates, one after the other: a second host's load is judged when the first one is held, not
+     * while it arrives, and a navigate that is still running cannot be taken for the one a later document waits for.
+     */
+    let turns = Promise.resolve();
+    const inTurn = (work) => {
+        const turn = turns.then(work);
+        turns = turn.catch(() => {});
+        return turn;
+    };
     client.subscribeEventBus(LAB_EVENTS.load, (data) => {
         if (!mine(data)) return undefined;
         assertLoad(data);
-        const turn = loads.then(() => takeLoad(data));
-        loads = turn.catch(() => {});
-        return turn;
+        return inTurn(() => takeLoad(data));
     });
 
     /** ⛓ leave-lab-without-close — NOT TAKEN: one message about the NEW id; the page's own opening is reported as before. */
@@ -150,6 +156,12 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
         // ⚖ the maintainer 2026-12-20: one room at a time (`blocksAnother`)
         if (data.opening && opening.blocksAnother(page.roomEdits?.() ?? 0)) {
             page.roomOpenRefused?.(data.payload);
+            refuseLoad(data, REFUSED_ROOM_OPEN);
+            return;
+        }
+        // ⛓ A document nobody waits on has ONE sender, the lab panel's SEND button. It does nothing while another panel
+        //   waits, like the page's own load buttons, and says so itself (`procgenLabPanelUI._sendFromBox`)
+        if (!data.opening && opening.waits()) {
             refuseLoad(data, REFUSED_ROOM_OPEN);
             return;
         }
@@ -183,9 +195,13 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
         announce({ force: true });
     }
 
-    client.subscribeEventBus(LAB_EVENTS.navigate, async (data) => {
-        if (!mine(data)) return;
+    client.subscribeEventBus(LAB_EVENTS.navigate, (data) => {
+        if (!mine(data)) return undefined;
         assertNavigate(data);
+        return inTurn(() => takeNavigate(data));
+    });
+
+    async function takeNavigate(data) {
         try {
             await page.navigate(data.search);
         } finally {
@@ -198,7 +214,7 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
                 announce();
             }
         }
-    });
+    }
 
     client.subscribeEventBus(LAB_EVENTS.release, (data) => {
         if (!mine(data)) return;

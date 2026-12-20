@@ -185,7 +185,7 @@ The host gives each opening an id and sends `{id, room}` beside the document (`l
 
 `openLabRoomEditor` (`procgenLab/labRoomEditor.js`) calls exactly one of `onSave(record)`, `onLeft()` or `onRefused(reason, page)`, and none after the host's own `close()`. The sentences the panels show are in `procgenLab/labOpeningTexts.js`.
 
-- **One room at a time.** While a panel waits for a room, a second Edit ▸ into that lab is refused and the open room stays as it is.
+- **One room at a time.** While a panel waits for a room, a second Edit ▸ into that lab is refused and the open room stays as it is. The lab's own load buttons, and SEND in the lab's panel, load nothing meanwhile.
 - **The host gives a room up** when it loads another document, or drops the world or the region. It then calls `close()`, which sends `procgenLab:release`. The room stays open in the lab with its edits, and its CLOSE reaches nobody. Another panel's room may replace it once it has no unwritten edits.
 - **The list of rooms.** A panel with several regions keeps them in `procgenPipeline/openRooms.js`, so the end of one press does not touch another.
 

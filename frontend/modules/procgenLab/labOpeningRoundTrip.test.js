@@ -21,7 +21,7 @@ const doc = (name) => ({ name, rooms: ['r0', 'r1', 'r2'] });
 const settle = () => new Promise((done) => { setTimeout(done, 0); });
 
 /** The page between the bridge and the person. `gate` holds a load back until it is called. */
-async function startPage(bus, substrate, { refuse = null, gate = null, opensRooms = true } = {}) {
+async function startPage(bus, substrate, { refuse = null, gate = null, navigateGate = null, opensRooms = true } = {}) {
     const opening = createOpeningKeeper();
     const page = { held: null, room: null, edits: 0, setArm: true, onScreen: true };
     const end = (how) => { if (page.room !== null) opening.roomEnded(how); page.room = null; page.edits = 0; };
@@ -51,6 +51,7 @@ async function startPage(bus, substrate, { refuse = null, gate = null, opensRoom
                 return undefined;
             },
             navigate: async (search) => {
+                if (navigateGate) await navigateGate();
                 const room = Number(new URLSearchParams(search).get('room'));
                 if (opensRooms && room < page.held.rooms.length) open(room);
                 bridge.announce();
@@ -122,7 +123,6 @@ describe.each(['maze', 'seedling'])('the %s lab: what ends a room another panel 
         'the open room is moved and opened again at its new place': (r) => { r.lab.end(); r.lab.open(1); r.lab.say(); },
         'the same room is opened afresh': (r) => { r.lab.open(0); r.lab.say(); },
         'the room is discarded': (r) => { r.lab.end(); r.lab.say(); },
-        'the host\'s own panel sends another document': (r) => { r.panel.load(doc('SENT')); },
         'the lab is reloaded': async (r) => { r.lab.page.gone = true; r.lab = await startPage(r.bus, substrate); },
         'the lab panel is closed': (r) => { unregisterLabPanelInstance(r.panel); registerLabPanelInstance(r.panel); r.lab.end(); r.lab.say(); },
     };
@@ -195,6 +195,37 @@ describe.each(['maze', 'seedling'])('the %s lab: what ends a room another panel 
             expect(a.calls).toEqual([]);
             r.lab.close();
             expect(a.calls[0][1].name).toBe('A');
+        });
+
+        it('a document nobody waits on (the lab panel\'s SEND) is not taken while a panel waits, and is once nobody does', async () => {
+            const r = await rig(substrate);
+            const a = await r.opened('A');
+            r.lab.edit();
+            r.panel.load(doc('SENT'));
+            await settle();
+            expect(r.lab.page).toMatchObject({ room: 0, edits: 1 });
+            expect(a.calls).toEqual([]);
+            r.lab.close();
+            expect(a.calls[0][1].name).toBe('A');
+            r.panel.load(doc('SENT'));
+            await settle();
+            expect(r.lab.page.held.name).toBe('SENT');
+        });
+
+        it('a navigate still running when a document arrives does not end that document\'s opening', async () => {
+            let arrive = null;
+            const r = await rig(substrate, { navigateGate: () => new Promise((done) => { arrive = done; }) });
+            r.lab.page.held = doc('OLD');
+            r.panel.navigate('?room=0');
+            await settle();
+            const a = r.press('A', 1);
+            await settle();
+            arrive();
+            await settle();
+            arrive(); // the door's own navigate
+            await settle();
+            expect(a.calls).toEqual([]);
+            expect(a.handle.isOpen()).toBe(true);
         });
 
         it('two presses before either document arrived: the first wins, the second is refused', async () => {

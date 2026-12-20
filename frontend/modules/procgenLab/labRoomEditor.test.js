@@ -328,10 +328,13 @@ describe('labRoomEditor — document in, ONE room, folded document out', () => {
         });
         mod.registerLabPanelInstance(panel);
         const saved = [];
+        const ended = [];
         mod.openLabRoomEditor({
             page: 'maze', arm: 'set', room: 1, record: LIBRARY, onSave: (r) => saved.push(r),
+            onLeft: () => ended.push('left'), onRefused: (why, page) => ended.push([why, page]),
         });
         announce(envelope(null, LIBRARY));
+        expect(ended).toEqual([['room', 'maze']]); // nobody ever saw that room, so it was not "left"
         expect(panel.notes[0].bad).toBe(true);
         expect(panel.notes[0].text).toContain('nothing is held');
         // …and the subscription is gone: a later close reaches nobody.
