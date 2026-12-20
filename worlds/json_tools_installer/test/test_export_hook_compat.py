@@ -33,9 +33,17 @@ def _install_fake_exporter(monkeypatch, export_game_rules):
     games_mod.clear_handler_cache = lambda: None
     pickle_mod = types.ModuleType("exporter.pickle_exporter")
     pickle_mod.export_multiworld_pickle = lambda *a, **kw: None
+    analyzer_mod = types.ModuleType("exporter.analyzer")
+    cache_mod = types.ModuleType("exporter.analyzer.cache")
+    cache_mod.cleared = []
+    cache_mod.clear_caches = lambda: cache_mod.cleared.append(True)
+    analyzer_mod.cache = cache_mod
+    exporter_mod.analyzer = analyzer_mod
     exporter_mod.games = games_mod
     exporter_mod.pickle_exporter = pickle_mod
     monkeypatch.setitem(sys.modules, "exporter", exporter_mod)
+    monkeypatch.setitem(sys.modules, "exporter.analyzer", analyzer_mod)
+    monkeypatch.setitem(sys.modules, "exporter.analyzer.cache", cache_mod)
     monkeypatch.setitem(sys.modules, "exporter.games", games_mod)
     monkeypatch.setitem(sys.modules, "exporter.pickle_exporter", pickle_mod)
 
@@ -168,3 +176,9 @@ def test_hook_fallback_logs_an_error_for_an_older_exporter(monkeypatch, caplog):
     assert calls == ["ast"]
     errors = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
     assert any("requested 'rule_builder', writing 'ast'" in m and "ImportError" in m for m in errors)
+
+
+def test_hook_clears_the_analyzer_caches(monkeypatch):
+    """They hold rule functions, and through them the multiworld."""
+    _run_hook(monkeypatch, lambda *a, staging_dir=None, **kw: None)
+    assert sys.modules["exporter.analyzer.cache"].cleared

@@ -54,6 +54,13 @@ def region_can_reach_node(rule_func: Any) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _is_same_function(one: Any, other: Any) -> bool:
+    """Whether two callables are one object, or the same method of the same instance."""
+    if isinstance(one, types.MethodType) and isinstance(other, types.MethodType):
+        return one.__self__ is other.__self__ and one.__func__ is other.__func__
+    return one is other
+
+
 def _is_cacheable_function(func: Callable) -> Optional[Tuple[str, int]]:
     """
     Check if a function is cacheable (parameterless beyond standard params).
@@ -189,14 +196,15 @@ def _analyze_rule_impl(rule_func: Optional[Callable[..., Any]] = None,
         if cache_key is None:
             # Bound methods (e.g. region.CanEnter) are ephemeral: each attribute access
             # creates a new object whose id is reused after GC. Use (instance_id, func_id)
-            # instead so the cache key stays stable as long as the instance is alive.
+            # instead, which every access of the same method shares.
             if isinstance(rule_func, types.MethodType):
                 identity_cache_key = (id(rule_func.__self__), id(rule_func.__func__))
             else:
                 identity_cache_key = id(rule_func)
-            if identity_cache_key in closure_func_identity_cache:
+            known = closure_func_identity_cache.get(identity_cache_key)
+            if known is not None and _is_same_function(known[0], rule_func):
                 logging.debug(f"analyze_rule: Cache hit for closure function id={identity_cache_key}")
-                return closure_func_identity_cache[identity_cache_key]
+                return known[1]
 
     logging.debug("\n--- Starting Rule Analysis ---")
 
@@ -421,7 +429,7 @@ def _analyze_rule_impl(rule_func: Optional[Callable[..., Any]] = None,
             # Cache successful results for closure functions by identity
             # This is important for entrance shuffle which creates deeply nested add_rule chains
             if identity_cache_key is not None and final_result.get('type') != 'error':
-                closure_func_identity_cache[identity_cache_key] = final_result
+                closure_func_identity_cache[identity_cache_key] = (rule_func, final_result)
                 logging.debug(f"analyze_rule: Cached result for closure function id={identity_cache_key}")
 
         # Always log the final result (or error structure) being returned

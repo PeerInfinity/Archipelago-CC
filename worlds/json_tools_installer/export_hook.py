@@ -82,6 +82,7 @@ def export_post_output_hook(
     """
     try:
         from exporter import export_game_rules, clear_rule_cache
+        from exporter.analyzer.cache import clear_caches as clear_analyzer_caches
         from exporter.games import clear_handler_cache
         from exporter.pickle_exporter import export_multiworld_pickle
     except ModuleNotFoundError as e:
@@ -178,6 +179,7 @@ def export_post_output_hook(
     # Clear exporter caches to allow GC
     clear_rule_cache()
     clear_handler_cache()
+    clear_analyzer_caches()
 
     # Export multiworld as pickle for tracker (alternative to rules_json)
     export_multiworld_pickle(
