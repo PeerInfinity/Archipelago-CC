@@ -22,8 +22,8 @@ const ITEM_LIB = {
     key_blue: { name: 'Blue Key', symbol: 'K' },
 };
 const OBSTACLE_LIB = {
-    door_red: { type: 'lock_and_key', clear_set: { combo_list: [{ items: { key_red: 1 } }] } },
-    door_blue: { type: 'lock_and_key', clear_set: { combo_list: [{ items: { key_blue: 1 } }] } },
+    door_red: { clear_set_type: 'combo_list', clear_set: [['key_red']] },
+    door_blue: { clear_set_type: 'combo_list', clear_set: [['key_blue']] },
 };
 
 function makeBaseWorld() {

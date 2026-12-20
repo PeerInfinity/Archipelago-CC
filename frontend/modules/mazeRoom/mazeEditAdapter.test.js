@@ -69,12 +69,17 @@ const SAMPLE_OPS = {
     setStrikeItem: { op: 'setStrikeItem', x: 3, y: 3, action: 'strike_1', item: 'Wand', key: 'x' },
     setBlockKind: { op: 'setBlockKind', x: 3, y: 3, kind: 'struck', action: 'strike_1', item: 'Wand', key: null },
     setStruckBy: { op: 'setStruckBy', x: 3, y: 3, action: 'strike_2', on: true, item: 'Fire', key: null },
+    // ⛓ F5 lab-maze-mechanisms — the door listens to a button `SAMPLE_SETUP` placed.
+    setMechButton: { op: 'setMechButton', x: 3, y: 3, latch: true, signal: null },
+    setSignalDoor: { op: 'setSignalDoor', x: 3, y: 3, signal: 'button_1_held' },
+    setSidedLock: { op: 'setSidedLock', x: 3, y: 3, side: 'W', item: 'Shield' },
 };
 
 /** ⛓ F3 — the op a clear's room is prepared with, through the same `applyEditOp` (asserted ok). */
 const SAMPLE_SETUP = {
     clearExit: { op: 'setExit', x: 3, y: 3, exit_id: null },
     clearEntryGate: { op: 'setEntryGate', x: 3, y: 3, dir: 'N', gate: null },
+    setSignalDoor: { op: 'setMechButton', x: 2, y: 3, latch: false, signal: null },
     ...Object.fromEntries(['setStance', 'clearStance', 'setStrikeItem', 'setStruckBy'].map((name) => [name,
         { op: 'setStruck', x: 3, y: 3, feature: 'rock', action: 'strike_1', item: 'Sword', key: null }])),
 };

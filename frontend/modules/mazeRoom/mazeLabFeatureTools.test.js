@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { MECHANISM_OPS } from './mazeMechanisms.js';
 import { EDIT_OPS, EXIT_GATE_REFUSALS, applyEditOp, nextFreeExitId } from './mazeRoomEditor.js';
 import {
     FEATURE_OPS, FEATURE_TOOLS, FEATURE_TOOL_LABELS, createLabFeatureTool, featurePocketWarning, gateChoicesOf,
@@ -45,8 +46,8 @@ describe('⛓ F3 — the labels and the ops are the ruled ones', () => {
 
     // ⛓ the pre-F3 ops BY NAME (a count in a name is what `lintGateLabels` refuses), then the ones this tool builds
     const PRE_F3_OPS = ['setTile', 'setEntrance', 'setItem', 'setObstacle', 'setBlock', 'setButton', 'setFlag', 'clearEntity', 'setTileKind'];
-    it(`EDIT_OPS: the pre-F3 ops (${PRE_F3_OPS.join(', ')}), then FEATURE_OPS (${FEATURE_OPS.join(', ')}), then F4's STRIKE_OPS (${STRIKE_OPS.join(', ')})`, () => {
-        expect(EDIT_OPS).toEqual([...PRE_F3_OPS, ...FEATURE_OPS, ...STRIKE_OPS]);
+    it(`EDIT_OPS: the pre-F3 ops (${PRE_F3_OPS.join(', ')}), then FEATURE_OPS (${FEATURE_OPS.join(', ')}), then F4's STRIKE_OPS (${STRIKE_OPS.join(', ')}), then F5's MECHANISM_OPS (${MECHANISM_OPS.join(', ')})`, () => {
+        expect(EDIT_OPS).toEqual([...PRE_F3_OPS, ...FEATURE_OPS, ...STRIKE_OPS, ...MECHANISM_OPS]);
     });
 
     it('the gate choices: the room\'s obstacle ids, then one-way (null)', () => {

@@ -13,11 +13,12 @@
  * ⛓ The Strike stance tool's `Strike item` PICKS which of the thing's items the stances are for; the item and its key are
  *   edited with the Breakable rock, Light pole or Rope tool (⚖ the maintainer fb4e95e6-8280-4ae5-bf4f-adb42f636050, 2026-12-16).
  */
-import { isCountedRule, isGatedEntry, mazeFeaturesOfRecord, worldIsPriced } from './mazeDerivationStatus.js';
+import { isCountedRule, isGatedEntry, isOwnLockGate, mazeFeaturesOfRecord, worldIsPriced } from './mazeDerivationStatus.js';
 import { exportVerdictsOf } from './mazeAtlasDerivation.js';
 import { knockedBlocks } from './mazeForcedPush.js';
 import { getBlock, getObstacle } from './mazeRoomEngine.js';
 import { linkGroups } from './mazeLinks.js';
+import { MECHANISM_TEXTS, shutLocks, signalSources } from './mazeMechanisms.js';
 import { serializeMazeLevel } from './procgenMaze.js';
 import {
     STRIKE_TEXTS, cellsOfObstacle, isStruckRecord, nextActionId, nextStruckId, signalNames, strikeItemText, struckKindOf,
@@ -50,6 +51,9 @@ export const STRIKE_TOOL_TEXTS = Object.freeze({
     signalGone: (thing, names) => `The ${thing} is gone, and nothing else sends its signal. Still waiting for it: ${names}.`,
     stricter: (names) => '⚠ With strike items or blocks in a room, the exported rules can ask for more than the room really '
         + `needs. Here that can happen because of: ${names}.`,
+    // ⛓ F5 (M18, ⚖ the maintainer 51dff996-aeb7-48ca-a7ac-0705973cb38f, 2026-12-17): the press placed the room's first button
+    stricterButton: (names) => '⚠ With buttons in a room, the exported rules can ask for more than the room really needs. Here that can '
+        + `happen because of: ${names}.`,
     refused: (names) => `⚠ This room cannot be exported as it is now, because of: ${names}. Press REPORT to see why.`,
 });
 
@@ -70,7 +74,7 @@ export const STRIKE_FACINGS = Object.freeze(['N', 'E', 'S', 'W']);
 
 const xyOf = (key) => key.split(',').map(Number);
 const LINK_KINDS = Object.freeze({
-    trap: 'arrow trap', pulser: 'pulser', door: 'door', pole: 'light pole', rope: 'rope', rock: 'rock', button: 'button', latch: 'button',
+    trap: 'arrow trap', pulser: 'pulser', door: 'door', pole: 'light pole', rope: 'rope', rock: 'rock', button: 'button', latch: 'button', lock: 'one-sided lock',
 });
 
 /** The members of a wire group by name, one per thing (a rope of three tiles is one rope). */
@@ -109,6 +113,8 @@ export function addedItemChoices(world, actions) {
 export function signalChoices(world) {
     const pulsed = new Set((world?.pulsers ?? []).map((p) => p.token));
     return [{ value: null, label: STRIKE_TOOL_LABELS.newSignal }, ...linkGroups(world).filter((g) => !pulsed.has(g.token))
+        // ⛓ F5: nor a lab-made lock's own name, which opens the lock from every side
+        .filter((g) => !g.pressers.some((p) => p.kind === 'lock'))
         .map((g) => ({ value: g.token, label: STRIKE_TOOL_LABELS.sameSignal(memberNames(world, [...g.responders, ...g.pressers]).join(', ')) }))];
 }
 
@@ -282,6 +288,7 @@ const REFUSED_THINGS = Object.freeze({
     light_pole: obstacleThings('light_pole', 'light pole'),
     held_door: obstacleThings('held_door', 'door'),
     arrow_trap: fieldThings('traps', 'arrow trap'),
+    pulser: fieldThings('pulsers', 'pulser'),
     block_kind: (w) => knockedBlocks(w).map((key) => thingAt('block', key)),
 });
 
@@ -293,7 +300,7 @@ function refusedThings(world) {
 }
 
 /** Who still waits for `token`: traps, pulsers, doors, and entry gates whose obstacle opens on it. */
-function waitingFor(world, token) {
+export function waitingFor(world, token) {
     const group = linkGroups(world).find((g) => g.token === token);
     const names = memberNames(world, group?.responders ?? []);
     // a door whose signal nothing presses is in no wire group
@@ -307,36 +314,37 @@ function waitingFor(world, token) {
     return [...new Set(names)];
 }
 const opensOn = (e, token) => (e?.clear_set ?? []).some((set) => Array.isArray(set) && set.includes(token));
-const sends = (world, token) => [...(world.buttons?.values() ?? [])].some((id) => world.buttonLib?.[id]?.holds === token)
-    || [...(world.obstacles?.values() ?? [])].some((id) => world.obstacleLib?.[id]?.activates === token);
+const sends = (world, token) => signalSources(world).some((s) => s.signal === token);
 
-/** The ops that can add or remove a strike feature, a block or a signal. */
+/** The ops that can add or remove a strike feature, a mechanism, a block or a signal. */
 const WATCHED = new Set(['setStruck', 'setStrikeItem', 'setBlockKind', 'setStruckBy', 'setStance', 'clearStance',
-    'setBlock', 'setButton', 'setObstacle', 'clearEntity']);
+    'setBlock', 'setButton', 'setObstacle', 'clearEntity', 'setMechButton', 'setSignalDoor', 'setSidedLock']);
 
 /**
- * ⛓ What a person is told after a press that changed `before` into `after` (T17, T18, T19), in that order; `[]` for most.
- * T18 only when the press made the room priced and an entry gate asks for something; T19 only for a reason to refuse
+ * ⛓ What a person is told after a press that changed `before` into `after` (M36, T17, T18 or M18, T19), in that order; `[]` for most.
+ * M36 when a lab-made lock's opening tile became a wall, by any op. T18 (M18 when buttons alone did it) only when the press made the
+ * room priced and an entry gate asks for something, a lab-made lock's own gates not counted (the rules get those exactly); T19 only for a reason to refuse
  * the export that was not there before.
  */
 export function strikeLinesAfter(before, after, op) {
     const ops = op?.op === 'group' ? op.ops : [op];
-    if (!before || !after || !ops.some((o) => WATCHED.has(o?.op))) return [];
-    const lines = [];
+    if (!before || !after) return [];
+    const wasShut = new Set(shutLocks(before));
+    const lines = shutLocks(after).filter((key) => !wasShut.has(key)).map((key) => MECHANISM_TEXTS.lockShut(...xyOf(key)));
+    if (!ops.some((o) => WATCHED.has(o?.op))) return lines;
     const seen = new Set();
-    for (const id of new Set(before.obstacles?.values() ?? [])) {
-        const entry = before.obstacleLib?.[id];
-        const token = entry?.activates;
-        if (token === undefined || !isStruckRecord(entry) || seen.has(token) || sends(after, token)) continue;
-        seen.add(token);
-        const waiting = waitingFor(after, token);
-        const said = thingAt(LINK_KINDS[entry.kind], entry.at ?? cellsOfObstacle(before, id)[0]);
-        if (waiting.length > 0) lines.push(STRIKE_TOOL_TEXTS.signalGone(said, waiting.join(', ')));
+    for (const { signal, name } of signalSources(before)) {
+        if (seen.has(signal) || sends(after, signal)) continue;
+        seen.add(signal);
+        const waiting = waitingFor(after, signal);
+        if (waiting.length > 0) lines.push(STRIKE_TOOL_TEXTS.signalGone(name, waiting.join(', ')));
     }
     if (!worldIsPriced(before) && worldIsPriced(after)) {
-        const gates = [...(after.entryGates ?? [])].filter(([, gate]) => isGatedEntry({ gate }))
+        const gates = [...(after.entryGates ?? [])].filter(([key, gate]) => isGatedEntry({ gate })
+            && !isOwnLockGate(after.obstacleLib, after.obstacles?.get(key.split(',').slice(0, 2).join(',')), gate))
             .map(([key]) => thingAt('entry gate', key.split(',').slice(0, 2).join(',')));
-        if (gates.length > 0) lines.push(STRIKE_TOOL_TEXTS.stricter([...new Set(gates)].join(', ')));
+        const byButton = !worldIsPriced({ ...after, buttons: new Map() });
+        if (gates.length > 0) lines.push(STRIKE_TOOL_TEXTS[byButton ? 'stricterButton' : 'stricter']([...new Set(gates)].join(', ')));
     }
     const was = refusedThings(before);
     const fresh = [...refusedThings(after)].filter(([feature]) => !was.has(feature)).flatMap(([, names]) => names);

@@ -199,7 +199,7 @@ describe('⛓⛓ STRICTER: exports, with a note naming the feature, and never LO
 /** Every still-refused kind: [what, room, the clause the sentence must carry]. */
 const REFUSED = Object.freeze([
     /** ⛔ MUTANT: a path-mode trap allowed. */
-    ['path-mode arrow trap', 'arrow trap, no source (always armed) — path mode', 'arrow_trap (1 — unpriced room: refuse — path mode never reads an arrow lane'],
+    ['path-mode arrow trap', 'arrow trap, no source (always armed) — path mode', 'arrow_trap (1 — unpriced room: refuse — the room has no button, block or strike item, and the exported rules cannot describe an arrow trap without one'],
     /** ⛔ MUTANTS: a pull allowed — path, and priced (design-11 condition 3: ALL pulls). */
     ['path-mode pull', 'lava pull on one floor (path)', 'lava_pull (1 — unpriced room: refuse'],
     ['priced pull', 'lava pull on one floor (priced: an item action)', 'lava_pull (1 — priced room: refuse'],

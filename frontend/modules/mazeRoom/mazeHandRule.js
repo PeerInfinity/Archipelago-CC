@@ -58,7 +58,9 @@ import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
  * version is stale. `mazeHandRule.test.js` holds the source md5 of the check's modules against the version: a source
  * change without a bump is a red row.
  */
-export const HAND_RULE_VERIFIER_VERSION = 3;
+export const HAND_RULE_VERIFIER_VERSION = 4;
+// ⛓ 4 (F5 lab-maze-mechanisms, 2026-12-19): `carriedClosingNames` also lists what opens a one-sided lock an arrow trap or a pulser
+//   waits for; before, the check called a rule "verified" that a carried SIGNAL opening that lock makes looser.
 // ⛓ 3 (tile-forced-push, 2026-12-16): the check also tries the items that open a door a block could be knocked through
 //   (`knockingItems`); before, it left out an item of the set named like a signal the room makes.
 // ⛓ 2 (tile-carried-arms, 2026-12-16): the check also tries the CARRIED names that set an arrow trap off or start a
