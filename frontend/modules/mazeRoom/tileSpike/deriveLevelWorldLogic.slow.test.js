@@ -320,7 +320,9 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         expect(sampleLines).toContain(`level_28__r11c4>level_28__r1c18=${JSON.stringify([[ROPE28]])}`);
         expect(sampleLines).toContain(`level_28__r1c18>level_28__r11c4=${JSON.stringify([[ROPE28]])}`);
         expect(sampleLines).toContain(`level_28__r0c6@${ROPE28}=${JSON.stringify([['Fire'], ['Ghost Spear'], ['Progressive Sword']])}`);
-    }, 300_000);
+        // ⛓ rules-checker-fixes F3 (walk-ins): 300 → 600 s. CI took 322 s at fb47f929d0 (the serial native pass 96 → 145 s in the
+        // container, +51%; L12's one world is most of it), so 300 s left no margin.
+    }, 600_000);
     // ⛓ The in-world CLOSURE comparison is two-sided: a mutated in-world AP row that makes the atlas stricter than
     // the world (the world LOOSER), or looser than it, is still caught (rules-rope-events; asked by
     // tile-primitives-design). L15 alone: its world is certified when any member is in the sample.
