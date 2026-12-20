@@ -15,7 +15,8 @@ import {
     arrive, CMD_ARRIVE, CMD_PARK, CMD_STAY, createEngine, engineApplyItem, engineArrive, engineCommand, engineInput,
     IN_E, IN_N, IN_S, IN_TURN, IN_USE, IN_W, IN_WAIT, RS_EXIT_PENDING, RS_PLAYING, stepPacked,
 } from './packedStepper.js';
-import { obstacleEventsOpened } from '../mazeRoom/mazeObstacleEvents.js';
+import { withoutMemory } from '../mazeRoom/mazeObstacleMemory.js';
+import { stepOpens } from './rememberedPlaces.js';
 import { openEvents } from './manifest.js';
 import { mazeView, S8_FEATURES } from './blockWorld.testkit.js';
 import { checkWorldFeatures } from './features.js';
@@ -33,8 +34,20 @@ export const S11_FEATURES = [...S10_FEATURES, 'obstacle_events'];
 export const packS11 = (rules) => packS9(rules, S11_FEATURES);
 
 const PLAYTHROUGH = fileURLToPath(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url));
-let playthrough = null;
-export const playthroughRules = () => (playthrough ??= JSON.parse(readFileSync(PLAYTHROUGH, 'utf8')));
+let marked = null, playthrough = null;
+/** The committed playthrough as it is, the maze page's obstacle memory marks included (S14). */
+export const markedPlaythroughRules = () => (marked ??= JSON.parse(readFileSync(PLAYTHROUGH, 'utf8')));
+/** The same WITHOUT the marks: what S9 to S11's legs play. The marked levels have legs of their own (rememberedPlaces). */
+export const playthroughRules = () => (playthrough ??= plain(structuredClone(markedPlaythroughRules())));
+function plain(rules) {
+    for (const s of Object.values(rules.preset_sidecars['1'])) if (s.playable_payload) s.playable_payload = withoutMemory(s.playable_payload);
+    return rules;
+}
+/** The levels with a remembered rock or chest, and those of them the ROM plays. */
+export function rememberedLevels(rules = markedPlaythroughRules()) {
+    return [...new Set(Object.entries(rules.preset_sidecars['1'])
+        .filter(([, s]) => Object.values(s.playable_payload?.obstacleLib ?? {}).some((e) => e.memory === true)).map(([n]) => n.split('__')[0]))];
+}
 
 /** The Seedling levels S9 makes playable: every room's features in the S9 list, not all in S8's (derived, not listed). */
 export const s9Levels = (rules) => newLevels(S9_FEATURES, S8_FEATURES, rules);
@@ -181,7 +194,7 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
                         continue;
                     }
                     // S11: what the step opened, as names: the maze's own answer (nothing held is left out on either side)
-                    const jsOpens = obstacleEventsOpened(world, jsS, js).sort().join('|');
+                    const jsOpens = stepOpens(world, jsS, js).sort().join('|');
                     const pkOpens = pk.opens.map((id) => checkName.get(id)).sort().join('|');
                     if (jsOpens !== pkOpens) { divergences.push(`${where}: step opens [${jsOpens}], packed [${pkOpens}]`); continue; }
                     if (jsOpens) n.opens++;
