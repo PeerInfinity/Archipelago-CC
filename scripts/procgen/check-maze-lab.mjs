@@ -2180,7 +2180,7 @@ try {
     const mechanismTools = await page.$$eval('#labFeatureTools button', (bs) => bs.map((b) => b.dataset.feature));
     check(['block', 'flag'].every((t) => paletteTypes.includes(t)) && !paletteTypes.includes('button')
         && MECHANISM_TOOLS.every((m) => mechanismTools.includes(m.kind)),
-    '⛓ the palette OFFERS block / flag and no longer the older button; the tool box offers Button, Door and One-sided lock',
+    '⛓ the palette OFFERS block / flag and no longer the older button; the tool box offers Button, Door, One-sided lock, Arrow trap and Pulser',
     json({ paletteTypes, mechanismTools }));
     await page.click('#labPalette button[data-type="block"]');
     /**

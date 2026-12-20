@@ -164,8 +164,13 @@ describe('the choices', () => {
         expect(signalChoices(trapRoom(true)).map((c) => c.value)).not.toContain('beat');
         const w = trapRoom(true);
         const r = applyEditOp(w, { op: 'setStruck', x: 2, y: 3, feature: 'rope', action: 's', item: 'Sword', key: null, signal: 'beat' });
-        expect(r.ok).toBe(true); // ⛓ the op can build it; the loader refuses the room, which is why the tool never offers it
-        expect(() => deserializeMazeWorld(serializeMazeLevel(w))).toThrow(/pulser/);
+        // ⛓ F5 (⚖ the maintainer 4efacdbf, 2026-12-19): the op refuses it too, for a paste; the engine's loader would refuse the room
+        expect([r.ok, r.description]).toEqual([false, 'A pulser cannot listen to a rope or a light pole.']);
+        expect(applyEditOp(w, { op: 'setStruck', x: 2, y: 3, feature: 'rope', action: 's', item: 'Sword', key: null }).ok).toBe(true);
+        const apart = JSON.stringify(serializeMazeLevel(w));
+        expect(() => deserializeMazeWorld(JSON.parse(apart))).not.toThrow();
+        expect(apart).toContain('rope_1_cut');
+        expect(() => deserializeMazeWorld(JSON.parse(apart.replaceAll('rope_1_cut', 'beat')))).toThrow(/pulser/);
     });
 });
 
