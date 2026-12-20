@@ -197,7 +197,7 @@ describe('⛔⛔ a whole set with ONE refused room refuses as a whole, through t
         traps: [{ ...FREE2, id: 't0', lane: [{ ...FREE2 }] }],
     });
     const ROOM2 = ENTRIES[2].entry_id;
-    const SAYS = `the room "${ROOM2}" cannot be exported: it carries arrow_trap (1 — unpriced room: refuse — path mode never reads an arrow lane`;
+    const SAYS = `the room "${ROOM2}" cannot be exported: it carries arrow_trap (1 — unpriced room: refuse — the room has no button, block or strike item, and the exported rules cannot describe an arrow trap without one`;
 
     /** ⛔ MUTANTS: a partial export (the refused region's grid answered `null` — the rest compiles) and the refusal
      *  swallowed (the structural grid returned) both reach `rules` here. */
