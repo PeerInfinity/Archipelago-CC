@@ -9,6 +9,7 @@
  *
  *   page → worker  {record, options}
  *   worker → page  {handRules: [{room, id, verdict, reason?, source}], unused: [{room, id}],
+ *                   results: {<region id>: the room's check result, as a stamp keeps it},
  *                   rooms: {<region id>: <entry index>}, refused: string|null}   or  {error}
  *
  * `handRuleVerdictsOf` is exported so vitest drives the same function the worker runs.
@@ -21,6 +22,7 @@ export function handRuleVerdictsOf(record, options = {}) {
     const d = out.derivation ?? {};
     return {
         handRules: d.handRules ?? [],
+        results: d.handResults ?? {},
         unused: (d.notes ?? []).filter((n) => n?.kind === 'hand_rule_unused').map((n) => ({ room: n.region_id, id: n.id })),
         rooms: Object.fromEntries((out.atlas?.regions ?? []).map((r) => [r.region_id, r.map_ref])),
         refused: d.refused ? d.refused.message : null,
