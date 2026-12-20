@@ -1017,12 +1017,11 @@ try {
      * ⛓⛓⛓ CLAIM 11 — THE ROOM-EDITOR DOOR, ON BOTH PAGES
      * ══════════════════════════════════════════════════════════════════
      *
-     * EDITOR INTEGRATION W3. ⛔ Every message below is one of the SEVEN the
-     * `procgenLab:` vocabulary already had — the SET document rides inside
-     * `load.payload` (an OPAQUE object to `assertLoad`) and the folded document
-     * rides back inside `levelChanged.payload` as a `procgenCore/labRoomEnvelope`.
-     * A build that added a field would not be measured here at all; what IS
-     * measured is that the door works without one.
+     * EDITOR INTEGRATION W3. The SET document rides inside `load.payload` (an OPAQUE object to `assertLoad`) and the
+     * folded document rides back inside `levelChanged.payload` as a `procgenCore/labRoomEnvelope`. ⛓ These sends name NO
+     * opening, as the panel's own SEND does: nobody waits for the room, so the page reports `opening: null` throughout.
+     * A host that WAITS names one, and saves on its `closed` only (`procgenCore/labOpening.js`; measured by the in-app
+     * row `procgen-pipeline-lab-pages-report-the-opening`).
      */
 
     /** ⛓ Raise a lab panel's tab through GL's own API, matched on THIS frame's
@@ -1193,7 +1192,7 @@ try {
     check(mazeFirst.substrate === 'maze' && mazeFirst.room === null
         && mazeFirst.record?.library?.entries?.length === mazeLibrary.entries.length,
     '⛓⛓ …and the HOST heard it as `levelChanged` carrying the ENVELOPE — no new protocol '
-        + 'event and no new protocol field, the document rides inside the payload the '
+        + 'event, the document rides inside the payload the '
         + 'validator already accepts as opaque',
     `kind=${mazeFirst.kind} room=${json(mazeFirst.room)} `
         + `rooms=${mazeFirst.record.library.entries.length}`);
@@ -1234,10 +1233,10 @@ try {
                 ?.entries ?? null);
     }, 'the maze frame to announce the CLOSED envelope');
     const mazeClosed = envelopeOf(events, maze.iframeId);
-    check(mazeClosed.room === null,
-        '⛓⛓⛓ …and the CLOSE reaches the host as the envelope\'s `room` going back to `null` '
-        + '— a TRANSITION, never a count of edits (a close that folded a no-op moves no '
-        + 'count at all)', `room=${json(mazeClosed.room)}`);
+    check(mazeClosed.room === null && mazeClosed.opening === null,
+        '⛓⛓⛓ …and the CLOSE is announced: no room open, and no opening either, because no host '
+        + 'asked for this one (`room: null` alone is NOT a save for a host that waits)',
+        `room=${json(mazeClosed.room)} opening=${json(mazeClosed.opening)}`);
     const mazeMoved = differingRooms(mazeLibrary.entries, mazeClosed.record.library.entries);
     check(json(mazeMoved) === json([SUBJECT_ROOM]),
         `⛔ …and the record differs from the document the HOST SENT in EXACTLY room `
@@ -1328,9 +1327,9 @@ try {
             (r, i) => i === 0 || json(r) !== json(seedlingSet.rooms[i]));
     }, 'the Seedling frame to announce the CLOSED envelope');
     const seedClosed = envelopeOf(events, seed.iframeId);
-    check(seedClosed.room === null,
-        '⛓⛓⛓ …and the CLOSE reaches the host as the envelope\'s `room` going back to `null`',
-        `room=${json(seedClosed.room)}`);
+    check(seedClosed.room === null && seedClosed.opening === null,
+        '⛓⛓⛓ …and the CLOSE is announced: no room open, and no opening, as on the maze page',
+        `room=${json(seedClosed.room)} opening=${json(seedClosed.opening)}`);
     const seedMoved = differingRooms(seedlingSet.rooms, seedClosed.record.set.rooms);
     check(json(seedMoved) === json([SUBJECT_ROOM]),
         `⛔ …and the record differs from the document the HOST SENT in EXACTLY room `
