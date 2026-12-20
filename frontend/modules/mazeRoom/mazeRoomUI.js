@@ -2526,8 +2526,8 @@ export class MazeRoomUI {
             this.apis?.dispatcher?.publish?.('user:regionMove',
                 { sourceRegion: from, targetRegion: region, exitName: null }, { initialTarget: 'bottom' });
         }
-        goOn?.();
         this.message = '';
+        goOn?.();
         this.render();
         this.rootElement.focus();
     }
@@ -2556,7 +2556,6 @@ export class MazeRoomUI {
         if (!this.world?.sharedWorld) return undefined; // a room that isn't split: as before
         const { target } = walker.getState();
         walker.restartAt(this.currentRegionId, this.state.player_pos);
-        this._lastVisualizerTurn = null; // the walker's turns start over: that is no WAIT
         if (walker.isWaiting()) return undefined; // it plans again, from here, when Archipelago answers
         if (this._directExploreActive) return () => this._chainDirectExplore();
         // the Playback Bot hears a region change and plans anew; in the same region its leg is still the one it wants

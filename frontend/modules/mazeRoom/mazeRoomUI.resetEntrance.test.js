@@ -147,6 +147,42 @@ describe('Reset Player in a split level: back to the entrance the player came in
         expect(panel.state.player_pos).toEqual({ x: 7, y: DOOR.y });
     });
 
+    it('the walker\'s level is fresh too: the block it pushed is back', () => {
+        move({ sourceRegion: 'Menu', targetRegion: 'A', exitName: 'GameStart' });
+        panel._visualizer.walkToTile({ x: 5, y: LANE.block });
+        for (let i = 0; i < 4; i++) panel._visualizer.step();
+        expect(panel._visualizer._state.blocks).toEqual([`6,${LANE.block}`]);
+        reset();
+        expect(panel._visualizer._state).toEqual(panel.state);
+        expect(panel._visualizer._state.blocks).toEqual([`5,${LANE.block}`]);
+    });
+
+    it('a running Explore goes on from the door', () => {
+        panel.fogEnabled = true;
+        comeInByTheDoor();
+        key('Left'); // the reset changes the part, so the old target is no use
+        panel._onExploreButtonClick();
+        expect([panel._directExploreActive, panel.currentRegionId]).toEqual([true, 'A']);
+        reset();
+        expect(where()).toEqual(stands(DOOR.x, DOOR.y, 'B'));
+        expect(panel._directExploreActive).toBe(true);
+        expect(panel._visualizer.getState().target).not.toBeNull();
+        panel._visualizer.step();
+        const { x, y } = panel.state.player_pos;
+        expect(Math.abs(x - DOOR.x) + Math.abs(y - DOOR.y)).toBe(1);
+        panel._visualizer.stop();
+    });
+
+    it('the panel and its walker stand in the entrance\'s part before the app is told, and without an answer', () => {
+        comeInByTheDoor();
+        key('Left');
+        const seen = [];
+        MazeRoomUI.moduleApis = { dispatcher: { publish: () => { seen.push([panel.currentRegionId, panel._visualizer.regionId, panel.state.player_pos]); } } };
+        reset();
+        expect(seen).toEqual([['B', 'B', DOOR]]);
+        expect([panel.currentRegionId, panel._visualizer.regionId]).toEqual(['B', 'B']);
+    });
+
     it('a game started (or reloaded) inside the level has no such entrance: the entrance of the part the player is in', () => {
         move({ sourceRegion: 'Menu', targetRegion: 'A', exitName: 'GameStart' });
         const start = { ...panel.state.player_pos };
