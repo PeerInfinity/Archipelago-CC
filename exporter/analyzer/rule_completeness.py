@@ -85,7 +85,8 @@ class RuleCompleteness:
         args: List[Any] = node.get('args') or []
         named: Dict[str, Any] = node.get('kwargs') or {}
         defaults: Dict[str, Any] = definition.get('defaults') or {}
-        read = {n.get('name') for n in _nodes(definition.get('body')) if n.get('type') in ('name', 'helper')}
+        # A parameter can also be a count in the table of has_all_counts, which is a constant
+        read = {n.get('name') for n in _nodes(definition.get('body'), True) if n.get('type') in ('name', 'helper')}
         for i, param in enumerate(definition['params']):
             given = args[i] if i < len(args) else named.get(param)
             if param in read:
@@ -101,14 +102,14 @@ def _kind(node: Any) -> Any:
     return node.get('type') if isinstance(node, dict) else None
 
 
-def _nodes(value: Any) -> Iterator[Dict[str, Any]]:
-    """All parts of a rule, without the plain data in its constants."""
+def _nodes(value: Any, in_constants: bool = False) -> Iterator[Dict[str, Any]]:
+    """All parts of a rule, without the data in its constants or with it."""
     todo = [value]
     while todo:
         value = todo.pop()
         if isinstance(value, dict):
             yield value
-            if value.get('type') != 'constant':
+            if in_constants or value.get('type') != 'constant':
                 todo.extend(reversed(list(value.values())))
         elif isinstance(value, (list, tuple)):
             todo.extend(reversed(value))

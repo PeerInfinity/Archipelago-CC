@@ -317,12 +317,14 @@ HELPERS = {
     "bare": check("A"),
     "needs_option": {"params": ["goal"], "body": {"type": "compare", "left": name("goal"), "op": "==",
                                                   "right": constant(1)}},
+    "count_table": {"params": ["level"], "body": {"type": "state_method", "method": "has_all_counts",
+                                                  "args": [constant({"A": name("level")})]}},
 }
 COMPLETE = [
     check("A"), helper("good", constant("A")), helper("good", item=constant("A")), helper("deaf"),
     helper("deaf", constant(1)), helper("calls_itself"), helper("bare"), helper("len", constant([1])), name("world"),
     name("goal"), helper("needs_option"), sum_of({"type": "state_method", "method": "count", "args": [name("n")]}),
-    constant({"type": "name", "name": "not a rule"}),
+    constant({"type": "name", "name": "not a rule"}), helper("count_table", constant(3)),
     {"type": "block", "statements": [{"type": "for_iter", "var": "x", "iterable": constant(["A"]), "body": [
         {"type": "tuple_assign", "targets": ["a", "b"], "value": constant([1, 2])}, name("x"), name("a"), name("b")]}]},
     {"type": "all_of", "element_rule": {"type": "compare", "left": name("item"), "op": ">", "right": name("n")},
