@@ -4592,7 +4592,7 @@ try {
     await page.addInitScript(() => {
         window.addEventListener('message', (e) => {
             const sent = e.data?.data;
-            if (window.top.__spoilForeignLoad && sent?.eventName === 'procgenLab:load') sent.eventData.payload.content_hash = 'not-its-hash';
+            if (window.top.__spoilForeignLoad && sent?.eventName === 'procgenLab:load' && sent.eventData) sent.eventData.payload.content_hash = 'not-its-hash';
         }, true);
     });
     await load(worldUrl, () => window.__mazeLab?.set?.world != null, 'the world to re-open for the refused hand-over');

@@ -328,5 +328,7 @@ export function openLoadedRoomInLab(panel, {
             done({ ok: true, regionId, changed: true });
         },
     });
+    // ⛓ Another room is open there: the same sentence as when the page says it
+    if (res.refused) return { ...res, why: notOpenedText(regionId, res.page, res.refused) };
     return res.ok ? { ...res, regionId, ...(note ? { note } : {}) } : res;
 }

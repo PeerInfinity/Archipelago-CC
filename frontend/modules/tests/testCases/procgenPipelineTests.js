@@ -746,8 +746,12 @@ async function procgenPipelineLabPagesReportTheOpening(testController) {
             await until('the source switched: the room was left', () => big.names() === 'left');
             switchTo(L.back);
             if (await until('switched back: a room is open again, the page\'s own', () => Number.isInteger(L.state(win())?.openRoom) && !el('editRoomClose').disabled, 60000)) {
-                el('editRoomClose').click();
-                await until('its CLOSE closes it', () => L.state(win())?.openRoom === null);
+                // ⚠ the readout can still be the one from before the switch, so CLOSE is pressed until it counts
+                await until('its CLOSE closes it', () => {
+                    if (L.state(win())?.openRoom === null) return true;
+                    el('editRoomClose').click();
+                    return false;
+                });
             }
             tc.assertEqual(`${page}: …and nobody hears of it`, 'left', big.names());
 
