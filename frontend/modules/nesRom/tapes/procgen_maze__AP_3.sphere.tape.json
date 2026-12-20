@@ -5,7 +5,7 @@
     "x": 4,
     "y": 3,
     "room": 6,
-    "entrance": 13
+    "entrance": 11
   },
   "tick_count": 547,
   "host": {
@@ -15,8 +15,8 @@
   },
   "world": {
     "game": "Procgen Maze",
-    "rom_id": "0xdaddc103",
-    "data_version": "0xc1890825"
+    "rom_id": "0xab4d7873",
+    "data_version": "0xdfdfc370"
   },
   "name": "procgen_maze/AP_3 sphere walk",
   "description": "Sphere-order walk (sphere_log) recorded by scripts/nesrom/record-nes-tapes.mjs; replay: nesMazeDiff.runTape.",
