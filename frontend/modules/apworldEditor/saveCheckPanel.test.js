@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
+import eventBus from '../../app/core/eventBus.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import ApworldEditorUI from './apworldEditorUI.js';
 import { fakeDocument, written } from './panelDom.testkit.js';
@@ -73,9 +74,8 @@ beforeAll(() => {
 afterAll(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 beforeEach(() => { started.length = 0; });
 
-async function open({ doc, player }, bus = null) {
+async function open({ doc, player }) {
     const panel = new ApworldEditorUI({ element: fakeDocument.createElement('div'), on() {} }, {});
-    if (bus) Object.defineProperty(panel, 'eventBus', { value: bus });
     panel.initialize();
     await vi.waitFor(() => expect(panel._rulesSchema).toBeTruthy());
     panel._chosenPlayer = player;
@@ -283,19 +283,19 @@ describe('the goal line, over several saves (the real answer)', () => {
     });
 
     it('Apply, whose world comes back to the editor as a load, does not open it anew', async () => {
-        const heard = new Map();
-        const published = [];
-        const panel = await open(G, {
-            subscribe: (name, fn) => { heard.set(name, fn); return () => {}; }, unsubscribe() {},
-            publish: (name, data) => {
-                if (name !== 'files:jsonLoaded') return;
-                published.push(data.jsonData);
-                heard.get('stateManager:rawJsonDataLoaded')({ rawJsonData: data.jsonData, source: data.sourceName });
-            },
+        const heard = vi.spyOn(eventBus, 'subscribe');
+        const panel = await open(G);
+        const takeLoad = heard.mock.calls.find(([name]) => name === 'stateManager:rawJsonDataLoaded')[1];
+        heard.mockRestore();
+        // the state manager hands a loaded document back by reference
+        const publish = vi.spyOn(eventBus, 'publish').mockImplementation((name, data) => {
+            if (name === 'files:jsonLoaded') takeLoad({ rawJsonData: data.jsonData, source: data.sourceName });
         });
         expect(await goalLine(panel, out(G, G.region, true))).toBe(true);
         await panel._handleApply();
-        expect(published).toHaveLength(1);
+        expect(publish.mock.calls.filter(([name]) => name === 'files:jsonLoaded')).toHaveLength(1);
+        publish.mockRestore();
+        expect(panel._opMessage).toMatch(/^Applied/);
         expect(await goalLine(panel, again(out(G, G.region, true)))).toBe(true);
     });
 
