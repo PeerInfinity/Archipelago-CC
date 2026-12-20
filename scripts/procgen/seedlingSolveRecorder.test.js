@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { RECORDING_VERSION as READER_VERSION, parseRecording, recordingText, timeBySteps } from '../../frontend/modules/seedlingDemo/solveRecordingModel.js';
-import { RECORDING_VERSION, WRAPPED, packHeld, packTrack, SolveRecorder } from './seedlingSolveRecorder.mjs';
+import { RECORDING_VERSION, WRAPPED, packHeld, packTrack, SolveRecorder } from './seedlingSolveRecorder.js';
 
 const REPO = join(import.meta.dirname, '../..');
 const run = (file, ...args) => promisify(execFile)(process.execPath, [join(REPO, 'scripts/procgen', file), ...args], { cwd: REPO, maxBuffer: 1 << 26 });

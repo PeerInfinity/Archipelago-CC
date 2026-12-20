@@ -1,6 +1,6 @@
 /**
  * solveRecordingModel — reads a Seedling solve recording (`scripts/procgen/record-seedling-solve.mjs`; the line format
- * is in `scripts/procgen/seedlingSolveRecorder.mjs`) and answers questions about it. Pure: no DOM, no node API.
+ * is in `scripts/procgen/seedlingSolveRecorder.js`) and answers questions about it. Pure: no DOM, no node API.
  * Used by the viewer (`solveRecording.html`) and by `scripts/procgen/ask-seedling-recording.mjs`.
  */
 

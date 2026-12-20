@@ -54,6 +54,6 @@ Nothing in the app loads this page. Text from a file is only ever shown as text.
 
 ## 5. How it works
 
-`scripts/procgen/seedlingSolveRecorder.mjs` registers a node load hook that appends wrappers to the solver's modules as they load. `WRAPPED` in that file names every wrapped function. A solver function that is renamed makes the recorder stop with an error that names it, and turns `seedlingSolveRecorder.test.js` red: update `WRAPPED`. The steps themselves come from the points of [the progress stream](./seedling-solve-progress.md). The file format is in the header of that file, and `frontend/modules/seedlingDemo/solveRecordingModel.js` is the one reader, shared by the page and the question tool.
+`scripts/procgen/seedlingSolveRecorder.js` registers a node load hook that appends wrappers to the solver's modules as they load. `WRAPPED` in that file names every wrapped function. A solver function that is renamed makes the recorder stop with an error that names it, and turns `seedlingSolveRecorder.test.js` red: update `WRAPPED`. The steps themselves come from the points of [the progress stream](./seedling-solve-progress.md). The file format is in the header of that file, and `frontend/modules/seedlingDemo/solveRecordingModel.js` is the one reader, shared by the page and the question tool.
 
 `scripts/procgen/check-solve-recording-page.mjs` drives the page in a browser. Run it by hand when the page changes.

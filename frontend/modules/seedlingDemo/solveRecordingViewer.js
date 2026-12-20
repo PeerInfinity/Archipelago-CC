@@ -5,8 +5,11 @@
  */
 import { VERDICTS, WHY_WORDS, NotARecording, blockers, compareRecordings, duration, enemyKind, openAt, parseRecording, previewsIn, recordingText,
     repeats, timeBySteps } from './solveRecordingModel.js';
+import { createLifetime } from './watchLifetime.js';
 
 const $ = (id) => document.getElementById(id);
+/** The page has one arm, so its listeners live as long as the document. */
+const page = createLifetime('solve-recording');
 const COLOR = { danger: '#cf4436', slow: '#d99a1c', ok: '#2c9c5a', reach: '#4a86cf', arrive: '#2f9aa0', stuck: '#8b95a0', cut: '#b08968', other: '#7a6fb0' };
 const RESULT = { ok: { word: 'worked', color: '#2c9c5a' }, failed: { word: 'failed', color: '#b0483d' }, cut: { word: 'cut off', color: '#c08a1a' } };
 const ENEMY = '#8a3fc4';
@@ -401,7 +404,7 @@ const line = $('timeline');
 const seek = (e) => { ui.t = Math.max(ui.from, Math.min(ui.to, ui.from + e.offsetX / line.clientWidth * (ui.to - ui.from))); draw(); };
 line.onpointerdown = (e) => { line.setPointerCapture(e.pointerId); seek(e); };
 line.onpointermove = (e) => { if (e.buttons) seek(e); };
-line.addEventListener('wheel', (e) => {
+page.on(line, 'wheel', (e) => {
     e.preventDefault();
     const f = e.deltaY < 0 ? 0.8 : 1.25; const at = ui.from + e.offsetX / line.clientWidth * (ui.to - ui.from);
     ui.from = Math.max(0, at - (at - ui.from) * f); ui.to = Math.min(ui.rec.end, Math.max(ui.from + 2, at + (ui.to - at) * f));
@@ -418,21 +421,21 @@ $('whole').onclick = () => { ui.picked = null; ui.from = 0; ui.to = ui.rec.end; 
 for (const id of ['mode', 'fade', 'close-up']) $(id).onchange = draw;
 $('small').onchange = () => { tree(); draw(); };
 let resizing = 0;
-window.addEventListener('resize', () => { cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => { if (!ui.rec) return; dashes(); asks($('asks'), ui.rec, ui.rec.end); draw(); if (ui.other) { const y = window.scrollY; showComparison(); window.scrollTo(0, y); } }); });
+page.on(window, 'resize', () => { cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => { if (!ui.rec) return; dashes(); asks($('asks'), ui.rec, ui.rec.end); draw(); if (ui.other) { const y = window.scrollY; showComparison(); window.scrollTo(0, y); } }); });
 
 const readFile = async (input, asOther) => { const f = input.files[0]; if (f) await open(await f.arrayBuffer(), f.name, asOther); input.value = ''; };
 $('file').onchange = (e) => readFile(e.target, false);
 $('compare-file').onchange = (e) => readFile(e.target, true);
-window.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dropping'); });
-window.addEventListener('dragleave', () => document.body.classList.remove('dropping'));
-window.addEventListener('drop', async (e) => { e.preventDefault(); document.body.classList.remove('dropping'); const f = e.dataTransfer.files[0]; if (f) await open(await f.arrayBuffer(), f.name); });
+page.on(window, 'dragover', (e) => { e.preventDefault(); document.body.classList.add('dropping'); });
+page.on(window, 'dragleave', () => document.body.classList.remove('dropping'));
+page.on(window, 'drop', async (e) => { e.preventDefault(); document.body.classList.remove('dropping'); const f = e.dataTransfer.files[0]; if (f) await open(await f.arrayBuffer(), f.name); });
 
 const asked = new URLSearchParams(location.search).get('recording');
 if (asked) {
     const url = new URL(asked, location.href);
     if (url.origin !== location.origin) say('This page only opens recordings from its own site. Download the file and open it here.', true);
     else {
-        const r = await fetch(url).catch(() => null);
+        const r = await fetch(url, { cache: 'no-store' }).catch(() => null);
         if (r?.ok) await open(await r.arrayBuffer(), url.pathname.split('/').pop()); else say(`No recording at ${url.pathname}.`, true);
     }
 }

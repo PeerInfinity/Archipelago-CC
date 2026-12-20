@@ -139,7 +139,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
-            "count": 9,
+            "count": 8,
             "id": "no prefix"
         },
         {
@@ -269,12 +269,12 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 557,
+        "blockStyle": 556,
         "browser": 240,
-        "cited": 305,
-        "files": 579,
+        "cited": 304,
+        "files": 578,
         "lineStyle": 22,
-        "withDocblock": 579,
+        "withDocblock": 578,
         "withFlags": 510
     },
     "dir": "scripts/procgen",
@@ -24486,21 +24486,6 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "seedlingRouteGraph — the `(level, component)` reachability graph the seedling route planners walk, with ONE implementation and two callers.",
             "path": "scripts/procgen/seedlingRouteGraph.mjs"
-        },
-        {
-            "argvHelpers": [],
-            "browser": false,
-            "category": "no prefix",
-            "citedBy": [
-                "docs/json/developer/procgen/seedling-solve-recording.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [],
-            "file": "seedlingSolveRecorder.mjs",
-            "flags": [],
-            "inheritedFlags": [],
-            "oneLiner": "seedlingSolveRecorder — records everything a Seedling solve generates, for `record-seedling-solve.mjs` (node only).",
-            "path": "scripts/procgen/seedlingSolveRecorder.mjs"
         },
         {
             "argvHelpers": [],

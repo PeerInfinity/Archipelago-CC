@@ -142,7 +142,8 @@ export class SolveRecorder {
         return this.now() - this.started - this.self;
     }
 
-    /** Run recorder work off the clock. ⛔ A bug in it is kept (`broken`) and reported, never thrown into the solver. */
+    /** Run `fn` off the clock. A bug in `fn` is kept (`broken`) and fails the save; it is never thrown into the solver.
+     *  `open`, `close` and `write` run outside this, so a bug in those does stop the solve. */
     off(fn) {
         const a = this.now();
         try { return fn(); } catch (e) { this.broken ??= e; return undefined; } finally { this.self += this.now() - a; }

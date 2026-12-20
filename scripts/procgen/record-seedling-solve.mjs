@@ -195,7 +195,7 @@ async function main() {
     }
     let recorder = null; let hooks = null;
     if (!flag('dry')) {
-        const R = await import('./seedlingSolveRecorder.mjs');
+        const R = await import('./seedlingSolveRecorder.js');
         recorder = new R.SolveRecorder();
         hooks = R.installRecorderHooks(recorder);
     }
