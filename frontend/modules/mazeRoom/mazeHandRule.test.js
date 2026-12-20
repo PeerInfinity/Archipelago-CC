@@ -449,8 +449,10 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ rule-page-python-ops (2026-12-19): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
  * ⛓ tile-maze-obstacle-memory (2026-12-19): RE-RECORDED WITHOUT A BUMP — one comment (how play rebuilds a room on entry).
  * ⛓ rule-page-count-filter (2026-12-20): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
+ * ⛓ rules-checker-fixes (2026-12-20): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed (the certifier
+ *   and `deriveLevelWorldLogic.js` are in the engine closure); the check's code is byte-identical, so no verdict can move.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 4, md5: '913bada003f877465bd555ada24aa722' });
+const VERIFIER_SOURCE = Object.freeze({ version: 4, md5: 'f52847d3d1ca16615ff6513021fea5d1' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
 const BASE_FIXTURE_CHECKS = Object.freeze({
