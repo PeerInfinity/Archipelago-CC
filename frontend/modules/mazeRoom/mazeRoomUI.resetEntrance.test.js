@@ -319,6 +319,15 @@ describe('the playback bar\'s ↺ Reset goes where Reset Player goes', () => {
         expect(where()).toEqual(stands(x, y, 'Out'));
         expect(moves).toEqual([]);
     });
+
+    it('refused while the rules are pending, like the bar\'s walk buttons', () => {
+        walkedIntoA();
+        panel._inputBlockedByRulesPending = () => true;
+        const before = where();
+        barReset();
+        expect(where()).toEqual(before);
+        expect(moves).toEqual([]);
+    });
 });
 
 describe('Reset Player over every committed split level', () => {

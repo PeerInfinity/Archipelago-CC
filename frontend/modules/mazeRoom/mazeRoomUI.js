@@ -2524,6 +2524,7 @@ export class MazeRoomUI {
      * Explore, by hand or as a loop block, goes on from there, as it always did after ↺; any other walk stays stopped.
      */
     _onPlaybackResetClick() {
+        if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         if (!this.world) { this._visualizer?.reset(); return; }
         this._botWalkTarget = null;
         // silent: told now, the panel would take the jump for a step, and a loop block would pay mana for it
