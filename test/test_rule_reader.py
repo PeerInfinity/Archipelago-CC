@@ -14,7 +14,7 @@ import pytest
 
 from BaseClasses import CollectionState, MultiWorld, Region
 from exporter.analyzer.built_rules import BuiltRuleReader, Unreadable
-from exporter.analyzer.rule_completeness import PAGE_HELPERS, PAGE_NAMES, RuleCompleteness
+from exporter.analyzer.rule_completeness import PAGE_HELPERS, PAGE_NAMES, RuleCompleteness, unread_params
 from exporter.rule_repair import RuleSources, repair_incomplete_rules
 
 P = 1
@@ -452,6 +452,24 @@ def test_a_whole_export_reads_an_incomplete_rule():
     for items in ([], ["Key"], ["Sword"], ["Key", "Sword"]):
         state = Inventory(items)
         assert answer(found, state) == rule(state)
+
+
+def deaf_helper(state, player, coins):
+    return state.has("Key", player) or state.has("Sword", player)
+
+
+def test_an_argument_the_python_function_ignores_too_is_not_lost():
+    """Super Mario Land 2 has such a function."""
+    found, data = export_of_one_rule(lambda state: deaf_helper(state, 1, state.count("Key", 1)))
+    assert found["type"] == "helper" and found["name"] == "deaf_helper" and found["args"]
+    assert data["helpers"]["1"]["deaf_helper"]["params"] == ["coins"]
+
+
+def test_which_parameters_a_function_never_reads():
+    def function(state, used, unused, inner, *, named, other=1):
+        return used and named and (lambda: inner)
+    assert unread_params(function) == {"state", "unused", "other"}
+    assert unread_params(len) == frozenset()
 
 
 def test_a_game_file_may_write_no_rule(monkeypatch):

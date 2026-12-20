@@ -3,14 +3,16 @@ Whether the page can answer an exported rule: the signs that the exporter lost a
 
 - a helper without a body (also a function in a variable, which the file can't hold);
 - an argument that a helper needs and the call doesn't give;
-- an argument that the helper's body never reads, although the call gives something special;
+- an argument that the helper's body never reads, although the call gives something special and the Python function
+  reads it;
 - a name that nothing sets;
 - a sum of yes/no answers: the page adds only numbers.
 
 A rule without any of these can still be wrong. It only isn't visibly incomplete.
 """
 
-from typing import Any, Dict, Iterable, Iterator, List, Optional, Set
+import dis
+from typing import Any, Dict, FrozenSet, Iterable, Iterator, List, Optional, Set
 
 # Helpers the page answers without a body (astHelpers.js, genericLogic.js)
 PAGE_HELPERS = frozenset({
@@ -27,11 +29,25 @@ EXPORTER_NAMES = frozenset({'multiworld', 'options', 'logic'})
 _YES_NO = frozenset({'item_check', 'and', 'or', 'not', 'compare', 'can_reach'})
 
 
+def unread_params(function: Any) -> FrozenSet[str]:
+    """The parameters a Python function takes and never reads."""
+    code = getattr(function, '__code__', None)
+    if code is None:
+        return frozenset()
+    read: Set[str] = set()
+    for step in dis.get_instructions(code):
+        if step.opname.startswith('LOAD'):  # one step of Python 3.13 can read two names
+            read.update(step.argval if isinstance(step.argval, tuple) else [str(step.argval)])
+    return frozenset(code.co_varnames[:code.co_argcount + code.co_kwonlyargcount]) - read
+
+
 class RuleCompleteness:
     """Looks for what is missing in the finished rules of one player."""
 
-    def __init__(self, helpers: Optional[Dict[str, Any]], world_data: Optional[Dict[str, Any]] = None):
+    def __init__(self, helpers: Optional[Dict[str, Any]], world_data: Optional[Dict[str, Any]] = None,
+                 unread: Optional[Dict[str, FrozenSet[str]]] = None):
         self.helpers = helpers or {}
+        self.unread = unread or {}
         world = world_data if isinstance(world_data, dict) else {}
         # A name, or a parameter without an argument, can stand for one of the player's settings
         self.settings: Set[str] = set(world)
@@ -92,6 +108,8 @@ class RuleCompleteness:
             if param in read:
                 if given is None and param not in defaults and param not in self.settings:
                     return f"helper '{name}' gets no '{param}'"
+            elif param in self.unread.get(name, ()):
+                continue
             elif given is not None and not (_kind(given) == 'constant' and param in defaults
                                             and given.get('value') == defaults[param]):
                 return f"helper '{name}' ignores its '{param}'"

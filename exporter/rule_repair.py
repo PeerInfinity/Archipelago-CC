@@ -8,7 +8,7 @@ puts in what BuiltRuleReader reads. A rule the reader can't read stays as it is.
 
 import logging
 from collections import Counter
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, FrozenSet, Optional, Tuple
 
 from .analyzer.built_rules import BuiltRuleReader, Unreadable
 from .analyzer.rule_completeness import RuleCompleteness
@@ -24,6 +24,8 @@ class RuleSources:
     def __init__(self) -> None:
         # place -> (the function, whether its analysis failed); None for a place with two functions
         self._known: Dict[Place, Optional[Tuple[Any, bool]]] = {}
+        # player -> helper -> the parameters its Python function never reads
+        self.unread_params: Dict[int, Dict[str, FrozenSet[str]]] = {}
 
     def add(self, player: int, kind: str, region: str, name: str, rule: Any, failed: bool) -> None:
         place = (player, kind, region, name)
@@ -40,7 +42,7 @@ def repair_incomplete_rules(export_data: Dict[str, Any], sources: RuleSources, p
         return (export_data.get(part) or {}).get(str(player)) or {}
 
     known = sources.of(player)
-    completeness = RuleCompleteness(own('helpers'), own('world'))
+    completeness = RuleCompleteness(own('helpers'), own('world'), sources.unread_params.get(player))
     reader = BuiltRuleReader(player)
     done: Counter = Counter()
     for region_name, region in own('regions').items():

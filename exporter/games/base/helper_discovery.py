@@ -16,6 +16,7 @@ import types
 from pathlib import Path
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, TYPE_CHECKING
 
+from exporter.analyzer.rule_completeness import unread_params
 from exporter.constants import MAX_HELPER_DISCOVERY_ITERATIONS
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,7 @@ class HelperDiscoveryMixin:
     _discovered_helper_modules: Dict[str, str]
     _auto_preserved_helpers: Set[str]
     _lost_helpers: Dict[str, Any]
+    _unread_params: Dict[str, FrozenSet[str]]  # per helper, what its Python function takes and never reads
     _custom_rule_bodies: Dict[str, Optional[Dict[str, Any]]]
     _custom_rule_fields: Dict[str, FrozenSet[str]]
     _custom_rule_ranges: Dict[str, FrozenSet[str]]
@@ -580,6 +582,8 @@ class HelperDiscoveryMixin:
                             # Get the underlying function from the bound method
                             helper_func = getattr(method, '__func__', method)
                             logger.debug(f"Found helper '{helper_name}' as method on World class")
+
+                self._unread_params[helper_name] = unread_params(helper_func)
 
                 # Parameters the calls fill with the player's world or options: the body reads their values
                 object_params = self.get_object_params(helper_name)
