@@ -63,6 +63,7 @@ import {
 } from '../procgenCore/compositeMapRenderer.js';
 import { gridOriginOf } from '../procgenCore/cellExtent.js';
 import { reconstructResultFromSidecars, refusedRegionsNote } from './compositeMapDocument.js';
+import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { regionRealiserKind } from '../procgenCore/substratePredicates.js';
@@ -447,7 +448,9 @@ export class ProcgenPipelineUI {
             // all regions side-by-side (`loadedMap`). The panel's own
             // generation (`this.result`) is KEPT: the map shows whichever
             // came last, the exports always act on the generation.
-            const reconstructed = reconstructResultFromSidecars(data.rawJsonData);
+            // A picture only (no edit or export starts from `loadedMap`), so its maze cells hold the placed items.
+            const slot = Object.keys(data.rawJsonData.preset_sidecars ?? {})[0] ?? '1';
+            const reconstructed = reconstructResultFromSidecars(rulesWithPlacedMazeItems(data.rawJsonData, slot));
             if (reconstructed) this._showLoaded(reconstructed);
             // ⛓ C1 — a region its substrate refused is not drawn; say which.
             const refusedNote = refusedRegionsNote(reconstructed);

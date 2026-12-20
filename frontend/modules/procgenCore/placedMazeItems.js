@@ -8,7 +8,8 @@
  *
  *   rulesWithPlacedMazeItems(rules, player) → the document to PLAY from. Pure: the document handed in is never
  *   changed (an editor or an export that holds it keeps the rooms' own items), and a document with nothing to change
- *   is returned as it is, the same object.
+ *   is returned as it is, the same object. Readers that PLAY or DRAW the loaded world go through here
+ *   (`placedMazeItems.readers.test.js` holds the list); readers that edit or export keep the document.
  *
  * ANOTHER PLAYER'S ITEM may have the name of one of this player's own items, so its name is never the cell's id: the
  * id is `otherPlayersItemId(name)`, which no rule, gate or item table names, and the room's `itemLib` gets a row for
@@ -45,6 +46,7 @@ function placedItems(rules, p) {
 }
 
 function placedPayload(payload, placed) {
+    if (!Array.isArray(payload?.items)) return payload;
     let rows = null;
     let changed = false;
     const items = payload.items.map((cell) => {
@@ -57,6 +59,38 @@ function placedPayload(payload, placed) {
     });
     if (!changed) return payload;
     return { ...payload, items, ...(rows ? { itemLib: { ...(payload.itemLib ?? {}), ...rows } } : {}) };
+}
+
+/** One maze room's `payload` with the items `rules` place in it: a room edited in the Maze Lab, on its way back to play. */
+export function placedMazePayload(rules, player, payload) {
+    return placedPayload(payload, placedItems(rules, String(player)));
+}
+
+/**
+ * The level as its DOCUMENT has it, for a recording's level digest: `world` (a room in play) with the room's own items
+ * back in the cells `rules` names for `region` (an alias of a shared level has its carrier's). The items are not part of which level a walk was made on, so
+ * a recording made before the cells showed the placed items still fits. Returns `world` itself when nothing changes.
+ */
+export function worldWithOwnItems(world, rules, player, region) {
+    const sidecars = rules?.preset_sidecars?.[String(player)] ?? {};
+    const entry = sidecars[region];
+    const payload = entry?.playable_payload ?? (entry?.shared_world === undefined ? undefined
+        : Object.values(sidecars).find((e) => e?.shared_world === entry.shared_world && e.playable_payload)?.playable_payload);
+    const own = new Map();
+    for (const cell of Array.isArray(payload?.items) ? payload.items : []) {
+        if (cell?.locationName && cell.id !== undefined) own.set(cell.locationName, cell.id);
+    }
+    let changed = false;
+    const items = new Map([...(world?.items ?? [])].map(([key, id]) => {
+        const name = world.itemLocationNames?.get(key);
+        if (!own.has(name) || own.get(name) === id) return [key, id];
+        changed = true;
+        return [key, own.get(name)];
+    }));
+    if (!changed) return world;
+    const shown = new Set(items.values());
+    const itemLib = Object.fromEntries(Object.entries(world.itemLib ?? {}).filter(([id]) => !isOtherPlayersItemId(id) || shown.has(id)));
+    return { ...world, items, itemLib };
 }
 
 /**
