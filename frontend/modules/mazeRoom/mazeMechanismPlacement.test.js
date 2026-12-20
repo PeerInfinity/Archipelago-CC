@@ -62,6 +62,10 @@ const MADE = {
     'a place where blocks sink': [[{ op: 'toggleSink', x: 2, y: 3 }], ['places where blocks sink']],
     'a block and a place where it sinks': [[{ op: 'setBlock', x: 4, y: 3 }, { op: 'toggleSink', x: 2, y: 3 }], ['places where blocks sink', 'pushable blocks']],
     'all three': [[button(true), lock, door('button_1_held')], ['buttons', 'one-sided locks']],
+    // ⛓ F6 lab-maze-pull-tool — a trap that pulls you in, and one whose tiles were changed one by one
+    'a trap that pulls you in': [[{ op: 'setPull', x: 2, y: 2, item: 'Dark Suit' }], ['traps that pull you in']],
+    'a trap that pulls you in, its tiles changed': [[{ op: 'setPull', x: 2, y: 2, item: 'Dark Suit' }, { op: 'togglePull', x: 1, y: 1, of: '2,2' },
+        { op: 'togglePull', x: 4, y: 4, of: '2,2' }], ['traps that pull you in']],
 };
 const SPECS = { region_id: 'r', exitSides: ['W', 'E'], locationSpecs: [] };
 

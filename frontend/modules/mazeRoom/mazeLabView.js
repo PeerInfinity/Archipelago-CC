@@ -137,7 +137,7 @@ import { placeableTileKinds } from './mazeRoomEditor.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { placedTileKindDrift } from './mazeTileKinds.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
-import { HAZARD_TOOLS } from './mazeLabHazardTools.js';
+import { HAZARD_TOOLS, HAZARD_TOOL_LABELS } from './mazeLabHazardTools.js';
 import { drawEntryGates, drawLabFeatures, drawSelectedExit, featureCellsOf } from './mazeLabFeatureDraw.js';
 import {
     copyFiledSentence, copyInvalidSentence, copyLibraryOf, copyNotFiledSentence, copyOpenedHereSentence, derivedBannerOf, editableCopyPress, seedlingLinkLabel, viewOnlyKindOf,
@@ -1449,6 +1449,7 @@ export function main() {
         for (const m of MECHANISM_TOOLS) box.appendChild(toolButton(m));
         renderMechanismForm(box, feature.mechanism, current, applyHere);
         for (const h of HAZARD_TOOLS) box.appendChild(toolButton(h));
+        renderHazardForm(box, feature.hazard, current, applyHere);
     };
 
     const OTHER = Symbol('other');
@@ -1525,6 +1526,23 @@ export function main() {
                 (v) => { mech.item = v; render(); }, false, MECHANISM_TOOL_LABELS.openedBy);
             field('lockSide', MECHANISM_TOOL_LABELS.opensFrom, LOCK_SIDES.map((d) => ({ value: d, label: d })), mech.side, (d) => { mech.side = d; });
         }
+    };
+
+    /**
+     * ⛓ F6 lab-maze-pull-tool — Trap that pulls you in: the item the next trap works with, or, with a trap selected, its own item
+     * (a change is an op) and the hint that its tiles are changed by a click (P2, P13).
+     */
+    const renderHazardForm = (box, hazard, current, apply) => {
+        if (hazard.armed !== 'hazardPull') return;
+        const world = current();
+        const { itemField } = formFields(box);
+        const on = hazard.selectedIn(world);
+        const items = lockItemChoices(world);
+        const value = on ? on.item : hazard.item;
+        if (value && !items.includes(value)) items.push(value);
+        itemField('pullItem', [{ value: null, label: '' }, ...items.map((n) => ({ value: n, label: n }))], value,
+            (v) => { if (on) { if (v) apply(hazard.changeOp(current(), v)); } else { hazard.item = v; render(); } }, false, HAZARD_TOOL_LABELS.pullsWith);
+        if (on) box.appendChild(el('span', null, HAZARD_TOOL_LABELS.pullHint));
     };
 
     /**

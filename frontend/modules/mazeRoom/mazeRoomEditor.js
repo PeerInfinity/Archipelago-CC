@@ -73,7 +73,7 @@ import {
 import {
     MECHANISM_OPS, applyMechanismOp, isMechanismId, lockGatesAt, ownGateRefusal, placeMechanismCopy, pulserAt, pulserWallRefusal, releaseButton, releaseMechanism, releaseTrapsAndPulsers, trapAt,
 } from './mazeMechanisms.js';
-import { HAZARD_OPS, HAZARD_TEXTS, applyHazardOp, setSink } from './mazeHazardFeatures.js';
+import { HAZARD_OPS, HAZARD_TEXTS, applyHazardOp, pullAt, releasePull, setSink } from './mazeHazardFeatures.js';
 import {
     BLOCKED_PASS, DEFAULT_TERRAIN_PASS, NEEDS_PASS, ONE_WAY_PASS, TERRAIN_DIRS, TILE_KIND_REFUSALS, tileKindDirsAt, declaredPassOf, liftTileKind, lowerTileKind, needsRealisationRefusal,
     kindRotations, kindTurningOf, occupiedWorldCells, passLabel, tileKindGateId, tileKindNeedsAt, tileKindPassAt, tileKindRefusal,
@@ -178,7 +178,7 @@ export const EDIT_OPS = Object.freeze([
     ...STRIKE_OPS,
     // ⛓ F5 lab-maze-mechanisms — buttons, signal doors, one-sided locks, arrow traps and pulsers (`mazeMechanisms.js`).
     ...MECHANISM_OPS,
-    // ⛓ F6 lab-maze-hazards — places where blocks sink (`mazeHazardFeatures.js`).
+    // ⛓ F6 lab-maze-hazards — places where blocks sink and traps that pull you in (`mazeHazardFeatures.js`).
     ...HAZARD_OPS,
 ]);
 
@@ -252,8 +252,8 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
         return notOk(`${heldPass}-tile-kind`, TILE_KIND_REFUSALS.floorOverBlocked(x, y, heldKind, heldPass));
     }
     // ⛓ F4 — a stance writes nothing on the cell the player stands on, so a kind there does not refuse it. ⛓ F5 — nor does a tile a
-    //   trap fires over or a pulser reaches.
-    if (heldKind && !['setTileKind', 'clearEntity', 'setStance', 'clearStance', 'toggleLane', 'toggleReach'].includes(op.op)
+    //   trap fires over or a pulser reaches. ⛓ F6 — nor a tile a trap pulls you in from.
+    if (heldKind && !['setTileKind', 'clearEntity', 'setStance', 'clearStance', 'toggleLane', 'toggleReach', 'togglePull'].includes(op.op)
         && !(op.op === 'setTile' && op.tile === 'floor')) {
         return notOk('occupied-tile-kind', `Tile (${x},${y}) holds the tile kind "${heldKind}"; `
             + 'erase it first.');
@@ -279,7 +279,7 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
         case 'setEntryGate': return setEntryGateAt(world, x, y, op.dir, op.gate);
         case 'clearEntryGate': return clearEntryGateAt(world, x, y, op.dir);
         case 'clearEntity': return ed._eraseEntity(world, x, y, op.thingsFirst === true);
-        case 'toggleSink': return applyHazardOp(world, op);
+        case 'toggleSink': case 'setPull': case 'togglePull': return applyHazardOp(world, op);
         default: return (MECHANISM_OPS.includes(op.op) ? applyMechanismOp(world, op) : applyStrikeOp(world, op)) ?? unknownOp(op);
     }
 }
@@ -704,7 +704,7 @@ export class MazeRoomEditor {
         const removedButton = getButton(world, x, y);
         const op = { op: 'clearEntity', x, y, ...(thingsFirst ? { thingsFirst: true } : {}) };
         const sunk = sinksBlock(world, x, y);
-        const armed = trapAt(world, x, y) !== null || pulserAt(world, x, y) !== null;
+        const armed = trapAt(world, x, y) !== null || pulserAt(world, x, y) !== null || pullAt(world, x, y) !== null;
         if (!removedItem && !removedObstacle && !removedBlock && !removedButton && !removedKind && !armed) {
             if (sunk) {
                 setSink(world, x, y, false);
@@ -745,6 +745,7 @@ export class MazeRoomEditor {
         if (removedButton) parts.push(`button ${removedButton}`);
         if (removedKind) parts.push(`tile kind ${removedKind}`);
         parts.push(...releaseTrapsAndPulsers(world, x, y)); // ⛓ F5 (M32, M33)
+        parts.push(...releasePull(world, x, y)); // ⛓ F6 — the trap that pulls you in, with its record unless something else names it
         const erased = `Erased ${parts.join(' + ')} at (${x},${y}).`;
         if (thingsFirst || !sunk) return ok('erase', erased, op);
         setSink(world, x, y, false);

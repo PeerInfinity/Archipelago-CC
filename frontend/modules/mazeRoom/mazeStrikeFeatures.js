@@ -221,7 +221,8 @@ export function releaseObstacle(world, x, y, id) {
         if (entry.at === gone) putObstacle(world, id, { ...entry, at: left[0] });
         return;
     }
-    if ([...(world.entryGates?.values() ?? [])].includes(id)) return;
+    // ⛓ F6 (lab-maze-pull-tool) — nor while a trap that pulls you in names it as its gate: the room would not load without it.
+    if ([...(world.entryGates?.values() ?? [])].includes(id) || (world.pulls ?? []).some((p) => p?.gate === id)) return;
     world.obstacleLib = without(world.obstacleLib, id);
     releaseActions(world, entry.struck_by ?? []);
 }
