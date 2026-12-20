@@ -24,6 +24,7 @@ import { createRunForStaging } from './tapeRunner.js';
 import { atlasLevelSource } from './levelSource.js';
 import { buildLevelWorld } from './levelWorld.js';
 import { isBridgedChaser } from './chasers.js';
+import { withL102Switches } from './l102SwitchesRig.js';
 import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS, withContactFidelity } from './contactFidelity.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import {
@@ -242,7 +243,8 @@ describe('fidelity WANDTRAPBODIES — the captured entry-37 requests (re-measure
 
     it('S1 37:7 (the 640 cut): the same deadline cut either way — the cut lands before any wand press', async () => {
         const req = load('S1.stop-requests-32-33-37.jsonl.gz', 37, 7);
-        const on = await withContactFidelity({ [KEY]: true }, () => replayOnce(req));
+        // without the L102-L104 switches: with AXE_PARTIAL_STALL the request solves inside this budget (37:8's plan)
+        const on = await withL102Switches(() => withContactFidelity({ [KEY]: true }, () => replayOnce(req)));
         expect(on.answer).toBe('2e192645c34b');
     }, 300000);
 });

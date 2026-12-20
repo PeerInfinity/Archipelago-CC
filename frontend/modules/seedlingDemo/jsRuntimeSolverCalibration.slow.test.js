@@ -74,14 +74,15 @@ describe('⛓ RECALIBRATE — the anchor legs at the shipped defaults (fine unit
         expect(FINE_CHECKPOINTS).toBe(true);
     });
 
-    it('swordless L14 (the slowest shipping dashless pass, DETOUR): ships its 173 t plan in ONE attempt, 624 units, nothing cut', () => {
+    it('swordless L14 (the slowest shipping dashless pass, DETOUR): ships its 173 t plan in ONE attempt, 543 units, nothing cut', () => {
         const r = atDefaults(leg({ level: 14, at: { x: 160, y: 64 }, tiles: [[2, 4]], sword: false }));
         expect(r.ok).toBe(true);
         expect(r.plan.pass).toBe('dashless');
         expect(r.plan.solution.length).toBe(173);
-        expect(rows(r)[0]).toEqual({ pass: 'dashless', ok: true, kind: null, ticks: 173, work: 624 });
+        // 624 units until DETOUR_LAZY_VIAS: the same plan, the vias the search never reaches left unplanned
+        expect(rows(r)[0]).toEqual({ pass: 'dashless', ok: true, kind: null, ticks: 173, work: 543 });
         expect(rows(r)[1]).toMatchObject({ pass: 'full', kind: 'skipped' });
-        expect(SOLVER_BUDGET_WORK).toBeGreaterThanOrEqual(624);
+        expect(SOLVER_BUDGET_WORK).toBeGreaterThanOrEqual(543);
     }, 300000);
 
     it('L30 with the sword: the full pass UPGRADES inside the window (207 → 97 t; wave 8\'s live BobSoldier), the whole pass done at unit 42', () => {
