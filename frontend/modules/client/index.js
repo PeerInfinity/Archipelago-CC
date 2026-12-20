@@ -13,7 +13,14 @@ import messageHandler, {
 } from './core/messageHandler.js';
 import LocationManager from './core/locationManager.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
-import eventBus from '../../app/core/eventBus.js';
+import eventBus, { subscribeWithReplay } from '../../app/core/eventBus.js';
+import { getPanelOpener, whenPanelsCanOpen } from '../../app/core/panelOpener.js';
+import { showPasswordBox } from './ui/showPasswordBox.js';
+import { connectedSlot } from './core/connectedSlot.js';
+import { setConnectedSlotSource } from '../commonUI/otherWorldWarning.js';
+import { FinishedGameGuard } from './core/finishedGameGuard.js';
+import { TEXT as FINISHED_GAME_TEXT, openFinishedGameWindow } from './ui/finishedGameWindow.js';
+import { getLastRawJsonData } from '../stateManager/index.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 
 // Helper function for logging with fallback
@@ -115,6 +122,13 @@ export function register(registrationApi) {
 
   registrationApi.registerPanelComponent('clientPanel', MainContentUI); // Ensure componentType matches GoldenLayout config
 
+  if (typeof document !== 'undefined') {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'modules/client/ui/finishedGameWindow.css';
+    document.head.appendChild(link);
+  }
+
   // Only register dispatcher listener for disconnect
   registrationApi.registerDispatcherReceiver(
     moduleInfo.name,
@@ -172,9 +186,6 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('game:connected');
   // After _handleConnected's applyRuntimeStateData (game:connected comes before it): RE1, reconnect events.
   registrationApi.registerEventBusPublisher('client:connectedStateApplied');
-  // Offline progress at connect (core/offlineProgress.js): the Send / Not now / Discard offer, and its close.
-  registrationApi.registerEventBusPublisher('client:offlineProgressOffer');
-  registrationApi.registerEventBusPublisher('client:offlineProgressOfferClosed');
   registrationApi.registerEventBusPublisher('game:bounced');
   registrationApi.registerEventBusPublisher('game:bouncedMessage');
   registrationApi.registerEventBusPublisher('game:roomUpdate');
@@ -184,6 +195,8 @@ export function register(registrationApi) {
   // Connect flow: ask the connect form for a game, and load the room's preset
   registrationApi.registerEventBusPublisher('client:gameChoiceNeeded');
   registrationApi.registerEventBusPublisher('client:rulesNeeded');
+  // The room waits for a password (payload { request }), or no longer does ({ request: null })
+  registrationApi.registerEventBusPublisher('client:passwordRequest');
   // sdc-waiting-screen: this slot's rules are pending / no longer (commonUI/rulesPendingNotice.js)
   registrationApi.registerEventBusPublisher('client:slotRulesPending');
   registrationApi.registerEventBusPublisher('client:slotRulesPendingCleared');
@@ -405,6 +418,36 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
       '[Client Module] coreMessageHandler does not have setDispatcher method.'
     );
   }
+  setConnectedSlotSource(() => connectedSlot(messageHandler, connection, getLastRawJsonData));
+  // A password box nobody can see: the Console comes to the front.
+  moduleEventBus.subscribe('client:passwordRequest', () =>
+    showPasswordBox({
+      getRequest: () => messageHandler.getPasswordRequest(),
+      getPanel: () => mainContentUIInstance,
+      getOpener: getPanelOpener,
+      whenReady: (fn) => whenPanelsCanOpen(fn, (handler) => subscribeWithReplay(moduleEventBus, 'app:readyForUiDataLoad', handler)),
+    })
+  );
+  // A finished game on the page: the app asks before it contacts a server (⚖ the maintainer 2026-12-17).
+  const finishedGameGuard = new FinishedGameGuard({
+    getLoaded: () => getLastRawJsonData(),
+    getSnapshot: () => stateManagerProxySingleton.getLatestStateSnapshot(),
+    getKnown: () => messageHandler.getKnownToServer(),
+    openWindow: (game, onAnswer) => openFinishedGameWindow({ doc: document, game, onAnswer }),
+    say: (which) => {
+      // Both lines begin "Not connected": not true while the connection to another server goes on.
+      if (coreConnection.isConnected()) return;
+      moduleEventBus.publish('ui:printToConsole', {
+        message: which === 'asking' ? FINISHED_GAME_TEXT.consoleAsking : FINISHED_GAME_TEXT.consoleStayed,
+        type: which === 'asking' ? 'warning' : 'info',
+      });
+    },
+  });
+  coreConnection.setConnectGuard((address, connect, options) => finishedGameGuard.mayConnect(address, connect, options));
+  moduleEventBus.subscribe('game:connected', () => finishedGameGuard.onLogin());
+  for (const event of ['stateManager:snapshotUpdated', 'stateManager:rulesLoaded']) {
+    moduleEventBus.subscribe(event, () => finishedGameGuard.onPageChanged());
+  }
   coreLocationManager.initialize();
   coreLocationManager.setEventBus(moduleEventBus);
   // coreTimerState.initialize(); // Removed
@@ -416,6 +459,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
 
   return () => {
     log('info', '[Client Module] Cleaning up... (Placeholder)');
+    setConnectedSlotSource(null);
     coreConnection?.disconnect?.();
     coreLocationManager?.dispose?.();
     // coreTimerState?.dispose?.(); // Removed

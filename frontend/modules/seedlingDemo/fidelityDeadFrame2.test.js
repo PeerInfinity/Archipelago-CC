@@ -1,7 +1,7 @@
 /**
  * ⛓ SEEDLING FIDELITY DEADFRAME2 (wave 69) — wave 66's residue: a seal piece's dead frames step the responders
  * (`freezeFramesStepResponders`), the Pulsers run through every dead span (`pulserDeadFrameUpdate`), and a block on a
- * FallRock's Button drops it in its own frame (`blockPressesFallRockButtonSameFrame`); all three OFF, byte-identical.
+ * FallRock's Button drops it in its own frame (`blockPressesFallRockButtonSameFrame`); the Pulser's ships OFF, the other two ON; OFF byte-identical.
  *
  * The game witnesses are the staged L38 shapes of the wave's D2 (`fixtures/deadframe2-witness/witness-all.json`; p4g,
  * a fresh page per shape; the report and the rest of its evidence are in Archipelago-CC-history at
@@ -39,7 +39,11 @@ const VANILLA = atlasLevelSource();
 /** The base's last eight OFF keys (waves 61 to 68), and the brief's `plainPickupInFreeze`, for the composition rows. */
 const LAST_OFF = { chestCoverFencepost: true, presserRecursionHang: true, publishedButtonRoomSetter: true, [RSAR]: true,
     [DEAD]: true, enemyPressesFallRockButton: true, wandShotTrapBodies: true, wandShotEnemyBodies: true, plainPickupInFreeze: true };
-const ALL_OFF = { [SEAL]: false, [PULSE]: false, [BLOCK]: false, [DEAD]: false, [RSAR]: false };
+/** ⛓ the button-and-door-timing flip (⚖ the maintainer 2026-12-19): the flip's other keys are pinned OFF too, so "its key alone" stays alone. */
+const ALL_OFF = { [SEAL]: false, [PULSE]: false, [BLOCK]: false, [DEAD]: false, [RSAR]: false, enemyPressesFallRockButton: false,
+    publishedButtonRoomSetter: false };
+/** What each key ships as: `pulserDeadFrameUpdate` is not in the flip. */
+const SHIPS = { [SEAL]: true, [PULSE]: false, [BLOCK]: true };
 const ALL_ON = { [SEAL]: true, [PULSE]: true, [BLOCK]: true };
 const OFF3 = { [SEAL]: false, [PULSE]: false, [BLOCK]: false };
 
@@ -51,7 +55,7 @@ const replay = (name, over = {}) => withContactFidelity({ ...ALL_OFF, ...over },
 const AGREES = (c) => [c.worstPx, c.first, c.lockFirst, c.rockFirst];
 const AT_ZERO = [0, null, null, null];
 
-/** OFF (the shipped model), per shape: [worst px, first differing tick, L game / model, rock game / model]. */
+/** OFF (the model before the flip), per shape: [worst px, first differing tick, L game / model, rock game / model]. */
 const OFF_ROWS = {
     'p-key': [17.4, 53, null, null, null, null],
     'p-health': [0, null, null, null, null, null],
@@ -63,8 +67,8 @@ const OFF_ROWS = {
 };
 
 describe('DEADFRAME2 — the keys', () => {
-    it('the keys ship OFF, appended last in this order, each with a worker env name', () => {
-        for (const k of KEYS) expect([k, CONTACT_FIDELITY_DEFAULTS[k]]).toEqual([k, false]);
+    it('the keys ship as flipped (the Pulser\'s OFF), appended last in this order, each with a worker env name', () => {
+        for (const k of KEYS) expect([k, CONTACT_FIDELITY_DEFAULTS[k]]).toEqual([k, SHIPS[k]]);
         // WANDCHASERHIT (wave 74) appends `wandShotChaserHit` after these three.
         expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('wandShotEnemyBodies') + 1)).toEqual([...KEYS, 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware']);
         for (const n of ['SEEDLING_FREEZE_FRAMES_STEP_RESPONDERS', 'SEEDLING_PULSER_DEAD_FRAME_UPDATE',
@@ -74,8 +78,8 @@ describe('DEADFRAME2 — the keys', () => {
     });
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_FREEZE_FRAMES_STEP_RESPONDERS
         || !!process.env.SEEDLING_PULSER_DEAD_FRAME_UPDATE || !!process.env.SEEDLING_BLOCK_PRESSES_FALL_ROCK_BUTTON_SAME_FRAME)(
-        'are OFF in this process', () => {
-            for (const k of KEYS) expect([k, CONTACT_FIDELITY[k]]).toEqual([k, false]);
+        'are as shipped in this process', () => {
+            for (const k of KEYS) expect([k, CONTACT_FIDELITY[k]]).toEqual([k, SHIPS[k]]);
         });
     it('every witnessed tape is the ported shape\'s tape', () => {
         for (const s of DF2_SHAPES) expect([s.name, JSON.stringify(df2ShapeTape(ROOT, s))]).toEqual([s.name, JSON.stringify(WITNESS.get(s.name).tape)]);
@@ -83,7 +87,7 @@ describe('DEADFRAME2 — the keys', () => {
 });
 
 describe('DEADFRAME2 — the witnesses (p4g, staged L38)', () => {
-    it.each(DF2_SHAPES.map((s) => s.name))('%s: OFF is the shipped result', (name) => {
+    it.each(DF2_SHAPES.map((s) => s.name))('%s: OFF is the result before the flip', (name) => {
         const { cmp, error } = replay(name);
         expect(error).toBeNull();
         expect([cmp.worstPx, cmp.first, cmp.gameOpen, cmp.modelOpen, cmp.gameRock, cmp.modelRock]).toEqual(OFF_ROWS[name]);

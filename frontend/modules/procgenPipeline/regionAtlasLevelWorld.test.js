@@ -11,7 +11,7 @@ import {
 import { seedlingMazeProjectionDeps, seedlingLevelEntities } from '../flashPanel/seedlingAtlasAnalysis.js';
 import { weaponFootprint } from '../flashPanel/seedlingWeaponFootprints.js';
 import {
-    buildPlaythroughMaze, OUT_FILE, LEVELS, restrictAtlas, completionItemFor,
+    buildPlaythroughMaze, OUT_FILE, LEVELS, restrictAtlas, completionItemFor, playthroughPermissiveLocations,
 } from '../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
 import {
     PLAYTHROUGH_MAP, playthroughGridFor, playthroughAnalyzerOptions,
@@ -21,6 +21,8 @@ import { compileRegionAtlas } from './regionAtlasCompiler.js';
 import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
 import { nativeReachUnder } from '../mazeRoom/tileSpike/deriveLevelWorldLogic.js';
 import { regionItems } from '../mazeRoom/tileSpike/deriveTileLogic.js';
+import { certifyPlaythroughMaze } from '../mazeRoom/tileSpike/certifyPlaythroughMaze.js';
+import HELPERS from '../mazeRoom/tileSpike/maze_tiles.helpers.json' with { type: 'json' };
 
 // ⛓ WEAPON FOOTPRINTS (session tile-primitives-weapon-footprints): each strike carries its action's derived footprint.
 const SWORD_STRIKE = { action: 'sword', item: 'Progressive Sword', footprint: weaponFootprint('sword') };
@@ -357,5 +359,63 @@ describe('the committed seedling_playthrough_maze preset', () => {
         expect(completionItemFor(restrictAtlas(ATLAS, LEVELS, { start: 'level_14' }))).toBe('The Seed');
         const partial = restrictAtlas(ATLAS, ['level_15', 'level_16', 'level_17'], { start: 'level_15' });
         expect(completionItemFor(partial)).toBeUndefined();
+    });
+});
+
+/**
+ * From `mazeRoom/tileSpike/certifyInternalOnly.test.js` (its L67 and L19 rows stayed there). These need the producer's own
+ * build and a compile of these three levels alone, and this file pays the first compile's whole-atlas analysis anyway. L89's
+ * Feather is entered only from ABOVE (`r5Swim.FEATHER_BLOCKER`). The rules once left it at Swim from below, listed in the
+ * producer's `permissiveBindings`, so its STRICTER row was accepted by that name (⚖ 2026-10-26). Since RULES l89-feather the
+ * producer binds it to its cheapest way (level_89__r1c10, Swim, `cheapestLocationBinding`): the row AGREES, no location is
+ * permissive, and the old binding (r9c6, True_) is the mutant that brings the row back. The `permissive` mechanism itself
+ * stays pinned on a synthetic list: STRICTER accepted by name, LOOSER never.
+ */
+describe('the rules producer\'s permissive bound', () => {
+    let text = null;
+    /** A fresh copy of the compiled rules per call (the mutants edit theirs); one compile. */
+    const compile = (levels) => JSON.parse(text ??= buildPlaythroughMaze({ levels }).text);
+    const certify = (rules, opts = {}) => certifyPlaythroughMaze(rules, HELPERS, { native: true, atlas: ATLAS, ...opts });
+    const L89 = ['level_0', 'level_87', 'level_89'];
+    const FEATHER = 'Level 089 - Feather';
+    const KEY_89 = `level_89/${FEATHER}`;
+    /** A STRICTER world: the bottom room r11c12 → r1c10 lowered to one Swim (the world still climbs the fall on the Feather). */
+    const stricter = () => {
+        const rules = compile(L89);
+        rules.regions['1'].level_89__r11c12.exits.find((e) => e.connected_region === 'level_89__r1c10').access_rule = SWIM;
+        return rules;
+    };
+    const SWIM = { rule: 'Has', args: { item_name: 'Progressive Swim' } };
+
+    it('L89\'s Feather (bound to its cheapest way, r1c10 by Swim) AGREES: no problem, nothing accepted, no permissive location', () => {
+        // ⛓ tile-door-sink: EMPTY. Its one entry, `level_66/out_teleporter_72_64` (an exit), left: the door (4,4) is a door sink
+        // now, entered from r5c4 at its own cell's condition, so its approach is known to cost exactly that cell (the same
+        // Yellow Key rule); before, the analyzer found no priced way onto the manual cell and the rest stayed "uncharged".
+        expect(playthroughPermissiveLocations()).toEqual([]);
+        const out = certify(compile(L89));
+        expect(out.problems).toEqual([]);
+        expect(out.accepted.filter((a) => a.label.startsWith('level_89'))).toEqual([]);
+    });
+
+    it('a STRICTER Feather row is a problem, accepted only by a permissive name', () => {
+        const row = `level_89__r1c10 @ ${FEATHER} (from level_89__r11c12)`;
+        const exits = [
+            'level_89__r11c12 → level_89__r1c10 holding [Progressive Swim]: derived false, atlas true',
+            'level_89__r11c12 → level_89__r1c15 holding [Progressive Swim]: derived false, atlas true',
+        ];
+        expect(certify(stricter()).problems).toEqual([...exits, `${row} holding [Progressive Swim]: derived false, atlas true`]);
+        // The list names LOCATIONS only: the lowered exits stay problems, the Feather's row is accepted by name.
+        const out = certify(stricter(), { permissive: [KEY_89] });
+        expect(out.problems).toEqual(exits);
+        const why = `the rules producer leaves ${KEY_89} uncharged (permissiveBindings)`;
+        expect(out.accepted).toContainEqual({ label: row, source: 'level_89__r11c12', by: why });
+        expect(out.lines).toContain(`accepted: ${row} — ${why}`);
+    });
+
+    it('a LOOSER row on a permissive location is still a problem', () => {
+        const rules = compile(L89);
+        rules.regions['1'].level_89__r1c10.locations.find((l) => l.name === FEATHER).access_rule = { rule: 'Has', args: { item_name: 'Fire' } };
+        const out = certify(rules, { permissive: [KEY_89] });
+        expect(out.problems.some((p) => p.startsWith(`level_89__r1c10 @ ${FEATHER}`) && p.endsWith('derived true, atlas false'))).toBe(true);
     });
 });

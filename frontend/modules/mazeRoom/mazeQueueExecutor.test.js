@@ -637,6 +637,39 @@ describe('deriveRequires — R3, what the walk had to be carrying', () => {
     });
 });
 
+describe('a step the gate refused when it was RECORDED, on a level that would take it', () => {
+    const refused = (actionType, dir) => ({ actionType, actionId: dir, substrate: 'maze',
+        params: { ...(actionType === 'move' ? { exitRefused: true } : { refused: true, boundary: '1,0', sourceRegion: 'A', targetRegion: 'B' }) } });
+    for (const actionType of ['move', 'cross']) {
+        it(`${actionType}: stays refused without any gate, and changes nothing`, () => {
+            const w = picture(['P..X', '....']);
+            const state = createState(w);
+            const before = structuredClone(state);
+            expect(executeMazeEntry(w, state, refused(actionType, 'E'))).toMatchObject({ next: null, gated: true, reason: expect.stringMatching(/refused when it was recorded/) });
+            expect(state).toEqual(before);
+        });
+
+        it(`${actionType}: what the walk needed is read off the route really walked`, () => {
+            // The refused step east leaves the player on the entrance; only the route round it, south, is walked.
+            const w = picture(['PRX', '...']);
+            const acts = [refused(actionType, 'E'), moveEntry('S')];
+            expect(deriveRequires(w, startStateFor(w, ['key_red']), acts)).toEqual({ requires: [], why: null });
+        });
+    }
+
+    it('a move merely recorded as refused was a bump: where the way is open now, it runs', () => {
+        const w = picture(['P..X', '....']);
+        const bump = { ...moveEntry('E'), params: { refused: true } };
+        expect(executeMazeEntry(w, createState(w), bump).next.player_pos).toEqual({ x: 1, y: 0 });
+    });
+
+    it('a refused exit does not fold with a step that ran, and keeps its mark through the round trip', () => {
+        const acts = projectActions([refused('move', 'E'), refused('move', 'E'), moveEntry('E')]);
+        expect(acts.map((a) => [a.loops, a.params?.exitRefused ?? false])).toEqual([[2, true], [1, false]]);
+        expect(expandEntries(acts).map((e) => e.params?.exitRefused ?? false)).toEqual([true, true, false]);
+    });
+});
+
 describe('stampRecordingPreconditions — ONE stamp, both recorders', () => {
     it('writes both fields onto the envelope, in place', () => {
         const w = doorKeyOffRoute();

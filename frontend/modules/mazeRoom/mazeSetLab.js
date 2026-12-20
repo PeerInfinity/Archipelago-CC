@@ -57,6 +57,8 @@ import {
     isMazeSetRefusal, locationRuleKey, deriveAtlasOf, readSetCell, rulesJsonOf,
     setRecord as mazeSetRecord, validateForDownload, whatLinksHere,
 } from './mazeSetAdapter.js';
+import { mazeCloseRefusalText } from './mazeCloseRefusal.js';
+import { addedPartsLoss } from './mazeWorldLoss.js';
 /**
  * ⛓⛓ EDITOR INTEGRATION W4 — **SEEDLING'S DOCUMENT HALF, AND ONLY THAT.** See
  * the WORLD section's docblock: `mazeRoom/` is under no `bindingContract` rule
@@ -352,8 +354,13 @@ const refuseInterior = (entries) => {
     if (why) throw new MazeAtlasDerivationError(why);
 };
 
+/**
+ * `openedForWorld`: room 0 as the host sent it, when the host puts the closed room into a generated world
+ * (`labProtocol.LAB_DESTINATIONS`), else null. The room is compared with THAT, not with the set's entry: a hand rule is
+ * written into the entry while the room is open. Only room 0 goes back to the host.
+ */
 export function mazeSetBindings({
-    rulesSchema = null, drawRoomStill = null, blankSize = null, exportDerivations = null,
+    rulesSchema = null, drawRoomStill = null, blankSize = null, exportDerivations = null, openedForWorld = () => null,
 } = {}) {
     return {
         adapterFns: {
@@ -372,7 +379,11 @@ export function mazeSetBindings({
                 refuseInterior(session.record()?.library?.entries);
                 return exportDerivations ? exportDerivations.rulesJsonOf(session, d, o) : rulesJsonOf(session, d, o);
             },
-            closeRoomSession,
+            closeRoomSession: (set, open, room) => {
+                const opened = room === 0 ? openedForWorld() : null;
+                return closeRoomSession(set, open, room, opened ? { lossOf: (payload) => addedPartsLoss(payload, opened) } : {});
+            },
+            closeRefusalText,
             download: (session) => {
                 const out = downloadLibrary(session);
                 return {
@@ -674,6 +685,7 @@ function mazePartDescriptor(id, rulesSchema) {
         validateForDownload: withExitPockets(validateForDownload),
         deriveAtlasOf,
         closeRoomSession,
+        closeRefusalText,
         download: downloadLibrary,
         emptyOverlay: emptyMazeOverlay,
         idOf: (doc) => doc?.library_id ?? null,
@@ -913,6 +925,11 @@ export function worldSetBindings({
                     partSessionShim(setSession, at), roomSession, at.local,
                 );
             },
+            /** ⛓ …and a refused close is worded by the part that refused it, with the room number this page shows. */
+            closeRefusalText: (error, setSession, roomSession, room) => {
+                const at = partAt(setSession.record(), room, parts, '`closeRefusalText`');
+                return at.part.closeRefusalText?.(error, partSessionShim(setSession, at), roomSession, at.local, room);
+            },
             download: (session) => worldDownloadMembers(session, parts),
         },
         document: {
@@ -1039,6 +1056,11 @@ export function worldSetBindings({
          */
         addRoomOp: null,
     };
+}
+
+/** ⛓ lab-maze-small-fixes — what the maze lab says when a room's CLOSE is refused (`mazeCloseRefusal.js`). */
+function closeRefusalText(error, setSession, roomSession, room, shown = room) {
+    return mazeCloseRefusalText(error, { record: setSession.record(), room, world: roomSession.record(), shown });
 }
 
 /**

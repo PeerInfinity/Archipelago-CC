@@ -2,7 +2,8 @@
 // (asserted absent at the start). A one-room library, a corridor with a location and one exit at its end: with nothing chosen the Breakable rock
 // tool refuses (T12); with the strike item "Progressive Sword" typed through "Other item…" a click places a rock in the
 // corridor (T14); a click on it selects it (outlined) and its line names the strike item and what uses it (T15); the Key
-// select gives the strike its key; the Strike stance tool adds the one tile it is struck from (drawn). CLOSE, REPORT:
+// select gives the strike its key; `Add strike item` gives the rock a second one and `Remove strike item` takes it away (⚖
+// 0a8311ba; the saved room below holds no trace of it); the Strike stance tool adds the one tile it is struck from (drawn). CLOSE, REPORT:
 // rules.json asks for the Progressive Sword at the location, where it asked for nothing before. The library read back from the
 // database holds the rock and its strike item, and pasted again exports the same. The rock erased: the room's payload is
 // the one the row pasted (⚖ the maintainer 3e17f274 Q3).
@@ -18,6 +19,7 @@ import { clearCaches, dbNameOf, endRowDb, startRowDb, withLibrary } from './labL
 const ROW_ID = 'maze-lab-strike-rock';
 const WAIT = 20000;
 const SWORD = 'Progressive Sword';
+const FIRE = 'Fire';
 const ROCK = Object.freeze({ x: 4, y: 1 });
 
 const appUrl = (rel) => new URL(rel, document.baseURI).href;
@@ -159,8 +161,8 @@ async function testMazeLabStrikeRock(tc) {
     // ── 2. a rock, its key and its stance, authored with the tools ──
     if (!await openRoom('author')) return tc.getOverallResult();
     const labels = [...box().querySelectorAll('button')].map((b) => b.textContent.replace(/^\S+ (?=[A-Z])/, ''));
-    tc.assertEqual('the tool box holds F3\'s three and F4\'s five',
-      json(['Exit (interior)', 'Entry gate', 'Delete exit', 'Breakable rock', 'Light pole', 'Rope', 'Strike stance', 'Block kind']),
+    tc.assertEqual('the tool box holds F3\'s three, F4\'s five and F5\'s three',
+      json(['Exit (interior)', 'Entry gate', 'Delete exit', 'Breakable rock', 'Light pole', 'Rope', 'Strike stance', 'Block kind', 'Button', 'Door', 'One-sided lock']),
       json(labels));
     arm('rock');
     clickCell(ROCK.x, ROCK.y);
@@ -181,6 +183,40 @@ async function testMazeLabStrikeRock(tc) {
     tc.assertEqual('…it is outlined, and no op was recorded', json([`${ROCK.x},${ROCK.y}`, 1]), json([S()?.featureTool?.selected ?? null, S()?.openRoomOps ?? null]));
     tc.reportCondition('the Key select offers X', pick('strikeKey', 'X'));
     await says('the strike item\'s key (T15)', `The strike item is now ${SWORD}, on key X. It is used by: rock at (${ROCK.x},${ROCK.y}).`);
+    // ⛓ lab-maze-strike-texts (⚖ the maintainer 0a8311ba, 2026-12-16): one strike item more, then fewer
+    const press = (name) => field(name)?.click();
+    press('removeStrikeItem');
+    await says('the only strike item cannot be removed (T27)', `The rock at (${ROCK.x},${ROCK.y}) has no strike item that can open it.`);
+    press('addStrikeItemButton');
+    await says('Add with no item chosen (T12)', 'Choose a strike item first.');
+    tc.reportCondition('the second Strike item select offers "Other item…"', pick('addStrikeItem', 'Other item…'));
+    const more = field('addStrikeItemOther');
+    tc.reportCondition('…which opens a text box', !!more && !more.hidden);
+    if (!more) return tc.getOverallResult();
+    more.value = FIRE;
+    change(more);
+    press('addStrikeItemButton');
+    await says('a second strike item is added', `The rock at (${ROCK.x},${ROCK.y}) can now also be opened with ${FIRE}.`);
+    const removes = () => [...box().querySelectorAll('button[data-feature="removeStrikeItem"]')];
+    tc.assertEqual('each strike item has its own "Remove strike item"', json(['Remove strike item', 'Remove strike item']), json(removes().map((b) => b.textContent)));
+    // ⛓ the Strike stance tool's `Strike item` picks which of the two the stance is for (⚖ the maintainer fb4e95e6)
+    arm('stance');
+    clickCell(ROCK.x, ROCK.y);
+    await tc.pollForCondition(() => S()?.featureTool?.selected === `${ROCK.x},${ROCK.y}`, 'the stance tool selected the rock with two items', WAIT, 50);
+    tc.assertEqual('with the stance tool: no Key, no buttons', 0,
+      box().querySelectorAll('[data-feature="strikeKey"], [data-feature="removeStrikeItem"], [data-feature="addStrikeItemButton"]').length);
+    tc.reportCondition(`its Strike item select offers ${FIRE}`, pick('strikeItem', FIRE));
+    tc.reportCondition('its Strike facing select offers E', pick('strikeFacing', 'E'));
+    clickCell(ROCK.x - 1, ROCK.y);
+    await says('a stance for the second item', `The rock at (${ROCK.x},${ROCK.y}) can now be struck from (${ROCK.x - 1},${ROCK.y}) facing E with ${FIRE}.`);
+    tc.assertEqual('…its arrow is drawn', 1, S()?.featureTool?.stancesDrawn ?? null);
+    tc.reportCondition(`the select offers ${SWORD} again`, pick('strikeItem', SWORD));
+    tc.reportCondition('…which has no stance, so no arrow', !!await tc.pollForCondition(() => S()?.featureTool?.stancesDrawn === 0, 'no arrow for the first item', WAIT, 50));
+    arm('rock');
+    clickCell(ROCK.x, ROCK.y);
+    await tc.pollForCondition(() => removes().length === 2, 'the rock tool selected the rock', WAIT, 50);
+    removes()[1]?.click();
+    await says('…and removed again', `The rock at (${ROCK.x},${ROCK.y}) can no longer be opened with ${FIRE}.`);
     arm('stance');
     clickCell(ROCK.x - 1, ROCK.y);
     await says('no rock selected (T13)', 'Select a rock or pole, then click the tile the player strikes from.');
@@ -188,6 +224,7 @@ async function testMazeLabStrikeRock(tc) {
     await tc.pollForCondition(() => S()?.featureTool?.selected === `${ROCK.x},${ROCK.y}`, 'the stance tool selected the rock', WAIT, 50);
     tc.reportCondition('the Strike facing select offers E', pick('strikeFacing', 'E'));
     clickCell(ROCK.x - 1, ROCK.y);
+    await says('the stance is added', `The rock at (${ROCK.x},${ROCK.y}) can now be struck from (${ROCK.x - 1},${ROCK.y}) facing E with ${SWORD}.`);
     const drawn = await tc.pollForCondition(() => S()?.featureTool?.stancesDrawn === 1, 'one strike stance is drawn', WAIT, 50);
     tc.reportCondition('one strike stance is drawn', !!drawn);
     await closeRoom('author');
@@ -233,7 +270,7 @@ registerTest({
   name: 'Maze lab: a breakable rock and its strike item authored with the tools, saved, reloaded, exported; erased, the room is as it was',
   description: 'F4 lab-maze-strike-family (⚖ the maintainer 3e17f274): the hosted maze lab on the row\'s own database (asserted absent). '
     + 'A one-room corridor: the Breakable rock tool refuses with no strike item (T12); with "Progressive Sword" typed through Other '
-    + 'item… it places a rock (T14); a click selects it (T15), the Key select sets X, the Strike stance tool adds one stance. CLOSE, '
+    + 'item… it places a rock (T14); a click selects it (T15), the Key select sets X, a second strike item is added and removed (0a8311ba), the Strike stance tool adds one stance. CLOSE, '
     + 'REPORT: rules.json asks for the Progressive Sword; the library read back and pasted again exports the same; the rock erased, the '
     + 'saved room equals the plain one. Frame put back; world reloaded; database deleted.',
   testFunction: testMazeLabStrikeRock,

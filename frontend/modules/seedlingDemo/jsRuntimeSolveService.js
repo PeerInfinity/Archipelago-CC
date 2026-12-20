@@ -207,7 +207,7 @@ export function createWorkerSolveService({ createWorker = defaultCreateWorker, c
                 // raised after its deadline tripped (the dashless pass bounded at the budget) was cut, not
                 // answered, so a held retry (`passesAfter`) runs that pass again with its larger budget.
                 const cutByDeadline = msg.answer?.ok === false && msg.answer?.deadline;
-                // ⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, OFF ⇒ false): a plan that bills a hit is not a final word
+                // ⛓ hammer-phase L39-ARRIVAL-HIT (`HIT_PLAN_RETRY`, ON by default; OFF ⇒ false): a plan that bills a hit is not a final word
                 // ⛓ PIT HITLESS COST (`PIT_LANDING_PICK` ON ⇒ read): a plan whose pit rung its budget share starved is
                 // not a final word either
                 const heldOpen = hitPlanHeldOpen(msg.answer) || pitStarvedHeldOpen(msg.answer);

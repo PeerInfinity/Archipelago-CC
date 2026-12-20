@@ -106,7 +106,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
-import { PALETTE_ENTRIES } from '../../frontend/modules/mazeRoom/mazeRoomEditor.js';
+import { LAB_PALETTE_ENTRIES, MECHANISM_TOOLS } from '../../frontend/modules/mazeRoom/mazeLabMechanismTools.js';
 import { arg } from './reference/lib.mjs';
 
 argvHelp(import.meta.url);
@@ -2176,9 +2176,12 @@ try {
         `${editWeb.edits} edit(s), certified=${json(editWeb.certified)}`);
     const paletteTypes = await page.$$eval('#labPalette button',
         (bs) => bs.map((b) => b.dataset.type));
-    check(['block', 'button', 'flag'].every((t) => paletteTypes.includes(t)),
-        '⛓ the palette OFFERS block / button / flag — the gadget\'s three parts, on the page',
-        json(paletteTypes));
+    // ⛓ F5 lab-maze-mechanisms (⚖ the maintainer 1f216e17 Q3): the older Button brush left the palette for the Button tool
+    const mechanismTools = await page.$$eval('#labFeatureTools button', (bs) => bs.map((b) => b.dataset.feature));
+    check(['block', 'flag'].every((t) => paletteTypes.includes(t)) && !paletteTypes.includes('button')
+        && MECHANISM_TOOLS.every((m) => mechanismTools.includes(m.kind)),
+    '⛓ the palette OFFERS block / flag and no longer the older button; the tool box offers Button, Door and One-sided lock',
+    json({ paletteTypes, mechanismTools }));
     await page.click('#labPalette button[data-type="block"]');
     /**
      * ⛓ THE TARGET CELL IS COMPUTED HERE from the level's own tiles — a FLOOR
@@ -2291,15 +2294,15 @@ try {
         '⛓ the TOOL box holds exactly the view\'s own command rows, in its order', json(toolIds));
     /**
      * ⛔⛔ **AND THEY ARE NOT IN THE PALETTE BOX.** The browser row above
-     * ENUMERATES `#labPalette` (one button per `PALETTE_ENTRIES` row), and the
+     * ENUMERATES `#labPalette` (one button per `LAB_PALETTE_ENTRIES` row), and the
      * group-B lesson is that a knob dropped into an enumerated container counts
      * as a member and reds three claims at once.
      */
     const paletteCount = await page.$$eval('#labPalette button', (bs) => bs.length);
-    // ⛓ CONTENT SETS TILE-3 — the count is READ off `PALETTE_ENTRIES` (it was a literal 9 until the TILE KIND entry).
-    check(paletteCount === PALETTE_ENTRIES.length,
-        '⛔ …and `#labPalette` still enumerates exactly the `PALETTE_ENTRIES` rows',
-        `${paletteCount} of ${PALETTE_ENTRIES.length}`);
+    // ⛓ CONTENT SETS TILE-3 — the count is READ off `LAB_PALETTE_ENTRIES` (it was a literal 9 until the TILE KIND entry).
+    check(paletteCount === LAB_PALETTE_ENTRIES.length,
+        '⛔ …and `#labPalette` still enumerates exactly the `LAB_PALETTE_ENTRIES` rows',
+        `${paletteCount} of ${LAB_PALETTE_ENTRIES.length}`);
 
     /* ⛓ THE SUBJECT CELLS, computed from the level's own tiles. */
     const tBusy = new Set([

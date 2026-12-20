@@ -6,6 +6,7 @@
 import { findRulesFileFromGameSeed } from '../../app/mode/modeDataLoader.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { stateManagerProxySingleton } from '../stateManager/index.js';
+import { confirmRulesLoad } from '../commonUI/otherWorldWarning.js';
 import { findControl, isPanelShowing, waitFor } from './tutorialExecutor.js';
 
 const PRESET_INDEX = './presets/preset_files.json';
@@ -171,6 +172,8 @@ export function buildContext({ eventBus }) {
             const res = await fetch(path);
             if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
             const jsonData = await res.json();
+            const answer = confirmRulesLoad(jsonData, '1');
+            if (answer !== true && !(await answer)) throw new Error('Load cancelled.'); // the step says so and stays open
             let loaded = false;
             const unsub = eventBus.subscribe('stateManager:rulesLoaded', () => { loaded = true; }, 'tutorials');
             try {

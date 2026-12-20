@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/hammerPhaseDodgeAskPerPreview.test — ⛓ SEEDLING HAMMER L104 COST: the PHASE arm asks `phase-dodge` once
- * per PREVIEW (`PHASE_DODGE_ASK_PER_PREVIEW`, OFF). ⚖ The user approved the slice on 2026-12-08 ("L104 deadline cost
+ * per PREVIEW (`PHASE_DODGE_ASK_PER_PREVIEW`, ON by default since L72 SERIES STAND). ⚖ The user approved the slice on 2026-12-08 ("L104 deadline cost
  * (Recommended)").
  *
  * The state is the page's own request for the divergence-sweep leg `level_103 <- in_L104_144_128 ->
@@ -9,8 +9,10 @@
  * Env: `partialDodgeReprobe`, `AXE_PARTIAL_STALL` and `PHASE_SERIES_PARTIAL` on (set A gives the same answers).
  *   - OFF: REFUSED at `beamtower@208,248` on the deadline. ~77 % of the units are `phase-dodge` asks, nearly all of them
  *     stall lengths the rest screen priced with no preview.
- *   - OFF at 10240: SOLVED in 4,977 units (answer `13071f6b5adc`).
- *   - ON: the SAME answer inside the page's 2560 (1,785 units): the search is unchanged, only what one unit buys.
+ *   - OFF at 10240: SOLVED in 4,657 units (answer `dac41437b376`).
+ *   - ON: the SAME answer inside the page's 2560 (2,057 units): the search is unchanged, only what one unit buys.
+ *   (Re-recorded for the L72 SERIES STAND stop, 2026-12-16: the series partial now stops at the first sample of the gap
+ *   the player can stand at. With the old stop: 4,977 / 1,785 units, 741 ticks, answer `13071f6b5adc`.)
  *   - Unbudgeted (no `shouldStop`): byte-identical ON and OFF.
  * Default tier: each solve takes 2–5 s.
  */
@@ -34,7 +36,7 @@ const ROW = JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', 'hammer-l1
     .toString('utf8'));
 const SHIFT = 55;
 const TIMEOUT = 120_000;
-const ANSWER = '13071f6b5adc';
+const ANSWER = 'dac41437b376';
 const sha = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12);
 
 function solve(on, budgetWork = ROW.request.budgetWork) {
@@ -83,17 +85,17 @@ describe('PHASE_DODGE_ASK_PER_PREVIEW — the L103 leg (in_L104 -> teleporter to
         const r = solve(false, 10240);
         expect(r.answer.ok).toBe(true);
         expect(r.hash).toBe(ANSWER);
-        expect(r.answer.work).toBe(4977);
-        expect(r.play).toEqual({ ticks: 741, hits: 0, deaths: 0, level: 102 });
+        expect(r.answer.work).toBe(4657);
+        expect(r.play).toEqual({ ticks: 739, hits: 0, deaths: 0, level: 102 });
     }, TIMEOUT);
 
     it('ON: the same answer inside the page budget', () => {
         const r = solve(true);
         expect(r.answer.ok).toBe(true);
         expect(r.hash).toBe(ANSWER);
-        expect(r.answer.work).toBe(1785);
+        expect(r.answer.work).toBe(2057);
         expect(r.answer.work).toBeLessThanOrEqual(ROW.request.budgetWork);
-        expect(r.play).toEqual({ ticks: 741, hits: 0, deaths: 0, level: 102 });
+        expect(r.play).toEqual({ ticks: 739, hits: 0, deaths: 0, level: 102 });
     }, TIMEOUT);
 
     it('unbudgeted (no deadline installed): byte-identical ON and OFF', () => {

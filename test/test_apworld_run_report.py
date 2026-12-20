@@ -130,6 +130,12 @@ class TestLocalPaths(TempDirTest):
         self.assertIn(os.path.join("~", "venv", "outside.py"), text)
         self.assertIn("KeyError: 'x'", text)
 
+    def test_the_checkout_path_is_removed_with_either_separator(self):
+        for root, sep in (("/work/checkout", "/"), ("C:\\work\\checkout", "\\"), ("C:\\work\\checkout\\", "\\")):
+            inside = f"{root.rstrip(sep)}{sep}scripts{sep}main.py"
+            text = test_utils.failure_text("", f'File "{inside}", line 1', root)
+            self.assertEqual(text, f'File "scripts{sep}main.py", line 1')
+
     def test_another_users_home_is_replaced_too(self):
         # Joined here so that this file holds no home path itself
         for start, sep in (("/home", "/"), ("/Users", "/"), ("/mnt/c/Users", "/"), ("C:\\Users", "\\")):

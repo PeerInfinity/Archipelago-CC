@@ -60,6 +60,7 @@ import {
     LIVE_GEOMETRY_KEYS, ROLES, TILE_SIZE, isNormalizedLiveOpts, normalizeLiveOpts, rect,
 } from './levelWorld.js';
 import { assertEscalationIsOrdered } from './r8Acceptance.js';
+import { BULB_SHOVE } from './bulbShove.js';
 import {
     ESCALATION_LADDER,
     OBSTACLE_STRATEGIES, STRATEGY_EXECUTORS, STRATEGY_REFINEMENTS, SolverRefusal,
@@ -549,9 +550,12 @@ describe('the refusal shapes — never a silent stall', () => {
         const whyOf = (option) => bait.rejected.find((j) => j.option === option).why;
         expect(whyOf('avoid')).toMatch(/no admissible corridor/);
         expect(whyOf('time')).toMatch(/MOVER_RANGE/);
+        // ⛓ hammer-phase BULB SHOVE (ON by default since 2026-12-16): its rung is asked before BAIT for the body BAIT
+        // takes (a bob beside the water) and refuses, so its row is on the list too; named, as the dash is
         expect(bait.rejected.map((j) => j.option)
             .filter((o) => !ESCALATION_LADDER.includes(o)))
-            .toEqual(DEFAULT_DASH_MODE !== 'none' ? ['sword-dash'] : []);
+            .toEqual([...(BULB_SHOVE.enabled ? ['shove-hazard'] : []),
+                ...(DEFAULT_DASH_MODE !== 'none' ? ['sword-dash'] : [])]);
 
         // ⛓ AND THE ROOM DID THE KILLING. Both bodies drown — the baited one
         // reaching the player, the other following during the crossing —

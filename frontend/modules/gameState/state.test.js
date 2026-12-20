@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { GameState } from './state.js';
+import { GameState, MANA_SLIVER_SPENDS } from './state.js';
 
 function makeBus() {
   const events = [];
@@ -137,6 +137,107 @@ describe('GameState — loop-mode resource API', () => {
         expect(g.getCurrentMana()).toBe(100 - (100 + 1e-12));
         expect(g.getManaDebt()).toBe(Math.abs(100 - (100 + 1e-12)));
       });
+    });
+  });
+
+  describe('the pool worked out from the loop\'s own mana and the held items (a per-item table)', () => {
+    const items = { A: 3, B: 1 };
+    const table = { A: 7, B: 19 };
+    const given = 3 * 7 + 19;
+    const snap = (inventory) => ({ inventory });
+    const withTable = (inventory = items) => {
+      const g = new GameState(makeBus());
+      g.setPerItemManaTable(table, 10);
+      g.recalculateMaxMana(snap(inventory));
+      return g;
+    };
+
+    it('items count at once, and an item that goes away and comes back gives the same pool', () => {
+      const g = withTable({});
+      g.deductMana(30.5);
+      g.recalculateMaxMana(snap(items));
+      expect([g.getCurrentMana(), g.getMaxMana()]).toEqual([100 - 30.5 + given, 100 + given]);
+      g.recalculateMaxMana(snap({}));
+      expect([g.getCurrentMana(), g.getMaxMana()]).toEqual([100 - 30.5, 100]);
+      g.recalculateMaxMana(snap(items));
+      expect([g.getCurrentMana(), g.getMaxMana()]).toEqual([100 - 30.5 + given, 100 + given]);
+    });
+
+    it('setting or clearing the table does not move the pool', () => {
+      const g = withTable();
+      const pool = g.getCurrentMana();
+      g.setPerItemManaTable({ A: 1 }, 0);
+      expect(g.getCurrentMana()).toBe(pool);
+      g.setPerItemManaTable(null);
+      expect(g.getCurrentMana()).toBe(pool);
+    });
+
+    // The pool is the same size without a table (a bonus instead of items): that one is the pool as it always was.
+    const plain = () => {
+      const g = new GameState(makeBus());
+      g.setSubstrateMaxManaBonus('x', given);
+      g.refillMana();
+      return g;
+    };
+
+    it.each(Array.from({ length: 59 }, (_, i) => i + 2))(
+      'a pool spent in n = %i equal fractional spends ends at EXACTLY 0 on spend n, as without a table, with an item away in the middle too', (n) => {
+        const full = 100 + given;
+        for (const away of [false, true]) {
+          const g = withTable();
+          const p = plain();
+          expect([g.getCurrentMana(), p.getCurrentMana()]).toEqual([full, full]);
+          const emptied = [0, 0];
+          for (let k = 1; k <= n; k++) {
+            if (away && k === Math.ceil(n / 2)) {
+              g.recalculateMaxMana(snap({ B: 1 }));
+              g.recalculateMaxMana(snap(items));
+            }
+            [g, p].forEach((x, i) => { if (x.deductMana(full / n) <= 0 && !emptied[i]) emptied[i] = k; });
+          }
+          expect(emptied).toEqual([n, n]);
+          expect(g.getCurrentMana()).toBe(0);
+        }
+      });
+  });
+
+  describe('without a per-item table the pool is the plain number it always was', () => {
+    it('every value and every manaChanged event equals plain arithmetic, fractions and debt mode included', () => {
+      let seed = 1;
+      const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+      const g = new GameState(makeBus());
+      const own = { pool: 100, max: 100, debt: 0, debtMode: false, bonus: 0, count: 0, counted: true };
+      const want = [];
+      const said = () => want.push({ current: own.pool, max: own.max });
+      const remax = () => { own.max = 100 + own.bonus + (own.counted ? own.count * g.getManaPerItem() : 0); said(); };
+      let saved = null;
+      const acts = [
+        () => { const n = random() * 30; g.deductMana(n);
+          const left = own.pool - n;
+          const noise = 0.5 * Number.EPSILON * Math.max(Math.abs(own.max), Math.abs(own.pool), n) * MANA_SLIVER_SPENDS;
+          if (own.debtMode) { if (left < 0) own.debt = Math.max(own.debt, -left); own.pool = left; } else own.pool = left <= noise ? 0 : left;
+          said(); },
+        () => { const n = random() * 20; g.gainMana(n); own.pool += n; said(); },
+        () => { g.refillMana(); own.pool = own.max; said(); },
+        () => { g.triggerLoopReset(); own.pool = own.max; own.debt = 0; said(); },
+        () => { own.bonus = random() * 50; g.setSubstrateMaxManaBonus('x', own.bonus); remax(); },
+        () => { own.counted = !own.counted; g.setIncludePerItemMaxMana(own.counted); remax(); },
+        () => { own.count = Math.floor(random() * 5); g.recalculateMaxMana({ inventory: { A: own.count } }); remax(); },
+        () => { own.debtMode = !own.debtMode; g.setNoManaDepletionReset(own.debtMode); },
+        () => { saved = { text: JSON.stringify(g.getOwnMana()), pool: own.pool }; },
+        () => { if (saved) { g.setOwnMana(JSON.parse(saved.text)); own.pool = saved.pool; } },
+        () => { g.setPerItemManaTable(null); remax(); },
+      ];
+      for (let step = 0; step < 5000; step++) {
+        // Spends are drawn most often, so the pool does reach 0.
+        acts[Math.max(0, Math.floor(random() * (acts.length + 8)) - 8)]();
+        if (!Object.is(g.currentMana, own.pool) || g.getMaxMana() !== own.max || g.getManaDebt() !== own.debt) {
+          expect([step, g.currentMana, g.getMaxMana(), g.getManaDebt()]).toEqual([step, own.pool, own.max, own.debt]);
+        }
+      }
+      expect(g.eventBus.events.filter((e) => e.name === 'gameState:manaChanged').map((e) => e.data)).toEqual(want);
+      expect(want.filter((e) => e.current === 0).length, 'the pool was emptied').toBeGreaterThan(0);
+      expect(want.filter((e) => e.current < 0).length, 'debt mode went below 0').toBeGreaterThan(0);
     });
   });
 
@@ -636,7 +737,7 @@ describe('GameState — loop-mode resource API', () => {
       gs.addRegionXP('Forest', 130);
 
       const data = gs.serialize();
-      expect(data.currentMana).toBe(73);
+      expect(data.ownMana).toBe(73);
       expect(data.maxMana).toBe(150);
       // 130 XP added to level 0 (needs 100): leveled up, leftover xp = 30
       expect(data.regionXP).toEqual([['Forest', { level: 1, xp: 30, xpForNextLevel: 120 }]]);

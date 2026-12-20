@@ -206,6 +206,18 @@ describe('labRoomEditor — document in, ONE room, folded document out', () => {
         expect(JSON.stringify(LIBRARY)).toBe(before);
     });
 
+    it('`destination` reaches panel.load beside the document, alone or with the other two', () => {
+        const library = { lineageId: 'L', parent: 'E' };
+        const original = { region_id: 'level_4', playable_payload: { level: 4 } };
+        for (const beside of [{ destination: 'pipeline' }, { library, original, destination: 'pipeline' }]) {
+            const panel = fakePanel();
+            mod.registerLabPanelInstance(panel);
+            expect(mod.openLabRoomEditor({ page: 'maze', arm: 'set', room: 0, record: LIBRARY, onSave() {}, ...beside }).ok).toBe(true);
+            expect(panel.loadArgs).toEqual([[LIBRARY, beside]]);
+            mod.clearLabPanelInstances();
+        }
+    });
+
     it('⛓⛓⛓ loads the document, navigates to the room, and calls onSave ONCE on the '
         + 'room → null transition', () => {
         const panel = fakePanel();

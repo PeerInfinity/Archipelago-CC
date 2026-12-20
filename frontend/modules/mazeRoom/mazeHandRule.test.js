@@ -22,6 +22,8 @@ import { engineMd5 } from '../../../scripts/procgen/seedlingDerivedRuleTable.js'
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { createState, deserializeMazeWorld, detectStepEvents, step } from './mazeRoomEngine.js';
 import { mazeSpawn } from './mazeArrival.js';
+import { rememberedCells, withoutMemory } from './mazeObstacleMemory.js';
+import { RULES } from './tileArrival.fixture.js';
 import {
     deriveAtlasOf, deriveExportAtlas, deriveExportAtlasOf, emptyMazeOverlay, engineRulesOf, rulesJsonOf,
 } from './mazeAtlasDerivation.js';
@@ -320,7 +322,19 @@ describe('⛓ stranding follows PLAY (⚖ design-16: fix (i) pinned from play\'s
     it('(ii) C1: play reloads a region FRESH — mazeRoomUI\'s region load rebuilds the state, and createState reads the payload, never a visit', () => {
         const ui = readFileSync(join(HERE, 'mazeRoomUI.js'), 'utf8');
         const load = ui.slice(ui.indexOf('resetHazards(payload?.world?.hazards);'), ui.indexOf('mazeSpawn(this.world, payload.arrivedFrom'));
-        expect(load, 'stranding continuation assumes play resets the room; re-examine mazeHandRule').toContain('this.state = createState(this.world);');
+        expect(load, 'stranding continuation assumes play resets the room; re-examine mazeHandRule').toContain('this.state = this._freshState(this.world, payload.region_id ?? null);');
+        // ⛓ OBSTACLE MEMORY: `_freshState` is `createState` plus the remembered rocks, and only a MARKED obstacle is ever
+        //   remembered. Marks stand on the playthrough preset's own rooms, which have no hand rules, and every copy drops them.
+        const fresh = ui.slice(ui.indexOf('    _freshState(world, regionId) {'), ui.indexOf('    _takeChestNames(regionId) {'));
+        expect(fresh).toContain('const state = createState(world);');
+        expect(fresh).toContain('openCells(state, rememberedCells(world, regionId, mazeObstacleMemory.has))');
+        const rooms = Object.entries(RULES.preset_sidecars['1']).filter(([, s]) => s.playable_payload).map(([region, s]) => [region, s.playable_payload]);
+        const marked = rooms.filter(([, r]) => Object.values(r.obstacleLib ?? {}).some((e) => e.memory));
+        expect(marked.length).toBeGreaterThan(0);
+        expect(marked.filter(([, r]) => r.hand_rules?.length > 0)).toEqual([]);
+        for (const [region, r] of marked) {
+            expect(rememberedCells(deserializeMazeWorld(withoutMemory(r)), region, () => true), region).toEqual([]);
+        }
         // a push changes the STATE, never the world: the next visit's createState has the block back where it started
         const p = { width: 5, height: 3, tiles: [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1], entrance: { x: 1, y: 1 },
             exits: [{ exit_id: 'e', x: 3, y: 1 }], obstacles: [], items: [], blocks: [{ x: 2, y: 1 }] };
@@ -365,7 +379,7 @@ describe('⛓ the Full-check stamp (⚖ Q5 (a); design-16 E-a)', () => {
     });
     it('⛔ the check\'s source md5 is recorded against HAND_RULE_VERIFIER_VERSION (a change without a bump is red)', () => {
         const md5 = createHash('md5');
-        for (const f of ['mazeHandRule.js', 'mazeHazardRule.js', 'mazeHazardLaw.js']) md5.update(readFileSync(join(HERE, f)));
+        for (const f of ['mazeHandRule.js', 'mazeHazardRule.js', 'mazeHazardLaw.js', 'mazeForcedPush.js']) md5.update(readFileSync(join(HERE, f)));
         expect({ version: HAND_RULE_VERIFIER_VERSION, md5: md5.digest('hex') }).toEqual(VERIFIER_SOURCE);
     });
 });
@@ -387,14 +401,17 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
         'frontend/schema/region-library.schema.json', 'scripts/procgen/verifyHandRules.test.js',
         // ⛓ lab-maze-export-worker: the export-worker row reads rules.json's provenance verdicts (the heavy room's nine)
         'frontend/modules/tests/testCases/labMazeExportWorkerTests.js',
+        // a placed copy would not use them, so a room with hand rules is refused (⚖ the maintainer 2026-12-19)
+        'frontend/modules/mazeRoom/mazeLostParts.test.js', 'frontend/modules/mazeRoom/mazeUnusedRecords.test.js', 'frontend/modules/procgenPipeline/libraryEntryLoss.test.js',
     ];
+    // ⛓ `frontend/dist` is untracked build output (`npm run build`): a bundle names everything the sources do.
     it('the only files naming `hand_rules` are F7\'s own', () => {
         const found = [];
         const walk = (rel) => {
             for (const d of readdirSync(join(REPO, rel), { withFileTypes: true })) {
                 const r = `${rel}/${d.name}`;
                 if (d.isDirectory()) {
-                    if (d.name === 'node_modules' || d.name === '__pycache__' || r === 'frontend/modules/shared' || r === 'frontend/presets' || d.name.startsWith('.')) continue;
+                    if (d.name === 'node_modules' || d.name === '__pycache__' || r === 'frontend/modules/shared' || r === 'frontend/presets' || r === 'frontend/dist' || d.name.startsWith('.')) continue;
                     walk(r);
                 } else if (/\.(js|mjs|py|json)$/.test(d.name) && readFileSync(join(REPO, r), 'latin1').includes('hand_rules')) {
                     found.push(r);
@@ -427,8 +444,13 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ pi-clean-engine (2026-12-16): RE-RECORDED WITHOUT A BUMP — a comment-only change (plus the HAND_RULE_ENGINE_MD5
  * value) re-records this md5 and owes no bump: the check's code is token-identical.
  * ⛓ tile-carried-arms (2026-12-16): version 2 — the check tries the carried names that fire a trap or start a pulser.
+ * ⛓ tile-forced-push (2026-12-16): version 3 — the check tries the items that open a door a block could be knocked
+ * through; `mazeForcedPush.js`, which names them, joins the sources.
+ * ⛓ rule-page-python-ops (2026-12-19): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
+ * ⛓ tile-maze-obstacle-memory (2026-12-19): RE-RECORDED WITHOUT A BUMP — one comment (how play rebuilds a room on entry).
+ * ⛓ rule-page-count-filter (2026-12-20): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 2, md5: '442b40e93f8a4580025c4e4658505ea7' });
+const VERIFIER_SOURCE = Object.freeze({ version: 4, md5: '913bada003f877465bd555ada24aa722' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
 const BASE_FIXTURE_CHECKS = Object.freeze({

@@ -3,8 +3,10 @@ import { getModuleEventBus } from './index.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { LAST_WORLD_KEY } from '../stateManager/worldPersistence.js';
 // import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js'; // If needed later
+import { getLastRawJsonData } from '../stateManager/index.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { applyLoadedData, transformLayoutConfigSizes, extractDirectLayoutConfig } from '../../utils/dataApplicator.js';
+import { storeSavedPlayer } from '../../utils/savedPlayer.js';
 
 
 // Helper function for logging with fallback
@@ -520,6 +522,8 @@ export class JsonUI {
       }
     }
 
+    storeSavedPlayer(dataToSave, getLastRawJsonData());
+
     log('info', '[JsonUI] Finished gathering data. Keys:', Object.keys(dataToSave));
     log('info', '[JsonUI] layoutConfig exists in result:', !!dataToSave.layoutConfig);
     if (dataToSave.layoutConfig) {
@@ -725,11 +729,6 @@ export class JsonUI {
       const modeName =
         loadedData.modeName || this.modeNameInput.value.trim() || 'default';
 
-      if (this.modeNameInput && modeName) {
-        this.modeNameInput.value = modeName;
-        this.updateCurrentModeDisplay(modeName);
-      }
-
       // Construct dataToStore by including only what's in loadedData, plus meta fields
       const dataToStore = {
         modeName: modeName,
@@ -747,11 +746,17 @@ export class JsonUI {
       }
 
       // Apply non-reloadable data
-      await applyLoadedData(loadedData, 'json');
+      const { notLoaded, cancelled } = await applyLoadedData(loadedData, 'json');
+      if (cancelled) return;
+
+      if (this.modeNameInput && modeName) {
+        this.modeNameInput.value = modeName;
+        this.updateCurrentModeDisplay(modeName);
+      }
 
       // Show success alert
       alert(
-        `Data for mode '${modeName}' loaded from Editor text and applied where possible. Reload if prompted or if layout/module changes were included. ${this._appliedDataPersistenceNote(loadedData)}`
+        `Data for mode '${modeName}' loaded from Editor text and applied where possible. Reload if prompted or if layout/module changes were included. ${this._appliedDataPersistenceNote(loadedData)}${notLoaded ? `\n\n${notLoaded}` : ''}`
       );
     } catch (error) {
       log('error', '[JsonUI] Error parsing JSON from Editor text:', error);
@@ -829,11 +834,6 @@ export class JsonUI {
         //   return;
         // }
 
-        if (this.modeNameInput && modeName) {
-          this.modeNameInput.value = modeName;
-          this.updateCurrentModeDisplay(modeName); // Also update the <span>
-        }
-
         // Construct dataToStore by including only what's in loadedData, plus meta fields
         const dataToStore = {
           modeName: modeName,
@@ -865,11 +865,17 @@ export class JsonUI {
         //   );
 
         // --- Apply non-reloadable data ---
-        await applyLoadedData(loadedData, 'json');
+        const { notLoaded, cancelled } = await applyLoadedData(loadedData, 'json');
+        if (cancelled) return;
+
+        if (this.modeNameInput && modeName) {
+          this.modeNameInput.value = modeName;
+          this.updateCurrentModeDisplay(modeName); // Also update the <span>
+        }
 
         // Show alert (might need adjustment based on requiresReload checks)
         alert(
-          `Data for mode '${modeName}' loaded from file and applied where possible. Reload if prompted or if layout/module changes were included. ${this._appliedDataPersistenceNote(loadedData)}`
+          `Data for mode '${modeName}' loaded from file and applied where possible. Reload if prompted or if layout/module changes were included. ${this._appliedDataPersistenceNote(loadedData)}${notLoaded ? `\n\n${notLoaded}` : ''}`
         );
         // this._populateKnownModesList(); // Refresh after loading and saving from file - No longer saving, so no need to refresh this way.
         // } catch (storageError) {

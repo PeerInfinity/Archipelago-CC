@@ -65,6 +65,7 @@ import {
 import { createWorld } from './mazeRoomEngine.js';
 import { captureExtract, captureSerialize, carryHandRules, withHandRuleCount } from './mazeLabCapture.js';
 import { COPY_MARKER, NATIVE_MARKER, viewOnlySentence } from './mazeDerivedCopy.js';
+import { newMechanismProblem, openedMechanismProblems } from './mazeMechanisms.js';
 import { strikeFeatureProblem } from './mazeStrikeFeatures.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import {
@@ -803,7 +804,7 @@ export function createMazeSetAdapter({
             if (!fn) {
                 return {
                     ok: false,
-                    description: `maze-set: no op "${kind}" — the vocabulary is `
+                    description: `no op "${kind}" — the vocabulary is `
                         + `${SET_OP_KINDS.join(', ')}`,
                 };
             }
@@ -812,7 +813,9 @@ export function createMazeSetAdapter({
                 return { ok: true, op, record: next, description };
             } catch (err) {
                 if (isMazeSetRefusal(err)) {
-                    return { ok: false, description: `maze-set: ${err.message}`, reason: err.name };
+                    // ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f, question 4): the sentence, without
+                    //   the adapter's names in front
+                    return { ok: false, description: err.message.replace(/^mazeSetAdapter: /, ''), reason: err.name };
                 }
                 throw err;
             }
@@ -917,8 +920,10 @@ export function createSetSession(adapter, record, { base = null, certified = nul
  * @param {object} roomSession  the ROOM session; its `record()` is a maze WORLD
  * @param {number} room         which entry it was opened from
  * @param {object} [o.capture]  the capture composition (the registry's, by default)
+ * @param {(payload: object) => object|null} [o.lossOf]  what the world the room goes back into would lose of it; an
+ *   answer refuses the close, and rides the error as `loss`
  */
-export function closeRoomSession(setSession, roomSession, room, { capture = null } = {}) {
+export function closeRoomSession(setSession, roomSession, room, { capture = null, lossOf = null } = {}) {
     const deps = capture ?? MAZE_CAPTURE_DEPS;
     const entry = roomAt(setSession.record(), room, 'closeRoomSession');
     const world = roomSession.record();
@@ -928,14 +933,20 @@ export function closeRoomSession(setSession, roomSession, room, { capture = null
             + 'was handed over instead, and re-serialising one would be a second spelling of '
             + 'the capture path.');
     }
-    // ⛓ F4 — a half-built strike feature the engine would load is never saved.
-    const problem = strikeFeatureProblem(world);
+    // ⛓ F4 — a half-built strike feature the engine would load is never saved. ⛓ F5 — nor a button, door or lock, unless the
+    //   room already had it when it was opened.
+    const problem = strikeFeatureProblem(world) ?? newMechanismProblem(world, openedMechanismProblems(entry));
     if (problem !== null) {
         fail(`mazeSetAdapter: closing room ${room} ("${entry.entry_id}") into the library `
             + `session was REFUSED — ${problem}`);
     }
     // ⛓ F7 (7): the entry's hand rules ride the close (the room session's world does not hold them).
     const payload = carryHandRules(entry.payload, deps.serialize(world, deps.extract(world, { regionId: entry.entry_id })));
+    const loss = lossOf?.(payload) ?? null;
+    if (loss !== null) {
+        throw Object.assign(new Error(`mazeSetAdapter: closing room ${room} ("${entry.entry_id}") into the library `
+            + 'session was REFUSED — the world it goes back into would lose a part of it'), { loss });
+    }
     const result = setSession.apply({ op: 'replace-room', room, payload });
     if (!result.ok) {
         fail(`mazeSetAdapter: closing room ${room} ("${entry.entry_id}") into the library `

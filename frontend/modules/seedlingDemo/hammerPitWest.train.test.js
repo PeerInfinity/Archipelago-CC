@@ -33,6 +33,9 @@ import { buildTape } from './botDriverV1.js';
 import { atlasLevelSource } from './levelSource.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const fixture = (dir, name) => JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', dir, name))).toString('utf8'));
@@ -48,8 +51,8 @@ function solveLeg(row, { cut = false, bound = false, budget = undefined } = {}) 
     const levelSource = levelSourceFromAtlas(source.records);
     resetChooserCutCounts();
     const bounded0 = DETOUR_VIA_BOUND.counts.bounded;
-    const answer = withChooserCut(cut, () => withDetourViaBound(bound, () => solveAnytime({ ...tape, source,
-        levelSource, ...(budget === undefined ? {} : { budgetWork: budget }) }, { passes })));
+    const answer = withDashWindowRefill(false, () => withChooserCut(cut, () => withDetourViaBound(bound, () => solveAnytime({
+        ...tape, source, levelSource, ...(budget === undefined ? {} : { budgetWork: budget }) }, { passes }))));
     return {
         ok: answer.ok, work: answer.work,
         message: answer.ok ? null : String(answer.message),

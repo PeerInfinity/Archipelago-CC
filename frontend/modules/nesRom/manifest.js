@@ -37,7 +37,8 @@
 import { canonicalJson, crc32, sha1, utf8 } from './hash.js';
 import { clearanceRule } from './ruleBytecode.js';
 import { buildExitTable } from './exitTable.js';
-import { sharedWorldOwnerAt } from '../mazeRoom/mazeRoomEngine.js';
+import { sharedWorldOwnerAt, sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
+import { otherPlayersItemId } from '../procgenCore/placedMazeItems.js';
 
 export const SPEC_VERSION = '1.0';
 export const ID_TABLES = Object.freeze(['regions', 'locations', 'exits', 'entrances', 'items', 'gates']);
@@ -108,6 +109,25 @@ export function worldTokens(rooms, items) {
             if (Object.hasOwn(items, token)) throw new Error(`nesRom manifest: room ${room} button ${id} holds "${token}", which is also an AP item (not packed)`);
             out.add(token);
         }
+        for (const o of sidedOpeners(world)) out.add(openedToken(o.event));
+    }
+    return [...out].sort();
+}
+
+/** S11: the token a key-side lock holds once opened this visit (the maze's `openerEvents`), named after its event. */
+export const openedToken = (event) => `opened: ${event}`;
+
+/**
+ * S11: the events a world's obstacles report when they open, sorted: every event of a placed obstacle and every latching
+ * button's (the maze's `obstacleEventsOpened`). Each is a CHECK: a manifest location with no cell, marked
+ * `opens: 'event'` (where the host sends it; the session reads only that mark, never the name's shape).
+ */
+export function openEvents(rooms) {
+    const out = new Set(latchEvents(rooms));
+    for (const world of rooms.values()) {
+        for (const id of new Set(world.obstacles?.values() ?? [])) {
+            for (const ev of world.obstacleLib?.[id]?.events ?? []) out.add(ev.name);
+        }
     }
     return [...out].sort();
 }
@@ -167,6 +187,10 @@ export function buildManifest(input, opts = {}) {
             cells.set(locName, { room, x, y, item: world.items.get(pk) });
         }
     }
+    const openers = openEvents(rooms);
+    const openerSet = new Set(openers.filter((n) => !cells.has(n)));
+    const openerRoom = new Map(); // the world (its carrier) an opener check belongs to when AP names no region for it
+    for (const [room, world] of rooms) for (const n of openEvents(new Map([[room, world]]))) if (!openerRoom.has(n)) openerRoom.set(n, room);
     const apLocations = new Map();
     for (const [region, r] of Object.entries(regions)) {
         for (const l of r.locations ?? []) {
@@ -174,6 +198,7 @@ export function buildManifest(input, opts = {}) {
             // S9: an AP EVENT location (id null) on NO cell (a latch's event) is not a ROM location: the AP state carries its
             // event item, which the host sends through the ring (manifest `event`). One ON a cell is an event pickup, a
             // location with no AP id as before (topdown's "Chalice Home").
+            if (openerSet.has(l.name)) { openerRoom.set(l.name, region); continue; } // S11: a check with no cell (below)
             if (!cell && (l.id === null || l.id === undefined)) continue;
             if (!cell) throw new Error(`nesRom manifest: AP location ${l.name} (region ${region}) has no cell in any room`);
             if (carrierOf(region) !== cell.room) throw new Error(`nesRom manifest: location ${l.name} is in region ${region} but on a cell of ${cell.room}`);
@@ -187,13 +212,14 @@ export function buildManifest(input, opts = {}) {
     for (const name of cells.keys()) {
         if (!apLocations.has(name)) throw new Error(`nesRom manifest: cell location ${name} is not an AP location`);
     }
-    const locationTable = assignIds([...apLocations.keys()], prev?.locations);
+    const locationTable = assignIds([...apLocations.keys(), ...openerSet], prev?.locations);
 
     // S9: the latch EVENTS (a press carried from an earlier visit, ⚖ the maintainer 2026-12-14 31a25dc5; planner ruling
     // Q2 (a)) are local items after the AP items: the AP snapshot carries the event by name, as it carries an item, and
     // the host sends it through the ring. Never an AP item, a location, a loc bit or a menu entry (manifest `event`).
-    const events = latchEvents(rooms).filter((n) => !Object.hasOwn(items, n));
-    const itemTable = assignIds([...Object.keys(items), ...events], prev?.items);
+    // S11: every opener event is one, also when AP lists it among its items: its item is never drawn or listed.
+    const events = openers.filter((n) => !cells.has(n));
+    const itemTable = assignIds([...new Set([...Object.keys(items), ...events])], prev?.items);
     const eventSet = new Set(events);
     const itemIds = idMap(itemTable);
 
@@ -235,7 +261,9 @@ export function buildManifest(input, opts = {}) {
         start_entrance: entranceIds.get(exitTable.start),
         goal: completion?.type === 'item_check' ? { kind: 'item', item: goalItem } : { kind: completion?.type ?? 'none' },
         regions: regionTable,
-        locations: locationTable.map((e) => (e.retired ? e : {
+        locations: locationTable.map((e) => (e.retired ? e : openerSet.has(e.name) ? {
+            ...e, region: regionIds.get(openerRoom.get(e.name)), ap_id: null, opens: 'event',
+        } : {
             ...e,
             region: regionIds.get(apLocations.get(e.name).region),
             ap_id: apLocations.get(e.name).ap_id,
@@ -269,16 +297,17 @@ export function buildManifest(input, opts = {}) {
         gates: idMap(gateTable),
         tokens: idMap(tokenTable),
     };
-    // the vanilla item of each location: the AP item when it is this player's own
+    // what each location grants with no host: the AP item when it is this player's own, nothing for another player's.
+    // The cell already holds the placed item (`worldInput`); a cell that holds anything else is refused.
     const locationCells = new Map();
     for (const [name, cell] of cells) {
         const ap = apLocations.get(name);
         const own = ap.player === undefined || String(ap.player) === input.player;
-        if (own && ap.item !== cell.item) {
+        if (cell.item !== (own ? ap.item : otherPlayersItemId(ap.item))) {
             throw new Error(`nesRom manifest: location ${name} holds ${ap.item} in AP but ${cell.item} on its cell`);
         }
-        const vanilla = own ? itemIds.get(cell.item) : 0;
-        if (own && !vanilla) throw new Error(`nesRom manifest: location ${name}'s item ${cell.item} is not an AP item`);
+        const vanilla = own ? itemIds.get(ap.item) : 0;
+        if (own && !vanilla) throw new Error(`nesRom manifest: location ${name}'s item ${ap.item} is not an AP item`);
         locationCells.set(name, { ...cell, room: cell.region ?? cell.room, id: ids.locations.get(name), vanillaItem: vanilla });
     }
     return { manifest, ids, exitTable, gatesByRoom, locationCells };

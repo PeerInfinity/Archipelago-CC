@@ -16414,7 +16414,8 @@
                 ]
               },
               "at": "12,2",
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "rock_18_11": {
               "id": "rock_18_11",
@@ -17332,7 +17333,8 @@
                 ]
               },
               "at": "6,7",
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "rock_ghostsword": {
               "id": "rock_ghostsword",
@@ -17342,7 +17344,8 @@
               "struck_by": [
                 "ghostsword"
               ],
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "atlas_gate_0": {
               "id": "atlas_gate_0",
@@ -20812,6 +20815,22 @@
               "display": {
                 "mode": "tree"
               }
+            },
+            "L12 chest 20,51 open": {
+              "id": "L12 chest 20,51 open",
+              "name": "L12 chest 20,51 open",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "L12 chest 20,51 open"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "memory": true
             }
           },
           "entry_gates": [
@@ -21353,19 +21372,19 @@
               "x": 20,
               "y": 51,
               "dir": "E",
-              "gate": null
+              "gate": "L12 chest 20,51 open"
             },
             {
               "x": 20,
               "y": 51,
               "dir": "S",
-              "gate": null
+              "gate": "L12 chest 20,51 open"
             },
             {
               "x": 20,
               "y": 51,
               "dir": "W",
-              "gate": null
+              "gate": "L12 chest 20,51 open"
             },
             {
               "x": 22,
@@ -22594,7 +22613,8 @@
                 ]
               },
               "at": "6,5",
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "rock_6_1": {
               "id": "rock_6_1",
@@ -22631,7 +22651,8 @@
                 ]
               },
               "at": "6,1",
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "lock_0": {
               "id": "lock_0",
@@ -22670,6 +22691,22 @@
               "display": {
                 "mode": "tree"
               }
+            },
+            "L15 chest 9,6 open": {
+              "id": "L15 chest 9,6 open",
+              "name": "L15 chest 9,6 open",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "L15 chest 9,6 open"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "memory": true
             }
           },
           "blocks": [
@@ -22986,13 +23023,13 @@
               "x": 9,
               "y": 6,
               "dir": "E",
-              "gate": null
+              "gate": "L15 chest 9,6 open"
             },
             {
               "x": 9,
               "y": 6,
               "dir": "S",
-              "gate": null
+              "gate": "L15 chest 9,6 open"
             }
           ],
           "block_sinks": [
@@ -23399,7 +23436,8 @@
                 ]
               },
               "at": "7,5",
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "rock_6_5": {
               "id": "rock_6_5",
@@ -23420,7 +23458,8 @@
                 ]
               },
               "at": "6,5",
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "rock_6_4": {
               "id": "rock_6_4",
@@ -23449,7 +23488,8 @@
                 ]
               },
               "at": "6,4",
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "rope_2_1": {
               "id": "rope_2_1",
@@ -23490,7 +23530,8 @@
                 "sword",
                 "spear"
               ],
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "atlas_gate_0": {
               "id": "atlas_gate_0",
@@ -24108,19 +24149,36 @@
               "locationName": "Level 017 - Chest"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "L17 chest 8,1 open": {
+              "id": "L17 chest 8,1 open",
+              "name": "L17 chest 8,1 open",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "L17 chest 8,1 open"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "memory": true
+            }
+          },
           "entry_gates": [
             {
               "x": 8,
               "y": 1,
               "dir": "E",
-              "gate": null
+              "gate": "L17 chest 8,1 open"
             },
             {
               "x": 8,
               "y": 1,
               "dir": "W",
-              "gate": null
+              "gate": "L17 chest 8,1 open"
             }
           ],
           "atlas_region": "level_17",
@@ -27245,7 +27303,8 @@
                 ]
               },
               "at": "3,14",
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "atlas_gate_0": {
               "id": "atlas_gate_0",
@@ -28285,19 +28344,36 @@
               "locationName": "Level 036 - Chest"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "L36 chest 4,3 open": {
+              "id": "L36 chest 4,3 open",
+              "name": "L36 chest 4,3 open",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "L36 chest 4,3 open"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "memory": true
+            }
+          },
           "entry_gates": [
             {
               "x": 4,
               "y": 3,
               "dir": "E",
-              "gate": null
+              "gate": "L36 chest 4,3 open"
             },
             {
               "x": 4,
               "y": 3,
               "dir": "W",
-              "gate": null
+              "gate": "L36 chest 4,3 open"
             }
           ],
           "atlas_region": "level_36",
@@ -39727,7 +39803,8 @@
                 "sword",
                 "spear"
               ],
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "atlas_gate_0": {
               "id": "atlas_gate_0",
@@ -46429,7 +46506,8 @@
                 "sword",
                 "spear"
               ],
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "atlas_gate_0": {
               "id": "atlas_gate_0",
@@ -56899,7 +56977,8 @@
                 ]
               },
               "at": "7,8",
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "rock_8_10": {
               "id": "rock_8_10",
@@ -56928,7 +57007,8 @@
                 ]
               },
               "at": "8,10",
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "atlas_gate_0": {
               "id": "atlas_gate_0",
@@ -66024,6 +66104,22 @@
               "display": {
                 "mode": "tree"
               }
+            },
+            "L71 chest 10,16 open": {
+              "id": "L71 chest 10,16 open",
+              "name": "L71 chest 10,16 open",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "L71 chest 10,16 open"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "memory": true
             }
           },
           "buttons": [
@@ -66098,13 +66194,13 @@
               "x": 10,
               "y": 16,
               "dir": "S",
-              "gate": null
+              "gate": "L71 chest 10,16 open"
             },
             {
               "x": 10,
               "y": 16,
               "dir": "W",
-              "gate": null
+              "gate": "L71 chest 10,16 open"
             },
             {
               "x": 18,
@@ -68054,7 +68150,8 @@
                 "sword",
                 "spear"
               ],
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "atlas_gate_0": {
               "id": "atlas_gate_0",
@@ -76665,6 +76762,22 @@
               "display": {
                 "mode": "tree"
               }
+            },
+            "L80 chest 1,8 open": {
+              "id": "L80 chest 1,8 open",
+              "name": "L80 chest 1,8 open",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "L80 chest 1,8 open"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "memory": true
             }
           },
           "entry_gates": [
@@ -76672,7 +76785,7 @@
               "x": 1,
               "y": 8,
               "dir": "E",
-              "gate": null
+              "gate": "L80 chest 1,8 open"
             }
           ],
           "pulls": [
@@ -81224,25 +81337,42 @@
               "locationName": "Level 090 - Chest"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "L90 chest 3,2 open": {
+              "id": "L90 chest 3,2 open",
+              "name": "L90 chest 3,2 open",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "L90 chest 3,2 open"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "memory": true
+            }
+          },
           "entry_gates": [
             {
               "x": 3,
               "y": 2,
               "dir": "E",
-              "gate": null
+              "gate": "L90 chest 3,2 open"
             },
             {
               "x": 3,
               "y": 2,
               "dir": "S",
-              "gate": null
+              "gate": "L90 chest 3,2 open"
             },
             {
               "x": 3,
               "y": 2,
               "dir": "W",
-              "gate": null
+              "gate": "L90 chest 3,2 open"
             }
           ],
           "atlas_region": "level_90",
@@ -84283,7 +84413,8 @@
                 "sword",
                 "spear"
               ],
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "atlas_gate_0": {
               "id": "atlas_gate_0",
@@ -84837,7 +84968,8 @@
               "struck_by": [
                 "ghostsword"
               ],
-              "color": "#7a6a55"
+              "color": "#7a6a55",
+              "memory": true
             },
             "atlas_gate_0": {
               "id": "atlas_gate_0",

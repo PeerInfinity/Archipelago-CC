@@ -14,7 +14,7 @@ from collections import defaultdict
 
 import Utils
 from .analyzer import analyze_rule, reset_analyze_rule_counter
-from .analyzer.cache import clear_caches as clear_analyzer_caches
+from .analyzer.cache import clear_caches as clear_analyzer_caches, closure_func_identity_cache
 from .games import get_game_export_handler, clear_handler_cache
 from . import format_fallback
 # The import failure, kept AS TEXT: when it is set, a rule_builder/both export
@@ -228,7 +228,8 @@ def classification_has_higher_priority(new_classification: str, current_classifi
 # Key: (id(rule_func), id(game_handler), player, rule_target_name)
 # Including rule_target_name prevents cache collisions when the same function
 # is used for multiple targets with different results (e.g., Paint locations)
-_rule_analysis_cache: Dict[Tuple[int, int, Optional[int], Optional[str]], Any] = {}
+# Value: (rule_func, result). Holding rule_func keeps a later function from getting its id.
+_rule_analysis_cache: Dict[Tuple[int, int, Optional[int], Optional[str]], Tuple[Any, Any]] = {}
 
 def clear_rule_cache():
     """Clear the rule analysis cache. Call between generations."""
@@ -826,11 +827,15 @@ def get_world_directory_name(game_name: str) -> str:
 
 # --- Configuration for Excluded Fields ---
 # Add keys here to exclude them from the final JSON output (e.g., to reduce size)
-# This applies recursively to nested structures.
+# This applies recursively to nested structures, except inside VERBATIM_KEYS.
 EXCLUDED_FIELDS = {
     'item_rule',
     'entrances',  # Exclude entrance arrays from regions (redundant with exits)
 }
+
+# Top-level blocks that are another program's documents, carried value for value: the names above mean something else in
+# them (a maze sidecar's `shared_world.entrances` is where the player stands on arrival, and the app refuses it without).
+VERBATIM_KEYS = ('preset_sidecars',)
 
 # Context-specific exclusions
 CONTEXT_EXCLUDED_FIELDS = {
@@ -1104,6 +1109,8 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
         # Reset the analyze_rule counter for each player to prevent accumulation
         # across players in a multiworld which can cause false infinite loop detection
         reset_analyze_rule_counter()
+        # What the analyzer found for the last player's functions can hold that player's options
+        closure_func_identity_cache.clear()
 
         # Get game name, world, and handler
         game_name = multiworld.game[player]
@@ -1223,6 +1230,9 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
                             helper_definitions[helper_name] = game_handler.postprocess_helper(
                                 helper_name, helper_definitions[helper_name]
                             )
+                    helper_definitions = game_handler.drop_uncalled_lost_helpers(
+                        helper_definitions, [section.get(player_str) for section in export_data.values()
+                                             if isinstance(section, dict)])
                     export_data['helpers'][player_str] = helper_definitions
                     logger.debug(f"Exported {len(helper_definitions)} helper definitions for player {player}")
             except Exception as e:
@@ -1433,7 +1443,7 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
 
     return export_data
 
-def _make_rule_dict_serializable(obj: Any) -> Any:
+def _make_rule_dict_serializable(obj: Any, to_dict: Any = None) -> Any:
     """
     Recursively convert Rule.Resolved objects in a dict to their serializable form.
 
@@ -1442,11 +1452,11 @@ def _make_rule_dict_serializable(obj: Any) -> Any:
     """
     if hasattr(obj, 'to_dict') and callable(obj.to_dict):
         # This is a Rule.Resolved object - convert it
-        return _make_rule_dict_serializable(obj.to_dict())
+        return _make_rule_dict_serializable(to_dict(obj) if to_dict else obj.to_dict(), to_dict)
     elif isinstance(obj, dict):
-        return {k: _make_rule_dict_serializable(v) for k, v in obj.items()}
+        return {k: _make_rule_dict_serializable(v, to_dict) for k, v in obj.items()}
     elif isinstance(obj, (list, tuple)):
-        return [_make_rule_dict_serializable(item) for item in obj]
+        return [_make_rule_dict_serializable(item, to_dict) for item in obj]
     else:
         # Primitive value (str, int, bool, etc.) or other non-rule object
         # If it has __str__ and is a rule-like object, convert to string
@@ -1491,23 +1501,23 @@ def process_regions(multiworld, player: int, game_handler=None, location_name_to
             )
 
             # Check cache first (before override to avoid recursive loops)
-            if cache_key in _rule_analysis_cache:
-                return _rule_analysis_cache[cache_key]
+            known = _rule_analysis_cache.get(cache_key)
+            if known is not None and known[0] is rule_func:
+                return known[1]
 
             # Check if this is a Rule Builder Resolved rule with native serialization
             # Rule Builder rules have a to_dict() method that provides native JSON serialization
             # The frontend now supports Rule Builder format natively via evaluateRuleBuilderRule
             if hasattr(rule_func, 'to_dict') and callable(rule_func.to_dict):
                 try:
-                    rb_dict = rule_func.to_dict()
                     # Recursively convert nested Resolved objects to their dict form
-                    rb_dict = _make_rule_dict_serializable(rb_dict)
+                    rb_dict = _make_rule_dict_serializable(rule_func, getattr(game_handler, 'rule_to_dict', None))
                     # Allow game handlers to transform Rule Builder format rules
                     # This enables handlers to resolve unresolved references (e.g., variable names)
                     if game_handler and hasattr(game_handler, 'expand_rule'):
                         rb_dict = game_handler.expand_rule(rb_dict)
                     # Cache and return Rule Builder format directly
-                    _rule_analysis_cache[cache_key] = rb_dict
+                    _rule_analysis_cache[cache_key] = (rule_func, rb_dict)
                     logger.debug(f"Exported Rule Builder format for {target_type} '{rule_target_name}': {rb_dict.get('rule', 'unknown')}")
                     return rb_dict
                 except Exception as e:
@@ -1520,11 +1530,12 @@ def process_regions(multiworld, player: int, game_handler=None, location_name_to
             # raises), so serialize them structurally instead.
             elif is_foreign_resolved_rule(rule_func):
                 try:
-                    rb_dict = serialize_foreign_resolved_rule(rule_func)
+                    rb_dict = serialize_foreign_resolved_rule(
+                        rule_func, getattr(game_handler, 'custom_rule_node', None))
                     rb_dict = _make_rule_dict_serializable(rb_dict)
                     if game_handler and hasattr(game_handler, 'expand_rule'):
                         rb_dict = game_handler.expand_rule(rb_dict)
-                    _rule_analysis_cache[cache_key] = rb_dict
+                    _rule_analysis_cache[cache_key] = (rule_func, rb_dict)
                     logger.debug(
                         f"Exported foreign Rule Builder format for {target_type} "
                         f"'{rule_target_name}': {rb_dict.get('rule', 'unknown')}"
@@ -1549,10 +1560,10 @@ def process_regions(multiworld, player: int, game_handler=None, location_name_to
                     # Check for Terraria's sentinel value for "always accessible"
                     if isinstance(override_result, dict) and override_result.get('__terraria_handled__'):
                         actual_result = override_result.get('__value__')
-                        _rule_analysis_cache[cache_key] = actual_result
+                        _rule_analysis_cache[cache_key] = (rule_func, actual_result)
                         return actual_result
                     # Cache the override result before returning
-                    _rule_analysis_cache[cache_key] = override_result
+                    _rule_analysis_cache[cache_key] = (rule_func, override_result)
                     return override_result
 
             # Unwrap functools.partial objects to get the underlying function
@@ -1653,7 +1664,7 @@ def process_regions(multiworld, player: int, game_handler=None, location_name_to
 
                 # Cache the result before returning
                 if expanded:
-                    _rule_analysis_cache[cache_key] = expanded
+                    _rule_analysis_cache[cache_key] = (rule_func, expanded)
 
                 return expanded
             else:
@@ -2639,6 +2650,23 @@ def remove_excluded_fields(data, excluded_keys):
     else:
         return data
 
+def apply_field_exclusions(data):
+    """ The export data without the excluded fields; the VERBATIM_KEYS blocks are kept as they are. """
+    filtered_data = remove_excluded_fields(data, EXCLUDED_FIELDS)
+
+    # Apply context-specific exclusions
+    if CONTEXT_EXCLUDED_FIELDS:
+        filtered_data = process_field_exclusions(
+            filtered_data,
+            context_excluded_fields=CONTEXT_EXCLUDED_FIELDS,
+            global_excluded_fields=EXCLUDED_FIELDS
+        )
+
+    for key in VERBATIM_KEYS:
+        if key in data:
+            filtered_data[key] = data[key]
+    return filtered_data
+
 # --- Helper function for common data processing steps ---
 def _get_cleaned_rules_data(multiworld) -> Dict[str, Any]:
     """
@@ -3034,16 +3062,7 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
             Boolean indicating success
         """
         try:
-            # Apply field exclusions
-            filtered_data = remove_excluded_fields(data, EXCLUDED_FIELDS)
-
-            # Apply context-specific exclusions
-            if CONTEXT_EXCLUDED_FIELDS:
-                filtered_data = process_field_exclusions(
-                    filtered_data,
-                    context_excluded_fields=CONTEXT_EXCLUDED_FIELDS,
-                    global_excluded_fields=EXCLUDED_FIELDS
-                )
+            filtered_data = apply_field_exclusions(data)
 
             # Write to file. For procgen output (rules.json with
             # preset_sidecars), collapse each sidecar's `tiles` array

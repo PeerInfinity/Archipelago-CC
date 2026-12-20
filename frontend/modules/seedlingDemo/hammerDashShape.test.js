@@ -32,6 +32,7 @@ import { AXE_WITNESSES, axePlan, axeStaging } from '../../../scripts/procgen/pla
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { DEFAULT_TOLERANCE } from './botDriverV1.js';
 import { createLevelRun } from './levelRun.js';
+import { withAxeHubHug } from './axeHubHug.js';
 import { withContactFidelity } from './contactFidelity.js';
 import { atlasLevelSource } from './levelSource.js';
 import { ROLES } from './levelWorld.js';
@@ -194,7 +195,10 @@ describe('seedling DK (i) — DASH_LEG_PRECHECK: a corridor with a clean leg no 
     }, 60_000);
 
     it('the D2 counter-example whole: ON, `plan-seedling-axe-witness` plans axe-l48-reach-l49 at 368 ticks (K = 40: 585)', async () => {
-        const { solved } = await withContactFidelity(AXE_FIDELITY, () => withDashLegPrecheck(true, () => axePlan(AXE)));
+        // recorded before AXE_HUB_HUG went ON (2026-12-16): pinned OFF, the BEFORE values kept (ON: still 368 t, 5
+        // windows: report `seedling-hammer-l74-l75.md`)
+        const { solved } = await withAxeHubHug(false, () => withContactFidelity(AXE_FIDELITY,
+            () => withDashLegPrecheck(true, () => axePlan(AXE))));
         expect(solved.out.perTick.length).toBe(368);
         expect(solved.out.dashes.windows).toBe(8);
     }, 180_000);

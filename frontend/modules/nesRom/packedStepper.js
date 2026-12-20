@@ -65,9 +65,21 @@
  *   A latch whose event item is carried is down whatever stands on it, and is never recorded as latched (the maze's
  *     `noteLatches` skip: the record would only split the state).
  *   A door (`kind: 'door'`) is a gate like any other: nothing here reads a kind.
+ *
+ * ⛓ OPENED OBSTACLES (S11, data format 7; the maze's `obstacleEventsOpened`, `sidedOpeners` and `noteLatches` are the
+ * reference). An accepted step reports `opens`: the checks (location ids) of what it opened, held or not:
+ *   a rock it broke; a latching button it latched; a KEY-SIDE LOCK it opened (the step ended on, or left, the lock's
+ *   stand cell with its gate open: the lock's bit, n_buttons + its index, joins `latched`, and its token is held for the
+ *   visit); and the OPEN entry of the cell a move entered (a chest, a lock, a tree: it could only be entered open).
+ *   ARRIVE reports nothing and opens no lock (it is not a step), though a latch stood on then is latched, as in the maze.
+ *   A lock or a latch whose event item is carried is open already and is not recorded.
+ *   The engine loop checks them as locations, before the step's own location, exit or crossing is told. A step a host must
+ *   answer as a crossing reports nothing until ARRIVE(0): a refused crossing (STAY) is no step, so it opened nothing, and
+ *   what it latched is put back ("The answer" below).
+ *   VANILLA (no host): the check's event item is granted at once (t.checkItem), as the maze's state manager gives it.
  */
 import { evalBytecode } from './ruleBytecode.js';
-import { KIND_ENTRY, KIND_EXIT, KIND_GATE, KIND_LOCATION, KIND_ROCK, MAX_ROOM_BLOCKS, NO_CELL, NO_FACING } from './dataFormat.js';
+import { KIND_ENTRY, KIND_EXIT, KIND_GATE, KIND_LOCATION, KIND_OPEN, KIND_ROCK, MAX_ROOM_BLOCKS, NO_CELL, NO_FACING } from './dataFormat.js';
 
 export const IN_N = 0;
 export const IN_E = 1;
@@ -108,7 +120,7 @@ export function arrive(t, entranceId, turn = 0, counts = null) {
         facing: r?.startFacing ?? NO_FACING, broken: new Uint8Array(4),
         blocks: new Uint16Array(MAX_ROOM_BLOCKS).fill(NO_CELL), latched: new Uint8Array(4) };
     if (r) for (let i = 0; i < r.blocks.length; i++) s.blocks[i] = r.blocks[i].cell;
-    if (r) noteLatches(r, s, counts);
+    if (r) noteLatches(t, r, s, counts);
     return s;
 }
 
@@ -145,19 +157,35 @@ export function effective(t, room, s, counts) {
             eff[t.itemCount + bt.token] = 1;
         }
     }
+    for (let i = 0; i < room.openers.length; i++) {
+        if (latchedBit(s.latched, room.buttons.length + i)) eff[t.itemCount + room.openers[i].token] = 1;
+    }
     return eff;
 }
 
 /**
  * The maze's `noteLatches` on a fresh state (mutated): every latch button the player or a block stands on is latched,
- * unless its event item is carried (S9: it is down already; the maze skips it).
+ * unless its event item is carried (S9: it is down already; the maze skips it). S11: after a STEP (`step` = { from, opens,
+ * gateMode, gateBits }; null at ARRIVE) the key-side locks too: `from` is the cell the step left; the check of everything
+ * newly latched is pushed on `opens`.
  */
-function noteLatches(room, s, counts = null) {
+function noteLatches(t, room, s, counts = null, step = null) {
     for (let b = 0; b < room.buttons.length; b++) {
         if (!room.buttons[b].latch || latchedBit(s.latched, b)) continue;
         const ev = room.buttons[b].event;
         if (ev !== 0 && counts !== null && counts[ev] >= 1) continue;
-        if (pressedNow(room, s, b)) s.latched[b >> 3] |= 1 << (b & 7);
+        if (!pressedNow(room, s, b)) continue;
+        s.latched[b >> 3] |= 1 << (b & 7);
+        if (step !== null && room.buttons[b].check !== 0) step.opens.push(room.buttons[b].check);
+    }
+    if (step === null) return;
+    const here = s.y * room.width + s.x;
+    for (let i = 0; i < room.openers.length; i++) {
+        const o = room.openers[i], bit = room.buttons.length + i;
+        if ((o.stand !== here && o.stand !== step.from) || latchedBit(s.latched, bit) || counts[o.event] >= 1) continue;
+        if (!gateOpen(t, o.gate, effective(t, room, s, counts), step.gateMode, step.gateBits)) continue;
+        s.latched[bit >> 3] |= 1 << (bit & 7);
+        step.opens.push(o.check);
     }
 }
 
@@ -282,13 +310,20 @@ function strikePushes(t, room, s, k, eff, gateMode, gateBits) {
 
 /**
  * One step. Returns `null` when refused, else
- * `{ room, x, y, turn, loc, locItem, exit, exitEntrance }` (`locItem` = the
- * location's vanilla item id, overlay arg2; 0 = none or another player's).
+ * `{ room, x, y, turn, loc, locItem, exit, exitEntrance, opens }` (`locItem` = the
+ * location's vanilla item id, overlay arg2; 0 = none or another player's; `opens` (S11) = the checks of what it opened).
  */
 export function stepPacked(t, s, input, counts, gateMode = GATE_MODE_ROM_RULES, gateBits = null) {
     const r = stepCore(t, s, input, counts, gateMode, gateBits);
-    if (r !== null && r.latched !== undefined) noteLatches(t.rooms[s.room - 1], r, counts);
-    if (r !== null) r.cross = input <= IN_W ? crossAt(t, s.room, r.y * t.rooms[s.room - 1].width + r.x) : 0;
+    if (r === null) return null;
+    const room = t.rooms[s.room - 1];
+    r.opens = [];
+    if (r.broken !== undefined) for (let i = 0; i < room.rocks.length; i++) {
+        if (room.rocks[i].check !== 0 && brokenBit(r.broken, i) && !brokenBit(s.broken, i)) r.opens.push(room.rocks[i].check);
+    }
+    if (r.latched !== undefined) noteLatches(t, room, r, counts, { from: s.y * room.width + s.x, opens: r.opens, gateMode, gateBits });
+    if (r.open !== 0 && !r.opens.includes(r.open)) r.opens.push(r.open);
+    r.cross = input <= IN_W ? crossAt(t, s.room, r.y * room.width + r.x) : 0;
     return r;
 }
 
@@ -312,19 +347,19 @@ function stepCore(t, s, input, counts, gateMode, gateBits) {
     const eff = effective(t, room, s, counts);
     if (input === IN_WAIT) {
         return { room: s.room, x: s.x, y: s.y, turn: s.turn + 1, facing, broken: s.broken, blocks: s.blocks, latched,
-            loc: 0, locItem: 0, exit: 0, exitEntrance: 0 };
+            loc: 0, locItem: 0, exit: 0, exitEntrance: 0, open: 0 };
     }
     if (input >= IN_TURN && input < IN_TURN + 4) {
         if (facing === NO_FACING) return null;
         return { room: s.room, x: s.x, y: s.y, turn: s.turn + 1, facing: input - IN_TURN, broken: s.broken, blocks: s.blocks,
-            latched, loc: 0, locItem: 0, exit: 0, exitEntrance: 0 };
+            latched, loc: 0, locItem: 0, exit: 0, exitEntrance: 0, open: 0 };
     }
     if (input >= IN_USE && input < IN_USE + 8) {
         const broken = usePacked(t, room, s, input - IN_USE, eff);
         if (broken === null) return null;
         const blocks = strikePushes(t, room, s, input - IN_USE, eff, gateMode, gateBits);
         return { room: s.room, x: s.x, y: s.y, turn: s.turn + 1, facing, broken, blocks, latched,
-            loc: 0, locItem: 0, exit: 0, exitEntrance: 0 };
+            loc: 0, locItem: 0, exit: 0, exitEntrance: 0, open: 0 };
     }
     if (input < 0 || input > 3) return null;
     const nx = s.x + DX[input];
@@ -337,6 +372,7 @@ function stepCore(t, s, input, counts, gateMode, gateBits) {
     let locItem = 0;
     let exit = 0;
     let exitEntrance = 0;
+    let open = 0;
     for (let i = 0; i < ov.n; i++) {
         if (ov.cell[i] !== cell) continue;
         const kind = ov.kind[i];
@@ -348,6 +384,8 @@ function stepCore(t, s, input, counts, gateMode, gateBits) {
         } else if (kind === KIND_EXIT) {
             exit = ov.arg[i];
             exitEntrance = ov.arg2[i];
+        } else if (kind === KIND_OPEN) {
+            open = ov.arg[i];
         } else if (kind === KIND_ENTRY) {
             // v5: the maze's shutEntryAt (gate 0 = no entry that way)
             if ((ov.arg2[i] >> input) & 1 && (ov.arg[i] === 0 || !gateOpen(t, ov.arg[i], eff, gateMode, gateBits))) return null;
@@ -369,7 +407,7 @@ function stepCore(t, s, input, counts, gateMode, gateBits) {
         moveBlock(room, blocks, b, beyond);
     }
     return { room: s.room, x: nx, y: ny, turn: s.turn + 1, facing: facing === NO_FACING ? NO_FACING : input, broken: s.broken,
-        blocks, latched, loc, locItem, exit, exitEntrance };
+        blocks, latched, loc, locItem, exit, exitEntrance, open };
 }
 
 /*
@@ -400,9 +438,15 @@ function stepCore(t, s, input, counts, gateMode, gateBits) {
  *   lands on an exit tile (the tile belongs to the region crossed into) keeps the exit (`exitAfterCross`) and raises
  *   it once the crossing is answered (VANILLA: takes it).
  *   The answer: ARRIVE (any arg; the host sends 0) = the region is the crossed-into one, the player stays on the cell,
- *   every per-visit state is kept; STAY = back on the from-cell, the region unchanged, the exit dropped (the step stays
- *   counted, as STAY after an exit); PARK parks. The maze asks its loop-mode gate before the step and does not take it
- *   when refused: STAY ends in the same place.
+ *   every per-visit state is kept; STAY = back on the from-cell, the region unchanged, the exit dropped, and (S11)
+ *   the step undone: blocks, latches, facing and the count are as before it; PARK parks. The maze does the same when its
+ *   gate refuses a crossing (`executeMazeEntry`), and so does the app's JS panel.
+ *
+ * ⛓ S12, a REFUSED EXIT (engine 0.12.0): a refused exit changes nothing (⚖ the maintainer 2026-12-16 691fd225), so STAY
+ *   undoes the step as it does a crossing's (`undoStep`), and takes back exactly the checks the step set (`marked`: not
+ *   one that was set before it, not one in loc_known). A host sees those checks with the event and must not pass them on
+ *   before it has answered (apnesHost.js holds them). After an ACCEPTED crossing in the same step only the region stays
+ *   the new one (⚖ the maintainer 2026-12-17 452d67bc).
  */
 export const RS_BOOTING = 0;
 export const RS_BOOT_WAIT = 1;
@@ -436,6 +480,8 @@ export function createEngine(t, vanilla = false) {
         eventSeq: 0, eventType: 0, eventArg: 0,
         pendingExit: 0,
         pendingCross: 0, exitAfterCross: 0, exitAfterCrossEntrance: 0, locAfterCross: 0, // S9
+        opensAfterCross: [], // S11: what the crossing step opened, told once it is accepted
+        before: null, marked: [], // S12: what a refusal puts back (a step a host must answer), and the checks that step set
         itemsProcessed: 0,
         goal: 0,
         vanillaGrants: 0,
@@ -477,9 +523,30 @@ export function engineArrive(t, e, entranceId) {
     e.pendingCross = 0;
     e.exitAfterCross = 0;
     e.locAfterCross = 0;
+    dropOpens(e);
     e.romState = e.vanilla ? RS_VANILLA : RS_PLAYING;
     engineSelectOnArrive(t, e); // S7: the selection at a room load (the pad layer, below)
     return 1;
+}
+
+/** S11: nothing is waiting on a crossing's answer any more. */
+function dropOpens(e) {
+    e.opensAfterCross = [];
+}
+
+/** S12: the step a host refused did not happen: everything but the region is as before it, its own checks included. */
+function undoStep(e) {
+    e.x = e.fromX;
+    e.y = e.fromY;
+    if (e.before === null) return;
+    e.blocks = e.before.blocks;
+    e.latched = e.before.latched;
+    e.facing = e.before.facing;
+    e.turn -= 1;
+    for (let i = 0; i < e.marked.length; i++) e.locChecked[(e.marked[i] - 1) >> 3] &= ~(1 << ((e.marked[i] - 1) & 7));
+    if (e.marked.length !== 0) e.locSeq = (e.locSeq + 1) & 0xFF; // the bits changed: the host reads them again
+    e.before = null;
+    e.marked = [];
 }
 
 /** The exit a step landed on (spec §6.2): VANILLA takes it, a host is told (EXIT_TAKEN + EXIT_PENDING). */
@@ -508,6 +575,8 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
         if (input >= IN_N && input <= IN_W && e.facing !== NO_FACING) e.facing = input;
         return null;
     }
+    e.before = { blocks: e.blocks, latched: e.latched, facing: e.facing };
+    e.marked = [];
     e.fromX = e.x;
     e.fromY = e.y;
     e.x = r.x;
@@ -517,8 +586,10 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
     e.broken = r.broken;
     e.blocks = r.blocks;
     e.latched = r.latched;
-    // S9: a crossing is answered first, as the maze panel asks its loop gate before the step: the location the step
-    // landed on is checked on ARRIVE(0), never on STAY (planner ruling 2026-12-14 Q1 (a): a refusal, the panel's end state)
+    // S11: what a crossing step opened is told only once a host accepts it (a refused one opened nothing)
+    if (r.cross === 0 || e.vanilla) engineCheckOpens(t, e, r.opens);
+    // S9: a crossing is answered first: the location the step
+    // landed on is checked on ARRIVE(0), never on STAY (planner ruling 2026-12-14 Q1 (a): a refused crossing is no step)
     if (r.cross !== 0) {
         if (e.vanilla) {
             e.room = r.cross; // S9: no host, the ROM crosses itself
@@ -530,6 +601,7 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
             e.exitAfterCross = r.exit;
             e.exitAfterCrossEntrance = r.exitEntrance;
             e.locAfterCross = r.loc;
+            e.opensAfterCross = r.opens;
             e.romState = RS_EXIT_PENDING;
             return r;
         }
@@ -537,6 +609,11 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
     engineCheckLoc(t, e, r.loc, r.locItem);
     if (r.exit !== 0) engineTakeExit(t, e, r.exit, r.exitEntrance);
     return r;
+}
+
+/** S11: the checks of what a step opened (one already known or checked is done); VANILLA gives each its event item. */
+function engineCheckOpens(t, e, opens) {
+    for (let i = 0; i < opens.length; i++) engineCheckLoc(t, e, opens[i], t.checkItem[opens[i]]);
 }
 
 /** Spec §6.4: the location's bit (one loc_checked or loc_known already has is done); VANILLA grants its item. */
@@ -547,6 +624,7 @@ function engineCheckLoc(t, e, loc, locItem) {
     const m = 1 << (i & 7);
     if (((e.locChecked[b] | e.locKnown[b]) & m) !== 0) return;
     e.locChecked[b] |= m;
+    e.marked.push(loc);
     e.locSeq = (e.locSeq + 1) & 0xFF;
     if (e.vanilla && locItem !== 0) {
         engineGrant(t, e, locItem);
@@ -565,6 +643,8 @@ export function engineCommand(t, e, cmd, arg) {
             e.room = e.pendingCross;
             e.pendingCross = 0;
             e.romState = RS_PLAYING;
+            engineCheckOpens(t, e, e.opensAfterCross);
+            dropOpens(e);
             engineCheckLoc(t, e, e.locAfterCross, 0); // the step's location, filed under the region arrived in
             e.locAfterCross = 0;
             const x = e.exitAfterCross;
@@ -580,21 +660,20 @@ export function engineCommand(t, e, cmd, arg) {
         e.pendingCross = 0;
         e.exitAfterCross = 0;
         e.locAfterCross = 0;
+        dropOpens(e);
         e.romState = RS_PARKED;
         return 1;
     }
     if (cmd === CMD_STAY) {
         if (st !== RS_EXIT_PENDING) return 0;
-        e.x = e.fromX;
-        e.y = e.fromY;
+        undoStep(e);
         e.pendingExit = 0;
         e.pendingCross = 0;
         e.exitAfterCross = 0;
         e.locAfterCross = 0;
+        dropOpens(e);
         e.romState = RS_PLAYING;
-        // the stance changed: a latch on the from-cell is latched (it was, when it was stood on); nothing else moves
-        noteLatches(t.rooms[e.room - 1], e, e.counts);
-        return 1;
+        return 1; // the stance changed, so its tokens do; nothing new is latched (not a step)
     }
     return 0;
 }

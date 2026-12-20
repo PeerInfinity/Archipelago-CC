@@ -41,6 +41,9 @@ import { createRunForStaging, createTapeStepper, stagingFromTape } from './tapeR
 import { chaserDanger } from './dangerMap.js';
 import { playerBoxAt } from './playerPhysicsV2.js';
 import { LAPSE_NARROW_RETRY } from './solverBot.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 import { strikeCandidates } from './strikePolicy.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 
@@ -56,7 +59,8 @@ const leg403 = () => {
 
 const solve = (req, over = {}) => {
     const { passes = ANYTIME_PASSES, source, ...tape } = req;
-    return solveAnytime({ ...tape, ...over, source, levelSource: levelSourceFromAtlas(source.records) }, { passes });
+    return withDashWindowRefill(false, () => solveAnytime({ ...tape, ...over, source,
+        levelSource: levelSourceFromAtlas(source.records) }, { passes }));
 };
 
 const keysOf = (answer) => answer.plan.solution.map((k) => [...k].sort().join('+'));
@@ -143,17 +147,19 @@ describe('LAPSECOST D1 — the narrow strike policy', () => {
     // ALREADY-TRUE refusal: bob@208,448 has already left the world), not at the DETOUR rung's budget; the full pass then
     // spends the rest at `kill-chaser`. No single flip switch taken out restores the DETOUR refusal (measured: each of
     // the twelve OFF alone; CHOOSER_CUT OFF moves it to the ladder's EXHAUSTED at work 19, the rest keep the bait).
-    it('AFTER (the shipped defaults) of the MUTANT: still refused at 160 (the companion still solves it, 776 t) — but by the dashless pass\'s `bait` refusal at work 113, then the full pass\'s budget at `kill-chaser`', () => {
+    it('AFTER (the shipped defaults) of the MUTANT: still refused at 183 (the companion still solves it, 776 t) — but by the dashless pass\'s `bait` refusal at work 136, then the full pass\'s budget at `kill-chaser`', () => {
         const req = leg403();
         LAPSE_NARROW_RETRY.enabled = false;
         let on;
         try {
-            on = withContactFidelity({ strikeIframeLapse: true }, () => solve(req, { budgetWork: 160 }));
+            on = withContactFidelity({ strikeIframeLapse: true }, () => solve(req, { budgetWork: 183 }));
         } finally {
             LAPSE_NARROW_RETRY.enabled = true;
         }
         expect(on.ok).toBe(false);
-        expect(on.passes[0]).toMatchObject({ pass: 'dashless', ok: false, kind: 'refusal', work: 113 });
+        // work 113 at budget 160 until BULB_SHOVE shipped ON (2026-12-16): its rung is asked before BAIT and spends 23
+        // units, so the budget is 23 higher too: the full pass has the same units left and stops where it did
+        expect(on.passes[0]).toMatchObject({ pass: 'dashless', ok: false, kind: 'refusal', work: 136 });
         expect(on.passes[0].deadline).toBeUndefined();
         expect(on.passes[1]).toMatchObject({ pass: 'full', ok: false, deadline: 'kill-chaser', limit: 'budget' });
         expect(on.message).toContain('-> bait (bob@208,448): the dwell\'s condition (bob@208,448 has left the world');

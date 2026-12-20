@@ -12,7 +12,9 @@ import { cloneWorld, serializeMazeLevel } from './procgenMaze.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { createEditSession, rectCopy, rectMoveOps, rectPasteOps } from '../procgenCore/editCore.js';
 import { createMazeSetAdapter, createSetSession, setRecord, closeRoomSession } from './mazeSetAdapter.js';
-import { STRIKE_OPS, STRIKE_TEXTS, strikeFeatureProblem } from './mazeStrikeFeatures.js';
+import { STRIKE_OPS, STRIKE_TEXTS, cellsOfObstacle, isStruckRecord, strikeFeatureProblem } from './mazeStrikeFeatures.js';
+import { engineRulesOf } from './mazeAtlasDerivation.js';
+import { obstacleEventsOpened } from './mazeObstacleEvents.js';
 import { seedlingDerivedRooms } from './mazeFeatureCensus.testkit.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { derivedRoomCopyOf, viewOnlySentence } from './mazeDerivedCopy.js';
@@ -86,13 +88,15 @@ describe('author, save, load again, play', () => {
     it('a stance: the rock breaks from that tile and facing only; removing the last one says so', () => {
         const w = fresh();
         ok(w, struck('rock', 3, 1));
-        expect(ok(w, { op: 'setStance', x: 3, y: 2, dir: 'N', of: '3,1', action: 'strike_1' }).description).toBe('');
+        expect(ok(w, { op: 'setStance', x: 3, y: 2, dir: 'N', of: '3,1', action: 'strike_1' }).description)
+            .toBe('The rock at (3,1) can now be struck from (3,2) facing N with Sword.');
         expect(w.obstacleLib.rock_1.struck_from).toEqual({ strike_1: ['3,2,N'] });
         const back = deserializeMazeWorld(saved(w));
         expect(pos(back, ['E', HIT, 'E'], ['Sword'])).toBe('2,1'); // from the west: not the stance
         expect(pos(back, ['S', 'E', 'E', 'TURN_N', HIT, 'N'], ['Sword'])).toBe('3,1'); // from below: it is
         ok(w, { op: 'setStance', x: 2, y: 1, dir: 'E', of: '3,1', action: 'strike_1' });
-        expect(ok(w, { op: 'clearStance', x: 3, y: 2, dir: 'N', of: '3,1', action: 'strike_1' }).description).toBe('');
+        expect(ok(w, { op: 'clearStance', x: 3, y: 2, dir: 'N', of: '3,1', action: 'strike_1' }).description)
+            .toBe('The rock at (3,1) can no longer be struck from (3,2) facing N with Sword.');
         expect(ok(w, { op: 'clearStance', x: 2, y: 1, dir: 'E', of: '3,1', action: 'strike_1' }).description)
             .toBe('The rock at (3,1) can now be struck from any side with Sword.');
         expect(w.obstacleLib.rock_1).not.toHaveProperty('struck_from');
@@ -229,9 +233,11 @@ describe('a shared strike item (T15): one edit, everything that uses it', () => 
     it('a second strike item, and one fewer, down to the one it needs (T27)', () => {
         const w = fresh();
         ok(w, struck('rock', 2, 2));
-        expect(ok(w, { op: 'setStruckBy', x: 2, y: 2, action: 'strike_2', on: true, item: 'Fire', key: null }).description).toBe('');
+        expect(ok(w, { op: 'setStruckBy', x: 2, y: 2, action: 'strike_2', on: true, item: 'Fire', key: null }).description)
+            .toBe('The rock at (2,2) can now also be opened with Fire.');
         expect(w.obstacleLib.rock_1.struck_by).toEqual(['strike_1', 'strike_2']);
-        ok(w, { op: 'setStruckBy', x: 2, y: 2, action: 'strike_1', on: false });
+        expect(ok(w, { op: 'setStruckBy', x: 2, y: 2, action: 'strike_1', on: false }).description)
+            .toBe('The rock at (2,2) can no longer be opened with Sword.');
         expect(Object.keys(w.actionLib)).toEqual(['strike_2']);
         expect(no(w, { op: 'setStruckBy', x: 2, y: 2, action: 'strike_2', on: false })).toBe('The rock at (2,2) has no strike item that can open it.');
     });
@@ -299,14 +305,16 @@ describe('the refusals, by exact approved text', () => {
         expect(ok(w, struck('rock', 2, 2)).description).toBe('Placed a rock at (2,2), opened by Sword.');
         expect(ok(w, struck('pole', 3, 2)).description).toBe('Placed a light pole at (3,2), opened by Sword.');
         expect(ok(w, struck('rope', 4, 2)).description).toBe('Placed a rope at (4,2), opened by Sword.');
-        expect(Object.keys(STRIKE_TEXTS)).toHaveLength(13);
+        expect(Object.keys(STRIKE_TEXTS)).toHaveLength(19);
     });
-    it('a block that is there already says so; a press that changes its kind says nothing', () => {
+    it('a block that is there already says so; a press that changes its kind says what pushes it now', () => {
         const w = fresh();
         ok(w, { op: 'setBlockKind', x: 3, y: 2, kind: 'walk' });
         const same = ok(w, { op: 'setBlockKind', x: 3, y: 2, kind: 'walk' });
         expect(same.description).toBe('A block is already at (3,2).');
-        expect(ok(w, { op: 'setBlockKind', x: 3, y: 2, kind: 'struck_1', action: 'strike_1', item: 'Spear', key: null }).description).toBe('');
+        expect(ok(w, { op: 'setBlockKind', x: 3, y: 2, kind: 'struck_1', action: 'strike_1', item: 'Spear', key: null }).description)
+            .toBe('The block at (3,2) is now pushed by a strike with Spear.');
+        expect(ok(w, { op: 'setBlockKind', x: 3, y: 2, kind: 'walk' }).description).toBe('The block at (3,2) is now pushed by walking.');
     });
 });
 
@@ -447,6 +455,10 @@ it('a Seedling-derived room takes none of the six ops; its editable copy takes e
         expect(() => close(derived, ops), name).toThrow(viewOnlySentence(derived, 0));
         expect(close(copy, ops), name).not.toBe(JSON.stringify(copy.payload));
     }
+    // ⛓ lab-maze-strike-texts: and one strike item fewer
+    const fewer = [...cases.setStruckBy, { op: 'setStruckBy', x: rock.x, y: rock.y, action: 'strike_f4', on: false }];
+    expect(() => close(derived, fewer)).toThrow(viewOnlySentence(derived, 0));
+    expect(close(copy, fewer)).not.toBe(close(copy, cases.setStruckBy));
 });
 
 it('every key the ops write is one the edit half declares for that feature', () => {
@@ -465,4 +477,224 @@ it('every key the ops write is one the edit half declares for that feature', () 
 it('cloneWorld shares the libraries, which is why the ops above replace them', () => {
     const w = fresh();
     expect(cloneWorld(w).obstacleLib).toBe(w.obstacleLib);
+});
+
+/* ── lab-maze-strike-texts: four lines, and one strike item more or fewer. Every line below by exact text (⚖ the
+ * maintainer 0a8311ba-1e08-483f-9487-9e9420825bd4, 2026-12-16) ─────────────────────────────────────────────────── */
+
+const add = (x, y, action, more = {}) => ({ op: 'setStruckBy', x, y, action, on: true, ...more });
+const remove = (x, y, action) => ({ op: 'setStruckBy', x, y, action, on: false });
+const NAMES = ['event', 'events', 'opened_by'];
+const namesOf = (e) => Object.fromEntries(NAMES.filter((k) => Object.hasOwn(e, k)).map((k) => [k, e[k]]));
+
+describe('a press that changes nothing says none of the lines (⚖ 0a8311ba)', () => {
+    it('a stance there already, one that is not there, an item it has, an item it has not', () => {
+        const w = fresh();
+        ok(w, struck('rock', 3, 2));
+        ok(w, struck('pole', 5, 2, { action: 'strike_2', item: 'Wand' }));
+        const stance = { x: 2, y: 2, dir: 'E', of: '3,2', action: 'strike_1' };
+        ok(w, { op: 'setStance', ...stance });
+        const before = bytes(w);
+        for (const op of [{ op: 'setStance', ...stance }, { op: 'clearStance', ...stance, dir: 'N' }, add(3, 2, 'strike_1'), remove(3, 2, 'strike_2')]) {
+            expect(ok(w, op).description, op.op).toBe('');
+            expect(bytes(w), op.op).toBe(before);
+        }
+    });
+
+    const shared = (more = {}) => deserializeMazeWorld(side(room(['#######', '#P.r.rX', '#.....#', '#######'], { r: { obstacle: 'rk' } }, {
+        action_lib: { s: { item: 'Sword', primitive: 'strike', condition: 'strikes' } },
+        obstacleLib: { rk: { id: 'rk', kind: 'rock', clear_set: [], struck_by: ['s'], ...more } },
+    })));
+    it('…and gives no tile of a shared record a record of its own (setStruckBy)', () => {
+        const w = shared();
+        const before = bytes(w);
+        expect(ok(w, add(3, 1, 's')).description).toBe('');
+        expect(bytes(w)).toBe(before);
+        expect(ok(w, remove(3, 1, 'gone')).description).toBe('');
+        expect(bytes(w)).toBe(before);
+    });
+    it('…nor does setStance, on the one record that could: a shared one holding the stance in memory (no loaded room has it)', () => {
+        // ⛓ the engine's loader refuses `struck_from` without `at`, so it is put there by hand
+        const w = shared();
+        w.obstacleLib = { rk: { ...w.obstacleLib.rk, struck_from: { s: ['2,1,E'] } } };
+        ok(w, { op: 'setStance', x: 2, y: 1, dir: 'E', of: '3,1', action: 's' });
+        expect(Object.keys(w.obstacleLib)).toEqual(['rk']);
+    });
+
+    it('a block kind with no approved words says nothing: both walked and struck, or moved or woken by a pulse (DEVIATION)', () => {
+        const w = fresh();
+        ok(w, { op: 'setBlockKind', x: 2, y: 3, kind: 'walk' });
+        ok(w, { op: 'setBlockKind', x: 3, y: 3, kind: 'struck_1', action: 'strike_1', item: 'Spear', key: null });
+        const kind = (more) => ({ walk: false, struckBy: ['strike_1'], pulsed: false, wake: null, ...more });
+        w.blockLib = {
+            ...w.blockLib, both: kind({ walk: true }), pulsed: kind({ struckBy: [], pulsed: true }),
+            asleep: kind({ wake: { struckBy: ['strike_1'], becomes: 'walk' } }),
+        };
+        for (const k of ['both', 'pulsed', 'asleep']) {
+            const c = cloneWorld(w);
+            expect(ok(c, { op: 'setBlockKind', x: 2, y: 3, kind: k }).description, k).toBe('');
+            expect(c.blocks.get('2,3'), k).toBe(k);
+        }
+    });
+    it('only the pressed block gets a line, not the plain ones that became walked with it', () => {
+        const w = fresh();
+        for (const x of [2, 3, 4]) ok(w, { op: 'setBlock', x, y: 3 });
+        expect(ok(w, { op: 'setBlockKind', x: 3, y: 3, kind: 'struck_1', action: 'strike_1', item: 'Spear', key: null }).description)
+            .toBe('The block at (3,3) is now pushed by a strike with Spear.');
+    });
+});
+
+describe('a second strike item, added and removed (⚖ 0a8311ba)', () => {
+    const FEATURES = { rock: 'rock', pole: 'light pole', rope: 'rope' };
+    it.each(Object.keys(FEATURES))('%s: new to the room, and already used elsewhere: Add then Remove gives the bytes back', (feature) => {
+        for (const elsewhere of [false, true]) {
+            const w = fresh();
+            ok(w, struck(feature, 3, 2));
+            if (elsewhere) ok(w, struck('rock', 5, 2, { action: 'strike_2', item: 'Fire', key: 'c' }));
+            const before = bytes(w);
+            expect(ok(w, add(3, 2, 'strike_2', elsewhere ? {} : { item: 'Fire', key: 'c' })).description)
+                .toBe(`The ${FEATURES[feature]} at (3,2) can now also be opened with Fire.`);
+            expect(w.obstacleLib[`${feature}_1`].struck_by).toEqual(['strike_1', 'strike_2']);
+            expect(w.actionLib.strike_2).toEqual({ item: 'Fire', primitive: 'strike', condition: 'strikes', key: 'c' });
+            expect(ok(w, remove(3, 2, 'strike_2')).description).toBe(`The ${FEATURES[feature]} at (3,2) can no longer be opened with Fire.`);
+            expect(bytes(w), `${feature} ${elsewhere}`).toBe(before);
+            expect(no(w, remove(3, 2, 'strike_1'))).toBe(`The ${FEATURES[feature]} at (3,2) has no strike item that can open it.`);
+        }
+    });
+
+    it('Remove takes that item\'s stances and leaves the other\'s; the strike goes when nothing else uses it', () => {
+        const w = fresh();
+        ok(w, struck('rock', 3, 2));
+        ok(w, { op: 'setStance', x: 2, y: 2, dir: 'E', of: '3,2', action: 'strike_1' });
+        const before = bytes(w);
+        ok(w, add(3, 2, 'strike_2', { item: 'Fire', key: null }));
+        ok(w, { op: 'setStance', x: 4, y: 2, dir: 'W', of: '3,2', action: 'strike_2' });
+        expect(w.obstacleLib.rock_1.struck_from).toEqual({ strike_1: ['2,2,E'], strike_2: ['4,2,W'] });
+        ok(w, remove(3, 2, 'strike_2'));
+        expect(w.actionLib).not.toHaveProperty('strike_2');
+        expect(bytes(w)).toBe(before);
+        ok(w, add(3, 2, 'strike_2', { item: 'Fire', key: null }));
+        ok(w, remove(3, 2, 'strike_1'));
+        expect(w.obstacleLib.rock_1).not.toHaveProperty('struck_from');
+        expect(Object.keys(w.actionLib)).toEqual(['strike_2']);
+    });
+
+    it('Add refuses as placing does: T12 nothing chosen, T22 a taken key, T23 a signal\'s name', () => {
+        const w = fresh();
+        ok(w, struck('pole', 3, 2, { key: 'z' }));
+        expect(no(w, add(3, 2, 'strike_2', { key: null }))).toBe('Choose a strike item first.');
+        expect(no(w, add(3, 2, 'strike_2', { item: 'Fire', key: 'z' }))).toBe('Key Z is already used by Sword.');
+        expect(no(w, add(3, 2, 'strike_2', { item: 'pole_1_lit', key: null })))
+            .toBe('"pole_1_lit" is already the name of a signal in this room, so it cannot be a strike item.');
+    });
+
+    it('saved, loaded again, played: it opens with either item, and after Remove with the first only', () => {
+        const w = fresh();
+        ok(w, struck('rock', 3, 1));
+        ok(w, add(3, 1, 'strike_2', { item: 'Fire', key: null }));
+        ok(w, { op: 'setStance', x: 3, y: 2, dir: 'N', of: '3,1', action: 'strike_2' });
+        const west = (action) => ['E', useInput(action), 'E'];
+        const below = (action) => ['S', 'E', 'E', 'TURN_N', useInput(action), 'N'];
+        const two = deserializeMazeWorld(JSON.parse(JSON.stringify(saved(w))));
+        expect(bytes(two)).toBe(bytes(w));
+        expect(pos(two, west('strike_1'), ['Sword'])).toBe('3,1');
+        expect(pos(two, west('strike_2'), ['Fire'])).toBe('2,1'); // not the second item's stance
+        expect(pos(two, below('strike_2'), ['Fire'])).toBe('3,1');
+        expect(pos(two, below('strike_2'), ['Sword'])).toBe('3,2');
+        ok(w, remove(3, 1, 'strike_2'));
+        const one = deserializeMazeWorld(saved(w));
+        expect(pos(one, west('strike_1'), ['Sword'])).toBe('3,1');
+        expect(pos(one, below('strike_2'), ['Fire'])).toBe('3,2');
+    });
+
+    it('undo and redo of both', () => {
+        const s = createEditSession(mazeEditAdapter, fresh());
+        const trail = [bytes(s.record())];
+        for (const op of [struck('rock', 3, 2), add(3, 2, 'strike_2', { item: 'Fire', key: 'v' }), remove(3, 2, 'strike_1'), remove(3, 2, 'strike_1')]) {
+            const r = s.apply(op);
+            expect(r.ok, r.description).toBe(true);
+            if (trail[trail.length - 1] !== bytes(s.record())) trail.push(bytes(s.record()));
+        }
+        expect(trail).toHaveLength(4);
+        expect(s.ops()).toHaveLength(3); // ⛓ the second Remove of the same item changed nothing: nothing to undo
+        for (const at of [2, 1, 0]) { s.undo(); expect(bytes(s.record())).toBe(trail[at]); }
+        for (const at of [1, 2, 3]) { s.redo(); expect(bytes(s.record())).toBe(trail[at]); }
+    });
+
+    it('a strike that asks for a rule can be added and removed, not edited (T24); its rule stays while something uses it', () => {
+        const rule = { rule: 'And', children: ['Sword', 'Fire'].map((item_name) => ({ rule: 'Has', args: { item_name } })) };
+        const w = fresh({ action_lib: { s: { rule, primitive: 'strike', condition: 'strikes' } } });
+        ok(w, struck('rock', 2, 2, { action: 's' }));
+        ok(w, struck('pole', 4, 2, { item: 'Wand' }));
+        const before = bytes(w);
+        expect(ok(w, add(4, 2, 's')).description).toBe('The light pole at (4,2) can now also be opened with Fire and Sword.');
+        expect(no(w, { op: 'setStrikeItem', x: 4, y: 2, action: 's', item: 'Sword', key: null }))
+            .toBe('This strike needs Fire and Sword, and this tool cannot change that.');
+        expect(ok(w, remove(4, 2, 's')).description).toBe('The light pole at (4,2) can no longer be opened with Fire and Sword.');
+        expect(bytes(w)).toBe(before);
+        expect(w.actionLib.s.rule).toEqual(rule);
+    });
+});
+
+describe('Add and Remove on the rocks, poles and ropes of the committed Seedling-derived rooms', () => {
+    const THINGS = seedlingDerivedRooms().flatMap((payload) => {
+        const w = deserializeMazeWorld(payload);
+        return [...new Set(w.obstacles.values())].filter((id) => isStruckRecord(w.obstacleLib[id]))
+            .map((id) => ({ payload, id, level: payload.level, kind: w.obstacleLib[id].kind, cells: cellsOfObstacle(w, id), entry: w.obstacleLib[id] }));
+    });
+    const isShared = (t) => t.entry.at === undefined && t.cells.length > 1;
+    const copyOf = (t) => deserializeMazeWorld(derivedRoomCopyOf(t.payload, { regionId: `level_${t.level}` }).entry.payload);
+    const FIRE = { item: 'A New Item', key: null };
+    const at = (t) => t.cells[0].split(',').map(Number);
+    /** The events each cell of `cells` gives the collector when it is struck open. */
+    const collected = (w, cells) => cells.map((c) => obstacleEventsOpened(w, { broken: [] }, { broken: [c] }));
+    const rulesOf = (w) => { const r = engineRulesOf(serializeMazeLevel(w)); return JSON.stringify([[...r.exits], [...r.locations], r.mode]); };
+
+    it('on an editable copy the names and the collected events stay, and the bytes come back', () => {
+        expect(new Set(THINGS.map((t) => t.kind))).toEqual(new Set(['rock', 'pole', 'rope']));
+        // ⛓ not vacuous: each of the three names is on some thing, and each kind has a named thing
+        for (const k of NAMES) expect(THINGS.some((t) => Object.hasOwn(t.entry, k)), k).toBe(true);
+        expect(new Set(THINGS.filter((t) => Object.keys(namesOf(t.entry)).length > 0).map((t) => t.kind)).size).toBe(3);
+        for (const t of THINGS.filter((x) => !isShared(x))) {
+            const label = `level ${t.level} ${t.id}`;
+            const w = copyOf(t);
+            const before = bytes(w);
+            const events = collected(w, t.cells);
+            ok(w, add(...at(t), 'strike_new', FIRE));
+            expect(w.obstacleLib[t.id].struck_by, label).toEqual([...t.entry.struck_by, 'strike_new']);
+            expect(namesOf(w.obstacleLib[t.id]), label).toEqual(namesOf(t.entry));
+            expect(collected(w, t.cells), label).toEqual(events);
+            ok(w, remove(...at(t), 'strike_new'));
+            expect(bytes(w), label).toBe(before);
+        }
+    });
+
+    it('a shared record: the tile keeps a record of its own (the stated exception); names, rules and events are as before, and Undo gives the bytes', () => {
+        const committed = THINGS.filter(isShared);
+        expect(committed.length).toBeGreaterThan(0);
+        const hand = deserializeMazeWorld(side(room(['#######', '#P.r.rX', '#.....#', '#######'], { r: { obstacle: 'rk' } }, {
+            action_lib: { s: { item: 'Sword', primitive: 'strike', condition: 'strikes' } },
+            obstacleLib: { rk: { id: 'rk', kind: 'rock', clear_set: [], struck_by: ['s'], event: 'ev', events: [{ name: 'one' }, { name: 'two' }], opened_by: 'ob' } },
+        })));
+        const cases = [...committed.map((t) => ({ label: `level ${t.level}`, w: copyOf(t), cells: t.cells, id: t.id })),
+            { label: 'hand-made, all three names', w: hand, cells: ['3,1', '5,1'], id: 'rk' }];
+        expect(Object.keys(namesOf(hand.obstacleLib.rk))).toEqual(NAMES);
+        for (const { label, w, cells, id } of cases) {
+            const s = createEditSession(mazeEditAdapter, w);
+            const before = { bytes: bytes(w), rules: rulesOf(w), events: collected(w, cells), entry: w.obstacleLib[id] };
+            const [x, y] = cells[0].split(',').map(Number);
+            for (const op of [add(x, y, 'strike_new', FIRE), remove(x, y, 'strike_new')]) expect(s.apply(op).ok, label).toBe(true);
+            const after = s.record();
+            const own = after.obstacles.get(cells[0]);
+            expect(own, label).not.toBe(id);
+            expect(after.obstacles.get(cells[1]), label).toBe(id);
+            expect(after.obstacleLib[id], label).toEqual(before.entry);
+            expect(after.obstacleLib[own], label).toEqual({ ...before.entry, id: own });
+            expect(collected(after, cells), label).toEqual(before.events);
+            expect(rulesOf(after), label).toBe(before.rules);
+            s.undo();
+            s.undo();
+            expect(bytes(s.record()), label).toBe(before.bytes);
+        }
+    });
 });

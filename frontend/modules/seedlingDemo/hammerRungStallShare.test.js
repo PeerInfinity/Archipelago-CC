@@ -1,5 +1,5 @@
 /**
- * hammerRungStallShare — the rung's stall search, sharing its stall prefix (`HAMMER_RUNG_STALL_SHARE`, OFF).
+ * hammerRungStallShare — the rung's stall search, sharing its stall prefix (`HAMMER_RUNG_STALL_SHARE`, ON by default since the speed-pit flip).
  *
  * The switch is a pure speed change: ON must give the SAME answer as OFF, byte for byte, with fewer walks. The rows:
  *   - the search's contract on a synthetic walk (the original loop, written out here, is the reference): the same
@@ -102,9 +102,9 @@ function worldOf(seed) {
 }
 
 describe('HAMMER_RUNG_STALL_SHARE — the switch', () => {
-    it('⛓ OFF by default, one name in the env channel, a with-wrapper that restores', async () => {
-        expect(HAMMER_RUNG_STALL_SHARE_DEFAULT).toBe(false);
-        expect(HAMMER_RUNG_STALL_SHARE.enabled).toBe(process.env.SEEDLING_HAMMER_RUNG_STALL_SHARE === '1');
+    it('⛓ ON by default (the speed-pit flip), one name in the env channel, a with-wrapper that restores', async () => {
+        expect(HAMMER_RUNG_STALL_SHARE_DEFAULT).toBe(true);
+        expect(HAMMER_RUNG_STALL_SHARE.enabled).toBe(process.env.SEEDLING_HAMMER_RUNG_STALL_SHARE !== '0');
         const { SOLVER_ENV_NAMES } = await import('./solverEnvChannel.js');
         expect([...SOLVER_ENV_NAMES].filter((n) => n === 'SEEDLING_HAMMER_RUNG_STALL_SHARE')).toHaveLength(1);
         const was = HAMMER_RUNG_STALL_SHARE.enabled;

@@ -161,7 +161,7 @@ describe('apnesHost (spec §6–7) against a fake memory', () => {
         expect(host.attached).toBe(false);
     });
 
-    it('an exit: the event is acked after the checks are read; ARRIVE, PARK and STAY write payload first, cmd_seq last', () => {
+    it('an exit: the event is acked and its checks are held for the answer; ARRIVE, PARK and STAY write payload first, cmd_seq last', () => {
         const H = fakeHeader();
         const m = fakeMem();
         const exits = [];
@@ -178,6 +178,9 @@ describe('apnesHost (spec §6–7) against a fake memory', () => {
         host.poll();
         expect(exits).toEqual([3]);
         expect(host.pendingExit).toBe(3);
+        expect(host.takeChecks()).toEqual([]);
+        expect(host.heldChecks).toEqual([9]);
+        host.releaseChecks();
         expect(host.takeChecks()).toEqual([9]);
         expect(m.rom.get(MB.event_ack)).toBe(1);
         for (const [fn, cmd, arg] of [[() => host.stay(), CMD.STAY, 0], [() => host.park(), CMD.PARK, 0], [() => host.arrive(4), CMD.ARRIVE, 4]]) {
@@ -194,6 +197,43 @@ describe('apnesHost (spec §6–7) against a fake memory', () => {
             MB.cmd_ack, MB.items_processed, MB.loc_seq, MB.region_id, MB.goal, MB.player_x, MB.player_y];
         const touched = new Set(m.log);
         for (const off of romOwned) expect(touched.has(off)).toBe(false);
+    });
+
+    it('a save state cut between a step\'s marks and its exit\'s event: the marks are told with neither, until the exit is answered', () => {
+        for (const yes of [true, false]) {
+            const H = fakeHeader();
+            const m = fakeMem();
+            const host = attached(H, m);
+            m.rom.set(MB.rom_state, ROM_STATE.PLAYING);
+            host.poll();
+            m.rom.set(H.off_loc_checked + 1, 1); // location 9 is marked; the frame ran long: no event and no loc_seq yet
+            host.poll();
+            expect(host.takeChecks()).toEqual([]);
+            expect(host.unannounced()).toEqual([9]);
+            const [saved, unannounced] = [m.ram.slice(), host.unannounced()];
+            m.ram.set(saved);
+            host.afterLoadState(unannounced);
+            host.poll();
+            expect(host.takeChecks()).toEqual([]);
+            // the frame goes on: the event, then loc_seq
+            m.rom.set(MB.event_type, 1);
+            m.rom.set16(MB.event_arg, 3);
+            m.rom.set(MB.event_seq, 1);
+            m.rom.set(MB.rom_state, ROM_STATE.EXIT_PENDING);
+            host.poll();
+            m.rom.set(MB.loc_seq, 1);
+            host.poll();
+            expect([host.pendingExit, host.takeChecks(), host.unannounced()]).toEqual([3, [], []]);
+            const seq = yes ? host.arrive(4) : host.stay();
+            host.poll(); // the ROM still shows the mark
+            if (!yes) m.rom.set(H.off_loc_checked + 1, 0);
+            m.rom.set(MB.loc_seq, 2);
+            m.rom.set(MB.rom_state, ROM_STATE.PLAYING);
+            m.rom.set(MB.cmd_ack, seq);
+            host.poll();
+            expect(host.takeChecks()).toEqual(yes ? [9] : []);
+            expect(host.checks.has(9)).toBe(yes);
+        }
     });
 
     it('save-state reload mid-EXIT_PENDING, event already acked: the answer is resent with a NEW cmd_seq; the ring refills from items_processed', () => {

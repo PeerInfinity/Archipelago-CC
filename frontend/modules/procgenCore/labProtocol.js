@@ -140,10 +140,16 @@ export const LAB_OPTIONAL_PAYLOAD_FIELDS = Object.freeze({
      * (whose content hash is pinned). ⛔ PRESENT IS CHECKED (`assertLibraryRef`).
      * ⛓ F2 (lab-maze-derived-view-copy) — `load.original` is a VIEW-ONLY room 0's ORIGINAL room, beside the document
      * for the page's "Make an editable copy"; absent for every other load. ⛔ PRESENT IS CHECKED (`assertOriginal`).
+     * ⛓ pipeline-edit-lost-parts — `load.destination` says where the host puts the room when it is closed, one of
+     * `LAB_DESTINATIONS`. Optional because most hosts keep the whole room: absent ≡ "nothing to check before a close",
+     * every load before it. ⛔ PRESENT IS CHECKED (`assertDestination`).
      */
-    [LAB_EVENTS.load]: Object.freeze(['library', 'original']),
+    [LAB_EVENTS.load]: Object.freeze(['library', 'original', 'destination']),
     [LAB_EVENTS.openInApworldEditor]: Object.freeze(['atlases', 'levelSets']),
 });
+
+/** The values of `load.destination`. `pipeline`: a world the Procgen Pipeline writes, whose file may not keep every part. */
+export const LAB_DESTINATIONS = Object.freeze(['pipeline']);
 
 /** ⛓ F3 — the keys of `load.library`, and no others (an extra one is a misspelling, as on the payload itself). */
 export const LAB_LIBRARY_REF_FIELDS = Object.freeze(['lineageId', 'parent']);
@@ -257,7 +263,15 @@ export function assertLoad(payload) {
     assertObject(LAB_EVENTS.load, payload, 'payload', 'level payload');
     if (Object.prototype.hasOwnProperty.call(payload, 'library')) assertLibraryRef(LAB_EVENTS.load, payload.library);
     if (Object.prototype.hasOwnProperty.call(payload, 'original')) assertOriginal(LAB_EVENTS.load, payload.original);
+    if (Object.prototype.hasOwnProperty.call(payload, 'destination')) assertDestination(LAB_EVENTS.load, payload.destination);
     return payload;
+}
+
+/** `load.destination`, when present: one of `LAB_DESTINATIONS`. "No destination" is said by leaving the field out. */
+function assertDestination(event, destination) {
+    if (!LAB_DESTINATIONS.includes(destination)) {
+        fail(`labProtocol: ${event}.destination must be one of [${LAB_DESTINATIONS.join(', ')}], got ${JSON.stringify(destination)}.`);
+    }
 }
 
 /**

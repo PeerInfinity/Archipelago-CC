@@ -29,6 +29,9 @@ import {
     solveAnytime, withHitAwareAnswer,
 } from './jsRuntimeSolver.js';
 import { withFadeMove } from './solverBot.js';
+// ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
+// and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
+import { withDashWindowRefill } from './solverBot.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
@@ -49,8 +52,8 @@ function solveLeg(leg, { on, fadeMove = false }) {
     const { passes = ANYTIME_PASSES, source, ...tape } = req;
     const levelSource = levelSourceFromAtlas(source.records);
     const seen = [];
-    const answer = withFadeMove(fadeMove, () => withHitAwareAnswer(on,
-        () => solveAnytime({ ...tape, source, levelSource }, { passes, onPass: (a) => seen.push(a) })));
+    const answer = withDashWindowRefill(false, () => withFadeMove(fadeMove, () => withHitAwareAnswer(on,
+        () => solveAnytime({ ...tape, source, levelSource }, { passes, onPass: (a) => seen.push(a) }))));
     expect(answer.ok).toBe(true);
     const rehit = (solution) => {
         const base = replayTape({ staging: tape.staging, perTick: tape.perTick, levelSource,

@@ -1650,10 +1650,19 @@ export function createLevelRun({
      * `BreakableRock.check()` removes a rock only when
      * `tag >= 0 && !Game.checkPersistence(tag)`; L92's two are BOTH
      * `tag = -1`, so every `new Game(92, ...)` rebuilds them whole and a
-     * walk that comes back pays for both again. Keyed like the bridges,
-     * cleared like them on a world swap.
+     * walk that comes back pays for both again. Keyed like the bridges.
+     *
+     * ⛓ fidelity ROCKREBUILD: the world swap (`freshVisitState`) drops the
+     * `tag < 0` rows, which nothing did before: a rock broken in one visit
+     * stayed broken for the run, and the game has it back (L92, measured on
+     * p4h, `fixtures/rock-rebuild-witness/`). A `tag >= 0` row STAYS: the
+     * game's `check()` removes that rock on every later build, and this map
+     * is what holds it gone here (a break feeds `rockFlags`, the ledger,
+     * never `pendingEarnedClears`).
      */
     const rockStates = new Map();
+    /** The rows a rebuild dropped, oldest first: `rocksBroken` is the RUN's history and keeps them. */
+    const rebuiltRocks = [];
     /**
      * ⛓⛓ R5 slice 12: the BURNING trees, per VISIT — the eighth family.
      *
@@ -5930,6 +5939,12 @@ export function createLevelRun({
         return poleStates.get(n);
     };
     const freshVisitState = (n) => {
+        // ⛓ fidelity ROCKREBUILD: a new `Game` builds an untagged BreakableRock whole (`check()` removes only a tagged one).
+        for (const [id, r] of rockStates.get(n) ?? []) {
+            if (r.tag >= 0) continue;
+            rebuiltRocks.push({ level: n, id, ...r });
+            rockStates.get(n).delete(id);
+        }
         // ⛓ fidelity-bulb: a new `Game` rebuilds every Tile from the `.oel` — a Bulb's lava does not survive the door.
         tileWritesByLevel.delete(n);
         // ⛓ fidelity IGNEOUS D2: and every Igneous-to-Lava tile is built whole again (counter 8, not breaking).
@@ -23558,7 +23573,7 @@ export function createLevelRun({
         get pulserPlayerHits() { return pulserPlayerHitsNow(); },
         /** `{id, hitTick, goneAt, tag, x, y}` per rock this run has broken. */
         get rocksBroken() {
-            const out = [];
+            const out = rebuiltRocks.map((r) => ({ ...r }));
             for (const [n, st] of rockStates) {
                 for (const [id, r] of st) out.push({ level: n, id, ...r });
             }

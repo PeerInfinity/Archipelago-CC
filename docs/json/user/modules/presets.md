@@ -36,6 +36,10 @@ The **Lab sets** section, under the toolbar, lists the sets the procgen labs sav
 - **Play it** (Flash panel, after **Edit ▸**): when you close a room in the lab that the Flash panel's Edit ▸ opened, the Flash panel offers "saved as version N of … — Play it". Pressing it loads that version just as **Load** here does. If the game you were playing was loaded from **Lab sets**, the close becomes the next version of THAT set (version 2, 3, …), listed under the same entry here. If it came from anywhere else (a preset, the original game, a bundle file, even one with the same content), the close starts a new set, version 1. It needs the Presets panel to be in the layout; without it, the press says so and loads nothing.
 - When nothing has been saved yet, or the browser has no storage for it, the section says so.
 
+## Loading while connected to a server
+
+If you are connected to a server and load rules for another player, another game or another room, the app asks first, because checks you make there can be sent to the server as yours. You can cancel, disconnect and load, or load anyway. The same question comes up wherever you load rules, for example in the JSON panel, the editors and the tutorials.
+
 ## After Loading
 
 Once a preset or file is loaded, the game data flows into the state manager and all panels update to reflect the new game — the Regions panel shows the world structure, the Inventory panel shows available items, etc.

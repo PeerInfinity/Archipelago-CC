@@ -2,7 +2,7 @@
  * ⛓⛓ F4 lab-maze-strike-family — **THE STRIKE FAMILY'S EDITOR OPS AND ITS ONE CHECK** (breakable rock, light pole,
  * rope, strike item, block kind). `mazeRoomEditor.applyEditOp` runs the ops; the tools that build them are
  * `mazeLabStrikeTools.js`. Every text a person sees is in `STRIKE_TEXTS`, approved exactly as written (⚖ the
- * maintainer 3e17f274-d2f4-4f83-b3bd-a7f900c4da6a, 2026-12-16, Q2).
+ * maintainer 3e17f274-d2f4-4f83-b3bd-a7f900c4da6a, 2026-12-16, Q2; the last six 0a8311ba-1e08-483f-9487-9e9420825bd4).
  *
  * ⛔ COPY-ON-WRITE: `cloneWorld` shares `obstacleLib`, `actionLib` and `blockLib` by reference, and the engine caches
  *   stances and ropes per library OBJECT. So every write here REPLACES the library and the record, never into them.
@@ -38,6 +38,13 @@ export const STRIKE_TEXTS = Object.freeze({
     noStrikeItem: (thing) => `The ${thing} has no strike item that can open it.`, // T27
     noItemName: (names) => `The strike item used by ${names} has no item name.`, // T28
     wrongTile: (thing) => `The ${thing} is stored under a tile it does not cover.`, // T29
+    // ⛓ ⚖ the maintainer 0a8311ba, 2026-12-16: said by the press that made the change, never by one that changed nothing
+    stanceAdded: (thing, x, y, dir, item) => `The ${thing} can now be struck from (${x},${y}) facing ${dir} with ${item}.`,
+    stanceRemoved: (thing, x, y, dir, item) => `The ${thing} can no longer be struck from (${x},${y}) facing ${dir} with ${item}.`,
+    blockWalked: (x, y) => `The block at (${x},${y}) is now pushed by walking.`,
+    blockStruck: (x, y, item) => `The block at (${x},${y}) is now pushed by a strike with ${item}.`,
+    itemAdded: (thing, item) => `The ${thing} can now also be opened with ${item}.`,
+    itemRemoved: (thing, item) => `The ${thing} can no longer be opened with ${item}.`,
 });
 
 const DIRS = ['N', 'E', 'S', 'W'];
@@ -73,6 +80,16 @@ export function strikeItemText(action) {
 const isPlainWalk = (e) => e?.walk === true && e.struckBy.length === 0 && !e.pulsed && !e.wake;
 const kindNames = (e, action) => e.struckBy.includes(action) || (e.wake?.struckBy.includes(action) ?? false);
 
+/**
+ * What a block that became one of kind `e` is now pushed by. ⛔ '' for a kind both walked and struck, or that a pulse
+ * moves or wakes: there are no approved words for those.
+ */
+function blockKindLine(world, x, y, e) {
+    if (isPlainWalk(e)) return STRIKE_TEXTS.blockWalked(x, y);
+    if (!e || e.walk || e.pulsed || e.wake || e.struckBy.length === 0) return '';
+    return STRIKE_TEXTS.blockStruck(x, y, e.struckBy.map((a) => strikeItemText(world.actionLib?.[a])).join(', '));
+}
+
 /** The things in the room a strike item opens or moves, by name. */
 export function usersOfAction(world, action) {
     const out = [];
@@ -87,18 +104,19 @@ export function usersOfAction(world, action) {
     return out;
 }
 
-/** Every in-room signal: what a button holds, a pole or rope sends, and a trap or pulser waits for. */
+/** Every in-room signal: what a button holds, a pole or rope sends, a lab-made lock's own name, and what a trap or pulser waits for. */
 export function signalNames(world) {
     return new Set([
         ...Object.values(world.buttonLib ?? {}).map((e) => e?.holds),
         ...Object.values(world.obstacleLib ?? {}).map((e) => e?.activates),
+        ...Object.values(world.obstacleLib ?? {}).flatMap((e) => (Array.isArray(e?.events) ? e.events : []).filter((v) => v?.local === true).map((v) => v.name)),
         ...Object.values(world.trapLib ?? {}).map((e) => e?.active),
         ...(world.pulsers ?? []).map((p) => p?.token),
     ].filter((n) => typeof n === 'string' && n !== ''));
 }
 
 /** Every name a new signal must not take. */
-function takenNames(world) {
+export function takenNames(world) {
     const out = signalNames(world);
     const add = (n) => { if (typeof n === 'string') out.add(n); };
     for (const lib of [world.itemLib, world.obstacleLib, world.buttonLib, world.trapLib]) Object.keys(lib ?? {}).forEach(add);
@@ -113,7 +131,7 @@ function takenNames(world) {
     return out;
 }
 
-const nextFree = (prefix, taken) => { for (let n = 1; ; n += 1) if (!taken(`${prefix}_${n}`)) return `${prefix}_${n}`; };
+export const nextFree = (prefix, taken) => { for (let n = 1; ; n += 1) if (!taken(`${prefix}_${n}`)) return `${prefix}_${n}`; };
 /** ⛔ An id a cut took away stays taken: its record may still be pasted back, and must not find another one there. */
 export const nextStruckId = (world, feature) => nextFree(feature,
     (id) => Object.hasOwn(world.obstacleLib ?? {}, id) || recall(world, 'obstacles', id) !== null);
@@ -275,7 +293,7 @@ function ownRecordAt(world, key) {
 }
 
 /** Can anything new stand on (x, y)? A refusal, or null. */
-function standRefusal(world, x, y) {
+export function standRefusal(world, x, y) {
     if (getTile(world, x, y) === TILE_WALL) return refuse('wall-tile', 'Obstacle must be on a floor tile.');
     if (isExit(world, x, y) || (world.entrance.x === x && world.entrance.y === y)
         || getItem(world, x, y) || getObstacle(world, x, y) || getBlock(world, x, y) || getButton(world, x, y)) {
@@ -323,15 +341,15 @@ const OPS = {
         const at = stanceTarget(world, op);
         if (!at) return null;
         if (getTile(world, op.x, op.y) === TILE_WALL) return refuse('wall-tile', STRIKE_TEXTS.stanceOnWall());
-        const id = ownRecordAt(world, op.of);
-        const entry = world.obstacleLib[id];
-        const from = entry.struck_from ?? {};
+        const { struck_from: from = {} } = world.obstacleLib[world.obstacles.get(op.of)];
         const stance = `${op.x},${op.y},${op.dir}`;
         const list = from[op.action] ?? [];
-        if (!list.includes(stance)) {
-            putObstacle(world, id, { ...entry, at: entry.at ?? op.of, struck_from: { ...from, [op.action]: [...list, stance] } });
-        }
-        return ok('strike', '', op);
+        // ⛔ before `ownRecordAt`: a press that changes nothing must not split a shared record either
+        if (list.includes(stance)) return ok('strike', '', op);
+        const id = ownRecordAt(world, op.of);
+        const entry = world.obstacleLib[id];
+        putObstacle(world, id, { ...entry, at: entry.at ?? op.of, struck_from: { ...from, [op.action]: [...list, stance] } });
+        return ok('strike', STRIKE_TEXTS.stanceAdded(struckThing(world, id), op.x, op.y, op.dir, strikeItemText(world.actionLib[op.action])), op);
     },
 
     clearStance(world, op) {
@@ -344,8 +362,9 @@ const OPS = {
         if (list.length === had.length) return ok('strike', '', op);
         const next = list.length > 0 ? { ...from, [op.action]: list } : without(from, op.action);
         putObstacle(world, id, Object.keys(next).length > 0 ? { ...world.obstacleLib[id], struck_from: next } : entry);
-        return ok('strike', list.length > 0 ? ''
-            : STRIKE_TEXTS.anySide(struckThing(world, id), strikeItemText(world.actionLib[op.action])), op);
+        const said = [struckThing(world, id), strikeItemText(world.actionLib[op.action])];
+        return ok('strike', list.length > 0 ? STRIKE_TEXTS.stanceRemoved(said[0], op.x, op.y, op.dir, said[1])
+            : STRIKE_TEXTS.anySide(...said), op);
     },
 
     /** `{x, y, action, item, key}`: a strike item's item and key, for everything that uses it. Nothing else of it moves. */
@@ -393,12 +412,14 @@ const OPS = {
         // ⛓ plain blocks may just have become walked ones: read the cell again
         const now = world.blocks?.get(key);
         const same = before !== undefined && now === kind;
+        // ⛓ before the release: with its last struck kind gone a room drops `blockLib`, and its walked blocks are plain again
+        const becomes = world.blockLib?.[kind];
         if (!same) {
             world.blocks = new Map(world.blocks ?? []).set(key, kind);
             if (typeof now === 'string') releaseBlockKind(world, now);
         }
         return ok('block', same ? `A block is already at (${x},${y}).`
-            : before === undefined ? `Placed a pushable block at (${x},${y}).` : '', { ...op });
+            : before === undefined ? `Placed a pushable block at (${x},${y}).` : blockKindLine(world, x, y, becomes), { ...op });
     },
 
     /** `{x, y, action, on, item?, key?}`: a further strike item that opens the feature here (`on`), or one fewer. */
@@ -408,13 +429,15 @@ const OPS = {
             const no = ensureAction(world, op);
             if (no) return no;
         }
+        const by = world.obstacleLib[struckAt(world, op.x, op.y)].struck_by ?? [];
+        // ⛔ before `ownRecordAt`: a press that changes nothing must not split a shared record either
+        if (op.on === by.includes(op.action)) return ok('strike', '', op);
         const id = ownRecordAt(world, keyOf(op.x, op.y));
         const entry = world.obstacleLib[id];
-        const by = entry.struck_by ?? [];
-        if (op.on === by.includes(op.action)) return ok('strike', '', op);
+        const item = strikeItemText(world.actionLib?.[op.action]);
         if (op.on) {
             putObstacle(world, id, { ...entry, struck_by: [...by, op.action] });
-            return ok('strike', '', op);
+            return ok('strike', STRIKE_TEXTS.itemAdded(struckThing(world, id), item), op);
         }
         if (by.length === 1) return refuse('no-strike-item', STRIKE_TEXTS.noStrikeItem(struckThing(world, id)));
         const { struck_from: from, ...rest } = entry;
@@ -423,7 +446,7 @@ const OPS = {
             ...(Object.keys(stances).length > 0 ? { ...entry, struck_from: stances } : rest), struck_by: by.filter((a) => a !== op.action),
         });
         releaseActions(world, [op.action]);
-        return ok('strike', '', op);
+        return ok('strike', STRIKE_TEXTS.itemRemoved(struckThing(world, id), item), op);
     },
 };
 

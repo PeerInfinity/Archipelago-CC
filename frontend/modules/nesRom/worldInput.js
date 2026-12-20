@@ -10,15 +10,23 @@
  * maps every region (members included, a plain room to itself) to the name its world is under; `regionOrder` is every
  * region in sidecar order (the manifest's region ids). A member whose key names no carrier, or a carrier whose
  * `shared_world.regions` leaves out a member, is refused by name.
+ *
+ * ⛓ OBSTACLE MEMORY: the maze page's `memory` marks are dropped here (`withoutMemory`), for every later pass at once.
+ *
+ * ⛓ SHUFFLED ITEMS (S13): each cell holds the item AP placed there (`procgenCore/placedMazeItems.js`, the function the
+ * app's play side uses), so every later pass, the JS reference included, sees the placed item.
  */
+import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
+import { withoutMemory } from '../mazeRoom/mazeObstacleMemory.js';
 import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
 
 /**
  * @returns {{ game, player, sidecars: {room: sidecar}, rooms: Map<carrier, world>, carrier: Map<region, carrier>,
  *   regionOrder: string[], regions, items, itempoolCounts, completion }}
  */
-export function readMazeRules(rules, player = '1') {
+export function readMazeRules(document, player = '1') {
     const p = String(player);
+    const rules = rulesWithPlacedMazeItems(document, p);
     const sidecars = rules?.preset_sidecars?.[p];
     if (!sidecars || typeof sidecars !== 'object') throw new Error(`nesRom: rules carry no preset_sidecars for player ${p}`);
     const rooms = new Map();
@@ -27,7 +35,7 @@ export function readMazeRules(rules, player = '1') {
     const members = [];
     for (const [name, sidecar] of Object.entries(sidecars)) {
         if (sidecar?.playable_payload === undefined && typeof sidecar?.shared_world === 'string') { members.push([name, sidecar.shared_world]); continue; }
-        const world = deserializeMazeWorld(sidecar.playable_payload);
+        const world = deserializeMazeWorld(withoutMemory(sidecar.playable_payload));
         rooms.set(name, world);
         carrier.set(name, name);
         if (world.sharedWorld) {
@@ -55,10 +63,31 @@ export function readMazeRules(rules, player = '1') {
         carrier,
         regionOrder: Object.keys(sidecars),
         regions: rules.regions?.[p] ?? {},
-        items: rules.items?.[p] ?? {},
+        items: ownItems(rules, p),
         itempoolCounts: rules.itempool_counts?.[p] ?? {},
         completion: rules.game_info?.[p]?.completion_condition ?? null,
     };
+}
+
+/**
+ * The slot's item table without the rows a connected room's document has only because another player's item is placed
+ * here (`client/core/localRulesOverlay.js` adds them): a name placed for another player and in no count of this slot's
+ * pool. The player can never hold one, so it gets no id and no pause menu place, and the file of the same room, which
+ * has no such row, makes the same ROM. An item of this player that lies only in another player's world is in the counts,
+ * and stays. A document without counts cannot tell the two apart: there every row stays.
+ */
+function ownItems(rules, p) {
+    const items = rules.items?.[p] ?? {};
+    const counts = rules.itempool_counts?.[p];
+    if (!counts) return items;
+    const others = new Set();
+    const own = new Set(rules.starting_items?.[p] ?? []);
+    for (const region of Object.values(rules.regions?.[p] ?? {})) {
+        for (const { item } of region.locations ?? []) {
+            if (item?.name) (item.player === undefined || String(item.player) === p ? own : others).add(item.name);
+        }
+    }
+    return Object.fromEntries(Object.entries(items).filter(([name]) => counts[name] !== undefined || own.has(name) || !others.has(name)));
 }
 
 /** The maze world a region plays in (its carrier's; a plain room's own). */

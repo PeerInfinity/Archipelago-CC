@@ -8,6 +8,8 @@
  *  · PRESSERS — a placed button (`world.buttons` → `buttonLib[id].holds`; kind `latch` when the entry carries `latch`,
  *    else the entry's own `kind`), and a placed obstacle whose library entry `activates` a token (a rope, a light
  *    pole: kind = the entry's `kind`).
+ *    ⛓ F5: a lab-made one-sided lock (its `events` name marked `local`), kind `lock`, when something responds to that name: a
+ *    lock nothing waits for is whole on its own, not a dangling wire.
  *  · RESPONDERS — a placed obstacle whose `clear_set` holds a ONE-item set naming a token, or whose `clear_rule` is
  *    exactly `Has(token)` (kind = the entry's `kind`, else `door`); an arrow trap (`trapLib[id].active`, kind `trap`);
  *    a pulser (`pulsers[].token`, kind `pulser`).
@@ -65,6 +67,15 @@ export function linkGroups(world) {
     }
     for (const p of world.pulsers ?? []) {
         if (typeof p?.token === 'string') responders.push({ x: p.x, y: p.y, kind: 'pulser', id: null, token: p.token });
+    }
+    const asked = new Set([...responders.map((r) => r.token), ...[...(world.obstacles?.values() ?? [])].flatMap((id) => {
+        const entry = obstacleLib[id];
+        return [...(entry?.clear_set ?? []).filter((set) => Array.isArray(set) && set.length === 1).map((set) => set[0]), hasRuleToken(entry?.clear_rule)];
+    })]);
+    for (const [key, id] of world.obstacles ?? []) {
+        for (const ev of Array.isArray(obstacleLib[id]?.events) ? obstacleLib[id].events : []) {
+            if (ev?.local === true && ev.probe !== undefined && asked.has(ev.name)) pressers.push({ ...unKey(key), kind: 'lock', id, token: ev.name });
+        }
     }
     const tokens = new Set([...pressers, ...responders].map((m) => m.token));
     for (const [key, id] of world.obstacles ?? []) {

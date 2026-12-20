@@ -54,6 +54,7 @@ import { MAZE_ART_KEYS } from '../mazeRoom/mazeTileArt.js';
 import { isConceptGate } from '../mazeRoom/mazeConcepts.js';
 import { hasItemActions } from '../mazeRoom/mazeRoomEngine.js';
 import { getItemRenderHints } from '../shared/procgen/library.js';
+import { isOtherPlayersItemId, OTHER_PLAYERS_ITEM_LOOK, OTHER_PLAYERS_ITEM_MARK } from '../procgenCore/placedMazeItems.js';
 import { CHR_TILE_BYTES, METATILE_ENTRY_BYTES, PALETTE_BYTES } from './dataFormat.js';
 import { ROOM_LIMIT } from './features.js';
 
@@ -203,8 +204,14 @@ function artRecipe(layer, artKey, frame, what) {
 }
 const recipeKey = (r) => JSON.stringify([r.layer, r.source, r.colour, r.letter, r.artKey, !!r.hashed, r.tick ?? null, r.shape ?? null]);
 
-/** An item's look: its concept's art frame, else its row's colour + the first letter of its label. */
+/**
+ * An item's look: its concept's art frame, else its row's colour + the first letter of its label. Another player's
+ * item: the one picture the maze views draw for all of them (S13).
+ */
 function itemRecipe(itemId, itemLib, frames, what) {
+    if (isOtherPlayersItemId(itemId)) {
+        return { layer: 'sprite', source: 'mark', colour: OTHER_PLAYERS_ITEM_LOOK.color, letter: null, artKey: null, what };
+    }
     const concept = itemLib?.[itemId]?.concept;
     const art = typeof concept === 'string' ? frames?.item?.get(concept) : null;
     if (art) return artRecipe('sprite', art.key, art.frame, what);
@@ -470,6 +477,10 @@ function renderLookBase(recipe, font, flat) {
         for (const [x, y] of fill) px[y * LOOK_PX + x] = c;
         for (const [x, y] of ring) px[y * LOOK_PX + x] = edge;
         return px;
+    }
+    if (recipe.source === 'mark') {
+        const c = flatOf(flat, recipe.colour, recipe.what);
+        return px.fill(TRANSPARENT).map((v, i) => (OTHER_PLAYERS_ITEM_MARK[Math.floor(i / LOOK_PX)][i % LOOK_PX] === '#' ? c : v));
     }
     if (recipe.source === 'glyph') {
         // a font glyph alone (the menu marker): its ink in the colour, at LETTER_SCALE, right-aligned, the rest clear
@@ -749,7 +760,7 @@ export function buildArt(input, built, sources) {
     checkMenuCapacity(r.itemLook, new Map(built.manifest.items.map((it) => [it.id, it.name])), actionCount);
     if (r.looks.length > 255) throw new NesArtError(`nesRom chr: ${r.looks.length} looks, over 255 (a look id is one byte)`);
     const shapeColours = r.looks.some((l) => l.source === 'shape') ? [COLORS.floor, COLORS.blockEdge] : [];
-    const flat = flatColourMap([...r.looks.filter((l) => (l.source === 'colour' || l.source === 'glyph' || l.source === 'shape') && !l.hashed).map((l) => l.colour), ...shapeColours]);
+    const flat = flatColourMap([...r.looks.filter((l) => (l.source === 'colour' || l.source === 'glyph' || l.source === 'shape' || l.source === 'mark') && !l.hashed).map((l) => l.colour), ...shapeColours]);
     for (const look of r.looks) if (!look.tick) look.pixels = renderLook(look, sources.font, flat);
     const wallColour = dominant(r.looks[r.fixed.wall - 1].pixels);
     for (const look of r.looks) if (look.tick) look.pixels = renderLook(look, sources.font, flat, wallColour);

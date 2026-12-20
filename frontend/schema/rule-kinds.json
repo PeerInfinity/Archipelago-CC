@@ -107,9 +107,6 @@
    "dict_lambda_lookup": {
     "capability": "pure"
    },
-   "enemy_requirement": {
-    "capability": "helpers"
-   },
    "error": {
     "capability": "pure"
    },
@@ -130,16 +127,10 @@
    "function_call": {
     "capability": "helpers"
    },
-   "game_specific_check": {
-    "capability": "helpers"
-   },
    "generator_expression": {
     "capability": "pure"
    },
    "generic_helper": {
-    "capability": "helpers"
-   },
-   "generic_rule": {
     "capability": "helpers"
    },
    "group_check": {
@@ -346,9 +337,6 @@
    "AST_dict_lambda_lookup": {
     "capability": "pure"
    },
-   "AST_enemy_requirement": {
-    "capability": "helpers"
-   },
    "AST_error": {
     "capability": "pure"
    },
@@ -361,16 +349,10 @@
    "AST_function_call": {
     "capability": "helpers"
    },
-   "AST_game_specific_check": {
-    "capability": "helpers"
-   },
    "AST_generator_expression": {
     "capability": "pure"
    },
    "AST_generic_helper": {
-    "capability": "helpers"
-   },
-   "AST_generic_rule": {
     "capability": "helpers"
    },
    "AST_group_count": {
@@ -602,18 +584,12 @@
  },
  "known_gaps": {
   "js.ast": [
-   "enemy_requirement",
    "error",
-   "game_specific_check",
-   "generic_rule",
    "setting_in",
    "unknown"
   ],
   "js.rb": [
-   "AST_enemy_requirement",
    "AST_error",
-   "AST_game_specific_check",
-   "AST_generic_rule",
    "AST_setting_in",
    "AST_unknown"
   ],
@@ -621,14 +597,11 @@
    "ASTRule",
    "AST_call",
    "AST_counts",
-   "AST_enemy_requirement",
    "AST_error",
    "AST_f_string",
    "AST_formatted_value",
-   "AST_game_specific_check",
    "AST_generator_expression",
    "AST_generic_helper",
-   "AST_generic_rule",
    "AST_lambda",
    "AST_map",
    "AST_method_call",
@@ -661,11 +634,8 @@
   "helper_codegen.ast": [
    "capability",
    "counts",
-   "enemy_requirement",
    "error",
-   "game_specific_check",
    "generic_helper",
-   "generic_rule",
    "location_rule_ref",
    "placement_search",
    "player_id",
@@ -678,11 +648,8 @@
   "helper_codegen.rb": [
    "ASTRule",
    "AST_counts",
-   "AST_enemy_requirement",
    "AST_error",
-   "AST_game_specific_check",
    "AST_generic_helper",
-   "AST_generic_rule",
    "AST_location_rule_ref",
    "AST_player_id",
    "AST_set_comprehension",
@@ -738,5 +705,5 @@
    "weighted_sum"
   ]
  },
- "gap_ceiling": 123
+ "gap_ceiling": 108
 }

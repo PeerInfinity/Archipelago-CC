@@ -41,12 +41,13 @@ python -m world_generator rules.json --dry-run
 | `-o, --output` | Output directory (default: auto-derived from game name) |
 | `--game-name` | Override game name (useful to avoid conflicts) |
 | `--force` | Overwrite existing files |
-| `--dry-run` | Preview output without writing |
+| `--dry-run` | Preview output without writing. With `--apworld`: print the path and size of the file it would write |
 | `--lossy` | Emit an always-true placeholder for a rule kind with no codegen path or a helper name with no definition, listing each one (default: fail, naming the kind or helper and the game) |
 | `--validate` | Validate JSON and report issues only |
 | `--canonical-seed N` | Enable seed=N canonical placement |
 | `--player-id` | Player ID to extract for multiworld (default: '1') |
-| `--apworld DIR` | Write `DIR/<game_directory>.apworld` instead of a world directory |
+| `--apply-name-substitutions` | Use the readable names the rules file publishes in `name_substitutions`, in a world directory and in an `--apworld` alike ([details](../docs/json/developer/guides/world-generator.md#name-substitutions)) |
+| `--apworld DIR` | Write `DIR/<game_directory>.apworld` instead of a world directory. `--output` and `--force` aren't used then: an existing file is replaced |
 | `-v, --verbose` | Verbose output |
 
 ## Directory Structure

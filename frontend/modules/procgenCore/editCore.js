@@ -554,7 +554,10 @@ export function applyOne(adapter, record, op, { depth = 0 } = {}) {
                 //   that branches on the class should see the same one it would
                 //   have seen had the member been applied alone.
                 ...(res.reason ? { reason: res.reason } : {}),
-                description: `editCore: member #${i + 1} of group ${JSON.stringify(op.label)} `
+                // ⛓ lab-maze-small-fixes — an adapter MAY word it for its own reader (`groupRefusalText(res)`, the
+                //   member's refusal in, one sentence out); one that does not keeps this text, byte for byte.
+                description: adapter.groupRefusalText?.(res)
+                    ?? `editCore: member #${i + 1} of group ${JSON.stringify(op.label)} `
                     + `(${op.ops.length} ops) was REFUSED, so the WHOLE group is refused and `
                     + `the record is unchanged — ${res.description}`,
             };

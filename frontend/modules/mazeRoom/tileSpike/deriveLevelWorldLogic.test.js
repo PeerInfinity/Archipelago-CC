@@ -315,7 +315,8 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
         const inPreset = certifyPlaythroughMaze(loose, HELPERS, L17);
         expect(inPreset.problems).toEqual([]);
         expect(inPreset.accepted).toEqual([]);
-        expect(inPreset.skipped).toContainEqual({ label: 'level_17 → level_16__r3c7 (landing 3,3)', points: 1, of: 2 });
+        // ⛓ tile-maze-obstacle-memory: 1 of 2 → 2 of 4 — L17's remembered chest adds its own name to the axis, and no rule reads it.
+        expect(inPreset.skipped).toContainEqual({ label: 'level_17 → level_16__r3c7 (landing 3,3)', points: 2, of: 4 });
         expect(RULES.regions['1'].level_16__r3c7.exits.find((e) => e.connected_region === 'level_17').access_rule)
             .toEqual({ rule: 'Has', args: { item_name: ROPE } });
         // …and once L17 has a way in without the cut (as L18 will give it), the same rule is the exact problem.

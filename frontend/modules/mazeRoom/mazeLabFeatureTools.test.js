@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { MECHANISM_OPS } from './mazeMechanisms.js';
 import { EDIT_OPS, EXIT_GATE_REFUSALS, applyEditOp, nextFreeExitId } from './mazeRoomEditor.js';
 import {
     FEATURE_OPS, FEATURE_TOOLS, FEATURE_TOOL_LABELS, createLabFeatureTool, featurePocketWarning, gateChoicesOf,
@@ -45,8 +46,8 @@ describe('⛓ F3 — the labels and the ops are the ruled ones', () => {
 
     // ⛓ the pre-F3 ops BY NAME (a count in a name is what `lintGateLabels` refuses), then the ones this tool builds
     const PRE_F3_OPS = ['setTile', 'setEntrance', 'setItem', 'setObstacle', 'setBlock', 'setButton', 'setFlag', 'clearEntity', 'setTileKind'];
-    it(`EDIT_OPS: the pre-F3 ops (${PRE_F3_OPS.join(', ')}), then FEATURE_OPS (${FEATURE_OPS.join(', ')}), then F4's STRIKE_OPS (${STRIKE_OPS.join(', ')})`, () => {
-        expect(EDIT_OPS).toEqual([...PRE_F3_OPS, ...FEATURE_OPS, ...STRIKE_OPS]);
+    it(`EDIT_OPS: the pre-F3 ops (${PRE_F3_OPS.join(', ')}), then FEATURE_OPS (${FEATURE_OPS.join(', ')}), then F4's STRIKE_OPS (${STRIKE_OPS.join(', ')}), then F5's MECHANISM_OPS (${MECHANISM_OPS.join(', ')})`, () => {
+        expect(EDIT_OPS).toEqual([...PRE_F3_OPS, ...FEATURE_OPS, ...STRIKE_OPS, ...MECHANISM_OPS]);
     });
 
     it('the gate choices: the room\'s obstacle ids, then one-way (null)', () => {
@@ -256,11 +257,9 @@ describe('⛓ F3 — an authored room through the REAL capture and loader', () =
             + 'the room. REFUSED by name (the whole export, never a partial file) until interior-exit export lands.'); // ⚖ the maintainer 4cebe8b7
     });
 
-    it('a room whose every exit is deleted is refused by the validator (never a candidate)', () => {
+    it('a room with no exit is refused by the validator (never a candidate)', () => {
         const w = deserializeMazeWorld(edged(room(['#####', '#P..#', '#...#', '#####'])));
-        apply(w, { op: 'setExit', x: 2, y: 2, exit_id: null });
-        expect(apply(w, { op: 'clearExit', x: 2, y: 2 }).ok).toBe(true);
-        expect(w.exits.size).toBe(0);
+        expect(w.exits.size).toBe(0); // as loaded: no edit makes one (the row below)
         let refused;
         try {
             refused = validateRegionLibrary(library([capture(w)])).errors;
@@ -268,6 +267,42 @@ describe('⛓ F3 — an authored room through the REAL capture and loader', () =
             refused = [e.message];
         }
         expect(refused.length).toBeGreaterThan(0);
+    });
+});
+
+describe('⛓ lab-maze-small-fixes — Delete exit on a room\'s only exit (⚖ the maintainer 2026-12-17, 618b202f)', () => {
+    const SAID = "This is the room's only exit, so it can't be deleted. To move it, select it and click an empty floor tile.";
+    const oneExit = () => {
+        const w = deserializeMazeWorld(edged(room(['#####', '#P..#', '#...#', '#####'])));
+        expect(apply(w, { op: 'setExit', x: 2, y: 2, exit_id: null }).ok).toBe(true);
+        return w;
+    };
+    /** ⛔ MUTANT: the size check gone — the exit is deleted: red. */
+    it('refused by exact text; the exit stays, the session takes no op, and moving it works', () => {
+        const s = createEditSession(mazeEditAdapter, oneExit());
+        const r = s.apply({ op: 'clearExit', x: 2, y: 2 });
+        expect([r.ok, r.reason, r.description]).toEqual([false, 'only-exit', SAID]);
+        expect([s.record().exits.size, s.ops().length]).toEqual([1, 0]);
+        const id = [...s.record().exits.keys()][0];
+        expect(s.apply({ op: 'setExit', x: 3, y: 2, exit_id: id }).ok).toBe(true);
+        expect(s.record().exits.get(id)).toMatchObject({ x: 3, y: 2 });
+    });
+    /** ⛔ MUTANT: the check counts interior exits, or fires at two — the first delete is refused: red. */
+    it('the last but one goes, and an edge exit counts as an exit', () => {
+        const two = oneExit();
+        apply(two, { op: 'setExit', x: 3, y: 2, exit_id: null });
+        expect(apply(two, { op: 'clearExit', x: 3, y: 2 }).ok).toBe(true);
+        expect(apply(two, { op: 'clearExit', x: 2, y: 2 }).description).toBe(SAID);
+        const w = fresh(); // one edge exit
+        apply(w, { op: 'setExit', x: 2, y: 2, exit_id: null });
+        expect(apply(w, { op: 'clearExit', x: 2, y: 2 }).ok).toBe(true);
+        expect([...w.exits.keys()]).toEqual(['exit_0']);
+    });
+    it('undoing the placement of an exit is no deletion: it works down to the room as opened', () => {
+        const s = createEditSession(mazeEditAdapter, deserializeMazeWorld(edged(room(['#####', '#P..#', '#...#', '#####']))));
+        expect(s.apply({ op: 'setExit', x: 2, y: 2, exit_id: null }).ok).toBe(true);
+        expect(s.undo()).toBeTruthy();
+        expect(s.record().exits.size).toBe(0);
     });
 });
 

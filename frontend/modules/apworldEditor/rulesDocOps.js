@@ -74,6 +74,7 @@
 
 import { DEFAULT_PLAYER_ID } from '../shared/playerIdUtils.js';
 import { makeExit, makeTrueRule } from '../shared/rulesJsonBuilder.js';
+import { LOSS_PLACES, libraryEntryLossSentence } from '../procgenPipeline/libraryEntryLoss.js';
 import { entranceRandomizationProblems } from '../procgenCore/entranceRandomizationCheck.js';
 import {
     renameItemInRules,
@@ -87,7 +88,7 @@ import {
 // ⛓ APWORLD SUBSTRATE CHANGE R0 — one region's payload rebuilt by a substrate's
 //   realiser, through the same kind of door (`regionRegenerate.js`).
 import {
-    REGION_SOURCE_KINDS, libraryEntryPrecheck, regenerateRegionEntry, regenerateTargetFacts, startingItemsOf,
+    REGION_SOURCE_KINDS, libraryEntryLossOf, libraryEntryPrecheck, regenerateRegionEntry, regenerateTargetFacts, startingItemsOf,
 } from './regionRegenerate.js';
 // ⛓ APWORLD SUBSTRATE CHANGE R5b — a region's CONTENT replaced by a zone
 //   (`regionContent.js`: the cascade's mechanics and its sentences).
@@ -2334,6 +2335,9 @@ function librarySourceRefusal(doc, p, region, substrate, facts, entry) {
         return `apworld: library entry \`${entry.name ?? entry.entry_id}\` is a \`${entry.substrate}\` room, `
             + `and the target is \`${substrate}\` — pick an entry of the target's own substrate.`;
     }
+    // What a placed copy would lose (⚖ the maintainer 2026-12-19), before what the region needs: no region can use the room.
+    const loss = libraryEntryLossOf(substrate, entry);
+    if (loss) return libraryEntryLossSentence(entry, loss, LOSS_PLACES.editor);
     const nLocs = (regionsOf(doc, p)[region].locations ?? []).length;
     if (!Number.isInteger(entry.location_slots) || nLocs > entry.location_slots) {
         return `apworld: region "${region}" has ${plural(nLocs, 'location')}, and library entry `

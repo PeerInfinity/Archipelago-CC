@@ -99,6 +99,7 @@ function panel({ message = '', seedling = false } = {}) {
     ui.message = message;
     ui.world = { width: 3, height: 2, actionLib: null };
     ui.state = { player_pos: { x: 0, y: 0 } };
+    ui._chestNames = new Set();
     const marker = (name) => () => { const el = fakeEl('div'); el.className = `stub-${name}`; return el; };
     ui._renderMaze = marker('maze');
     ui._renderThingReading = () => null;

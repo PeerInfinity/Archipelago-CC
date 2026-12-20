@@ -5,7 +5,7 @@
  * EXIT = one exit tile of one room. Its name is `<room>/<exitName>`: the AP
  * exit name qualified by its room, because rules.json exit names are only
  * unique within a region (procgen_maze names `exit_0`, `exit_1`, `region_2_2`
- * in several rooms; MEASURED on AP_1–3). `ap_name` keeps the bare AP name.
+ * in several rooms; MEASURED on AP_1–3). `ap_name` keeps the bare name, the maze payload's (`apExitOf`).
  *
  * ENTRANCE = (room, arrival cell). Where an exit lands is `resolveMazeArrival`'s
  * answer (REUSED, never re-derived), asked exactly as procgenPlayer asks it:
@@ -65,10 +65,25 @@ export function exitLanding(rooms, carrier, room, exitEntry) {
     return spawnAt ?? into.entrance;
 }
 
-/** The region whose AP exits name `apName`: `room` itself, or (a shared world) the member that has it. */
-function exitSource(world, room, regions, apName) {
+/**
+ * The AP exit of `region` that an exit tile named `name` (the maze payload's name) leading to `target` is, or null.
+ * ⛓ S12: the world generator renames a name that several exits carry to `<source region>__<name>`
+ * (world_generator/extractors.py `built_exit_name`) and leaves the payload's as it was. The bare name wins when the
+ * region has it; the renamed one counts only when it leads where the tile leads. The name asked of and published to the
+ * app stays the payload's, as the maze panel's does. The ONE place that looks an AP exit up by a tile's name.
+ */
+export function apExitOf(regions, region, name, target) {
+    const list = regions?.[region]?.exits ?? [];
+    return list.find((e) => e.name === name)
+        ?? list.find((e) => e.name === `${region}__${name}` && e.connected_region === target) ?? null;
+}
+
+/** The region whose AP exits name the tile's exit: `room` itself, or (a shared world) the member that has it. */
+function exitSource(world, room, regions, apName, target) {
     const members = world.sharedWorld?.regions ?? [room];
-    const found = members.filter((m) => (regions?.[m]?.exits ?? []).some((e) => e.name === apName));
+    const named = members.map((m) => [m, apExitOf(regions, m, apName, target)]).filter(([, x]) => x);
+    const bare = named.filter(([, x]) => x.name === apName); // the bare name wins over another member's renamed one
+    const found = (bare.length ? bare : named).map(([m]) => m);
     if (found.length !== 1) throw new Error(`nesRom exitTable: exit tile ${apName} in ${room} is named by ${found.length} AP regions (${found.join(', ') || 'none'})`);
     return found[0];
 }
@@ -100,11 +115,11 @@ export function buildExitTable(rooms, regions, carrier = null) {
         const tiles = new Set();
         for (const e of world.exits.values()) {
             const ap = e.exitName ?? e.exit_id;
-            const src = world.sharedWorld ? exitSource(world, room, regions, ap) : room;
+            const src = world.sharedWorld ? exitSource(world, room, regions, ap, e.targetRegion) : room;
             const target = e.targetRegion;
             const into = rooms.get(c(target));
             if (!into) throw new Error(`nesRom exitTable: exit ${exitName(src, ap)} leads to ${target}, not a maze room`);
-            const apExit = (regions?.[src]?.exits ?? []).find((x) => x.name === ap);
+            const apExit = apExitOf(regions, src, ap, target);
             if (!apExit) throw new Error(`nesRom exitTable: exit tile ${exitName(src, ap)} has no AP exit in region ${src}`);
             if (apExit.connected_region !== target) {
                 throw new Error(`nesRom exitTable: exit ${exitName(src, ap)} tile leads to ${target}, AP exit to ${apExit.connected_region}`);
@@ -114,7 +129,7 @@ export function buildExitTable(rooms, regions, carrier = null) {
                 if (owner !== null && owner !== src) throw new Error(`nesRom exitTable: exit ${exitName(src, ap)} sits on a cell ${owner} owns`);
             }
             const cell = exitLanding(rooms, carrier, src, e);
-            tiles.add(`${src}|${ap}`);
+            tiles.add(`${src}|${apExit.name}`);
             exits.push({ name: exitName(src, ap), ap_name: ap, region: src, x: e.x, y: e.y, target,
                 entrance: addEntrance(target, cell.x, cell.y) });
         }

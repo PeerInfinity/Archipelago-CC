@@ -55,7 +55,10 @@ export class ApClient {
     this.client = null;
 
     this.serverAddress = null;
-    this.serverPassword = null;
+    // The room password the player typed, with the one address it was typed for: { address, value }, or null.
+    // In memory only, until the page closes (⚖ the maintainer 2026-12-16, fed5202d-0139-404a-99dd-c185e7f07e19).
+    this._roomPassword = null;
+    this._requestedUrl = null;
 
     this.preventReconnect = false;
     this.reconnectAttempts = 0;
@@ -70,6 +73,18 @@ export class ApClient {
     // Bumped on every connect attempt so a slow attempt that resolves after
     // the user cancelled (or started a newer one) cannot publish its events.
     this._connectGeneration = 0;
+    this._connectGuard = null;
+    // The generation of the attempt whose socket is still opening, or 0.
+    this._opening = 0;
+  }
+
+  /**
+   * @param {(address: string, connect: () => void, options?: {automatic: boolean}) => boolean} guard - asked before every connect, the app's own
+   *   reconnect included, before any contact with the server. false: not now; it calls `connect` itself if the
+   *   player agrees (finishedGameGuard.js).
+   */
+  setConnectGuard(guard) {
+    this._connectGuard = guard;
   }
 
   setEventBus(busInstance) {
@@ -89,7 +104,7 @@ export class ApClient {
     if (typeof this.eventBus?.subscribe === 'function') {
       this._refusedSubscription = this.eventBus.subscribe(
         'network:connectionRefused',
-        () => this._onConnectionRefused()
+        (data) => this._onConnectionRefused(data)
       );
     }
   }
@@ -137,6 +152,9 @@ export class ApClient {
   /**
    * Mirrors connection.js requestConnect(): reads clientSettings from storage
    * when no address is passed. Returns true if a connect attempt was started.
+   *
+   * @param {string} [address]
+   * @param {string} [password] - What the player typed for this room (see connect).
    */
   requestConnect(address, password) {
     log('info', 'requestConnect called', { address, hasPassword: !!password });
@@ -145,7 +163,6 @@ export class ApClient {
     if (notReady) throw notReady;
 
     let effectiveAddress = address;
-    let effectivePassword = password;
 
     if (!effectiveAddress) {
       try {
@@ -154,9 +171,6 @@ export class ApClient {
           const storedSettings = JSON.parse(storedSettingsString);
           if (storedSettings && storedSettings.connection) {
             effectiveAddress = storedSettings.connection.serverAddress;
-            if (password === undefined || password === null || password === '') {
-              effectivePassword = storedSettings.connection.password;
-            }
           }
         }
       } catch (e) {
@@ -175,7 +189,7 @@ export class ApClient {
       return false;
     }
 
-    return this.connect(effectiveAddress, effectivePassword);
+    return this.connect(effectiveAddress, password);
   }
 
   /**
@@ -184,8 +198,12 @@ export class ApClient {
    * `connection:open` on success and `connection:error` on failure, matching
    * connection.js payload shapes. Rejects with ClientNotReadyError, opening
    * nothing, when called before the event bus is set.
+   *
+   * `password` left out: the one kept for this exact address is used again (the app's own
+   * reconnect, or a Connect after a Disconnect). Given, it replaces the kept one; '' forgets it.
+   * Connecting to another address always forgets it.
    */
-  async connect(address, password = null) {
+  async connect(address, password) {
     // Refuse before touching the socket: an early connect must not leave a
     // half-open websocket behind (see ClientNotReadyError).
     const notReady = this._notReadyError('connect');
@@ -193,6 +211,26 @@ export class ApClient {
 
     if (!address) return false;
 
+    if (this._connectGuard && !this._connectGuard(address, () => this._open(address, password))) {
+      // Connected to another room, or on the way to one: that goes on until the player says to connect.
+      if (!this.isConnected() && !this._opening) this._stayDisconnected();
+      return false;
+    }
+    return this._open(address, password);
+  }
+
+  /** While the player is asked: no connection, and no retry. */
+  _stayDisconnected() {
+    this.preventReconnect = true;
+    this._connectGeneration++;
+    this._teardownSubscriptions();
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+  }
+
+  async _open(address, password) {
     // Clean up any prior subscriptions / sockets.
     this._teardownSubscriptions();
     if (this.client?.socket?.connected) {
@@ -200,9 +238,11 @@ export class ApClient {
     }
 
     this.serverAddress = address;
-    this.serverPassword = password;
+    if (password !== undefined) this._roomPassword = password ? { address, value: password } : null;
+    else if (this._roomPassword?.address !== address) this._roomPassword = null;
     this.preventReconnect = false;
     const generation = ++this._connectGeneration;
+    this._opening = generation;
 
     // The websocket is now being opened, but nothing is connected yet — the
     // AP handshake only completes when the server answers Connect. Consumers
@@ -223,6 +263,7 @@ export class ApClient {
     const protocol = /^ws:\/\//.test(formattedAddress) ? 'ws' : 'wss';
     formattedAddress = formattedAddress.replace(/^.*\/\//, '');
     const url = `${protocol}://${formattedAddress}`;
+    this._requestedUrl = url;
 
     this._ensureClient();
 
@@ -235,7 +276,9 @@ export class ApClient {
     try {
       log('info', `Opening websocket to ${url}`);
       roomInfoPacket = await this.client.socket.connect(url);
+      if (this._opening === generation) this._opening = 0;
     } catch (error) {
+      if (this._opening === generation) this._opening = 0;
       log('error', 'Failed to open websocket:', error);
       // archipelago.js reports every transport failure as the generic
       // "Failed to connect to Archipelago server." — naming the address is
@@ -321,6 +364,11 @@ export class ApClient {
     this.reconnectTimeout = setTimeout(() => {
       if (this.isConnected()) return;
       if (this.preventReconnect) return;
+      const address = this.serverAddress;
+      if (this._connectGuard && !this._connectGuard(address, () => this._open(address), { automatic: true })) {
+        this._stayDisconnected();
+        return;
+      }
       if (++this.reconnectAttempts > this.maxReconnectAttempts) {
         this.eventBus?.publish('connection:error', {
           message: 'Archipelago server connection lost. Maximum reconnection attempts reached.',
@@ -331,7 +379,7 @@ export class ApClient {
         attempt: this.reconnectAttempts,
         maxAttempts: this.maxReconnectAttempts,
       });
-      this.connect(this.serverAddress, this.serverPassword);
+      this._open(address);
     }, 5000);
   }
 
@@ -353,12 +401,12 @@ export class ApClient {
       this.reconnectTimeout = null;
     }
     const serverAddress = this.serverAddress;
+    this._opening = 0;
     this._teardownSubscriptions();
     if (this.client?.socket?.connected) {
       try { this.client.socket.disconnect(); } catch { /* ignore */ }
     }
     this.serverAddress = null;
-    this.serverPassword = null;
     this.eventBus?.publish('connection:close', {
       serverAddress,
       requested: true,
@@ -372,7 +420,7 @@ export class ApClient {
    * transport and stay down — retrying the same rejected credentials would
    * only be refused again.
    */
-  _onConnectionRefused() {
+  _onConnectionRefused(data) {
     log('warn', 'AP handshake refused; closing the websocket');
     this.preventReconnect = true;
     this._connectGeneration++;
@@ -385,7 +433,8 @@ export class ApClient {
       try { this.client.socket.disconnect(); } catch { /* ignore */ }
     }
     this.serverAddress = null;
-    this.serverPassword = null;
+    // The server did not take the password; after any other refusal it was right, and stays.
+    if (data?.errors?.includes('InvalidPassword')) this._roomPassword = null;
     // No connection:close here — the refusal reason is the state the UI
     // should show, and a close event would overwrite it with a plain
     // "not connected".
@@ -418,8 +467,20 @@ export class ApClient {
     return this.serverAddress;
   }
 
+  /**
+   * The room password for the server this client is connected to, or null (connect() forgets one typed for another
+   * address). Only on a socket opened at exactly the URL asked for: archipelago.js can end up at another one (an IPv6
+   * address is tried as a host named "wss", then over ws).
+   */
   getPassword() {
-    return this.serverPassword;
+    if (!this._roomPassword) return null;
+    try {
+      // Both through URL: the socket's own is normalised (a trailing slash, the host in lower case).
+      if (new URL(this.client.socket.url).href !== new URL(this._requestedUrl).href) return null;
+    } catch {
+      return null;
+    }
+    return this._roomPassword.value;
   }
 
   // --- Phase 1 spike helpers (kept for manual browser console testing) ---

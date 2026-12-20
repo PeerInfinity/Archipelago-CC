@@ -19,6 +19,7 @@ Click into the panel so it has the keyboard, then:
 | **Backspace** | Delete the last action that has not run yet. |
 
 - **Picking up**: step onto an item to check its location.
+- **What a tile shows**: the item that is really there, also when the items were shuffled. The NES view shows the same. The picture is only a picture: you hold an item once the AP state gives it to you.
 - **Doors**: a coloured door is solid until you hold its key; then it is drawn as a faint dashed outline and you can walk through.
 - **Leaving**: step onto an exit (green) to go to the region it leads to. An exit drawn red is closed until you have what it needs.
 - **Hazards**: red paths with arrows. A move into a hazard's path is refused (the turn still passes). If no move is safe, you are sent back to where you came in.
@@ -31,6 +32,7 @@ Click into the panel so it has the keyboard, then:
 | Green border | Where you came in. |
 | Green tile / red tile | An exit, open / closed. |
 | Coloured circle | An item. A red border means its location is behind something you do not have yet. |
+| White Archipelago logo | An item for another player. In a Seedling room it is the colour logo. |
 | Coloured block / dashed outline | A door, shut / open. |
 | Diamond | A mana pickup (Loop mode). |
 | Tan square | A block you push by walking into it. |
@@ -40,7 +42,14 @@ Click into the panel so it has the keyboard, then:
 | Yellow disc with a red / grey tint round it | A pulser and its reach. Red while its button is held: it pushes blocks out of the tinted cells, and you cannot step into them. Grey while it is quiet. |
 | Black | Fog: tiles you have not seen yet (with **Fog of war** on). |
 
-In the Seedling playthrough maze, some obstacles stay open once you have opened them, also in a saved game: the ones the world's logic tracks, such as the key locks. Other rocks and chests are back each time you enter the room.
+In the Seedling playthrough maze, an obstacle that the original game keeps open stays open once you have opened it:
+
+- The ones the world's logic tracks, such as the key locks, are part of the saved game.
+- The other rocks stay broken, and the other chests let you pass from every side, until you load another world or reload the page. Resetting the player or the loop keeps them. To put them in a saved file, tick **Maze: Opened Rocks and Chests** in the [JSON panel](./json.md).
+- Two rocks in a late room come back on each visit, as they do in the game.
+- If a rock opens or closes while you are somewhere else (you loaded a file, for example), you see it the next time you enter its room.
+
+The NES view does not remember the second group yet: there they are back on each visit.
 
 In a Seedling world, the room is drawn in the original Seedling graphics, with the marks above on top. See **Seedling art** below.
 
@@ -114,6 +123,9 @@ The NES screen is at the top of the panel. Under it are three sections you can f
   - A block is a square in the block colour (a block only an item moves has its own colour). A button is a ring, filled while it is down.
   - After a push, the two cells are drawn again over the next frame or two. A button you press in that time is not lost: it acts right after.
   - Some latching buttons set an event, as in Seedling. Once the AP state holds the event, the button stays down every time you enter the room. A door it opens stays open.
+- **Obstacles that stay open**: where the JS view keeps an obstacle open once you have opened it, the NES view does too: after you leave the room and come back, after **Reset**, and after **Load state**.
+  - These are the ones the world's logic tracks: some rocks, chests, trees, locks and buttons. Others are back each time you enter the room.
+  - Some locks open only from one side. Once open, you can walk through from both.
 - **Levels with several regions**: a Seedling level can be one room split between several AP regions.
   - Walking into another region's part of the room asks the app, as an exit does. If the app moves you (in loop mode it may refuse), the ROM carries on in that region. If it refuses, you go back to the cell you came from.
   - A location on the cell you walked onto counts only once the app has moved you there.
@@ -126,6 +138,7 @@ The NES screen is at the top of the panel. Under it are three sections you can f
 - A door that needs an item the world does not have never opens, as in the JS view.
 - A Seedling room is drawn in the plain look: coloured squares with letters, not Seedling's pictures.
 - A world the ROM cannot hold shows the JS view instead, with one line naming the room and the feature. Examples: a room that is too big (over 1,200 cells), or a mechanism the ROM does not have yet, such as pulsers or arrow traps.
+- **The .nes file on its own**, in an emulator with nothing connected to it: the ROM gives you your own items as you find them, and nothing on a tile that holds another player's item. So a world made for two or more players may not be possible to finish that way: an item you need can be in another player's world.
 - When the ROM reaches its goal it says **Goal reached.** Your goal is still counted from the AP state, as it is in the JS view.
 
 To go back, pick **JS** in **Runtime**. The canvas returns at the next region load.

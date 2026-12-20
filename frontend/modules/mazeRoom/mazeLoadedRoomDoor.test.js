@@ -27,6 +27,7 @@ import {
 import { validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
+import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
 const rulesOf = (rel) => JSON.parse(readFileSync(PRESETS + rel, 'utf8'));
@@ -545,5 +546,52 @@ describe('⛔ the door refuses — a sentence, never a throw', () => {
         const res = openLoadedRoomInLab(panel, { bus: createPageLabBus() });
         expect(res.ok).toBe(false);
         expect(res.why).toMatch(/no Maze Procgen Lab panel is mounted/);
+    });
+});
+
+describe('a world with shuffled items (nes-maze-rom S13): play shows the placed items, the lab and the save keep the room\'s own', () => {
+    // a committed world, its placements moved on by one location and every other one given to another player
+    const shuffledRules = () => {
+        const rules = rulesOf('procgen_maze/AP_1/AP_1_rules.json');
+        const at = Object.values(rules.regions['1']).flatMap((r) => r.locations).filter((l) => l.item);
+        const items = at.map((l) => l.item);
+        at.forEach((l, i) => { l.item = { ...items[(i + 1) % items.length], player: i % 2 ? 2 : 1 }; });
+        return rules;
+    };
+    const placedCells = (rules) => rulesWithPlacedMazeItems(rules, '1').preset_sidecars['1'];
+    const SHUFFLED_ROOM = (() => {
+        const rules = shuffledRules();
+        const after = placedCells(rules);
+        return Object.keys(after).find((r) => after[r] !== rules.preset_sidecars['1'][r] && bytes(after[r]).includes('other player: '));
+    })();
+    const cells = (items) => [...items].map(([k, id]) => `${k}=${id}`).sort();
+    const own = (payload) => cells(payload.items.map((i) => [`${i.x},${i.y}`, i.id]));
+    const placedWorld = (rules) => deserialize(placedCells(rules)[SHUFFLED_ROOM].playable_payload);
+
+    it('the lab is handed the same record, byte for byte, as without placing; an unedited close touches nothing', () => {
+        const rules = shuffledRules();
+        const before = bytes(rules);
+        const world = placedWorld(rules);
+        const a = drive(panelOn(rules, SHUFFLED_ROOM, { world }));
+        const b = drive(panelOn(rules, SHUFFLED_ROOM));
+        expect(a.res.ok, a.res.why).toBe(true);
+        expect(bytes(a.lab.transport.record)).toBe(bytes(b.lab.transport.record));
+        expect(a.results).toEqual([{ ok: true, regionId: SHUFFLED_ROOM, changed: false }]);
+        expect(_lastSavedPayloadOf(world)).toBeNull();
+        expect(bytes(rules)).toBe(before);
+    });
+
+    it('an edited room comes back with the placed items in play, and is saved with its own', () => {
+        const rules = shuffledRules();
+        const payload = rules.preset_sidecars['1'][SHUFFLED_ROOM].playable_payload;
+        const world = placedWorld(rules);
+        const panel = panelOn(rules, SHUFFLED_ROOM, { world });
+        const { x, y } = freeFloorCell(payload);
+        const { res, results } = drive(panel, paintWall(x, y));
+        expect(res.ok, res.why).toBe(true);
+        expect(results).toEqual([{ ok: true, regionId: SHUFFLED_ROOM, changed: true }]);
+        expect(panel.world.tiles[y * payload.width + x]).toBe(1);
+        expect(cells(panel.world.items)).toEqual(cells(placedWorld(rules).items));
+        expect(own(_lastSavedPayloadOf(panel.world))).toEqual(own(payload));
     });
 });

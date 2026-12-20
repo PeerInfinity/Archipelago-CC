@@ -34,6 +34,9 @@ import {
     validateTileGridLibraryEntry,
     tileGridLibraryEntryRefusal,
 } from './mazeLibraryEntry.js';
+import { mazePlacementLoss } from './mazeLostParts.js';
+import { mazeRegionLoss, readMazeWorld, writeMazeWorld } from './mazeWorldLoss.js';
+import { LOSS_PLACES, libraryEntryLossSentence } from '../procgenPipeline/libraryEntryLoss.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import {
     generateConsumableTiles,
@@ -53,12 +56,11 @@ import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import {
     MAZE_CONTENT_ROLES, MAZE_DEFAULT_CONTENT_PACK, presentingPlaceFromRules, presentingRegionCore,
 } from './mazeContent.js';
-import { thingsDeserializer, thingsRegionCore, thingsSerializer } from './mazeThings.js';
-import { tileKindsDeserializer } from './mazeTileKinds.js';
+import { thingsRegionCore } from './mazeThings.js';
 import {
     HAZARD_PLAN_FIELD, HAZARDS_KEY, hazardRegionParams, hazardsRegionCore, placePlannedHazards,
 } from './mazeHazardsGen.js';
-import { tileKindsRegionCore, tileKindsSerializer } from './mazeTileKindsGen.js';
+import { tileKindsRegionCore } from './mazeTileKindsGen.js';
 import { MAZE_BIOME_KEY, MAZE_BIOME_SEED_KEY, TILE_KINDS_KEY, mazeBiomeRegionParams, regionBiomeOf } from './mazeRegionBiomes.js';
 import { LOCATION_CAPACITY_KINDS } from '../procgenCore/locationCapacity.js';
 import {
@@ -118,6 +120,28 @@ function applyHazards(world, rng) {
     placePlannedHazards(world, plan, rng);
 }
 
+const losses = new WeakMap();
+/**
+ * Registry field `libraryEntryLoss`: the room goes through the pair that writes and loads a finished world. A large room
+ * takes a tenth of a second, so each payload is asked once; a library's payload is replaced by an edit, never changed.
+ */
+function libraryEntryLoss(entry) {
+    const { payload } = entry;
+    if (!losses.has(payload)) {
+        losses.set(payload, mazePlacementLoss(payload, {
+            place: tileGridDeserializer,
+            write: writeMazeWorld,
+            read: readMazeWorld,
+        }));
+    }
+    return losses.get(payload);
+}
+function withNothingLost(entry) {
+    const loss = libraryEntryLoss(entry);
+    if (loss) throw new Error(libraryEntryLossSentence(entry, loss, LOSS_PLACES.world));
+    return entry;
+}
+
 export const substrateRegistryEntry = Object.freeze({
     // Identity / runtime
     id: 'maze',
@@ -136,7 +160,7 @@ export const substrateRegistryEntry = Object.freeze({
     // ⛓ CONTENT SETS S2 — the engine's deserializer, then the region's `things` copied back (`mazeThings.js`):
     // the engine copies named fields, so it would drop them.
     // ⛓ CONTENT SETS TILE-3 — and its placed tile kinds (`mazeTileKinds.js`), which the engine drops the same way.
-    deserializeWorld: tileKindsDeserializer(thingsDeserializer(tileGridDeserializer)),
+    deserializeWorld: readMazeWorld,
 
     /**
      * ⛓⛓ CONCEPT LIBRARY T1 — **WHAT THE MAZE REALISES** (`mazeConcepts.js`;
@@ -293,9 +317,7 @@ export const substrateRegistryEntry = Object.freeze({
     placeFromItems: itemBasedPlacer,
     placeFromRules: presentingPlaceFromRules(ruleGatePlacer),
     extractPathsAndObstacles: tileGridPathExtractor,
-    // ⛓ CONTENT SETS S2 — the engine's serializer, then each thing given a free floor cell and written as `things`.
-    // ⛓ CONTENT SETS GEN-1 — OUTERMOST: with a plan, the kinds placed under the law after the things are seated.
-    serializeWorld: tileKindsSerializer(thingsSerializer(tileGridSerializer)),
+    serializeWorld: writeMazeWorld,
     // ⛓ PRESET SIDECARS D0 — what `serializeWorld` writes, declared beside the
     // serializer itself (`mazeSerializer.js`); `text_adventure` carries the
     // same object, and `check-sidecar-fields.mjs` holds the corpus to it.
@@ -333,7 +355,7 @@ export const substrateRegistryEntry = Object.freeze({
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
-    instantiateLibraryEntry: (entry, ctx) => instantiateTileGridLibraryEntry(entry, ctx, {
+    instantiateLibraryEntry: (entry, ctx) => instantiateTileGridLibraryEntry(withNothingLost(entry), ctx, {
         deserialize: tileGridDeserializer,
         extract: tileGridPathExtractor,
         substrate: 'maze',
@@ -344,14 +366,24 @@ export const substrateRegistryEntry = Object.freeze({
     // the engine overlays each child gate as an access_rule. Returns a full tile
     // region descriptor (buildSphereLibraryRegion branches on region shape). See
     // mazeLibraryEntry.js.
-    instantiateLibraryEntryForSpecs: (entry, ctx) => instantiateTileGridLibraryEntryForSpecs(entry, ctx, {
+    instantiateLibraryEntryForSpecs: (entry, ctx) => instantiateTileGridLibraryEntryForSpecs(withNothingLost(entry), ctx, {
         deserialize: tileGridDeserializer,
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
     // ⛓ APWORLD SUBSTRATE CHANGE R6 — the hook's openings refusal, asked before
     //   it runs (the hub's library picker disables the entry in these words).
-    libraryEntryRefusal: (entry, ctx) => tileGridLibraryEntryRefusal(entry, ctx, { substrate: 'maze' }),
+    libraryEntryRefusal: (entry, ctx) => tileGridLibraryEntryRefusal(entry, ctx, {
+        deserialize: tileGridDeserializer,
+        extract: tileGridPathExtractor,
+        substrate: 'maze',
+    }),
+    // What a placed copy would lose (⚖ the maintainer 2026-12-19): asked by both growth modes and the APWorld Editor, which
+    // pass over the room and say why. Both hooks above throw the same sentence when nobody asked.
+    libraryEntryLoss,
+    // The same question for a room already in the world (⚖ the maintainer 2026-12-19): asked by the pipeline's Compile and its
+    // "Save to library", which stop.
+    regionLoss: mazeRegionLoss,
     validateLibraryEntry: (entry) => validateTileGridLibraryEntry(entry, {
         deserialize: tileGridDeserializer,
     }),
