@@ -4,7 +4,7 @@
  *
  * Each is written out: the map (`#` wall, `.` floor, `P` the entrance, `X` an exit), then the room's other fields as a room file has them.
  * `want` is the check's answer (verdict, reason), and `items` the items of its witness. Each answer was held against a walk of the
- * engine's own `step` that reads nothing of the check; where the two differ, the name says so ("charged by the shut tile").
+ * engine's own `step` that reads nothing of the check.
  */
 const room = (rows, rest) => {
     const at = (c) => rows.flatMap((r, y) => [...r].flatMap((v, x) => (v === c ? [{ x, y }] : [])));
@@ -14,7 +14,7 @@ const room = (rows, rest) => {
     };
 };
 
-/** name → { want, items?, gameItems?, claim?, payload }; `claim`: every exit is claimed `True_`, not derived. */
+/** name → { want, items?, gameItems?, claim?, starts?, payload }; `starts`: where links land the player, beside the entrance; `claim`: every exit is claimed `True_`, not derived. */
 export const SOUND_ROOMS = {
     /* the items a check must try */
     'a pull\'s gate, its record covered': {
@@ -437,6 +437,27 @@ export const SOUND_ROOMS = {
             hand_rules: [{ id: 'h', at: { x: 2, y: 1 }, opens_from: null, covers: [{ field: 'pulls', x: 2, y: 3 }, { lib: 'obstacleLib', id: 'pull_2_3' }], rule: { rule: 'False_' } }],
         }),
     },
+    /* the covered trap can take this exit away, but the exported rule already says no to it (linked arrivals included), so the rule promises
+       nothing that could be lost: "only if the rule causes it" is asked of promised exits alone */
+    'control: the covered trap takes away an exit the rule never promised (9759)': {
+        want: { verdict: 'verified' }, starts: [{ x: 7, y: 4 }],
+        payload: room([
+            '#########',
+            '#####...#',
+            '######P##',
+            '###.##.##',
+            '##......X',
+            '#########',
+        ], {
+            exits: [{ exit_id: 'exit_0', x: 8, y: 4, side: 'E' }],
+            obstacleLib: {  },
+            traps: [{ x: 6, y: 4, id: 't1', label: 't1', lane: [{ x: 6, y: 3 }, { x: 6, y: 2 }, { x: 6, y: 1 }] }],
+            buttons: [{ x: 5, y: 1, id: 'b1' }],
+            buttonLib: { b1: { kind: 'button', holds: 'b1_held', latch: {  } } },
+            trapLib: { t1: { kind: 'arrow_trap', name: 'arrow trap', active: 'b1_held', fires: 'while_active' } },
+            hand_rules: [{ id: 'h0', at: { x: 6, y: 3 }, opens_from: null, covers: [{ field: 'traps', id: 't1' }, { lib: 'trapLib', id: 't1' }], rule: { rule: 'False_' } }],
+        }),
+    },
     /* one random room of each cause (the generator's seed in the name) */
     'tile shut, the only way (183)': {
         want: { verdict: 'looser', reason: 'stranding' }, items: '{Dark Suit}',
@@ -510,8 +531,8 @@ export const SOUND_ROOMS = {
             hand_rules: [{ id: 'h1', at: { x: 7, y: 2 }, opens_from: null, covers: [{ field: 'pulls', x: 5, y: 2 }, { lib: 'obstacleLib', id: 'pull_5_2' }], rule: { rule: 'False_' } }],
         }),
     },
-    'the room\'s own stranding, charged by the shut tile (2437)': {
-        want: { verdict: 'looser', reason: 'stranding' }, items: '{}',
+    'control: the room\'s own stranding, once charged by the shut tile (2437)': {
+        want: { verdict: 'verified' },
         payload: room([
             '#########',
             '#########',

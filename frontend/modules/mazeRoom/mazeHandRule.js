@@ -62,8 +62,8 @@ import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
 export const HAND_RULE_VERIFIER_VERSION = 5;
 // ⛓ 5 (hand-rule-check-pulls, 2026-12-20): two ways to a wrong "verified" are closed. The check tries every item the engine can ask
 //   for (`askedItems`: before, it left out the gate of a pull no hand rule covers, what stands on a rule's own tile, and strike
-//   items); and a stranding is also held against the room without the covered records (`STRANDING_QUESTIONS`: before, a rule's
-//   tile that shut the only way hid it).
+//   items); and a stranding is held against the room without the covered records, not the room with the rule's
+//   tile shut (`STRANDING_QUESTIONS`: a tile that shut the only way hid a stranding, and charged rooms that strand by themselves).
 // ⛓ 4 (F5 lab-maze-mechanisms, 2026-12-19): `carriedClosingNames` also lists what opens a one-sided lock an arrow trap or a pulser
 //   waits for; before, the check called a rule "verified" that a carried SIGNAL opening that lock makes looser.
 // ⛓ 3 (tile-forced-push, 2026-12-16): the check also tries the items that open a door a block could be knocked through
@@ -490,13 +490,12 @@ export function handRuleStartsOf(world, arrivals = []) {
 
 /**
  * ⛓ Every held exit some state LOSES: Map exit cell → the first state that cannot reach it again. `back`: the exits a
- * player who leaves by comes back in at the start; by default only the exit asked about (the tile-shut question's own
- * reading since F7), and every exit of the room for the questions after it.
+ * player who leaves by comes back in at the start.
  */
-function strandedExits(graph, heldExits, back = null) {
+function strandedExits(graph, heldExits, back) {
     const lost = new Map();
     for (const exit of heldExits) {
-        const s = strandingIn(graph, [exit], back ?? [exit]);
+        const s = strandingIn(graph, [exit], back);
         if (s) lost.set(exit, s.state);
     }
     return lost;
@@ -577,27 +576,15 @@ export function carriedInto(without, start, real) {
  * strands: each gives `{exit, cell}` (the exit the rules are charged with, the cell the player is stuck on), `{capped}`
  * (a search over its bound) or null. The first charge counts; with none, the stranding is the room's own.
  *
- * ⛓ 1. THE TILE SHUT (design-16's set tightening): the projection with every token FALSE holds the exit and does not lose it,
- * at the same inventory, from the same start. ⚠ It errs stricter: the shut tile also keeps a block or the player out, so a
- * room that strands by itself may be charged. To drop it, take it off the list: nothing else depends on it
- * (`mazeHandRule.test.js` holds the row that then changes).
- *
- * The other two ask about the room WITHOUT the covered records, with nothing put on the tile, and only about an exit the
+ * Both ask about the room WITHOUT the covered records, with nothing put on the rule's tile, and only about an exit the
  * exported rules PROMISE at this inventory: a rule that says no claims nothing a player could lose.
- * ⛓ 2. THE ROOM WITHOUT THEM holds the exit and does not lose it. (When a rule's tile shuts the only way, question 1 has no exit to ask about.)
- * ⛓ 3. THE STEP: after some step the real room has lost the exit, and the same step from the same state, in the room without
+ * ⛓ 1. THE ROOM WITHOUT THEM holds the exit and does not lose it.
+ * ⛓ 2. THE STEP: after some step the real room has lost the exit, and the same step from the same state, in the room without
  * them, leaves it open. This finds a pull behind a block that can lose the same exit by itself.
+ * ⛓ Until version 5 the question was asked of the room with the rule's tile SHUT. That tile also kept a block or the player out, so a
+ * room that strands by itself was charged.
  */
-const STRANDING_QUESTIONS = Object.freeze([tileShutCharge, roomWithoutCharge, stepCharge]);
-
-function tileShutCharge({ projectedWorld, start, inventory, hazards, exitTiles, heldExits, graph }) {
-    const base = hazardReachCells(projectedWorld, start, inventory, hazards, { graph: true });
-    if (base.capped) return { capped: base.states };
-    const baseHeld = exitTiles.filter((t) => base.cells.has(t));
-    const baseLost = strandedExits(base.graph, baseHeld);
-    const charged = [...strandedExits(graph, heldExits)].find(([exitCell]) => baseHeld.includes(exitCell) && !baseLost.has(exitCell));
-    return charged ? { exit: charged[0], cell: graph.at[charged[1]] } : null;
-}
+const STRANDING_QUESTIONS = Object.freeze([roomWithoutCharge, stepCharge]);
 
 /** The promised exits the real room loses (every exit a way back in): `strandedExits`' Map. */
 const promisedLost = ({ graph, heldExits, promised, exitTiles }) => strandedExits(graph, heldExits.filter(promised), exitTiles);
@@ -725,7 +712,7 @@ export function checkHandRuleRoom(payload, exported, { starts, unknownArrival = 
             const s = strandingIn(g, heldExits);
             if (s) {
                 let charged = null;
-                const ctx = { world, projectedWorld, without, start: starts[gi], inventory, hazards: read.hazards, exitTiles, heldExits, promised, graph: g };
+                const ctx = { world, without, start: starts[gi], inventory, hazards: read.hazards, exitTiles, heldExits, promised, graph: g };
                 for (const question of STRANDING_QUESTIONS) {
                     charged = question(ctx);
                     if (charged?.capped) return unverified('states', `states ${charged.capped} > ${HAZARD_RULE_MAX_STATES} from [${starts[gi].x},${starts[gi].y}] without the hand rules`);
