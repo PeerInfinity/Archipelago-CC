@@ -231,7 +231,7 @@ export class LoopUI {
               </div>
               <button id="loop-ui-toggle-pause" class="button" disabled title="Start running the queue">Pause</button>
               <button id="loop-ui-step" class="button" disabled title="Run the next queued action, then pause">Step</button>
-              <button id="loop-ui-clear-queue" class="button" disabled title="Remove all queued actions, including movement entries, and return to the start region">Clear Queue</button>
+              <button id="loop-ui-clear-queue" class="button" disabled title="Remove all queued actions, including movement entries, return to the start region and start a new loop">Clear Queue</button>
               <button id="loop-ui-expand-collapse-all" class="button" title="Expand or collapse all region blocks">Expand All</button>
               <button id="loop-ui-compact-view" class="button" title="Toggle a denser view of the action queue">Compact View</button>
             </div>
@@ -756,15 +756,14 @@ export class LoopUI {
 
   _handleClearQueueClick() {
     // clearQueue stops processing, clears the path (including
-    // regionMoves), clears tracking, teleports to the resolved loop
-    // start, and publishes queueUpdated.
+    // regionMoves), clears tracking, starts a new loop (mana filled, the
+    // player at the loop start), and publishes queueUpdated.
     loopState.clearQueue();
 
     // Reset to idle state
     loopState.isPaused = false;
     loopState._queueCompleted = false;
     const gs = this.gameStateAPI?.getState?.();
-    if (gs) gs.currentMana = gs.maxMana;
 
     this.regionsInQueue.clear();
     this._updateManaDisplay(gs ? gs.currentMana : 100, gs ? gs.maxMana : 100);
@@ -801,22 +800,9 @@ export class LoopUI {
       // Reset loopState properties
       const gs = this.gameStateAPI?.getState?.();
       if (gs) gs.regionXP = new Map();
-      // Clear the path outright.
-      //
-      // ⛔ This was `trimPath(1)` — and `trimPath(regionName, instanceNumber)`
-      // takes a region NAME first, so the literal 1 was read as a region called
-      // "1", matched nothing, was not a start region, and the method warned
-      // "[GameState] Region 1 instance 1 not found in path" and returned with
-      // the path UNTOUCHED. Driven in node before the fix: a 2-entry path stayed
-      // 2 entries; `clearPath()` takes it to 0. A Hard Reset that left the whole
-      // queue standing is exactly what the button promises not to do.
-      if (this.gameStateAPI?.clearPath) {
-        this.gameStateAPI.clearPath();
-      }
-      loopState.currentAction = null;
-      loopState.currentActionIndex = 0;
-      if (gs) gs.currentMana = gs.maxMana;
-      loopState.isProcessing = false;
+      // An empty queue in a new loop: the path cleared, the mana full, the player at the loop start (⚖ the maintainer
+      // 2026-12-21, 502494b0).
+      loopState.clearQueue();
 
       // ADDED: Clear discovery state via its singleton
       discoveryStateSingleton.clearDiscovery();

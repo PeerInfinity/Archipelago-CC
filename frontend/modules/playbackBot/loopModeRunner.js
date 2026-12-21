@@ -391,7 +391,9 @@ export class LoopModeRunner {
         // the start), so a substrate panel loads the start region. setPath alone moved the player SILENTLY: a maze
         // panel left showing the last loop's region ignored the next loop's delegated move and the queue parked
         // forever (measured on a mixed world, CI 0/3).
-        loopState.clearQueue?.();
+        // `newLoop: false`: the restart below is this loop's one reset; a second would make Loop Stats compare with an
+        // empty queue.
+        loopState.clearQueue?.({ newLoop: false });
         gameState.setPath(plan.path, d.getStartRegion());
         this._applyBlockModes(loopState);
         loopState.restartFromStart({ autoStart: true });
