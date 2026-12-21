@@ -874,6 +874,12 @@
             "_comment": "nes-maze-rom S17 (⚖ the maintainer 2026-12-20 a8132c46): a pull (LavaTrap) in both views on a small world made in memory. Without the key the trap pulls nobody; with it its dots are orange on the NES canvas, a passing step arms the trap, a wait beside it ends on its cell, and so does a step into its reach; places and AP state are the same in both views. Rides `fast`."
         },
         {
+            "id": "nes-maze-rope",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S20 (⚖ the maintainer 2026-12-21): a rope in both views on a small world made in memory. It refuses the step, a strike with the spear cuts it (gone from the NES canvas), its event is in the AP state once, and it is open on the next visit and in the other view after the switch, both ways round. Rides `fast`."
+        },
+        {
             "id": "nes-maze-follows-the-player",
             "enabled": true,
             "category": "NES Maze view",
