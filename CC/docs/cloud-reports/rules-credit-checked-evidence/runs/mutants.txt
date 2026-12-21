@@ -1,0 +1,8 @@
+RED      no tie at all: 24 failed | 5 passed (29) | first: -
+RED      one direction: a credit does not check its event: 12 failed | 17 passed (29) | first: -
+RED      one direction: an event does not check its credits: 16 failed | 13 passed (29) | first: -
+RED      single adds only: a replaced set is not tied: 5 failed | 24 passed (29) | first: -
+RED      the re-derive counts the item per place: 1 failed | 28 passed (29) | first: -
+RED      a connect takes a learned thing in per place: 1 failed | 28 passed (29) | first: -
+RED      the carry takes an item off per place: 1 failed | 28 passed (29) | first: -
+RED      a dangling credit_of is tied: 1 failed | 28 passed (29) | first: -

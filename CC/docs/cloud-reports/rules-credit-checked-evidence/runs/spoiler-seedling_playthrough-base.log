@@ -1,0 +1,90 @@
+
+> archipelago-json@1.0.0 test
+> node scripts/test/run-tests.js --mode=test-spoilers --game=seedling_playthrough --seed=1
+
+# box lock: TAKEN by npm test test-spoilers (browser, pid 11535) — head 0956a04c8, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+
+Running 1 test using 1 worker
+
+PW DEBUG: Navigating to application with parameters:
+  - machine: load 0.64 across 4 cpus
+  - mode: test-spoilers
+  - flavour: unbundled
+  - game: seedling_playthrough
+  - seed: 1
+PW DEBUG: URL: http://localhost:8000/frontend/?mode=test-spoilers&game=seedling_playthrough&seed=1
+BROWSER LOG (log): [Loader] Using unbundled mode (local development)
+PW DEBUG: Page navigation complete (load).
+PW DEBUG: Waiting for tests to start (__playwrightTestsStarted__ flag)...
+BROWSER LOG (info): [Init - INFO] [Init] loadCombinedModeData started
+BROWSER LOG (info): [Init - INFO] [Init] Created stateManager module_config with sourceName: ./presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json (source: urlOverride)
+BROWSER LOG (info): [22:05:53.951] [INFO] [INIT_STEP] Module import and registration phase started
+BROWSER LOG (info): [22:05:54.054] [INFO] [INIT_STEP] Module import and registration phase completed
+BROWSER LOG (info): [22:05:54.056] [INFO] [INIT_STEP] Golden Layout initialization started
+BROWSER LOG (info): [22:05:54.071] [INFO] [INIT_STEP] Golden Layout initialization completed
+BROWSER LOG (info): [22:05:54.072] [INFO] [INIT_STEP] Module initialization phase started (5 modules)
+BROWSER LOG (info): [22:05:54.075] [INFO] [INIT_STEP] Module initialization phase completed (5 modules)
+BROWSER LOG (info): [22:05:54.075] [INFO] [INIT_STEP] Module post-initialization phase started (1 modules)
+BROWSER LOG (debug): [Init - DEBUG] [Init _postInitializeSingleModule] Original genericModuleSpecificConfig FOR stateManager: {rulesConfig: Object, sourceName: ./presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json}
+BROWSER LOG (info): [Init - INFO] [Init _postInitializeSingleModule] Derived sourceName for StateManager: ./presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json (source: urlOverride)
+BROWSER LOG (info): [Init - INFO] [Init _postInitializeSingleModule] EXACT configForPostInitialize BEING PASSED to stateManager.postInitialize: {rulesConfig: Object, sourceName: ./presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json}
+BROWSER LOG (info): [22:05:54.092] [INFO] [INIT_STEP] Module post-initialization phase completed (1 modules)
+BROWSER LOG (log): [universalLogger] Worker logger initialized
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (warning): [22:05:54.748] [WARN] [testRegistry] Test 'playback-bot-direct-play-adventure' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.748] [WARN] [testRegistry] Test 'playback-bot-direct-reachable' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-direct-reachable' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-discovery-adventure' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-discovery-adventure' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-discovery-adventure' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-reachable' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-tile-kinds-demo' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-tile-kinds-demo' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-tile-kinds-demo' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-reachable' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-tile-kinds-demo' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-reachable' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.749] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-tile-kinds-demo' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.944] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.944] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.944] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-reachable' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.944] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.945] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-tile-kinds-demo' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:54.945] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-walk-order' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.081] [WARN] [testRegistry] Test 'seedling-js-runtime-custom-set-without-flash-panel-starts-no-game' registers a function named 'customSetStartsNoGame', which test 'seedling-js-runtime-custom-set-with-flash-panel-starts-no-game' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.412] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.412] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.412] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-reachable' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.412] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.412] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-tile-kinds-demo' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.412] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-walk-order' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.412] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'seedling-atlas-sphere-bot-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.412] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.412] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.413] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-reachable' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.413] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.413] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-tile-kinds-demo' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.413] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-walk-order' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.413] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'seedling-atlas-sphere-bot-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:05:55.413] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'mystery-playback-bot-plays-the-case' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+PW DEBUG: Tests started (or already complete/errored).
+PW DEBUG: Waiting for tests to complete (__playwrightTestsComplete__ flag)...
+[PROGRESS 1/1] test_spoiler_full_run PASSED 2.6s
+PW DEBUG: __playwrightTestsComplete__ flag detected as true.
+PW DEBUG: __playwrightTestResults__ retrieved from window object.
+PW DEBUG: Test results saved to: test-results/in-app-tests/test-results-2026-12-21T22-05-58.json
+PW DEBUG: ===== IN-APP RESULTS: 1 row(s) =====
+  PASSED test_spoiler_full_run 2.6s
+  totals: 1 run · 1 passed · 0 failed · 1 enabled · 0 not run
+  test files: 0 failed to import
+  page: 0 console error(s) (each printed as a BROWSER LOG line), 0 uncaught exception(s)
+  handler errors (subscribers that threw inside the event bus): 0 in the log, 0 counted by the page's event bus
+  full results (every row's conditions, logs, timestamps): test-results/in-app-tests/test-results-2026-12-21T22-05-58.json
+PW DEBUG: =========================================
+PW DEBUG: Spoiler test overview: passed=true, processed=undefined/undefined
+PW DEBUG: No mismatch details found.
+PW DEBUG: All Playwright assertions passed.
+  ✓  1 test_json/e2e/app.spec.js:110:3 › Application End-to-End Tests › run in-app tests and check results (4.7s)
+
+  1 passed (5.5s)

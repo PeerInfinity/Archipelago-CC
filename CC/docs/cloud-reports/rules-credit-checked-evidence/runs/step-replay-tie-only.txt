@@ -1,0 +1,10 @@
+# box lock: TAKEN by step-replay.mjs (browser, pid 6274) — head 0956a04c8, 5 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+{
+ "steps": 60,
+ "ended": "Test failed at step 60: Comparison failed for event type 'state_update'.",
+ "refusals": [
+  "ock@128,80 cleared)[10:16:59 PM] Failed to check location \"L60 flag 0: lock@128,80 cleared (from level_60__r5c9)\": Location check rejected: already_checked",
+  "3: Location check rejected: already_checked"
+ ],
+ "tail": "cation check rejected: already_checked. Location was not checked.[10:16:59 PM] Error during StateManager interaction or comparison for sphere 8.3: Location check rejected: already_checked. Location was not checked.[10:16:59 PM] Test failed at step 60: Comparison failed for event type 'state_update'."
+}

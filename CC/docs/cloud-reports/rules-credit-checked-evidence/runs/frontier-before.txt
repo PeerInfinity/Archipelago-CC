@@ -1,0 +1,27 @@
+SKIP  coverage.route-only (answer, differsFromRecorded) — .cache/seedling-survey/through-4.2-route-only/route.json / survey.json are not on disk — run `node scripts/procgen/survey-seedling-route.mjs --through=4.2 --route=route-only --out=.cache/seedling-survey/through-4.2-route-only/survey.json` first. ⛔ The gap and stop rows are the SURVEY's answer and this script will not invent them.
+      A check that cannot run is not a check that passed.
+SKIP  coverage.full (answer) — .cache/seedling-survey/through-4.2/route.json / survey.json are not on disk — run `node scripts/procgen/survey-seedling-route.mjs --through=4.2 --route=full --out=.cache/seedling-survey/through-4.2/survey.json` first. ⛔ The gap and stop rows are the SURVEY's answer and this script will not invent them.
+      A check that cannot run is not a check that passed.
+PASS  campaign-frontier.json: chain
+PASS  campaign-frontier.json: segments
+PASS  campaign-frontier.json: arrivals
+FAIL  campaign-frontier.json: sources
+      on disk : {"frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json":"61aaba39c7aef671440c4a9c5d644991","frontend/modules/flashPanel/atlases/seedling-map.json":"647bd46a7ff6f1eacb0d956b81344a44","frontend/modules/flashPanel/atlases/seedling-sphere-order.json":"29a0c9657acf291a825eda2a3c7da636"}
+      derived : {"frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json":"57487f8ffd517a18c4b64a80cdd2096d","frontend/modules/flashPanel/atlases/seedling-map.json":"647bd46a7ff6f1eacb0d956b81344a44","frontend/modules/flashPanel/atlases/seedling-sphere-order.json":"29a0c9657acf291a825eda2a3c7da636"}
+PASS  campaign-frontier.json: recordingRoute (the fixture is on disk)
+PASS  campaign-frontier.json: recordingRoute
+PASS  campaign-frontier.json: coverage.recorded
+PASS  campaign-frontier.json: lastArrival
+PASS  campaign-frontier.json: nextStep
+PASS  campaign-frontier.json: refusal
+PASS  campaign-frontier.json: covered
+PASS  campaign-frontier.json: complete
+PASS  campaign-frontier.json: why
+PASS  campaign-frontier.json: coverage.route-only (identity)
+PASS  campaign-frontier.json: coverage.full (identity)
+
+  14 pass, 1 fail
+
+⛔ THE ARTIFACT IS STALE. It is a PROJECTION of the route survey and of this chain, and one of them has moved. Re-derive it with
+  node scripts/procgen/census-seedling-campaign.mjs --write-frontier
+rc=1

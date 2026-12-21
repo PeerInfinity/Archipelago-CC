@@ -1,0 +1,12 @@
+regen-seedling --check: 10 step(s); python = .venv/bin/python; logs in .cache/regen-seedling/
+rules          OK [55.1s]
+partition      OK [24.9s]
+world          OK [1.1s]
+template       OK: Players/Templates/Seedling Playthrough.yaml matches a fresh build [4.3s]
+host-settings  OK [0.1s]
+seed1          OK: 4 files + the seedling_playthrough row match a fresh build [4.4s]
+maze           OK [56.8s]
+er             OK [71.1s]
+sphere-order   OK [0.1s]
+census         OK: 2 SKIP row(s) in its output [2.1s]
+total 220.0s — every step OK

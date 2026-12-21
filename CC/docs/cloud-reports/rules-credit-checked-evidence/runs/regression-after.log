@@ -1,0 +1,449 @@
+
+> archipelago-json@1.0.0 test
+> node scripts/test/run-tests.js --mode=test-regression
+
+# box lock: TAKEN by npm test test-regression (browser, pid 4001) — head ebc17915c, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+
+Running 1 test using 1 worker
+
+PW DEBUG: Navigating to application with parameters:
+  - machine: load 1.73 across 4 cpus
+  - mode: test-regression
+  - flavour: unbundled
+PW DEBUG: URL: http://localhost:8000/frontend/?mode=test-regression
+BROWSER LOG (log): [Loader] Using unbundled mode (local development)
+PW DEBUG: Page navigation complete (load).
+PW DEBUG: Waiting for tests to start (__playwrightTestsStarted__ flag)...
+BROWSER LOG (info): [Init - INFO] [Init] loadCombinedModeData started
+BROWSER LOG (info): [Init - INFO] [Init] Created stateManager module_config with sourceName: ./presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json (source: fallback)
+BROWSER LOG (info): [22:23:46.700] [INFO] [INIT_STEP] Module import and registration phase started
+BROWSER LOG (info): [22:23:47.188] [INFO] [INIT_STEP] Module import and registration phase completed
+BROWSER LOG (info): [22:23:47.197] [INFO] [INIT_STEP] Golden Layout initialization started
+BROWSER LOG (info): [22:23:47.310] [INFO] [INIT_STEP] Golden Layout initialization completed
+BROWSER LOG (info): [22:23:47.313] [INFO] [INIT_STEP] Module initialization phase started (38 modules)
+BROWSER LOG (log): [universalLogger] Worker logger initialized
+BROWSER LOG (info): [22:23:47.334] [INFO] [INIT_STEP] Module initialization phase completed (38 modules)
+BROWSER LOG (info): [22:23:47.335] [INFO] [INIT_STEP] Module post-initialization phase started (3 modules)
+BROWSER LOG (debug): [Init - DEBUG] [Init _postInitializeSingleModule] Original genericModuleSpecificConfig FOR stateManager: {rulesConfig: Object, sourceName: ./presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json}
+BROWSER LOG (info): [Init - INFO] [Init _postInitializeSingleModule] Derived sourceName for StateManager: ./presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json (source: fallback)
+BROWSER LOG (info): [Init - INFO] [Init _postInitializeSingleModule] EXACT configForPostInitialize BEING PASSED to stateManager.postInitialize: {rulesConfig: Object, sourceName: ./presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json}
+BROWSER LOG (info): [22:23:47.347] [INFO] [INIT_STEP] Module post-initialization phase completed (3 modules)
+BROWSER LOG (error): [22:23:47.482] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:47.543] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:23:47.604] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (warning): [22:23:48.725] [WARN] [testRegistry] Test 'playback-bot-direct-play-adventure' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.725] [WARN] [testRegistry] Test 'playback-bot-direct-reachable' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.725] [WARN] [testRegistry] Test 'playback-bot-direct-reachable' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.725] [WARN] [testRegistry] Test 'playback-bot-discovery-adventure' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.725] [WARN] [testRegistry] Test 'playback-bot-discovery-adventure' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.725] [WARN] [testRegistry] Test 'playback-bot-discovery-adventure' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-reachable' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.725] [WARN] [testRegistry] Test 'playback-bot-tile-kinds-demo' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.725] [WARN] [testRegistry] Test 'playback-bot-tile-kinds-demo' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.725] [WARN] [testRegistry] Test 'playback-bot-tile-kinds-demo' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-reachable' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.725] [WARN] [testRegistry] Test 'playback-bot-tile-kinds-demo' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.726] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.726] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.726] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-reachable' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.726] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.726] [WARN] [testRegistry] Test 'playback-bot-walk-order' registers a function named 'restoringBotInstantRow', which test 'playback-bot-tile-kinds-demo' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.898] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.899] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.899] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-reachable' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.899] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.899] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-tile-kinds-demo' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.899] [WARN] [testRegistry] Test 'seedling-atlas-sphere-bot-completion' registers a function named 'restoringBotInstantRow', which test 'playback-bot-walk-order' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:48.944] [WARN] [testRegistry] Test 'seedling-js-runtime-custom-set-without-flash-panel-starts-no-game' registers a function named 'customSetStartsNoGame', which test 'seedling-js-runtime-custom-set-with-flash-panel-starts-no-game' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.059] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.059] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.059] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-reachable' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.059] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.059] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-tile-kinds-demo' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.059] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'playback-bot-walk-order' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.059] [WARN] [testRegistry] Test 'mystery-playback-bot-plays-the-case' registers a function named 'restoringBotInstantRow', which test 'seedling-atlas-sphere-bot-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.059] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-instant-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.059] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-play-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.059] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-direct-reachable' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.059] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-discovery-adventure' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.059] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-tile-kinds-demo' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.060] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'playback-bot-walk-order' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.060] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'seedling-atlas-sphere-bot-completion' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+BROWSER LOG (warning): [22:23:49.060] [WARN] [testRegistry] Test 'mystery-spiral-office-played' registers a function named 'restoringBotInstantRow', which test 'mystery-playback-bot-plays-the-case' also uses. Rename one — name-keyed consumers (getAllTestFunctions) cannot distinguish them.
+[PROGRESS 1/66] test_core_super_quick PASSED 0.0s
+PW DEBUG: Tests started (or already complete/errored).
+PW DEBUG: Waiting for tests to complete (__playwrightTestsComplete__ flag)...
+[PROGRESS 2/66] test_core_simple_event PASSED 1.0s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:50.377] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:23:50.938] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (warning): [GameState] Cannot add location check: no regionMove entries found in path
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:51.592] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:23:51.854] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 3/66] test_core_rules_reload PASSED 1.6s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:51.939] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:23:52.135] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 4/66] test_library_location_accessibility PASSED 2.4s
+[PROGRESS 5/66] test_location_panel_basic PASSED 0.1s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:54.395] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:23:54.685] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 6/66] test_library_exit_accessibility PASSED 0.4s
+[PROGRESS 7/66] test_exit_panel_basic PASSED 0.1s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:54.919] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:23:55.136] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 8/66] test_library_region_accessibility_show_all PASSED 0.6s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:55.573] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:23:55.777] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 9/66] test_library_region_accessibility_navigation PASSED 0.5s
+[PROGRESS 10/66] test_region_panel_basic PASSED 0.1s
+[PROGRESS 11/66] test_show_paths_checkbox PASSED 0.2s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:56.338] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:23:56.516] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 12/66] test_region_move_event PASSED 0.4s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:56.775] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:23:56.937] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 13/66] test_entrance_display PASSED 0.3s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:57.018] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:23:57.200] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 14/66] test_region_move_event_handler_toggle PASSED 1.1s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:58.076] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:23:58.216] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 15/66] test_region_move_complete PASSED 1.5s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:59.561] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:23:59.742] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 16/66] test_events_panel_sender_receiver PASSED 0.3s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:23:59.867] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:00.043] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 17/66] test_events_panel_module_names PASSED 0.5s
+[PROGRESS 18/66] test_events_panel_additional_participants PASSED 0.2s
+[PROGRESS 19/66] simple_path_analyzer PASSED 0.0s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:24:00.612] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:00.834] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 20/66] debug_path_analyzer PASSED 0.7s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:24:01.280] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:01.561] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] ENTRY: findPathsToRegion called with targetRegion=Kings Grave, maxPaths=100
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Creating snapshotInterface...
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Starting path analysis for region: Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Max paths: 100, Max time: 10000ms
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Target region Kings Grave reachable in snapshot: false
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Starting regions: Menu
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Total regions in data: 239
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Starting DFS from region: Menu
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 1: Menu -> Links House -> Light World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 2: Menu -> Links House -> Light World -> East Dark World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 3: Menu -> Links House -> Light World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 4: Menu -> Links House -> Light World -> South Dark World -> Dark Lake Hylia -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 5: Menu -> Links House -> Light World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 6: Menu -> Links House -> Light World -> South Dark World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 7: Menu -> Links House -> Light World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 8: Menu -> Links House -> Light World -> East Dark World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 9: Menu -> Links House -> Light World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 10: Menu -> Sanctuary -> Light World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 11: Menu -> Sanctuary -> Light World -> East Dark World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 12: Menu -> Sanctuary -> Light World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 13: Menu -> Sanctuary -> Light World -> South Dark World -> Dark Lake Hylia -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 14: Menu -> Sanctuary -> Light World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 15: Menu -> Sanctuary -> Light World -> South Dark World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 16: Menu -> Sanctuary -> Light World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 17: Menu -> Sanctuary -> Light World -> East Dark World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 18: Menu -> Sanctuary -> Light World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 19: Menu -> Old Man House -> Death Mountain -> Old Man Cave -> Light World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 20: Menu -> Old Man House -> Death Mountain -> Old Man Cave -> Light World -> East Dark World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 21: Menu -> Old Man House -> Death Mountain -> Old Man Cave -> Light World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 22: Menu -> Old Man House -> Death Mountain -> Old Man Cave -> Light World -> South Dark World -> Dark Lake Hylia -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 23: Menu -> Old Man House -> Death Mountain -> Old Man Cave -> Light World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 24: Menu -> Old Man House -> Death Mountain -> Old Man Cave -> Light World -> South Dark World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 25: Menu -> Old Man House -> Death Mountain -> Old Man Cave -> Light World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 26: Menu -> Old Man House -> Death Mountain -> Old Man Cave -> Light World -> East Dark World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 27: Menu -> Old Man House -> Death Mountain -> Old Man Cave -> Light World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 28: Menu -> Old Man House -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 29: Menu -> Old Man House -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> East Dark World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 30: Menu -> Old Man House -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 31: Menu -> Old Man House -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> South Dark World -> Dark Lake Hylia -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 32: Menu -> Old Man House -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 33: Menu -> Old Man House -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> South Dark World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 34: Menu -> Old Man House -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 35: Menu -> Old Man House -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> East Dark World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 36: Menu -> Old Man House -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 37: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Old Man Cave -> Light World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 38: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Old Man Cave -> Light World -> East Dark World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 39: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Old Man Cave -> Light World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 40: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Old Man Cave -> Light World -> South Dark World -> Dark Lake Hylia -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 41: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Old Man Cave -> Light World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 42: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Old Man Cave -> Light World -> South Dark World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 43: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Old Man Cave -> Light World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 44: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Old Man Cave -> Light World -> East Dark World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 45: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Old Man Cave -> Light World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 46: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 47: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> East Dark World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 48: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 49: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> South Dark World -> Dark Lake Hylia -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 50: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 51: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> South Dark World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 52: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 53: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> East Dark World -> South Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 54: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> East Dark World -> Northeast Dark World -> West Dark World -> Kings Grave Area -> Kings Grave
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] DFS from Menu completed. Paths found: 54
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Path analysis completed. Total paths found: 54
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] RETURNING from findPathsToRegion with 54 paths
+[PROGRESS 21/66] test_path_analyzer_panel PASSED 0.6s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:24:01.888] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:02.099] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 22/66] test_path_analyzer_library PASSED 0.3s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:24:02.156] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:02.368] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 23/66] test_path_analyzer_misery_mire_entrance PASSED 0.3s
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] ENTRY: findPathsToRegion called with targetRegion=Library, maxPaths=100
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Creating snapshotInterface...
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Starting path analysis for region: Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Max paths: 100, Max time: 10000ms
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Target region Library reachable in snapshot: true
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Starting regions: Menu
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Total regions in data: 239
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Starting DFS from region: Menu
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 1: Menu -> Links House -> Light World -> Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 2: Menu -> Sanctuary -> Light World -> Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 3: Menu -> Old Man House -> Death Mountain -> Old Man Cave -> Light World -> Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 4: Menu -> Old Man House -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 5: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Old Man Cave -> Light World -> Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 6: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] DFS from Menu completed. Paths found: 6
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Path analysis completed. Total paths found: 6
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] RETURNING from findPathsToRegion with 6 paths
+[PROGRESS 24/66] test_path_analyzer_ui_library PASSED 0.7s
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] ENTRY: findPathsToRegion called with targetRegion=Library, maxPaths=100
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Creating snapshotInterface...
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Starting path analysis for region: Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Max paths: 100, Max time: 10000ms
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Target region Library reachable in snapshot: true
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Starting regions: Menu
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Total regions in data: 239
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Starting DFS from region: Menu
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 1: Menu -> Links House -> Light World -> Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 2: Menu -> Sanctuary -> Light World -> Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 3: Menu -> Old Man House -> Death Mountain -> Old Man Cave -> Light World -> Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 4: Menu -> Old Man House -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 5: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Old Man Cave -> Light World -> Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 6: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> Library
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] DFS from Menu completed. Paths found: 6
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Path analysis completed. Total paths found: 6
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] RETURNING from findPathsToRegion with 6 paths
+[PROGRESS 25/66] debug_path_analyzer_library_paths PASSED 1.6s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:24:04.617] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:04.800] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] ENTRY: findPathsToRegion called with targetRegion=Misery Mire (Entrance), maxPaths=100
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Creating snapshotInterface...
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Starting path analysis for region: Misery Mire (Entrance)
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Max paths: 100, Max time: 10000ms
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Target region Misery Mire (Entrance) reachable in snapshot: false
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Starting regions: Menu
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Total regions in data: 239
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Starting DFS from region: Menu
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 1: Menu -> Links House -> Light World -> Dark Desert -> Misery Mire (Entrance)
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 2: Menu -> Sanctuary -> Light World -> Dark Desert -> Misery Mire (Entrance)
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 3: Menu -> Old Man House -> Death Mountain -> Old Man Cave -> Light World -> Dark Desert -> Misery Mire (Entrance)
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 4: Menu -> Old Man House -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> Dark Desert -> Misery Mire (Entrance)
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 5: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Old Man Cave -> Light World -> Dark Desert -> Misery Mire (Entrance)
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer DFS] Found path to target! Path 6: Menu -> Old Man House -> Old Man House Back -> Death Mountain -> Death Mountain Return Cave -> Death Mountain Return Ledge -> Light World -> Dark Desert -> Misery Mire (Entrance)
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] DFS from Menu completed. Paths found: 6
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] Path analysis completed. Total paths found: 6
+BROWSER LOG (log): [pathAnalyzerLogic] [PathAnalyzer] RETURNING from findPathsToRegion with 6 paths
+[PROGRESS 26/66] test_path_analyzer_ui_misery_mire_entrance PASSED 0.7s
+BROWSER LOG (error): [22:24:06.133] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:06.716] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 27/66] test_settings_colorblind_mode_toggle PASSED 1.8s
+[PROGRESS 28/66] test_settings_panel_loads_current_settings PASSED 0.5s
+BROWSER LOG (error): [22:24:07.871] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:09.299] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:10.335] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 29/66] test_json_panel_import_from_text PASSED 3.1s
+BROWSER LOG (warning): [22:24:12.016] [WARN] [exitUI] [ExitUI stateManager:ready] Original exit order not available. Attempting to fetch now.
+BROWSER LOG (error): [22:24:12.084] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 30/66] test_json_panel_layout_import_export PASSED 1.4s
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:24:12.199] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:12.416] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (warning): [GameState] Cannot add location check: no regionMove entries found in path
+BROWSER LOG (warning): [GameState] Cannot add location check: no regionMove entries found in path
+[PROGRESS 31/66] test_json_panel_gamestate_import_export PASSED 3.8s
+[PROGRESS 32/66] quick-launch-lists-every-registered-panel PASSED 0.4s
+[PROGRESS 33/66] quick-launch-button-activates-open-panel PASSED 0.5s
+[PROGRESS 34/66] quick-launch-button-reopens-closed-panel PASSED 1.4s
+[PROGRESS 35/66] quick-launch-has-no-close-control PASSED 0.6s
+[PROGRESS 36/66] quick-launch-modules-checkbox-locked PASSED 0.7s
+[PROGRESS 37/66] quick-launch-reopens-closed-modules-panel PASSED 0.8s
+[PROGRESS 38/66] quick-launch-doc-links-resolve-to-index PASSED 0.4s
+[PROGRESS 39/66] quick-launch-empty-tree-renders-as-q1 PASSED 0.7s
+[PROGRESS 40/66] quick-launch-edit-ops-persist PASSED 1.9s
+[PROGRESS 41/66] quick-launch-unfiled-shows-unreferenced PASSED 0.7s
+[PROGRESS 42/66] quick-launch-duplicate-refs-both-activate PASSED 1.0s
+[PROGRESS 43/66] quick-launch-categories-group-every-panel PASSED 0.6s
+[PROGRESS 44/66] quick-launch-cards-view-shows-descriptions PASSED 0.8s
+[PROGRESS 45/66] quick-launch-filter-keeps-ancestors-open PASSED 0.9s
+[PROGRESS 46/66] quick-launch-collapsed-groups-persist PASSED 0.9s
+[PROGRESS 47/66] quick-launch-help-sections-follow-the-docs-markers PASSED 0.7s
+[PROGRESS 48/66] quick-launch-panel-guides-not-listed-in-help PASSED 0.6s
+[PROGRESS 49/66] quick-launch-fold-button-collapses-then-expands PASSED 1.0s
+[PROGRESS 50/66] quick-launch-developer-docs-behind-setting PASSED 0.9s
+[PROGRESS 51/66] quick-launch-fold-disabled-under-filter PASSED 1.2s
+[PROGRESS 52/66] quick-launch-filter-esc-and-count PASSED 0.9s
+[PROGRESS 53/66] quick-launch-filed-badge-in-edit-mode PASSED 0.9s
+[PROGRESS 54/66] mobile-tab-bar-resolves-every-panel PASSED 0.0s
+[PROGRESS 55/66] quick-launch-builtin-folds-persist PASSED 1.1s
+[PROGRESS 56/66] quick-launch-developer-subgroups-follow-the-readme PASSED 0.7s
+[PROGRESS 57/66] quick-launch-inline-form-survives-a-render PASSED 0.9s
+BROWSER LOG (warning): [22:24:37.288] [WARN] [exitUI] [ExitUI stateManager:ready] Original exit order not available. Attempting to fetch now.
+BROWSER LOG (error): [22:24:37.367] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (warning): [22:24:37.607] [WARN] [exitUI] [ExitUI stateManager:ready] Original exit order not available. Attempting to fetch now.
+BROWSER LOG (error): [22:24:37.667] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (warning): [22:24:37.870] [WARN] [exitUI] [ExitUI stateManager:ready] Original exit order not available. Attempting to fetch now.
+BROWSER LOG (error): [22:24:37.960] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 58/66] layout-import-keeps-module-state-in-sync PASSED 0.9s
+[PROGRESS 59/66] storage-panel-lists-every-key-with-owner-and-size PASSED 0.2s
+[PROGRESS 60/66] storage-panel-row-clear-removes-the-key PASSED 0.3s
+[PROGRESS 61/66] storage-panel-section-clear-spares-user-data PASSED 0.3s
+[PROGRESS 62/66] storage-panel-document-library-row PASSED 1.2s
+BROWSER LOG (warning): [22:24:40.212] [WARN] [iframeAdapterCore] Received invalid message {nonce: pageA-1797891880154-0.5779629710264659, ok: true, x: Object, oldDraft: Object, y: Object}
+[PROGRESS 63/66] storage-panel-document-library-other-tab-hold PASSED 0.5s
+BROWSER LOG (error): [22:24:40.995] [ERROR] [settingsManager] Error saving settings to localStorage: QuotaExceededError: Failed to execute 'setItem' on 'Storage': Setting the value of 'archipelagoToolSuite_modeData_test-regression' exceeded the quota.
+    at SettingsManager._doSaveSettings (http://localhost:8000/frontend/app/core/settingsManager.js:383:20)
+    at SettingsManager.flushPendingSave (http://localhost:8000/frontend/app/core/settingsManager.js:328:12)
+    at settingsSaveQuotaErrorNotifies (http://localhost:8000/frontend/modules/tests/testCases/storagePanelTests.js:260:25)
+    at async Object.runTest (http://localhost:8000/frontend/modules/tests/testLogic.js:976:26)
+    at async Object._runAllEnabledTestsOnce (http://localhost:8000/frontend/modules/tests/testLogic.js:1087:7)
+    at async Object._runAutoStart (http://localhost:8000/frontend/modules/tests/testLogic.js:678:7)
+[PROGRESS 64/66] settings-save-quota-error-notifies PASSED 0.5s
+BROWSER LOG (error): [22:24:41.663] [ERROR] [stateManagerWorker] [stateManagerWorker onmessage] Error processing command: loadRules TypeError: region.exits is not iterable
+    at runBFSPass (http://localhost:8000/frontend/modules/stateManager/core/reachabilityEngine.js:480:40)
+    at Module.computeReachableRegions (http://localhost:8000/frontend/modules/stateManager/core/reachabilityEngine.js:261:30)
+    at StateManager.computeReachableRegions (http://localhost:8000/frontend/modules/stateManager/stateManager.js:404:31)
+    at processStartingItems (http://localhost:8000/frontend/modules/stateManager/core/initialization.js:617:10)
+    at Module.loadFromJSON (http://localhost:8000/frontend/modules/stateManager/core/initialization.js:108:3)
+    at StateManager.loadFromJSON (http://localhost:8000/frontend/modules/stateManager/stateManager.js:358:26)
+    at loadRulesOrReport (http://localhost:8000/frontend/modules/stateManager/core/rulesLoadFailure.js:68:14)
+    at handleMessage (http://localhost:8000/frontend/modules/stateManager/stateManagerWorker.js:568:65)
+    at executeCommand (http://localhost:8000/frontend/modules/stateManager/stateManagerWorker.js:422:9)
+    at processQueue (http://localhost:8000/frontend/modules/stateManager/stateManagerWorker.js:319:13)
+BROWSER LOG (error): [22:24:41.663] [ERROR] [stateManagerProxy] [StateManagerProxy] Rules load FAILED: game Procgen Maze, player 1, phase processStartingItems: region.exits is not iterable
+BROWSER LOG (error): [22:24:41.671] [ERROR] [stateManagerProxy] [StateManagerProxy] General worker error (from new handler): {type: workerError, command: loadRules, correlationId: 28, errorMessage: region.exits is not iterable, errorStack: TypeError: region.exits is not iterable
+    at run…odules/stateManager/stateManagerWorker.js:319:13)}
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:24:42.547] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 65/66] test_core_rules_load_failed_named PASSED 1.5s
+BROWSER LOG (error): [22:24:42.647] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (warning): [22:24:43.211] [WARN] [sphereStateModule] Could not parse sourceName format: json
+BROWSER LOG (error): [22:24:43.221] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:43.226] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (warning): [22:24:43.541] [WARN] [sphereStateModule] Could not parse sourceName format: userLoaded:AP_1_P1_rules.json
+BROWSER LOG (error): [22:24:43.544] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:43.548] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (error): [22:24:43.656] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+BROWSER LOG (debug): [stateManagerProxy] Snapshot cached from rulesLoadedConfirmation.
+BROWSER LOG (error): [22:24:43.663] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+[PROGRESS 66/66] other-world-warning-json-and-presets PASSED 1.1s
+BROWSER LOG (error): [22:24:43.680] [ERROR] [centralRegistry] Public function 'getWarehouse' not found for module 'procgenPlayer'
+PW DEBUG: __playwrightTestsComplete__ flag detected as true.
+PW DEBUG: __playwrightTestResults__ retrieved from window object.
+PW DEBUG: Test results saved to: <repo>/test-results/in-app-tests/test-results-2026-12-21T22-24-43.json
+PW DEBUG: ===== IN-APP RESULTS: 66 row(s) =====
+  PASSED test_core_super_quick 0.0s
+  PASSED test_core_simple_event 1.0s
+  PASSED test_core_rules_reload 1.6s
+  PASSED test_library_location_accessibility 2.4s
+  PASSED test_location_panel_basic 0.1s
+  PASSED test_library_exit_accessibility 0.4s
+  PASSED test_exit_panel_basic 0.1s
+  PASSED test_library_region_accessibility_show_all 0.6s
+  PASSED test_library_region_accessibility_navigation 0.5s
+  PASSED test_region_panel_basic 0.1s
+  PASSED test_show_paths_checkbox 0.2s
+  PASSED test_region_move_event 0.4s
+  PASSED test_entrance_display 0.3s
+  PASSED test_region_move_event_handler_toggle 1.1s
+  PASSED test_region_move_complete 1.5s
+  PASSED test_events_panel_sender_receiver 0.3s
+  PASSED test_events_panel_module_names 0.5s
+  PASSED test_events_panel_additional_participants 0.2s
+  PASSED simple_path_analyzer 0.0s
+  PASSED debug_path_analyzer 0.7s
+  PASSED test_path_analyzer_panel 0.6s
+  PASSED test_path_analyzer_library 0.3s
+  PASSED test_path_analyzer_misery_mire_entrance 0.3s
+  PASSED test_path_analyzer_ui_library 0.7s
+  PASSED debug_path_analyzer_library_paths 1.6s
+  PASSED test_path_analyzer_ui_misery_mire_entrance 0.7s
+  PASSED test_settings_colorblind_mode_toggle 1.8s
+  PASSED test_settings_panel_loads_current_settings 0.5s
+  PASSED test_json_panel_import_from_text 3.1s
+  PASSED test_json_panel_layout_import_export 1.4s
+  PASSED test_json_panel_gamestate_import_export 3.8s
+  PASSED quick-launch-lists-every-registered-panel 0.4s
+  PASSED quick-launch-button-activates-open-panel 0.5s
+  PASSED quick-launch-button-reopens-closed-panel 1.4s
+  PASSED quick-launch-has-no-close-control 0.6s
+  PASSED quick-launch-modules-checkbox-locked 0.7s
+  PASSED quick-launch-reopens-closed-modules-panel 0.8s
+  PASSED quick-launch-doc-links-resolve-to-index 0.4s
+  PASSED quick-launch-empty-tree-renders-as-q1 0.7s
+  PASSED quick-launch-edit-ops-persist 1.9s
+  PASSED quick-launch-unfiled-shows-unreferenced 0.7s
+  PASSED quick-launch-duplicate-refs-both-activate 1.0s
+  PASSED quick-launch-categories-group-every-panel 0.6s
+  PASSED quick-launch-cards-view-shows-descriptions 0.8s
+  PASSED quick-launch-filter-keeps-ancestors-open 0.9s
+  PASSED quick-launch-collapsed-groups-persist 0.9s
+  PASSED quick-launch-help-sections-follow-the-docs-markers 0.7s
+  PASSED quick-launch-panel-guides-not-listed-in-help 0.6s
+  PASSED quick-launch-fold-button-collapses-then-expands 1.0s
+  PASSED quick-launch-developer-docs-behind-setting 0.9s
+  PASSED quick-launch-fold-disabled-under-filter 1.2s
+  PASSED quick-launch-filter-esc-and-count 0.9s
+  PASSED quick-launch-filed-badge-in-edit-mode 0.9s
+  PASSED mobile-tab-bar-resolves-every-panel 0.0s
+  PASSED quick-launch-builtin-folds-persist 1.1s
+  PASSED quick-launch-developer-subgroups-follow-the-readme 0.7s
+  PASSED quick-launch-inline-form-survives-a-render 0.9s
+  PASSED layout-import-keeps-module-state-in-sync 0.9s
+  PASSED storage-panel-lists-every-key-with-owner-and-size 0.2s
+  PASSED storage-panel-row-clear-removes-the-key 0.3s
+  PASSED storage-panel-section-clear-spares-user-data 0.3s
+  PASSED storage-panel-document-library-row 1.2s
+  PASSED storage-panel-document-library-other-tab-hold 0.5s
+  PASSED settings-save-quota-error-notifies 0.5s
+  PASSED test_core_rules_load_failed_named 1.5s
+  PASSED other-world-warning-json-and-presets 1.1s
+  totals: 66 run · 66 passed · 0 failed · 66 enabled · 0 not run
+  test files: 0 failed to import
+  page: 61 console error(s) (each printed as a BROWSER LOG line), 0 uncaught exception(s)
+  handler errors (subscribers that threw inside the event bus): 0 in the log, 0 counted by the page's event bus
+  full results (every row's conditions, logs, timestamps): <repo>/test-results/in-app-tests/test-results-2026-12-21T22-24-43.json
+PW DEBUG: =========================================
+PW DEBUG: Found passing core tests: [
+  'Super Quick Test',
+  'Test Simple Event Wait',
+  'Rules Reload Test',
+  'Rules Load Failure Is Named'
+]
+PW DEBUG: No detailed spoiler test results found in window.__spoilerTestResults__.
+PW DEBUG: All Playwright assertions passed.
+  ✓  1 test_json/e2e/app.spec.js:110:3 › Application End-to-End Tests › run in-app tests and check results (57.6s)
+
+  1 passed (58.4s)

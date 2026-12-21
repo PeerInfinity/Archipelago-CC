@@ -1,0 +1,4 @@
+Bounded vitest at the final code: every default-tier test file that names the state manager or a touched file, plus the plans-path guards.
+ Test Files  228 passed (228)
+      Tests  5157 passed (5157)
+   Duration  172.01s (transform 28.14s, setup 18.49s, import 110.95s, tests 354.25s, environment 29ms)

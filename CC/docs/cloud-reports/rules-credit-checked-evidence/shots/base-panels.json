@@ -1,0 +1,536 @@
+{
+ "seedling_playthrough": {
+  "pairs": [
+   {
+    "credit": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+    "event": "L60 flag 0: lock@128,80 cleared"
+   },
+   {
+    "credit": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+    "event": "L101 flag 0: lightpole@144,64 cleared"
+   }
+  ],
+  "rows": [
+   {
+    "point": "1-load",
+    "pair": "L60-flag-0",
+    "cards": [
+     {
+      "name": "L60 flag 0: lock@128,80 cleared",
+      "cls": "location-card unknown",
+      "bg": "rgb(51, 51, 51)",
+      "status": "Status: Unknown"
+     },
+     {
+      "name": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+      "cls": "location-card unknown",
+      "bg": "rgb(51, 51, 51)",
+      "status": "Status: Unknown"
+     }
+    ]
+   },
+   {
+    "point": "1-load",
+    "pair": "L101-flag-0",
+    "cards": [
+     {
+      "name": "L101 flag 0: lightpole@144,64 cleared",
+      "cls": "location-card unknown",
+      "bg": "rgb(51, 51, 51)",
+      "status": "Status: Unknown"
+     },
+     {
+      "name": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+      "cls": "location-card unknown",
+      "bg": "rgb(51, 51, 51)",
+      "status": "Status: Unknown"
+     }
+    ]
+   },
+   {
+    "point": "1-load",
+    "pair": "L60-flag-0",
+    "squares": [
+     {
+      "location": "L60 flag 0: lock@128,80 cleared",
+      "color": "inaccessible",
+      "sx": 249,
+      "sy": 361
+     },
+     {
+      "location": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+      "color": "inaccessible",
+      "sx": 249,
+      "sy": 361
+     }
+    ]
+   },
+   {
+    "point": "1-load",
+    "pair": "L101-flag-0",
+    "squares": [
+     {
+      "location": "L101 flag 0: lightpole@144,64 cleared",
+      "color": "inaccessible",
+      "sx": 249,
+      "sy": 361
+     },
+     {
+      "location": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+      "color": "inaccessible",
+      "sx": 249,
+      "sy": 361
+     }
+    ]
+   },
+   {
+    "point": "1-load",
+    "state": {
+     "checkedTotal": 0,
+     "checked": [],
+     "items": {
+      "L60 flag 0: lock@128,80 cleared": 0,
+      "L101 flag 0: lightpole@144,64 cleared": 0
+     }
+    }
+   },
+   {
+    "point": "2-reachable",
+    "pair": "L60-flag-0",
+    "cards": [
+     {
+      "name": "L60 flag 0: lock@128,80 cleared",
+      "cls": "location-card fully-reachable",
+      "bg": "rgb(10, 51, 24)",
+      "status": "Status: Available"
+     },
+     {
+      "name": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+      "cls": "location-card fully-reachable",
+      "bg": "rgb(10, 51, 24)",
+      "status": "Status: Available"
+     }
+    ]
+   },
+   {
+    "point": "2-reachable",
+    "pair": "L101-flag-0",
+    "cards": [
+     {
+      "name": "L101 flag 0: lightpole@144,64 cleared",
+      "cls": "location-card fully-reachable",
+      "bg": "rgb(10, 51, 24)",
+      "status": "Status: Available"
+     },
+     {
+      "name": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+      "cls": "location-card fully-reachable",
+      "bg": "rgb(10, 51, 24)",
+      "status": "Status: Available"
+     }
+    ]
+   },
+   {
+    "point": "2-reachable",
+    "pair": "L60-flag-0",
+    "squares": [
+     {
+      "location": "L60 flag 0: lock@128,80 cleared",
+      "color": "accessible",
+      "sx": 249,
+      "sy": 361
+     },
+     {
+      "location": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+      "color": "accessible",
+      "sx": 249,
+      "sy": 361
+     }
+    ]
+   },
+   {
+    "point": "2-reachable",
+    "pair": "L101-flag-0",
+    "squares": [
+     {
+      "location": "L101 flag 0: lightpole@144,64 cleared",
+      "color": "accessible",
+      "sx": 249,
+      "sy": 361
+     },
+     {
+      "location": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+      "color": "accessible",
+      "sx": 249,
+      "sy": 361
+     }
+    ]
+   },
+   {
+    "point": "2-reachable",
+    "state": {
+     "checkedTotal": 42,
+     "checked": [],
+     "items": {
+      "L60 flag 0: lock@128,80 cleared": 0,
+      "L101 flag 0: lightpole@144,64 cleared": 0
+     }
+    }
+   },
+   {
+    "point": "3-event-collected",
+    "pair": "L60-flag-0",
+    "cards": [
+     {
+      "name": "L60 flag 0: lock@128,80 cleared",
+      "cls": "location-card checked",
+      "bg": "rgb(0, 0, 0)",
+      "status": "Status: Checked"
+     },
+     {
+      "name": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+      "cls": "location-card fully-reachable",
+      "bg": "rgb(10, 51, 24)",
+      "status": "Status: Available"
+     }
+    ]
+   },
+   {
+    "point": "3-event-collected",
+    "pair": "L101-flag-0",
+    "cards": [
+     {
+      "name": "L101 flag 0: lightpole@144,64 cleared",
+      "cls": "location-card checked",
+      "bg": "rgb(0, 0, 0)",
+      "status": "Status: Checked"
+     },
+     {
+      "name": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+      "cls": "location-card fully-reachable",
+      "bg": "rgb(10, 51, 24)",
+      "status": "Status: Available"
+     }
+    ]
+   },
+   {
+    "point": "3-event-collected",
+    "pair": "L60-flag-0",
+    "squares": [
+     {
+      "location": "L60 flag 0: lock@128,80 cleared",
+      "color": "checked",
+      "sx": 249,
+      "sy": 361
+     },
+     {
+      "location": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+      "color": "accessible",
+      "sx": 249,
+      "sy": 361
+     }
+    ]
+   },
+   {
+    "point": "3-event-collected",
+    "pair": "L101-flag-0",
+    "squares": [
+     {
+      "location": "L101 flag 0: lightpole@144,64 cleared",
+      "color": "checked",
+      "sx": 249,
+      "sy": 361
+     },
+     {
+      "location": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+      "color": "accessible",
+      "sx": 249,
+      "sy": 361
+     }
+    ]
+   },
+   {
+    "point": "3-event-collected",
+    "state": {
+     "checkedTotal": 44,
+     "checked": [
+      "L60 flag 0: lock@128,80 cleared",
+      "L101 flag 0: lightpole@144,64 cleared"
+     ],
+     "items": {
+      "L60 flag 0: lock@128,80 cleared": 1,
+      "L101 flag 0: lightpole@144,64 cleared": 1
+     }
+    }
+   }
+  ],
+  "pageErrors": []
+ },
+ "seedling_playthrough_maze": {
+  "pairs": [
+   {
+    "credit": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+    "event": "L60 flag 0: lock@128,80 cleared"
+   },
+   {
+    "credit": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+    "event": "L101 flag 0: lightpole@144,64 cleared"
+   }
+  ],
+  "rows": [
+   {
+    "point": "1-load",
+    "pair": "L60-flag-0",
+    "cards": [
+     {
+      "name": "L60 flag 0: lock@128,80 cleared",
+      "cls": "location-card unknown",
+      "bg": "rgb(51, 51, 51)",
+      "status": "Status: Unknown"
+     },
+     {
+      "name": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+      "cls": "location-card unknown",
+      "bg": "rgb(51, 51, 51)",
+      "status": "Status: Unknown"
+     }
+    ]
+   },
+   {
+    "point": "1-load",
+    "pair": "L101-flag-0",
+    "cards": [
+     {
+      "name": "L101 flag 0: lightpole@144,64 cleared",
+      "cls": "location-card unknown",
+      "bg": "rgb(51, 51, 51)",
+      "status": "Status: Unknown"
+     },
+     {
+      "name": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+      "cls": "location-card unknown",
+      "bg": "rgb(51, 51, 51)",
+      "status": "Status: Unknown"
+     }
+    ]
+   },
+   {
+    "point": "1-load",
+    "pair": "L60-flag-0",
+    "squares": [
+     {
+      "location": "L60 flag 0: lock@128,80 cleared",
+      "color": "inaccessible",
+      "sx": 249,
+      "sy": 361
+     },
+     {
+      "location": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+      "color": "inaccessible",
+      "sx": 249,
+      "sy": 361
+     }
+    ]
+   },
+   {
+    "point": "1-load",
+    "pair": "L101-flag-0",
+    "squares": [
+     {
+      "location": "L101 flag 0: lightpole@144,64 cleared",
+      "color": "inaccessible",
+      "sx": 249,
+      "sy": 361
+     },
+     {
+      "location": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+      "color": "inaccessible",
+      "sx": 249,
+      "sy": 361
+     }
+    ]
+   },
+   {
+    "point": "1-load",
+    "state": {
+     "checkedTotal": 0,
+     "checked": [],
+     "items": {
+      "L60 flag 0: lock@128,80 cleared": 0,
+      "L101 flag 0: lightpole@144,64 cleared": 0
+     }
+    }
+   },
+   {
+    "point": "2-reachable",
+    "pair": "L60-flag-0",
+    "cards": [
+     {
+      "name": "L60 flag 0: lock@128,80 cleared",
+      "cls": "location-card fully-reachable",
+      "bg": "rgb(10, 51, 24)",
+      "status": "Status: Available"
+     },
+     {
+      "name": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+      "cls": "location-card fully-reachable",
+      "bg": "rgb(10, 51, 24)",
+      "status": "Status: Available"
+     }
+    ]
+   },
+   {
+    "point": "2-reachable",
+    "pair": "L101-flag-0",
+    "cards": [
+     {
+      "name": "L101 flag 0: lightpole@144,64 cleared",
+      "cls": "location-card fully-reachable",
+      "bg": "rgb(10, 51, 24)",
+      "status": "Status: Available"
+     },
+     {
+      "name": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+      "cls": "location-card fully-reachable",
+      "bg": "rgb(10, 51, 24)",
+      "status": "Status: Available"
+     }
+    ]
+   },
+   {
+    "point": "2-reachable",
+    "pair": "L60-flag-0",
+    "squares": [
+     {
+      "location": "L60 flag 0: lock@128,80 cleared",
+      "color": "accessible",
+      "sx": 249,
+      "sy": 361
+     },
+     {
+      "location": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+      "color": "accessible",
+      "sx": 249,
+      "sy": 361
+     }
+    ]
+   },
+   {
+    "point": "2-reachable",
+    "pair": "L101-flag-0",
+    "squares": [
+     {
+      "location": "L101 flag 0: lightpole@144,64 cleared",
+      "color": "accessible",
+      "sx": 249,
+      "sy": 361
+     },
+     {
+      "location": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+      "color": "accessible",
+      "sx": 249,
+      "sy": 361
+     }
+    ]
+   },
+   {
+    "point": "2-reachable",
+    "state": {
+     "checkedTotal": 42,
+     "checked": [],
+     "items": {
+      "L60 flag 0: lock@128,80 cleared": 0,
+      "L101 flag 0: lightpole@144,64 cleared": 0
+     }
+    }
+   },
+   {
+    "point": "3-event-collected",
+    "pair": "L60-flag-0",
+    "cards": [
+     {
+      "name": "L60 flag 0: lock@128,80 cleared",
+      "cls": "location-card checked",
+      "bg": "rgb(0, 0, 0)",
+      "status": "Status: Checked"
+     },
+     {
+      "name": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+      "cls": "location-card fully-reachable",
+      "bg": "rgb(10, 51, 24)",
+      "status": "Status: Available"
+     }
+    ]
+   },
+   {
+    "point": "3-event-collected",
+    "pair": "L101-flag-0",
+    "cards": [
+     {
+      "name": "L101 flag 0: lightpole@144,64 cleared",
+      "cls": "location-card checked",
+      "bg": "rgb(0, 0, 0)",
+      "status": "Status: Checked"
+     },
+     {
+      "name": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+      "cls": "location-card fully-reachable",
+      "bg": "rgb(10, 51, 24)",
+      "status": "Status: Available"
+     }
+    ]
+   },
+   {
+    "point": "3-event-collected",
+    "pair": "L60-flag-0",
+    "squares": [
+     {
+      "location": "L60 flag 0: lock@128,80 cleared",
+      "color": "checked",
+      "sx": 249,
+      "sy": 361
+     },
+     {
+      "location": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+      "color": "accessible",
+      "sx": 249,
+      "sy": 361
+     }
+    ]
+   },
+   {
+    "point": "3-event-collected",
+    "pair": "L101-flag-0",
+    "squares": [
+     {
+      "location": "L101 flag 0: lightpole@144,64 cleared",
+      "color": "checked",
+      "sx": 249,
+      "sy": 361
+     },
+     {
+      "location": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+      "color": "accessible",
+      "sx": 249,
+      "sy": 361
+     }
+    ]
+   },
+   {
+    "point": "3-event-collected",
+    "state": {
+     "checkedTotal": 44,
+     "checked": [
+      "L60 flag 0: lock@128,80 cleared",
+      "L101 flag 0: lightpole@144,64 cleared"
+     ],
+     "items": {
+      "L60 flag 0: lock@128,80 cleared": 1,
+      "L101 flag 0: lightpole@144,64 cleared": 1
+     }
+    }
+   }
+  ],
+  "pageErrors": []
+ }
+}

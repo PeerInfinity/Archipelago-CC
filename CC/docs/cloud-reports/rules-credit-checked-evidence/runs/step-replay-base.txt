@@ -1,0 +1,7 @@
+# box lock: TAKEN by step-replay.mjs (browser, pid 15904) — head 0956a04c8, 6 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+{
+ "steps": 95,
+ "ended": "stepped to end",
+ "refusals": [],
+ "tail": "0:18:32 PM]   Checking \"Level 115 - The Seed\" (contains: The Seed)[10:18:32 PM] Completed checking 1 locations for sphere 16.2[10:18:32 PM] Fresh snapshot has 94 checked locations[10:18:32 PM] ✓ Sphere 16.2 passed: 94 locations match[10:18:32 PM] Spoiler test completed successfully (stepped to end)."
+}

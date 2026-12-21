@@ -1,0 +1,8 @@
+seedling_playthrough AP_1 events ['L101 flag 0: lightpole@144,64 cleared', 'L60 flag 0: lock@128,80 cleared'] | item max_count {'L101 flag 0: lightpole@144,64 cleared': 2, 'L60 flag 0: lock@128,80 cleared': 2}
+   rules naming them: [('exit level_60__r5c9 -> level_60__r5c0/access_rule/children/children/args/item_name', {'item_name': 'L60 flag 0: lock@128,80 cleared'})]
+seedling_playthrough AP_14089154938208861744 events ['L101 flag 0: lightpole@144,64 cleared', 'L60 flag 0: lock@128,80 cleared'] | item max_count {'L101 flag 0: lightpole@144,64 cleared': 2, 'L60 flag 0: lock@128,80 cleared': 2}
+   rules naming them: [('exit level_60__r5c9 -> level_60__r5c0/access_rule/children/args/item_names', {})]
+seedling_playthrough_maze AP_1 events ['L101 flag 0: lightpole@144,64 cleared', 'L60 flag 0: lock@128,80 cleared'] | item max_count {'L101 flag 0: lightpole@144,64 cleared': 2, 'L60 flag 0: lock@128,80 cleared': 2}
+   rules naming them: [('exit level_60__r5c9 -> level_60__r5c0/access_rule/children/children/args/item_name', {'item_name': 'L60 flag 0: lock@128,80 cleared'})]
+seedling_er AP_1 events ['L101 flag 0: lightpole@144,64 cleared', 'L60 flag 0: lock@128,80 cleared'] | item max_count {'L101 flag 0: lightpole@144,64 cleared': 2, 'L60 flag 0: lock@128,80 cleared': 2}
+   rules naming them: [('exit level_60__r5c9 -> level_60__r5c0/access_rule/children/children/args/item_name', {'item_name': 'L60 flag 0: lock@128,80 cleared'})]
