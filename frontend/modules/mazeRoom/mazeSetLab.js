@@ -57,7 +57,7 @@ import {
     isMazeSetRefusal, locationRuleKey, deriveAtlasOf, readSetCell, rulesJsonOf,
     setRecord as mazeSetRecord, validateForDownload, whatLinksHere,
 } from './mazeSetAdapter.js';
-import { mazeCloseRefusalText } from './mazeCloseRefusal.js';
+import { CLOSE_REFUSAL_TEXTS, mazeCloseRefusalText, worldLinkToDeletedExit } from './mazeCloseRefusal.js';
 import { addedPartsLoss } from './mazeWorldLoss.js';
 /**
  * ⛓⛓ EDITOR INTEGRATION W4 — **SEEDLING'S DOCUMENT HALF, AND ONLY THAT.** See
@@ -921,12 +921,20 @@ export function worldSetBindings({
              */
             closeRoomSession: (setSession, roomSession, room) => {
                 const at = partAt(setSession.record(), room, parts, '`closeRoomSession`');
+                const link = worldLinkToDeletedExit(setSession.record().world?.links, {
+                    part: at.part.id, room: at.local, entry: at.record?.library?.entries?.[at.local], world: roomSession.record(),
+                });
+                if (link !== null) {
+                    throw Object.assign(new Error(`mazeSetLab: closing room ${room} into the world was REFUSED — exit "${link.exit}" was `
+                        + `deleted, and a link ${link.part === null ? 'leads out of it' : `from part "${link.part}" leads to it`}`), { worldLink: link });
+                }
                 return at.part.closeRoomSession(
                     partSessionShim(setSession, at), roomSession, at.local,
                 );
             },
             /** ⛓ …and a refused close is worded by the part that refused it, with the room number this page shows. */
             closeRefusalText: (error, setSession, roomSession, room) => {
+                if (error?.worldLink?.part) return CLOSE_REFUSAL_TEXTS.linkedFromPart(room, error.worldLink.exit, error.worldLink.part);
                 const at = partAt(setSession.record(), room, parts, '`closeRefusalText`');
                 return at.part.closeRefusalText?.(error, partSessionShim(setSession, at), roomSession, at.local, room);
             },

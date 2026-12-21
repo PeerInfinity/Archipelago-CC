@@ -33,6 +33,7 @@ import { seedlingMazeProjectionDeps } from '../flashPanel/seedlingAtlasAnalysis.
 import { roomsOfSet } from '../seedlingDemo/seedlingSetAdapter.js';
 import { MAZE_CONDITION_DEPS, emptyMazeOverlay, mazeGridFor } from './mazeAtlasDerivation.js';
 import { createEditSession } from '../procgenCore/editCore.js';
+import { worldLinkToDeletedExit } from './mazeCloseRefusal.js';
 import { ADAPTER_FNS } from '../procgenCore/setEditorView.js';
 import { createWorldSetAdapter, worldRecord } from '../procgenCore/worldSetAdapter.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
@@ -784,6 +785,63 @@ describe('⛓ lab-maze-small-fixes — a refused CLOSE in a WORLD, worded by the
             + 'deleted but is still linked to another room. Undo the deletion (Ctrl+Z), or pick exit_1 in room 2\'s exit list and '
             + 'press "DISCONNECT the selected exit". Then close the room.');
     });
+
+    describe('a deleted exit that a link between two parts needs (⚖ the maintainer 2026-12-20)', () => {
+        const SEED = { part: 'seed', room: 1, exit: 'out_teleporter_128_128' };
+        const MAZE = { part: 'mz', room: 0, exit: 'exit_3' };
+        /** The maze part's room `local`, without the exits `gone`, closed into a world with the one link `op`. */
+        const closed = (op, { gone = ['exit_3'], local = 0 } = {}) => {
+            const h = w4Session();
+            if (op) h.go({ op: 'connect', ...op });
+            const world = deserializeMazeWorld(structuredClone(h.session.record().parts.mz.entries[local].payload));
+            world.exits = new Map([...world.exits].filter(([id]) => !gone.includes(id)));
+            const before = h.session.record();
+            const out = closing(h, 2 + local, world);
+            return { ...out, h, stayed: h.session.record() === before };
+        };
+        const REFUSED = 'Room 2 was not closed: exit exit_3 was deleted, but a link from part "seed" leads to it. Remove that link or undo the deletion.';
+
+        it.each([
+            ['a one-way link to it', { from: SEED, to: MAZE, one_way: true }],
+            ['a two-way link, drawn from the other part', { from: SEED, to: MAZE, one_way: false }],
+            ['a two-way link, drawn from the exit', { from: MAZE, to: SEED, one_way: false }],
+        ])('%s: refused with the approved sentence, and nothing is written', (_name, op) => {
+            const { said, stayed } = closed(op);
+            expect(said).toBe(REFUSED);
+            expect(stayed).toBe(true);
+        });
+
+        it('a one-way link OUT of it: refused too, in the general words, because no link leads to it', () => {
+            const { said, stayed } = closed({ from: MAZE, to: SEED, one_way: true });
+            expect(said).toBe('Room 2 ("mz_cross") was not closed, and your edits are still open. Something in this room can\'t be saved. '
+                + 'Undo your last edits, then close the room. The browser console has the details.');
+            expect(stayed).toBe(true);
+        });
+
+        it.each([
+            ['nothing deleted', { from: SEED, to: MAZE, one_way: true }, { gone: [] }],
+            ['another exit deleted', { from: SEED, to: MAZE, one_way: true }, { gone: ['exit_0'] }],
+            ['no link between the parts', null, {}],
+            ['the exit of the same name in the next room', { from: SEED, to: MAZE, one_way: true }, { local: 1, gone: ['exit_0', 'exit_2'] }],
+        ])('%s: it closes', (_name, op, options) => {
+            const { error, stayed } = closed(op, options);
+            expect(error).toBe(null);
+            expect(stayed).toBe(options.gone?.length === 0); // written, unless the close had nothing to write
+        });
+
+        it('a link of the other part\'s room with the same number is not this room\'s; an exit gone before the room was opened is no deletion', () => {
+            const entry = { payload: { exits: [{ exit_id: 'e' }] } };
+            const none = { exits: new Map() };
+            const to = (part, room, exit) => [{ from: { part: 'a', room: 5, exit: 'x' }, to: { part, room, exit }, one_way: true }];
+            expect(worldLinkToDeletedExit(to('mz', 0, 'e'), { part: 'mz', room: 0, entry, world: none })).toEqual({ exit: 'e', part: 'a' });
+            expect(worldLinkToDeletedExit(to('b', 0, 'e'), { part: 'mz', room: 0, entry, world: none })).toBe(null);
+            expect(worldLinkToDeletedExit(to('mz', 1, 'e'), { part: 'mz', room: 0, entry, world: none })).toBe(null);
+            expect(worldLinkToDeletedExit(to('mz', 0, 'f'), { part: 'mz', room: 0, entry, world: none })).toBe(null);
+            const two = [{ from: { part: 'mz', room: 0, exit: 'e' }, to: { part: 'c', room: 0, exit: 'y' }, one_way: true }, ...to('mz', 0, 'e')];
+            expect(worldLinkToDeletedExit(two, { part: 'mz', room: 0, entry, world: none })).toEqual({ exit: 'e', part: 'a' });
+        });
+    });
+
     it('a Seedling room: no words of its own here, so the page shows the close\'s', () => {
         const h = w4Session();
         const base = h.session.record().parts.seed.rooms[0].source.record;
