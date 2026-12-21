@@ -339,6 +339,14 @@ export class MazeRoomVisualizer {
         this._notifyChange();
     }
 
+    /** Stop, and the walk is over: no goal and no plan stay that a later load or press could take up again. */
+    endWalk() {
+        this._target = null;
+        this._plan = [];
+        this._planIdx = 0;
+        this.stop();
+    }
+
     step() {
         // Single-step regardless of clock state.
         this._tick();
@@ -746,6 +754,16 @@ export class MazeRoomVisualizer {
 
         this._publishSnapshot();
         this._notifyChange();
+    }
+
+    /**
+     * Keep `target` as the goal; the next tick plans to it. For a caller inside a room load: `walkToTile` crosses an exit the
+     * player already stands on at once, and that region move would overtake the load's own.
+     */
+    aimAt(target) {
+        this._target = { ...target };
+        this._plan = [];
+        this._planIdx = 0;
     }
 
     /** Plan to the same target from here. A controller's leg answers as `walkToTile` does; the walker's own picks another. */

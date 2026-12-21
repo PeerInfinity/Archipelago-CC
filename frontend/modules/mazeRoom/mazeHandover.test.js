@@ -610,33 +610,103 @@ describe('the same room loaded again is a new room', () => {
         expect(ended).toHaveBeenCalledTimes(1);
     });
 
-    it.each([['the Playback Bot', (p) => p._handleWalkToCommand({ kind: 'exit', name: 'to B' })],
-        ['the Loop queue', (p) => p._onLoopsSubstrateActionBegan({ action: { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B' } })],
-        ['the play button', (p) => { p._visualizerWalk('play'); }]])('after %s left through an exit: back in the room no walk goes on', (_n, start) => {
-        const p = panelIn(room());
-        const v = p._visualizer;
-        start(p);
-        for (let i = 0; i < 20 && !v._awaitingRegionLoad; i++) v.step();
-        expect([v._awaitingRegionLoad, at(p.state)]).toEqual([true, '8,2']);
-        v._target = { x: 8, y: 2 }; // whatever it still names
-        const left = MazeRoomUI.moduleApis.dispatcher.publish.mock.calls.length;
-        p.applyLoadedRegion({ region_id: 'A', world: p.world, arrivedFrom: { exit_id: 'E' } });
-        expect(v._target).toBe(null);
-        for (let i = 0; i < 5; i++) v.step();
-        expect(at(p.state)).toBe('8,2');
-        expect(MazeRoomUI.moduleApis.dispatcher.publish.mock.calls.slice(left).filter(([e]) => e === 'user:regionMove')).toEqual([]);
-    });
+    describe('a load as the app makes it: procgenPlayer loads the room, THEN gameState takes the region', () => {
+        const EXIT = { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B' };
+        const EXPLORE = { type: 'customAction', actionName: 'explore', sourceRegion: 'A' };
+        const fog = (p) => {
+            p.fogEnabled = true;
+            p._computeVisibleAt = (c) => new Set([`${c.x},${c.y}`]);
+            p.seenTilesByRegion.set(p._seenSetKey(), new Set([at(p.state)]));
+        };
+        const WALKS = {
+            'the player\'s own ▶': (p) => p._visualizerWalk('play', 4),
+            'the Playback Bot': (p) => { p._handleWalkToCommand({ kind: 'exit', name: 'to B' }); p.getPlaybackController().play(4); },
+            'an Explore': (p) => { fog(p); p._onExploreButtonClick(); },
+            'the Loop queue, to an exit': (p) => p._onLoopsSubstrateActionBegan({ action: EXIT }),
+            'the Loop queue, Explore': (p) => { fog(p); p._onLoopsSubstrateActionBegan({ action: EXPLORE }); },
+        };
+        const other = () => { const w = room(); w.exits.clear(); return w; };
+        let gs, told, answers;
+        /** One `user:regionMove`, in the app's order; `Menu` is no maze, so the panel hears nothing of it. */
+        function app(p, data, worlds) {
+            told.push(data);
+            if (worlds[data.targetRegion]) {
+                p.applyLoadedRegion({ region_id: data.targetRegion, world: worlds[data.targetRegion], arrivedFrom: data.arrivedFrom ?? null });
+            }
+            gs.setCurrentRegion(data.targetRegion);
+        }
+        /** A walk by its own clock (nobody ticks it by hand), stopped by the test at 4,2; the exit it goes to is at 8,2. */
+        function underWay(start, { throughE = 'B' } = {}) {
+            const world = room();
+            world.manaEnabled = true;
+            world.exits.get('E').x = 8;
+            const p = new MazeRoomUI(null, {});
+            p.render = () => {};
+            [told, answers] = [[], []];
+            const worlds = { A: world, [throughE]: other() };
+            MazeRoomUI.moduleApis = { dispatcher: { publish: (e, d) => { if (e === 'user:regionMove') app(p, d, worlds); } } };
+            p._publishLoopsCompleted = (completed) => answers.push(completed);
+            gs = getGameStateSingleton();
+            app(p, { targetRegion: 'A' }, worlds);
+            p._perTileMoveCost = () => 1;
+            const mana = gs.getCurrentMana();
+            start(p);
+            for (let i = 0; i < 100 && at(p.state) !== '4,2'; i++) vi.advanceTimersByTime(50);
+            expect([at(p.state), p._visualizer.isRunning(), answers]).toEqual(['4,2', true, []]);
+            if (p._loopsDrivenAction) expect(mana - gs.getCurrentMana(), 'the queue\'s steps are paid for').toBe(3);
+            told.length = 0;
+            return { p, move: (d) => app(p, d, worlds) };
+        }
+        const oneRoom = (p) => expect([p.currentRegionId, p._visualizer.regionId]).toEqual([gs.getCurrentRegion(), gs.getCurrentRegion()]);
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
 
-    it.each([['stuck', '_stuck'], ['"Done."', '_completed']])('after a walk that ended %s: it does not start again', (_n, flag) => {
-        const p = panelIn(room());
-        const v = p._visualizer;
-        p._handleWalkToCommand({ kind: 'tile', region: 'A', x: 6, y: 2 });
-        v.step();
-        v[flag] = true;
-        again(p);
-        expect(v._target).toBe(null);
-        v.step();
-        expect(at(p.state)).toBe('1,2');
+        const ARRIVALS = [['at the entrance', null, '1,2'], ['by the very door it walks to', { exit_id: 'E' }, '8,2']];
+        const CASES = Object.keys(WALKS).flatMap((who) => ARRIVALS.map(([how, from, cell]) => [who, how, from, cell]));
+
+        it.each(CASES)('%s, the player went to the menu and came back %s: that walk is over', (who, _how, arrivedFrom, cell) => {
+            const { p, move } = underWay(WALKS[who]);
+            const mana = gs.getCurrentMana();
+            move({ sourceRegion: 'A', targetRegion: 'Menu' });
+            move({ sourceRegion: 'Menu', targetRegion: 'A', arrivedFrom });
+            oneRoom(p);
+            vi.advanceTimersByTime(20000);
+            oneRoom(p);
+            expect([at(p.state), at(p._visualizer._state), told.length, gs.getCurrentMana()]).toEqual([cell, cell, 2, mana]);
+            expect([p._visualizer.isRunning(), p._visualizer.getState().target, p._directExploreActive, p._loopsDrivenAction]).toEqual([false, null, false, null]);
+            expect(answers).toEqual(who.startsWith('the Loop queue') ? [false] : []);
+        });
+
+        it.each(CASES)('%s, the player still in the room, put %s: no region move during the load; panel, walker and app agree', (who, _how, arrivedFrom, cell) => {
+            const { p, move } = underWay(WALKS[who]);
+            const mana = gs.getCurrentMana();
+            move({ sourceRegion: 'A', targetRegion: 'A', arrivedFrom });
+            expect([told.length, at(p.state), gs.getCurrentMana()]).toEqual([1, cell, mana]);
+            oneRoom(p);
+            for (let i = 0; i < 400; i++) { vi.advanceTimersByTime(50); oneRoom(p); }
+            expect(answers).toEqual(who.startsWith('the Loop queue') ? [true] : []);
+        });
+
+        it('a ▶ that left through the exit itself, to a room that is no maze, goes on when the player comes back', () => {
+            const { p, move } = underWay(WALKS['the player\'s own ▶'], { throughE: 'elsewhere' });
+            p.world.exits.set('F', { exit_id: 'F', exitName: 'to C', x: 8, y: 4, targetRegion: 'C' }); // its next goal
+            vi.advanceTimersByTime(2000);
+            expect([gs.getCurrentRegion(), p.currentRegionId, p._visualizer.isRunning()]).toEqual(['B', 'A', true]);
+            move({ sourceRegion: 'B', targetRegion: 'A' });
+            vi.advanceTimersByTime(300);
+            expect([p._visualizer.isRunning(), at(p.state) === '1,2']).toEqual([true, false]);
+            oneRoom(p);
+        });
+
+        it('the Playback Bot\'s next command after the way back walks', () => {
+            const { p, move } = underWay(WALKS['the Playback Bot']);
+            move({ sourceRegion: 'A', targetRegion: 'Menu' });
+            move({ sourceRegion: 'Menu', targetRegion: 'A' });
+            WALKS['the Playback Bot'](p);
+            vi.advanceTimersByTime(20000);
+            expect(gs.getCurrentRegion()).toBe('B');
+            oneRoom(p);
+        });
     });
 
     it('under the Playback Bot\'s walk: it goes on to the same goal', () => {
