@@ -30,6 +30,7 @@ import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import { projectRegionToMaze } from '../procgenPipeline/regionAtlasMazeProjection.js';
 import { seedlingMazeProjectionDeps } from '../flashPanel/seedlingAtlasAnalysis.js';
+import { validateLevelSet } from '../seedlingDemo/levelSetValidator.js';
 import { roomsOfSet } from '../seedlingDemo/seedlingSetAdapter.js';
 import { MAZE_CONDITION_DEPS, emptyMazeOverlay, exitRuleKey, mazeGridFor } from './mazeAtlasDerivation.js';
 import { createEditSession } from '../procgenCore/editCore.js';
@@ -727,6 +728,30 @@ describe('⛓⛓⛓ W4 — `worldSetBindings` over a Seedling set and a maze lib
         expect(ops[ops.length - 1]).toMatchObject({ op: 'replace-room', room: 2 });
         // ⛔ …and the SEEDLING half is byte-untouched by a maze room's close
         expect(JSON.stringify(h.session.record().parts.seed)).toBe(JSON.stringify(h.set));
+    });
+
+    /**
+     * ⛓ lab-world-reload (⚖ the maintainer 2026-12-21) — the Seedling page validates the set it is handed, so a world's
+     * room opens after a change only on a set stamped again. ⛔ MUTANTS: the held set handed over as it is; the held
+     * set stamped in place.
+     */
+    it('a changed world hands its level set over in a form the Seedling page accepts; the held set is untouched, a broken one is refused', () => {
+        const h = w4Session();
+        const seed = h.parts.find((p) => p.id === 'seed');
+        const held = () => h.session.record().parts.seed;
+        expect(validateLevelSet(seed.handoverOf(held())).ok).toBe(true);
+        const wide = emptyLevel({ level: 0, width: 12, height: 12 });
+        for (const op of [{ op: 'replace-room', room: 0, record: wide }, { op: 'reorder', part: 'seed', order: [1, 0] }]) {
+            h.go(op);
+            const before = JSON.stringify(held());
+            expect(validateLevelSet(held()).ok).toBe(false); // ⛓ the stamp it was loaded with
+            const copy = seed.handoverOf(held());
+            expect(validateLevelSet(copy).errors).toEqual([]);
+            expect(copy.rooms).toEqual(held().rooms);
+            expect(JSON.stringify(held())).toBe(before);
+        }
+        // ⛔ the stamp is all that is renewed: a set that is wrong in itself is still refused
+        expect(validateLevelSet(seed.handoverOf({ ...held(), start: { ...held().start, level: 99 } })).ok).toBe(false);
     });
 
     /**

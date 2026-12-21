@@ -71,7 +71,7 @@ import {
     closeRoomSession as seedlingCloseRoomSession, createSeedlingSetAdapter,
     deriveAtlasOf as seedlingDeriveAtlasOf, downloadSet as seedlingDownloadSet,
     exitsOfRoom as seedlingExitsOfRoom, readSetCell as seedlingReadSetCell,
-    setRecord as seedlingSetRecord, validateForDownload as seedlingValidateForDownload,
+    setRecord as seedlingSetRecord, stampedSetOf, validateForDownload as seedlingValidateForDownload,
     whatLinksHere as seedlingWhatLinksHere,
 } from '../seedlingDemo/seedlingSetAdapter.js';
 import {
@@ -655,6 +655,12 @@ function seedlingPartDescriptor(id, seedDeps, substrateIdFor) {
         deriveAtlasOf: seedlingDeriveAtlasOf,
         closeRoomSession: seedlingCloseRoomSession,
         download: seedlingDownloadSet,
+        /**
+         * ⛓ lab-world-reload — THE SET ANOTHER PAGE IS HANDED: a stamped COPY. That page validates what it gets, and
+         * the held set keeps the stamp it was loaded with, so after any change it would be refused. ⛔ Never the held
+         * set stamped in place: the stamp happens at the download.
+         */
+        handoverOf: (set) => stampedSetOf({ set }),
         emptyOverlay: emptySeedlingOverlay,
         idOf: (doc) => doc?.set_id ?? null,
         ruleKeys: { exit: seedlingExitRuleKey, location: seedlingLocationRuleKey },

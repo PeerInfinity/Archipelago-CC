@@ -2861,7 +2861,7 @@ export function main() {
             return false;
         }
         const at = partAt(setSession.record(), index, worldParts, 'openSetRoomAt');
-        const doc = setSession.record().parts[at.part.id];
+        const doc = at.part.handoverOf(setSession.record().parts[at.part.id]);
         const box = $('labSetForeignFrame');
         if (!box) {
             say('⛔ this page has no frame to host the other editor in (`#labSetForeignFrame`)',
