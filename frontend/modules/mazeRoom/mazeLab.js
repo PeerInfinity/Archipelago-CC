@@ -908,9 +908,18 @@ export function keptTemplatesOf(summary, palette) {
     });
 }
 
+/**
+ * ⛓ Where the goal stands NOW: the exit tool may have moved it since the model was made. The model's own tile when the
+ * room has that exit no more.
+ */
+function goalPosOf({ model, record }) {
+    const exit = record?.exits?.get(model.goalExitId ?? MAZE_DEFAULTS.goalExitId);
+    return exit ? { x: exit.x, y: exit.y } : model.goalPos;
+}
+
 /** The state's own oracle — one construction, every caller. */
 export const oracleFor = (state) => mazeOracle({
-    model: state.model,
+    model: { ...state.model, goalPos: goalPosOf(state) },
     items: state.palette.items ?? null,
     budget: state.budget,
 });
@@ -2073,6 +2082,7 @@ export function loadPayload(payload, { biome = DEFAULT_MAZE_BIOME } = {}) {
         ...model,
         goalCell: Object.freeze({ tx: goal.x, ty: goal.y }),
         goalPos: Object.freeze({ x: goal.x, y: goal.y }),
+        goalExitId: goal.exit_id,
     });
     return Object.freeze({
         seed,
