@@ -185,6 +185,7 @@ function everyKindWorld() {
     world.pulsers = [{ x: pulser.x, y: pulser.y, reach: [], token: 'staged-pulser' }];
     const pull = free(false);
     world.pulls = [{ x: pull.x, y: pull.y, gate: 'staged-gate', disc: [pull.key] }];
+    world.blockSinks = new Set([free(false).key]);
     const sign = free(false);
     world.things = [{ id: 'thing_0', x: sign.x, y: sign.y, kind: 'info', concept: 'staged:info/sign', name: 'Staged',
         info: { concept: 'staged:info/sign', name: 'Staged', body: 'Staged.' } }];

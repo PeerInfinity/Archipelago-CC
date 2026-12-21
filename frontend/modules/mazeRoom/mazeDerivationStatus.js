@@ -122,7 +122,7 @@ export const MAZE_DERIVATION_STATUS = Object.freeze({
     }),
     strike_action: Object.freeze({ unpriced: ALWAYS_PRICED('an item action'), priced: row('derives', 'its item is on the priced axis') }),
     block_sink: Object.freeze({
-        unpriced: row('derives', 'with no block to swallow, a sink is its cell\'s own obstacle'),
+        unpriced: row('derives', 'with no block in the room, nothing can sink'),
         priced: row('derives', 'the engine search sinks blocks'),
     }),
     breakable_rock: Object.freeze({

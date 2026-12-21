@@ -73,6 +73,8 @@ import { EVENT as LATCH_EVENT } from '../../nesRom/sharedWorld.testkit.js';
 import { CHEST_PLACE, rememberedRules, ROCK_PLACES, SWORD } from '../../nesRom/rememberedWorld.testkit.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { EXIT_NAMES, WAYS, refusedExitRules } from '../../nesRom/refusedExit.testkit.js';
+import { trapFixtureRules } from '../../nesRom/trapWorld.testkit.js';
+import { LANE_ARMED_NES, NES_MASTER_RGB } from '../../nesRom/chr.js';
 
 const AP3 = './presets/procgen_maze/AP_3/AP_3_rules.json';
 const AP1 = './presets/procgen_maze/AP_1/AP_1_rules.json';
@@ -907,6 +909,55 @@ async function rememberedRockAndChest(tc) {
     return tc.getOverallResult();
 }
 
+/** Press a key the room refuses, for long enough that a step would have landed. */
+async function pressRefused(tc, key) {
+    const panel = getPanelInstance();
+    panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    await tc.pollForCondition(() => false, 'room for a step', 300, 50);
+    panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+    await padReleased(tc, panel);
+}
+
+async function arrowTrap(tc) {
+    const rules = trapFixtureRules().push_arms;
+    const goal = apLocations(rules).find((n) => n.startsWith('Goal'));
+    const red = NES_MASTER_RGB[LANE_ARMED_NES], abgr = (0xFF000000 | ((red & 0xFF) << 16) | (red & 0xFF00) | (red >> 16)) >>> 0;
+    const said = {};
+    for (const view of ['js', 'nes']) {
+        await withView(tc, view, async () => {
+            await loadFresh(tc, rules, `nes-maze-arrow-trap-${view}`);
+            const up = await tc.pollForCondition(() => !!getPanelInstance()?._nesView === (view === 'nes') && placeIn(getPanelInstance()) === '1,1',
+                `${view}: the player stands on 1,1`, 30000, 50);
+            tc.reportCondition(`${view}: the view is up, the goal unchecked`, !!up && !checkedSet(snapshotOf(tc)).has(goal));
+            if (!up) return;
+            const places = [];
+            /** In the NES view: the lanes' red is on the screen, or none of it is. */
+            const lanes = async (armed, what) => {
+                places.push(`${placeIn(getPanelInstance())} ${JSON.stringify(blocksIn(getPanelInstance()))}`);
+                if (view !== 'nes') return;
+                const drawn = () => pixelsOf(getPanelInstance()._nesView).some((v) => v === abgr);
+                const right = await tc.pollForCondition(() => drawn() === armed, `nes: ${what}`, 5000, 50);
+                tc.reportCondition(`nes: ${what}`, !!right);
+            };
+            await lanes(false, 'the lane is dark before the block is on the button');
+            if (!await walkKeys(tc, view, 'pushes the block onto the button', [[RIGHT, '2,1'], [RIGHT, '3,1'], [RIGHT, '4,1']])) return;
+            await lanes(true, 'the block on the button turns the lane red');
+            if (!await walkKeys(tc, view, 'walks beside the lane', [[DOWN, '4,2'], [RIGHT, '5,2']])) return;
+            await pressRefused(tc, RIGHT);
+            tc.assertEqual(`${view}: a step into the red lane is refused`, '5,2', placeIn(getPanelInstance()));
+            await lanes(true, 'the lane is still red after the refused step');
+            if (!await walkKeys(tc, view, 'pushes the block off the button and leaves it', [[LEFT, '4,2'], [UP, '4,1'], [RIGHT, '5,1'], [DOWN, '5,2']])) return;
+            await lanes(false, 'the lane is dark again once the button is free');
+            if (!await walkKeys(tc, view, 'goes through the dark lane to the goal', [[RIGHT, '6,2'], [RIGHT, '7,2'], [DOWN, '7,3']])) return;
+            const told = await tc.pollForCondition(() => checkedSet(snapshotOf(tc)).has(goal), `${view}: the goal is checked`, 10000, 50);
+            tc.reportCondition(`${view}: the goal is checked`, !!told);
+            said[view] = JSON.stringify([places, [...checkedSet(snapshotOf(tc))].sort()]);
+        });
+    }
+    tc.reportCondition(`both views say the same (js ${said.js}; nes ${said.nes})`, !!said.js && said.js === said.nes);
+    return tc.getOverallResult();
+}
+
 const ROWS = [
     ['nes-maze-ap3-tape-victory', 'Maze NES view: procgen_maze AP_3 played to victory from its tape, items from the AP state', ap3TapeVictory,
         'view = nes; loads procgen_maze AP_3 fresh; the Maze panel builds its ROM in the browser and replays the committed sphere tape '
@@ -941,6 +992,9 @@ const ROWS = [
     ['nes-maze-remembered-rock-and-chest', 'Maze NES view: a broken rock and an opened chest stay open, in the JS view too', rememberedRockAndChest,
         'On a small world made in memory: breaks two rocks with one strike and opens a chest in one view, finds them open on the next visit and again in '
         + 'the other view, both ways round; the AP state never has them.'],
+    ['nes-maze-arrow-trap', 'Maze NES view: an armed arrow trap\'s lane is red and refuses a step, as in the JS view', arrowTrap,
+        'The same presses in both views, on a small world made in memory: a block on a button arms the lane (red on the NES screen), the step into it is '
+        + 'refused, the block off the button silences it (dark) and the same step is taken, to the goal; places, block and AP state are the same.'],
 ];
 for (const [id, name, testFunction, description] of ROWS) {
     registerTest({ id, name, description, testFunction, category: 'NES Maze view', enabled: false });

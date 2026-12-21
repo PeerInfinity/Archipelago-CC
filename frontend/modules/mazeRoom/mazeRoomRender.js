@@ -164,6 +164,9 @@ export const COLORS = {
     block: '#c8a06a',
     blockEdge: '#2a1c0c',
     button: '#ffd75f',
+    // BLOCK SINKS (lab-maze-hazards): a tile that swallows a pushed block (`drawBlockSink`), its square and its edge.
+    blockSink: '#10264f',
+    blockSinkEdge: '#5a94ff',
     // PULLS (maze-seedling-art-3): the disc while the pull would fire (its gate held), grey while it would not.
     pullLive: '#d0602a',
     pullInert: '#808080',
@@ -404,6 +407,33 @@ export const CONCEPT_ART_CLEARED_ALPHA = 0.4;
 
 /** A block look (`blockLook`) → its thing in `mazeTileArt.MAZE_ART_KEYS`. */
 const BLOCK_ART = Object.freeze({ walk: 'block', struck: 'blockStruck', dormant: 'blockDormant' });
+
+/**
+ * ⛓ lab-maze-hazards (⚖ the maintainer 2817a95a-9384-4f98-9d63-3d677888d48c, 2026-12-20: "every such tile in the plain view") — the
+ * marker of a place where blocks sink, in the cell at `(x0, y0, px)`: a dark blue square with a light blue edge and an arrow
+ * down. Both views call it per cell over the cell's floor, wall, exit and obstacle and under its item, so an item, a button,
+ * a block and the player on the tile hide it and it hides none of them. ⛔ Never under the Seedling skin, which draws the
+ * water, lava or pit that the tile is. A theme may replace it (`maze:object/block-sink`, through the one chain).
+ */
+export function drawBlockSink(ctx, tileArt, x0, y0, px) {
+    return drawMazeTile(ctx, tileArt, 'blockSink', x0, y0, px, { own: () => {
+        const inset = Math.min(Math.max(3, Math.round(px * 0.22)), Math.floor(px / 3));
+        const side = px - 2 * inset;
+        ctx.save();
+        ctx.fillStyle = COLORS.blockSink;
+        ctx.fillRect(x0 + inset, y0 + inset, side, side);
+        ctx.strokeStyle = COLORS.blockSinkEdge;
+        ctx.lineWidth = Math.max(1.5, px / 14);
+        ctx.strokeRect(x0 + inset, y0 + inset, side, side);
+        const [cx, top, half] = [x0 + px / 2, y0 + px * 0.42, px * 0.13];
+        ctx.beginPath();
+        ctx.moveTo(cx - half, top);
+        ctx.lineTo(cx, top + half * 1.2);
+        ctx.lineTo(cx + half, top);
+        ctx.stroke();
+        ctx.restore();
+    } });
+}
 
 export function drawLiveMarkers(ctx, w, view, spriteCells = null) {
     const px = view.tilePx;
@@ -803,6 +833,9 @@ export function drawWorld(ctx, world, view) {
                     paintConceptGate(ctx, { x0: x * px, y0: y * px, px, def: obstacle, cleared: !gateClosed });
                 }
             }
+
+            // ⛓ lab-maze-hazards: a place where blocks sink, in the plain view only; nothing in a world without one.
+            if (!skin && w.blockSinks?.has(key)) drawBlockSink(ctx, tileArt, x * px, y * px, px);
 
             // Items: a circle in the library's color. Skipped
             // when the player already collected the item, or when

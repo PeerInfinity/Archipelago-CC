@@ -447,15 +447,51 @@ describe('how long it is kept', () => {
     expect([boxShown(), app.ui.passwordInput.value]).toEqual([true, 'sesame']);
   });
 
-  it('a socket opened at another URL than the one asked for gets null (an IPv6 address ends at a host named "wss")', async () => {
-    const stray = host('ws://wss:38281//[::1]:38281', { password: 'sesame' });
+  it('a socket opened at another URL than the one asked for gets null (a host name that starts with "ö" ends at a host named "wss")', async () => {
+    const stray = host('ws://wss:38281//%C3%B6mer.example:38281', { password: 'sesame' });
     await open();
     app.handler.clientSlotName = 'Detective';
-    await app.client.connect('[::1]:38281', 'sesame');
+    await app.client.connect('ömer.example:38281', 'sesame');
     await settle();
-    expect(opened.at(-1).url).toBe('ws://wss:38281//[::1]:38281');
+    expect(opened.at(-1).url).toBe('ws://wss:38281//%C3%B6mer.example:38281');
     expect(stray.received).toEqual([]);
     expect(app.client.getPassword()).toBeNull();
+  });
+
+  it.each(['ws://[::1]:38281', 'wss://example.org:443', 'ws://example.org:80'])('%s gets the password typed for it', async (typed) => {
+    const room = host(typed, { password: 'sesame' });
+    await open();
+    address().value = typed;
+    await pressConnect();
+    expect(boxShown()).toBe(true);
+    type('sesame');
+    await pressConnect();
+    expect([status(), connects(room).map((p) => p.password)]).toEqual(['Connected', ['sesame']]);
+  });
+
+  // Two rooms on one machine: the address without a port is 38281, the other one is 443.
+  it.each([
+    ['wss://example.org', 'wss://example.org:443'],
+    ['wss://example.org:443', 'wss://example.org'],
+  ])('the password typed for %s does not go to %s', async (first, second) => {
+    const url = { 'wss://example.org': 'wss://example.org:38281', 'wss://example.org:443': 'wss://example.org:443' };
+    const one = host(url[first], { password: 'sesame' });
+    const other = host(url[second], { password: 'other' });
+    await open();
+    address().value = first;
+    await pressConnect();
+    type('sesame');
+    await pressConnect();
+    expect(connects(one).map((p) => p.password)).toEqual(['sesame']);
+    await pressConnect(); // Disconnect
+    address().value = second;
+    await pressConnect();
+    expect([status(), boxShown(), app.ui.passwordInput.value]).toEqual([NEEDED, true, '']);
+    expect(other.received.filter((p) => JSON.stringify(p).includes('sesame'))).toEqual([]);
+    type('other');
+    await pressConnect();
+    expect(connects(other).map((p) => p.password)).toEqual(['other']);
+    expect(connects(one)).toHaveLength(1);
   });
 
   it('a capital in the host is the same URL', async () => {

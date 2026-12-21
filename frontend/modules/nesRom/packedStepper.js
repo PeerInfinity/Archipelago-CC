@@ -77,9 +77,16 @@
  *   answer as a crossing reports nothing until ARRIVE(0): a refused crossing (STAY) is no step, so it opened nothing, and
  *   what it latched is put back ("The answer" below).
  *   VANILLA (no host): the check's event item is granted at once (t.checkItem), as the maze's state manager gives it.
+ *
+ * ⛓ ARROW TRAPS (S15, data format 7; the maze's `armedTrapAt` and the two places `step` asks it are the reference).
+ *   A LANE entry (arg = the token of the room's trap group, + LANE_UNLESS) is armed while the token is held, or while it
+ *   is not. The LAST test of a step, on the state AFTER it and before anything latches: N/E/S/W that would end on an
+ *   armed lane cell, and a USE that moved a block while the player stands on one, are refused. So the block a push or a
+ *   use moves counts where it goes, and stepping off a button counts as off. TURN, WAIT and a USE that moves no block are
+ *   never refused by a lane; neither is an ARRIVE.
  */
 import { evalBytecode } from './ruleBytecode.js';
-import { KIND_ENTRY, KIND_EXIT, KIND_GATE, KIND_LOCATION, KIND_OPEN, KIND_ROCK, MAX_ROOM_BLOCKS, NO_CELL, NO_FACING } from './dataFormat.js';
+import { KIND_ENTRY, KIND_EXIT, KIND_GATE, KIND_LANE, KIND_LOCATION, KIND_OPEN, KIND_ROCK, LANE_UNLESS, MAX_ROOM_BLOCKS, NO_CELL, NO_FACING } from './dataFormat.js';
 
 export const IN_N = 0;
 export const IN_E = 1;
@@ -308,6 +315,30 @@ function strikePushes(t, room, s, k, eff, gateMode, gateBits) {
     return blocks;
 }
 
+const laneArmed = (t, arg, eff) => (eff[t.itemCount + arg % LANE_UNLESS] >= 1) !== (arg >= LANE_UNLESS);
+/** S15: does the player of state `s` stand on a lane cell that is armed for it? */
+function inArmedLane(t, room, s, counts) {
+    const ov = room.overlay, cell = s.y * room.width + s.x;
+    for (let i = 0; i < ov.n; i++) {
+        if (ov.kind[i] !== KIND_LANE || ov.cell[i] !== cell) continue;
+        return laneArmed(t, ov.arg[i], effective(t, room, s, counts)); // one group a room
+    }
+    return false;
+}
+
+/** S15: are the lanes of the room `s` is in armed? (false for a room without a trap) */
+export function lanesArmed(t, s, counts) {
+    const room = t.rooms[s.room - 1], i = room.overlay.kind.indexOf(KIND_LANE);
+    return i >= 0 && laneArmed(t, room.overlay.arg[i], effective(t, room, s, counts));
+}
+
+/** S15: did the step from `s` to `r` move a block? */
+function blocksMoved(s, r) {
+    if (!s.blocks || !r.blocks) return false;
+    for (let i = 0; i < r.blocks.length; i++) if (r.blocks[i] !== s.blocks[i]) return true;
+    return false;
+}
+
 /**
  * One step. Returns `null` when refused, else
  * `{ room, x, y, turn, loc, locItem, exit, exitEntrance, opens }` (`locItem` = the
@@ -317,6 +348,7 @@ export function stepPacked(t, s, input, counts, gateMode = GATE_MODE_ROM_RULES, 
     const r = stepCore(t, s, input, counts, gateMode, gateBits);
     if (r === null) return null;
     const room = t.rooms[s.room - 1];
+    if ((input <= IN_W || (input >= IN_USE && blocksMoved(s, r))) && inArmedLane(t, room, r, counts)) return null;
     r.opens = [];
     if (r.broken !== undefined) for (let i = 0; i < room.rocks.length; i++) {
         if (room.rocks[i].check !== 0 && brokenBit(r.broken, i) && !brokenBit(s.broken, i)) r.opens.push(room.rocks[i].check);

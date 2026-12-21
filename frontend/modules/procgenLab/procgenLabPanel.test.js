@@ -467,6 +467,28 @@ describe('procgenLabPanel — the panel validates what it sends', () => {
             .toMatch(/that is not JSON/);
     });
 
+    it.each(['held', 'open', 'closed', 'left', null])('SEND while another panel\'s room is `%s` in the lab', (state) => {
+        const panel = mountPanel('maze');
+        const from = `iframe_${panel.iframeId}`;
+        const address = { substrate: 'maze', iframeId: panel.iframeId };
+        publishAs('iframe:appReady', { iframeId: panel.iframeId }, from);
+        panel.load({ level: {} }, { opening: { id: 'opening-1', room: 2 } });
+        panel.load({ level: {} }, { opening: { id: 'opening-2', room: 5 } }); // refused by the page, so not the one that is open
+        publishAs(LAB_EVENTS.stateChanged, {
+            ...address, url: 'u', source: 'set', seed: null, step: null, identity: 'i', certified: null, edits: 0,
+            directives: [], opening: state && { id: 'opening-1', state },
+        }, from);
+        const sent = vi.spyOn(panel, 'load');
+        byRole(panel.getRootElement(), 'payload').value = '{"level":{}}';
+        byRole(panel.getRootElement(), 'send').onclick();
+        const waits = state === 'held' || state === 'open';
+        expect(sent).toHaveBeenCalledTimes(waits ? 0 : 1);
+        const note = byRole(panel.getRootElement(), 'note').textContent;
+        if (waits) expect(note).toBe('Nothing was loaded: "room 2" is still open for another panel. CLOSE the room first; its edits go back there.');
+        else expect(note).toMatch(/^SENT/);
+        expect(byRole(panel.getRootElement(), 'payload').value).toBe('{"level":{}}');
+    });
+
     it('TAKE says so when the page has reported no level yet', () => {
         const panel = mountPanel('maze');
         byRole(panel.getRootElement(), 'take').onclick();

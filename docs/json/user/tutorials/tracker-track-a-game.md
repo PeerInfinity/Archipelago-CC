@@ -49,7 +49,7 @@ Tracking by hand works with no server at all. To follow a live game, connect to 
 
 ## Next
 
-Each of the tracker's other panels has a short tutorial of its own: the Path Analyzer, the Region Graph, Dungeons, Helpers, the Spoiler Checklist, the Timer and the Editor.
+Each of the tracker's other panels has a short tutorial of its own: the Path Analyzer, the Region Graph, Dungeons, Helpers, the Spoiler Checklist, automatic checks and the Editor.
 
 The **Presets** tab holds exported seeds of dozens of games to explore the same way.
 

@@ -475,6 +475,11 @@ class HelperExpressionMixin:
             terms.append(f'({weight_expr} if ({self._generate_expression(condition)}) else 0)')
         return f'(({" + ".join(terms) or "0"}) >= {count_expr})'
 
+    def _expr_count_true(self, expr: Dict[str, Any]) -> str:
+        """Generate "at least count of the conditions are true"."""
+        return self._expr_weighted_count_true(
+            {'count': expr.get('count', 0), 'weighted_conditions': [[c, 1] for c in expr.get('conditions', [])]})
+
     def _expr_group_check(self, expr: Dict[str, Any]) -> str:
         """Generate state.has_group() call."""
         group_raw = expr.get('group', '')

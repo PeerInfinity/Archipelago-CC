@@ -52,10 +52,10 @@
 import { blockLook, COLORS } from '../mazeRoom/mazeRoomRender.js';
 import { MAZE_ART_KEYS } from '../mazeRoom/mazeTileArt.js';
 import { isConceptGate } from '../mazeRoom/mazeConcepts.js';
-import { hasItemActions } from '../mazeRoom/mazeRoomEngine.js';
+import { hasItemActions, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
 import { getItemRenderHints } from '../shared/procgen/library.js';
 import { isOtherPlayersItemId, OTHER_PLAYERS_ITEM_LOOK, OTHER_PLAYERS_ITEM_MARK } from '../procgenCore/placedMazeItems.js';
-import { CHR_TILE_BYTES, METATILE_ENTRY_BYTES, PALETTE_BYTES } from './dataFormat.js';
+import { BG_PALETTE_BYTES, CHR_TILE_BYTES, METATILE_ENTRY_BYTES, PALETTE_BYTES } from './dataFormat.js';
 import { ROOM_LIMIT } from './features.js';
 
 export class NesArtError extends Error {
@@ -202,7 +202,7 @@ function colourRecipe(layer, colour, letter, what, hashed = false) {
 function artRecipe(layer, artKey, frame, what) {
     return { layer, source: 'art', colour: null, letter: null, artKey, frame, what };
 }
-const recipeKey = (r) => JSON.stringify([r.layer, r.source, r.colour, r.letter, r.artKey, !!r.hashed, r.tick ?? null, r.shape ?? null]);
+const recipeKey = (r) => JSON.stringify([r.layer, r.source, r.colour, r.letter, r.artKey, !!r.hashed, r.tick ?? null, r.shape ?? null, r.base ?? null, !!r.trap]);
 
 /**
  * An item's look: its concept's art frame, else its row's colour + the first letter of its label. Another player's
@@ -266,7 +266,7 @@ function gateRecipe(def, frames, what, on = null) {
  * @param input  `worldInput.readMazeRules`
  * @param built  `manifest.buildManifest` (ids, gatesByRoom, locationCells)
  * @param frames `{ thing: Map<thing,{key,frame}>, gate: Map<concept,{key,frame}>, item: Map<concept,{key,frame}> }` or null
- * @returns {{ looks: [recipe & {id, uses: string[]}], fixed: {floor, wall, exit, entrance, player}: id,
+ * @returns {{ looks: [recipe & {id, uses: string[]}], laneLook: Map<"room|x,y", id> (S15), fixed: {floor, wall, exit, entrance, player}: id,
  *             gateLook: Map<"room|x,y|obstacleId", id>, itemLook: Uint8Array (by item id), locationLook: Uint8Array (by location id) }}
  */
 export function lookRecipes(input, built, frames = null) {
@@ -367,7 +367,53 @@ export function lookRecipes(input, built, frames = null) {
             blockLooks.down = shape('buttonDown', COLORS.button, 'button down');
         }
     }
-    return { looks, fixed, facingLook, waitLook, markerLook, gateLook, itemLook, locationLook, blockLooks };
+    // ⛓ S15: the floor cells of the arrow traps' lanes: the look beneath (an exit, the entrance, else floor) with the
+    // lane's dots, and the trap's bar on a trap's own cell. A wall cell of a lane has none: it stays wall.
+    const laneLook = new Map();
+    for (const [room, w] of input.rooms) {
+        if (!w.traps?.length) continue;
+        const traps = new Set(w.traps.map((t) => `${t.x},${t.y}`));
+        for (const key of w.trapLanes.keys()) {
+            const [x, y] = key.split(',').map(Number);
+            if (w.tiles[y * w.width + x] === TILE_WALL) continue;
+            const base = exitCells.has(`${room}|${key}`) ? 'exit' : w.entrance.x === x && w.entrance.y === y ? 'entrance' : 'floor';
+            const trap = traps.has(key);
+            laneLook.set(`${room}|${key}`, add({ layer: 'bg', source: 'lane', base, trap, colour: COLORS.laneArmed, letter: null, artKey: null,
+                what: `lane on ${base}${trap ? ' with the trap' : ''}` }, `${room} lane (${key})`));
+        }
+    }
+    return { looks, fixed, facingLook, waitLook, markerLook, gateLook, itemLook, locationLook, blockLooks, laneLook };
+}
+
+/**
+ * ⛓ THE ARROW TRAPS' LANES (S15, ⚖ the maintainer 2026-12-20 2817a95a "All as recommended."): red dots while armed, dark
+ * dots while silent, a bar in the buttons' yellow on the trap's cell. The maze page tints a lane's cells at
+ * `LANE_ALPHA` (`mazeRoomRender.drawArrowTraps`); four colours a cell leave no room for a blend, so the same share of the
+ * pixels is dotted instead, in a 4 x 4 ordered (Bayer) pattern. The bar is the painter's own: `TRAP_BAR.inset` px free at
+ * each side, a fifth of the cell tall.
+ * The dots are ONE colour of the sub-palette (`LANE_COLOUR`, no NES colour): `lanePalettes` writes it as the dark or the
+ * red, and the engine turns a whole lane by swapping the two, in one picture, without redrawing a cell.
+ */
+export const LANE_COLOUR = 64;
+export const LANE_ALPHA = 0.3;
+export const TRAP_BAR = Object.freeze({ inset: 2, height: Math.floor(LOOK_PX / 5) });
+/**
+ * The armed dots' red: the one in the pictures the maintainer approved (2817a95a). Not derived: the NES colour nearest to
+ * the page's `laneArmed` (#d04040) is 0x26, a light salmon that reads as pink in single dots on the grey floor.
+ */
+export const LANE_ARMED_NES = 0x16;
+const BAYER_4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+/** The pixels of a cell that a lane dots, `[x, y]`. */
+export function laneDotPixels(px = LOOK_PX) {
+    const out = [];
+    for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) if ((BAYER_4[y % 4][x % 4] + 0.5) / 16 < LANE_ALPHA) out.push([x, y]);
+    return out;
+}
+/** `palettes.bytes` with the lanes silent, and the background half with them armed (null: no look has a lane). */
+function lanePalettes(bytes) {
+    if (!bytes.includes(LANE_COLOUR)) return { bytes, armed: null };
+    const as = (nes) => bytes.map((c) => (c === LANE_COLOUR ? nes : c));
+    return { bytes: as(quantise([0, 0, 0])), armed: as(LANE_ARMED_NES).slice(0, BG_PALETTE_BYTES) };
 }
 
 /**
@@ -457,7 +503,17 @@ export function glyphInk(font, ch, where = 'letter') {
 }
 
 /** A look's 16×16 pixels as NES colour indices (or TRANSPARENT), row-major. */
-export function renderLook(recipe, font, flat, tickColour = null) {
+export function renderLook(recipe, font, flat, tickColour = null, basePixels = null) {
+    if (recipe.source === 'lane') {
+        // over the pixels of the look beneath: the dots, then the trap's bar
+        const px = Int16Array.from(basePixels);
+        for (const [x, y] of laneDotPixels()) px[y * LOOK_PX + x] = LANE_COLOUR;
+        if (recipe.trap) {
+            const c = flatOf(flat, COLORS.button, recipe.what);
+            for (let y = 0; y < TRAP_BAR.height; y++) for (let x = TRAP_BAR.inset; x < LOOK_PX - TRAP_BAR.inset; x++) px[y * LOOK_PX + x] = c;
+        }
+        return px;
+    }
     const px = renderLookBase(recipe, font, flat);
     if (recipe.tick) {
         // the painter's tick is COLORS.wall: here the wall look's own NES colour (the backdrop), so art walls agree too
@@ -760,11 +816,15 @@ export function buildArt(input, built, sources) {
     checkMenuCapacity(r.itemLook, new Map(built.manifest.items.map((it) => [it.id, it.name])), actionCount);
     if (r.looks.length > 255) throw new NesArtError(`nesRom chr: ${r.looks.length} looks, over 255 (a look id is one byte)`);
     const shapeColours = r.looks.some((l) => l.source === 'shape') ? [COLORS.floor, COLORS.blockEdge] : [];
-    const flat = flatColourMap([...r.looks.filter((l) => (l.source === 'colour' || l.source === 'glyph' || l.source === 'shape' || l.source === 'mark') && !l.hashed).map((l) => l.colour), ...shapeColours]);
-    for (const look of r.looks) if (!look.tick) look.pixels = renderLook(look, sources.font, flat);
+    const flat = flatColourMap([...r.looks.filter((l) => (l.source === 'colour' || l.source === 'glyph' || l.source === 'shape' || l.source === 'mark') && !l.hashed).map((l) => l.colour), ...shapeColours,
+        ...(r.looks.some((l) => l.trap) ? [COLORS.button] : [])]);
+    for (const look of r.looks) {
+        if (!look.tick) look.pixels = renderLook(look, sources.font, flat, null, look.base ? r.looks[r.fixed[look.base] - 1].pixels : null);
+    }
     const wallColour = dominant(r.looks[r.fixed.wall - 1].pixels);
     for (const look of r.looks) if (look.tick) look.pixels = renderLook(look, sources.font, flat, wallColour);
     const palettes = allocatePalettes(r.looks, r.fixed.wall);
+    Object.assign(palettes, lanePalettes(palettes.bytes)); // S15
     const { chr, tileCount, metatiles } = writeChr(r.looks, palettes);
     const report = r.looks.map((l) => ({
         id: l.id, what: l.what, layer: l.layer, source: l.source,

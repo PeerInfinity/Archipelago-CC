@@ -37,7 +37,6 @@ export const moduleInfo = {
 // import settingsManager from '../../app/core/settingsManager.js'; // Use injected
 
 // Store instance and API
-let loopInstance = null;
 let _moduleEventBus = null;
 let moduleDispatcher = null; // To store the full dispatcher instance
 let _gameStateAPI = null; // Store gameState API for access by loopUI
@@ -231,9 +230,6 @@ async function handleRulesLoaded(eventData) {
       auto: true,
     });
   }
-
-  // Potentially trigger UI update if loopInstance exists
-  loopInstance?.renderLoopPanel();
 }
 
 // Removed old handleCheckLocationRequest as it will be replaced by handleUserLocationCheckForLoops from loopEvents.js

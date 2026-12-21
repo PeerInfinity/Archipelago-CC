@@ -18,6 +18,7 @@ from ..object_params import OBJECT_PARAMS_KEY, resolve_method
 from ..utils import is_simple_value, make_json_serializable, PLAYER_PARAMS_KEY
 from ..closure_function_analyzer import ClosureFunctionAnalyzer, BunnyRulePatternMatcher
 from .base import BaseVisitorMixin
+from .comprehension_visitors import is_loop
 
 logger = logging.getLogger(__name__)
 
@@ -732,11 +733,13 @@ class CallVisitorMixin(BaseVisitorMixin):
 
                 # Try to resolve the iterator if it's a name reference
                 iterator_info = gen_exp['comprehension']
+                # The shortcuts for a list of rules look neither at a filter nor at a second loop
+                one_plain_loop = not iterator_info.get('condition') and not is_loop(gen_exp['element'])
 
                 # Check if the iterator has already been resolved to an 'and' or 'or' rule
                 # This happens when visit_Subscript has already analyzed a list of callables
                 iterator_type = iterator_info.get('iterator', {}).get('type')
-                if iterator_type in ('and', 'or'):
+                if iterator_type in ('and', 'or') and one_plain_loop:
                     logging.debug(f"all(GeneratorExp): Iterator already resolved to '{iterator_type}' rule, returning it directly")
                     # The iterator has already been fully analyzed, just return it
                     return iterator_info['iterator']
@@ -748,7 +751,7 @@ class CallVisitorMixin(BaseVisitorMixin):
 
                     if isinstance(constant_value, list) and len(constant_value) > 0:
                         # Check if items are callables (bunny rules)
-                        if all(callable(item) for item in constant_value):
+                        if one_plain_loop and all(callable(item) for item in constant_value):
                             from ..analysis import analyze_rule
                             analyzed_items = []
                             for item_func in constant_value:
@@ -793,32 +796,9 @@ class CallVisitorMixin(BaseVisitorMixin):
                         else:
                             # Handle non-callable constant values (strings, numbers, etc.) - expand the comprehension
                             logging.debug(f"all(GeneratorExp): Iterator contains non-callable constant values, expanding comprehension")
-                            target_name = iterator_info.get('target', {}).get('name')
-                            if not target_name:
-                                logging.warning(f"all(GeneratorExp): Could not extract target variable name from comprehension")
-                            else:
-                                element_rule = gen_exp['element']
-                                expanded_conditions = []
-
-                                for value in constant_value:
-                                    # Substitute the target variable with the current value in the element rule
-                                    substituted_rule = self._substitute_variable_in_rule(element_rule, target_name, value)
-                                    if substituted_rule:
-                                        expanded_conditions.append(substituted_rule)
-                                    else:
-                                        logging.warning(f"all(GeneratorExp constant): Failed to substitute {target_name}={value} in element rule")
-                                        expanded_conditions = None
-                                        break
-
-                                if expanded_conditions:
-                                    logging.debug(f"all(GeneratorExp constant): Successfully expanded to {len(expanded_conditions)} conditions")
-                                    if len(expanded_conditions) == 0:
-                                        # Empty iterator - all() of empty is True
-                                        return {'type': 'constant', 'value': True}
-                                    elif len(expanded_conditions) == 1:
-                                        return expanded_conditions[0]
-                                    else:
-                                        return {'type': 'and', 'conditions': expanded_conditions}
+                            expanded = self._expand_over_known_list('all', gen_exp, constant_value)
+                            if expanded is not None:
+                                return expanded
 
                 if iterator_type == 'name':
                     iterator_name = iterator_info['iterator']['name']
@@ -836,7 +816,7 @@ class CallVisitorMixin(BaseVisitorMixin):
                         logging.debug(f"all(GeneratorExp): Resolved '{iterator_name}' to list with {len(resolved_value)} items")
 
                         # Check if items are callables (old behavior)
-                        if all(callable(item) for item in resolved_value):
+                        if one_plain_loop and all(callable(item) for item in resolved_value):
                             from ..analysis import analyze_rule
                             analyzed_items = []
                             for item_func in resolved_value:
@@ -888,32 +868,9 @@ class CallVisitorMixin(BaseVisitorMixin):
                         # NEW: Handle simple values (strings, numbers, etc.) - expand the comprehension
                         else:
                             logging.debug(f"all(GeneratorExp): Iterator contains non-callable values, expanding comprehension")
-                            target_name = iterator_info.get('target', {}).get('name')
-                            if not target_name:
-                                logging.warning(f"all(GeneratorExp): Could not extract target variable name from comprehension")
-                            else:
-                                element_rule = gen_exp['element']
-                                expanded_conditions = []
-
-                                for value in resolved_value:
-                                    # Substitute the target variable with the current value in the element rule
-                                    substituted_rule = self._substitute_variable_in_rule(element_rule, target_name, value)
-                                    if substituted_rule:
-                                        expanded_conditions.append(substituted_rule)
-                                    else:
-                                        logging.warning(f"all(GeneratorExp): Failed to substitute {target_name}={value} in element rule")
-                                        expanded_conditions = None
-                                        break
-
-                                if expanded_conditions:
-                                    logging.debug(f"all(GeneratorExp): Successfully expanded to {len(expanded_conditions)} conditions")
-                                    if len(expanded_conditions) == 0:
-                                        # Empty iterator - all() of empty is True
-                                        return {'type': 'constant', 'value': True}
-                                    elif len(expanded_conditions) == 1:
-                                        return expanded_conditions[0]
-                                    else:
-                                        return {'type': 'and', 'conditions': expanded_conditions}
+                            expanded = self._expand_over_known_list('all', gen_exp, resolved_value)
+                            if expanded is not None:
+                                return expanded
 
                 # Represent this as a specific 'all_of' rule type
                 # For nested generator expressions, recursively convert inner generators to all_of
@@ -939,11 +896,13 @@ class CallVisitorMixin(BaseVisitorMixin):
 
                 # Try to resolve the iterator if it's a name reference
                 iterator_info = gen_exp['comprehension']
+                # The shortcuts for a list of rules look neither at a filter nor at a second loop
+                one_plain_loop = not iterator_info.get('condition') and not is_loop(gen_exp['element'])
 
                 # Check if the iterator has already been resolved to an 'and' or 'or' rule
                 # This happens when visit_Subscript has already analyzed a list of callables
                 iterator_type = iterator_info.get('iterator', {}).get('type')
-                if iterator_type in ('and', 'or'):
+                if iterator_type in ('and', 'or') and one_plain_loop:
                     logging.debug(f"any(GeneratorExp): Iterator already resolved to '{iterator_type}' rule, returning it directly (converting 'and' to 'or' if needed)")
                     # The iterator has already been fully analyzed
                     # For any(), we need an 'or' of all conditions
@@ -961,7 +920,7 @@ class CallVisitorMixin(BaseVisitorMixin):
 
                     if isinstance(constant_value, list) and len(constant_value) > 0:
                         # Check if items are callables (bunny rules)
-                        if all(callable(item) for item in constant_value):
+                        if one_plain_loop and all(callable(item) for item in constant_value):
                             from ..analysis import analyze_rule
                             analyzed_items = []
                             for item_func in constant_value:
@@ -1038,32 +997,9 @@ class CallVisitorMixin(BaseVisitorMixin):
                         else:
                             # Handle non-callable constant values (strings, numbers, etc.) - expand the comprehension
                             logging.debug(f"any(GeneratorExp): Iterator contains non-callable constant values, expanding comprehension")
-                            target_name = iterator_info.get('target', {}).get('name')
-                            if not target_name:
-                                logging.warning(f"any(GeneratorExp): Could not extract target variable name from comprehension")
-                            else:
-                                element_rule = gen_exp['element']
-                                expanded_conditions = []
-
-                                for value in constant_value:
-                                    # Substitute the target variable with the current value in the element rule
-                                    substituted_rule = self._substitute_variable_in_rule(element_rule, target_name, value)
-                                    if substituted_rule:
-                                        expanded_conditions.append(substituted_rule)
-                                    else:
-                                        logging.warning(f"any(GeneratorExp constant): Failed to substitute {target_name}={value} in element rule")
-                                        expanded_conditions = None
-                                        break
-
-                                if expanded_conditions:
-                                    logging.debug(f"any(GeneratorExp constant): Successfully expanded to {len(expanded_conditions)} conditions")
-                                    if len(expanded_conditions) == 0:
-                                        # Empty iterator - any() of empty is False
-                                        return {'type': 'constant', 'value': False}
-                                    elif len(expanded_conditions) == 1:
-                                        return expanded_conditions[0]
-                                    else:
-                                        return {'type': 'or', 'conditions': expanded_conditions}
+                            expanded = self._expand_over_known_list('any', gen_exp, constant_value)
+                            if expanded is not None:
+                                return expanded
 
                 if iterator_type == 'name':
                     iterator_name = iterator_info['iterator']['name']
@@ -1081,7 +1017,7 @@ class CallVisitorMixin(BaseVisitorMixin):
                         logging.debug(f"any(GeneratorExp): Resolved '{iterator_name}' to list with {len(resolved_value)} items")
 
                         # Check if items are callables (old behavior)
-                        if all(callable(item) for item in resolved_value):
+                        if one_plain_loop and all(callable(item) for item in resolved_value):
                             from ..analysis import analyze_rule
                             analyzed_items = []
                             for item_func in resolved_value:
@@ -1162,7 +1098,7 @@ class CallVisitorMixin(BaseVisitorMixin):
                         # NEW: Handle nested comprehensions - list of lists of callables
                         # This pattern appears in The Witness: any(all(condition(state) for condition in sub_req) for sub_req in fully_converted_rules)
                         # where fully_converted_rules is a list of lists of lambda functions
-                        elif all(isinstance(item, (list, tuple)) for item in resolved_value):
+                        elif one_plain_loop and all(isinstance(item, (list, tuple)) for item in resolved_value):
                             # Check if each inner list contains callables
                             if all(all(callable(inner_item) for inner_item in item) for item in resolved_value):
                                 logging.debug(f"any(GeneratorExp): Detected list of lists of callables, analyzing nested pattern")
@@ -1242,32 +1178,9 @@ class CallVisitorMixin(BaseVisitorMixin):
                         # Handle simple values (strings, numbers, etc.) - expand the comprehension
                         else:
                             logging.debug(f"any(GeneratorExp): Iterator contains non-callable values, expanding comprehension")
-                            target_name = iterator_info.get('target', {}).get('name')
-                            if not target_name:
-                                logging.warning(f"any(GeneratorExp): Could not extract target variable name from comprehension")
-                            else:
-                                element_rule = gen_exp['element']
-                                expanded_conditions = []
-
-                                for value in resolved_value:
-                                    # Substitute the target variable with the current value in the element rule
-                                    substituted_rule = self._substitute_variable_in_rule(element_rule, target_name, value)
-                                    if substituted_rule:
-                                        expanded_conditions.append(substituted_rule)
-                                    else:
-                                        logging.warning(f"any(GeneratorExp): Failed to substitute {target_name}={value} in element rule")
-                                        expanded_conditions = None
-                                        break
-
-                                if expanded_conditions:
-                                    logging.debug(f"any(GeneratorExp): Successfully expanded to {len(expanded_conditions)} conditions")
-                                    if len(expanded_conditions) == 0:
-                                        # Empty iterator - any() of empty is False
-                                        return {'type': 'constant', 'value': False}
-                                    elif len(expanded_conditions) == 1:
-                                        return expanded_conditions[0]
-                                    else:
-                                        return {'type': 'or', 'conditions': expanded_conditions}
+                            expanded = self._expand_over_known_list('any', gen_exp, resolved_value)
+                            if expanded is not None:
+                                return expanded
 
                 # If we couldn't resolve, represent this as a specific 'any_of' rule type
                 # For nested generator expressions, recursively convert inner generators to any_of
@@ -1322,8 +1235,18 @@ class CallVisitorMixin(BaseVisitorMixin):
 
                                 for value in resolved_value:
                                     # Substitute the target variable with the current value in the element rule
+                                    passes = self._filter_for(iterator_info, target_name, value)
+                                    if passes is None:
+                                        expanded_elements = None
+                                        break
+                                    if passes is False:
+                                        continue
                                     substituted_rule = self._substitute_variable_in_rule(element_rule, target_name, value)
                                     if substituted_rule:
+                                        if passes is not True:
+                                            substituted_rule = {'type': 'conditional', 'test': passes,
+                                                                'if_true': substituted_rule,
+                                                                'if_false': {'type': 'constant', 'value': 0}}
                                         expanded_elements.append(substituted_rule)
                                     else:
                                         logging.warning(f"sum(GeneratorExp): Failed to substitute {target_name}={value} in element rule")

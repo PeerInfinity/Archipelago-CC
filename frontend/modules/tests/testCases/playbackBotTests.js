@@ -9,6 +9,7 @@ import { registerTest } from '../testRegistry.js';
 import { startAppBotTestSpeed } from '../botTestSpeed.js';
 import { getActivePanel } from '../../playbackBot/index.js';
 import { restoringBotInstant } from '../botInstantRestore.js';
+import { isAutoCollectedEvent } from '../../playbackBot/reachableTargets.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { _testOnly_getWarehouse } from '../../procgenPlayer/index.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
@@ -253,6 +254,70 @@ registerTest({
     'Loads the Adventure preset (no procgen, no substrate) with loop mode off and drives the bot at instant speed: '
     + 'it checks locations and moves through exits itself, and every sphere-log location ends checked.',
   testFunction: restoringBotInstant(playbackBotDirectPlayAdventureTest),
+  category: 'Playback Bot',
+  enabled: false,
+});
+
+/**
+ * ⛓ ANY REACHABLE LOCATION outside Loop mode: Adventure, no sphere log read by the bot. First one at a time at a set
+ * Speed (the checks must come singly), then Instant ticked mid-run, which checks the rest in batches.
+ */
+async function playbackBotDirectReachableTest(testController) {
+  const loopModeOn = () => centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.() === true;
+  if (loopModeOn()) {
+    testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+    await testController.pollForCondition(() => !loopModeOn(), 'loop mode off', 5000, 100);
+  }
+  testController.reportCondition('loop mode is off', !loopModeOn());
+
+  testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+  const panel = await testController.pollForValue(() => getActivePanel(), 'playback bot panel instance', 5000, 100);
+  const bot = panel?.getBot?.();
+  testController.reportCondition('bot reachable', !!bot);
+  if (!bot) return testController.getOverallResult();
+  bot.reset();
+  await testController.loadRulesFromFile(ADVENTURE_RULES);
+
+  const sourceBefore = bot.getTargetSource();
+  const itemData = testController.stateManager.getStaticData()?.items;
+  const manual = [...(testController.stateManager.getStaticData()?.locations?.values?.() ?? [])]
+    .filter((l) => !isAutoCollectedEvent(l, itemData)).map((l) => l.name);
+  const snapshot = () => testController.stateManager.getLatestStateSnapshot();
+  const checkedOf = () => manual.filter((n) => (snapshot()?.checkedLocations ?? []).includes(n));
+  const openAtStart = manual.filter((n) => snapshot()?.locationReachability?.[n] === 'reachable').length;
+  try {
+    bot.setTargetSource('reachable');
+    bot.setInstant(false);
+    bot.setRate(4);
+    await bot.play(4);
+    await testController.pollForCondition(() => checkedOf().length >= 2, 'two locations checked', 15000, 25);
+    const early = checkedOf().length;
+    // A batch would take every location open at the start in one go.
+    testController.reportCondition(`without Instant the checks come singly (${early} checked, ${openAtStart} were open at the start)`,
+      early >= 2 && early < openAtStart);
+
+    bot.setInstant(true);
+    const finished = await testController.pollForCondition(() => bot.getStatus().startsWith('finished'),
+      'the bot finishes', 30000, 100);
+    testController.reportCondition(`bot finished (status: "${bot.getStatus()}")`, finished);
+    const checked = new Set(checkedOf());
+    const missing = manual.filter((n) => !checked.has(n));
+    testController.reportCondition(`every location checked (${manual.length} in all; missing: ${missing.slice(0, 5).join(', ') || 'none'})`,
+      manual.length > 0 && missing.length === 0);
+  } finally {
+    bot.stop();
+    bot.setTargetSource(sourceBefore);
+  }
+  return testController.getOverallResult();
+}
+
+registerTest({
+  id: 'playback-bot-direct-reachable',
+  name: 'Playback Bot: any reachable location (Adventure, loop mode off)',
+  description:
+    'Loads the Adventure preset with loop mode off and sets Check next to any reachable location: the bot checks one '
+    + 'location at a time at its Speed, then all at once when Instant is ticked, and every location ends checked.',
+  testFunction: restoringBotInstant(playbackBotDirectReachableTest),
   category: 'Playback Bot',
   enabled: false,
 });
@@ -741,6 +806,18 @@ registerTest({
  * until its target is found, then a check loop — until every sphere-log location is checked.
  */
 async function playbackBotLoopModeAdventureTest(testController) {
+  return playbackBotLoopModeAdventure(testController, { source: 'sphere' });
+}
+
+/**
+ * ⛓ ANY REACHABLE LOCATION IN LOOP MODE (timer-future step 1) — the same run with the bot's `reachable` source: each loop
+ * goes for the nearest location reachable then, so it ends with EVERY location checked, not only the sphere log's.
+ */
+async function playbackBotLoopModeReachableTest(testController) {
+  return playbackBotLoopModeAdventure(testController, { source: 'reachable' });
+}
+
+async function playbackBotLoopModeAdventure(testController, { source }) {
   const api = (mod, fn) => centralRegistry.getPublicFunction(mod, fn);
   const loopModeOn = () => api('loops', 'isLoopModeActive')?.() === true;
   if (loopModeOn()) {
@@ -775,8 +852,11 @@ async function playbackBotLoopModeAdventureTest(testController) {
   if (!ready) return testController.getOverallResult();
 
   const instantBefore = !!loopState.instantMode;
+  const sourceBefore = bot.getTargetSource();
   loopState.setInstantMode(true);
   try {
+    bot.setTargetSource(source);
+    testController.assertEqual('the bot\'s source', source, bot.getTargetSource());
     testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
     await bot.play();
     const finished = await testController.pollForCondition(
@@ -786,9 +866,11 @@ async function playbackBotLoopModeAdventureTest(testController) {
     testController.reportCondition(
       `bot finished in loop mode (status: "${bot.getStatus()}", loops: ${runner?.getLoopCount?.() ?? '?'})`, finished);
     const checked = new Set(testController.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []);
-    const missing = sphereLocations.filter((n) => !checked.has(n));
+    const wanted = source === 'sphere' ? sphereLocations
+      : [...(testController.stateManager.getStaticData()?.locations?.keys?.() ?? [])];
+    const missing = wanted.filter((n) => !checked.has(n));
     testController.reportCondition(
-      `every sphere-log location checked (missing: ${missing.slice(0, 5).join(', ') || 'none'})`, missing.length === 0);
+      `every ${source === 'sphere' ? 'sphere-log ' : ''}location checked (missing: ${missing.slice(0, 5).join(', ') || 'none'})`, missing.length === 0);
     testController.reportCondition('the bot played more than one loop', (runner?.getLoopCount?.() ?? 0) > 1);
     // The loops the bot planned, for the record (each line is one loop's plan).
     testController.log(`Bot loop log: ${JSON.stringify((bot.getLog?.() ?? []).map((e) => e.text ?? e).slice(-40))}`);
@@ -798,6 +880,7 @@ async function playbackBotLoopModeAdventureTest(testController) {
     testController.reportCondition('the queue spent mana (region XP earned)', xpEarned);
   } finally {
     bot.stop();
+    bot.setTargetSource(sourceBefore);
     loopState.setInstantMode(instantBefore);
     testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
   }
@@ -811,6 +894,17 @@ registerTest({
     'Loads Adventure, presses Generate Costs (enters Loop mode), sets the Loops queue to Instant and presses the '
     + 'bot\'s Play: the bot writes the Loops queue one loop at a time until every sphere-log location is checked.',
   testFunction: playbackBotLoopModeAdventureTest,
+  category: 'Playback Bot',
+  enabled: false,
+});
+
+registerTest({
+  id: 'playback-bot-loop-mode-reachable',
+  name: 'Playback Bot: Loop mode, any reachable location (Adventure, Instant)',
+  description:
+    'Loads Adventure, presses Generate Costs (enters Loop mode), sets the Loops queue to Instant, chooses "Any reachable '
+    + 'location" and presses the bot\'s Play: each loop goes for the nearest reachable location until all are checked.',
+  testFunction: playbackBotLoopModeReachableTest,
   category: 'Playback Bot',
   enabled: false,
 });

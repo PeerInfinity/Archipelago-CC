@@ -34,6 +34,8 @@ import * as MAZE_LIBRARY_ENTRY from './mazeLibraryEntry.js';
 import * as REGION_LIBRARY_VALIDATOR from '../procgenPipeline/regionLibraryValidator.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import * as MAZE_ROOM_RENDER from './mazeRoomRender.js';
+import * as MAZE_HAZARD_FEATURES from './mazeHazardFeatures.js';
+import * as MAZE_LAB_HAZARD_TOOLS from './mazeLabHazardTools.js';
 import * as MAZE_LAB_FEATURE_DRAW from './mazeLabFeatureDraw.js';
 import * as MAZE_LAB_FEATURE_TOOLS from './mazeLabFeatureTools.js';
 import * as MAZE_LAB_STRIKE_TOOLS from './mazeLabStrikeTools.js';
@@ -56,13 +58,14 @@ export const MAZE_EDIT_CTX = Object.freeze({
         mazeRoomEngine: ENGINE, mazeStrikeFeatures: MAZE_STRIKE_FEATURES,
         mazeLabFeatureTools: MAZE_LAB_FEATURE_TOOLS, mazeLabStrikeTools: MAZE_LAB_STRIKE_TOOLS,
         mazeMechanisms: MAZE_MECHANISMS, mazeLabMechanismTools: MAZE_LAB_MECHANISM_TOOLS,
+        mazeHazardFeatures: MAZE_HAZARD_FEATURES, mazeLabHazardTools: MAZE_LAB_HAZARD_TOOLS,
     },
 });
 
 const ROOMS = seedlingDerivedRooms();
-/** The features the lab has a tool for: F3's two, F4's five, F5's six. */
+/** The features the lab has a tool for: F3's two, F4's five, F5's six, F6's first. */
 const TOOLED = ['interior_exit', 'entry_gate', 'breakable_rock', 'light_pole', 'rope', 'strike_action', 'block_kind',
-    'button', 'latching_button', 'held_door', 'one_sided_lock', 'arrow_trap', 'pulser'];
+    'button', 'latching_button', 'held_door', 'one_sided_lock', 'arrow_trap', 'pulser', 'block_sink'];
 
 /** The (container → record keys) a set of rooms carries, and the top-level fields that are not record containers. */
 function measuredKeys(rooms) {
@@ -126,7 +129,7 @@ describe('the contract', () => {
         expect(Object.keys(MAZE_FEATURE_REALISATIONS).sort()).toEqual(featureIds.sort());
     });
 
-    it('the filled slots: interior_exit.format (F1), every draw (DRAW-FILL-1, from F2), and the tool, ops and format of the F3, F4 and F5 features; every other slot is empty and owned by a later slice', () => {
+    it('the filled slots: interior_exit.format (F1), every draw (DRAW-FILL-1, from F2), and the tool, ops and format of the features in TOOLED; every other slot is empty and owned by a later slice', () => {
         const filled = [];
         for (const [id, h] of Object.entries(MAZE_FEATURE_REALISATIONS)) {
             for (const slot of ['tool', 'ops', 'draw', 'format']) {
@@ -152,7 +155,7 @@ describe('the contract', () => {
     it('⛓ F4: a half\'s ops are the editor\'s, and every op the lab\'s feature tools build is some half\'s', () => {
         const claimed = new Set(Object.values(MAZE_FEATURE_REALISATIONS).flatMap((h) => h.ops));
         expect([...claimed].filter((op) => !EDIT_OPS.includes(op))).toEqual([]);
-        expect([...claimed].sort()).toEqual([...MAZE_LAB_FEATURE_TOOLS.FEATURE_OPS, ...MAZE_STRIKE_FEATURES.STRIKE_OPS, ...MAZE_MECHANISMS.MECHANISM_OPS].sort());
+        expect([...claimed].sort()).toEqual([...MAZE_LAB_FEATURE_TOOLS.FEATURE_OPS, ...MAZE_STRIKE_FEATURES.STRIKE_OPS, ...MAZE_MECHANISMS.MECHANISM_OPS, ...MAZE_HAZARD_FEATURES.HAZARD_OPS].sort());
     });
 
     it('a primitive that does not resolve is refused by name (mutation)', () => {

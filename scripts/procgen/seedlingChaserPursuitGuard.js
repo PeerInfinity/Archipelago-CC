@@ -67,8 +67,9 @@
  * no derivable arm (or a counted corpse) is REFUSED by name. Not widened (T's per-trap arms are T's). Narrowed at K's guard
  * site only, by the weapon-effect table (`seedlingWeaponEffect.weaponArmOf`), and only for a class a GAME WITNESS holds: the
  * LavaRunner loses the Wand. K-b′'s bodies (Puncher, Jellyfish, …) keep the full arm: the game kills the L40 Puncher
- * hitless with the Ghost Spear and with the Wand, and the Jellyfish with the Wand on L54 (twice) and L98, where the table
- * says no (`seedlingWeaponEffect.WITNESS_COUNTEREXAMPLES`).
+ * hitless with the Ghost Spear and with the Wand, and the Jellyfish with the Wand on L54 (twice) and L98
+ * (`seedlingWeaponEffect.WITNESS_COUNTEREXAMPLES`); the table still says no to the Puncher with the Wand (a room term it
+ * leaves out, `seedlingWeaponEffect.STRICTER_THAN_GAME`).
  *
  * ── COMPOSITION WITH T ────────────────────────────────────────────────────────────────────────────────────────────────
  * K is MEASURED on the grid before T (a T-gated cell would read as solid to a body's flood, `FCG.bodyRegion`) and STAMPED

@@ -66,7 +66,7 @@
 
 import { LAB_EVENTS, SUBSTRATES, addressedTo } from '../procgenCore/labProtocol.js';
 import {
-    OPENING_CLOSED, OPENING_HELD, OPENING_LEFT, OPENING_OPEN, OPENING_REFUSED, REFUSED_ROOM_OPEN, newOpeningId,
+    OPENING_CLOSED, OPENING_HELD, OPENING_LEFT, OPENING_OPEN, OPENING_REFUSED, REFUSED_ROOM, REFUSED_ROOM_OPEN, newOpeningId,
 } from '../procgenCore/labOpening.js';
 import { isSetRecordEnvelope } from '../procgenCore/labRoomEnvelope.js';
 import { LAB_MODULES } from './labModules.js';
@@ -322,7 +322,11 @@ export function openLabRoomEditor({
     let navigated = false;
     /** Has the page reported our id yet? Before that, "no opening" is only a page that is still starting. */
     let seen = false;
-    /** ⚠ `false` is a load the panel QUEUED: the first `ready` is then the page it was queued for, not a reload. */
+    /**
+     * ⚠ `false` is a load the panel QUEUED: the first `ready` is then the page it was queued for, not a reload. The queue
+     * goes out on `iframe:appReady`, and the page posts that and its `ready` in one go (`labBridge`), so no press falls
+     * between the two.
+     */
     let startDue = sent === false;
     const mine = known.order.size;
     known.order.set(opening.id, mine);
@@ -373,7 +377,7 @@ export function openLabRoomEditor({
                 // ⛔ REPORTED WHERE THE PANEL REPORTS, not swallowed
                 panel._note?.(`labRoomEditor: ${e.message}`, true);
                 panel.release?.(opening.id);
-                left();
+                finish(() => onRefused(REFUSED_ROOM, page)); // nobody ever saw that room
             }
         }
     };
