@@ -457,8 +457,9 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ rule-page-count-filter (2026-12-20): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
  * ⛓ hand-rule-check-pulls (2026-12-20): version 5 — the check tries every item the engine can ask for, and holds a stranding
  * against the room without the covered records, no longer against the room with the rule's tile shut. Of its sources, `mazeHazardRule.js` gains two options and answers the same without them.
+ * ⛓ rule-page-any-all-filter (2026-12-21): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 5, md5: '870eec8f0cb5b8467e8ee82f31308dab' });
+const VERIFIER_SOURCE = Object.freeze({ version: 5, md5: '1f3ffe543dcb63c24139ac4b0b91070c' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({
