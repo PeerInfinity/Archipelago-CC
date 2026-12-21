@@ -46,7 +46,7 @@ What a click on the graph does is set in the **On click** strip at the top right
     - **Teleport there in Flash** — the [Flash panel](flashPanel.md) teleports the player to the clicked region. It is there while the Flash panel runs a game that can teleport. Its first value is what the Flash panel's **TP on UI click** box was at that moment (normally unticked, so off); after that this option decides, not the box.
     - **Centre the Region Map on it** — the [Region Map](regionMap.md) eases its view onto the clicked region. Off by default.
   - **Location** (a click on a location node):
-    - **Check the location** — *Check it now*, *Add the check to the path* (the route above takes you to its region first), or *off*. The [Regions](regions.md) panel's own location clicks follow this choice too.
+    - **Check the location** — *Check it now*, *Send the bot to check it* (the [Playback Bot](playbackBot.md) goes there and checks it; a second line under the strip shows what it says), *Add the check to the path* (the route above takes you to its region first), or *off*. The [Regions](regions.md) panel's own location clicks follow this choice too.
     - **Teleport to it in Flash** — as above, for a location. Same first value.
     - **Scroll the Regions panel to it** — opens the Regions panel at the location and highlights it. Off by default.
 - Other panels can add actions of their own to these lists. An action whose panel is not loaded keeps its setting and shows greyed out as *(not loaded)*.

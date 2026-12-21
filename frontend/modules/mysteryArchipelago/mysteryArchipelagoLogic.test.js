@@ -265,18 +265,8 @@ describe('MysteryArchipelagoLogic', () => {
         expect(env.dispatched).toHaveLength(2);
       });
 
-    it('the bot took the player\'s check ("Route clicks to bot"): it is not on its way, and the answer to the bot\'s request goes out, once', () => {
-      const env = online();
-      env.fire('playback:checkIntercepted', { locationName: 'Question 01' });
-      env.botAnswers = true;
-      env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
-      env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
-      expect(env.dispatched.map((d) => d.payload.fromBot === true)).toEqual([false, true]);
-    });
-
     it('a hand answer that did go out, then the bot\'s request for the same question: one packet', () => {
       const env = online();
-      env.fire('playback:checkIntercepted', { locationName: 'Question 02' });   // another location's
       env.botAnswers = true;
       env.fire(MYSTERY_EVENTS.QUESTION_SOLVED, solved);
       expect(env.dispatched).toHaveLength(1);

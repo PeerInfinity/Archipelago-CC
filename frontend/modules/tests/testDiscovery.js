@@ -47,6 +47,7 @@ export const TEST_CASE_FILES = [
   './testCases/multiclientTests.js',
   './testCases/spoilerTestPanelTests.js',
   './testCases/playbackBotTests.js',
+  './testCases/panelClicksTests.js',
   './testCases/discoveryModeTests.js',
   './testCases/textAdventureWrapperTests.js',
   './testCases/flashSubstrateTests.js',

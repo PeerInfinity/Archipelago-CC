@@ -13,7 +13,7 @@ export const CENSUS_KEYS = [
     'archipelagoToolSuite_lastActiveMode',
     'procgenPipeline_params', 'procgenPipeline_view', 'procgenPipeline_workingLibrary', 'procgenPipeline_presets',
     'presetUI_toolbar', 'presetUI_view', 'mazeRoom_view', 'apcalcGenerator_params',
-    'playbackBot_intercept', 'playbackBot_mazeCollect',
+    'playbackBot_mazeCollect',
     'archipelago_loop_state', 'loops:savedQueues:v1', 'hideDoubleMovementWarning', 'hideDoubleDestinationWarning',
     'archipelago_loop_settings',
     'jta-aq-settings', 'jta-action-loadouts', 'jta-aq-collapsed',

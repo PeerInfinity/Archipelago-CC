@@ -29,6 +29,8 @@ import { nearestReachable, reachableView, uncheckedLocations } from './reachable
 import { ReachableChecker } from './reachableChecker.js';
 import { routeEventsPlan } from './routeEvents.js';
 import { planDiscoveryGoal } from './discoveryPlanner.js';
+import { refusalMessage, REFUSAL } from '../client/core/checkGate.js';
+import { isRegionReachable } from '../regionView/regionViewModel.js';
 import { planFromDiscoveryGoal, planFromRoute, shrinkPlan, emptyPlanPayload, samePlan } from './botPlan.js';
 
 /** The bot's status while the mystery page finishes the case (⚖ the maintainer 2026-12-16, 6fe0f68e). */
@@ -39,10 +41,6 @@ const DEFAULT_RATE_HZ = 4;
 // bot relabels its own button (the shared bar, and the Maze Room's, keep ⏯).
 export const BOT_STEP_GLYPH = '▶|';
 export const BOT_STEP_TITLE = 'Step: advance one move';
-// LS key for the click-intercept toggle. Persisted separately from
-// any per-session bot state because it's a settings-level switch
-// (off by default; matches the behaviour the plan specifies).
-const LS_INTERCEPT_KEY = 'playbackBot_intercept';
 // LS key for the X1 maze collect policy. MAZE-ONLY and BOT-ONLY (S6):
 // human keyboard play always collects. Values: 'never' (default) |
 // 'always'. The default is what keeps existing playback byte-identical
@@ -198,6 +196,10 @@ export function escapeStopWords(escape, region, flag) {
         + `${why}${others.length ? `; other arrivals: ${others.join(', ')}` : ''}`;
 }
 
+/** Why a click (or Manual walk-to) does not send the bot now. */
+const QUEUE_ACTIVE = 'sphere queue is active — stop or reset first';
+const NOT_IN_LOOP_MODE = 'a click does not send the bot in Loop mode';
+
 export class PlaybackBotUI {
     constructor({
         getSphereData,
@@ -217,7 +219,14 @@ export class PlaybackBotUI {
         discovery = null,
         publishPlan = null,
         mysteryPage = null,
+        onStatusText = null,
     } = {}) {
+        // ⛓ THE PANELS' BOT LINE (PANEL-CLICKS-1) — told the status line's text whenever it changes (`getStatusText`).
+        this._onStatusText = onStatusText;
+        this._toldStatusText = null;
+        // ⛓ SENT BY A CLICK — `{ kind, name }` while the bot goes to what a panel's click named (`sendByClick`).
+        this._clickWalk = null;
+
         // ⛓ THE MYSTERY PAGE (MYSTERY-BOT-PAGE-2) — `mysteryPage` is `{ caseOf(), solveQuestion(request),
         // finishCase(request), stopSolving() }` (the panel builds it on the mystery module; the two requests answer
         // true, or the words of their refusal). A world whose case is its slot's has its questions in a plain region:
@@ -389,17 +398,10 @@ export class PlaybackBotUI {
         // hasn't changed.
         this._lastPublishedTarget = null;
 
-        // Phase 2 — click-intercept toggle. When on, the module's
-        // dispatcher receivers swallow `user:locationCheck` /
-        // `user:exitClicked` and route them through walkToLocation /
-        // walkToExit instead. Persisted to LS so the choice survives
-        // page reloads.
-        this._interceptEnabled = loadInterceptFromLS();
         // X1 collect policy (maze-only, bot-only, default 'never').
         this._mazeCollect = loadMazeCollectFromLS();
         // Append-only log of dispatcher events the module received,
-        // each tagged with the disposition (intercepted / propagated).
-        // Surfaced in the panel so the user can see the seam working.
+        // surfaced in the panel.
         this._dispatcherLog = [];
 
         // Manual cross-region walkTo target — set by walkToLocation,
@@ -436,6 +438,7 @@ export class PlaybackBotUI {
 
     async play(rateHz = this._rate) {
         this._rate = rateHz;
+        this._endClickWalk();    // a run takes over from a click
         if (this._usesReachable()) return this._inLoopMode() ? this._playLoops() : this._checkReachable();
         if (this._usesDiscovery()) return this._playDiscovery('play');
         if (this._inLoopMode()) return this._playLoops();
@@ -488,6 +491,8 @@ export class PlaybackBotUI {
         this._directOnce = false;
         this._loopRunner?.stop();
         this._checker.stop();
+        this._endClickWalk({ arrived: true });
+        if (this._status === QUEUE_ACTIVE) this._status = 'idle';
         this._setPlan(null);
         this._dispatch('stop');
         this._stopPage();
@@ -495,6 +500,7 @@ export class PlaybackBotUI {
     }
 
     async step() {
+        this._endClickWalk();
         if (this._usesReachable()) return this._inLoopMode() ? this._playLoops({ once: true }) : this._checkOneReachable();
         if (this._usesDiscovery()) return this._playDiscovery('step');
         if (this._inLoopMode()) return this._playLoops({ once: true });
@@ -537,6 +543,7 @@ export class PlaybackBotUI {
         this._walkNote = null;
         this._walkHold = null;
         this._log = [];                 // start a fresh transition history
+        this._endClickWalk();
         this._pendingManualTarget = null;
         this._chosen = null;
         this._routeStats = { restarts: 0, transitions: 0, legs: 0 };
@@ -604,12 +611,14 @@ export class PlaybackBotUI {
         this._syncControlBar();
     }
 
-    /** True while the sphere queue walks, a Loops run (a stepped loop included) is in flight, or the reachable checker runs. */
+    /** True while the sphere queue walks, a click's walk or a Loops run (a stepped loop included) is in flight, or the reachable checker runs. */
     _syncControlBar() {
-        this._controlBar?.setRunning(this._active || !!this._loopRunner?.isActive() || this._checker.isRunning());
+        this._controlBar?.setRunning(this._active || !!this._clickWalk || !!this._loopRunner?.isActive() || this._checker.isRunning());
+        // ⏹ ends a click's walk, and ▶ may take over from it.
+        const play = this._controlBar?.getElement?.()?.querySelector?.('.playback-control-bar-button-play');
+        if (play && this._clickWalk && !this._active) play.disabled = false;
     }
     getLog() { return this._log.slice(); }
-    isInterceptEnabled() { return this._interceptEnabled; }
     getDispatcherLog() { return this._dispatcherLog.slice(); }
     getCurrentHead() {
         if (this._ordersByCost()) return this._chosen && !this._checkedSoFar.has(this._chosen.locationName) ? { ...this._chosen } : null;
@@ -617,24 +626,16 @@ export class PlaybackBotUI {
         return { ...this._queue[this._cursor] };
     }
 
-    setInterceptEnabled(enabled) {
-        this._interceptEnabled = !!enabled;
-        saveInterceptToLS(this._interceptEnabled);
-        this._render();
-    }
-
     /**
      * Append a dispatcher-log entry. Called by the module's
      * dispatcher receivers (in playbackBot/index.js) for every
-     * inbound event so the panel can surface the intercept seam.
-     * Disposition is 'intercepted' or 'propagated'.
+     * inbound event. The bot only listens: every event goes on.
      */
-    logDispatcherEvent(eventName, payload, disposition) {
+    logDispatcherEvent(eventName, payload) {
         const entry = {
             timestamp: Date.now(),
             eventName,
             target: this._dispatcherLogTarget(eventName, payload),
-            disposition,
         };
         this._dispatcherLog.push(entry);
         if (this._dispatcherLog.length > DISPATCHER_LOG_CAP) {
@@ -659,10 +660,114 @@ export class PlaybackBotUI {
     // --- manual walkTo entry points ---
 
     /**
-     * Route the bot to a specific named location. Used by the
-     * Phase 2 click-intercept (when intercept is on, a real user
-     * click on a location card is translated here) and by the
-     * manual walkTo input. Bypasses the queue cursor.
+     * ⛓ "SEND THE BOT" (PANEL-CLICKS-1, ⚖ the maintainer 488d067e) — a click in a panel whose own setting sends the bot.
+     * The bot goes to the place and checks (takes) only that, in a world without rooms too. The permission is for this
+     * click: it ends when the bot arrives, refuses, is stopped or reset, when Loop mode goes on or a run starts, and
+     * when a newer click replaces it. Nothing here publishes the click: the bot is asked.
+     * @param {{ kind: 'location'|'exit', name: string, regionName?: string }} target
+     * @returns {{ ok: true } | { ok: false, reason: string }}
+     */
+    sendByClick({ kind, name, regionName = null } = {}) {
+        if (!name || (kind !== 'location' && kind !== 'exit')) return { ok: false, reason: 'invalid arguments' };
+        const notNow = this._mayNotBeSent();
+        if (notNow) {
+            this._setStatus(notNow);    // only said: a run goes on untouched
+            this._render();
+            return { ok: false, reason: notNow };
+        }
+        const walking = this._clickWalk !== null;
+        this._endClickWalk();
+        this._syncCurrentRegion();
+        // A location that is checked already: there is nothing to do there.
+        const checked = kind === 'location' && (this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations ?? []).includes(name);
+        if (checked) {
+            if (walking) this._dispatch('stop');
+            this._status = 'idle';
+            this._render();
+            return { ok: false, reason: 'already-checked' };
+        }
+        const reason = this._clickRefusal(kind, name, regionName);
+        if (reason) {
+            if (walking) this._dispatch('stop');   // the older click's walk does not go on
+            this._setStatus(reason);
+            this._render();
+            return { ok: false, reason };
+        }
+        this._lastPublishedTarget = null;   // the same click again is a new try
+        this._clickWalk = { kind, name };
+        this._syncControlBar();
+        if (kind === 'location') this.walkToLocation(name);
+        else this.walkToExit(name);
+        return { ok: true };
+    }
+
+    /**
+     * ⛓ May the bot be sent by a click NOW? null = yes, else the words of the refusal. The one place that decides.
+     * ⚖ the maintainer 2026-12-20 (00059293-f202-84af-9b56-26a6301fabf2): never in Loop mode (the bot would act for no
+     * mana), and not while it is in a run (sphere queue, discovery, the reachable checker or Loops).
+     */
+    _mayNotBeSent() {
+        if (this._isLoopModeActive?.()) return NOT_IN_LOOP_MODE;
+        return this._isActive || this._loopRunner?.isActive() || this._checker.isRunning() ? QUEUE_ACTIVE : null;
+    }
+
+    /** Why THIS place cannot be gone to (the state manager's own answer for a location, the rule for an exit), or null. */
+    _clickRefusal(kind, name, regionName) {
+        const snapshot = this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null;
+        const staticData = this._getStaticData?.() ?? null;
+        if (!snapshot || !staticData) return null;
+        if (kind === 'location') {
+            // In a region that is not reachable the router says which way is missing.
+            const region = regionName ?? buildLocationIndex(staticData).get(name);
+            return snapshot.locationReachability?.[name] === 'unreachable' && isRegionReachable(snapshot, region)
+                ? refusalMessage(name, REFUSAL.NOT_ACCESSIBLE) : null;
+        }
+        const here = this._currentRegion;
+        const exit = regionName && regionName !== here ? null
+            : staticData.regions?.get?.(here)?.exits?.find((e) => e?.name === name);
+        if (!exit) return `error: ${here} has no exit "${name}" in the static data`;
+        let open = !exit.access_rule;
+        try { open = open || evaluateRule(exit.access_rule, createSnapshotInterface(snapshot, staticData)) === true; } catch { open = false; }
+        return open ? null : `the exit "${name}" is locked`;
+    }
+
+    /** The click's walk is over: its permission, its route and its pending step go. `arrived`: the status goes idle. */
+    _endClickWalk({ arrived = false } = {}) {
+        if (!this._clickWalk) return;
+        this._clickWalk = null;
+        this._pendingManualTarget = null;
+        this._pendingBreak = null;
+        this._lastPublishedTarget = null;
+        if (!this._isActive) this._cancelDirectTimer();
+        if (arrived) this._status = 'idle';
+        this._syncControlBar();
+    }
+
+    /** Is the bot waiting for what happens to the check of `name`? */
+    _waitsFor(name) {
+        return this._walking() || (this._clickWalk?.kind === 'location' && this._clickWalk.name === name);
+    }
+
+    /** `gameState:loopModeChanged`. */
+    onLoopModeChanged(active) {
+        if (!active && this._status === NOT_IN_LOOP_MODE) {
+            this._status = 'idle';
+            this._render();
+        }
+        if (!active || !this._clickWalk) return;
+        this._endClickWalk({ arrived: true });
+        this._dispatch('stop');
+        this._render();
+    }
+
+    /** What the status line says, or null while the bot has nothing to say (the idle line is the panel's own). */
+    getStatusText() {
+        if (!this._status || this._status === 'idle') return null;
+        return this._walkNote ? `${this._status} — ${this._walkNote}` : this._status;
+    }
+
+    /**
+     * Route the bot to a specific named location. Bypasses the queue cursor.
      *
      * Stores the target as `_pendingManualTarget` so that if the
      * location lives in a different region, the bot can route
@@ -677,18 +782,16 @@ export class PlaybackBotUI {
     }
 
     /**
-     * Route the bot through a specific named exit. v1 assumes the
-     * exit lives in the current region (the click came from the
-     * Exits panel for the current region's exits). Cross-region
-     * exit routing isn't supported here — the regular sphere queue
-     * already does that, and the click-intercept use case is
-     * "I clicked an exit I can see right now."
+     * Route the bot through a specific named exit of the CURRENT
+     * region. Cross-region exit routing isn't supported here — the
+     * regular sphere queue already does that.
      */
     walkToExit(name) {
         if (!name) return;
         this._pendingManualTarget = null;
-        this._publishWalkTo({ kind: 'exit', name });
+        // The status first: what the walk answers at once (a refusal) must stay.
         this._setStatus(`routing via "${name}"`);
+        this._publishWalkTo({ kind: 'exit', name });
         this._render();
     }
 
@@ -722,14 +825,14 @@ export class PlaybackBotUI {
             // Same region (or unknown — fall through and let the
             // visualizer fail loudly if the target doesn't resolve).
             if (target.kind === 'location') {
-                this._publishWalkTo({ kind: 'location', name: target.name });
                 this._setStatus(`walking to "${target.name}"`);
+                this._publishWalkTo({ kind: 'location', name: target.name });
             } else {
+                this._setStatus(`walking to (${targetRegion ?? this._currentRegion ?? '?'} ${target.x},${target.y})`);
                 this._publishWalkTo({
                     kind: 'tile', region: targetRegion ?? this._currentRegion,
                     x: target.x, y: target.y,
                 });
-                this._setStatus(`walking to (${targetRegion ?? this._currentRegion ?? '?'} ${target.x},${target.y})`);
             }
             this._pendingManualTarget = null; // arrival ends the route
             this._render();
@@ -742,19 +845,20 @@ export class PlaybackBotUI {
         // pending snapshot first (see _publishNextWalkTo for why).
         const flush = this._flushSnapshot();
         if (flush) await flush;
+        if (this._pendingManualTarget !== target) return;   // stopped, or a newer target, during the flush
         // Re-check after the await — the visualizer may have crossed
         // an exit during the flush, putting us in the target region
         // already. Same logic as _publishNextWalkTo.
         if (targetRegion === this._currentRegion) {
             if (target.kind === 'location') {
-                this._publishWalkTo({ kind: 'location', name: target.name });
                 this._setStatus(`walking to "${target.name}"`);
+                this._publishWalkTo({ kind: 'location', name: target.name });
             } else {
+                this._setStatus(`walking to (${targetRegion} ${target.x},${target.y})`);
                 this._publishWalkTo({
                     kind: 'tile', region: targetRegion,
                     x: target.x, y: target.y,
                 });
-                this._setStatus(`walking to (${targetRegion} ${target.x},${target.y})`);
             }
             this._pendingManualTarget = null;
             this._render();
@@ -791,8 +895,8 @@ export class PlaybackBotUI {
             return;
         }
         this._noteHopCredits(path.steps[1]);
-        this._publishWalkTo({ kind: 'exit', name: nextExit });
         this._setStatus(`routing via "${nextExit}" → ${dest}`);
+        this._publishWalkTo({ kind: 'exit', name: nextExit });
         this._render();
     }
 
@@ -818,7 +922,7 @@ export class PlaybackBotUI {
             return { ok: false, reason: 'invalid arguments' };
         }
         if (this._isActive) {
-            return { ok: false, reason: 'sphere queue is active — stop or reset first' };
+            return { ok: false, reason: QUEUE_ACTIVE };
         }
         this._pendingManualTarget = { kind: 'tile', region: regionName, x, y };
         this._dispatchPendingManualTarget();
@@ -836,6 +940,8 @@ export class PlaybackBotUI {
         if (this._log.length === 0 || this._log[this._log.length - 1] !== text) {
             this._log.push(text);
         }
+        // Every refusal of the bot starts with one of these words: it ends the walk a click asked for.
+        if (/^(error|blocked|waiting): /.test(text)) this._endClickWalk();
     }
 
     // --- dispatcher event handlers ---
@@ -865,13 +971,13 @@ export class PlaybackBotUI {
                     // unless the client refused it (then it never lands: blocked, as offline).
                     if (this._connected() && !refused) {
                         this._awaitingServerCheck = name;
-                        if (this._walking()) {
+                        if (this._waitsFor(name)) {
                             this._setStatus(`waiting for the server to confirm the check of "${name}"`);
                             this._render();
                         }
                         return;
                     }
-                    if (this._walking()) {
+                    if (this._waitsFor(name)) {
                         this._setStatus(`blocked: the check of "${name}" did not land`);
                         this._render();
                     }
@@ -904,7 +1010,7 @@ export class PlaybackBotUI {
         if (!name) return;
         if (this._awaitingServerCheck === name) {
             this._awaitingServerCheck = null;
-            if (this._walking()) {
+            if (this._waitsFor(name)) {
                 this._setStatus(`blocked: the check of "${name}" did not land`);
                 this._render();
             }
@@ -921,6 +1027,7 @@ export class PlaybackBotUI {
         if (this._pendingManualTarget?.name === name) {
             this._pendingManualTarget = null;
         }
+        if (this._clickWalk?.kind === 'location' && this._clickWalk.name === name) this._endClickWalk({ arrived: true });
         // ⛓ BOT PLAN — the goal's check landed: the plan is done. A walk replans below (replacing it); else it clears.
         const head = this._plan?.path?.[0];
         if (head?.type === 'locationCheck' && head.locationName === name && !this._walking()) this._setPlan(null);
@@ -936,7 +1043,7 @@ export class PlaybackBotUI {
         // player never reached).
         const actual = this._getCurrentRegion?.() ?? null;
         if (target && actual && actual !== target) {
-            if (this._walking()) {
+            if (this._walking() || this._clickWalk) {
                 this._setStatus(`blocked: the move to ${target} did not land (still in ${actual})`);
                 this._render();
             }
@@ -982,6 +1089,7 @@ export class PlaybackBotUI {
             }
             this._restartPending = null;
         }
+        if (this._clickWalk?.kind === 'exit') this._endClickWalk({ arrived: true });
         if (this._walking()) this._publishNextWalkTo();
         // Manual cross-region routes are progressed one exit at a
         // time; re-dispatch the pending target now that the bot is
@@ -2111,18 +2219,19 @@ export class PlaybackBotUI {
         // ⛓ THE MYSTERY PAGE — the question it was asked for is checked, and no check of the page's is on its way: somebody
         // else checked it (a server's release after the goal, another client). It arrived all the same.
         const asked = this._pageAsked;
-        if (asked && this._walking() && !this._checksInFlight.has(asked) && !this._checkedSoFar.has(asked)
+        if (asked && this._waitsFor(asked) && !this._checksInFlight.has(asked) && !this._checkedSoFar.has(asked)
             && this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations?.includes?.(asked)) {
             this._log.push(`"${asked}" is checked already — going on`);
             this._acceptLocationCheck(asked);
         }
         const name = this._pendingBreak;
-        if (!name || !this._walking()) return;
+        if (!name || !(this._walking() || this._clickWalk)) return;
         const checked = this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations;
         if (!Array.isArray(checked) || !checked.includes(name)) return;
         this._pendingBreak = null;
         this._log.push(`"${name}" collected by the game — re-planning the route`);
-        this._publishNextWalkTo();
+        if (this._walking()) this._publishNextWalkTo();
+        else this._dispatchPendingManualTarget();
         this._render();
     }
 
@@ -2316,7 +2425,7 @@ export class PlaybackBotUI {
         }
         // Make sure the controller's clock is ticking. The sphere
         // queue's play() pattern is "set target, then start clock";
-        // manual walkTos (intercept, manual input, cross-region
+        // manual walkTos (a panel's click, manual input, cross-region
         // routing) need the same kick so the controller actually
         // executes the plan instead of sitting on a target with a
         // stopped clock. Under Instant the kick is 'instant', as in the
@@ -2473,7 +2582,7 @@ export class PlaybackBotUI {
         const delayMs = this._instantMode ? 0 : Math.round(1000 / Math.max(0.01, this._rate || DEFAULT_RATE_HZ));
         this._directTimer = setTimeout(() => {
             this._directTimer = null;
-            if (!this._isActive && !this._directOnce) return;
+            if (!this._isActive && !this._directOnce && !this._clickWalk) return;
             this._directOnce = false;
             this._publish(eventName, payload);
         }, delayMs);
@@ -2597,11 +2706,6 @@ export class PlaybackBotUI {
             }
         }
 
-        // Phase 2 — click-intercept toggle. When on, real user clicks
-        // on the Locations / Exits panels are routed to the bot's
-        // pathfinder instead of being applied immediately. Setting
-        // is consulted by the dispatcher receivers in
-        // playbackBot/index.js via isInterceptEnabled().
         root.appendChild(this._mountTargetSource());
         // ⛓ DISCOVERY — one plain line, shown under the discovery source when a setting hides region contents.
         const hintEl = document.createElement('div');
@@ -2612,7 +2716,6 @@ export class PlaybackBotUI {
         root.appendChild(this._mountWalkOrder());
         root.appendChild(this._mountRouteEvents());
         root.appendChild(this._mountLogReasoning());
-        root.appendChild(this._mountInterceptToggle());
         root.appendChild(this._mountManaStrategy());
 
         // Phase 2 — current target line. Mirrors the bot's queue head
@@ -2666,8 +2769,7 @@ export class PlaybackBotUI {
 
         // Phase 2 — dispatcher event log. Append-only history of
         // user:locationCheck / user:exitClicked / user:regionMove
-        // events the bot received, with disposition (intercepted /
-        // propagated). Useful for verifying the intercept seam.
+        // events the bot received.
         const dispLogHeading = document.createElement('div');
         dispLogHeading.className = 'playback-bot-section-heading';
         dispLogHeading.textContent = 'Dispatcher events';
@@ -2805,25 +2907,6 @@ export class PlaybackBotUI {
         return wrap;
     }
 
-    _mountInterceptToggle() {
-        const wrap = document.createElement('label');
-        wrap.className = 'playback-bot-intercept';
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = this._interceptEnabled;
-        cb.addEventListener('change', () => this.setInterceptEnabled(cb.checked));
-        wrap.appendChild(cb);
-        const text = document.createElement('span');
-        text.textContent = ' Route clicks to bot';
-        wrap.appendChild(text);
-        const sub = document.createElement('div');
-        sub.className = 'playback-bot-intercept-sub';
-        sub.textContent = 'When on, clicks on the Locations and Exits panels go to the bot instead of triggering immediately.';
-        wrap.appendChild(sub);
-        this._interceptCheckbox = cb;
-        return wrap;
-    }
-
     _mountManualWalkTo() {
         const wrap = document.createElement('div');
         wrap.className = 'playback-bot-manual-walkto';
@@ -2925,9 +3008,10 @@ export class PlaybackBotUI {
         // summary so a freshly-mounted bot still tells the user what
         // sphere log is available.
         if (this._statusEl) {
-            if (this._status && this._status !== 'idle') {
+            const says = this.getStatusText();
+            if (says !== null) {
                 // ⛓ S2 — a live walk's note ("solving…") rides after the status.
-                this._statusEl.textContent = this._walkNote ? `${this._status} — ${this._walkNote}` : this._status;
+                this._statusEl.textContent = says;
             } else if (this._usesReachable()) {
                 this._statusEl.textContent = this._inLoopMode()
                     ? 'Any reachable location: Play plays loops to the nearest one, Step plays one loop.'
@@ -2945,6 +3029,10 @@ export class PlaybackBotUI {
                     : 'No sphere log loaded.';
             }
             this._statusEl.title = this._statusEl.textContent;   // the mini view cuts the line short
+        }
+        if (this._onStatusText && this._toldStatusText !== this.getStatusText()) {
+            this._toldStatusText = this.getStatusText();
+            this._onStatusText(this._toldStatusText);
         }
         if (this._holdStopEl) {
             const held = !!this._walkHold && !!this._walkNote && !!this._status && this._status !== 'idle';
@@ -2983,12 +3071,6 @@ export class PlaybackBotUI {
             this._routeStatsEl.textContent = `Walk order: ${WALK_ORDER_LABELS[this._walkOrder]}`
                 + (this._inLoopMode() ? ' (loop mode: sphere order)' : '')
                 + ` — restarts ${st.restarts}, region transitions ${st.transitions}, legs ${st.legs}`;
-        }
-
-        // Phase 2 — intercept toggle stays in sync with model state
-        // (e.g., after setInterceptEnabled was called from outside).
-        if (this._interceptCheckbox) {
-            this._interceptCheckbox.checked = this._interceptEnabled;
         }
 
         // Phase 2 — manual walk-to: keep the region picker populated
@@ -3065,9 +3147,9 @@ export class PlaybackBotUI {
 
     _renderDispatcherLogEntry(entry) {
         const row = document.createElement('div');
-        row.className = `playback-bot-dispatcher-log-entry playback-bot-dispatcher-log-${entry.disposition}`;
+        row.className = 'playback-bot-dispatcher-log-entry';
         const time = new Date(entry.timestamp).toLocaleTimeString();
-        row.textContent = `[${time}] ${entry.eventName} "${entry.target}" (${entry.disposition})`;
+        row.textContent = `[${time}] ${entry.eventName} "${entry.target}"`;
         return row;
     }
 }
@@ -3159,24 +3241,6 @@ function saveMazeCollectToLS(policy) {
     if (typeof localStorage === 'undefined') return;
     try {
         localStorage.setItem(LS_MAZE_COLLECT_KEY, policy);
-    } catch (_e) {
-        // ignore (private browsing, quota, etc.)
-    }
-}
-
-function loadInterceptFromLS() {
-    if (typeof localStorage === 'undefined') return false;
-    try {
-        return localStorage.getItem(LS_INTERCEPT_KEY) === 'true';
-    } catch (_e) {
-        return false;
-    }
-}
-
-function saveInterceptToLS(enabled) {
-    if (typeof localStorage === 'undefined') return;
-    try {
-        localStorage.setItem(LS_INTERCEPT_KEY, enabled ? 'true' : 'false');
     } catch (_e) {
         // ignore (private browsing, quota, etc.)
     }
