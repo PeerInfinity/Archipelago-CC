@@ -569,6 +569,10 @@ async function botWalkToExit(testController) {
             'loops kept the block parked across the reset (the gate exemption stays open)',
             true, parkSurvivedReset === true);
         testController.log(`reset observed after ${walkToSpy.calls.length} walkTo dispatch(es)`);
+        // The crossing is the queue's last action, and with Auto-restart the end of the queue starts a new loop at once
+        // (⚖ the maintainer 2026-12-21, 6dbfdb3c): the player would be back here before a poll sees them arrive. A reset
+        // that JtA itself causes goes on without it.
+        loopState.autoRestartQueue = false;
 
         // ── Arrival through the real stack ──────────────────────────────
         // The retry above is proven; from here the walk is allowed to finish
