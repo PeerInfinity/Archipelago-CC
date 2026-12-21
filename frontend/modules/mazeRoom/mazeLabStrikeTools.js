@@ -49,8 +49,9 @@ export const STRIKE_TOOL_LABELS = Object.freeze({
 export const STRIKE_TOOL_TEXTS = Object.freeze({
     stanceHint: 'Select a rock or pole, then click the tile the player strikes from.',
     signalGone: (thing, names) => `The ${thing} is gone, and nothing else sends its signal. Still waiting for it: ${names}.`,
-    // ⛓ ⚖ the maintainer 2026-12-20: the button is still there, with another signal
+    // ⛓ ⚖ the maintainer 2026-12-20 and 2026-12-21: what this press did to the sender, when it was not simply erased
     signalLeft: (thing, names) => `The ${thing} no longer sends its old signal. Still waiting for it: ${names}.`,
+    senderReplaced: (said, short, names) => `It replaced the ${said} there, and nothing else sends the ${short}'s signal. Still waiting for it: ${names}.`,
     stricter: (names) => '⚠ With strike items or blocks in a room, the exported rules can ask for more than the room really '
         + `needs. Here that can happen because of: ${names}.`,
     // ⛓ F5 (M18, ⚖ the maintainer 51dff996-aeb7-48ca-a7ac-0705973cb38f, 2026-12-17): the press placed the room's first button
@@ -322,13 +323,24 @@ const sends = (world, token) => signalSources(world).some((s) => s.signal === to
 const WATCHED = new Set(['setStruck', 'setStrikeItem', 'setBlockKind', 'setStruckBy', 'setStance', 'clearStance',
     'setBlock', 'setButton', 'setObstacle', 'clearEntity', ...MECHANISM_OPS]);
 
+/** What an obstacle that sends a signal is called when another is placed over it: in full, and in "the …'s signal". */
+const REPLACED = Object.freeze({
+    rope: Object.freeze(['rope', 'rope']), pole: Object.freeze(['light pole', 'light pole']), lock: Object.freeze(['one-sided lock', 'lock']),
+});
+
 /**
- * Why nothing sends `source`'s signal after `op`. ⛔ Only a press of its own (no move, no paste) can have changed the button's signal.
+ * Why nothing sends `source`'s signal after `op`. ⛔ Only a press of its own (no move, no paste) can have changed the button's signal
+ * or put an obstacle over the sender. The sender is looked up on the PRESSED tile: a rope of several tiles is named by one of them.
  */
-function lostSignalText({ kind, key, name }, after, op, names) {
+function lostSignalText({ signal, kind, key, name }, before, after, op, names) {
     const pressed = `${op?.x},${op?.y}`;
     if (op?.op === 'setMechButton' && op.copy === undefined && kind === 'button' && key === pressed && after.buttons?.has(key)) {
         return STRIKE_TOOL_TEXTS.signalLeft(name, names);
+    }
+    if (op?.op === 'setObstacle' && after.obstacles?.has(pressed)) {
+        const under = signalSources({ obstacles: new Map([[pressed, before.obstacles?.get(pressed)]]), obstacleLib: before.obstacleLib })
+            .find((s) => s.signal === signal);
+        if (Object.hasOwn(REPLACED, under?.kind)) return STRIKE_TOOL_TEXTS.senderReplaced(...REPLACED[under.kind], names);
     }
     return STRIKE_TOOL_TEXTS.signalGone(name, names);
 }
@@ -348,7 +360,7 @@ export function strikeLinesAfter(before, after, op) {
         if (seen.has(signal) || sends(after, signal)) continue;
         seen.add(signal);
         const waiting = waitingFor(after, signal);
-        if (waiting.length > 0) lines.push(lostSignalText(source, after, op, waiting.join(', ')));
+        if (waiting.length > 0) lines.push(lostSignalText(source, before, after, op, waiting.join(', ')));
     }
     if (!worldIsPriced(before) && worldIsPriced(after)) {
         const gates = [...(after.entryGates ?? [])].filter(([key, gate]) => isGatedEntry({ gate })

@@ -223,6 +223,7 @@ describe('the lines after a press', () => {
 
     /** The status line of one press: the op's own sentence, then its lines. */
     const status = (w, op) => { const before = cloneWorld(w); const r = ok(w, op); return [r.description, ...strikeLinesAfter(before, w, r.op)].filter(Boolean).join(' '); };
+    const RED = { op: 'setObstacle', id: 'door_red' };
 
     it('a button that leaves its signal says what still waits for it; not while another sends it, nor for a change of how it is pressed', () => {
         const w = fresh();
@@ -239,5 +240,28 @@ describe('the lines after a press', () => {
         ok(two, { op: 'setSignalDoor', x: 6, y: 1, signal: 'button_1_held' });
         click(two, t, 2, 1);
         expect(status(two, t.changeOp(two, { signal: null }))).not.toContain('Still waiting');
+    });
+
+    it('an obstacle placed over a rope, light pole or one-sided lock says that it replaced it', () => {
+        const struck = (feature, x = 4) => ({ op: 'setStruck', x, y: 2, feature, action: 'strike_1', item: 'Key', key: null, id: `${feature}_1`, signal: 'T' });
+        const over = (w, signal) => { ok(w, { op: 'setSignalDoor', x: 6, y: 2, signal }); return status(w, { ...RED, x: 4, y: 2 }); };
+        const rope = fresh();
+        ok(rope, struck('rope'));
+        expect(over(rope, 'T')).toBe("Placed obstacle door_red at (4,2). It replaced the rope there, and nothing else sends the rope's signal. Still waiting for it: door at (6,2).");
+        const pole = fresh();
+        ok(pole, struck('pole'));
+        expect(over(pole, 'T')).toBe("Placed obstacle door_red at (4,2). It replaced the light pole there, and nothing else sends the light pole's signal. Still waiting for it: door at (6,2).");
+        const lock = fresh();
+        ok(lock, { op: 'setSidedLock', x: 4, y: 2, id: 'lock_1', side: 'S', item: 'Shield' });
+        expect(over(lock, 'lock_1_open')).toBe("Placed obstacle door_red at (4,2). It replaced the one-sided lock there, and nothing else sends the lock's signal. Still waiting for it: door at (6,2).");
+    });
+
+    it('a rope of several tiles is replaced only with its last one, whichever tile gave it its name', () => {
+        const w = fresh();
+        ok(w, { op: 'setStruck', x: 4, y: 2, feature: 'rope', action: 'strike_1', item: 'Key', key: null, id: 'rope_1', signal: 'T' });
+        ok(w, { op: 'setStruck', x: 5, y: 2, feature: 'rope', id: 'rope_1' });
+        ok(w, { op: 'setSignalDoor', x: 7, y: 2, signal: 'T' });
+        expect(status(w, { ...RED, x: 4, y: 2 })).toBe('Placed obstacle door_red at (4,2).');
+        expect(status(w, { ...RED, x: 5, y: 2 })).toBe("Placed obstacle door_red at (5,2). It replaced the rope there, and nothing else sends the rope's signal. Still waiting for it: door at (7,2).");
     });
 });
