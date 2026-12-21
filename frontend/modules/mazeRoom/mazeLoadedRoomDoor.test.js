@@ -71,12 +71,19 @@ function fakeLab() {
         iframeId: IFRAME,
         record: null,
         navigated: [],
-        load(record) { this.record = record; return true; },
+        load(record, { opening }) { this.record = record; this.opening = opening; return true; },
         navigate(search) { this.navigated.push(search); },
     };
-    const announce = (room, record) => bus.publish(LAB_EVENTS.levelChanged, {
-        substrate: 'maze', iframeId: IFRAME, payload: makeSetRecordEnvelope({ substrate: 'maze', room, record }),
-    });
+    /** A room is `open`; no room is `held` before it was open and `closed` after: this page leaves a room by CLOSE only. */
+    let opened = false;
+    const announce = (room, record) => {
+        opened = opened || room !== null;
+        const state = room !== null ? 'open' : (opened ? 'closed' : 'held');
+        bus.publish(LAB_EVENTS.levelChanged, {
+            substrate: 'maze', iframeId: IFRAME,
+            payload: makeSetRecordEnvelope({ substrate: 'maze', room, record, opening: { id: transport.opening.id, state } }),
+        });
+    };
     return { bus, transport, announce };
 }
 
@@ -120,6 +127,51 @@ const paintWall = (x, y) => (room) => {
     const r = room.apply({ op: 'setTile', x, y, tile: 'wall' });
     expect(r.ok, r.description).toBe(true);
 };
+
+/* ══════════════════════════════════════════════════════════════════════ */
+
+describe('leave-lab-without-close — the room ended in the lab without a save', () => {
+    const REGION = Object.entries(rulesOf('procgen_maze/AP_1/AP_1_rules.json').preset_sidecars['1'])
+        .find(([, e]) => e.substrate === 'maze' && e.playable_payload !== undefined)[0];
+    it.each([
+        ['left', undefined, `"${REGION}" was left without CLOSE, so nothing was saved.`],
+        ['refused', 'document', `"${REGION}" was not opened: the maze lab could not open it. The lab's status line says more.`],
+    ])('%s: the Maze Room panel is told once, and the room being played stays as it is', (state, reason, why) => {
+        const panel = panelOn(rulesOf('procgen_maze/AP_1/AP_1_rules.json'), REGION);
+        const { world } = panel;
+        const tiles = [...world.tiles];
+        const lab = fakeLab();
+        const results = [];
+        expect(openLoadedRoomInLab(panel, { bus: lab.bus, transport: lab.transport, onDone: (r) => results.push(r) }).ok).toBe(true);
+        if (state === 'left') {
+            lab.announce(null, { library: lab.transport.record, overlay: {} });
+            lab.announce(0, { library: lab.transport.record, overlay: {} });
+        }
+        const opening = { id: lab.transport.opening.id, state, ...(reason ? { reason } : {}) };
+        for (let i = 0; i < 2; i += 1) {
+            lab.bus.publish(LAB_EVENTS.stateChanged, {
+                substrate: 'maze', iframeId: IFRAME, url: 'u', source: 'set', seed: null, step: null, identity: 'i',
+                certified: null, edits: 0, directives: [], opening,
+            });
+        }
+        expect(results).toEqual([{ ok: false, regionId: REGION, why }]);
+        expect(panel.world).toBe(world);
+        expect([...panel.world.tiles]).toEqual(tiles);
+    });
+
+    it('another room is open in the lab: refused at the press, with the sentence, and nothing is sent', () => {
+        const rules = rulesOf('procgen_maze/AP_1/AP_1_rules.json');
+        const lab = fakeLab();
+        const press = () => openLoadedRoomInLab(panelOn(rules, REGION), { bus: lab.bus, transport: lab.transport });
+        expect(press().ok).toBe(true);
+        lab.announce(0, { library: lab.transport.record, overlay: {} });
+        const sent = lab.transport.record;
+        const second = press();
+        expect([second.ok, second.why]).toEqual([false,
+            `"${REGION}" was not opened, because another room is still open in the maze lab. CLOSE that one first.`]);
+        expect(lab.transport.record).toBe(sent);
+    });
+});
 
 /* ══════════════════════════════════════════════════════════════════════ */
 

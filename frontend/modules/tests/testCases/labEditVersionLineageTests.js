@@ -69,6 +69,7 @@ async function editPaintClose(tc, leg, panel, lab, dbName) {
     get substrate() { return lab()?.substrate; },
     get iframeId() { return lab()?.iframeId; },
     load: (d, o) => (o ? lab().load(d, o) : lab().load(d)),
+    release: (opening) => lab().release(opening),
     navigate: (search) => lab().navigate(`${search}&libraryDb=${dbName}`),
     raise: () => lab()?.raise?.(),
     _note: (...a) => lab()?._note?.(...a),

@@ -99,7 +99,7 @@ describe('B7 — the offer: "saved as version N — Play it"', () => {
         putLevelSets([PLAYING]);
         const { panel, line, loader, logs } = barePanel({ library: w.counted });
         let onSave = null;
-        const answer = await panel._editHeldSetRoom({ open: async (_s, session) => { onSave = session.onSave; return { ok: true }; } });
+        const answer = await panel._editHeldSetRoom({ open: async (_s, session) => { onSave = session.onSave; return { ok: true, isOpen: () => false, raise() {}, close() {} }; } });
         expect(answer.ok).toBe(true);
         const record = editedRecord();
         const saved = await w.engine.save({ record, kind: 'version', savedBecause: 'room-close' });
@@ -225,6 +225,78 @@ describe('B7 — no offer, and each time it SAYS why (never a silent no-op, neve
     });
 });
 
+/** leave-lab-without-close (⚖ the maintainer 2026-12-20): the Flash panel's own side of an opening, through its real handler. */
+describe('Edit ▸: a room that is not saved', () => {
+    const setup = async () => {
+        putLevelSets([PLAYING]);
+        const rig = barePanel({ library: world().counted });
+        const doors = [];
+        let answer = null;
+        const open = async (_s, session) => {
+            const door = { session, isOpen: () => door.up, up: true, raised: 0, raise() { door.raised += 1; }, closed: 0, close() { door.closed += 1; door.up = false; } };
+            if (answer) return answer;
+            doors.push(door);
+            return Object.assign(door, { ok: true });
+        };
+        const press = () => rig.panel._editHeldSetRoom({ open });
+        expect((await press()).ok).toBe(true);
+        return { ...rig, doors, press, refuse: (a) => { answer = a; } };
+    };
+    const LEFT = '"room 1" was left without CLOSE, so nothing was saved.';
+
+    it('left without CLOSE: the sentence, no offer, nothing loaded, and Edit ▸ opens again', async () => {
+        const r = await setup();
+        r.doors[0].up = false;
+        r.doors[0].session.onLeft();
+        expect(r.line).toMatchObject({ text: LEFT, button: false });
+        expect(r.loader).not.toHaveBeenCalled();
+        expect((await r.press()).ok).toBe(true);
+        expect(r.doors).toHaveLength(2);
+        expect(r.line.text).not.toBe(LEFT);
+    });
+
+    it('another game while the room is open: the sentence now, and the room is released; no room open: no sentence', async () => {
+        const r = await setup();
+        r.panel._setHeldSetEdit(REF()); // the same game again changes nothing
+        expect(r.doors[0].closed).toBe(0);
+        r.panel._setHeldSetEdit({ set_id: 'another', content_hash: 'h2' });
+        expect(r.doors[0].closed).toBe(1);
+        expect(r.line.text).toBe(LEFT);
+        r.line.text = null;
+        r.panel._setHeldSetEdit(null);
+        expect(r.line.text).toBe(null);
+    });
+
+    it('the same room again, still open: nothing is sent, the lab comes to the front, the same answer', async () => {
+        const r = await setup();
+        const said = r.logs.at(-1);
+        expect((await r.press()).ok).toBe(true);
+        expect(r.doors).toHaveLength(1);
+        expect(r.doors[0].raised).toBe(1);
+        expect(r.logs.at(-1)).toBe(said);
+    });
+
+    it('another room is open in the lab: refused with the sentence, and the first room is not given up', async () => {
+        const r = await setup();
+        r.panel.adapter.bot = () => JSON.stringify({ level: 0 });
+        r.refuse({ ok: false, refused: 'room-open', page: 'seedling', why: 'x' });
+        const text = '"room 0" was not opened, because another room is still open in the Seedling lab. CLOSE that one first.';
+        expect(await r.press()).toMatchObject({ ok: false, why: text });
+        expect(r.line.text).toBe(text);
+        expect(r.doors[0].closed).toBe(0);
+    });
+
+    it.each([
+        ['unsaved-work', '"room 1" was not opened: the Seedling lab still holds unsaved work. The lab\'s status line says more.'],
+        ['document', '"room 1" was not opened: the Seedling lab could not open it. The lab\'s status line says more.'],
+        ['room', '"room 1" was not opened: the Seedling lab could not open it. The lab\'s status line says more.'],
+    ])('the lab did not take it (%s)', async (why, text) => {
+        const r = await setup();
+        r.doors[0].session.onRefused(why, 'seedling');
+        expect(r.line.text).toBe(text);
+    });
+});
+
 describe('B7 — ONE look-up per Edit ▸, ended by another set, a new Edit ▸ or a teardown', () => {
     it('another set held: the pending timer is cleared, the chain ends at once, no further read', async () => {
         const w = world();
@@ -248,7 +320,7 @@ describe('B7 — ONE look-up per Edit ▸, ended by another set, a new Edit ▸ 
         const first = panel._offerEditedVersion({ record: editedRecord(), room: 1, ref: REF(), loadKey: 'load-1', since: 0 });
         await vi.waitFor(() => expect(timers.pending()).toBe(1));
         putLevelSets([PLAYING]);
-        await panel._editHeldSetRoom({ open: async () => ({ ok: true }) });
+        await panel._editHeldSetRoom({ open: async () => ({ ok: true, isOpen: () => false, raise() {}, close() {} }) });
         expect(timers.pending()).toBe(0);
         await expect(first).resolves.toEqual({ status: 'cancelled' });
         const second = panel._offerEditedVersion({ record: editedRecord(), room: 1, ref: REF(), loadKey: 'load-1', since: 0 });
@@ -291,7 +363,7 @@ describe('F3 — Edit ▸ of a Lab sets version continues its lineage; anything 
         const { panel, line, loader, logs } = barePanel({ library: w.counted });
         panel._labOriginReader = () => presets.labOriginOf;
         let session = null;
-        const answer = await panel._editHeldSetRoom({ open: async (_s, s) => { session = s; return { ok: true }; } });
+        const answer = await panel._editHeldSetRoom({ open: async (_s, s) => { session = s; return { ok: true, isOpen: () => false, raise() {}, close() {} }; } });
         expect(answer).toMatchObject({ ok: true, lineage: { lineageId: v1.lineage_id, parent: v1.entry_id } });
         expect(session.library).toEqual({ lineageId: v1.lineage_id, parent: v1.entry_id });
         expect(logs.at(-1)).toBe(`Edit ▸ room 1 of ${REF().set_id} (content hash ${REF().content_hash}) handed to the Seedling lab`
@@ -317,7 +389,7 @@ describe('F3 — Edit ▸ of a Lab sets version continues its lineage; anything 
         // another rules object (a preset, the original game), same content
         state.payload = { rawJsonData: structuredClone(rules) };
         let session = null;
-        let answer = await panel._editHeldSetRoom({ open: async (_s, s) => { session = s; return { ok: true }; } });
+        let answer = await panel._editHeldSetRoom({ open: async (_s, s) => { session = s; return { ok: true, isOpen: () => false, raise() {}, close() {} }; } });
         expect(answer).toMatchObject({ ok: true, lineage: null });
         expect(Object.hasOwn(session, 'library')).toBe(false);
         expect(logs.at(-1)).toMatch(/handed to the Seedling lab as a new lab set \(another load has replaced the Lab sets version\)$/);
@@ -325,7 +397,7 @@ describe('F3 — Edit ▸ of a Lab sets version continues its lineage; anything 
         presets.intakeBundleMembers(quietHost, { members: [{ kind: 'rules', name: 'rules.json', doc: rules },
             { kind: 'level-set', name: 'level-set.json', doc: PLAYING }], sourceName: 'same.zip' });
         state.payload = { rawJsonData: rules };
-        answer = await panel._editHeldSetRoom({ open: async (_s, s) => { session = s; return { ok: true }; } });
+        answer = await panel._editHeldSetRoom({ open: async (_s, s) => { session = s; return { ok: true, isOpen: () => false, raise() {}, close() {} }; } });
         expect(answer).toMatchObject({ ok: true, lineage: null });
         expect(Object.hasOwn(session, 'library')).toBe(false);
         expect(logs.at(-1)).toMatch(/as a new lab set \(the game was not loaded from Lab sets\)$/);
@@ -337,7 +409,7 @@ describe('F3 — Edit ▸ of a Lab sets version continues its lineage; anything 
         const { panel, logs } = barePanel({ library: w.counted });
         panel._labOriginReader = () => null;
         let session = null;
-        const answer = await panel._editHeldSetRoom({ open: async (_s, s) => { session = s; return { ok: true }; } });
+        const answer = await panel._editHeldSetRoom({ open: async (_s, s) => { session = s; return { ok: true, isOpen: () => false, raise() {}, close() {} }; } });
         expect(answer.ok).toBe(true);
         expect(Object.hasOwn(session, 'library')).toBe(false);
         expect(logs.at(-1)).toMatch(/as a new lab set \(the Presets module is not loaded\)$/);
