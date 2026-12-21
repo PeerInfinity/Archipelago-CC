@@ -35,6 +35,13 @@
  *        running ROM cannot lose an item (nothing is said or restarted for it; ⚖ the maintainer 2026-12-17 4131d524).
  *        These items are no part of the AP state: the snapshot's comparison, the counts shown and `published` leave them out.
  *
+ * ⛓ S18 (⚖ the maintainer 2026-12-20 4d84b897, "Follow the player"): something other than the ROM moved the player (another
+ * panel, a loop reset). `follow({ region, x, y })` = where the app has them now: ARRIVE(the entrance on that cell, else the
+ * region's own). It is the room load of an exit: a fresh room, also when it is the room the console is in. It waits until
+ * the ROM is in play and has answered everything (`hostPass`); an exit or a crossing raised meanwhile gets STAY without
+ * asking the app, which has moved on. A load inside the app's answer to the ROM's own exit is that exit's, and is not followed
+ * (`tellMove`).
+ *
  * The ROM's own start: once attached and in AWAIT_ARRIVAL with no command in flight, ARRIVE(start_entrance).
  *
  * Reset (§7): `reset()` powers the console off and on (a fresh emulator on the same ROM); the host sees the
@@ -55,6 +62,7 @@
  */
 import { createNesEmulator, SPACE_PRG_RAM } from '../nesEmulator/nesEmulator.js';
 import { createApnesHost, MB, ROM_STATE } from '../nesRom/apnesHost.js';
+import { entranceName, ownEntrance } from '../nesRom/exitTable.js';
 
 /** Tape keys (scripts/nesrom/nesMazeDiff.mjs TAPE_KEYS) → the engine layout's input names. */
 const TAPE_KEY_INPUT = Object.freeze({ up: 'N', right: 'E', down: 'S', left: 'W', a: 'WAIT' });
@@ -69,6 +77,7 @@ export function romTables(built) {
     const m = built.manifest;
     const regionName = new Map(live(m.regions).map((e) => [e.id, e.name]));
     const items = live(m.items);
+    const entrances = new Map(live(m.entrances).map((e) => [e.name, e.id]));
     const exitTable = new Map((built.packed.built.exitTable.exits).map((e) => [e.name, e]));
     const exits = new Map(live(m.exits).map((e) => {
         const x = exitTable.get(e.name);
@@ -89,6 +98,14 @@ export function romTables(built) {
             return x1 ? [...exits.values()].find((e) => e.name === x1.name) ?? null : null;
         },
         startEntrance: m.start_entrance,
+        // S18: the entrance on a cell, else the region's own (every region has one); null = a region the ROM does not hold
+        entranceAt: (region, x, y) => {
+            const input = built.packed.input;
+            const world = input.rooms.get(input.carrier?.get(region) ?? region);
+            if (!world) return null;
+            const own = ownEntrance(world, region);
+            return entrances.get(entranceName(region, x, y)) ?? entrances.get(entranceName(region, own.x, own.y)) ?? null;
+        },
         // S9: the AP exit a crossing between two regions of one shared world is (shared_world.links), or null
         crossLink: (from, to) => {
             const input = built.packed.input;
@@ -171,6 +188,33 @@ export function createNesMazeSession(o) {
     /** S12: the exit the last crossing step stands on, and the app's answer: `{ exit, move, yes }`, or null. */
     let crossExit = null;
 
+    /** S18: where the app has the player and the ROM is not told yet, `{ region, entrance }`; and the one whose ARRIVE is out. */
+    let waiting = null, sent = null;
+    /** The console changes under an ARRIVE that is out: it is to be sent again. */
+    const sendAgain = () => { waiting ??= sent; sent = null; };
+    /** The loads heard while the app answers a move of the ROM, or null. */
+    let inAnswer = null;
+    s.follow = ({ region, x, y }) => {
+        const entrance = T.entranceAt(region, x, y);
+        if (entrance === null) return;
+        if (inAnswer) inAnswer.push({ region, entrance }); else waiting = { region, entrance };
+    };
+    /**
+     * The app is told of a move the ROM made. The first load of an exit's target is its answer; any other one inside the call
+     * (a loop reset the move set off) moved the player on. A crossing loads nothing the ROM would hear of.
+     */
+    function tellMove(move, { crossing = false } = {}) {
+        inAnswer = [];
+        try {
+            return app.moveRegion(move);
+        } finally {
+            const loads = inAnswer;
+            inAnswer = null;
+            if (!crossing && loads[0]?.region === move.targetRegion) loads.shift();
+            if (loads.length) waiting = loads.at(-1);
+        }
+    }
+
     function newHost() {
         s.host = createApnesHost({
             mem, header, gateMode: 0,
@@ -180,7 +224,7 @@ export function createNesMazeSession(o) {
                 for (const loc of locs) if (loc.opens !== null) reportCheck(loc);
                 for (const loc of locs) if (loc.opens === null) reportCheck(loc);
             },
-            onReset: () => { s.resets += 1; crossExit = null; },
+            onReset: () => { s.resets += 1; crossExit = null; sendAgain(); },
         });
         for (const name of s.knownNames) { const id = T.locationId.get(name); if (id) s.host.know(id); }
     }
@@ -229,12 +273,18 @@ export function createNesMazeSession(o) {
         if (!x) { host.stay(); s.exitsAnswered.push({ exit: id, answer: 'STAY', region: null, why: 'unknown exit id' }); return; }
         const asked = crossExit?.exit === id ? crossExit : null;
         crossExit = null;
+        if (waiting) { // S18: the app has moved the player on. A step whose crossing it took is told; else the step is undone
+            if (asked?.yes) host.releaseChecks();
+            host.stay();
+            s.exitsAnswered.push({ exit: id, sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, answer: 'STAY', region: null, why: 'moved on' });
+            return;
+        }
         const move = asked?.move ?? exitMove(x);
         const yes = asked ? asked.yes : mayMove(move);
         let region = null;
         if (yes) {
             host.releaseChecks();
-            region = app.moveRegion(move);
+            region = tellMove(move);
         }
         if (s.host !== host) return; // the app's state went back meanwhile: that host and its console are gone
         const arrive = yes && region === x.targetRegion;
@@ -256,8 +306,9 @@ export function createNesMazeSession(o) {
         const to = host.pendingCross;
         const sourceRegion = T.regionName.get(mb16(MB.region_id)) ?? null;
         const targetRegion = T.regionName.get(to) ?? null;
+        if (waiting) { host.stay(); s.exitsAnswered.push({ cross: to, sourceRegion, targetRegion, answer: 'STAY', region: null, why: 'moved on' }); return; }
         const exitName = sourceRegion && targetRegion ? T.crossLink(sourceRegion, targetRegion) : null;
-        const region = targetRegion ? app.moveRegion({ sourceRegion, targetRegion, exitName }) : null;
+        const region = targetRegion ? tellMove({ sourceRegion, targetRegion, exitName }, { crossing: true }) : null;
         if (s.host !== host) return;
         const arrive = region === targetRegion && targetRegion !== null;
         crossExit = arrive ? askCrossExit(targetRegion) : null;
@@ -266,19 +317,43 @@ export function createNesMazeSession(o) {
         s.exitsAnswered.push({ cross: to, sourceRegion, targetRegion, exitName, answer: arrive ? 'ARRIVE' : 'STAY', region });
     }
 
+    /**
+     * S18: the ARRIVE of a follow is out. A step the ROM was in the middle of can still raise its exit or crossing, before
+     * the ROM reads the ARRIVE: an exit is then over with it (its checks are told, nobody is asked), and a crossing takes it
+     * for its own answer, so it is sent again. An event the ROM waits on after its ack is a new step's.
+     */
+    function settleSent() {
+        const { host } = s, acked = host.acked();
+        if (!(acked && s.romState() === ROM_STATE.EXIT_PENDING)) {
+            if (host.pendingExit) host.releaseChecks();
+            host.pendingExit = 0;
+            host.pendingCross = 0;
+        }
+        if (!acked) return;
+        if (s.region() !== sent.region) sendAgain();
+        sent = null;
+    }
+    function arriveWaiting() {
+        sent = waiting;
+        waiting = null;
+        takePlaces();
+        s.host.arrive(sent.entrance);
+    }
+
     /** One emulator frame, then one host pass (attach, event, checks, ring), then the answers it needs. */
     s.frame = () => { emu.frame(); s.hostPass(); };
     s.hostPass = () => {
         s.host.poll();
         if (!s.host.attached) return;
+        if (sent) settleSent();
         if (s.host.pendingExit) answerExit();
         if (s.host.pendingCross) answerCross();
         // the ROM raises the exit a crossing step stands on before it acks the crossing's answer: acked without it = no exit
         else if (crossExit && s.host.acked()) crossExit = null;
         if (s.romState() === ROM_STATE.AWAIT_ARRIVAL && s.host.acked()) {
-            s.host.arrive(T.startEntrance);
+            if (waiting) arriveWaiting(); else s.host.arrive(T.startEntrance);
             s.arrivals += 1;
-        }
+        } else if (waiting && s.romState() === ROM_STATE.PLAYING && s.host.acked()) arriveWaiting();
         if (!s.goalReported && s.goal() === 1) { s.goalReported = true; app.goal?.(); }
     };
 
@@ -327,6 +402,7 @@ export function createNesMazeSession(o) {
     s.resyncFrom = (want, checked) => {
         s.resyncs += 1;
         crossExit = null;
+        sendAgain();
         s.given = new Map();
         s.heldGrants = [];
         s.knownNames = new Set([...checked].filter((n) => T.locationId.has(n)));
@@ -384,6 +460,7 @@ export function createNesMazeSession(o) {
         finishAnswer();
         emu.loadState(state);
         crossExit = null; // the loaded step's exit is asked about anew
+        sendAgain();
         if (state.items) s.host.received = receivedAfter(state.items);
         for (const id of state.told ?? []) s.host.checks.add(id);
         s.host.afterLoadState(state.unannounced);
