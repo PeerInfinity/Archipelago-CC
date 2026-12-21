@@ -64,6 +64,7 @@ export function scrollRig(rules, o = {}) {
         const e = rig.model, rm = s.room(), counts = engineEffective(t, e), live = new Map();
         const standing = (c) => c === e.y * rm.width + e.x || [...e.blocks].includes(c);
         rm.buttons.forEach((b, i) => {
+            if (b.rock >= 0) return; // S20: a rope's or a pole's has no look: its rock's gate has
             const down = standing(b.cell) || ((e.latched[i >> 3] >> (i & 7)) & 1) || (b.event && e.counts[b.event]);
             live.set(b.cell, down ? art.blockLooks.down : art.blockLooks.up);
         });

@@ -88,6 +88,12 @@
  *   armed lane cell, and a USE that moved a block while the player stands on one, are refused. So the block a push or a
  *   use moves counts where it goes, and stepping off a button counts as off. TURN, WAIT and a USE that moves no block are
  *   never refused by a lane; neither is an ARRIVE.
+ *
+ * ⛓ ROPES AND LIGHT POLES (S20, data format 7; the maze's `ropeTokens` and `strikeTargets` are the reference). Each is a rock.
+ *   One whose token something else reads has a STRUCK button too (`BUTTON_STRUCK`): it is down, so its token is held, while
+ *   its rock is broken or its event item is carried. Nothing presses it by standing on it, and it never latches. A USE
+ *   pushes its blocks on the state before it and breaks its rocks; the lane test sees the state after both, so a use that
+ *   cuts the rope and moves a block is judged by the lanes as the cut leaves them.
  */
 import { evalBytecode } from './ruleBytecode.js';
 import { KIND_ENTRY, KIND_EXIT, KIND_GATE, KIND_LANE, KIND_LOCATION, KIND_OPEN, KIND_ROCK, LANE_UNLESS, MAX_ROOM_BLOCKS, NO_CELL, NO_FACING } from './dataFormat.js';
@@ -146,8 +152,9 @@ function latchedBit(latched, i) {
     return latched !== undefined && latched !== null && ((latched[i >> 3] >> (i & 7)) & 1) === 1;
 }
 
-/** Is button `b` of `room` pressed now: the player or a block on its cell. */
+/** Is button `b` of `room` pressed now: the player or a block on its cell; a struck button (S20): its rock is broken. */
 function pressedNow(room, s, b) {
+    if (room.buttons[b].rock >= 0) return brokenBit(s.broken, room.buttons[b].rock);
     const cell = room.buttons[b].cell;
     return cell === s.y * room.width + s.x || blockAt(s.blocks, cell) >= 0;
 }
@@ -164,7 +171,8 @@ export function effective(t, room, s, counts) {
     for (let b = 0; b < room.buttons.length; b++) {
         const bt = room.buttons[b];
         if (bt.token === 0) continue;
-        if (pressedNow(room, s, b) || (bt.latch && (latchedBit(s.latched, b) || (bt.event !== 0 && counts[bt.event] >= 1)))) {
+        const stays = bt.latch || bt.rock >= 0;
+        if (pressedNow(room, s, b) || (stays && (latchedBit(s.latched, b) || (bt.event !== 0 && counts[bt.event] >= 1)))) {
             eff[t.itemCount + bt.token] = 1;
         }
     }

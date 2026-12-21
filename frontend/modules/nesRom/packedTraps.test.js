@@ -219,7 +219,7 @@ describe('what the engine does not play is refused by name', () => {
         expect(levels.length).toBeGreaterThan(0);
         const packed = levels.filter((L) => {
             try { return laneCells(unpackWorld(pack(levelRules(rules, L)).bytes).rooms.find((r) => laneCells(r).size > 0)).size > 0; } catch (e) {
-                expect(e.message, L).toMatch(/obstacle:kind=/);
+                expect(e.message, L).toMatch(/obstacle:kind=|struck_tokens/);
                 return false;
             }
         });
