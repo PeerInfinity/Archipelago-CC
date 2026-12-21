@@ -232,7 +232,7 @@ describe('eventLayerFor', () => {
             'door L39 flag 8: wandlock@144,592 cleared out_teleporter_144_0',
             'door L39 flag 8: wandlock@144,592 cleared out_teleporter_144_624',
             // ⛓ session tile-primitives-sphere-order-8 (⚖ 2026-10-29 "World doors + framing", "Talk location + portal door"): the
-            // producer's in-room-pole gates (the L63/L65 pocket landings, L101's stairs) and talk gates (L58's portal, L113's
+            // producer's in-room-pole gates (the L63/L65 pocket landings) and talk gates (L58's portal, L113's
             // FinalDoor on the L114 Watcher) are laid as doors too, each carrying the producer's rule (`gate`)
             'door L63 flag 6: lightpole@48,272 cleared out_teleporter_32_304',
             'door L63 flag 7: lightpole@112,272 cleared out_teleporter_128_304',
@@ -240,8 +240,8 @@ describe('eventLayerFor', () => {
             'door L63 flag 6: lightpole@48,272 cleared out_teleporter_32_0',
             'door L63 flag 7: lightpole@112,272 cleared out_teleporter_128_0',
             'door L65 flag 0: lightpole@128,168 cleared out_teleporter_128_0',
-            'door L101 flag 0: lightpole@144,64 cleared out_stairsup_144_96',
-            'door L101 flag 0: lightpole@144,64 cleared out_stairsdown_160_96',
+            // ⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21 "All three"): L101's stairs carry no gate any more (the producer's
+            // `pocketSeal`: the pole does not stand between the stairs' arrival and their door), so they lay no door
             'door L58 flag 1: yeti@56,56 cleared out_teleporter_80_16',
             'door L114 flag 0: watcher@72,72 cleared out_teleporter_112_0',
             'door L114 flag 0: watcher@72,72 cleared out_teleporter_128_0',

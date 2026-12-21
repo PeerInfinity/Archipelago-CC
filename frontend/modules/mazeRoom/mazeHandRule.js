@@ -85,7 +85,9 @@ export const HAND_RULE_VERIFIER_VERSION = 6;
 // ⛓ rules-near-side-fixes (2026-12-21): 8934cb32… → bed98efe…, `tileSpike/deriveTileLogic.js` reads an event's `raised_from` (the AP
 //   chest's one opening side). No verdict can change on a payload that was checked before: no stored room carries the key, and a
 //   payload that does is a new payload (its stamp key differs anyway), so HAND_RULE_VERIFIER_VERSION stays.
-export const HAND_RULE_ENGINE_MD5 = 'bed98efe531cc1c42929e96a05e3b2ce';
+// ⛓ rules-near-side-fixes Part 2: bed98efe… → c3d08d8e…, `tileSpike/certifyPlaythroughMaze.js` judges an event's row at any of its
+//   places (an event's CREDIT, `credit_of`). The hand-rule check does not call the certifier, so no stored verdict can move.
+export const HAND_RULE_ENGINE_MD5 = 'c3d08d8ecbc40798ea7890e77250bb79';
 
 /** ⛓ The payload field. */
 export const HAND_RULES_FIELD = 'hand_rules';

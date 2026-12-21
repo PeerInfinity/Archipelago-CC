@@ -762,6 +762,7 @@ export function compileRegionAtlas(atlas, options = {}) {
     // (world_generator subtracts the locked placement, and an id-less item is
     // never pooled). Whatever the caller adds in `fields` rides on the location.
     const eventNames = new Set();
+    const eventItemOwners = new Map();
     for (const ev of options.events ?? []) {
         const region = atlasRegions.find((r) => r.region_id === ev.region_id);
         if (!region) throw new Error(`event "${ev.name}" names atlas region "${ev.region_id}", which this atlas does not have`);
@@ -769,7 +770,15 @@ export function compileRegionAtlas(atlas, options = {}) {
         if (!regions[target]) throw new Error(`event "${ev.name}" binds to AP region "${target}", which this compile did not make`);
         if (locationIds.has(ev.name) || eventNames.has(ev.name)) throw new Error(`event "${ev.name}" collides with another location`);
         const item = ev.item ?? ev.name;
-        if (items[item]) throw new Error(`event item "${item}" collides with another item`);
+        // ⛓ rules-near-side-fixes: an event's CREDIT (`fields.credit_of`, a second place to earn the same flag) holds the item
+        // its first location minted — same item, same `event_id` — counted once per location, as the exporter counts a
+        // locked event item. Any other reuse of an item name is a collision.
+        const credit = ev.fields?.credit_of !== undefined;
+        const first = credit ? eventItemOwners.get(item) : undefined;
+        if (credit && (first === undefined || first.name !== ev.fields.credit_of || first.eventId !== ev.fields.event_id)) {
+            throw new Error(`event "${ev.name}": a credit of "${ev.fields.credit_of}" whose item "${item}" that event did not mint`);
+        }
+        if (!credit && items[item]) throw new Error(`event item "${item}" collides with another item`);
         eventNames.add(ev.name);
         regions[target].locations.push({
             ...makeLocation(ev.name, null, ev.access_rule ?? null),
@@ -778,6 +787,12 @@ export function compileRegionAtlas(atlas, options = {}) {
             event: true,
             ...(ev.fields ?? {}),
         });
+        if (credit) {
+            items[item].max_count += 1;
+            itempoolCounts[item] += 1;
+            continue;
+        }
+        eventItemOwners.set(item, { name: ev.name, eventId: ev.fields?.event_id });
         items[item] = {
             name: item, id: null, groups: ['Event'], classification: 'progression', event: true, type: 'Event', max_count: 1,
         };

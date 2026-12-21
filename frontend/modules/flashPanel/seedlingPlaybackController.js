@@ -301,6 +301,11 @@ export function runtimeEventsOf(rules, playerId = ATLAS_CHECK_PLAYER) {
                     + `does not know — not bound as a pickup (only '${GAME_STATE_EVENT_KIND}' events are read)` });
                 continue;
             }
+            // ⛓ rules-near-side-fixes: an event's CREDIT (`credit_of`, a second place to earn the same flag, holding the same
+            // item — `seedlingObstacleEvents.eventCreditAt`) is not a second event: the flag collects the event's own location,
+            // once, whichever side set it (`SeedlingEventCollector._eventAt` reads the first row of a flag), and the item it
+            // grants is the one every rule names.
+            if (loc.credit_of !== undefined) continue;
             events.push({ location: loc.name, eventId: loc.event_id ?? null, level: loc.obstacle?.level ?? null,
                 tag: loc.obstacle?.tag ?? null, obstacle: loc.obstacle ?? null, action: loc.action ?? null,
                 side: loc.side ?? null, across: [...(loc.across ?? [])] });
