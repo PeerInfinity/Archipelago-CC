@@ -225,7 +225,7 @@ import {
     loadServedIndex, loadServedLibrary, parseRegionLibrary, registryCapabilityCheck,
 } from '../procgenPipeline/regionLibraryLoader.js';
 import { EXIT_POCKET_PREFIX, exitPocketNoteOf, pocketsAsWarnings } from './mazeExitPocket.js';
-import { LOAD_OVER_EDITS_TEXT, SET_NOT_KEPT_TEXT, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
+import { LOAD_OVER_EDITS_TEXT, SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
 
 /**
  * ⛓ tile-d3-exit-pocket (⚖ design-13 ruling (C), 2026-12-07) — **THE LAB'S OPEN DOORS** (Recent sets, paste/upload,
@@ -3650,8 +3650,9 @@ export function main() {
         return ok;
     };
 
-    /** The unwritten edits of a room the person opened here. */
-    const ownRoomEdits = () => setRoomSessionNow()?.ops ?? 0;
+    /** The unwritten edits of a room the person opened here: this page's own, or a world's Seedling room in the frame. */
+    const ownRoomEdits = () => (setRoomSessionNow()?.ops ?? 0)
+        + (foreignRoom === null ? 0 : framedRoomEdits(foreignRoom.transport.iframe, foreignRoom.local));
 
     /** ⚖ the maintainer 2026-12-21 — nor over a room that is open with edits. Asked before anything is saved or replaced. */
     const loadRefusedOverEdits = () => {

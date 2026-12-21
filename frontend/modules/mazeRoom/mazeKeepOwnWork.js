@@ -52,3 +52,19 @@ export function noteLanded(session, record, answer) {
     if (!answer.draft) session.parent = answer.entry_id;
     session.landed = record;
 }
+
+/**
+ * The unwritten edits of room `room` of a level set that is open in the Seedling page inside `iframe`, read from that page's
+ * own readout (`watchViewer`'s `__editorEdit`, same origin).
+ * ⛔ Not the `edits` it publishes in `procgenLab:stateChanged`: `watchSummary` takes those from the GENERATE readout, so they
+ * stay 0 on this arm, and an edit publishes nothing at all (measured 2026-12-21: 1 edit, published 0).
+ * ⛔ Nothing readable, a page that is still loading, or another room open there: 0. No refusal on a guess.
+ */
+export function framedRoomEdits(iframe, room) {
+    try {
+        const edit = iframe?.contentWindow?.__editorEdit;
+        return edit?.set?.openRoom === room && Number.isInteger(edit.edits) ? edit.edits : 0;
+    } catch {
+        return 0;
+    }
+}

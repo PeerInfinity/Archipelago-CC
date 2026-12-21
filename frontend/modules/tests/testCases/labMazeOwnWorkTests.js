@@ -3,6 +3,8 @@
 // replaced by the editor's Edit ▸, and both say why; pressed again, the set is a draft in the library when the editor's room is in its
 // place. An own room with an edit refuses Edit ▸ and the lab's own Load, writing nothing. ⛔ MUTANTS: the page declares no `keepOwnWork`
 // → the first press replaces the set; no `ownRoomEdits` → the last Edit ▸ replaces the room.
+// …and the same for a world's SEEDLING room, open in the real Seedling page inside the lab: an edit there refuses both, its undo
+// neither. ⛔ MUTANT: `__editorEdit.edits` renamed or left at 0 in `watchViewer.js` → the edit is lost again, and this row is red.
 //
 // ⛓ The row SETS its own state (⚖), through `labMazeMechanismTests.inMazeLab`. Registered right after the sink tool's row.
 import { registerTest } from '../testRegistry.js';
@@ -15,6 +17,32 @@ const WAIT = 20000;
 const HUB_WORLD = './presets/procgen_maze/AP_1/AP_1_rules.json';
 const HUB = '.apworld-editor-panel';
 
+/** The real APWorld Editor over a world with a maze region: `edit()` presses that region's Edit ▸. Null when it isn't there. */
+async function editorWithMaze(tc, tag) {
+  await tc.loadRulesFromFile(HUB_WORLD);
+  await tc.stateManager.pingWorker(tag, 8000);
+  tc.eventBus.publish('ui:activatePanel', { panelId: 'apworldEditorPanel' });
+  const hub = await tc.pollForValue(() => {
+    const p = document.querySelector(HUB)?.__panel;
+    return p?.rulesDoc ? p : null;
+  }, 'the APWorld Editor holds a document', WAIT, 50);
+  const region = hub && Object.entries(hub.rulesDoc.preset_sidecars[hub.playerId]).find(([, e]) => e.substrate === 'maze')?.[0];
+  tc.reportCondition(`the APWorld Editor holds a maze region (${region})`, !!region);
+  if (!region) return null;
+  return {
+    hub,
+    region,
+    edit() {
+      hub._selectTab('regions');
+      document.querySelector(`${HUB} .apworld-region-block[data-region-name="${region}"] .apworld-edit-room`)?.click();
+    },
+    async says(label, want) {
+      await tc.pollForCondition(() => hub._opMessage === want, label, WAIT, 50);
+      tc.assertEqual(label, want, String(hub._opMessage));
+    },
+  };
+}
+
 const testMazeLabOwnWorkKept = (tc) => inMazeLab(tc, {
   rowId: ROW_ID, libraryId: 'own_work', name: 'own work row: a corridor', rows: ['#######', '#......', '#######'],
   item: { x: 4, y: 1, name: 'In the corridor' }, exit: { x: 6, y: 1 },
@@ -24,25 +52,9 @@ const testMazeLabOwnWorkKept = (tc) => inMazeLab(tc, {
   const saves = () => win().__labLibrary?.saves ?? [];
   const wait = (fn, label) => tc.pollForCondition(fn, label, WAIT, 50);
 
-  /* ── the editor, with a maze region ── */
-  await tc.loadRulesFromFile(HUB_WORLD);
-  await tc.stateManager.pingWorker(ROW_ID, 8000);
-  tc.eventBus.publish('ui:activatePanel', { panelId: 'apworldEditorPanel' });
-  const hub = await tc.pollForValue(() => {
-    const p = document.querySelector(HUB)?.__panel;
-    return p?.rulesDoc ? p : null;
-  }, 'the APWorld Editor holds a document', WAIT, 50);
-  const region = hub && Object.entries(hub.rulesDoc.preset_sidecars[hub.playerId]).find(([, e]) => e.substrate === 'maze')?.[0];
-  tc.reportCondition(`the APWorld Editor holds a maze region (${region})`, !!region);
-  if (!region) return;
-  const edit = () => {
-    hub._selectTab('regions');
-    document.querySelector(`${HUB} .apworld-region-block[data-region-name="${region}"] .apworld-edit-room`)?.click();
-  };
-  const editorSays = async (label, want) => {
-    await wait(() => hub._opMessage === want, label);
-    tc.assertEqual(label, want, String(hub._opMessage));
-  };
+  const editor = await editorWithMaze(tc, ROW_ID);
+  if (!editor) return;
+  const { hub, region, edit, says: editorSays } = editor;
   try {
     /* ── 1. a changed set, and a save that fails ── */
     if (!await paste(library, 'the SET arm holds the person\'s set')) return;
@@ -94,6 +106,106 @@ registerTest({
     + 'saved once and listed under Recent sets, and the editor\'s room opens. An own room with an edit refuses Edit ▸ and the lab\'s own Load. '
     + 'Frame put back; world reloaded; database deleted.',
   testFunction: testMazeLabOwnWorkKept,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+const FRAME_ROW_ID = 'maze-lab-own-seedling-room-kept';
+
+const testMazeLabOwnSeedlingRoomKept = (tc) => inMazeLab(tc, {
+  rowId: FRAME_ROW_ID, libraryId: 'own_seedling', name: 'own Seedling room row: a corridor', rows: ['#######', '#......', '#######'],
+  item: { x: 4, y: 1, name: 'In the corridor' }, exit: { x: 6, y: 1 },
+}, async ({ library, doc }) => {
+  const at = (rel) => import(/* @vite-ignore */ new URL(rel, document.baseURI).href);
+  const [{ writeBundle }, { loadJSZipBrowser, JSZIP_SCRIPT }, { emptyWorld }, { emptyMazeOverlay }, { emptyOverlay }, { buildLevelSet }, { emptyLevel }] = await Promise.all([
+    at('./modules/presets/documentBundle.js'), at('./modules/presets/loadJSZipBrowser.js'), at('./modules/procgenCore/worldDocument.js'),
+    at('./modules/mazeRoom/mazeAtlasDerivation.js'), at('./modules/seedlingDemo/seedlingSetOverlay.js'),
+    at('./modules/seedlingDemo/levelSetExporter.js'), at('./modules/seedlingDemo/procgenLevel.js'),
+  ]);
+  const levels = buildLevelSet([0, 1].map((level) => emptyLevel({ level })), { setId: 'own-seedling-room', link: true }).set;
+  const world = emptyWorld([
+    { id: 'seed', kind: 'level-set', overlay: emptyOverlay(), substrate: 'flash_seedling', doc_id: levels.set_id },
+    { id: 'mz', kind: 'region-library', overlay: emptyMazeOverlay(), substrate: 'maze', doc_id: library.library_id },
+  ]);
+  const zip = await writeBundle([{ kind: 'world', doc: world }, { kind: 'level-set', doc: levels }, { kind: 'region-library', doc: library }],
+    { jszip: await loadJSZipBrowser({ src: JSZIP_SCRIPT }) });
+
+  const win = () => doc().defaultView;
+  const set = () => win().__mazeLab?.set ?? null;
+  const frames = () => [...doc().querySelectorAll('#labSetForeignFrame iframe')];
+  const framed = () => frames()[0]?.contentWindow ?? null;
+  const wait = async (fn, label, ms = WAIT) => {
+    const ok = !!await tc.pollForCondition(() => { try { return fn(); } catch { return false; } }, label, ms, 50);
+    tc.reportCondition(label, ok);
+    return ok;
+  };
+  const note = () => doc().getElementById('labSetLoadNote').textContent;
+  const editor = await editorWithMaze(tc, FRAME_ROW_ID);
+  if (!editor) return;
+  const { hub, region, edit, says: editorSays } = editor;
+
+  const openWorldRoom = async () => {
+    const upload = doc().getElementById('labSetUpload');
+    const files = new (win().DataTransfer)();
+    files.items.add(new (win().File)([zip], 'world.zip', { type: 'application/zip' }));
+    upload.files = files.files;
+    upload.dispatchEvent(new (win().Event)('change', { bubbles: true }));
+    if (!await wait(() => set()?.world != null && set().mounted, 'the lab holds the world')) return false;
+    doc().getElementById('editSetRowOpen_0').click();
+    return wait(() => framed()?.__editorEdit?.set?.openRoom === 0 && !framed().document.getElementById('editRoomClose').disabled,
+      'its Seedling room is open in the Seedling page', 60000);
+  };
+  /** One painted tile: the first terrain that changes it. */
+  const place = async () => {
+    const w = framed();
+    const pick = (id, value) => {
+      const e = w.document.getElementById(id);
+      e.value = value;
+      for (const type of ['input', 'change']) e.dispatchEvent(new w.Event(type, { bubbles: true }));
+    };
+    pick('genEditTool', 'paint');
+    const terrain = [...w.document.getElementById('genEditTerrain').options].map((o) => o.value);
+    const canvas = w.document.getElementById('canvas');
+    const box = canvas.getBoundingClientRect();
+    for (const t of terrain) {
+      pick('genEditTerrain', t);
+      canvas.dispatchEvent(new w.MouseEvent('click', { bubbles: true, clientX: box.left + 0.3 * box.width, clientY: box.top + 0.3 * box.height }));
+      if (w.__editorEdit.editList.length > 0) break;
+    }
+    return wait(() => w.__editorEdit.editList.length === 1, 'one edit in the Seedling page');
+  };
+  const upload = (value) => { doc().getElementById('labSetText').value = JSON.stringify(value); doc().getElementById('labSetLoad').click(); };
+
+  try {
+    if (!await openWorldRoom() || !await place()) return;
+    edit();
+    await editorSays('an edit there: the editor\'s Edit ▸ is refused', notOpenedText(region, 'maze', 'room-open'));
+    upload(library);
+    await wait(() => note() === LOAD_OVER_EDITS_TEXT, 'an edit there: the lab\'s own Load is refused');
+    tc.assertEqual('…and the room is still open with its edit', '1/1', `${frames().length}/${framed()?.__editorEdit?.editList.length}`);
+
+    framed().document.getElementById('genEditUndo').click();
+    await wait(() => framed().__editorEdit.editList.length === 0, 'the edit is undone');
+    upload(library);
+    await wait(() => set()?.library_id === library.library_id && frames().length === 0, 'undone: the lab\'s own Load loads');
+
+    if (!await openWorldRoom() || !await place()) return;
+    framed().document.getElementById('genEditUndo').click();
+    await wait(() => framed().__editorEdit.editList.length === 0, 'the edit is undone again');
+    edit();
+    await wait(() => set()?.openRoom === 0 && set().library_id?.startsWith(`hub-${region}-`), 'undone: the editor\'s Edit ▸ opens its room');
+  } finally {
+    hub._closeRoomEditor();
+  }
+});
+
+registerTest({
+  id: FRAME_ROW_ID,
+  name: 'Maze lab: a world\'s Seedling room open in the real Seedling page, with an edit, is not lost to Edit ▸ or to another load; undone, nothing is refused',
+  description: 'lab-maze-older-issues (⚖ the maintainer 2026-12-20, 2026-12-21): the hosted maze lab on the row\'s own database (asserted '
+    + 'absent), the real APWorld Editor in front, a world of a level set and a maze library. The Seedling page\'s own count of edits, read by the maze '
+    + 'page, refuses both with the approved sentences; at 0 both go on. Frame put back; world reloaded; database deleted.',
+  testFunction: testMazeLabOwnSeedlingRoomKept,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });

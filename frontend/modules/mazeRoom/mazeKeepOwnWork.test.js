@@ -4,7 +4,7 @@
  * What the page makes of both is measured in a browser (the in-app row and the before/after table of the slice).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KEEP_ROUNDS, KEEP_WAIT_MS, LOAD_OVER_EDITS_TEXT, SET_NOT_KEPT_TEXT, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
+import { KEEP_ROUNDS, KEEP_WAIT_MS, LOAD_OVER_EDITS_TEXT, SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
 
 const settle = () => new Promise((done) => { setTimeout(done, 0); });
 
@@ -178,5 +178,28 @@ describe('a kept set under "Recent sets"', () => {
         const entry = async (s) => (await library.entriesOf(s.lineageId)).entries.map((e) => e.members[0].doc_id);
         expect(await entry(mine)).toEqual(['mine']);
         expect(await entry(other)).toEqual(['other']);
+    });
+});
+
+/** The real Seedling page behind this shape is the in-app row `maze-lab-own-seedling-room-kept`. */
+describe('framedRoomEdits', () => {
+    const frame = (edit) => ({ contentWindow: { __editorEdit: edit } });
+
+    it('the count of the room that is open there', () => {
+        expect(framedRoomEdits(frame({ edits: 2, set: { openRoom: 1 } }), 1)).toBe(2);
+        expect(framedRoomEdits(frame({ edits: 0, set: { openRoom: 1 } }), 1)).toBe(0);
+    });
+
+    it.each([
+        ['no frame', null],
+        ['no page in it yet', {}],
+        ['a page without the readout', { contentWindow: {} }],
+        ['a refused readout with no set', frame({ status: 'refused', edits: 3 })],
+        ['no room open yet', frame({ edits: 3, set: { openRoom: null } })],
+        ['another room open', frame({ edits: 3, set: { openRoom: 0 } })],
+        ['no count', frame({ set: { openRoom: 1 } })],
+        ['a frame that can\'t be read', { get contentWindow() { return { get __editorEdit() { throw new Error('cross-origin'); } }; } }],
+    ])('%s: no edits', (_what, iframe) => {
+        expect(framedRoomEdits(iframe, 1)).toBe(0);
     });
 });
