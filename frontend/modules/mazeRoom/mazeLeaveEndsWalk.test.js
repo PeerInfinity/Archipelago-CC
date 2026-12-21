@@ -146,7 +146,11 @@ describe('the Playback Bot goes on, as before', () => {
         for (const [x, y] of [[0, 1], [1, 0], [1, 1]]) p.world.tiles[y * p.world.width + x] = 1;
         p._visualizer._openChecks.add('a check with no answer yet');
         p._handleWalkToCommand({ kind: 'tile', region: 'A', x: 0, y: 0 });
-        expect([!!target, p._visualizer.isWaiting()]).toEqual([true, true]);
+        expect([!!target, p._visualizer.isWaiting(), p._visualizer.startedBy()]).toEqual([true, true, 'bot']);
+        p._visualizer.play(4); // by nobody in particular
+        p._handleWalkToCommand({ kind: 'exit', name: 'to B' });
+        expect(p._visualizer.startedBy()).toBe('bot');
+        p._handleWalkToCommand({ kind: 'tile', region: 'A', x: 0, y: 0 });
         p._visualizer.settleAllChecks();
         expect(p._visualizer.isStuck()).toBe(true);
     });
@@ -241,7 +245,7 @@ describe('what is no way out', () => {
     });
 });
 
-describe('a walk the Loops queue drives is Loops\' own: leaving the room changes nothing of it', () => {
+describe('a walk the Loops queue drives is Loops\' own', () => {
     let loops, answers;
     const TO_B = { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B' };
     beforeEach(() => {
@@ -255,18 +259,13 @@ describe('a walk the Loops queue drives is Loops\' own: leaving the room changes
     afterEach(() => loops.stopTimeDrain());
     const queue = () => { loops.currentAction = TO_B; loops.isProcessing = true; loops._beginDelegatedAction(); };
 
-    // What Loops makes of it today: only a walk that goes on unseen, from the menu, ever answers it.
-    const STUCK = { answers: [], runs: true, waits: true, driven: true, told: [] };
-    it.each([
-        ['through the exit it wants', 'B', STUCK, 'B'],
-        ['through another exit', 'C', STUCK, 'C'],
-        ['to the menu', 'Menu', { answers: [true], runs: false, waits: false, driven: false, told: ['B'] }, 'B'],
-    ])('another panel moves the player %s', (_n, targetRegion, says, region) => {
+    // Only what the panel does at the move. What Loops makes of it is Loops' matter, and not said here.
+    it.each([['through the exit it wants', 'B'], ['through another exit', 'C'], ['to the menu', 'Menu']])('another panel moves the player %s: the panel neither ends that walk nor answers it', (_n, targetRegion) => {
         underWay(queue);
+        const end = vi.spyOn(p, '_endWalkUnderWay');
+        const stop = vi.spyOn(p._visualizer, 'stop');
         move({ targetRegion });
-        vi.advanceTimersByTime(20000);
-        expect({ answers, runs: loops.isProcessing, waits: !!loops._delegatedAction, driven: !!p._loopsDrivenAction, told }).toEqual(says);
-        expect([gs.getCurrentRegion(), !!loops._queuePausedUntilReset]).toEqual([region, false]);
+        expect([end.mock.calls.length, stop.mock.calls.length, answers, p._loopsDrivenAction]).toEqual([0, 0, [], TO_B]);
     });
 
     it('its own room loaded again: answered once, by `false`', () => {

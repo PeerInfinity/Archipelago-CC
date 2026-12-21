@@ -754,6 +754,12 @@
             "_comment": "maze-walk-start: Seedling level 36 in the Maze panel: real key presses, then the real play button. The walk goes on from where the player stands, one cell at most between two draws; Stop after more keys moves nobody. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-restart-ends-the-walk",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-leave-ends-walk: a generated maze world that starts at Menu, Loop mode off: the real play button, then the real Restart button, and the player stays at Menu until the exit there is clicked; the same with Explore; a walk left alone goes on through its own exits. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
