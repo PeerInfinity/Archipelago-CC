@@ -21,7 +21,7 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { SERVED_LIBRARY_DIR, SERVED_LIBRARY_INDEX } from '../procgenPipeline/regionLibraryLoader.js';
 import {
     REGENERATE_FROM_LIBRARY, REGENERATE_LIBRARY_NEEDS_HOOK, REGENERATE_LIBRARY_NO_SEED,
-    REGENERATE_RULES_UNCHANGED, REGENERATE_SURPLUS_DROPPED, applyRulesDocOp, describeRegeneration,
+    REGENERATE_SURPLUS_DROPPED, applyRulesDocOp, describeRegeneration,
 } from './rulesDocOps.js';
 import { sidecarIssues } from './sidecarIssues.js';
 import {
@@ -103,7 +103,7 @@ describe('every served entry × every committed region of its substrate', () => 
     });
 
     it.each(PAIRS.map((x) => [`${x.docName} p${x.p} ${x.region} (${x.substrate}) ← ${x.entry.entry_id}`, x]))(
-        '%s: clean (0 new errors, names kept, only the entry moved) or refused by the slot rule',
+        '%s: clean (0 new errors, names kept, only the entry and its rules moved) or refused by the slot rule',
         (_, { doc, p, region, pack, entry }) => {
             const nLocs = docLocationNames(doc, p, region).length;
             const res = applyRulesDocOp(doc, libOp(p, region, pack, entry));
@@ -114,7 +114,7 @@ describe('every served entry × every committed region of its substrate', () => 
             }
             expect(res.ok, res.error).toBe(true);
             expect(res.description).toContain(`${REGENERATE_FROM_LIBRARY} \`${entry.name}\` (\`${pack.library_id}\`)`);
-            expect(res.description).toContain(REGENERATE_RULES_UNCHANGED);
+            expect(res.description).toContain('; location names unchanged');
             // 0 NEW sidecar errors in the slot
             const before = errorKeys(doc, p);
             expect([...errorKeys(res.doc, p)].filter((k) => !before.has(k))).toEqual([]);
@@ -122,9 +122,12 @@ describe('every served entry × every committed region of its substrate', () => 
             const built = res.doc.preset_sidecars[p][region];
             const names = substrateRegistry.get(built.substrate).apLocationNamesOf(built.playable_payload);
             for (const n of docLocationNames(doc, p, region)) expect(names).toContain(n);
-            // the deep diff is the entry's path only
+            // the deep diff is the entry, and the region's access rules (`libraryRoomRules.test.js`)
             const other = structuredClone(res.doc);
             other.preset_sidecars[p][region] = doc.preset_sidecars[p][region];
+            for (const key of ['exits', 'locations']) {
+                other.regions[p][region][key]?.forEach((e, k) => { e.access_rule = doc.regions[p][region][key][k].access_rule; });
+            }
             expect(bytes(other)).toBe(bytes(doc));
         },
     );

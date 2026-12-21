@@ -1,6 +1,6 @@
 /**
  * detourLazyVias — ⛓⛓⛓ SEEDLING HAMMER-PHASE DETOUR COST: THE DETOUR RUNG PLANS A VIA CELL'S LEG ONLY WHEN ITS SEARCH
- * REACHES THAT CELL (`DETOUR_LAZY_VIAS`, OFF).
+ * REACHES THAT CELL (`DETOUR_LAZY_VIAS`, ON by default).
  *
  * ⚖ The user approved the slice on 2026-12-09 (*"(d) DETOUR via-set cost"*: measure first, switch-guarded OFF).
  *
@@ -26,18 +26,19 @@
  * Nothing here reads a level, a coordinate or a class name.
  *
  * ⛓ THE THREAD: read inside `deriveChaserDetour` (solverBot), i.e. the page's SOLVE WORKER and node; no main-thread
- * mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_DETOUR_LAZY_VIAS=1`) is the whole page
+ * mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_DETOUR_LAZY_VIAS=0`) is the whole page
  * wiring. `withDetourLazyVias(enabled, fn)` for a row or a witness.
  *
  * `counts` (an instrument, read by nothing that decides): `calls` lazy searches run, `cells` cells they could have
  * planned, `planned` root legs they did plan, `settled` of those planned only to settle a refusal's counts.
  */
 
+// ON with the other five L102-L104 switches (⚖ the maintainer 2026-12-16: on if no route is lost and no hit appears); `SEEDLING_DETOUR_LAZY_VIAS=0` turns it off.
 export const DETOUR_LAZY_VIAS = {
-    enabled: globalThis.process?.env?.SEEDLING_DETOUR_LAZY_VIAS === '1',
+    enabled: globalThis.process?.env?.SEEDLING_DETOUR_LAZY_VIAS !== '0',
     counts: { calls: 0, cells: 0, planned: 0, settled: 0 },
 };
-export const DETOUR_LAZY_VIAS_DEFAULT = false;
+export const DETOUR_LAZY_VIAS_DEFAULT = true;
 
 /** Zero `DETOUR_LAZY_VIAS.counts`. */
 export function resetDetourLazyViasCounts() {

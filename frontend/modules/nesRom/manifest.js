@@ -249,6 +249,14 @@ export function buildManifest(input, opts = {}) {
             if (!ruleByKey.has(key)) ruleByKey.set(key, rule);
         }
     }
+    // S17: a pull's clearance is a gate of no cell (its trap asks it)
+    for (const [room, world] of rooms) {
+        for (const p of world.pulls ?? []) {
+            const rule = clearanceRule(world.obstacleLib[p.gate], `room ${room} pull ${p.gate}`);
+            const key = canonicalJson(rule);
+            if (!ruleByKey.has(key)) ruleByKey.set(key, rule);
+        }
+    }
     const prevGates = prev?.gates?.map((g) => ({ id: g.id, name: canonicalJson(g.rule) }));
     const gateTable = assignIds([...ruleByKey.keys()], prevGates);
     const prevGateRule = new Map((prev?.gates ?? []).map((g) => [g.id, g.rule]));

@@ -338,7 +338,7 @@ describe('menuPanel module', () => {
         expect(order).toEqual(['dispatch:Menu', `bus:${RESTARTED_EVENT}:world:Menu:Overworld`]);
     });
 
-    it('a loop-mode Restart announces mode "loop" (the loops delegation moved nobody here)', async () => {
+    it('a loop-mode Restart announces mode "loop" (moving the player is for loops, not this panel)', async () => {
         const loopState = { restartFromStart: () => {} };
         await boot({ gameState: freshGameState('Overworld'), loopModeActive: true, loopState });
         restart();

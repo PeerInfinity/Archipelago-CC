@@ -73,17 +73,6 @@ export function unclearedAfterTextOf(model, state, i) {
 }
 
 /**
- * Where a queue ends: the destination of its last `regionMove`, else `fallback` (the player's region).
- * @param {object[]} path - gameState path entries
- */
-export function queueEndRegion(path, fallback = null) {
-    for (let k = (path?.length ?? 0) - 1; k >= 0; k--) {
-        if (path[k]?.type === 'regionMove') return path[k].destinationRegion;
-    }
-    return fallback;
-}
-
-/**
  * The plan of performing node `nodeId` once, or every remaining time.
  * @param {object} model - the runtime model (`actionModel`'s shape)
  * @param {object} input

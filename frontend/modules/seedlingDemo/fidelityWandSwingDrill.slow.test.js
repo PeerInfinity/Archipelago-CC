@@ -18,6 +18,8 @@ import { runTape } from './tapeRunner.js';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = join(HERE, 'fixtures');
 const VANILLA = atlasLevelSource();
+/** The OFF arm pins both keys: `itemPressHeldBySlash` ships ON since the wand-shot group. */
+const OFF = { itemPressHeldBySlash: false, drillSightLineGame: false };
 const WAND = { wandShotTrapBodies: true, wandShotEnemyBodies: true };
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const FILES = [...readdirSync(join(FIX, 'tapes')).filter((f) => f.endsWith('.json')).map((f) => join(FIX, 'tapes', f)),
@@ -28,10 +30,10 @@ const play = (tape, over) => withContactFidelity(over, () => {
 
 describe('WANDSWINGDRILL — every committed tape, ON vs OFF', () => {
     for (const [arm, base, on] of [
-        ['itemPressHeldBySlash alone', {}, { itemPressHeldBySlash: true }],
-        ['drillSightLineGame alone', {}, { drillSightLineGame: true }],
-        ['both', {}, { itemPressHeldBySlash: true, drillSightLineGame: true }],
-        ['both, beside both wand keys', WAND, { itemPressHeldBySlash: true, drillSightLineGame: true }],
+        ['itemPressHeldBySlash alone', OFF, { itemPressHeldBySlash: true }],
+        ['drillSightLineGame alone', OFF, { drillSightLineGame: true }],
+        ['both', OFF, { itemPressHeldBySlash: true, drillSightLineGame: true }],
+        ['both, beside both wand keys', { ...OFF, ...WAND }, { itemPressHeldBySlash: true, drillSightLineGame: true }],
     ]) {
         it(`no tape moves (${arm})`, () => {
             const movers = [];

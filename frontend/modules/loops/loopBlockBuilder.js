@@ -912,11 +912,11 @@ export class LoopBlockBuilder {
           // user:exitClicked stays as the Exits panel's signal for
           // genuine "click to navigate" intent; this in-panel click
           // is purely a queue-build action.
-          this.loopUI.gameStateAPI?.updatePath?.(
+          if (this.loopUI.gameStateAPI?.updatePath?.(
             connectedRegionName,
             exitDef.name,
             regionName,
-          );
+          ) === false) return; // refused, and said so
           this.loopUI.navigateToRegion(connectedRegionName);
         });
       }

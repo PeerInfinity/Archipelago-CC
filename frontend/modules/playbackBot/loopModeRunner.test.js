@@ -71,11 +71,12 @@ describe('LoopModeRunner', () => {
     it('each loop goes back to the start by Loops\' clearQueue before its path is written', () => {
         const { game, runner } = makeGame();
         const order = [];
-        game.loopState.clearQueue = () => order.push('clear');
+        game.loopState.clearQueue = (opts) => order.push(`clear ${JSON.stringify(opts)}`);
         const setPath = game.gameState.setPath;
         game.gameState.setPath = (p) => { order.push('setPath'); setPath(p); };
         runner.start();
-        expect(order).toEqual(['clear', 'setPath']);
+        // no reset of its own: Restart's, right after, is the loop's one
+        expect(order).toEqual(['clear {"newLoop":false}', 'setPath']);
     });
 
     it('a region whose queue takes no explore counts as discovered: the loop checks instead of exploring there', () => {

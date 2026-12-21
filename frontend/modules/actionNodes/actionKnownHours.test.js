@@ -177,7 +177,7 @@ describe('(iii) outside a hidden window: "not now", no reason, no auto-wait', ()
         expect(p).toMatchObject({ ok: false, code: NOT_NOW.code, text: 'not now' });
         expect(p.text).not.toMatch(SAYS_NO_HOUR);
         const added = [];
-        const gs = { isLoopModeActive: true, getPath: () => [], getCurrentRegion: () => 'desk_late', startRegions: [], addCustomAction: (...a) => { added.push(a); return true; } };
+        const gs = { isLoopModeActive: true, getPath: () => [], getCurrentRegion: () => 'desk_late', getLastRegionInPath: () => 'desk_late', startRegions: [], addCustomAction: (...a) => { added.push(a); return true; } };
         const r = performNode({ runtime: rt, gameState: () => gs, dispatcher: null }, 'desk_late');
         expect(r).toMatchObject({ ok: false, code: NOT_NOW.code, text: 'not now' });
         expect(added).toEqual([]);

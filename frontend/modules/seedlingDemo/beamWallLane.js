@@ -1,6 +1,6 @@
 /**
  * beamWallLane — ⛓⛓⛓ SEEDLING HAMMER-PHASE L104 BEAM LANE WALK: A CORRIDOR ALONG ONE BEAM BAND RIDES THE FLOOR'S WALL
- * ON THE SIDE THE BAND'S FIRING NEVER REACHES, RE-READ EVERY UPDATE (`BEAM_WALL_LANE`, OFF).
+ * ON THE SIDE THE BAND'S FIRING NEVER REACHES, RE-READ EVERY UPDATE (`BEAM_WALL_LANE`, ON by default).
  *
  * ⚖ The user approved the slice on 2026-12-08 (*"L104 band lane walk (Recommended)"*): most of the L103 refusals left
  * behind `PHASE_SERIES_PARTIAL` sit in the gap between `beamtower@208,248`'s band and the row's edge, and fidelity's
@@ -34,16 +34,17 @@
  * caller's floor test and the walk's waypoints.
  *
  * ⛓ THE THREAD: read inside `solveSegment`'s PHASE arm (solverBot), i.e. the page's SOLVE WORKER and node; no
- * main-thread mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_BEAM_WALL_LANE=1`) is the
+ * main-thread mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_BEAM_WALL_LANE=0`) is the
  * whole page wiring. `withBeamWallLane(enabled, fn)` for a row or a witness. OFF nothing here is read.
  */
 import { phaseBeamTowerAt } from './dangerMap.js';
 import { waypointReached } from './botDriverV2.js';
 
+// ON with the other five L102-L104 switches (⚖ the maintainer 2026-12-16: on if no route is lost and no hit appears); `SEEDLING_BEAM_WALL_LANE=0` turns it off.
 export const BEAM_WALL_LANE = {
-    enabled: globalThis.process?.env?.SEEDLING_BEAM_WALL_LANE === '1',
+    enabled: globalThis.process?.env?.SEEDLING_BEAM_WALL_LANE !== '0',
 };
-export const BEAM_WALL_LANE_DEFAULT = false;
+export const BEAM_WALL_LANE_DEFAULT = true;
 
 /**
  * The steer's bounds. `speed`/`slack` are BEAMLANE's crossing price (`BEAM_LANE_RUNG.crossSpeed`/`crossSlack`: the
@@ -138,14 +139,40 @@ export function beamWallLaneSteer(run, towers, clock, tolerance, wps, floorFree,
         if (!memo.has(k)) memo.set(k, floorFree(x, y));
         return memo.get(k);
     };
+    // a walk asks the same columns every update, so each interval (`floorIntervalAt` reads only these two) is kept too
+    const intervals = new Map();
+    const intervalAt = (x, y) => {
+        const xr = Math.round(x);
+        const row = Math.round(y / rung.step);
+        if (!intervals.has(xr)) intervals.set(xr, new Map());
+        const column = intervals.get(xr);
+        if (!column.has(row)) column.set(row, floorIntervalAt(free, xr, row * rung.step, rung));
+        return column.get(row);
+    };
     const spanFloor = (a, b, y) => {
         let iv = null;
         for (let x = a; ; x = Math.min(b, x + 4)) {
-            const c = floorIntervalAt(free, x, y, rung);
+            const c = intervalAt(x, y);
             if (!c) return iv;
             iv = iv ? { lo: Math.max(iv.lo, c.lo), hi: Math.min(iv.hi, c.hi) } : c;
             if (x >= b) return iv;
         }
+    };
+    // each horizontal band firing on update `u`: {xl, xr, zl, zh}, its x span and the centre-y it blocks
+    const firings = new Map();
+    const firingsAt = (u) => {
+        if (firings.has(u)) return firings.get(u);
+        const out = [];
+        towers.forEach((h, i) => {
+            const at = phaseBeamTowerAt(run, h, clock, u);
+            for (const d of sides[i]) {
+                if (at.rect === null || at.direction !== d) continue;
+                const r = at.band(d);
+                out.push({ xl: r.x, xr: r.x + r.w, zl: r.y - 3, zh: r.y + r.h + 2 });
+            }
+        });
+        firings.set(u, out);
+        return out;
     };
     /** The relevant firing from update `t` on (ongoing, or the next to start within `lookAhead`): {start, lo, hi}. */
     const firingFrom = (t, xL, xR, floor) => {
@@ -155,20 +182,12 @@ export function beamWallLaneSteer(run, towers, clock, tolerance, wps, floorFree,
         for (let u = t; u <= t + 2 * rung.lookAhead; u += 1) {
             if (start === null && u > t + rung.lookAhead) break;
             let any = false;
-            towers.forEach((h, i) => {
-                const at = phaseBeamTowerAt(run, h, clock, u);
-                for (const d of sides[i]) {
-                    if (at.rect === null || at.direction !== d) continue;
-                    const r = at.band(d);
-                    if (r.x > xR || r.x + r.w < xL) continue;
-                    const zl = r.y - 3;
-                    const zh = r.y + r.h + 2;
-                    if (zh < floor.lo || zl > floor.hi) continue;
-                    any = true;
-                    lo = Math.min(lo, zl);
-                    hi = Math.max(hi, zh);
-                }
-            });
+            for (const { xl, xr, zl, zh } of firingsAt(u)) {
+                if (xl > xR || xr < xL || zh < floor.lo || zl > floor.hi) continue;
+                any = true;
+                lo = Math.min(lo, zl);
+                hi = Math.max(hi, zh);
+            }
             if (any) start ??= u;
             else if (start !== null) break;
         }
@@ -181,7 +200,7 @@ export function beamWallLaneSteer(run, towers, clock, tolerance, wps, floorFree,
         // the LANE's floor: the waypoint's own floor over the walk's x span; HERE: the player's, when outside it
         const row = spanFloor(Math.min(...xs), Math.max(...xs), wp.y);
         const inRow = row !== null && st.y >= row.lo && st.y <= row.hi;
-        const here = inRow ? row : floorIntervalAt(free, st.x, st.y, rung);
+        const here = inRow ? row : intervalAt(st.x, st.y);
         const lane = row ?? here;
         if (!lane) return plain();
         const f = firingFrom(tick, st.x - 2, st.x + 2, here && row

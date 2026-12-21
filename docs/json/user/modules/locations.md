@@ -45,14 +45,13 @@ The row at the top of the panel sets what a click on a location card does. The s
   - **Check the location** — *Check it now* (the default), *Send the bot to check it* (the [Playback Bot](playbackBot.md) goes there and checks it), or *off*.
   - **Teleport to it in Flash** — off at first; there while the [Flash panel](flashPanel.md) runs a game that can teleport.
   - **Scroll the Regions panel to it** — off at first.
+  - **In Loop mode** — there only while Loop mode is on: *Same as above* (the default), *Add it to the Loops queue*, or *Rebuild the Loops queue up to it*. See [what a click does in Loop mode](loops.md#clicks-in-other-panels).
 
 While a click sends the bot, a second line shows what the bot says, for example *Bot: walking to "…"*, or why it could not go. While the bot is in a run, and in Loop mode, a click does not send it.
 
-In Loop mode, with **Click-to-queue** set in the [Loops](../../features/loops.md) panel, *Check it now* adds to the Loops queue instead, and the strip says so.
-
 ## Interactions
 
-**Click a location card** to check it, or to do what the **On click** strip is set to. When the click checks it, the card turns blue (pending) until the check is confirmed by the state manager. If the check is rejected (e.g., the location became inaccessible), the pending state is cleared.
+**Click a location card** to check it, or to do what the **On click** strip is set to. When the click checks it at once, the card turns blue (pending) until the check is confirmed by the state manager. If the check is rejected (e.g., the location became inaccessible), the pending state is cleared.
 
 **Click a region link** to navigate to that region in the Regions panel.
 

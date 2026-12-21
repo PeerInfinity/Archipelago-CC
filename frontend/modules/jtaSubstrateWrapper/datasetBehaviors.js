@@ -42,7 +42,7 @@ export const EFFECT_KINDS = Object.freeze({
   // exactly one of flat / per_reset per entry: `flat` adds that much max
   // energy once when the perk is granted (fork EFFECTS.starting_energy_flat
   // _run, the tryAddPerk position); `per_reset` (+ curve "linear") grows max
-  // energy by (current_zone + 1) * per_reset on every energy reset while the
+  // energy by getEnergyGrowthZone() * per_reset on every energy reset while the
   // perk is held (EFFECTS.starting_energy_growth_run, the
   // calcEnergeticMemoryGain base term). Perk entries only; scope "run" and
   // curve "linear" only — the prestige-side starting-energy keys stay

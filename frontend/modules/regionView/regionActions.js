@@ -132,8 +132,8 @@ export function planDirectMove(h, target, { onError = null } = {}) {
 /* ── path edits ──────────────────────────────────────────────────────── */
 
 /**
- * Extend the game-state path to `target`. With no path yet, publish one `user:regionMove` and let gameState build
- * it. Else walk from the path's last region, all the way (⚖ no "one step", user 2026-11-17; its option and the
+ * Extend the game-state path to `target`. With no path yet (outside Loop mode), publish one `user:regionMove` and let
+ * gameState build it. Else walk from the path's last region, all the way (⚖ no "one step", user 2026-11-17; its option and the
  * one-step moves left this file in CA-S3 with their last caller, the Region Map's interim click reader).
  * → { ok: false, reason: 'already-there' | 'no-path', from? }
  *   | { ok: true, kind: 'single', from }                 (no path yet: one move published)
@@ -144,7 +144,8 @@ export function planDirectMove(h, target, { onError = null } = {}) {
 export function addToPath(h, target, { source, beforeExecute = null } = {}) {
     const gameState = h.gameState;
     const currentPath = gameState.getPath();
-    if (!currentPath || currentPath.length === 0) {
+    // In Loop mode an empty queue ends at the loop start: the whole way from there, with its exits.
+    if (!gameState.isLoopModeActive && (!currentPath || currentPath.length === 0)) {
         const currentRegion = gameState.getCurrentRegion();
         if (currentRegion === target) return { ok: false, reason: 'already-there', from: currentRegion };
         h.dispatcher.publish('user:regionMove', {
@@ -209,13 +210,14 @@ export function locationChecksAllowed({ active = false, settings = {} } = {}) {
  * Publish one `user:locationCheck` under `originator`. Reads `h.dispatcher`.
  * → { ok: true } | { ok: false, reason: 'no-dispatcher' }
  */
-export function checkLocation(h, { locationName, regionName, originator }) {
+export function checkLocation(h, { locationName, regionName, originator, loopQueue }) {
     if (!h.dispatcher) return { ok: false, reason: 'no-dispatcher' };
     h.dispatcher.publish('user:locationCheck', {
         locationName,
         regionName,
         originator,
         originalDOMEvent: true,
+        ...(loopQueue ? { loopQueue } : {}), // `clickActions.js` `sendClickToLoopsQueue`
     }, {
         initialTarget: 'bottom',
     });
@@ -254,8 +256,7 @@ export function checkAccessibleLocationsInRegion(h, regionName, { originator, sn
 
 /** Add a location check to the game-state path (the "Add locations to path" option). Reads `h.gameState`. */
 export function addLocationCheckToPath(h, locationName, regionName) {
-    h.gameState.addLocationCheck(locationName, regionName);
-    return { ok: true };
+    return h.gameState.addLocationCheck(locationName, regionName) === false ? { ok: false, reason: 'queue-start' } : { ok: true };
 }
 
 /* ── show ────────────────────────────────────────────────────────────── */

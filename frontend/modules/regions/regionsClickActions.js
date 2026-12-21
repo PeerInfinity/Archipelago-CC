@@ -54,6 +54,7 @@ export const REGIONS_SCROLL_TO_ACTION = Object.freeze({
     target: 'location',
     kind: 'toggle',
     initial: () => false,
+    offeredTo: (panelId) => panelId !== 'regions', // it is there already
     run: (h, ctx) => {
         if (!h.eventBus) return { ok: false, reason: 'no-event-bus' };
         h.eventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' });

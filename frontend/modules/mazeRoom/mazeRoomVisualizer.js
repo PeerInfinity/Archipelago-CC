@@ -230,7 +230,6 @@ export class MazeRoomVisualizer {
         this._planIdx = 0;
         this._completed = false;
         this._stuck = false;
-        this._stoppedByGate = false;
     }
 
     /** The AP region the visualizer's world is bound to (null with no world). */

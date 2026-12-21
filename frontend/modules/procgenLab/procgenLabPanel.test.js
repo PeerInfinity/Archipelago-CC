@@ -489,6 +489,50 @@ describe('procgenLabPanel — the panel validates what it sends', () => {
         expect(byRole(panel.getRootElement(), 'payload').value).toBe('{"level":{}}');
     });
 
+    describe('a SEND the page refused, because the person\'s own room is open there with edits', () => {
+        const REFUSED = 'The set was not loaded, because a room with edits is still open. CLOSE it first.';
+        function sender() {
+            const panel = mountPanel('maze');
+            const from = `iframe_${panel.iframeId}`;
+            publishAs('iframe:appReady', { iframeId: panel.iframeId }, from);
+            const loads = [];
+            const load = panel.load.bind(panel);
+            panel.load = (payload, beside) => { loads.push(beside.send); return load(payload, beside); };
+            const at = (role) => byRole(panel.getRootElement(), role);
+            at('payload').value = '{"level":{}}';
+            return {
+                loads, at,
+                note: () => at('note').textContent,
+                state: (beside = {}) => publishAs(LAB_EVENTS.stateChanged, {
+                    substrate: 'maze', iframeId: panel.iframeId, url: 'u', source: 'set', seed: null, step: null, identity: 'i',
+                    certified: null, edits: 0, directives: [], opening: null, ...beside,
+                }, from),
+            };
+        }
+
+        it('says so in place of "SENT", and a state without the field changes no note', () => {
+            const s = sender();
+            s.at('send').onclick();
+            s.state();
+            expect(s.note()).toMatch(/^SENT/);
+            s.state({ sendRefused: s.loads[0] });
+            expect(s.note()).toBe(REFUSED);
+            s.state();
+            expect(s.note()).toBe(REFUSED);
+            s.at('send').onclick();
+            expect(s.note()).toMatch(/^SENT/);
+            expect(new Set(s.loads).size).toBe(2);
+        });
+
+        it.each([['SEND', 'send', /^SENT/], ['TAKE', 'take', /nothing to take yet/]])('an answer to an earlier press does not replace the note of a later %s', (_n, role, note) => {
+            const s = sender();
+            s.at('send').onclick();
+            s.at(role).onclick();
+            s.state({ sendRefused: s.loads[0] });
+            expect(s.note()).toMatch(note);
+        });
+    });
+
     it('TAKE says so when the page has reported no level yet', () => {
         const panel = mountPanel('maze');
         byRole(panel.getRootElement(), 'take').onclick();

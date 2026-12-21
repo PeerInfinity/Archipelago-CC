@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { ActionNodesRuntime } from './actionNodesRuntime.js';
-import { PERFORM_REFUSALS, planPerform, queueEndRegion } from './nodePerformPlan.js';
+import { PERFORM_REFUSALS, planPerform } from './nodePerformPlan.js';
 import { ResourceLedger } from '../resourceChannels/resourceLedger.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -81,11 +81,6 @@ describe('⛓ a ready node: the route from where the queue ends, then the acts',
         const p = plan(AFTER.node_id, { at: REPEATABLE.node_id, queue });
         expect(p.ok, p.text).toBe(true);
         expect(p.hops.map((h) => h.to)).toEqual([AFTER.node_id]);
-    });
-
-    it('the queue end region: the last move\'s destination, else the fallback', () => {
-        expect(queueEndRegion([], 'X')).toBe('X');
-        expect(queueEndRegion([{ type: 'regionMove', destinationRegion: 'A' }, act('A')], 'X')).toBe('A');
     });
 });
 

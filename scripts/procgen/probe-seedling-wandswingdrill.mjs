@@ -118,12 +118,12 @@ export const WAND_SWING_DRILL_TAPES = Object.freeze({
 /** The slice's key for a witness's gap. */
 export const GAP_KEY = Object.freeze({ 1: 'itemPressHeldBySlash', 2: 'drillSightLineGame' });
 
-/** The switches the witness's ON arm runs under (OFF: `extra` alone). */
+/** The switches the witness's ON arm runs under (OFF: both gap keys pinned OFF, then `extra`). */
 export function wandSwingDrillSwitches(name, { on = true, extra = {} } = {}) {
     const w = WAND_SWING_DRILL_TAPES[name];
     if (!w) throw new Error(`wandSwingDrillSwitches: no witness "${name}"`);
     return {
-        ...(on ? { [GAP_KEY[w.gap]]: true } : {}),
+        ...(on ? { [GAP_KEY[w.gap]]: true } : { [GAP_KEY[1]]: false, [GAP_KEY[2]]: false }),
         ...(w.wandKeys ? { wandShotTrapBodies: true, wandShotEnemyBodies: true } : {}),
         ...extra,
     };

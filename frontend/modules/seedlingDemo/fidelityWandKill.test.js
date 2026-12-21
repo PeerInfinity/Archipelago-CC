@@ -75,8 +75,8 @@ const timeline = (w) => {
 };
 
 describe('fidelity WANDKILL — the key', () => {
-    it('ships OFF, is followed only by wave 73\'s key, and its env name is in the solver\'s table (sorted, unique)', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
+    it('ships ON (the wand-shot group), is followed only by wave 73\'s key, and its env name is in the solver\'s table (sorted, unique)', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
         // ⛓ wave 73 (WANDKILLBLAST) stacks `wandKillBlastBodies` after it.  ⛓ wave 76 (CRUSHERJAM) `crusherJamAware` follows.
         expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware']);
         // ⛓ stacked after wave 69 (DEADFRAME2), wave 74 (WANDCHASERHIT) and wave 70 (WANDSWINGDRILL), which follow BODIES.
@@ -220,14 +220,14 @@ describe('fidelity WANDKILL — the census, the second body and the player', () 
         expect(inSquare.map((e) => Math.hypot(e.x + 8 - cx, e.y + 8 - cy))).toEqual([16, 16, 16]);
     });
 
-    it('a SECOND body inside the disc is refused by name (a neighbour staged 8 px W of L16\'s sandtrap@48,32)', () => {
+    it('`wandKillBlastBodies` OFF: a SECOND body inside the disc is refused by name (a neighbour staged 8 px W of L16\'s sandtrap@48,32)', () => {
         const two = (n) => {
             const r = src(n);
             if (n !== 16) return r;
             const t = r.entities.find((e) => e.type === 'sandtrap' && e.x === 48 && e.y === 32);
             return { ...r, entities: [...r.entities, { ...t, x: 40, y: 32 }] };
         };
-        const r = playTo(tapeOf('sandtrap-kill'), wandKillSwitches('sandtrap-kill'), two);
+        const r = playTo(tapeOf('sandtrap-kill'), { ...wandKillSwitches('sandtrap-kill'), wandKillBlastBodies: false }, two);
         expect(r.error).toMatch(/the Explosion of the wand kill of sandtrap@48,32 at \(56, 40\) r 10 on tick 174 in level 16 reaches sandtrap@40,32 — a second body's `Enemy\.hit\(4, p, 1\)`.*Refused by name \(WANDKILL\)\./);
     });
 

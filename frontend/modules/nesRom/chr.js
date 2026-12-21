@@ -202,7 +202,7 @@ function colourRecipe(layer, colour, letter, what, hashed = false) {
 function artRecipe(layer, artKey, frame, what) {
     return { layer, source: 'art', colour: null, letter: null, artKey, frame, what };
 }
-const recipeKey = (r) => JSON.stringify([r.layer, r.source, r.colour, r.letter, r.artKey, !!r.hashed, r.tick ?? null, r.shape ?? null, r.base ?? null, !!r.trap]);
+const recipeKey = (r) => JSON.stringify([r.layer, r.source, r.colour, r.letter, r.artKey, !!r.hashed, r.tick ?? null, r.shape ?? null, r.base ?? null, !!r.trap, r.discs ?? 0]);
 
 /**
  * An item's look: its concept's art frame, else its row's colour + the first letter of its label. Another player's
@@ -382,7 +382,24 @@ export function lookRecipes(input, built, frames = null) {
                 what: `lane on ${base}${trap ? ' with the trap' : ''}` }, `${room} lane (${key})`));
         }
     }
-    return { looks, fixed, facingLook, waitLook, markerLook, gateLook, itemLook, locationLook, blockLooks, laneLook };
+    // ⛓ S17: the cells a room's pulls reach, dotted (more dots where discs overlap), and the trap's mouth on its own cell.
+    // A trap or a disc cell is never an exit (`checkPulls`, features.js), and never a wall.
+    const pullLook = new Map();
+    for (const [room, w] of input.rooms) {
+        if (!w.pulls?.length) continue;
+        const traps = new Set(w.pulls.map((p) => `${p.x},${p.y}`));
+        const reach = new Map([...traps].map((key) => [key, 0])); // cell → how many discs hold it, a trap's own cell apart
+        for (const p of w.pulls) for (const key of p.disc) if (key !== `${p.x},${p.y}`) reach.set(key, (reach.get(key) ?? 0) + 1);
+        for (const [key, discs] of reach) {
+            const [x, y] = key.split(',').map(Number);
+            if (w.tiles[y * w.width + x] === TILE_WALL) continue;
+            const trap = traps.has(key);
+            const base = w.entrance.x === x && w.entrance.y === y ? 'entrance' : 'floor';
+            pullLook.set(`${room}|${key}`, add({ layer: 'bg', source: 'pull', base, trap, discs, colour: COLORS.pullLive, letter: null, artKey: null,
+                what: `${discs} pull${discs === 1 ? '' : 's'} on ${base}${trap ? ' with a trap' : ''}` }, `${room} pull (${key})`));
+        }
+    }
+    return { looks, fixed, facingLook, waitLook, markerLook, gateLook, itemLook, locationLook, blockLooks, laneLook, pullLook };
 }
 
 /**
@@ -403,17 +420,34 @@ export const TRAP_BAR = Object.freeze({ inset: 2, height: Math.floor(LOOK_PX / 5
  */
 export const LANE_ARMED_NES = 0x16;
 const BAYER_4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
-/** The pixels of a cell that a lane dots, `[x, y]`. */
-export function laneDotPixels(px = LOOK_PX) {
+/** The pixels of a cell whose place in the 4 x 4 ordered pattern is under `share`, `[x, y]`. */
+function dotPixels(share, px = LOOK_PX) {
     const out = [];
-    for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) if ((BAYER_4[y % 4][x % 4] + 0.5) / 16 < LANE_ALPHA) out.push([x, y]);
+    for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) if ((BAYER_4[y % 4][x % 4] + 0.5) / 16 < share) out.push([x, y]);
     return out;
 }
-/** `palettes.bytes` with the lanes silent, and the background half with them armed (null: no look has a lane). */
+/** The pixels of a cell that a lane dots. */
+export const laneDotPixels = (px = LOOK_PX) => dotPixels(LANE_ALPHA, px);
+
+/**
+ * ⛓ THE PULLS (S17, ⚖ the maintainer 2026-12-20 a8132c46 "Dots + mouth", "Dark dots"): the lanes' dots on every cell of a
+ * trap's disc, orange (the page's `pullLive`) while the trap can pull and dark, as a silent lane, while it cannot. The page
+ * tints a disc at `PULL_ALPHA`, once for each disc a cell lies in, so a cell of n discs has 1 - (1 - PULL_ALPHA)^n of its
+ * pixels dotted. The trap's own cell has the page's disc of radius `PULL_MOUTH.radius` and its mouth, in cells. PULL_COLOUR
+ * stands for the dots in a look's pixels, as LANE_COLOUR does: a room has pulls or lanes, never both (`checkPulls`).
+ */
+export const PULL_COLOUR = 65;
+export const PULL_ALPHA = 0.25;
+export const PULL_MOUTH = Object.freeze({ radius: 0.32, x: 0.3, y: 0.45, width: 0.4, height: 0.1 });
+/** The pixels of a cell in `discs` discs that are dotted. */
+export const pullDotPixels = (discs, px = LOOK_PX) => dotPixels(1 - (1 - PULL_ALPHA) ** discs, px);
+
+/** `palettes.bytes` with the lanes silent and the pulls inert, and the background half with them armed and live (null: neither). */
 function lanePalettes(bytes) {
-    if (!bytes.includes(LANE_COLOUR)) return { bytes, armed: null };
-    const as = (nes) => bytes.map((c) => (c === LANE_COLOUR ? nes : c));
-    return { bytes: as(quantise([0, 0, 0])), armed: as(LANE_ARMED_NES).slice(0, BG_PALETTE_BYTES) };
+    if (!bytes.includes(LANE_COLOUR) && !bytes.includes(PULL_COLOUR)) return { bytes, armed: null };
+    const as = (lane, pull) => bytes.map((c) => (c === LANE_COLOUR ? lane : c === PULL_COLOUR ? pull : c));
+    const dark = quantise([0, 0, 0]);
+    return { bytes: as(dark, dark), armed: as(LANE_ARMED_NES, quantise(parseCssColour(COLORS.pullLive, 'pull dots'))).slice(0, BG_PALETTE_BYTES) };
 }
 
 /**
@@ -504,6 +538,22 @@ export function glyphInk(font, ch, where = 'letter') {
 
 /** A look's 16×16 pixels as NES colour indices (or TRANSPARENT), row-major. */
 export function renderLook(recipe, font, flat, tickColour = null, basePixels = null) {
+    if (recipe.source === 'pull') {
+        // over the pixels of the look beneath: the dots, or the trap (the painter's disc, then its mouth)
+        const px = Int16Array.from(basePixels);
+        for (const [x, y] of pullDotPixels(recipe.discs)) px[y * LOOK_PX + x] = PULL_COLOUR;
+        if (recipe.trap) {
+            const body = flatOf(flat, COLORS.pullTrap, recipe.what), mouth = flatOf(flat, COLORS.pullMouth, recipe.what), M = PULL_MOUTH;
+            for (let y = 0; y < LOOK_PX; y++) {
+                for (let x = 0; x < LOOK_PX; x++) {
+                    const u = (x + 0.5) / LOOK_PX, v = (y + 0.5) / LOOK_PX;
+                    if (Math.hypot(u - 0.5, v - 0.5) <= M.radius) px[y * LOOK_PX + x] = body;
+                    if (u >= M.x && u < M.x + M.width && v >= M.y && v < M.y + M.height) px[y * LOOK_PX + x] = mouth;
+                }
+            }
+        }
+        return px;
+    }
     if (recipe.source === 'lane') {
         // over the pixels of the look beneath: the dots, then the trap's bar
         const px = Int16Array.from(basePixels);
@@ -817,7 +867,8 @@ export function buildArt(input, built, sources) {
     if (r.looks.length > 255) throw new NesArtError(`nesRom chr: ${r.looks.length} looks, over 255 (a look id is one byte)`);
     const shapeColours = r.looks.some((l) => l.source === 'shape') ? [COLORS.floor, COLORS.blockEdge] : [];
     const flat = flatColourMap([...r.looks.filter((l) => (l.source === 'colour' || l.source === 'glyph' || l.source === 'shape' || l.source === 'mark') && !l.hashed).map((l) => l.colour), ...shapeColours,
-        ...(r.looks.some((l) => l.trap) ? [COLORS.button] : [])]);
+        ...(r.looks.some((l) => l.trap && l.source === 'lane') ? [COLORS.button] : []),
+        ...(r.looks.some((l) => l.trap && l.source === 'pull') ? [COLORS.pullTrap, COLORS.pullMouth] : [])]);
     for (const look of r.looks) {
         if (!look.tick) look.pixels = renderLook(look, sources.font, flat, null, look.base ? r.looks[r.fixed[look.base] - 1].pixels : null);
     }

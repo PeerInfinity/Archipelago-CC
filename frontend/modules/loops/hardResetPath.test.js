@@ -38,11 +38,21 @@ function playedGameState() {
  * `gameState`. Everything else is a spy: this row is about the path.
  */
 function handlerThis(gameState) {
+    loopState.setDependencies({
+        eventBus: { publish: () => {}, subscribe: () => () => {} },
+        stateManager: { getLatestStateSnapshot: () => ({}), getStaticData: () => ({ regions: new Map() }) },
+        dispatcher: { publish: (name, data) => { if (name === 'user:regionMove') gameState.setCurrentRegion(data.targetRegion); } },
+        gameState: {
+            getState: () => gameState,
+            getPath: () => gameState.getPath(),
+            getCurrentRegion: () => gameState.getCurrentRegion(),
+            clearPath: () => gameState.clearPath(),
+        },
+    });
+    loopState._gameStateInstance = gameState; // the app has one for good; every row here has its own
     return {
         gameStateAPI: {
             getState: () => gameState,
-            clearPath: () => gameState.clearPath(),
-            trimPath: (regionName, instanceNumber) => gameState.trimPath(regionName, instanceNumber),
         },
         expansionState: { clear: () => {}, setRegionExpanded: () => {} },
         regionsInQueue: new Set(),
@@ -86,6 +96,20 @@ describe('⛓ Loops Hard Reset clears the path', () => {
         expect(gameState.getPath()).toHaveLength(0);
         const warnings = warnSpy.mock.calls.map((args) => args.join(' '));
         expect(warnings.filter((w) => w.includes('not found in path'))).toEqual([]);
+    });
+
+    it('takes the player to the start region, with full mana and the queue idle, from a finished queue too', () => {
+        const gameState = playedGameState();
+        gameState.setCurrentRegion('Cave');
+        gameState.deductMana(40);
+        const self = handlerThis(gameState);
+        loopState._queueCompleted = true;
+
+        LoopUI.prototype._handleHardResetClick.call(self);
+
+        expect(gameState.getCurrentRegion()).toBe('Menu');
+        expect(gameState.getCurrentMana()).toBe(gameState.getMaxMana());
+        expect(loopState.getProcessingState()).toBe('idle');
     });
 
     it('is a no-op on an already-empty path, and still does not warn', () => {

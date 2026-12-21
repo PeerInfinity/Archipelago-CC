@@ -6,8 +6,7 @@
  * read the seven `moduleSettings.regionGraph.*` keys (stored, preset-supplied, else their old defaults), run
  * `migrateRegionGraphClickKeys`, and WRITE the result. Once written it is never recomputed: a second load reads it,
  * and a stored `clickActions` is never overwritten. The old keys are LEFT IN PLACE (never deleted from a user's
- * storage) and, since CA-S4, nothing else reads them: the Regions panel's location clicks read this resolver
- * (`regionGraphLocationAddsToPath`), and the strip's mirror of `addLocationsToPath` is retired. The Region Map's first
+ * storage) and nothing else reads them. The Region Map's first
  * run copies this resolver's answer (`regionMap/regionMapClickActions.js`, ⚖ R4).
  * ⚖ `movePlayerOneStep` is read but ignored (user, 2026-11-17T23:00:54Z): the migration treats it as false.
  *
@@ -15,7 +14,7 @@
  * (and `hasOverride`, for a seeded save).
  */
 import {
-    LEGACY_REGION_GRAPH_CLICK_DEFAULTS, migrateRegionGraphClickKeys, defaultClickActions, BUILT_IN_IDS,
+    LEGACY_REGION_GRAPH_CLICK_DEFAULTS, migrateRegionGraphClickKeys, defaultClickActions,
 } from '../regionView/clickActions.js';
 
 export const CLICK_ACTIONS_KEY = 'moduleSettings.regionGraph.clickActions';
@@ -60,22 +59,9 @@ export async function loadRegionGraphClickActions(settings) {
 }
 
 /**
- * ⛓ THE REGIONS PANEL'S LOCATION CLICK (CA-S4): does the Region Graph's location action add the check to the path
- * (`clickActions.location['path.check'] === 'addToPath'`)? Read through the Graph's resolver, migration included, and
- * never written. It replaced the panel's read of the old `addLocationsToPath` key, which only the CA-S2 mirror kept in
- * step with the strip: so a user whose only stored state is that old key (no `clickActions` yet) reads the same answer.
- */
-export async function regionGraphLocationAddsToPath(settings) {
-    const { clickActions } = await readRegionGraphClickActions(settings);
-    return clickActions?.location?.[BUILT_IN_IDS.check] === 'addToPath';
-}
-
-/**
  * A STRIP SAVE: store `next` as `clickActions`. A SEEDED save (`{ seeded: true }`: the strip writing an action's
  * initial value, CA-S4) keeps a session override session-only (`persist: false` while the key has one), so a row that
  * set its own click actions is not cleared by a registration.
- * (CA-S2's mirror of the location choice into `addLocationsToPath` is retired in CA-S4: the Regions panel reads
- * `regionGraphLocationAddsToPath`.)
  */
 export async function saveRegionGraphClickActions(settings, next, { seeded = false } = {}) {
     const persist = !(seeded && settings.hasOverride?.(CLICK_ACTIONS_KEY));

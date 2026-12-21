@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadWitnessLeg, solveWitnessLeg } from './seedlingPitRungWitnessRows.js';
 import { SOLVER_BUDGET_WORK } from '../../frontend/modules/seedlingDemo/jsRuntimeSolver.js';
 import { SOLVE_RETRY_BUDGET_FACTOR } from '../../frontend/modules/seedlingDemo/wasmPlayback.js';
+import { withDetourLazyVias } from '../../frontend/modules/seedlingDemo/detourLazyVias.js';
 import { PIT_LANDING_PICK } from '../../frontend/modules/seedlingDemo/pitLandingPick.js';
 
 let W;
@@ -30,7 +31,7 @@ describe('PIT HITLESS COST — the witness leg through the page\'s held retry', 
         const [first, retry] = on.ladder.attempts;
         expect(first.budget).toBe(SOLVER_BUDGET_WORK);
         expect(first.passes[0]).toMatchObject({ pass: 'dashless', ok: true, ticks: 232, pitStarved: true, limit: 'budget' });
-        expect(first.passes[0].deadline).toBeUndefined(); // the shares never trip the pass itself
+        expect(first.passes[0].work).toBeLessThanOrEqual(SOLVER_BUDGET_WORK + 1); // the shares keep the pass inside its budget
         expect(retry.budget).toBe(SOLVER_BUDGET_WORK * SOLVE_RETRY_BUDGET_FACTOR);
         expect(retry.passes[0]).toMatchObject({ pass: 'dashless', ok: true, ticks: 217 });
         expect(retry.passes[0].work).toBeLessThanOrEqual(retry.budget);
@@ -44,7 +45,8 @@ describe('PIT HITLESS COST — the witness leg through the page\'s held retry', 
             const was = PIT_LANDING_PICK[knob];
             PIT_LANDING_PICK[knob] = false;
             try {
-                const on = solveWitnessLeg(W, true, null, { budgetWork: SOLVER_BUDGET_WORK, page: true });
+                // without DETOUR_LAZY_VIAS: with it the retry has the units to find the hitless plan even so
+                const on = withDetourLazyVias(false, () => solveWitnessLeg(W, true, null, { budgetWork: SOLVER_BUDGET_WORK, page: true }));
                 expect([knob, on.res.ok, on.ticks, on.hits.length]).toEqual([knob, true, 232, 1]);
             } finally { PIT_LANDING_PICK[knob] = was; }
         }
