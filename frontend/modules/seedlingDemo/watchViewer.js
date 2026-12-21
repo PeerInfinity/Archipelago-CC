@@ -320,6 +320,7 @@ import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regi
 import { BY_EDIT, BY_SEND, BY_SOURCE, NOTHING_HELD, keepWorkVerdict } from './watchKeepWork.js';
 import { WATCH_SET_ATLAS, isSetSaveDownload, labSetIdentity } from './watchSetIdentity.js';
 import { statusLineAtTake } from './watchSaveLine.js';
+import { noteLanded } from '../mazeRoom/mazeKeepOwnWork.js';
 import { atlasBaseTag, edgeSentence, neighbourLevel, pickLevel, roomDirtyOf, searchWithLevel } from './watchEditLevel.js';
 import { levelSetContentHash } from '../procgenCore/levelSetReference.js';
 import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
@@ -4083,10 +4084,21 @@ const installSetArmSnapshot = (fn) => { setArmSnapshot = fn; };
 /**
  * ⛓⛓ S4 (seedling-custom-set-arm), ⚖ the maintainer 2026-12-21 — **NOTHING SILENTLY REPLACES A PERSON'S UNSAVED WORK.** What the
  * EDIT arm holds, installed by it as a function over its live locals; `keepWork` is asked at the SOURCE and SIDE menus and by
- * `hostLoad`, BEFORE anything changes. The rule and its sentences are `watchKeepWork.js`'s (pinned in node). A retired arm holds
- * nothing.
+ * `hostLoad`, BEFORE anything changes. The rule and its sentences are `watchKeepWork.js`'s (pinned in node).
  */
-let workHeld = () => NOTHING_HELD;
+/**
+ * ⛓⛓ ⚖ the maintainer 2026-12-21 — **THE PERSON'S OWN SET, KEPT WHILE ANOTHER VIEW IS UP**: `{session, overlay, savedHash, library,
+ * draftDue}`, or null. EDIT fills it when it is left and takes it back when it is entered. ⛔ It is the live set SESSION, never the
+ * document: an edited set's stamp is older than its contents, and `validateLevelSet` refuses that. So it has its undo too.
+ * ⛔ Beside `hostSetDocument`, not in it: that one is a panel's document whose room is still open.
+ */
+let keptSet = null;
+/** What the page holds while EDIT is not the view: the kept set, or a panel's document with set edits nobody saved. */
+const workKept = () => {
+    const [set, savedHash] = keptSet ? [keptSet.session.record().set, keptSet.savedHash] : [hostSetDocument?.set, hostSetDocument?.savedHash];
+    return set && savedHash ? { ...NOTHING_HELD, heldSetId: set.set_id, unsaved: levelSetContentHash(set) !== savedHash } : NOTHING_HELD;
+};
+let workHeld = workKept;
 const installWorkHeld = (fn) => { workHeld = fn; };
 const keepWork = (asked) => keepWorkVerdict(asked, workHeld());
 /** A refusal, on the status line: where a waiting panel's sentence points too. */
@@ -9158,7 +9170,15 @@ async function runEditor(params, lifetime) {
      */
     lifetime.onRetire(() => installSetArmSnapshot(() => null));
     // ⛓ A remount after the host's room closed must not re-take its document; a room still open is left, not closed.
-    lifetime.onRetire(() => { syncHostDocument(); if (openRoom !== null) opening.roomEnded(); });
+    lifetime.onRetire(() => {
+        syncHostDocument();
+        // ⛓ Asked before `roomEnded`: a room a panel still waits for comes back with the panel's document, not from here
+        if (setSession && !opening.waits()) {
+            keptSet = { session: setSession, overlay: heldOverlay, savedHash: setSessionSavedHash, library: librarySession,
+                draftDue: libraryLoad !== null && libraryWriter === null };
+        }
+        if (openRoom !== null) opening.roomEnded();
+    });
     const adapter = createSeedlingEditAdapter({
         schema: null,
         levelSource: levelSourceFromAtlas(atlas),
@@ -9206,7 +9226,7 @@ async function runEditor(params, lifetime) {
         openRoom,
         hostRoomOpen: opening.waits(),
     }));
-    lifetime.onRetire(() => installWorkHeld(() => NOTHING_HELD));
+    lifetime.onRetire(() => installWorkHeld(workKept));
     let baseTag = null;
     /**
      * ⛓ THE BASE'S RECORD, KEPT BESIDE THE TAG. The session owns it internally
@@ -10019,6 +10039,8 @@ async function runEditor(params, lifetime) {
             getRecord: libraryRecord,
             statusEl: $('editLibraryStatus'),
             session: librarySession,
+            // ⛓ The next EDIT goes on in the same lineage
+            onLanded: noteLanded,
             // the app's storage banner on a full disk: named HERE, so the shared writer imports nothing of the app
             profile: {
                 ...m.SEEDLING_LIBRARY_PROFILE,
@@ -10091,6 +10113,20 @@ async function runEditor(params, lifetime) {
         if (fromHost && peekHostSetDocument()?.savedHash) setSessionSavedHash = peekHostSetDocument().savedHash;
         // ⛓ A set the READER loaded is theirs: the host's document is not held for it.
         if (!fromHost) holdHostSetDocument(null);
+        showHeldSet(v.warnings);
+        $('editLoadNote').textContent = '';
+        $('status').className = '';
+        $('status').textContent = `LOADED a LEVEL SET — ${set.set_id}, ${set.rooms.length} `
+            + 'room(s). Pick one and press OPEN.';
+        return true;
+    };
+
+    /**
+     * ⛓ THE SET EDITOR OVER THE HELD SESSION: after a load, and for the kept set on the way back into EDIT. ⛔ It says nothing on
+     * the status line: on the way back a refusal may stand there.
+     */
+    const showHeldSet = (warnings = []) => {
+        const { set } = setSession.record();
         /**
          * ⛓⛓ EDITOR INTEGRATION W3 — the host bridge's window onto this arm.
          * ⛔ A FUNCTION over the live locals, and it is re-installed on every
@@ -10218,11 +10254,7 @@ async function runEditor(params, lifetime) {
                 + '`embed` is a path into a SWF\'s [Embed] table, a fact about a source tree; '
                 + 'the committed VANILLA set is all 116 of them, and its door is '
                 + '`?source=edit&level=N`)' : '')
-            + (v.warnings.length ? ` ⚠ ${v.warnings.length} warning(s): ${v.warnings[0]}` : ''));
-        $('editLoadNote').textContent = '';
-        $('status').className = '';
-        $('status').textContent = `LOADED a LEVEL SET — ${set.set_id}, ${set.rooms.length} `
-            + 'room(s). Pick one and press OPEN.';
+            + (warnings.length ? ` ⚠ ${warnings.length} warning(s): ${warnings[0]}` : ''));
         /**
          * ⛔ **AND THE READOUT IS REDRAWN, BECAUSE HOLDING A SET IS A CHANGE TO
          * THE PAGE'S STATE THAT NO `redraw` FOLLOWS.** The ROOM did not change —
@@ -10232,7 +10264,18 @@ async function runEditor(params, lifetime) {
          * looked before then. Found by C2's own driving.
          */
         render();
-        return true;
+    };
+
+    /** ⛓ The kept set, back in EDIT: the same session, its unsaved mark and its library entry, with no room open. */
+    const takeKeptSet = (kept) => {
+        setSession = kept.session;
+        heldOverlay = kept.overlay;
+        librarySession = kept.library;
+        setSessionSavedHash = kept.savedHash;
+        setRoomSource = setSessionRoomSource(setSession);
+        showHeldSet();
+        // ⛓ Its first save was still loading the writer when EDIT was left, and that save was dropped
+        if (kept.draftDue) libraryChanged('op');
     };
 
     /**
@@ -10620,8 +10663,20 @@ async function runEditor(params, lifetime) {
      * silent.
      */
     const hostDoc = peekHostSetDocument();
-    if (hostDoc?.set) takeLevelSet(hostDoc.set, hostDoc.overlay ?? null, { fromHost: true });
-    else if (hostDoc?.overlay) takeOverlay(hostDoc.overlay, { fromHost: true });
+    const kept = keptSet;
+    keptSet = null;
+    if (kept && !hostDoc?.arriving) {
+        holdHostSetDocument(null); // ⛓ what it held is in the kept session, with the edits made since
+        takeKeptSet(kept);
+    } else if (hostDoc) {
+        // ⛓ An overlay goes onto the kept set; a set replaces it, but only once this page's own check has taken it
+        const onto = kept && hostDoc.arriving.what === 'overlay';
+        if (onto) takeKeptSet(kept);
+        const taken = hostDoc.set && !onto ? takeLevelSet(hostDoc.set, hostDoc.overlay ?? null, { fromHost: true })
+            : hostDoc.overlay ? takeOverlay(hostDoc.overlay, { fromHost: true }) : false;
+        if (hostDoc.arriving) hostDoc.arriving.taken = taken;
+        if (!taken && kept && !onto) takeKeptSet(kept);
+    }
 
     /**
      * ⛓⛓ **`?room=` OPENS ONE ROOM OF WHAT IS HELD**, through `openRoomAt` —
@@ -12306,6 +12361,8 @@ async function switchArm(source, side = null) {
      * nothing left to build but the control.
      */
     if (side) q.set('side', side);
+    // ⛓ `?room=` stays only for a panel's document that brings its room back; the person's own set comes back with none open
+    if (!hostSetDocument?.set || keptSet || (setArmSnapshot() !== null && !opening.waits())) q.delete('room');
     /**
      * ⛔ THE ARM'S OWN BOUNDS DO NOT FOLLOW IT. `?tickbudget=` means one thing
      * to GENERATE and `?tick=` means another to the scrub cursor; what makes
@@ -12334,7 +12391,7 @@ async function switchArm(source, side = null) {
  * the host did not send them in a `navigate`, and a page that dropped them
  * would still run and never be reachable again.
  */
-async function navigateTo(search, why) {
+async function navigateTo(search, why, { keepSet = true } = {}) {
     const asked = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
     const here = new URLSearchParams(window.location.search);
     for (const key of ['iframeId', 'hostOrigin']) {
@@ -12344,7 +12401,9 @@ async function navigateTo(search, why) {
     const params = readParams();
     showSourceFor(params);
     resetPageChrome();
-    await mountArm(params, armLifetimes.start(armNameFor(params), why));
+    const lifetime = armLifetimes.start(armNameFor(params), why);
+    if (!keepSet) keptSet = null; // ⛓ after the outgoing EDIT has filled it
+    await mountArm(params, lifetime);
 }
 
 /**
@@ -12557,7 +12616,8 @@ async function installHostBridge() {
                 const kept = got.kind === 'levelset' ? keepWork({ by: BY_EDIT, what: got.kind, setId: got.set.set_id }) : null;
                 if (kept) sayRefused(kept.refuse);
             },
-            navigate: (search) => navigateTo(search, 'the HOST navigated'),
+            // ⛓ A host's navigate goes to the host's document, as ever: the kept set is not for it
+            navigate: (search) => navigateTo(search, 'the HOST navigated', { keepSet: false }),
             /**
              * ⛓⛓ EDITOR INTEGRATION W3 — the SET arm's own session, for the
              * arm-aware payload. ⛔ Through `setArmSnapshot` rather than a
@@ -12630,19 +12690,24 @@ async function hostLoad(payload, { library = null } = {}) {
             // eslint-disable-next-line no-console
             console.log(`watchViewer: the hand-over named version ${library.parent} of lab set ${library.lineageId} — ${lineage.line}`);
         }
-        holdHostSetDocument(got.kind === 'levelset'
+        const doc = got.kind === 'levelset'
             ? { set: got.set, overlay: held?.overlay ?? null,
                 library: lineage?.verdict.ok ? { lineageId: lineage.verdict.lineageId, parent: lineage.verdict.parent } : null,
                 libraryLine: lineage?.line ?? null }
             : { set: held?.set ?? null, overlay: got.overlay, library: held?.library ?? null,
-                libraryLine: held?.libraryLine ?? null });
+                libraryLine: held?.libraryLine ?? null };
+        // ⛓ For this one mount: what comes in, and the arm's answer
+        const arriving = { what: got.kind, taken: false };
+        doc.arriving = arriving;
+        holdHostSetDocument(doc);
         const q = new URLSearchParams(window.location.search);
         q.set('source', 'edit');
         q.delete('gen');
         q.delete('room');
         await navigateTo(q.toString(), `the HOST sent a ${got.kind}`);
         // ⛓ The arm took the document, or its own check refused it (the sentence is on the page)
-        if (got.kind !== 'levelset' || setArmSnapshot() !== null) return undefined;
+        delete doc.arriving;
+        if (got.kind !== 'levelset' || arriving.taken) return undefined;
         // ⛔ …and then it is not kept: the next source switch would take it, and refuse it, again
         holdHostSetDocument(null);
         return { refused: REFUSED_DOCUMENT };

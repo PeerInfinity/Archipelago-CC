@@ -90,7 +90,9 @@ async function inSeedlingLab(tc, rowId, body) {
     };
 
     /* a level the GENERATE view made: what the panel's SEND hands over */
-    win().location.replace(new URL(`${lab().initialSrc}&source=generate&seed=1&libraryDb=${encodeURIComponent(dbName)}`, location.href).href);
+    const src = new URL(lab().initialSrc, location.href);
+    for (const [key, value] of Object.entries({ source: 'generate', seed: '1', libraryDb: dbName })) src.searchParams.set(key, value);
+    win().location.replace(src.href);
     if (!await wait(() => win().location.search.includes('libraryDb=') && arrived('generate') && win().__watch.payload, 'the lab made a level', BOOT_WAIT)) return tc.getOverallResult();
     const level = JSON.parse(JSON.stringify(win().__watch.payload));
     ui.sourceTo('edit');
@@ -115,7 +117,7 @@ const ROW_ID = 'seedling-lab-keeps-work';
 // ⛔ MUTANTS: `wireSourceSelector` without its question → the room is left; without `showSourceFor` → the menu stays on GENERATE;
 // `hostLoad` without its question for a level → SEND takes the room away.
 const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) => {
-  const { wait, ed, at, level, makeSet } = ui;
+  const { wait, win, ed, at, level, makeSet } = ui;
   const mine = makeSet('keeps-work-mine');
   ui.loadBox(mine);
   if (!await wait(() => ed()?.set?.set_id === mine.set_id, 'the lab holds the person\'s set')) return;
@@ -128,6 +130,32 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   if (!await ui.undo('the edit is undone')) return;
   ui.sourceTo('generate');
   await ui.arrives('generate', 'undone: SOURCE changes');
+
+  /* ── 2. the set is there on the way back ── */
+  const told = () => JSON.stringify(ui.lab().lastLevel);
+  const held = () => `${ed()?.set?.set_id}/${ed()?.set?.rooms}/${ed()?.set?.edits}/${ed()?.set?.openRoom}/${new URLSearchParams(win().location.search).has('room')}`;
+  const back = async (label) => { ui.sourceTo('edit'); return ui.arrives('edit', label); };
+  if (!await back('back in EDIT')) return;
+  tc.assertEqual('an unchanged set is still held, with no room open', `${mine.set_id}/2/0/null/false`, held());
+  if (!await ui.openRoom(0, 'room 0 opens again') || !await ui.paint('room 0 has one edit again') || !await ui.close('room 0 is closed')) return;
+  const saves = () => (win().__labLibrary?.saves ?? []).filter((s) => s.status === 'saved');
+  await wait(() => saves().length === 1, 'the close is a version in the library');
+  const envelope = told();
+  for (const view of ['generate', 'replay']) {
+    ui.sourceTo(view);
+    if (!await ui.arrives(view, `${view.toUpperCase()} is up`)) return;
+    tc.reportCondition(`…and it does not show the person's set`, told() !== envelope || win().__watch.payload === null);
+  }
+  if (!await back('back in EDIT from two other views')) return;
+  tc.assertEqual('the changed set is still held, with its change and no room open', `${mine.set_id}/2/1/null/false`, held());
+  tc.assertEqual('the panel is told the same about it as before', envelope, told());
+  at('editSetAddRoom').click();
+  await wait(() => saves().length === 2, 'a further change is saved');
+  tc.assertEqual('…into the same entry of the library', saves()[0]?.lineage_id, saves()[1]?.lineage_id);
+  for (const n of [1, 0]) {
+    at('editSetUndo').click();
+    await wait(() => ed().set.edits === n, `UNDO works past the switch (${n} left)`);
+  }
 });
 
 registerTest({
