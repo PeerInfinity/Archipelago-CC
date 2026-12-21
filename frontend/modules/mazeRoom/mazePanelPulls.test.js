@@ -291,6 +291,15 @@ describe('the walker and the hand share the armed traps', () => {
         expect(at(panel)).toBe('6,12');
     });
 
+    it('level 77: after the walk an arrow key into the disc is pulled too', () => {
+        const panel = panelIn(levelWorld(77), CARRIER[77], levelItems(77));
+        walk(panel, 4, 11);
+        press(panel, 'S');
+        expect(at(panel)).toBe('4,12');
+        press(panel, 'E');
+        expect(at(panel)).toBe('6,12');
+    });
+
     it('a trap the walker disarmed is disarmed for the hand', () => {
         const panel = panelIn(levelWorld(77), CARRIER[77], levelItems(77));
         walk(panel, 4, 11);
