@@ -163,6 +163,7 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   await ui.cancelled('the SIDE menu', () => ui.fire('side', 'wasm'), LEVEL_SOURCE_ASK);
   await ui.refused('a level by SEND', () => ui.send(level), overLevel3('level was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
   await ui.refused('a set by SEND', () => ui.send(theirs), overLevel3('set was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
+  await ui.refused('an overlay by SEND', () => ui.send(overlay), overLevel3('overlay was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
   /* another panel's Edit ▸, through its real opener */
   const editRefused = async (label, text) => {
     const refusals = [];
@@ -209,6 +210,7 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   await ui.refused('the SOURCE menu', () => ui.fire('source', 'generate'), SOURCE_OVER_EDITS_TEXT);
   await ui.refused('the SIDE menu', () => ui.fire('side', 'wasm'), SOURCE_OVER_EDITS_TEXT);
   await ui.refused('a level by SEND', () => ui.send(level), LEVEL_OVER_EDITS_TEXT, LEVEL_OVER_EDITS_TEXT);
+  await ui.refused('an overlay by SEND', () => ui.send(overlay), OVERLAY_OVER_EDITS_TEXT, SEND_NOT_LOADED_TEXT);
   /* the page's own loads */
   await ui.refused('a set in the LOAD box', () => ui.loadBox(theirs), LOAD_OVER_EDITS_TEXT);
   await ui.refused('an overlay in the LOAD box', () => ui.loadBox(overlay), OVERLAY_OVER_EDITS_TEXT);

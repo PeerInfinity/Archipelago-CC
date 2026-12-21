@@ -114,6 +114,20 @@ describe('an overlay by SEND', () => {
             });
         }
     });
+    it('is refused over a room with edits, with the panel\'s general word; the room is named before the set', () => {
+        for (const setOps of [0, 1]) {
+            expect(keepWorkVerdict({ by: BY_SEND, what: 'overlay' }, { ...ROOM, setOps })).toEqual({
+                refuse: 'The overlay was not loaded, because a room with edits is still open. CLOSE it first.', reason: REFUSED_ROOM_OPEN, sendWhy: 'not-loaded',
+            });
+        }
+    });
+    it('is refused over an edited level; a changed set is named before the level', () => {
+        const LEVEL = { ...SET, editedLevel: 3 };
+        expect(keepWorkVerdict({ by: BY_SEND, what: 'overlay' }, LEVEL)).toEqual({
+            refuse: 'The overlay was not loaded, because level 3 has unsaved edits. Download the level or undo its edits, then press SEND again.', reason: REFUSED_UNSAVED_WORK,
+        });
+        expect(refusal({ by: BY_SEND, what: 'overlay' }, { ...LEVEL, setOps: 1 })).toMatch(/the set in this lab has changes/);
+    });
     it('goes onto a set without edits', () => {
         expect(refusal({ by: BY_SEND, what: 'overlay' }, SET)).toBe(null);
     });

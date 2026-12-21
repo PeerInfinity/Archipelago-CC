@@ -7,7 +7,7 @@
  * ⛔ NO DOM and no state of its own, so every case is a node row.
  */
 import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpening.js';
-import { LEVEL_OVER_EDITS } from '../procgenCore/labProtocol.js';
+import { LEVEL_OVER_EDITS, NOT_LOADED } from '../procgenCore/labProtocol.js';
 import { LEVEL_OVER_EDITS_TEXT, LOAD_OVER_EDITS_TEXT, OVERLAY_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT } from '../procgenLab/labOpeningTexts.js';
 import { discardForLoadPrompt, discardForSourcePrompt } from './watchEditLevel.js';
 import { handoverRefusalOf } from './watchSetIdentity.js';
@@ -70,6 +70,9 @@ export function keepWorkVerdict({ by, what = null, setId = null }, held = NOTHIN
         if (why && by === BY_SEND) return { refuse: held.elsewhere ? SET_OVER_WORK_ELSEWHERE_TEXT : SET_OVER_WORK_TEXT, reason: REFUSED_UNSAVED_WORK };
         return why ? { refuse: `the HAND-OVER was REFUSED — ${why}`, reason: REFUSED_UNSAVED_WORK } : overLevel(by, what, held.editedLevel);
     }
-    if (what === 'overlay' && by === BY_SEND && held.setOps > 0) return { refuse: OVERLAY_OVER_SET_TEXT, reason: REFUSED_UNSAVED_WORK };
+    if (what === 'overlay' && by === BY_SEND) {
+        if (roomOpen) return { refuse: OVERLAY_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN, sendWhy: NOT_LOADED };
+        return held.setOps > 0 ? { refuse: OVERLAY_OVER_SET_TEXT, reason: REFUSED_UNSAVED_WORK } : overLevel(by, what, held.editedLevel);
+    }
     return null;
 }
