@@ -190,7 +190,7 @@ import { createWorldSetAdapter, partAt, worldRecord } from '../procgenCore/world
  * lab panel INSTANCE by default and there is none inside `lab.html`;
  * `createPageLabTransport` is the panel-shaped object that replaces it.
  */
-import { LOAD_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT, leftWithoutCloseText, loadRefusedText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
+import { LOAD_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT, leftWithoutCloseText, loadRefusedText, notOpenedText, overGoneText } from '../procgenLab/labOpeningTexts.js';
 import { createPageLabTransport, openLabRoomEditor } from '../procgenLab/labRoomEditor.js';
 import { REFUSED_DOCUMENT, REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK, createOpeningKeeper } from '../procgenCore/labOpening.js';
 /**
@@ -228,6 +228,8 @@ import { EXIT_POCKET_PREFIX, exitPocketNoteOf } from './mazeExitPocket.js';
 import { parseForOpen } from './mazeOpenLibrary.js';
 import { foldForeignRoom, foreignGoneText, foreignRoomLabel, foreignRoomNow, openedForeignRoom } from './mazeForeignRoom.js';
 import { roomBookOf } from '../procgenCore/setEditorCore.js';
+import { followRoom } from '../procgenCore/setRoomFollow.js';
+import { goneRoomLabel, goneWithEditsText } from '../procgenCore/setRoomTexts.js';
 import { SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
 
 import {
@@ -547,6 +549,8 @@ export function main() {
      * this entry does not have.
      */
     let setRoomIndex = null;
+    /** ⛓ …and how that room goes along when the set changes around it (`setRoomFollow.js`); null with no room open. */
+    let setRoomFollow = null;
     let setRoomSess = null;
     let setRoomTool = null;
     /**
@@ -2790,9 +2794,38 @@ export function main() {
      * ⛔ A FUNCTION, because the op count changes with every paint and a
      * captured number would be the count at mount (`watchViewer`'s own note).
      */
-    const setRoomSessionNow = () => (setRoomIndex === null || !setRoomSess
-        ? null
-        : { room: setRoomIndex, ops: setRoomSess.ops().length, session: setRoomSess });
+    const setRoomSessionNow = () => {
+        if (setRoomIndex === null || !setRoomSess) return null;
+        const gone = setRoomNow() === null;
+        return {
+            room: setRoomIndex, ops: setRoomSess.ops().length, session: setRoomSess, gone,
+            name: setRoomFollow.name(), canReturn: setRoomFollow.canReturn, closing: setRoomFollow.closing,
+        };
+    };
+
+    /**
+     * ⛓⛓ **THE OPEN ROOM'S NUMBER IN THE SET NOW**, or null: no room is open, or it is gone from the set (⚖ the maintainer
+     * 2026-12-21: it stays open with its edits). ⛔ Everything that reads the SET by the open room's number, or compares that number
+     * with another room's, asks HERE. `setRoomIndex` alone answers "is a room open", and keeps the last number a gone room had.
+     */
+    const setRoomNow = () => {
+        if (setRoomIndex === null) return null;
+        const at = setRoomFollow.now();
+        const last = setRoomFollow.last();
+        // ⛓ a hand rule being written belongs to the open room, so it goes along
+        if (handTool.room === setRoomIndex) handTool.room = last;
+        setRoomIndex = last;
+        return at;
+    };
+    const setWhere = () => (heldWorld ? 'world' : 'set');
+    /** ⛓ How the page's lines name the open room: `room 2`, or by name once it is gone. */
+    const setRoomLabel = () => (setRoomNow() === null ? goneRoomLabel(setRoomFollow.name(), setWhere()) : `room ${setRoomIndex}`);
+    /** ⛓ …and what they say instead of "CLOSE it first" while it is gone with edits; else null. */
+    const setRoomGoneNow = () => {
+        const ops = setRoomSess?.ops().length ?? 0;
+        if (setRoomIndex === null || ops === 0 || setRoomNow() !== null) return null;
+        return goneWithEditsText(setRoomFollow.name(), ops, setWhere(), setRoomFollow.canReturn());
+    };
 
     /**
      * ⛓ DROP the room session without writing it back — §21.5's DISCARD half. ⛔ EVERY way a room session ends comes
@@ -2806,6 +2839,7 @@ export function main() {
         setRoomLt = null;
         setRoomSess = null;
         setRoomIndex = null;
+        setRoomFollow = null;
         setRoomEditor = null;
         resetHandTool();
     };
@@ -2841,7 +2875,7 @@ export function main() {
         const why = roomOpenRefusal({
             // ⛓ -1: a room that is gone from the world has no number, and is still open
             foreignRoomIndex: foreignRoom === null ? null : (foreignNow()?.index ?? -1),
-            roomIndex: setRoomIndex,
+            roomIndex: setRoomIndex === null ? null : (setRoomNow() ?? -1),
             roomOps: setRoomSess?.ops().length ?? 0,
         }, index);
         return { ok: why === null, why };
@@ -2872,7 +2906,7 @@ export function main() {
             say(can.why === 'foreign'
                 ? foreignGoneNow() ?? `⛔ ${foreignLabel()} is already open in the ${foreignRoom.substrate} `
                     + 'editor — CLOSE it there first.'
-                : `⛔ room ${setRoomIndex} is open HERE with ${setRoomSess.ops().length} `
+                : setRoomGoneNow() ?? `⛔ room ${setRoomIndex} is open HERE with ${setRoomSess.ops().length} `
                     + 'unwritten edit(s). CLOSE it into the world first (that is ONE '
                     + '`replace-room`).', true);
             return false;
@@ -3052,13 +3086,13 @@ export function main() {
                     + 'its edits reach this world through that page\'s own close, as ONE '
                     + '`replace-room`, and opening a second room would leave them with nowhere '
                     + 'to go.'
-                : `⛔ room ${setRoomIndex} is open with ${setRoomSess.ops().length} unwritten `
+                : setRoomGoneNow() ?? `⛔ room ${setRoomIndex} is open with ${setRoomSess.ops().length} unwritten `
                     + 'edit(s). CLOSE it into the LIBRARY first (that is ONE `replace-room`), '
                     + 'or its edits go nowhere — a room session is the only place they live '
                     + 'until then.', true);
             return false;
         }
-        if (setRoomIndex === index) return true;
+        if (setRoomNow() === index) return true;
         const record = setSession.record();
         const cell = openCell ?? setAdapter.readCell(record, index, 0);
         /**
@@ -3088,6 +3122,20 @@ export function main() {
         const roomAdapter = viewOnly ? viewOnlyEditAdapter(setRoomEditAdapter, viewOnly) : setRoomEditAdapter;
         setRoomSess = createEditSession(roomAdapter, world, {
             base: roomBaseTag(library, local, entry),
+        });
+        /** ⛓ The set's room of now, as this function opens one. The same payload is the same world: a set change elsewhere costs nothing. */
+        let read = { payload: cell.payload, world };
+        const heldAdapter = setAdapter;
+        const heldSession = setSession;
+        setRoomFollow = followRoom({
+            held: { session: heldSession, adapter: heldAdapter },
+            index,
+            room: setRoomSess,
+            read: (at) => {
+                const { payload } = heldAdapter.readCell(heldSession.record(), at, 0);
+                if (payload !== read.payload) read = { payload, world: deserializeMazeWorldWithKinds(payload) };
+                return read.world;
+            },
         });
         /**
          * ⛓ THE PALETTE IS THE ROOM'S OWN. ⛔ Not `ensureEditor()`: that one is
@@ -3676,10 +3724,17 @@ export function main() {
     const ownRoomEdits = () => (setRoomSessionNow()?.ops ?? 0)
         + (foreignRoom === null ? 0 : framedRoomEdits(foreignRoom.transport.iframe));
 
+    /** ⛓ The sentence about that room once it is gone from its set or world, with edits; else null. */
+    const ownRoomGone = () => setRoomGoneNow() ?? (foreignRoom === null ? null : foreignGoneNow());
+
     /** ⚖ the maintainer 2026-12-21 — nor over a room that is open with edits. Asked before anything is saved or replaced. */
     const loadRefusedOverEdits = () => {
         if (ownRoomEdits() === 0) return false;
-        setNote(LOAD_OVER_EDITS_TEXT, true);
+        const gone = ownRoomGone();
+        const why = gone === null ? LOAD_OVER_EDITS_TEXT : overGoneText('set', gone);
+        setNote(why, true);
+        // ⛓ The lab panel's sentence for a removed room points at the STATUS LINE
+        if (gone !== null) say(why, true);
         render();
         return true;
     };
@@ -3705,7 +3760,7 @@ export function main() {
         if (!opening.waits()) return loadRefusedOverEdits();
         const index = opening.waitingRoom();
         const entry = setSession?.record().library?.entries?.[index];
-        setNote(loadRefusedText(entry?.entry_id ?? `room ${index}`), true);
+        setNote(setRoomGoneNow() ?? loadRefusedText(entry?.entry_id ?? `room ${index}`), true);
         render();
         return true;
     };
@@ -4135,7 +4190,9 @@ export function main() {
 
     /** Why the open room cannot take a hand rule now, or null. */
     const handRoomRefusal = () => {
-        const payload = handPayloadOf(setRoomIndex);
+        const goneText = setRoomGoneNow();
+        if (goneText) return goneText;
+        const payload = handPayloadOf(setRoomNow());
         if (!payload) return 'the hand rule tool works only on a room in a Lab set, not on a whole world';
         if (payload.level !== undefined) return HAND_RULE_SEEDLING_REFUSAL;
         const n = setRoomSess?.ops().length ?? 0;
@@ -4154,7 +4211,7 @@ export function main() {
             render();
             return;
         }
-        const got = handRuleDraftAt(handPayloadOf(setRoomIndex), x, y);
+        const got = handRuleDraftAt(handPayloadOf(setRoomNow()), x, y);
         if (got.refusal) {
             handTool.refusal = got.refusal;
             say(got.refusal, true);
@@ -4205,7 +4262,7 @@ export function main() {
     };
 
     const deleteHandRule = () => {
-        if (!handTool.draft || handTool.isNew || handTool.room !== setRoomIndex) return;
+        if (!handTool.draft || handTool.isNew || setRoomNow() === null || handTool.room !== setRoomIndex) return;
         const { id } = handTool.draft;
         if (writeHandPayload(handTool.room, withoutHandRule(handPayloadOf(handTool.room), id), `deleting hand rule "${id}"`)) {
             handTool.draft = null;
@@ -4284,7 +4341,7 @@ export function main() {
         arm.title = HAND_RULE_TOOL_HINT;
         if (handTool.armed) arm.classList.add('armed');
         lifetimes.current().on(arm, 'click', () => {
-            const payload = handPayloadOf(setRoomIndex);
+            const payload = handPayloadOf(setRoomNow());
             if (payload?.level !== undefined) {
                 handTool.armed = false;
                 handTool.refusal = HAND_RULE_SEEDLING_REFUSAL;
@@ -4499,7 +4556,7 @@ export function main() {
                 setFeature.arm(null);
                 handTool.armed = false;
                 setRoomEditor.selectType(e.type);
-                say(`palette: ${e.label} — click a tile of room ${setRoomIndex}`);
+                say(`palette: ${e.label} — click a tile of ${setRoomLabel()}`);
                 render();
             });
             pal.appendChild(b);
@@ -4515,9 +4572,9 @@ export function main() {
             lifetimes.current().on(b, 'click', () => { row.run(); render(); });
             tools.appendChild(b);
         }
-        $('labSetRoomNote').textContent = `room ${setRoomIndex} — `
+        $('labSetRoomNote').textContent = setRoomGoneNow() ?? `room ${setRoomIndex} — `
             + `${setRoomSess.ops().length} unwritten edit(s); CLOSE folds them into ONE `
-            + '`replace-room`, and MOVE UP with edits open DISCARDS them (loudly)';
+            + '`replace-room`';
     };
 
     /* ══════════════════════════════════════════════════════════════════
@@ -4538,7 +4595,7 @@ export function main() {
         const box = $('labDerivedBanner');
         if (!box) return null;
         const entry = params.source === SOURCES.SET && setSession && !heldWorld && setRoomSess !== null
-            && setRoomIndex !== null ? mazeEntryAt(setSession.record(), setRoomIndex).entry : null;
+            && setRoomNow() !== null ? mazeEntryAt(setSession.record(), setRoomIndex).entry : null;
         const beside = heldOriginal && entry && heldOriginal.region_id === entry.entry_id ? heldOriginal : null;
         const b = entry ? derivedBannerOf(entry, beside) : null;
         box.hidden = b === null;
@@ -4609,7 +4666,7 @@ export function main() {
      * opens the copy, continuing ITS lineage. Nothing is ever written to a committed preset or a host's document.
      */
     const pressEditableCopy = async () => {
-        const index = setRoomIndex;
+        const index = setRoomNow();
         if (!setSession || heldWorld || setRoomSess === null || index === null) {
             lastCopy = { ok: false, sentence: 'no room of a held library is open' };
             say('⛔ \'Make an editable copy\' — no room of a held library is open. Nothing was copied.', true);
@@ -5014,7 +5071,7 @@ export function main() {
                  * three members and a count alone cannot tell it from three
                  * presses.
                  */
-                openRoom: setRoomIndex,
+                openRoom: (setRoomNow(), setRoomIndex),
                 /**
                  * ⛓⛓ EDITOR INTEGRATION W4 — **AND WHICH PART THAT ROOM IS IN.**
                  * The strip's index is GLOBAL and a part's own is not; a row
@@ -5022,9 +5079,11 @@ export function main() {
                  * an edit is about to land in, which is the one thing the two
                  * openers differ over.
                  */
-                openRoomPart: setRoomIndex === null || !heldWorld ? null
+                /** ⛓ …it is gone from the set, and `openRoom` is the last number it had. */
+                openRoomGone: setRoomIndex !== null && setRoomNow() === null,
+                openRoomPart: setRoomNow() === null || !heldWorld ? null
                     : setAdapter.readCell(setSession.record(), setRoomIndex, 0).part,
-                openRoomSubstrate: setRoomIndex === null ? null
+                openRoomSubstrate: setRoomNow() === null ? null
                     : setAdapter.readCell(setSession.record(), setRoomIndex, 0).substrate ?? null,
                 openRoomOps: setRoomSess ? setRoomSess.ops().length : 0,
                 openRoomOpList: setRoomSess
@@ -5069,6 +5128,7 @@ export function main() {
                     cells: featureCellsOf(setRoomSess.record()),
                     drawn: lastFeatureDraw,
                     viewOnly: (() => {
+                        if (setRoomNow() === null) return null;
                         const { entry } = mazeEntryAt(setSession.record(), setRoomIndex);
                         return viewOnlyKindOf(entry);
                     })(),
@@ -5440,7 +5500,8 @@ export function main() {
         lt.on($('source'), 'change', () => {
             // ⚖ the maintainer 2026-12-21: not over a room with edits. `render` puts the menu back
             if (ownRoomEdits() > 0) {
-                say(SOURCE_OVER_EDITS_TEXT, true);
+                const gone = ownRoomGone();
+                say(gone === null ? SOURCE_OVER_EDITS_TEXT : overGoneText('source', gone), true);
                 render();
                 return;
             }
@@ -6346,11 +6407,12 @@ export function main() {
         const sniff = sniffSetDocument(payload);
         if (sniff.kind === 'library' || sniff.kind === 'overlay') {
             // ⚖ the maintainer 2026-12-21 — the lab panel's SEND is a person's own load too. A panel's Edit ▸ was asked by the bridge
-            if (loadRefusedOverEdits()) return { refused: REFUSED_ROOM_OPEN };
+            const refusedWord = () => ({ refused: ownRoomGone() === null ? REFUSED_ROOM_OPEN : REFUSED_UNSAVED_WORK });
+            if (loadRefusedOverEdits()) return refusedWord();
             $('labSetText').value = JSON.stringify(payload, null, 2);
             // ⛓ The promise and the verdict are the bridge's: an opening begins when the document is HELD, not before
             return ensureSetSchemas().then(() => {
-                if (loadRefusedOverEdits()) return { refused: REFUSED_ROOM_OPEN }; // edited while the schemas were on their way
+                if (loadRefusedOverEdits()) return refusedWord(); // edited while the schemas were on their way
                 // ⛓ F2 — a VIEW-ONLY room's original, beside the document: held by `holdLibrary` for THIS load only
                 pendingOriginal = sniff.kind === 'library' ? original : null;
                 pendingDestination = sniff.kind === 'library' ? destination : null;
@@ -6430,6 +6492,13 @@ export function main() {
             opening,
             roomEdits: () => setRoomSessionNow()?.ops ?? 0,
             ownRoomEdits,
+            roomGoneRefused: (payload, send) => {
+                const gone = ownRoomGone();
+                if (gone === null) return false;
+                say(send === undefined ? gone : overGoneText('set', gone), true);
+                render();
+                return true;
+            },
             keepOwnWork,
             /**
              * ⛓⛓⛓ EDITOR INTEGRATION W3 — **THE SET ARM, FOR THE PAYLOAD.**
@@ -6455,7 +6524,7 @@ export function main() {
              * host a reason to drive one.
              */
             setArm: () => (setSession && !heldWorld
-                ? { room: setRoomIndex, record: setSession.record() }
+                ? { room: setRoomNow(), record: setSession.record() }
                 : null),
         });
     };

@@ -46,11 +46,14 @@ import { createLifetime } from './pageLifetime.js';
 import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
 import { buildLevelSet } from '../seedlingDemo/levelSetExporter.js';
 import { roomRecordOf, roomSourceKind } from '../seedlingDemo/levelSetValidator.js';
+import { createSeedlingEditAdapter } from '../seedlingDemo/seedlingEditAdapter.js';
+import { createEditSession, resolveBase } from './editCore.js';
+import { followRoom } from './setRoomFollow.js';
 import { emptyLevel } from '../seedlingDemo/procgenLevel.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
 import { emptyOverlay } from '../seedlingDemo/seedlingSetOverlay.js';
 import {
-    createSeedlingSetAdapter, createSetSession, setRecord,
+    createSeedlingSetAdapter, createSetSession, setRecord, renumberRoomOp, renumberRoomRecord,
 } from '../seedlingDemo/seedlingSetAdapter.js';
 import { mountWatchSetEditor } from '../seedlingDemo/watchSetEditor.js';
 import {
@@ -275,6 +278,10 @@ const generatedSet = (n = ROOMS, setId = 'set-editor-view-test') => buildLevelSe
     Array.from({ length: n }, (_, level) => emptyLevel({ level })), { setId, link: true },
 ).set;
 
+const realNow = ({ room, follow }) => ({
+    gone: follow.now() === null, room: follow.last(), ops: room.ops().length, session: room,
+    name: follow.name(), canReturn: follow.canReturn, closing: follow.closing,
+});
 const seedlingHarness = ({
     rooms = ROOMS, onSetChange = null, embeds = [], apworldEditor = null, overviewMapOn = false,
     loadZip = null, labIdentity = false,
@@ -349,7 +356,7 @@ const seedlingHarness = ({
         },
         emptyLevel: () => emptyLevel({ level: session.record().set.rooms.length }),
         say: (text, bad, { now = false } = {}) => said.push({ text, bad: Boolean(bad), ...(now ? { now } : {}) }),
-        roomSession: () => open,
+        roomSession: () => (open?.follow ? realNow(open) : open),
         openRoomAt: (index) => { reopened.push(index); open = openStub(index); return true; },
         // ⛓ Seedling editor E3 — `false` unless a row asks, so every older row drives the strip it always did.
         overviewMapOn,
@@ -375,7 +382,20 @@ const seedlingHarness = ({
     return {
         adapter, session, doc, said, downloads, stillCalls, ui,
         openRoom: (i, record = null) => { open = openStub(i); if (record) open = { ...open, session: { record: () => record } }; },
-        openNow: () => open,
+        openNow: () => (open?.follow ? realNow(open) : open),
+        /** ⛓ …or a REAL room session that goes along with the set (`setRoomFollow`), as the page wires it. */
+        openReal: (index) => {
+            const rooms = createSeedlingEditAdapter({ parseOel: parseOelLevel, levelSetSource: () => session.record().set });
+            const read = (room) => resolveBase(rooms, { kind: 'set-room', set_id: session.record().set.set_id, room });
+            const room = createEditSession(rooms, read(index));
+            const numbers = {
+                record: (at, record, remap) => renumberRoomRecord(session.record(), at, record, remap),
+                op: (at, record, op, remap) => renumberRoomOp(session.record(), at, op, remap),
+            };
+            open = { room, follow: followRoom({ held: { session, adapter }, index, room, read, numbers }) };
+            return room;
+        },
+        dropRoom: () => { open = null; },
         discards,
         reopened,
     };
@@ -570,15 +590,14 @@ const runScript = (h) => {
     click(h, 'editSetReport');
     step('REPORT');
 
-    /**
-     * ⛓⛓⛓ **§21.5's THIRD RULE, DRIVEN** — a renumbering with an EDITED room
-     * session open DISCARDS it, loudly. ⛔ Not written back: a press on MOVE UP
-     * would otherwise become a `replace-room` nobody asked for.
-     */
+    /** ⚖ the maintainer 2026-12-21: a renumbering with an EDITED room open leaves it open; the capture ended it here, so the script does. */
     h.openRoom(2);
     h.ui.render();
     click(h, 'editSetRowUp_4');
     step('MOVE UP with room 2 open and edited');
+    steps.at(-1).open = h.openNow()?.room;
+    h.dropRoom();
+    h.ui.render();
 
     click(h, 'editDownloadSet');
     step('DOWNLOAD');
@@ -672,7 +691,7 @@ const PIN = Object.freeze({
             {
                 "what": "MOVE UP with room 2 open and edited",
                 "ops": 6,
-                "note": "⛔ the room session on room 2 was DISCARDED — MOVE UP renumbers the rooms, so room 2 no longer names the room that was open, and 1 unwritten edit(s) went with it. ⚠ Close a room BEFORE reordering and its edits become one `replace-room` in the set; a write-back after the renumbering would land on a room nobody opened.",
+                "note": "",
                 "said": "reorder 6 rooms to [0, 1, 2, 4, 3, 5]"
             },
             {
@@ -881,19 +900,15 @@ describe('⛔⛔ EDITOR v3 E2b — the lift is BYTE-INERT on Seedling, and it is
      * below, and this row is the one that catches a ninth nobody thought of.
      */
     it('the fixed op script reproduces the PRE-LIFT capture in full', () => {
-        expect(runScript(seedlingHarness())).toEqual(PIN);
+        const out = runScript(seedlingHarness());
+        delete out.steps.find((x) => x.what.startsWith('MOVE UP with room 2')).open;
+        expect(out).toEqual(PIN);
     });
 
-    /**
-     * ⛓ MUTANT: `renumberDecision` computed AFTER the op instead of before —
-     * the decision then reads the room session against the NEW numbering and
-     * the discard sentence names the wrong room (or does not fire at all).
-     */
-    it('§21.5 — a renumbering DISCARDS an edited room session, loudly and by name', () => {
+    /** ⚖ the maintainer 2026-12-21 (ccd35b64 item 7): this step of the capture changed; everything after it is the capture's. */
+    it('a renumbering leaves a room that is open with edits alone', () => {
         const out = runScript(seedlingHarness());
-        const discard = out.steps.find((x) => x.what.startsWith('MOVE UP with room 2'));
-        expect(discard.note).toBe(PIN.steps.find((x) => x.what.startsWith('MOVE UP with room 2')).note);
-        expect(discard.note).toContain('DISCARDED');
+        expect(out.steps.find((x) => x.what.startsWith('MOVE UP with room 2'))).toMatchObject({ open: 2, note: '' });
     });
 
     /**
@@ -1431,27 +1446,21 @@ describe('⛓⛓⛓ EDITOR v3 E3a — the mount renders FIRST, then tells the pa
         expect(h.seen.map((c) => c.why)).toEqual(['select', 'select']);
     });
 
-    /**
-     * ⛓⛓⛓ **THE RENUMBERING PATH RENDERS AGAIN BEFORE IT NOTIFIES.**
-     * `view.apply` fires `onChange` INSIDE the op — before the decision
-     * discards the open room session — so the first notification's
-     * `#editRoomClose` still reads "a room is open". ⛔ The SECOND one, after
-     * the decision, is the one a page can trust, and E3a is what puts a
-     * `render()` in front of it. MUTANT: drop that `render()` — the last
-     * callback still reports the discarded room session as open.
-     */
-    it('a renumbering that DISCARDS the open room notifies with the mount already current', () => {
+    /** ⛓ MUTANT: `settleOpenRoom` at the END of the render — the callback sees a CLOSE button for a room that is gone. */
+    it('a REMOVE of the open room notifies once, with the mount already current', () => {
         const h = recordingHarness();
-        h.openRoom(2);
+        const last = h.session.record().set.rooms.length;
+        click(h, 'editSetAddRoom');
+        const room = h.openReal(last);
         h.ui.render();
         h.seen.length = 0;
-        click(h, 'editSetRowUp_3');
-        expect(h.seen.length).toBe(2);
-        expect(h.seen.every((c) => c.why === 'op')).toBe(true);
-        expect(h.seen[0].closeDisabled).toBe(false);
-        expect(h.seen.at(-1).closeDisabled).toBe(true);
-        expect(h.seen.at(-1).identity).toMatch(/no room open/);
-        expect(h.seen.at(-1).note).toMatch(/DISCARDED/);
+        click(h, `editSetRowRemove_${last}`);
+        expect(h.session.record().set.rooms).toHaveLength(last);
+        expect(room.ops()).toHaveLength(0);
+        expect(h.seen).toHaveLength(1);
+        expect(h.seen[0]).toMatchObject({ why: 'op', closeDisabled: true });
+        expect(h.seen[0].identity).toMatch(/no room open/);
+        expect(h.seen[0].note).toMatch(/was closed — REMOVE removed that room/);
     });
 
     /**
@@ -1845,20 +1854,13 @@ describe('⛓⛓⛓ EDITOR v3 E2b — the SAME mount, bound to `mazeSetAdapter`,
         ]);
     });
 
-    /**
-     * ⛓⛓⛓ §21.5's third rule, on the SECOND substrate — ⛔ MUTANT:
-     * `renumberDecision` computed AFTER the op, or the decision not routed at
-     * all: the note stops being `bad` and the room session survives a
-     * renumbering that moved the room out from under its index.
-     */
-    it('MOVE UP with an edited room session open DISCARDS it, and the note is `bad`', () => {
+    it('MOVE UP with an edited room session open leaves it alone', () => {
         const h = mazeHarness();
         h.openRoom(2, 1);
         h.ui.render();
         click(h, 'editSetRowUp_2');
-        const note = $(h, 'editSetNote');
-        expect(note.textContent).toContain('DISCARDED');
-        expect(note.className).toBe('note bad');
+        expect(textOf(h, 'editSetNote')).toBe('');
+        expect(h.discards).toEqual([]);
         expect(h.session.ops().map((o) => o.op)).toEqual(['reorder']);
     });
 
@@ -2653,7 +2655,7 @@ describe('⛓⛓ lab-maze-small-fixes — a refused CLOSE is said on the page, i
 
 describe('leave-lab-without-close — how a room session ended, which a waiting panel goes by, in both labs', () => {
     const LABS = { maze: (o) => mazeHarness(o), Seedling: (o) => seedlingHarness(o) };
-    it.each(Object.entries(LABS))('the %s lab: only the CLOSE button says `closed`; a room moved in the list is left, and opened again', (lab, harness) => {
+    it.each(Object.entries(LABS))('the %s lab: only the CLOSE button says `closed`; a change of the list ends nothing', (lab, harness) => {
         const h = harness();
         // the maze lab's CLOSE needs a live world
         if (lab === 'maze') h.openRoom(1, 1, deserializeMazeWorld(structuredClone(h.session.record().library.entries[1].payload)));
@@ -2663,15 +2665,114 @@ describe('leave-lab-without-close — how a room session ended, which a waiting 
         expect(h.discards).toEqual([true]);
         h.openRoom(2);
         h.ui.render();
-        // the reopen branch: no room edits, so the page follows the room to its new place
+        // ⛓ a renumbering ends nothing, with edits or without
+        click(h, 'editSetRowUp_2');
         h.openNow().ops = 0;
         click(h, 'editSetRowUp_2');
-        expect(h.discards).toEqual([true, false]);
-        expect(h.reopened).toEqual([1]);
-        // …and with edits it is left as well, and nothing is opened
-        h.openRoom(1);
-        click(h, 'editSetRowUp_1');
-        expect(h.discards).toEqual([true, false, false]);
-        expect(h.reopened).toEqual([1]);
+        expect(h.discards).toEqual([true]);
+        expect(h.reopened).toEqual([]);
+    });
+});
+
+/**
+ * ⚖ the maintainer 2026-12-21 (ccd35b64, 665b5ed0) — A ROOM THAT IS OPEN WITH EDITS, AND A SET THAT CHANGES AROUND IT, through the
+ * mount's own buttons. ⛔ MUTANTS: CLOSE without the `gone` branch (the edits land in another room); CLOSE without `closing()`
+ * (the door goes into the set); the download without the `gone` branch (it says CLOSE).
+ */
+describe('a room open with edits while the set changes', () => {
+    const WALL = { op: 'paint', tx: 5, ty: 5, column: 3 };
+    const records = (h) => h.session.record().set.rooms.map((r) => json(r.source.record));
+    const names = (h) => h.session.record().set.rooms.map((r) => r.name);
+    const mounted = () => {
+        const seen = [];
+        const h = seedlingHarness({ onSetChange: (c) => seen.push(c.why), loadZip: loadJSZipNode });
+        return { h, seen };
+    };
+
+    it('moved: the ROOM line has its number now, and CLOSE writes into that room only', () => {
+        const { h } = mounted();
+        const room = h.openReal(4);
+        room.apply(WALL);
+        h.ui.render();
+        click(h, 'editSetRowUp_4');
+        expect(textOf(h, 'editSetIdentity')).toContain('ROOM 3 open with 1 edit(s)');
+        const before = records(h);
+        const named = names(h);
+        click(h, 'editRoomClose');
+        expect(h.said.at(-1).text).toMatch(/the room session on room 3 was CLOSED into the SET/);
+        const after = records(h);
+        expect(after.map((r, i) => r !== before[i])).toEqual([false, false, false, true, false, false]);
+        expect(names(h)).toEqual(named);
+        expect(named[3]).toMatch(/^Procgen4/);
+    });
+
+    it('removed: it is named, the downloads say how to keep the edits, and CLOSE writes nothing', () => {
+        const { h, seen } = mounted();
+        click(h, 'editSetAddRoom');
+        const room = h.openReal(6);
+        room.apply(WALL);
+        h.ui.render();
+        click(h, 'editSetRowRemove_6');
+        expect(textOf(h, 'editSetIdentity')).toContain('ROOM "room 6" (no longer in this set) open with 1 edit(s)');
+        const how = '"room 6" is no longer in this set, but it is still open with 1 edit(s). To keep them, undo set changes until it is back. CLOSE drops them.';
+        click(h, 'editDownloadSet');
+        expect(textOf(h, 'editSetNote')).toBe(`⛔ NOT DOWNLOADED — ${how}`);
+        click(h, 'editDownloadBundle');
+        expect(textOf(h, 'editSetNote')).toBe(`⛔ NOT BUNDLED — ${how}`);
+        expect(h.downloads).toEqual([]);
+        const was = json(h.session.record());
+        seen.length = 0;
+        click(h, 'editRoomClose');
+        expect(h.said.at(-1)).toMatchObject({ bad: true, text: '"room 6" is no longer in this set, so its edits were not saved.' });
+        expect(json(h.session.record())).toBe(was);
+        expect(h.discards).toEqual([false]);
+        expect(seen).toEqual(['room']);
+    });
+
+    it('removed, then UNDO: it is back with its edits, and CLOSE saves them', () => {
+        const { h } = mounted();
+        click(h, 'editSetAddRoom');
+        const room = h.openReal(6);
+        room.apply(WALL);
+        h.ui.render();
+        click(h, 'editSetRowRemove_6');
+        click(h, 'editSetUndo');
+        expect(textOf(h, 'editSetIdentity')).toContain('ROOM 6 open with 1 edit(s)');
+        click(h, 'editRoomClose');
+        expect(h.session.ops().map((o) => o.op)).toEqual(['add-room', 'replace-room']);
+    });
+
+    it('its ADD undone: it can not come back, and the line says so', () => {
+        const { h } = mounted();
+        click(h, 'editSetAddRoom');
+        const room = h.openReal(6);
+        room.apply(WALL);
+        h.ui.render();
+        click(h, 'editSetUndo');
+        click(h, 'editDownloadSet');
+        expect(textOf(h, 'editSetNote')).toBe('⛔ NOT DOWNLOADED — "room 6" is no longer in this set, but it is still open with 1 edit(s). '
+            + 'They can\'t be saved in this set any more. CLOSE drops them.');
+    });
+
+    it('its new doors lead to rooms that are removed: each is left out and said, and the rest is saved', () => {
+        const { h } = mounted();
+        click(h, 'editSetAddRoom');
+        click(h, 'editSetAddRoom');
+        const room = h.openReal(1);
+        const attrs = (to) => ({ to: String(to), playerx: '32', playery: '32', sign: '0' });
+        for (const [tx, to] of [[2, 6], [3, 7]]) {
+            const res = room.apply({ op: 'place', tx, ty: 4, type: 'teleporter', attrs: attrs(to) });
+            expect(res, res.description).toMatchObject({ ok: true, applied: true });
+        }
+        h.ui.render();
+        click(h, 'editSetRowRemove_7');
+        click(h, 'editSetRowRemove_6');
+        const [, name] = names(h);
+        click(h, 'editRoomClose');
+        expect(h.said.at(-1).text).toBe(`"${name}" was saved without its door at (2,4), because "room 6" is no longer in this set. `
+            + `"${name}" was saved without its door at (3,4), because "room 7" is no longer in this set.`);
+        const doors = h.session.record().set.rooms[1].source.record.entities.filter((e) => e.type === 'teleporter');
+        expect(doors.every((e) => Number(e.attrs.to) < 6)).toBe(true);
+        expect(h.openNow()).toBeNull();
     });
 });

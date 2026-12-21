@@ -39,6 +39,11 @@ export const LEVEL_OVER_EDITS_TEXT = 'The level was not loaded, because a room w
 export const OVERLAY_OVER_EDITS_TEXT = 'The overlay was not loaded, because a room with edits is still open. CLOSE it first.';
 /** ⚖ the maintainer 2026-12-21 — either lab's SOURCE menu over a room that is open with edits. The menu goes back. */
 export const SOURCE_OVER_EDITS_TEXT = 'The source was not changed, because a room with edits is still open. CLOSE it first.';
+/**
+ * ⚖ the maintainer 2026-12-21 (a6417b4b) — the four above for an open room that was REMOVED from its set, where CLOSE would drop
+ * the edits: the first part, then `gone`, the room's own sentence (`setRoomTexts.goneWithEditsText`).
+ */
+export const overGoneText = (what, gone) => `The ${what} was not ${what === 'source' ? 'changed' : 'loaded'}. ${gone}`;
 /** ⚖ the maintainer 2026-12-21 — the lab panel, for a SEND the lab did not take. */
 export const SEND_NOT_LOADED_TEXT = 'The lab did not load this. Its status line says why.';
 

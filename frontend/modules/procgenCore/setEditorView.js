@@ -59,9 +59,10 @@
  */
 
 import {
-    OVERVIEW, addRoomMapping, exitArrowShapes, moveOrder, overviewLayout, removeRoomMapping,
-    renumberDecision, reorderMapping, reportOver, roomBookOf, roomRowsOf as coreRoomRowsOf, ruleTargetsOver,
+    OVERVIEW, exitArrowShapes, moveOrder, openRoomAfterChange, overviewLayout, reportOver, roomBookOf,
+    roomRowsOf as coreRoomRowsOf, ruleTargetsOver,
 } from './setEditorCore.js';
+import { goneRoomLabel, goneWithEditsText, roomGoneText, savedWithoutText } from './setRoomTexts.js';
 import { ruleSchemaErrors } from './jsonSchemaCheck.js';
 import { UNDO_COMMAND_ID, mountEditorView } from './editorView.js';
 import { createLifetime } from './pageLifetime.js';
@@ -203,7 +204,8 @@ const el = (doc, tag, className, text) => {
  *   which stays `reportOver`'s alone
  * @param {Function} [o.addRoomOp] `(at) => op` — what an ADD ROOM press applies
  * @param {Function} o.say         the status line
- * @param {Function} o.roomSession `() => {room, ops, session}|null`
+ * @param {Function} o.roomSession `() => {room, ops, session, gone, name, canReturn, closing}|null`: the last four are
+ *   `setRoomFollow.followRoom`'s, and a page whose rooms never move may leave them out
  * @param {Function} o.openRoomAt  `(index) => boolean`
  * @param {Function} o.discardRoom `({closed}) => void`, `closed: true` only from the CLOSE button, after its fold worked:
  *   a panel that opened the room saves on that and on nothing else (`labOpening.js`)
@@ -303,6 +305,8 @@ export function mountSetEditor({
     const roomBook = roomBookOf(session, adapter);
     /** ⛓ The document's NOUN, upper-cased once — every sentence below uses it. */
     const NOUN = String(document.noun).toUpperCase();
+    /** ⛓ …and what the approved sentences about a removed room call it (`setRoomTexts.js`): a library is a set to them. */
+    const WHERE = document.kind === 'world' ? 'world' : 'set';
     /**
      * ⛓⛓ **THE BUNDLE'S FILENAME IS THE PRIMARY DOCUMENT'S OWN ID** — the one
      * member whose `kind` IS this document's kind. ⛔ Derived rather than passed:
@@ -1016,6 +1020,7 @@ export function mountSetEditor({
                 if (!session.undo()) { say('the SET session has nothing to undo', true); return; }
                 stills.clear();
                 say(`UNDO — ${n - 1} SET edit(s) remain`);
+                changing = 'UNDO';
                 render();
                 onSetChange?.({ why: 'op' });
             },
@@ -1311,13 +1316,10 @@ export function mountSetEditor({
      * host notification happen once per press (C2's `apply` door, used exactly
      * as the room-flags form uses it).
      *
-     * ⛓ AND A RENUMBERING OP CARRIES ITS DECISION ABOUT THE OPEN ROOM SESSION
-     * (§20.11 #2) — computed BEFORE, acted on only if the op actually landed.
+     * ⛓ `what`: the press, for what `settleOpenRoom` says about the open room.
      */
-    const applySet = (op, { renumber = null, what = null } = {}) => {
-        const decision = renumber
-            ? renumberDecision(roomSession(), renumber, what ?? op.op)
-            : null;
+    const applySet = (op, { what = null } = {}) => {
+        changing = what ?? op.op;
         let res;
         try {
             res = view.apply(op);
@@ -1347,32 +1349,7 @@ export function mountSetEditor({
             //   "the derivation threw and the page caught it".
             return { ok: false, applied: false, description: e.message, reason: e?.name };
         }
-        if (res.ok && res.applied && decision) {
-            if (decision.action === 'discard') discardRoom();
-            else if (decision.action === 'reopen' && decision.room !== roomSession()?.room) {
-                discardRoom();
-                openRoomAt(decision.room);
-            }
-            if (decision.warning) setNote(decision.warning, decision.action === 'discard');
-            /**
-             * ⛔ **AND THE READOUT IS REDRAWN AFTER THE DECISION, NOT ONLY
-             * BEFORE IT.** `view.apply` fires `onChange` INSIDE the op, which is
-             * before the room session is discarded — so a page that rendered
-             * only there would still be reporting the discarded room as open.
-             * C2 met the same shape from the other side ("a page's readout only
-             * learns what its `render` writes").
-             *
-             * ⛓⛓ **AND THE MOUNT RENDERS AGAIN FIRST** (EDITOR v3 E3a). The
-             * `render()` inside `onChange` above ran BEFORE the decision, so at
-             * this point `#editRoomClose`'s disabled state and the identity
-             * line's `ROOM n open with k edit(s)` are still describing a room
-             * session this decision has just discarded. ⛔ The ordering rule is
-             * not *"a render happened at some point"*, it is *"the mount is
-             * current when the page is told"*.
-             */
-            render();
-            onSetChange?.({ why: 'op' });
-        }
+        changing = null; // ⛓ a refused op rendered nothing
         return res;
     };
 
@@ -1454,16 +1431,16 @@ export function mountSetEditor({
             button('editSetRowUp', '▲', () => {
                 const order = moveOrder(roomCount(), row.index, -1);
                 applySet({ op: 'reorder', order },
-                    { renumber: reorderMapping(order), what: 'MOVE UP' });
+                    { what: 'MOVE UP' });
             }, row.index === 0);
             button('editSetRowDown', '▼', () => {
                 const order = moveOrder(roomCount(), row.index, 1);
                 applySet({ op: 'reorder', order },
-                    { renumber: reorderMapping(order), what: 'MOVE DOWN' });
+                    { what: 'MOVE DOWN' });
             }, row.index === roomCount() - 1);
             button('editSetRowRemove', 'REMOVE', () => {
                 applySet({ op: 'remove-room', room: row.index },
-                    { renumber: removeRoomMapping(row.index), what: 'REMOVE' });
+                    { what: 'REMOVE' });
             });
             tr.appendChild(acts);
             mine.on(tr, 'click', () => { selectRoom(row.index); render(); });
@@ -1803,12 +1780,28 @@ export function mountSetEditor({
             + (overlay === undefined ? '' : ` · overlay ${overlay?.overlay_id ?? '(unstamped)'}`)
             + (identityOf ? ` · ${identityOf(record())}` : '')
             + ` · ${view.describe()}`
-            + (open ? ` · ROOM ${open.room} open with ${open.ops} edit(s)` : ' · no room open')
+            + (open ? ` · ROOM ${open.gone ? goneRoomLabel(open.name, WHERE) : open.room} open with ${open.ops} edit(s)` : ' · no room open')
             + ` · ⌨ Ctrl+Z here hits the ${focusInSet ? NOUN : 'ROOM'} session `
             + `(the ${mapOn ? 'map' : 'strip'} owns its keys; focus it to undo the ${NOUN})`;
     };
 
     /* ── RENDER ────────────────────────────────────────────────────── */
+
+    /** ⛓ The open room as the last render saw it, and which change of the set is being rendered. */
+    let openWas = null;
+    let changing = null;
+    /**
+     * ⛓⛓ **THE OPEN ROOM, AFTER ANY CHANGE OF THE SET** — an op, an UNDO, a hand rule: whatever ran, a render follows, so this is
+     * asked in it and nowhere else. ⛔ FIRST in the render: what the mount shows below is about the room as it is after this.
+     */
+    function settleOpenRoom() {
+        const open = roomSession();
+        const after = openRoomAfterChange(openWas?.session === open?.session ? openWas : null, open, changing ?? 'a change of the set');
+        changing = null;
+        openWas = open && !after.end ? { session: open.session, room: open.room } : null;
+        if (after.end) discardRoom();
+        if (after.note) setNote(after.note, after.end);
+    }
 
     /**
      * ⛓⛓⛓ **ONE RENDER, AND THE DERIVATION HAPPENS IN IT — ONCE.**
@@ -1825,6 +1818,7 @@ export function mountSetEditor({
     function render() {
         // ⛓ a room that a REMOVE or an UNDO takes away can only be named by what it was called before
         roomBook.note();
+        settleOpenRoom();
         const scan = bound();
         rows = coreRoomRowsOf(record(), {
             links: scan.ok,
@@ -1874,6 +1868,9 @@ export function mountSetEditor({
     }
 
     /* ── THE BUTTONS ───────────────────────────────────────────────── */
+
+    /** ⛓ A removed room that is still open: what a line says that would else ask for CLOSE. */
+    const goneNow = (open) => goneWithEditsText(open.name, open.ops, WHERE, open.canReturn());
 
     const on = (id, run) => {
         const node = $(id);
@@ -1954,7 +1951,7 @@ export function mountSetEditor({
             setNote(`⛔ ADD ROOM could not be applied: ${e.message}`, true);
             return;
         }
-        applySet(op, { renumber: addRoomMapping(at), what: 'ADD ROOM' });
+        applySet(op, { what: 'ADD ROOM' });
     });
 
     /**
@@ -2037,6 +2034,17 @@ export function mountSetEditor({
     on('editRoomClose', () => {
         const open = roomSession();
         if (!open) return;
+        if (open.gone) {
+            discardRoom({ closed: false });
+            say(roomGoneText(open.name, WHERE), true);
+            render();
+            // ⛓ `room`: the set did not change, so there is nothing to save
+            onSetChange?.({ why: 'room' });
+            return;
+        }
+        // ⛓ what leads to a room that is gone is left out of what is saved, and said
+        const { record, gone } = open.closing?.() ?? { record: null, gone: [] };
+        const saved = gone.length > 0 ? { ...open.session, record: () => record } : open.session;
         /**
          * ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f) — **A REFUSED CLOSE IS SAID.** It threw out of
          * this handler, so the page showed nothing. ⛔ CAUGHT ONLY TO SHOW IT: the room session stays open with its edits
@@ -2044,7 +2052,7 @@ export function mountSetEditor({
          * console. A binding may word it (`adapterFns.closeRefusalText`); without one it is the close's own sentence.
          */
         try {
-            adapterFns.closeRoomSession(session, open.session, open.room);
+            adapterFns.closeRoomSession(session, saved, open.room);
         } catch (e) {
             if (!(e instanceof Error)) throw e;
             console.error(`the room session on room ${open.room} was not closed:`, e);
@@ -2054,8 +2062,11 @@ export function mountSetEditor({
         }
         discardRoom({ closed: true });
         stills.clear();
-        say(`the room session on room ${open.room} was CLOSED into the ${NOUN} — ${open.ops} room `
-            + 'edit(s) became ONE `replace-room`');
+        if (gone.length > 0) say(gone.map((ref) => savedWithoutText(open.name, ref, ref.name, WHERE)).join(' '), true);
+        else {
+            say(`the room session on room ${open.room} was CLOSED into the ${NOUN} — ${open.ops} room `
+                + 'edit(s) became ONE `replace-room`');
+        }
         render();
         onSetChange?.({ why: 'close' });
     });
@@ -2085,6 +2096,10 @@ export function mountSetEditor({
          * different set, truthfully, for the wrong reason.
          */
         const open = roomSession();
+        if (open && open.gone) {
+            setNote(`⛔ NOT DOWNLOADED — ${goneNow(open)}`, true);
+            return;
+        }
         if (open && open.ops > 0) {
             setNote(`⛔ NOT DOWNLOADED — room ${open.room} is open with ${open.ops} unwritten `
                 + 'edit(s). Press CLOSE first: that makes them ONE `replace-room` in the '
@@ -2315,6 +2330,10 @@ export function mountSetEditor({
             return;
         }
         const open = roomSession();
+        if (open && open.gone) {
+            setNote(`⛔ NOT BUNDLED — ${goneNow(open)}`, true);
+            return;
+        }
         if (open && open.ops > 0) {
             setNote(`⛔ NOT BUNDLED — room ${open.room} is open with ${open.ops} unwritten `
                 + 'edit(s). Press CLOSE first: the bundle stamps once over everything, exactly '

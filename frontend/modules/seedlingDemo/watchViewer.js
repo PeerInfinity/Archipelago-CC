@@ -205,6 +205,8 @@ import {
 // ⛓ SLICE 7: the ONE formatter/normalizer for a skeleton spec — the identity
 // line, the URL bar and this form all spell a room the same way.
 import { REFUSED_DOCUMENT, createOpeningKeeper } from '../procgenCore/labOpening.js';
+import { followRoom } from '../procgenCore/setRoomFollow.js';
+import { goneRoomLabel, goneWithEditsText } from '../procgenCore/setRoomTexts.js';
 import { formatSkeleton } from '../procgenCore/skeletonKinds.js';
 import { readRoomParam } from '../procgenCore/urlParams.js';
 /**
@@ -308,7 +310,7 @@ import { createSeedlingEditAdapter } from './seedlingEditAdapter.js';
  */
 import { editorVanillaSet, mountWatchSetEditor } from './watchSetEditor.js';
 import {
-    createSeedlingSetAdapter, createSetSession, downloadSet, setRecord, setSessionRoomSource,
+    createSeedlingSetAdapter, createSetSession, downloadSet, renumberRoomOp, renumberRoomRecord, setRecord, setSessionRoomSource,
 } from './seedlingSetAdapter.js';
 import { emptyOverlay } from './seedlingSetOverlay.js';
 import {
@@ -9132,6 +9134,23 @@ async function runEditor(params, lifetime) {
     const markSetSaved = () => { setSessionSavedHash = setHashNow(); };
     /** ⛓ Which room of the SET the room session below was opened on, or null. */
     let openRoom = null;
+    /** ⛓ …and how that room goes along when the set changes around it (`setRoomFollow.js`); null with no room open. */
+    let roomFollow = null;
+    /**
+     * ⛓⛓ **THE OPEN ROOM'S NUMBER IN THE SET NOW**, or null: no room is open, or it is gone from the set (⚖ the maintainer
+     * 2026-12-21: it stays open with its edits). ⛔ Everything that compares the open room's number, or reads the SET by it, asks
+     * HERE. `openRoom` alone answers "is a room open", and keeps the last number a gone room had; so does the base tag.
+     */
+    const roomNow = () => {
+        if (openRoom === null) return null;
+        const at = roomFollow.now();
+        openRoom = roomFollow.last();
+        baseTag.room = openRoom;
+        return at;
+    };
+    /** ⛓ What the page's lines say instead of "CLOSE it first" while the open room is gone with edits; else null. */
+    const roomGoneNow = () => (openRoomEdits() === 0 || roomNow() !== null ? null
+        : goneWithEditsText(roomFollow.name(), openRoomEdits(), 'set', roomFollow.canReturn()));
     /**
      * ⛓⛓⛓ **A ROOM OF THE HELD HOST DOCUMENT IS OPEN** — true from the moment `?room=` opens one until that room
      * session ends. It decides ONE thing: how long the host's document is KEPT. Once the room is closed or discarded the
@@ -9155,7 +9174,7 @@ async function runEditor(params, lifetime) {
     /** ⛔ The reader's LOAD doors, while a host's room is open: refused, with the sentence. */
     const refuseWhileHostRoomOpen = () => {
         if (!opening.waits()) return false;
-        const why = `room ${opening.waitingRoom()} was HANDED OVER by another panel (its Edit ▸) and is still `
+        const why = roomGoneNow() ?? `room ${opening.waitingRoom()} was HANDED OVER by another panel (its Edit ▸) and is still `
             + 'OPEN — CLOSE the handed-over room first. Its edits go back to the panel that '
             + 'opened it, and a document loaded now would replace them.';
         $('editLoadNote').textContent = `⛔ REFUSED — ${why}`;
@@ -9235,6 +9254,7 @@ async function runEditor(params, lifetime) {
         heldSetId: setSession ? setSession.record().set.set_id : null,
         unsaved: !!setSession && setHashNow() !== setSessionSavedHash,
         roomEdits: openRoomEdits(),
+        gone: roomGoneNow(),
         openRoom,
         hostRoomOpen: opening.waits(),
         // ⛓ `roomDirty` is the level box's own test, so a downloaded edit doesn't count. A room opened FROM the set is never "a level"
@@ -9245,13 +9265,6 @@ async function runEditor(params, lifetime) {
     let baseTag = null;
     /** ⛓ The room on the canvas is a set's room by its base, but it came through the LOAD box: a level, with nothing to CLOSE into. */
     let pastedRoom = false;
-    /**
-     * ⛓ THE BASE'S RECORD, KEPT BESIDE THE TAG. The session owns it internally
-     * and does not expose it, and the op READOUT needs it: `foldEdits(base,
-     * ops).steps` is where each op's sentence comes from, and folding from the
-     * CURRENT record would describe every op against a room that already has it.
-     */
-    let baseRecord = null;
     let lastWhy = null;
     /** ⛓ E1 — the spawn the last draw chose, and the last SOLVE (with the record it solved). */
     let lastSpawn = null;
@@ -9321,6 +9334,9 @@ async function runEditor(params, lifetime) {
         if (tag.kind === 'atlas') return `the VANILLA atlas, level ${tag.level} — set_id ${tag.set_id}`;
         if (tag.kind === 'oel') return `a PASTED OEL (${tag.xml.length} bytes)`;
         if (tag.kind === 'set-room') {
+            if (tag === baseTag && openRoom !== null && roomNow() === null) {
+                return `${goneRoomLabel(roomFollow.name(), 'set')} of the LOADED SET ${tag.set_id}`;
+            }
             const room = (setSession?.record().set.rooms ?? [])[tag.room];
             return `room ${tag.room}${room?.name ? ` "${room.name}"` : ''} of the LOADED SET `
                 + `${tag.set_id}`;
@@ -9372,7 +9388,7 @@ async function runEditor(params, lifetime) {
         mazeLink = mazeCounterparts.error
             ? { ok: false, reason: `the maze presets could not be read — ${mazeCounterparts.error}` }
             : mazeLinkFor({
-                baseRecord, baseKind: baseTag?.kind ?? null, edits: session ? session.ops().length : 0,
+                baseRecord: session?.baseRecord() ?? null, baseKind: baseTag?.kind ?? null, edits: session ? session.ops().length : 0,
                 mapDoc: atlas, counterparts: mazeCounterparts,
             });
         if (!mazeLink.ok) {
@@ -9484,7 +9500,7 @@ async function runEditor(params, lifetime) {
          * application path. ⛓ Folded from the BASE, which is the only record
          * the descriptions are true of in order.
          */
-        const steps = n === 0 ? [] : foldEdits(adapter, baseRecord, session.ops()).steps;
+        const steps = n === 0 ? [] : foldEdits(adapter, session.baseRecord(), session.ops()).steps;
         const box = $('genEdits');
         box.innerHTML = '';
         if (n === 0) {
@@ -9560,7 +9576,9 @@ async function runEditor(params, lifetime) {
                  * toggle or a RE-LAYOUT repaints without a set change and a snapshot would read the paint before it.
                  */
                 get map() { return setUi ? setUi.map() : null; },
-                openRoom,
+                openRoom: (roomNow(), openRoom),
+                /** ⛓ …it is gone from the set, and `openRoom` is the last number it had. */
+                openRoomGone: openRoom !== null && roomNow() === null,
                 locations: Object.values(setSession.record().overlay.rooms ?? {})
                     .reduce((n, r) => n + (r?.locations?.length ?? 0), 0),
             } : null,
@@ -9767,7 +9785,6 @@ async function runEditor(params, lifetime) {
         session = next;
         baseTag = tag;
         pastedRoom = false;
-        baseRecord = record;
         editorUi?.destroy();
         editorUi = mountEditor();
         keptOps = [];
@@ -9990,8 +10007,8 @@ async function runEditor(params, lifetime) {
      */
     const openRoomAt = (index) => {
         if (!setSession) return false;
-        if (openRoom !== index && openRoomEdits() > 0) {
-            setNote(`⛔ room ${openRoom} is open with ${openRoomEdits()} unwritten edit(s). `
+        if (roomNow() !== index && openRoomEdits() > 0) {
+            setNote(roomGoneNow() ?? `⛔ room ${openRoom} is open with ${openRoomEdits()} unwritten edit(s). `
                 + 'CLOSE it into the SET first (that is ONE `replace-room-xml`), or its edits '
                 + 'go nowhere — a room session is the only place they live until then.', true);
             return false;
@@ -9999,7 +10016,19 @@ async function runEditor(params, lifetime) {
         const setId = setSession.record().set.set_id;
         if (!openBase({ kind: 'set-room', set_id: setId, room: index })) return false;
         if (openRoom !== null) opening.roomEnded();
+        const held = { session: setSession, adapter: setAdapter };
+        roomFollow = followRoom({
+            held,
+            index,
+            room: session,
+            read: (at) => resolveBase(adapter, { kind: 'set-room', set_id: held.session.record().set.set_id, room: at }),
+            numbers: {
+                record: (at, record, remap) => renumberRoomRecord(held.session.record(), at, record, remap),
+                op: (at, record, op, remap) => renumberRoomOp(held.session.record(), at, op, remap),
+            },
+        });
         openRoom = index;
+        shownRoom = session.record();
         opening.roomOpened(index);
         editorUi.palette.setType(DEFAULT_PLACE_TYPE);
         setNote(`OPEN: ${describeBase(baseTag)}`);
@@ -10007,10 +10036,14 @@ async function runEditor(params, lifetime) {
         return true;
     };
 
+    /** ⛓ The open room's record as the last set change left it. */
+    let shownRoom = null;
+
     /** ⛓ Drop the room session without writing it back — the DISCARD half of §20.11 #2. `closed`: CLOSE folded it first. */
     const discardRoom = ({ closed = false } = {}) => {
         if (openRoom !== null) opening.roomEnded({ closed });
         openRoom = null;
+        roomFollow = null;
     };
 
     /**
@@ -10129,6 +10162,7 @@ async function runEditor(params, lifetime) {
         setRoomSource = setSessionRoomSource(setSession);
         if (openRoom !== null) opening.roomEnded();
         openRoom = null;
+        roomFollow = null;
         markSetSaved();
         // ⛓ A host's document taken again after a source switch may hold set edits nobody saved: they stay unsaved
         if (fromHost && peekHostSetDocument()?.savedHash) setSessionSavedHash = peekHostSetDocument().savedHash;
@@ -10155,7 +10189,7 @@ async function runEditor(params, lifetime) {
          * it, so a retired arm reports nothing.
          */
         installSetArmSnapshot(() => (setSession
-            ? { room: openRoom, record: setSession.record(), roomEdits: openRoomEdits() }
+            ? { room: roomNow(), record: setSession.record(), roomEdits: openRoomEdits(), gone: roomGoneNow() !== null }
             : null));
         setUi?.destroy();
         setUi = mountWatchSetEditor({
@@ -10197,7 +10231,8 @@ async function runEditor(params, lifetime) {
              * every paint and a captured number would be the count at mount.
              */
             roomSession: () => (openRoom === null || !session ? null
-                : { room: openRoom, ops: openRoomEdits(), session }),
+                : { gone: roomNow() === null, room: openRoom, ops: openRoomEdits(), session, name: roomFollow.name(),
+                    canReturn: roomFollow.canReturn, closing: roomFollow.closing }),
             openRoomAt,
             discardRoom,
             // ⛓ S4 — the set editor's downloads: a SET or BUNDLE one is the set's save (the hand-over guard's); a room's,
@@ -10209,6 +10244,12 @@ async function runEditor(params, lifetime) {
             loadZip,
             onSetChange: (change) => {
                 renderSetRooms();
+                // ⛓ The set's room of now came under the open room's edits: the canvas and the level box show it
+                if (roomNow() !== null && session.record() !== shownRoom) {
+                    drawRoom();
+                    syncLevelBox();
+                }
+                shownRoom = session.record();
                 render();
                 /**
                  * ⛓ ▶ IS RE-OFFERED, because what it would send has CHANGED: with
@@ -12659,6 +12700,11 @@ async function installHostBridge() {
                 const kept = got.kind === 'levelset' ? keepWork({ by: BY_EDIT, what: got.kind, setId: got.set.set_id }) : null;
                 if (kept) sayRefused(kept.refuse);
             },
+            roomGoneRefused: (payload, send) => {
+                if (setArmSnapshot()?.gone !== true) return false;
+                sayRefused(keepWork({ by: send === undefined ? BY_EDIT : BY_SEND, what: hostKindOf(payload) }).refuse);
+                return true;
+            },
             // ⛓ A host's navigate goes to the host's document, as ever: the kept set is not for it
             navigate: (search) => navigateTo(search, 'the HOST navigated', { keepSet: false }),
             /**
@@ -12675,6 +12721,12 @@ async function installHostBridge() {
         console.error('watchViewer: the host bridge would not install —', e.message);
     }
 }
+
+/** What a panel's document is to `keepWork`. */
+const hostKindOf = (payload) => {
+    const { kind } = sniffLoadBox(JSON.stringify(payload));
+    return kind === 'levelset' || kind === 'overlay' ? kind : 'level';
+};
 
 /**
  * HOST → PAGE `procgenLab:load`. ⛔ THE `?gen=` RECONSTRUCTION, with the object

@@ -663,6 +663,39 @@ describe('the maze lab with a person\'s own work in it', () => {
         expect(said.filter((o) => o?.id === 'second')).toEqual(Array(2).fill({ id: 'second', state: 'refused', reason: 'room-open' }));
     });
 
+    /** ⚖ the maintainer 2026-12-21 (a6417b4b). ⛔ MUTANT: the reason stays `room-open` — the panel says "CLOSE that one first". */
+    it.each([
+        ['another panel\'s room', true], ['the person\'s own room', false],
+    ])('%s, removed from its set: the panel is sent to the lab\'s status line, and a SEND too', async (_what, waiting) => {
+        const said = [];
+        const asked = [];
+        const opening = createOpeningKeeper();
+        if (waiting) {
+            opening.begin({ id: 'first', room: 0 });
+            opening.roomOpened(0);
+        }
+        const bus = createPageLabBus();
+        await createLabBridge({
+            substrate: 'maze', iframeId: IFRAME,
+            client: { connect: async () => true, subscribeEventBus: bus.subscribe, publishEventBus: (_e, d) => said.push(d), notifyAppReady() {} },
+            page: {
+                opening, roomEdits: () => 1, ownRoomEdits: () => 1, roomOpenRefused: () => asked.push('CLOSE'),
+                roomGoneRefused: (payload, send) => { asked.push(send ?? 'edit'); return true; },
+                summary: () => ({ url: 'u', source: 's', seed: null, step: null, identity: 'i', certified: null, edits: 0, directives: [] }),
+                payload: () => null, load: () => { throw new Error('must not load'); }, navigate() {},
+            },
+        });
+        bus.publish(LAB_EVENTS.load, { substrate: 'maze', iframeId: IFRAME, payload: doc('B'), opening: { id: 'second', room: 0 } });
+        await settle();
+        expect(said.filter((d) => d.opening?.id === 'second').map((d) => d.opening)).toEqual([{ id: 'second', state: 'refused', reason: 'unsaved-work' }]);
+        expect(asked).toEqual(['edit']);
+        if (!waiting) return; // ⛓ a SEND over the person's own room is the page's `load` to refuse
+        bus.publish(LAB_EVENTS.load, { substrate: 'maze', iframeId: IFRAME, payload: doc('B'), send: 7 });
+        await settle();
+        expect(asked).toEqual(['edit', 7]);
+        expect(said.find((d) => d.sendRefused === 7)).toMatchObject({ sendRefusedWhy: 'not-loaded' });
+    });
+
     it('the replacement waits for the finished save', async () => {
         let finish;
         const r = await ownWork({ keep: () => new Promise((done) => { finish = done; }) });

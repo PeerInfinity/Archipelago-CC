@@ -50,7 +50,7 @@
  * host panel's `destroy()` and stops every publish at the source.
  */
 
-import { OPENING_HELD, OPENING_REFUSED, REFUSED_DOCUMENT, REFUSED_ROOM, REFUSED_ROOM_OPEN, createOpeningKeeper } from './labOpening.js';
+import { OPENING_HELD, OPENING_REFUSED, REFUSED_DOCUMENT, REFUSED_ROOM, REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK, createOpeningKeeper } from './labOpening.js';
 import {
     LAB_EVENTS, NOT_LOADED, SET_OVER_EDITS, addressedTo, assertLevelChanged, assertLoad, assertNavigate,
     assertOpenInApworldEditor, assertReady, assertRelease, assertRequestState, assertSelectTile,
@@ -166,9 +166,12 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
      * other panel's room is asked first; `roomOpenRefused` speaks of that one only.
      */
     const roomInTheWay = (data) => {
-        if (opening.blocksAnother(page.roomEdits?.() ?? 0)) page.roomOpenRefused?.(data.payload);
-        else if (!((page.ownRoomEdits?.() ?? 0) > 0)) return false;
-        refuseLoad(data, REFUSED_ROOM_OPEN);
+        const another = opening.blocksAnother(page.roomEdits?.() ?? 0);
+        if (!another && !((page.ownRoomEdits?.() ?? 0) > 0)) return false;
+        // ⛓ A room that was removed from its set: its CLOSE would drop the edits, so the page's own sentence says what keeps them
+        const gone = page.roomGoneRefused?.(data.payload) === true;
+        if (!gone && another) page.roomOpenRefused?.(data.payload);
+        refuseLoad(data, gone ? REFUSED_UNSAVED_WORK : REFUSED_ROOM_OPEN);
         return true;
     };
 
@@ -177,6 +180,7 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
         // ⛓ A document nobody waits on has ONE sender, the lab panel's SEND button. It does nothing while another panel
         //   waits, like the page's own load buttons, and says so itself (`procgenLabPanelUI._sendFromBox`)
         if (!data.opening && opening.waits()) {
+            if (page.roomGoneRefused?.(data.payload, data.send) === true) answerPress(data, NOT_LOADED);
             refuseLoad(data, REFUSED_ROOM_OPEN);
             return;
         }
