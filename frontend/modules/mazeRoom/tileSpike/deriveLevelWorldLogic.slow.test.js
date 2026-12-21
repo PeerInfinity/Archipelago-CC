@@ -43,7 +43,8 @@
  * certifier ACCEPTS by name: those implied by every AP way into their source (L0 r2c13 → r1c6, by the Swim; L39 r25c9 → r0c9 and
  * → r2c11, by the press, priced from the pocket the L38 teleporter lands in), and (session
  * tile-primitives-sphere-order-8, ⚖ "Excuse on mismatch") L63 r6c9's rows at points no crossing into it from outside admits — its
- * entrance is the L65 pocket landing. One row stays OPEN by name (`OPEN_L63`, ⚖ "Land, name it; route to rules"),
+ * entrance is the L65 pocket landing. One row stayed OPEN by name (`OPEN_L63`, ⚖ "Land, name it; route to rules"; closed by
+ * rules-checker-fixes F2, the foothold rule),
  * and from sphere 11.6 a second (`OPEN_L3_L111`), since closed by the rules (below).
  * Sphere 0.1 (2026-10-26, measured): native every region + the native sample 59 s, the scripted sample 256 s.
  *
@@ -57,7 +58,7 @@
 import { describe, it, expect } from 'vitest';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
-import { RULES, ATLAS, SAMPLE, OPEN_L63, PERMISSIVE } from './deriveLevelWorldLogic.fixture.js';
+import { RULES, ATLAS, SAMPLE, PERMISSIVE, OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
 
 
 /** A copy of the preset with one AP exit's rule replaced — the closure comparison's mutant controls. */
@@ -75,7 +76,9 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         const { problems, lines, accepted, skipped } = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, permissive: PERMISSIVE });
         // ⛓ tile-encounter-kill-arms: OPEN_L53 and OPEN_L60 closed (the fixture's CLOSED_* note says how).
         // ⛓ tile-weapon-effect: the last Wand-only reach (L77 r18c6 → r15c6) closed too (the fixture's OPEN_ARM_PRIME note).
-        expect(problems).toEqual([OPEN_L63]);
+        // ⛓ rules-checker-fixes F2: OPEN_L63 closed (the fixture's note). F3 (walk-ins) shows seven LOOSER rows, pinned OPEN by
+        //   name (the fixture's OPEN_WALK_INS note: reported, not excused).
+        expect([...problems].sort()).toEqual([...OPEN_WALK_INS].sort());
         expect(lines.length).toBeGreaterThan(0);
         expect(accepted.map((a) => `${a.label} | ${a.by}`).sort()).toEqual([
             // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): `level_0__r2c13 → level_0__r1c6 | Progressive Swim` went with r1c6 (15 -> 14).
@@ -84,6 +87,16 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_57 @ Level 057 - Tentacled Beast | Progressive Swim',
             // ⛓ rules-ap-chest-solid: L63's chest cell is a one-sided crossing (no sub-region r5c14 any more), the chest is bound
             //   in r6c15 beside its open side: its three rows are renamed, the three r6c9 → r5c14 rows go (16 -> 13).
+            // ⛓ rules-checker-fixes F3 (16 -> 32): a rooted member's own rows priced from each sibling root's walk-in. L39 r0c9's
+            //   from r25c9 (the L38 teleporter pocket) are implied by the press as r25c9's pairs are; L63 r0c1's and r10c2's from
+            //   r6c9's fresh pocket arrival take the Swim and that arrival's unadmitted-fresh excuse, as r6c9's pairs into them do.
+            'level_39__r0c9 @ Level 039 - Totem Part 72,40 (walk-in from level_39__r25c9) | L39 flag 8: wandlock@144,592 cleared',
+            'level_39__r0c9 → level_40__r35c20 (walk-in from level_39__r25c9) | L39 flag 8: wandlock@144,592 cleared',
+            ...['level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared', 'level_63__r0c1 → level_61__r0c10', 'level_63__r0c1 → level_61__r6c12',
+                'level_63__r0c1 → level_62', 'level_63__r10c2 @ L63 flag 6: lightpole@48,272 cleared', 'level_63__r10c2 → level_61__r13c12',
+                'level_63__r10c2 → level_65__r0c2'].flatMap((row) => [
+                `${row} (walk-in from level_63__r6c9) | Progressive Swim`,
+                `${row} (walk-in from level_63__r6c9) | no AP crossing into level_63__r6c9 from outside its world admits this arrival`]),
             'level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9) | Ghost Spear',
             'level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9) | Progressive Swim',
             'level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9) | no AP crossing into level_63__r6c9 from outside its world admits this arrival',
@@ -92,6 +105,10 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             //   `admittedFresh` excuse, STRICTER side only (the maze false, the AP rule true), and the own-event skip.
             'level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared | Progressive Swim',
             'level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared | no AP crossing into level_63__r6c9 from outside its world admits this arrival',
+            // ⛓ rules-checker-fixes F2 (14 -> 16): the closed OPEN_L63 pair is STRICTER from r6c9's fresh pocket arrival under the
+            //   foothold rule (r0c1's arrival costs f1 too, as AP's crossing does), excused like r6c9's other rows from that pocket.
+            'level_63__r6c9 → level_63__r0c1 | Progressive Swim',
+            'level_63__r6c9 → level_63__r0c1 | no AP crossing into level_63__r6c9 from outside its world admits this arrival',
             'level_63__r6c9 → level_63__r10c2 | Progressive Swim',
             'level_63__r6c9 → level_63__r10c2 | no AP crossing into level_63__r6c9 from outside its world admits this arrival',
             'level_63__r6c9 → level_63__r6c15 | Ghost Spear',
@@ -102,7 +119,7 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             // the Feather is bound to its cheapest way (level_89__r1c10, by Swim), so its row AGREES instead of being excused.
             // ⛓ rules-certifier-tail: `level_91 → level_89__r1c10 (landing 15,4) | Progressive Swim` is gone — L91's door now
             // charges the Swim every way onto it pays (`chargeNecessaryApproaches`), so the row AGREES instead of being excused.
-        ]);
+        ].sort());
         // ⛓ THE SKIP CENSUS (session tile-primitives-lightpoles, designer review): every row whose LANDING arrival has points no AP
         // crossing landing there admits — counted and named, so a new skip is a diff here, never silence. L62/L63/L64 are the pole
         // pockets; the rest are landings whose AP crossings already cost an item (water, a lock, a weapon) at that cell. `[own event]`
@@ -303,7 +320,9 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         expect(sampleLines).toContain(`level_28__r11c4>level_28__r1c18=${JSON.stringify([[ROPE28]])}`);
         expect(sampleLines).toContain(`level_28__r1c18>level_28__r11c4=${JSON.stringify([[ROPE28]])}`);
         expect(sampleLines).toContain(`level_28__r0c6@${ROPE28}=${JSON.stringify([['Fire'], ['Ghost Spear'], ['Progressive Sword']])}`);
-    // 10 minutes (⚖ the maintainer 2026-12-20): the same code took 235 s in one CI run and 153 s in another, up to 259 s.
+        // 10 minutes (⚖ the maintainer 2026-12-20): the same code took 235 s in one CI run and 153 s in another, up to 259 s.
+        // ⛓ rules-checker-fixes F3 (walk-ins): CI took 322 s at fb47f929d0 (the serial native pass 96 → 145 s in the container,
+        // +51%; L12's one world is most of it), so the pass needs the 10 minutes.
     }, 600_000);
     // ⛓ The in-world CLOSURE comparison is two-sided: a mutated in-world AP row that makes the atlas stricter than
     // the world (the world LOOSER), or looser than it, is still caught (rules-rope-events; asked by

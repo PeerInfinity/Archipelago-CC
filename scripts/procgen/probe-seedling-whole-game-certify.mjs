@@ -112,12 +112,16 @@ export function mergeArm(parts, allLevels) {
     // ⛓ The rows an UNADMITTED landing skipped points of (session tile-primitives-lightpoles), named — never silent; and (session
     // tile-primitives-sphere-order-8) an event location's points holding its own event at a landing (`why: 'own event'`).
     const skipped = [...new Set(parts.flatMap((p) => (p.skipped ?? []).map((k) => JSON.stringify(k))))].sort().map((k) => JSON.parse(k));
+    // ⛓ rules-checker-fixes F4: one entry per ACCEPTED ROW, every excuse at each excused point (`acceptedRows`); `accepted` keeps
+    // its (row, first excuse) entries, so its pinned total stays comparable.
+    const acceptedRows = [...new Set(parts.flatMap((p) => (p.acceptedRows ?? []).map((a) => JSON.stringify(a))))].sort().map((k) => JSON.parse(k));
+    const impossibleSkipped = [...new Set(parts.flatMap((p) => (p.impossibleSkipped ?? []).map((k) => JSON.stringify(k))))].sort().map((k) => JSON.parse(k));
     const threw = parts.filter((p) => p.threw).map((p) => `shard ${p.shard}: ${p.threw}`);
     const problemLevels = new Set(problems.map((p) => p.match(/^(level_\d+)/)?.[1]).filter(Boolean));
     const clean = [...allLevels].filter((l) => !problemLevels.has(l)).length;
     const looser = problems.filter((p) => /derived true, atlas false/.test(p)).length;
     const stricter = problems.filter((p) => /derived false, atlas true/.test(p)).length;
-    return { problems, accepted: acceptedKeys.map((k) => JSON.parse(k)), skipped, lines, threw, clean, levels: allLevels.size, looser, stricter };
+    return { problems, accepted: acceptedKeys.map((k) => JSON.parse(k)), acceptedRows, skipped, impossibleSkipped, lines, threw, clean, levels: allLevels.size, looser, stricter };
 }
 
 if (!isMainThread) await worker();
@@ -190,12 +194,17 @@ async function main() {
             })));
             const allLevels = new Set(Object.keys(rules.preset_sidecars['1']).map((s) => s.split('__')[0]));
             const { looser, stricter, ...merged } = mergeArm(parts, allLevels);
-            const { problems, accepted, skipped, lines, threw, clean } = merged;
+            const { problems, accepted, acceptedRows, skipped, impossibleSkipped: silent, lines, threw, clean } = merged;
             result[arm] = { ...merged, shardMs: parts.map((p) => p.ms), wallMs: Date.now() - t0 };
-            console.log(`ARM ${arm}: ${problems.length} problems (derived-true/atlas-false ${looser}, derived-false/atlas-true ${stricter}, other ${problems.length - looser - stricter}) / ${accepted.length} accepted / ${threw.length} threw; ${skipped.length} row(s) skip unadmitted landing points; clean ${clean}/${allLevels.size} levels; ${lines.length} lines; wall ${Date.now() - t0} ms`);
+            console.log(`ARM ${arm}: ${problems.length} problems (derived-true/atlas-false ${looser}, derived-false/atlas-true ${stricter}, other ${problems.length - looser - stricter}) / ${accepted.length} accepted / ${threw.length} threw; ${acceptedRows.length} accepted row(s); ${skipped.length} row(s) skip unadmitted landing points; ${silent.length} row(s) skip impossible-event points (${silent.reduce((n, k) => n + k.points, 0)} points); clean ${clean}/${allLevels.size} levels; ${lines.length} lines; wall ${Date.now() - t0} ms`);
             for (const p of problems) console.log(`  PROBLEM[${arm}] ${p}`);
             for (const a of accepted) console.log(`  ACCEPTED[${arm}] ${JSON.stringify(a)}`);
+            for (const a of acceptedRows) {
+                console.log(`  ACCEPTED-ROW[${arm}] ${a.label} (from ${a.source}): ${a.points.length} excused point(s), by ${a.by.join(' | ')}`);
+                for (const p of a.points) console.log(`    [${p.point}] by ${p.by.join(' | ')}`);
+            }
             for (const k of skipped) console.log(`  SKIPPED[${k.why ?? 'unadmitted'}][${arm}] ${k.label}: ${k.points} of ${k.of} points${k.partial ? ' (row also a problem)' : ''}`);
+            for (const k of silent) console.log(`  SKIPPED[impossible][${arm}] ${k.label}: ${k.points} of ${k.of} points${k.partial ? ' (row also a problem)' : ''}`);
             for (const t of threw) console.log(`  THREW[${arm}] ${t}`);
             console.log(`PASS: arm ${arm} measured`);
         }

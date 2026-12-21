@@ -47,13 +47,12 @@ export const pinFileFor = (file, env = process.env) => (env.SEEDLING_RULE_K_DSTA
 // CERT/ER 3/15/0 → 2/15/0; the ER arm's accepted L0 r2c13 → r1c6 stays, r1c6 kept as its level world's carrier).
 // tile-weapon-effect: the level_77__r18c6 → level_77__r15c6 one left too. Rule K's cut cells no longer hold the Wand (a
 // LavaRunner is not cleared by it), so the maze world and the atlas agree (2/15/0 → 1/15/0).
-export const EXPLAINED_PROBLEMS = Object.freeze([
-    {
-        label: 'level_63__r6c9 → level_63__r0c1',
-        as: 'path-vs-edge',
-        why: 'block-state framing: r0c1\'s foothold groups (6,6), which the Spear reaches, with (5,5), which needs L63 flag 1 once the spear block is parked on (5,6) (rules-4 Q4 census, session rules-l63-darktrap-census)',
-    },
-]);
+// rules-checker-fixes (F2, ⚖ the maintainer 2026-12-20): the level_63__r6c9 → level_63__r0c1 explanation ("block-state framing:
+// r0c1's foothold groups (6,6) … with (5,5) …") left with its row. The certifier's pairs now count B as reached only where one of
+// B's arrival cells is reachable inside B (the FOOTHOLD rule, `deriveLevelWorldLogic`'s `foothold`), so the dead foothold (6,6)
+// no longer counts and the pair is no longer looser than the atlas (CERT 1/14/0 → 0/16/0: it is a STRICTER row from r6c9's
+// fresh pocket arrival now, accepted by that arrival's unadmitted-fresh excuse).
+export const EXPLAINED_PROBLEMS = Object.freeze([]);
 
 /**
  * ⛓ THE TABLE'S NAMED EXCLUSIONS (session tile-rules-automation-r-a3, designer GO: "name it in the table's exclusion list WITH

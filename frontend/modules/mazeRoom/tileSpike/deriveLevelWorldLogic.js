@@ -350,6 +350,9 @@ function refuseLattice(what, items, axis, maxPoints) {
  * comes back, `deriveLevelWorldLogic.pullUpSet.test.js`). With an axis-gated pull, `engine.upSet` counts its refusals.
  * `gateQuotient: false` keys the reach memo by the point itself, not by the GATE QUOTIENT (`gateQuotient.js`) — TEST-ONLY (the
  * on ≡ off pins); `{force: [item…]}` quotients items the proof keeps whole — the MUTANT only (`gateQuotient.test.js`).
+ * `foothold: true | {member: [cell keys]}` reads a pair as reached only where one of the target's own arrival cells is
+ * (rules-checker-fixes F2; see `hit`) — the certifier's reading; every pair then carries `foothold` ('entrance' / 'one-way' /
+ * 'no entrance'). Off, exactly as before.
  * `engine` = the work this call really did: `searches`/`states` of the engine searches it ran (cache misses, the
  * sandwich's probes included) and the lattice points the sandwich `skipped`.
  *
@@ -359,7 +362,7 @@ function refuseLattice(what, items, axis, maxPoints) {
  */
 export function deriveLevelWorldLogic(world, helpers, {
     tileLib = MAZE_TILE_LIB, maxPoints = LEVEL_WORLD_MAX_POINTS, native = false, cache = null, latchSandwich: sandwiching = true, walk: forcedWalk = null,
-    upSetGuard = true, gateQuotient = true, fromOnly = null,
+    upSetGuard = true, gateQuotient = true, fromOnly = null, foothold = false,
 } = {}) {
     // ⛓ `fromOnly` (tile-arrival-fix): price only the pairs FROM that member (a test prices one sub-region from another
     // landing). Absent, every member, exactly as before.
@@ -389,6 +392,33 @@ export function deriveLevelWorldLogic(world, helpers, {
         }
         return first.get(to) ?? null;
     };
+    // ⛓ THE FOOTHOLD RULE (slice rules-checker-fixes, F2; ⚖ the maintainer 2026-12-20). `foothold` (the CERTIFIER's reading;
+    // every other caller keeps the default `false`, so the compile and the derived rules it feeds are unchanged): a pair
+    // from → to is reached only at a cell from which one of `to`'s OWN ARRIVAL cells is reachable inside `to` in the same
+    // search state (blocks, cuts, facing) — not at any cell `to` owns. `foothold: true` takes the arrival to be `to`'s
+    // `shared_world.entrances` cell; a map member → [cell keys] names them (the certifier passes the cells it prices each
+    // member from: the game's landings, else that entrance — `arrivalsOf`). The search is a BFS over every state, so such a
+    // foothold exists exactly when the reach holds an arrival cell itself (the walk from the foothold ends there; conversely
+    // the last run of `to`'s cells on the way starts at one): the test is `cells.has(arrival)`, and the witness ends ON it. A
+    // dead foothold — L63 r0c1's (6,6) with the spear block parked on (5,6), from where nothing of r0c1 opens — no longer
+    // counts. Read off the world (and the atlas's landings): no level literal.
+    // ⛓ A ONE-WAY member (none of its arrival cells is reachable from the cells this `from` walks into, even holding
+    // EVERYTHING: the top point reaches cells of `to` but no arrival) keeps the old reading, any owned cell, so it is never
+    // misjudged unreachable; its pair says so (`foothold: 'one-way'`). A member with no arrival cell it owns reads the same
+    // way (`'no entrance'`). Otherwise `foothold: 'entrance'`. The reading is monotone in the inventory (the reach only grows).
+    const anchorsOf = (to) => {
+        const keys = foothold === true ? [sw.entrances?.[to]].filter(Boolean).map((at) => `${at.x},${at.y}`) : (foothold?.[to] ?? []);
+        return keys.filter((k) => {
+            const [x, y] = k.split(',').map(Number);
+            return sharedWorldOwnerAt(world, x, y) === to;
+        });
+    };
+    const anchors = new Map(); // pair → its arrival cell keys, when the foothold rule reads it
+    const hit = (cells, p) => {
+        const keys = anchors.get(p);
+        if (keys === undefined) return owned(cells, p.to);
+        return keys.find((k) => cells.has(k)) ?? null;
+    };
     const levels = regionLevels(world);
     const axis = latticeAxis(items, levels);
     refuseLattice('level-world logic', items, axis, maxPoints);
@@ -409,13 +439,18 @@ export function deriveLevelWorldLogic(world, helpers, {
         const reachOf = cachedReach(cache, entered, (set) => (native ? nativeReachUnder(entered, set)
             : reachUnder(entered, set, helpers, { pickups: 'ap', tileLib })), { memo: latched || learning || Boolean(guard), count, keyOf });
         const upHolds = upSetJudge(guard, reachOf, engine);
-        const takes = (r, p, set) => owned(r.cells, p.to) !== null && (!upHolds || upHolds(set, (q) => owned(q.cells, p.to) !== null));
+        const takes = (r, p, set) => hit(r.cells, p) !== null && (!upHolds || upHolds(set, (q) => hit(q.cells, p) !== null));
         const full = reachOf(fullPoint(axis));
         searched += 1;
         states += full.states;
-        const live = sw.regions.filter((to) => to !== from).map((to) => ({
-            from, to, minimal: [], witnesses: [], unreachable: owned(full.cells, to) === null,
-        }));
+        const live = sw.regions.filter((to) => to !== from).map((to) => {
+            const p = { from, to, minimal: [], witnesses: [], unreachable: owned(full.cells, to) === null };
+            if (!foothold) return p;
+            const keys = anchorsOf(to);
+            p.foothold = keys.length === 0 ? 'no entrance' : p.unreachable || keys.some((k) => full.cells.has(k)) ? 'entrance' : 'one-way';
+            if (p.foothold === 'entrance') anchors.set(p, keys);
+            return p;
+        });
         pairs.push(...live);
         const open = live.filter((p) => !p.unreachable);
         const covered = (p, set) => p.minimal.some((m) => pointCovers(set, m));
@@ -425,7 +460,7 @@ export function deriveLevelWorldLogic(world, helpers, {
             const { learned, queries } = learnMinimal(axis, open, { query: reachOf, taken: takes });
             for (const p of open) {
                 for (const { point, reach } of learned.get(p)) {
-                    const cell = owned(reach.cells, p.to);
+                    const cell = hit(reach.cells, p);
                     p.minimal.push(point);
                     p.witnesses.push({ inventory: point, plan: reach.planTo(cell), cell });
                 }
@@ -445,8 +480,8 @@ export function deriveLevelWorldLogic(world, helpers, {
             states += reach.states;
             for (const p of open) {
                 if (covered(p, set)) continue;
-                const cell = owned(reach.cells, p.to);
-                if (cell === null || (upHolds && !upHolds(set, (q) => owned(q.cells, p.to) !== null))) continue;
+                const cell = hit(reach.cells, p);
+                if (cell === null || (upHolds && !upHolds(set, (q) => hit(q.cells, p) !== null))) continue;
                 p.minimal.push(set);
                 p.witnesses.push({ inventory: set, plan: reach.planTo(cell), cell });
             }
@@ -472,6 +507,8 @@ export function deriveLevelWorldLogic(world, helpers, {
  * arrival while pricing `region`'s targets — an internal-only member is entered only by walking in from one, so the
  * search from that member's arrival covers every state the walk can enter it in (blocks, cuts, facing).
  *
+ * ⛓ `owners` (slice rules-checker-fixes, F3): the targets of every member listed, in one walk (the certifier's walk-ins).
+ *
  * ⛓ `arriveAt` (session tile-primitives-pit-sinks-landings): search from this CELL — where the game lands a crossing
  * into `region` (the certifier's `atlasLandings`) — instead of the region's entrance cell.
  *
@@ -481,9 +518,12 @@ export function deriveLevelWorldLogic(world, helpers, {
  */
 export function deriveEntryLogic(world, region, helpers, {
     tileLib = MAZE_TILE_LIB, maxPoints = LEVEL_WORLD_MAX_POINTS, native = false, arrivalBlocked = null, cache = null, arriveFrom = null, arriveAt = null,
-    latchSandwich: sandwiching = true, walk: forcedWalk = null, upSetGuard = true, gateQuotient = true,
+    latchSandwich: sandwiching = true, walk: forcedWalk = null, upSetGuard = true, gateQuotient = true, owners = null,
 } = {}) {
+    // ⛓ `owners` (rules-checker-fixes F3): price the targets of SEVERAL members of a level world in one walk (each target's
+    // minimal set is its own: the walks skip a point only when every live target is covered there). Absent, `[region]`.
     const shared = Boolean(world.sharedWorld);
+    const owning = new Set(owners ?? [region]);
     if (arriveFrom !== null && !shared) throw new Error(`entry logic: arriveFrom "${arriveFrom}" needs a shared level world`);
     if (arriveFrom !== null && arriveAt !== null) throw new Error('entry logic: arriveFrom and arriveAt are exclusive');
     const into = shared ? enteredAt(world, arriveFrom ?? region) : world;
@@ -502,9 +542,9 @@ export function deriveEntryLogic(world, region, helpers, {
     const top = fullPoint(axis);
     const guard = upSetGuard === false ? null : pullUpSet(entered, axis);
     const takenAt = (reach, t, set) => reachedTarget(reach, t, set, entered) && !(t.exit && arrivalBlocked?.(t.exit, set));
-    const owns = (x, y) => !shared || sharedWorldOwnerAt(world, x, y) === region;
+    const owns = (x, y) => !shared || owning.has(sharedWorldOwnerAt(world, x, y));
     // ⛓ An event bound by the projection names the AP region whose location it is (`side`); a rope's goes by its cell.
-    const ownsTarget = (t) => (t.side ? t.side === region : owns(t.x, t.y));
+    const ownsTarget = (t) => (t.side ? owning.has(t.side) : owns(t.x, t.y));
     const exitAt = new Map([...world.exits.values()].map((e) => [`${e.x},${e.y}`, e]));
     const targets = regionTargets(world).filter(ownsTarget).flatMap((t) => {
         if (t.kind === 'exit') {

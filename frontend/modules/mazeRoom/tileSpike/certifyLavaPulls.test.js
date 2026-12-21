@@ -120,7 +120,8 @@ describe('L80 in the maze (L71 + L79 + L80)', () => {
         expect(out.problems).toContain('level_80__r17c2 → level_80__r14c2 holding [Dark Suit,Ghost Spear,L80 chest 1,8 open,Progressive Shield,Progressive Sword]: derived false, atlas true');
         // ⛓ rules-ap-chest-solid: 9 -> 8 — r16c1's member r8c1 (the chest's own one-tile sub-region) is gone.
         // ⛓ tile-t-every-trap: 8 -> 6 — r17c2's (was r16c1) members r8c4 and r13c3 dissolve into rule T's gated discs.
-        expect(out.problems).toHaveLength(6);
+        // ⛓ rules-checker-fixes F3: the walk-in rows of this mutant world are counted apart; the six are unchanged.
+        expect(out.problems.filter((p) => !p.includes('(walk-in from '))).toHaveLength(6);
     });
 });
 
