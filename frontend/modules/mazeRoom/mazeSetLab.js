@@ -1160,6 +1160,8 @@ export function worldDownloadMembers(session, parts, { validate = true } = {}) {
     const members = [];
     const notes = [];
     const overlays = {};
+    /** ⛓ lab-world-reload — each part named by the id its document is stamped with HERE: `bindWorldParts` compares the two. */
+    const declared = { ...record.world.parts };
     let edits = 0;
     const warnings = [];
     for (const part of parts) {
@@ -1168,6 +1170,7 @@ export function worldDownloadMembers(session, parts, { validate = true } = {}) {
         const out = part.download({ record: () => at.record, ops: () => session.ops() }, { validate });
         const doc = out.set ?? out.library;
         overlays[part.id] = out.overlay;
+        declared[part.id] = { ...declared[part.id], doc_id: part.idOf(doc) };
         members.push({
             kind: part.kind,
             doc,
@@ -1198,6 +1201,7 @@ export function worldDownloadMembers(session, parts, { validate = true } = {}) {
     const world = stampIdentity(
         {
             ...record.world,
+            parts: declared,
             overlays,
             provenance: { ...(record.world.provenance ?? {}) },
         },
