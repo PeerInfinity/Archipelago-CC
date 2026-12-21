@@ -191,7 +191,7 @@ describe('Start', () => {
         expect(bus.events.filter((e) => e.name === 'loopState:loopReset')).toHaveLength(1);
         expect([moves.length, gs.getCurrentRegion(), gs.getCurrentMana(), loopState.isProcessing]).toEqual([1, 'Menu', gs.getMaxMana(), true]);
         const names = bus.events.map((e) => e.name);
-        expect(names.indexOf('loopState:loopReset')).toBeLessThan(names.indexOf('gameState:regionChanged'));
-        expect(names.indexOf('gameState:regionChanged')).toBeLessThan(names.indexOf('loopState:processingStarted'));
+        const order = ['gameState:loopReset', 'gameState:regionChanged', 'loopState:loopReset', 'loopState:processingStarted'];
+        expect(names.filter((n) => order.includes(n))).toEqual(order);
     });
 });

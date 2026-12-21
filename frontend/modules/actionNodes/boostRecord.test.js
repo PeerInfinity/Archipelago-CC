@@ -74,7 +74,7 @@ function makeApp(doc, connect = 'two') {
         fireReset: () => gs.triggerLoopReset(),
     });
     bus.subscribe('gameState:loopReset', () => rt.onLoopReset('gameState:loopReset'));
-    bus.subscribe('loopState:loopReset', () => rt.onLoopReset('loopState:loopReset'));
+    bus.subscribe('loopState:loopReset', (d) => { if (d?.paused === true) rt.onLoopReset('loopState:loopReset'); });
     const details = (names) => names.map((itemName) => ({ itemName, locationNameToMark: null }));
     const app = {
         gs, ledger, loop, rt, events,

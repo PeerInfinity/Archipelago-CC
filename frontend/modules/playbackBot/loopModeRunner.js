@@ -119,8 +119,8 @@ export class LoopModeRunner {
         this._progressTimer = null;
         this._unsubs = [];
         this._loops = 0;
-        // The last loop ended WITHOUT a loop reset (its queue completed, or the runner ended it early).
-        this._runResetOwed = false;
+        // The last loop ended with a new loop of its own (mana-out), so the next plan needs no second one.
+        this._loopIsNew = false;
         this._lastKey = null;
         this._savedAutoRestart = null;
         this._savedRepeat = new Map();
@@ -143,6 +143,7 @@ export class LoopModeRunner {
     start({ once = false } = {}) {
         if (this._active) return;
         this._active = true;
+        this._loopIsNew = false;
         this._once = once;
         const loopState = this._d.getLoopState?.();
         if (loopState && this._savedAutoRestart === null) {
@@ -212,6 +213,7 @@ export class LoopModeRunner {
 
     _retry(text) {
         this._status(text);
+        this._loopIsNew = false; // the player can play while the runner waits
         this._timer = setTimeout(() => { this._timer = null; this._runLoop(); }, RETRY_MS);
     }
 
@@ -376,27 +378,19 @@ export class LoopModeRunner {
             if (!this._savedRepeat.has(plan.region)) this._savedRepeat.set(plan.region, !!loopState.getRepeatExplore?.(plan.region));
             loopState.setRepeatExplore?.(plan.region, true);
         }
-        // ⛓ A loop that ended without a reset (its queue completed, or the runner ended it) left every substrate's
-        // RUN as it was: restartFromStart refills the mana but publishes no gameState:loopReset, which is what a
-        // substrate resets on. JtA then loads each zone already completed and every later pass crosses it for free
-        // — a task unlocked after the zone's first completion never runs (measured: 1790 loops in 300 s). Reset
-        // the run first, as a mana-out would.
-        if (this._runResetOwed) {
-            this._runResetOwed = false;
-            gameState.triggerLoopReset?.();
-        }
         this._lastKey = plan.key;
         this._loops += 1;
-        // Back to the loop start by Loops' own path (clearQueue: stop, clear progress, and a fromReset regionMove to
-        // the start), so a substrate panel loads the start region. setPath alone moved the player SILENTLY: a maze
-        // panel left showing the last loop's region ignored the next loop's delegated move and the queue parked
-        // forever (measured on a mixed world, CI 0/3).
-        // `newLoop: false`: the restart below is this loop's one reset; a second would make Loop Stats compare with an
-        // empty queue.
+        // The queue is emptied (`newLoop: false`: no more than that) and the plan written. Every loop is ONE new loop,
+        // in which every game starts its run again and the player is sent to the start, so a substrate panel loads it:
+        // the restart below begins it, unless the last loop ended with one (mana-out) that nothing was played in yet. The path must not name a region here: `setPath` would move the player SILENTLY, and a maze
+        // panel left showing the last loop's region then ignored the next loop's delegated move (measured on a mixed
+        // world, CI 0/3).
         loopState.clearQueue?.({ newLoop: false });
-        gameState.setPath(plan.path, d.getStartRegion());
+        const isNew = this._loopIsNew && gameState.getCurrentRegion?.() === d.getStartRegion();
+        this._loopIsNew = false;
+        gameState.setPath(plan.path);
         this._applyBlockModes(loopState);
-        loopState.restartFromStart({ autoStart: true });
+        loopState.restartFromStart({ autoStart: true, newLoop: !isNew });
         let shown = this._progressText(plan, loopState, gameState);
         this._status(shown);
         this._progressTimer = setInterval(() => {
@@ -421,7 +415,6 @@ export class LoopModeRunner {
             const to = data?.newRegion;
             if (!to || planned.has(to)) return;
             loopState.stopProcessing?.();
-            this._runResetOwed = true;
             ended(`left the plan for ${to}`);
         };
         const onActionCompleted = () => {
@@ -437,7 +430,6 @@ export class LoopModeRunner {
             }
             if (!why) return;
             loopState.stopProcessing?.();
-            this._runResetOwed = true;
             ended(why);
         };
         const ended = (why = null) => {
@@ -462,7 +454,7 @@ export class LoopModeRunner {
         // snapshot has settled (the last act's item arrives a moment after its check). Every other plan ends here.
         const onQueueCompleted = () => {
             if (!this._active) return;
-            if (!substrate) { this._runResetOwed = true; ended(); return; }
+            if (!substrate) { ended(); return; }
             const decide = () => {
                 if (!this._active) return;
                 let next = null;
@@ -471,7 +463,7 @@ export class LoopModeRunner {
                 } catch (e) {
                     this._status(`loop ${this._loops}: the replan failed — ${e?.message ?? e}`);
                 }
-                if (!next) { this._runResetOwed = true; ended(); return; }
+                if (!next) { ended(); return; }
                 this._replans += 1;
                 gameState.setPath(appendContinuation(gameState.getPath?.() ?? gameState.path ?? [], next.path));
                 for (const r of next.path.flatMap((e) => [e.sourceRegion, e.destinationRegion]).filter(Boolean)) planned.add(r);
@@ -486,12 +478,16 @@ export class LoopModeRunner {
             else decide();
         };
         this._unsubs.push(d.subscribe('loopState:queueCompleted', onQueueCompleted));
-        this._unsubs.push(d.subscribe('loopState:loopReset', () => ended()));
+        // A new loop, whoever started it (Loops, or a substrate that charges mana itself): one event at its end.
+        // The queue of the old plan does not go on in it.
+        this._unsubs.push(d.subscribe('loopState:loopReset', (data) => {
+            if (!this._active) return;
+            loopState.stopProcessing?.();
+            this._loopIsNew = data?.paused !== true;
+            ended();
+        }));
         this._unsubs.push(d.subscribe('loopState:actionCompleted', onActionCompleted));
         this._unsubs.push(d.subscribe('gameState:regionChanged', onRegionChanged));
-        // A substrate that charges mana itself (maze delegation, per tile) ends the loop on its own reset path:
-        // gameState.triggerLoopReset publishes gameState:loopReset, and loops just stops (no loopState event).
-        this._unsubs.push(d.subscribe('gameState:loopReset', () => ended()));
         // Loops' named stop for a Bot block whose walk cannot happen: say why, and try again next loop.
         this._unsubs.push(d.subscribe('loopState:botWalkFailed', (data) => {
             this._clearWait();

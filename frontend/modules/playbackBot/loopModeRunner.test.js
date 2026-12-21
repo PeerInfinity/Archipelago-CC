@@ -68,15 +68,16 @@ describe('LoopModeRunner', () => {
         expect(game.loopState.restartFromStart).toHaveBeenCalledTimes(1);
     });
 
-    it('each loop goes back to the start by Loops\' clearQueue before its path is written', () => {
+    it('each loop empties the queue, writes its path without moving anybody, and restarts', () => {
         const { game, runner } = makeGame();
         const order = [];
         game.loopState.clearQueue = (opts) => order.push(`clear ${JSON.stringify(opts)}`);
         const setPath = game.gameState.setPath;
-        game.gameState.setPath = (p) => { order.push('setPath'); setPath(p); };
+        game.gameState.setPath = (...a) => { order.push(`setPath ${a.length}`); setPath(...a); };
+        game.loopState.restartFromStart = () => order.push('restart');
         runner.start();
-        // no reset of its own: Restart's, right after, is the loop's one
-        expect(order).toEqual(['clear {"newLoop":false}', 'setPath']);
+        // setPath with a second argument would move the player silently
+        expect(order).toEqual(['clear {"newLoop":false}', 'setPath 1', 'restart']);
     });
 
     it('a region whose queue takes no explore counts as discovered: the loop checks instead of exploring there', () => {
@@ -112,7 +113,7 @@ describe('LoopModeRunner', () => {
         expect(game.loopState.autoRestartQueue).toBe(false);
         expect(kinds(game.paths.at(-1))).toEqual(['explore:Menu']);
         expect(game.repeat.get('Menu')).toBe(true);
-        expect(game.loopState.restartFromStart).toHaveBeenCalledWith({ autoStart: true });
+        expect(game.loopState.restartFromStart).toHaveBeenCalledWith({ autoStart: true, newLoop: true });
 
         // The loop runs out of mana having found the exit.
         game.exits.add('Menu:GameStart');
@@ -146,22 +147,30 @@ describe('LoopModeRunner', () => {
         expect(game.paths).toHaveLength(2);
     });
 
-    it('a loop that ended without a reset resets the run before the next loop; a mana-out does not owe one', () => {
+    it('however a loop ended, the next one starts by the one Restart and by no reset of the runner\'s own', () => {
         const { game, runner } = makeGame();
         game.gameState.triggerLoopReset = vi.fn();
         runner.start();
-        expect(game.gameState.triggerLoopReset).not.toHaveBeenCalled();     // the first loop owes nothing
-        game.publish('loopState:loopReset');                                 // mana-out: the run was reset
+        game.publish('loopState:loopReset');                                 // mana-out
         vi.advanceTimersByTime(0);
-        expect(game.gameState.triggerLoopReset).not.toHaveBeenCalled();
         game.publish('loopState:queueCompleted');                            // the queue ran out first
         vi.advanceTimersByTime(0);
-        expect(game.gameState.triggerLoopReset).toHaveBeenCalledTimes(1);
-        expect(game.paths).toHaveLength(3);
         game.exits.add('Menu:GameStart');                                    // ended early (explored)
         game.publish('loopState:actionCompleted');
         vi.advanceTimersByTime(0);
-        expect(game.gameState.triggerLoopReset).toHaveBeenCalledTimes(2);
+        expect([game.paths.length, game.loopState.restartFromStart.mock.calls.length]).toEqual([4, 4]);
+        expect(game.gameState.triggerLoopReset).not.toHaveBeenCalled();
+    });
+
+    it('a game\'s own mana-out ends the loop once: at `loopState:loopReset`, not at the reset before the move', () => {
+        const { game, runner } = makeGame();
+        runner.start();
+        game.publish('gameState:loopReset');
+        vi.advanceTimersByTime(0);
+        expect(game.paths).toHaveLength(1);
+        game.publish('loopState:loopReset');
+        vi.advanceTimersByTime(0);
+        expect(game.paths).toHaveLength(2);
     });
 
     it('ends an explore loop as soon as its region hides nothing more', () => {

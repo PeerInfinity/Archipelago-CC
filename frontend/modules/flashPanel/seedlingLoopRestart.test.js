@@ -4,7 +4,7 @@
  * we can go ahead and set up code to handle the case where it is a Seedling region, if that would be cheap and safe
  * to implement."*).
  *
- * The event `loopState:loopReset` moves nobody; loops then moves the player to the loop start. WHAT THESE ROWS PIN:
+ * The event `loopState:loopReset` moves nobody: Loops has sent the player to the loop start before it (`moved: true`). WHAT THESE ROWS PIN:
  *   - THE HYPOTHESIS CASE (declared start = `Menu`, every committed preset): the glue's fallback DECLINES, loops' own
  *     move is the start arrival (ONE teleport, to `seedlingStartSpawn`), and the queue's first hop (`Menu` → the start
  *     region) sends a second one only when the player has left that spot;
@@ -92,6 +92,13 @@ describe('the glue — handleLoopReset decides (stubbed procgen + loop)', () => 
         menu.glue.expectBotArrivals = () => { order.push('menu-expect'); return 1; };
         menu.reset();
         expect(order).not.toContain('menu-expect');
+    });
+
+    it('⛔ a loop whose move Loops has sent (`moved`): nothing published, nothing stopped, no complaint', () => {
+        const h = harness({ queue: [{ type: 'regionMove', sourceRegion: 's', destinationRegion: 'r' }] });
+        h.reset({ mana: { current: 100, max: 100 }, moved: true });
+        expect([h.published, h.stops]).toEqual([[], []]);
+        expect(h.glue.lastLoopReset).toMatchObject({ taken: false, why: null, moved: true });
     });
 
     it('the generated entry counts as ours too', () => {
