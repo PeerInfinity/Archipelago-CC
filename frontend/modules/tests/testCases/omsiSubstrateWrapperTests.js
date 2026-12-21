@@ -362,12 +362,13 @@ async function stepGateParksTheClock(testController) {
         'the budget top-up mirrored into the pool (drain headroom)',
     );
     testController.assertEqual('drain headroom in place', true, toppedUp);
-    const poolAtPark = readPool();
 
     const park = await parkManualBlocks(testController,
         [{ from: OMSI_TEST_REGION, to: OMSI_TEST_EXIT_TARGET, exit: OMSI_TEST_EXIT }]);
     testController.assertEqual('parked a Manual block in the omsi region', true, !!park);
     if (!park) return testController.getOverallResult();
+    // Read once parked: the way there from the loop start is not this region's drain.
+    const poolAtPark = readPool();
 
     const opened = await eventually(
         testController,

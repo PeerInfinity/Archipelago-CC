@@ -86,7 +86,7 @@ import {
 } from './seedlingSoundSettings.js';
 import { solverEnvPageParam } from './seedlingSolverEnvCarry.js';
 import { RUFFLE_CDN } from './ruffleCdn.js';
-import { registerClickAction, unregisterClickAction, getClickAction, isStripClickOriginator } from '../regionView/clickActions.js';
+import { registerClickAction, unregisterClickAction, getClickAction } from '../regionView/clickActions.js';
 import { makeFlashTeleportActions } from './flashClickActions.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
@@ -1641,19 +1641,6 @@ export class FlashPanelUI {
       if (c.prop === 'seedlingJsSave') host.append(this._buildJsSaveClearRow());
       if (c.prop === 'seedlingRuffleSave') host.append(this._buildRuffleSaveClearRow());
     }
-    // "TP on UI click" — the panel's own switch (not a setting), shown when the game can teleport
-    const tp = document.createElement('label');
-    tp.className = 'flash-panel-setting flash-panel-setting-tp';
-    tp.style.cssText = 'display:none;align-items:center;gap:8px;color:#aaa;';
-    // ⛓ CA-S4 (⚖ user 2026-11-20T16:29:00Z): a click in the Region Graph or the Region Map teleports only through that
-    // map's own "On click" option (`flash.teleport` / `flash.teleportLocation`, `flashClickActions.js`); this box keeps
-    // the location checks from every OTHER panel (`handleUserLocationCheck`).
-    tp.title = 'A location check in another panel (not the Region Graph or the Region Map: their "On click" strips '
-      + 'have their own teleport option) teleports the player there';
-    tp.innerHTML = '<input class="flash-panel-tp-on-click" type="checkbox" /> <span>TP on UI click</span>';
-    host.append(tp);
-    this.teleportOnClickRow = tp;
-    this.teleportOnClickCheckbox = tp.querySelector('.flash-panel-tp-on-click');
   }
 
   /**
@@ -1935,7 +1922,6 @@ export class FlashPanelUI {
         }
       }
     }
-    if (this.teleportOnClickRow) this.teleportOnClickRow.style.display = this.gameConfig?.teleport ? 'flex' : 'none';
     if (this._jsSaveClearRow) {
       this._jsSaveClearRow.style.display = jsOrWasmSelected ? 'flex' : 'none';
       this._jsSaveClearButton.dataset.applies = String(jsOrWasmSelected);
@@ -1974,9 +1960,8 @@ export class FlashPanelUI {
       this.teleportLocationSelect.appendChild(opt);
     }
 
-    // ⛓ CA-S4: a MAP click teleports through the map's own "On click" option, registered here while this game can
-    // teleport (it REPLACED the box's `regionGraph:nodeSelected` listener; ⚖ user 2026-11-20T16:29:00Z, "Per-map
-    // option"). The Region Graph's first value is the box's at this moment, the Region Map's is off.
+    // A click in another panel teleports only through that panel's own "On click" option, registered here while this
+    // game can teleport (`flashClickActions.js`).
     this._registerClickActions();
   }
 
@@ -1996,23 +1981,6 @@ export class FlashPanelUI {
   _unregisterClickActions() {
     for (const id of this._clickActionIds ?? []) unregisterClickAction(id);
     this._clickActionIds = [];
-  }
-
-  /**
-   * Called by index.js when user:locationCheck fires through the
-   * dispatcher chain. Gated on the "TP on UI click" checkbox.
-   * Ignores events originating from this panel so we don't
-   * re-teleport when Flash itself reports a pickup.
-   * ⛓ CA-S4: ignores the clicks of the panels with their own "On click" strip too (`isStripClickOriginator`: the Region
-   * Graph, the Region Map, the Locations panel): such a click teleports only through that strip's own option (⚖ user
-   * 2026-11-20T16:29:00Z; ⚖ the maintainer 488d067e). Every other panel's check still follows the box.
-   */
-  handleUserLocationCheck(eventData) {
-    if (!this.teleportOnClickCheckbox?.checked) return;
-    if (!eventData?.locationName) return;
-    if (eventData.originator === 'FlashPanel') return;
-    if (isStripClickOriginator(eventData.originator)) return;
-    this._teleportToLocation(eventData.locationName);
   }
 
   // Note: Clean Flash pauses the SWF when any click lands outside

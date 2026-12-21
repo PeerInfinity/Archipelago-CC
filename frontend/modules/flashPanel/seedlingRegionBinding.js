@@ -100,6 +100,12 @@ import { BUILD_SPAWN } from '../seedlingDemo/seedlingBootSpawn.js';
 /** How long an in-flight arrival teleport stays armed before it is written off. */
 export const ARRIVAL_ECHO_TIMEOUT_MS = 15000;
 
+/**
+ * Where the player stands after a landing, relative to the position the teleport names: `Game` builds its
+ * `Player` at `(playerx + 8, playery + 8)`, and a live read (`botStatus`) answers that centre.
+ */
+export const PLAYER_LANDING_OFFSET = 8;
+
 /** Exits come off the warehouse as a Map (keyed by AP exit name); tests hand arrays. */
 export function exitList(world) {
     const exits = world?.exits;
@@ -489,6 +495,15 @@ export class SeedlingRegionBinding {
         this.arrivedByStartHop = false;
         this.restarts = 0;
         /**
+         * ⛓ ONE TELEPORT PER NEW LOOP — a loop reset takes the player to the start at once, and the queue's own first
+         * hop then enters the same region again. `restartHop`: the current region was entered by a Restart's start
+         * hop. `startHopSent`: the teleport such a hop SENT (`{level, x, y, world, at}`), forgotten by the next load,
+         * logical move, refused door or excursion. `skippedStartHops` counts the hops it answered.
+         */
+        this.restartHop = false;
+        this.startHopSent = null;
+        this.skippedStartHops = 0;
+        /**
          * ⛓ seedling-checkpoint-resume — the current region was entered by a CHECKPOINT's resume: its arrival is the
          * checkpoint's constructor `{level, x, y}` (the spot the recorded arrival booted at), not a door's spawn and not
          * the start hop's. Set by the load that carries it (`onLoadRegion`'s `arrival`), cleared by any other load.
@@ -602,6 +617,7 @@ export class SeedlingRegionBinding {
             effects.push({ type: 'warn', message: `[door gate] could not evaluate the rule on the logical link "${link.name}" — `
                 + `${verdict.error}; the link is ${verdict.pass ? 'left OPEN' : 'LOCKED'} (the declared default)` });
         }
+        this.startHopSent = null;
         this.region = link.to;
         this.world = this.subRegions.worlds.get(link.to) ?? this.world;
         this.arrivedByStartHop = false;
@@ -666,8 +682,29 @@ export class SeedlingRegionBinding {
         }
     }
 
-    /** procgen loaded a region into this substrate. */
-    onLoadRegion({ region_id: regionId, world, arrivedFrom, startHop = false, restart = false, arrival = null } = {}) {
+    /**
+     * ⛓ ONE TELEPORT PER NEW LOOP — is this start hop already answered? Only the queue's own hop, straight after a
+     * Restart's (`startHopSent`) into the same world and spawn, and only while that teleport is still on its way or
+     * the game still stands where it landed. A player who has walked is sent back: Start gives a fresh room.
+     * `readLive` → the game's `{level, x, y}` now, or null (then the hop is sent).
+     */
+    _startHopAnswered(sent, spawn, readLive) {
+        if (!sent || !spawn || !this.active || !this.baselineSeen || this.world !== sent.world) return false;
+        if (spawn.level !== sent.level || spawn.x !== sent.x || spawn.y !== sent.y) return false;
+        const inTime = this._now() - sent.at <= ARRIVAL_ECHO_TIMEOUT_MS;
+        if (inTime && this.pendingArrival?.level === sent.level) return true;
+        const live = readLive?.() ?? null;
+        if (!live || live.level !== sent.level) return false;
+        if (live.x === sent.x + PLAYER_LANDING_OFFSET && live.y === sent.y + PLAYER_LANDING_OFFSET) return true;
+        // A teleport inside the level the game was on has no echo: until it lands, the game stands in another sub-region.
+        if (!inTime || !this.pendingLanding || !this.subRegions) return false;
+        return subRegionAt(this.subRegions, live.level, live.x, live.y) !== subRegionAt(this.subRegions, sent.level, sent.x, sent.y);
+    }
+
+    /** procgen loaded a region into this substrate. `readLive`: see `_startHopAnswered`. */
+    onLoadRegion({ region_id: regionId, world, arrivedFrom, startHop = false, restart = false, arrival = null } = {}, { readLive = null } = {}) {
+        const startHopSent = this.startHopSent;
+        this.startHopSent = null;
         /**
          * ⛓ LOGICAL LINKS — the load a logical move caused is NOT an arrival: the player is already
          * standing where they are, and the binding moved itself when it published the move. Swallowed
@@ -696,6 +733,7 @@ export class SeedlingRegionBinding {
          * new game. Any other load arrives through the door it came from.
          */
         this.arrivedByStartHop = !!startHop;
+        this.restartHop = !!startHop && !!restart;
         // ⛓ seedling-checkpoint-resume — only the glue's resume passes `arrival` (a checkpoint's constructor); every
         // other load leaves it null, so the door's / the start hop's spawn answers as before.
         this.arrivalOverride = arrival && [arrival.level, arrival.x, arrival.y].every(Number.isInteger)
@@ -712,6 +750,11 @@ export class SeedlingRegionBinding {
                 message: `[region atlas] region "${this.region}" carries no arrival spawn `
                     + '(no wired exits, or no level) — the player was NOT teleported',
             }];
+        }
+        if (startHop && !restart && this._startHopAnswered(startHopSent, spawn, readLive)) {
+            this.skippedStartHops += 1;
+            return [{ type: 'info', message: `[region atlas] "${this.region}" entered by the start hop — the Restart `
+                + 'already put the player at its start, no second teleport' }];
         }
         const effects = [];
         if (restart) {
@@ -800,6 +843,7 @@ export class SeedlingRegionBinding {
              * the first REAL crossing after the return.
              */
             this.pendingArrival = null;
+            this.startHopSent = null;
             // ⛓ And the departure mark, for the same reason: left armed
             // through the excursion it would swallow the first REAL crossing
             // after the return.
@@ -968,6 +1012,8 @@ export class SeedlingRegionBinding {
             this.pendingArrival = { level: spawn.level, x: spawn.x, y: spawn.y, at: this._now() };
         }
         this._armLanding(spawn);
+        this.startHopSent = this.restartHop
+            ? { level: spawn.level, x: spawn.x, y: spawn.y, world: this.world, at: this._now() } : null;
         return [{ type: 'teleport', level: spawn.level, x: spawn.x, y: spawn.y, region: this.region }];
     }
 
@@ -986,6 +1032,7 @@ export class SeedlingRegionBinding {
      * and its echo is swallowed.
      */
     _bounceHome(spawn, exitId, region) {
+        this.startHopSent = null;
         if (this.baselineSeen && spawn.level !== this.lastLevel) {
             this.pendingArrival = { level: spawn.level, x: spawn.x, y: spawn.y, at: this._now() };
         }

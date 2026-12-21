@@ -1,0 +1,222 @@
+{
+ "id": "L37-stairs",
+ "page": "app",
+ "build": "seedling_bot_ap_p4h",
+ "set_id": "seedling-ap-record-cf2f9f98",
+ "mounted": "seedling-ap-record-cf2f9f98",
+ "boot": {
+  "level": 37,
+  "x": 576,
+  "y": 144
+ },
+ "tick0": [
+  0,
+  37,
+  584,
+  152
+ ],
+ "bootOk": true,
+ "observations": 14,
+ "transitions": [
+  {
+   "t": 13,
+   "from": 37,
+   "to": 97,
+   "at": [
+    40,
+    40
+   ]
+  }
+ ],
+ "jumps": [],
+ "dead_frames": 40,
+ "hits": 0,
+ "items": {
+  "hitsMax": 3,
+  "hasTorch": false,
+  "hasDarkSuit": false,
+  "hasSpear": false,
+  "hasFeather": false,
+  "canSwim": false,
+  "hasFireWand": false,
+  "hasWand": false,
+  "hasFire": false,
+  "hasDarkShield": false,
+  "hasShield": false,
+  "hasGhostSword": false,
+  "hasDarkSword": false,
+  "hasSword": false
+ },
+ "final": [
+  13,
+  97,
+  40,
+  40
+ ],
+ "model": {
+  "match": true,
+  "firstDivergence": null,
+  "transitions": [
+   {
+    "t": 13,
+    "from_level": 37,
+    "to_level": 97
+   }
+  ],
+  "deaths": [],
+  "final": [
+   13,
+   97,
+   40,
+   40
+  ]
+ },
+ "tape": {
+  "tape_version": 8,
+  "game": "seedling",
+  "boot": {
+   "level": 37,
+   "x": 576,
+   "y": 144
+  },
+  "noclip": false,
+  "noDamage": false,
+  "noHazards": [],
+  "grants": [],
+  "persistence": [],
+  "equips": [],
+  "pins": [
+   "sound",
+   "dead_frames"
+  ],
+  "save": {
+   "totem_parts": [],
+   "keys": [],
+   "seal_parts": []
+  },
+  "rng": {
+   "seed": 0,
+   "split": false,
+   "cosmetic": 0,
+   "fp": 987286273
+  },
+  "seam": {
+   "items": {
+    "hasSword": false,
+    "hasGhostSword": false,
+    "hasShield": false,
+    "hasFire": false,
+    "hasWand": false,
+    "hasFireWand": false,
+    "canSwim": false,
+    "hasSpear": false,
+    "hasDarkShield": false,
+    "hasDarkSuit": false,
+    "hasDarkSword": false,
+    "hasFeather": false,
+    "hasTorch": false
+   },
+   "time": 4800
+  },
+  "tick_count": 13,
+  "inputs": [
+   {
+    "key": "up",
+    "from": 0,
+    "to": 10
+   },
+   {
+    "key": "down",
+    "from": 10,
+    "to": 13
+   }
+  ],
+  "name": "leveltiles-solver-L37-stairs"
+ },
+ "ticks": [
+  [
+   0,
+   37,
+   584,
+   152
+  ],
+  [
+   1,
+   37,
+   584,
+   151.2
+  ],
+  [
+   2,
+   37,
+   584,
+   149.85
+  ],
+  [
+   3,
+   37,
+   584,
+   148.75
+  ],
+  [
+   4,
+   37,
+   584,
+   147.9
+  ],
+  [
+   5,
+   37,
+   584,
+   146.5
+  ],
+  [
+   6,
+   37,
+   584,
+   145.35
+  ],
+  [
+   7,
+   37,
+   584,
+   144.45
+  ],
+  [
+   8,
+   37,
+   584,
+   143
+  ],
+  [
+   9,
+   37,
+   584,
+   141.8
+  ],
+  [
+   10,
+   37,
+   584,
+   140.85000000000002
+  ],
+  [
+   11,
+   37,
+   584,
+   140.95000000000002
+  ],
+  [
+   12,
+   37,
+   584,
+   141.75000000000003
+  ],
+  [
+   13,
+   97,
+   40,
+   40
+  ]
+ ]
+}

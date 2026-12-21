@@ -73,6 +73,7 @@ export const TEST_CASE_FILES = [
   './testCases/seedlingAtlasMazeTests.js',
   './testCases/mazeObstacleEventTests.js',
   './testCases/mazePanelPullTests.js',
+  './testCases/mazeWalkStartTests.js',
   './testCases/mazeCrossGateTests.js',
   './testCases/seedlingJsRuntimeTests.js',
   './testCases/taswBlockModeTests.js',
@@ -118,6 +119,8 @@ export const TEST_CASE_FILES = [
   './testCases/labMazeMechanismTests.js',
   // ⛓ F6 lab-maze-hazards: the maze lab's tool for places where blocks sink, on its own database, after the mechanism rows.
   './testCases/labMazeHazardTests.js',
+  './testCases/labMazeOwnWorkTests.js',
+  './testCases/labMazeWorldReloadTests.js',
   // ⛓ lab-maze-export-worker: the maze lab's export in its worker (REPORT pending → finished, Cancel), after the hand-rule row, before the routes row.
   './testCases/labMazeExportWorkerTests.js',
   // ⛓ document library B7: Edit ▸ close → "Play it" (starts a game and closes it, J4), before the routes row.

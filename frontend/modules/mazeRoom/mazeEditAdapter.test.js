@@ -80,8 +80,10 @@ const SAMPLE_OPS = {
     toggleLane: { op: 'toggleLane', x: 5, y: 3, of: '3,3' },
     setPulser: PULSER,
     toggleReach: { op: 'toggleReach', x: 5, y: 3, of: '3,3' },
-    // ⛓ F6 lab-maze-hazards
+    // ⛓ F6 lab-maze-hazards (and lab-maze-pull-tool: the trap's tiles change on a room `SAMPLE_SETUP` placed it in)
     toggleSink: { op: 'toggleSink', x: 3, y: 3 },
+    setPull: { op: 'setPull', x: 3, y: 3, item: 'Dark Suit' },
+    togglePull: { op: 'togglePull', x: 5, y: 3, of: '3,3' },
 };
 
 /** ⛓ F3 — the op or ops a clear's room is prepared with, through the same `applyEditOp` (asserted ok). */
@@ -92,6 +94,7 @@ const SAMPLE_SETUP = {
     setArrowTrap: BUTTON, setPulser: [BUTTON, WALL],
     toggleLane: [BUTTON, { op: 'setArrowTrap', x: 3, y: 3, id: null, signal: 'button_1_held', fires: 'while_active', lane: ['3,3'] }],
     toggleReach: [BUTTON, WALL, PULSER],
+    togglePull: { op: 'setPull', x: 3, y: 3, item: 'Dark Suit' },
     ...Object.fromEntries(['setStance', 'clearStance', 'setStrikeItem', 'setStruckBy'].map((name) => [name,
         { op: 'setStruck', x: 3, y: 3, feature: 'rock', action: 'strike_1', item: 'Sword', key: null }])),
 };

@@ -22,10 +22,11 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
 import { loadAtlasSchema, loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
 import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
-import { parseRegionLibrary, registryCapabilityCheck } from '../procgenPipeline/regionLibraryLoader.js';
+import { parseRegionLibrary } from '../procgenPipeline/regionLibraryLoader.js';
 import {
     exitPocketNoteOf, exitPocketSentence, exitPocketsOf, exitTargetOf, pocketsAsWarnings,
 } from './mazeExitPocket.js';
+import { parseForOpen } from './mazeOpenLibrary.js';
 import { emptyMazeOverlay } from './mazeAtlasDerivation.js';
 import { armOf, librarySaveOf, membersContextOf } from './mazeLibraryMembers.js';
 import { createMazeSetAdapter, createSetSession, setRecord } from './mazeSetAdapter.js';
@@ -154,8 +155,8 @@ describe('⛓ a Maze Lab save of a pocketed room is a WON\'T-PLAY DRAFT naming t
     });
 });
 
-/** The lab's open doors' read (`mazeLabView.parseForOpen`): the registry's check, with pockets as warnings. */
-const openDoor = (lib) => parseRegionLibrary(JSON.stringify(lib), { capabilityCheck: pocketsAsWarnings(registryCapabilityCheck) });
+/** The lab's open doors' read: the registry's check, with pockets as warnings. */
+const openDoor = (lib) => parseForOpen(JSON.stringify(lib));
 /** Every other caller's read: the plain check. */
 const plainDoor = (lib) => parseRegionLibrary(JSON.stringify(lib));
 

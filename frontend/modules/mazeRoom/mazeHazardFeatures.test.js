@@ -41,10 +41,12 @@ const eraser = (() => { const e = new MazeRoomEditor({}); e.selectType(PALETTE_T
 
 describe('the tool', () => {
     it('its label, and its place after the mechanism tools in one box', () => {
-        expect(HAZARD_TOOL_LABELS).toEqual({ sink: 'Place where blocks sink' });
+        expect(HAZARD_TOOL_LABELS).toEqual({
+            sink: 'Place where blocks sink', pull: 'Trap that pulls you in', pullsWith: 'Pulls you in with', pullHint: 'Click a tile to add it to the trap, or to take it out.',
+        });
         expect([...FEATURE_TOOLS.map((t) => t.label), FEATURE_TOOL_LABELS.deleteExit, ...STRIKE_TOOLS.map((t) => t.label), ...MECHANISM_TOOLS.map((t) => t.label),
             ...HAZARD_TOOLS.map((t) => t.label)]).toEqual(['Exit (interior)', 'Entry gate', 'Delete exit', 'Breakable rock', 'Light pole', 'Rope',
-            'Strike stance', 'Block kind', 'Button', 'Door', 'One-sided lock', 'Arrow trap', 'Pulser', 'Place where blocks sink']);
+            'Strike stance', 'Block kind', 'Button', 'Door', 'One-sided lock', 'Arrow trap', 'Pulser', 'Place where blocks sink', 'Trap that pulls you in']);
     });
 
     it('one tool armed at a time, through F3\'s tool state; its click builds the op', () => {
@@ -52,7 +54,7 @@ describe('the tool', () => {
         t.arm('hazardSink');
         expect([t.armed, t.hazard.armed, t.mechanism.armed, t.strike.armed]).toEqual(['hazardSink', 'hazardSink', null, null]);
         expect(t.opAt(fresh(), 2, 1)).toEqual(sink(2, 1));
-        expect(HAZARD_OPS).toEqual(['toggleSink']);
+        expect(HAZARD_OPS).toEqual(['toggleSink', 'setPull', 'togglePull']);
         t.arm('rock');
         expect([t.armed, t.hazard.armed]).toEqual(['rock', null]);
     });

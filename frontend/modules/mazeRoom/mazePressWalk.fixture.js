@@ -101,7 +101,7 @@ export function walkPresses(session, adapter, { seed, steps, declared = null, ne
             if (roll < 0.4) { let build; [kind, build] = pick(brushes); op = build(w, ...at(w)); }
             else if (roll < 0.7) {
                 if (rnd() < 0.7 || tool.armed === null) tool.arm(pick(tools));
-                tool.mechanism.item = 'Shield'; tool.strike.strike ??= { action: null, item: 'Sword' };
+                tool.mechanism.item = 'Shield'; tool.hazard.item = 'Dark Suit'; tool.strike.strike ??= { action: null, item: 'Sword' };
                 tool.dir = pick(['N', 'E', 'S', 'W']);
                 kind = tool.armed; op = tool.opAt(w, ...at(w));
             } else if (roll < 0.75 && declared) { const [x, y] = at(w); kind = 'tile kind'; op = { op: 'setTileKind', x, y, kind: pick(Object.keys(declared)) }; }

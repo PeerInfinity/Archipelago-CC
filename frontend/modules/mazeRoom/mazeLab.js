@@ -118,6 +118,7 @@ import {
 import { moveEntry } from './mazeKeys.js';
 import { executeMazeEntry, expandEntries, isExitRefused, isRefused } from './mazeQueueExecutor.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { roomLoadError } from './mazePressRefusal.js';
 import { SEED_MAX, rngFor } from './procgenRng.js';
 /**
  * ⛓⛓ MAZE PANEL REDESIGN S2 — **THE PANEL'S WALL GENERATOR, CALLED FROM THE LAB.** Two named imports and NO new
@@ -907,12 +908,38 @@ export function keptTemplatesOf(summary, palette) {
     });
 }
 
+/** ⛓ The exit a room's goal is: its first one, for a room from a file and for the room on screen alike. Moving an exit keeps its place. */
+const goalExitOf = (world) => [...world.exits.values()][0];
+
 /** The state's own oracle — one construction, every caller. */
-export const oracleFor = (state) => mazeOracle({
-    model: state.model,
-    items: state.palette.items ?? null,
-    budget: state.budget,
-});
+export function oracleFor(state) {
+    // ⛓ asked now: the exit tool may have moved or deleted the goal since the model was made
+    const goal = goalExitOf(state.record);
+    return mazeOracle({
+        model: goal ? { ...state.model, goalPos: { x: goal.x, y: goal.y } } : state.model,
+        items: state.palette.items ?? null,
+        budget: state.budget,
+    });
+}
+
+/**
+ * ⛓ The model an ATTEMPT places with: a place that makes a room the lab can't open again (`mazePressRefusal.roomLoadError`:
+ * a wall on a pulling trap's tile) is refused like any other illegal place, so the walk takes the next one. The model's own
+ * refusals come first. ⛔ Only a NEW failure refuses, and the room on screen is asked once at most. ⛔ STEP and RUN-ALL keep
+ * the plain model: what the generator makes loads.
+ */
+function openableModel(model, room) {
+    let opensNow = null;
+    return {
+        ...model,
+        place(world, template, at) {
+            const next = model.place(world, template, at);
+            const error = roomLoadError(next);
+            if (error !== null && (opensNow ??= roomLoadError(room) === null)) throw new model.placementError(error.message);
+            return next;
+        },
+    };
+}
 
 /**
  * ── ⛓⛓⛓ ONE DIRECTIVE ONTO THE STATE ON SCREEN ───────────────────────
@@ -1001,7 +1028,7 @@ export function applyDirective(state, spec, index) {
     );
     const out = directedAttempt({
         rng: rngFor(directiveSeed(state.seed, index, ANCHOR_SALT, SEED_MAX)),
-        model: state.model,
+        model: openableModel(state.model, state.record),
         oracle: oracleFor(state),
         record: state.record,
         template,
@@ -2042,7 +2069,7 @@ export function loadPayload(payload, { biome = DEFAULT_MAZE_BIOME } = {}) {
      * `skeleton` block still rides onto the state below — the loaded level
      * SAYS which kind produced it.
      */
-    const goal = [...world.exits.values()][0];
+    const goal = goalExitOf(world);
     const model = mazeModel({
         seed,
         width: world.width,

@@ -108,7 +108,8 @@ export const POSITION_POLL_MS = 250;
 
 /**
  * ⛓ LOOP-MODE RESTART — the loops' reset (`loopState._resetLoop` and every caller: the Loops panel's Restart, the Menu
- * panel's Restart in loop mode, an out-of-mana reset). It refills mana and rewinds the queue; it moves nobody.
+ * panel's Restart in loop mode, an out-of-mana reset): mana refilled, the queue rewound. The event itself moves
+ * nobody; loops moves the player to the loop start right after it.
  */
 export const LOOP_RESET_EVENT = 'loopState:loopReset';
 
@@ -274,17 +275,23 @@ export class SeedlingRegionGlue {
         if (!this.adapter || !this.binding.wantsPosition()) return;
         if (this._positionHold) return;
         if (this.isBotWalking()) { this._baselineNext = true; return; }
-        let st = null;
-        try {
-            const game = this.adapter._getFlash?.() ?? null;
-            const raw = game?.botStatus?.();
-            st = typeof raw === 'string' ? JSON.parse(raw) : raw;
-        } catch { st = null; }
-        if (!st || !Number.isInteger(st.level) || st.level < 0) return;
+        const live = this._livePosition();
+        if (!live) return;
         this.stats.positionReads += 1;
         const baseline = this._baselineNext;
         this._baselineNext = false;
-        this.apply(this.binding.onPlayerPosition({ level: st.level, x: Number(st.x), y: Number(st.y) }, { baseline }));
+        this.apply(this.binding.onPlayerPosition(live, { baseline }));
+    }
+
+    /** Where the game says the player stands now (`botStatus`): `{level, x, y}`, or null when no room is up. */
+    _livePosition() {
+        let st = null;
+        try {
+            const raw = this.adapter?._getFlash?.()?.botStatus?.();
+            st = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        } catch { st = null; }
+        if (!st || !Number.isInteger(st.level) || st.level < 0) return null;
+        return { level: st.level, x: Number(st.x), y: Number(st.y) };
     }
 
     _startPositionWatch() {
@@ -584,7 +591,7 @@ export class SeedlingRegionGlue {
      * ⛓⛓ **THE TELEPORT TOOL THROUGH THE ARRIVAL PATH** (⚖ the user, 2026-10-28: *"check if the teleport tool is
      * missing any of the updates that would happen if the player manually walked through an exit"*).
      *
-     * The panel's Tools teleports (Go, Location, "TP on UI click") used to call `adapter.teleport` alone. The game
+     * The panel's Tools teleports (Go, Location, and a click in another panel) used to call `adapter.teleport` alone. The game
      * moved; nothing else did. Its level report then reached the binding as a crossing nobody walked: into a level
      * the AP region had an exit to, it was read as THAT DOOR (a "came from" the player never used, and the door's
      * arrival teleport overrode the spot asked for); into any other level it warned and the AP region stayed
@@ -764,11 +771,11 @@ export class SeedlingRegionGlue {
      * Seedling region. But we can go ahead and set up code to handle the case where it is a Seedling region, if that
      * would be cheap and safe to implement."*).
      *
-     * The loops' reset moves nobody: the REPLAY's first move does. With the declared start = `Menu` (every committed
-     * preset) that move is `Menu` → the start region, the start hop, so its arrival already teleports to
-     * `seedlingStartSpawn` — and this DECLINES (silently, `why: null`: nothing is wrong). Only when the declared start
-     * is itself one of OUR rooms is there no such move: the queue's first action happens IN that room, wherever the
-     * player stood. Then the player is moved there with the reset's own shape (`fromReset`, `updatePath: false`) and
+     * With the declared start = `Menu` (every committed preset) loops itself moves the player to the start region
+     * after this event, marked as the start arrival, so the binding teleports to `seedlingStartSpawn` — and this
+     * DECLINES (silently, `why: null`: nothing is wrong). The queue's own `Menu` → start hop sends no second teleport
+     * while the player still stands there (`_startHopAnswered`). When the declared start is itself one of OUR rooms
+     * there is no such hop: the queue's first action happens IN that room, wherever the player stood. Then the player is moved there with the reset's own shape (`fromReset`, `updatePath: false`) and
      * `restart: true`, which procgenPlayer marks `startHop` on a warehoused start — so the arrival is the binding's
      * start-hop arrival (§5.25's path: `seedlingStartSpawn`, `new Game(level, x, y)`, persistence untouched).
      *
@@ -852,7 +859,7 @@ export class SeedlingRegionGlue {
             this.lastResume = { token: resume.token, region: resume.region, landing: null,
                 booted: { ok: false, reason: `the region load was "${payload?.region_id ?? null}", not "${resume.region}"` }, at: Date.now() };
         }
-        this.apply(this.binding.onLoadRegion(payload ?? {}));
+        this.apply(this.binding.onLoadRegion(payload ?? {}, { readLive: () => this._livePosition() }));
         // ⛓ TELEPORT TOOL — the spot asked for, inside the level the arrival just entered.
         // ⛔ ANY load ends it: a move that produced no load (a gate swallowed it) must not leave a spot for a later
         // ordinary arrival into that region (a walk, a Restart) to land on. Only the move's own load lands it.

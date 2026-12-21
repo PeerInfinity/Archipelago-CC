@@ -76,8 +76,8 @@ const gameRemoved = (w) => w.samples.find((s) => s.t > gameKill(w).t && s.bodies
 const gameDestroy = (w) => w.samples.find((s) => s.bodies.some((b) => b.destroy));
 
 describe('fidelity WANDCHASERKILL — the key', () => {
-    it('ships OFF, follows `wandKillBlastBodies`, then only wave 76\'s key, and its env name is in the solver\'s table (sorted, unique)', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
+    it('ships ON (the wand-shot group), follows `wandKillBlastBodies`, then only wave 76\'s key, and its env name is in the solver\'s table (sorted, unique)', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
         expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['crusherJamAware']); // ⛓ wave 76 (CRUSHERJAM) follows it
         expect(CONTACT_FIDELITY_KEYS.at(-3)).toBe('wandKillBlastBodies');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WAND_SHOT_CHASER_KILL');

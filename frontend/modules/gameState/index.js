@@ -133,6 +133,12 @@ export async function register(registrationApi) {
         return gameState.addCustomAction(actionName, params);
     });
 
+    // Where the queue ends, and the one refusal of a queue that would begin outside a start region.
+    registrationApi.registerPublicFunction(moduleId, 'getQueueEndRegion', () => getGameStateSingleton().getLastRegionInPath());
+    registrationApi.registerPublicFunction(moduleId, 'refuseQueueStart', (kind, regionName, payload) => (
+        getGameStateSingleton().refuseQueueStart(kind, regionName, payload)));
+    registrationApi.registerPublicFunction(moduleId, 'setQueueStartRule', (rule) => getGameStateSingleton().setQueueStartRule(rule));
+
     registrationApi.registerPublicFunction(moduleId, 'setCustomActionGuard', (fn) => {
         getGameStateSingleton().setCustomActionGuard(fn);
     });

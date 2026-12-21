@@ -31,7 +31,7 @@
  *     cause it (`STRANDING_QUESTIONS`).
  * Verdicts (`HAND_RULE_VERDICTS`):
  *   verified    every inventory checked, from every start, every start known, stranding checked — and no witness
- *   unverified  the check could not settle it: a bound (axis, inventories, states) or an unknown start
+ *   unverified  the check could not settle it: a bound (axis, inventories, states), a rule it cannot read, or an unknown start
  *   looser      a witness was found
  * ⚖ the maintainer 9696ab76 Q1 (a) / Q2 (b): unverified AND looser hand rules both EXPORT, marked and tracked (the lab, the
  * report, the rules file's `provenance`). ⚠ So a proven-looser hand rule reaches the exported AP rules: a maintainer-made
@@ -46,7 +46,7 @@
  */
 import { actionItems, createState, deserializeMazeWorld, isFloor, latchCells, ropeLatch, sidedOpeners } from './mazeRoomEngine.js';
 import { HAZARD_RULE_MAX_STATES, hazardReachCells, readableHazards } from './mazeHazardRule.js';
-import { HAZARD_LAW_MAX_AXIS, hazardLawAxis, lawHeldSignals } from './mazeHazardLaw.js';
+import { HAZARD_LAW_MAX_AXIS, HAZARD_ROOM_SKIPS, hazardLawAxis, lawHeldSignals } from './mazeHazardLaw.js';
 import { mazeSpawn } from './mazeArrival.js';
 import { carriedClosingNames, mazeFeaturesOfRecord } from './mazeDerivationStatus.js';
 import { knockingItems } from './mazeForcedPush.js';
@@ -59,7 +59,9 @@ import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
  * version is stale. `mazeHandRule.test.js` holds the source md5 of the check's modules against the version: a source
  * change without a bump is a red row.
  */
-export const HAND_RULE_VERIFIER_VERSION = 5;
+export const HAND_RULE_VERIFIER_VERSION = 6;
+// ⛓ 6 (lab-maze-older-issues, 2026-12-21): a rule the check cannot read is its own reason (`rule`); before, it was said to be too many
+//   items (`axis`). No verdict changes; the bump makes a saved result say the true reason too.
 // ⛓ 5 (hand-rule-check-pulls, 2026-12-20): two ways to a wrong "verified" are closed. The check tries every item the engine can ask
 //   for (`askedItems`: before, it left out the gate of a pull no hand rule covers, what stands on a rule's own tile, and strike
 //   items); and a stranding is held against the room without the covered records, not the room with the rule's
@@ -80,7 +82,7 @@ export const HAND_RULE_VERIFIER_VERSION = 5;
  * last measured against; part of every stamp key (design-16 E-a). `mazeHandRule.test.js` holds it equal to the live
  * `engineMd5()`, so an engine change re-records it here and every stamp made before goes stale.
  */
-export const HAND_RULE_ENGINE_MD5 = '7a9afdb9aeb63e8f83edc4e710ae0648';
+export const HAND_RULE_ENGINE_MD5 = '8934cb32587176e62843ea8bb37d21f7';
 
 /** ⛓ The payload field. */
 export const HAND_RULES_FIELD = 'hand_rules';
@@ -101,7 +103,7 @@ export const HAND_RULE_MAX_INVENTORIES = 2 ** HAZARD_LAW_MAX_AXIS;
  * ⛓ The unverified reasons (S8's, in its order). ⛔ No "time" (lab-maze-export-worker, ⚖ the maintainer 49d38b7b): the
  * check has no clock; it runs to its counted bounds, and a bound it hits is named.
  */
-export const HAND_RULE_UNVERIFIED_REASONS = Object.freeze(['axis', 'inventories', 'states', 'arrival']);
+export const HAND_RULE_UNVERIFIED_REASONS = Object.freeze(['axis', 'rule', 'inventories', 'states', 'arrival']);
 
 /** The token-item prefix. A room item spelt with it refuses by name. */
 const TOKEN_PREFIX = '__hand_rule__:';
@@ -427,7 +429,7 @@ export function askedItems(world, { gameItems = [] } = {}) {
 export const askedNames = (world, opts) => [...askedItems(world, opts).items.keys()].sort();
 
 /**
- * ⛓ The check's AXIS: `{items: Map name → max count}` or `{unverified: 'axis'|'inventories', detail}`. The room's own
+ * ⛓ The check's AXIS: `{items: Map name → max count}` or `{unverified: 'axis'|'rule'|'inventories', detail}`. The room's own
  * items as the hazard law reads them on the PROJECTION (whose covered records — a counted rule the law cannot read
  * among them — are gone), plus every item the engine asks for in the REAL room (`askedItems`), every item a covered record
  * names, every hand rule's items and every item an exported rule names; tokens and the real room's own signals (`lawHeldSignals`) are never items, unless the player can bring the
@@ -435,7 +437,8 @@ export const askedNames = (world, opts) => [...askedItems(world, opts).items.key
  */
 export function handRuleAxis(world, handRules, exportedRules, { payload, projectedWorld, gameItems = [] } = {}) {
     const law = hazardLawAxis(projectedWorld ?? world);
-    if (law.skip) return { unverified: 'axis', detail: `${law.skip}${law.size === undefined ? '' : ` (${law.size})`}` };
+    // ⛓ by identity: only the skip for a rule it cannot read is that; any other keeps `axis`
+    if (law.skip) return { unverified: law.skip === HAZARD_ROOM_SKIPS.axisUnreadable ? 'rule' : 'axis', detail: `${law.skip}${law.size === undefined ? '' : ` (${law.size})`}` };
     const items = new Map(law.items.map((i) => [i, 1]));
     if (payload) coveredRecordItems(payload, handRules, items);
     for (const h of handRules) ruleItemCounts(h.rule, items);
@@ -447,7 +450,7 @@ export function handRuleAxis(world, handRules, exportedRules, { payload, project
     const asked = askedItems(world, { gameItems });
     if (asked.unreadable.length > 0) {
         const [first, ...more] = asked.unreadable;
-        return { unverified: 'axis', detail: `cannot read ${first}${more.length > 0 ? ` and ${more.length} more` : ''}` };
+        return { unverified: 'rule', detail: `cannot read ${first}${more.length > 0 ? ` and ${more.length} more` : ''}` };
     }
     for (const [n, c] of asked.items) items.set(n, Math.max(items.get(n) ?? 0, c));
     if (items.size > HAZARD_LAW_MAX_AXIS) return { unverified: 'axis', detail: `${items.size} items > ${HAZARD_LAW_MAX_AXIS}` };
@@ -791,6 +794,7 @@ export function stampHandRules(payload, result) {
 /** ⛓ S8's reasons. */
 export const HAND_RULE_REASON_TEXT = Object.freeze({
     axis: 'too many items to check (more than 10)',
+    rule: 'the check can\'t read another rule in this room',
     inventories: 'too many item combinations (more than 1,024)',
     states: 'the room has too many states to search',
     arrival: 'a landing tile is unknown',

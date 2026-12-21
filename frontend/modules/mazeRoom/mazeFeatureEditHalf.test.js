@@ -36,6 +36,7 @@ import { serializeMazeWorld } from './mazeSerializer.js';
 import * as MAZE_ROOM_RENDER from './mazeRoomRender.js';
 import * as MAZE_HAZARD_FEATURES from './mazeHazardFeatures.js';
 import * as MAZE_LAB_HAZARD_TOOLS from './mazeLabHazardTools.js';
+import * as MAZE_PRESS_REFUSAL from './mazePressRefusal.js';
 import * as MAZE_LAB_FEATURE_DRAW from './mazeLabFeatureDraw.js';
 import * as MAZE_LAB_FEATURE_TOOLS from './mazeLabFeatureTools.js';
 import * as MAZE_LAB_STRIKE_TOOLS from './mazeLabStrikeTools.js';
@@ -58,14 +59,14 @@ export const MAZE_EDIT_CTX = Object.freeze({
         mazeRoomEngine: ENGINE, mazeStrikeFeatures: MAZE_STRIKE_FEATURES,
         mazeLabFeatureTools: MAZE_LAB_FEATURE_TOOLS, mazeLabStrikeTools: MAZE_LAB_STRIKE_TOOLS,
         mazeMechanisms: MAZE_MECHANISMS, mazeLabMechanismTools: MAZE_LAB_MECHANISM_TOOLS,
-        mazeHazardFeatures: MAZE_HAZARD_FEATURES, mazeLabHazardTools: MAZE_LAB_HAZARD_TOOLS,
+        mazeHazardFeatures: MAZE_HAZARD_FEATURES, mazeLabHazardTools: MAZE_LAB_HAZARD_TOOLS, mazePressRefusal: MAZE_PRESS_REFUSAL,
     },
 });
 
 const ROOMS = seedlingDerivedRooms();
-/** The features the lab has a tool for: F3's two, F4's five, F5's six, F6's first. */
+/** The features the lab has a tool for: F3's two, F4's five, F5's six, F6's two. */
 const TOOLED = ['interior_exit', 'entry_gate', 'breakable_rock', 'light_pole', 'rope', 'strike_action', 'block_kind',
-    'button', 'latching_button', 'held_door', 'one_sided_lock', 'arrow_trap', 'pulser', 'block_sink'];
+    'button', 'latching_button', 'held_door', 'one_sided_lock', 'arrow_trap', 'pulser', 'block_sink', 'lava_pull'];
 
 /** The (container → record keys) a set of rooms carries, and the top-level fields that are not record containers. */
 function measuredKeys(rooms) {

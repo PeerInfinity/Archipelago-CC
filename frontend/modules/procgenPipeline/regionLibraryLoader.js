@@ -32,9 +32,10 @@ export function registryCapabilityCheck(entry) {
 /**
  * Parse + validate a region-library document from raw JSON text (an ad-hoc file
  * load). Optionally restamp first (a hand-authored file with no/stale id).
+ * `allowNoExit`: the maze lab's own opening only (`regionLibraryValidator`).
  * Returns { ok, library, errors, warnings }.
  */
-export function parseRegionLibrary(text, { restamp = false, capabilityCheck = registryCapabilityCheck } = {}) {
+export function parseRegionLibrary(text, { restamp = false, capabilityCheck = registryCapabilityCheck, allowNoExit = false } = {}) {
     let library;
     try {
         library = JSON.parse(text);
@@ -42,7 +43,7 @@ export function parseRegionLibrary(text, { restamp = false, capabilityCheck = re
         return { ok: false, library: null, errors: [`not valid JSON: ${e.message}`], warnings: [] };
     }
     if (restamp) stampLibraryIdentity(library);
-    const res = validateRegionLibrary(library, { entryCapabilityCheck: capabilityCheck });
+    const res = validateRegionLibrary(library, { entryCapabilityCheck: capabilityCheck, allowNoExit });
     return { ok: res.ok, library: res.ok ? library : null, errors: res.errors, warnings: res.warnings };
 }
 

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "atlas_id": "seedling-dde5fd62",
+  "atlas_id": "seedling-26b2a4a2",
   "game": "seedling",
   "name": "Seedling — the honest playthrough (rules v1)",
   "description": "GENERATED — do not edit. One region per level for all 116 levels, sub-regions and their crossing rules computed by the Phase-5a reachability analyzer over seedlingSemantics' transcription, with seedlingPlaythroughOverlay supplying the item rulings the transcription refuses and the physics model's own pixel masks supplying the building outlines. Every link is ONE-WAY, because the game has exactly one transition primitive and it is a one-way jump. Regenerate with scripts/procgen/make-seedling-playthrough-rules.mjs.",
-  "provenance": { "generator": "region-marking-tool", "content_hash": "dde5fd62" },
+  "provenance": { "generator": "region-marking-tool", "content_hash": "26b2a4a2" },
   "tile_space": { "tile_size": 16, "map_source": "ogmo-extract", "map_document": "seedling-map.json" },
   "regions": [
     {
@@ -393,7 +393,7 @@
           {
             "from": "r0c4",
             "to": "r8c6",
-            "bidirectional": true,
+            "bidirectional": false,
             "source": "analyzer",
             "access_rule": {
               "rule": "Or",
@@ -401,6 +401,19 @@
                 { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
                 { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
                 { "rule": "Has", "args": { "item_name": "Fire" } }
+              ]
+            }
+          },
+          {
+            "from": "r8c6",
+            "to": "r0c4",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } }
               ]
             }
           }
@@ -2747,7 +2760,7 @@
           "kind": "teleporter",
           "exit_tiles": [[36,9]],
           "entrance_tile": [36,9],
-          "sub_region": "r9c36"
+          "sub_region": "r8c36"
         },
         {
           "exit_id": "in_L38_144_304",
@@ -2775,13 +2788,13 @@
           "kind": "teleporter",
           "exit_tiles": [[36,9]],
           "entrance_tile": [36,9],
-          "sub_region": "r9c36"
+          "sub_region": "r8c36"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c18","r5c33","r9c36","r12c6"],
+        "sub_regions": ["r0c18","r5c33","r8c36","r12c6"],
         "internal_exits": [
           {
             "from": "r0c18",
@@ -2805,7 +2818,7 @@
           },
           {
             "from": "r5c33",
-            "to": "r9c36",
+            "to": "r8c36",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Dark Suit" } }

@@ -132,16 +132,14 @@ describe('probe-seedling-derived-rules — argv and the pin', () => {
     });
 });
 
-describe('the explained problems (OPEN_L63 is path-vs-edge, block-state framing)', () => {
-    it('OPEN_L63 is named by the certifier row the slow tier pins open, and labelled path-vs-edge', async () => {
+describe('the explained problems (none left: OPEN_L63 closed by the foothold rule)', () => {
+    it('the list is empty — the one the slow tier pinned open (L63 r6c9 → r0c1) closed with rules-checker-fixes F2', async () => {
         const { EXPLAINED_PROBLEMS } = await import('./probe-seedling-derived-rules.mjs');
-        const OPEN_L63 = 'level_63__r6c9 → level_63__r0c1 holding [Ghost Spear,L63 flag 7: lightpole@112,272 cleared]: derived true, atlas false';
         // ⛓ tile-weapon-effect: the two Wand-only reaches tile-k-arm-prime named are closed: L78's left with the pruned r8c8, and
         //   L77's agrees now that K's tile cut holds no Wand for a LavaRunner.
-        expect(EXPLAINED_PROBLEMS.map((x) => [x.label, x.as])).toEqual([
-            ['level_63__r6c9 → level_63__r0c1', 'path-vs-edge'],
-        ]);
-        expect(OPEN_L63.startsWith(`${EXPLAINED_PROBLEMS[0].label} holding`)).toBe(true);
+        // ⛓ rules-checker-fixes F2: `level_63__r6c9 → level_63__r0c1` (path-vs-edge, block-state framing) left with its row: a pair
+        //   counts only where the target's arrival is reachable inside it, so r0c1's dead foothold (6,6) no longer counts.
+        expect(EXPLAINED_PROBLEMS).toEqual([]);
     });
 });
 

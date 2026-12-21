@@ -25,7 +25,8 @@ document.
 | `documentLinks.js` | the **Links** tab's rows |
 | `sidecarIssues.js` | (V0) the **sidecar validity report** — `sidecarIssues(doc, slot)`, the fourth validator: one pure function the validation bar, the per-region block and `check-sidecar-fields.mjs` all read |
 | `lostEvents.js` | the **lost-event warning** — `lostEvents(before, after, slot)` (the events a replaced room gave that nothing gives now and a rule still asks for) and `describeLostEvents` (its words), and the **lost-room warning** — `lostRooms` (the other regions a replaced room was the room of, which have none now) and `describeLostRoom`; asked by the panel's `_applyOp` after every applied edit |
-| `saveCheck.js` | the **check of a saved room** — `startSaveCheck` (the page's side: a worker of its own), `answerSaveCheck` (the worker's: the substrate's `looserRules`, and the goal before and after) the two warnings' words and the sentence for rules that could not be checked; asked by the panel's `_checkSavedRoom` (see *Edit ▸ › The warnings after the save*) |
+| `saveCheck.js` | the **check of a saved room** — `startSaveCheck` (the page's side: a worker of its own), `answerSaveCheck` (the worker's: the substrate's `looserRules`, and the goal before and after) the two warnings' words and the sentence for rules that could not be checked; asked by the panel's `_checkSavedRoom`, also after a Generate with a library room (see *Edit ▸ › The warnings after the save*) |
+| `roomRules.js` | a placed **library room's own rules** — `compileRoomRules` (from what its hook extracted, by the document's names), `roomRulesRefusal` / `withRoomRules` (onto the region, in the edit that writes the room), `roomRulesClause` (the words: every rule that changed) and `sameRule`, the rule equivalence Edit ▸ uses too (see *The library entry source*) |
 | `sidecarRuleAgreement.js` | (G2b-1) `regionRuleAgreement(doc, slot, region)` — the payload's re-derived rules against the document's, per endpoint; `authored` disagreements fail, `derived` ones are counted. `check-sidecar-fields.mjs`' third layer |
 | `sidecarForm.js` | (D1) the sidecar block's **fields view** model — `sidecarFormModel(entry, {rulesSchema})`: the rows (the entry subschema's fields, then the substrate's declaration), the control each type draws, and `withSidecarField`, the whole entry one control's change writes |
 | `regionRoundTrip.js` | the per-region **Edit ▸** door — resolves the substrate's declarations, runs the baseline, folds a save into ONE op; (S0) `sidecarEntryFacts`, what a region's sidecar block says about its entry; and (S2) `deriveRegionRules`, the derivation half alone — a payload's own rules, named by the document |
@@ -762,7 +763,8 @@ payload that the substrate DERIVES from the rest (a maze's
 `longestShortestPath`, baked location names). The op's description says so every
 time: *"region X: sidecar entry replaced (N payload keys) — access rules,
 location names and derived payload fields NOT re-derived"* (the clause is
-`rulesDocOps.SIDECAR_NOT_REDERIVED`). It is printed in the status line and under
+`rulesDocOps.SIDECAR_NOT_REDERIVED`). One exception: a Generate with a library room adds `rules`, the room's own, and
+the op writes them onto the region and names them (*The library entry source*). The description is printed in the status line and under
 the block that was saved.
 
 **What refuses it**, in this order:
@@ -1256,18 +1258,42 @@ hook's flags default to "don't require"). A tile entry (maze) reserves
 that slot and gets a captured opening. The hook opens same-wall first, then
 relabels a leftover opening onto the side. A zone entry (bounce) gets one
 side per exit, and the hook relabels its portals by index. The document's exits
-then key the descriptor's exits (the short names, their targets, the spec's
-rules), and **the k-th document location's name and rule go onto the k-th
-captured slot** (`stampLibraryLocations`, R0's `useSourceLocationName` for a
-captured room). **Surplus slots are DROPPED**: the tile room's pickups are
+then key the descriptor's exits (the short names and their targets), and **the
+k-th document location's name goes onto the k-th captured slot**
+(`stampLibraryLocations`, R0's `useSourceLocationName` for a captured room).
+**Surplus slots are DROPPED**: the tile room's pickups are
 removed, and a zone payload's `ap_locations` loses the entry (the objective
 stays as geometry). The document has no location for them, and the op never
 adds one. Then comes the same re-link / serialise / stranded tail as Generate.
 The description reads *"region R: payload rebuilt as `maze` from library entry
 `Crossroads` (`demo-maze-pack-a5a4a62d`) (2 exits, 2 locations carried; 1
 captured slot the document has no location for, dropped; 2 exits re-linked) —
-access rules and location names unchanged"*. It also names openings relabelled
-onto a wall they were not captured on.
+3 access rules now come from the room (exit "a", exit "b", check "c"); location
+names unchanged"*, or *"the room gives the same access rules; location names
+unchanged"*. It also names openings relabelled onto a wall they were not captured
+on.
+
+**The rules come from the room** (⚖ the maintainer 2026-12-20). A captured room was
+not built to the region's old rules, so the region takes the room's own, at every
+exit and check (`roomRules.js`):
+
+- **What the room needs** is what its hook states: the maze's hook derives it from the
+  placed tiles, as a save from Edit ▸ does; bounce and cloudberry entries say it in their file
+  (`carried_rules`; cloudberry's way back is always free). An entry that does not say
+  what every exit or check needs is refused, because the region would call it open.
+- **What goes away** is every old rule of the region: the locks the world had put on
+  its exits, and rules written by hand. The file does not say who wrote a rule, and the old
+  room's locks are gone with it. The message names every rule that changed. A rule that
+  asks for the same keeps the world's spelling.
+- **What stays** is everything outside the region, the exits of other regions that lead here too.
+- **One edit.** The landed `set-region-sidecar` carries the rules as `rules: {exits:
+  {<exit name>: rule}, locations: {<location name>: rule}}`, every name once, so one
+  Undo brings back the room and the rules, and a replay works nothing out again.
+- **The check.** Both warnings of a room save can follow, in a library room's own
+  words (*Edit ▸ › The warnings after the save*).
+
+Generate without a library entry still builds its room to the region's rules and
+leaves them alone.
 
 **What refuses it, by name, before the hook runs:** a `source` that is not an
 object, an unknown `kind`, a missing or non-object `entry`, missing
@@ -2867,6 +2893,14 @@ Where the check can't tell whether the rules still fit, it says so in the rule l
 (⚖ the maintainer 2026-12-20):
 
 > The rules of "region_1_2" could not be checked against the edited room.
+
+The same check follows a Generate with a **library room** (⚖ the maintainer 2026-12-20), with the same goal line and
+these words:
+
+> ⚠ This room does not fit the rules of "region_1_2". They promise more than the room allows for: exit "region_1_3".
+> Undo, choose another room, or change the rules.
+
+> The rules of "region_1_2" could not be checked against this room.
 
 - **The rule line** is about the rules as they stand after the save, whoever wrote them. A rule that was too loose
   before the edit, and still is, is named again. It names every such exit and check. Only a substrate that declares

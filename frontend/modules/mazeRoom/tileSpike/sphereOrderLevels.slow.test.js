@@ -27,6 +27,9 @@ import { buildPlaythroughMaze } from '../../../../scripts/procgen/make-seedling-
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
 import { pressLocations } from '../../procgenPipeline/regionAtlasMazeProjection.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
+import { OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
+/** ⛓ rules-checker-fixes F3: the walk-in rows pinned OPEN by name (the fixture's note) that fall in these levels — reported, not excused. */
+const openWalkIns = (levels) => OPEN_WALK_INS.filter((row) => levels.some((l) => row.startsWith(`${l}__`)));
 
 const ATLAS = JSON.parse(readFileSync(new URL('../../flashPanel/atlases/seedling-playthrough.json', import.meta.url), 'utf8'));
 /** A region's played payload: its own, or (a member of a shared level world) its carrier's. */
@@ -239,7 +242,7 @@ describe('L39 — the press opens its target; the pocket\'s doors cost it', () =
         const into = doorOf(l38, 'level_39__r25c9');
         expect(JSON.stringify(ruleAt(l38, into.x, into.y))).toContain(PRESS);
         const out = certify(LV);
-        expect(out.problems).toEqual([]);
+        expect(out.problems).toEqual(openWalkIns(LV));
         // ⛓ rules-ap-chest-solid: r0c9 is entered only from r8c9 (internal) and from L39's landing, so its door is priced from there
         // ⛓ tile-door-sink: that landing (9,1) IS r0c9's entrance now (its door (9,0) is sunk), so the line has no `<@9,1` tag
         expect(line(out, 'level_38__r0c9->level_39__r25c9=')).toBe(JSON.stringify([[PRESS]]));
@@ -260,7 +263,8 @@ describe('L39 — the press opens its target; the pocket\'s doors cost it', () =
             p.obstacles = p.obstacles.filter((o) => o.x !== d.x || o.y !== d.y);
         }
         const out = certifyPlaythroughMaze(rules, HELPERS, { native: true, atlas: ATLAS });
-        expect(out.problems.filter((p) => p.endsWith('holding []: derived true, atlas false')).sort()).toEqual([
+        // ⛓ rules-checker-fixes F3: the walk-in rows (`(walk-in from …)`) are counted apart; the two doors are the pin.
+        expect(out.problems.filter((p) => p.endsWith('holding []: derived true, atlas false') && !p.includes('(walk-in from ')).sort()).toEqual([
             'level_38__r0c9 → level_39__r25c9 holding []: derived true, atlas false',
             'level_39__r25c9 → level_38__r0c9 holding []: derived true, atlas false',
         ]);
@@ -287,11 +291,14 @@ describe('L40 — the corpse\'s kill rides on its annotated lock and the crossin
         expect(p.entry_gates.filter((g) => g.gate && JSON.stringify(p.obstacleLib[g.gate].clear_rule) === JSON.stringify(AND))
             .map((g) => `${g.x},${g.y},${g.dir}`).sort()).toEqual(['32,30,E', '32,30,W']);
         const out = certify(LV);
-        expect(out.problems).toEqual([]);
+        expect(out.problems).toEqual(openWalkIns(LV));
         expect(out.accepted.map((a) => `${a.label} | ${a.by}`).sort()).toEqual([
             `level_39__r25c9 → level_39__r0c9 | L39 flag 8: wandlock@144,592 cleared`,
             `level_39__r25c9 → level_39__r2c11 | L39 flag 8: wandlock@144,592 cleared`,
-        ]);
+            // ⛓ rules-checker-fixes F3: r0c9's own rows priced from r25c9's walk-in, implied by the press as r25c9's pairs are
+            `level_39__r0c9 @ Level 039 - Totem Part 72,40 (walk-in from level_39__r25c9) | L39 flag 8: wandlock@144,592 cleared`,
+            `level_39__r0c9 → level_40__r35c20 (walk-in from level_39__r25c9) | L39 flag 8: wandlock@144,592 cleared`,
+        ].sort());
     }, 300_000);
 
     // ⛓ tile-k-bprime-main (⚖ rules-16, "T"): the mutant (these cells back at Fire alone, caught LOOSER) moved to the train tier,
@@ -424,7 +431,7 @@ describe('L100–L102 — L101\'s pole event is priced where the rules place it'
         const e = rules.preset_sidecars['1'].level_101__r0c6.playable_payload.obstacleLib.pole_144_64; // the shared world's holder
         expect(e).toMatchObject({ kind: 'pole', at: '10,5', event: F0, side: 'level_101__r4c2' });
         const out = certify(LV);
-        expect(out.problems).toEqual([]);
+        expect(out.problems).toEqual(openWalkIns(LV));
         expect(line(out, `level_101__r4c2@${F0}=`)).toBe(JSON.stringify([['Ghost Spear']]));
         expect(out.lines.some((l) => l.startsWith(`level_101__r4c9@${F0}`))).toBe(false);
     }, 180_000);
@@ -454,7 +461,7 @@ describe('L107–L114 — sphere 11.6 certifies, the L3 → L111 water approach 
 
     it('the cut certifies with no problem; the world prices the water approach And(rock, Swim), as the rules now do', () => {
         const out = certify(LV);
-        expect(out.problems).toEqual([]);
+        expect(out.problems).toEqual(openWalkIns(LV));
         expect(out.accepted).toEqual([]);
         expect(line(out, 'level_3__r0c4->level_111=')).toBe(JSON.stringify([['Ghost Spear', 'Ghost Sword Fusion', 'Progressive Swim', 'Progressive Sword']]));
     }, 300_000);
@@ -490,7 +497,7 @@ describe('L110 + L115 — spheres 12.2 and 12.3 certify, the FinalDoor body one 
 
     it('the cut certifies with no problem; the finaldoor event costs the Watcher\'s talk', () => {
         const out = certify(LV);
-        expect(out.problems).toEqual([]);
+        expect(out.problems).toEqual(openWalkIns(LV));
         expect(out.accepted).toEqual([]);
         const seals = Array(16).fill('Seal');
         // ⛓ tile-door-sink: the landing (1,1) is L113's entrance now (its door is sunk): that line has no `<@1,1` tag

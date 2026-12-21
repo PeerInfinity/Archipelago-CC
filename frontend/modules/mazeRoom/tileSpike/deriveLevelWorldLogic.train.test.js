@@ -13,7 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
-import { RULES, ATLAS, SAMPLE, OPEN_L63, PERMISSIVE } from './deriveLevelWorldLogic.fixture.js';
+import { RULES, ATLAS, SAMPLE, PERMISSIVE, OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
 
 describe('seedling_playthrough_maze — the scripted tile definition on the sample', () => {
     it('scripted tile definition on the sample — and it agrees with the native one', () => {
@@ -23,12 +23,15 @@ describe('seedling_playthrough_maze — the scripted tile definition on the samp
         const { problems, lines } = certifyPlaythroughMaze(RULES, HELPERS, { native: false, regions: SAMPLE, atlas: ATLAS, permissive: PERMISSIVE });
         // ⛓ tile-k-arm-prime added the L78 Wand-only reach ARM' (a row term) leaves in the tiles (the sample's level_78__r0c2
         //   certifies L78's whole level world); ⛓ tile-dead-prune: that row left with r8c8, a dead sub-region (pruned), so the
-        //   L78 world has no problem now.
-        expect(problems).toEqual([OPEN_L63]);
+        //   L78 world has no problem now. ⛓ rules-checker-fixes F2: OPEN_L63 closed too (the fixture's note).
+        // ⛓ rules-checker-fixes F3: the sample's two OPEN_WALK_INS rows (L38 r8c9's chest, L101 r4c2's pole; the fixture's note).
+        expect(problems).toEqual(OPEN_WALK_INS.filter((row) => SAMPLE.some((r) => row.startsWith(`${r} `))));
         expect(lines).toEqual(sampleLines);
         // ⛓ RULES l63-pole-crossings: the poles' Ghost Sword arm grows L63's subset universe 4x; measured scripted on its two
         // sample regions, main's preset 18.6 + 17.8 s → 61.7 + 58.8 s (+84 s over the ~450 s pass), so 600 s left too thin a margin.
         // ⛓ tile-k-bprime-lure: 900 → 1,800 s — CI wall 1,103 s at fdcc3c58f5 (550 s at base 4ff463e955): the sample's
         // level_40__r23c29 certifies L40's world, whose item axis K-b′'s lure gates grow ×6 (512 → 3,072 points); ~1.6× headroom.
-    }, 1_800_000);
+        // ⛓ rules-checker-fixes F3 (walk-ins): measured NATIVE on the sample 72 s → 107 s (+48%; L12's one world is most of it);
+        // the scripted pass scales with it, so 1,800 → 2,700 s keeps the ~1.6× headroom over a ~1,650 s pass.
+    }, 2_700_000);
 });

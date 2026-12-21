@@ -4,9 +4,10 @@
  * we can go ahead and set up code to handle the case where it is a Seedling region, if that would be cheap and safe
  * to implement."*).
  *
- * The loops' reset (`loopState:loopReset`) moves nobody; the replay's first move does. WHAT THESE ROWS PIN:
- *   - THE HYPOTHESIS CASE (declared start = `Menu`, every committed preset): the glue's fallback DECLINES, and the
- *     replay's first move (`Menu` → the start region, the start hop) is the ONE teleport, to `seedlingStartSpawn`;
+ * The event `loopState:loopReset` moves nobody; loops then moves the player to the loop start. WHAT THESE ROWS PIN:
+ *   - THE HYPOTHESIS CASE (declared start = `Menu`, every committed preset): the glue's fallback DECLINES, loops' own
+ *     move is the start arrival (ONE teleport, to `seedlingStartSpawn`), and the queue's first hop (`Menu` → the start
+ *     region) sends a second one only when the player has left that spot;
  *   - THE FALLBACK (declared start = a Seedling room — no committed preset has one, so the fixture is built here from
  *     the playthrough): in loop mode the reset moves the player into the start with the reset's shape (`fromReset`,
  *     `updatePath: false`, `restart: true`), procgenPlayer marks that load `startHop`, and the binding's start-hop
@@ -21,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import { seedlingStartSpawn } from './seedlingRegionBinding.js';
+import { ARRIVAL_ECHO_TIMEOUT_MS, PLAYER_LANDING_OFFSET, seedlingStartSpawn } from './seedlingRegionBinding.js';
 import { SeedlingRegionGlue, LOOP_RESET_EVENT, LOOP_RESET_MOVE_SOURCE } from './seedlingRegionGlue.js';
 import { returnSpawnTable } from './seedlingReturnSpawns.js';
 import { mapDocumentPath } from './mapDocumentPath.js';
@@ -233,7 +234,7 @@ describe('end to end — procgenPlayer + glue + binding on the playthrough\'s ro
         expect(c.state.here).toBe(AWAY);
     }
 
-    it('⛔ MENU START (the hypothesis case): the reset warps nobody; the replay\'s first move is the ONE teleport, to seedlingStartSpawn', async () => {
+    it('⛔ MENU START (the hypothesis case): the EVENT warps nobody; without loops\' own move the replay\'s first move is the ONE teleport, to seedlingStartSpawn', async () => {
         const c = await boot({ startRegions: ['Menu'],
             queue: [{ type: 'regionMove', sourceRegion: 'Menu', destinationRegion: START, exitUsed: 'GameStart' }] });
         c.report(0);
@@ -246,6 +247,197 @@ describe('end to end — procgenPlayer + glue + binding on the playthrough\'s ro
         c.receive({ sourceRegion: 'Menu', targetRegion: START, exitName: 'GameStart', fromLoop: true });
         expect(c.teleports.slice(n)).toEqual([[SPAWN.level, SPAWN.x, SPAWN.y]]);
         expect(c.glue.binding.arrivedByStartHop).toBe(true);
+    });
+
+    describe('⛓ ONE TELEPORT PER NEW LOOP — loops\' move to the start, then the queue\'s own first hop', () => {
+        const HOP = { sourceRegion: 'Menu', targetRegion: START, exitName: 'GameStart', fromLoop: true };
+        const ONE = [[SPAWN.level, SPAWN.x, SPAWN.y]];
+        const AT_SPAWN = { level: SPAWN.level, x: SPAWN.x + PLAYER_LANDING_OFFSET, y: SPAWN.y + PLAYER_LANDING_OFFSET };
+        /** In L94, then loops' own move (`LoopState._movePlayerToLoopStart`'s shape) into the start. */
+        async function restarted() {
+            const c = await boot({ startRegions: ['Menu'] });
+            c.report(0);
+            goAway(c);
+            c.live = { level: 94, x: 290, y: 168 };
+            c.clock = 1000;
+            c.glue.binding._now = () => c.clock;
+            c.glue.adapter._getFlash = () => ({ botStatus: () => JSON.stringify(c.live) });
+            c.n = c.teleports.length;
+            c.receive({ sourceRegion: AWAY, targetRegion: START, fromReset: true, updatePath: false, restart: true });
+            c.sent = () => c.teleports.slice(c.n);
+            c.land = () => { c.live = { ...AT_SPAWN }; c.report(SPAWN.level); };
+            return c;
+        }
+
+        it('loops\' move lands at seedlingStartSpawn at once, not at a door', async () => {
+            const c = await restarted();
+            expect(c.sent()).toEqual(ONE);
+            expect(c.glue.binding).toMatchObject({ region: START, arrivedByStartHop: true, restarts: 1 });
+        });
+
+        it('the hop while that teleport is UNDER WAY: no second one, and its landing is still the arrival, not a crossing', async () => {
+            const c = await restarted();
+            c.receive(HOP);
+            expect(c.sent()).toEqual(ONE);
+            expect(c.state.here).toBe(START);
+            expect(c.glue.swapState().marks.length).toBeGreaterThan(0);
+            c.land();
+            expect(c.glue.swapState().marks).toEqual([]);
+            expect(c.state.here).toBe(START);
+            const moves = c.moves.length;
+            // nothing is left armed: the next door out is a real crossing
+            c.report(94);
+            expect(c.moves.length).toBe(moves + 1);
+            expect(c.moves.at(-1)).toMatchObject({ sourceRegion: START, targetRegion: AWAY });
+        });
+
+        it('the hop with the player STANDING at the spawn (Start long after a paused Restart): none', async () => {
+            const c = await restarted();
+            c.land();
+            c.clock += ARRIVAL_ECHO_TIMEOUT_MS * 10;
+            c.receive(HOP);
+            expect(c.sent()).toEqual(ONE);
+            expect(c.glue.binding.skippedStartHops).toBe(1);
+        });
+
+        it.each([['one pixel right', 1, 0], ['a step down', 0, 3], ['back near the spawn', -2, 1], ['on the raw spawn position', -8, -8]])(
+            'the player WALKED (%s): sent back to the spawn', async (_n, dx, dy) => {
+                const c = await restarted();
+                c.land();
+                c.live = { ...AT_SPAWN, x: AT_SPAWN.x + dx, y: AT_SPAWN.y + dy };
+                c.receive(HOP);
+                expect(c.sent()).toEqual([...ONE, ...ONE]);
+            });
+
+        it('walked out and back through the door, standing exactly on the spot: sent (another arrival came between)', async () => {
+            const c = await restarted();
+            c.land();
+            c.report(94);
+            c.receive({ sourceRegion: AWAY, targetRegion: START, exitName: null });
+            const n = c.teleports.length;
+            c.land();
+            c.receive(HOP);
+            expect(c.teleports.slice(n)).toEqual(ONE);
+        });
+
+        it('a teleport that never landed (its mark aged out): sent', async () => {
+            const c = await restarted();
+            c.clock += ARRIVAL_ECHO_TIMEOUT_MS + 1;
+            c.receive(HOP);
+            expect(c.sent()).toEqual([...ONE, ...ONE]);
+        });
+
+        it('the game answers no position: sent', async () => {
+            const c = await restarted();
+            c.land();
+            c.live = null;
+            c.receive(HOP);
+            expect(c.sent()).toEqual([...ONE, ...ONE]);
+        });
+
+        it('only the FIRST hop is answered; a second Restart always teleports', async () => {
+            const c = await restarted();
+            c.land();
+            c.receive(HOP);
+            c.receive(HOP);
+            expect(c.sent()).toEqual([...ONE, ...ONE]);
+            c.receive({ sourceRegion: AWAY, targetRegion: START, fromReset: true, updatePath: false, restart: true });
+            expect(c.sent()).toHaveLength(3);
+        });
+
+        it('an ordinary first load at the spawn still teleports (no Restart before it)', async () => {
+            const c = await boot({ startRegions: ['Menu'] });
+            c.glue.adapter._getFlash = () => ({ botStatus: () => JSON.stringify(AT_SPAWN) });
+            const n = c.teleports.length;
+            c.receive(HOP);
+            expect(c.teleports.slice(n)).toEqual(ONE);
+        });
+
+        it('a Restart from another substrate\'s room: queued, sent once when the game is active again, and the hop adds none', async () => {
+            const c = await boot({ startRegions: ['Menu'] });
+            c.report(0);
+            goAway(c);
+            c.glue.apply(c.glue.binding.setActive(false));
+            const n = c.teleports.length;
+            c.receive({ sourceRegion: 'maze_room', targetRegion: START, fromReset: true, updatePath: false, restart: true });
+            c.glue.apply(c.glue.binding.setActive(true));
+            expect(c.teleports.slice(n)).toEqual(ONE);
+            c.receive(HOP);
+            expect(c.teleports.slice(n)).toEqual(ONE);
+        });
+
+        it('the landing offset is the game\'s: a teleport to L0 (80, 128) stands the player at (88, 136), measured on both runtimes', () => {
+            expect(SPAWN).toMatchObject({ level: 0 });
+            expect([80 + PLAYER_LANDING_OFFSET, 128 + PLAYER_LANDING_OFFSET]).toEqual([88, 136]);
+        });
+
+        it('an ordinary region change teleports exactly once, before a Restart, after one and after a skipped hop', async () => {
+            const c = await restarted();
+            c.land();
+            c.receive(HOP);
+            for (const [from, to, level] of [[START, AWAY, 94], [AWAY, START, 0], [START, AWAY, 94]]) {
+                const n = c.teleports.length;
+                c.receive({ sourceRegion: from, targetRegion: to, exitName: null });
+                c.report(level);
+                expect([to, c.teleports.length - n]).toEqual([to, 1]);
+            }
+        });
+
+        it('a second Restart with the player still at the spawn teleports: a Restart always gives a fresh room', async () => {
+            const c = await restarted();
+            c.land();
+            c.receive({ sourceRegion: START, targetRegion: START, fromReset: true, updatePath: false, restart: true });
+            expect(c.sent()).toEqual([...ONE, ...ONE]);
+        });
+
+        it('the game reloaded in between: the reload\'s own arrival is the one teleport, and the hop adds none', async () => {
+            const c = await restarted();
+            c.land();
+            const n = c.teleports.length;
+            c.glue.binding.onGameRestart();
+            c.report(0);
+            c.receive(HOP);
+            expect(c.teleports.slice(n)).toEqual(ONE);
+        });
+
+        /** What ends the memory of the sent hop: the player stands exactly on the spot, and the hop is sent all the same. */
+        it.each([
+            ['a refused door sent the player home', (b) => { b.pendingBounce = { level: 94, at: b._now(), spawn: { level: 0, x: 16, y: 128 }, exitId: 'x', region: START }; b.onStateReport('level', 94); }],
+            ['a logical move', (b) => { b._hop({ name: 'l', from: START, to: START, level: 0 }, { pass: true }, 'test'); b.pendingLogical = []; }],
+            ['another substrate had the player', (b) => { b.setActive(false); b.setActive(true); }],
+            ['a delivered set moved the start', (b) => { b.setStartSet({ start: { level: 0, x: 32, y: 48 } }); }],
+            ['new rules brought a new world object', (b) => { b.startHopSent = { ...b.startHopSent, world: { ...b.world } }; }],
+        ])('%s: the hop is sent', async (_n, between) => {
+            const c = await restarted();
+            c.glue.binding.setSubRegions({ tileSize: 16, alphabet: '', levels: new Map(), links: new Map(), worlds: new Map() });
+            c.land();
+            between(c.glue.binding);
+            c.live = { ...AT_SPAWN };
+            const n = c.teleports.length;
+            c.receive(HOP);
+            expect(c.teleports.length).toBe(n + 1);
+            expect(c.glue.binding.skippedStartHops).toBe(0);
+        });
+
+        it('a Restart inside the SAME level: under way while the game still stands in the other sub-region; a walk after the landing is sent back', async () => {
+            const c = await restarted();
+            c.land();
+            // two sub-regions side by side in L0: the spawn's half is START's, x >= 512 the other's
+            c.glue.binding.setSubRegions({ tileSize: 512, alphabet: 'ab', links: new Map(), worlds: new Map(),
+                levels: new Map([[0, [{ region: 'level_0', origin: [0, 0], rows: ['ab'], subs: [START.split('__')[1], 'other'] }]]]) });
+            const again = () => c.receive({ sourceRegion: 'level_0__other', targetRegion: START, fromReset: true, updatePath: false, restart: true });
+            c.live = { level: 0, x: 600, y: 100 };
+            again();
+            let n = c.teleports.length;
+            c.receive(HOP);
+            expect(c.teleports.length).toBe(n);
+            c.live = { level: 0, x: 600, y: 100 };
+            again();
+            c.live = { ...AT_SPAWN, x: AT_SPAWN.x + 40 };
+            n = c.teleports.length;
+            c.receive(HOP);
+            expect(c.teleports.slice(n)).toEqual(ONE);
+        });
     });
 
     it('⛓ SEEDLING START (the fixture): the reset puts the player back at seedlingStartSpawn — ONE teleport, gameState follows', async () => {

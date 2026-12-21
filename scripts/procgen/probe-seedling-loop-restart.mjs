@@ -2,10 +2,10 @@
 /**
  * Seedling LOOP-MODE RESTART (⚖ the user, 2026-10-06: *"Loop mode has its own restart mechanic, which returns to the
  * start region and also resets mana."* / *"The start region should always be menu, not a Seedling region."*) — the
- * loops' Restart moves nobody (`loopState.restartFromStart` → `_resetLoop`: mana, progress, index 0, no region
- * move); the REPLAY's first move does. With the loop's start = `Menu`, that move is the declared start → the
- * resolved start, the same hop a new game takes, so procgenPlayer marks its load `startHop` and the binding teleports
- * the game to `seedlingStartSpawn`. This probe measures that, on the GAME (wasm, default build) and on the JS runtime.
+ * loops' Restart (`loopState.restartFromStart`: mana, progress, index 0) takes the player to the loop start at once
+ * (⚖ the maintainer 2026-12-20, 7d9421b6-cb82-4dc2-9ea9-d12dd09843d9). procgenPlayer marks that load `startHop`, so
+ * the binding teleports the game to `seedlingStartSpawn`; the queue's own first hop (`Menu` → the start region) sends
+ * no second teleport while the player still stands there. This probe measures that, on the GAME (wasm, default build) and on the JS runtime.
  * `seedling_playthrough` loaded by `?rules=`, headless logic-only, under the box lock; every session on a FRESH page.
  *
  *   W / J  (wasm / JS — the same rows):
@@ -13,13 +13,14 @@
  *        (a Seedling action: a live crossing), built with `gameState.updatePath` (the panel's own queue writer);
  *     2. Start: the first move lands the player in the start region at seedlingStartSpawn; the start block PARKS for
  *        live play (the default block mode), and the probe walks west — the game leaves L0 (gameState follows);
- *     3. the Loops panel's RESTART button: the reset moves nobody (gameState, the binding and the game stay where the
- *        player was); after the replay's FIRST move: gameState, the binding and the game read the start region at
+ *     3. the Loops panel's RESTART button; after the replay's FIRST move: gameState, the binding and the game read the start region at
  *        seedlingStartSpawn, the arrival was a start hop, no location check fired;
- *     4. the player walks away again, then the Menu panel's RESTART (loop mode: lands PAUSED), then the Loops panel's
- *        Start: the same rows after the first move.
+ *     4. the player walks away again, then the Menu panel's RESTART (loop mode: lands PAUSED, the player in the loop
+ *        start), then the Loops panel's Start: the same rows after the first move.
+ *     5. away again, the Menu panel's RESTART, and a few steps BY HAND inside the start room: Start sends the player
+ *        back to the spawn, and the queue's next action (the west door, walked) still completes.
  *     Each restart also records the fallback's decision (`glue.lastLoopReset`): with the start = `Menu` it must
- *     DECLINE (no double teleport) — exactly one teleport per restart, the replay's.
+ *     DECLINE (no double teleport) — exactly one teleport per restart.
  *
  * Prints `PASS:`/`FAIL:` rows, `ROW <tag> {json}` measurement rows, and `ALL CHECKS PASSED` /
  * `N CHECK(S) FAILED` (exit 1).
@@ -41,6 +42,7 @@ import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { arg } from './reference/lib.mjs';
 import { FLASH_PANEL, clickPanelTab, createRoomPlay, slotBlockOf } from './seedlingRoomPlay.js';
 import { bootRetriesLine, clickWhenReady, isBootFault, startWasmGame, withBootRetry } from './seedlingProbeBoot.js';
+import { PLAYER_LANDING_OFFSET } from '../../frontend/modules/flashPanel/seedlingRegionBinding.js';
 
 argvHelp(import.meta.url);
 
@@ -195,7 +197,7 @@ async function main() {
             return s;
         }
 
-        /** The rows after a restart: the reset alone moves nobody; the replay's first move lands at the spawn. */
+        /** The rows after a restart: the player stands at the spawn once the replay's first move has run. */
         async function afterRestart(tag, before, spawn, { start }) {
             // The reset itself (before any replay frame can move anyone — read straight after the press).
             const atReset = await snap();
@@ -266,6 +268,10 @@ async function main() {
             check(`${S}: the new game stands at seedlingStartSpawn in "${START}"`, sameSpot(spawn, newGame.game.ctor),
                 JSON.stringify({ spawn, game: newGame.game }));
 
+            check(`${S}: the player stands ${PLAYER_LANDING_OFFSET} px right of and below the position the arrival names (PLAYER_LANDING_OFFSET)`,
+                newGame.game.x - newGame.game.ctor.x === PLAYER_LANDING_OFFSET && newGame.game.y - newGame.game.ctor.y === PLAYER_LANDING_OFFSET,
+                JSON.stringify(newGame.game));
+
             // 1. LOOP MODE + the queue. The playthrough carries no `loop_costs`, so the Loops panel offers "No cost data
             // loaded" first; its Accept Defaults (regions 50, locations 100) is the person's way in, and enters loop mode.
             await pressButton(LOOPS_PANEL, '#loop-ui-accept-defaults', 'the Loops panel\'s Accept Defaults');
@@ -309,13 +315,33 @@ async function main() {
             before = await snap();
             await pressButton('menuPanel', '.menu-panel-restart-button', 'the Menu panel\'s Restart');
             const paused = await snap();
-            check(`${S}: the Menu panel's Restart (loop mode) moved nobody and landed PAUSED at index 0`,
-                paused.region === before.region && paused.game.level === before.game.level
+            const loopStart = await page.evaluate(async () => (await import('./app/core/centralRegistry.js')).centralRegistry
+                .getPublicFunction('procgenPlayer', 'getResolvedStartRegion')?.() ?? null);
+            check(`${S}: the Menu panel's Restart (loop mode) took the player to the loop start and landed PAUSED at index 0`,
+                !!loopStart && paused.region === loopStart
                     && paused.loop?.index === 0 && paused.loop?.processing === false,
-                JSON.stringify({ region: paused.region, game: paused.game, loop: paused.loop, lastRestart: paused.lastRestart }));
+                JSON.stringify({ region: paused.region, game: paused.game, loop: paused.loop, loopStart, lastRestart: paused.lastRestart }));
             await afterRestart('menu Restart', before, spawn, {
                 start: () => pressButton(LOOPS_PANEL, '#loop-ui-toggle-pause', 'the Loops panel\'s Start'),
             });
+
+            // 5. A PAUSED RESTART, STEPS BY HAND, then Start: back to the spawn; and the queue goes on to its next action.
+            await walkAway('run 3');
+            await pressButton('menuPanel', '.menu-panel-restart-button', 'the Menu panel\'s Restart');
+            const landing = await settledAt((s) => s.region === START && sameSpot(s.game.ctor, spawn), 'the paused Restart landed', 15000);
+            await holdKey('ArrowLeft', (s) => s.game.x !== null && s.game.x < landing.game.x - 8, 5000);
+            const stepped = await snap();
+            await pressButton(LOOPS_PANEL, '#loop-ui-toggle-pause', 'the Loops panel\'s Start');
+            await settledAt((s) => (s.loop?.index ?? 0) >= 1, 'the first move ran', 30000).catch(() => null);
+            await page.waitForTimeout(1500);
+            const back = await snap();
+            check(`${S}: walked in the start room after a paused Restart — Start sends the player back to the spawn, one teleport`,
+                stepped.region === START && stepped.game.x !== landing.game.x && back.stats.teleports - stepped.stats.teleports === 1
+                    && back.game.x === landing.game.x && back.game.y === landing.game.y,
+                JSON.stringify({ landing: landing.game, stepped: stepped.game, back: back.game, teleports: back.stats.teleports - stepped.stats.teleports }));
+            const west = await walkAway('run 4');
+            check(`${S}: the queue's next action (the west door) completed after it`, (west.loop?.index ?? 0) >= 2
+                || west.loop?.state === 'completed', JSON.stringify(west.loop));
             const pageErrors = logs.filter((l) => l.startsWith('[pageerror]'));
             console.log(`INFO: ${pageErrors.length} page error(s)${pageErrors.length ? `:\n  ${pageErrors.slice(0, 5).join('\n  ')}` : ''}`);
         } catch (e) {

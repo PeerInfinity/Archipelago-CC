@@ -2,6 +2,18 @@
 
 The Regions panel is the primary tool for exploring the game world. It shows regions as collapsible blocks containing their entrances, exits, and locations, with real-time accessibility coloring.
 
+## The "On click" strip
+
+The row at the top of the panel sets what a click on a location in a region block does. The setting is this panel's own: no other panel's setting changes it. Exits and the **Move** buttons are not affected.
+
+- **Folded**, it says what a click does, for example *On click: check*. **⏸** beside it turns the clicks on locations off; **▶** turns them back on.
+- **Unfolded** (press **▸**), it lists the choices:
+  - **Check the location** — *Check it now* (the default), *Send the bot to check it* (the [Playback Bot](playbackBot.md) goes there and checks it), *Add the check to the path* (only the check, without a route; the location then says **Queued**), or *off*.
+  - **Teleport to it in Flash** — off at first; there while the [Flash panel](flashPanel.md) runs a game that can teleport.
+  - **In Loop mode** — there only while Loop mode is on: *Same as above* (the default), *Add it to the Loops queue*, or *Rebuild the Loops queue up to it*. See [what a click does in Loop mode](loops.md#clicks-in-other-panels).
+
+While a click sends the bot, a second line shows what the bot says.
+
 ## Display Modes
 
 ### Navigation Mode (Default)
@@ -45,14 +57,14 @@ Each region block contains:
 - **Header** — Region name with accessibility color-coding. Click to expand/collapse.
 - **Entrances** — Connections from other regions into this one, with access rules.
 - **Exits** — Connections to other regions. Each exit shows the destination as a clickable link and an access rule logic tree. Click an exit to move through it (in navigation mode) or navigate to the destination (in show-all mode).
-- **Locations** — Items available in this region. Each shows its access rule. Click to check a location. Whether a click checks it now or adds the check to your path follows the [Region Graph](regionGraph.md#the-on-click-strip)'s **On click** strip (its Location choice, *Check the location*).
+- **Locations** — Items available in this region. Each shows its access rule. Click to check a location, or to do what the **On click** strip is set to.
 
 ## Interactions
 
 | Action | Effect |
 |--------|--------|
 | **Click exit** | Move to the destination region (navigation mode) or navigate to it (show-all mode) |
-| **Click location** | Check the location if its access rule is met |
+| **Click location** | Check the location if its access rule is met, or do what the **On click** strip says |
 | **Click region link** | Navigate to that region and expand it |
 | **Click dungeon link** | Open the [Dungeons](dungeons.md) panel |
 

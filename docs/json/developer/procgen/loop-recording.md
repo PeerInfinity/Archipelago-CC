@@ -259,7 +259,7 @@ Where the gate is consulted:
 
 - `user:locationCheck`, `user:exitClicked` and `loop:exploreCompleted` are gated in the loops dispatcher receivers (`loopEvents.js`). Loops sits below discovery and gameState in the dispatcher chain, so blocking there blocks the whole effect.
 - `user:regionMove` is gated in procgenPlayer's receiver through the loops public function `gateSubstrateAction`. procgenPlayer receives the move first, so only a check there stops the region switch.
-- clickToQueue's `append` / `rebuildPath` modes turn a blocked click into planning; `off` blocks it with feedback.
+- A click whose event carries `loopQueue` (`append` or `rebuild`, from the clicked panel's "In Loop mode" row, `loops/loopClickActions.js`) goes into the queue, unless the block is parked for live play. Every other click follows the gate: allowed or blocked with feedback. A `loopQueue` click is planning, so a bot or solver at work does not change it.
 
 **Which substrates are gated:** those that declare both `record` and `playback` — maze, text adventure, jta, omsi, bounce, noiz2sa and cloudberry. The flash-family entries (`flash`, `flash_seedling`, `flash_seedling_gen`) use the flash factory's manual-only `loopSupport` and are not gated.
 

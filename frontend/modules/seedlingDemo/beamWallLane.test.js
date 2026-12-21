@@ -10,9 +10,9 @@ import { BEAM_WALL_LANE, BEAM_WALL_LANE_COUNTS, BEAM_WALL_LANE_DEFAULT, BEAM_WAL
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 
 describe('BEAM_WALL_LANE — the switch', () => {
-    it('is OFF by default and named once in SOLVER_ENV_NAMES (beside, not instead of, BEAMLANE\'s own switch)', () => {
-        expect(BEAM_WALL_LANE_DEFAULT).toBe(false);
-        expect(BEAM_WALL_LANE.enabled).toBe(process.env.SEEDLING_BEAM_WALL_LANE === '1');
+    it('is ON by default and named once in SOLVER_ENV_NAMES (beside, not instead of, BEAMLANE\'s own switch)', () => {
+        expect(BEAM_WALL_LANE_DEFAULT).toBe(true);
+        expect(BEAM_WALL_LANE.enabled).toBe(process.env.SEEDLING_BEAM_WALL_LANE !== '0');
         expect(SOLVER_ENV_NAMES.filter((n) => n === 'SEEDLING_BEAM_WALL_LANE')).toHaveLength(1);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_BEAM_LANE_WALK');
     });

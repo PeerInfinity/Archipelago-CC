@@ -13,8 +13,8 @@
  *   - `derived`           the derived rule equals today's, truth table for truth table, independently of the rule.
  *
  * ⛓ An EXPLAINED problem (`explained`): a certifier problem whose cause a census has named is labelled by that cause, not
- * `problem`, and keeps `verdict: 'problem'` and the reason (`explainedBy`). OPEN_L63 (r6c9 → r0c1) is the one: a
- * partition-granularity row under block state — r0c1's foothold groups (6,6), which the Spear reaches, with (5,5), which
+ * `problem`, and keeps `verdict: 'problem'` and the reason (`explainedBy`). OPEN_L63 (r6c9 → r0c1) was the one (closed by
+ * rules-checker-fixes F2, the certifier's foothold rule; the list is empty): a partition-granularity row under block state — r0c1's foothold groups (6,6), which the Spear reaches, with (5,5), which
  * needs L63 flag 1 once the spear block is parked on (5,6) (rules-4's Q4 DarkTrap census, session rules-l63-darktrap-census;
  * designer tile-primitives-design-2, 2026-11-02: "Label it path-vs-edge (block-state framing)"). Matched by the certifier's
  * row label, exactly.

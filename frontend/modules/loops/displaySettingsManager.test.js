@@ -160,27 +160,6 @@ describe('DisplaySettingsManager — legacy localStorage cleanup (Phase B)', () 
   });
 });
 
-describe('DisplaySettingsManager — clickToQueue default and migration', () => {
-  beforeEach(() => {
-    globalThis.localStorage = makeLocalStorageStub();
-  });
-  afterEach(() => {
-    delete globalThis.localStorage;
-  });
-
-  it('defaults clickToQueue to off', () => {
-    const mgr = new DisplaySettingsManager(makeSettingsManager(), null);
-    expect(mgr.getSetting('clickToQueue')).toBe('off');
-  });
-
-  it('sanitizes an unknown persisted clickToQueue value back to off', async () => {
-    const sm = makeSettingsManager({ 'moduleSettings.loops.clickToQueue': 'bogus' });
-    const mgr = new DisplaySettingsManager(sm, null);
-    await mgr.loadPersistedSettings();
-    expect(mgr.getSetting('clickToQueue')).toBe('off');
-  });
-});
-
 describe('DisplaySettingsManager — handleSettingsChanged', () => {
   let sm, mgr;
   beforeEach(() => {

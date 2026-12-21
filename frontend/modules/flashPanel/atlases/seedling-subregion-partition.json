@@ -3,7 +3,7 @@
   "description": "GENERATED — do not edit. Which tile of a level is in which sub-region, per atlas; one character per tile, the sub-region's index in \"sub_regions\" over \"ABC…\", \".\" for none. Regenerate after either atlas changes.",
   "alphabet": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
   "atlases": {
-    "seedling-dde5fd62": {
+    "seedling-26b2a4a2": {
       "atlas": "seedling-playthrough.json",
       "tile_size": 16,
       "regions": {
@@ -95,7 +95,7 @@
             "..A...A..",
             "..AAAAA..",
             ".........",
-            "......B.."
+            "......BB."
           ]
         },
         "level_5": {
@@ -495,7 +495,7 @@
           "origin": [0,0],
           "width": 40,
           "height": 20,
-          "sub_regions": ["r0c18","r5c33","r9c36","r12c6"],
+          "sub_regions": ["r0c18","r5c33","r8c36","r12c6"],
           "rows": [
             "........................................",
             "..................A.....................",
@@ -505,7 +505,7 @@
             "..............AAAAAAAAA..........BBBBBB.",
             "...............AAAAAAA...........BB..BB.",
             "................AA.AA............B......",
-            "................AA.AA............B......",
+            "................AA.AA............B..C...",
             "................AAAAA...............C...",
             "................AAAAA............B......",
             "................AAAAA...................",

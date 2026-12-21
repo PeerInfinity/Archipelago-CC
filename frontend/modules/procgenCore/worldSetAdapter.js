@@ -328,6 +328,9 @@ function forward(record, span, op, inner, opKindsOf) {
     }
     const result = part.adapter.apply(span.record, inner);
     if (!result.ok) {
+        // ⛓ a part's own sentence about a room (⚖ the maintainer 2026-12-21) names it by the WORLD's number, and stands alone
+        const { reportTextAt, ...refused } = result;
+        if (typeof reportTextAt === 'function') return { ...refused, description: reportTextAt(span.offset) };
         return { ...result, description: `world: part "${part.id}": ${result.description}` };
     }
     let next = withPartRecord(record, part, result.record);
