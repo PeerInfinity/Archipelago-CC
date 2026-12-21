@@ -196,6 +196,22 @@ describe('what the slice leaves as it was', () => {
         expect(look(['key_red'])).toBe('outline');
     });
 
+    it('an obstacle over two cells that activates nothing: one strike, recorded at its `at`, opens both to the step and the drawing', () => {
+        // the preset has none (its ropes open by their token too), so the world is made here
+        const lib = { rock: { id: 'rock', kind: 'rock', color: '#7a6a55', clear_set: [], struck_by: ['sword'], at: '2,1' } };
+        const world = deserializeMazeWorld({
+            width: 5, height: 4, tiles: [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1], entrance: { x: 1, y: 1 },
+            exits: [{ exit_id: 'out', x: 3, y: 1, side: 'E' }], items: [], obstacles: [{ x: 2, y: 1, id: 'rock' }, { x: 2, y: 2, id: 'rock' }],
+            obstacleLib: lib, action_lib: { sword: { item: 'Sword', primitive: 'strike' } },
+        });
+        for (const y of [1, 2]) {
+            for (const [broken, look, steps] of [[[], 'closed', false], [['2,1'], 'floor', true]]) {
+                const state = stateOn(world, { x: 1, y }, { broken });
+                expect([lookAt(drawn(world, state), `2,${y}`), step(world, state, 'E') !== null], `(2,${y}) ${broken}`).toEqual([look, steps]);
+            }
+        }
+    });
+
     it('a rock whose clearing event is held keeps the dashed outline (it is no rope: it activates nothing)', () => {
         const rocks = [...WORLDS].flatMap(([level, world]) => [...world.obstacles]
             .map(([cell, id]) => ({ level, world, cell, entry: world.obstacleLib[id] }))
