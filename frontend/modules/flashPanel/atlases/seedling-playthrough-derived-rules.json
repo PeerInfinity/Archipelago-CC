@@ -1346,10 +1346,10 @@
    }
   },
   {
-   "key": "level_97|level_97 -> level_37__r9c36",
+   "key": "level_97|level_97 -> level_37__r8c36",
    "kind": "exit",
    "region": "level_97",
-   "name": "level_97 -> level_37__r9c36",
+   "name": "level_97 -> level_37__r8c36",
    "arrival": "landing 2,2",
    "atlas": {
     "region_id": "level_97",

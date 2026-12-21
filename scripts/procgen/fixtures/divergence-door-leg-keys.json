@@ -342,7 +342,7 @@
   "level_36 <- in_light_boss_exit_L69_112_96 -> location:Level 036 - Chest",
   "level_37__r0c18 <- in_L38_144_304 -> exit:out_teleporter_288_0",
   "level_37__r0c18 <- in_L43_144_64 -> exit:out_teleporter_288_0",
-  "level_37__r9c36 <- in_L97_32_16 -> exit:out_stairsdown_576_144",
+  "level_37__r8c36 <- in_L97_32_16 -> exit:out_stairsdown_576_144",
   "level_37__r12c6 <- in_L12_592_0 -> exit:out_teleporter_0_256",
   "level_37__r12c6 <- in_L12_592_0 -> exit:out_teleporter_32_304",
   "level_37__r12c6 <- in_L44_144_128 -> exit:out_teleporter_0_256",

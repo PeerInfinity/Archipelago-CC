@@ -521,7 +521,9 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             //   from r4c4 to r8c10).
             // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): re-recorded from the producers (56993094 ->
             //   0398106a; atlas id 90cd68d6 -> dde5fd62). No location rule moves.
-            .toBe('0398106a5c5d22e844352f9460967f98');
+            // ⛓ the L3 + L37 level tiles (⚖ the maintainer 2026-12-20): L37 r9c36 becomes r8c36, and L3 r8c6 -> r0c4 loses Fire;
+            //   re-recorded from the producers (0398106a -> b7f29814; atlas id dde5fd62 -> 26b2a4a2). No location rule moves.
+            .toBe('b7f298142c46e9de5af44d4a8c863fa5');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);
