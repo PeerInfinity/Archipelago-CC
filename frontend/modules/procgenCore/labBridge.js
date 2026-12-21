@@ -73,6 +73,9 @@ import {
  *                  the document was NOT taken, a reason of `labOpening.OPENING_REFUSAL_REASONS`
  *   `roomOpenRefused(payloadObject)` → optional: the page's own words when a second host's room is refused here
  *   `roomEdits()` → optional: the unwritten edits of the room open on the page
+ *   `ownRoomEdits()` → optional: the unwritten edits of a room the PERSON opened there; any refuse a host's room too
+ *   `keepOwnWork()` → optional: (a promise of) nothing once the person's own changed document is safe, or
+ *                  `{refused: <reason>}` when it is not. Asked before a host's document may replace it
  *   `opening`  → the page's `labOpening` keeper. A page that opens no rooms for a host may leave it out
  *   `navigate(searchString)` → the page's ONE URL reader, no reload
  */
@@ -152,18 +155,34 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
     /** Openings released while their document was still on its way in: nobody waits for them when it is held. */
     const releasedEarly = new Set();
 
+    /**
+     * ⚖ the maintainer 2026-12-20: one room at a time (`blocksAnother`), and a person's own room with edits stays too. The
+     * other panel's room is asked first; `roomOpenRefused` speaks of that one only.
+     */
+    const roomInTheWay = (data) => {
+        if (opening.blocksAnother(page.roomEdits?.() ?? 0)) page.roomOpenRefused?.(data.payload);
+        else if (!((page.ownRoomEdits?.() ?? 0) > 0)) return false;
+        refuseLoad(data, REFUSED_ROOM_OPEN);
+        return true;
+    };
+
     async function takeLoad(data) {
-        // ⚖ the maintainer 2026-12-20: one room at a time (`blocksAnother`)
-        if (data.opening && opening.blocksAnother(page.roomEdits?.() ?? 0)) {
-            page.roomOpenRefused?.(data.payload);
-            refuseLoad(data, REFUSED_ROOM_OPEN);
-            return;
-        }
+        if (data.opening && roomInTheWay(data)) return;
         // ⛓ A document nobody waits on has ONE sender, the lab panel's SEND button. It does nothing while another panel
         //   waits, like the page's own load buttons, and says so itself (`procgenLabPanelUI._sendFromBox`)
         if (!data.opening && opening.waits()) {
             refuseLoad(data, REFUSED_ROOM_OPEN);
             return;
+        }
+        // ⚖ the maintainer 2026-12-20: a person's own changed set is saved before a host's room replaces it, or it stays
+        if (data.opening && page.keepOwnWork) {
+            const kept = await page.keepOwnWork();
+            if (kept?.refused) {
+                refuseLoad(data, kept.refused);
+                return;
+            }
+            // ⛓ asked again: a room may have been opened, or edited, while the save was on its way
+            if (roomInTheWay(data)) return;
         }
         // ⛓ F3 — the optional `library` reaches the page as a second argument, ONLY when sent (a page that takes
         //   no second argument, the maze lab's, gets the same one-argument call as before)

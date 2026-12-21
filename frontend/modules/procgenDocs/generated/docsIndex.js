@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 33,
         "headings": 1401,
         "indexHeadings": 2,
-        "lines": 38061,
+        "lines": 38065,
         "pages": 4,
-        "words": 619935
+        "words": 620171
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -243,7 +243,7 @@ export const DOCS_INDEX = frz({
             "file": "maze-lab.md",
             "h1": "The Maze Lab Page",
             "headings": 24,
-            "lines": 423,
+            "lines": 427,
             "links": [
                 "architecture.md",
                 "editing-core.md",
@@ -255,7 +255,7 @@ export const DOCS_INDEX = frz({
                 "stepped-pipeline.md"
             ],
             "path": "docs/json/developer/procgen/maze-lab.md",
-            "words": 13310
+            "words": 13515
         },
         {
             "description": "Sphere growth is the primary procgen driver: instead of growing a world and then discovering its progression structure, it **plans the progression first** — which items belong to which sphere — and then grows a world guaranteed to realise that plan. The plan doubles as a verification oracle, so every generated world ships with a proof that its progression matches the intent.",
@@ -321,7 +321,7 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/stepped-pipeline.md",
-            "words": 3371
+            "words": 3402
         },
         {
             "description": "The Procgen Pipeline panel's **Preset** drop-down applies a shipped configuration (mode, seed, substrates, knobs and item pool) so that Generate builds a world demonstrating one feature. CI generates every preset that names no heavy substrate headless, twice, and requires the two runs to be byte-identical.",

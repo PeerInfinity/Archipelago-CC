@@ -1,0 +1,54 @@
+/**
+ * mazeRoom/mazeKeepOwnWork — **A PERSON'S OWN SET AND ROOM IN THE MAZE LAB ARE NOT LOST TO THE NEXT DOCUMENT.**
+ *
+ * ⚖ the maintainer 2026-12-20 and 2026-12-21, sentences word for word:
+ *   · another panel's Edit ▸ replaces a changed set only once it is saved under "Recent sets". Not saved: it stays;
+ *   · a person's own load over a room open with edits is refused.
+ * ⛔ NO DOM, no library import: the page hands in what is unsaved and how to save it.
+ */
+
+/** The status line when a changed set could not be saved, so a panel's room was not opened over it. */
+export const SET_NOT_KEPT_TEXT = 'Your set could not be saved under "Recent sets", so it was not replaced. '
+    + 'Download it, or load another set, then press Edit ▸ again.';
+
+/** The LOAD box's note when a person loads a set over a room that is open with edits. */
+export const LOAD_OVER_EDITS_TEXT = 'The set was not loaded, because a room with edits is still open. CLOSE it first.';
+
+/** A save takes well under a second; a browser that has not answered by then is taken for one that will not. */
+export const KEEP_WAIT_MS = 10_000;
+/** A set that changes again during its save is saved again, this many times at most. */
+export const KEEP_ROUNDS = 3;
+
+/**
+ * Save until nothing is unsaved. ⛔ Always ends: a write that never answers is a failed one.
+ * @param {object} o
+ * @param {() => object|null} o.unsaved          the record that is not in the library yet, or null
+ * @param {(record: object) => Promise<boolean>} o.keep  true once exactly that record is in the library
+ * @param {number} [o.waitMs]  for all rounds together
+ * @returns {Promise<boolean>} is everything safe?
+ */
+export async function keepUntilSaved({ unsaved, keep, waitMs = KEEP_WAIT_MS, rounds = KEEP_ROUNDS }) {
+    let timer = null;
+    const late = new Promise((resolve) => { timer = globalThis.setTimeout(() => resolve(false), waitMs); });
+    try {
+        for (let i = 0; i < rounds; i += 1) {
+            const record = unsaved();
+            if (record === null) return true;
+            const saved = await Promise.race([Promise.resolve().then(() => keep(record)).catch(() => false), late]);
+            if (saved !== true) return false;
+        }
+        return unsaved() === null;
+    } finally {
+        globalThis.clearTimeout(timer);
+    }
+}
+
+/**
+ * A save of `record` landed: the set session `session` (`{lineageId, parent}`) goes on from it, also under a later writer.
+ * ⛔ Written onto the session the save was FOR, never onto the one held by the time the answer comes.
+ */
+export function noteLanded(session, record, answer) {
+    session.lineageId = answer.lineage_id;
+    if (!answer.draft) session.parent = answer.entry_id;
+    session.landed = record;
+}

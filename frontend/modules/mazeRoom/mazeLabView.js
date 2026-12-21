@@ -192,7 +192,7 @@ import { createWorldSetAdapter, partAt, worldRecord } from '../procgenCore/world
  */
 import { leftWithoutCloseText, loadRefusedText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
 import { createPageLabTransport, openLabRoomEditor } from '../procgenLab/labRoomEditor.js';
-import { REFUSED_DOCUMENT, createOpeningKeeper } from '../procgenCore/labOpening.js';
+import { REFUSED_DOCUMENT, REFUSED_UNSAVED_WORK, createOpeningKeeper } from '../procgenCore/labOpening.js';
 /**
  * ⛓ …and the DECLARATIONS come off the substrate entries themselves — `page`
  * and `arm` are the registry's words (W3 §9.2) and this file must not be the
@@ -225,6 +225,7 @@ import {
     loadServedIndex, loadServedLibrary, parseRegionLibrary, registryCapabilityCheck,
 } from '../procgenPipeline/regionLibraryLoader.js';
 import { EXIT_POCKET_PREFIX, exitPocketNoteOf, pocketsAsWarnings } from './mazeExitPocket.js';
+import { LOAD_OVER_EDITS_TEXT, SET_NOT_KEPT_TEXT, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
 
 /**
  * ⛓ tile-d3-exit-pocket (⚖ design-13 ruling (C), 2026-12-07) — **THE LAB'S OPEN DOORS** (Recent sets, paste/upload,
@@ -2548,23 +2549,32 @@ export function main() {
     let libraryOrigin = null;
     const libraryRecord = () => setSession?.record() ?? null;
     const withLibrary = () => {
-        const lt = setArmLt;
-        if (!lt?.alive()) return Promise.resolve(null);
+        // ⛓ With another arm on screen the held set can still have to be saved: a host's document is about to replace it
+        const lt = setArmLt ?? libraryWriterLt ?? lifetimes.current();
         if (libraryWriterLt === lt && libraryLoad) return libraryLoad;
         libraryWriterLt = lt;
         libraryWriter = null;
+        const session = librarySession;
         libraryLoad = import('./mazeLibrary.js').then((m) => {
-            if (!lt.alive() || libraryWriterLt !== lt) return null;
+            if (libraryWriterLt !== lt) return null;
             libraryWriter = m.createMazeLabLibrary({
-                lifetime: lt,
+                lifetime: lt.alive() ? lt : lifetimes.current(),
                 schemas: { rulesSchema, atlasSchema },
                 getRecord: libraryRecord,
                 statusEl: $('editLibraryStatus'),
-                session: librarySession,
+                session,
+                // ⛓ A later writer (the arm left and entered again) goes on in the same lineage
+                onLanded: noteLanded,
             });
             return libraryWriter;
         });
         return libraryLoad;
+    };
+    /** The held set, when it was changed here and exactly this state of it is not in the library yet. */
+    const unsavedSet = () => {
+        if (!setSession || setSession.ops().length === 0) return null;
+        const record = setSession.record();
+        return record === librarySession.landed ? null : record;
     };
     const libraryChanged = (why) => {
         if (!why || why === 'select' || why === 'room' || !setSession) return;
@@ -2574,18 +2584,33 @@ export function main() {
         }
         // ⛓ The first save: the record at THIS moment is what a save point saves (an edit's draft reads it when it fires).
         const at = setSession.record();
+        const session = setSession;
         withLibrary().then((w) => {
             if (!w) return;
-            if (why === 'op') w.changed(why);
-            else w.changed(why, at);
+            // ⛔ An edit of a set that has been replaced meanwhile is `openSetSession`'s to save, not a draft of the new one
+            if (why === 'op') { if (setSession === session) w.changed(why); } else w.changed(why, at);
         });
     };
-    /** ⛓ A new SET SESSION: the old one's pending draft is written first, then the writer starts the new lineage. */
+    /**
+     * ⛓ A new SET SESSION: the old one's unsaved change is on its way to the library first, in ITS lineage, then the writer
+     * starts the new one. Not waited for: a person's own load goes on when the save fails, and the library line says so. A
+     * host's document waits before it comes here (`keepOwnWork`).
+     */
     const openSetSession = () => {
-        if (libraryWriterLt === setArmLt) libraryWriter?.flush();
+        const old = unsavedSet();
+        const writerOfOld = () => (libraryWriter && (setArmLt === null || libraryWriterLt === setArmLt) ? libraryWriter : null);
+        // ⛓ In order also while the writer is still being imported
+        const loading = old !== null || (libraryLoad !== null && (setArmLt === null || libraryWriterLt === setArmLt)) ? withLibrary() : null;
+        const tell = (fn) => {
+            const now = writerOfOld();
+            if (now) fn(now);
+            else loading?.then((w) => { if (w) fn(w); }).catch(() => {});
+        };
+        if (old !== null) tell((w) => { w.keep(old).catch(() => {}); });
         openSetSessionNow();
-        librarySession = libraryOrigin ?? { lineageId: null, parent: null };
-        if (libraryWriterLt === setArmLt) libraryWriter?.startSession(librarySession, libraryRecord);
+        const next = { ...(libraryOrigin ?? { lineageId: null, parent: null }) };
+        librarySession = next;
+        tell((w) => w.startSession(next, libraryRecord));
     };
 
     const openSetSessionNow = () => {
@@ -3625,13 +3650,36 @@ export function main() {
         return ok;
     };
 
+    /** The unwritten edits of a room the person opened here. */
+    const ownRoomEdits = () => setRoomSessionNow()?.ops ?? 0;
+
+    /** ⚖ the maintainer 2026-12-21 — nor over a room that is open with edits. Asked before anything is saved or replaced. */
+    const loadRefusedOverEdits = () => {
+        if (ownRoomEdits() === 0) return false;
+        setNote(LOAD_OVER_EDITS_TEXT, true);
+        render();
+        return true;
+    };
+
+    /** ⚖ the maintainer 2026-12-20 — a host's room replaces a changed set only once that set is in the library. */
+    const keepOwnWork = async () => {
+        const safe = await keepUntilSaved({
+            unsaved: unsavedSet,
+            keep: async (record) => (await withLibrary())?.keep(record) ?? false,
+        });
+        if (safe) return undefined;
+        say(SET_NOT_KEPT_TEXT, true);
+        render();
+        return { refused: REFUSED_UNSAVED_WORK };
+    };
+
     /**
      * ⚖ the maintainer 2026-12-20 — **THIS PAGE'S OWN LOAD BUTTONS DO NOTHING WHILE ANOTHER PANEL WAITS FOR A ROOM**, and
      * say so. ⚠ Asked at the press AND again when a fetched, unpacked or picked document arrives: the host's room may
      * have opened in between. ⛔ Never asked for the HOST's own document (`loadFromHost`).
      */
     const loadRefusedWhileOpen = () => {
-        if (!opening.waits()) return false;
+        if (!opening.waits()) return loadRefusedOverEdits();
         const index = opening.waitingRoom();
         const entry = setSession?.record().library?.entries?.[index];
         setNote(loadRefusedText(entry?.entry_id ?? `room ${index}`), true);
@@ -6332,6 +6380,8 @@ export function main() {
             navigate,
             opening,
             roomEdits: () => setRoomSessionNow()?.ops ?? 0,
+            ownRoomEdits,
+            keepOwnWork,
             /**
              * ⛓⛓⛓ EDITOR INTEGRATION W3 — **THE SET ARM, FOR THE PAYLOAD.**
              * ⛔ Off the SESSION and the open-room index, not off

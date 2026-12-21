@@ -200,14 +200,19 @@ async function raiseBanner(answer) {
  * @param {Function} o.getRecord  `() => record|null` — the set session's record NOW
  * @param {object} o.statusEl   where the status sentence goes (`#editLibraryStatus`)
  * @param {object} [o.session]  `{lineageId, parent}` of the session already open
+ * @param {Function} [o.onLanded]  `(session, record, answer)` after a save that landed; `session` is the object given here
+ *   or to `startSession`, so a page can tell which of its sessions the record belongs to
  * @param {object} [o.profile]  B4: the lab (`SEEDLING_LIBRARY_PROFILE` by default); fixed by the first call per page
  */
-export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, session = {}, profile: lab = null }) {
+export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, session = {}, onLanded = null, profile: lab = null }) {
     if (lab && transport === null) profile = lab;
     const out = readout();
     const send = (msg) => makeTransport(schemas).send(msg);
     out.transport = makeTransport(schemas).kind;
     let record = getRecord;
+    let current = session;
+    /** The last record sent to the library, and its answer to come. A failed one is forgotten, so it is sent again. */
+    let sent = null;
 
     const show = (answer, quota) => {
         const text = statusLineOf(answer, { quota });
@@ -218,9 +223,19 @@ export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, sessi
         }
     };
 
-    const save = async (kind, savedBecause, why, at = null) => {
+    const save = (kind, savedBecause, why, at = null) => {
         const rec = at ?? record();
-        if (!rec) return null;
+        if (!rec) return Promise.resolve(null);
+        const mine = { record: rec, done: null };
+        sent = mine;
+        const failed = () => { if (sent === mine) sent = null; };
+        mine.done = saveRecord(rec, current, kind, savedBecause, why).then((answer) => {
+            if (answer.status !== 'saved') failed();
+            return answer;
+        }, (e) => { failed(); throw e; });
+        return mine.done;
+    };
+    const saveRecord = async (rec, forSession, kind, savedBecause, why) => {
         const failNext = globalThis.__labLibraryFailNext ?? null;
         globalThis.__labLibraryFailNext = null;
         out.inFlight += 1;
@@ -239,6 +254,7 @@ export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, sessi
         const quota = answer.status === 'failed' ? await reportFailure(answer) : false;
         out.saves.push({ why, kind, ...answer, quota, status_line: statusLineOf(answer, { quota }), main_ms: mainMs });
         show(answer, quota);
+        if (answer.status === 'saved') onLanded?.(forSession, rec, answer);
         // ⚖ Q3 — the first save that LANDS asks once; its answer never changes this save's.
         if (answer.status === 'saved') void askPersist(statusEl);
         return answer;
@@ -281,12 +297,25 @@ export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, sessi
             return saving;
         },
         /** A new set was loaded: the old session's pending draft is written first, then the new lineage. */
-        startSession({ lineageId = null, parent = null } = {}, getRec = record) {
+        startSession(next = {}, getRec = record) {
+            const { lineageId = null, parent = null } = next;
             flush();
             record = getRec;
+            current = next;
             return send({ type: 'start', lineageId, parent });
         },
         flush,
+        /**
+         * Save exactly `rec` as the draft NOW, in place of a pending one: `true` once it is in the library. A record
+         * already on its way (a CLOSE, the last draft) is not sent twice.
+         */
+        async keep(rec) {
+            drafts.savePoint();
+            out.draftPending = false;
+            const saving = sent?.record === rec ? sent.done : save('draft', null, 'replaced', rec);
+            syncLeave();
+            return (await saving)?.status === 'saved';
+        },
     };
 }
 

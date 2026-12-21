@@ -21,7 +21,7 @@ const doc = (name) => ({ name, rooms: ['r0', 'r1', 'r2'] });
 const settle = () => new Promise((done) => { setTimeout(done, 0); });
 
 /** The page between the bridge and the person. `gate` holds a load back until it is called. */
-async function startPage(bus, substrate, { refuse = null, gate = null, navigateGate = null, opensRooms = true } = {}) {
+async function startPage(bus, substrate, { refuse = null, gate = null, navigateGate = null, opensRooms = true, own = null } = {}) {
     const opening = createOpeningKeeper();
     const page = { held: null, room: null, edits: 0, setArm: true, onScreen: true };
     const end = (how) => { if (page.room !== null) opening.roomEnded(how); page.room = null; page.edits = 0; };
@@ -37,6 +37,8 @@ async function startPage(bus, substrate, { refuse = null, gate = null, navigateG
         page: {
             opening,
             roomEdits: () => page.edits,
+            // the maze page's two members; the Seedling page declares neither
+            ...(own ? { ownRoomEdits: () => page.edits, keepOwnWork: () => own.keep(page) } : {}),
             summary: () => ({ url: 'u', source: 's', seed: null, step: null, identity: 'i', certified: null, edits: 0, directives: [] }),
             payload: () => {
                 if (!page.onScreen) return null;
@@ -532,5 +534,127 @@ describe('the id and the texts', () => {
             expect(notOpenedText('region_5_1', 'seedling', why)).toBe('"region_5_1" was not opened: the Seedling lab could not open it. The lab\'s status line says more.');
         }
         expect(loadRefusedText('region_3_3')).toBe('Nothing was loaded: "region_3_3" is still open for another panel. CLOSE the room first; its edits go back there.');
+    });
+});
+
+/** ⚖ the maintainer 2026-12-20: a person's own work in the maze lab, and another panel's Edit ▸. */
+describe('the maze lab with a person\'s own work in it', () => {
+    /** A page with the person's own document, and its room 2 open with `edits`. */
+    async function ownWork({ edits = 0, keep = async () => undefined, substrate = 'maze', declares = true } = {}) {
+        const kept = [];
+        const own = { keep: (page) => { kept.push(page.held.name); return keep(page); } };
+        const r = await rig(substrate, declares ? { own } : {});
+        r.lab.page.held = doc('MINE');
+        r.lab.open(2);
+        for (let i = 0; i < edits; i += 1) r.lab.edit();
+        return { ...r, kept };
+    }
+
+    it('an own room open with edits: refused with the reason for an open room, and nothing is saved or replaced', async () => {
+        const r = await ownWork({ edits: 1 });
+        const b = r.press('B');
+        await settle();
+        expect(b.calls).toEqual([['refused', 'room-open', 'maze']]);
+        expect(r.lab.page).toMatchObject({ room: 2, edits: 1 });
+        expect(r.lab.page.held.name).toBe('MINE');
+        expect(r.kept).toEqual([]);
+        r.lab.close(); // its CLOSE is the person's own: nobody hears of it, and the next Edit ▸ opens
+        expect(b.calls).toHaveLength(1);
+        const again = await r.opened('B');
+        r.lab.close();
+        expect(again.calls[0][1].name).toBe('B');
+    });
+
+    it('an own room open without edits refuses nothing; the set is asked about before it is replaced', async () => {
+        const r = await ownWork();
+        await r.opened('B');
+        expect(r.kept).toEqual(['MINE']);
+        expect(r.lab.page.held.name).toBe('B');
+    });
+
+    it('a page that declares neither member is as before (the Seedling lab has its own refusal)', async () => {
+        const r = await ownWork({ edits: 1, substrate: 'seedling', declares: false });
+        await r.opened('B');
+        expect(r.lab.page.held.name).toBe('B');
+        expect(r.kept).toEqual([]);
+    });
+
+    it('another panel\'s open room is named before the person\'s own', async () => {
+        const said = [];
+        const order = [];
+        const opening = createOpeningKeeper();
+        opening.begin({ id: 'first', room: 0 });
+        opening.roomOpened(0);
+        const bus = createPageLabBus();
+        await createLabBridge({
+            substrate: 'maze', iframeId: IFRAME,
+            client: { connect: async () => true, subscribeEventBus: bus.subscribe, publishEventBus: (_e, d) => said.push(d.opening), notifyAppReady() {} },
+            page: {
+                opening, roomEdits: () => 1, ownRoomEdits: () => { order.push('own'); return 1; }, roomOpenRefused: () => order.push('other panel'),
+                summary: () => ({ url: 'u', source: 's', seed: null, step: null, identity: 'i', certified: null, edits: 0, directives: [] }),
+                payload: () => null, load: () => { throw new Error('must not load'); }, navigate() {},
+            },
+        });
+        const load = () => bus.publish(LAB_EVENTS.load, { substrate: 'maze', iframeId: IFRAME, payload: doc('B'), opening: { id: 'second', room: 0 } });
+        load();
+        await settle();
+        expect(order).toEqual(['other panel']);
+        opening.release('first');
+        opening.roomEnded();
+        load();
+        await settle();
+        // the person's own room: the page's words about ANOTHER PANEL's room are not said
+        expect(order).toEqual(['other panel', 'own']);
+        expect(said.filter((o) => o?.id === 'second')).toEqual(Array(2).fill({ id: 'second', state: 'refused', reason: 'room-open' }));
+    });
+
+    it('the replacement waits for the finished save', async () => {
+        let finish;
+        const r = await ownWork({ keep: () => new Promise((done) => { finish = done; }) });
+        const b = r.press('B');
+        await settle();
+        expect(r.lab.page.held.name).toBe('MINE');
+        expect(b.calls).toEqual([]);
+        finish();
+        await settle();
+        expect(r.lab.page.held.name).toBe('B');
+        expect(b.handle.isOpen()).toBe(true);
+    });
+
+    it('a save that failed: the set stays and the panel is told why', async () => {
+        const r = await ownWork({ keep: async () => ({ refused: 'unsaved-work' }) });
+        const b = r.press('B');
+        await settle();
+        expect(b.calls).toEqual([['refused', 'unsaved-work', 'maze']]);
+        expect(r.lab.page.held.name).toBe('MINE');
+        expect(notOpenedText('region_5_1', 'maze', 'unsaved-work'))
+            .toBe('"region_5_1" was not opened: the maze lab still holds unsaved work. The lab\'s status line says more.');
+    });
+
+    it.each([
+        ['the open room was edited', (page) => { page.edits = 1; }],
+        ['a room was opened and edited', (page) => { page.room = 1; page.edits = 2; }],
+    ])('while the save was on its way %s: refused, the set and the room stay', async (_what, during) => {
+        const r = await ownWork({ keep: async (page) => { during(page); } });
+        const b = r.press('B');
+        await settle();
+        expect(b.calls).toEqual([['refused', 'room-open', 'maze']]);
+        expect(r.lab.page.held.name).toBe('MINE');
+    });
+
+    it('the panel went away while the save was on its way: no room is held for it, and the next Edit ▸ opens', async () => {
+        let finish;
+        const r = await ownWork({ keep: () => new Promise((done) => { finish = done; }) });
+        const b = r.press('B');
+        await settle();
+        b.handle.close();
+        finish();
+        await settle();
+        expect(r.lab.opening.waits()).toBe(false);
+        const c = r.press('C');
+        await settle();
+        finish();
+        await settle();
+        expect(c.handle.isOpen()).toBe(true);
     });
 });
