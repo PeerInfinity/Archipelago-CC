@@ -222,18 +222,12 @@ import { mountSetEditor } from '../procgenCore/setEditorView.js';
 import { compileRegionAtlas, substrateIdFor } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import {
-    loadServedIndex, loadServedLibrary, parseRegionLibrary, registryCapabilityCheck,
+    loadServedIndex, loadServedLibrary, parseRegionLibrary,
 } from '../procgenPipeline/regionLibraryLoader.js';
-import { EXIT_POCKET_PREFIX, exitPocketNoteOf, pocketsAsWarnings } from './mazeExitPocket.js';
+import { EXIT_POCKET_PREFIX, exitPocketNoteOf } from './mazeExitPocket.js';
+import { parseForOpen } from './mazeOpenLibrary.js';
 import { LOAD_OVER_EDITS_TEXT, SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
 
-/**
- * ⛓ tile-d3-exit-pocket (⚖ design-13 ruling (C), 2026-12-07) — **THE LAB'S OPEN DOORS** (Recent sets, paste/upload,
- * a world's region-library part) read a library with an `exit pocket:` as a WARNING, so a won't-play draft saved
- * for a pocket, or a saved copy of a pack from before its repair, still opens to be carved. ⛔ Only these doors:
- * the served-pack pick and `?library=` keep the plain check, and every other capability error stays an error here.
- */
-const parseForOpen = (text) => parseRegionLibrary(text, { capabilityCheck: pocketsAsWarnings(registryCapabilityCheck) });
 import {
     createMazeSetAdapter, createSetSession, emptyMazeOverlay, setRecord, viewOnlyRefusal,
 } from './mazeSetAdapter.js';
@@ -3578,9 +3572,9 @@ export function main() {
      * NAMED rather than called "not a library" (a true sentence about the wrong
      * subject).
      */
-    const takeSetJson = (parsed, how) => {
+    const takeSetJson = (parsed, how, { fromHost = false } = {}) => {
         const sniff = sniffSetDocument(parsed);
-        if (sniff.kind === 'library') return holdLibrary(parseForOpen(JSON.stringify(parsed)), how);
+        if (sniff.kind === 'library') return holdLibrary(parseForOpen(JSON.stringify(parsed), { fromHost }), how);
         if (sniff.kind === 'overlay') return holdOverlay(parsed, how);
         setNote(`⛔ NOT LOADED — ${sniff.why}`, true);
         return false;
@@ -6308,7 +6302,7 @@ export function main() {
                 pendingDestination = sniff.kind === 'library' ? destination : null;
                 let taken = false;
                 try {
-                    taken = takeSetJson(payload, 'the HOST');
+                    taken = takeSetJson(payload, 'the HOST', { fromHost: true });
                 } catch (e) {
                     setNote(`⛔ NOT LOADED — ${e.message}`, true);
                 } finally {

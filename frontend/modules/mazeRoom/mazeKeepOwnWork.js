@@ -58,7 +58,9 @@ export function noteLanded(session, record, answer) {
  * own readout (`watchViewer`'s `__editorEdit`, same origin).
  * ⛔ Not the `edits` it publishes in `procgenLab:stateChanged`: `watchSummary` takes those from the GENERATE readout, so they
  * stay 0 on this arm, and an edit publishes nothing at all (measured 2026-12-21: 1 edit, published 0).
- * ⛔ Nothing readable, a page that is still loading, or another room open there: 0. No refusal on a guess.
+ * ⛔ Nothing readable, a page that is still loading, or another room open there: 0. No refusal on a guess. Another room can't
+ * hide edits of this one: the Seedling page refuses to open one while this one has edits, and without edits the switch ends
+ * the opening, so the maze page drops the frame (`onLeft`).
  */
 export function framedRoomEdits(iframe, room) {
     try {
