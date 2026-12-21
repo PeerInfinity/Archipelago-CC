@@ -88,6 +88,7 @@ class FakeNode {
     }
 
     matches(sel) {
+        if (sel.includes(',')) return sel.split(',').some((one) => this.matches(one.trim()));
         const m = /^([a-z]*)((?:\.[\w-]+)*)((?:\[[^\]]+\])*)$/.exec(sel);
         if (!m) throw new Error(`the fake DOM does not read the selector ${sel}`);
         return (!m[1] || m[1].toUpperCase() === this.tagName)

@@ -18,7 +18,8 @@
  * names. So `canonical_placements`, `sphere_log` and `loop_costs` still name
  * what the new payload carries, the access rules ARE the spec's (the op writes
  * `regions[p]` not at all), and a neighbour's `targetExitId` still names an exit
- * this region has. What top-down's `buildTopDownRegionSpec` reads off a GRID,
+ * this region has. (A LIBRARY room is not built to those rules: it brings its
+ * own, and the op writes them; `roomRules.js`.) What top-down's `buildTopDownRegionSpec` reads off a GRID,
  * this reads off the slot's `grid_cell`s and the neighbours' payloads.
  *
  * ── ⛓⛓ THE RE-LINK — WHAT ③ DOES, FOR ONE REGION ─────────────────────
@@ -61,6 +62,7 @@ import { SIDE_SHARING, sideMayHoldAnotherExit } from '../procgenCore/exitSides.j
 import { REALISER_KINDS, regionRealiserKind } from '../procgenCore/substratePredicates.js';
 import { ownedCounts, ruleWithOwned } from '../procgenCore/ruleWithOwned.js';
 import { SIDE_WORDS, slotLayout } from './regionLayout.js';
+import { compileRoomRules, withRoomRules } from './roomRules.js';
 
 /**
  * ⛓ Top-down's own `regionParams` default (`topDownSteps.buildTopDownEnvelope`):
@@ -706,9 +708,9 @@ export function libraryEntryFacts(entry, nLocations = 0) {
  * library analogue of R0's `useSourceLocationName`. The hook placed the k-th
  * spec's item on the k-th captured slot (its slot order); here the k-th
  * DOCUMENT location's name becomes that slot's `id` and `global_name` (what
- * `serializeWorld` bakes — a tile serializer reads `global_name`) and the
- * spec's rule its `access_rule` (the generate branch's override: the spec rule
- * IS the rule). Slots beyond the document's locations are SURPLUS: returned,
+ * `serializeWorld` bakes — a tile serializer reads `global_name`). What the
+ * slot needs stays the ROOM's (`roomRules.js`; Generate's override, the spec
+ * rule, is for a room built to it). Slots beyond the document's locations are SURPLUS: returned,
  * so the caller drops them from the payload — the document has no location
  * for them, and the op never adds one.
  *
@@ -726,11 +728,18 @@ export function stampLibraryLocations(descriptor, locationSpecs) {
         loc.id = sl.id;
         loc.global_name = sl.id;
         loc.item = sl.item;
-        if (sl.access_rule) loc.access_rule = sl.access_rule;
     });
     const surplus = locs.slice(locationSpecs.length);
     descriptor.extracted_rules.locations = locs.slice(0, locationSpecs.length);
     return { surplus, renamed };
+}
+
+/** A room that does not state what one of its exits or checks (`what`) needs, so no rule can come from it. */
+class UnsaidNeed extends Error {
+    constructor(what) {
+        super(`the room does not say what every ${what} needs`);
+        this.what = what;
+    }
 }
 
 /**
@@ -739,8 +748,9 @@ export function stampLibraryLocations(descriptor, locationSpecs) {
  * assigned exactly one per requested side occurrence). The exits Map is the
  * world's own (a tile world aliases it), so it is rebuilt IN PLACE.
  *
- * @returns {number} how many openings sit on a wall other than the one they
- *   were captured on (the hook's best-effort relabel)
+ * @returns {{relabelled: number, extracted: object[]}} how many openings sit on a
+ *   wall other than the one they were captured on (the hook's best-effort
+ *   relabel), and each document exit's extracted exit, in document order
  */
 function renameFullExits(descriptor, spec, sideOf, entry) {
     const exits = descriptor.exits;
@@ -750,6 +760,7 @@ function renameFullExits(descriptor, spec, sideOf, entry) {
     const claimed = new Set();
     let relabelled = 0;
     const renamed = [];
+    const extracted = [];
     spec.exitSpecs.forEach((e, k) => {
         const ex = kept.find((x) => !claimed.has(x) && x.side === sideOf[k]);
         if (!ex) {
@@ -759,11 +770,10 @@ function renameFullExits(descriptor, spec, sideOf, entry) {
         claimed.add(ex);
         if (capturedSide.has(ex.exit_id) && capturedSide.get(ex.exit_id) !== ex.side) relabelled += 1;
         const ext = extractedById.get(ex.exit_id);
-        if (ext) {
-            ext.id = e.exit_id;
-            ext.target_region = e.target_region;
-            if (e.access_rule) ext.access_rule = e.access_rule;
-        }
+        if (!ext) throw new UnsaidNeed('exit');
+        ext.id = e.exit_id;
+        ext.target_region = e.target_region;
+        extracted.push(ext);
         ex.exit_id = e.exit_id;
         ex.exitName = e.exitName;
         ex.targetRegion = e.target_region;
@@ -774,16 +784,19 @@ function renameFullExits(descriptor, spec, sideOf, entry) {
     descriptor.exits_placed = renamed.map((ex) => ({
         exit_id: ex.exit_id, side: ex.side, tile_position: { x: ex.x, y: ex.y },
     }));
-    return relabelled;
+    return { relabelled, extracted };
 }
 
 /**
  * ⛓ Build the ZONE descriptor from the hook's geometry-only zoneRules through
  * the engine's own `assembleZoneRegion` (the sphere path's tail), then key its
- * synthetic `exit_<side>` exits by the DOCUMENT's exit ids, with the spec's
- * rules and targets (the generate branch keys its zone exits the same way).
+ * synthetic `exit_<side>` exits by the DOCUMENT's exit ids and targets (the
+ * generate branch keys its zone exits the same way). An exit or place whose
+ * needs the hook does not state is refused: the assembler would call it open.
  */
 function assembleLibraryZone(zoneRules, { target, region, spec, exitSides, sideOf, params }) {
+    if (sideOf.some((s) => !zoneRules.exitPaths?.[s] && !zoneRules.exitRules?.[s])) throw new UnsaidNeed('exit');
+    if (zoneRules.locations.slice(0, spec.locationSpecs.length).some((l) => !l.paths && !l.access_rule)) throw new UnsaidNeed('check');
     const descriptor = assembleZoneRegion({
         substrate: target, region_id: region, regionSize: spec.size, exitSides, zoneRules, zonePayload: {},
     });
@@ -803,12 +816,9 @@ function assembleLibraryZone(zoneRules, { target, region, spec, exitSides, sideO
         exits.set(e.exit_id, ex);
         placed.push({ exit_id: e.exit_id, side: ex.side,
             ...(Number.isInteger(ex.x) ? { tile_position: { x: ex.x, y: ex.y } } : {}) });
-        if (ext) {
-            ext.id = e.exit_id;
-            ext.target_region = e.target_region;
-            if (e.access_rule) ext.access_rule = e.access_rule;
-            extracted.push(ext);
-        }
+        ext.id = e.exit_id;
+        ext.target_region = e.target_region;
+        extracted.push(ext);
     });
     descriptor.exits = exits;
     descriptor.exits_placed = placed;
@@ -833,7 +843,9 @@ function assembleLibraryZone(zoneRules, { target, region, spec, exitSides, sideO
  * first (`libraryExitSides`), `locationSpecs` = the spec's items in document
  * order, `fillerItem` = `LIBRARY_SLOT_FILLER_ITEM`, `regionParams` = the op's
  * (`{}` when absent — the hook's flags default to "don't require"). Then the
- * document's names and rules onto the slots k-th onto k-th, the SURPLUS slots
+ * document's names onto the slots k-th onto k-th, the room's own rules under
+ * those names (`rules`, and `rulesChanged` against the document's; ⚖ the
+ * maintainer 2026-12-20: a library room brings its own rules), the SURPLUS slots
  * dropped (a zone payload's `ap_locations` rebuilt onto the kept names, the
  * zone branch's reconciliation), and the SAME re-link / serialise / stranded
  * tail as Generate. Draws no rng.
@@ -857,6 +869,8 @@ function libraryHookCtx(doc, player, region, target, entry, regionParams) {
         locationSpecs: spec.locationSpecs.map((l) => ({ item: l.item })),
         fillerItem: LIBRARY_SLOT_FILLER_ITEM,
         regionParams: params,
+        // The side the player comes in by: a room whose way back is always free states it so on that side.
+        entranceSide: spec.entrances[0]?.side ?? null,
     };
     return { reg, spec, exitSides, sideOf, full, ctx };
 }
@@ -892,20 +906,27 @@ function regenerateFromLibraryEntry({ doc, player, region, substrate, regionPara
     const { reg, spec, exitSides, sideOf, full, ctx } = libraryHookCtx(doc, player, region, target, entry, regionParams);
     const params = ctx.regionParams;
     const common = { freeItems: [], hostsSurplus: true, spec, source: librarySourceSummary(source) };
+    const own = regionsOf(doc, player)[region];
     let descriptor;
     let relabelled = 0;
+    let surplus;
+    let renamed;
+    let rules;
     try {
         const out = reg.instantiateLibraryEntryForSpecs(entry, ctx);
+        let exits;
         if (full) {
             descriptor = out;
-            relabelled = renameFullExits(descriptor, spec, sideOf, entry);
+            ({ relabelled, extracted: exits } = renameFullExits(descriptor, spec, sideOf, entry));
         } else {
             descriptor = assembleLibraryZone(out, { target, region, spec, exitSides, sideOf, params });
+            exits = descriptor.extracted_rules.exits;
         }
+        ({ surplus, renamed } = stampLibraryLocations(descriptor, spec.locationSpecs));
+        rules = compileRoomRules(descriptor, { exits, locations: descriptor.extracted_rules.locations, source: own });
     } catch (e) {
-        return { ok: false, threw: String(e?.message ?? e), ...common };
+        return { ok: false, threw: String(e?.message ?? e), ...(e instanceof UnsaidNeed ? { unsaid: e.what } : {}), ...common };
     }
-    const { surplus, renamed } = stampLibraryLocations(descriptor, spec.locationSpecs);
     const pp = descriptor.playable_payload;
     if (full && pp?.items instanceof Map) {
         for (const s of surplus) if (s.position) pp.items.delete(`${s.position.x},${s.position.y}`);
@@ -932,7 +953,7 @@ function regenerateFromLibraryEntry({ doc, player, region, substrate, regionPara
     if (cell === undefined) delete built.grid_cell;
     else built.grid_cell = cell;
     return {
-        ok: true, entry: built, exitsRelinked, surplusSlots: surplus.length, exitsRelabelled: relabelled,
+        ok: true, entry: built, rules, rulesChanged: withRoomRules(own, rules).changed, exitsRelinked, surplusSlots: surplus.length, exitsRelabelled: relabelled,
         stranded: strandedReferences(doc, player, region, built), ...common,
     };
 }

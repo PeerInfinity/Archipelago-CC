@@ -135,7 +135,8 @@ export function instantiateBounceLibraryEntry(entry, ctx = {}, deps) {
  * onto the captured pickup slots (filler on the surplus), and returns
  * GEOMETRY-ONLY zoneRules.
  *
- * It deliberately emits NO exit rules: the engine composes the gate as an
+ * It emits no GATE: what it hands back per exit is what the captured level itself
+ * needs there (`exitPaths`). In sphere growth the engine composes the gate as an
  * access_rule OVERLAY on the exit (logic-looser-than-physics, the jta contract).
  * F6a does NOT re-derive/verify the captured level against the new gates — the
  * level is reused as pure playable geometry and the AP LOGIC enforces the gate
@@ -221,15 +222,20 @@ export function instantiateLibraryEntryForSpecs(entry, ctx = {}, deps) {
         item: itemAt(fit ? fit.places.indexOf(k) : k),
         position: slot.position ?? null,
         ...(slot.paths ? { paths: slot.paths } : {}),
+        ...(!ctx.slot && !slot.paths && slot.access_rule ? { access_rule: slot.access_rule } : {}),
     }));
 
-    // What the level needs at each exit counts beside the plan's lock (sphere growth; the engine composes the two).
+    // What the level needs at each exit. In sphere growth it counts beside the plan's lock (the engine composes the two);
+    // without a plan (the APWorld editor) it is the exit's whole rule.
     const carried = entry.carried_rules ?? {};
-    const exitPaths = Object.fromEntries((fit ? exitSides : [])
-        .map((side) => [side, carried.exitPaths?.[fit.portal.get(side)]]).filter(([, paths]) => paths));
+    const needsAt = (key) => Object.fromEntries(exitSides
+        .map((side, i) => [side, carried[key]?.[fit ? fit.portal.get(side) : capturedSides[i]]]).filter(([, need]) => need));
+    const exitPaths = needsAt('exitPaths');
+    const exitRules = fit ? {} : needsAt('exitRules');
     return {
         locations, payload, obstacleDefs: carried.obstacleDefs ?? {},
         ...(Object.keys(exitPaths).length > 0 ? { exitPaths } : {}),
+        ...(Object.keys(exitRules).length > 0 ? { exitRules } : {}),
     };
 }
 
