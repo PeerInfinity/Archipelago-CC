@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { buildPlaythroughMaze, eventLayerFor, neededEvents } from '../../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
+import { OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 const ATLAS = readJson('../../flashPanel/atlases/seedling-playthrough.json');
@@ -186,7 +187,9 @@ describe('L38\'s press opens L39: carried (⚖ "Carry + name"), produced on its 
         expect(out.lines).toContain('level_38__r8c9>level_38__r0c9=[[]]');
         // ⛓ tile-door-sink: that landing (9,1) is r0c9's entrance now (its door (9,0) is sunk): no `<@9,1` tag
         expect(out.lines).toContain(`level_38__r0c9@${E}=[[]]`);
-        expect(out.problems).toEqual([]);
+        // ⛓ rules-checker-fixes F3: r8c9's chest priced from r0c9's walk-in is LOOSER (opened from the line under it, r0c9's side)
+        //   — the fixture's OPEN_WALK_INS, reported, not excused.
+        expect(out.problems).toEqual(OPEN_WALK_INS.filter((row) => row.startsWith('level_38__')));
         expect(out.lines).toContain(`level_38__r0c9->level_39__r25c9=${JSON.stringify([[E]])}`);
         expect(out.lines).toContain(`level_39__r25c9->level_38__r0c9=${JSON.stringify([[E]])}`);
     });
@@ -202,7 +205,8 @@ describe('L38\'s press opens L39: carried (⚖ "Carry + name"), produced on its 
         }
         const rows = certify(copy, ['level_38__r8c9', 'level_38__r0c9', 'level_39__r25c9']).problems;
         expect(rows.filter((p) => p.endsWith(
-            `needs "${E}", a press the maze world produces, but no world opens its target (wandlock@144,592 in L39) by it`)).length, JSON.stringify(rows)).toBe(2);
+            `needs "${E}", a press the maze world produces, but no world opens its target (wandlock@144,592 in L39) by it`)).length, JSON.stringify(rows)).toBe(3);
+        // ⛓ rules-checker-fixes F3: 2 -> 3 — r0c9's way into the pocket is named from r8c9's walk-in too.
         // ⛓ rules-ap-chest-solid: 2 -> 1 — the way INTO the pocket is priced from L39's landing now (r0c9 has no fresh arrival of
         //   its own), a row the certifier does not judge; the way back (L39's pocket -> r0c9) is still named.
         // ⛓ tile-door-sink: 1 -> 2 — that landing (9,1) IS r0c9's entrance now, priced from its fresh arrival, where a LOOSER

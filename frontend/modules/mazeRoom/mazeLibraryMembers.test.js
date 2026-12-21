@@ -30,7 +30,7 @@ import { deriveAtlasOf, emptyMazeOverlay, rulesJsonOf } from './mazeAtlasDerivat
 import { createLibraryEngine } from './mazeLibraryEngine.js';
 import { armOf, librarySaveOf, membersContextOf } from './mazeLibraryMembers.js';
 import { createMazeSetAdapter, createSetSession, downloadLibrary, setRecord } from './mazeSetAdapter.js';
-import { MAZE_LAB_ATLAS_BASE, MAZE_LAB_ROOMS_SOURCE, mazeLabAtlasDoor, worldAllMazeRulesJson } from './mazeSetLab.js';
+import { MAZE_LAB_ATLAS_BASE, MAZE_LAB_ROOMS_SOURCE, bindWorldParts, mazeLabAtlasDoor, worldAllMazeRulesJson } from './mazeSetLab.js';
 import { MAZE_CONDITION_DEPS, mazeGridFor } from './mazeAtlasDerivation.js';
 import { partOfRegion } from '../procgenCore/worldDerivation.js';
 import { seedlingMazeProjectionDeps } from '../flashPanel/seedlingAtlasAnalysis.js';
@@ -123,6 +123,20 @@ describe('what a maze version holds (`librarySaveOf`)', () => {
         expect(by.set.idKey).toBe('world_id');
         expect(by.atlas.doc.atlas_id).toBe(by.rules.doc.region_atlas['1'].atlas_id);
         expect(by.atlas.doc.atlas_id.startsWith(`${MAZE_LAB_ATLAS_BASE}-`)).toBe(true);
+    });
+
+    /** ⛓ lab-world-reload — Recent sets opens a saved world by the ids it names its parts with. ⛔ MUTANT: the old ids kept. */
+    it.each(['version', 'draft'])('a changed WORLD saved as a %s names its parts by the ids they are saved under, so it opens again', (kind) => {
+        const { session, parts } = armOf(w4Record(), CTX);
+        for (const op of [
+            { op: 'replace-room', room: 0, record: emptyLevel({ level: 0, width: 12, height: 12 }) },
+            { op: 'set-room-field', room: 3, field: 'name', value: 'Changed' },
+        ]) expect(session.apply(op).applied).not.toBe(false);
+        const { members } = librarySaveOf(session.record(), kind, CTX);
+        const world = members.find((m) => m.role === 'set').doc;
+        expect(Object.values(world.parts).map((p) => p.doc_id)).not.toEqual(Object.values(session.record().world.parts).map((p) => p.doc_id));
+        const bound = bindWorldParts({ world, parts, members: members.map((m) => ({ kind: m.role, doc: m.doc })) });
+        expect(bound.errors).toEqual([]);
     });
 
     it('a draft (an edit): the stamped documents, unvalidated, and no rules', () => {

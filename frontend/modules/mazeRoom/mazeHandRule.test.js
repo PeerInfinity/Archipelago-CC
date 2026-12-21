@@ -493,8 +493,11 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ hand-rule-check-pulls (2026-12-20): version 5 — the check tries every item the engine can ask for, and holds a stranding
  * against the room without the covered records, no longer against the room with the rule's tile shut. Of its sources, `mazeHazardRule.js` gains two options and answers the same without them.
  * ⛓ lab-maze-older-issues (2026-12-21): version 6 — a rule the check cannot read is its own reason (`rule`), no longer `axis`. No verdict moves.
+ * ⛓ rule-page-any-all-filter (2026-12-21): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
+ * ⛓ rules-checker-fixes (2026-12-20): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed (the certifier
+ *   and `deriveLevelWorldLogic.js` are in the engine closure); the check's code is byte-identical, so no verdict can move.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 6, md5: '1a28c6b75f2ec1c85f3d29ed760f71ff' });
+const VERIFIER_SOURCE = Object.freeze({ version: 6, md5: '3cf129269f2f1906f56ae1040efaea42' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({

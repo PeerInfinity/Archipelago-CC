@@ -154,7 +154,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         //   69f8ecdd -> 02902c68, re-recorded from the producers.
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 02902c68 -> 90cd68d6, re-recorded from the producers.
         // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): 90cd68d6 -> dde5fd62, re-recorded from the producers.
-        expect(c.atlasId).toBe('seedling-dde5fd62');
+        // ⛓ the L3 + L37 level tiles (⚖ the maintainer 2026-12-20): dde5fd62 -> 26b2a4a2, re-recorded from the producers.
+        expect(c.atlasId).toBe('seedling-26b2a4a2');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -204,7 +205,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         //   internal exits (L40 +2, L72 -4). Swim rows unmoved.
         // ⛓ tile-dead-kept-cleanup: 210 -> 202 sub-regions, 238 -> 216 internal exits, 64 -> 45 swim rows, every row gone
         //   naming one of the 8. Regions and the ones with a subgraph hold.
-        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 202, 216, 45]);
+        // ⛓ the L3 + L37 level tiles (⚖ the maintainer 2026-12-20): 216 -> 217 internal exits, L3 r0c4 <-> r8c6 is two one-way rows.
+        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 202, 217, 45]);
         // ⛓ tile-dead-prune: 24 -> 22, L30 and L45 have no swim row left (every one named a pruned sub-region).
         // ⛓ tile-dead-kept-cleanup: 22 -> 21, L47's one swim row led to its pruned islet.
         expect(c.swimLevels).toHaveLength(21);
