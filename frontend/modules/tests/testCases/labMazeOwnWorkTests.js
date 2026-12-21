@@ -2,8 +2,8 @@
 // lab on the row's OWN database (asserted absent) and the real APWorld Editor in front of it. A changed set whose save fails is not
 // replaced by the editor's Edit ▸, and both say why; pressed again, the set is a draft in the library when the editor's room is in its
 // place. An own room with an edit refuses Edit ▸ and the lab's own Load, writing nothing. ⛔ MUTANTS: the page declares no `keepOwnWork`
-// → the first press replaces the set; no `ownRoomEdits` → the last Edit ▸ replaces the room;
-// `loadFromHost` without `loadRefusedOverEdits` → SEND replaces it.
+// → the first press replaces the set; `loadFromHost` without BOTH its `loadRefusedOverEdits` → SEND replaces the room;
+// that and no `ownRoomEdits` → the last Edit ▸ does too (either check alone still refuses it).
 // …and the same for a world's SEEDLING room, open in the real Seedling page inside the lab: an edit there refuses both, its undo
 // neither. ⛔ MUTANT: `__editorEdit.edits` renamed or left at 0 in `watchViewer.js` → the edit is lost again, and this row is red.
 //
@@ -12,6 +12,8 @@ import { registerTest } from '../testRegistry.js';
 import { inMazeLab } from './labMazeMechanismTests.js';
 import { LOAD_OVER_EDITS_TEXT, notOpenedText } from '../../procgenLab/labOpeningTexts.js';
 import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
+import { LAB_EVENTS, addressedTo } from '../../procgenCore/labProtocol.js';
+import { OPENING_LEFT } from '../../procgenCore/labOpening.js';
 import { SET_NOT_KEPT_TEXT } from '../../mazeRoom/mazeKeepOwnWork.js';
 
 const ROW_ID = 'maze-lab-own-work-kept';
@@ -45,9 +47,30 @@ async function editorWithMaze(tc, tag) {
   };
 }
 
+const mazeLabPanel = () => labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe);
+
+/**
+ * The editor gives up its room, and the lab has said so. The message takes a few milliseconds to reach the frame; until
+ * then the lab's own load buttons refuse, and say so. ⛔ One wait for the lab's own word, then ONE press: pressing until
+ * it works would hide a refusal that stays.
+ */
+async function editorGivesUpItsRoom(tc, hub) {
+  const lab = mazeLabPanel();
+  let state = null;
+  const onState = (data) => { if (addressedTo(data, lab.iframeId)) state = data.opening?.state ?? null; };
+  tc.eventBus.subscribe(LAB_EVENTS.stateChanged, onState, 'tests');
+  try {
+    hub._closeRoomEditor();
+    const label = 'the lab says that the editor no longer waits for its room';
+    tc.reportCondition(label, !!await tc.pollForCondition(() => state === OPENING_LEFT, label, WAIT, 50));
+  } finally {
+    tc.eventBus.unsubscribe(LAB_EVENTS.stateChanged, onState, 'tests');
+  }
+}
+
 /** The maze lab panel's own SEND, with `value` in its box. */
 function panelSend(value) {
-  const root = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe).getRootElement();
+  const root = mazeLabPanel().getRootElement();
   const at = (role) => root.querySelector(`[data-role="${role}"]`);
   return {
     press() { at('payload').value = JSON.stringify(value); at('send').click(); },
@@ -90,7 +113,7 @@ const testMazeLabOwnWorkKept = (tc) => inMazeLab(tc, {
     tc.assertEqual('…and Recent sets lists it', saved.map((s) => s.lineage_id).join(), listed().join());
 
     /* ── 3. an own room with an edit ── */
-    hub._closeRoomEditor();
+    await editorGivesUpItsRoom(tc, hub);
     if (!await paste(library, 'the SET arm holds the person\'s set again') || !await openRoom('the person\'s own')) return;
     doc().getElementById('labSetPalette').querySelector('button[data-type="wall"]').click();
     clickCell(2, 1);
@@ -170,6 +193,7 @@ const testMazeLabOwnSeedlingRoomKept = (tc) => inMazeLab(tc, {
   const { hub, region, edit, says: editorSays } = editor;
 
   const openWorldRoom = async () => {
+    mazeLabPanel().raise(); // ⛓ the editor stands in the same stack: behind it the canvas has no size, and a click no tile
     const upload = doc().getElementById('labSetUpload');
     const files = new (win().DataTransfer)();
     files.items.add(new (win().File)([zip], 'world.zip', { type: 'application/zip' }));
@@ -177,7 +201,8 @@ const testMazeLabOwnSeedlingRoomKept = (tc) => inMazeLab(tc, {
     upload.dispatchEvent(new (win().Event)('change', { bubbles: true }));
     if (!await wait(() => set()?.world != null && set().mounted, 'the lab holds the world')) return false;
     doc().getElementById('editSetRowOpen_0').click();
-    return wait(() => framed()?.__editorEdit?.set?.openRoom === 0 && !framed().document.getElementById('editRoomClose').disabled,
+    return wait(() => framed()?.__editorEdit?.set?.openRoom === 0 && !framed().document.getElementById('editRoomClose').disabled
+      && mazeLabPanel().iframe.getBoundingClientRect().width > 0 && framed().document.getElementById('canvas').getBoundingClientRect().width > 0,
       'its Seedling room is open in the Seedling page', 60000);
   };
   /** One painted tile: the first terrain that changes it. */
@@ -219,7 +244,7 @@ const testMazeLabOwnSeedlingRoomKept = (tc) => inMazeLab(tc, {
     await wait(() => framed().__editorEdit.editList.length === 0, 'the edit is undone again');
     edit();
     await wait(() => set()?.openRoom === 0 && set().library_id?.startsWith(`hub-${region}-`), 'undone: the editor\'s Edit ▸ opens its room');
-    hub._closeRoomEditor();
+    await editorGivesUpItsRoom(tc, hub);
 
     if (!await openWorldRoom() || !await place()) return;
     const source = framed().document.getElementById('source');
