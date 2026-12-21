@@ -348,6 +348,13 @@ export function createNesMazeSession(o) {
     function finishAnswer() {
         for (let i = 0; i < ANSWER_FRAMES && s.host.attached && s.host.answer && !s.host.acked(); i++) s.frame();
     }
+    /**
+     * ⛓ S16 (⚖ the maintainer 2026-12-20 73852f05 Q1/Q2): the same, for the Maze panel's switch to the JS view (`syncView`),
+     * right before it closes this console: what the step opened and landed on is reported, and an exit the step stands on
+     * behind a crossing is raised before that crossing's ack (S12), so it is answered here too and the player leaves by it.
+     * Synchronous, at most ANSWER_FRAMES frames; nothing is drawn. Never at a panel's teardown.
+     */
+    s.finishStep = finishAnswer;
 
     /** A fresh console on the same ROM (the host notices on its next poll). */
     s.powerCycle = () => {
