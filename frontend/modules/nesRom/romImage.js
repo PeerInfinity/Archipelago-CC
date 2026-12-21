@@ -84,7 +84,10 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // 0.13.0 (S15, ⚖ the maintainer 2026-12-20 2817a95a): ARROW TRAPS: a step that would end on an armed lane is refused;
     // lanes red while armed, dark while silent, by swapping the bg palettes (header 0x44). Data format 7 still (a world
     // without traps packs to the same bytes); a 0.12.0 release does not know the lane entries: refused.
-    engine_version: ['0.13.0'],
+    // 0.14.0 (S17, ⚖ the maintainer 2026-12-20 a8132c46): PULLS: a step or a WAIT that a trap takes ends on the trap's cell, a
+    // pass arms it; a step's crossing is the one of the cell it ENDS on. The pull table (header 0x46) and overlay kind 8; the
+    // dots turn as the lanes do. Data format 7 still; the mirror gains pull_armed. A 0.13.0 release knows neither: refused.
+    engine_version: ['0.14.0'],
     mapper: [4],
 });
 

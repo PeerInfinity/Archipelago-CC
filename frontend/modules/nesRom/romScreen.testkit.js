@@ -5,13 +5,13 @@
  * The data slot's v2 header offsets, the 32 palette bytes, the metatile table, the item and location look
  * tables and the 2bpp CHR are read here with a DataView from the image bytes, not through chr.js or
  * unpackWorld's art. Which look a cell shows is decided the way the engine does (src/engine.c cell_look):
- * a wall; else a CLOSED gate with a look; else an arrow trap's lane (S15); else an exit; else the room's entrance cell;
+ * a wall; else a CLOSED gate with a look; else an arrow trap's lane (S15) or a cell a pull reaches (S17); else an exit; else the room's entrance cell;
  * else floor. Whether a gate is open comes from the engine MODEL (packedStepper.gateOpen over the unpacked bytecode), never from
  * the ROM. Colours are compared as jsnes renders them (its NTSC table). ⛔ No preset-derived value is pinned.
  */
 import { expect } from 'vitest';
 import { NES_MASTER_RGB } from './chr.js';
-import { KIND_EXIT, KIND_GATE, KIND_LANE, KIND_LOCATION } from './dataFormat.js';
+import { KIND_EXIT, KIND_GATE, KIND_LANE, KIND_LOCATION, KIND_PULL } from './dataFormat.js';
 import { createEngine, engineArrive, engineInput, gateOpen } from './packedStepper.js';
 import { MB, ROM_STATE } from './apnesHost.js';
 import { createNesEmulator, loadJsnes } from '../nesEmulator/nesEmulator.js';
@@ -105,7 +105,7 @@ export function decodeRomArt(rom, layout) {
  * The screen of a ROM in a running emulator. `fb()` = the last framebuffer, `mb(off)` = a mailbox byte,
  * `t` = unpackWorld of the data slot (room geometry and the gates' bytecode only), `art` = decodeRomArt,
  * `gates()` = { counts, gateMode, gateBits } for packedStepper.gateOpen: the model's inventory, not the ROM's; S15:
- * `armed` = the model says the room's lanes are armed (what `expectPixel` draws with until the next `roomCells()`).
+ * `armed` = the model says the room's lanes are armed or (S17) its pulls live (what `expectPixel` draws with until the next `roomCells()`).
  */
 export function romScreen({ fb, mb, t, art, H, gates }) {
     const MB_REGION = 0x22, MB_X = 0x25, MB_Y = 0x26, MB_FACING = 0x28;
@@ -131,7 +131,7 @@ export function romScreen({ fb, mb, t, art, H, gates }) {
                 const closed = g.broken?.has(c) ? undefined : doors.find((i) => !gateOpen(t, ov.arg[i], g.counts, g.gateMode ?? 0, g.gateBits ?? null));
                 let bg = art.fixed.floor, why = 'floor';
                 // S8: a block or a button (`g.live`: cell → look, from the model's blocks and buttons) over all but a wall
-                if (room.walls[c]) { bg = art.fixed.wall; why = 'wall'; } else if (g.live?.has(c)) { bg = g.live.get(c); why = 'live'; } else if (closed !== undefined) { bg = ov.arg2[closed]; why = 'gate'; } else if (all(c, KIND_LANE).length) { bg = ov.arg2[all(c, KIND_LANE)[0]]; why = 'lane'; } else if (all(c, KIND_EXIT).length) { bg = art.fixed.exit; why = 'exit'; } else if (cx === room.entranceX && cy === room.entranceY) { bg = art.fixed.entrance; why = 'entrance'; }
+                if (room.walls[c]) { bg = art.fixed.wall; why = 'wall'; } else if (g.live?.has(c)) { bg = g.live.get(c); why = 'live'; } else if (closed !== undefined) { bg = ov.arg2[closed]; why = 'gate'; } else if (all(c, KIND_LANE).length) { bg = ov.arg2[all(c, KIND_LANE)[0]]; why = 'lane'; } else if (all(c, KIND_PULL).length) { bg = ov.arg2[all(c, KIND_PULL)[0]]; why = 'pull'; } else if (all(c, KIND_EXIT).length) { bg = art.fixed.exit; why = 'exit'; } else if (cx === room.entranceX && cy === room.entranceY) { bg = art.fixed.entrance; why = 'entrance'; }
                 const sprites = [];
                 if (cx === px.x && cy === px.y) {
                     const f = mb(MB_FACING);
