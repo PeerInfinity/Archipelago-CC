@@ -38,6 +38,7 @@ vi.mock('../nesEmulator/nesEmulator.js', async (original) => {
 
 const { loadEngineRelease } = await import('../../../scripts/nesrom/engineRelease.mjs');
 const { nesArtSourcesSync } = await import('../../../scripts/nesrom/nesArt.mjs');
+const { _testOnly_resetGameStateSingleton, createGameStateSingleton } = await import('../gameState/singleton.js');
 const { crossGateRules } = await import('../mazeRoom/crossGateWorld.testkit.js');
 const { ROM_STATE } = await import('../nesRom/apnesHost.js');
 const { buildRomImage } = await import('../nesRom/romImage.js');
@@ -50,13 +51,18 @@ const NOT_A_MAZE = { game_name: 'No Maze', preset_sidecars: {} };
 const OUT = { region: 'Out', ...crossGateRules().preset_sidecars['1'].Out.playable_payload.entrance };
 const load = (rules) => bus.publish('stateManager:rawJsonDataLoaded', { rawJsonData: rules, selectedPlayerInfo: { playerId: '1' } });
 
-let view;
+let view, gs, place;
+/** The host: its player is at `at` now, by a region load, and the view is told. */
+const goes = (at) => { place = at; gs.setCurrentRegion(at.region); view.follow(at); };
 beforeEach(() => {
     for (const k of ['release', 'art', 'jsnes']) at[k] = null;
     at.built.length = 0;
     bus.heard.clear();
+    _testOnly_resetGameStateSingleton();
+    gs = createGameStateSingleton({ subscribe: () => () => {}, unsubscribe: () => {}, publish: () => {} });
+    place = null;
     view = Object.assign(Object.create(NesMazeView.prototype), {
-        getDispatcher: () => null, session: null, rulesPayload: null, building: false, _unsubs: [], held: new Set(), buildButton: {}, started: [],
+        getDispatcher: () => null, getPlace: () => place, placeIsOld: false, session: null, rulesPayload: null, building: false, _unsubs: [], held: new Set(), buildButton: {}, started: [],
         _say(text, refusal = false) { this.message = text; this.refusal = refusal; },
         _renderStatus() {}, _setDownload() {}, stop() {}, start() { this.started.push(this.rom.built.manifest.game); },
     });
@@ -126,29 +132,63 @@ describe('the view closed during a build', () => {
     }
 });
 
-describe('the player moved during a build', () => {
-    it('the console comes up where they are', async () => {
-        load(world('Old'));
-        once('art', () => view.follow(OUT));
-        await view.buildRom();
+/** ⛓ S19 (⚖ the maintainer 2026-12-21 5dddbe40; replaces the gap of 73852f05 Q3): "A new ROM starts in the player's current room." */
+describe('a new ROM starts where the player is', () => {
+    const A = { region: 'A', ...crossGateRules().preset_sidecars['1'].A.playable_payload.entrance };
+    const B = { region: 'B', ...crossGateRules().preset_sidecars['1'].A.playable_payload.shared_world.entrances.B };
+    /** The view's build run to play; the ARRIVEs the ROM was sent. */
+    const played = async (o) => {
+        const s = await view.buildRom(o), sent = [], { send } = s.host;
+        s.host.send = function (cmd, arg) { sent.push(cmd); return send.call(this, cmd, arg); };
         run();
         expect(view.session.romState()).toBe(ROM_STATE.PLAYING);
+        return sent.length;
+    };
+
+    it('they moved during the build: there, by the first ARRIVE', async () => {
+        load(world('Old'));
+        once('art', () => goes(OUT));
+        expect(await played()).toBe(1);
         expect(view.session.place()).toEqual(OUT);
     });
 
-    it('not moved: at the world\'s start, wherever a load before the build put them (73852f05 Q3)', async () => {
+    it('the load that opened the view, before the build: there, by the first ARRIVE', async () => {
         load(world('Old'));
-        view.follow(OUT);
-        await view.buildRom();
-        run();
-        const { x, y } = crossGateRules().preset_sidecars['1'].A.playable_payload.entrance;
-        expect(view.session.place()).toEqual({ region: 'A', x, y });
+        goes(OUT);
+        expect(await played()).toBe(1);
+        expect(view.session.place()).toEqual(OUT);
+    });
+
+    it('Build ROM again after a crossing, the host\'s cell still in the other part: that part\'s own entrance', async () => {
+        load(world('Old'));
+        goes({ ...A });
+        await played();
+        gs.setCurrentRegion('B');
+        place = { ...A, region: 'B' };
+        await played();
+        expect(view.session.place()).toEqual(B);
+    });
+
+    it('a tape\'s console, a host that knows no place, one the app does not agree with, a room of another kind: the world\'s start', async () => {
+        const cases = [
+            [() => goes(OUT), { grantMode: 'held', autoplay: false }],
+            [() => { place = null; }],
+            [() => { goes(OUT); gs.setCurrentRegion('Menu'); }],
+            [() => goes({ region: 'Menu', x: 1, y: 1 })],
+        ];
+        for (const [go, o] of cases) {
+            load(world('Old'));
+            view.follow(A); // the new world's first room is loaded
+            go();
+            expect(await played(o)).toBe(1);
+            expect(view.session.place()).toEqual(A);
+        }
     });
 
     it('a move in the world that was then replaced is forgotten; one in the new world is not', async () => {
         for (const [after, region] of [[false, 'A'], [true, 'Out']]) {
             load(world('Old'));
-            once('art', () => { view.follow(OUT); load(world('New')); if (after) view.follow(OUT); });
+            once('art', () => { goes(OUT); load(world('New')); if (after) goes(OUT); });
             await view.buildRom();
             run();
             expect(view.session.region()).toBe(region);
