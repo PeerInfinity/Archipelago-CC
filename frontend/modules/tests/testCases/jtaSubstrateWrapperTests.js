@@ -544,30 +544,19 @@ async function botWalkToExit(testController) {
         // resumes cheaper until the zone completes inside one loop. Arrival
         // alone would not prove any of that ran.
         //
-        // Which component retries is substrate-specific, and jta's is the
-        // BRIDGE: it preserves _pendingWalkExit across the same-region reload
-        // and re-arms automation for it (jta.md). loops' contribution is to
-        // keep the block PARKED throughout — the propagated reset path
-        // (gameState:loopReset → _resetActionsProgress) deliberately does not
-        // tear the park down — which is what holds the queueExecution gate
-        // exemption open so the resumed walk's events keep passing. The
-        // queue-restart-and-re-dispatch retry is the OTHER path, the frame
-        // loop's own OOM reset (unit-pinned in blockModes.test.js); asserting
-        // it here would be asserting the wrong mechanism.
-        let parkSurvivedReset = null;
+        // The retry is the queue's: every new loop ends the walk (the bridge's
+        // clock stops, so nothing reaches the gate meanwhile), loads the start
+        // region anew, and then the queue goes on from its first action, which
+        // hands the walk to the bridge again (loop-recording.md § A new loop).
         const sawReset = await testController.pollForCondition(() => {
             poolMin = Math.min(poolMin, readPool());
-            if (readLoopResetCount() <= resetsBefore) return false;
-            if (parkSurvivedReset === null) {
-                parkSurvivedReset = loopState._botExecutedAction !== null;
-            }
-            return true;
+            return readLoopResetCount() > resetsBefore;
         }, 'the bot walk outran one pool and the loop reset', 90000, 200);
         testController.assertEqual('the walk spanned at least one loop reset',
             true, !!sawReset);
-        testController.assertEqual(
-            'loops kept the block parked across the reset (the gate exemption stays open)',
-            true, parkSurvivedReset === true);
+        const givenAgain = await testController.pollForCondition(
+            () => walkToSpy.calls.length >= 2, 'the walk was given again in the new loop', 10000, 50);
+        testController.assertEqual('the queue gave the walk again after the reset', true, !!givenAgain);
         testController.log(`reset observed after ${walkToSpy.calls.length} walkTo dispatch(es)`);
         // The crossing is the queue's last action, and with Auto-restart the end of the queue starts a new loop at once
         // (⚖ the maintainer 2026-12-21, 6dbfdb3c): the player would be back here before a poll sees them arrive. A reset
