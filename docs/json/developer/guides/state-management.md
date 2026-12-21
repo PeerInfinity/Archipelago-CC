@@ -91,7 +91,7 @@ A snapshot is the primary way the UI learns about the game state. It's a read-on
 **Key Properties of a Snapshot:**
 
 - `inventory`: An object mapping item names to their counts.
-- `checkedLocations`: An array of names of all checked locations.
+- `checkedLocations`: An array of names of all checked locations. A location with `credit_of: "<event name>"` is a second place of that event, and the two are always checked together (`stateManager/core/creditTies.js`).
 - `reachability`: A map where keys are region/location names and values are their accessibility status (e.g., `'reachable'`, `'unreachable'`, `'checked'`).
 - `flags` / `events`: Game-specific state flags.
 - ...and other game-specific data.
