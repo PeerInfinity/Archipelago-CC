@@ -1366,6 +1366,18 @@
             "_comment": "F6 lab-maze-hazards (⚖ the maintainer 2817a95a). The hosted maze lab on the row's own library database (asserted absent). A one-room corridor with a corner: the tool 'Place where blocks sink' refuses the entrance (T21), makes the corner such a place and the canvas marks it; a block is put before it. CLOSE, REPORT: the corridor exports as it did empty; the library read back and pasted again exports the same; the place erased, the rules change; the block erased too, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-own-work-kept",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-older-issues (⚖ the maintainer 2026-12-20, 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), the real APWorld Editor in front. A changed set whose save fails is not replaced by Edit ▸ and both say why; pressed again it is saved once, listed under Recent sets, and the editor's room opens. An own room with an edit refuses Edit ▸ and the lab's own Load. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-own-seedling-room-kept",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-older-issues (⚖ the maintainer 2026-12-20, 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), the real APWorld Editor in front, a world whose Seedling room is open in the real Seedling page inside the lab. One edit there refuses Edit ▸ and the lab's own Load; undone, both go on. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-export-worker",
             "enabled": true,
             "category": "Lab sets: maze",

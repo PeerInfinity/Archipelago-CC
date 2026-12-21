@@ -294,7 +294,7 @@ describe('labProtocol — the per-field types', () => {
         const good = GOOD[LAB_EVENTS.openInApworldEditor];
         expect([...LAB_OPTIONAL_PAYLOAD_FIELDS[LAB_EVENTS.openInApworldEditor]]).toEqual(['atlases', 'levelSets']);
         // ⛓ F3 (lab-edit-version-lineage): `load.library` is the second event with an optional field (a deliberate pin move)
-        expect(Object.keys(LAB_OPTIONAL_PAYLOAD_FIELDS)).toEqual([LAB_EVENTS.load, LAB_EVENTS.openInApworldEditor]);
+        expect(Object.keys(LAB_OPTIONAL_PAYLOAD_FIELDS)).toEqual([LAB_EVENTS.load, LAB_EVENTS.stateChanged, LAB_EVENTS.openInApworldEditor]);
         expect(() => assertOpenInApworldEditor({ ...good })).not.toThrow();
         expect(() => assertOpenInApworldEditor({ ...good, atlases: [] })).not.toThrow();
         expect(() => assertOpenInApworldEditor({ ...good, atlases: [{ atlas_id: 'a', regions: [] }] })).not.toThrow();
@@ -315,7 +315,7 @@ describe('labProtocol — the per-field types', () => {
         const good = GOOD[LAB_EVENTS.load];
         // ⛓ F2 lab-maze-derived-view-copy: `original` joins it (a deliberate pin move, named in its packet)
         // pipeline-edit-lost-parts: `destination` joins them (a deliberate pin move, named in its packet)
-        expect([...LAB_OPTIONAL_PAYLOAD_FIELDS[LAB_EVENTS.load]]).toEqual(['library', 'original', 'destination', 'opening']);
+        expect([...LAB_OPTIONAL_PAYLOAD_FIELDS[LAB_EVENTS.load]]).toEqual(['library', 'original', 'destination', 'opening', 'send']);
         expect([...LAB_LIBRARY_REF_FIELDS]).toEqual(['lineageId', 'parent']);
         expect(() => assertLoad({ ...good })).not.toThrow();
         expect(() => assertLoad({ ...good, library: { lineageId: 'L', parent: 'E' } })).not.toThrow();
@@ -328,6 +328,17 @@ describe('labProtocol — the per-field types', () => {
         // ⛔ only on `load`: another event carrying `library` is an unexpected field
         expect(() => assertNavigate({ ...GOOD[LAB_EVENTS.navigate], library: { lineageId: 'L', parent: 'E' } }))
             .toThrow(/unexpected field "library"/);
+    });
+
+    it('load.send and stateChanged.sendRefused: absent accepted, a press number accepted, anything else refused by name', () => {
+        for (const [event, assert, field] of [[LAB_EVENTS.load, assertLoad, 'send'], [LAB_EVENTS.stateChanged, assertStateChanged, 'sendRefused']]) {
+            const good = GOOD[event];
+            expect(() => assert({ ...good })).not.toThrow();
+            expect(() => assert({ ...good, [field]: 1 })).not.toThrow();
+            for (const bad of [null, undefined, 0, -1, 1.5, '1', true]) {
+                expect(() => assert({ ...good, [field]: bad })).toThrow(new RegExp(`${field} must be a positive integer`));
+            }
+        }
     });
 
     /**

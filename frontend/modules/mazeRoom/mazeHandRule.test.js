@@ -35,6 +35,7 @@ import { interiorExportRefusal } from './mazeSetLab.js';
 import { ROOMS } from './mazeDerivationStatus.fixture.js';
 import { HAND_RULE_FIXTURES, oneRoomLibrary } from './mazeHandRule.fixtures.js';
 import { SOUND_ROOMS } from './mazeHandRuleSound.fixtures.js';
+import { HAZARD_ROOM_SKIPS } from './mazeHazardLaw.js';
 import { hazardReachCells, readableHazards } from './mazeHazardRule.js';
 import * as REAL from './mazeHandRule.js';
 
@@ -186,6 +187,33 @@ describe('⛓ UNVERIFIED: the check could not settle it — exported, marked, tr
         const p = fixture('trap_false_verified');
         p.hand_rules[0].rule = { rule: 'Has', args: { item_name: 'Coin', count: 1100 } };
         expect(exportOf('inv', p).derivation.handRules[0]).toMatchObject({ verdict: 'unverified', reason: 'inventories' });
+    });
+
+    it('another rule the check cannot read → unverified "rule", and the badge and the note say so; too many items keeps its own', () => {
+        const base = soundRoom('a pull\'s gate with a rule the check cannot read');
+        // the check's own list: the gate of the covered pull. The hazard law's: a rule on a tile no hand rule covers
+        const own = verdictVia(REAL, base);
+        expect(own).toMatchObject({ verdict: 'unverified', reason: 'rule', detail: 'cannot read the rule of "g" (HasFromList)' });
+        const lawRoom = structuredClone(base);
+        lawRoom.obstacleLib.g.clear_rule = { rule: 'True_' };
+        lawRoom.obstacleLib.water_4_2.clear_rule.args.count = 2;
+        const law = verdictVia(REAL, lawRoom, { claim: true });
+        expect(law).toMatchObject({ verdict: 'unverified', reason: 'rule', detail: HAZARD_ROOM_SKIPS.axisUnreadable });
+        for (const r of [own, law]) {
+            expect(REAL.unverifiedText(r.reason)).toBe('Unverified: the check can\'t read another rule in this room');
+            expect(REAL.handRuleVerdictNote('h', 'x', r)).toMatch(/^hand rule "h" in room "x" exported UNVERIFIED: the check can't read another rule in this room \(/);
+        }
+        // the law's OTHER skip: eleven items on the room's own records
+        const many = structuredClone(base);
+        many.obstacleLib.g.clear_rule = { rule: 'True_' };
+        many.obstacleLib.water_4_2.clear_rule = { rule: 'Or', children: Array.from({ length: 11 }, (_, i) => ({ rule: 'Has', args: { item_name: `Item ${i}` } })) };
+        const eleven = verdictVia(REAL, many, { claim: true });
+        expect(eleven.detail.startsWith(HAZARD_ROOM_SKIPS.axisTooLarge)).toBe(true);
+        expect(REAL.unverifiedText(eleven.reason)).toBe('Unverified: too many items to check (more than 10)');
+    });
+
+    it('every reason has a text, and every text a reason', () => {
+        expect(Object.keys(REAL.HAND_RULE_REASON_TEXT).sort()).toEqual([...HAND_RULE_UNVERIFIED_REASONS].sort());
     });
 
     /**
@@ -377,6 +405,13 @@ describe('⛓ the Full-check stamp (⚖ Q5 (a); design-16 E-a)', () => {
         expect(trustedStampOf(stamped)).toBeNull();
         expect(exportOf('stale', stamped).derivation.handRules[0]).toMatchObject({ verdict: 'looser', source: 'export' });
     });
+    it('a stamp of the version before is not trusted: the room is checked again', () => {
+        const stamped = stampHandRules(fixture('trap_false_verified'), { verdict: 'looser', reason: 'reach', detail: 'x' });
+        const [rule] = stamped.hand_rules;
+        rule.checked.key = rule.checked.key.replace(/^v\d+:/, `v${HAND_RULE_VERIFIER_VERSION - 1}:`);
+        expect(trustedStampOf(stamped)).toBeNull();
+        expect(exportOf('older', stamped).derivation.handRules[0]).toMatchObject({ verdict: 'verified', source: 'export' });
+    });
     it('the key carries the room, the check\'s version and the engine md5', () => {
         expect(handRuleStampKey(fixture('trap_false_verified'))).toMatch(new RegExp(`^v${HAND_RULE_VERIFIER_VERSION}:${HAND_RULE_ENGINE_MD5}:[0-9a-f]{8}$`));
     });
@@ -457,8 +492,9 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ rule-page-count-filter (2026-12-20): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
  * ⛓ hand-rule-check-pulls (2026-12-20): version 5 — the check tries every item the engine can ask for, and holds a stranding
  * against the room without the covered records, no longer against the room with the rule's tile shut. Of its sources, `mazeHazardRule.js` gains two options and answers the same without them.
+ * ⛓ lab-maze-older-issues (2026-12-21): version 6 — a rule the check cannot read is its own reason (`rule`), no longer `axis`. No verdict moves.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 5, md5: '870eec8f0cb5b8467e8ee82f31308dab' });
+const VERIFIER_SOURCE = Object.freeze({ version: 6, md5: '1a28c6b75f2ec1c85f3d29ed760f71ff' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({

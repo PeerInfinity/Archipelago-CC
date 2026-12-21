@@ -20,6 +20,9 @@ export const CLOSE_REFUSAL_TEXTS = Object.freeze({
     notClosed: (room, id) => `Room ${room} ("${id}") was not closed, and your edits are still open.`,
     linkedExit: (exit, room) => `Exit ${exit} was deleted but is still linked to another room. Undo the deletion (Ctrl+Z), `
         + `or pick ${exit} in room ${room}'s exit list and press "DISCONNECT the selected exit". Then close the room.`,
+    /** ⚖ the maintainer 2026-12-20: a sentence of its own, without `notClosed`. */
+    linkedFromPart: (room, exit, part) => `Room ${room} was not closed: exit ${exit} was deleted, but a link from part "${part}" `
+        + 'leads to it. Remove that link or undo the deletion.',
     tooManyPositions: () => "Its blocks can be pushed into too many different positions to work out the room's rules. "
         + 'Remove a block, or undo your last edits. Then close the room.',
     noRule: (obstacle) => `The obstacle ${obstacle} has no rule that can be used in a room with blocks. Erase it, or undo `
@@ -44,6 +47,27 @@ function linkedButGone(record, room, world) {
         for (const end of [link.from, link.to]) if (end?.[0] === room && !world.exits.has(end[1])) return end[1];
     }
     return null;
+}
+
+/**
+ * The first of a WORLD's links that needs an exit the edited room had and has no more, or null. A world keeps the links
+ * between its parts itself (`world.links`), so the room's own close can't know about them, and with such a link the world
+ * does not derive any more.
+ * @returns {{exit: string, part: string|null}|null} `part`: where the link comes from; null for a one-way link that only
+ *   leads OUT of the exit
+ */
+export function worldLinkToDeletedExit(links, { part, room, entry, world }) {
+    if (!(world?.exits instanceof Map)) return null;
+    const had = (exit) => (entry?.payload?.exits ?? []).some((e) => e.exit_id === exit);
+    const gone = (end) => end?.part === part && end.room === room && had(end.exit) && !world.exits.has(end.exit);
+    let out = null;
+    for (const link of links ?? []) {
+        if (gone(link.to)) return { exit: link.to.exit, part: link.from.part };
+        if (!gone(link.from)) continue;
+        if (!link.one_way) return { exit: link.from.exit, part: link.to.part };
+        out ??= { exit: link.from.exit, part: null };
+    }
+    return out;
 }
 
 /**

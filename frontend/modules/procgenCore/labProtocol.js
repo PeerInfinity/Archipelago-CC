@@ -152,8 +152,11 @@ export const LAB_OPTIONAL_PAYLOAD_FIELDS = Object.freeze({
      * every load before it. ⛔ PRESENT IS CHECKED (`assertDestination`).
      * ⛓ leave-lab-without-close — `load.opening` is `{id, room}`: the host waits for THAT room's CLOSE, and the page
      * reports how the opening went (`labOpening.js`). Absent ≡ nobody waits. ⛔ PRESENT IS CHECKED (`assertOpeningRef`).
+     * ⛓ `load.send` is the number of a press of the lab panel's SEND, and `stateChanged.sendRefused` the same number back from
+     * a page that did not take that document because the person's own room is open there with edits. Absent ≡ nothing to say.
      */
-    [LAB_EVENTS.load]: Object.freeze(['library', 'original', 'destination', 'opening']),
+    [LAB_EVENTS.load]: Object.freeze(['library', 'original', 'destination', 'opening', 'send']),
+    [LAB_EVENTS.stateChanged]: Object.freeze(['sendRefused']),
     [LAB_EVENTS.openInApworldEditor]: Object.freeze(['atlases', 'levelSets']),
 });
 
@@ -277,7 +280,17 @@ export function assertLoad(payload) {
     if (Object.prototype.hasOwnProperty.call(payload, 'original')) assertOriginal(LAB_EVENTS.load, payload.original);
     if (Object.prototype.hasOwnProperty.call(payload, 'destination')) assertDestination(LAB_EVENTS.load, payload.destination);
     if (Object.prototype.hasOwnProperty.call(payload, 'opening')) assertOpeningRef(LAB_EVENTS.load, payload.opening);
+    assertPressNumber(LAB_EVENTS.load, payload, 'send');
     return payload;
+}
+
+/** `load.send` and `stateChanged.sendRefused`, when present: a press, counted from 1. */
+function assertPressNumber(event, payload, field) {
+    if (!Object.prototype.hasOwnProperty.call(payload, field)) return;
+    if (!Number.isInteger(payload[field]) || payload[field] < 1) {
+        fail(`labProtocol: ${event}.${field} must be a positive integer, got ${JSON.stringify(payload[field])}. `
+            + 'With no press to name, leave the field out.');
+    }
 }
 
 /** `load.opening`, when present: exactly `{id, room}`. "Nobody waits" is said by leaving the field out. */
@@ -419,6 +432,7 @@ export function assertStateChanged(payload) {
     if (payload.opening !== null && !isOpeningReport(payload.opening)) {
         fail(`labProtocol: ${e}.opening must be {id, state} or null, got ${JSON.stringify(payload.opening)}.`);
     }
+    assertPressNumber(e, payload, 'sendRefused');
     return payload;
 }
 
