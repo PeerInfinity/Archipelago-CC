@@ -1,0 +1,44 @@
+{
+ "cand": "B",
+ "inv": "sword",
+ "seed": "arrival",
+ "runs": 16640,
+ "modelStops": 0,
+ "starts": [
+  "16,32",
+  "32,32",
+  "16,64",
+  "32,64",
+  "48,48"
+ ],
+ "cells": {
+  "1,1": "walk from (1,2)",
+  "1,2": "seed L5 landing (16,32)",
+  "1,4": "from (1,2) [[\"down\",8]] +dash",
+  "1,5": "from (1,2) [[\"down\",14]] +dash",
+  "1,6": "from (1,2) [[\"down\",18]] +dash",
+  "2,2": "walk from (1,2)",
+  "2,4": "from (1,2) [[\"down+right\",14]] +dash",
+  "2,5": "from (1,2) [[\"down\",8],[\"down+right\",8]] +dash",
+  "2,6": "from (1,2) [[\"down\",20],[\"right\",4]] +dash",
+  "3,3": "from (1,2) [[\"right\",4],[\"down\",8]] +dash",
+  "3,5": "from (1,2) [[\"down+right\",18]] +dash",
+  "3,6": "from (1,2) [[\"down\",16],[\"right\",4]] +dash",
+  "3,7": "walk from (3,6)",
+  "4,3": "from (1,2) [[\"right\",4],[\"down\",16]] +dash",
+  "4,4": "from (1,2) [[\"down\",28],[\"up+right\",16]] +dash",
+  "4,5": "from (1,2) [[\"right\",20],[\"down\",16]] +dash",
+  "4,6": "from (1,2) [[\"down+right\",28]] +dash",
+  "5,1": "walk from (5,2)",
+  "5,2": "from (1,2) [[\"down\",24],[\"up+right\",20]] +dash",
+  "5,3": "from (1,2) [[\"down\",28],[\"up+right\",24]] +dash",
+  "5,4": "from (1,2) [[\"down\",24],[\"up+right\",16]] +dash",
+  "5,5": "from (1,2) [[\"right\",4],[\"down\",28]] +dash",
+  "5,6": "from (1,2) [[\"down+right\",34]] +dash"
+ },
+ "exits": {
+  "4": "from (1,2) [[\"down\",24],[\"up+right\",28]] +dash @t60",
+  "6": "walk onto the door cell (3,7) — LOCKED (lock@)",
+  "12": "from (1,2) [[\"up\",2]] +dash @t5"
+ }
+}

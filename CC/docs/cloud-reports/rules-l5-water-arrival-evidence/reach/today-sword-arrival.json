@@ -1,0 +1,14 @@
+{
+ "cand": "today",
+ "inv": "sword",
+ "seed": "arrival",
+ "runs": 3328,
+ "modelStops": 0,
+ "starts": [
+  "16,32"
+ ],
+ "cells": {},
+ "exits": {
+  "12": "from the landing (16,32) in water [[\"up\",2]] +dash @t6"
+ }
+}

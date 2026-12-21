@@ -1,0 +1,38 @@
+{
+ "cand": "today",
+ "inv": "bare",
+ "seed": "L4",
+ "runs": 9984,
+ "modelStops": 0,
+ "starts": [
+  "48,48",
+  "32,64",
+  "16,64"
+ ],
+ "cells": {
+  "1,4": "from (3,3) [[\"up\",4],[\"down+left\",20]]",
+  "1,5": "from (3,3) [[\"down+left\",20]]",
+  "1,6": "from (3,3) [[\"down+left\",34]]",
+  "2,4": "from (3,3) [[\"down+left\",10]]",
+  "2,5": "from (3,3) [[\"left\",8],[\"down\",20]]",
+  "2,6": "from (3,3) [[\"down+left\",12],[\"down\",24]]",
+  "3,3": "walk from (4,3)",
+  "3,5": "from (3,3) [[\"right\",16],[\"down+left\",24]]",
+  "3,6": "from (3,3) [[\"down+left\",12],[\"down+right\",20]]",
+  "3,7": "walk from (3,6)",
+  "4,3": "walk from (5,3)",
+  "4,4": "walk from (4,3)",
+  "4,5": "from (3,3) [[\"right\",8],[\"down\",20]]",
+  "4,6": "from (3,3) [[\"down+left\",12],[\"down+right\",28]]",
+  "5,1": "walk from (5,2)",
+  "5,2": "seed L5 landing (80,32)",
+  "5,3": "walk from (5,2)",
+  "5,4": "walk from (5,3)",
+  "5,5": "walk from (5,4)",
+  "5,6": "from (3,3) [[\"down+right\",34]]"
+ },
+ "exits": {
+  "4": "from (3,3) [[\"up+right\",34]] @t37",
+  "6": "walk onto the door cell (3,7) — LOCKED (lock@)"
+ }
+}
