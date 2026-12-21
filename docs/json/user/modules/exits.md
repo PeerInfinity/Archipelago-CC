@@ -44,7 +44,7 @@ While a click sends the bot, a second line shows what the bot says, or why it co
 
 ## Interactions
 
-**Click an exit card** to go through it, or to do what the **On click** strip is set to. In loop mode, going through is handled by the loop system. Otherwise, it's picked up by the Regions module for navigation.
+**Click an exit card** to go through it, or to do what the **On click** strip is set to. In Loop mode the first click on an unknown exit only discovers it, and a click on a known, open exit takes you through. Regions that are game rooms are different: there the click does not take you through in Loop mode.
 
 Region name links within exit cards navigate to that region in the Regions panel.
 

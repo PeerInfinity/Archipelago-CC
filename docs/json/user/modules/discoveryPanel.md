@@ -40,7 +40,7 @@ Some settings above can be set for you for the length of a session. They are nev
 | **On** | Discovery on, as above | Walk-to-reveal: entering a region reveals it, its locations and its exits; undiscovered items show as "???"; clicking a discovered exit in the Regions or Exits panel moves you |
 | **Off** | Discovery off, and every region, location and exit counts as discovered, so the Loops queue can be planned through any of them | Discovery off |
 
-Clicking an exit with Discovery mode on otherwise only discovers it; the move happens only in a walk-to-reveal world.
+With Discovery mode on, the first click on an unknown exit in the Exits panel only discovers it. A click on an exit you know takes you through in a walk-to-reveal world, and in Loop mode outside game rooms. If you switched Discovery mode on yourself, it does nothing more.
 
 ## Discovery State Lists
 

@@ -23,7 +23,7 @@
   - Discovery mode filters: Show Explored, Show Undiscovered (visible only when discovery mode is active)
 - **Column Controls:** Configurable grid columns from 1 to 10 via +/- buttons.
 - **Discovery Mode Integration:** When discovery mode is active, undiscovered exits show as "???" placeholders with minimal information (unless `showUndiscoveredDetails` is enabled). The `[E]` badge indicates explored exits.
-- **Exit Click Handling:** Clicking an exit card publishes both `ui:exitClicked` (eventBus) and `user:exitClicked` (dispatcher). The dispatcher event is published with 'bottom' priority, allowing the Loops module or other interceptors to handle it before the default Regions module handler.
+- **Exit Click Handling:** Clicking an exit card publishes both `ui:exitClicked` (eventBus) and `user:exitClicked` (dispatcher). The dispatcher event is published with 'bottom' priority, allowing the Loops module or other interceptors to handle it before the default Regions module handler. The order is Loops (its gate and queue, in Loop mode), Discovery, Regions (the move, if the exit is open). With Discovery mode on, Discovery discovers an unknown exit and stops; it passes a known one on in Loop mode when neither end of the exit nor the player's region is a game room, and outside Loop mode in a walk-to-reveal world.
 
 #### Events Published
 
