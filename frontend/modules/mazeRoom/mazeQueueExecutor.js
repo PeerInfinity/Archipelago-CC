@@ -203,11 +203,21 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
         return { next, reason: null };
     }
     if (actionType === ACTION_WAIT) {
-        // S2a: the engine owns "a turn passes". `step` never refuses a WAIT,
-        // so `next` is always a NEW state with `turn + 1` and everything else
-        // byte-equal. The caller still wraps its own per-turn side effects
-        // (mana, hazard tick) around it.
-        return { next: step(world, state, INPUT_WAIT), reason: null };
+        // S2a: the engine owns "a turn passes": a WAIT returns a NEW state with `turn + 1`. Mostly that is all it does,
+        // but beside an ARMED pull it is reeled onto the trap when the held items clear the trap's gate, and two armed
+        // pulls over the cell refuse it. So it is asked with the same items and clearance as a move.
+        const next = step(world, state, INPUT_WAIT, inventoryOverride, clearanceOpts);
+        if (next === null) {
+            return {
+                next: null,
+                reason: refusalReason(world, state, null, inventoryOverride, clearanceOpts, INPUT_WAIT,
+                    describeMazeAction(entry)),
+            };
+        }
+        if (isExitRefused(entry)) { // reeled onto an exit the gate refused: as for a move
+            return { next: null, gated: true, reason: `${describeMazeAction(entry)} gated: it was refused when it was recorded` };
+        }
+        return { next, reason: null };
     }
     if (actionType === ACTION_LOCATION_CHECK) {
         // The check itself is a panel-side publish, not an engine transition.

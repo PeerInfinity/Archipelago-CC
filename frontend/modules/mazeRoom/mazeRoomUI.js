@@ -5119,8 +5119,7 @@ export class MazeRoomUI {
             return this._executeMoveAction(entry);
         }
         if (entry?.actionType === ACTION_WAIT) {
-            this._executeWaitAction(entry);
-            return null;
+            return this._executeWaitAction(entry) ?? null;
         }
         if (entry?.actionType === ACTION_LOCATION_CHECK) {
             this._executeLocationCheckAction(entry.actionId);
@@ -5274,7 +5273,8 @@ export class MazeRoomUI {
      * refusal is REPORTED (returned here, thrown by `_runEntry`) instead of
      * being marked done and forgotten.
      *
-     * @param {object} entry - a `move` queue entry; `actionId` is the direction
+     * @param {object} entry - a `move` queue entry; `actionId` is the direction. (Or a `wait` that an armed pull reels
+     *   or that two of them refuse: `_executeWaitAction` sends those here, as an arrival is an arrival.)
      * @param {object} [opts]
      * @param {Function} [opts.gate] - a crossing's loop-mode gate (`executeMazeEntry`)
      * @param {Function} [opts.beforeExit] - called right before the step's own
@@ -5297,7 +5297,7 @@ export class MazeRoomUI {
         // "queued move becomes a no-op for that step" semantics from
         // wall-bumped moves.
         const intendedPos = intendedTileFor(oldPos, dir);
-        const hazardAllowed = validateMoveAgainstHazards(
+        const hazardAllowed = entry?.actionType === ACTION_WAIT || validateMoveAgainstHazards( // no hazard refuses a wait
             this.world.hazards, oldPos, intendedPos,
         );
         let refusal = null;
@@ -5397,7 +5397,7 @@ export class MazeRoomUI {
 
     /**
      * Execute a queued wait. No movement, no event publish, no fog
-     * change. In playback mode, deducts mana at the per-tile-move
+     * change, unless an ARMED pull reels the player (last paragraph). In playback mode, deducts mana at the per-tile-move
      * rate (same cost as a move-onto-floor, per the plan's "wait
      * has same mana cost as move"). Ticks hazards after the wait so
      * the player can wait out hazard cycles.
@@ -5408,7 +5408,7 @@ export class MazeRoomUI {
      * charged mana and ticked hazards but left `state.turn` alone, so a
      * hand-played wait and a visualizer wait disagreed about what a turn was.
      *
-     * ⚠ The engine NEVER refuses a wait, so the state advances whatever the
+     * ⚠ No hazard refuses a wait, so the state advances whatever the
      * hazard question below answers — that question gates the MANA CHARGE
      * only, exactly as it did before. (Contrast `_executeMoveAction`, where a
      * hazard refusal really does mean the move did not happen.)
@@ -5419,8 +5419,13 @@ export class MazeRoomUI {
      * "Reached exit in N steps.". That message now counts hand-played waits,
      * and it is right to: a wait IS a turn. No decision reads `state.turn`.
      *
+     * ⛓ PULLS: a wait beside an ARMED trap whose gate the player's items clear is reeled onto the trap (⚖ the maintainer
+     * 2026-11-21, "waiting pulls you"), and is refused where two armed traps hold the cell. Then it is an arrival, or a
+     * refusal, like a move's, and runs as one. The items and the clearance are the ones a move is asked with.
+     *
      * @param {object} [entry] - the `wait` queue entry; a bare call (the
      *   keyboard path and the older tests) waits all the same.
+     * @returns {string|null|undefined} the refusal reason, or nothing when the wait ran
      */
     _executeWaitAction(entry) {
         if (!this.world || !this.state) return;
@@ -5428,12 +5433,18 @@ export class MazeRoomUI {
         const hazardAllowed = validateMoveAgainstHazards(
             this.world.hazards, pos, pos,
         );
-        const { next } = executeMazeEntry(this.world, this.state, entry ?? waitEntry());
-        if (next) {
-            const before = this.state;
-            this.state = next;
-            this._reportOpenedObstacles(this.world, before, next);
+        const wait = entry ?? waitEntry();
+        const ruleEvaluator = this._currentRuleEvaluator();
+        const { next } = executeMazeEntry(this.world, this.state, wait, {
+            inventoryOverride: this.externalInventory ?? undefined,
+            clearanceOpts: ruleEvaluator ? { evaluateRule: ruleEvaluator } : undefined,
+        });
+        if (next === null || next.player_pos.x !== pos.x || next.player_pos.y !== pos.y) {
+            return this._executeMoveAction(wait);
         }
+        const before = this.state;
+        this.state = next;
+        this._reportOpenedObstacles(this.world, before, next);
         if (hazardAllowed
                 && this.externalInventory !== null
                 && this._shouldDeductMazeMana()) {
