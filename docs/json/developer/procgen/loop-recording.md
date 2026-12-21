@@ -177,23 +177,36 @@ A bot costs what live play of the same content costs, by capture shape:
 
 A wrong region change while a block is parked (a non-target exit, or the player taking the controls from a bot) pauses the queue until reset (`_queuePausedUntilReset`). A loop-reset teleport is different and must never be treated as a wrong exit.
 
-### Two reset flows
+### A new loop
 
-`loopState._resetLoop()` (event `loopState:loopReset`) is loops' own mana-out reset. `gameState.triggerLoopReset()` (event `gameState:loopReset`) is the substrate-driven reset, the one real play on a `requiresLoopMode` substrate takes.
+⚖ the maintainer 2026-12-21 (0abe1df1, 6dbfdb3c): at every new loop, however it starts, every game starts its own run again. `loops/newLoop.js` holds the one order, and both ways in run it.
+
+1. **Reset.** `gameState.triggerLoopReset()` fills the mana and publishes `gameState:loopReset`, once. Every game resets on it, and a walk under way in a maze ends (the queue's own, a replay, Explore, the bar's, the Playback Bot's). Nobody answers the queue for it: an answer would reach the new loop's queue.
+2. **Move.** `user:regionMove` to the loop start with `fromReset`, also when the player already stands there, because that loads its room anew. While Loops sends it to a player who is already there, `loops.isFocusLocked()` is true, so no game's panel comes to the front.
+3. **Announce.** `loopState:loopReset {mana, moved}` goes out, once, and what was parked goes on. `moved` says that the move was sent; the Seedling glue then sends none of its own.
+
+| Way in | Runs it through |
+|---|---|
+| Restart, the Reset at the queue's end, Clear Queue, "Rebuild", Hard Reset, Resume or Step on a finished queue, Auto-restart at the queue's end, Loops' own mana-out | `loopState._resetLoop()` |
+| A game's own mana-out or native reset | `resourceChannels.fireLoopResetTeleport()`, then `loops.announceForeignNewLoop` for step 3 |
+
+`resetForNewRules()` is not a new loop: it publishes `loopState:loopReset` with `paused: true` and no `gameState:loopReset`. A listener that must start over in both cases takes `gameState:loopReset`, and `loopState:loopReset` only when `paused` is true.
+
+A free pass (a queue that cost nothing) still parks instead of restarting, so Auto-restart starts no new loop there. Starting a queue from its first action is no new loop either: it moves a player who is elsewhere to the start and resets nothing.
 
 ### Releasing a park on a reset
 
-The two park kinds release differently:
+`_resetQueueState()` puts the queue back at its first action: progress, parks (`_manualActionEntered`, `_manualRegionName`), the delegated action, an in-flight Record capture (discarded), `_boundReplayCheckedIndex` and `_queuePausedUntilReset`. Clearing `_boundReplayCheckedIndex` matters: left stale, the retry would fall through to the generic executor and cross an exit it never replayed.
+
+In Loops' own new loop the caller decides whether the queue runs. In a game's, the queue goes on by itself after step 3:
 
 | | Bot park | Manual / Record / Playback park |
 |---|---|---|
 | Set by | `_botExecutedAction` / `_delegatedAction` | `_manualActionEntered` (+ `_manualRegionName`) |
 | Frame loop while parked | Dormant: `_animationFrameId` null, `isProcessing` still true | Stopped: the park calls `stopProcessing()`, so `isProcessing` is false |
-| Released on a reset by | The bot wake's `fromReset` branch in `_handleBotWake_regionChanged`: `_stopBotExecutedAction()` + `_resumeFrameLoopIfProcessing()` | `_releaseParkForReset()`, run by the `gameState:loopReset` subscriber |
+| Goes on by | `_resumeFrameLoopIfProcessing()` | `resumeProcessing()` |
 
-`_resumeFrameLoopIfProcessing` does nothing when `isProcessing` is false, so the Manual family needs its own path. `_releaseParkForReset()` discards any in-flight Record capture, clears `_manualActionEntered`, `_manualRegionName`, `_boundReplayCheckedIndex` and `_queuePausedUntilReset`, and calls `resumeProcessing()`. Clearing `_boundReplayCheckedIndex` matters: left stale, the retry would fall through to the generic executor and cross an exit it never replayed.
-
-It runs from the reset subscriber, not the region-change wake, because `gameState.setCurrentRegion` publishes `regionChanged` only on an actual change: a block on the reset's target region would never see one. After either release the queue re-drives from index 0 and re-parks wherever the teleport left the player.
+This does not wait for a region change, because `gameState.setCurrentRegion` publishes `regionChanged` only on an actual change: a block on the start region would never see one. A `loopState:loopReset` listener that calls `stopProcessing()` keeps the queue stopped (the Playback Bot's loop runner). The queue re-drives from index 0 and re-parks wherever the move left the player.
 
 ### `autoRestartQueue` governs the resets loops owns
 
@@ -204,7 +217,7 @@ It runs from the reset subscriber, not the region-change wake, because `gameStat
 | Frame OOM: `_maybeResetForOOM` in `_processFrame` | Loops running generic timer actions | loops | Honoured: continue if on, pause if off |
 | Drain-tick OOM: `_maybeResetForOOM` from `_timeDrainTick` | A Bot park on a summary substrate | loops | Honoured |
 | Mana wake: `_handleManualWake_mana` → `_resetLoop()` | A Manual/Record live-play park | loops | Resumes if on (not in step mode); if off the queue stays stopped |
-| Substrate reset: `gameState:loopReset` → `_releaseParkForReset` / the bot wake's `fromReset` branch | Any park on a `requiresLoopMode` substrate | the substrate | Ignored: always releases and resumes |
+| A game's own new loop: `fireLoopResetTeleport` → `announceForeignNewLoop` | Any park | the substrate | Ignored: always releases and resumes |
 
 **Warning:** automated multi-run walks must set `autoRestartQueue` on. With the flag off, a mana-wake reset leaves the queue stopped with no park, `isPaused` false and `_queueCompleted` false, and only a player pressing Start recovers it. Every wake handler bails on the missing park, and on a gated substrate the closed step gate stops the game from ending a run, so the substrate reset that would resume the queue never fires. See [gotchas.md](./gotchas.md).
 
@@ -275,7 +288,7 @@ Some substrates are loop games themselves: their native economy restarts from th
 - **`loopState:queueUpdated` must carry `{ queue }`.** `eventCoordinator` passes it to `loopUI._updateRegionsInQueue`, which iterates it; an empty payload throws.
 - **A blocked action can leave the substrate's own UI slightly ahead** (the text adventure prints its message first; maze tile moves emit no host events). The host state is authoritative.
 - **A fine-grained replay needs its executor module enabled.** jta replays through `jtaQueueEngine`; if that module is not loaded, `getEngine()` returns null and the replay only crosses the exit, which looks like success from the queue. Enable such a module in every module config the substrate runs in, and test the replay's effects.
-- **The mana wake owns depletion only for live-play parks.** Charging publishes `gameState:manaChanged` synchronously, and for a park with `_manualActionEntered` set `_handleManualWake_mana` runs the reset before the charging call returns. Substrate-side "depleted" checks then read the refilled pool and must not fire a second reset. Solver parks are the exception; see [Bot economy](#bot-economy).
+- **The mana wake owns depletion only for live-play parks.** Charging publishes `gameState:manaEmpty` synchronously when the pool is empty (after `gameState:manaChanged`, and never in the middle of a `gameState:regionChanged`), and for a park with `_manualActionEntered` set `_handleManualWake_mana` runs a whole new loop before the charging call returns: the player is at the start and the room is new. Code that spends compares `gameState.loopResetCount` before and after, and drops the rest of the step when it changed. Substrate-side "depleted" checks then read the refilled pool and must not fire a second reset. Solver parks are the exception; see [Bot economy](#bot-economy).
 
 ## Related documentation
 
