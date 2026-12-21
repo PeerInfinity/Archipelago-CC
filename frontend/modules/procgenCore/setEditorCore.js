@@ -405,6 +405,9 @@ export function gateabilityOf(atlas, regionId, exitId) {
     };
 }
 
+/** ⛓ A derivation error's own sentence for a person (`reportText`, an own property the substrate sets), shown without this page's frame, or null. */
+const ownReportText = (e) => (Object.hasOwn(e, 'reportText') && typeof e.reportText === 'string' ? e.reportText : null);
+
 /**
  * The rule targets of ONE room: every exit id the derivation gives it — each
  * marked with whether a rule on it can gate anything — and every location the
@@ -435,7 +438,7 @@ export function ruleTargetsOver(record, room, deps, { deriveAtlasOf } = {}) {
         }
     } catch (e) {
         if (!(e instanceof Error)) throw e;
-        why = `the exit targets could not be derived — ${e.message}`;
+        why = ownReportText(e) ?? `the exit targets could not be derived — ${e.message}`;
     }
     return { exits, locations, why };
 }
@@ -591,7 +594,7 @@ export function reportOver({
         derived = deriveAtlasOf(record, deps);
     } catch (e) {
         if (!(e instanceof Error)) throw e;
-        add('error', 'derive', `the atlas could not be derived — ${e.message}`);
+        add('error', 'derive', ownReportText(e) ?? `the atlas could not be derived — ${e.message}`);
         return Object.freeze({
             rows: Object.freeze(rows),
             rules: null,

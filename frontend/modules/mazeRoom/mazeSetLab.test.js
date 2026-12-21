@@ -22,7 +22,7 @@ import {
     worldPartDescriptors, worldSetBindings,
 } from './mazeSetLab.js';
 import { deriveWorldAtlasOf, partOfRegion } from '../procgenCore/worldDerivation.js';
-import { reportOver, roomRowsOf } from '../procgenCore/setEditorCore.js';
+import { reportOver, roomRowsOf, ruleTargetsOver } from '../procgenCore/setEditorCore.js';
 import { rulesJsonSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
 import { loadAtlasSchema, loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
 import { reachableRegions, regionsOf } from '../procgenCore/rulesGraph.js';
@@ -35,7 +35,7 @@ import { MAZE_CONDITION_DEPS, emptyMazeOverlay, mazeGridFor } from './mazeAtlasD
 import { createEditSession } from '../procgenCore/editCore.js';
 import { worldLinkToDeletedExit } from './mazeCloseRefusal.js';
 import { ADAPTER_FNS } from '../procgenCore/setEditorView.js';
-import { createWorldSetAdapter, worldRecord } from '../procgenCore/worldSetAdapter.js';
+import { createWorldSetAdapter, partSpans, worldRecord } from '../procgenCore/worldSetAdapter.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { classifyDocument } from '../presets/documentBundle.js';
 import { emptyWorld } from '../procgenCore/worldDocument.js';
@@ -1101,6 +1101,26 @@ describe('⛓⛓⛓ W4 — the REPORT rows a world can only answer PER PART', ()
      * prints NEITHER — and the mutant this catches is a world REPORT that says
      * *"every authored rule gates something"* over an overlay it never looked at.
      */
+    it('a maze room with a split floor is named by its number in the WORLD, in REPORT and in the access-rule form', () => {
+        const h = w4Session();
+        const b = w4Bindings(h);
+        const record = structuredClone(h.session.record());
+        const offset = partSpans(record, h.parts).find((s) => s.part.id === 'mz').offset;
+        expect(offset).toBeGreaterThan(0);
+        const entry = record.parts.mz.entries[1];
+        const { width, tiles } = entry.payload;
+        const alone = tiles.findIndex((t, i) => t !== 1 && i % width > 1 && i % width < width - 2 && i > 2 * width && i < tiles.length - 2 * width
+            && i !== entry.payload.entrance.y * width + entry.payload.entrance.x);
+        for (const i of [alone - 1, alone + 1, alone - width, alone + width]) tiles[i] = 1;
+        const why = ruleTargetsOver(record, offset + 1, h.deps, { deriveAtlasOf: b.adapterFns.deriveAtlasOf }).why;
+        expect(why).toMatch(new RegExp(`^Room ${offset + 1} \\("${entry.entry_id}"\\) can't be exported: `));
+        const rep = reportOver({
+            session: { ...h.session, record: () => record }, deps: h.deps, adapterFns: b.adapterFns, document: b.document,
+            ruleKeys: b.ruleKeys, compileRegionAtlas, validateRegionAtlas,
+        });
+        expect(rep.rows.filter((r) => r.kind === 'derive').map((r) => r.text)).toEqual([why]);
+    });
+
     it('`reportOver` prints neither row for a world, and the binding adds both', () => {
         const h = w4Session();
         const b = w4Bindings(h);

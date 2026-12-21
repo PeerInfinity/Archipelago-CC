@@ -903,7 +903,21 @@ export function worldSetBindings({
             exitsOfRoom: (record, room) => exitsOfWorldRoom(record, room, parts)
                 .map((ex) => ({ ...ex, part: partAt(record, room, parts).part.id })),
             validateForDownload: (session) => validateWorldForDownload(session, parts),
-            deriveAtlasOf: (record, d) => deriveWorldAtlasOf(record, { parts, deps: d ?? deps }),
+            deriveAtlasOf: (record, d) => deriveWorldAtlasOf(record, {
+                deps: d ?? deps,
+                // ⛓ a part's own sentence about a room names the room by the WORLD's number, the one on screen
+                parts: partSpans(record, parts).map(({ part, offset }) => ({
+                    ...part,
+                    deriveAtlasOf: (...args) => {
+                        try {
+                            return part.deriveAtlasOf(...args);
+                        } catch (e) {
+                            if (typeof e?.reportTextAt === 'function') e.reportText = e.reportTextAt(offset);
+                            throw e;
+                        }
+                    },
+                })),
+            }),
             rulesJsonOf: (session, d, { compileRegionAtlas } = {}) => {
                 // ⛓ F1 (⚖ the maintainer 920710cc): a world holding a maze room with interior exits is refused by name too
                 for (const span of partSpans(session.record(), parts)) refuseInterior(span.record?.library?.entries);
