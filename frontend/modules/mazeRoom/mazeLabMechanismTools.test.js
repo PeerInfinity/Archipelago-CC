@@ -264,4 +264,38 @@ describe('the lines after a press', () => {
         expect(status(w, { ...RED, x: 4, y: 2 })).toBe('Placed obstacle door_red at (4,2).');
         expect(status(w, { ...RED, x: 5, y: 2 })).toBe("Placed obstacle door_red at (5,2). It replaced the rope there, and nothing else sends the rope's signal. Still waiting for it: door at (7,2).");
     });
+
+    it('a trap with no sender left says which way its arrows now fly, and nothing when only its firing changes', () => {
+        const w = fresh();
+        click(w, armed('mechButton'), 2, 1);
+        ok(w, { op: 'setArrowTrap', x: 2, y: 3, id: 't1', signal: 'button_1_held', fires: 'while_active', lane: ['2,3', '3,3'] });
+        const t = armed('mechTrap', { selected: '2,3' });
+        expect(status(w, t.changeOp(w, { side: 'E' }))).toBe('Placed an arrow trap at (2,3). It fires while the signal from button at (2,1) is on.');
+        ok(w, { op: 'clearEntity', x: 2, y: 1 });
+        expect(status(w, t.changeOp(w, { side: 'N' }))).toBe('The arrows now fly N.');
+        expect(status(w, t.changeOp(w, { fires: 'unless_active' }))).toBe('');
+        expect(status(w, t.changeOp(w, { side: 'N' }))).toBe('');
+        // walled in, its lane is its own tile whichever way it faces: no way to name
+        for (const [x, y] of [[1, 3], [3, 3], [2, 2]]) w.tiles[y * w.width + x] = 1;
+        expect(status(w, t.changeOp(w, { side: 'E' }))).toBe('');
+    });
+
+    it('a wall painted over a trap\'s or pulser\'s tile says who still covers it, right after the op\'s sentence', () => {
+        const w = fresh();
+        click(w, armed('mechButton'), 2, 1);
+        ok(w, { op: 'setTile', x: 4, y: 2, tile: 'wall' });
+        ok(w, { op: 'setPulser', x: 4, y: 2, signal: 'button_1_held', reach: ['4,1', '4,3'] });
+        ok(w, { op: 'setArrowTrap', x: 2, y: 3, id: 't1', signal: 'button_1_held', fires: 'while_active', lane: ['3,3', '4,3'] });
+        expect(status(w, { op: 'setTile', x: 3, y: 3, tile: 'wall' })).toBe('Set tile (3,3) to wall. The arrow trap at (2,3) still covers it.');
+        expect(status(w, { op: 'setTile', x: 3, y: 3, tile: 'wall' })).not.toContain('still');
+        expect(status(w, { op: 'setTile', x: 3, y: 3, tile: 'floor' })).toBe('Set tile (3,3) to floor.');
+        expect(status(w, { op: 'setTile', x: 4, y: 1, tile: 'wall' })).toBe('Set tile (4,1) to wall. The pulser at (4,2) still reaches it.');
+        expect(status(w, { op: 'setTile', x: 4, y: 3, tile: 'wall' })).toBe('Set tile (4,3) to wall. The arrow trap at (2,3) still covers it. The pulser at (4,2) still reaches it.');
+        expect(status(w, { op: 'setTile', x: 6, y: 3, tile: 'wall' })).toBe('Set tile (6,3) to wall.');
+        // before the line about a lock the wall shuts
+        const v = fresh();
+        click(v, armed('mechLock', { item: 'Shield', side: 'S' }), 4, 2);
+        ok(v, { op: 'setArrowTrap', x: 2, y: 3, id: 't1', signal: 'lock_1_open', fires: 'while_active', lane: ['4,3'] });
+        expect(status(v, { op: 'setTile', x: 4, y: 3, tile: 'wall' })).toMatch(/^Set tile \(4,3\) to wall\. The arrow trap at \(2,3\) still covers it\. ⚠ The one-sided lock at \(4,2\)/);
+    });
 });

@@ -16,7 +16,7 @@
 import { isCountedRule, isGatedEntry, isOwnLockGate, mazeFeaturesOfRecord, worldIsPriced } from './mazeDerivationStatus.js';
 import { exportVerdictsOf } from './mazeAtlasDerivation.js';
 import { knockedBlocks } from './mazeForcedPush.js';
-import { getBlock, getObstacle } from './mazeRoomEngine.js';
+import { TILE_WALL, getBlock, getObstacle, getTile } from './mazeRoomEngine.js';
 import { linkGroups } from './mazeLinks.js';
 import { MECHANISM_OPS, MECHANISM_TEXTS, shutLocks, signalSources } from './mazeMechanisms.js';
 import { serializeMazeLevel } from './procgenMaze.js';
@@ -52,6 +52,8 @@ export const STRIKE_TOOL_TEXTS = Object.freeze({
     // ⛓ ⚖ the maintainer 2026-12-20 and 2026-12-21: what this press did to the sender, when it was not simply erased
     signalLeft: (thing, names) => `The ${thing} no longer sends its old signal. Still waiting for it: ${names}.`,
     senderReplaced: (said, short, names) => `It replaced the ${said} there, and nothing else sends the ${short}'s signal. Still waiting for it: ${names}.`,
+    laneCovers: (thing) => `The ${thing} still covers it.`,
+    reachCovers: (thing) => `The ${thing} still reaches it.`,
     stricter: (names) => '⚠ With strike items or blocks in a room, the exported rules can ask for more than the room really '
         + `needs. Here that can happen because of: ${names}.`,
     // ⛓ F5 (M18, ⚖ the maintainer 51dff996-aeb7-48ca-a7ac-0705973cb38f, 2026-12-17): the press placed the room's first button
@@ -345,14 +347,28 @@ function lostSignalText({ signal, kind, key, name }, before, after, op, names) {
     return STRIKE_TOOL_TEXTS.signalGone(name, names);
 }
 
+/** A tile just painted to wall: the traps that still fire over it, and the pulsers that still reach it. `[]` for any other press. */
+function wallOverLines(before, after, op) {
+    if (op?.op !== 'setTile' || getTile(before, op.x, op.y) === TILE_WALL || getTile(after, op.x, op.y) !== TILE_WALL) return [];
+    const key = `${op.x},${op.y}`;
+    const on = (t) => `${t.x},${t.y}`;
+    return [...(after.traps ?? []).filter((t) => t.lane.includes(key)).map((t) => STRIKE_TOOL_TEXTS.laneCovers(thingAt(LINK_KINDS.trap, on(t)))),
+        ...(after.pulsers ?? []).filter((p) => p.reach.includes(key)).map((p) => STRIKE_TOOL_TEXTS.reachCovers(thingAt(LINK_KINDS.pulser, on(p))))];
+}
+
 /**
  * ⛓ What a person is told after a press that changed `before` into `after` (M36, T17, T18 or M18, T19), in that order; `[]` for most.
+ * Before them, for a wall painted over a trap's or pulser's tile, what still covers it: right after the op's own sentence, which "it" means.
+ * M36 when a lab-made lock's opening tile became a wall, by any op. T18 (M18 when buttons alone did it) only when the press made the
+ * room priced and an entry gate asks for something, a lab-made lock's own gates not counted (the rules get those exactly); T19 only for a reason to refuse
+ * the export that was not there before.
  */
 export function strikeLinesAfter(before, after, op) {
     const ops = op?.op === 'group' ? op.ops : [op];
     if (!before || !after) return [];
     const wasShut = new Set(shutLocks(before));
-    const lines = shutLocks(after).filter((key) => !wasShut.has(key)).map((key) => MECHANISM_TEXTS.lockShut(...xyOf(key)));
+    const lines = [...wallOverLines(before, after, op),
+        ...shutLocks(after).filter((key) => !wasShut.has(key)).map((key) => MECHANISM_TEXTS.lockShut(...xyOf(key)))];
     if (!ops.some((o) => WATCHED.has(o?.op))) return lines;
     const seen = new Set();
     for (const source of signalSources(before)) {
