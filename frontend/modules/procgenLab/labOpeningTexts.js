@@ -32,3 +32,7 @@ export function loadRefusedText(name) {
 
 /** A person's own load of a set over a room of theirs that is open with edits: the maze lab's note, and the lab panel's for SEND. */
 export const LOAD_OVER_EDITS_TEXT = 'The set was not loaded, because a room with edits is still open. CLOSE it first.';
+/** ⚖ the maintainer 2026-12-21 — the same for a single level sent to the Seedling lab: its status line, and the lab panel. */
+export const LEVEL_OVER_EDITS_TEXT = 'The level was not loaded, because a room with edits is still open. CLOSE it first.';
+/** ⚖ the maintainer 2026-12-21 — either lab's SOURCE menu over a room that is open with edits. The menu goes back. */
+export const SOURCE_OVER_EDITS_TEXT = 'The source was not changed, because a room with edits is still open. CLOSE it first.';

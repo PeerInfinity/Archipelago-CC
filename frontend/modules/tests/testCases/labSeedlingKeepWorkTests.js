@@ -1,0 +1,141 @@
+// ⛓ lab-leave-set-view (⚖ the maintainer 2026-12-21) — the in-app rows for A PERSON'S WORK IN THE SEEDLING LAB: the hosted lab on the row's
+// OWN database (asserted absent), its own menus and boxes, and the lab panel's own SEND. The cases themselves are
+// `seedlingDemo/watchKeepWork.test.js`; what these rows show is that the page asks at every door, before anything changes.
+// ⛔ MUTANTS (red here): see the list in front of each row.
+//
+// ⛓ The rows SET their own state (⚖): a fresh frame on their own database, `window.confirm` of the frame recorded and answered, and at
+// the end the frame back on its boot query and the database deleted. No game is started.
+import { registerTest } from '../testRegistry.js';
+import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
+import { LEVEL_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT } from '../../procgenLab/labOpeningTexts.js';
+import { ensureRoomEditorHost } from '../../procgenPipeline/regionEditors.js';
+import { freshLabPage } from './labEditPlayItTests.js';
+import { dbNameOf, endRowDb, startRowDb } from './labLibraryPlayTests.js';
+
+const WAIT = 20000;
+const BOOT_WAIT = 60000; // the page boots in the frame, or its GENERATE view solves a level
+
+/** The hosted Seedling lab in EDIT on the row's database, with what a person does there. Puts everything back. */
+async function inSeedlingLab(tc, rowId, body) {
+  const dbName = dbNameOf(rowId);
+  const lab = () => labPanelInstances().find((p) => p.substrate === 'seedling') ?? null;
+  const win = () => lab()?.iframe?.contentWindow ?? null;
+  const doc = () => { try { return lab()?.iframe?.contentDocument ?? null; } catch { return null; } };
+  const ed = () => { try { return win()?.__editorEdit ?? null; } catch { return null; } };
+  const at = (id) => doc().getElementById(id);
+  try {
+    await startRowDb(tc, dbName);
+    const host = await ensureRoomEditorHost('flash_seedling');
+    tc.reportCondition('a Seedling lab panel is on screen', !!host?.ok && !!lab());
+    if (!lab()) return tc.getOverallResult();
+    lab().raise?.();
+    if (!await freshLabPage(tc, lab, 'before the row')) return tc.getOverallResult();
+    const wait = async (fn, label, ms = WAIT) => {
+      const ok = !!await tc.pollForCondition(() => { try { return fn(); } catch { return false; } }, label, ms, 50);
+      tc.reportCondition(label, ok);
+      if (!ok) tc.log(`${label}: status "${at('status')?.textContent}" · set note "${at('editSetNote')?.textContent}" · load note "${at('editLoadNote')?.textContent}"`, 'warn');
+      return ok;
+    };
+    const fire = (id, value) => {
+      at(id).value = value;
+      for (const type of ['input', 'change']) at(id).dispatchEvent(new (win().Event)(type, { bubbles: true }));
+    };
+    const arrived = (source) => win().__editorArm?.source === source && at('source').value === source && win().__watch?.source === source;
+    const ui = {
+      lab, win, at, ed, wait, fire,
+      status: () => at('status').textContent,
+      sourceTo: (value) => { win().__editorArm = null; fire('source', value); },
+      arrives: (source, label) => wait(() => arrived(source), label, BOOT_WAIT),
+      loadBox: (value) => { at('editLoad').value = typeof value === 'string' ? value : JSON.stringify(value); at('editLoadGo').click(); },
+      openRoom: async (room, label) => {
+        at(`editSetRowOpen_${room}`).click();
+        return wait(() => ed()?.set?.openRoom === room && at('canvas').getBoundingClientRect().width > 0, label);
+      },
+      /** One painted tile: the first terrain that changes it. */
+      paint: async (label) => {
+        const n = ed().edits;
+        fire('genEditTool', 'paint');
+        const box = at('canvas').getBoundingClientRect();
+        for (const t of [...at('genEditTerrain').options].map((o) => o.value)) {
+          fire('genEditTerrain', t);
+          at('canvas').dispatchEvent(new (win().MouseEvent)('click', { bubbles: true, clientX: box.left + 0.3 * box.width, clientY: box.top + 0.3 * box.height }));
+          if (ed().edits > n) break;
+        }
+        return wait(() => ed().edits === n + 1, label);
+      },
+      undo: async (label, n = 0) => { at('genEditUndo').click(); return wait(() => ed().edits === n, label); },
+      close: async (label) => { at('editRoomClose').click(); return wait(() => ed()?.set?.openRoom === null, label); },
+      /** The lab panel's own SEND, with `value` in its box. */
+      send: (value) => {
+        const root = lab().getRootElement();
+        root.querySelector('[data-role="payload"]').value = JSON.stringify(value);
+        root.querySelector('[data-role="send"]').click();
+      },
+      panelNote: () => lab().getRootElement().querySelector('[data-role="note"]').textContent,
+      /** Everything a refusal must leave alone. */
+      state: () => JSON.stringify({
+        source: at('source').value, side: at('side').value, url: win().location.search, base: ed()?.base ?? null, edits: ed()?.editList ?? null,
+        set: ed()?.set ? [ed().set.set_id, ed().set.overlay_id, ed().set.rooms, ed().set.edits, ed().set.openRoom] : null,
+        saves: win().__labLibrary?.saves.length ?? 0,
+      }),
+    };
+    /** `press` is refused with `text` on the status line, and nothing else moved. */
+    ui.refused = async (label, press, text) => {
+      const before = ui.state();
+      at('status').textContent = '';
+      press();
+      await wait(() => ui.status() !== '', `${label}: the lab answers`);
+      tc.assertEqual(`${label}: refused, and the status line says why`, text, ui.status());
+      tc.assertEqual('…and everything is as before', before, ui.state());
+    };
+
+    /* a level the GENERATE view made: what the panel's SEND hands over */
+    win().location.replace(new URL(`${lab().initialSrc}&source=generate&seed=1&libraryDb=${encodeURIComponent(dbName)}`, location.href).href);
+    if (!await wait(() => win().location.search.includes('libraryDb=') && arrived('generate') && win().__watch.payload, 'the lab made a level', BOOT_WAIT)) return tc.getOverallResult();
+    const level = JSON.parse(JSON.stringify(win().__watch.payload));
+    ui.sourceTo('edit');
+    if (!await ui.arrives('edit', 'the lab is in EDIT')) return tc.getOverallResult();
+    const from = (rel) => import(/* @vite-ignore */ new URL(rel, document.baseURI).href);
+    const [{ buildLevelSet }, { emptyLevel }] = await Promise.all([
+      from('./modules/seedlingDemo/levelSetExporter.js'), from('./modules/seedlingDemo/procgenLevel.js'),
+    ]);
+    const makeSet = (id) => buildLevelSet([0, 1].map((n) => emptyLevel({ level: n })), { setId: id, link: true }).set;
+    await body({ ...ui, level, makeSet });
+  } catch (e) {
+    tc.reportCondition(`the row ran without throwing: ${e.message}`, false);
+  } finally {
+    try { tc.reportCondition('the lab frame is back on its boot query', !!await freshLabPage(tc, lab, 'after the row')); } catch { /* best effort */ }
+    await endRowDb(tc, dbName);
+  }
+  return tc.getOverallResult();
+}
+
+const ROW_ID = 'seedling-lab-keeps-work';
+
+// ⛔ MUTANTS: `wireSourceSelector` without its question → the room is left; without `showSourceFor` → the menu stays on GENERATE;
+// `hostLoad` without its question for a level → SEND takes the room away.
+const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) => {
+  const { wait, ed, at, level, makeSet } = ui;
+  const mine = makeSet('keeps-work-mine');
+  ui.loadBox(mine);
+  if (!await wait(() => ed()?.set?.set_id === mine.set_id, 'the lab holds the person\'s set')) return;
+
+  /* ── 1. a room open with an edit ── */
+  if (!await ui.openRoom(0, 'room 0 is open') || !await ui.paint('room 0 has one edit')) return;
+  await ui.refused('the SOURCE menu', () => ui.fire('source', 'generate'), SOURCE_OVER_EDITS_TEXT);
+  await ui.refused('the SIDE menu', () => ui.fire('side', 'wasm'), SOURCE_OVER_EDITS_TEXT);
+  await ui.refused('a level by SEND', () => ui.send(level), LEVEL_OVER_EDITS_TEXT);
+  if (!await ui.undo('the edit is undone')) return;
+  ui.sourceTo('generate');
+  await ui.arrives('generate', 'undone: SOURCE changes');
+});
+
+registerTest({
+  id: ROW_ID,
+  name: 'Seedling lab: a person\'s set, room and level are not lost to the SOURCE menu',
+  description: 'lab-leave-set-view (⚖ the maintainer 2026-12-21): the hosted Seedling lab on the row\'s own database (asserted absent). Over a room open '
+    + 'with an edit the SOURCE menu, the SIDE menu and a level by the panel\'s SEND are refused with the approved sentences, and nothing else moves; undone, SOURCE changes.',
+  testFunction: testSeedlingLabKeepsWork,
+  category: 'Seedling JS lab',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});

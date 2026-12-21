@@ -10,7 +10,7 @@
 // ⛓ The row SETS its own state (⚖), through `labMazeMechanismTests.inMazeLab`. Registered right after the sink tool's row.
 import { registerTest } from '../testRegistry.js';
 import { inMazeLab } from './labMazeMechanismTests.js';
-import { LOAD_OVER_EDITS_TEXT, notOpenedText } from '../../procgenLab/labOpeningTexts.js';
+import { LOAD_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT, notOpenedText } from '../../procgenLab/labOpeningTexts.js';
 import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 import { LAB_EVENTS, addressedTo } from '../../procgenCore/labProtocol.js';
 import { OPENING_LEFT } from '../../procgenCore/labOpening.js';
@@ -247,9 +247,19 @@ const testMazeLabOwnSeedlingRoomKept = (tc) => inMazeLab(tc, {
     await editorGivesUpItsRoom(tc, hub);
 
     if (!await openWorldRoom() || !await place()) return;
-    const source = framed().document.getElementById('source');
-    source.value = 'generate';
-    source.dispatchEvent(new (framed().Event)('change', { bubbles: true }));
+    const source = () => framed().document.getElementById('source');
+    const leave = () => {
+      source().value = 'generate';
+      source().dispatchEvent(new (framed().Event)('change', { bubbles: true }));
+    };
+    const where = framed().location.search;
+    leave();
+    tc.assertEqual('an edit there: its SOURCE menu is refused and goes back, the room open with its edit, the address the same',
+      `${SOURCE_OVER_EDITS_TEXT}|edit|0/1|true`, `${framed().document.getElementById('status').textContent}|${source().value}|`
+      + `${framed().__editorEdit?.set?.openRoom}/${framed().__editorEdit?.editList.length}|${framed().location.search === where}`);
+    framed().document.getElementById('genEditUndo').click();
+    await wait(() => framed().__editorEdit.editList.length === 0, 'the edit is undone once more');
+    leave();
     upload(library); // at once, while the page there is still switching
     await wait(() => set()?.library_id === library.library_id && frames().length === 0, 'left through its SOURCE menu: the lab\'s own Load loads');
   } finally {
@@ -262,8 +272,81 @@ registerTest({
   name: 'Maze lab: a world\'s Seedling room open in the real Seedling page, with an edit, is not lost to Edit ▸ or to another load; undone, nothing is refused',
   description: 'lab-maze-older-issues (⚖ the maintainer 2026-12-20, 2026-12-21): the hosted maze lab on the row\'s own database (asserted '
     + 'absent), the real APWorld Editor in front, a world of a level set and a maze library. The Seedling page\'s own count of edits, read by the maze '
-    + 'page, refuses both with the approved sentences; at 0, or once the room there was left through its SOURCE menu, they go on. Frame put back; world reloaded; database deleted.',
+    + 'page, refuses both, and that page\'s SOURCE menu, with the approved sentences; at 0, or once the room there was left through its SOURCE menu, they go on. Frame put back; world reloaded; database deleted.',
   testFunction: testMazeLabOwnSeedlingRoomKept,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+const SOURCE_ROW_ID = 'maze-lab-source-keeps-room';
+
+/** ⛔ MUTANTS: the SOURCE menu of `mazeLabView.js` doesn't ask → the room is left; the refusal without `render` → the menu stays on GENERATE. */
+const testMazeLabSourceKeepsRoom = (tc) => inMazeLab(tc, {
+  rowId: SOURCE_ROW_ID, libraryId: 'source_menu', name: 'source menu row: a corridor', rows: ['#######', '#......', '#.....#', '#######'],
+  item: { x: 4, y: 1, name: 'In the corridor' }, exit: { x: 6, y: 1 },
+}, async ({ library, paste, openRoom, closeRoom, arm, pick, field, change, clickCell, doc, ops }) => {
+  const win = () => doc().defaultView;
+  const set = () => win().__mazeLab?.set ?? null;
+  const at = (id) => doc().getElementById(id);
+  const to = (value) => {
+    at('source').value = value;
+    at('source').dispatchEvent(new (win().Event)('change', { bubbles: true }));
+  };
+  const state = () => `${at('source').value}/${set()?.library_id}/${set()?.openRoom}/${ops()}`;
+  const awayAndBack = (label) => {
+    to('generate');
+    tc.assertEqual(`${label}: SOURCE changes`, 'generate', at('source').value);
+    to('set');
+    tc.assertEqual(`…and back, the set is there with no room open`, `set/${library.library_id}/null`, `${at('source').value}/${set()?.library_id}/${set()?.openRoom}`);
+  };
+  const refused = (label) => {
+    const [where, before] = [win().location.search, state()];
+    at('status').textContent = '';
+    to('generate');
+    tc.assertEqual(`${label}: SOURCE is refused, and the lab says why`, SOURCE_OVER_EDITS_TEXT, at('status').textContent);
+    tc.assertEqual('…the menu, the room, its edit and the address are as before', `${before}|true`, `${state()}|${win().location.search === where}`);
+  };
+  mazeLabPanel().raise();
+  if (!await paste(library, 'the SET arm holds the set') || !await openRoom('without an edit')) return;
+  awayAndBack('a room without edits');
+
+  /* a wall */
+  if (!await openRoom('for a wall')) return;
+  at('labSetPalette').querySelector('button[data-type="wall"]').click();
+  clickCell(2, 2);
+  tc.reportCondition('the room has one edit', !!await tc.pollForCondition(() => ops() === 1, 'one edit', WAIT, 50));
+  refused('a wall');
+  /* a single level by SEND loses nothing here: the page stays where it is */
+  const level = win().__mazeLab.payload;
+  const before = state();
+  const send = panelSend(level);
+  send.press();
+  await tc.pollForCondition(() => at('status').textContent.startsWith('loaded a '), 'a level by SEND is loaded', WAIT, 50);
+  tc.assertEqual('a single level by SEND: the room stays open with its edit', `${before}|true`, `${state()}|${send.note().startsWith('SENT')}`);
+  await closeRoom('the room with a wall');
+  awayAndBack('after CLOSE');
+
+  /* a trap that pulls you in: its placing is an edit like any other */
+  if (!await openRoom('for a trap')) return;
+  arm('hazardPull');
+  pick('pullItem', 'Other item…');
+  field('pullItemOther').value = 'Dark Suit';
+  change(field('pullItemOther'));
+  clickCell(3, 2);
+  tc.reportCondition('a trap that pulls you in is one edit', !!await tc.pollForCondition(() => ops() === 1, 'the trap is placed', WAIT, 50));
+  refused('a trap that pulls you in');
+  doc().dispatchEvent(new (win().KeyboardEvent)('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+  tc.reportCondition('Ctrl+Z undoes it', !!await tc.pollForCondition(() => ops() === 0 && set()?.openRoom === 0, 'the trap is undone', WAIT, 50));
+  awayAndBack('undone');
+});
+
+registerTest({
+  id: SOURCE_ROW_ID,
+  name: 'Maze lab: the SOURCE menu does not leave a room that is open with edits',
+  description: 'lab-leave-set-view (⚖ the maintainer 2026-12-21): the hosted maze lab on the row\'s own database (asserted absent). SOURCE over a room '
+    + 'with an edit (a wall; a trap that pulls you in) is refused with the approved sentence, and the menu, the room, its edit and the address stay. '
+    + 'Without edits, undone or after CLOSE it changes, and the set is there on the way back. A single level by SEND leaves the room as it is. Frame put back; world reloaded; database deleted.',
+  testFunction: testMazeLabSourceKeepsRoom,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });

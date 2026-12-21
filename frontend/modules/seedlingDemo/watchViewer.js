@@ -204,7 +204,7 @@ import {
 } from './watchGenerate.js';
 // ⛓ SLICE 7: the ONE formatter/normalizer for a skeleton spec — the identity
 // line, the URL bar and this form all spell a room the same way.
-import { REFUSED_DOCUMENT, REFUSED_UNSAVED_WORK, createOpeningKeeper } from '../procgenCore/labOpening.js';
+import { REFUSED_DOCUMENT, createOpeningKeeper } from '../procgenCore/labOpening.js';
 import { formatSkeleton } from '../procgenCore/skeletonKinds.js';
 import { readRoomParam } from '../procgenCore/urlParams.js';
 /**
@@ -317,7 +317,8 @@ import {
 import { loadJSZipBrowser } from '../presets/loadJSZipBrowser.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
-import { WATCH_SET_ATLAS, handoverRefusalOf, isSetSaveDownload, labSetIdentity } from './watchSetIdentity.js';
+import { BY_EDIT, BY_SEND, BY_SOURCE, NOTHING_HELD, keepWorkVerdict } from './watchKeepWork.js';
+import { WATCH_SET_ATLAS, isSetSaveDownload, labSetIdentity } from './watchSetIdentity.js';
 import { statusLineAtTake } from './watchSaveLine.js';
 import { atlasBaseTag, edgeSentence, neighbourLevel, pickLevel, roomDirtyOf, searchWithLevel } from './watchEditLevel.js';
 import { levelSetContentHash } from '../procgenCore/levelSetReference.js';
@@ -4080,12 +4081,24 @@ let setArmSnapshot = () => null;
 const installSetArmSnapshot = (fn) => { setArmSnapshot = fn; };
 
 /**
- * ⛓⛓ S4 (seedling-custom-set-arm) — **A HOST'S SET NEVER SILENTLY REPLACES THE READER'S UNSAVED ONE.** Installed by
- * the EDIT arm (`(set) => null | why`), asked by `hostLoad` BEFORE a handed-over level set is held; the rule is
- * `watchSetIdentity.handoverRefusalOf` (pinned in node). A retired arm answers null (nothing to lose).
+ * ⛓⛓ S4 (seedling-custom-set-arm), ⚖ the maintainer 2026-12-21 — **NOTHING SILENTLY REPLACES A PERSON'S UNSAVED WORK.** What the
+ * EDIT arm holds, installed by it as a function over its live locals; `keepWork` is asked at the SOURCE and SIDE menus and by
+ * `hostLoad`, BEFORE anything changes. The rule and its sentences are `watchKeepWork.js`'s (pinned in node). A retired arm holds
+ * nothing.
  */
-let handoverRefusal = () => null;
-const installHandoverRefusal = (fn) => { handoverRefusal = fn; };
+let workHeld = () => NOTHING_HELD;
+const installWorkHeld = (fn) => { workHeld = fn; };
+const keepWork = (asked) => keepWorkVerdict(asked, workHeld());
+/** A refusal, on the status line: where a waiting panel's sentence points too. */
+function sayRefused(text) {
+    const status = document.getElementById('status');
+    if (status) {
+        status.className = 'bad';
+        status.textContent = text;
+    }
+    // eslint-disable-next-line no-console
+    console.warn(`watchViewer: ${text}`);
+}
 
 /**
  * A source that answers for the held generated level and defers to the atlas
@@ -9183,16 +9196,17 @@ async function runEditor(params, lifetime) {
     const wantLevel = Number.isInteger(params.level) ? params.level : atlasLevels[0];
 
     let session = null;
-    // ⛓ S4 — the hand-over guard (module docblock at `installHandoverRefusal`), over this arm's live locals.
-    installHandoverRefusal((set) => handoverRefusalOf({
+    /** ⛓ THE OPEN ROOM'S EDITS, the unwritten ones. ⛔ The one place that counts them: a second count could disagree. */
+    const openRoomEdits = () => (openRoom !== null && session ? session.ops().length : 0);
+    // ⛓ S4 — what this arm holds (module docblock at `installWorkHeld`), over its live locals.
+    installWorkHeld(() => ({
         heldSetId: setSession ? setSession.record().set.set_id : null,
         unsaved: !!setSession && setHashNow() !== setSessionSavedHash,
-        roomEdits: openRoom !== null && session ? session.ops().length : 0,
+        roomEdits: openRoomEdits(),
         openRoom,
         hostRoomOpen: opening.waits(),
-        handedSetId: set?.set_id ?? null,
     }));
-    lifetime.onRetire(() => installHandoverRefusal(() => null));
+    lifetime.onRetire(() => installWorkHeld(() => NOTHING_HELD));
     let baseTag = null;
     /**
      * ⛓ THE BASE'S RECORD, KEPT BESIDE THE TAG. The session owns it internally
@@ -9935,8 +9949,8 @@ async function runEditor(params, lifetime) {
      */
     const openRoomAt = (index) => {
         if (!setSession) return false;
-        if (openRoom !== null && openRoom !== index && session?.ops().length > 0) {
-            setNote(`⛔ room ${openRoom} is open with ${session.ops().length} unwritten edit(s). `
+        if (openRoom !== index && openRoomEdits() > 0) {
+            setNote(`⛔ room ${openRoom} is open with ${openRoomEdits()} unwritten edit(s). `
                 + 'CLOSE it into the SET first (that is ONE `replace-room-xml`), or its edits '
                 + 'go nowhere — a room session is the only place they live until then.', true);
             return false;
@@ -10084,7 +10098,7 @@ async function runEditor(params, lifetime) {
          * it, so a retired arm reports nothing.
          */
         installSetArmSnapshot(() => (setSession
-            ? { room: openRoom, record: setSession.record(), roomEdits: openRoom !== null && session ? session.ops().length : 0 }
+            ? { room: openRoom, record: setSession.record(), roomEdits: openRoomEdits() }
             : null));
         setUi?.destroy();
         setUi = mountWatchSetEditor({
@@ -10126,7 +10140,7 @@ async function runEditor(params, lifetime) {
              * every paint and a captured number would be the count at mount.
              */
             roomSession: () => (openRoom === null || !session ? null
-                : { room: openRoom, ops: session.ops().length, session }),
+                : { room: openRoom, ops: openRoomEdits(), session }),
             openRoomAt,
             discardRoom,
             // ⛓ S4 — the set editor's downloads: a SET or BUNDLE one is the set's save (the hand-over guard's); a room's,
@@ -11984,13 +11998,21 @@ function showPanelsFor(source) {
  */
 function wireSourceSelector(params, onSwitch) {
     showSourceFor(params);
+    // ⚖ the maintainer 2026-12-21: not over a room with edits. Refused, both menus go back: the address still names this arm.
+    const change = (source, side) => {
+        const kept = keepWork({ by: BY_SOURCE });
+        if (!kept) return onSwitch(source, side);
+        showSourceFor(readParams());
+        sayRefused(kept.refuse);
+        return undefined;
+    };
     const sel = $('source');
-    sel.onchange = () => onSwitch(sel.value);
+    sel.onchange = () => change(sel.value);
 
     // ⛓ The engine picker rides the same switch — REPLAY-only, because the
     // other three arms build JS worlds and the wasm side builds none.
     const sideSel = $('side');
-    sideSel.onchange = () => onSwitch('replay', sideSel.value);
+    sideSel.onchange = () => change('replay', sideSel.value);
 }
 
 /**
@@ -12532,8 +12554,8 @@ async function installHostBridge() {
             roomEdits: () => setArmSnapshot()?.roomEdits ?? 0,
             roomOpenRefused: (payload) => {
                 const got = sniffLoadBox(JSON.stringify(payload));
-                const why = got.kind === 'levelset' ? handoverRefusal(got.set) : null;
-                if (why) sayHandoverRefused(why);
+                const kept = got.kind === 'levelset' ? keepWork({ by: BY_EDIT, what: got.kind, setId: got.set.set_id }) : null;
+                if (kept) sayRefused(kept.refuse);
             },
             navigate: (search) => navigateTo(search, 'the HOST navigated'),
             /**
@@ -12549,17 +12571,6 @@ async function installHostBridge() {
         // eslint-disable-next-line no-console
         console.error('watchViewer: the host bridge would not install —', e.message);
     }
-}
-
-/** ⛓ S4 — a hand-over this page did not take: said on the status line, where the waiting panel's sentence points. */
-function sayHandoverRefused(why) {
-    const status = document.getElementById('status');
-    if (status) {
-        status.className = 'bad';
-        status.textContent = `the HAND-OVER was REFUSED — ${why}`;
-    }
-    // eslint-disable-next-line no-console
-    console.warn(`watchViewer: the hand-over was REFUSED — ${why}`);
 }
 
 /**
@@ -12593,10 +12604,10 @@ async function hostLoad(payload, { library = null } = {}) {
     const got = sniffLoadBox(JSON.stringify(payload));
     if (got.kind === 'levelset' || got.kind === 'overlay') {
         // ⛓ S4 — nothing of the reader's is clobbered: refused by name, the document NOT held, no navigate.
-        const refused = got.kind === 'levelset' ? handoverRefusal(got.set) : null;
-        if (refused) {
-            sayHandoverRefused(refused);
-            return { refused: REFUSED_UNSAVED_WORK };
+        const kept = keepWork({ by: BY_EDIT, what: got.kind, setId: got.set?.set_id ?? null });
+        if (kept) {
+            sayRefused(kept.refuse);
+            return { refused: kept.reason };
         }
         const held = peekHostSetDocument();
         /**
@@ -12635,6 +12646,12 @@ async function hostLoad(payload, { library = null } = {}) {
         // ⛔ …and then it is not kept: the next source switch would take it, and refuse it, again
         holdHostSetDocument(null);
         return { refused: REFUSED_DOCUMENT };
+    }
+    // ⚖ the maintainer 2026-12-21 — a level takes the page to GENERATE: not while a room is open with edits
+    const kept = keepWork({ by: BY_SEND, what: 'level' });
+    if (kept) {
+        sayRefused(kept.refuse);
+        return { refused: kept.reason };
     }
     pendingHostPayload = payload;
     const q = new URLSearchParams(window.location.search);

@@ -190,7 +190,7 @@ import { createWorldSetAdapter, partAt, worldRecord } from '../procgenCore/world
  * lab panel INSTANCE by default and there is none inside `lab.html`;
  * `createPageLabTransport` is the panel-shaped object that replaces it.
  */
-import { LOAD_OVER_EDITS_TEXT, leftWithoutCloseText, loadRefusedText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
+import { LOAD_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT, leftWithoutCloseText, loadRefusedText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
 import { createPageLabTransport, openLabRoomEditor } from '../procgenLab/labRoomEditor.js';
 import { REFUSED_DOCUMENT, REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK, createOpeningKeeper } from '../procgenCore/labOpening.js';
 /**
@@ -5411,6 +5411,12 @@ export function main() {
         const lt = lifetimes.start(source, why);
 
         lt.on($('source'), 'change', () => {
+            // ⚖ the maintainer 2026-12-21: not over a room with edits. `render` puts the menu back
+            if (ownRoomEdits() > 0) {
+                say(SOURCE_OVER_EDITS_TEXT, true);
+                render();
+                return;
+            }
             mount($('source').value, `the SOURCE selector chose ${$('source').value}`);
             writeUrl();
         });

@@ -1,0 +1,54 @@
+/**
+ * ⚖ the maintainer 2026-12-21 — what the Seedling lab answers when something would replace a person's work, case by case
+ * (`watchKeepWork.js`). The real page behind it is the in-app row `seedling-lab-keeps-work`; the maze lab's half of the SOURCE
+ * menu is `maze-lab-source-keeps-room`.
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpening.js';
+import { BY_EDIT, BY_SEND, BY_SOURCE, NOTHING_HELD, keepWorkVerdict } from './watchKeepWork.js';
+import { handoverRefusalOf } from './watchSetIdentity.js';
+
+const VIEWER = readFileSync(fileURLToPath(new URL('./watchViewer.js', import.meta.url)), 'utf8');
+/** A set held, saved, with no room open; and one of its rooms open with an edit. */
+const SET = Object.freeze({ ...NOTHING_HELD, heldSetId: 'mine' });
+const ROOM = Object.freeze({ ...SET, openRoom: 0, roomEdits: 1 });
+const refusal = (asked, held) => keepWorkVerdict(asked, held)?.refuse ?? null;
+
+describe('a room of the set, open with edits', () => {
+    it('the SOURCE and SIDE menus are refused', () => {
+        expect(keepWorkVerdict({ by: BY_SOURCE }, ROOM)).toEqual({
+            refuse: 'The source was not changed, because a room with edits is still open. CLOSE it first.', reason: REFUSED_ROOM_OPEN,
+        });
+    });
+
+    it('a level by SEND is refused', () => {
+        expect(keepWorkVerdict({ by: BY_SEND, what: 'level' }, ROOM)).toEqual({
+            refuse: 'The level was not loaded, because a room with edits is still open. CLOSE it first.', reason: REFUSED_ROOM_OPEN,
+        });
+    });
+
+    it('Edit ▸ of a set keeps the line it had', () => {
+        expect(keepWorkVerdict({ by: BY_EDIT, what: 'levelset', setId: 'theirs' }, ROOM)).toEqual({
+            refuse: `the HAND-OVER was REFUSED — ${handoverRefusalOf({ ...ROOM, handedSetId: 'theirs' })}`, reason: REFUSED_UNSAVED_WORK,
+        });
+    });
+});
+
+describe('nothing to lose: everything goes on', () => {
+    const asks = [{ by: BY_SOURCE }, { by: BY_SEND, what: 'level' }, { by: BY_EDIT, what: 'levelset', setId: 'theirs' }];
+    it.each([
+        ['nothing held', NOTHING_HELD], ['a saved set, no room open', SET], ['a room open without edits, or undone to none', { ...ROOM, roomEdits: 0 }],
+    ])('%s', (_n, held) => {
+        for (const ask of asks) expect(refusal(ask, held)).toBe(null);
+    });
+});
+
+describe('the page', () => {
+    it('counts the open room\'s edits in one place', () => {
+        expect(VIEWER.match(/openRoom !== null && session \?/g)).toHaveLength(1);
+        expect(VIEWER).not.toMatch(/openRoom !== null[^\n]*session\??\.ops\(\)\.length > 0/);
+    });
+});
