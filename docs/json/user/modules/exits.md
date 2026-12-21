@@ -31,9 +31,20 @@ Each exit is displayed as a card showing:
 | **Red** (Non-traversable) | One or more conditions fail — rule fails, source locked, or destination locked |
 | **Gray** (Unknown) | Accessibility cannot be determined |
 
+## The "On click" strip
+
+The row at the top of the panel sets what a click on an exit card does. The setting is this panel's own: no other panel's setting changes it.
+
+- **Folded**, it says what a click does, for example *On click: go through* or *On click: send the bot*. **⏸** beside it turns the clicks off; **▶** turns them back on.
+- **Unfolded** (press **▸**), it holds one choice: **Take the exit** — *Go through it now* (the default), *Send the bot through it*, or *off*. The [Playback Bot](playbackBot.md) takes exits of the region you are in.
+
+While a click sends the bot, a second line shows what the bot says, or why it could not go. While the bot is in a run, and in Loop mode, a click does not send it.
+
+In Loop mode, with **Click-to-queue** set in the [Loops](../../features/loops.md) panel, *Go through it now* adds to the Loops queue instead, and the strip says so.
+
 ## Interactions
 
-**Click an exit card** to trigger an exit click event. In loop mode, this is handled by the loop system. Otherwise, it's picked up by the Regions module for navigation.
+**Click an exit card** to go through it, or to do what the **On click** strip is set to. In loop mode, going through is handled by the loop system. Otherwise, it's picked up by the Regions module for navigation.
 
 Region name links within exit cards navigate to that region in the Regions panel.
 

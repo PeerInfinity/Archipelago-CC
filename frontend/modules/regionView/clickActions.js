@@ -15,8 +15,11 @@
  * PURE. No DOM, no event bus, no singleton: every collaborator comes in through the handles `h` (the same handles as
  * `regionActions.js`, plus the few named below) and the click's `ctx`.
  *
- * AN ACTION is `{ id, owner, label, target: 'region'|'location', kind: 'toggle'|'choice', choices?, order?, run,
- *   summary?, choiceLabels?, initial?, offeredTo? }`.
+ * ⛓ THE LISTS (PANEL-CLICKS-1, ⚖ the maintainer 488d067e): the Locations panel runs its `location` clicks and the Exits
+ * panel its `exit` clicks through the same registry, each by its own settings: no box in another panel changes them.
+ *
+ * AN ACTION is `{ id, owner, label, target: 'region'|'location'|'exit', kind: 'toggle'|'choice', choices?, order?, run,
+ *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo? }`.
  *   - `id` is namespaced by its owner: `path.route`, `path.checkAll`, `path.check`, `regions.open`, `flash.teleport`.
  *   - `kind: 'toggle'` is on when the panel's setting for it is `true`. `kind: 'choice'` is on when the setting is a
  *     value (`choices` lists the allowed values), off when it is `false`, `null` or absent.
@@ -29,15 +32,19 @@
  *     run with the action); after that the stored value decides. `undefined` = off.
  *   - `offeredTo(panelId)` (optional, CA-S4): false hides the action from that panel (its strip, its clicks): a
  *     panel never offers to centre itself. Default: every panel.
- *   - `run(h, ctx)` gets the panel's handles and `{ panelId, target, regionName, locationName?, discovery?, settings,
- *     value }` (`value` = this action's setting). It returns the `regionActions` result shape (`{ ok, … }`).
+ *   - `choiceOffered(value, panelId)` (optional): false leaves one value of a choice out of that panel's menu.
+ *   - `choiceLoaded(value)` (optional): false = what the value needs is not part of this page. A menu then shows it only
+ *     when it is the stored value, as "(not loaded)"; a click on it does nothing.
+ *   - `run(h, ctx)` gets the panel's handles and `{ panelId, target, regionName, locationName?, exitName?, discovery?,
+ *     settings, value }` (`value` = this action's setting). It returns the `regionActions` result shape (`{ ok, … }`).
  *
  * SETTINGS (per panel, R4: `moduleSettings.<panel>.clickActions`):
  *     { enabled: true,                                   // the master switch (false → a click runs nothing)
  *       region:   { 'path.route': { from: 'pathEnd' | 'start' | 'player' } | false,
  *                   'path.checkAll': false,
  *                   'regions.open': true, … },           // ids of actions not registered here are KEPT
- *       location: { 'path.check': 'now' | 'addToPath' | false, … } }
+ *       location: { 'path.check': 'now' | 'bot' | 'addToPath' | false, … },
+ *       exit:     { 'path.takeExit': 'now' | 'bot' | false } }   // the Exits panel only
  *
  * The built-in actions (owner `path`, "Path & movement") call `regionActions.js` only, in the same sequence the
  * Region Graph's handlers do today (`regionGraph/graphInteractionManager.js` `handleRegionNodeClick` /
@@ -48,7 +55,10 @@
  *   - `h.originators` = `{ check, bulkCheck }` — the panel's `user:locationCheck` originator strings;
  *   - `h.beforePathExecute()` (optional) — passed as the path edits' `beforeExecute` (the Region Graph turns the
  *     Regions panel's "Show All Regions" off there);
- *   - `h.onError(e)` (optional) — passed to the move planners as their `onError`.
+ *   - `h.onError(e)` (optional) — passed to the move planners as their `onError`;
+ *   - `h.checkNow(ctx)` (optional) — the panel's own "Check it now" (the Locations card's payload), instead of
+ *     `regionActions.checkLocation`;
+ *   - `h.takeExitNow(ctx)` — the panel's own "Go through it now" (the Exits card's click).
  */
 import * as actions from './regionActions.js';
 
@@ -86,6 +96,14 @@ export function isMapClickOriginator(originator) {
     return MAP_CLICK_ORIGINATORS.includes(originator);
 }
 
+/** The Locations card's `user:locationCheck` `originator`. */
+export const LOCATION_CARD_ORIGINATOR = 'LocationCardClick';
+
+/** Is `originator` a click check of a panel with its own "On click" strip? Flash's "TP on UI click" box ignores these. */
+export function isStripClickOriginator(originator) {
+    return originator === LOCATION_CARD_ORIGINATOR || isMapClickOriginator(originator);
+}
+
 /** The `source` prefix of every built-in path move (R7). `loops/loopModeExemptions.js` plans on it. */
 export const PATH_SOURCE_PREFIX = 'regionView-path';
 
@@ -94,18 +112,22 @@ export function pathSourceFor(panelId) {
     return `${PATH_SOURCE_PREFIX}-${panelId}`;
 }
 
-export const TARGETS = Object.freeze(['region', 'location']);
+export const TARGETS = Object.freeze(['region', 'location', 'exit']);
+/** The lists a map panel shows. */
+export const MAP_TARGETS = Object.freeze(['region', 'location']);
 
 /** The built-in ids. */
 export const BUILT_IN_IDS = Object.freeze({
     route: 'path.route',
     checkAll: 'path.checkAll',
     check: 'path.check',
+    takeExit: 'path.takeExit',
 });
 
 /** The route choice: where the walk starts. It always goes all the way (no "one step", ⚖ 2026-11-17). */
 export const ROUTE_FROM = Object.freeze(['pathEnd', 'start', 'player']);
-export const LOCATION_CHECK = Object.freeze(['now', 'addToPath']);
+export const LOCATION_CHECK = Object.freeze(['now', 'bot', 'addToPath']);
+export const EXIT_TAKE = Object.freeze(['now', 'bot']);
 
 /* ── the registry ────────────────────────────────────────────────────── */
 
@@ -129,19 +151,45 @@ export function onClickActionsChanged(listener) {
     return () => { listeners.delete(listener); };
 }
 
+/* ── the bot ─────────────────────────────────────────────────────────── */
+
+/**
+ * ⛓ "SEND THE BOT" (PANEL-CLICKS-1) — the Playback Bot module puts its one entry here; null while it is not part of the
+ * page. The bot is ASKED: no `user:locationCheck` / `user:exitClicked` goes out for such a click, and the bot never takes
+ * one of those events from anybody.
+ * `sender` = `{ send({ kind: 'location'|'exit', name, regionName }) → { ok, reason? }, status() → string | null (what the
+ * bot's own panel says; null = nothing to say), onStatusChanged(fn) → unsubscribe }`.
+ */
+let botSender = null;
+export function setBotSender(sender) {
+    botSender = sender ?? null;
+    notifyChanged();
+}
+export function getBotSender() { return botSender; }
+
+function sendBot(target) {
+    return botSender ? botSender.send(target) : { ok: false, reason: 'bot-not-loaded' };
+}
+
+/** Does `settings` send the bot for a click on one of `targets`? (The strip's "Bot: …" line shows then.) */
+export function sendsBot(settings, targets = TARGETS) {
+    return targets.some((t) => [BUILT_IN_IDS.check, BUILT_IN_IDS.takeExit].some((id) => settings?.[t]?.[id] === 'bot'));
+}
+
 /**
  * Register an action. Throws on a malformed descriptor, and on a duplicate id (by name: the owner that holds it).
  * Returns the frozen descriptor.
  */
 export function registerClickAction(desc) {
     if (!desc || typeof desc !== 'object') throw new Error('registerClickAction: a descriptor object is required');
-    const { id, owner, label, target, kind, choices, order, run, summary, choiceLabels, initial, offeredTo } = desc;
+    const { id, owner, label, target, kind, choices, order, run, summary, choiceLabels, choiceOffered, choiceLoaded, initial,
+        offeredTo } = desc;
     if (typeof id !== 'string' || !id) throw new Error('registerClickAction: `id` must be a non-empty string');
     if (typeof owner !== 'string' || !owner) throw new Error(`registerClickAction(${id}): \`owner\` must be a non-empty string`);
     if (!id.startsWith(`${owner}.`)) {
         throw new Error(`registerClickAction(${id}): the id must be namespaced by its owner ("${owner}.…")`);
     }
-    if (!TARGETS.includes(target)) throw new Error(`registerClickAction(${id}): \`target\` must be 'region' or 'location'`);
+    if (!TARGETS.includes(target)) throw new Error(`registerClickAction(${id}): \`target\` must be one of ${TARGETS.join(', ')}`);
     if (kind !== 'toggle' && kind !== 'choice') throw new Error(`registerClickAction(${id}): \`kind\` must be 'toggle' or 'choice'`);
     if (kind === 'choice' && (choices == null || typeof choices !== 'object')) {
         throw new Error(`registerClickAction(${id}): a 'choice' action needs \`choices\``);
@@ -155,6 +203,9 @@ export function registerClickAction(desc) {
         throw new Error(`registerClickAction(${id}): \`choiceLabels\` must be an object`);
     }
     if (initial !== undefined && typeof initial !== 'function') throw new Error(`registerClickAction(${id}): \`initial\` must be a function`);
+    for (const [name, fn] of Object.entries({ choiceOffered, choiceLoaded })) {
+        if (fn !== undefined && typeof fn !== 'function') throw new Error(`registerClickAction(${id}): \`${name}\` must be a function`);
+    }
     if (offeredTo !== undefined && typeof offeredTo !== 'function') {
         throw new Error(`registerClickAction(${id}): \`offeredTo\` must be a function`);
     }
@@ -163,7 +214,7 @@ export function registerClickAction(desc) {
         throw new Error(`registerClickAction: duplicate id "${id}" (already registered by "${held.desc.owner}")`);
     }
     const frozen = Object.freeze({ id, owner, label: label ?? id, target, kind, choices, order: order ?? ORDER.panel, run,
-        summary, choiceLabels: choiceLabels ? Object.freeze({ ...choiceLabels }) : undefined, initial, offeredTo });
+        summary, choiceLabels: choiceLabels ? Object.freeze({ ...choiceLabels }) : undefined, choiceOffered, choiceLoaded, initial, offeredTo });
     registry.set(id, { desc: frozen, seq: seq++ });
     notifyChanged();
     return frozen;
@@ -209,13 +260,14 @@ export function effectiveValue(desc, panelId, wanted) {
 /**
  * The panel's settings with every registered, offered action it does not name yet set to its `initial(panelId)` (one
  * that answers `undefined` stays absent). → `{ settings, added: [{ target, id, value }] }`; `settings` is `settings`
- * itself when nothing was added, else a NEW object (nothing is dropped or changed). The strip saves it once.
+ * itself when nothing was added, else a NEW object (nothing is dropped or changed). The strip saves it once. `targets`
+ * = the lists the panel shows.
  */
-export function withInitialValues(panelId, settings) {
+export function withInitialValues(panelId, settings, targets = TARGETS) {
     if (!settings || typeof settings !== 'object') return { settings, added: [] };
     const added = [];
     let next = settings;
-    for (const target of TARGETS) {
+    for (const target of targets) {
         const wanted = settings[target] ?? {};
         for (const desc of listClickActions(target, panelId)) {
             if (Object.prototype.hasOwnProperty.call(wanted, desc.id) || typeof desc.initial !== 'function') continue;
@@ -237,9 +289,9 @@ export function isOn(desc, value) {
 
 /**
  * Run every action this panel's settings enable for one click, in the R8 order.
- * @param {string} panelId - the clicking panel ('regionGraph', 'regionMap'); names the path `source`
- * @param {'region'|'location'} target
- * @param {object} ctx - { regionName, locationName?, discovery? } (discovery = { active, settings })
+ * @param {string} panelId - the clicking panel ('regionGraph', 'regionMap', 'locations', 'exits'); names the path `source`
+ * @param {'region'|'location'|'exit'} target
+ * @param {object} ctx - { regionName, locationName?, exitName?, discovery? } (discovery = { active, settings })
  * @param {object} settings - the panel's `clickActions` object (never written)
  * @param {object} h - the panel's handles (see the file header)
  * → { ran: false, reason: 'disabled' | 'no-settings' }
@@ -377,12 +429,15 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         target: 'location',
         kind: 'choice',
         choices: LOCATION_CHECK,
-        choiceLabels: { now: 'Check it now', addToPath: 'Add the check to the path' },
-        summary: (v) => ({ now: 'check', addToPath: 'add check to path' })[v] ?? null,
+        choiceLabels: { now: 'Check it now', bot: 'Send the bot to check it', addToPath: 'Add the check to the path' },
+        // "Add the check to the path" needs the route setting, which only a panel with a Region list has.
+        choiceOffered: (v, panelId) => v !== 'addToPath' || panelId !== 'locations',
+        choiceLoaded: (v) => v !== 'bot' || botSender !== null,
+        summary: (v) => ({ now: 'check', bot: 'send the bot', addToPath: 'add check to path' })[v] ?? null,
         order: ORDER.check,
         // graphInteractionManager.handleLocationNodeClick: the discovery gate first (it blocks the moves too); then
-        // either "add to path" (the parent region's route, by the panel's REGION route setting, then the path check)
-        // or one user:locationCheck.
+        // either "add to path" (the parent region's route, by the panel's REGION route setting, then the path check),
+        // or the bot asked (no check goes out), or one user:locationCheck.
         run: (h, ctx) => {
             if (checksBlocked(ctx)) return { ok: false, reason: 'checks-disabled' };
             if (ctx.value === 'addToPath') {
@@ -391,10 +446,29 @@ export const BUILT_IN_ACTIONS = Object.freeze([
                 const added = actions.addLocationCheckToPath(h, ctx.locationName, ctx.regionName);
                 return { ...added, moved };
             }
+            if (ctx.value === 'bot') return sendBot({ kind: 'location', name: ctx.locationName, regionName: ctx.regionName });
             if (ctx.value === 'now') {
+                if (h.checkNow) return h.checkNow(ctx);
                 return actions.checkLocation(h, { locationName: ctx.locationName, regionName: ctx.regionName,
                     originator: h.originators?.check });
             }
+            return { ok: false, reason: 'invalid-choice' };
+        },
+    },
+    {
+        id: BUILT_IN_IDS.takeExit,
+        owner: 'path',
+        label: 'Take the exit',
+        target: 'exit',
+        kind: 'choice',
+        choices: EXIT_TAKE,
+        choiceLabels: { now: 'Go through it now', bot: 'Send the bot through it' },
+        choiceLoaded: (v) => v !== 'bot' || botSender !== null,
+        summary: (v) => ({ now: 'go through', bot: 'send the bot' })[v] ?? null,
+        order: ORDER.path,
+        run: (h, ctx) => {
+            if (ctx.value === 'bot') return sendBot({ kind: 'exit', name: ctx.exitName, regionName: ctx.regionName });
+            if (ctx.value === 'now') return h.takeExitNow?.(ctx) ?? { ok: false, reason: 'no-exit-handle' };
             return { ok: false, reason: 'invalid-choice' };
         },
     },
@@ -408,6 +482,7 @@ registerBuiltIns();
 /** Tests only: drop every registration and put the built-ins back. */
 export function resetClickActionsForTests() {
     registry.clear();
+    botSender = null;
     seq = 0;
     registerBuiltIns();
     notifyChanged();

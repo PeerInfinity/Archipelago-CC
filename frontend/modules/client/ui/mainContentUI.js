@@ -1246,7 +1246,7 @@ class MainContentUI {
       timerState: this.timerState,
       messageHandler: this.messageHandler,
       connection: this.connection, // From constructor
-      centralRegistry: centralRegistry, // For accessing Timer module
+      centralRegistry: centralRegistry,
       // Pass specific console methods needed by ConsoleUI handlers
       consoleManager: {
         print: this.appendConsoleMessage.bind(this),

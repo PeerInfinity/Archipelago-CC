@@ -21,24 +21,24 @@
  * and a `kind` string spelled `'set-record'` in one file and `'setRecord'` in
  * another would fail SILENTLY on a postMessage boundary.
  *
- * ⛔ IT IS **NOT** A NEW `procgenLab:` EVENT AND NOT A NEW PROTOCOL FIELD. It
+ * ⛔ IT IS **NOT** A `procgenLab:` EVENT OF ITS OWN. It
  * rides inside `levelChanged.payload`, which `assertLevelChanged` already
- * accepts as an OPAQUE object (`labProtocol.js` `assertObject`). The seven
- * event names and their field lists are untouched — W3 adds no vocabulary to
- * the closed set.
+ * accepts as an OPAQUE object (`labProtocol.js` `assertObject`).
  *
- * ⚠ `room` IS `null`-BEARING AND THE `null` IS THE POINT. `n` means *"room n
- * is open in a room session"*; `null` means *"no room session is open"*. The
- * host waits for the TRANSITION `n → null` — that is what a room CLOSE looks
- * like from outside the page, and it is the one signal that does not depend on
- * counting edits (trap 599's family: a wait on a COUNT cannot tell a
- * two-stroke edit from two one-stroke ones, and a close that folded a no-op
- * would never arrive).
+ * ⚠ `room` IS `null`-BEARING: `n` means *"room n is open in a room session"*,
+ * `null` means *"no room session is open"*. ⛔ `null` is NOT a close: a source
+ * switch, another document or a moved room leave the page the same way.
+ *
+ * ⛓ `opening` is what says how a host's room ended (`labOpening.js`): `{id,
+ * state}`, or `null` when no host waits. The host saves `record` only on
+ * `closed` with its own id. It never counts edits (trap 599's family: a CLOSE
+ * with no edits must arrive too).
  *
  * ⛔ NO DOM, NO NODE, NO EVENT BUS: pure data + assertions, so it loads in a
  * standalone lab page, in the host document, and in vitest.
  */
 
+import { isOpeningReport } from './labOpening.js';
 import { SUBSTRATES } from './labProtocol.js';
 
 /** ⛓ THE KIND, spelled ONCE. A grep for the wire value finds this line. */
@@ -49,7 +49,7 @@ export const SET_RECORD_KIND = 'set-record';
  * shape, for its reason: the validator iterates THIS, so the docblock and the
  * check cannot drift.
  */
-export const SET_RECORD_FIELDS = Object.freeze(['kind', 'substrate', 'room', 'record']);
+export const SET_RECORD_FIELDS = Object.freeze(['kind', 'substrate', 'room', 'record', 'opening']);
 
 export class LabRoomEnvelopeError extends Error {
     constructor(message) {
@@ -70,8 +70,9 @@ const fail = (message) => { throw new LabRoomEnvelopeError(message); };
  * @param {'maze'|'seedling'} opts.substrate  which page is speaking
  * @param {number|null} opts.room  the OPEN room's index, or `null` for none
  * @param {object} opts.record     the set session's own `record()`
+ * @param {{id:string, state:string}|null} opts.opening  the page's current opening, or `null`
  */
-export function makeSetRecordEnvelope({ substrate, room, record } = {}) {
+export function makeSetRecordEnvelope({ substrate, room, record, opening } = {}) {
     if (!SUBSTRATES.includes(substrate)) {
         fail(`labRoomEnvelope: substrate is ${JSON.stringify(substrate)}, not one of `
             + `[${SUBSTRATES.join(', ')}]. It says what the reader may assume about `
@@ -81,8 +82,7 @@ export function makeSetRecordEnvelope({ substrate, room, record } = {}) {
     if (room !== null && !(Number.isInteger(room) && room >= 0)) {
         fail(`labRoomEnvelope: room is ${JSON.stringify(room)} — it must be a non-negative `
             + 'integer (the OPEN room\'s index) or `null` (no room session is open). ⚠ `null` '
-            + 'is a VALUE here, not an absence: the host\'s whole close signal is the '
-            + 'transition to it.');
+            + 'is a VALUE here, not an absence.');
     }
     if (!record || typeof record !== 'object' || Array.isArray(record)) {
         fail(`labRoomEnvelope: record must be an object, got ${JSON.stringify(record)}. `
@@ -90,7 +90,11 @@ export function makeSetRecordEnvelope({ substrate, room, record } = {}) {
             + 'plus every edit folded onto it — and "no record" is an envelope nobody '
             + 'should have sent.');
     }
-    return { kind: SET_RECORD_KIND, substrate, room, record };
+    if (opening !== null && !isOpeningReport(opening)) {
+        fail(`labRoomEnvelope: opening is ${JSON.stringify(opening)} — it must be {id, state} or \`null\` (no host `
+            + 'waits for a room here). Without it a waiting host cannot tell a save from a room that was left.');
+    }
+    return { kind: SET_RECORD_KIND, substrate, room, record, opening };
 }
 
 /**
@@ -106,16 +110,6 @@ export function isSetRecordEnvelope(payload) {
         && SUBSTRATES.includes(payload.substrate)
         && (payload.room === null || Number.isInteger(payload.room))
         && Boolean(payload.record)
-        && typeof payload.record === 'object';
-}
-
-/**
- * ⛓ The open room's index, or `null` — and `undefined` when the payload is not
- * an envelope at all. ⛔ THE THREE ANSWERS ARE DIFFERENT: `undefined` says
- * *"this page is not on a SET arm"* and `null` says *"it is, and no room is
- * open"*. A reader that merged them would treat the ladder payload arriving
- * after a room close as the close itself.
- */
-export function openRoomOf(payload) {
-    return isSetRecordEnvelope(payload) ? payload.room : undefined;
+        && typeof payload.record === 'object'
+        && (payload.opening === null || isOpeningReport(payload.opening));
 }

@@ -16,7 +16,7 @@ import eventBus from '../../app/core/eventBus.js';
 import {
   MYSTERY_AUTO_SOLVE_EVENT, MYSTERY_AUTO_SOLVE_STATUS_EVENT, createMysteryPlaybackController,
 } from './mysteryPlaybackController.js';
-import { PLAYBACK_CHECK_INTERCEPTED_EVENT, PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
+import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 import { MysteryPanelUI } from './mysteryPanelUI.js';
 import { BOT_SOLVE_PACE_SETTING, BOT_SOLVE_PACES, DEFAULT_PAGE_URL } from './mysteryPage.js';
 import { MYSTERY_PANEL_COMPONENT_TYPE, MYSTERY_SUBSTRATE_ID, setPlaybackController, substrateRegistryEntry } from './mysterySubstrateLibrary.js';
@@ -213,7 +213,6 @@ export async function register(registrationApi) {
   registrationApi.registerEventBusSubscriberIntent(moduleId, MYSTERY_AUTO_SOLVE_STATUS_EVENT);
 
   registrationApi.registerEventBusSubscriberIntent(moduleId, MYSTERY_EVENTS.QUESTION_SOLVED);
-  registrationApi.registerEventBusSubscriberIntent(moduleId, PLAYBACK_CHECK_INTERCEPTED_EVENT);
   registrationApi.registerEventBusSubscriberIntent(moduleId, MYSTERY_EVENTS.REQUEST_STATE);
   registrationApi.registerEventBusSubscriberIntent(moduleId, 'game:connected');
   registrationApi.registerEventBusSubscriberIntent(moduleId, 'client:connectedStateApplied');

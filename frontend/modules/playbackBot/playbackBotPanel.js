@@ -16,7 +16,7 @@
  */
 
 import { PlaybackBotUI } from './playbackBotUI.js';
-import { setActivePanel } from './index.js';
+import { setActivePanel, tellStatus } from './index.js';
 import { getSphereStateSingleton } from '../sphereState/singleton.js';
 import { stateManagerProxySingleton as stateManager, getLastRawJsonData } from '../stateManager/index.js';
 import { PathFinder } from '../shared/pathfinder.js';
@@ -38,6 +38,7 @@ import { mysteryBlockOf } from '../mysteryArchipelago/mysteryArchipelagoLogic.js
 import { MYSTERY_WALK_REFUSALS } from '../mysteryArchipelago/mysteryPlaybackController.js';
 import { mountChecksLine } from '../commonUI/checksLine.js';
 import { MINI_BUTTON_CLASS, MINI_BUTTON_TEXT, MINI_BUTTON_TITLE } from './miniButton.js';
+import { checkInOneBatch } from './reachableTargets.js';
 import {
     getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
 } from '../commonUI/rulesPendingNotice.js';
@@ -141,7 +142,7 @@ export class PlaybackBotPanel {
         // etc.), the bot's queue/cursor/region/checked-set/log all
         // pertain to the *previous* world and would corrupt the new
         // run's first play(). Reset everything to a clean slate; the
-        // user-preference toggles (intercept, rate) survive — those
+        // user-preference choices (the rate) survive — those
         // live outside the playback-state set that reset() touches.
         //
         // Subscribe to rawJsonDataLoaded (fires BEFORE rulesLoaded),
@@ -331,10 +332,9 @@ export class PlaybackBotPanel {
             isLoopModeActive: () => !!centralRegistry.getPublicFunction?.('loops', 'isLoopModeActive')?.(),
             loopRunnerDeps: this._loopRunnerDeps(),
             // ⛓ ANY REACHABLE LOCATION — many checks in one worker pass, then the server is told of them all at once.
-            checkAll: async (names) => {
-                await stateManager?.batchCheckLocations?.(names);
-                await centralRegistry.getPublicFunction?.('client', 'sendBatchLocationChecks')?.(names);
-            },
+            checkAll: (names) => checkInOneBatch(names, {
+                stateManager, sendToServer: centralRegistry.getPublicFunction?.('client', 'sendBatchLocationChecks'),
+            }),
             // ⛓ DISCOVERY — the discovery target source's reads (playbackBotUI._discoveryView): no placements.
             discovery: this._discoveryDeps(),
             // ⛓ CONNECTED CHECKS — a connected check lands on the server's echo, not at the flush.
@@ -342,6 +342,8 @@ export class PlaybackBotPanel {
             // ⛓ BOT PLAN — the plan the bot holds, for the Region Graph (display only).
             publishPlan: (payload) => eventBus.publish(PLAN_UPDATED_EVENT, payload, 'playbackBot'),
             mysteryPage: this._mysteryPageDeps(),
+            // ⛓ THE PANELS' BOT LINE — their "Bot: …" follows the status line.
+            onStatusText: tellStatus,
         });
     }
 

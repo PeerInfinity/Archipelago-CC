@@ -17,7 +17,7 @@
  *
  * ⛓ The TITLE is the module title, the desktop tab title, the phone tab label,
  * the Mobile Layout row and the name every refusal tells the reader to open.
- * One string per lab, so those cannot drift apart.
+ * One string per lab, so those cannot drift apart. `shortName` is the lab inside a sentence (`labOpeningTexts.js`).
  */
 
 /** The module that owns the shared code and the saved lab sets. It has no panel. */
@@ -29,6 +29,7 @@ export const LAB_MODULES = Object.freeze({
         moduleId: 'mazeProcgenLabPanel',
         componentType: 'mazeProcgenLabPanel',
         title: 'Maze Procgen Lab',
+        shortName: 'maze lab',
         description: 'Shows the maze lab page in the app: send it a level, take its level back, or open it standalone.',
     }),
     seedling: Object.freeze({
@@ -36,6 +37,7 @@ export const LAB_MODULES = Object.freeze({
         moduleId: 'seedlingProcgenLabPanel',
         componentType: 'seedlingProcgenLabPanel',
         title: 'Seedling Procgen Lab',
+        shortName: 'Seedling lab',
         description: 'Shows the Seedling lab page in the app: send it a level, take its level back, or open it standalone.',
     }),
 });

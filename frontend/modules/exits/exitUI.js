@@ -14,6 +14,7 @@ import {
 import discoveryStateSingleton from '../discovery/singleton.js';
 // loopStateSingleton import removed - exit click handling moved to Loops module
 import { getModuleEventBus } from './index.js';
+import { mountPanelClickStrip } from '../regionView/panelClickStrip.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
@@ -51,6 +52,8 @@ export class ExitUI {
     };
 
     this.container.element.appendChild(this.rootElement);
+    // ⛓ PANEL-CLICKS-1: what a click here runs, by this panel's own setting.
+    this.clicks = mountPanelClickStrip({ panelId: 'exits', host: this.rootElement, eventBus: this.eventBus });
     this.attachEventListeners();
     this.subscribeToSettings().catch(error => {
       log('error', 'Error subscribing to settings:', error);
@@ -120,6 +123,7 @@ export class ExitUI {
   }
 
   onPanelDestroy() {
+    this.clicks?.destroy();
     if (this.settingsUnsubscribe) {
       this.settingsUnsubscribe();
       this.settingsUnsubscribe = null;
@@ -342,15 +346,21 @@ export class ExitUI {
     return this.rootElement;
   }
 
+  /** A click on a card: this panel's own click settings decide what runs (`regionView/panelClickStrip.js`). */
+  handleExitClick(exit) {
+    return this.clicks.run({ regionName: exit.region || exit.parentRegion, exitName: exit.name },
+      { eventBus: this.eventBus, takeExitNow: () => this.takeExitNow(exit) });
+  }
+
   /**
-   * Handle click on an exit card
+   * "Go through it now".
    * Publishes user:exitClicked via dispatcher. The event chain is:
    * - Loops module: if loop mode active, intercepts (queues moves/explore)
    * - Discovery module: if discovery mode active, discovers the exit, then blocks
    * - Regions module: performs the region move (only reached when neither loop nor discovery mode active)
    * @param {Object} exit - The exit data
    */
-  handleExitClick(exit) {
+  takeExitNow(exit) {
     const sourceRegion = exit.region || exit.parentRegion;
     const connectedRegion = exit.connected_region || exit.connectedRegion;
 
@@ -372,6 +382,7 @@ export class ExitUI {
     }).catch(error => {
       log('error', '[ExitUI] Error importing exits module for dispatcher:', error);
     });
+    return { ok: true };
   }
 
   // [Old handleExitClickOld_DELETE_ME method removed - logic moved to Loops module]

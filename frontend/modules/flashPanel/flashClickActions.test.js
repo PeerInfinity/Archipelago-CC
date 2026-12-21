@@ -137,19 +137,19 @@ describe('the run', () => {
     });
 });
 
-describe('the box (`handleUserLocationCheck`) keeps only the non-map sources', () => {
+describe('the box (`handleUserLocationCheck`) keeps only the sources without a strip of their own', () => {
     const MAP = [...Object.values(REGION_GRAPH_ORIGINATORS), ...Object.values(REGION_MAP_ORIGINATORS)];
 
     it('MAP_CLICK_ORIGINATORS = the two map panels\' originators exactly', () => {
         expect([...CA.MAP_CLICK_ORIGINATORS].sort()).toEqual([...MAP].sort());
     });
 
-    it('ticked: another panel\'s check teleports; a map\'s click or bulk check never does; Flash\'s own never does', () => {
+    it('ticked: another panel\'s check teleports; a map\'s click or bulk check and a Locations card\'s never do; Flash\'s own never does', () => {
         const p = standIn({ boxChecked: true });
         for (const originator of ['RegionsPanel', 'locationsPanel', undefined, 'textAdventure']) {
             p.handleUserLocationCheck({ locationName: `L-${originator}`, originator });
         }
-        for (const originator of [...MAP, 'FlashPanel']) p.handleUserLocationCheck({ locationName: `M-${originator}`, originator });
+        for (const originator of [...MAP, CA.LOCATION_CARD_ORIGINATOR, 'FlashPanel']) p.handleUserLocationCheck({ locationName: `M-${originator}`, originator });
         expect(p.calls).toEqual([['location', 'L-RegionsPanel'], ['location', 'L-locationsPanel'], ['location', 'L-undefined'],
             ['location', 'L-textAdventure']]);
     });

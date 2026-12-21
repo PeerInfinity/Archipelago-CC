@@ -11,9 +11,9 @@ import {
     detectStepEvents,
     extractPathsAndObstacles,
     isExit,
-    hasItemActions,
     armedTraps,
     sharedWorldCrossing,
+    INPUT_WAIT,
 } from './mazeRoomEngine.js';
 import {
     DEFAULT_ITEMS, DEFAULT_OBSTACLES, isObstacleCleared,
@@ -41,7 +41,7 @@ import {
     grantItem,
     fireLoopResetTeleport,
 } from '../resourceChannels/resourceChannelsLibrary.js';
-import { findPath, stepsToActions, planItemActions, inputsToEntries } from './mazeAutopather.js';
+import { findPath, stepsToActions, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
@@ -66,6 +66,7 @@ import {
 } from './mazeKeys.js';
 import {
     executeMazeEntry,
+    isWaitingEntry,
     expandEntries,
     expandedLength,
     intendedTileFor,
@@ -189,6 +190,9 @@ export function nesFallbackNotice(refusal) {
  * panel, a tutorial), `showing` = the view on screen ('nes' while the NES view is up, else 'js'). null when they
  * agree, while a region load is switching (`syncing`), and when the setting says nes but the last NES build was
  * refused (`fallback`: the fallback notice already says why the JS view shows).
+ * ⛓ S16 (⚖ the maintainer 2026-12-20 73852f05): a switch to the JS view lets the NES console finish its step first
+ * (`syncView`), so a step that crosses into another region of a level AND takes an exit switches at the exit's region,
+ * and what the step opened is reported; a refused exit switches at the crossing.
  */
 export const MAZE_VIEW_PENDING_CLASS = 'maze-room-view-pending';
 export const MAZE_VIEW_LABELS = Object.freeze({ js: 'JS', nes: 'NES' });
@@ -1281,13 +1285,8 @@ export class MazeRoomUI {
         // item-action world over engine states (`_planTilePath`), so the queue
         // mirror is filled from the SAME planner, from the panel's own state —
         // turn and use entries included.
-        if (this._plansItemActions()) {
-            const planned = planItemActions(this.world, this.state,
-                { kind: 'tile', x: target.x, y: target.y }, {
-                    inventory: this.externalInventory ?? undefined,
-                    clearanceOpts: this._planningClearanceOpts(),
-                    excludeOtherExits: true,
-                });
+        if (this._plansByStates()) {
+            const planned = this._statePlanner()({ kind: 'tile', x: target.x, y: target.y });
             if (planned) this._appendEntries(inputsToEntries(planned.inputs));
             if (action.type === 'locationCheck' && action.locationName) {
                 this._mazeQueue.add(locationCheckEntry(action.locationName));
@@ -1423,9 +1422,20 @@ export class MazeRoomUI {
      * becomes seen on arrival via _onVisualizerChange's per-step fog
      * expansion — that primes the next chain leg.
      */
-    /** ⛓ ITEM ACTIONS: plan over engine states (strikes included) on this world? */
-    _plansItemActions() {
-        return hasItemActions(this.world) && !(this.world.hazards?.length > 0) && !!this.state;
+    /** ⛓ ITEM ACTIONS, PULLS: plan over engine states (strikes and reels included) on this world? */
+    _plansByStates() {
+        return plansByStates(this.world) && !!this.state;
+    }
+
+    /** That planner, from where the panel's player stands. */
+    _statePlanner(opts = {}) {
+        return stateWalkPlanner(this.world, this.state, {
+            ...opts,
+            inventory: this.externalInventory ?? undefined,
+            obstacleLib: this.world.obstacleLib,
+            clearanceOpts: this._planningClearanceOpts(),
+            excludeOtherExits: true,
+        });
     }
 
     _resolveExploreTarget() {
@@ -1440,14 +1450,9 @@ export class MazeRoomUI {
         }
         const fromPos = this.state?.player_pos;
         if (!fromPos) return { alreadyComplete: true };
-        if (this._plansItemActions()) {
+        if (this._plansByStates()) {
             // ⛓ ITEM ACTIONS: a frontier past an unbroken rock is reachable by a strike.
-            const planned = planItemActions(this.world, this.state, { kind: 'closestUnexplored' }, {
-                seenTiles,
-                inventory: this.externalInventory ?? undefined,
-                clearanceOpts: this._planningClearanceOpts(),
-                excludeOtherExits: true,
-            });
+            const planned = this._statePlanner({ seenTiles })({ kind: 'closestUnexplored' });
             if (!planned || planned.length === 0) return { alreadyComplete: true };
             return { x: planned.end.x, y: planned.end.y, name: null };
         }
@@ -1510,15 +1515,12 @@ export class MazeRoomUI {
         // 2. Closest by BFS distance from current player position.
         const fromPos = this.state?.player_pos;
         if (fromPos) {
+            const planner = this._plansByStates() ? this._statePlanner() : null;
             let bestByDistance = null;
             let bestDistance = Infinity;
             for (const exit of candidates) {
-                const result = this._plansItemActions()
-                    ? planItemActions(this.world, this.state, { kind: 'tile', x: exit.x, y: exit.y }, {
-                        inventory: this.externalInventory ?? undefined,
-                        clearanceOpts: this._planningClearanceOpts(),
-                        excludeOtherExits: true,
-                    })
+                const result = planner
+                    ? planner({ kind: 'tile', x: exit.x, y: exit.y })
                     : findPath(
                         this.world, fromPos,
                         { kind: 'tile', x: exit.x, y: exit.y },
@@ -2016,17 +2018,31 @@ export class MazeRoomUI {
     /**
      * ⛓ S5: apply the `view` setting at a region load. 'nes': open the NES view (once; a region load the ROM's own
      * exit caused keeps it) and build the loaded world's ROM if it has none; a refused build closes it again and
-     * leaves the fallback notice. 'js': close the NES view if open. Renders only when the view changed.
+     * leaves the fallback notice. 'js': let the NES console finish its step (S16), then close the NES view if open.
+     * Renders only when the view changed.
      * Returns a promise (the in-app rows await it); concurrent calls share one run.
      */
     syncView() {
         if (this._viewSync) return this._viewSync;
         this._viewSync = (async () => {
-            let want = 'js';
-            try { want = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
-            this._viewSetting = want === 'nes' ? 'nes' : 'js';
+            const read = async () => {
+                let v = 'js';
+                try { v = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
+                return v === 'nes' ? 'nes' : 'js';
+            };
+            let want = await read();
+            // ⛓ S16 (⚖ the maintainer 2026-12-20 73852f05 Q1/Q2): the NES console finishes its step before it goes
+            // (`finishStep`): the step's openings and checks are reported, and an exit behind a crossing is taken, its
+            // region load nested here (it shares this run: one switch). A refused exit stays refused: the switch is then
+            // at the crossing. The drain can load a region and the setting can move meanwhile, so the LAST setting decides.
+            if (want === 'js' && this._nesView) {
+                this._nesView.session?.finishStep?.();
+                want = await read();
+            }
+            this._viewSetting = want;
             if (want !== 'nes') {
                 if (this._nesView || this._nesNotice) {
+                    this._nesView?.session?.finishStep?.(); // a step begun since the read: nothing between it and the close
                     this._closeNesView();
                     this._nesNotice = null;
                     this.render();
@@ -3230,6 +3246,8 @@ export class MazeRoomUI {
                 ...(Array.isArray(vState.broken) ? { broken: vState.broken.slice() } : {}),
                 // ⛓ LATCHING BUTTONS: the visit's latched presses, the same copy (session tile-mechanisms-m4-latch).
                 ...(Array.isArray(vState.latched) ? { latched: vState.latched.slice() } : {}),
+                // ⛓ PULLS: the armed traps, an empty set too (a reel or leaving disarms), so a WAIT by hand after a walk reels.
+                ...(Array.isArray(vState.pullArmed) ? { pullArmed: vState.pullArmed.slice() } : {}),
             });
         }
         // Tick detection: the visualizer's turn counter strictly
@@ -3432,12 +3450,8 @@ export class MazeRoomUI {
         // the upcoming path. (No locationCheck terminator — explore
         // doesn't end at a specific location.)
         const startPos = this.state?.player_pos ?? { x: 0, y: 0 };
-        const planned = this._plansItemActions()
-            ? planItemActions(this.world, this.state, { kind: 'tile', x: next.x, y: next.y }, {
-                inventory: this.externalInventory ?? undefined,
-                clearanceOpts: this._planningClearanceOpts(),
-                excludeOtherExits: true,
-            })
+        const planned = this._plansByStates()
+            ? this._statePlanner()({ kind: 'tile', x: next.x, y: next.y })
             : null;
         const path = planned ? null : findPath(
             withShutSides(this.world, this._chestNames),
@@ -5099,14 +5113,15 @@ export class MazeRoomUI {
         // sdc-maze-cover-input BACKSTOP: whatever drives the queue (a replay tick, a press), no entry runs while this
         // slot's rules are pending. A replay driver stops here by name (`_abortReplay`).
         if (this._inputBlockedByRulesPending()) return RULES_PENDING_REFUSAL;
-        if (entry?.actionType === ACTION_MOVE) {
-            // ⛓ SHARED LEVEL WORLD: a move whose arrival cell another AP region
-            // owns IS a crossing. It is PROMOTED in place to the `cross` entry
+        if (entry?.actionType === ACTION_MOVE || entry?.actionType === ACTION_WAIT) {
+            // ⛓ SHARED LEVEL WORLD: a move (or a wait an armed pull reels)
+            // whose arrival cell another AP region owns IS a crossing. It is PROMOTED in place to the `cross` entry
             // the queue format already has (⚖ "cross + dir + params"), so the
             // loop-mode gate runs before the step and the recording keeps the
             // regions — its replay needs no exit lookup.
             const crossing = this._sharedWorldCrossingFor(entry);
             if (crossing) {
+                if (entry.actionType === ACTION_WAIT) entry.actionId = INPUT_WAIT;
                 entry.actionType = ACTION_CROSS;
                 entry.params = {
                     ...(entry.params ?? {}),
@@ -5116,11 +5131,8 @@ export class MazeRoomUI {
                 };
                 return this._executeCrossAction(entry);
             }
-            return this._executeMoveAction(entry);
-        }
-        if (entry?.actionType === ACTION_WAIT) {
-            this._executeWaitAction(entry);
-            return null;
+            return entry.actionType === ACTION_WAIT
+                ? this._executeWaitAction(entry) ?? null : this._executeMoveAction(entry);
         }
         if (entry?.actionType === ACTION_LOCATION_CHECK) {
             this._executeLocationCheckAction(entry.actionId);
@@ -5136,14 +5148,27 @@ export class MazeRoomUI {
     }
 
     /**
-     * The in-world crossing a MOVE entry would make from where the player
-     * stands now, or `null` — off a shared level world, for any other entry,
-     * or when the arrival cell is "no news" / the player's own region.
+     * The in-world crossing a MOVE or WAIT entry would make from where the
+     * player stands now, or `null` — off a shared level world, for a turn that
+     * moves nobody, or when the arrival cell is "no news" / the player's own
+     * region.
+     *
+     * ⛓ PULLS: the arrival cell is where the engine's own step LANDS the player,
+     * which a reel makes another cell than the one aimed at (the walker asks the
+     * same cell, `mazeRoomVisualizer._tick`). A step the engine refuses arrives
+     * nowhere: it is judged by the cell it aimed at, so a bump on a boundary is
+     * recorded as the refused crossing it is.
      */
     _sharedWorldCrossingFor(entry) {
         if (!this.world?.sharedWorld || !this.state) return null;
-        const to = intendedTileFor(this.state.player_pos, entry?.actionId);
-        if (!to) return null;
+        const from = this.state.player_pos;
+        const ruleEvaluator = this._currentRuleEvaluator();
+        const { next } = executeMazeEntry(this.world, this.state, { actionType: entry.actionType, actionId: entry.actionId }, {
+            inventoryOverride: this.externalInventory ?? undefined,
+            clearanceOpts: ruleEvaluator ? { evaluateRule: ruleEvaluator } : undefined,
+        });
+        const to = next?.player_pos ?? intendedTileFor(from, entry.actionId);
+        if (!to || (to.x === from.x && to.y === from.y)) return null;
         return sharedWorldCrossing(this.world, this.currentRegionId, to.x, to.y);
     }
 
@@ -5274,7 +5299,8 @@ export class MazeRoomUI {
      * refusal is REPORTED (returned here, thrown by `_runEntry`) instead of
      * being marked done and forgotten.
      *
-     * @param {object} entry - a `move` queue entry; `actionId` is the direction
+     * @param {object} entry - a `move` queue entry; `actionId` is the direction. (Or a `wait` that an armed pull reels
+     *   or that two of them refuse: `_executeWaitAction` sends those here, as an arrival is an arrival.)
      * @param {object} [opts]
      * @param {Function} [opts.gate] - a crossing's loop-mode gate (`executeMazeEntry`)
      * @param {Function} [opts.beforeExit] - called right before the step's own
@@ -5297,7 +5323,7 @@ export class MazeRoomUI {
         // "queued move becomes a no-op for that step" semantics from
         // wall-bumped moves.
         const intendedPos = intendedTileFor(oldPos, dir);
-        const hazardAllowed = validateMoveAgainstHazards(
+        const hazardAllowed = isWaitingEntry(entry) || validateMoveAgainstHazards( // no hazard refuses a wait
             this.world.hazards, oldPos, intendedPos,
         );
         let refusal = null;
@@ -5397,7 +5423,7 @@ export class MazeRoomUI {
 
     /**
      * Execute a queued wait. No movement, no event publish, no fog
-     * change. In playback mode, deducts mana at the per-tile-move
+     * change, unless an ARMED pull reels the player (last paragraph). In playback mode, deducts mana at the per-tile-move
      * rate (same cost as a move-onto-floor, per the plan's "wait
      * has same mana cost as move"). Ticks hazards after the wait so
      * the player can wait out hazard cycles.
@@ -5408,7 +5434,7 @@ export class MazeRoomUI {
      * charged mana and ticked hazards but left `state.turn` alone, so a
      * hand-played wait and a visualizer wait disagreed about what a turn was.
      *
-     * ⚠ The engine NEVER refuses a wait, so the state advances whatever the
+     * ⚠ No hazard refuses a wait, so the state advances whatever the
      * hazard question below answers — that question gates the MANA CHARGE
      * only, exactly as it did before. (Contrast `_executeMoveAction`, where a
      * hazard refusal really does mean the move did not happen.)
@@ -5419,8 +5445,13 @@ export class MazeRoomUI {
      * "Reached exit in N steps.". That message now counts hand-played waits,
      * and it is right to: a wait IS a turn. No decision reads `state.turn`.
      *
+     * ⛓ PULLS: a wait beside an ARMED trap whose gate the player's items clear is reeled onto the trap (⚖ the maintainer
+     * 2026-11-21, "waiting pulls you"), and is refused where two armed traps hold the cell. Then it is an arrival, or a
+     * refusal, like a move's, and runs as one. The items and the clearance are the ones a move is asked with.
+     *
      * @param {object} [entry] - the `wait` queue entry; a bare call (the
      *   keyboard path and the older tests) waits all the same.
+     * @returns {string|null|undefined} the refusal reason, or nothing when the wait ran
      */
     _executeWaitAction(entry) {
         if (!this.world || !this.state) return;
@@ -5428,12 +5459,18 @@ export class MazeRoomUI {
         const hazardAllowed = validateMoveAgainstHazards(
             this.world.hazards, pos, pos,
         );
-        const { next } = executeMazeEntry(this.world, this.state, entry ?? waitEntry());
-        if (next) {
-            const before = this.state;
-            this.state = next;
-            this._reportOpenedObstacles(this.world, before, next);
+        const wait = entry ?? waitEntry();
+        const ruleEvaluator = this._currentRuleEvaluator();
+        const { next } = executeMazeEntry(this.world, this.state, wait, {
+            inventoryOverride: this.externalInventory ?? undefined,
+            clearanceOpts: ruleEvaluator ? { evaluateRule: ruleEvaluator } : undefined,
+        });
+        if (next === null || next.player_pos.x !== pos.x || next.player_pos.y !== pos.y) {
+            return this._executeMoveAction(wait);
         }
+        const before = this.state;
+        this.state = next;
+        this._reportOpenedObstacles(this.world, before, next);
         if (hazardAllowed
                 && this.externalInventory !== null
                 && this._shouldDeductMazeMana()) {

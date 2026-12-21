@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 import { mazeLabPayload, mazeLabSummary } from './mazeLabBridge.js';
 import { assertStateChanged, assertLevelChanged } from '../procgenCore/labProtocol.js';
-import { isSetRecordEnvelope, openRoomOf } from '../procgenCore/labRoomEnvelope.js';
+import { isSetRecordEnvelope } from '../procgenCore/labRoomEnvelope.js';
 
 const HREF = 'http://localhost:8000/frontend/modules/mazeRoom/lab.html?seed=3&count=4';
 
@@ -62,7 +62,7 @@ describe('mazeLabSummary', () => {
 
     it('⛓⛓ produces a payload the protocol\'s validator ACCEPTS', () => {
         const message = {
-            substrate: 'maze', iframeId: 'procgenLab-maze-1', ...mazeLabSummary(READOUT, HREF),
+            substrate: 'maze', iframeId: 'procgenLab-maze-1', ...mazeLabSummary(READOUT, HREF), opening: null,
         };
         expect(() => assertStateChanged(message)).not.toThrow();
     });
@@ -72,6 +72,7 @@ describe('mazeLabSummary', () => {
             substrate: 'maze',
             iframeId: 'procgenLab-maze-1',
             ...mazeLabSummary({ ...READOUT, edits: 2, certified: false }, HREF),
+            opening: null,
         };
         expect(() => assertStateChanged(message)).not.toThrow();
         expect(message.edits).toBe(2);
@@ -111,11 +112,16 @@ describe('mazeLabPayload — what this page hands the host', () => {
         const closed = mazeLabPayload(READOUT, { room: null, record: RECORD });
         expect(isSetRecordEnvelope(closed)).toBe(true);
         expect(closed.substrate).toBe('maze');
-        expect(openRoomOf(closed)).toBe(null);
+        expect(closed.room).toBe(null);
         expect(closed.record).toBe(RECORD);
 
         const open = mazeLabPayload(READOUT, { room: 1, record: RECORD });
-        expect(openRoomOf(open)).toBe(1);
+        expect(open.room).toBe(1);
+
+        // how the opening another panel waits for stands, or null when nobody waits
+        expect(open.opening).toBe(null);
+        const opening = { id: 'opening-1', state: 'open' };
+        expect(mazeLabPayload(READOUT, { room: 1, record: RECORD }, opening).opening).toEqual(opening);
     });
 
     it('⛓⛓ the ENVELOPE is a payload `assertLevelChanged` accepts — the protocol gains '

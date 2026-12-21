@@ -34,6 +34,7 @@ const READERS = {
     'frontend/modules/mazeRoom/mazeRegionRoundTrip.js': EDITOR,
     'frontend/modules/mazeRoom/mazeSetAdapter.js': EDITOR,
     'frontend/modules/mazeRoom/mazeRegionMapHooks.js': NAMES,
+    'frontend/modules/mazeRoom/mazeRoomPromises.js': NAMES,
     'frontend/modules/nesRom/features.js': NAMES, // S17: whether an item lies on a cell a pull reaches
     'frontend/modules/presets/presetUI.js': NAMES,
     'frontend/modules/tutorials/content/checks/nesMazeView.js': NAMES,
