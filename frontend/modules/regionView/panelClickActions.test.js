@@ -80,7 +80,8 @@ describe('1. the registry\'s CA-S4 fields', () => {
 
     it('withoutPerPanelInitials drops exactly the PANEL_ACTION_IDS', () => {
         const all = Object.values(ID);
-        expect(all.sort()).toEqual(['discovery.discover', 'flash.teleport', 'flash.teleportLocation', 'regionGraph.centre',
+        expect(all.sort()).toEqual(['discovery.discover', 'flash.teleport', 'flash.teleportLocation', 'loops.queueExit',
+            'loops.queueLocation', 'regionGraph.centre',
             'regionMap.centre', 'regions.scrollTo']);
         const s = { enabled: false, region: Object.fromEntries([...all, 'regions.open', 'path.route', 'zz.other'].map((k) => [k, true])),
             location: Object.fromEntries([...all, 'path.check'].map((k) => [k, 'now'])) };

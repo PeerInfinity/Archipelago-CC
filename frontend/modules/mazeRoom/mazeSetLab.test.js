@@ -30,6 +30,8 @@ import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import { projectRegionToMaze } from '../procgenPipeline/regionAtlasMazeProjection.js';
 import { seedlingMazeProjectionDeps } from '../flashPanel/seedlingAtlasAnalysis.js';
+import { validateLevelSet } from '../seedlingDemo/levelSetValidator.js';
+import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
 import { roomsOfSet } from '../seedlingDemo/seedlingSetAdapter.js';
 import { MAZE_CONDITION_DEPS, emptyMazeOverlay, exitRuleKey, mazeGridFor } from './mazeAtlasDerivation.js';
 import { createEditSession } from '../procgenCore/editCore.js';
@@ -538,9 +540,9 @@ describe('⛓⛓⛓ W4 — a WORLD arriving at the maze lab', () => {
  * ⛓⛓⛓ W4 — THE WORLD'S BINDINGS, OVER BOTH REAL ADAPTERS
  * ══════════════════════════════════════════════════════════════════════ */
 
-const w4Session = ({ crossing = false } = {}) => {
+const w4Session = ({ crossing = false, library = null } = {}) => {
     const set = w4LevelSet();
-    const lib = w4Library();
+    const lib = library ?? w4Library();
     const world = w4World({ set, library: lib });
     const { parts, deps } = worldPartDescriptors({ world, ...w4Deps() });
     const adapter = createWorldSetAdapter({ parts });
@@ -730,8 +732,61 @@ describe('⛓⛓⛓ W4 — `worldSetBindings` over a Seedling set and a maze lib
     });
 
     /**
+     * ⛓ lab-world-reload (⚖ the maintainer 2026-12-21) — the Seedling page validates the set it is handed, so a world's
+     * room opens after a change only on a set stamped again. ⛔ MUTANTS: the held set handed over as it is; the held
+     * set stamped in place.
+     */
+    it('a changed world hands its level set over in a form the Seedling page accepts; the held set is untouched, a broken one is refused', () => {
+        const h = w4Session();
+        const seed = h.parts.find((p) => p.id === 'seed');
+        const held = () => h.session.record().parts.seed;
+        expect(validateLevelSet(seed.handoverOf(held())).ok).toBe(true);
+        const wide = emptyLevel({ level: 0, width: 12, height: 12 });
+        for (const op of [{ op: 'replace-room', room: 0, record: wide }, { op: 'reorder', part: 'seed', order: [1, 0] }]) {
+            h.go(op);
+            const before = JSON.stringify(held());
+            expect(validateLevelSet(held()).ok).toBe(false); // ⛓ the stamp it was loaded with
+            const copy = seed.handoverOf(held());
+            expect(validateLevelSet(copy).errors).toEqual([]);
+            expect(copy.rooms).toEqual(held().rooms);
+            expect(JSON.stringify(held())).toBe(before);
+        }
+        // ⛔ the stamp is all that is renewed: a set that is wrong in itself is still refused
+        expect(validateLevelSet(seed.handoverOf({ ...held(), start: { ...held().start, level: 99 } })).ok).toBe(false);
+    });
+
+    /**
      * ⛓⛓⛓ **THE DOWNLOAD IS THE WORLD PLUS BOTH PARTS, STAMPED ONCE.**
      */
+    /**
+     * ⛓ lab-world-reload (⚖ the maintainer 2026-12-21) — the parts are stamped afresh at the download, so the world has to
+     * name them by those ids, or its own file is refused. ⛔ MUTANTS: the old ids kept; only the first part's written.
+     */
+    it.each([
+        ['the Seedling part', ['seed']], ['the maze part', ['mz']], ['both parts', ['seed', 'mz']], ['neither part', []],
+    ])('a world changed in %s is accepted again after its download', (_, changed) => {
+        // ⛓ `w4Library` cuts entries off a stamped pack, so its id is old already: stamped again here
+        const h = w4Session({ crossing: true, library: stampLibraryIdentity(w4Library()) });
+        const before = Object.fromEntries(Object.entries(h.world.parts).map(([id, p]) => [id, p.doc_id]));
+        if (changed.includes('seed')) h.go({ op: 'replace-room', room: 0, record: emptyLevel({ level: 0, width: 12, height: 12 }) });
+        if (changed.includes('mz')) h.go({ op: 'set-room-field', room: 3, field: 'name', value: 'Changed' });
+        const { members } = worldDownloadMembers(h.session, h.parts);
+        const world = members[0].doc;
+        const bound = bindWorldParts({ world, members, parts: h.parts });
+        expect(bound.errors).toEqual([]);
+        for (const { id, kind } of h.parts) {
+            expect(world.parts[id]).toEqual({ ...h.world.parts[id], doc_id: h.parts.find((p) => p.id === id).idOf(members.find((m) => m.kind === kind).doc) });
+            expect(world.parts[id].doc_id !== before[id]).toBe(changed.includes(id));
+        }
+        // ⛓ the held world is not written to, and a second press gives the same file
+        expect(h.session.record().world.parts).toEqual(h.world.parts);
+        expect(JSON.stringify(worldDownloadMembers(h.session, h.parts).members)).toBe(JSON.stringify(members));
+        // ⛔ a part that is another version of the same set is still refused: the page cannot tell which doors it has
+        const other = worldDownloadMembers(w4Session().session, h.parts).members;
+        const mixed = bindWorldParts({ world, members: members.map((m) => (changed.includes('seed') && m.kind === 'level-set' ? other.find((o) => o.kind === m.kind) : m)), parts: h.parts });
+        expect(mixed.ok).toBe(!changed.includes('seed'));
+    });
+
     it('`worldDownloadMembers` emits the world, both parts and the companion', () => {
         const h = w4Session({ crossing: true });
         const out = worldDownloadMembers(h.session, h.parts);

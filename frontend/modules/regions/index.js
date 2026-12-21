@@ -6,6 +6,7 @@ import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { isRegionReachable } from '../regionView/regionViewModel.js';
 import eventBus from '../../app/core/eventBus.js';
 import { registerClickAction, unregisterClickAction } from '../regionView/clickActions.js';
+import { listClickActionsSchemaEntry } from '../regionView/panelClickStrip.js';
 import { REGIONS_OPEN_ACTION, REGIONS_SCROLL_TO_ACTION } from './regionsClickActions.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
@@ -118,6 +119,7 @@ export function register(registrationApi) {
   registrationApi.registerSettingsSchema({
     type: 'object',
     properties: {
+      clickActions: listClickActionsSchemaEntry('regions'),
       // Panel filter / view toggles
       showReachable: { type: 'boolean', default: true, label: 'Show reachable' },
       showUnreachable: { type: 'boolean', default: true, label: 'Show unreachable' },

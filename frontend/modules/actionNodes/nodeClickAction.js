@@ -29,7 +29,7 @@ import { registerClickAction, unregisterClickAction, getClickAction } from '../r
 import { ACT_ACTION } from './actionGraphCompiler.js';
 import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
 import { formatClock } from './actionModel.js';
-import { planPerform, queueEndRegion } from './nodePerformPlan.js';
+import { planPerform } from './nodePerformPlan.js';
 import { asksTheRoute, routeDialogOf, showRouteDialog } from './routeDialog.js';
 import { ROUTE_ACCEPT } from './regionWords.js';
 
@@ -78,7 +78,7 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
     if (!runtime?.isLoaded?.()) return done({ ok: false, code: 'no-world', text: 'no ActionNodes world is loaded' });
     const queue = loopMode ? (deps.loopState?.()?.getActionQueue?.() ?? []) : [];
     const here = gs?.getCurrentRegion?.() ?? null;
-    const at = loopMode ? queueEndRegion(gs?.getPath?.() ?? [], here) : here;
+    const at = loopMode ? (gs.getLastRegionInPath?.() ?? here) : here;
     const plan = planPerform(runtime.model, {
         live: runtime.liveViewState(),
         queue,

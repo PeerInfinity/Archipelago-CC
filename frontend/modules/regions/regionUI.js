@@ -7,6 +7,9 @@ import messageHandler from '../client/core/messageHandler.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { debounce } from '../commonUI/index.js';
+import { REGION_PANEL_ORIGINATOR } from '../regionView/clickActions.js';
+import { mountPanelClickStrip } from '../regionView/panelClickStrip.js';
+import { getGameStateSingleton } from '../gameState/singleton.js';
 // Import the exported dispatcher from the module's index
 import { moduleDispatcher, getModuleEventBus } from './index.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
@@ -104,6 +107,9 @@ export class RegionUI {
     this.statusElement = null; // Initialize status element ref
 
     this.container.element.appendChild(this.rootElement);
+    // What a click on a location here runs, by this panel's own setting; a change redraws the "Queued" labels.
+    this.clicks = mountPanelClickStrip({ panelId: 'regions', host: this.rootElement, eventBus: this.eventBus,
+      onChange: () => { if (stateManager.getLatestStateSnapshot()) this.update(); } });
 
     // Event listeners for controls on the static rootElement can be attached here
     this.attachEventListeners();
@@ -189,6 +195,7 @@ export class RegionUI {
     // Delegate to event coordinator for unsubscribing
     this.eventCoordinator.unsubscribeAll();
     this.pathAnalyzer?.dispose?.();
+    this.clicks?.destroy();
     log('info', '[RegionUI] Cleanup complete.');
   }
 
@@ -524,6 +531,16 @@ export class RegionUI {
 
     // Update the display
     this.renderAllRegions();
+  }
+
+  /** A click on a location of a region block: this panel's own click settings decide what runs. */
+  handleLocationClick(locationDef, regionName) {
+    return this.clicks.run({ regionName: locationDef.region || regionName, locationName: locationDef.name }, {
+      eventBus: this.eventBus,
+      dispatcher: moduleDispatcher,
+      gameState: getGameStateSingleton(),
+      originators: { check: REGION_PANEL_ORIGINATOR },
+    });
   }
 
   update() {

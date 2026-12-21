@@ -193,7 +193,6 @@ export class MazeRoomVisualizer {
         this._planIdx = 0;
         this._completed = false;
         this._stuck = false;
-        this._stoppedByGate = false;
     }
 
     /** The AP region the visualizer's world is bound to (null with no world). */
@@ -303,6 +302,14 @@ export class MazeRoomVisualizer {
         this._clock.stop();
         this._endWaiting();
         this._notifyChange();
+    }
+
+    /** Stop, and the walk is over: no goal and no plan stay that a later load or press could take up again. */
+    endWalk() {
+        this._target = null;
+        this._plan = [];
+        this._planIdx = 0;
+        this.stop();
     }
 
     step() {

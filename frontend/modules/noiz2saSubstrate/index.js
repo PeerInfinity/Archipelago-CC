@@ -152,11 +152,7 @@ function queuedNextFor(region) {
 /** the ids of the region's checked locations */
 const checkedIds = (region) => regionLocations(region).filter((l) => isLocationChecked(l.name)).map((l) => l.id);
 /** the region the queue ends in: the last queued move's destination, or the player's region when none is queued */
-function queueEndRegion() {
-    const queue = loopStateSingleton?.getActionQueue?.() ?? [];
-    for (let i = queue.length - 1; i >= 0; i--) if (queue[i]?.type === 'regionMove') return queue[i].destinationRegion ?? null;
-    return currentRegion();
-}
+const queueEndRegion = () => _initApi?.getModuleFunction?.('gameState', 'getQueueEndRegion')?.() ?? null;
 const hostRegion = () => (_regions.has(currentRegion()) ? currentRegion() : _lastRegion);
 let _checkedSent = null;
 /**
@@ -200,7 +196,12 @@ function handleHostRequest(data) {
     if (!_loopMode) { refuse('loop mode is off'); return; }
     if (region !== currentRegion()) { refuse('the player is not in this region'); return; }
     if (queuedNextFor(region)) { publishHostState(); return; }
-    if (queueEndRegion() !== region) { refuse('the queue does not end in this region'); return; }
+    if (queueEndRegion() !== region) {
+        // an empty queue begins at the loop start: the Loops panel says so too
+        _initApi?.getModuleFunction?.('gameState', 'refuseQueueStart')?.(kind === 'chooseExit' ? 'exit' : 'location', region, { exitName: req.exitName, location: req.location });
+        refuse('the queue does not end in this region');
+        return;
+    }
     const gs = (name) => _initApi?.getModuleFunction?.('gameState', name);
     if (kind === 'chooseExit') {
         const world = regionWorld(region);

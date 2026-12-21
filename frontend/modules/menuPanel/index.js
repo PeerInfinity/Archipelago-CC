@@ -213,9 +213,10 @@ export function takeExit(exit) {
  */
 export function restart() {
     if (loopModeActive()) {
+        const from = currentRegion();
         const loopState = centralRegistry?.getPublicFunction?.('loops', 'getLoopState')?.();
         loopState?.restartFromStart?.({ autoStart: false });
-        announceRestart({ mode: 'loop', target: null, from: currentRegion() });
+        announceRestart({ mode: 'loop', target: null, from });
         return { mode: 'loop', target: null };
     }
 
@@ -241,7 +242,7 @@ export function restart() {
  * already at the declared start. A substrate whose game keeps its own position
  * (Seedling: the game does not move with the AP region) listens here to put
  * its player back too (flashPanel re-takes the start hop). `{mode, target,
- * from}`; `mode: 'loop'` is the loops delegation, which moved nobody here.
+ * from}`; `mode: 'loop'` is the loops delegation: Loops moved the player.
  */
 function announceRestart(payload) {
     try {

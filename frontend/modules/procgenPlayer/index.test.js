@@ -557,7 +557,7 @@ describe('procgenPlayer — retakeStartHop and the startHop mark', () => {
     /**
      * ⛓ LOOP-MODE RESTART — a start that is itself warehoused has no hop (`sourceRegion` null), so the RESET's move
      * into it (`restart` AND `fromReset`: flashPanel's loop-reset fallback) is its start arrival. With a Menu start the
-     * same move from anywhere but the declared start is NOT the hop — the Menu world's rule is unchanged.
+     * same move is loops' own (Restart, Clear Queue) and is the start arrival too; without both marks it is not.
      */
     it('a WAREHOUSED start: the reset\'s restart move into it is the start arrival; nothing else is', async () => {
         const { bus, move } = await boot(true, { ...SAMPLE_RULES, start_regions: { 1: ['region_0_0'] } });
@@ -572,7 +572,11 @@ describe('procgenPlayer — retakeStartHop and the startHop mark', () => {
         const menu = await boot(true);
         const m = menu.bus.published.filter((p) => p.event === 'maze:loadRegion').length;
         menu.move({ sourceRegion: 'region_0_1', targetRegion: 'region_0_0', exitName: null, fromReset: true, restart: true });
-        expect(menu.bus.published.filter((p) => p.event === 'maze:loadRegion').slice(m).map((p) => p.data.startHop ?? false)).toEqual([false]);
+        menu.move({ sourceRegion: 'region_0_1', targetRegion: 'region_0_0', exitName: null, fromReset: true });
+        menu.move({ sourceRegion: 'region_0_1', targetRegion: 'region_0_0', exitName: null, restart: true });
+        menu.move({ sourceRegion: 'region_0_0', targetRegion: 'region_0_1', exitName: null, fromReset: true, restart: true });
+        expect(menu.bus.published.filter((p) => p.event === 'maze:loadRegion').slice(m).map((p) => [p.data.startHop ?? false, p.data.restart ?? false]))
+            .toEqual([[true, true], [false, false], [false, false], [false, false]]);
     });
 });
 

@@ -14,13 +14,12 @@
  * An enabled id with no registered action (its panel is not loaded) is KEPT in the settings and shown greyed out as
  * "(not loaded)"; the strip never drops a key it does not know.
  *
- * MOUNT: `mountClickActionsStrip({ panelId, container, getSettings, saveSettings, targets?, queueNote?, doc? })`.
+ * MOUNT: `mountClickActionsStrip({ panelId, container, getSettings, saveSettings, targets?, ask?, doc? })`.
  *   - `getSettings()` → the panel's current `clickActions` object (synchronous; the host keeps it in memory);
  *   - `saveSettings(next)` → the host stores `next` (a NEW object; the strip never mutates what it was given);
  *   - `container` gets the strip's root element appended; `doc` defaults to the page's `document`.
  *   - `targets` = the lists the panel shows (default: the maps' Region and Location; Locations: one, Exits: one);
- *   - `queueNote()` (optional) → true while the Loops panel's Click-to-queue takes this panel's clicks: the summary says
- *     so in place of "check" / "go through".
+ *   - `ask(text)` → true to go on: how the strip puts an action's question (`confirmChoice`). Default: the page's `confirm`.
  * ⛓ THE BOT'S LINE (PANEL-CLICKS-1): while a setting here sends the bot, a second line says what the bot's own panel says
  * (`Bot: …`), and follows it. Hidden while the bot has nothing to say.
  * → `{ element, render(), seed(), setExpanded(bool), isExpanded(), destroy() }`. It re-renders on its own when an
@@ -33,7 +32,7 @@
  * has landed (never before: an unloaded host holds the defaults); from then on, a registration seeds the new action.
  */
 import {
-    listClickActions, onClickActionsChanged, getClickAction, isOn, MAP_TARGETS, effectiveValue, withInitialValues,
+    listClickActions, activeActions, onClickActionsChanged, getClickAction, isOn, MAP_TARGETS, effectiveValue, withInitialValues,
     getBotSender, sendsBot,
 } from './clickActions.js';
 
@@ -54,14 +53,11 @@ export const STRIP = Object.freeze({
 const TARGET_TITLES = Object.freeze({ region: 'Region', location: 'Location', exit: 'Exit' });
 const OFF = '';
 const NOT_LOADED = '(not loaded)';
-/** What a click does while the Loops panel's Click-to-queue takes it. */
-export const QUEUE_NOTE = 'add to the Loops queue (set in the Loops panel: Click-to-queue)';
 
 const isLoaded = (desc, value) => desc.choiceLoaded?.(value) !== false;
 
 /** A descriptor's summary text for `value` (on), or null. */
-function summaryOf(desc, value, queued) {
-    if (queued && value === 'now') return QUEUE_NOTE;
+function summaryOf(desc, value) {
     if (!isLoaded(desc, value)) return `${desc.summary(value)} ${NOT_LOADED}`;
     if (typeof desc.summary === 'function') return desc.summary(value) ?? null;
     if (typeof desc.summary === 'string') return desc.summary;
@@ -72,25 +68,21 @@ function summaryOf(desc, value, queued) {
  * The collapsed one-line summary of `settings` over what is registered now. Pure (exported for the tests and for a
  * host's tooltip). Region parts, then the location parts after "location:". An id that is on but not registered
  * shows as `<id> (not loaded)`. With `panelId`: only the actions offered to that panel, each by its effective value.
- * `targets`: the panel's lists; one list is named without a prefix. `queued`: see `queueNote` in the header.
+ * `targets`: the panel's lists; one list is named without a prefix.
  */
-export function summarizeClickActions(settings, panelId = null, { targets = MAP_TARGETS, queued = false } = {}) {
+export function summarizeClickActions(settings, panelId = null, { targets = MAP_TARGETS } = {}) {
     if (!settings || typeof settings !== 'object') return 'On click: (no settings)';
     if (settings.enabled === false) return 'On click: ⏸ paused';
     const parts = {};
     for (const target of targets) {
         const wanted = settings[target] ?? {};
         const out = [];
-        const known = new Set();
-        for (const desc of listClickActions(target, panelId)) {
-            known.add(desc.id);
-            const value = effectiveValue(desc, panelId, wanted);
-            if (!isOn(desc, value)) continue;
-            const s = summaryOf(desc, value, queued);
+        for (const { desc, value } of activeActions(target, panelId, wanted)) {
+            const s = summaryOf(desc, value);
             if (s) out.push(s);
         }
         for (const [id, v] of Object.entries(wanted)) {
-            if (known.has(id) || getClickAction(id) || v === false || v === null || v === undefined) continue;
+            if (getClickAction(id) || v === false || v === null || v === undefined) continue;
             out.push(`${id} (not loaded)`);
         }
         parts[target] = out;
@@ -114,8 +106,8 @@ export function withEnabled(settings, enabled) {
 
 const labelOf = (desc, value) => desc.choiceLabels?.[value] ?? String(value);
 
-export function mountClickActionsStrip({ panelId, container, getSettings, saveSettings, targets = MAP_TARGETS, queueNote = null,
-    doc = globalThis.document } = {}) {
+export function mountClickActionsStrip({ panelId, container, getSettings, saveSettings, targets = MAP_TARGETS,
+    ask = (text) => globalThis.confirm?.(text) !== false, doc = globalThis.document } = {}) {
     if (typeof panelId !== 'string' || !panelId) throw new Error('mountClickActionsStrip: `panelId` is required');
     if (typeof getSettings !== 'function' || typeof saveSettings !== 'function') {
         throw new Error('mountClickActionsStrip: `getSettings` and `saveSettings` are required');
@@ -178,7 +170,7 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
             botOff = sender?.onStatusChanged?.(renderBot) ?? null;
         }
         const s = getSettings();
-        const says = s?.enabled !== false && sendsBot(s, targets) ? sender?.status?.() ?? null : null;
+        const says = s?.enabled !== false && sendsBot(s, targets, panelId) ? sender?.status?.() ?? null : null;
         botLine.textContent = says ? `Bot: ${says}` : '';
         botLine.style.display = says ? 'block' : 'none';
     }
@@ -230,7 +222,7 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
             const sel = el('select');
             sel.dataset.actionId = desc.id;
             if (field !== null) sel.dataset.field = field;
-            const off = el('option', '', 'off');
+            const off = el('option', '', desc.offLabel ?? 'off');
             off.value = OFF;
             sel.appendChild(off);
             for (const v of values) {
@@ -245,6 +237,8 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
             sel.value = current === undefined || current === null ? OFF : String(current);
             sel.addEventListener('change', () => {
                 const picked = sel.value;
+                const question = picked === OFF ? null : desc.confirmChoice?.(picked) ?? null;
+                if (question && !ask(question)) { render(); return; }
                 const now = getSettings()?.[target]?.[desc.id];
                 let next;
                 if (picked === OFF) next = false;
@@ -278,7 +272,7 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
         if (destroyed) return;
         const settings = getSettings();
         const enabled = settings?.enabled !== false;
-        summary.textContent = summarizeClickActions(settings, panelId, { targets, queued: queueNote?.() === true });
+        summary.textContent = summarizeClickActions(settings, panelId, { targets });
         summary.title = summary.textContent;
         master.textContent = enabled ? '⏸' : '▶';
         master.title = enabled ? 'Pause every click action (the master switch)' : 'Resume the click actions';

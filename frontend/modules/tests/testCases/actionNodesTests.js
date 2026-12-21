@@ -1528,8 +1528,7 @@ async function sameMondayClock(tc) {
         // One visit from the start: the clock moves by its time and the pool pays it (no region-XP discount).
         const [visitId, visit] = Object.entries(payloads).find(([id, p]) => p.kind === 'check'
             && !Object.keys(p.requires?.stats ?? {}).length && hopsBetween(payloads, block.start, id).length === 1);
-        gs().updatePath(visitId, `${block.start} -> ${visitId}`, block.start);
-        gs().addCustomAction('act', { nodeId: visitId, label: visit.name, regionName: visitId });
+        author(payloads, [block.start, visitId, { act: visitId }]);
         tc.assertEqual('the queue ran to its end', true, await runQueue(tc, 'queue finished'));
         tc.assertEqual('no start-gate refusal', null, loopStateSingleton.lastActionRefusal);
         tc.assertEqual(`${visit.name} performed once`, 1, countOf(visitId));

@@ -5,8 +5,7 @@
  *   2. the six settings presets carry `clickActions` = the migration of the old keys they named at base (CA-S3 removed
  *      six of those keys from the presets, CA-S4 the last, `addLocationsToPath`; the pin: no `frontend/settings/*.json`
  *      names one);
- *   2b. CA-S4: the strip's `addLocationsToPath` mirror is retired; the Regions panel reads the Graph's resolver
- *      (`regionGraphLocationAddsToPath`), the old-key-only user included (js-21 edit 3); a seeded save keeps an override;
+ *   2b. CA-S4: the strip's `addLocationsToPath` mirror is retired; a seeded save keeps an override;
  *   3. the Region Map's FIRST-RUN COPY (CA-S3, ⚖ R4) over each preset and the default = the migration of the click
  *      config its interim reader (`regionMapClicks.readClickOptions`) measured at base: the copy is exact.
  * The settings manager is a fake with getSetting's precedence (override > stored > schema default > call-site).
@@ -107,7 +106,7 @@ describe('⛓ the one-time migration (js-21 edit 3)', () => {
     });
 });
 
-describe('⛓ CA-S4: the addLocationsToPath MIRROR is retired; the Regions panel reads the resolver', () => {
+describe('⛓ CA-S4: the addLocationsToPath MIRROR is retired', () => {
     it('a strip save writes clickActions only (no old key, whatever the location choice)', async () => {
         const sm = fakeSettings({ moduleSettings: { regionGraph: { addToPath: true, movePlayerDirectly: false } } });
         const on = CA.defaultClickActions();
@@ -136,38 +135,6 @@ describe('⛓ CA-S4: the addLocationsToPath MIRROR is retired; the Regions panel
         await S.loadRegionGraphClickActions(sm);
         expect(sm.writes.map(([k]) => k)).toEqual([S.CLICK_ACTIONS_KEY]);
         expect(sm.tree.moduleSettings.regionGraph.addLocationsToPath).toBe(true);
-    });
-
-    it('regionGraphLocationAddsToPath reads the resolved clickActions, both values', async () => {
-        for (const choice of ['addToPath', 'now', false]) {
-            const ca = CA.defaultClickActions();
-            ca.location['path.check'] = choice;
-            const sm = fakeSettings({ moduleSettings: { regionGraph: { clickActions: ca } } });
-            expect(await S.regionGraphLocationAddsToPath(sm)).toBe(choice === 'addToPath');
-            expect(sm.writes).toEqual([]);
-        }
-    });
-
-    it('js-21 edit 3: a user whose ONLY stored state is the old addLocationsToPath key reads what the old key said, '
-        + 'through the migration, and nothing is written', async () => {
-        for (const old of [true, false]) {
-            const sm = fakeSettings({ moduleSettings: { regionGraph: { addLocationsToPath: old } } });
-            expect(await S.regionGraphLocationAddsToPath(sm)).toBe(old);
-            expect(sm.writes).toEqual([]);
-            // and the Graph's own one-time migration, when it runs later, agrees
-            const { clickActions } = await S.loadRegionGraphClickActions(sm);
-            expect(clickActions.location['path.check'] === 'addToPath').toBe(old);
-            expect(await S.regionGraphLocationAddsToPath(sm)).toBe(old);
-        }
-        // nothing stored at all: the old default (false)
-        expect(await S.regionGraphLocationAddsToPath(fakeSettings({}))).toBe(false);
-    });
-
-    it('a stored clickActions wins over a stale old key (the strip decides, as the mirror made it)', async () => {
-        const ca = CA.defaultClickActions();
-        ca.location['path.check'] = 'addToPath';
-        const sm = fakeSettings({ moduleSettings: { regionGraph: { clickActions: ca, addLocationsToPath: false } } });
-        expect(await S.regionGraphLocationAddsToPath(sm)).toBe(true);
     });
 });
 

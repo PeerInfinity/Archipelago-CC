@@ -508,11 +508,11 @@ export class ActionNodesRuntime {
         if (!this.model) return;
         // ⛓ A loop is numbered only when something was done in it: a world load's own `loopState:loopReset`
         // (`resetForNewRules`) and a reset straight after another one do not start a new number.
-        if (this._progressed()) {
-            this.loopNumber += 1;
-            this._saveHistory();
-        }
+        const progressed = this._progressed();
+        if (progressed) this.loopNumber += 1;
         this._startLoop(source);
+        // Saved once the counts are cleared: nothing is done in the new loop yet, so a reload keeps its number.
+        if (progressed) this._saveHistory();
     }
 
     /** Has anything been performed or waited this loop? */

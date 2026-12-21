@@ -42,6 +42,9 @@ export class GameState {
         this.customActionGuard = null;
         this.lastQueueRefusal = null;
 
+        // Where a queue begins, installed by the loops module (`setQueueStartRule`).
+        this.queueStartRule = null;
+
         // Track instance counts for each region
         this.regionInstanceCounts = new Map();
 
@@ -567,9 +570,10 @@ export class GameState {
     }
 
     /**
-     * Get the last region in the path (where the queue ends)
-     * This is used for queue building - checking against path end, not current position
-     * @returns {string|null} Last region name in path, or null if path is empty
+     * Where the path ends (where the queue ends): the destination of its last regionMove. Without one, outside Loop mode
+     * the player's region; in Loop mode the region of the queue's entries, and an EMPTY queue ends at the loop start,
+     * wherever the player stands (⚖ the maintainer 2026-12-21, 502494b0): a queue always begins there.
+     * @returns {string|null}
      */
     getLastRegionInPath() {
         // Search backwards for the last regionMove entry
@@ -578,8 +582,36 @@ export class GameState {
                 return this.path[i].destinationRegion;
             }
         }
-        // If path is empty or has no regionMove entries, fall back to currentRegion
-        return this.currentRegion;
+        if (!this.isLoopModeActive) return this.currentRegion;
+        return this.path.at(-1)?.sourceRegion ?? this._loopStart() ?? this.currentRegion;
+    }
+
+    /**
+     * The loops module's part of the rule above: `{ start(): string|null, refused({kind, regionName, expectedRegion,
+     * payload}) }`. `start` answers the loop start (the resolved one of a procgen world); `refused` tells the player.
+     */
+    setQueueStartRule(rule) {
+        this.queueStartRule = rule ?? null;
+    }
+
+    _loopStart() {
+        return this.queueStartRule?.start?.() ?? this.startRegions[0] ?? null;
+    }
+
+    /**
+     * THE one refusal of a queue that would begin outside a start region: in Loop mode, an empty path, and `regionName`
+     * (where the entry happens; for a move, the region it leaves) neither a declared start nor the loop start. Every
+     * add below asks it; a sender that moves the player asks it before. Tells the player (`queueStartRule.refused`).
+     * @param {string} kind - 'location' | 'exit' | 'move' | 'explore' | an action's name
+     * @returns {boolean} true = refused
+     */
+    refuseQueueStart(kind, regionName, payload = {}) {
+        if (!this.isLoopModeActive || this.path.length > 0 || !regionName) return false;
+        const start = this._loopStart();
+        if (!start || regionName === start || this.isStartRegion(regionName)) return false;
+        console.warn(`[GameState] ${kind} in ${regionName} refused: the queue is empty, and a queue begins in ${start}`);
+        this.queueStartRule?.refused?.({ kind, regionName, expectedRegion: start, payload });
+        return true;
     }
 
     /**
@@ -587,6 +619,7 @@ export class GameState {
      * @param {string} targetRegion - Target region name
      * @param {string} exitUsed - Exit used to reach the target (optional)
      * @param {string} sourceRegion - Source region (optional, for validation)
+     * @returns {false|undefined} false = `refuseQueueStart` refused it
      */
     updatePath(targetRegion, exitUsed = null, sourceRegion = null) {
         // Get the last region in the path (where the queue currently ends)
@@ -598,8 +631,8 @@ export class GameState {
         // where the path's first entry records a planned hop from a
         // known start (e.g. Menu) regardless of where the player
         // currently stands. Without this, getLastRegionInPath()'s
-        // fallback to currentRegion would falsely flag the first hop
-        // as redundant when currentRegion happens to equal targetRegion.
+        // answer for an empty path would falsely flag the first hop
+        // as redundant when it happens to equal targetRegion.
         const referenceSource = (this.path.length === 0 && sourceRegion)
             ? sourceRegion
             : lastPathRegion;
@@ -611,6 +644,7 @@ export class GameState {
             console.log(`[GameState] Ignoring redundant move to same region: ${targetRegion}. Reference source: ${referenceSource}`);
             return;
         }
+        if (this.refuseQueueStart('move', referenceSource, { targetRegion, exitName: exitUsed })) return false;
 
         // If sourceRegion is provided, validate it matches the last region in path.
         // Only warn when the path is non-empty — when it's empty, the
@@ -720,12 +754,13 @@ export class GameState {
             // Loop mode, empty path (no synthesized start hop, e.g. an
             // AP-native or add-on doc): resolve like addCustomAction does, so a
             // START-region location can be queued. Falls back to
-            // currentRegion; instance from regionInstanceCounts or 1.
+            // where the queue ends; instance from regionInstanceCounts or 1.
             ({ sourceRegion, instanceNumber } = this._resolveRegionAndInstance(locationRegion || null));
             if (!sourceRegion) {
                 console.warn(`[GameState] Cannot add location check: no region resolves (empty path, no current region)`);
                 return;
             }
+            if (this.refuseQueueStart('location', sourceRegion, { locationName })) return false;
         }
 
         this.path.push({
@@ -748,11 +783,8 @@ export class GameState {
      *   in regionName regardless of the player's current position."
      *   Used by queue-building flows where the player stays at the
      *   loop start while the queue references downstream regions
-     *   (Phase 6g). When omitted, the entry's sourceRegion follows
-     *   the same lookup as addLocationCheck: the path's last
-     *   regionMove's destinationRegion (i.e. "where the queue is
-     *   currently at"), falling back to currentRegion for an empty
-     *   path.
+     *   (Phase 6g). When omitted, the entry's sourceRegion is where
+     *   the queue ends (`getLastRegionInPath`).
      */
     /** Install (or clear, with null) the queue-time guard for custom actions. */
     setCustomActionGuard(fn) {
@@ -793,18 +825,15 @@ export class GameState {
             }
         }
 
-        // Resolve the source region: explicit param > last regionMove's
-        // destination > currentRegion.
-        const sourceRegion =
-            params.regionName
-            ?? lastRegionMove?.destinationRegion
-            ?? this.currentRegion;
+        // Resolve the source region: explicit param > where the queue ends.
+        const sourceRegion = params.regionName ?? this.getLastRegionInPath();
 
         if (!sourceRegion) {
             console.warn(`[GameState] Cannot add custom action: no source region`);
             return;
         }
         if (this._customActionRefusal(actionName, sourceRegion)) return false;
+        if (this.refuseQueueStart(actionName, sourceRegion, { actionName })) return false;
 
         // Instance number: prefer the lastRegionMove's instance when it
         // matches sourceRegion (preserves the in-path semantics —
@@ -836,8 +865,7 @@ export class GameState {
      * (procgenPlayer.getRegionInfo resolves it).
      *
      * @param {string} regionName - The region the manual entry is for.
-     *   If omitted, falls back to the last regionMove's destination
-     *   (same as addLocationCheck), then to currentRegion.
+     *   If omitted, where the queue ends (`getLastRegionInPath`).
      */
     addManualAction(regionName = null) {
         const { sourceRegion, instanceNumber } = this._resolveRegionAndInstance(regionName);
@@ -845,6 +873,7 @@ export class GameState {
             console.warn('[GameState] Cannot add manual action: no source region');
             return;
         }
+        if (this.refuseQueueStart('manual', sourceRegion)) return false;
         this.path.push({
             type: 'manual',
             sourceRegion,
@@ -870,6 +899,7 @@ export class GameState {
             console.warn('[GameState] Cannot add customQueue action: no source region');
             return;
         }
+        if (this.refuseQueueStart('customQueue', sourceRegion)) return false;
         if (!queueRef || queueRef.recordedAt == null) {
             console.warn('[GameState] Cannot add customQueue action: missing queueRef.recordedAt');
             return;
@@ -887,8 +917,7 @@ export class GameState {
     /**
      * Shared helper for manual / customQueue path entries (and an
      * empty-path locationCheck). Resolves
-     * the source region (explicit param > last regionMove's destination
-     * > currentRegion) and the instance number using the same scheme
+     * the source region (explicit param > where the queue ends) and the instance number using the same scheme
      * as addCustomAction.
      * @private
      */
@@ -901,9 +930,7 @@ export class GameState {
             }
         }
         const sourceRegion =
-            regionName
-            ?? lastRegionMove?.destinationRegion
-            ?? this.currentRegion;
+            regionName ?? this.getLastRegionInPath();
         if (!sourceRegion) return { sourceRegion: null, instanceNumber: 1 };
         const instanceNumber =
             (lastRegionMove && lastRegionMove.destinationRegion === sourceRegion)
