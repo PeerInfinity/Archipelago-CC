@@ -31,7 +31,7 @@
  *     cause it (`STRANDING_QUESTIONS`).
  * Verdicts (`HAND_RULE_VERDICTS`):
  *   verified    every inventory checked, from every start, every start known, stranding checked — and no witness
- *   unverified  the check could not settle it: a bound (axis, inventories, states) or an unknown start
+ *   unverified  the check could not settle it: a bound (axis, inventories, states), a rule it cannot read, or an unknown start
  *   looser      a witness was found
  * ⚖ the maintainer 9696ab76 Q1 (a) / Q2 (b): unverified AND looser hand rules both EXPORT, marked and tracked (the lab, the
  * report, the rules file's `provenance`). ⚠ So a proven-looser hand rule reaches the exported AP rules: a maintainer-made

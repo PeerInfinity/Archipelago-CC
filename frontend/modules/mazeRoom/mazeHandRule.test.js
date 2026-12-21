@@ -494,7 +494,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * against the room without the covered records, no longer against the room with the rule's tile shut. Of its sources, `mazeHazardRule.js` gains two options and answers the same without them.
  * ⛓ lab-maze-older-issues (2026-12-21): version 6 — a rule the check cannot read is its own reason (`rule`), no longer `axis`. No verdict moves.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 6, md5: 'a7ba4ca1b413f025de2d8317430414a2' });
+const VERIFIER_SOURCE = Object.freeze({ version: 6, md5: '1a28c6b75f2ec1c85f3d29ed760f71ff' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({
