@@ -346,16 +346,16 @@ export const UNWINNABLE_WORLD_SENTENCE = "This world can't be won: the goal can'
     + 'Try another seed, or change a room.';
 
 /**
- * `UNWINNABLE_WORLD_SENTENCE` when the same sweep as the oracle's never collects the goal
- * item of `rulesJson`, else null. This is NOT the oracle: a world can miss its plan and
- * still be won. Null too when the world names no goal item, or when a rule needs more than
- * the items held to decide (the sweep refuses to guess, and so does this).
+ * Does the same sweep as the oracle's collect the goal item of `rulesJson`? true / false, and
+ * null for "cannot say": the world names no goal item, or a rule needs more than the items held
+ * to decide (the sweep refuses to guess, and so does this). This is NOT the oracle: a world can
+ * miss its plan and still be won.
  */
-export function unwinnableWorldSentence(rulesJson, { playerId = '1' } = {}) {
+export function goalReachedByRules(rulesJson, { playerId = '1' } = {}) {
     const goal = rulesJson?.game_info?.[playerId]?.completion_condition;
     if (goal?.type !== 'item_check' || typeof goal.item !== 'string') return null;
     const starting = rulesJson.starting_items?.[playerId] ?? [];
-    if (starting.some((s) => (s?.name ?? s) === goal.item)) return null;
+    if (starting.some((s) => (s?.name ?? s) === goal.item)) return true;
     let spheres;
     try {
         spheres = computeItemSpheres(rulesJson, { playerId });
@@ -363,7 +363,12 @@ export function unwinnableWorldSentence(rulesJson, { playerId = '1' } = {}) {
         if (e instanceof SphereLogNotEvaluableError) return null;
         throw e;
     }
-    return spheres.some((s) => s.items.includes(goal.item)) ? null : UNWINNABLE_WORLD_SENTENCE;
+    return spheres.some((s) => s.items.includes(goal.item));
+}
+
+/** `UNWINNABLE_WORLD_SENTENCE` when the rules never give the goal item of `rulesJson`, else null ("cannot say" too). */
+export function unwinnableWorldSentence(rulesJson, opts = {}) {
+    return goalReachedByRules(rulesJson, opts) === false ? UNWINNABLE_WORLD_SENTENCE : null;
 }
 
 /** The panel's headline for a compiled sphere world that is not simply "plan realised": can't be won, or missed its plan. */

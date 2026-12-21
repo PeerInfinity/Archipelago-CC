@@ -72,6 +72,7 @@ export const TEST_CASE_FILES = [
   './testCases/manaDepletionFlagTests.js',
   './testCases/seedlingAtlasMazeTests.js',
   './testCases/mazeObstacleEventTests.js',
+  './testCases/mazePanelPullTests.js',
   './testCases/mazeCrossGateTests.js',
   './testCases/seedlingJsRuntimeTests.js',
   './testCases/taswBlockModeTests.js',
@@ -109,6 +110,7 @@ export const TEST_CASE_FILES = [
   './testCases/labEditorFoldTests.js',
   // document library B4: the maze lab's writer, through the app's Lab sets list (after the lab door-set rows)
   './testCases/labMazeLibraryTests.js',
+  './testCases/apworldSaveCheckTests.js',
   // ⛓ F7 lab-maze-hand-rules: the maze lab's Hand rule tool on its own database, after the lab door-set rows, before the routes row.
   './testCases/labMazeHandRuleTests.js',
   // ⛓ F4 lab-maze-strike-family: the maze lab's strike tools on their own database, after the hand-rule row, before the routes row.

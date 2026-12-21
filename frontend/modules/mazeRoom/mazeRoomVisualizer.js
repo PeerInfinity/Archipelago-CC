@@ -29,11 +29,11 @@ import {
     getExitAt,
     isFloor,
     createState,
-    hasItemActions,
     sharedWorldCrossing,
+    whyBlocked,
 } from './mazeRoomEngine.js';
 import { PlaybackClock } from '../shared/playbackClock.js';
-import { findPath, stepsToInputs, planItemActions } from './mazeAutopather.js';
+import { findPath, stepsToInputs, plansByStates, stateWalkPlanner } from './mazeAutopather.js';
 import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
 
 const STEP_DELTAS = {
@@ -567,6 +567,8 @@ export class MazeRoomVisualizer {
             ...(this._state?.broken !== undefined ? { broken: this._state.broken.slice() } : {}),
             // ⛓ LATCHING BUTTONS: present only on a world that places one (session tile-mechanisms-m4-latch).
             ...(this._state?.latched !== undefined ? { latched: this._state.latched.slice() } : {}),
+            // ⛓ PULLS: present, empty or not, only on a world where a trap can be passed armed.
+            ...(this._state?.pullArmed !== undefined ? { pullArmed: this._state.pullArmed.slice() } : {}),
             inventory: new Map(this._inventory),
             checkedLocations: new Set(this._checkedLocations),
             target: this._target ? { ...this._target } : null,
@@ -882,13 +884,16 @@ export class MazeRoomVisualizer {
     }
 
     _logBlockedStep(pos, input) {
-        const delta = STEP_DELTAS[input];
+        const delta = STEP_DELTAS[input] ?? { dx: 0, dy: 0 }; // a WAIT, a turn and a use aim at no other cell
         const nx = pos.x + delta.dx;
         const ny = pos.y + delta.dy;
         let reason = 'unknown';
         let detail = '';
         const obstacleId = getObstacle(this._world, nx, ny);
-        if (!isFloor(this._world, nx, ny)) {
+        if (!STEP_DELTAS[input]) {
+            reason = 'refused';
+            detail = `${whyBlocked(this._world, this._state, input, this._inventory, this._clearanceOpts ?? undefined)}.`;
+        } else if (!isFloor(this._world, nx, ny)) {
             reason = 'wall';
             detail = `Tile (${nx},${ny}) is a wall or out-of-bounds.`;
         } else if (obstacleId) {
@@ -917,8 +922,9 @@ export class MazeRoomVisualizer {
 
     _pickAndPlan() {
         const candidates = this._enumerateTargets();
+        const planner = this._stateWalkPlanner(); // one for them all: it searches the room once
         for (const target of candidates) {
-            const plan = this._planTilePath(target);
+            const plan = this._planTilePath(target, planner);
             // Skip targets we're already standing on (empty plan) — they
             // have nothing to advance via step(). Locations clear via
             // checkedLocations on pickup; visited exits clear via
@@ -971,20 +977,22 @@ export class MazeRoomVisualizer {
         return [...items, ...exits];
     }
 
-    _planTilePath(target) {
-        // ⛓ ITEM ACTIONS (⚖ "Plan strikes"): on an item-action world without
+    /** The planner of a world planned over the engine's states, from where the walker stands; null on any other world. */
+    _stateWalkPlanner() {
+        return plansByStates(this._world) ? stateWalkPlanner(this._world, this._state, {
+            inventory: this._inventory,
+            obstacleLib: this._world.obstacleLib,
+            clearanceOpts: this._clearanceOpts ?? undefined,
+            excludeOtherExits: true,
+        }) : null;
+    }
+
+    _planTilePath(target, planner = this._stateWalkPlanner()) {
+        // ⛓ ITEM ACTIONS (⚖ "Plan strikes"), PULLS: on such a world without
         // hazards the plan is made over the ENGINE's own states, so it may
-        // turn and strike a rock on the way; every other world keeps the
-        // tile planner below, unchanged.
-        if (hasItemActions(this._world) && !(this._world.hazards?.length > 0)) {
-            const planned = planItemActions(this._world, this._state,
-                { kind: 'tile', x: target.x, y: target.y }, {
-                    inventory: this._inventory,
-                    clearanceOpts: this._clearanceOpts ?? undefined,
-                    excludeOtherExits: true,
-                });
-            return planned ? planned.inputs : null;
-        }
+        // turn and strike a rock on the way, or be reeled by a trap; every
+        // other world keeps the tile planner below, unchanged.
+        if (planner) return planner({ kind: 'tile', x: target.x, y: target.y })?.inputs ?? null;
         // Delegates to the shared autopather. Inventory + obstacleLib
         // give it the same locked-door-aware behavior as the previous
         // inline BFS. excludeOtherExits matches the prior heuristic of

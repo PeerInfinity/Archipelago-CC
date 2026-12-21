@@ -197,7 +197,25 @@ export function planItemActions(world, state, target, opts = {}) {
     const { inventory, clearanceOpts, excludeOtherExits = false, cap = 200000 } = opts;
     const at = state.player_pos;
     if (isGoal(at.x, at.y)) return { inputs: [], length: 0, end: { x: at.x, y: at.y } };
-    const inputs = worldInputs(world);
+    const { parent, goal } = searchStates(world, state, { inventory, clearanceOpts, excludeOtherExits, cap }, isGoal);
+    return goal === null ? null : planTo(parent, goal);
+}
+
+/** The inputs that lead to the state `key`, read back from the search's links. */
+function planTo(parent, key) {
+    const inputs = [];
+    const [x, y] = key.split('|', 1)[0].split(',').map(Number);
+    for (let link = parent.get(key); link !== null; link = parent.get(link.from)) inputs.push(link.input);
+    inputs.reverse();
+    return { inputs, length: inputs.length, end: { x, y } };
+}
+
+/**
+ * BFS over the engine's own states from `state`: `parent` links every state found (in the order found) to the one before
+ * it, `goal` is the key of the first one on an `isGoal` cell (the search stops there; no `isGoal`, the whole space), and
+ * `capped` says that more than `cap` states were found and the search gave up.
+ */
+function searchStates(world, state, { inventory, clearanceOpts, excludeOtherExits, cap, inputs = worldInputs(world) }, isGoal = null) {
     const startKey = mazeVisitedKey(state);
     const parent = new Map([[startKey, null]]);
     const queue = [[startKey, state]];
@@ -210,21 +228,61 @@ export function planItemActions(world, state, target, opts = {}) {
             if (parent.has(k)) continue;
             parent.set(k, { from: key, input });
             const p = next.player_pos;
-            if (isGoal(p.x, p.y)) {
-                const plan = [];
-                for (let link = parent.get(k); link !== null; link = parent.get(link.from)) {
-                    plan.push(link.input);
-                }
-                plan.reverse();
-                return { inputs: plan, length: plan.length, end: { x: p.x, y: p.y } };
-            }
+            if (isGoal?.(p.x, p.y)) return { parent, goal: k, capped: false };
             // A different exit tile ends the walk there (the crossing IS the arrival).
             if (excludeOtherExits && getExitAt(world, p.x, p.y) !== null) continue;
             queue.push([k, next]);
         }
-        if (parent.size > cap) return null;
+        if (parent.size > cap) return { parent, goal: null, capped: true };
     }
-    return null;
+    return { parent, goal: null, capped: false };
+}
+
+/**
+ * How many states a plan in a room with PULLS looks at before it gives up. A state is a cell and the set of traps armed
+ * there, and each trap in range can double the sets, so a hand-made room has no natural bound. 5000 is 17 times what the
+ * largest Seedling level with pulls needs (level 77, 282 states) and takes about a fifth of a second; past it the walker
+ * plans as if the pulls were not there (`findPath`), so it can end in the wrong place but never holds up the page.
+ */
+export const PULL_PLAN_STATES = 5000;
+
+/** Is a walk in this world planned over the engine's states (strikes, reels), and not over its cells? Never with hazards. */
+export function plansByStates(world) {
+    return !!world && !(world.hazards?.length > 0) && (hasItemActions(world) || world.pulls?.length > 0);
+}
+
+/**
+ * The planner of a world `plansByStates` names: `(target) => {inputs, length, end} | null`, from `state`.
+ *  - An item-action world: `planItemActions`, one search a target.
+ *  - ⛓ PULLS: a cell BFS cannot see that a step into a trap's disc lands on the trap, nor that a WAIT beside an armed one
+ *    does, so its plan runs into a wall after the first reel and finds no way over lava that only a reel crosses. The plan
+ *    is made of the engine's own steps instead. The room is searched once, on the first target, and every later target
+ *    is read off that search, so a list of targets costs one.
+ *
+ * @param {object} world
+ * @param {object} state the state to plan FROM (its armed traps count)
+ * @param {object} [opts] `findPath`'s: `inventory`, `clearanceOpts`, `excludeOtherExits`, `seenTiles`; and `cap`
+ */
+export function stateWalkPlanner(world, state, opts = {}) {
+    if (hasItemActions(world)) return (target) => planItemActions(world, state, target, opts);
+    let found = null;
+    return (target) => {
+        const isGoal = state ? makeGoalPredicate(world, target, opts) : null;
+        if (!isGoal) return null;
+        found ??= searchStates(world, state, {
+            ...opts,
+            cap: opts.cap ?? PULL_PLAN_STATES,
+            // `findPath`'s order first, so where no pull is in the way the walk is the one it plans
+            inputs: [...new Set([...DELTAS.map((d) => d.dir), ...worldInputs(world)])],
+        });
+        for (const key of found.parent.keys()) {
+            const [x, y] = key.split('|', 1)[0].split(',').map(Number);
+            if (isGoal(x, y)) return planTo(found.parent, key);
+        }
+        if (!found.capped) return null;
+        const path = findPath(world, state.player_pos, target, opts);
+        return path ? { inputs: stepsToInputs(path.steps), length: path.length, end: path.steps.at(-1) } : null;
+    };
 }
 
 /**
@@ -296,6 +354,12 @@ function makeGoalPredicate(world, target, opts) {
     }
 }
 
+/** The four moves, in the order the tile search tries them. */
+const DELTAS = [
+    { dx: 1, dy: 0, dir: INPUT_E }, { dx: -1, dy: 0, dir: INPUT_W },
+    { dx: 0, dy: 1, dir: INPUT_S }, { dx: 0, dy: -1, dir: INPUT_N },
+];
+
 function _bfsToGoal(world, from, isGoal, opts = {}) {
     const w = world.width;
     const h = world.height;
@@ -364,11 +428,6 @@ function _bfsToGoal(world, from, isGoal, opts = {}) {
     const parent = new Map();
     const startKey = stateKey(from.x, from.y, 0);
     visited.add(startKey);
-
-    const DELTAS = [
-        { dx: 1, dy: 0, dir: INPUT_E }, { dx: -1, dy: 0, dir: INPUT_W },
-        { dx: 0, dy: 1, dir: INPUT_S }, { dx: 0, dy: -1, dir: INPUT_N },
-    ];
 
     let frontier = [{ x: from.x, y: from.y, t: 0 }];
     while (frontier.length > 0) {
