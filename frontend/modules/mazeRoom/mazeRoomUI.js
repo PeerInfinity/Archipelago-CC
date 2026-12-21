@@ -679,7 +679,6 @@ export class MazeRoomUI {
             if (Number.isFinite(count) && count === this._lastConsumableResetCount) return;
             this._lastConsumableResetCount = Number.isFinite(count) ? count : null;
             this._visualizer?.resetCollectedConsumables?.();
-            this._lastVisualizerTurn = 0;
             this._pendingFreshLocationCheck = null;
             this._directExploreActive = false;
             this._stopReplay();

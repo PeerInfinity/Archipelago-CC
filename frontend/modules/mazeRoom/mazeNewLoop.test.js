@@ -222,16 +222,20 @@ describe('a walk the queue drives', () => {
         gs.updatePath('A', 'from S', 'S');
         gs.addLocationCheck('door check', 'A'); // the cell is an exit too
         walk();
+        const stopped = vi.spyOn(panel._visualizer, '_stopGated');
         loops._passManaSpent = 5;
         vi.advanceTimersByTime(20000);
         expect(log.filter((n) => n.startsWith('move') || n === 'check' || n.startsWith('answered') || n === 'gameState:loopReset'))
             .toEqual(['check', 'answered true', 'gameState:loopReset', 'move S']);
         expect([at(), gs.getCurrentMana()]).toEqual(['S S 1', gs.getMaxMana()]);
+        expect(stopped).not.toHaveBeenCalled(); // the exit is not asked about any more: a refusal would stop the new loop's walk
     });
 });
 
 describe('the turn count starts at 0, so the first report is no wait and the first real wait is paid', () => {
-    it('after a new loop at the start', () => {
+    it('after a new loop at the start, whatever the old loop had counted', () => {
+        panel._visualizer._state.turn = 5;
+        panel._onVisualizerChange();
         loops.restartFromStart();
         const deduct = vi.spyOn(gs, 'deductMana');
         panel._loopsDrivenAction = { type: 'regionMove', sourceRegion: 'S', destinationRegion: 'A' };
