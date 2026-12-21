@@ -226,6 +226,13 @@ describe('bosskills D2 — the solver (`solid:lavaboss` → `lavaboss`)', () => 
             expect(run.earnedClears.map((c) => `${c.level}:${c.tag}`)).toEqual(expect.arrayContaining(['82:0', '82:1']));
             expect(run.playerDeaths.length).toBe(0);
             expect(out.perTick.length).toBeGreaterThan(800);
+            // ⛓ The first variant survives with hits, so it is not the pick: a later one kills him hitless.
+            expect(run.ledger('playerHits')).toEqual([]);
+            const { tried, params } = out.records.find((r) => r.verb === 'lavaboss');
+            expect(tried[0].ok).toBe(true);
+            expect(tried[0].hits).toBeGreaterThan(0);
+            expect(tried.at(-1)).toMatchObject({ params, ok: true, hits: 0 });
+            expect(tried.slice(0, -1).every((t) => t.hits !== 0)).toBe(true);
         });
     }, 120000);
 

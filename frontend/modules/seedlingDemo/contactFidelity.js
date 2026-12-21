@@ -367,9 +367,9 @@ export const CONTACT_FIDELITY = {
      * pressed one: L74 from the L73 door lands on `button@288,128`, the game freezes on t1 and the model moved on t1
      * and froze on t2 (every leg-624 witness: Δy +0.8/−1.35 at t1–t2). ON: `firstTickInWorld` arms from the arrival
      * box before the pending-fall resolve (a boot, a door arrival, a death or ending reboot). OFF: byte-identical.
-     * ⛔ OFF by default (no licence yet); `SEEDLING_ARRIVAL_BUTTON_ARM=0|1` for a node measurement.
+     * ON by default; `SEEDLING_ARRIVAL_BUTTON_ARM=0|1` for a node measurement.
      */
-    arrivalButtonArm: false,
+    arrivalButtonArm: true,
     /**
      * fidelity UNBILLEDGATE D2 — A SOLVE WHOSE DRIVE TOOK DAMAGE NO PLAN BILLED IS REFUSED (`solverBot.UNBILLED_DAMAGE`
      * reads this key, so the page, its solve worker and the divergence sweep's `contact_fidelity=` set it like every
