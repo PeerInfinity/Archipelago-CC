@@ -2451,7 +2451,7 @@ export class MazeRoomUI {
             line.appendChild(msg);
         }
         // Read-only while the loops queue drives the walk (as the queue).
-        const itemRow = this._renderItemActionButtons(this._walkUnderWay());
+        const itemRow = this._renderItemActionButtons();
         if (itemRow) line.appendChild(itemRow);
         const inv = this._renderInventory();
         if (inv) line.appendChild(inv);
@@ -3689,9 +3689,10 @@ export class MazeRoomUI {
     /**
      * ⛓ ITEM ACTIONS — the turn buttons and one button per `action_lib` entry
      * (labelled with its key), only on an item-action world. A click is the
-     * same press as the key (`_pressEntry`). `null` on every other world.
+     * same press as the key (`_pressEntry`), greyed out during an automatic
+     * walk. `null` on every other world.
      */
-    _renderItemActionButtons(readOnly) {
+    _renderItemActionButtons() {
         const lib = this.world?.actionLib;
         if (!lib || Object.keys(lib).length === 0) return null;
         const row = document.createElement('div');
@@ -3702,7 +3703,7 @@ export class MazeRoomUI {
             btn.className = 'maze-room-item-action';
             btn.textContent = text;
             btn.title = title;
-            btn.disabled = readOnly;
+            btn.disabled = this._walkUnderWay();
             btn.addEventListener('click', () => {
                 this._pressEntry(spec);
                 this.rootElement?.focus();

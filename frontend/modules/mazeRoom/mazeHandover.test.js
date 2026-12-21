@@ -374,12 +374,24 @@ describe('what the walker reports', () => {
 });
 
 describe('during an automatic walk the keys do nothing (⚖ the maintainer 2026-12-21)', () => {
+    /** The few DOM calls the item buttons make (the tree has no jsdom). */
+    const element = () => ({
+        children: [], handlers: {}, dataset: {}, style: {},
+        appendChild(child) { this.children.push(child); },
+        addEventListener(type, fn) { this.handlers[type] = fn; },
+        click() { if (!this.disabled) this.handlers.click(); },
+    });
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
-    /** Like `panelIn`, but the walker's own clock runs it; nobody ticks it by hand. */
+    /** The item buttons as the panel last drew them. */
+    const greyed = (p) => p.drawn.children.filter((c) => c.handlers.click).map((b) => !!b.disabled);
+    /** Like `panelIn`, but the walker's own clock runs it, nobody ticks it by hand, and each render draws the item buttons. */
     function live() {
         const p = new MazeRoomUI(null, {});
-        p.render = () => {};
+        p.render = () => {
+            vi.stubGlobal('document', { createElement: element });
+            try { p.drawn = p._renderItemActionButtons(); } finally { vi.unstubAllGlobals(); }
+        };
         MazeRoomUI.moduleApis = { dispatcher: { publish: vi.fn() } };
         const w = Object.assign(room(), { manaEnabled: true, actionLib: structuredClone(SWORD_ACTION_LIB) });
         w.exits.get('E').x = 8;
@@ -412,6 +424,12 @@ describe('during an automatic walk the keys do nothing (⚖ the maintainer 2026-
         return kept.mock.calls.length;
     };
     const keysWork = (p) => {
+        expect(new Set(greyed(p)), 'the item buttons are drawn enabled').toEqual(new Set([false]));
+        const { facing } = p.state;
+        const queued = p._mazeQueue.length;
+        const turned = p.drawn.children.slice(0, 4).map((_, i) => { p.drawn.children[i].click(); return p.state.facing; });
+        expect(new Set([facing, ...turned]).size, 'the turn buttons turn the player').toBe(4);
+        expect(p._mazeQueue.length).toBeGreaterThan(queued);
         const from = at(p.state);
         const cells = ['S', 'N', 'W', 'E'].map((k) => { press(p, k); return at(p.state); });
         expect(new Set([from, ...cells]).size, 'the keys move the player').toBeGreaterThan(1);
@@ -426,6 +444,7 @@ describe('during an automatic walk the keys do nothing (⚖ the maintainer 2026-
             const mana = getGameStateSingleton().getCurrentMana();
             let pressed = 0;
             for (let i = 0; i < 1500 && p._walkUnderWay(); i++) {
+                expect(new Set(greyed(p))).toEqual(new Set([true]));
                 if (pressing) {
                     const before = all(p);
                     expect(pressAll(p)).toBe(KEYS.length);
@@ -436,6 +455,7 @@ describe('during an automatic walk the keys do nothing (⚖ the maintainer 2026-
                 trail.push(at(p.state));
             }
             expect(p._walkUnderWay()).toBe(false);
+            expect(new Set(greyed(p))).toEqual(new Set([false]));
             if (pressing) expect(pressed).toBeGreaterThan(5);
             return { trail, paid: mana - getGameStateSingleton().getCurrentMana(), queue: p._mazeQueue.length, log: p._visualizer._log.length, ended: p._publishLoopsCompleted.mock.calls };
         };
