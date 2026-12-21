@@ -12,7 +12,7 @@
  *
  * Each row boots the app in off-screen iframes, as the player's link does (no `reset=true`), and puts both storages
  * and the host layout back at the end. The case table is app/mode/mysteryCases.js (pinned against the presets by
- * mysteryCases.test.js). Runs in the `fast` batch of test-substrates: its category is one no other batch claims.
+ * mysteryCases.test.js). Runs in the `mystery` batch of test-substrates (testBatches.js).
  */
 import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { registerTest } from '../testRegistry.js';
@@ -579,6 +579,6 @@ for (const [id, name, description, testFunction] of TESTS) {
         description,
         testFunction,
         category: CATEGORY,
-        enabled: false, // enrolled by the substrates config (fast batch)
+        enabled: false, // enrolled by the substrates config (mystery batch)
     });
 }
