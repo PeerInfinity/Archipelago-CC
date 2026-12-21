@@ -26,6 +26,13 @@ const SINK = (() => {
     expect(applyEditOp(w, { op: 'toggleSink', x: 5, y: 3 }).ok).toBe(true);
     return { block_sinks: serializeMazeEntities(w).block_sinks };
 })();
+/** ⛓ lab-maze-pull-tool — what the lab's own tool writes for a trap that pulls you in at (4,2), with its record. */
+const PULL = (() => {
+    const w = deserializeMazeWorld(room(['#######', '#.....#', '#.....#', '#P....#', '#.....#', '#######']));
+    expect(applyEditOp(w, { op: 'setPull', x: 4, y: 2, item: 'Dark Suit' }).ok).toBe(true);
+    const { pulls, obstacleLib } = serializeMazeEntities(w);
+    return { pulls, obstacleLib: { pull_1: obstacleLib?.pull_1 ?? w.obstacleLib.pull_1 } };
+})();
 const PILLAR = { wall: true };
 const LIES = { hand_rules: [{ id: 'h', at: { x: 5, y: 3 }, opens_from: null, covers: [], rule: { rule: 'True_' } }] };
 
@@ -80,6 +87,12 @@ describe.each(['sphereGrowth', 'shuffledSpiral'])('%s', (mode) => {
         expect(SINK.block_sinks).toEqual([{ x: 5, y: 3 }]);
         await expect(grow(mode, pack({ 'A sink': SINK }))).rejects
             .toThrow(`"A sink" can't be used in a generated world: it would lose its places where blocks sink.`);
+    });
+
+    it('a room with a trap that pulls you in, made with the lab\'s tool, is refused by name', async () => {
+        expect([PULL.pulls.length, PULL.obstacleLib.pull_1.kind]).toEqual([1, 'pull']);
+        await expect(grow(mode, pack({ 'A trap': PULL }))).rejects
+            .toThrow(`"A trap" can't be used in a generated world: it would lose its traps that pull you in.`);
     });
 
     it('a room with hand rules has a sentence of its own', async () => {

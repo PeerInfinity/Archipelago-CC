@@ -833,6 +833,8 @@ describe('documentLibrary — source pins', () => {
             'modules/flashPanel/seedlingLibraryFill.test.js',
             // F2: "Make an editable copy" files each copy as a NEW lineage (over the memory backend)
             'modules/mazeRoom/mazeDerivedCopy.test.js',
+            // lab-maze-older-issues: a changed set saved before another document replaces it (over the memory backend)
+            'modules/mazeRoom/mazeKeepOwnWork.test.js',
             // B4: the maze lab's writer rows (over the memory backend; the writer is B3's, with the maze profile)
             'modules/mazeRoom/mazeLibraryMembers.test.js',
             // B6: the Presets panel's "Lab sets" section rows (over the memory backend; the section itself reads through B5's front)

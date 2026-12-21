@@ -52,7 +52,7 @@
 
 import { OPENING_HELD, OPENING_REFUSED, REFUSED_DOCUMENT, REFUSED_ROOM, REFUSED_ROOM_OPEN, createOpeningKeeper } from './labOpening.js';
 import {
-    LAB_EVENTS, addressedTo, assertLevelChanged, assertLoad, assertNavigate,
+    LAB_EVENTS, NOT_LOADED, SET_OVER_EDITS, addressedTo, assertLevelChanged, assertLoad, assertNavigate,
     assertOpenInApworldEditor, assertReady, assertRelease, assertRequestState, assertSelectTile,
     assertStateChanged,
 } from './labProtocol.js';
@@ -70,9 +70,13 @@ import {
  *                  (the page's OWN summary object's fields — never re-derived here)
  *   `payload()`  → the full level payload object, or null before the first draw
  *   `load(payloadObject)`  → the page's ONE reconstruction. Answers (or a promise of) `{refused: <reason>}` when
- *                  the document was NOT taken, a reason of `labOpening.OPENING_REFUSAL_REASONS`
+ *                  the document was NOT taken, a reason of `labOpening.OPENING_REFUSAL_REASONS`; for SEND, `sendWhy` may name the
+ *                  word of `labProtocol.SEND_REFUSED_WHYS`. A second argument holds what came beside the document (`send`: SEND was pressed)
  *   `roomOpenRefused(payloadObject)` → optional: the page's own words when a second host's room is refused here
  *   `roomEdits()` → optional: the unwritten edits of the room open on the page
+ *   `ownRoomEdits()` → optional: the unwritten edits of a room the PERSON opened there; any refuse a host's room too
+ *   `keepOwnWork()` → optional: (a promise of) nothing once the person's own changed document is safe, or
+ *                  `{refused: <reason>}` when it is not. Asked before a host's document may replace it
  *   `opening`  → the page's `labOpening` keeper. A page that opens no rooms for a host may leave it out
  *   `navigate(searchString)` → the page's ONE URL reader, no reload
  */
@@ -149,37 +153,60 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
         announce({ force: true });
     };
 
+    /** ⚖ the maintainer 2026-12-21: a document of the panel's SEND that was not taken. The panel shows it for THAT press. */
+    const answerPress = (data, why) => {
+        if (data.send !== undefined) announceState(opening.report(), { sendRefused: data.send, sendRefusedWhy: why });
+    };
+
     /** Openings released while their document was still on its way in: nobody waits for them when it is held. */
     const releasedEarly = new Set();
 
+    /**
+     * ⚖ the maintainer 2026-12-20: one room at a time (`blocksAnother`), and a person's own room with edits stays too. The
+     * other panel's room is asked first; `roomOpenRefused` speaks of that one only.
+     */
+    const roomInTheWay = (data) => {
+        if (opening.blocksAnother(page.roomEdits?.() ?? 0)) page.roomOpenRefused?.(data.payload);
+        else if (!((page.ownRoomEdits?.() ?? 0) > 0)) return false;
+        refuseLoad(data, REFUSED_ROOM_OPEN);
+        return true;
+    };
+
     async function takeLoad(data) {
-        // ⚖ the maintainer 2026-12-20: one room at a time (`blocksAnother`)
-        if (data.opening && opening.blocksAnother(page.roomEdits?.() ?? 0)) {
-            page.roomOpenRefused?.(data.payload);
-            refuseLoad(data, REFUSED_ROOM_OPEN);
-            return;
-        }
+        if (data.opening && roomInTheWay(data)) return;
         // ⛓ A document nobody waits on has ONE sender, the lab panel's SEND button. It does nothing while another panel
         //   waits, like the page's own load buttons, and says so itself (`procgenLabPanelUI._sendFromBox`)
         if (!data.opening && opening.waits()) {
             refuseLoad(data, REFUSED_ROOM_OPEN);
             return;
         }
+        // ⚖ the maintainer 2026-12-20: a person's own changed set is saved before a host's room replaces it, or it stays
+        if (data.opening && page.keepOwnWork) {
+            const kept = await page.keepOwnWork();
+            if (kept?.refused) {
+                refuseLoad(data, kept.refused);
+                return;
+            }
+            // ⛓ asked again: a room may have been opened, or edited, while the save was on its way
+            if (roomInTheWay(data)) return;
+        }
         // ⛓ F3 — the optional `library` reaches the page as a second argument, ONLY when sent (a page that takes
         //   no second argument, the maze lab's, gets the same one-argument call as before)
         // ⛓ F2 — and the optional `original` the same way, ONLY when sent
         const beside = {
             ...(data.library ? { library: data.library } : {}), ...(data.original ? { original: data.original } : {}),
-            ...(data.destination ? { destination: data.destination } : {}),
+            ...(data.destination ? { destination: data.destination } : {}), ...(data.send !== undefined ? { send: data.send } : {}),
         };
         let answer;
         try {
             answer = await (Object.keys(beside).length ? page.load(data.payload, beside) : page.load(data.payload));
         } catch (e) {
+            answerPress(data, NOT_LOADED);
             refuseLoad(data, REFUSED_DOCUMENT);
             throw e;
         }
         if (answer?.refused) {
+            answerPress(data, answer.sendWhy ?? (answer.refused === REFUSED_ROOM_OPEN ? SET_OVER_EDITS : NOT_LOADED));
             refuseLoad(data, answer.refused);
             return;
         }
@@ -235,8 +262,8 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
 
     /* ── THE PUBLISHES ────────────────────────────────────────────────── */
 
-    /** ⛓ The small one, with what it says about the opening. */
-    function announceState(report) {
+    /** ⛓ The small one, with what it says about the opening. `beside`: an optional field of the protocol. */
+    function announceState(report, beside = {}) {
         if (disposed) return null;
         const summary = page.summary();
         if (!summary) return null;
@@ -251,6 +278,7 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
             edits: summary.edits,
             directives: summary.directives,
             opening: report,
+            ...beside,
         }, assertStateChanged);
     }
 

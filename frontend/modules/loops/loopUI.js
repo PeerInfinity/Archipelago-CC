@@ -231,7 +231,7 @@ export class LoopUI {
               </div>
               <button id="loop-ui-toggle-pause" class="button" disabled title="Start running the queue">Pause</button>
               <button id="loop-ui-step" class="button" disabled title="Run the next queued action, then pause">Step</button>
-              <button id="loop-ui-clear-queue" class="button" disabled title="Remove all queued actions, including movement entries, and return to the start region">Clear Queue</button>
+              <button id="loop-ui-clear-queue" class="button" disabled title="Remove all queued actions, including movement entries, return to the start region and start a new loop">Clear Queue</button>
               <button id="loop-ui-expand-collapse-all" class="button" title="Expand or collapse all region blocks">Expand All</button>
               <button id="loop-ui-compact-view" class="button" title="Toggle a denser view of the action queue">Compact View</button>
             </div>
@@ -247,11 +247,6 @@ export class LoopUI {
                 <label class="auto-resume-label"><input type="checkbox" id="loop-ui-toggle-auto-resume" /> Auto-resume on new action</label>
                 <label class="auto-remove-label"><input type="checkbox" id="loop-ui-toggle-auto-remove" /> Auto-remove completed actions</label>
                 <label class="keep-focused-label" title="Suppress substrate panel activation while the queue is running"><input type="checkbox" id="loop-ui-toggle-keep-focused" /> Keep this panel focused</label>
-                <label class="click-to-queue-label" title="What a location/exit click from another panel does in loop mode: Off = checks immediately; Append = adds to the end of the queue; Rebuild path = clears the queue and builds a path to the target">Click-to-queue: <select id="loop-ui-click-to-queue">
-                  <option value="off">Off</option>
-                  <option value="append">Append to queue</option>
-                  <option value="rebuildPath">Rebuild path (advanced)</option>
-                </select></label>
               </div>
               <!--
                 Procgen-only group. Every control below drives the per-block
@@ -444,43 +439,6 @@ export class LoopUI {
       });
     }
 
-    // Click-to-queue mode. Switching away from 'off' shows a confirm()
-    // gate because both queue modes swallow clicks that would otherwise
-    // check immediately, and 'rebuildPath' additionally clears in-flight
-    // queues on every external click.
-    const clickToQueueSelect = querySelector('#loop-ui-click-to-queue');
-    if (clickToQueueSelect) {
-      const persistedMode = this.displaySettings.getSetting('clickToQueue') || 'off';
-      clickToQueueSelect.value = persistedMode;
-      // Publish the persisted value once so loopEvents.js picks up a
-      // restored non-'off' value across reloads (its own state defaults
-      // to 'off' at module-load time).
-      this.eventBus.publish('loopUI:clickToQueueChanged', { mode: persistedMode });
-      clickToQueueSelect.addEventListener('change', async () => {
-        const previousMode = this.displaySettings.getSetting('clickToQueue') || 'off';
-        const newMode = clickToQueueSelect.value;
-        if (newMode !== 'off') {
-          const confirmed = confirm(
-            newMode === 'rebuildPath'
-              ? 'Set click-to-queue to "Rebuild path"?\n\n' +
-                'Clicking a location or exit in another panel will CLEAR your current queue ' +
-                'and replace it with a path from your current region to the click target.\n\n' +
-                'Clicks will no longer check locations immediately while loop mode is active.'
-              : 'Set click-to-queue to "Append to queue"?\n\n' +
-                'Clicking a location or exit in another panel will append a single action to ' +
-                'the end of your queue; clicks for a different region than the queue ends in are ignored.\n\n' +
-                'Clicks will no longer check locations immediately while loop mode is active.'
-          );
-          if (!confirmed) {
-            clickToQueueSelect.value = previousMode;
-            return;
-          }
-        }
-        await this.displaySettings.setSetting('clickToQueue', newMode, true);
-        this.eventBus.publish('loopUI:clickToQueueChanged', { mode: newMode });
-      });
-    }
-
     // Persistent state banner for manual mode + queue-paused-until-reset.
     // Distinct from the transient clickIgnored banner above — these
     // states persist until the loop resets (paused-until-reset) or
@@ -581,7 +539,7 @@ export class LoopUI {
           message =
             `Blocked ${kindLabel} in ${regionName}: ${reasonText}. ` +
             `In loop mode you can act only while parked on a Manual or Record block — ` +
-            `build the queue with planning clicks (region graph / Click-to-queue) and press Start.`;
+            `build the queue with planning clicks (the Region Graph, or "In Loop mode" at the top of a panel) and press Start.`;
         } else {
           const expectedText = expectedRegion
             ? (reason === 'wrongRegion'
@@ -590,7 +548,7 @@ export class LoopUI {
             : 'the queue has no region yet';
           message =
             `Ignored ${kindLabel}: clicked in ${regionName}, but ${expectedText}. ` +
-            `Queue a regionMove to ${regionName} first, or set Click-to-queue to "Rebuild path" in Controls.`;
+            `Queue a regionMove to ${regionName} first, or set "In Loop mode" at the top of the Locations, Exits or Regions panel to "Rebuild the Loops queue up to it" and click there.`;
         }
         bannerEl.textContent = message;
         bannerEl.style.display = 'block';
@@ -798,15 +756,14 @@ export class LoopUI {
 
   _handleClearQueueClick() {
     // clearQueue stops processing, clears the path (including
-    // regionMoves), clears tracking, teleports to the resolved loop
-    // start, and publishes queueUpdated.
+    // regionMoves), clears tracking, starts a new loop (mana filled, the
+    // player at the loop start), and publishes queueUpdated.
     loopState.clearQueue();
 
     // Reset to idle state
     loopState.isPaused = false;
     loopState._queueCompleted = false;
     const gs = this.gameStateAPI?.getState?.();
-    if (gs) gs.currentMana = gs.maxMana;
 
     this.regionsInQueue.clear();
     this._updateManaDisplay(gs ? gs.currentMana : 100, gs ? gs.maxMana : 100);
@@ -843,22 +800,9 @@ export class LoopUI {
       // Reset loopState properties
       const gs = this.gameStateAPI?.getState?.();
       if (gs) gs.regionXP = new Map();
-      // Clear the path outright.
-      //
-      // ⛔ This was `trimPath(1)` — and `trimPath(regionName, instanceNumber)`
-      // takes a region NAME first, so the literal 1 was read as a region called
-      // "1", matched nothing, was not a start region, and the method warned
-      // "[GameState] Region 1 instance 1 not found in path" and returned with
-      // the path UNTOUCHED. Driven in node before the fix: a 2-entry path stayed
-      // 2 entries; `clearPath()` takes it to 0. A Hard Reset that left the whole
-      // queue standing is exactly what the button promises not to do.
-      if (this.gameStateAPI?.clearPath) {
-        this.gameStateAPI.clearPath();
-      }
-      loopState.currentAction = null;
-      loopState.currentActionIndex = 0;
-      if (gs) gs.currentMana = gs.maxMana;
-      loopState.isProcessing = false;
+      // An empty queue in a new loop: the path cleared, the mana full, the player at the loop start (⚖ the maintainer
+      // 2026-12-21, 502494b0).
+      loopState.clearQueue();
 
       // ADDED: Clear discovery state via its singleton
       discoveryStateSingleton.clearDiscovery();

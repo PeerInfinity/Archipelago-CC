@@ -1107,7 +1107,7 @@ export const URL_GRAMMAR = frz({
                 {
                     "file": "frontend/modules/seedlingDemo/watchViewer.js",
                     "fn": "readParams",
-                    "line": 638,
+                    "line": 640,
                     "role": "read"
                 },
                 {
@@ -1915,13 +1915,13 @@ export const URL_GRAMMAR = frz({
                 {
                     "file": "frontend/modules/mazeRoom/mazeLab.js",
                     "fn": "readLabParams",
-                    "line": 502,
+                    "line": 503,
                     "role": "read"
                 },
                 {
                     "file": "frontend/modules/mazeRoom/mazeLab.js",
                     "fn": "readPresetLinkParams",
-                    "line": 474,
+                    "line": 475,
                     "role": "read"
                 }
             ],
@@ -1930,7 +1930,7 @@ export const URL_GRAMMAR = frz({
                 {
                     "file": "frontend/modules/mazeRoom/mazeLab.js",
                     "fn": "writeLabParams",
-                    "line": 649,
+                    "line": 650,
                     "role": "write"
                 }
             ],

@@ -448,12 +448,23 @@ async function lateSetupSweep(tc) {
     return tc.getOverallResult();
 }
 
-/** Locations opened late lists each location's item ("Item: …"), as a boot-open one does. */
+const DISCOVERY_MODE_KEY = 'moduleSettings.discovery.enableDiscoveryMode';
+
+/**
+ * Locations opened late lists each location's item ("Item: …"), as a boot-open one does. The row sets what it needs: a
+ * world that places items (Adventure), and Discovery off, which an earlier row's Loop mode may have left on (it shows a
+ * location not yet walked to as "???", without its item). It puts back the Discovery override and the world it found.
+ */
 async function lateLocationsShowItems(tc) {
     const componentType = 'locationsPanel';
     const wasOpen = tabItem(componentType) !== null;
     const undo = [];
+    const settings = window.settingsManager;
+    const sourceBefore = stateManager.getRawJsonDataSource();
+    const discoveryBefore = settings.hasOverride(DISCOVERY_MODE_KEY) ? await settings.getSetting(DISCOVERY_MODE_KEY) : undefined;
     try {
+        await tc.loadRulesFromFile(ADVENTURE_RULES);
+        await settings.updateSetting(DISCOVERY_MODE_KEY, false, { persist: false });
         const showItems = await window.settingsManager?.getSetting?.('moduleSettings.commonUI.showLocationItems', true);
         const itemCount = stateManager.getStaticData()?.locationItems?.size ?? 0;
         tc.reportCondition(`precondition: "Show location items" is on (${showItems}) and the world places items (${itemCount})`,
@@ -468,6 +479,10 @@ async function lateLocationsShowItems(tc) {
     } finally {
         for (const off of undo.reverse()) off();
         await putBack(tc, componentType, wasOpen);
+        if (discoveryBefore === undefined) await settings.clearOverride(DISCOVERY_MODE_KEY);
+        else await settings.updateSetting(DISCOVERY_MODE_KEY, discoveryBefore, { persist: false });
+        // Only a world loaded from a file can be loaded again; any other leaves Adventure on.
+        if (typeof sourceBefore === 'string' && /_rules\.json$/.test(sourceBefore)) await tc.loadRulesFromFile(sourceBefore);
     }
     return tc.getOverallResult();
 }

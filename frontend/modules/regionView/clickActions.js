@@ -16,10 +16,11 @@
  * `regionActions.js`, plus the few named below) and the click's `ctx`.
  *
  * ⛓ THE LISTS (PANEL-CLICKS-1, ⚖ the maintainer 488d067e): the Locations panel runs its `location` clicks and the Exits
- * panel its `exit` clicks through the same registry, each by its own settings: no box in another panel changes them.
+ * panel its `exit` clicks through the same registry, each by its own settings: no box in another panel changes them. The
+ * Regions panel's location clicks too (PANEL-CLICKS-2).
  *
  * AN ACTION is `{ id, owner, label, target: 'region'|'location'|'exit', kind: 'toggle'|'choice', choices?, order?, run,
- *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo? }`.
+ *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo?, offLabel?, shown?, replaces?, confirmChoice? }`.
  *   - `id` is namespaced by its owner: `path.route`, `path.checkAll`, `path.check`, `regions.open`, `flash.teleport`.
  *   - `kind: 'toggle'` is on when the panel's setting for it is `true`. `kind: 'choice'` is on when the setting is a
  *     value (`choices` lists the allowed values), off when it is `false`, `null` or absent.
@@ -35,6 +36,12 @@
  *   - `choiceOffered(value, panelId)` (optional): false leaves one value of a choice out of that panel's menu.
  *   - `choiceLoaded(value)` (optional): false = what the value needs is not part of this page. A menu then shows it only
  *     when it is the stored value, as "(not loaded)"; a click on it does nothing.
+ *   - `offLabel` (optional): the text of a choice's first option (its off value). Default: "off".
+ *   - `shown()` (optional): false = not there now (no row, no part of the line, no run); the stored value is kept. Its owner
+ *     calls `clickActionsChanged()` when the answer changes.
+ *   - `replaces` (optional): the id of the action this one takes the place of while it is on (`activeActions`).
+ *   - `confirmChoice(value)` (optional): a question the strip asks when the person chooses `value`, or null. "No" keeps the
+ *     old choice.
  *   - `run(h, ctx)` gets the panel's handles and `{ panelId, target, regionName, locationName?, exitName?, discovery?,
  *     settings, value }` (`value` = this action's setting). It returns the `regionActions` result shape (`{ ok, … }`).
  *
@@ -43,8 +50,8 @@
  *       region:   { 'path.route': { from: 'pathEnd' | 'start' | 'player' } | false,
  *                   'path.checkAll': false,
  *                   'regions.open': true, … },           // ids of actions not registered here are KEPT
- *       location: { 'path.check': 'now' | 'bot' | 'addToPath' | false, … },
- *       exit:     { 'path.takeExit': 'now' | 'bot' | false } }   // the Exits panel only
+ *       location: { 'path.check': 'now' | 'bot' | 'addToPath' | false, 'loops.queueLocation': 'append' | 'rebuild' | false, … },
+ *       exit:     { 'path.takeExit': 'now' | 'bot' | false, 'loops.queueExit': … } }   // the Exits panel only
  *
  * The built-in actions (owner `path`, "Path & movement") call `regionActions.js` only, in the same sequence the
  * Region Graph's handlers do today (`regionGraph/graphInteractionManager.js` `handleRegionNodeClick` /
@@ -83,26 +90,10 @@ export function isClickFromPanel(data, panelId) {
     return !!data && data.panelId === panelId;
 }
 
-/**
- * The `user:locationCheck` `originator` strings of the two map panels' click checks (the Region Graph's
- * `regionGraph/regionGraphOriginators.js`, the Region Map's `regionMap/regionMapClickActions.js`; pinned equal to them
- * by `clickActions.test.js`). Flash's "TP on UI click" box ignores a check with one of them (⚖ user,
- * 2026-11-20T16:29:00Z: a map click teleports only through the map's own `flash.teleport*` option).
- */
-export const MAP_CLICK_ORIGINATORS = Object.freeze(['RegionGraphCheck', 'RegionGraphBulkCheck', 'regionMapCheck', 'regionMapBulkCheck']);
-
-/** Is `originator` one of the two map panels' click checks? */
-export function isMapClickOriginator(originator) {
-    return MAP_CLICK_ORIGINATORS.includes(originator);
-}
-
 /** The Locations card's `user:locationCheck` `originator`. */
 export const LOCATION_CARD_ORIGINATOR = 'LocationCardClick';
-
-/** Is `originator` a click check of a panel with its own "On click" strip? Flash's "TP on UI click" box ignores these. */
-export function isStripClickOriginator(originator) {
-    return originator === LOCATION_CARD_ORIGINATOR || isMapClickOriginator(originator);
-}
+/** The Regions panel's. */
+export const REGION_PANEL_ORIGINATOR = 'RegionPanelCheck';
 
 /** The `source` prefix of every built-in path move (R7). `loops/loopModeExemptions.js` plans on it. */
 export const PATH_SOURCE_PREFIX = 'regionView-path';
@@ -151,6 +142,26 @@ export function onClickActionsChanged(listener) {
     return () => { listeners.delete(listener); };
 }
 
+/** An action's owner says that its `shown()` may answer differently now: every strip draws itself again. */
+export function clickActionsChanged() { notifyChanged(); }
+
+/* ── the Loops queue ─────────────────────────────────────────────────── */
+
+/**
+ * ⛓ "IN LOOP MODE" (PANEL-CLICKS-2, ⚖ the maintainer 2026-12-20, 6cbdbfed) — a click whose panel sends it to the Loops queue
+ * goes out as the panel's own event with ONE more field, `loopQueue: 'append' | 'rebuild'`, which only the Loops module's
+ * handlers read (`loops/loopEvents.js`). This is the only place that asks for the field, so no other sender of a check (a
+ * game, the Spoiler Checklist, the proof panels) can carry it. The Loops module's rows call this (`loops/loopClickActions.js`).
+ */
+export function sendClickToLoopsQueue(h, ctx) {
+    const queued = { ...ctx, loopQueue: ctx.value };
+    if (ctx.target === 'exit') return h.takeExitNow?.(queued) ?? { ok: false, reason: 'no-exit-handle' };
+    if (checksBlocked(ctx)) return { ok: false, reason: 'checks-disabled' };
+    if (h.checkNow) return h.checkNow(queued);
+    return actions.checkLocation(h, { locationName: ctx.locationName, regionName: ctx.regionName,
+        originator: h.originators?.check, loopQueue: ctx.value });
+}
+
 /* ── the bot ─────────────────────────────────────────────────────────── */
 
 /**
@@ -171,9 +182,10 @@ function sendBot(target) {
     return botSender ? botSender.send(target) : { ok: false, reason: 'bot-not-loaded' };
 }
 
-/** Does `settings` send the bot for a click on one of `targets`? (The strip's "Bot: …" line shows then.) */
-export function sendsBot(settings, targets = TARGETS) {
-    return targets.some((t) => [BUILT_IN_IDS.check, BUILT_IN_IDS.takeExit].some((id) => settings?.[t]?.[id] === 'bot'));
+/** Does a click of panel `panelId` on one of `targets` send the bot now? (The strip's "Bot: …" line shows then.) */
+export function sendsBot(settings, targets = TARGETS, panelId = null) {
+    return targets.some((t) => activeActions(t, panelId, settings?.[t]).some(({ desc, value }) =>
+        value === 'bot' && (desc.id === BUILT_IN_IDS.check || desc.id === BUILT_IN_IDS.takeExit)));
 }
 
 /**
@@ -183,7 +195,7 @@ export function sendsBot(settings, targets = TARGETS) {
 export function registerClickAction(desc) {
     if (!desc || typeof desc !== 'object') throw new Error('registerClickAction: a descriptor object is required');
     const { id, owner, label, target, kind, choices, order, run, summary, choiceLabels, choiceOffered, choiceLoaded, initial,
-        offeredTo } = desc;
+        offeredTo, offLabel, shown, replaces, confirmChoice } = desc;
     if (typeof id !== 'string' || !id) throw new Error('registerClickAction: `id` must be a non-empty string');
     if (typeof owner !== 'string' || !owner) throw new Error(`registerClickAction(${id}): \`owner\` must be a non-empty string`);
     if (!id.startsWith(`${owner}.`)) {
@@ -203,7 +215,7 @@ export function registerClickAction(desc) {
         throw new Error(`registerClickAction(${id}): \`choiceLabels\` must be an object`);
     }
     if (initial !== undefined && typeof initial !== 'function') throw new Error(`registerClickAction(${id}): \`initial\` must be a function`);
-    for (const [name, fn] of Object.entries({ choiceOffered, choiceLoaded })) {
+    for (const [name, fn] of Object.entries({ choiceOffered, choiceLoaded, shown, confirmChoice })) {
         if (fn !== undefined && typeof fn !== 'function') throw new Error(`registerClickAction(${id}): \`${name}\` must be a function`);
     }
     if (offeredTo !== undefined && typeof offeredTo !== 'function') {
@@ -214,7 +226,8 @@ export function registerClickAction(desc) {
         throw new Error(`registerClickAction: duplicate id "${id}" (already registered by "${held.desc.owner}")`);
     }
     const frozen = Object.freeze({ id, owner, label: label ?? id, target, kind, choices, order: order ?? ORDER.panel, run,
-        summary, choiceLabels: choiceLabels ? Object.freeze({ ...choiceLabels }) : undefined, choiceOffered, choiceLoaded, initial, offeredTo });
+        summary, choiceLabels: choiceLabels ? Object.freeze({ ...choiceLabels }) : undefined, choiceOffered, choiceLoaded, initial, offeredTo,
+        offLabel, shown, replaces, confirmChoice });
     registry.set(id, { desc: frozen, seq: seq++ });
     notifyChanged();
     return frozen;
@@ -239,11 +252,11 @@ export function isOfferedTo(desc, panelId) {
 
 /**
  * The registered actions for `target`, in run order (`order`, then registration order). With `panelId`, only those
- * offered to that panel (`offeredTo`).
+ * offered to that panel (`offeredTo`). One that is not there now (`shown`) is left out.
  */
 export function listClickActions(target, panelId = null) {
     return [...registry.values()]
-        .filter((e) => e.desc.target === target && isOfferedTo(e.desc, panelId))
+        .filter((e) => e.desc.target === target && isOfferedTo(e.desc, panelId) && e.desc.shown?.() !== false)
         .sort((a, b) => (a.desc.order - b.desc.order) || (a.seq - b.seq))
         .map((e) => e.desc);
 }
@@ -288,8 +301,18 @@ export function isOn(desc, value) {
 }
 
 /**
+ * What a click of `panelId` on `target` runs by `wanted` (the panel's `settings[target]`), in run order:
+ * `[{ desc, value }]`. An action that is on and `replaces` another runs in that one's place, on or off.
+ */
+export function activeActions(target, panelId, wanted) {
+    const all = listClickActions(target, panelId).map((desc) => ({ desc, value: effectiveValue(desc, panelId, wanted) }));
+    const instead = new Map(all.filter((a) => a.desc.replaces && isOn(a.desc, a.value)).map((a) => [a.desc.replaces, a]));
+    return all.filter((a) => !a.desc.replaces).map((a) => instead.get(a.desc.id) ?? a).filter((a) => isOn(a.desc, a.value));
+}
+
+/**
  * Run every action this panel's settings enable for one click, in the R8 order.
- * @param {string} panelId - the clicking panel ('regionGraph', 'regionMap', 'locations', 'exits'); names the path `source`
+ * @param {string} panelId - the clicking panel ('regionGraph', 'regionMap', 'regions', 'locations', 'exits'); names the path `source`
  * @param {'region'|'location'|'exit'} target
  * @param {object} ctx - { regionName, locationName?, exitName?, discovery? } (discovery = { active, settings })
  * @param {object} settings - the panel's `clickActions` object (never written)
@@ -306,16 +329,12 @@ export function runClickActions(panelId, target, ctx, settings, h) {
     const wanted = settings[target] ?? {};
     const results = [];
     const skipped = [];
-    const registered = listClickActions(target, panelId);
-    const known = new Set(registered.map((d) => d.id));
     for (const [id, value] of Object.entries(wanted)) {
-        if (known.has(id) || registry.has(id)) continue;
+        if (registry.has(id)) continue;
         if (value === false || value === null || value === undefined) continue;
         skipped.push({ id, reason: 'unregistered' });
     }
-    for (const desc of registered) {
-        const value = effectiveValue(desc, panelId, wanted);
-        if (!isOn(desc, value)) continue;
+    for (const { desc, value } of activeActions(target, panelId, wanted)) {
         const result = desc.run(h, { ...ctx, panelId, target, settings, value });
         results.push({ id: desc.id, owner: desc.owner, result });
     }
@@ -430,7 +449,8 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         kind: 'choice',
         choices: LOCATION_CHECK,
         choiceLabels: { now: 'Check it now', bot: 'Send the bot to check it', addToPath: 'Add the check to the path' },
-        // "Add the check to the path" needs the route setting, which only a panel with a Region list has.
+        // "Add the check to the path" takes the route setting of a panel with a Region list; the Regions panel adds only
+        // the check, as it always did.
         choiceOffered: (v, panelId) => v !== 'addToPath' || panelId !== 'locations',
         choiceLoaded: (v) => v !== 'bot' || botSender !== null,
         summary: (v) => ({ now: 'check', bot: 'send the bot', addToPath: 'add check to path' })[v] ?? null,
@@ -442,6 +462,12 @@ export const BUILT_IN_ACTIONS = Object.freeze([
             if (checksBlocked(ctx)) return { ok: false, reason: 'checks-disabled' };
             if (ctx.value === 'addToPath') {
                 const route = ctx.settings?.region?.[BUILT_IN_IDS.route];
+                // "Move the player there" adds nothing to the path, so the check would begin the Loops queue: asked before
+                // the move, a refused click moves nobody. The other routes begin at the start.
+                if (validRoute(route) && route.from === 'player'
+                    && h.gameState?.refuseQueueStart?.('location', ctx.regionName, { locationName: ctx.locationName })) {
+                    return { ok: false, reason: 'queue-start', moved: null };
+                }
                 const moved = validRoute(route) ? routeTo(h, ctx.regionName, route, ctx.panelId) : null;
                 const added = actions.addLocationCheckToPath(h, ctx.locationName, ctx.regionName);
                 return { ...added, moved };
@@ -511,7 +537,7 @@ export const REGIONS_OPEN_ID = 'regions.open';
  * The panel-owned actions CA-S4 added, by id (each registered by its owner's module). Their first value is PER PANEL
  * (`initial(panelId)`), so the Region Map's first-run copy of the Region Graph's config (⚖ R4) leaves them out
  * (`withoutPerPanelInitials`) and each panel takes its own: ⚖ user 2026-11-20T16:29:00Z, *"Per-map option
- * (Recommended)"*: the Graph's teleport starts with the Flash box's setting, the Map's starts OFF.
+ * (Recommended)"*. The Loops module's two rows are here so that a "Rebuild" chosen in the Graph never starts in the Map.
  */
 export const PANEL_ACTION_IDS = Object.freeze({
     flashTeleport: 'flash.teleport',                 // region (Flash panel)
@@ -520,6 +546,8 @@ export const PANEL_ACTION_IDS = Object.freeze({
     regionsScrollTo: 'regions.scrollTo',             // location (Regions panel)
     graphCentre: 'regionGraph.centre',               // region (Region Graph; offered to the other map)
     mapCentre: 'regionMap.centre',                   // region (Region Map; offered to the other map)
+    queueLocation: 'loops.queueLocation',            // location (Loops; shown in Loop mode)
+    queueExit: 'loops.queueExit',                    // exit (Loops; shown in Loop mode)
 });
 
 /** `settings` without the `PANEL_ACTION_IDS` (a new object; every other id kept). The Map's first-run copy. */

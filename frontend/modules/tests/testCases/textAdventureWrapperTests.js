@@ -611,9 +611,8 @@ registerTest({
  * substrate location check is BLOCKED unless the queue is parked on a
  * matching Manual/Record block.
  *
- * Historically this test asserted the opposite (the 2026-06 rework's
- * clickToQueue=off pass-through: any loop-mode click checked
- * immediately). Under M3b that default is retired — free play would
+ * Historically this test asserted the opposite (any loop-mode click
+ * checked immediately). Under M3b that default is retired — free play would
  * bypass the loop economy and corrupt parked blocks — so the same flow
  * now asserts both halves of the new contract:
  *   1. Not parked (queue not running) → the check does NOT happen and

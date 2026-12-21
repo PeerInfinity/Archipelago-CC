@@ -349,6 +349,93 @@ describe('the walker in the panel: Archipelago decides', () => {
             expect(walker().waiting).toBe(false);
             expect(WALKS[who].ended()).toBe(true);
         });
+        describe('the Loops queue begins a new loop (Clear Queue, "Rebuild", Restart, out of mana)', () => {
+            const newLoop = () => {
+                eventBus.registerPublisher?.('loopState:loopReset', 'loops');
+                eventBus.publish('loopState:loopReset', {}, 'loops');
+            };
+            const pending = () => panel._mazeQueue.length - panel._mazeQueue.cursor;
+            /** The queue walks an open corridor to its end, stopped by `newLoop` on its first cells. */
+            const walksToTheEnd = () => {
+                load(corridor({ door: null, length: 12, items: { 11: 'gem', 1: 'key_red' } }));
+                loopAction(11);
+                while (walker().player_pos.x < 3) vi.advanceTimersByTime(20);
+            };
+
+            it('the walk it drove stops where it is and answers nothing, then or later', () => {
+                walksToTheEnd();
+                const at = walker().player_pos.x;
+                expect([at, pending() > 0, panel._visualizer.isRunning()]).toEqual([3, true, true]);
+                newLoop();
+                expect([panel._loopsDrivenAction, pending(), panel._visualizer.isRunning()]).toEqual([null, 0, false]);
+                say({ give: { key_red: 1 }, accept: ['at 1'] });
+                vi.advanceTimersByTime(60000);
+                expect(walker().player_pos.x).toBe(at);
+                expect(done).toEqual([]);
+            });
+
+            it.each([
+                ['its goal is elsewhere', 11],
+                ['the player lands on the exit it was walking to', 0],
+            ])('the same room loaded again, %s: the ended walk is not taken up, nobody moves or leaves', (_what, goal) => {
+                const left = [];
+                const world = corridor({ door: null, length: 12, items: { 11: 'gem' } });
+                world.exits.set('0,0', { exit_id: 'back', exitName: 'back', x: 0, y: 0, targetRegion: 'Before' });
+                load(world);
+                panel._visualizer._onExitCross = (exit) => left.push(exit.exit_id);
+                loopAction(11);
+                while (walker().player_pos.x < 3) vi.advanceTimersByTime(20);
+                panel._visualizer.walkToTile({ x: goal, y: 0 });
+                newLoop();
+                load(world);
+                const at = walker().player_pos;
+                panel._visualizer.play();
+                vi.advanceTimersByTime(60000);
+                expect([walker().target, walker().player_pos, left]).toEqual([null, at, []]);
+            });
+
+            it('a walk that waits for Archipelago: the waiting ends and answers nothing', () => {
+                connected(true);
+                WALKS['the loop queue'].go();
+                expect(walker().waiting).toBe(true);
+                newLoop();
+                expect(walker().waiting).toBe(false);
+                vi.advanceTimersByTime(60000);
+                expect(done).toEqual([true]); // the first action's own
+            });
+
+            it('an Explore that waits for Archipelago at its end answers nothing either', () => {
+                connected(true);
+                panel.fogEnabled = true;
+                load(corridor({ door: null }));
+                panel._onLoopsSubstrateActionBegan({ action: { type: 'customAction', actionName: 'explore', sourceRegion: 'R' } });
+                vi.advanceTimersByTime(5000);
+                expect([walker().waiting, panel._loopsDrivenAction?.actionName, done]).toEqual([true, 'explore', []]);
+                newLoop();
+                vi.advanceTimersByTime(60000);
+                expect([walker().waiting, done]).toEqual([false, []]);
+            });
+
+            it('the new queue\'s own action walks and answers once', () => {
+                walksToTheEnd();
+                newLoop();
+                loopAction(11);
+                vi.advanceTimersByTime(20000);
+                expect([walker().player_pos.x, done]).toEqual([11, [true]]);
+            });
+
+            it('the Playback Bot\'s walk and the player\'s own go on; a world load with no walk changes nothing', () => {
+                newLoop();
+                panel._handleWalkToCommand({ kind: 'location', name: 'at 2' });
+                panel._visualizer.play();
+                vi.advanceTimersByTime(100);
+                const running = panel._visualizer.isRunning();
+                newLoop();
+                expect([running, panel._visualizer.isRunning()]).toEqual([true, true]);
+                vi.advanceTimersByTime(5000);
+                expect([walker().player_pos.x, done]).toEqual([2, []]);
+            });
+        });
         it('an item that comes after the wait lifts "Done."', async () => {
             connected(false);
             WALKS.Instant.go();

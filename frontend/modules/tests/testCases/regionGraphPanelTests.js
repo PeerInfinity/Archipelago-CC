@@ -1526,71 +1526,6 @@ export async function testRegionGraphClickDiscover(testController) {
   return testController.getOverallResult();
 }
 
-/**
- * THE REGIONS PANEL'S LOCATION CLICK FOLLOWS THE GRAPH'S STRIP (CA-S4): it reads the Region Graph's resolved
- * `clickActions.location['path.check']` (it read the old `addLocationsToPath` key, kept in step by CA-S2's mirror,
- * now retired). With "add the check to the path", a click on an accessible location in the Regions panel queues it
- * in the path and checks nothing; with "check it now", the same click checks it. Sets its own state; reloads the world.
- */
-export async function testRegionsLocationClickFollowsGraphStrip(testController) {
-  const ctx = buildContext({ eventBus: testController.eventBus });
-  const before = ctx.rulesSource();
-  let showAllBox = null;
-  let showAllWas = null;
-  try {
-    const { defaultClickActions } = await import('../../regionView/clickActions.js');
-    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
-    const withCheck = (choice) => { const s = defaultClickActions(); s.location['path.check'] = choice; return s; };
-    await ctx.setSetting(CLICK_ACTIONS, withCheck('addToPath'));
-    const staticData = stateManagerProxySingleton.getStaticData();
-    let target = null;
-    for (const [regionName, regionData] of staticData?.regions ?? []) {
-      for (const location of regionData?.locations ?? []) {
-        if (!target && locationState(ctx.snapshot(), staticData, location, { regionName }) === 'accessible') {
-          target = { name: location.name, region: regionName };
-        }
-      }
-    }
-    if (!target) throw new Error('no accessible unchecked location');
-    testController.eventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' }, 'tests');
-    // Show every region (the target need not be on the visited path); put the box back after
-    showAllBox = document.querySelector('#show-all-regions');
-    showAllWas = showAllBox?.checked ?? null;
-    if (showAllBox && !showAllBox.checked) showAllBox.click();
-    const wrapper = () => document.querySelector(`li.location-item[data-location-name="${CSS.escape(target.name)}"] .location-wrapper`);
-    const block = () => document.querySelector(`.region-block[data-region="${CSS.escape(target.region)}"]`);
-    await testController.pollForCondition(() => !!block(), `the Regions panel shows the region ${target.region}`, 5000, 100);
-    // A collapsed block renders no locations: expand it with its own header (as a user would)
-    if (!wrapper()) block()?.querySelector('.region-header')?.click();
-    const shown = await testController.pollForCondition(() => !!wrapper(), `the Regions panel shows ${target.name}`, 5000, 100);
-    if (!shown) {
-      const items = [...document.querySelectorAll('li.location-item')];
-      testController.log(`Regions panel: ${items.length} location items; ${target.name}'s: ${items.filter((li) => li.dataset.locationName === target.name).map((li) => li.outerHTML.slice(0, 300)).join(' | ') || 'none'}; region blocks ${[...document.querySelectorAll('.region-block')].map((b) => `${b.dataset.region}:${b.className}`).join(',')} (target ${target.region}); world ${ctx.rulesSource()}; the panel ${document.querySelector('.regions-panel-container, #regions-panel') ? 'mounted' : 'NOT found'}`);
-      throw new Error(`the Regions panel shows no clickable ${target.name}`);
-    }
-    const queued = () => (getGameStateSingleton().getPath?.() ?? []).some((e) => e.type === 'locationCheck' && e.locationName === target.name);
-    wrapper().click();
-    const inPath = await testController.pollForCondition(queued, `${target.name} queued in the path`, 5000, 50);
-    testController.reportCondition(`the Graph's strip says "add the check to the path": a Regions-panel click queues "${target.name}"`,
-      inPath && !(ctx.snapshot()?.checkedLocations ?? []).includes(target.name));
-    await ctx.setSetting(CLICK_ACTIONS, withCheck('now'));
-    const again = await testController.pollForCondition(() => !!wrapper(), `${target.name} still clickable`, 5000, 100);
-    if (!again) throw new Error(`${target.name} is no longer clickable`);
-    wrapper().click();
-    const checked = await testController.pollForCondition(
-      () => (ctx.snapshot()?.checkedLocations ?? []).includes(target.name), `${target.name} checked`, 5000, 100);
-    testController.reportCondition(`the Graph's strip says "check it now": the same click checks "${target.name}"`, checked);
-  } catch (error) {
-    testController.reportCondition(`Regions-panel location click test error-free: ${error.message}`, false);
-  } finally {
-    if (showAllBox && showAllWas !== null && showAllBox.checked !== showAllWas) showAllBox.click();
-    await ctx.restoreSettings();
-    await restoreWorld(testController, ctx, before, { always: true });
-    ctx.dispose();
-  }
-  return testController.getOverallResult();
-}
-
 // Register all tests
 registerTest({
   id: 'test_region_graph_panel_activation',
@@ -1725,13 +1660,4 @@ registerTest({
   testFunction: testRegionGraphClickDiscover,
   enabled: false,
   description: 'CA-S4: with discovery on and clickDiscoversRegion, a tap discovers an undiscovered region (the registered discovery.discover); with loop mode\'s bundle it discovers nothing',
-});
-
-registerTest({
-  id: 'test_regions_location_click_follows_graph_strip',
-  name: 'Regions panel: a location click follows the Region Graph\'s strip',
-  category: 'Region Graph',
-  testFunction: testRegionsLocationClickFollowsGraphStrip,
-  enabled: false,
-  description: 'CA-S4: the Regions panel reads the Graph\'s clickActions location choice: "add to path" queues the check, "check it now" checks it',
 });

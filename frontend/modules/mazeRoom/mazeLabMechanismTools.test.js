@@ -122,7 +122,7 @@ describe('what the selects offer', () => {
         expect(buttonSignalChoices(w, false, t.selectedIn(w))).toEqual([{ value: 'button_1_held', label: 'new signal' }]);
     });
 
-    it('⛓ the only sender of a signal something waits for keeps it; after any change the form offers, no line says a button still there is gone', () => {
+    it('⛓ the only sender of a signal something waits for may leave it; after any change the form offers, no line says a button still there is gone', () => {
         const w = fresh();
         const t = armed('mechButton');
         click(w, t, 2, 1);
@@ -141,8 +141,10 @@ describe('what the selects offer', () => {
             }
         };
         click(w, t, 2, 1);
-        expect(buttonSignalChoices(w, false, t.selectedIn(w))).toEqual([{ value: 'button_1_held', label: 'same as door at (6,1)' }]);
+        expect(buttonSignalChoices(w, false, t.selectedIn(w))).toEqual([{ value: null, label: 'new signal' }, { value: 'button_1_held', label: 'same as door at (6,1)' },
+            { value: 'button_2_held', label: 'same as button at (2,3)' }]);
         everyChange(w);
+        expect([...new Set(said)]).toEqual(['The button at (2,1) no longer sends its old signal. Still waiting for it: door at (6,1).']);
         // both buttons on the one signal: either may leave it
         ok(w, { op: 'setMechButton', x: 2, y: 3, id: 'button_2', latch: false, signal: 'button_1_held' });
         click(w, t, 2, 1);
@@ -217,5 +219,83 @@ describe('the lines after a press', () => {
         click(w, armed('mechLock', { item: 'Shield', side: 'W' }), 4, 2);
         ok(w, { op: 'setSignalDoor', x: 6, y: 1, signal: 'lock_1_open' });
         expect(after(w, { op: 'clearEntity', x: 4, y: 2 }).join(' ')).toContain('door at (6,1)');
+    });
+
+    /** The status line of one press: the op's own sentence, then its lines. */
+    const status = (w, op) => { const before = cloneWorld(w); const r = ok(w, op); return [r.description, ...strikeLinesAfter(before, w, r.op)].filter(Boolean).join(' '); };
+    const RED = { op: 'setObstacle', id: 'door_red' };
+
+    it('a button that leaves its signal says what still waits for it; not while another sends it, nor for a change of how it is pressed', () => {
+        const w = fresh();
+        const t = armed('mechButton');
+        click(w, t, 2, 1);
+        ok(w, { op: 'setSignalDoor', x: 6, y: 1, signal: 'button_1_held' });
+        click(w, t, 2, 1);
+        expect(status(w, t.changeOp(w, { latch: true }))).not.toContain('Still waiting');
+        expect(status(w, t.changeOp(w, { signal: null }))).toBe('Placed a button at (2,1). Once pressed, it stays down until the player leaves the room. '
+            + 'The button at (2,1) no longer sends its old signal. Still waiting for it: door at (6,1).');
+        const two = fresh();
+        click(two, t, 2, 1);
+        ok(two, { op: 'setMechButton', x: 2, y: 3, id: 'button_2', latch: false, signal: 'button_1_held' });
+        ok(two, { op: 'setSignalDoor', x: 6, y: 1, signal: 'button_1_held' });
+        click(two, t, 2, 1);
+        expect(status(two, t.changeOp(two, { signal: null }))).not.toContain('Still waiting');
+    });
+
+    it('an obstacle placed over a rope, light pole or one-sided lock says that it replaced it', () => {
+        const struck = (feature, x = 4) => ({ op: 'setStruck', x, y: 2, feature, action: 'strike_1', item: 'Key', key: null, id: `${feature}_1`, signal: 'T' });
+        const over = (w, signal) => { ok(w, { op: 'setSignalDoor', x: 6, y: 2, signal }); return status(w, { ...RED, x: 4, y: 2 }); };
+        const rope = fresh();
+        ok(rope, struck('rope'));
+        expect(over(rope, 'T')).toBe("Placed obstacle door_red at (4,2). It replaced the rope there, and nothing else sends the rope's signal. Still waiting for it: door at (6,2).");
+        const pole = fresh();
+        ok(pole, struck('pole'));
+        expect(over(pole, 'T')).toBe("Placed obstacle door_red at (4,2). It replaced the light pole there, and nothing else sends the light pole's signal. Still waiting for it: door at (6,2).");
+        const lock = fresh();
+        ok(lock, { op: 'setSidedLock', x: 4, y: 2, id: 'lock_1', side: 'S', item: 'Shield' });
+        expect(over(lock, 'lock_1_open')).toBe("Placed obstacle door_red at (4,2). It replaced the one-sided lock there, and nothing else sends the lock's signal. Still waiting for it: door at (6,2).");
+    });
+
+    it('a rope of several tiles is replaced only with its last one, whichever tile gave it its name', () => {
+        const w = fresh();
+        ok(w, { op: 'setStruck', x: 4, y: 2, feature: 'rope', action: 'strike_1', item: 'Key', key: null, id: 'rope_1', signal: 'T' });
+        ok(w, { op: 'setStruck', x: 5, y: 2, feature: 'rope', id: 'rope_1' });
+        ok(w, { op: 'setSignalDoor', x: 7, y: 2, signal: 'T' });
+        expect(status(w, { ...RED, x: 4, y: 2 })).toBe('Placed obstacle door_red at (4,2).');
+        expect(status(w, { ...RED, x: 5, y: 2 })).toBe("Placed obstacle door_red at (5,2). It replaced the rope there, and nothing else sends the rope's signal. Still waiting for it: door at (7,2).");
+    });
+
+    it('a trap with no sender left says which way its arrows now fly, and nothing when only its firing changes', () => {
+        const w = fresh();
+        click(w, armed('mechButton'), 2, 1);
+        ok(w, { op: 'setArrowTrap', x: 2, y: 3, id: 't1', signal: 'button_1_held', fires: 'while_active', lane: ['2,3', '3,3'] });
+        const t = armed('mechTrap', { selected: '2,3' });
+        expect(status(w, t.changeOp(w, { side: 'E' }))).toBe('Placed an arrow trap at (2,3). It fires while the signal from button at (2,1) is on.');
+        ok(w, { op: 'clearEntity', x: 2, y: 1 });
+        expect(status(w, t.changeOp(w, { side: 'N' }))).toBe('The arrows now fly N.');
+        expect(status(w, t.changeOp(w, { fires: 'unless_active' }))).toBe('');
+        expect(status(w, t.changeOp(w, { side: 'N' }))).toBe('');
+        // walled in, its lane is its own tile whichever way it faces: no way to name
+        for (const [x, y] of [[1, 3], [3, 3], [2, 2]]) w.tiles[y * w.width + x] = 1;
+        expect(status(w, t.changeOp(w, { side: 'E' }))).toBe('');
+    });
+
+    it('a wall painted over a trap\'s or pulser\'s tile says who still covers it, right after the op\'s sentence', () => {
+        const w = fresh();
+        click(w, armed('mechButton'), 2, 1);
+        ok(w, { op: 'setTile', x: 4, y: 2, tile: 'wall' });
+        ok(w, { op: 'setPulser', x: 4, y: 2, signal: 'button_1_held', reach: ['4,1', '4,3'] });
+        ok(w, { op: 'setArrowTrap', x: 2, y: 3, id: 't1', signal: 'button_1_held', fires: 'while_active', lane: ['3,3', '4,3'] });
+        expect(status(w, { op: 'setTile', x: 3, y: 3, tile: 'wall' })).toBe('Set tile (3,3) to wall. The arrow trap at (2,3) still covers it.');
+        expect(status(w, { op: 'setTile', x: 3, y: 3, tile: 'wall' })).not.toContain('still');
+        expect(status(w, { op: 'setTile', x: 3, y: 3, tile: 'floor' })).toBe('Set tile (3,3) to floor.');
+        expect(status(w, { op: 'setTile', x: 4, y: 1, tile: 'wall' })).toBe('Set tile (4,1) to wall. The pulser at (4,2) still reaches it.');
+        expect(status(w, { op: 'setTile', x: 4, y: 3, tile: 'wall' })).toBe('Set tile (4,3) to wall. The arrow trap at (2,3) still covers it. The pulser at (4,2) still reaches it.');
+        expect(status(w, { op: 'setTile', x: 6, y: 3, tile: 'wall' })).toBe('Set tile (6,3) to wall.');
+        // before the line about a lock the wall shuts
+        const v = fresh();
+        click(v, armed('mechLock', { item: 'Shield', side: 'S' }), 4, 2);
+        ok(v, { op: 'setArrowTrap', x: 2, y: 3, id: 't1', signal: 'lock_1_open', fires: 'while_active', lane: ['4,3'] });
+        expect(status(v, { op: 'setTile', x: 4, y: 3, tile: 'wall' })).toMatch(/^Set tile \(4,3\) to wall\. The arrow trap at \(2,3\) still covers it\. ⚠ The one-sided lock at \(4,2\)/);
     });
 });

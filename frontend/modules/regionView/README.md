@@ -68,7 +68,7 @@ ctx), summary?, choiceLabels?, initial?, offeredTo?, choiceOffered?, choiceLoade
 |---|---|---|---|
 | `path.route` | region | choice | `{ from: 'pathEnd'\|'start'\|'player' }` (always all the way), or `false` |
 | `path.checkAll` | region | toggle | check every accessible, unchecked location there |
-| `path.check` | location | choice | `'now'` (one `user:locationCheck`), `'bot'` (below) or `'addToPath'` (the parent region's `path.route`, then a path check; the maps only) |
+| `path.check` | location | choice | `'now'` (one `user:locationCheck`), `'bot'` (below) or `'addToPath'` (the parent region's `path.route`, then a path check; not in Locations; in Regions the check alone) |
 | `path.takeExit` | exit | choice | `'now'` (the panel's own `h.takeExitNow`) or `'bot'` |
 
 **"Send the bot"** (`'bot'`, ⚖ the maintainer 488d067e: a panel's click settings are its own). The action ASKS the
@@ -131,16 +131,25 @@ Each is registered by its owner's module (a panel that is not loaded registers n
 |---|---|---|---|---|---|---|
 | `regions.open` | Regions (`regions/regionsClickActions.js`, CA-S2) | region | panel | migrated (`showRegionInPanel`) | the Graph's, copied | Show All off when the route edits the path, then `ui:activatePanel` + `ui:navigateToRegion` |
 | `regions.scrollTo` | Regions (same file) | location | panel | off | off | `ui:activatePanel` + `ui:navigateToLocation` |
-| `flash.teleport` | Flash (`flashPanel/flashClickActions.js`) | region | select | the "TP on UI click" box at the seed (normally unticked: off) | off | `_teleportToRegion` |
-| `flash.teleportLocation` | Flash (same file) | location | panel | the box at the seed | off | `_teleportToLocation` |
+| `flash.teleport` | Flash (`flashPanel/flashClickActions.js`) | region | select | off | off | `_teleportToRegion` |
+| `flash.teleportLocation` | Flash (same file) | location | panel | off | off | `_teleportToLocation` |
 | `discovery.discover` | Discovery (`discovery/discoveryClickActions.js`) | region | select | on (today's listener) | off | `handleRegionClicked`: discovers only with `enableDiscoveryMode` AND `clickDiscoversRegion` (loop mode: off) |
 | `regionGraph.centre` | Region Graph (`regionGraph/regionGraphCentreAction.js`) | region | panel | not offered | off | animate every Graph onto the node; a Graph whose tab is hidden centres when shown (`pendingCentreOn`, G4) |
 | `regionMap.centre` | Region Map (`regionMap/regionMapClickActions.js`) | region | panel | off | not offered | `RegionMapUI.centreOnRegion`; a hidden Map centres once it has a size (`_pendingCentre`, G4) |
 
 Flash's actions are registered while its game can teleport (`gameConfig.teleport`) and unregistered on teardown.
-⚖ user 2026-11-20T16:29:00Z, *"Per-map option (Recommended)"*: a map click teleports only through its own option; the
-box keeps the location checks of every OTHER panel (`isStripClickOriginator` filters the
-two maps' and the Locations panel's originators).
+⚖ user 2026-11-20T16:29:00Z, *"Per-map option (Recommended)"*: a click teleports only through the clicked panel's own option. PANEL-CLICKS-2 took the
+Flash panel's box away: no other panel's check teleports.
+
+**"In Loop mode"** (PANEL-CLICKS-2, ⚖ the maintainer 2026-12-20, 6cbdbfed): the Loops module registers
+`loops.queueLocation` (location) and `loops.queueExit` (exit), `loops/loopClickActions.js`, shown while Loop mode is on.
+A choice other than "Same as above" takes the place of `path.check` / `path.takeExit` for that click: the panel's own
+event goes out with `loopQueue: 'append' | 'rebuild'`, and only `loops/loopEvents.js` reads that field. No other sender
+sets it, so a game's own check never goes into the queue.
+
+The descriptor fields it uses, open to any panel's action: `shown()` (`false`: not listed, not run, not in the line),
+`replaces` (the id it stands in for while it is on), `offLabel` (the words of the "off" choice) and
+`confirmChoice(value)` (a question asked when the value is chosen; "no" keeps the old choice).
 
 **The generic click events** (`REGION_CLICKED` / `LOCATION_CLICKED`, design §4.3): `regionView:regionClicked`
 `{ panelId, regionName }` and `regionView:locationClicked` `{ panelId, regionName, locationName }`, published by both
@@ -159,8 +168,7 @@ setExpanded, isExpanded, destroy }`. The host keeps its `clickActions` in memory
 - **Collapsed:** one line — `On click: extend path · Regions — location: check` — and the ⏸ master switch
   (`enabled`; `▶` resumes). Paused, the line reads `On click: ⏸ paused`.
 - **Targets:** `targets` (default Region and Location) names the lists a panel shows; with one, the line has no prefix.
-- **`queueNote`** (Locations, Exits): while it answers true (Loop mode with Click-to-queue on), the line says that clicks
-  go to the Loops queue.
+- **`ask`** (default `confirm`): puts an action's `confirmChoice` question.
 - **Expanded:** one list per target from `listClickActions(target)`. A `toggle` is a checkbox. A
   `choice` is a select whose first option is "off" (`false`): `choices` as an array is one select (the value is the
   choice), as `{ field: [values] }` one select per field (the value is `{ field: value }`, only the declared fields).
@@ -175,7 +183,7 @@ setExpanded, isExpanded, destroy }`. The host keeps its `clickActions` in memory
 ## Tests
 
 `regionViewModel.test.js`, `regionViewState.test.js`, `clickActions.test.js`, `clickActions.equivalence.test.js`,
-`panelClickStrip.test.js` (Locations and Exits, over the real panels' handlers), `panelClickActions.test.js` and `panelClickActions.equivalence.test.js` (CA-S4: the panel-owned actions, and base vs tip
+`panelClickStrip.test.js` (Locations, Exits and Regions, over the real panels' handlers), `panelClickActions.test.js` and `panelClickActions.equivalence.test.js` (CA-S4: the panel-owned actions, and base vs tip
 with the four old listeners kept verbatim in `legacyNodeSelectedListeners.testkit.js`),
 `reachabilityCopies.equivalence.test.js` (region-view-dedup: each replaced inline reachability test, kept verbatim in
 `legacyReachabilityCopies.testkit.js`, against `isRegionReachable`), `clickActionsUI.test.js` (the strip, on `procgenCore/fakeEditorDom.testkit.js`), `regionActions.test.js` (it carries

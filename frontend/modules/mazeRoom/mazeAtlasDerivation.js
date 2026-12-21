@@ -767,8 +767,9 @@ function tell(listener, event) {
  * ⛓ 5: F5 lab-maze-mechanisms — a trap or a pulser waiting for a one-sided lock an item opens refuses; a lock's private name
  *   leaves the rules; old button and guard-door records nothing uses are not judged.
  * ⛓ 6: F5's second landing — in a room with no button, block or strike item a pulser waiting for any one-sided lock refuses.
+ * ⛓ 7: F6 lab-maze-pull-tool — a trap that pulls you in still refuses, with a new sentence (`PULL_NEEDS_HAND_RULE`); no rule moves.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 6;
+export const MAZE_EXPORT_DERIVATION_VERSION = 7;
 
 /** The arrival cells of room `index`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). */
 function arrivalsOf(entries, overlay, index) {
@@ -986,22 +987,31 @@ function structuralGridOf(payload) {
     };
 }
 
+/** ⛓ The sentence REPORT and the access-rule form show for a room whose floor is split (⚖ the maintainer 2026-12-20). `room` is the number on screen. */
+function splitFloorText(room, name, { stranded, first, pulls }) {
+    const one = stranded === 1;
+    return `Room ${room} ("${name}") can't be exported: ${one ? '1 tile' : `${stranded} tiles`} of its floor can't be reached from the entrance, `
+        + `${one ? '' : 'the first '}at (${first.x},${first.y}). `
+        + (one ? 'Connect it, or turn it into a wall.' : 'Connect them, or turn them into walls.')
+        + (pulls ? ' A trap that pulls you in doesn\'t count as a connection.' : '');
+}
+
 /**
  * ⛔⛔ **ONE COMPONENT, ASSERTED — the refusal that stands in for a subgraph.**
  *
- * @returns {null|string} why the payload is not one component, or null
+ * @returns {null|{why: string, split?: {stranded: number, first: {x, y}, pulls: boolean}}} why the payload is not one component, or null
  */
 function multiComponentReason(payload, label) {
     const { width, height, tiles, entrance } = payload;
     const floors = [];
     tiles.forEach((t, i) => { if (t !== TILE_WALL) floors.push(i); });
-    if (floors.length === 0) return `${label} has no floor tile at all`;
+    if (floors.length === 0) return { why: `${label} has no floor tile at all` };
     if (!isPlainObject(entrance) || !Number.isInteger(entrance.x) || !Number.isInteger(entrance.y)) {
-        return `${label} carries no integer \`entrance\` to flood from`;
+        return { why: `${label} carries no integer \`entrance\` to flood from` };
     }
     const isWalkable = (x, y) => tiles[y * width + x] !== TILE_WALL;
     if (!isWalkable(entrance.x, entrance.y)) {
-        return `${label}'s entrance [${entrance.x},${entrance.y}] stands on a WALL`;
+        return { why: `${label}'s entrance [${entrance.x},${entrance.y}] stands on a WALL` };
     }
     // ⛓ `reachableFrom` answers in `"x,y"` KEYS, not indices — the spelling
     //   both substrates' overlays already use.
@@ -1009,12 +1019,16 @@ function multiComponentReason(payload, label) {
     const stranded = floors.filter((i) => !reached.has(`${i % width},${Math.floor(i / width)}`));
     if (stranded.length === 0) return null;
     const [first] = stranded;
-    return `${label}'s floor splits into more than one component — ${stranded.length} tile(s) `
+    const why = `${label}'s floor splits into more than one component — ${stranded.length} tile(s) `
         + `cannot be reached from the entrance [${entrance.x},${entrance.y}] (the first is `
         + `[${first % width},${Math.floor(first / width)}]). ⛔ REFUSED here rather than emitted `
         + 'as a `subgraph`: `regionAtlasMazeProjection` recomputes the components and THROWS a '
         + 'sentence about a stale atlas when they disagree, and a room whose two halves are '
         + 'separate is a room the author has not finished, not a sub-region.';
+    return {
+        why,
+        split: { stranded: stranded.length, first: { x: first % width, y: Math.floor(first / width) }, pulls: (payload.pulls ?? []).length > 0 },
+    };
 }
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -1133,8 +1147,16 @@ export function deriveAtlas(entries, overlay = {}, deps = {}) {
         // ⛔ THE GRID IS BUILT HERE TOO, so a payload the COMPILE would choke on
         // is refused while the reader is still looking at the derivation.
         structuralGridOf(payload);
-        const why = multiComponentReason(payload, `entry "${regionId}" (room ${index})`);
-        if (why) fail(`mazeAtlasDerivation: ${why}`);
+        const broken = multiComponentReason(payload, `entry "${regionId}" (room ${index})`);
+        if (broken) {
+            const error = new MazeAtlasDerivationError(`mazeAtlasDerivation: ${broken.why}`);
+            // ⛓ `reportTextAt(offset)`: the same sentence with a world's room number, where this set's rooms start at `offset`
+            if (broken.split) {
+                error.reportTextAt = (offset) => splitFloorText(index + offset, regionId, broken.split);
+                error.reportText = error.reportTextAt(0);
+            }
+            throw error;
+        }
         session.addRegion({
             region_id: regionId,
             name: entry.name ?? regionId,

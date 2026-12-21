@@ -148,8 +148,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 167,
-            "count": 221,
+            "browser": 168,
+            "count": 222,
             "id": "probe"
         },
         {
@@ -269,13 +269,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 556,
-        "browser": 240,
+        "blockStyle": 557,
+        "browser": 241,
         "cited": 304,
-        "files": 578,
+        "files": 579,
         "lineStyle": 22,
-        "withDocblock": 578,
-        "withFlags": 510
+        "withDocblock": 579,
+        "withFlags": 511
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -17493,6 +17493,61 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "arg",
+                "flag"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "host",
+                "only",
+                "out",
+                "wait-for-box"
+            ],
+            "file": "probe-seedling-leveltiles.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "control"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "Seedling LEVELTILES, ON THE GAME (seedling fidelity LEVELTILES).",
+            "path": "scripts/procgen/probe-seedling-leveltiles.mjs"
+        },
+        {
+            "argvHelpers": [
                 "arg"
             ],
             "browser": true,
@@ -17594,7 +17649,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "Seedling LOOP-MODE RESTART (⚖ the user, 2026-10-06: *\"Loop mode has its own restart mechanic, which returns to the start region and also resets mana.\"* / *\"The start region should always be menu, not a Seedling region.\"*) — the loops' Restart moves nobody (`loopState.restartFromStart` → `_resetLoop`: mana, progress,…",
+            "oneLiner": "Seedling LOOP-MODE RESTART (⚖ the user, 2026-10-06: *\"Loop mode has its own restart mechanic, which returns to the start region and also resets mana.\"* / *\"The start region should always be menu, not a Seedling region.\"*) — the loops' Restart (`loopState.restartFromStart`: mana, progress, index 0) takes the player t…",
             "path": "scripts/procgen/probe-seedling-loop-restart.mjs"
         },
         {

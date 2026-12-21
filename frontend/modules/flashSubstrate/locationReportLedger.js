@@ -20,8 +20,7 @@
  *     a clear made while the queue is not parked on the region;
  *   - or, failing any explicit word, when it is reported again after
  *     `settleMs` and the host's snapshot still lacks it (a refusal that
- *     publishes nothing, e.g. a planning click-to-queue mode authoring the
- *     check instead of performing it).
+ *     publishes nothing).
  * So a check the host did not accept can be sent again on the same visit.
  */
 

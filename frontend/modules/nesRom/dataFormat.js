@@ -69,6 +69,12 @@ export const KIND_OPEN = 6;
  */
 export const KIND_LANE = 7;
 export const LANE_UNLESS = 256;
+/**
+ * S17 (engine 0.14.0, format 7 still): a cell a PULL reaches, or its trap's own: arg = 0, arg2 = the look, nothing else. The
+ * rule is in the room's pull table (header 0x46, reserved until then); one trap of it is PULL_ENTRY_BYTES.
+ */
+export const KIND_PULL = 8;
+export const PULL_ENTRY_BYTES = 12;
 /** The background half of the palette block. */
 export const BG_PALETTE_BYTES = 16;
 

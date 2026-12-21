@@ -201,6 +201,7 @@ import './modules/tests/testCases/manaDepletionFlagTests.js';
 import './modules/tests/testCases/seedlingAtlasMazeTests.js';
 import './modules/tests/testCases/mazeObstacleEventTests.js';
 import './modules/tests/testCases/mazePanelPullTests.js';
+import './modules/tests/testCases/mazeWalkStartTests.js';
 import './modules/tests/testCases/mazeCrossGateTests.js';
 import './modules/tests/testCases/seedlingJsRuntimeTests.js';
 import './modules/tests/testCases/taswBlockModeTests.js';
@@ -231,10 +232,13 @@ import './modules/tests/testCases/labMazeHandRuleTests.js';
 import './modules/tests/testCases/labMazeStrikeTests.js';
 import './modules/tests/testCases/labMazeMechanismTests.js';
 import './modules/tests/testCases/labMazeHazardTests.js';
+import './modules/tests/testCases/labMazeOwnWorkTests.js';
+import './modules/tests/testCases/labMazeWorldReloadTests.js';
 import './modules/tests/testCases/labMazeExportWorkerTests.js';
 import './modules/tests/testCases/labEditPlayItTests.js';
 import './modules/tests/testCases/labEditVersionLineageTests.js';
 import './modules/tests/testCases/labEditLevelPickerTests.js';
+import './modules/tests/testCases/labSeedlingKeepWorkTests.js';
 import './modules/tests/testCases/solverRouteTilesTests.js';
 
 // Signal that test cases have been pre-imported

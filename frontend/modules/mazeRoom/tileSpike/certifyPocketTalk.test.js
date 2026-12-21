@@ -14,6 +14,8 @@ import { readFileSync } from 'node:fs';
 import { buildPlaythroughMaze, eventLayerFor } from '../../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
 import { talkStances } from '../../flashPanel/seedlingObstacleEvents.js';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
+import { deriveLevelWorldLogic } from './deriveLevelWorldLogic.js';
+import { deserializeMazeWorld, sharedWorldOwnerAt, isFloor } from '../mazeRoomEngine.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
 
 const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
@@ -88,22 +90,40 @@ describe('the L63/L65 pocket landings (L61 + L63 + L65)', () => {
     // the maze charges f7 (or the swing) to leave it; its witness pushes the block from (7,6) to (5,6), where it stops at the dark
     // trap (4,6), and stands on (6,6) — a cell of the 3-cell dead end the partition gives r0c1. The game agrees (the probe's
     // east-no-f1 tape: the block halts on [5,6]); the AP crossing into r0c1 proper still needs f1.
-    it('one named problem (r0c1 is entered on its dead end, east of the parked block); the pocket rows are excused or skipped by name', () => {
+    // ⛓ rules-checker-fixes F2 (the FOOTHOLD rule): that named problem is closed. A pair counts only where the target's arrival cell
+    //   is reachable inside it; from the dead end (6,6) behind the parked block nothing of r0c1 opens, so r6c9 → r0c1 costs f1 as
+    //   AP's crossing does — STRICTER from r6c9's fresh pocket arrival, excused by name like r6c9's other pocket rows.
+    it('no problem (r0c1\'s dead end, east of the parked block, is no foothold); the pocket rows are excused or skipped by name', () => {
         const out = run(RULES);
-        expect(out.problems).toEqual([
-            `level_63__r6c9 → level_63__r0c1 holding [Ghost Spear,${F7}]: derived true, atlas false`,
-        ]);
+        expect(out.problems).toEqual([]);
         const fresh = 'no AP crossing into level_63__r6c9 from outside its world admits this arrival';
         const excused = out.accepted.filter((a) => a.by === fresh).map((a) => a.label).sort();
         // ⛓ rules-ap-chest-solid: the chest's own one-tile sub-region r5c14 is gone (its cell is a one-sided crossing); the chest
         //   is bound in r6c15, beside its open side, and its row is excused the same way.
         expect(excused).toEqual([
             'level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9)', 'level_63__r6c9 → level_63__r10c2',
+            'level_63__r6c9 → level_63__r0c1', // ⛓ rules-checker-fixes F2
             'level_63__r6c9 → level_63__r6c15',
             // ⛓ tile-door-sink (N4): r6c9's entrance IS the pocket landing (8,18) now, and its own rows from that fresh entrance
             //   take the same excuse (stricter side only)
             `level_63__r6c9 @ ${F7}`,
+            // ⛓ rules-checker-fixes F3 (walk-ins): r0c1's and r10c2's own rows priced from r6c9's walk-in, from the same fresh
+            //   pocket arrival, take the same excuse (the run's level set has no L62, so r0c1 → level_62 is not asked here)
+            ...['level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared', 'level_63__r0c1 → level_61__r0c10', 'level_63__r0c1 → level_61__r6c12',
+                `level_63__r10c2 @ ${F6}`, 'level_63__r10c2 → level_61__r13c12', 'level_63__r10c2 → level_65__r0c2']
+                .map((row) => `${row} (walk-in from level_63__r6c9)`),
         ].sort());
+        // ⛓ rules-checker-fixes F4: each accepted row names EVERY excuse at each excused point. The fresh arrival covers every
+        //   point of r6c9's rows (the real excuse); the Swim / Spear ones ride along at some (coincidental: L63 sits behind both).
+        //   MUTANT (first excuse only, as `accepted` keeps it): no point would list a second excuse.
+        const rows = out.acceptedRows.filter((r) => r.source === 'level_63__r6c9');
+        expect(rows.map((r) => r.label).sort()).toEqual(excused);
+        for (const r of rows) {
+            expect(r.points.length).toBeGreaterThan(0);
+            for (const p of r.points) expect(p.by).toContain(fresh);
+            expect(r.by).toContain(fresh);
+        }
+        expect(rows.some((r) => r.points.some((p) => p.by.length > 1))).toBe(true);
         const named = (label, why) => out.skipped.some((k) => k.label === label && (k.why ?? null) === why);
         expect(named(`level_63__r6c9 @ ${F7}`, 'own event')).toBe(true); // ⛓ tile-door-sink: (8,18) is its entrance now
         expect(named(`level_63__r10c2 @ ${F6} (landing 2,18)`, 'own event')).toBe(true);
@@ -115,4 +135,54 @@ describe('the L63/L65 pocket landings (L61 + L63 + L65)', () => {
         const { problems } = run(copy);
         expect(problems).toContain(`level_63__r6c9 → level_63__r0c1 holding [Ghost Spear,${F1}]: derived false, atlas true`);
     }, 180_000);
+    // ⛓ rules-checker-fixes F2 — THE FOOTHOLD RULE, on the L63 world (the one pair it moves in the whole game).
+    describe('the foothold rule (rules-checker-fixes F2)', () => {
+        const world = deserializeMazeWorld(payloadOf(RULES, 'level_63'));
+        const pairOf = (out, from, to) => out.pairs.find((p) => p.from === from && p.to === to);
+        const R6C9 = 'level_63__r6c9';
+        const R0C1 = 'level_63__r0c1';
+        const at = world.sharedWorld.entrances[R0C1];
+        const derive = (foothold) => deriveLevelWorldLogic(world, HELPERS, { native: true, fromOnly: R6C9, foothold });
+
+        it('mutant `footholdRule: false` (any owned cell counts): the closed OPEN_L63 problem comes back', () => {
+            const out = certifyPlaythroughMaze(RULES, HELPERS, { native: true, atlas: ATLAS, footholdRule: false });
+            expect(out.problems).toEqual([`${R6C9} → ${R0C1} holding [Ghost Spear,${F7}]: derived true, atlas false`]);
+        }, 180_000);
+
+        it('r6c9 → r0c1 needs f1 once read by the foothold, and every witness ends ON r0c1\'s arrival cell', () => {
+            const old = pairOf(derive(false), R6C9, R0C1);
+            const foot = pairOf(derive(true), R6C9, R0C1);
+            expect(old.foothold).toBeUndefined();
+            expect(foot.foothold).toBe('entrance');
+            // the old reading's witness ends on the dead end (6,6); the foothold rule's on the entrance, and needs f1
+            expect(old.witnesses.some((w) => w.cell === '6,6')).toBe(true);
+            expect(foot.witnesses.every((w) => w.cell === `${at.x},${at.y}`)).toBe(true);
+            expect(old.minimal.some((m) => !m.includes(F1))).toBe(true);
+            expect(foot.minimal.every((m) => m.includes(F1))).toBe(true);
+        }, 180_000);
+
+        it('a ONE-WAY member (no arrival cell reachable from the walk-in, even holding everything) keeps the old reading', () => {
+            // L63's members are all mutually reachable holding everything, so the gadget makes one ONE-WAY: r0c1 is given a sealed
+            // cell (the first wall cell of the grid, handed to r0c1 in a copy of the ownership rows) as its only arrival.
+            const letter = world.sharedWorld.rows.flatMap((row, y) => [...row].map((ch, x) => ({ ch, x, y })))
+                .find(({ x, y }) => sharedWorldOwnerAt(world, x, y) === R0C1).ch;
+            let sealed = null;
+            for (let y = 0; y < world.height && !sealed; y++) for (let x = 0; x < world.width && !sealed; x++) if (!isFloor(world, x, y)) sealed = { x, y };
+            const rows = world.sharedWorld.rows.map((row, y) => (y === sealed.y ? `${row.slice(0, sealed.x)}${letter}${row.slice(sealed.x + 1)}` : row));
+            const gadget = { ...world, sharedWorld: { ...world.sharedWorld, rows } };
+            expect(sharedWorldOwnerAt(gadget, sealed.x, sealed.y)).toBe(R0C1);
+            const read = (foothold) => pairOf(deriveLevelWorldLogic(gadget, HELPERS, { native: true, fromOnly: R6C9, foothold }), R6C9, R0C1);
+            const old = read(false);
+            const oneWay = read({ [R0C1]: [`${sealed.x},${sealed.y}`] });
+            expect(oneWay.foothold).toBe('one-way');
+            expect(oneWay.minimal).toEqual(old.minimal);
+            expect(oneWay.minimal.length).toBeGreaterThan(0); // never misjudged unreachable
+            // A member with no arrival cell it owns reads the old way too.
+            const none = read({ [R0C1]: [] });
+            expect(none.foothold).toBe('no entrance');
+            expect(none.minimal).toEqual(old.minimal);
+            // CONTROL: its real arrival (the entrance) is reached from r6c9 holding everything, so there the rule applies.
+            expect(read({ [R0C1]: [`${at.x},${at.y}`] }).foothold).toBe('entrance');
+        }, 180_000);
+    });
 });

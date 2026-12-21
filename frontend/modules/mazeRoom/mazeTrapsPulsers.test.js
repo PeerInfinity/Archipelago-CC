@@ -199,7 +199,7 @@ describe('the form changes the selected thing', () => {
         ok(w, erase(2, 1));
         click(w, t, 3, 0);
         expect(click(w, t, 4, 1).description).toBe('The arrow trap now covers (4,1).');
-        expect(ok(w, t.changeOp(w, { side: 'S' })).description).toBe('');
+        expect(ok(w, t.changeOp(w, { side: 'S' })).description).toBe('The arrows now fly S.');
         expect(w.traps[0].lane).toEqual(['3,1', '3,2', '3,3']);
     });
 

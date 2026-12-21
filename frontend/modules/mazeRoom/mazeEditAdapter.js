@@ -67,6 +67,7 @@ import { isStruckRecord } from './mazeStrikeFeatures.js';
 import { tileKindDirsAt, tileKindGateId, tileKindPassAt } from './mazeSerializer.js';
 import { ONE_WAY_PASS, kindTurningOf } from './mazeTileKinds.js';
 import { pressRefusalBy, roomLoadError, setRoomLoadError } from './mazePressRefusal.js';
+import { pullPartAt } from './mazeHazardFeatures.js';
 import { cloneWorld, worldsEqual } from './procgenMaze.js';
 
 /**
@@ -124,6 +125,9 @@ export function readMazeCell(world, x, y, { tileKinds = null } = {}) {
     if (pulser) parts.pulser = { signal: pulser.token, from: `${x},${y}`, reach: pulser.reach };
     // ⛓ F6 — a place where blocks sink goes with its tile, under whatever else the tile holds.
     if (sinksBlock(world, x, y)) parts.sink = true;
+    // ⛓ F6 (lab-maze-pull-tool) — a trap that pulls you in goes with its record's id and its tiles, measured from its own tile.
+    const pull = pullPartAt(world, x, y);
+    if (pull) parts.pull = pull;
     // ⛓ CONTENT SETS TILE-3 — a placed tile kind is a part of the cell like any entity (it never shares one).
     const tileKind = world.tileKinds?.get(`${x},${y}`);
     if (tileKind) parts.tileKind = tileKind;
@@ -190,6 +194,7 @@ export function mazeWriteOps(desc, x, y) {
         if (e.mechButton !== undefined) out.push({ op: 'setMechButton', x, y, copy: e.mechButton });
         if (e.trap) out.push({ op: 'setArrowTrap', x, y, copy: e.trap.id, label: e.trap.label, lane: movedKeys(e.trap.lane, e.trap.from, x, y) });
         if (e.pulser) out.push({ op: 'setPulser', x, y, copy: true, signal: e.pulser.signal, reach: movedKeys(e.pulser.reach, e.pulser.from, x, y) });
+        if (e.pull) out.push({ op: 'setPull', x, y, copy: e.pull.gate, from: movedKeys(e.pull.tiles, e.pull.from, x, y) });
         if (e.tileKind !== undefined) {
             out.push({ op: 'setTileKind', x, y, kind: e.tileKind, ...(e.tileKindDirs ? { dirs: e.tileKindDirs } : {}) });
         }
