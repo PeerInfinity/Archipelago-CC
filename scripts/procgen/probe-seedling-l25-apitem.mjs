@@ -44,7 +44,11 @@ if (isEntryPoint(import.meta.url)) await main();
 async function main() {
     const HOST = arg('host', `http://localhost:${process.env.SEEDLING_PORT || '8000'}`).replace(/\/+$/, '');
     const RECORD = process.argv.includes('--record');
-    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
+    // ⛓ The oracle is a p4g witness (`fidelityL25ApItem.test.js` pins `build: 'seedling_bot_ap_p4g'` and replays the
+    // model with P4G_CAPABILITIES named, 0236884c87). Since P2 an unnamed build is p4h, whose `<apitem kind="chest">`
+    // is the Solid APChest, so a re-record on the default page / default model can never take the item. The page
+    // defaults to p4g and the model replays the SAME build the page runs.
+    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE, 'game.html'))) { console.log(`SKIP: no wasm artifact ${PAGE}`); process.exit(0); }
     const PAGE_URL = `${HOST}/frontend/modules/flashPanel/wasm/${PAGE}/game.html`;
     const M = (p) => import(join(REPO, 'frontend/modules/seedlingDemo', p));
@@ -53,7 +57,11 @@ async function main() {
     const F = await M('fidelityL25ApItem.js');
     const sets = F.l25Sets(REPO);
     const tape = F.l25Tape(REPO);
-    const model = { delivered: F.l25Replay(tape, sets.deliveredSource), vanilla: F.l25Replay(tape, sets.vanillaSource) };
+    const { P4G_CAPABILITIES, P4H_CAPABILITIES } = await M('modelBuild.js');
+    const BUILDS = { seedling_bot_ap_p4g: P4G_CAPABILITIES, seedling_bot_ap_p4h: P4H_CAPABILITIES };
+    if (!BUILDS[PAGE]) { console.error(`ERROR: no model build for page ${PAGE} (known: ${Object.keys(BUILDS).join(', ')})`); process.exit(2); }
+    const built = { capabilities: BUILDS[PAGE] };
+    const model = { delivered: F.l25Replay(tape, sets.deliveredSource, built), vanilla: F.l25Replay(tape, sets.vanillaSource, built) };
     const takenAt = model.delivered.takenAt;
     console.log(`PAGE: ${PAGE} · delivered ${sets.delivered.set_id} · vanilla ${sets.vanilla.set_id} · model takenAt ${takenAt}`);
 
