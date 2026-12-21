@@ -14,6 +14,7 @@ import {
     hasItemActions,
     armedTraps,
     sharedWorldCrossing,
+    INPUT_WAIT,
 } from './mazeRoomEngine.js';
 import {
     DEFAULT_ITEMS, DEFAULT_OBSTACLES, isObstacleCleared,
@@ -66,6 +67,7 @@ import {
 } from './mazeKeys.js';
 import {
     executeMazeEntry,
+    isWaitingEntry,
     expandEntries,
     expandedLength,
     intendedTileFor,
@@ -5099,14 +5101,15 @@ export class MazeRoomUI {
         // sdc-maze-cover-input BACKSTOP: whatever drives the queue (a replay tick, a press), no entry runs while this
         // slot's rules are pending. A replay driver stops here by name (`_abortReplay`).
         if (this._inputBlockedByRulesPending()) return RULES_PENDING_REFUSAL;
-        if (entry?.actionType === ACTION_MOVE) {
-            // ⛓ SHARED LEVEL WORLD: a move whose arrival cell another AP region
-            // owns IS a crossing. It is PROMOTED in place to the `cross` entry
+        if (entry?.actionType === ACTION_MOVE || entry?.actionType === ACTION_WAIT) {
+            // ⛓ SHARED LEVEL WORLD: a move (or a wait an armed pull reels)
+            // whose arrival cell another AP region owns IS a crossing. It is PROMOTED in place to the `cross` entry
             // the queue format already has (⚖ "cross + dir + params"), so the
             // loop-mode gate runs before the step and the recording keeps the
             // regions — its replay needs no exit lookup.
             const crossing = this._sharedWorldCrossingFor(entry);
             if (crossing) {
+                if (entry.actionType === ACTION_WAIT) entry.actionId = INPUT_WAIT;
                 entry.actionType = ACTION_CROSS;
                 entry.params = {
                     ...(entry.params ?? {}),
@@ -5116,10 +5119,8 @@ export class MazeRoomUI {
                 };
                 return this._executeCrossAction(entry);
             }
-            return this._executeMoveAction(entry);
-        }
-        if (entry?.actionType === ACTION_WAIT) {
-            return this._executeWaitAction(entry) ?? null;
+            return entry.actionType === ACTION_WAIT
+                ? this._executeWaitAction(entry) ?? null : this._executeMoveAction(entry);
         }
         if (entry?.actionType === ACTION_LOCATION_CHECK) {
             this._executeLocationCheckAction(entry.actionId);
@@ -5135,14 +5136,27 @@ export class MazeRoomUI {
     }
 
     /**
-     * The in-world crossing a MOVE entry would make from where the player
-     * stands now, or `null` — off a shared level world, for any other entry,
-     * or when the arrival cell is "no news" / the player's own region.
+     * The in-world crossing a MOVE or WAIT entry would make from where the
+     * player stands now, or `null` — off a shared level world, for a turn that
+     * moves nobody, or when the arrival cell is "no news" / the player's own
+     * region.
+     *
+     * ⛓ PULLS: the arrival cell is where the engine's own step LANDS the player,
+     * which a reel makes another cell than the one aimed at (the walker asks the
+     * same cell, `mazeRoomVisualizer._tick`). A step the engine refuses arrives
+     * nowhere: it is judged by the cell it aimed at, so a bump on a boundary is
+     * recorded as the refused crossing it is.
      */
     _sharedWorldCrossingFor(entry) {
         if (!this.world?.sharedWorld || !this.state) return null;
-        const to = intendedTileFor(this.state.player_pos, entry?.actionId);
-        if (!to) return null;
+        const from = this.state.player_pos;
+        const ruleEvaluator = this._currentRuleEvaluator();
+        const { next } = executeMazeEntry(this.world, this.state, { actionType: entry.actionType, actionId: entry.actionId }, {
+            inventoryOverride: this.externalInventory ?? undefined,
+            clearanceOpts: ruleEvaluator ? { evaluateRule: ruleEvaluator } : undefined,
+        });
+        const to = next?.player_pos ?? intendedTileFor(from, entry.actionId);
+        if (!to || (to.x === from.x && to.y === from.y)) return null;
         return sharedWorldCrossing(this.world, this.currentRegionId, to.x, to.y);
     }
 
@@ -5297,7 +5311,7 @@ export class MazeRoomUI {
         // "queued move becomes a no-op for that step" semantics from
         // wall-bumped moves.
         const intendedPos = intendedTileFor(oldPos, dir);
-        const hazardAllowed = entry?.actionType === ACTION_WAIT || validateMoveAgainstHazards( // no hazard refuses a wait
+        const hazardAllowed = isWaitingEntry(entry) || validateMoveAgainstHazards( // no hazard refuses a wait
             this.world.hazards, oldPos, intendedPos,
         );
         let refusal = null;

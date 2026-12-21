@@ -67,6 +67,11 @@ export const MOVE_DIR_TO_DELTA = Object.freeze({
     W: { dx: -1, dy: 0 },
 });
 
+/** True for a turn the player stands still for: a `wait`, or a `cross` made by one (a WAIT an armed pull reels across). */
+export function isWaitingEntry(entry) {
+    return entry?.actionType === ACTION_WAIT || (entry?.actionType === ACTION_CROSS && entry.actionId === INPUT_WAIT);
+}
+
 /** The tile a player at `from` intends to enter moving `dir`. */
 export function intendedTileFor(from, dir) {
     const d = MOVE_DIR_TO_DELTA[dir];
@@ -141,7 +146,7 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
     const actionType = entry?.actionType;
     if (actionType === ACTION_MOVE || actionType === ACTION_CROSS) {
         const dir = entry.actionId;
-        const input = MOVE_DIR_TO_INPUT[dir];
+        const input = isWaitingEntry(entry) ? INPUT_WAIT : MOVE_DIR_TO_INPUT[dir];
         if (!input) {
             return { next: null, reason: `unknown ${actionType} direction '${dir}'` };
         }
@@ -463,7 +468,7 @@ export function deriveRequires(world, startState, actions) {
     let engine = startState;
     let turn = 0;
     for (const entry of expandEntries(actions)) {
-        const dir = entry.actionType === ACTION_MOVE || entry.actionType === ACTION_CROSS
+        const dir = (entry.actionType === ACTION_MOVE || entry.actionType === ACTION_CROSS) && !isWaitingEntry(entry)
             ? entry.actionId : null;
         const from = engine.player_pos;
         // ⛔ The inventory is read BEFORE the move: the clearance check `step`

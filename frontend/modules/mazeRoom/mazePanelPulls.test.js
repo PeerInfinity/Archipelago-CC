@@ -7,10 +7,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
-import { executeMazeEntry } from './mazeQueueExecutor.js';
+import { executeMazeEntry, intendedTileFor, projectActions } from './mazeQueueExecutor.js';
 import { waitEntry } from './mazeKeys.js';
 import {
-    checkPulls, createState, createWorld, deserializeMazeWorld, setTile, step, whyBlocked, TILE_WALL, INPUT_WAIT,
+    checkPulls, checkSharedWorld, createState, createWorld, deserializeMazeWorld, getExitAt, mazeVisitedKey, setTile, sharedWorldCrossing,
+    sharedWorldOwnerAt, step, whyBlocked, worldInputs, TILE_WALL, INPUT_WAIT,
 } from './mazeRoomEngine.js';
 
 const SIDECARS = JSON.parse(readFileSync(
@@ -158,5 +159,115 @@ describe('a WAIT two armed traps contest is refused, and says why', () => {
         expect(panel._queueRefusal).toMatch(/^wait blocked: .*which reels first is not settled$/);
         expect(panel.state).toBe(state);
         expect(panel._mazeQueue.snapshot().entries.at(-1).status.state).toBe('failed');
+    });
+});
+
+describe('the region follows the cell the player lands on, reeled or not', () => {
+    const moves = () => published.filter((p) => p.event === 'user:regionMove').map((p) => p.data);
+    const region = (r, c) => `level_${r}__${c}`;
+    const FERRY = 'E E E E E E E S WAIT S WAIT S WAIT S S S';
+
+    it('level 108: each reel of the ferry is one crossing, over a link the atlas has', () => {
+        const panel = panelIn(levelWorld(108), CARRIER[108], levelItems(108));
+        press(panel, FERRY);
+        expect(at(panel)).toBe('8,14');
+        const chain = ['r2c0', 'r5c8', 'r8c8', 'r11c8', 'r14c8'].map((c) => region(108, c));
+        expect(moves().map((m) => [m.sourceRegion, m.targetRegion])).toEqual(chain.slice(1).map((t, i) => [chain[i], t]));
+        for (const m of moves()) expect(m.exitName, `${m.sourceRegion} > ${m.targetRegion}`).toBeTruthy();
+        expect(panel.currentRegionId).toBe(chain.at(-1));
+    });
+
+    it('level 80: a reel by a STEP crosses too, and the way back is told', () => {
+        const panel = panelIn(levelWorld(80), CARRIER[80], levelItems(80));
+        press(panel, 'E E E S S S S');
+        expect([at(panel), panel.currentRegionId]).toEqual(['5,6', region(80, 'r6c5')]);
+        expect(moves().map((m) => m.targetRegion)).toEqual([region(80, 'r6c5')]);
+    });
+
+    it('a recorded ferry crossing replays to the same place with the same region moves', () => {
+        const panel = panelIn(levelWorld(108), CARRIER[108], levelItems(108));
+        press(panel, FERRY);
+        const told = moves();
+        const recorded = projectActions(panel._mazeQueue.snapshot().entries);
+        const waits = recorded.filter((a) => a.actionType === 'cross' && a.actionId === 'WAIT');
+        expect(waits.map((a) => a.params.boundary)).toEqual(['8,5', '8,8', '8,11']);
+        published = [];
+        const again = panelIn(levelWorld(108), CARRIER[108], levelItems(108));
+        expect(again._replaySavedActions(recorded, { instant: true })).toBe(true);
+        expect([again._queueRefusal, at(again), again.currentRegionId]).toEqual([null, at(panel), panel.currentRegionId]);
+        expect(moves()).toEqual(told);
+    });
+
+    for (const [how, keys, last] of [['a WAIT', 'E E E E E E E S', 'WAIT'], ['a step', 'E E E S S S', 'S']]) {
+        it(`the loop-mode gate is asked about the reel of ${how} before it happens; refused, nothing changes`, () => {
+            const n = last === 'WAIT' ? 108 : 80;
+            const panel = panelIn(levelWorld(n), CARRIER[n], levelItems(n));
+            press(panel, keys);
+            const asked = [];
+            panel._crossGate = () => (c) => { asked.push(c); return 'no'; };
+            const before = panel.state;
+            const copy = structuredClone(before);
+            expect(before.pullArmed.length).toBe(1);
+            press(panel, last);
+            expect(asked).toHaveLength(1);
+            expect(asked[0].sourceRegion).toBe(CARRIER[n]);
+            expect(asked[0].targetRegion).toBe(sharedWorldOwnerAt(panel.world, ...before.pullArmed[0].split(',').map(Number)));
+            expect(panel.state).toBe(before);
+            expect(panel.state).toEqual(copy);
+            expect(panel.currentRegionId).toBe(CARRIER[n]);
+            expect(moves()).toEqual([]);
+        });
+    }
+
+    /** `twoTraps` cut in two regions: A west of x = `cut`, B from there on, but the alcove (3,2) belongs to `alcove`. */
+    const shared = (cut, alcove) => {
+        const w = twoTraps();
+        const letter = (x, y) => (w.tiles[y * 9 + x] === TILE_WALL ? '.' : (x === 3 && y === 2) ? alcove : x < cut ? 'A' : 'B');
+        w.sharedWorld = checkSharedWorld({
+            key: 'k', regions: ['A', 'B'], rows: [0, 1, 2, 3].map((y) => Array.from({ length: 9 }, (_, x) => letter(x, y)).join('')),
+            entrances: { A: { x: 1, y: 1 }, B: { x: 7, y: 1 } }, links: { 'A>B': 'A -> B', 'B>A': 'B -> A' },
+        }, 9, 4, 'test');
+        return w;
+    };
+
+    it('a step AIMED at another region but reeled back into the player\'s own is no crossing', () => {
+        const world = shared(3, 'A');
+        const panel = panelIn(world, 'A', suit);
+        press(panel, 'E E');                    // (2,1) armed, then (3,1), which B owns: reeled to (3,2), which A owns
+        expect(sharedWorldOwnerAt(world, 3, 1)).toBe('B');
+        expect([at(panel), panel.currentRegionId, moves().length]).toEqual(['3,2', 'A', 0]);
+        expect(panel._mazeQueue.getEntries().map((e) => e.actionType)).toEqual(['move', 'move']);
+    });
+
+    it('levels with no pull: every step from every reachable state is judged as by the cell it aims at', () => {
+        let crossings = 0;
+        for (const [name, s] of Object.entries(SIDECARS)) {
+            if (!s.playable_payload) continue;
+            const world = deserializeMazeWorld(s.playable_payload);
+            if (!world.sharedWorld || world.pulls) continue;
+            const items = itemsOf(s.playable_payload);
+            const panel = panelIn(world, name, items);
+            const seen = new Set();
+            const queue = [panel.state];
+            for (let h = 0; h < queue.length && h < 300; h++) {
+                const from = queue[h].player_pos;
+                panel.state = queue[h];
+                panel.currentRegionId = sharedWorldOwnerAt(world, from.x, from.y) ?? name;
+                for (const input of worldInputs(world)) {
+                    const to = intendedTileFor(from, input);
+                    const aimed = to === from ? null : sharedWorldCrossing(world, panel.currentRegionId, to.x, to.y);
+                    if ('NSEW'.includes(input)) {
+                        expect(panel._sharedWorldCrossingFor({ actionType: 'move', actionId: input }), `${name} ${from.x},${from.y} ${input}`).toEqual(aimed);
+                        if (aimed) crossings += 1;
+                    }
+                    const next = step(world, queue[h], input, items);
+                    if (next === null || seen.has(mazeVisitedKey(next)) || getExitAt(world, next.player_pos.x, next.player_pos.y)) continue;
+                    seen.add(mazeVisitedKey(next));
+                    queue.push(next);
+                }
+                expect(panel._sharedWorldCrossingFor(waitEntry())).toBeNull();
+            }
+        }
+        expect(crossings).toBeGreaterThan(0);
     });
 });
