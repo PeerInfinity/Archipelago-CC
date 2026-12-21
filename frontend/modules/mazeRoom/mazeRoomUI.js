@@ -2595,6 +2595,14 @@ export class MazeRoomUI {
         return target && !regionChanged && walker.isExternallyControlled() ? () => walker.walkToTile(target) : undefined;
     }
 
+    /**
+     * Hand the room as the panel has it (cell, facing, blocks, what is broken or pressed, …) and the region to the walker,
+     * which plays on a state of its own. The ONE hand-over (`adoptRoomState` says what it leaves alone). True when done.
+     */
+    _giveRoomStateToWalker() {
+        return this._visualizer?.adoptRoomState?.(this.world, this.currentRegionId, this.state) ?? false;
+    }
+
     /** The same for ↺ Reset, after the walker forgot everything: in loop mode too, and only an Explore goes on. */
     _startWalkerOver() {
         this._visualizer?.restartAt(this.currentRegionId, this.state.player_pos);

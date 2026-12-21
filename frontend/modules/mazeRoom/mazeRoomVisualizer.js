@@ -45,6 +45,15 @@ const STEP_DELTAS = {
 
 const DEFAULT_RATE_HZ = 4;
 
+// The fields of an engine state that stay the walker's own; every other one is the ROOM's (cell, facing, blocks, …), a
+// field the engine gains later included.
+const WALKER_OWN_FIELDS = ['turn', 'inventory'];
+
+/** A deep copy of the room's part of an engine state. */
+export function roomPartOf(state) {
+    return structuredClone(Object.fromEntries(Object.entries(state).filter(([k]) => !WALKER_OWN_FIELDS.includes(k))));
+}
+
 export class MazeRoomVisualizer {
     constructor({
         eventBus = null, onStateChange = null, onExitCross = null, onLocationCheck = null,
@@ -177,6 +186,20 @@ export class MazeRoomVisualizer {
      */
     setRegion(regionId) {
         this._regionId = regionId ?? null;
+    }
+
+    /**
+     * Take over the room as `roomState` (an engine state of the SAME world object) has it, and the region: every field
+     * but the walker's own turn count and inventory, copied. Only that: no report, event or log row, and a walk's plan
+     * and target stay (a caller whose room no longer fits them ends or replans the walk). False, and nothing done,
+     * without a state on either side or on another world.
+     */
+    adoptRoomState(world, regionId, roomState) {
+        if (!this._state || !roomState || world !== this._world) return false;
+        const own = Object.fromEntries(WALKER_OWN_FIELDS.filter((k) => k in this._state).map((k) => [k, this._state[k]]));
+        this._state = { ...roomPartOf(roomState), ...own };
+        this._regionId = regionId ?? null;
+        return true;
     }
 
     /**
