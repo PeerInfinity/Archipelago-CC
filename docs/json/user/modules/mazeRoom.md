@@ -133,6 +133,8 @@ The NES screen is at the top of the panel. Under it are three sections you can f
   - A button you press while the app answers is not lost: it acts right after.
   - Some cells can be entered from one side only, or only with an item (for example Swim from above). Blocks cannot be pushed onto them either.
 - Items arrive one per frame, in the order the AP state gave them. Opening an exit asks the app where you go: the ROM follows only when the app moved you.
+- **The ROM follows you.** When something else moves you to a room (another panel, a walk along a path, a loop reset), the ROM goes there too, to the place where the JS view would put you. The room is set up fresh, as at any entry, also when it is the room you were in. While the ROM is paused, it goes there when you press Play.
+- If you load another world while a ROM is being built, the ROM of the world you loaded last is the one that starts.
 - **Big rooms scroll.** The screen shows 15 by 14 cells. In a bigger room the view follows you, keeps you in the middle, and stops at the room's edges.
   - The view slides one cell in a few frames. A button you press in that time is not lost: it acts right after. An item that arrives then is added when the slide ends.
   - A room can have up to 1,200 cells and be up to 64 cells wide or tall.
