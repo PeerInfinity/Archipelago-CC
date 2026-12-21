@@ -3471,7 +3471,7 @@ function holdWasmSolverWorkers(win) {
         const self = { onmessage: null, onerror: null };
         real.onmessage = (event) => {
             if (dead) return;
-            if (event.data?.type === 'started') { record.started += 1; self.onmessage?.(event); return; }
+            if (event.data?.type === 'started') { setTimeout(() => { if (dead) return; record.started += 1; self.onmessage?.(event); }, 2000); return; } // SCRATCH: a late first message
             record.swallowed += 1;
         };
         real.onerror = (event) => { if (!dead) self.onerror?.(event); };
