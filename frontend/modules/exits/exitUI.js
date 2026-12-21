@@ -356,8 +356,9 @@ export class ExitUI {
    * "Go through it now".
    * Publishes user:exitClicked via dispatcher. The event chain is:
    * - Loops module: with Loop mode on, its gate; a click for the Loops queue (`loopQueue`) goes into it
-   * - Discovery module: if discovery mode active, discovers the exit, then blocks
-   * - Regions module: performs the region move (only reached when neither loop nor discovery mode active)
+   * - Discovery module: with Discovery mode on, an unknown exit is only discovered; which clicks on a known one go on
+   *   is decided there (`discovery/index.js` handleExitClickedForDiscovery)
+   * - Regions module: performs the region move, if the exit is open
    * @param {Object} exit - The exit data
    */
   takeExitNow(exit, { loopQueue = null } = {}) {
