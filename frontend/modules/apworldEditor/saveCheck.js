@@ -30,6 +30,16 @@ export const EDITED_ROOM_WORDING = Object.freeze({
     notChecked: (region) => `The rules of "${region}" could not be checked against the edited room.`,
 });
 
+/**
+ * The wording after a Generate with a library room (⚖ the maintainer 2026-12-20: both warnings,
+ * 6cbdbfed-cea5-4bb5-b710-d5fe9acc70bd; `notChecked` and the words, f9ef9142-5b96-4abd-8dde-f0704ac32ae2).
+ */
+export const LIBRARY_ROOM_WORDING = Object.freeze({
+    misfit: (region) => `⚠ This room does not fit the rules of "${region}".`,
+    advice: 'Undo, choose another room, or change the rules.',
+    notChecked: (region) => `The rules of "${region}" could not be checked against this room.`,
+});
+
 /** What stands under a save that lost the goal (⚖ the maintainer 2026-12-20, word for word). */
 export const LOST_GOAL_WARNING = '⚠ By its rules, this world can\'t be won any more.';
 
