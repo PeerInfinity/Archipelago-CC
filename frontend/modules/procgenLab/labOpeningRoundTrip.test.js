@@ -21,7 +21,7 @@ const doc = (name) => ({ name, rooms: ['r0', 'r1', 'r2'] });
 const settle = () => new Promise((done) => { setTimeout(done, 0); });
 
 /** The page between the bridge and the person. `gate` holds a load back until it is called. */
-async function startPage(bus, substrate, { refuse = null, gate = null, navigateGate = null, opensRooms = true, own = null } = {}) {
+async function startPage(bus, substrate, { refuse = null, sendWhy = null, gate = null, navigateGate = null, opensRooms = true, own = null } = {}) {
     const opening = createOpeningKeeper();
     const page = { held: null, room: null, edits: 0, setArm: true, onScreen: true };
     const end = (how) => { if (page.room !== null) opening.roomEnded(how); page.room = null; page.edits = 0; };
@@ -48,7 +48,8 @@ async function startPage(bus, substrate, { refuse = null, gate = null, navigateG
             load: async (payload) => {
                 if (gate) await gate();
                 if (own && page.edits > 0) return { refused: 'room-open' };
-                if (refuse) return { refused: refuse };
+                if (refuse === 'throws') throw new Error('unreadable');
+                if (refuse) return { refused: refuse, ...(sendWhy ? { sendWhy } : {}) };
                 end();
                 page.held = structuredClone(payload);
                 return undefined;
@@ -597,7 +598,24 @@ describe('the maze lab with a person\'s own work in it', () => {
         expect(r.lab.page.held.name).toBe('SENT');
     });
 
-    it('SEND into a page without the member, a broken document, and a load with no press: as before, no word about a press', async () => {
+    it.each([
+        ['a broken document', { refuse: 'document' }, 'not-loaded'],
+        ['a load that throws', { refuse: 'throws' }, 'not-loaded'],
+        ['unsaved work', { refuse: 'unsaved-work' }, 'not-loaded'],
+        ['a room with edits', { refuse: 'room-open' }, 'set-over-edits'],
+        ['a room with edits, and the page says what was sent', { refuse: 'room-open', sendWhy: 'level-over-edits' }, 'level-over-edits'],
+    ])('SEND that the page did not take, %s: said once, for that press, with its word, in both labs', async (_n, options, why) => {
+        for (const substrate of ['maze', 'seedling']) {
+            const r = await rig(substrate, options);
+            const seen = [];
+            r.bus.subscribe(LAB_EVENTS.stateChanged, (d) => { if (d.sendRefused !== undefined) seen.push([d.sendRefused, d.sendRefusedWhy]); });
+            r.panel.load(doc('SENT'), { send: 4 });
+            await settle();
+            expect(seen).toEqual([[4, why]]);
+        }
+    });
+
+    it('SEND into a page that takes it, and a load with no press: no word about a press', async () => {
         for (const [options, send] of [[{ substrate: 'seedling', declares: false }, 1], [{}, undefined]]) {
             const r = await ownWork({ edits: 1, ...options });
             const seen = [];
@@ -611,7 +629,7 @@ describe('the maze lab with a person\'s own work in it', () => {
         const r = await rig('maze', { refuse: 'document' });
         const seen = [];
         r.bus.subscribe(LAB_EVENTS.stateChanged, (d) => seen.push(Object.hasOwn(d, 'sendRefused')));
-        r.panel.load(doc('SENT'), { send: 1 });
+        r.panel.load(doc('SENT'));
         await settle();
         expect(seen).not.toContain(true);
     });

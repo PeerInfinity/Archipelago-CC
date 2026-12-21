@@ -153,15 +153,26 @@ export const LAB_OPTIONAL_PAYLOAD_FIELDS = Object.freeze({
      * ⛓ leave-lab-without-close — `load.opening` is `{id, room}`: the host waits for THAT room's CLOSE, and the page
      * reports how the opening went (`labOpening.js`). Absent ≡ nobody waits. ⛔ PRESENT IS CHECKED (`assertOpeningRef`).
      * ⛓ `load.send` is the number of a press of the lab panel's SEND, and `stateChanged.sendRefused` the same number back from
-     * a page that did not take that document because the person's own room is open there with edits. Absent ≡ nothing to say.
+     * a page that did not take that document. `stateChanged.sendRefusedWhy` says why, one of `SEND_REFUSED_WHYS`: the page sends
+     * the word, the panel picks the sentence. `sendRefused` alone ≡ `set-over-edits` (a page from before the word). Absent ≡ nothing to say.
      */
     [LAB_EVENTS.load]: Object.freeze(['library', 'original', 'destination', 'opening', 'send']),
-    [LAB_EVENTS.stateChanged]: Object.freeze(['sendRefused']),
+    [LAB_EVENTS.stateChanged]: Object.freeze(['sendRefused', 'sendRefusedWhy']),
     [LAB_EVENTS.openInApworldEditor]: Object.freeze(['atlases', 'levelSets']),
 });
 
 /** The values of `load.destination`. `pipeline`: a world the Procgen Pipeline writes, whose file may not keep every part. */
 export const LAB_DESTINATIONS = Object.freeze(['pipeline']);
+
+/**
+ * Why a page did not take a document of the lab panel's SEND.
+ *   `set-over-edits`, `level-over-edits`  the person's own room is open there with edits, and a set (a single level) was sent
+ *   `not-loaded`  anything else: the page's status line says why
+ */
+export const SET_OVER_EDITS = 'set-over-edits';
+export const LEVEL_OVER_EDITS = 'level-over-edits';
+export const NOT_LOADED = 'not-loaded';
+export const SEND_REFUSED_WHYS = Object.freeze([SET_OVER_EDITS, LEVEL_OVER_EDITS, NOT_LOADED]);
 
 /** The keys of `load.opening`, and no others. */
 export const LAB_OPENING_REF_FIELDS = Object.freeze(['id', 'room']);
@@ -433,6 +444,11 @@ export function assertStateChanged(payload) {
         fail(`labProtocol: ${e}.opening must be {id, state} or null, got ${JSON.stringify(payload.opening)}.`);
     }
     assertPressNumber(e, payload, 'sendRefused');
+    if (Object.prototype.hasOwnProperty.call(payload, 'sendRefusedWhy')
+            && !(payload.sendRefused !== undefined && SEND_REFUSED_WHYS.includes(payload.sendRefusedWhy))) {
+        fail(`labProtocol: ${e}.sendRefusedWhy must be one of [${SEND_REFUSED_WHYS.join(', ')}], beside a sendRefused, `
+            + `got ${JSON.stringify(payload.sendRefusedWhy)}.`);
+    }
     return payload;
 }
 
