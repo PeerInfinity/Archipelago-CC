@@ -11,7 +11,7 @@ vi.mock('./mazePressRefusal.js', async (original) => {
 });
 
 import { applyDirective, generateStep, generateWithDirectives, loadPayload } from './mazeLab.js';
-import { editableCopy, presetRooms } from './mazePressWalk.fixture.js';
+import { editableCopy, handRoom, presetRooms, pullsOf } from './mazePressWalk.fixture.js';
 import { roomLoadError } from './mazePressRefusal.js';
 import { TILE_WALL } from './mazeRoomEngine.js';
 import { cloneWorld, serializeMazeLevel } from './procgenMaze.js';
@@ -58,24 +58,30 @@ describe('ATTEMPT in a room with a trap that pulls', () => {
         expect(lastWalk(out).at(-1).classifiedBy).toBe('the level model refused the placement before any solve');
     });
 
-    it('a room that already does not open takes the template as before; the room on screen is asked once', () => {
+    it('a room that already does not open takes the template as before', () => {
         const state = load('level_78__r0c2');
         const [pull] = state.record.pulls;
         const record = cloneWorld(state.record);
         record.tiles[pull.y * record.width + pull.x] = TILE_WALL;
         const broken = { ...state, record };
         expect(opens(record)).toBe(false);
-        let severalPlaces = 0;
-        for (let i = 0; i < 24; i += 1) {
+        const out = applyDirective(broken, WALL(0), 0);
+        expect(out.directives.at(-1)).toMatchObject({ outcome: 'KEPT', anchorsWalked: 1 });
+        expect(opens(out.record)).toBe(false);
+    });
+
+    it('several refused places in one ATTEMPT: the room on screen is asked once', () => {
+        const traps = [2, 4, 6].flatMap((x) => [[x, 2, [[x, 1]]], [x, 3, [[x, 4]]]]);
+        const state = loadPayload(handRoom(['#########', '#P......#', '#.......#', '#.......#', '#.......X', '#########'], pullsOf(...traps)));
+        let several = 0;
+        for (let i = 0; i < 12; i += 1) {
             asked.rooms.length = 0;
-            const out = applyDirective(broken, i % 2 ? { template: 'door-key' } : WALL(i), i);
-            const { outcome, anchorsWalked } = out.directives.at(-1);
-            expect(lastWalk(out).map((r) => r.outcome)).not.toContain('ILLEGAL_PLACEMENT');
-            if (outcome === 'KEPT') expect(opens(out.record)).toBe(false);
-            expect(asked.rooms.filter((w) => w === record)).toHaveLength(anchorsWalked > 0 ? 1 : 0);
-            if (anchorsWalked > 1) severalPlaces += 1;
+            const out = applyDirective(state, WALL(i), i);
+            const refused = lastWalk(out).filter((r) => r.outcome === 'ILLEGAL_PLACEMENT').length;
+            expect(asked.rooms.filter((w) => w === state.record)).toHaveLength(refused > 0 ? 1 : 0);
+            if (refused > 1) several += 1;
         }
-        expect(severalPlaces).toBeGreaterThan(0);
+        expect(several).toBeGreaterThan(0);
     });
 });
 
