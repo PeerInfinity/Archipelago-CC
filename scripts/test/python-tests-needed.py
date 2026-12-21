@@ -11,11 +11,14 @@ test, conftest, or world loaded under pytest reads it. Measured 2026-10-10
 `frontend/presets/**` (committed AP_* rules), `frontend/schema/**`
 (`test_schema_validation`), `scripts/utils|test|build|data/**`, `.gitmodules`
 and every `worlds/**` file (the packed-apworld freshness test). Everything
-else under `frontend/`, plus `scripts/procgen/` (non-Python) and
-`test_json/`, is read only by the JavaScript suites. One file under
+else under `frontend/`, plus `scripts/procgen/` (non-Python), is read only by
+the JavaScript suites. `test_json/` is a pytest folder (`pytest.ini`), so it
+always runs the matrix. One file under
 `frontend/modules/` is the exception: the flashPanel wiring JSON, which the
 Seedling export handler reads (2026-10-15). Two more since 2026-11-04: the APCalc
 engine and the shared submodule, which the APCalc parity test runs under node.
+One more since 2026-12-20: the multiplayer test's report, which a `test_json/`
+test runs under node.
 
 ⛔ The list is an ALLOW-TO-SKIP list: anything not matched runs the matrix, an
 empty list runs it, and the caller runs it whenever it cannot get the list.
@@ -26,7 +29,6 @@ import sys
 # A path is skippable when it starts with one of these ...
 SKIP_PREFIXES = (
     'frontend/',
-    'test_json/',
     'CC/',
     'docs/',
 )
@@ -43,6 +45,9 @@ KEEP_PREFIXES = (
     # shared/rulesJsonBuilder.js (a submodule: a bump is listed as the bare path).
     'frontend/modules/apcalcGenerator/',
     'frontend/modules/shared',
+    # The multiplayer test's report lines: test_json/test_multiclient_report.py
+    # runs this file under node and parses what it prints.
+    'frontend/modules/tests/multiclientReport.js',
 )
 
 

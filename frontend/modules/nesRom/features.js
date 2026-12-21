@@ -52,7 +52,7 @@ export const PAYLOAD_FEATURES = Object.freeze({
     itemLib: 'items_locations',
     longestShortestPath: null, // loop-mode cost metadata: no move reads it
     fogEnabled: null, // a drawing flag of the maze panel
-    // ── maze mechanisms the v1 engine does not implement ──
+    // ── maze mechanisms the v1 engine does not implement (a later engine may: its layout's feature list decides) ──
     // S8 (engine 0.8.0): blocks, sinks and buttons. Their library entries are read key by key below (`BLOCK_KIND_KEYS`,
     // `BUTTON_KEYS`); the retired `block_strike` stays a feature of its own (deserializeMazeWorld refuses it by name).
     blocks: 'blocks',
@@ -62,6 +62,7 @@ export const PAYLOAD_FEATURES = Object.freeze({
     buttons: 'buttons',
     buttonLib: 'buttons',
     action_lib: 'item_actions',
+    // S15 (engine 0.13.0): the limits are `trapLimits` below
     traps: 'arrow_traps',
     trapLib: 'arrow_traps',
     pulls: 'pulls',
@@ -148,6 +149,34 @@ export const GATE_KINDS = Object.freeze(['door']);
 const OBSTACLE_KEYS_V1 = new Set(['id', 'name', 'clear_set_type', 'clear_set', 'clear_rule',
     'color', 'symbol', 'feature', 'display', 'concept', 'placement']);
 
+/**
+ * ⛓ ARROW TRAPS (S15, engine 0.13.0; ⚖ the maintainer 2026-12-20 2817a95a "All as recommended."). The keys of a
+ * `trapLib` entry: `active` (the token) and `fires` are played; any other is refused as `trap:<key>`. The engine plays one
+ * trap group a room (one token, armed one way), its token held by a button of the room, each trap on a floor cell of its
+ * own lane; a room that differs is refused by name (`trapLimits`).
+ */
+const TRAP_KEYS = new Set(['kind', 'name', 'active', 'fires']);
+
+/** What of a room's arrow traps the engine does not play: `[feature, detail]` pairs. */
+function trapLimits(p) {
+    const out = [];
+    const traps = p.traps ?? [], lib = p.trapLib ?? {};
+    for (const [id, entry] of Object.entries(lib)) {
+        for (const k of Object.keys(entry ?? {})) if (!TRAP_KEYS.has(k)) out.push([`trap:${k}`, `trap ${id} key "${k}"`]);
+    }
+    const groups = new Map(traps.map((t) => [`${lib[t.id]?.active}|${lib[t.id]?.fires}`, lib[t.id]]));
+    if (groups.size > 1) out.push(['arrow_traps:two_groups', `${groups.size} groups of traps: ${[...groups.values()].map((e) => `"${e?.active}" ${e?.fires}`).join(', ')}`]);
+    const held = new Set((p.buttons ?? []).map((b) => p.buttonLib?.[b.id]?.holds));
+    for (const token of new Set([...groups.values()].map((e) => e?.active))) {
+        if (!held.has(token)) out.push(['arrow_traps:token', `no button of the room holds "${token}"`]);
+    }
+    for (const t of traps) {
+        const onLane = (t.lane ?? []).some((c) => c.x === t.x && c.y === t.y);
+        if (!onLane || p.tiles?.[t.y * p.width + t.x]) out.push(['arrow_traps:cell', `the trap at (${t.x},${t.y}) is not on a floor cell of its own lane`]);
+    }
+    return out;
+}
+
 /** The sidecar (around `playable_payload`) keys a maze room may carry. */
 const SIDECAR_KEYS = new Set(['substrate', 'render_hint', 'grid_cell', 'playable_payload', 'biome', 'grow_telemetry']);
 
@@ -229,6 +258,7 @@ export function worldFeatures(sidecars) {
                 add(`block:${k}`, `block kind ${kind} key "${k}"`);
             }
         }
+        for (const [feature, detail] of trapLimits(p)) add(feature, detail);
         for (const [id, entry] of Object.entries(p.buttonLib ?? {})) {
             for (const k of Object.keys(entry ?? {})) {
                 if (!BUTTON_KEYS.has(k)) { add(`button:${k}`, `button ${id} key "${k}"`); continue; }

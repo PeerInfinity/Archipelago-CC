@@ -137,6 +137,8 @@ export class EventCoordinator {
     //   queueCompleted: runs auto-remove housekeeping
     //   stateManagerReady: sets the _stateManagerReady flag we own
     //   rulesLoaded: always re-renders (idempotent)
+    //   costDataCleared: the clear lands after rulesLoaded's render (it waits for a fetch), and the panel then owes
+    //     its Generate Costs prompt
     //   discoveryModeChanged: updates loopUI.isDiscoveryModeActive
     //   discoverySettingsChanged: copies settings into loopUI
     //   stateLoaded: always re-renders + syncs control values
@@ -144,6 +146,7 @@ export class EventCoordinator {
     subscribe('loopState:queueCompleted', this._handleQueueCompleted);
     subscribe('stateManager:ready', this._handleStateManagerReady);
     subscribe('stateManager:rulesLoaded', this._handleRulesLoaded);
+    subscribe('costDataManager:cleared', this._scheduleRender);
     subscribe('discovery:modeChanged', this._handleDiscoveryModeChanged);
     subscribe('discovery:settingsChanged', this._handleDiscoverySettingsChanged);
     subscribe('loopState:stateLoaded', this._handleStateLoaded);

@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 import { watchBridgeSummary, watchLabPayload } from './watchBridge.js';
 import { assertLevelChanged, assertStateChanged } from '../procgenCore/labProtocol.js';
-import { isSetRecordEnvelope, openRoomOf } from '../procgenCore/labRoomEnvelope.js';
+import { isSetRecordEnvelope } from '../procgenCore/labRoomEnvelope.js';
 
 /** The shape `publishWatch` writes — only the fields read here. */
 const WATCH = Object.freeze({
@@ -49,10 +49,10 @@ describe('watchLabPayload — what this page hands the host', () => {
         const closed = watchLabPayload(WATCH, { room: null, record: RECORD });
         expect(isSetRecordEnvelope(closed)).toBe(true);
         expect(closed.substrate).toBe('seedling');
-        expect(openRoomOf(closed)).toBe(null);
+        expect(closed.room).toBe(null);
         expect(closed.record).toBe(RECORD);
 
-        expect(openRoomOf(watchLabPayload(WATCH, { room: 2, record: RECORD }))).toBe(2);
+        expect(watchLabPayload(WATCH, { room: 2, record: RECORD }).room).toBe(2);
     });
 
     it('⛓ the envelope survives an arm switch that DELETED `__watch` — the set arm is '
@@ -94,6 +94,7 @@ describe('watchBridgeSummary — the SMALL event, untouched by W3', () => {
             substrate: 'seedling',
             iframeId: 'procgenLab-seedling-2',
             ...watchBridgeSummary(WATCH),
+            opening: null,
         })).not.toThrow();
     });
 

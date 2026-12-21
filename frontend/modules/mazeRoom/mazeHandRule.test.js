@@ -20,7 +20,7 @@ import { loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
 import { validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
 import { engineMd5 } from '../../../scripts/procgen/seedlingDerivedRuleTable.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
-import { createState, deserializeMazeWorld, detectStepEvents, step } from './mazeRoomEngine.js';
+import { createState, deserializeMazeWorld, detectStepEvents, mazeVisitedKey, step } from './mazeRoomEngine.js';
 import { mazeSpawn } from './mazeArrival.js';
 import { rememberedCells, withoutMemory } from './mazeObstacleMemory.js';
 import { RULES } from './tileArrival.fixture.js';
@@ -34,6 +34,8 @@ import { validateTileGridLibraryEntry } from './mazeLibraryEntry.js';
 import { interiorExportRefusal } from './mazeSetLab.js';
 import { ROOMS } from './mazeDerivationStatus.fixture.js';
 import { HAND_RULE_FIXTURES, oneRoomLibrary } from './mazeHandRule.fixtures.js';
+import { SOUND_ROOMS } from './mazeHandRuleSound.fixtures.js';
+import { hazardReachCells, readableHazards } from './mazeHazardRule.js';
 import * as REAL from './mazeHandRule.js';
 
 const {
@@ -78,17 +80,21 @@ const refusalOf = (fn) => {
 };
 
 /** The check of one room through `mod`'s own projection and substitution, on the engine's real rules (a unit path). */
-function verdictVia(mod, payload, { arrivals = [] } = {}) {
+function verdictVia(mod, payload, { arrivals = [], gameItems = [], claim = false, starts: landings = [] } = {}) {
     const { payload: P, tokens } = mod.projectHandRules(payload);
-    const rules = engineRulesOf(P, { room: 'r' });
     const world = deserializeMazeWorld(payload);
+    if (claim) { // every exit claimed, whatever the derivation says
+        const claimed = [...world.exits.values()].map((e) => [`${e.x},${e.y}`, { rule: 'True_' }, `exit "${e.exit_id}"`]);
+        return mod.checkHandRuleRoom(payload, claimed, { starts: mod.handRuleStartsOf(world, []).starts, gameItems });
+    }
+    const rules = engineRulesOf(P, { room: 'r', ...(landings.length > 0 ? { origins: landings } : {}) });
     const exitTile = new Map([...world.exits.values()].map((e) => [e.exit_id, `${e.x},${e.y}`]));
     const exported = [
         ...[...rules.exits].map(([id, r]) => [exitTile.get(id), mod.substituteTokens(r, tokens), `exit "${id}"`]),
         ...[...rules.locations].map(([k, r]) => [k, mod.substituteTokens(r, tokens), `location [${k}]`]),
     ];
     const { starts, unknown } = mod.handRuleStartsOf(world, arrivals);
-    return mod.checkHandRuleRoom(payload, exported, { starts, unknownArrival: unknown });
+    return mod.checkHandRuleRoom(payload, exported, { starts: [...starts, ...landings], unknownArrival: unknown, gameItems });
 }
 
 /**
@@ -147,7 +153,7 @@ describe('⛓⛓⛓ each committed hand-rule room exports through the REAL loade
     it('S10: a stranding the rule CAUSES (no Reset Player) is LOOSER, with its own sentence (⚖ the maintainer c0e00b94 (b))', () => {
         const out = exportOf('pull_pocket_looser', fixture('pull_pocket_looser'));
         expect(out.derivation.notes.find((n) => n.kind === 'hand_rule_looser').message).toBe(
-            'hand rule "pull_rule": after reaching [3,3] under {} the room\'s exit "exit_0" can no longer be reached');
+            'hand rule "pull_rule": after reaching [3,3] under {Dark Suit} the room\'s exit "exit_0" can no longer be reached');
     });
 
     it('the non-monotone pull: looser only at a SUPERSET inventory ({Dark Suit} removes the island)', () => {
@@ -336,7 +342,7 @@ describe('⛓ stranding follows PLAY (⚖ design-16: fix (i) pinned from play\'s
             expect(rememberedCells(deserializeMazeWorld(withoutMemory(r)), region, () => true), region).toEqual([]);
         }
         // a push changes the STATE, never the world: the next visit's createState has the block back where it started
-        const p = { width: 5, height: 3, tiles: [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1], entrance: { x: 1, y: 1 },
+        const p = { width: 5, height: 3, tiles: [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1], entrance: { x: 1, y: 1 },
             exits: [{ exit_id: 'e', x: 3, y: 1 }], obstacles: [], items: [], blocks: [{ x: 2, y: 1 }] };
         const w = deserializeMazeWorld(p);
         const pushed = step(w, createState(w), 'E');
@@ -345,7 +351,7 @@ describe('⛓ stranding follows PLAY (⚖ design-16: fix (i) pinned from play\'s
     });
     it('(ii) C1 pin: a block pushed shut behind the player strands only if there is no exit left to take; with the way back it is a FRESH room', async () => {
         // the ROOM's own stranding, read with (b) off (under (b) a room with no hand rule has none counted against it)
-        const { mod } = await mutantOf('mazeHandRule.js', [['if (!charged) continue; [s.exit, s.state] = charged;', '']]);
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (!charged) continue;', 'charged ??= { exit: s.exit, cell: g.at[s.state] };']]);
         // P(1,1) in an open room, B(2,2), the exit X(3,3) below (3,2) — its only neighbour. Push B east onto (3,2)
         // and the exit is shut for THIS visit: (4,2) is wall, so B never moves off it again. Leaving by a way back ON
         // the start tile and coming in again finds B at (2,2) again (play's reset, C1): verified.
@@ -395,7 +401,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
         'frontend/modules/mazeRoom/mazeAtlasDerivation.js', 'frontend/modules/mazeRoom/mazeCarriedArms.test.js', 'frontend/modules/mazeRoom/mazeFeatureEditHalf.js',
         'frontend/modules/mazeRoom/mazeFeatureEditHalf.test.js', 'frontend/modules/mazeRoom/mazeHandRule.fixtures.js',
         'frontend/modules/mazeRoom/mazeHandRule.js', 'frontend/modules/mazeRoom/mazeHandRule.slow.test.js', 'frontend/modules/mazeRoom/mazeHandRule.test.js',
-        'frontend/modules/mazeRoom/mazeHandRuleTool.js', 'frontend/modules/mazeRoom/mazeHandRuleTool.test.js',
+        'frontend/modules/mazeRoom/mazeHandRuleSound.fixtures.js', 'frontend/modules/mazeRoom/mazeHandRuleTool.js', 'frontend/modules/mazeRoom/mazeHandRuleTool.test.js',
         'frontend/modules/mazeRoom/mazeLabCapture.js', 'frontend/modules/mazeRoom/mazeLibraryEntry.js',
         'frontend/modules/procgenPipeline/regionLibraryValidator.js', 'frontend/modules/tests/testCases/labMazeHandRuleTests.js',
         'frontend/schema/region-library.schema.json', 'scripts/procgen/verifyHandRules.test.js',
@@ -449,10 +455,12 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ rule-page-python-ops (2026-12-19): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
  * ⛓ tile-maze-obstacle-memory (2026-12-19): RE-RECORDED WITHOUT A BUMP — one comment (how play rebuilds a room on entry).
  * ⛓ rule-page-count-filter (2026-12-20): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
+ * ⛓ hand-rule-check-pulls (2026-12-20): version 5 — the check tries every item the engine can ask for, and holds a stranding
+ * against the room without the covered records, no longer against the room with the rule's tile shut. Of its sources, `mazeHazardRule.js` gains two options and answers the same without them.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 4, md5: '913bada003f877465bd555ada24aa722' });
+const VERIFIER_SOURCE = Object.freeze({ version: 5, md5: '870eec8f0cb5b8467e8ee82f31308dab' });
 
-/** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture). */
+/** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({
     "trap_false_verified": {
         "verdict": "verified",
@@ -518,9 +526,9 @@ const BASE_FIXTURE_CHECKS = Object.freeze({
         "verdict": "looser",
         "reason": "stranding",
         "target": "[3,3]",
-        "items": "{}",
+        "items": "{Dark Suit}",
         "exit": "exit_0",
-        "detail": "after reaching [3,3] under {} the room's exit \"exit_0\" can no longer be reached",
+        "detail": "after reaching [3,3] under {Dark Suit} the room's exit \"exit_0\" can no longer be reached",
         "states": 14,
         "inventories": 2
     },
@@ -528,9 +536,9 @@ const BASE_FIXTURE_CHECKS = Object.freeze({
         "verdict": "looser",
         "reason": "stranding",
         "target": "[6,1]",
-        "items": "{}",
-        "exit": "exit_B",
-        "detail": "after reaching [6,1] under {} the room's exit \"exit_B\" can no longer be reached",
+        "items": "{Dark Suit}",
+        "exit": "exit_A",
+        "detail": "after reaching [6,1] under {Dark Suit} the room's exit \"exit_A\" can no longer be reached",
         "states": 65,
         "inventories": 2
     },
@@ -553,6 +561,136 @@ describe('⛓ S15: the download note (⚖ 3ee37669: looser first, then unverifie
         [h('looser', 'looser', 'looser'), '3 hand rules in this export are LOOSER than the room. They are listed in the report.'],
         [h('unverified', 'looser'), '1 hand rule in this export is LOOSER than the room. It is listed in the report. 1 hand rule in this export is unverified. It is listed in the report.'],
     ])('%j → %s', (rules, text) => expect(handRuleDownloadNote(rules)).toBe(text));
+});
+
+/* ═══════════════════════ SOUNDNESS (hand-rule-check-pulls) ═══════════════════════ */
+
+const soundRoom = (name) => structuredClone(SOUND_ROOMS[name].payload);
+const soundVerdict = (mod, name) => verdictVia(mod, soundRoom(name), SOUND_ROOMS[name]);
+/** An open corridor that holds `item`: another room of the set. */
+const roomGiving = (id) => ({ width: 5, height: 3, tiles: [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1], entrance: { x: 1, y: 1 },
+    exits: [{ exit_id: 'exit_0', x: 4, y: 1, side: 'E' }], obstacles: [], obstacleLib: {}, items: [{ x: 2, y: 1, id }] });
+/** The set of `rooms`, the second room's item marked as a location of the game. */
+const setOf = (rooms) => ({
+    library: { ...oneRoomLibrary('r0', rooms[0]), entries: rooms.map((p, i) => oneRoomLibrary(`r${i}`, p).entries[0]) },
+    overlay: { ...emptyMazeOverlay(), start: 0, ...(rooms[1] ? { rooms: { 1: { locations: [{ item: 0, name: 'r1 item', vanilla_item: rooms[1].items[0].id }] } } } : {}) },
+});
+const QUESTIONS = '[roomWithoutCharge, stepCharge]';
+
+describe('⛓⛓⛓ "verified" means it: every shape a hand rule once got past the check in', () => {
+    it.each(Object.keys(SOUND_ROOMS))('%s', (name) => {
+        const { want, items } = SOUND_ROOMS[name];
+        expect(soundVerdict(REAL, name)).toMatchObject({ ...want, ...(items ? { items } : {}) });
+    });
+    /** ⛓ The names alone, because several rooms above would be charged at another item list too. */
+    it.each([
+        ['a door on the rule\'s tile, the room\'s own record', ['K']],
+        ['a built-in door on the rule\'s tile', ['key_red']],
+        ['an entry gate on the rule\'s tile, replaced by opens_from', ['K']],
+        ['a strike item: a rock before the pocket', ['Sword']],
+        ['a pull\'s gate is a latching button\'s signal', ['Swim', 'pressed']],
+        ['a pull\'s gate is a signal nobody can carry', ['Swim']],
+        ['a pull\'s gate is a rope\'s signal', ['RopeItem', 'Swim']],
+        ['a pull\'s gate is a lock\'s event, held since an earlier visit', ['Swim', 'key_blue', 'lk']],
+        ['control: a pull\'s gate is a lock\'s own name', ['Swim', 'key_blue']],
+    ])('the engine asks for: %s', (name, names) => {
+        expect(REAL.askedNames(deserializeMazeWorld(soundRoom(name)))).toEqual(names);
+    });
+    it('a lock event\'s own rule is asked too', () => {
+        const p = soundRoom('control: a pull\'s gate is a lock\'s own name');
+        p.obstacleLib.o.events[0].rule = { rule: 'Has', args: { item_name: 'Gem' } };
+        expect(REAL.askedNames(deserializeMazeWorld(p))).toContain('Gem');
+    });
+    it.each([
+        ['HasAllCounts', { item_counts: { K: 2, Q: 1 } }], ['HasAllCounts', { items: { K: 2, Q: 1 } }], ['HasAnyCount', { item_counts: { K: 2, Q: 1 } }],
+    ])('a gate that counts is read at its counts: %s %j', (rule, args) => {
+        const p = soundRoom('a pull\'s gate, its record not covered');
+        p.obstacleLib.g.clear_rule = { rule, args };
+        const { items, unreadable } = REAL.askedItems(deserializeMazeWorld(p));
+        expect([Object.fromEntries(items), unreadable]).toEqual([{ K: 2, Q: 1, Swim: 1 }, []]);
+        expect(verdictVia(REAL, p)).toMatchObject({ verdict: 'looser', reason: 'reach' });
+    });
+    it('a gate the check cannot read is named in the answer, never skipped', () => {
+        const name = 'a pull\'s gate with a rule the check cannot read';
+        expect(soundVerdict(REAL, name).detail).toBe('cannot read the rule of "g" (HasFromList)');
+        // two gates: the first is named, the rest counted
+        const p = soundRoom(name);
+        p.obstacleLib.g2 = { ...p.obstacleLib.g, id: 'g2' };
+        p.entry_gates = [{ x: 8, y: 1, dir: 'W', gate: 'g2' }];
+        const world = deserializeMazeWorld(p);
+        expect(REAL.handRuleAxis(world, p.hand_rules, [], { projectedWorld: deserializeMazeWorld(soundRoom('control: the rule says no')) }).detail)
+            .toMatch(/^cannot read the rule of "g2?" \(HasFromList\) and 1 more$/);
+    });
+    it('⛔ a stamp is not trusted when ANOTHER room\'s item opens a pull\'s gate', () => {
+        const name = 'the same signal, also an item of the game';
+        const pull = stampHandRules(soundRoom(name), { verdict: 'verified', detail: 'x' });
+        expect(trustedStampOf(pull)).not.toBeNull();
+        const answerOf = (mod, rooms) => {
+            const out = mod.deriveExportAtlasOf(setOf(rooms), {}, {});
+            return out.derivation.refused ? out.derivation.refused.message : out.derivation.handRules.map((h) => `${h.verdict} ${h.source}`);
+        };
+        expect(answerOf({ deriveExportAtlasOf }, [pull])).toEqual(['verified stamp']);
+        expect(answerOf({ deriveExportAtlasOf }, [pull, roomGiving(SOUND_ROOMS[name].gameItems[0])])).toEqual(['looser export']);
+    });
+});
+
+describe('⛓⛓ a search that goes on from another search\'s states (hazardReachCells `graph: \'states\'`, `seeds`)', () => {
+    const search = (name, opts) => {
+        const world = deserializeMazeWorld(soundRoom(name));
+        return hazardReachCells(world, world.entrance, new Set(), readableHazards(world).hazards, opts);
+    };
+    const HAZARD = 'the hazard sends the player home';
+    it('⛔ without the options nothing is added, and the states change no answer', () => {
+        const plain = search(HAZARD);
+        expect(Object.keys(plain).sort()).toEqual(['capped', 'cells', 'states'].filter((k) => k in plain).sort());
+        const { graph, ...rest } = search(HAZARD, { graph: true });
+        expect(rest).toEqual(plain);
+        expect(Object.keys(graph)).toEqual(['at', 'lands', 'next']);
+        const kept = search(HAZARD, { graph: 'states' });
+        expect({ ...kept, graph: { at: kept.graph.at, lands: kept.graph.lands, next: kept.graph.next } }).toEqual({ ...rest, graph });
+    });
+    it('a seed keeps its own phase, equal seeds share one state, and the start stays state 0', () => {
+        const { graph } = search(HAZARD, { graph: 'states' });
+        const [state, phase] = graph.states.find(([, t]) => t > 0);
+        const period = 4; // a 3-cell hazard going there and back
+        const again = search(HAZARD, { graph: 'states', seeds: [[state, phase], [state, phase + period], [state, (phase + 1) % period]] }).graph;
+        const [a, b, c] = again.seeds;
+        expect(b).toBe(a);
+        expect(c).not.toBe(a);
+        expect(again.states[a][1]).toBe(phase);
+        expect(again.states[0]).toEqual(graph.states[0]);
+    });
+    it('every seed counts against the one state limit', () => {
+        const whole = search(HAZARD, { graph: 'states' });
+        const far = search('only the hazard\'s place at that moment saves the player', { graph: 'states' }).graph.states.at(-1);
+        expect(search(HAZARD, { maxStates: whole.states }).capped).toBeFalsy();
+        expect(search(HAZARD, { graph: true, maxStates: whole.states, seeds: [[{ ...far[0], player_pos: { x: 7, y: 5 } }, 1], far] }).capped).toBe(true);
+        expect(search(HAZARD, { graph: true, maxStates: 1, seeds: [far] })).toEqual({ capped: true, states: 2 });
+    });
+    it('a state carried into the room without the covered records is one of that room\'s own states', () => {
+        for (const name of Object.keys(SOUND_ROOMS)) {
+            const payload = soundRoom(name);
+            const real = deserializeMazeWorld(payload);
+            const without = deserializeMazeWorld(REAL.withoutCoveredRecords(payload));
+            const start = createState({ ...without, entrance: real.entrance });
+            const carry = REAL.carriedInto(without, start, real);
+            const moved = createState(real);
+            expect(carry(moved).map(mazeVisitedKey), name).toEqual([mazeVisitedKey(start)]);
+            // the armed pulls: the covered ones go, the others stay
+            const pulls = (payload.pulls ?? []).map((p) => `${p.x},${p.y}`);
+            const covered = new Set(payload.hand_rules.flatMap((h) => h.covers).filter((c) => c.field === 'pulls').map((c) => `${c.x},${c.y}`));
+            const [s] = carry({ ...moved, pullArmed: pulls });
+            expect(s.pullArmed ?? [], name).toEqual(start.pullArmed ? pulls.filter((k) => !covered.has(k)) : []);
+        }
+    });
+    it('a covered block is taken out of a carried state in every way it could be', () => {
+        const payload = soundRoom('control: a block of the room\'s own shuts the way');
+        payload.blocks.push({ x: 4, y: 2 });
+        const real = deserializeMazeWorld(payload);
+        const without = deserializeMazeWorld({ ...payload, blocks: payload.blocks.slice(0, 1) });
+        const ways = REAL.carriedInto(without, createState(without), real)({ ...createState(real), blocks: ['5,1', '6,1'] });
+        expect(ways.map((s) => s.blocks)).toEqual([['6,1'], ['5,1']]);
+    });
 });
 
 /* ═══════════════════════ THE MUTANTS ═══════════════════════ */
@@ -591,20 +729,30 @@ describe('⛔ MUTANTS: each turns its row red', () => {
         const { mod } = await mutantOf('mazeHandRule.js', [['const s = strandingIn(g, heldExits);', 'const s = null;']]);
         expect(verdictVia(mod, fixture('pull_pocket_looser')).verdict).toBe('verified');
     });
-    it('design-16\'s SET tightening: the room loses A on its own, the rule\'s pull loses B — charged with B; a BOOLEAN (b) misses it', async () => {
+    it('design-16\'s SET tightening: the room can lose an exit on its own, the rule\'s pull loses both with the Dark Suit: charged with that; a BOOLEAN (b) misses it', async () => {
         const out = exportOf('block_a_pull_b_looser', fixture('block_a_pull_b_looser'));
         expect(out.derivation.notes.find((n) => n.kind === 'hand_rule_looser').message).toBe(
-            'hand rule "pull_rule": after reaching [6,1] under {} the room\'s exit "exit_B" can no longer be reached');
+            'hand rule "pull_rule": after reaching [6,1] under {Dark Suit} the room\'s exit "exit_A" can no longer be reached');
         // the boolean version ("the baseline strands at all → not the rule's"): the baseline loses A, so B is missed —
         // which also proves the room really does lose A on its own
         const { mod } = await mutantOf('mazeHandRule.js', [[
-            'const charged = [...strandedExits(g, heldExits)].find(([exitCell]) => baseHeld.includes(exitCell) && !baseLost.has(exitCell));',
-            'const charged = baseLost.size > 0 ? null : [...strandedExits(g, heldExits)][0];',
-        ]]);
+            'const charged = [...lost].find(([exitCell]) => baseHeld.includes(exitCell) && !baseLost.has(exitCell));',
+            'const charged = baseLost.size > 0 ? null : [...lost][0];',
+        ], ['[roomWithoutCharge, stepCharge]', '[roomWithoutCharge]']]);
         expect(verdictVia(mod, fixture('block_a_pull_b_looser')).verdict).toBe('verified');
     });
+    it('the same room with exit B listed first: B is the exit named, and the BOOLEAN (b) misses it too', async () => {
+        const p = fixture('block_a_pull_b_looser');
+        p.exits.reverse();
+        expect(verdictVia(REAL, p)).toMatchObject({ verdict: 'looser', reason: 'stranding', exit: 'exit_B', items: '{Dark Suit}', target: '[6,1]' });
+        const { mod } = await mutantOf('mazeHandRule.js', [[
+            'const charged = [...lost].find(([exitCell]) => baseHeld.includes(exitCell) && !baseLost.has(exitCell));',
+            'const charged = baseLost.size > 0 ? null : [...lost][0];',
+        ], ['[roomWithoutCharge, stepCharge]', '[roomWithoutCharge]']]);
+        expect(verdictVia(mod, p).verdict).toBe('verified');
+    });
     it('(b) OFF — a stranding counted whether or not the rule causes it — calls the room\'s own strandings looser', async () => {
-        const { mod } = await mutantOf('mazeHandRule.js', [['if (!charged) continue; [s.exit, s.state] = charged;', '']]);
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (!charged) continue;', 'charged ??= { exit: s.exit, cell: g.at[s.state] };']]);
         expect(verdictVia(mod, fixture('block_room_own_verified'))).toMatchObject({ verdict: 'looser', reason: 'stranding' });
         expect(verdictVia(mod, fixture('stranding_room_own_verified'))).toMatchObject({ verdict: 'looser', reason: 'stranding' });
         expect(verdictVia(REAL, fixture('block_room_own_verified')).verdict).toBe('verified');
@@ -613,13 +761,13 @@ describe('⛔ MUTANTS: each turns its row red', () => {
     it('a check that counts a start ON an exit tile as taking it (strands the procgen way-back rooms)', async () => {
         // with (b) off too: under (b) the false stranding shows in the baseline as well and cancels — the fix is the
         // stranding computation's own, and (b) must not be what hides its defect
-        const { mod } = await mutantOf('mazeHandRule.js', [['if (graph.at[i] !== exit && cells.includes(exit))', 'if (cells.includes(exit))'], ['if (!charged) continue; [s.exit, s.state] = charged;', '']]);
-        const off = await mutantOf('mazeHandRule.js', [['if (!charged) continue; [s.exit, s.state] = charged;', '']]);
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (graph.at[i] !== exit && cells.includes(exit))', 'if (cells.includes(exit))'], ['if (!charged) continue;', 'charged ??= { exit: s.exit, cell: g.at[s.state] };']]);
+        const off = await mutantOf('mazeHandRule.js', [['if (!charged) continue;', 'charged ??= { exit: s.exit, cell: g.at[s.state] };']]);
         expect(verdictVia(off.mod, fixture('start_exit_gated_verified')).verdict).toBe('verified');
         expect(verdictVia(mod, fixture('start_exit_gated_verified'))).toMatchObject({ verdict: 'looser', reason: 'stranding' });
     });
     it('a check where LEAVING by an exit is losing (no edge back to the start) strands a way back on the start tile', async () => {
-        const { mod } = await mutantOf('mazeHandRule.js', [['if (cells.some((c) => c !== graph.at[i] && exitCells.has(c))) prev[0].push(i);', ''], ['if (!charged) continue; [s.exit, s.state] = charged;', '']]);
+        const { mod } = await mutantOf('mazeHandRule.js', [['if (cells.some((c) => c !== graph.at[i] && exitCells.has(c))) prev[0].push(i);', ''], ['if (!charged) continue;', 'charged ??= { exit: s.exit, cell: g.at[s.state] };']]);
         const p = fixture('trap_false_verified');
         delete p.traps; delete p.trapLib; delete p.hand_rules; // an open corridor: exit_0 IS reached
         // the way back ON the start tile (1,1), OPEN — stepping onto it leaves — with a pocket (0,1) west of it: from
@@ -627,7 +775,7 @@ describe('⛔ MUTANTS: each turns its row red', () => {
         p.tiles[1 * p.width + 0] = 0;
         p.entrance = { x: 1, y: 1 };
         p.exits.push({ exit_id: 'exit_back', x: 1, y: 1, side: null });
-        expect(verdictVia((await mutantOf('mazeHandRule.js', [['if (!charged) continue; [s.exit, s.state] = charged;', '']])).mod, p).verdict).toBe('verified');
+        expect(verdictVia((await mutantOf('mazeHandRule.js', [['if (!charged) continue;', 'charged ??= { exit: s.exit, cell: g.at[s.state] };']])).mod, p).verdict).toBe('verified');
         expect(verdictVia(mod, p)).toMatchObject({ verdict: 'looser', reason: 'stranding' });
     });
     it('a check that accepts a Not', async () => {
@@ -668,5 +816,54 @@ describe('⛔ MUTANTS: each turns its row red', () => {
         const { mod } = await mutantOf('mazeSetAdapter.js', [], { './mazeLabCapture.js': cap.url });
         const { set } = demoSetWithHandRules(mod.createSetSession, mod.createMazeSetAdapter, mod.setRecord);
         expect(set.record().library.entries[0].payload.hand_rules).toBeUndefined();
+    });
+    /* ⛓ hand-rule-check-pulls: each question, what they ask about, each thing the engine can ask for */
+    const isWrong = async (name, edits, wrong) => {
+        const { mod } = await mutantOf('mazeHandRule.js', edits);
+        expect(soundVerdict(mod, name).verdict).toBe(wrong);
+        expect(soundVerdict(REAL, name)).toMatchObject(SOUND_ROOMS[name].want);
+    };
+    it.each([
+        ['without the room-without question', 'pull room 1814', [[QUESTIONS, '[stepCharge]']], 'verified'],
+        ['without the step question', 'a real pull hidden by the room\'s own block (2)', [[QUESTIONS, '[roomWithoutCharge]']], 'verified'],
+        ['an exit no rule promises', 'control: the rule says no', [["t === tile && evaluateRuleAgainstInventory(rule, inventory)", 't === tile']], 'looser'],
+        ['an exit no rule promises, links included', 'control: the covered trap takes away an exit the rule never promised (9759)', [["t === tile && evaluateRuleAgainstInventory(rule, inventory)", 't === tile']], 'looser'],
+        ['a pull\'s gate not asked', 'a pull\'s gate, its record not covered', [[', ...(world.pulls ?? []).map((p) => p.gate)]);', ']);']], 'verified'],
+        ['a placed obstacle not asked', 'a built-in door on the rule\'s tile', [['const gates = new Set([...(world.obstacles?.values() ?? []), ', 'const gates = new Set([']], 'verified'],
+        ['an entry gate not asked', 'an entry gate on the rule\'s tile, replaced by opens_from', [[' ...(world.entryGates?.values() ?? []), ...(world.pulls', ' ...(world.pulls']], 'verified'],
+        ['a strike item not asked', 'a strike item: a rock before the pocket', [['for (const action of Object.values(world.actionLib ?? {})) actionItems(action).forEach(put);', '']], 'verified'],
+        ['a count read as one', 'a pull\'s gate that counts', [['items.set(n, Math.max(items.get(n) ?? 0, c));', 'items.set(n, 1);']], 'verified'],
+        ['a rule it cannot read, skipped', 'a pull\'s gate with a rule the check cannot read', [['if (kinds.length > 0) unreadable.push', 'if (false) unreadable.push']], 'looser'],
+        ['the game\'s items not asked', 'the same signal, also an item of the game', [['const given = new Set([...gameItems, ', 'const given = new Set([']], 'verified'],
+        ['an event of the room not brought in', 'a pull\'s gate is a lock\'s event, held since an earlier visit', [['(e.local ? made : given).add(e.name)', 'made.add(e.name)']], 'verified'],
+    ])('%s: %s', (_, name, edits, wrong) => isWrong(name, edits, wrong));
+    it.each([
+        ['a latching button\'s event', 'a pull\'s gate is a latching button\'s signal', 'pressed', '        put(entry.latch.event);\n'],
+        ['what keeps a rope cut', 'a pull\'s gate is a rope\'s signal', 'RopeItem', '        put(ropeLatch(entry));\n'],
+    ])('%s not asked', async (_, name, item, line) => {
+        const { mod } = await mutantOf('mazeHandRule.js', [[line, '']]);
+        expect(mod.askedNames(deserializeMazeWorld(soundRoom(name)))).not.toContain(item);
+    });
+    const withHazardMutant = async (edits) => {
+        const hazard = await mutantOf('mazeHazardRule.js', edits);
+        return (await mutantOf('mazeHandRule.js', [], { './mazeHazardRule.js': hazard.url })).mod;
+    };
+    it('a teleport that goes to the first seed, not to the start', async () => {
+        const mod = await withHazardMutant([['const HOME = 0;', 'const HOME = seeds.length > 0 ? 1 : 0;']]);
+        expect(soundVerdict(mod, 'the hazard sends the player home').verdict).toBe('looser');
+    });
+    it('a seed started at phase 0', async () => {
+        const mod = await withHazardMutant([['const t = phase % period;', 'const t = 0;']]);
+        expect(soundVerdict(mod, 'only the hazard\'s place at that moment saves the player').verdict).toBe('verified');
+    });
+    it('⛔ a search the seeds push over the state limit is "unverified", never "verified"', async () => {
+        const mod = await withHazardMutant([['{ maxStates = HAZARD_RULE_MAX_STATES, graph = false, seeds = [] } = {}) {', '{ graph = false, seeds = [] } = {}) {\n    const maxStates = seeds.length > 0 ? 1 : HAZARD_RULE_MAX_STATES;']]);
+        expect(soundVerdict(mod, 'a real pull hidden by the room\'s own block (2)')).toMatchObject({ verdict: 'unverified', reason: 'states' });
+    });
+    it('an export that trusts a stamp another room\'s item makes stale', async () => {
+        const { mod } = await mutantOf('mazeAtlasDerivation.js', [['[carriedClosingNames, knockingItems, askedNames]', '[carriedClosingNames, knockingItems]']]);
+        const name = 'the same signal, also an item of the game';
+        const rooms = [stampHandRules(soundRoom(name), { verdict: 'verified', detail: 'x' }), roomGiving(SOUND_ROOMS[name].gameItems[0])];
+        expect(mod.deriveExportAtlasOf(setOf(rooms), {}, {}).derivation.handRules[0].source).toBe('stamp');
     });
 });

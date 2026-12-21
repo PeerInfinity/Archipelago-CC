@@ -1,5 +1,5 @@
 /**
- * seedlingDemo/detourLazyVias.test — ⛓ SEEDLING HAMMER-PHASE DETOUR COST: the switch `DETOUR_LAZY_VIAS` (OFF), and the
+ * seedlingDemo/detourLazyVias.test — ⛓ SEEDLING HAMMER-PHASE DETOUR COST: the switch `DETOUR_LAZY_VIAS` (ON by default), and the
  * DETOUR rung's search ON vs OFF on one run. ⚖ The user approved the slice on 2026-12-09 ("(d) DETOUR via-set cost").
  *
  * The run is the page's own request for the divergence-sweep leg `level_103 <- in_L104_144_128 ->
@@ -29,10 +29,10 @@ const ROW = JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', 'hammer-l1
 const TIMEOUT = 60_000;
 
 describe('DETOUR_LAZY_VIAS — the switch', () => {
-    it('is OFF by default and named once in the solve worker\'s env channel', () => {
-        expect(DETOUR_LAZY_VIAS_DEFAULT).toBe(false);
+    it('is ON by default and named once in the solve worker\'s env channel', () => {
+        expect(DETOUR_LAZY_VIAS_DEFAULT).toBe(true);
         if (globalThis.process?.env?.SEEDLING_DETOUR_LAZY_VIAS === undefined) {
-            expect(DETOUR_LAZY_VIAS.enabled).toBe(false);
+            expect(DETOUR_LAZY_VIAS.enabled).toBe(true);
         }
         expect(SOLVER_ENV_NAMES.filter((n) => n === 'SEEDLING_DETOUR_LAZY_VIAS')).toHaveLength(1);
     });

@@ -32,9 +32,18 @@ When it is done, the status reads *finished — N locations visited* and the wor
 
 **Speed** sets how many actions the bot takes per second (0.5 to 30 Hz; 4 to start with). Drag the slider or type a number.
 
-### Route clicks to bot
+### Sending the bot with a click
 
-With **Route clicks to bot** ticked, clicking a location in the [Locations](locations.md) panel sends the bot to walk there and check it, instead of checking it at once. Clicking an exit in the [Exits](exits.md) panel sends the bot through that exit (exits of the region you are in). Off by default; the panel remembers your choice.
+A click in another panel can send the bot. Each panel has its own setting for that, in its **On click** strip:
+
+- the [Locations](locations.md#the-on-click-strip) panel, the [Region Graph](regionGraph.md#the-on-click-strip) and the [Region Map](regionMap.md#the-on-click-strip): **Check the location** → *Send the bot to check it*;
+- the [Exits](exits.md#the-on-click-strip) panel: **Take the exit** → *Send the bot through it* (an exit of the region you are in).
+
+The bot goes to the place you clicked, checks or takes only that, and stops. It works in a game without rooms too: the bot then goes from region to region by itself. A newer click replaces an older one, and **⏹** ends it. A place the bot cannot go to is refused, and the strip's second line says why. If the Playback Bot panel is closed, the click opens it.
+
+While the bot is in a run, a click does not send it and the run goes on; stop or reset it first. In Loop mode a click never sends the bot.
+
+With any other choice the bot leaves your clicks alone. It never takes a check that a game makes by itself.
 
 ### Manual walk-to
 
@@ -66,18 +75,23 @@ In a world built with **Enable loop mode** (see the [Loops](../../features/loops
 
 The bot keeps going loop after loop until the world is finished or you press **⏹**.
 
-## Any reachable location (the timer)
+## Any reachable location
 
 **Check next** chooses what the bot checks:
 
 - **Sphere log, in order** (the default) — the solution path, as described above.
-- **Any reachable location (timer)** — no sphere log needed, so it works in any game, online or offline. **▶** checks the locations that are reachable now, then keeps checking as more become reachable, until nothing new is; **▶|** checks one reachable location at once; **⏹** stops. The **Instant** box changes nothing here: the timer has its own delay between checks instead of the bot's **Speed** (none by default; set one with the Console's `/set_delay` command). Whether one tick checks one location or all the reachable ones is the **Batch location checks** setting of the Timer module, in the Settings panel. With batching off, **Unbatched check order** chooses which one: `sphere-in-order` (the default) takes the first reachable location, and `reachable-cheapest` takes the one with the fewest region changes from where the player stands.
+- **Any reachable location** — no sphere log needed, so it works in any game, online or offline. Outside Loop mode the bot checks the locations directly, without walking to them:
+  - **▶** checks the locations that are reachable now, one at a time at the bot's **Speed**, in the **Walk order** (below). It goes on as more become reachable.
+  - With **Instant** ticked it checks everything that is reachable at once, again and again. Use this for a big game. You can tick it while the bot runs.
+  - **▶|** checks one reachable location. **⏹** stops.
+  - When nothing is reachable, the bot waits for the next item while you are connected to a server, until you press **⏹**. When you are not connected, it ends and says how many locations are left.
+  - In Loop mode this choice plays loops instead: each loop goes for the reachable location nearest to where loops start, with the goal's location last. Turning Loop mode on while the bot checks directly stops it; press **▶** again to play loops.
 
 Switching **Check next** stops whatever is running. The panel remembers your choice.
 
 ## Walk order
 
-With **Check next** set to the sphere log, **Walk order** chooses which of its locations the bot walks to next:
+With **Check next** set to the sphere log, **Walk order** chooses which of its locations the bot walks to next. With **Any reachable location**, it chooses which reachable location the bot checks next, one at a time (Instant checks them all at once, so there it changes nothing). The bot does not move between those checks, so every route is counted from where the player stands. **Sphere log, in order** then means the sphere log's order where one is loaded, and the game's own list for the rest; the orders that look at a sphere treat every location as one sphere when no sphere log is loaded.
 
 - **Sphere log, in order** (the default) — exactly as listed.
 - **Cheapest in the current sphere** — any location of the lowest sphere not yet finished, the one with the cheapest route first: the fewest returns to the menu, then the fewest region changes. Inside one sphere every location was reachable before any of them was collected, so any order there is still a valid playthrough. Before returning to the menu from a place it cannot walk out of, the bot first collects anything else it can walk to from there.

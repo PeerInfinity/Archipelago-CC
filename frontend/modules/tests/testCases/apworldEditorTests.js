@@ -32,6 +32,7 @@ import {
     findLabPanel, labPanelInstances, registerLabPanelInstance, unregisterLabPanelInstance,
 } from '../../procgenLab/labRoomEditor.js';
 import { makeSetRecordEnvelope } from '../../procgenCore/labRoomEnvelope.js';
+import { stubOpening } from '../labStubPage.js';
 /**
  * ⛓⛓ H4b — **THE APP'S BUS, BECAUSE `procgenLab:levelChanged` HAS NO STATIC
  * PUBLISHER.** It is a PAGE → HOST event, and the app adapter registers its
@@ -143,6 +144,7 @@ import {
  * declaration rather than typed.
  */
 import { describeLostEvents, describeLostRoom, lostEvents } from '../../apworldEditor/lostEvents.js';
+import { answerSaveCheck } from '../../apworldEditor/saveCheck.js';
 import { validateRules } from '../../apworldEditor/rulesUtils.js';
 import { SIDECAR_ISSUE_KINDS, sidecarIssues } from '../../apworldEditor/sidecarIssues.js';
 import { sidecarFieldsOf } from '../../procgenCore/sidecarFields.js';
@@ -181,7 +183,7 @@ import {
     LIBRARY_BASE_PATH, createServedLibraryCatalog, libraryFetchFailureSentence, librarySourceFor,
 } from '../../apworldEditor/librarySourcePicker.js';
 import { REGION_SOURCE_KINDS, offersLibrarySource } from '../../apworldEditor/regionRegenerate.js';
-import { SERVED_LIBRARY_DIR, SERVED_LIBRARY_INDEX } from '../../procgenPipeline/regionLibraryLoader.js';
+import { SERVED_LIBRARY_DIR, SERVED_LIBRARY_INDEX, parseRegionLibrary } from '../../procgenPipeline/regionLibraryLoader.js';
 /**
  * ⛓ APWORLD SUBSTRATE CHANGE R5b — the zone source: the op the rows expect, the
  * held-zone and own-zone readers, the refusal, the flow's sources, the unplaced readout.
@@ -2108,7 +2110,7 @@ export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testCo
                 substrate: 'maze',
                 iframeId: 'apworld-f1-atlas-stub',
                 // ⛓ F2 — the second argument is what travels BESIDE the document (`original` for a view-only room)
-                load: (payload, beside) => { sent.load = payload; sent.beside = beside ?? null; return true; },
+                load: (payload, beside) => { sent.load = payload; sent.beside = beside ?? null; sent.state = 'held'; return true; },
                 navigate: (search) => { sent.navigate = search; return true; },
                 raise: () => true,
                 _note: () => {},
@@ -2128,7 +2130,7 @@ export async function apworldEditButtonIsOfferedPerRegionAndRefusedByName(testCo
                 const opsBefore = atlasPanel.session.ops().length;
                 const envelope = (room, record) => ({
                     substrate: 'maze', iframeId: host.iframeId,
-                    payload: makeSetRecordEnvelope({ substrate: 'maze', room, record }),
+                    payload: makeSetRecordEnvelope({ substrate: 'maze', room, record, opening: stubOpening(sent, room) }),
                 });
                 /** press Edit ▸, walk the door to "room 0 open", return the held record */
                 const pressAndOpen = async (label) => {
@@ -2327,7 +2329,7 @@ export async function apworldEditOpensTheLabDoorAndItsSaveIsOneOp(testController
         host = {
             substrate: 'maze',
             iframeId: 'apworld-h4b-stub',
-            load: (payload) => { sent.load = payload; return true; },
+            load: (payload, beside) => { sent.load = payload; sent.beside = beside; sent.state = 'held'; return true; },
             navigate: (search) => { sent.navigate = search; return true; },
             raise: () => { sent.raised += 1; return true; },
             _note: () => {},
@@ -2368,7 +2370,7 @@ export async function apworldEditOpensTheLabDoorAndItsSaveIsOneOp(testController
         // ── phase 1: the page says it holds the document with NO room open.
         const envelope = (room, record) => ({
             substrate: 'maze', iframeId: host.iframeId,
-            payload: makeSetRecordEnvelope({ substrate: 'maze', room, record }),
+            payload: makeSetRecordEnvelope({ substrate: 'maze', room, record, opening: stubOpening(sent, room) }),
         });
         const held = { library, overlay: {} };
         testController.eventBus.publishAs(
@@ -11117,10 +11119,83 @@ async function libraryGenerateLands(testController, slot, region) {
     testController.assertEqual('⛓⛓ the answer is the op\'s own description', String(pure.description), String(answer));
     testController.reportCondition(`…which names the entry (${pick.entry.name}) and the pack`,
         String(answer).includes(`\`${pick.entry.name}\` (\`${pick.library_id}\`)`));
-    testController.assertEqual('⛓ the document\'s rules are untouched', JSON.stringify(docObj.regions),
-        JSON.stringify(panel.rulesDoc.regions));
+    testController.assertEqual('⛓ the rules are the pure op\'s too: the room\'s own (`libraryRoomRules.test.js`)',
+        JSON.stringify(pure.doc?.regions), JSON.stringify(panel.rulesDoc.regions));
     document.querySelector(`${PANEL_SELECTOR} .apworld-undo`)?.click();
     testController.assertEqual('⛓ one Undo restores the document', docBefore, JSON.stringify(panel.rulesDoc));
+}
+
+/**
+ * ⛓⛓ **A LIBRARY ROOM BRINGS ITS OWN RULES, AND BOTH WARNINGS APPEAR** (library-room-rules1; ⚖ the maintainer 2026-12-20).
+ * `concept_maze`'s `region_3_4` has a lock on each of its ways out. The row serves the form a copy of a demo room with one
+ * wall more: the first floor tile (by the rules themselves, asked here) that cuts a check off from one door and the goal
+ * from everybody. Generate: the old locks are gone, both warnings stand under the status text. Undo: the locks are back,
+ * the warnings gone.
+ */
+export async function apworldALibraryRoomBringsItsOwnRulesAndIsChecked(testController) {
+    const PATH = './presets/concept_maze/AP_1/AP_1_rules.json';
+    const region = 'region_3_4';
+    const lines = () => [...document.querySelectorAll(`${PANEL_SELECTOR} .apworld-save-warnings > div`)].map((d) => d.textContent);
+    const locks = (doc) => JSON.stringify(doc.regions['1'][region].exits.map((e) => e.access_rule));
+    let panel = null;
+    try {
+        panel = await openHubOnDocument(testController, PATH, '1', region);
+        if (!panel) return testController.getOverallResult();
+        const opened = JSON.parse(JSON.stringify(panel.rulesDoc));
+        testController.reportCondition('premise: each way out of the region has a lock',
+            opened.regions['1'][region].exits.length > 1 && opened.regions['1'][region].exits.every((e) => e.access_rule?.rule === 'Has'));
+        const [pack] = await servedPacksFor('maze');
+        /** Entry `e` with a wall on tile `at`, and what the shipped check says of the world with it in place. */
+        const walled = (e, at) => {
+            const entry = JSON.parse(JSON.stringify(e));
+            entry.payload.tiles[at] = 1;
+            const res = applyRulesDocOp(opened, { op: 'regenerate-region-sidecar', player: '1', region, substrate: 'maze', source: librarySourceFor(pack, entry) });
+            const said = res.ok ? answerSaveCheck({ before: opened, after: res.doc, player: '1', region }, { registry: substrateRegistry }) : null;
+            return said?.looser.length && said.lostGoal ? { entry, said, after: res.doc } : null;
+        };
+        const roomed = (e, i) => e.payload.tiles[i] === 0 && ![e.payload.entrance, ...e.payload.exits, ...e.payload.items]
+            .some((c) => c && c.y * e.payload.width + c.x === i);
+        let made = null;
+        for (const e of pack.entries.filter((x) => x.substrate === 'maze')) {
+            for (let i = 0; !made && i < e.payload.tiles.length; i += 1) if (roomed(e, i)) made = walled(e, i);
+        }
+        testController.reportCondition('premise: one wall more in a demo room brings both warnings', !!made);
+        if (!made) return testController.getOverallResult();
+        const { library: served, errors } = parseRegionLibrary(JSON.stringify({ ...pack, entries: [made.entry] }), { restamp: true });
+        testController.reportCondition(`premise: the row's own pack is a valid one (${(errors ?? []).join('; ')})`, !!served);
+        const { file } = (await (await fetch(`${LIBRARY_BASE_PATH}${SERVED_LIBRARY_DIR}/${SERVED_LIBRARY_INDEX}`)).json())
+            .libraries.find((r) => r.substrates.includes('maze'));
+        panel._libraryCatalog = createServedLibraryCatalog({ fetchImpl: async (url, ...rest) => (String(url).endsWith(file)
+            ? new Response(JSON.stringify(served)) : fetch(url, ...rest)) });
+        if (!await openFormOnOwnSubstrate(testController, panel, '1', region)) return testController.getOverallResult();
+        testController.assertEqual('the picker loaded', 'ready', String(await chooseLibrarySource(testController, region)));
+        const before = JSON.stringify(panel.rulesDoc);
+        const opsBefore = panel.session.ops().length;
+        const said = sidecarMessageFor(region)?.textContent ?? null;
+        regionGenSection(region).querySelector('.apworld-region-generate').click();
+        const answer = await answerAfter(testController, region, said, 'the Generate answer', 60000);
+        testController.assertEqual('the room and its rules landed as ONE op', String(opsBefore + 1), String(panel.session.ops().length));
+        testController.assertEqual('the region has the room\'s own rules', locks(made.after), locks(panel.rulesDoc));
+        testController.reportCondition('…none of the old locks among them', locks(opened) !== locks(panel.rulesDoc)
+            && opened.regions['1'][region].exits.every((e) => !locks(panel.rulesDoc).includes(JSON.stringify(e.access_rule))));
+        testController.reportCondition('the message names every way out whose rule changed',
+            opened.regions['1'][region].exits.every((e) => String(answer).includes(`exit "${e.name}"`)));
+        await testController.pollForCondition(() => lines().length > 0, 'the warnings stand under the status text', 60000, 100);
+        const names = made.said.looser.map((r) => `${r.kind} "${r.name}"`).join(', ');
+        testController.assertEqual('both warnings, the rules first', JSON.stringify([
+            `⚠ This room does not fit the rules of "${region}". They promise more than the room allows for: ${names}. `
+                + 'Undo, choose another room, or change the rules.',
+            '⚠ By its rules, this world can\'t be won any more.']), JSON.stringify(lines()));
+        document.querySelector(`${PANEL_SELECTOR} .apworld-undo`)?.click();
+        testController.assertEqual('one Undo brings back the room and the locks', before, JSON.stringify(panel.rulesDoc));
+        testController.assertEqual('…and takes both warnings away', '[]', JSON.stringify(lines()));
+    } catch (error) {
+        testController.log(`ERROR: ${error.message}`);
+        testController.reportCondition('library room rules test error-free', false);
+    } finally {
+        if (panel) panel._libraryCatalog = null;
+    }
+    return testController.getOverallResult();
 }
 
 /**
@@ -11181,24 +11256,40 @@ export async function apworldALibraryFetchFailurePrintsItsSentence(testControlle
 }
 
 /**
- * ⛓ LOST-EVENT-WARNING-1 — **A READY-MADE ROOM OVER L19 TAKES ITS EVENT WITH IT, AND THE BLOCK SAYS SO** (⚖ the
+ * ⛓ LOST-EVENT-WARNING-1 — **A READY-MADE ROOM OVER L101 TAKES ITS EVENT WITH IT, AND THE BLOCK SAYS SO** (⚖ the
  * maintainer 2026-12-16, 14503ae4-fbc1-460f-8a2b-9755d26cc179: "The replacement still goes through"). The row opens the
  * committed maze document itself, presses the real form, reads the warning beside the block and in the status line, and
- * undoes its one replacement.
- * ⛓ LOST-ROOM-WARNING-1 — L19's room is also the room of the level's other regions, so a second line says they have none
+ * undoes its one replacement. The rule that asks for the event stands on ANOTHER region: a ready-made room brings its own
+ * region's rules (library-room-rules1).
+ * ⛓ LOST-ROOM-WARNING-1 — L101's room is also the room of the level's other regions, so a second line says they have none
  * now, ABOVE the event's line in both places (⚖ the maintainer 2026-12-16, c486f3d3-7625-49cc-818b-982b3ade4ffd).
- * ⛓ Only L19's rooms and, as plain regions, the ones its exits lead to are opened (through the editor's hand-off
+ * ⛓ Only L101's rooms and, as plain regions, the ones its exits lead to are opened (through the editor's hand-off
  * door): the editor redraws every region on every edit, and all 262 cost seconds per redraw, near the 8 s waits here.
  */
 export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController) {
-    const region = 'level_19__r1c1';
+    await readyMadeRoomOverAnEvent(testController, { level: 'level_101__', region: 'level_101__r0c6',
+        event: 'L101 flag 0: lightpole@144,64 cleared', asker: 'level_101__r4c9', asking: 'level_101__r4c9 -> level_102__r5c9', warns: true });
+    return testController.getOverallResult();
+}
+
+/**
+ * ⛓ The same over L19, whose event only the replaced region's own way out asked for: the ready-made room brings its own
+ * rules (library-room-rules1), so nothing asks for it any more and the event's line does NOT come. The rooms' line does.
+ */
+export async function apworldAReadyMadeRoomWhoseRuleGoesTooDoesNotWarn(testController) {
+    await readyMadeRoomOverAnEvent(testController, { level: 'level_19__', region: 'level_19__r1c1',
+        event: 'L19 flag 1: bosslock@48,32 cleared', asker: 'level_19__r1c1', asking: 'level_19__r1c1 -> level_19__r3c3', warns: false });
+    return testController.getOverallResult();
+}
+
+async function readyMadeRoomOverAnEvent(testController, { level: prefix, region, event, asker, asking, warns }) {
     const warningOf = () => sidecarBlockFor(region)?.querySelector('.apworld-sidecar-lost-events')?.textContent ?? null;
     const linesOf = () => [...(sidecarBlockFor(region)
         ?.querySelectorAll('.apworld-sidecar-lost-rooms, .apworld-sidecar-lost-events') ?? [])].map((el) => el.textContent);
     const status = () => String(document.querySelector(`${PANEL_SELECTOR} .apworld-status`)?.textContent);
     try {
         const full = await (await fetch('./presets/seedling_playthrough_maze/AP_1/AP_1_rules.json')).json();
-        const level = Object.keys(full.regions['1']).filter((r) => r.startsWith('level_19__'));
+        const level = Object.keys(full.regions['1']).filter((r) => r.startsWith(prefix));
         const keep = new Set([...level, ...level.flatMap((r) => full.regions['1'][r].exits.map((e) => e.connected_region))]);
         const exitsKept = (r) => r.exits.filter((e) => keep.has(e.connected_region));
         const small = { ...full,
@@ -11211,7 +11302,7 @@ export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController)
         const panel = await openHub(testController);
         if (!panel) return testController.getOverallResult();
         panel._adoptHandoffRules(small, 'the lost-event row');
-        testController.assertEqual('identity: the hub holds L19 and its neighbours', JSON.stringify([...keep].sort()),
+        testController.assertEqual('identity: the hub holds the level and its neighbours', JSON.stringify([...keep].sort()),
             JSON.stringify(Object.keys(panel.rulesDoc.regions['1']).sort()));
         testController.reportCondition('the panel loaded rules.schema.json',
             await testController.pollForCondition(() => !!panel._rulesSchema, 'the panel loaded rules.schema.json', 8000, 50));
@@ -11219,12 +11310,11 @@ export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController)
         if (!own) return testController.getOverallResult();
         testController.assertEqual('the picker loaded', 'ready', String(await chooseLibrarySource(testController, region)));
         // the premise: the room in front of us gives the event, and a rule asks for it
-        const event = 'L19 flag 1: bosslock@48,32 cleared';
         const room = panel.rulesDoc.preset_sidecars['1'][region];
         testController.reportCondition('the unreplaced room gives the event',
             substrateRegistry.get(own).apLocationNamesOf(room.playable_payload).includes(event));
-        testController.reportCondition('…and a rule asks for it', JSON.stringify(panel.rulesDoc.regions['1'][region].exits
-            .find((e) => e.name === 'level_19__r1c1 -> level_19__r3c3')?.access_rule ?? null).includes(event));
+        testController.reportCondition('…and a rule asks for it', JSON.stringify(panel.rulesDoc.regions['1'][asker].exits
+            .find((e) => e.name === asking)?.access_rule ?? null).includes(event));
         // …and it is the room of the level's other regions, which have none of their own
         const slot = panel.rulesDoc.preset_sidecars['1'];
         const sharers = level.filter((r) => r !== region && !slot[r].playable_payload
@@ -11237,17 +11327,24 @@ export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController)
         regionGenSection(region).querySelector('.apworld-region-generate').click();
         await answerAfter(testController, region, said, 'the Generate answer', 60000);
         testController.assertEqual('the replacement landed as ONE op', String(opsBefore + 1), String(panel.session.ops().length));
-        const want = String(describeLostEvents(lostEvents(before, panel.rulesDoc, '1')));
-        testController.reportCondition('it names the event and the rule that asks for it',
-            want.includes(`"${event}"`) && want.includes('exit "level_19__r1c1 -> level_19__r3c3"'));
-        testController.assertEqual('the warning stands beside the block', want, String(warningOf()));
-        testController.reportCondition('…and in the status line', status().endsWith(want));
         const roomLine = describeLostRoom({ regions: sharers });
-        testController.reportCondition('the second line names the regions without a room',
+        testController.reportCondition('the first line names the regions without a room',
             sharers.slice(0, 3).every((r) => roomLine.includes(`"${r}"`)));
-        testController.assertEqual('both lines stand beside the block, the rooms first', JSON.stringify([roomLine, want]),
-            JSON.stringify(linesOf()));
-        testController.reportCondition('…and in the status line, the rooms first', status().endsWith(`${roomLine} · ${want}`));
+        const want = describeLostEvents(lostEvents(before, panel.rulesDoc, '1'));
+        if (warns) {
+            testController.reportCondition('the second names the event and the rule that asks for it',
+                String(want).includes(`"${event}"`) && String(want).includes(`exit "${asking}"`));
+            testController.assertEqual('…and stands beside the block', String(want), String(warningOf()));
+        } else {
+            testController.assertEqual('the rule that asked for the event went with the old room', 'false',
+                String(JSON.stringify(panel.rulesDoc.regions['1']).includes(event)
+                    && Object.values(panel.rulesDoc.regions['1']).some((r) => [...(r.exits ?? []), ...(r.locations ?? [])]
+                        .some((e) => JSON.stringify(e.access_rule ?? null).includes(event)))));
+            testController.assertEqual('…so no line speaks of the event', 'null', String(warningOf()));
+        }
+        const wanted = warns ? [roomLine, want] : [roomLine];
+        testController.assertEqual('what stands beside the block, the rooms first', JSON.stringify(wanted), JSON.stringify(linesOf()));
+        testController.reportCondition('…and in the status line', status().endsWith(wanted.join(' · ')));
         document.querySelector(`${PANEL_SELECTOR} .apworld-undo`)?.click();
         testController.assertEqual('Undo restores the document', JSON.stringify(before), JSON.stringify(panel.rulesDoc));
         testController.assertEqual('…and takes both lines beside the block away', '[]', JSON.stringify(linesOf()));
@@ -11340,12 +11437,18 @@ const R5A_TESTS = [
     ['apworld-a-library-generate-on-a-zone-region-lands-one-op-with-the-source',
         'APWorld hub: Generate with a library entry on a zone region lands ONE op with provenance.source, names kept, Undo restores',
         apworldALibraryGenerateOnAZoneRegionLandsOneOpWithTheSource],
+    ['apworld-a-library-room-brings-its-own-rules-and-is-checked',
+        'APWorld hub: a library room replaces the region\'s old rules with its own in ONE op, and both warnings appear; Undo takes all back',
+        apworldALibraryRoomBringsItsOwnRulesAndIsChecked],
     ['apworld-a-library-fetch-failure-prints-its-sentence',
         'APWorld hub: a failed served-pack fetch prints its sentence in the form and records nothing',
         apworldALibraryFetchFailurePrintsItsSentence],
     ['apworld-a-ready-made-room-that-loses-an-event-warns',
-        'APWorld hub: a ready-made room over L19 loses an event rules still ask for: it lands, and the block and the status line say so',
+        'APWorld hub: a ready-made room over L101 loses an event rules still ask for: it lands, and the block and the status line say so',
         apworldAReadyMadeRoomThatLosesAnEventWarns],
+    ['apworld-a-ready-made-room-whose-rule-goes-too-does-not-warn',
+        'APWorld hub: over L19 the only rule that asked for the lost event goes with the old room: no event line, the rooms\' line stays',
+        apworldAReadyMadeRoomWhoseRuleGoesTooDoesNotWarn],
 ];
 for (const [id, name, testFunction] of R5A_TESTS) {
     registerTest({

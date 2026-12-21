@@ -218,9 +218,6 @@ export function register(registrationApi) {
   // MainContentUI might still publish these, so keep registration for now
   registrationApi.registerEventBusPublisher('network:disconnectRequest'); // This is if MainContentUI publishes disconnect on EventBus
   registrationApi.registerEventBusPublisher('network:connectRequest'); // This is if MainContentUI publishes connect on EventBus (though it now calls directly)
-  // Removed event bus registrations for control:start and control:quickCheck as they are now internal to Timer module
-  // registrationApi.registerEventBusPublisher('control:start');
-  // registrationApi.registerEventBusPublisher('control:quickCheck');
 
   // Register public function for programmatic connection
   registrationApi.registerPublicFunction(moduleInfo.name, 'connect', (serverAddress, playerName) => {
@@ -369,16 +366,16 @@ export function register(registrationApi) {
   });
 
   // Register public function for batch-sending location checks to the server
-  // Used by the timer after batchCheckLocations to notify the server
+  // Used after batchCheckLocations (playbackBot/reachableTargets.js checkInOneBatch) to notify the server
   registrationApi.registerPublicFunction(moduleInfo.name, 'sendBatchLocationChecks', async (locationNames) => {
     if (!coreMessageHandler || !coreConnection?.isConnected()) return;
-    // The caller (the timer) has already checked every name locally (batchCheckLocations), so a mixed batch
+    // The caller has already checked every name locally (batchCheckLocations), so a mixed batch
     // is split: the ID-bearing ones are sent; the ID-less ones (events) stay local and are not checked again.
     const { ids, idless } = await coreMessageHandler.splitLocationChecks(locationNames);
     if (ids.length > 0) {
       coreMessageHandler._internalSendLocationChecks(ids);
     }
-    // The add-on goal (client/core/upstreamGoal.js) may be one of the ID-less ones: the timer picked it
+    // The add-on goal (client/core/upstreamGoal.js) may be one of the ID-less ones: the caller picked it
     // unchecked and has just checked it locally, so it counts as checked on this connection.
     for (const name of idless) await coreMessageHandler._noteUpstreamGoalCheck(name, 'reachable');
   });

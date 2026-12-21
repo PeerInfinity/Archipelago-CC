@@ -5916,7 +5916,7 @@ export const CAPABILITIES = frz({
                     "why": [
                         {
                             "field": "regionRoundTrip",
-                            "value": "{checksDestination, open, save, savePayload}"
+                            "value": "5 keys"
                         }
                     ]
                 },

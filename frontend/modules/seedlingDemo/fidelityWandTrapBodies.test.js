@@ -24,6 +24,7 @@ import { createRunForStaging } from './tapeRunner.js';
 import { atlasLevelSource } from './levelSource.js';
 import { buildLevelWorld } from './levelWorld.js';
 import { isBridgedChaser } from './chasers.js';
+import { withL102Switches } from './l102SwitchesRig.js';
 import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS, withContactFidelity } from './contactFidelity.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import {
@@ -200,10 +201,10 @@ describe('fidelity WANDTRAPBODIES — the census (what a shot still cannot place
         });
     }, 120000);
 
-    it('a room whose only unplaced bodies are trap bodies fires ON; a residue class still refuses by name (L59: turret)', () => {
+    it('a room whose only unplaced bodies are trap bodies fires ON; with `wandShotEnemyBodies` OFF a residue class still refuses by name (L59: turret)', () => {
         const press = (level, boot) => parseTape(JSON.stringify({ ...wandTrapTape('a-live'), boot, tick_count: 20 }));
         expect(playTo(press(63, { level: 63, x: 24, y: 104 }), { [KEY]: true }).error).toBeNull();
-        const r59 = playTo(press(59, { level: 59, x: 32, y: 128 }), { [KEY]: true });
+        const r59 = playTo(press(59, { level: 59, x: 32, y: 128 }), { [KEY]: true, wandShotEnemyBodies: false });
         expect(r59.error).toMatch(/a WandShot in level 59 would collide with 1 Enemy-typed bod\(ies\) this run cannot place: turret@152,64\./);
     });
 });
@@ -242,7 +243,8 @@ describe('fidelity WANDTRAPBODIES — the captured entry-37 requests (re-measure
 
     it('S1 37:7 (the 640 cut): the same deadline cut either way — the cut lands before any wand press', async () => {
         const req = load('S1.stop-requests-32-33-37.jsonl.gz', 37, 7);
-        const on = await withContactFidelity({ [KEY]: true }, () => replayOnce(req));
+        // without the L102-L104 switches: with AXE_PARTIAL_STALL the request solves inside this budget (37:8's plan)
+        const on = await withL102Switches(() => withContactFidelity({ [KEY]: true }, () => replayOnce(req)));
         expect(on.answer).toBe('2e192645c34b');
     }, 300000);
 });

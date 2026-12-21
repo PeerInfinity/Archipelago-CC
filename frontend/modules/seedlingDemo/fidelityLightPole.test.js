@@ -26,12 +26,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { atlasEventGoal, runtimeEventsOf } from '../flashPanel/seedlingPlaybackController.js';
-import { clearTagVerbOf, solverGoalFor } from './jsRuntimeSolver.js';
+import { ANYTIME_PASSES, clearTagVerbOf, liveOf, replayTape, SOLVER_BUDGET_WORK, solveAnytime, solverGoalFor } from './jsRuntimeSolver.js';
 import { atlasLevelSource } from './levelSource.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
 import { parseTape } from './tapeFormat.js';
 import { arrivalStaging } from './fidelityArrival.js';
 import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
+import { withAxeTurnSide } from './axeTurnSide.js';
 import { OBSTACLE_STRATEGIES, solveSegment, SolverRefusal, STRATEGY_EXECUTORS } from './solverBot.js';
 import { RIGHT, UP } from './presses.js';
 import { DEFAULT_DASH_MODE } from '../../../scripts/procgen/dashMode.js';
@@ -147,7 +148,8 @@ describe('fidelity LIGHTPOLE — refusals and the build\'s own state', () => {
 /**
  * The committed game witnesses (`plan-seedling-lightpole-witness.mjs`, p4g, model = game at 0 px over every
  * observation — `tapeRunner.test.js`'s fixture differential): the survey's step-226 staging, each tape IS the solver's
- * own plan with the switch ON (the Spear tape adds one idle tick, its trailing re-equip's).
+ * own plan with the switch ON (the Spear tape adds one idle tick, its trailing re-equip's), recorded without
+ * `AXE_TURN_SIDE`; the rows after it ask the whole request with it.
  */
 describe('fidelity LIGHTPOLE — the game witnesses are the solver\'s own plans', () => {
     const HERE = dirname(fileURLToPath(import.meta.url));
@@ -165,16 +167,37 @@ describe('fidelity LIGHTPOLE — the game witnesses are the solver\'s own plans'
         const t = tapeOf(name);
         const staging = solveStaging(stagingFromTape({ ...t, inputs: [], tick_count: 0 }));
         staging.equips = [];
-        const out = withContactFidelity({ inRoomPoleThrust: true }, () => {
+        const out = withAxeTurnSide(false, () => withContactFidelity({ inRoomPoleThrust: true }, () => {
             const run = createRunForStaging(staging, SRC);
             return solveSegment({ run, goals: [{ kind: 'clear-tag', tag: { level: 101, tag: 0 }, at: { x: 144, y: 64 },
                 obstacle: 'lightpole@144,64' }], name, boot: staging.boot, dashMode: DEFAULT_DASH_MODE });
-        });
+        }));
         const rec = out.records.find((r) => r.goal === 'clear-tag');
         expect(rec).toMatchObject({ strategy: 'pole', weapon, dir });
         expect([Math.floor(rec.at.x / 16), Math.floor(rec.at.y / 16)]).toEqual([7, 4]);
         expect(out.perTick.length + idle).toBe(t.tick_count);
         expect(out.perTick.map((k) => [...k].sort().join('+'))).toEqual(keysOf(t).slice(0, out.perTick.length));
+    }, 120_000);
+
+    it.each(['lightpole-l101-ghost', 'lightpole-l101-spear'])('%s at the page\'s first budget, every pass: with AXE_TURN_SIDE '
+        + 'the pole is lit without a hit; without it the axe ends the budget', (name) => {
+        const staging = structuredClone(solveStaging(stagingFromTape({ ...tapeOf(name), inputs: [], tick_count: 0 })));
+        staging.equips = [];
+        const ask = (on) => withAxeTurnSide(on, () => withContactFidelity({ inRoomPoleThrust: true }, () => solveAnytime({
+            staging, levelSource: SRC, perTick: [], equips: [], name, live: liveOf(createRunForStaging(staging, SRC)),
+            budgetWork: SOLVER_BUDGET_WORK,
+            solverGoal: { kind: 'clear-tag', tag: { level: 101, tag: 0 }, at: { x: 144, y: 64 }, obstacle: 'lightpole@144,64' },
+        }, { passes: ANYTIME_PASSES })));
+        const off = ask(false);
+        expect(off.ok).toBe(false);
+        expect(off.passes[0].deadline).toBe('axe-dodge');
+        const on = ask(true);
+        expect(on.ok).toBe(true);
+        // a fresh run plays the plan, its weapon switches included
+        const run = replayTape({ staging, levelSource: SRC, perTick: on.plan.solution.map((keys) => new Set(keys)), equips: on.plan.equipsAt });
+        expect(run.level).toBe(101);
+        expect(run.lightPolesNow.find((p) => p.id === 'lightpole@144,64')).toMatchObject({ activate: true, lit: true });
+        expect(run.playerHits).toEqual([]);
     }, 120_000);
 
     it('the ghost tape\'s bag has no Spear slot (the Ghost Sword fused it) — the arm is the bag\'s, not a choice', () => {

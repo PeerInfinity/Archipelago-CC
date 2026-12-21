@@ -26,6 +26,7 @@ import { createRunForStaging } from './tapeRunner.js';
 import { axeVisitClock, phaseBeamTowerAt } from './dangerMap.js';
 import { BEAM_BOB_SPAN } from './hazards.js';
 import { beamLaneSteer } from './solverBot.js';
+import { withL102Switches } from './l102SwitchesRig.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 import { atSeamTime } from '../../../scripts/procgen/replay-seedling-solve-request.mjs';
 
@@ -52,7 +53,8 @@ describe('fidelity BEAMLANE — L107 leg 785, the band-to-band lane at the tower
     });
 
     it('OFF: the 640-unit request runs out at the PHASE arm\'s stall grid (the gap, measured)', () => {
-        const a = OFF(() => solveAt(5594));
+        // without the L102-L104 switches (the wall lane and its leash stall search this band again, and refuse too)
+        const a = withL102Switches(() => OFF(() => solveAt(5594)));
         expect(a.ok).toBe(false);
         expect(a.passes[0]).toMatchObject({ pass: 'dashless', ok: false, deadline: 'phase-dodge', limit: 'budget' });
     });

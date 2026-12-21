@@ -106,6 +106,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
  */
 
 import { argvHelp } from './argvHelp.js';
+import { HAZARD_TOOLS } from '../../frontend/modules/mazeRoom/mazeLabHazardTools.js';
 import { LAB_PALETTE_ENTRIES, MECHANISM_TOOLS } from '../../frontend/modules/mazeRoom/mazeLabMechanismTools.js';
 import { arg } from './reference/lib.mjs';
 
@@ -2179,8 +2180,8 @@ try {
     // ⛓ F5 lab-maze-mechanisms (⚖ the maintainer 1f216e17 Q3): the older Button brush left the palette for the Button tool
     const mechanismTools = await page.$$eval('#labFeatureTools button', (bs) => bs.map((b) => b.dataset.feature));
     check(['block', 'flag'].every((t) => paletteTypes.includes(t)) && !paletteTypes.includes('button')
-        && MECHANISM_TOOLS.every((m) => mechanismTools.includes(m.kind)),
-    '⛓ the palette OFFERS block / flag and no longer the older button; the tool box offers Button, Door, One-sided lock, Arrow trap and Pulser',
+        && [...MECHANISM_TOOLS, ...HAZARD_TOOLS].every((m) => mechanismTools.includes(m.kind)),
+    '⛓ the palette OFFERS block / flag and no longer the older button; the tool box offers Button, Door, One-sided lock, Arrow trap, Pulser and Place where blocks sink',
     json({ paletteTypes, mechanismTools }));
     await page.click('#labPalette button[data-type="block"]');
     /**
@@ -4561,6 +4562,55 @@ try {
     const stillOne = await read();
     check(stillOne.set.foreignRoom?.index === 0 && stillOne.set.openRoom === null,
         '⛓ …and NOTHING opened: the world still holds exactly the one foreign room');
+
+    /**
+     * ⛓⛓ leave-lab-without-close (⚖ the maintainer 2026-12-20) — THE SEEDLING ROOM ENDS WITHOUT ITS CLOSE: its source is
+     * switched inside the frame. Nothing is written, the world says so, the frame goes, and the world opens rooms again.
+     * ⛔ MUTANT: without `onLeft` the world stays blocked on a room nobody has open.
+     */
+    const inForeign = () => page.frames().find((f) => /seedlingDemo\/watch\.html/.test(f.url()));
+    await settled(() => document.querySelector('#labSetForeignFrame iframe')?.contentWindow?.__editorEdit?.set?.openRoom === 0,
+        'the Seedling frame to hold its room open');
+    await inForeign().evaluate(() => {
+        const source = [...document.querySelectorAll('select')].find((x) => ['manual', 'edit']
+            .every((v) => [...x.options].some((o) => o.value === v)));
+        source.value = 'manual';
+        source.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settled(() => window.__mazeLab?.set?.foreignRoom === null, 'the world to give up the room that was left');
+    const left = await read();
+    check(await page.textContent('#status') === '"room 0" was left without CLOSE, so nothing was saved.'
+        && left.set.opList.length === stillOne.set.opList.length,
+    '⛓⛓⛓ **A SEEDLING ROOM LEFT WITHOUT ITS CLOSE SAVES NOTHING**, and the world says so', await page.textContent('#status'));
+    check(await page.locator('#labSetForeignFrame iframe').count() === 0, '⛓ …its frame is gone');
+    await page.click('#editSetRowOpen_2');
+    await settled(() => window.__mazeLab?.set?.openRoom === 2, 'a maze room to open again after that');
+
+    /**
+     * ⛓⛓ …AND ONE THE SEEDLING LAB DOES NOT TAKE: the document is spoiled on its way into the frame (its stamp no longer
+     * fits it). The world says the approved sentence, is not blocked, and the frame STAYS: its status line says why.
+     */
+    await page.addInitScript(() => {
+        window.addEventListener('message', (e) => {
+            const sent = e.data?.data;
+            if (window.top.__spoilForeignLoad && sent?.eventName === 'procgenLab:load' && sent.eventData) sent.eventData.payload.content_hash = 'not-its-hash';
+        }, true);
+    });
+    await load(worldUrl, () => window.__mazeLab?.set?.world != null, 'the world to re-open for the refused hand-over');
+    await page.evaluate(() => { window.__spoilForeignLoad = true; });
+    await page.click('#editSetRowOpen_0');
+    await settled(() => window.__mazeLab?.set?.foreignRoom === null
+        && /was not opened/.test(document.getElementById('status')?.textContent ?? ''), 'the Seedling lab to refuse the document');
+    check(await page.textContent('#status')
+        === '"room 0" was not opened: the Seedling lab could not open it. The lab\'s status line says more.',
+    '⛓⛓⛓ **A DOCUMENT THE SEEDLING LAB REFUSES** is said on the world\'s page', await page.textContent('#status'));
+    const why = await inForeign()?.evaluate(() => ({ text: document.getElementById('status').textContent, bad: document.getElementById('status').className }));
+    check(await page.locator('#labSetForeignFrame iframe').count() === 1 && why?.bad === 'bad' && why.text.trim() !== '',
+        '⛓⛓ …and its frame stays in view, with the reason on its status line', json(why));
+    await page.evaluate(() => { window.__spoilForeignLoad = false; });
+    await page.click('#editSetRowOpen_0');
+    await settled(() => window.__mazeLab?.set?.foreignRoom?.index === 0, 'the same room to open after the refusal');
+    check(await page.locator('#labSetForeignFrame iframe').count() === 1, '⛓ …in ONE frame: the refused one was replaced');
 
     /* ── CLAIM 21e: the CROSS-PART DOOR ──────────────────────────────── */
     const fresh = await load(worldUrl, () => window.__mazeLab?.set?.worldDoor != null,

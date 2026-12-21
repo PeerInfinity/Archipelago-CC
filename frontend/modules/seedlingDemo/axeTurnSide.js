@@ -1,6 +1,6 @@
 /**
  * axeTurnSide — ⛓⛓⛓ SEEDLING HAMMER-PHASE AXE TURN SIDE: THE AXE ARM'S CORRIDOR ROUND THE OTHER SIDE OF THE HUB,
- * THE SIDE THE BLADE TURNS TOWARD (`AXE_TURN_SIDE`, OFF).
+ * THE SIDE THE BLADE TURNS TOWARD (`AXE_TURN_SIDE`, ON by default).
  *
  * ⚖ The user approved the slice on 2026-12-06 (*"L101 axe wall (Recommended)"*): the next spinning-axe wall, the L101
  * leg `level_101__r4c2 <- in_L100_288_96 -> exit:out_stairsup_48_96`, refused on `spinningaxe@80,224` at every budget.
@@ -26,13 +26,14 @@
  * corridor, the caller's planner and walkability test, and `SPINNING_AXE`'s geometry (the model's own blade length).
  *
  * ⛓ THE THREAD: read inside `solveSegment`'s ladder (solverBot), i.e. the page's SOLVE WORKER and node; no main-thread
- * mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_AXE_TURN_SIDE=1`) is the whole page wiring.
+ * mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_AXE_TURN_SIDE=0`) is the whole page wiring.
  * `withAxeTurnSide(enabled, fn)` for a row or a witness. OFF nothing here is read.
  */
 import { SPINNING_AXE } from './solverView.js';
 
+// ON with the other five L102-L104 switches (⚖ the maintainer 2026-12-16: on if no route is lost and no hit appears); `SEEDLING_AXE_TURN_SIDE=0` turns it off.
 export const AXE_TURN_SIDE = {
-    enabled: globalThis.process?.env?.SEEDLING_AXE_TURN_SIDE === '1',
+    enabled: globalThis.process?.env?.SEEDLING_AXE_TURN_SIDE !== '0',
     /** the reach a turn is counted in: the blade's length plus this margin, px (`AXE_HUB_HUG.hubMargin`'s value) */
     reachMargin: 5,
     /** the step the corridor is sampled at when its turn is measured, px */
@@ -40,7 +41,7 @@ export const AXE_TURN_SIDE = {
     /** the most turn-side corridors certified per ask */
     maxCandidates: 8,
 };
-export const AXE_TURN_SIDE_DEFAULT = false;
+export const AXE_TURN_SIDE_DEFAULT = true;
 
 /** The instrument (ON only): `asked` (against-turn corridors), `candidates` (summed), `crossed` (certified dodges). */
 export const AXE_TURN_SIDE_COUNTS = { asked: 0, candidates: 0, crossed: 0, rows: [] };

@@ -81,7 +81,10 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // key-side lock or stepped-onto obstacle it opened as a check with no cell. A 0.10.0 release reads data format 6: refused.
     // 0.12.0 (S12, ⚖ the maintainer 2026-12-16 691fd225): a refused exit changes nothing: STAY undoes its step and takes the
     // step's checks back, and loc_seq follows the exit's event. Data format 7 still; a 0.11.0 release keeps the step: refused.
-    engine_version: ['0.12.0'],
+    // 0.13.0 (S15, ⚖ the maintainer 2026-12-20 2817a95a): ARROW TRAPS: a step that would end on an armed lane is refused;
+    // lanes red while armed, dark while silent, by swapping the bg palettes (header 0x44). Data format 7 still (a world
+    // without traps packs to the same bytes); a 0.12.0 release does not know the lane entries: refused.
+    engine_version: ['0.13.0'],
     mapper: [4],
 });
 

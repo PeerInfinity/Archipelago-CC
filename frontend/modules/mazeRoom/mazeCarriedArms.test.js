@@ -12,7 +12,7 @@ import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { deriveExportAtlasOf, engineRulesOf, exportVerdictsOf, rulesJsonOf } from './mazeAtlasDerivation.js';
 import { carriedClosingNames } from './mazeDerivationStatus.js';
 import { CLOSING, FREE_LOCK_PULSER, room, truthCells } from './mazeDerivationStatus.fixture.js';
-import { checkHandRuleRoom, projectHandRules, stampHandRules, substituteTokens } from './mazeHandRule.js';
+import { checkHandRuleRoom, handRuleAxis, projectHandRules, stampHandRules, substituteTokens } from './mazeHandRule.js';
 import { emptyMazeOverlay } from './mazeSetAdapter.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 
@@ -151,8 +151,17 @@ describe('the hand-rule check tries the carried names', () => {
         const rule = substituteTokens(engineRulesOf(projected).exits.get('exit_0'), tokens);
         return checkHandRuleRoom(payload, [['6,1', rule, 'exit "exit_0"']], { starts: [payload.entrance], gameItems });
     };
+    /** Pressing the button, or cutting the rope, sets the trap off for good: the way to the exit is shut behind the player. */
+    const SHUTS_ITSELF = { 'a latching button\'s event': '{}', 'a latching button without an event': '{}', 'a rope without a name': `{${SWORD}}` };
     it.each(Object.keys(CARRIED))('%s: looser, with the name as the witness', (what) => {
         const { room: spec, name, gameItems } = CARRIED[what];
+        if (what in SHUTS_ITSELF) { // charged before the name is tried: the name is on the list, and alone it shuts the way
+            const pp = withHandRule(spec);
+            expect(check(pp, gameItems)).toMatchObject({ verdict: 'looser', reason: 'stranding', items: SHUTS_ITSELF[what] });
+            expect([...handRuleAxis(deserializeMazeWorld(pp), pp.hand_rules, [], { payload: pp }).items.keys()]).toContain(name);
+            expect(exitTruth(pp, [name])).toBe(false);
+            return;
+        }
         expect(check(withHandRule(spec), gameItems)).toMatchObject({ verdict: 'looser', reason: 'reach', items: `{${name}}` });
     });
     it('F5: a pulser that waits for a lock anybody can open, no name to try: looser with nothing held, found by the walk', () => {
@@ -161,7 +170,10 @@ describe('the hand-rule check tries the carried names', () => {
         expect(check(hand({ rule: 'True_' }), [])).toMatchObject({ verdict: 'looser', reason: 'reach', items: '{}' });
         expect(check(hand({ rule: 'False_' }), []).verdict).toBe('verified');
     });
-    it.each(Object.keys(NOT_CARRIED))('%s: still verified', (what) => {
+    it.each(Object.keys(NOT_CARRIED).filter((n) => n in SHUTS_ITSELF))('%s: no name to carry, yet it shuts the way behind the player', (what) => {
+        expect(check(withHandRule(NOT_CARRIED[what]), ['Gem'])).toMatchObject({ verdict: 'looser', reason: 'stranding', items: SHUTS_ITSELF[what] });
+    });
+    it.each(Object.keys(NOT_CARRIED).filter((n) => !(n in SHUTS_ITSELF)))('%s: still verified', (what) => {
         expect(check(withHandRule(NOT_CARRIED[what]), ['Gem']).verdict).toBe('verified');
     });
 

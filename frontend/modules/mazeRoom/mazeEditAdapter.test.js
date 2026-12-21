@@ -80,6 +80,8 @@ const SAMPLE_OPS = {
     toggleLane: { op: 'toggleLane', x: 5, y: 3, of: '3,3' },
     setPulser: PULSER,
     toggleReach: { op: 'toggleReach', x: 5, y: 3, of: '3,3' },
+    // ⛓ F6 lab-maze-hazards
+    toggleSink: { op: 'toggleSink', x: 3, y: 3 },
 };
 
 /** ⛓ F3 — the op or ops a clear's room is prepared with, through the same `applyEditOp` (asserted ok). */

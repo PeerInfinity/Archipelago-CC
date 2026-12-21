@@ -23,7 +23,6 @@
 -   Updates the `StateManager` (via commands to its proxy) with state changes received from the server, such as received items or locations checked by other players.
 -   Sends commands to the server, such as location checks (`LocationChecks`), chat messages (`Say`), and status updates.
 -   Provides the main UI panel for server connection, console output, and command input.
--   Acts as a primary "host" for the `Timer` module's UI, providing a placeholder for the progress bar and control buttons.
 
 #### Which rules a room uses
 
@@ -118,4 +117,4 @@ A script polls `window.__apSpike.isReady()`, which is synchronous, before it con
 
 -   **StateManager**: The `Client` module is a primary driver of state changes. It calls methods like `stateManagerProxySingleton.addItemToInventory()` when `ReceivedItems` packets arrive and `stateManagerProxySingleton.checkLocation()` for server-side location updates. It also reads static data from the `StateManager` to map location names to server IDs.
 -   **EventDispatcher**: It is a key participant in the `user:locationCheck` and `user:itemCheck` event chains, acting as the authoritative handler when an online session is active.
--   **Checks line**: `mainContentUI` shows the "Checked: …, Reachable: …" line by mounting `commonUI/checksLine.js` (`mountChecksLine`), which keeps it current from `stateManager:snapshotUpdated`. The timer's controls are in the Playback Bot panel (its "any reachable location" mode).
+-   **Checks line**: `mainContentUI` shows the "Checked: …, Reachable: …" line by mounting `commonUI/checksLine.js` (`mountChecksLine`), which keeps it current from `stateManager:snapshotUpdated`. Automatic checking is the Playback Bot's "any reachable location" mode.

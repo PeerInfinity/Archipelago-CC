@@ -57,7 +57,7 @@ import { conceptArtFrame, drawConceptArt, drawMazeTile, loadMazeTileArt } from '
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
 import { drawMazeThings } from './mazeThingOverlay.js';
 import {
-    CONCEPT_ART_CLEARED_ALPHA, drawArrowTraps, drawConsumableTile, drawLiveMarkers,
+    CONCEPT_ART_CLEARED_ALPHA, drawArrowTraps, drawBlockSink, drawConsumableTile, drawLiveMarkers,
 } from './mazeRoomRender.js';
 import {
     RECORDED_EXISTS_KEY, browserPackIo, documentContentOf, documentWorldSettingsOf, effectiveContentStack,
@@ -327,6 +327,8 @@ export function drawMazeCompositeRegion(ctx, region, {
                     });
                 }
             }
+            // ⛓ lab-maze-hazards: a place where blocks sink, as the one-region plain view marks it.
+            if (world.blockSinks?.has(key)) drawBlockSink(ctx, tileArt, offX + x * tilePx, offY + y * tilePx, tilePx);
             // ⛓ R5: an item row naming its mechanic draws the concept's ART for the `item` role, else the disc.
             const itemConcept = itemId ? itemLib?.[itemId]?.concept : undefined;
             const itemArt = typeof itemConcept === 'string' && tileArt !== null

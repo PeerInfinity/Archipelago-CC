@@ -50,6 +50,8 @@
  * so it loads in a browser page, in the host document, and in vitest.
  */
 
+import { isOpeningReport } from './labOpening.js';
+
 export class LabProtocolError extends Error {
     constructor(message) {
         super(message);
@@ -67,14 +69,17 @@ export const LAB_EVENT_PREFIX = 'procgenLab:';
  * values are `procgenLab:<key>` — spelled out rather than computed, so a grep
  * for the wire name finds this table.
  *
- * ⛓⛓ **THE EIGHTH IS A REVERSE LINK** (APWorld editor hub, H4c). Seven names
- * carry a HOST driving a page and a page reporting what it shows; this one
+ * ⛓⛓ **THE EIGHTH IS A REVERSE LINK** (APWorld editor hub, H4c). The seven
+ * before it carry a HOST driving a page and a page reporting what it shows; this one
  * carries the page asking the app to open something ELSE — the APWorld editor,
  * on the document this page just compiled. It is page→host like the other
  * four, and it is a lab-protocol name rather than a direct publish because a
  * lab page has no app `eventBus` at all: `apworldEditor:loadRules` exists only
  * on the host side of the iframe boundary, and the ONE transport across that
  * boundary is this vocabulary.
+ *
+ * ⛓ The ninth, `release`, is HOST → PAGE: the host that opened a room (`load.opening`) no longer waits for it. Without
+ * it the page would go on refusing loads for a panel that is gone (`labOpening.js`).
  */
 export const LAB_EVENTS = Object.freeze({
     load: 'procgenLab:load',
@@ -85,11 +90,12 @@ export const LAB_EVENTS = Object.freeze({
     levelChanged: 'procgenLab:levelChanged',
     selectTile: 'procgenLab:selectTile',
     openInApworldEditor: 'procgenLab:openInApworldEditor',
+    release: 'procgenLab:release',
 });
 
 /** ⛔ Direction is part of the contract: `register()` declares each side. */
 export const HOST_TO_PAGE = Object.freeze([
-    LAB_EVENTS.load, LAB_EVENTS.navigate, LAB_EVENTS.requestState,
+    LAB_EVENTS.load, LAB_EVENTS.navigate, LAB_EVENTS.requestState, LAB_EVENTS.release,
 ]);
 export const PAGE_TO_HOST = Object.freeze([
     LAB_EVENTS.ready, LAB_EVENTS.stateChanged, LAB_EVENTS.levelChanged,
@@ -115,9 +121,10 @@ export const LAB_PAYLOAD_FIELDS = Object.freeze({
     [LAB_EVENTS.load]: Object.freeze([...ADDRESS_FIELDS, 'payload']),
     [LAB_EVENTS.navigate]: Object.freeze([...ADDRESS_FIELDS, 'search']),
     [LAB_EVENTS.requestState]: Object.freeze([...ADDRESS_FIELDS]),
+    [LAB_EVENTS.release]: Object.freeze([...ADDRESS_FIELDS, 'opening']),
     [LAB_EVENTS.ready]: Object.freeze([...ADDRESS_FIELDS, 'url']),
     [LAB_EVENTS.stateChanged]: Object.freeze([...ADDRESS_FIELDS,
-        'url', 'source', 'seed', 'step', 'identity', 'certified', 'edits', 'directives']),
+        'url', 'source', 'seed', 'step', 'identity', 'certified', 'edits', 'directives', 'opening']),
     [LAB_EVENTS.levelChanged]: Object.freeze([...ADDRESS_FIELDS, 'payload']),
     [LAB_EVENTS.selectTile]: Object.freeze([...ADDRESS_FIELDS, 'tx', 'ty']),
     [LAB_EVENTS.openInApworldEditor]: Object.freeze([...ADDRESS_FIELDS, 'rules', 'source']),
@@ -143,13 +150,18 @@ export const LAB_OPTIONAL_PAYLOAD_FIELDS = Object.freeze({
      * ⛓ pipeline-edit-lost-parts — `load.destination` says where the host puts the room when it is closed, one of
      * `LAB_DESTINATIONS`. Optional because most hosts keep the whole room: absent ≡ "nothing to check before a close",
      * every load before it. ⛔ PRESENT IS CHECKED (`assertDestination`).
+     * ⛓ leave-lab-without-close — `load.opening` is `{id, room}`: the host waits for THAT room's CLOSE, and the page
+     * reports how the opening went (`labOpening.js`). Absent ≡ nobody waits. ⛔ PRESENT IS CHECKED (`assertOpeningRef`).
      */
-    [LAB_EVENTS.load]: Object.freeze(['library', 'original', 'destination']),
+    [LAB_EVENTS.load]: Object.freeze(['library', 'original', 'destination', 'opening']),
     [LAB_EVENTS.openInApworldEditor]: Object.freeze(['atlases', 'levelSets']),
 });
 
 /** The values of `load.destination`. `pipeline`: a world the Procgen Pipeline writes, whose file may not keep every part. */
 export const LAB_DESTINATIONS = Object.freeze(['pipeline']);
+
+/** The keys of `load.opening`, and no others. */
+export const LAB_OPENING_REF_FIELDS = Object.freeze(['id', 'room']);
 
 /** ⛓ F3 — the keys of `load.library`, and no others (an extra one is a misspelling, as on the payload itself). */
 export const LAB_LIBRARY_REF_FIELDS = Object.freeze(['lineageId', 'parent']);
@@ -264,7 +276,18 @@ export function assertLoad(payload) {
     if (Object.prototype.hasOwnProperty.call(payload, 'library')) assertLibraryRef(LAB_EVENTS.load, payload.library);
     if (Object.prototype.hasOwnProperty.call(payload, 'original')) assertOriginal(LAB_EVENTS.load, payload.original);
     if (Object.prototype.hasOwnProperty.call(payload, 'destination')) assertDestination(LAB_EVENTS.load, payload.destination);
+    if (Object.prototype.hasOwnProperty.call(payload, 'opening')) assertOpeningRef(LAB_EVENTS.load, payload.opening);
     return payload;
+}
+
+/** `load.opening`, when present: exactly `{id, room}`. "Nobody waits" is said by leaving the field out. */
+function assertOpeningRef(event, opening) {
+    if (!opening || typeof opening !== 'object' || Array.isArray(opening)
+            || Object.keys(opening).sort().join() !== [...LAB_OPENING_REF_FIELDS].sort().join()
+            || typeof opening.id !== 'string' || opening.id === '' || !Number.isInteger(opening.room) || opening.room < 0) {
+        fail(`labProtocol: ${event}.opening must be {${LAB_OPENING_REF_FIELDS.join(', ')}} (a non-empty string and a `
+            + `non-negative integer), got ${JSON.stringify(opening)}. A load nobody waits on leaves the field out.`);
+    }
 }
 
 /** `load.destination`, when present: one of `LAB_DESTINATIONS`. "No destination" is said by leaving the field out. */
@@ -345,6 +368,14 @@ export function assertRequestState(payload) {
     return payload;
 }
 
+/** HOST → PAGE. "I no longer wait for this opening." An id that is not the page's current one does nothing. */
+export function assertRelease(payload) {
+    assertFields(LAB_EVENTS.release, payload);
+    assertAddress(LAB_EVENTS.release, payload);
+    assertString(LAB_EVENTS.release, payload, 'opening');
+    return payload;
+}
+
 /** PAGE → HOST, after connect + first render. `url` is the frame's OWN URL. */
 export function assertReady(payload) {
     assertFields(LAB_EVENTS.ready, payload);
@@ -383,6 +414,10 @@ export function assertStateChanged(payload) {
     if (!Array.isArray(payload.directives)) {
         fail(`labProtocol: ${e}.directives must be an array (empty = none), got `
             + `${JSON.stringify(payload.directives)}.`);
+    }
+    // `null` = this page was opened for nobody; a malformed one would leave a host waiting without a word
+    if (payload.opening !== null && !isOpeningReport(payload.opening)) {
+        fail(`labProtocol: ${e}.opening must be {id, state} or null, got ${JSON.stringify(payload.opening)}.`);
     }
     return payload;
 }
@@ -598,6 +633,7 @@ export const LAB_VALIDATORS = Object.freeze({
     [LAB_EVENTS.load]: assertLoad,
     [LAB_EVENTS.navigate]: assertNavigate,
     [LAB_EVENTS.requestState]: assertRequestState,
+    [LAB_EVENTS.release]: assertRelease,
     [LAB_EVENTS.ready]: assertReady,
     [LAB_EVENTS.stateChanged]: assertStateChanged,
     [LAB_EVENTS.levelChanged]: assertLevelChanged,

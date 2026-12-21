@@ -32,9 +32,10 @@ const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'obj
 
 /**
  * The hosted maze lab on the row's own database, holding a one-room library: `body` gets the drivers, `finally` puts everything back.
- * `spec`: `{rowId, libraryId, name, rows, item: {x, y, name}, exit: {x, y}, obstacles}`.
+ * `spec`: `{rowId, libraryId, name, rows, item: {x, y, name}, exit: {x, y}, obstacles, longest}`
+ * (`longest`: the way from the entrance to the exit, when it is not row 1).
  */
-async function inMazeLab(tc, spec, body) {
+export async function inMazeLab(tc, spec, body) {
   const dbName = dbNameOf(spec.rowId);
   const ctx = buildContext({ eventBus: tc.eventBus });
   const before = ctx.rulesSource();
@@ -61,7 +62,7 @@ async function inMazeLab(tc, spec, body) {
       entrance: { x: 1, y: 1 }, obstacles: spec.obstacles ?? [],
       // ⛓ the lab's own saved form (what a close writes), so the erased room can be compared with it byte for byte
       exits: [{ exit_id: 'exit_0', ...spec.exit, side: 'E', exitName: 'exit_0', targetRegion: null, targetExitId: null, isBackExit: false, isTeleporter: false }],
-      items: [{ x: spec.item.x, y: spec.item.y, id: 'slot_0', locationName: null }], obstacleLib: {}, itemLib: {}, longestShortestPath: spec.exit.x - 1, // row 1 is open from the entrance on
+      items: [{ x: spec.item.x, y: spec.item.y, id: 'slot_0', locationName: null }], obstacleLib: {}, itemLib: {}, longestShortestPath: spec.longest ?? spec.exit.x - 1, // by default row 1 is open from the entrance on
     };
     const library = stampLibraryIdentity({ ...oneRoomLibrary(spec.libraryId, payload), name: spec.name });
 

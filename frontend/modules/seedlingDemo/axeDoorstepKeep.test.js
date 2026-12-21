@@ -1,5 +1,5 @@
 /**
- * seedlingDemo/axeDoorstepKeep.test — ⛓ SEEDLING HAMMER L102 AXE RESIDUE: `AXE_DOORSTEP_KEEP`'s pure parts (OFF).
+ * seedlingDemo/axeDoorstepKeep.test — ⛓ SEEDLING HAMMER L102 AXE RESIDUE: `AXE_DOORSTEP_KEEP`'s pure parts (ON by default).
  * Report `seedling-hammer-l102-axe2.md`. The leg witness is `hammerAxeDoorstepKeep.train.test.js` (train tier).
  * The geometry here is made up (one axe, a hub and the model's blade length); no level is read.
  */
@@ -18,8 +18,8 @@ const P = (x, y) => ({ x, y });
 afterEach(() => resetAxeDoorstepKeepCounts());
 
 describe('AXE_DOORSTEP_KEEP — the switch', () => {
-    it('is OFF by default and the wrapper restores it (also on a throw)', () => {
-        expect(AXE_DOORSTEP_KEEP_DEFAULT).toBe(false);
+    it('is ON by default and the wrapper restores it (also on a throw)', () => {
+        expect(AXE_DOORSTEP_KEEP_DEFAULT).toBe(true);
         const was = AXE_DOORSTEP_KEEP.enabled;
         expect(withAxeDoorstepKeep(true, () => AXE_DOORSTEP_KEEP.enabled)).toBe(true);
         expect(AXE_DOORSTEP_KEEP.enabled).toBe(was);

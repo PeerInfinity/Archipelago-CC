@@ -21,12 +21,18 @@ import { closeRoomSession, createMazeSetAdapter, createSetSession } from './maze
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { reseatThings } from './mazeThings.js';
+import { recordingContext } from './drawOpRecorder.js';
+import { truthCells } from './mazeDerivationStatus.fixture.js';
+import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
+import { COLORS } from './mazeRoomRender.js';
 import {
     _lastSavedPayloadOf, correctSavedPayload, labLoadRefusal, labRoundTrip, openLoadedRoomInLab, roomBaseline,
 } from './mazeLoadedRoomDoor.js';
 import { validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
+import { applyRulesDocOp } from '../apworldEditor/rulesDocOps.js';
+import { buildSidecarOp, inspectRegionRoom } from '../apworldEditor/regionRoundTrip.js';
 import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
 
 const PRESETS = fileURLToPath(new URL('../../presets/', import.meta.url));
@@ -65,12 +71,19 @@ function fakeLab() {
         iframeId: IFRAME,
         record: null,
         navigated: [],
-        load(record) { this.record = record; return true; },
+        load(record, { opening }) { this.record = record; this.opening = opening; return true; },
         navigate(search) { this.navigated.push(search); },
     };
-    const announce = (room, record) => bus.publish(LAB_EVENTS.levelChanged, {
-        substrate: 'maze', iframeId: IFRAME, payload: makeSetRecordEnvelope({ substrate: 'maze', room, record }),
-    });
+    /** A room is `open`; no room is `held` before it was open and `closed` after: this page leaves a room by CLOSE only. */
+    let opened = false;
+    const announce = (room, record) => {
+        opened = opened || room !== null;
+        const state = room !== null ? 'open' : (opened ? 'closed' : 'held');
+        bus.publish(LAB_EVENTS.levelChanged, {
+            substrate: 'maze', iframeId: IFRAME,
+            payload: makeSetRecordEnvelope({ substrate: 'maze', room, record, opening: { id: transport.opening.id, state } }),
+        });
+    };
     return { bus, transport, announce };
 }
 
@@ -114,6 +127,51 @@ const paintWall = (x, y) => (room) => {
     const r = room.apply({ op: 'setTile', x, y, tile: 'wall' });
     expect(r.ok, r.description).toBe(true);
 };
+
+/* ══════════════════════════════════════════════════════════════════════ */
+
+describe('leave-lab-without-close — the room ended in the lab without a save', () => {
+    const REGION = Object.entries(rulesOf('procgen_maze/AP_1/AP_1_rules.json').preset_sidecars['1'])
+        .find(([, e]) => e.substrate === 'maze' && e.playable_payload !== undefined)[0];
+    it.each([
+        ['left', undefined, `"${REGION}" was left without CLOSE, so nothing was saved.`],
+        ['refused', 'document', `"${REGION}" was not opened: the maze lab could not open it. The lab's status line says more.`],
+    ])('%s: the Maze Room panel is told once, and the room being played stays as it is', (state, reason, why) => {
+        const panel = panelOn(rulesOf('procgen_maze/AP_1/AP_1_rules.json'), REGION);
+        const { world } = panel;
+        const tiles = [...world.tiles];
+        const lab = fakeLab();
+        const results = [];
+        expect(openLoadedRoomInLab(panel, { bus: lab.bus, transport: lab.transport, onDone: (r) => results.push(r) }).ok).toBe(true);
+        if (state === 'left') {
+            lab.announce(null, { library: lab.transport.record, overlay: {} });
+            lab.announce(0, { library: lab.transport.record, overlay: {} });
+        }
+        const opening = { id: lab.transport.opening.id, state, ...(reason ? { reason } : {}) };
+        for (let i = 0; i < 2; i += 1) {
+            lab.bus.publish(LAB_EVENTS.stateChanged, {
+                substrate: 'maze', iframeId: IFRAME, url: 'u', source: 'set', seed: null, step: null, identity: 'i',
+                certified: null, edits: 0, directives: [], opening,
+            });
+        }
+        expect(results).toEqual([{ ok: false, regionId: REGION, why }]);
+        expect(panel.world).toBe(world);
+        expect([...panel.world.tiles]).toEqual(tiles);
+    });
+
+    it('another room is open in the lab: refused at the press, with the sentence, and nothing is sent', () => {
+        const rules = rulesOf('procgen_maze/AP_1/AP_1_rules.json');
+        const lab = fakeLab();
+        const press = () => openLoadedRoomInLab(panelOn(rules, REGION), { bus: lab.bus, transport: lab.transport });
+        expect(press().ok).toBe(true);
+        lab.announce(0, { library: lab.transport.record, overlay: {} });
+        const sent = lab.transport.record;
+        const second = press();
+        expect([second.ok, second.why]).toEqual([false,
+            `"${REGION}" was not opened, because another room is still open in the maze lab. CLOSE that one first.`]);
+        expect(lab.transport.record).toBe(sent);
+    });
+});
 
 /* ══════════════════════════════════════════════════════════════════════ */
 
@@ -593,5 +651,87 @@ describe('a world with shuffled items (nes-maze-rom S13): play shows the placed 
         expect(panel.world.tiles[y * payload.width + x]).toBe(1);
         expect(cells(panel.world.items)).toEqual(cells(placedWorld(rules).items));
         expect(own(_lastSavedPayloadOf(panel.world))).toEqual(own(payload));
+    });
+});
+
+describe('F6 lab-maze-hazards: a block and a place where it sinks, made in the lab, played on the panel', () => {
+    // ⛓ a room with a straight way of four open tiles from its entrance to the east; the block goes on the second, the sink on the third
+    const rules = rulesOf('procgen_maze/AP_1/AP_1_rules.json');
+    const [R, { x: ex, y }] = Object.entries(rules.preset_sidecars['1']).map(([id, { playable_payload: p }]) => [id, p.entrance, p])
+        .find(([, e, p]) => [0, 1, 2, 3].every((d) => e.x + d < p.width && p.tiles[e.y * p.width + e.x + d] === 0)
+            && p.items.length === 0 && p.obstacles.length === 0);
+    const author = (session) => {
+        for (const op of [{ op: 'setBlock', x: ex + 1, y }, { op: 'toggleSink', x: ex + 2, y }]) expect(session.apply(op).ok).toBe(true);
+    };
+    /** The pushed block sinks, the tile is marked all along, and Reset Player brings the block back. */
+    const plays = (panel) => {
+        panel.rootElement ??= { focus() {} };
+        panel.fogEnabled = false; // ⛓ fog hides the marker of a tile not seen yet, like everything on it
+        const marks = () => {
+            const ctx = recordingContext();
+            panel._drawWorld({ getContext: () => ctx, width: 0, height: 0 }, null);
+            return ctx.__log.filter((op) => op === `fillStyle=${bytes(COLORS.blockSink)}`).length;
+        };
+        panel._onResetPlayerClick();
+        expect([panel.state.blocks, marks()]).toEqual([[`${ex + 1},${y}`], 1]);
+        for (let i = 0; i < 2; i += 1) panel._handleKeydown({ key: 'ArrowRight', shiftKey: false, preventDefault: () => {} });
+        expect([panel.state.player_pos, panel.state.blocks, marks()]).toEqual([{ x: ex + 2, y }, [], 1]);
+        panel._onResetPlayerClick();
+        expect([panel.state.player_pos, panel.state.blocks]).toEqual([{ x: ex, y }, [`${ex + 1},${y}`]]);
+    };
+
+    it('through the loaded room\'s own door, which no button of the app calls yet', () => {
+        const panel = panelOn(rules, R);
+        const { res, results } = drive(panel, author);
+        expect(res.ok, res.why).toBe(true);
+        expect(results).toEqual([{ ok: true, regionId: R, changed: true }]);
+        plays(panel);
+    });
+
+    /** The APWorld Editor's Edit ▸ on `region`, the lab's own close, and the one op the editor makes of it: the changed world. */
+    async function editedInEditor(region, edit) {
+        const inspection = await inspectRegionRoom(rules, '1', region);
+        expect(inspection.why ?? null).toBeNull();
+        const set = createSetSession(createMazeSetAdapter(), { library: structuredClone(inspection.session.record), overlay: {} });
+        const session = createEditSession(mazeEditAdapter, deserializeMazeWorldWithKinds(set.record().library.entries[0].payload));
+        edit(session);
+        closeRoomSession(set, session, 0);
+        const { op, error } = await buildSidecarOp({ saved: set.record(), inspection });
+        expect(error).toBeUndefined();
+        const changed = applyRulesDocOp(rules, op);
+        expect(changed.ok, changed.error).toBe(true);
+        return JSON.parse(bytes(changed.doc));
+    }
+
+    it('through the APWorld Editor, the way a person has: Edit ▸ on the region, close the room, then load the changed world', async () => {
+        const changed = await editedInEditor(R, author);
+        plays(panelOn(changed, R));
+        expect((await inspectRegionRoom(changed, '1', R)).why ?? null).toBeNull(); // ⛓ and Edit ▸ takes the room again
+    });
+
+    /* ⛓ region_1_0's one way to exit_1 runs north through (4,3), (4,2), (4,1) and then east: a block on (4,3) can only be pushed
+     *   north, into the corner that shuts the way. The sink on (4,2) is what keeps it open. */
+    it.each([
+        ['a sink', [{ op: 'toggleSink', x: 4, y: 2 }], { '': true, key_red: true }],
+        ['a sink under a red door', [{ op: 'setObstacle', x: 4, y: 2, id: 'door_red' }, { op: 'toggleSink', x: 4, y: 2 }], { '': false, key_red: true }],
+        ['no sink (the control)', [], { '': false, key_red: false }],
+    ])('…and the changed world has the rules of the room as edited, with %s in the block\'s way', async (_, ops, way) => {
+        const changed = await editedInEditor('region_1_0', (session) => {
+            for (const op of [{ op: 'setBlock', x: 4, y: 3 }, ...ops]) expect(session.apply(op).ok).toBe(true);
+        });
+        const { exits, locations } = changed.regions['1'].region_1_0;
+        const payload = changed.preset_sidecars['1'].region_1_0.playable_payload;
+        const at = new Map([...payload.exits.map((e) => [e.exit_id, e]), ...payload.items.map((i) => [i.locationName, i])]);
+        expect(exits.length + locations.length).toBe(4);
+        for (const held of ['', 'key_red']) {
+            const inv = new Set(held ? [held] : []);
+            const { cells, capped } = truthCells(deserialize(structuredClone(payload)), inv); // ⛓ the engine, from the region's entrance
+            expect(capped).toBeFalsy();
+            for (const e of [...exits, ...locations]) {
+                const { x, y: ey } = at.get(e.name);
+                expect(Boolean(evaluateRuleAgainstInventory(e.access_rule, inv)), `${e.name} holding "${held}"`).toBe(cells.has(`${x},${ey}`));
+            }
+            expect(Boolean(evaluateRuleAgainstInventory(exits.find((e) => e.name === 'exit_1').access_rule, inv)), held).toBe(way[held]);
+        }
     });
 });
