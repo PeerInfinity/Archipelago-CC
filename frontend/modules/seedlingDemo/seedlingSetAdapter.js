@@ -298,6 +298,29 @@ function renumberReferences(room, doc, remap, { signTo, gone }) {
     return { room: next };
 }
 
+/**
+ * ⛓ A room that comes back from its editor, with its room numbers put right for the set as it is NOW (⚖ the maintainer
+ * 2026-12-20/21). What names a room that is gone is left out, and listed: `gone` is `[{kind, index, to, tile}]`.
+ *
+ * @param {object} record  the set record of now
+ * @param {number} index   the room's number in it
+ * @param {object} levelRecord  the room's own level
+ * @param {Function} remap `(the document's number) => the number of now`, null for a gone room, undefined for no room
+ */
+export function renumberRoomRecord(record, index, levelRecord, remap) {
+    const room = { ...record.set.rooms[index], source: { record: levelRecord } };
+    const gone = [];
+    const { room: next } = renumberReferences(room, indexOfRoom(room), (old) => {
+        // ⛓ a number that names no room stays as it is: `replace-room` refuses it by name
+        const to = remap(old);
+        return to === undefined ? old : to;
+    }, {
+        signTo: (_old, to) => signForTransition(roomRegion(record.overlay, index), roomRegion(record.overlay, to)),
+        gone: (ref) => gone.push(ref),
+    });
+    return { record: next.source.record, gone };
+}
+
 /** The tile numbers the lab shows for an entity. */
 const tileOf = ({ x, y }) => ({ tx: Math.floor(x / TILE_PX), ty: Math.floor(y / TILE_PX) });
 

@@ -60,7 +60,7 @@
 
 import {
     OVERVIEW, addRoomMapping, exitArrowShapes, moveOrder, overviewLayout, removeRoomMapping,
-    renumberDecision, reorderMapping, reportOver, roomRowsOf as coreRoomRowsOf, ruleTargetsOver,
+    renumberDecision, reorderMapping, reportOver, roomBookOf, roomRowsOf as coreRoomRowsOf, ruleTargetsOver,
 } from './setEditorCore.js';
 import { ruleSchemaErrors } from './jsonSchemaCheck.js';
 import { UNDO_COMMAND_ID, mountEditorView } from './editorView.js';
@@ -299,6 +299,8 @@ export function mountSetEditor({
     need(stillKey, 'stillKey');
     need(sourceKind, 'sourceKind');
     need(isRefusal, 'isRefusal');
+    /** ⛓ Which room is which, whatever number it has by now (`setEditorCore.roomBookOf`). */
+    const roomBook = roomBookOf(session, adapter);
     /** ⛓ The document's NOUN, upper-cased once — every sentence below uses it. */
     const NOUN = String(document.noun).toUpperCase();
     /**
@@ -1821,6 +1823,8 @@ export function mountSetEditor({
      * page itself had let rot. Typing in the rule box derives nothing.
      */
     function render() {
+        // ⛓ a room that a REMOVE or an UNDO takes away can only be named by what it was called before
+        roomBook.note();
         const scan = bound();
         rows = coreRoomRowsOf(record(), {
             links: scan.ok,

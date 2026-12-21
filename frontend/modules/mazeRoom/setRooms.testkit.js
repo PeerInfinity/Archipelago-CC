@@ -13,6 +13,7 @@ import { buildLevelSet } from '../seedlingDemo/levelSetExporter.js';
 import { TILE_SIZE } from '../seedlingDemo/levelWorld.js';
 import { emptyLevel } from '../seedlingDemo/procgenLevel.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
+import { stampLevelSetIdentity } from '../seedlingDemo/levelSetValidator.js';
 import { createSeedlingSetAdapter, createSetSession, setRecord } from '../seedlingDemo/seedlingSetAdapter.js';
 import { emptyOverlay as emptySeedlingOverlay } from '../seedlingDemo/seedlingSetOverlay.js';
 import { emptyMazeOverlay } from './mazeAtlasDerivation.js';
@@ -32,11 +33,15 @@ export const roomOf = ({ width = 10, entities = [] } = {}) => {
     return { ...level, entities: [...(level.entities ?? []), ...entities] };
 };
 
-export const levelSetOf = (rooms, { setId = 'rooms', link = false } = {}) => buildLevelSet(rooms, { setId, link }).set;
+/** `home`: the room the game starts in and the menu shows, which can't be removed. */
+export const levelSetOf = (rooms, { setId = 'rooms', link = false, home = 0 } = {}) => {
+    const { set } = buildLevelSet(rooms, { setId, link });
+    return stampLevelSetIdentity({ ...set, start: { ...set.start, level: home }, menu_rooms: [home] });
+};
 
 /** A plain Seedling set session. */
-export function plainSeedlingSet(rooms, { link = false, overlay = emptySeedlingOverlay() } = {}) {
-    const set = levelSetOf(rooms, { link });
+export function plainSeedlingSet(rooms, { link = false, home = 0, overlay = emptySeedlingOverlay() } = {}) {
+    const set = levelSetOf(rooms, { link, home });
     const adapter = createSeedlingSetAdapter({
         parseOel: parseOelLevel, tileSize: TILE_SIZE, tileTypeForPlacement, levelSetSource: () => set,
     });
@@ -45,8 +50,8 @@ export function plainSeedlingSet(rooms, { link = false, overlay = emptySeedlingO
 }
 
 /** A world session: Seedling rooms (`rooms`, three empty ones by default) and the demo pack's first three, parts in `order`. */
-export function seedlingWorld({ rooms = [roomOf(), roomOf(), roomOf()], order = ['seed', 'mz'] } = {}) {
-    const docs = { seed: levelSetOf(rooms), mz: { ...MAZE_PACK, entries: MAZE_PACK.entries.slice(0, 3) } };
+export function seedlingWorld({ rooms = [roomOf(), roomOf(), roomOf()], order = ['seed', 'mz'], home = 0 } = {}) {
+    const docs = { seed: levelSetOf(rooms, { home }), mz: { ...MAZE_PACK, entries: MAZE_PACK.entries.slice(0, 3) } };
     const rows = {
         seed: { id: 'seed', kind: 'level-set', overlay: emptySeedlingOverlay(), substrate: 'flash_seedling', doc_id: docs.seed.set_id },
         mz: { id: 'mz', kind: 'region-library', overlay: emptyMazeOverlay(), substrate: 'maze', doc_id: docs.mz.library_id },
