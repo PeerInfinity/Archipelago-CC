@@ -116,10 +116,11 @@ async function jtaEveryButton(tc) {
                 if (gs().currentRegion !== region) moveToRegion(region, gs().currentRegion);
                 await tc.pollForCondition(() => gs().currentRegion === region, `the player in ${region}`, WAIT, 20);
                 await waitForJtaActive(tc);
+                // The host's mana reaches the game a message later than the region does.
+                await tc.pollForCondition(() => Math.abs(state().currentEnergy - gs().getCurrentMana()) < 0.5, 'the game\'s energy is the pool', WAIT, 20);
             },
             dirty() {
-                const task = getJtaIframe().contentWindow;
-                task.setEnergy(Math.max(1, state().currentEnergy - 20));
+                getJtaIframe().contentWindow.setEnergy(Math.max(1, state().currentEnergy - 20));
             },
             runs: () => state().energyResetCount,
             fresh: () => state().currentEnergy > gs().getMaxMana() - 10,
