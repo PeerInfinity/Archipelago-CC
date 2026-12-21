@@ -200,6 +200,43 @@ describe('the Playback Bot\'s loops', () => {
   });
 });
 
+describe('a refused Bot walk with the loop runner on', () => {
+  /** The runner plays a plan whose Bot block is refused at once (`loopState:botWalkFailed`), for ten seconds. */
+  function refusedFor10s({ play = () => {} } = {}) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    loops.costDataManager = { isLoaded: () => true };
+    const bot = new LoopModeRunner({ getLoopState: () => loops, getGameState: () => gs, getStartRegion: () => 'S',
+      substrateLoopPlanner: () => ({ substrateId: 'coarse', planLoop: () => null }), isSubstrateRegion: () => true, subscribe: bus.subscribe,
+      onStatus: (t) => statuses.push(t), onFinished: () => {} });
+    const statuses = [];
+    vi.spyOn(bot, '_substratePlan').mockImplementation(() => ({ kind: 'check', key: 'k', reason: 'r', region: 'S',
+      path: [{ type: 'locationCheck', sourceRegion: 'S', locationName: 'Chest', instanceNumber: 1 }] }));
+    const refuse = () => bus.publish('loopState:botWalkFailed', { region: 'S', reason: 'no walk' });
+    bus.subscribe('loopState:queueUpdated', () => { if (loops.isProcessing) queueMicrotask(refuse); });
+    bot.start();
+    log.length = 0;
+    const newLoops = () => seen('gameState:loopReset').length;
+    const counts = [];
+    for (let s = 0; s < 10; s += 1) {
+      refuse();
+      play();
+      vi.advanceTimersByTime(1000);
+      counts.push(newLoops());
+    }
+    bot.stop();
+    return { counts, statuses: [...new Set(statuses)] };
+  }
+  it('nothing played: it keeps trying every second with the same words, in ONE loop, and no game is reset again', () => {
+    const { counts, statuses } = refusedFor10s();
+    expect(counts.at(-1)).toBe(0);
+    expect(statuses).toContain('waiting: the Bot block in S stopped — no walk');
+  });
+  it('the player played between two tries (mana spent): the next try begins a new loop, every time', () => {
+    const { counts } = refusedFor10s({ play: () => gs.deductMana(5) });
+    expect(counts).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+});
+
 describe('the start room loaded again under the player', () => {
   it('a load that throws leaves no focus lock behind', () => {
     const { publish } = dispatcher;

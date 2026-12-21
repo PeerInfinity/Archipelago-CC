@@ -119,8 +119,9 @@ export class LoopModeRunner {
         this._progressTimer = null;
         this._unsubs = [];
         this._loops = 0;
-        // The last loop ended with a new loop of its own (mana-out), so the next plan needs no second one.
-        this._loopIsNew = false;
+        // The mana a new loop began with, while nothing has been played in it (null: none, or something was): the next
+        // plan begins no second one when the player is still at the start with that mana (a mana-out, a refused walk).
+        this._freshLoopMana = null;
         this._lastKey = null;
         this._savedAutoRestart = null;
         this._savedRepeat = new Map();
@@ -143,7 +144,7 @@ export class LoopModeRunner {
     start({ once = false } = {}) {
         if (this._active) return;
         this._active = true;
-        this._loopIsNew = false;
+        this._freshLoopMana = null;
         this._once = once;
         const loopState = this._d.getLoopState?.();
         if (loopState && this._savedAutoRestart === null) {
@@ -213,7 +214,6 @@ export class LoopModeRunner {
 
     _retry(text) {
         this._status(text);
-        this._loopIsNew = false; // the player can play while the runner waits
         this._timer = setTimeout(() => { this._timer = null; this._runLoop(); }, RETRY_MS);
     }
 
@@ -386,11 +386,13 @@ export class LoopModeRunner {
         // panel left showing the last loop's region then ignored the next loop's delegated move (measured on a mixed
         // world, CI 0/3).
         loopState.clearQueue?.({ newLoop: false });
-        const isNew = this._loopIsNew && gameState.getCurrentRegion?.() === d.getStartRegion();
-        this._loopIsNew = false;
+        // Nothing played since that loop began: no mana spent, and the player still at the start.
+        const isNew = this._freshLoopMana !== null && this._freshLoopMana === gameState.currentMana
+            && gameState.getCurrentRegion?.() === d.getStartRegion();
         gameState.setPath(plan.path);
         this._applyBlockModes(loopState);
         loopState.restartFromStart({ autoStart: true, newLoop: !isNew });
+        this._freshLoopMana = gameState.currentMana;
         let shown = this._progressText(plan, loopState, gameState);
         this._status(shown);
         this._progressTimer = setInterval(() => {
@@ -414,11 +416,13 @@ export class LoopModeRunner {
             if (!this._active || data?.fromReset) return;
             const to = data?.newRegion;
             if (!to || planned.has(to)) return;
+            this._freshLoopMana = null;
             loopState.stopProcessing?.();
             ended(`left the plan for ${to}`);
         };
         const onActionCompleted = () => {
             if (!this._active) return;
+            this._freshLoopMana = null; // an action done is play: the next plan begins a new loop
             const mana = gameState.currentMana;
             freeSpins = mana === manaSeen ? freeSpins + 1 : 0;
             manaSeen = mana;
@@ -454,6 +458,7 @@ export class LoopModeRunner {
         // snapshot has settled (the last act's item arrives a moment after its check). Every other plan ends here.
         const onQueueCompleted = () => {
             if (!this._active) return;
+            this._freshLoopMana = null; // a queue that ran to its end was played
             if (!substrate) { ended(); return; }
             const decide = () => {
                 if (!this._active) return;
@@ -483,7 +488,7 @@ export class LoopModeRunner {
         this._unsubs.push(d.subscribe('loopState:loopReset', (data) => {
             if (!this._active) return;
             loopState.stopProcessing?.();
-            this._loopIsNew = data?.paused !== true;
+            this._freshLoopMana = data?.paused === true ? null : gameState.currentMana;
             ended();
         }));
         this._unsubs.push(d.subscribe('loopState:actionCompleted', onActionCompleted));

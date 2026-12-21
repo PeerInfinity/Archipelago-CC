@@ -162,6 +162,18 @@ describe('LoopModeRunner', () => {
         expect(game.gameState.triggerLoopReset).not.toHaveBeenCalled();
     });
 
+    it.each([[false, 'nothing done', false], [true, 'a free action done', true]])(
+        'a refused walk: the next try begins a new loop only when something was played (%s: %s)', (acted, _what, newLoop) => {
+            const { game, runner } = makeGame();
+            Object.assign(game.gameState, { currentMana: 100, getCurrentRegion: () => 'Menu' });
+            runner.start();
+            if (acted) game.publish('loopState:actionCompleted');
+            game.publish('loopState:botWalkFailed', { region: 'Overworld', reason: 'no walk' });
+            vi.advanceTimersByTime(1000);
+            expect(game.loopState.restartFromStart.mock.calls.map(([o]) => o.newLoop)).toEqual([true, newLoop]);
+            expect(game.statuses).toContain('waiting: the Bot block in Overworld stopped — no walk');
+        });
+
     it('a game\'s own mana-out ends the loop once: at `loopState:loopReset`, not at the reset before the move', () => {
         const { game, runner } = makeGame();
         runner.start();
