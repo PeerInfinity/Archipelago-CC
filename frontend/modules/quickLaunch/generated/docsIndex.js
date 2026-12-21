@@ -336,12 +336,6 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "- ID: tests - Purpose: Provides a comprehensive in-app framework for discovering, running, and debugging automated feature and integration tests. This module is the core of the project's…"
     },
     {
-        "path": "docs/json/developer/modules/timer.md",
-        "title": "timer",
-        "section": "developer/modules",
-        "summary": "- ID: timer - Purpose: The multiplayer test's location checker: it checks every location that is reachable now in one batch, until nothing new is. It is headless and no user control starts it: the…"
-    },
-    {
         "path": "docs/json/developer/modules/vibeCodingSim.md",
         "title": "Vibe Coding Simulator — Technical Reference",
         "section": "developer/modules",
@@ -1698,7 +1692,6 @@ export const HELP_SECTIONS = Object.freeze([
                     "docs/json/developer/modules/discovery.md",
                     "docs/json/developer/modules/gameState.md",
                     "docs/json/developer/modules/sphereState.md",
-                    "docs/json/developer/modules/timer.md",
                     "docs/json/developer/modules/progressBar.md",
                     "docs/json/developer/modules/metaGame.md",
                     "docs/json/developer/modules/editorCore.md",

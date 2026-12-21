@@ -75,7 +75,6 @@ import * as storagePanelModule from './modules/storagePanel/index.js';
 import * as eventsModule from './modules/events/index.js';
 import * as stateManagerModule from './modules/stateManager/index.js';
 import * as clientModule from './modules/client/index.js';
-import * as timerModule from './modules/timer/index.js';
 import * as inventoryModule from './modules/inventory/index.js';
 import * as editorCoreModule from './modules/editorCore/index.js';
 import * as editorModule from './modules/editor/index.js';
@@ -252,7 +251,6 @@ const BUNDLED_MODULES = {
   events: eventsModule,
   stateManager: stateManagerModule,
   client: clientModule,
-  timer: timerModule,
   inventory: inventoryModule,
   editorCore: editorCoreModule,
   editor: editorModule,

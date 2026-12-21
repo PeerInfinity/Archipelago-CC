@@ -88,7 +88,6 @@ These modules provide foundational services that other modules depend on. They t
 -   **[Discovery](./discovery.md):** Tracks the "discovered" state of regions, locations, and exits for game modes like Archipelago Loops.
 -   **[GameState](./gameState.md):** Tracks the player's current region, primarily for UI-centric features like the Text Adventure.
 -   **[Sphere State](./sphereState.md):** Manages sphere log data and progression tracking for games supporting the sphere system.
--   **[Timer](./timer.md):** Manages the logic for the automated location checking timer.
 -   **[ProgressBar](./progressBar.md):** Provides the core logic for creating and managing generic, event-driven progress bars.
 -   **[MetaGame](./metaGame.md):** An event orchestration system for creating scripted, narrative, or tutorial-like experiences.
 -   **[Editor Core](./editorCore.md):** Non-UI module providing centralized data management and event coordination for editor implementations.

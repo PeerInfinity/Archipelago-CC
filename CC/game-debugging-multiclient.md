@@ -39,7 +39,7 @@ The test starts a Python Archipelago server using the `.archipelago` file genera
 ### Stage 2: Two Browser Clients Connect
 
 Two browser contexts are created, simulating two separate clients connecting to the same server:
-- **Client 1 (timerSendTest)**: Initiates the timer and checks all locations
+- **Client 1 (timerSendTest)**: Checks all locations, in batches
 - **Client 2 (timerReceiveTest)**: Monitors and verifies that all location checks are received
 
 Both clients connect to the same player slot (this is valid for single-player seeds).

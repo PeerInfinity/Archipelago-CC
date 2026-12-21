@@ -23,7 +23,6 @@
 -   Updates the `StateManager` (via commands to its proxy) with state changes received from the server, such as received items or locations checked by other players.
 -   Sends commands to the server, such as location checks (`LocationChecks`), chat messages (`Say`), and status updates.
 -   Provides the main UI panel for server connection, console output, and command input.
--   Acts as a primary "host" for the `Timer` module's UI, providing a placeholder for the progress bar and control buttons.
 
 #### Which rules a room uses
 

@@ -233,6 +233,6 @@ python scripts/test/test-all-templates.py --seed-range 1-10 --minimal-spoilers -
 ## Related Documentation
 
 - [Test Results Summary](../test-results/test-results-summary.md)
-- [Multiclient Test](./test-multiclient.md) (tests timer-based progression)
+- [Multiclient Test](./test-multiclient.md) (two clients on one slot)
 - [Multiworld Test](./test-multiworld.md) (tests multi-player compatibility)
 - [World Generator Guide](../guides/world-generator.md)

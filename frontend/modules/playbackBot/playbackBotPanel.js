@@ -38,6 +38,7 @@ import { mysteryBlockOf } from '../mysteryArchipelago/mysteryArchipelagoLogic.js
 import { MYSTERY_WALK_REFUSALS } from '../mysteryArchipelago/mysteryPlaybackController.js';
 import { mountChecksLine } from '../commonUI/checksLine.js';
 import { MINI_BUTTON_CLASS, MINI_BUTTON_TEXT, MINI_BUTTON_TITLE } from './miniButton.js';
+import { checkInOneBatch } from './reachableTargets.js';
 import {
     getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
 } from '../commonUI/rulesPendingNotice.js';
@@ -331,10 +332,9 @@ export class PlaybackBotPanel {
             isLoopModeActive: () => !!centralRegistry.getPublicFunction?.('loops', 'isLoopModeActive')?.(),
             loopRunnerDeps: this._loopRunnerDeps(),
             // ⛓ ANY REACHABLE LOCATION — many checks in one worker pass, then the server is told of them all at once.
-            checkAll: async (names) => {
-                await stateManager?.batchCheckLocations?.(names);
-                await centralRegistry.getPublicFunction?.('client', 'sendBatchLocationChecks')?.(names);
-            },
+            checkAll: (names) => checkInOneBatch(names, {
+                stateManager, sendToServer: centralRegistry.getPublicFunction?.('client', 'sendBatchLocationChecks'),
+            }),
             // ⛓ DISCOVERY — the discovery target source's reads (playbackBotUI._discoveryView): no placements.
             discovery: this._discoveryDeps(),
             // ⛓ CONNECTED CHECKS — a connected check lands on the server's echo, not at the flush.

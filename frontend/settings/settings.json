@@ -97,8 +97,6 @@
       "testSpoilerUI": "WARN",
       "testUI": "WARN",
       "testsModule": "WARN",
-      "timerLogic": "WARN",
-      "timerModule": "WARN",
       "iframeAdapter": "WARN",
       "iframeAdapterCore": "WARN",
       "iframePanel": "WARN",
