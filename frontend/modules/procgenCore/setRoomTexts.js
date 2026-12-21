@@ -1,0 +1,30 @@
+/**
+ * procgenCore/setRoomTexts — **WHAT A LAB SAYS WHEN AN OPEN ROOM AND THE ROOMS AROUND IT WENT APART.**
+ *
+ * ⚖ the maintainer 2026-12-20 and 2026-12-21, word for word (a0f93c6b, ed3f0eea, ccd35b64, f3df9821, 665b5ed0). `where` is `'set'` or
+ * `'world'`. ⛔ Several doors, pits or buttons are several of these sentences, each with its own tile and room; never one
+ * sentence that joins or counts them.
+ */
+
+const q = (name) => `"${name}"`;
+
+/** CLOSE of a room that is no longer there: nothing was written. */
+export const roomGoneText = (name, where) => `${q(name)} is no longer in this ${where}, so its edits were not saved.`;
+
+/** What the renumbering calls a reference (`seedlingSetAdapter`), as the lab's sentence does. */
+const LEFT_OUT = Object.freeze({
+    exit: ({ tx, ty }) => `its door at (${tx},${ty})`,
+    button: ({ tx, ty }) => `its button at (${tx},${ty})`,
+    fallthrough: () => 'the room its pits lead to',
+});
+
+/** CLOSE left out something that led to a room that is no longer there. */
+export const savedWithoutText = (name, { kind, tile }, other, where) => `${q(name)} was saved without ${LEFT_OUT[kind](tile)}, `
+    + `because ${q(other)} is no longer in this ${where}.`;
+
+/** An open room with edits that is no longer there, wherever the lab would else say "CLOSE first": what keeps the edits, and what CLOSE does. */
+export const goneWithEditsText = (name, edits, where) => `${q(name)} is no longer in this ${where}, but it is still open with `
+    + `${edits} edit(s). To keep them, undo ${where} changes until it is back. CLOSE drops them.`;
+
+/** How the lab names an open room that has no number any more. It stands in the place of `room 2`. */
+export const goneRoomLabel = (name, where) => `${q(name)} (no longer in this ${where})`;

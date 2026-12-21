@@ -51,22 +51,21 @@ export function noteLanded(session, record, answer) {
 }
 
 /**
- * The unwritten edits of room `room` of a level set that is open in the Seedling page inside `iframe`, read from that page's
- * own readout (`watchViewer`'s `__editorEdit`, same origin).
+ * The unwritten edits of the room that is open in the Seedling page inside `iframe`, read from that page's own readout (`watchViewer`'s `__editorEdit`, same origin).
  * ⛔ Not the `edits` it publishes in `procgenLab:stateChanged`: `watchSummary` takes those from the GENERATE readout, so they
  * stay 0 on this arm, and an edit publishes nothing at all (measured 2026-12-21: 1 edit, published 0).
- * ⛔ Nothing readable, a page that is still loading, or another room open there: 0. No refusal on a guess. Another room can't
- * hide edits of this one: the Seedling page refuses to open one while this one has edits, and without edits the switch ends
- * the opening, so the maze page drops the frame (`onLeft`).
+ * ⛔ Nothing readable, a page that is still loading, or no room open there: 0. No refusal on a guess. ⛓ The room's NUMBER is
+ * not asked: a room keeps its edits when the rooms around it change there, and then it may have another one. It can't be a
+ * different room: opening one ends the opening, so the maze page drops the frame (`onLeft`).
  */
-export function framedRoomEdits(iframe, room) {
+export function framedRoomEdits(iframe) {
     try {
         const page = iframe?.contentWindow;
         // ⛓ its SOURCE menu names the view it is in: once that is not the editor any more, the room was left and its count is a leftover
         const view = page?.document?.getElementById('source')?.value;
         if (view !== undefined && view !== 'edit') return 0;
         const edit = page?.__editorEdit;
-        return edit?.set?.openRoom === room && Number.isInteger(edit.edits) ? edit.edits : 0;
+        return Number.isInteger(edit?.set?.openRoom) && Number.isInteger(edit.edits) ? edit.edits : 0;
     } catch {
         return 0;
     }

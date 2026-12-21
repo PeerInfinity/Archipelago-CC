@@ -414,7 +414,7 @@ describe('the OEL parser reads what the loader reads', () => {
         ]);
         expect(doc.exits[0]).toMatchObject({ playerx: 8, playery: 16, sign: 3 });
         expect(doc.fallthroughs).toEqual([{ element: 'control', to: 4, sign: 2 }]);
-        expect(doc.buttonRooms).toEqual([{ room: 5, tset: 6 }]);
+        expect(doc.buttonRooms).toEqual([expect.objectContaining({ room: 5, tset: 6 })]);
         expect(doc.finalBosses).toEqual([{ tag: 8 }]);
         expect(doc.tags.map((t) => t.tag)).toEqual([7, 8]);
     });
