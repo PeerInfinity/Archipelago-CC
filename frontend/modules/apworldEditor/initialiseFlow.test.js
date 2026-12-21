@@ -271,7 +271,7 @@ describe('the panel stops the initialise run and its ticker at every boundary', 
     it('⛓⛓ onPanelDestroy stops them (mutant: the ticker left running on destroy)', () => {
         const { self, cancel } = live();
         Object.assign(self, {
-            _teardownRawEditor: () => {}, _closeRoomEditor: () => {}, _keyHandler: null,
+            _teardownRawEditor: () => {}, _closeRoomEditor: () => {}, _endSaveCheck: () => {}, _keyHandler: null,
             rawJsonUnsubscribe: null, loadRulesUnsubscribe: null, selectRegionUnsubscribe: null,
         });
         P.onPanelDestroy.call(self);
