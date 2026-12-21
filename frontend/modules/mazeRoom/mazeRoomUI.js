@@ -2141,9 +2141,7 @@ export class MazeRoomUI {
         this._lastConsumableResetCount = null;
         // An ordinary entry may hand back the same world object, changed.
         this._invalidateRulesReadout();
-        const sameRoom = payload.world === this.world && (payload.region_id ?? null) === this.currentRegionId;
-        if (sameRoom) this._endWalkIfPlayerWasElsewhere();
-        const goOn = sameRoom ? this._walkToGoOnWith() : undefined;
+        if (payload.world === this.world && (payload.region_id ?? null) === this.currentRegionId) this._endWalkUnderWay();
         this.world = payload.world;
         this.state = this._freshState(this.world, payload.region_id ?? null);
         this._takeChestNames(payload.region_id ?? null);
@@ -2222,7 +2220,6 @@ export class MazeRoomUI {
         } else if (this.world?.fogEnabled === false) {
             this._discoverEverythingInRegion();
         }
-        goOn?.(); // the same room again, under a walk: its plan went with the old room (the next tick makes the new one)
         if (!skipRender) {
             this.render();
             this._focusWhenVisible();
@@ -2624,15 +2621,13 @@ export class MazeRoomUI {
     }
 
     /**
-     * The room being loaded is the one the panel shows, but the player had left it (for the menu, or a room of another
-     * kind): the walk they left under way is over. A load comes BEFORE gameState takes the new region, so its current region
-     * is where the player comes from. A walker that left through an exit itself is not under way: it goes on as in any room.
+     * The room the panel shows is loaded again: a walk under way ends there, whoever drives it, and a Loops queue action is
+     * answered. A walker that left through an exit of
+     * its own accord is not under way: it goes on as in any room.
      */
-    _endWalkIfPlayerWasElsewhere() {
-        let from = null;
-        try { from = getGameStateSingleton().getCurrentRegion(); } catch { /* a panel without the app: nobody was elsewhere */ }
+    _endWalkUnderWay() {
         const walker = this._visualizer;
-        if (!walker || !from || from === this.currentRegionId || walker.isAwaitingRegionLoad()) return;
+        if (!walker || walker.isAwaitingRegionLoad()) return;
         const driven = !!this._loopsDrivenAction;
         this._directExploreActive = false;
         if (driven) {
@@ -2643,16 +2638,7 @@ export class MazeRoomUI {
         if (driven) this._publishLoopsCompleted(false);
     }
 
-    /** What sends the walk under way to its goal again once its room is new, or undefined (the walker's own walk does it itself). */
-    _walkToGoOnWith() {
-        const walker = this._visualizer;
-        // a walk that ended (stuck, "Done.", out through an exit) is not under way, whatever target it still names
-        if (!walker || walker.isStuck() || walker.isCompleted() || walker.isAwaitingRegionLoad()) return undefined;
-        const { target } = walker.getState();
-        return target && walker.isExternallyControlled() ? () => walker.aimAt(target) : undefined;
-    }
-
-    /** The same for ↺ Reset, after the walker forgot everything: in loop mode too, and only an Explore goes on. */
+    /** As `_restartWalker`, for ↺ Reset, after the walker forgot everything: in loop mode too, and only an Explore goes on. */
     _startWalkerOver() {
         this._visualizer?.restartAt(this.currentRegionId, this.state.player_pos);
         this._giveRoomStateToWalker();

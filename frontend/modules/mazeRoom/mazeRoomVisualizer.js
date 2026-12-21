@@ -756,16 +756,6 @@ export class MazeRoomVisualizer {
         this._notifyChange();
     }
 
-    /**
-     * Keep `target` as the goal; the next tick plans to it. For a caller inside a room load: `walkToTile` crosses an exit the
-     * player already stands on at once, and that region move would overtake the load's own.
-     */
-    aimAt(target) {
-        this._target = { ...target };
-        this._plan = [];
-        this._planIdx = 0;
-    }
-
     /** Plan to the same target from here. A controller's leg answers as `walkToTile` does; the walker's own picks another. */
     _planAgain() {
         if (this._externallyControlled) {
