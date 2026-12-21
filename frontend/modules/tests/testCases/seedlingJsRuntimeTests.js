@@ -8015,10 +8015,21 @@ registerTest({
 // chests (L12/L15/L46/L48) sort before the checks that open them: a single sorted publish is rejected `not_accessible`
 // and the resume refused at 'ap'. The resume now re-sends the still-missing names in passes until a pass lands none.
 // The fixture trims `mountKey` (~389 KB of the preset's own rooms) to its sha256: the row checks the page's key against
-// it, so a preset whose rooms moved reds HERE (by name), not as a resume refusal.
+// it, so a preset whose rooms or item placement moved reds HERE (by name), not as a resume refusal.
+// ⛓ rules-near-side-tt-fix: the record was taken before credits existed. An event's credits are checked with it
+// (`stateManager/core/creditTies.js`), so the row expects the record's checks PLUS the locations whose `credit_of` names
+// one of them, read from the preset's rules. The captured `ap.checked` stays as it was recorded.
 const DEEP_PRESET_PATH = './presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 const DEEP_RECORD_PATH = './modules/flashPanel/fixtures/seedling-checkpoint-l69-record.json';
 const DEEP_GATED_CHESTS = Object.freeze(['Level 012 - Chest', 'Level 015 - Chest', 'Level 046 - Chest', 'Level 048 - Chest']);
+
+/** `names` plus the credits of the events among them, sorted; read from the raw rules, never through the tie's own code. */
+function withCreditsOf(names, regions) {
+    const have = new Set(names);
+    const credits = Object.values(regions).flatMap((r) => r.locations ?? [])
+        .filter((l) => l.credit_of && have.has(l.credit_of)).map((l) => l.name);
+    return [...new Set([...names, ...credits])].sort();
+}
 
 async function sha256Hex(text) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -8045,6 +8056,9 @@ export async function seedlingJsRuntimeCheckpointDeepResume(tc) {
         if (!up) return;
         tc.assertEqual('the page\'s mount key is the record\'s (sha256)', fixture.mountKeySha256, await sha256Hex(panel._apLoadKey ?? ''));
         const record = { ...fixture.record, mountKey: panel._apLoadKey };
+        const rules = await (await fetch(new URL(DEEP_PRESET_PATH, document.baseURI).href)).json();
+        const expected = withCreditsOf(record.ap.checked, rules.regions['1']);
+        tc.log(`[deep] credits tied to the record's checks: ${JSON.stringify(expected.filter((n) => !record.ap.checked.includes(n)))}`);
         const before = snapshotFacts(tc).checked;
         tc.assertEqual('a FRESH page: none of the record\'s checks is checked', 0, record.ap.checked.filter((n) => before.has(n)).length);
         // the shape this row exists for: each gated chest sorts before something the record also checks
@@ -8064,7 +8078,7 @@ export async function seedlingJsRuntimeCheckpointDeepResume(tc) {
         tc.reportCondition('settled in the record\'s region', !!settled);
         tc.assertEqual('AP region = the game\'s room: gameState, the binding, the page\'s level',
             `${record.ap.regionId}/${record.ap.regionId}/${record.cp.ctor.level}`, `${readCurrentRegion()}/${glue.binding.region}/${rt.run?.level}`);
-        tc.assertEqual('the checked set equals the record\'s (the four gated chests included)', JSON.stringify(record.ap.checked),
+        tc.assertEqual('the checked set equals the record\'s and its credits (the four gated chests included)', JSON.stringify(expected),
             JSON.stringify([...snapshotFacts(tc).checked].sort()));
         tc.assertEqual('the arrival staging digest equals the recorded one', record.stagingDigest, r.digest);
         assertNoDeathNoHalt(tc, 'js', rt);
@@ -8076,8 +8090,8 @@ registerTest({
     name: 'Seedling JS runtime: a deep checkpoint (L69, 64 checks, sorted order not an accessible one) resumes on a fresh page',
     description: 'On seedling_playthrough seed 1 (JS): the L69 pit-arrival checkpoint record (a fixture; its mount key checked '
         + 'by sha256 against the page\'s), resumed on a FRESH page. Its sorted checks put four chests before what opens them; '
-        + 'the resume re-sends the rejected ones in passes until a pass lands none, and takes all six steps: the checked set, '
-        + 'the AP region and the staging digest equal the record\'s.',
+        + 'the resume re-sends the rejected ones in passes until a pass lands none, and takes all six steps: the checked set '
+        + '(with the credits the rules tie to it), the AP region and the staging digest equal the record\'s.',
     testFunction: seedlingJsRuntimeCheckpointDeepResume,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
