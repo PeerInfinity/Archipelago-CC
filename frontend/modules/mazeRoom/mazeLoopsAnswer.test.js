@@ -21,11 +21,13 @@ beforeEach(() => {
     vi.useFakeTimers();
     _testOnly_resetModuleState();
     _testOnly_resetGameStateSingleton();
-    createGameStateSingleton({ subscribe: () => () => {}, unsubscribe: () => {}, publish: () => {} }).setCurrentRegion('A');
+    const gs = createGameStateSingleton({ subscribe: () => () => {}, unsubscribe: () => {}, publish: (e, d) => eventBus.publish(e, d, 'gameState') });
+    gs.setCurrentRegion('A');
     loops = makeWired({ startRegion: 'A' }).loopState;
+    loops._gs = () => gs; // the panel's own: a new loop is told on the bus they share
     loops.eventBus = { publish: (e, d) => eventBus.publish(e, d, 'loops'), subscribe: () => () => {} };
     answers = [];
-    const events = { 'loops:substrateActionBegan': 'loops', 'loopState:loopReset': 'loops', 'loops:substrateActionCompleted': 'mazeRoom' };
+    const events = { 'gameState:loopReset': 'gameState', 'loops:substrateActionBegan': 'loops', 'loopState:loopReset': 'loops', 'loops:substrateActionCompleted': 'mazeRoom' };
     for (const [event, module] of Object.entries(events)) eventBus.registerPublisher(event, module);
     const answered = (d) => { answers.push([d.completed, !!loops._delegatedAction]); loops._handleSubstrateActionCompleted(d); };
     eventBus.subscribe('loops:substrateActionCompleted', answered, 'loops');
