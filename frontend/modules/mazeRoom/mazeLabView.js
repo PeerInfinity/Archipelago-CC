@@ -226,9 +226,8 @@ import {
 } from '../procgenPipeline/regionLibraryLoader.js';
 import { EXIT_POCKET_PREFIX, exitPocketNoteOf } from './mazeExitPocket.js';
 import { parseForOpen } from './mazeOpenLibrary.js';
-import { foldForeignRoom, foreignRoomNow, openedForeignRoom } from './mazeForeignRoom.js';
+import { foldForeignRoom, foreignGoneText, foreignRoomLabel, foreignRoomNow, openedForeignRoom } from './mazeForeignRoom.js';
 import { roomBookOf } from '../procgenCore/setEditorCore.js';
-import { goneRoomLabel } from '../procgenCore/setRoomTexts.js';
 import { SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
 
 import {
@@ -2871,7 +2870,7 @@ export function main() {
         const can = canOpenRoom(index);
         if (!can.ok) {
             say(can.why === 'foreign'
-                ? `⛔ room ${foreignLabel()} is already open in the ${foreignRoom.substrate} `
+                ? foreignGoneNow() ?? `⛔ ${foreignLabel()} is already open in the ${foreignRoom.substrate} `
                     + 'editor — CLOSE it there first.'
                 : `⛔ room ${setRoomIndex} is open HERE with ${setRoomSess.ops().length} `
                     + 'unwritten edit(s). CLOSE it into the world first (that is ONE '
@@ -2954,7 +2953,9 @@ export function main() {
     const foreignNow = () => foreignRoomNow(foreignRoom.held, foreignRoom.opened);
     /** …and how the page's lines name it. */
     const goneForeignName = () => roomBookOf(foreignRoom.held.session, foreignRoom.held.adapter).nameOf(foreignRoom.opened.token);
-    const foreignLabel = () => foreignNow()?.index ?? goneRoomLabel(goneForeignName(), 'world');
+    const foreignLabel = () => foreignRoomLabel(foreignRoom.held, foreignRoom.opened);
+    /** ⛓ …and what they say instead while it is gone WITH edits, which CLOSE would drop. */
+    const foreignGoneNow = () => foreignGoneText(foreignRoom.held, foreignRoom.opened, framedRoomEdits(foreignRoom.transport.iframe));
     const foreignName = () => (foreignNow() === null ? goneForeignName() : `room ${foreignNow().index}`);
 
     /** ⛓ …and the return leg: room `local` OF the returned document, into the room that was opened. */
@@ -2966,10 +2967,10 @@ export function main() {
         if (done.what === 'refused') say(`⛔ the room came back and was REFUSED — ${done.why}`, true);
         else if (done.said.length > 0) say(done.said.join(' '), true);
         else if (done.what === 'unchanged') {
-            say(`room ${label} came back UNCHANGED — the reader closed it with no edit, so no `
+            say(`${label} came back UNCHANGED — the reader closed it with no edit, so no `
                 + '`replace-room` was minted (an op that changes nothing is not an edit)');
         } else {
-            say(`room ${label} came back from the ${foreignSubstrateWas ?? 'other'} editor as `
+            say(`${label} came back from the ${foreignSubstrateWas ?? 'other'} editor as `
                 + 'ONE `replace-room`');
         }
         setUi?.render();
@@ -3046,7 +3047,7 @@ export function main() {
         const can = canOpenRoom(index);
         if (!can.ok) {
             say(can.why === 'foreign'
-                ? `⛔ room ${foreignLabel()} is open in the ${foreignRoom.substrate} editor `
+                ? foreignGoneNow() ?? `⛔ ${foreignLabel()} is open in the ${foreignRoom.substrate} editor `
                     + `(${foreignRoom.page}.html, in the frame below). CLOSE it there first — `
                     + 'its edits reach this world through that page\'s own close, as ONE '
                     + '`replace-room`, and opening a second room would leave them with nowhere '
@@ -4437,6 +4438,27 @@ export function main() {
     };
 
     /**
+     * ⛓ The note above the frame. ⛔ While its room is gone from the world the note counts the room's edits, and an edit in the frame
+     * tells this page nothing: so it is written again until the room is back or closed.
+     */
+    let foreignNoteTimer = null;
+    const FOREIGN_NOTE_MS = 500;
+    const renderForeignNote = () => {
+        if (setRoomSess !== null || foreignRoom === null) return;
+        const now = foreignNow();
+        const text = foreignGoneNow() ?? `${foreignLabel()} (part `
+            + `"${foreignRoom.part}"${now === null ? '' : `, room ${now.local} of it`}) is open in the `
+            + `${foreignRoom.page} editor in the frame below — its palette, its tools and `
+            + 'its `Ctrl+Z` are ITS page\'s, and its CLOSE is what folds the room back here '
+            + 'as ONE `replace-room`. ⛔ A second room cannot be opened until it is closed.';
+        const note = $('labSetRoomNote');
+        if (note.textContent !== text) note.textContent = text;
+        if (now !== null || foreignNoteTimer !== null) return;
+        const again = lifetimes.current().guard('the note over a removed room', renderForeignNote);
+        foreignNoteTimer = setTimeout(() => { foreignNoteTimer = null; again(); }, FOREIGN_NOTE_MS);
+    };
+
+    /**
      * ⛓⛓ **THE OPEN ROOM'S PALETTE AND TOOLS** — the EDIT arm's two boxes, in
      * the SET panel and bound to the ROOM's editor. ⛔ Hidden with no room open,
      * because a palette with nothing to paint on is a control that refuses on
@@ -4462,11 +4484,7 @@ export function main() {
         if (setRoomSess === null && foreignRoom !== null) {
             $('labSetPalette').textContent = '';
             $('labSetTools').textContent = '';
-            $('labSetRoomNote').textContent = `room ${foreignLabel()} (part `
-                + `"${foreignRoom.part}"${foreignNow() === null ? '' : `, room ${foreignNow().local} of it`}) is open in the `
-                + `${foreignRoom.page} editor in the frame below — its palette, its tools and `
-                + 'its `Ctrl+Z` are ITS page\'s, and its CLOSE is what folds the room back here '
-                + 'as ONE `replace-room`. ⛔ A second room cannot be opened until it is closed.';
+            renderForeignNote();
             return;
         }
         if (setRoomSess === null) return;

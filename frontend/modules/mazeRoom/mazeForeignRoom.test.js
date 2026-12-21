@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { canonicalJson } from '../procgenCore/editCore.js';
 import { indexOfRoom } from '../seedlingDemo/levelSetValidator.js';
-import { foldForeignRoom, foreignRoomNow, openedForeignRoom } from './mazeForeignRoom.js';
+import { foldForeignRoom, foreignGoneText, foreignRoomLabel, foreignRoomNow, openedForeignRoom } from './mazeForeignRoom.js';
 import { button, door, pit, roomOf, seedlingWorld } from './setRooms.testkit.js';
 
 const ORDERS = [['seed', 'mz'], ['mz', 'seed']];
@@ -77,6 +77,21 @@ describe.each(ORDERS)('parts %s, %s', (...order) => {
         w.session.undo();
         expect(foldForeignRoom(w, w.opened, returned(w, EDIT)).what).toBe('saved');
         expect(seedOf(w).rooms.map(isEdited)).toEqual([false, true, false, false, false]);
+    });
+
+    it('the page names the open room by its number of now, and once it is gone by its name; with edits it says how to keep them', () => {
+        const w = open(order, 1);
+        w.go({ op: 'remove-room', room: w.at(0) });
+        expect(foreignRoomLabel(w, w.opened)).toBe(`room ${w.at(0)}`);
+        expect(foreignGoneText(w, w.opened, 3)).toBe(null);
+        w.go({ op: 'remove-room', room: w.at(0) });
+        expect(foreignRoomLabel(w, w.opened)).toBe('"r1" (no longer in this world)');
+        expect(foreignGoneText(w, w.opened, 0)).toBe(null);
+        expect(foreignGoneText(w, w.opened, 3)).toBe('"r1" is no longer in this world, but it is still open with 3 edit(s). '
+            + 'To keep them, undo world changes until it is back. CLOSE drops them.');
+        w.session.undo();
+        expect(foreignRoomLabel(w, w.opened)).toBe(`room ${w.at(0)}`);
+        expect(foreignGoneText(w, w.opened, 3)).toBe(null);
     });
 
     it('new doors, pits and buttons lead to the rooms they were made for', () => {
