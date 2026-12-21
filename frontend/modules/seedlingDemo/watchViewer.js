@@ -9238,12 +9238,14 @@ async function runEditor(params, lifetime) {
         roomEdits: openRoomEdits(),
         openRoom,
         hostRoomOpen: opening.waits(),
-        // ⛓ `roomDirty` is the level box's own test, so a downloaded edit doesn't count. A room of the set is never "a level"
-        editedLevel: session && baseTag?.kind !== 'set-room' && roomDirty() ? session.record().level : null,
+        // ⛓ `roomDirty` is the level box's own test, so a downloaded edit doesn't count. A room opened FROM the set is never "a level"
+        editedLevel: session && (baseTag?.kind !== 'set-room' || pastedRoom) && roomDirty() ? session.record().level : null,
         setOps: setSession?.ops().length ?? 0,
     }));
     lifetime.onRetire(() => installWorkHeld(workKept));
     let baseTag = null;
+    /** ⛓ The room on the canvas is a set's room by its base, but it came through the LOAD box: a level, with nothing to CLOSE into. */
+    let pastedRoom = false;
     /**
      * ⛓ THE BASE'S RECORD, KEPT BESIDE THE TAG. The session owns it internally
      * and does not expose it, and the op READOUT needs it: `foldEdits(base,
@@ -9271,6 +9273,8 @@ async function runEditor(params, lifetime) {
      * going blank.
      */
     const boot = await trueStartStaging();
+    // ⛔ From here to the end nothing waits. An arm left meanwhile stops here (its next `lifetime.on` would throw), short of the kept set
+    if (!lifetime.alive()) return;
     const drawRoom = () => {
         const record = session.record();
         const src = levelSourceFromAtlas(atlasOf(record));
@@ -9762,6 +9766,7 @@ async function runEditor(params, lifetime) {
         }
         session = next;
         baseTag = tag;
+        pastedRoom = false;
         baseRecord = record;
         editorUi?.destroy();
         editorUi = mountEditor();
@@ -10491,6 +10496,7 @@ async function runEditor(params, lifetime) {
     /** ⚖ the maintainer 2026-12-21 — a pasted level ENDS the set's open room, once it is open itself: CLOSE would write it there. */
     const openPasted = (tag, edits = []) => {
         if (refuseOverRoom('level') || !openBase(tag, edits)) return false;
+        pastedRoom = true;
         if (openRoom !== null) {
             discardRoom();
             setNote('');
@@ -10692,18 +10698,25 @@ async function runEditor(params, lifetime) {
     const hostDoc = peekHostSetDocument();
     const kept = keptSet;
     keptSet = null;
-    if (kept && !hostDoc?.arriving) {
-        holdHostSetDocument(null); // ⛓ what it held is in the kept session, with the edits made since
-        takeKeptSet(kept);
-    } else if (hostDoc) {
-        // ⛓ An overlay goes onto the kept set; a set replaces it, but only once this page's own check has taken it
-        const onto = kept && hostDoc.arriving.what === 'overlay';
-        if (onto) takeKeptSet(kept);
-        const taken = hostDoc.set && !onto ? takeLevelSet(hostDoc.set, hostDoc.overlay ?? null, { fromHost: true })
-            : hostDoc.overlay ? takeOverlay(hostDoc.overlay, { fromHost: true }) : false;
-        if (hostDoc.arriving) hostDoc.arriving.taken = taken;
-        if (!taken && kept && !onto) takeKeptSet(kept);
-        if (!taken && onto) heldOverlay = kept.overlay; // ⛓ a refused overlay is not the one held
+    try {
+        if (kept && !hostDoc?.arriving) {
+            holdHostSetDocument(null); // ⛓ what it held is in the kept session, with the edits made since
+            takeKeptSet(kept);
+        } else if (hostDoc) {
+            // ⛓ An overlay goes onto the kept set; a set replaces it, but only once this page's own check has taken it
+            const onto = kept && hostDoc.arriving.what === 'overlay';
+            if (onto) takeKeptSet(kept);
+            const taken = hostDoc.set && !onto ? takeLevelSet(hostDoc.set, hostDoc.overlay ?? null, { fromHost: true })
+                : hostDoc.overlay ? takeOverlay(hostDoc.overlay, { fromHost: true }) : false;
+            if (hostDoc.arriving) hostDoc.arriving.taken = taken;
+            if (!taken && kept && !onto) takeKeptSet(kept);
+            if (!taken && onto) heldOverlay = kept.overlay; // ⛓ a refused overlay is not the one held
+        }
+    } catch (e) {
+        // ⛓ The arm is going down half mounted: the person's set stays kept, and what is up here is not it
+        keptSet = kept;
+        setSession = null;
+        throw e;
     }
 
     /**
@@ -12733,13 +12746,14 @@ async function hostLoad(payload, { library = null, send } = {}) {
         q.set('source', 'edit');
         q.delete('gen');
         q.delete('room');
-        await navigateTo(q.toString(), `the HOST sent a ${got.kind}`);
-        // ⛓ The arm took the document, or its own check refused it (the sentence is on the page)
-        delete doc.arriving;
-        if (arriving.taken) return undefined;
-        // ⛔ …and then it is not kept: the next source switch would take it, and refuse it, again
-        holdHostSetDocument(got.kind === 'overlay' ? held : null);
-        return { refused: REFUSED_DOCUMENT };
+        try {
+            await navigateTo(q.toString(), `the HOST sent a ${got.kind}`);
+        } finally {
+            // ⛓ Not taken (the arm's own check refused it, or the mount failed): what was held before is held again
+            delete doc.arriving;
+            if (!arriving.taken && peekHostSetDocument() === doc) holdHostSetDocument(held);
+        }
+        return arriving.taken ? undefined : { refused: REFUSED_DOCUMENT };
     }
     // ⚖ the maintainer 2026-12-21 — a level takes the page to GENERATE: not over a room or a level with edits
     const kept = keepWork({ by, what: 'level' });

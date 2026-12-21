@@ -346,7 +346,7 @@ Tests: `seedlingDemo/watchLibraryCore.test.js` (also the leave warning both ways
 
 ⚖ The maintainer 2026-12-21. `seedlingDemo/watchKeepWork.js` answers, for everything that would replace what the page holds, whether it goes on, asks or is refused, and holds the sentences. The page asks it (`keepWork`) before anything changes: the menu, the address, the held document, the library.
 
-| what arrives | a room open with edits | a level with edits (no room of a set) | a changed set |
+| what arrives | a room open with edits | a level with edits (not opened from the set) | a changed set |
 |---|---|---|---|
 | the SOURCE or SIDE menu | refused | asks | kept, and back in EDIT |
 | Edit ▸ of another panel | refused | refused | refused while it isn't saved |
@@ -357,9 +357,9 @@ Tests: `seedlingDemo/watchLibraryCore.test.js` (also the leave warning both ways
 | a level in the LOAD box | refused | asks | kept |
 
 - **The set is kept while another view is up** (`keptSet` in `watchViewer.js`): its session with its undo, its overlay, the unsaved mark and the library entry, with no room open. The other views never show it. A panel's document whose room is still open is a different thing, and has its own holder (`hostSetDocument`).
-- **What counts as an edit.** A room's edits are those not yet written by CLOSE; undone, they don't count. A level's edits don't count once it is downloaded, as at the level box.
+- **What counts as an edit.** A room's edits are those not yet written by CLOSE; undone, they don't count. A level's edits don't count once it is downloaded, as at the level box. A room of a set that came through the LOAD box counts as a level, because there is no open room to CLOSE it into.
 - **A level pasted over a room without edits** ends that room, so CLOSE can't write the level into the set.
-- ⚠ Known limits: a level edited in GENERATE is not asked about. A pasted payload whose base is a room of a set isn't counted as an edited level. A pasted OEL without a level number is called "Level 0" in the questions.
+- ⚠ Known limits: a level edited in GENERATE is not asked about. A pasted OEL without a level number is called "Level 0" in the questions.
 
 Tests: `seedlingDemo/watchKeepWork.test.js` (every case and sentence) and the in-app row `seedling-lab-keeps-work`.
 

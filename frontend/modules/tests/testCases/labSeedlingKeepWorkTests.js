@@ -141,6 +141,7 @@ async function inSeedlingLab(tc, rowId, body) {
 
 const ROW_ID = 'seedling-lab-keeps-work';
 const overLevel3 = (head, press) => `The ${head}, because level 3 has unsaved edits. Download the level or undo its edits, then press ${press} again.`;
+const TRUE_START = 'fixtures/tapes/'; // the last thing EDIT fetches before it takes a set
 const LEVEL_LOAD_ASK = 'Level 3 has unsaved edits. Discard them and load this level?';
 const LEVEL_SOURCE_ASK = 'Level 3 has unsaved edits. Discard them and change the source?';
 
@@ -305,6 +306,82 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   ui.send(overlay);
   await wait(() => ed() !== before && ed()?.set?.overlay_id === overlay.overlay_id && ed().set.rooms === 3, 'an overlay by SEND goes onto the unchanged set');
   tc.assertEqual('…and no room is open', null, ed().set.openRoom);
+
+  /* ── 5. a room of the set, through the LOAD box: a level like any other ── */
+  const setId = ed().set.set_id;
+  const pasteRoom = async (label) => {
+    ui.loadBox({ base: { kind: 'set-room', set_id: setId, room: 1 }, edits: [] });
+    return wait(() => ed()?.base?.kind === 'set-room' && ed().base.room === 1 && ed().edits === 0 && ed().set.openRoom === null, label);
+  };
+  if (!await pasteRoom('room 1 is pasted as a level')) return;
+  ui.answers(false);
+  ui.sourceTo('generate');
+  if (!await ui.arrives('generate', 'without edits SOURCE changes')) return;
+  tc.assertEqual('…without a question', 0, ui.asked.length);
+  if (!await back('back in EDIT for the pasted room') || !await pasteRoom('room 1 is pasted again') || !await ui.paint('it has one edit')) return;
+  const shown = at('editLevel').value;
+  tc.assertEqual('the level box shows its number', '1', shown);
+  await ui.cancelled('a pasted room: the SOURCE menu', () => ui.fire('source', 'generate'), LEVEL_SOURCE_ASK.replace('3', shown));
+  await ui.refused('a pasted room: a level by SEND', () => ui.send(level), overLevel3('level was not loaded', 'SEND').replace('3', shown), SEND_NOT_LOADED_TEXT);
+  await editRefused('a pasted room: a panel\'s Edit ▸', overLevel3('room was not opened', 'Edit ▸').replace('3', shown));
+  ui.answers(false);
+  at('editDownload').click();
+  ui.sourceTo('generate');
+  if (!await ui.arrives('generate', 'the pasted room downloaded: SOURCE changes')) return;
+  tc.assertEqual('…without a question', 0, ui.asked.length);
+
+  /* ── 6. a set by SEND whose EDIT view doesn't finish: the person's set stays ── */
+  const stillHeld = async (label) => {
+    if (win().__watch?.source !== 'generate' || at('source').value !== 'generate') {
+      ui.sourceTo('generate');
+      if (!await ui.arrives('generate', `${label}: GENERATE is up`)) return false;
+    }
+    if (!await back(`${label}: back in EDIT`)) return false;
+    tc.assertEqual(`${label}: the person's set is still held`, `${setId}/3/0/null/false`, held());
+    ui.sourceTo('generate');
+    return ui.arrives('generate', `${label}: GENERATE again`);
+  };
+  const notSent = (label) => wait(() => ui.panelNote() === SEND_NOT_LOADED_TEXT, `${label}: the panel says it was not loaded`, BOOT_WAIT);
+  const fetchFirst = win().fetch;
+  const startFetch = (instead) => {
+    win().fetch = (...args) => (String(args[0]?.url ?? args[0]).includes(TRUE_START) ? instead(() => fetchFirst.apply(win(), args)) : fetchFirst.apply(win(), args));
+  };
+  /* left while it is still loading */
+  let release = null;
+  let waiting = 0;
+  const gate = new Promise((resolve) => { release = resolve; });
+  startFetch((go) => { waiting += 1; return gate.then(go); });
+  ui.send(mine);
+  await wait(() => at('source').value === 'edit' && waiting > 0, 'EDIT is loading for the sent set');
+  ui.fire('source', 'generate');
+  win().fetch = fetchFirst;
+  release();
+  await notSent('left while loading');
+  if (!await ui.arrives('generate', 'left while loading: GENERATE is up')) return;
+  const left = win().__editorLifetime.retired.at(-1);
+  tc.assertEqual('…and the EDIT view that was left stopped there: it reports nothing', 'edit/0', `${left.name}/${left.suppressed.length}`);
+  if (!await stillHeld('left while loading')) return;
+  /* a file it needs doesn't come */
+  startFetch(() => Promise.reject(new Error('the row: no file')));
+  ui.send(mine);
+  await wait(() => ui.status().startsWith('the edit arm failed'), 'EDIT fails for the sent set', BOOT_WAIT);
+  await notSent('a missing file');
+  win().fetch = fetchFirst;
+  if (!await stillHeld('a missing file')) return;
+  /* it breaks after the sent set has replaced the kept one */
+  const line = at('editLibraryStatus');
+  Object.defineProperty(line, 'textContent', { configurable: true, get: () => '', set: () => { throw new Error('the row: no line'); } });
+  ui.send(mine);
+  await wait(() => ui.status().startsWith('the edit arm failed'), 'EDIT breaks half way', BOOT_WAIT);
+  await notSent('half way');
+  delete line.textContent;
+  if (!await stillHeld('half way')) return;
+  /* the address can't be written */
+  win().history.replaceState = () => { throw new Error('the row: no address'); };
+  ui.send(mine);
+  await notSent('no address');
+  delete win().history.replaceState;
+  await stillHeld('no address');
 });
 
 registerTest({
