@@ -610,6 +610,35 @@ describe('the same room loaded again is a new room', () => {
         expect(ended).toHaveBeenCalledTimes(1);
     });
 
+    it.each([['the Playback Bot', (p) => p._handleWalkToCommand({ kind: 'exit', name: 'to B' })],
+        ['the Loop queue', (p) => p._onLoopsSubstrateActionBegan({ action: { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B' } })],
+        ['the play button', (p) => { p._visualizerWalk('play'); }]])('after %s left through an exit: back in the room no walk goes on', (_n, start) => {
+        const p = panelIn(room());
+        const v = p._visualizer;
+        start(p);
+        for (let i = 0; i < 20 && !v._awaitingRegionLoad; i++) v.step();
+        expect([v._awaitingRegionLoad, at(p.state)]).toEqual([true, '8,2']);
+        v._target = { x: 8, y: 2 }; // whatever it still names
+        const left = MazeRoomUI.moduleApis.dispatcher.publish.mock.calls.length;
+        p.applyLoadedRegion({ region_id: 'A', world: p.world, arrivedFrom: { exit_id: 'E' } });
+        expect(v._target).toBe(null);
+        for (let i = 0; i < 5; i++) v.step();
+        expect(at(p.state)).toBe('8,2');
+        expect(MazeRoomUI.moduleApis.dispatcher.publish.mock.calls.slice(left).filter(([e]) => e === 'user:regionMove')).toEqual([]);
+    });
+
+    it.each([['stuck', '_stuck'], ['"Done."', '_completed']])('after a walk that ended %s: it does not start again', (_n, flag) => {
+        const p = panelIn(room());
+        const v = p._visualizer;
+        p._handleWalkToCommand({ kind: 'tile', region: 'A', x: 6, y: 2 });
+        v.step();
+        v[flag] = true;
+        again(p);
+        expect(v._target).toBe(null);
+        v.step();
+        expect(at(p.state)).toBe('1,2');
+    });
+
     it('under the Playback Bot\'s walk: it goes on to the same goal', () => {
         const p = panelIn(room());
         p._handleWalkToCommand({ kind: 'tile', region: 'A', x: 6, y: 2 });

@@ -478,6 +478,8 @@ export class MazeRoomVisualizer {
     isCompleted() { return this._completed; }
     isStuck() { return this._stuck; }
     isWaiting() { return this._waiting !== null; }
+    /** True from the step out through an exit until a room is loaded. */
+    isAwaitingRegionLoad() { return this._awaitingRegionLoad; }
     isExternallyControlled() { return this._externallyControlled; }
 
     /**

@@ -2625,7 +2625,9 @@ export class MazeRoomUI {
     /** What sends the walk under way to its goal again once its room is new, or undefined (the walker's own walk does it itself). */
     _walkToGoOnWith() {
         const walker = this._visualizer;
-        const target = walker?.getState?.().target;
+        // a walk that ended (stuck, "Done.", out through an exit) is not under way, whatever target it still names
+        if (!walker || walker.isStuck() || walker.isCompleted() || walker.isAwaitingRegionLoad()) return undefined;
+        const { target } = walker.getState();
         return target && walker.isExternallyControlled() ? () => walker.walkToTile(target) : undefined;
     }
 
