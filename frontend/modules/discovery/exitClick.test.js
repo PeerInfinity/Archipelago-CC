@@ -2,7 +2,7 @@
  * What a click on an exit does (`user:exitClicked`), through the REAL receivers of Loops and Discovery in their order;
  * "moved" = the click reached the next module, Regions, which moves the player if the exit is open.
  * ⚖ the maintainer 2026-12-21 (ff307542): in Loop mode a click on a known exit goes through, the first click on an
- * unknown one only discovers it.
+ * unknown one only discovers it. Game rooms too, where the Loops gate lets the click pass (cc146b6c).
  */
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 
@@ -115,18 +115,26 @@ describe('Loop mode: Loops has the click first', () => {
     });
 });
 
-describe('Loop mode and game rooms: a known exit does not move the player', () => {
+describe('Loop mode and game rooms: the gate alone decides about a known exit', () => {
     for (const [name, room] of [['the exit\'s region', 'Town'], ['the region it leads to', 'Field'], ['the player\'s region', 'Cave']]) {
-        for (const reason of ['parkedLivePlay', 'substrateNotGated', 'queueExecution', 'apNative']) {
-            it(`${name} is a game room, the gate says ${reason}`, async () => {
-                await setup({ loop: true });
-                h.rooms.add(room);
-                if (room === 'Cave') h.here = 'Cave';
-                h.gate = { allowed: true, reason };
-                click();
-                expect([h.moved, h.ignored]).toEqual([[], []]);
+        const arm = async (gate) => {
+            await setup({ loop: true });
+            h.rooms.add(room);
+            if (room === 'Cave') h.here = 'Cave';
+            h.gate = gate;
+            click();
+        };
+        // a room the player plays (parked), a room without a gate, a room the queue plays
+        for (const reason of ['parkedLivePlay', 'substrateNotGated', 'queueExecution']) {
+            it(`${name} is a game room, the gate lets the click pass (${reason}): it moves once`, async () => {
+                await arm({ allowed: true, reason });
+                expect([h.moved, h.ignored]).toEqual([[['user:exitClicked', { ...EXIT, isDiscovered: true }]], []]);
             });
         }
+        it(`${name} is a game room, the gate refuses the click: the message, no move`, async () => {
+            await arm({ allowed: false, reason: 'emptyQueue' });
+            expect([h.moved, h.ignored.map((d) => d.reason)]).toEqual([[], ['emptyQueue']]);
+        });
     }
     it('outside Loop mode a walk-to-reveal world of rooms moves as before', async () => {
         await setup({ world: WORLD_ON });

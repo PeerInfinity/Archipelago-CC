@@ -550,17 +550,6 @@ function handleLocationCheckForDiscovery(eventData, eventName = 'user:locationCh
   }
 }
 
-/** True when one of these regions, or the one the player is in, is a game room (procgenPlayer has a room for it). */
-function touchesGameRoom(...regionNames) {
-  try {
-    const roomOf = centralRegistry.getPublicFunction('procgenPlayer', 'getRegionInfo');
-    const here = centralRegistry.getPublicFunction('gameState', 'getCurrentRegion')?.();
-    return [here, ...regionNames].some((name) => !!name && !!roomOf?.(name)?.substrate);
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Handle user:exitClicked for discovery purposes.
  * Discovery mode off: the click goes on to the next handler (the regions module, which moves the player).
@@ -582,15 +571,14 @@ function handleExitClickedForDiscovery(eventData) {
   }
 
   // An exit the player already knows is a real move in Loop mode, which turns
-  // discovery on by itself (⚖ the maintainer 2026-12-21, ff307542), and in a
+  // discovery on by itself (⚖ the maintainer 2026-12-21, ff307542; from game
+  // rooms too, where the Loops gate lets the click pass: cc146b6c), and in a
   // walk-to-reveal world (its `discovery_mode` block says on). Hand-enabled
   // discovery and the discovery-* settings modes keep the
   // click-only-discovers behaviour below. Read BEFORE the exit is discovered.
-  const { exitName: clickedExit, sourceRegion: clickedSource, destinationRegion: clickedTarget } = eventData || {};
+  const { exitName: clickedExit, sourceRegion: clickedSource } = eventData || {};
   const knownExitMoves = isLoopModeActive()
-    // Game rooms keep the old behaviour in Loop mode: the click does not move.
-    ? !touchesGameRoom(clickedSource, clickedTarget)
-    : (_worldDiscoveryMode === 'on' || _worldDiscoveryMode === ACTION_NODES_BUNDLE);
+    || _worldDiscoveryMode === 'on' || _worldDiscoveryMode === ACTION_NODES_BUNDLE;
   const goesOn = knownExitMoves
     && !!discoveryStateSingleton?.isExitDiscovered(clickedSource, clickedExit);
 
