@@ -173,7 +173,7 @@ import {
   initialisePageRetryBound, initialiseTimeoutSeconds, regionGenerationTimeoutSeconds, runRegenerateInWorker,
   runRegenerateOnPage,
 } from './regionGenerationRun.js';
-import { EDITED_ROOM_WORDING, looserRulesOf, saveCheckWarnings, startSaveCheck } from './saveCheck.js';
+import { EDITED_ROOM_WORDING, LIBRARY_ROOM_WORDING, looserRulesOf, saveCheckWarnings, startSaveCheck } from './saveCheck.js';
 // ⛓ APWORLD SUBSTRATE CHANGE R7 — *Initialise procgen data* for a BARE slot: the
 //   door, the form's preview and answers (`initialiseFlow`), the op's record.
 import {
@@ -4741,7 +4741,7 @@ class ApworldEditorUI {
    *   and the block lists the sentences. The schema veto is exactly as strict
    *   as it was.
    */
-  _saveRegionSidecar(player, regionName, entry, { provenance = null, answer = null, grants = null } = {}) {
+  _saveRegionSidecar(player, regionName, entry, { provenance = null, answer = null, grants = null, rules = null } = {}) {
     if (!this.session) {
       alert('Load a rules.json first.');
       return;
@@ -4749,7 +4749,7 @@ class ApworldEditorUI {
     // ⛓ R2 — the Region generation form's Generate lands its RESULT here, with
     //   a `provenance` the op records and the regenerate op's own `answer`.
     const op = { op: 'set-region-sidecar', region: regionName, entry, player,
-      ...(provenance ? { provenance } : {}), ...(grants ? { grants } : {}) };
+      ...(rules ? { rules } : {}), ...(provenance ? { provenance } : {}), ...(grants ? { grants } : {}) };
     const beside = (text, refused) => {
       this._opRowMessage = { sidecar: `${player}|${regionName}`, text, refused };
     };
@@ -4776,6 +4776,7 @@ class ApworldEditorUI {
       beside(this._opMessage, false);
     }
     this._render();
+    return res;
   }
 
   /**
@@ -7666,8 +7667,8 @@ class ApworldEditorUI {
     if (needs) sec.appendChild(needs);
     const pick = this._regionGenLibraryPick(gen);
     sec.appendChild(this._makeRegionGenGoRow(gen, running,
-      `Rebuild this region's payload from the captured library entry, keeping its exits, location names `
-        + 'and access rules, in a worker under the time limit — ONE undoable edit.', { disabled: !pick }));
+      `Rebuild this region's payload from the captured library entry, keeping its exits and location names. `
+        + 'Its access rules are replaced by the room\'s own. Runs in a worker under the time limit — ONE undoable edit.', { disabled: !pick }));
   }
 
   /**
@@ -7872,9 +7873,13 @@ class ApworldEditorUI {
     // ⛓ S1 — what the landing declares, composed from the SAME document; P5d —
     //   only the free items the realise drifted onto (`res.freeItemsUsed`).
     const grants = regenerationGrants(doc, gen.player, gen.target, { source: args.source, used: res.freeItemsUsed ?? [] });
-    this._saveRegionSidecar(gen.player, gen.region, res.entry, {
-      provenance: regenerationProvenance(args, res), answer: withGrantsAnswer(answer.text, grants), grants,
+    const landed = this._saveRegionSidecar(gen.player, gen.region, res.entry, {
+      provenance: regenerationProvenance(args, res), answer: withGrantsAnswer(answer.text, grants), grants, rules: res.rules,
     });
+    // ⛓ library-room-rules1 — a library room is checked as an edited one is, against the world as it was opened
+    if (library && landed?.ok && landed.applied) {
+      this._checkSavedRoom({ before: this._sessionBase, player: gen.player, region: gen.region, wording: LIBRARY_ROOM_WORDING });
+    }
     return res;
   }
 

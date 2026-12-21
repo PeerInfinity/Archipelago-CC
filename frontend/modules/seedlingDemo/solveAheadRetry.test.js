@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { applyAxeDodgeAsk, AXE_DODGE_ASK_PER_PREVIEW_DEFAULT } from './axeDodgeAskHook.js';
+import { withDetourLazyVias } from './detourLazyVias.js';
 import { withHitPlanRetry } from './hitPlanRetry.js';
 import { createJsRuntime } from './jsRuntimeCore.js';
 import { ANYTIME_PASSES, createRuntimeSolver, heldRetryPasses, SOLVER_BUDGET_WORK, withHeldRetryFullFirst } from './jsRuntimeSolver.js';
@@ -356,7 +357,8 @@ describe('⛓ a recorded ask of level 61, cut at 640 and solved at 2560', () => 
     // ⛓ seedling-held-retry-continue: a held retry exists only with the continue OFF (ON, the first ask runs on: the next row)
     it('the REAL solver: the room that adopts the ahead retry plays the plan of its own held retry, key for key', () => withHeldRetryContinue(false, () => {
         const levelSource = l25Sets(ROOT).deliveredSource;
-        const solve = (request) => budgetedAnswer(request, levelSource).result;
+        // DETOUR_LAZY_VIAS solves this ask inside the first budget, and this row needs the retry
+        const solve = (request) => withDetourLazyVias(false, () => budgetedAnswer(request, levelSource).result);
         const play = (service, step = () => {}) => {
             const r = level61(service);
             const keys = [];
@@ -384,7 +386,8 @@ describe('⛓ a recorded ask of level 61, cut at 640 and solved at 2560', () => 
 
     it('⛓ seedling-held-retry-continue ON: the same ask runs on into its retry — ONE ask, the held retry\'s plan key for key', () => {
         const levelSource = l25Sets(ROOT).deliveredSource;
-        const solve = (request) => budgetedAnswer(request, levelSource).result;
+        // as above: DETOUR_LAZY_VIAS solves this ask inside the first budget, and this row needs the cut
+        const solve = (request) => withDetourLazyVias(false, () => budgetedAnswer(request, levelSource).result);
         const play = (service) => {
             const r = level61(service);
             const keys = [];

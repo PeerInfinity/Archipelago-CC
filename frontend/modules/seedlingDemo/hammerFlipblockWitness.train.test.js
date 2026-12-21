@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { ANYTIME_PASSES, solveAnytime } from './jsRuntimeSolver.js';
+import { withL102Switches } from './l102SwitchesRig.js';
 import {
     GOAL_START_WAIT_COUNTS, PREVIEW_METER, PREVIEW_METER_COUNTS, withGoalStartWait, withPreviewMeter,
 } from './solverBot.js';
@@ -78,7 +79,8 @@ describe('hammer-phase FLIPBLOCK: the ON arms keep the legs OFF solves (train)',
         PREVIEW_METER.freeStatesPerAsk = 0;
         let none;
         try {
-            none = solve(L101, (fn) => withPreviewMeter(true, fn));
+            // without the L102-L104 switches: AXE_TURN_SIDE crosses this axe on a handful of previews, too few to meter
+            none = solve(L101, (fn) => withL102Switches(() => withPreviewMeter(true, fn)));
         } finally {
             PREVIEW_METER.freeStatesPerAsk = was;
         }

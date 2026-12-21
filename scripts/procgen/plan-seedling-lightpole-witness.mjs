@@ -79,10 +79,12 @@ export async function lightpolePlan(w, staging) {
     const { createRunForStaging } = await import(join(MODULE, 'tapeRunner.js'));
     const { withContactFidelity } = await import(join(MODULE, 'contactFidelity.js'));
     const { DEFAULT_DASH_MODE } = await import('./dashMode.js');
-    return withContactFidelity(LIGHTPOLE_FIDELITY, () => {
+    // the game recorded these plans without the six L102-L104 switches (`AXE_TURN_SIDE` goes round this axe another way)
+    const { withL102Switches } = await import(join(MODULE, 'l102SwitchesRig.js'));
+    return withL102Switches(() => withContactFidelity(LIGHTPOLE_FIDELITY, () => {
         const run = createRunForStaging(staging, atlasLevelSource());
         return solveSegment({ run, goals: [{ ...GOAL }], name: w.name, boot: staging.boot, dashMode: DEFAULT_DASH_MODE });
-    });
+    }));
 }
 
 async function main() {

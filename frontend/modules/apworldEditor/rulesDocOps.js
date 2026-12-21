@@ -103,6 +103,7 @@ import {
     SPHERE_LOG_SOURCE,
     initialiseFacts, initialiseOpFor, initialiseSlot, initialiseSphereLog,
 } from './slotInitialise.js';
+import { roomRulesClause, roomRulesRefusal, withRoomRules } from './roomRules.js';
 import {
     SIDE_WORDS, exitSideVerdicts, exitSidesOfSubstrate, layoutChange, occupantAt, pairLinkFlips,
     rewriteExitFlags, rewriteExits, sideSharingOfSubstrate, slotLayout,
@@ -1987,6 +1988,10 @@ export const SIDECAR_NOT_REDERIVED =
  * size, freeItems, ms}`); refused by name when it is not an object,
  * named in the description, and never written into the document.
  *
+ * ⛓ library-room-rules1 — an optional `rules` (`roomRules.js`: `{exits, locations}`, by the document's names, total)
+ * is written with the entry: a placed library room brings its own rules (⚖ the maintainer 2026-12-20,
+ * fe3c76fb-6f54-4449-a09c-3c240f2c03ff), and one Undo takes back both. The description then says which rules changed.
+ *
  * ⛓ THE ENTRY IS COPIED AT THE DOOR — `applyRulesDocOp`'s `carried()` clones
  * the whole op before dispatch, so a JSON widget that keeps mutating the object
  * it parsed cannot write THROUGH the record (`set-rule-tree`'s defect).
@@ -2038,13 +2043,26 @@ function opSetRegionSidecar(doc, op) {
         const bad = grantsRefusal(doc, p, grants.starting, grants.items);
         if (bad) return refuse(bad);
     }
+    const placed = op.rules === undefined ? { doc } : withLibraryRoomRules(doc, p, name, op.rules);
+    if (placed.error) return refuse(placed.error);
     const n = hasPayload ? Object.keys(payload).length : 0;
-    const next = setPath(doc, ['preset_sidecars', p, name], entry);
+    const next = setPath(placed.doc, ['preset_sidecars', p, name], entry);
     return ok(grants ? withGrants(next, p, grants.starting, grants.items) : next,
         `region ${name}: sidecar entry replaced (${hasPayload
-            ? `${n} payload key${n === 1 ? '' : 's'}` : 'no payload'}) — ${SIDECAR_NOT_REDERIVED}`
+            ? `${n} payload key${n === 1 ? '' : 's'}` : 'no payload'}) — ${
+            placed.changed ? roomRulesClause(placed.changed) : SIDECAR_NOT_REDERIVED}`
         + (prov ? provenanceClause(prov) : '')
         + (grants ? ` — ${grantsClause(grants.starting)}` : ''));
+}
+
+/** The document with a library room's rules on region `name`: `{doc, changed}`, or `{error}`. */
+function withLibraryRoomRules(doc, p, name, rules) {
+    const region = regionsOf(doc, p)[name];
+    if (!region) return { error: `apworld: no region "${name}" in \`regions.${p}\`, so the room's rules have no place to go.` };
+    const error = roomRulesRefusal(name, region, rules);
+    if (error) return { error };
+    const { region: next, changed } = withRoomRules(region, rules);
+    return { doc: changed.length ? withRegion(doc, p, name, next) : doc, changed };
 }
 
 /** ⛓ The clause a `provenance` adds to `set-region-sidecar`'s description.
@@ -2070,8 +2088,8 @@ function provenanceClause(prov) {
 /* ── the payload regenerated (APWORLD SUBSTRATE CHANGE R0) ────────────── */
 
 /**
- * ⛓ What `regenerate-region-sidecar` leaves exactly as it was — the clause its
- * description ends with. EXPORTED so the rows assert the sentence the op wrote.
+ * ⛓ What a Generate leaves exactly as it was — the clause its description ends
+ * with. (A library room brings its own rules: `roomRules.roomRulesClause`.) EXPORTED so the rows assert the sentence the op wrote.
  */
 export const REGENERATE_RULES_UNCHANGED = 'access rules and location names unchanged';
 
@@ -2194,7 +2212,9 @@ function opRegenerateRegionSidecar(doc, op) {
         ...(op.source !== undefined ? { source: op.source } : {}),
     });
     if (!res.ok) return refuse(regenerateRealiserRefusal({ region: op.region, substrate, res }));
-    return ok(setPath(doc, ['preset_sidecars', p, op.region], res.entry),
+    const placed = res.rules ? withLibraryRoomRules(doc, p, op.region, res.rules) : { doc };
+    if (placed.error) return refuse(placed.error);
+    return ok(setPath(placed.doc, ['preset_sidecars', p, op.region], res.entry),
         describeRegeneration({ region: op.region, substrate, seed: op.seed, res }));
 }
 
@@ -2411,9 +2431,11 @@ export const REGENERATE_RIDING_FREE = 'riding free';
  */
 export function regenerateRealiserRefusal({ region, substrate, res }) {
     if (res.source?.kind === REGION_SOURCE_KINDS.LIBRARY) {
-        const start = startingInventoryClause(res.spec);
-        return `apworld: \`${substrate}\`'s ${librarySourceLabel(res.source)} refused region "${region}": `
-            + `${res.threw}${start ? ` — with ${start}` : ''}.`;
+        if (res.unsaid) {
+            return `apworld: library entry "${res.source.name ?? res.source.entry_id}" does not say what every ${res.unsaid} needs, `
+                + `so region "${region}" can't take its rules from it. Pick another entry, or Generate.`;
+        }
+        return `apworld: \`${substrate}\`'s ${librarySourceLabel(res.source)} refused region "${region}": ${res.threw}.`;
     }
     const free = freeItemsClause(res, REGENERATE_RIDING_FREE, { list: true });
     const start = startingInventoryClause(res.spec);
@@ -2467,22 +2489,21 @@ function strandedClause(region, res) {
 
 /**
  * ⛓ The library source's description (R5a): no seed (nothing was drawn), no
- * free items (nothing drifts), the surplus slots dropped and the openings
+ * free items (nothing drifts), no starting inventory (the rules are the room's,
+ * and named where they changed), the surplus slots dropped and the openings
  * relabelled onto another wall named.
  */
 function describeLibraryRegeneration({ region, substrate, res }) {
     const k = res.spec.exitSpecs.length;
     const l = res.spec.locationSpecs.length;
-    const start = startingInventoryClause(res.spec);
     return `region ${region}: payload rebuilt as \`${substrate}\` ${librarySourceLabel(res.source)} (`
         + `${plural(k, 'exit')}, ${plural(l, 'location')} carried; `
-        + `${start ? `${start}; ` : ''}`
         + `${res.surplusSlots ? `${plural(res.surplusSlots, 'captured slot')} ${REGENERATE_SURPLUS_DROPPED}; ` : ''}`
         + `${res.exitsRelabelled ? `${plural(res.exitsRelabelled, 'opening')} relabelled onto a wall it was not `
             + 'captured on; ' : ''}`
         + `${plural(res.exitsRelinked, 'exit')} ${REGENERATE_RELINKED}`
         + `${res.spec.sidesReassigned.length ? `; ${REGENERATE_SIDES_REASSIGNED} `
-            + `${res.spec.sidesReassigned.join(', ')} a free side` : ''}) — ${REGENERATE_RULES_UNCHANGED}`
+            + `${res.spec.sidesReassigned.join(', ')} a free side` : ''}) — ${roomRulesClause(res.rulesChanged)}`
         + strandedClause(region, res);
 }
 

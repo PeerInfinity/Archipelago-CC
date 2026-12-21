@@ -1948,6 +1948,12 @@
             "_comment": "R5a (d). four-player slot 3 region_2_0 <- the bounce pack's first fitting entry: ONE op, provenance.source, names kept, 0 issues, Undo restores."
         },
         {
+            "id": "apworld-a-library-room-brings-its-own-rules-and-is-checked",
+            "enabled": true,
+            "category": "apworldEditor",
+            "_comment": "library-room-rules1. concept_maze region_3_4 <- a demo maze room with one wall more, through the real form: ONE op with the room and its rules, the old locks gone and named, both warnings; Undo takes all back."
+        },
+        {
             "id": "apworld-a-library-fetch-failure-prints-its-sentence",
             "enabled": true,
             "category": "apworldEditor",
@@ -1963,7 +1969,13 @@
             "id": "apworld-a-ready-made-room-that-loses-an-event-warns",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "LOST-EVENT-WARNING-1. A ready-made room over L19 of seedling_playthrough_maze (L19 and its neighbours only), through the real form: the replacement lands, the warning stands beside the block and in the status line, Undo takes both away. LOST-ROOM-WARNING-1: the line about the level's other regions, which have no room now, stands above it in both places."
+            "_comment": "LOST-EVENT-WARNING-1. A ready-made room over L101 of seedling_playthrough_maze (L101 and its neighbours only), through the real form: the replacement lands, the warning stands beside the block and in the status line, Undo takes both away. LOST-ROOM-WARNING-1: the line about the level's other regions, which have no room now, stands above it in both places."
+        },
+        {
+            "id": "apworld-a-ready-made-room-whose-rule-goes-too-does-not-warn",
+            "enabled": true,
+            "category": "apworldEditor",
+            "_comment": "library-room-rules1. The same over L19, whose event only the replaced region's own rule asked for: the ready-made room brings its own rules, so no event line; the rooms' line stays."
         },
         {
             "id": "apworld-the-source-row-offers-zone-n-for-a-jta-target-only",

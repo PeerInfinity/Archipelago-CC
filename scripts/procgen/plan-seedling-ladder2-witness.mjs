@@ -144,11 +144,13 @@ export async function ladder2Plan(w) {
     const { createRunForStaging } = await import(join(MODULE, 'tapeRunner.js'));
     const staging = await axeStaging(w);
     const levelSource = atlasLevelSource();
-    const solved = await twoPassSolve({
+    // the game recorded these plans without the six L102-L104 switches (`BEAM_WALL_LANE` crosses L104 another way)
+    const { withL102Switches } = await import(join(MODULE, 'l102SwitchesRig.js'));
+    const solved = await withL102Switches(() => twoPassSolve({
         makeRun: (p) => createRunForStaging({ ...staging, persistence: p }, levelSource),
         goals: [w.goal], name: w.name, boot: staging.boot, dashMode: 'all',
         persistence: staging.persistence, log: () => {},
-    });
+    }));
     return { staging, solved };
 }
 

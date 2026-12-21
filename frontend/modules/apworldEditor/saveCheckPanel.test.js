@@ -17,9 +17,11 @@ import eventBus from '../../app/core/eventBus.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import ApworldEditorUI from './apworldEditorUI.js';
 import { fakeDocument, written } from './panelDom.testkit.js';
+import { librarySourceFor } from './librarySourcePicker.js';
+import { regenerateRegionEntry } from './regionRegenerate.js';
 import { applyRulesDocOp } from './rulesDocOps.js';
 import {
-    answerSaveCheck, EDITED_ROOM_WORDING, LOST_GOAL_WARNING, looserRulesWarning, saveCheckJob,
+    answerSaveCheck, EDITED_ROOM_WORDING, LIBRARY_ROOM_WORDING, LOST_GOAL_WARNING, looserRulesWarning, saveCheckJob,
 } from './saveCheck.js';
 
 const started = vi.hoisted(() => []);
@@ -32,6 +34,10 @@ vi.mock('./saveCheck.js', async (original) => {
         return { promise: run.promise, cancel: () => { run.stopped += 1; run.answer({ ok: false, cancelled: true }); } };
     } };
 });
+
+/** Generate's worker, on this thread. */
+vi.mock('./regionGenerationRun.js', async (original) => ({ ...await original(),
+    runRegenerateInWorker: (args) => ({ promise: Promise.resolve().then(() => ({ ...regenerateRegionEntry(args), ms: 1 })), cancel() {}, startedAt: () => 0, phase: () => 'running' }) }));
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 for (const rel of REGISTRY_LIBRARIES) {
@@ -361,5 +367,49 @@ describe('the record', () => {
             await run.answer(answer);
             expect(JSON.stringify(panel.rulesDoc)).toBe(saved);
         }
+    });
+});
+
+describe('a Generate with a library room', () => {
+    const PACK = JSON.parse(readFileSync(join(ROOT, 'frontend/region-libraries/demo-maze-pack.json'), 'utf8'));
+    /** Press Generate ▸ on `region` with the first demo room that fits it. */
+    async function generate(panel, region) {
+        panel._openRegionGeneration(W.player, region, 'maze');
+        const gen = panel._regionGen;
+        const source = PACK.entries.map((entry) => librarySourceFor(PACK, entry))
+            .find((s) => applyRulesDocOp(panel.rulesDoc, { op: 'regenerate-region-sidecar', player: W.player, region, substrate: 'maze', source: s }).ok);
+        Object.assign(gen, { source: 'library', library: { status: 'ready', error: null, selected: 'it',
+            options: [{ value: 'it', label: 'it', pack_name: 'demo', library_id: source.library_id, entry_id: source.entry_id, disabled: false, source }] } });
+        const n = started.length;
+        await panel._generateRegion();
+        await vi.waitFor(() => expect(started.length).toBe(n + 1));
+        return started[n];
+    }
+
+    it('is checked as an edited room is, against the world as it was opened, in its own words', async () => {
+        const panel = await open(W);
+        const [first, second] = W.rooms;
+        await generate(panel, first);
+        const run = await generate(panel, second);
+        expect(run.args.before).toEqual(W.doc);
+        expect(run.args.after).toBe(panel.rulesDoc);
+        expect([run.args.player, run.args.region]).toEqual([W.player, second]);
+        await run.answer(BOTH);
+        expect(lines(panel)).toEqual([looserRulesWarning(second, looser, LIBRARY_ROOM_WORDING), LOST_GOAL_WARNING]);
+    });
+
+    it('records the room and its rules as one edit, which one Undo takes back with its lines', async () => {
+        const world = { ...W, doc: structuredClone(W.doc) };
+        const [region] = W.rooms;
+        for (const e of world.doc.regions[W.player][region].exits) e.access_rule = { rule: 'Has', args: { item_name: 'World Key' } };
+        const panel = await open(world);
+        const run = await generate(panel, region);
+        await run.answer(BOTH);
+        expect(panel.session.ops()).toHaveLength(1);
+        expect(JSON.stringify(panel.rulesDoc.regions[W.player][region])).not.toContain('World Key');
+        expect(panel._opMessage).toContain(`exit "${world.doc.regions[W.player][region].exits[0].name}"`);
+        panel._undo();
+        expect(panel.rulesDoc).toEqual(world.doc);
+        expect(lines(panel)).toEqual([]);
     });
 });

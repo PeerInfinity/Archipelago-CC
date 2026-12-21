@@ -673,18 +673,18 @@
             }
           ],
           "jta_dataset_ref": {
-            "dataset_id": "synthetic-sunken-meridian-s1-z3-5febd71f",
+            "dataset_id": "synthetic-sunken-meridian-s1-z3-d272bde9",
             "schema_version": 1
           },
           "jta_dataset": {
             "schema_version": 1,
-            "dataset_id": "synthetic-sunken-meridian-s1-z3-5febd71f",
+            "dataset_id": "synthetic-sunken-meridian-s1-z3-d272bde9",
             "provenance": {
               "generator": "generateDataset.js",
               "fork_save_version": "Fork 1.11",
               "seed": 1,
               "params_hash": "759b9cfc",
-              "content_hash": "5febd71f"
+              "content_hash": "d272bde9"
             },
             "theme": {
               "title": "The Sunken Meridian",
@@ -1593,7 +1593,7 @@
               {
                 "name": "Barnacle Lungs",
                 "icon": "🐚 II",
-                "tooltip": "On each energy reset, max energy grows by (zone + 1) x 0.1.",
+                "tooltip": "On each energy reset, max energy grows by 0.1 x the highest zone completed in the run.",
                 "effects": [
                   {
                     "kind": "starting_energy",
@@ -3198,7 +3198,7 @@
             }
           ],
           "jta_dataset_ref": {
-            "dataset_id": "synthetic-sunken-meridian-s1-z3-5febd71f",
+            "dataset_id": "synthetic-sunken-meridian-s1-z3-d272bde9",
             "schema_version": 1
           },
           "exits": [
@@ -3252,7 +3252,7 @@
             }
           ],
           "jta_dataset_ref": {
-            "dataset_id": "synthetic-sunken-meridian-s1-z3-5febd71f",
+            "dataset_id": "synthetic-sunken-meridian-s1-z3-d272bde9",
             "schema_version": 1
           },
           "exits": [

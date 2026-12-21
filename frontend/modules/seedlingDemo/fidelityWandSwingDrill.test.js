@@ -51,8 +51,8 @@ const firstShot = (samples) => samples.find((s) => s.shots.length > 0)?.t ?? nul
 const drillAt = (w, t) => w.samples.find((s) => s.t === t)?.bodies.find((b) => b.cls === 'Drill') ?? null;
 
 describe('fidelity WANDSWINGDRILL — the keys', () => {
-    it('both ship OFF, appended last in this order, each with a worker env name', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS[ITEM]).toBe(false);
+    it('`itemPressHeldBySlash` ships ON (the wand-shot group), `drillSightLineGame` OFF; appended last in this order, each with a worker env name', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS[ITEM]).toBe(true);
         expect(CONTACT_FIDELITY_DEFAULTS[DRILL]).toBe(false);
         // ⛓ wave 69 (DEADFRAME2) landed its three keys first, then wave 74 (WANDCHASERHIT) its one.
         expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('wandShotEnemyBodies') + 1)).toEqual(['freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', ITEM, DRILL, 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware']);
@@ -145,7 +145,7 @@ describe('fidelity WANDSWINGDRILL — gap 1: the game\'s numbers', () => {
 
     it('the converse is already modelled: the sword during a wand window is refused in both', async () => {
         const w = byName['wand-swing-2'];
-        const off = await replay(w, {});
+        const off = await replay(w, { [ITEM]: false, [DRILL]: false });
         expect(disagreements(w.samples, off)).toEqual([]);
         expect(firstShot(w.samples)).toBe(4 + WAND_WINDOW.fireTick + 1);
     });

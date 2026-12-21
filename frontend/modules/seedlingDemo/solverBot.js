@@ -248,16 +248,16 @@ import {
     BULB_SHOVE, BULB_SHOVE_COUNTS, BULB_SHOVE_TRACE, bulbShovePool, deriveHazardShove, driveHazardShove,
 } from './bulbShove.js';
 import { AXE_HUB_HUG, AXE_HUB_HUG_COUNTS, entryShifts, hubHugCorridor, hubHugCrossing, noteAxeHubHug, passThroughSteer, planLegClear } from './axeHubHug.js';
-// ⛓ hammer-phase L101 (`AXE_TURN_SIDE`, OFF): the AXE arm's corridor round the other side of the hub, with the blade's turn.
+// ⛓ hammer-phase L101 (`AXE_TURN_SIDE`, ON by default): the AXE arm's corridor round the other side of the hub, with the blade's turn.
 import { AXE_TURN_SIDE, AXE_TURN_SIDE_COUNTS, noteAxeTurnSide, turnSideCandidates, turnsAgainst, viasNear } from './axeTurnSide.js';
 import { AXE_DOORSTEP_KEEP, axeDoorstepCut, withCorridorPrefix } from './axeDoorstepKeep.js';
-// ⛓ hammer-phase L103 (`AXE_PARTIAL_STALL`, OFF): the AXE arm keeps an axe-clean stall that then meets a non-axe danger.
+// ⛓ hammer-phase L103 (`AXE_PARTIAL_STALL`, ON by default): the AXE arm keeps an axe-clean stall that then meets a non-axe danger.
 import { AXE_PARTIAL_STALL, AXE_PARTIAL_STALL_COUNTS, axePartialOf, noteAxePartialStall } from './axePartialStall.js';
 // ⛓ hammer-phase L103 BEAM (`PHASE_SERIES_PARTIAL`, ON by default): the PHASE arm keeps a stall that clears its hazards and then meets another phase hazard.
 import { PHASE_SERIES_PARTIAL, PHASE_SERIES_PARTIAL_COUNTS, notePhaseSeriesPartial, phaseSeriesPartialOf } from './phaseSeriesPartial.js';
-// ⛓ hammer-phase L104 LANE WALK (`BEAM_WALL_LANE`, OFF): the PHASE arm's walk along ONE band rides the floor's far wall while it fires.
+// ⛓ hammer-phase L104 LANE WALK (`BEAM_WALL_LANE`, ON by default): the PHASE arm's walk along ONE band rides the floor's far wall while it fires.
 import { BEAM_WALL_LANE, BEAM_WALL_LANE_COUNTS, beamWallLaneSteer, noteBeamWallLane } from './beamWallLane.js';
-// ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, OFF): the wall lane's wait at a leash-safe stance, steered from the doorstep.
+// ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, ON by default): the wall lane's wait at a leash-safe stance, steered from the doorstep.
 import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_STALL_RUNG, doorstepOf, gatedSteer, leashSafe,
     noteWallLaneLeashStall, WALL_LANE_LEASH_STALL_SELECT, leashCutKey, leashCutPassed } from './wallLaneLeashStall.js';
 // ⛓ hammer-phase L104 COST (`PHASE_DODGE_ASK_PER_PREVIEW`, ON by default): the PHASE arm asks `phase-dodge` once per preview.
@@ -30348,7 +30348,7 @@ export function deriveChaserDetour(run, {
             };
         }
     }
-    // ⛓ DETOUR COST (`DETOUR_LAZY_VIAS`, OFF): the same search with the via set planned only as far as it is reached.
+    // ⛓ DETOUR COST (`DETOUR_LAZY_VIAS`, ON by default): the same search with the via set planned only as far as it is reached.
     if (DETOUR_LAZY_VIAS.enabled) {
         return deriveChaserDetourLazyVias(run, { aim, allowTeleporter, planOpts, certify, maxVias, maxPreviews,
             maxPlanned, pitch, from, home });
@@ -31387,7 +31387,7 @@ const deadlineClause = (d) => ` ⏱ DEADLINE: the caller's \`shouldStop\` trippe
  *   `deadline` is present only when the hook tripped.
  */
 /**
- * ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, OFF: never called) — the PHASE arm's wall-lane walk with its wait
+ * ⛓ hammer-phase L102 FLYER (`WALL_LANE_LEASH_STALL`, ON by default; OFF: never called) — the PHASE arm's wall-lane walk with its wait
  * at the stance (only when no live chaser's leash holds it) and its steer OFF until the band's doorstep
  * (`wallLaneLeashStall.js`). `probeSamples`/`dangerExcept`/`hitsPhase`/`reasonsOf`/`ask` are the arm's own; returns
  * `{dodge, why, previews, tripped}` — `dodge` in the arm's lane shape (`leash: true`), or its progress partial.

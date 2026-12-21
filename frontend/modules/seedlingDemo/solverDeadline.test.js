@@ -41,6 +41,7 @@ import {
     withSolveDeadline,
     withBaitForecast, withDashKeepPartial,
 } from './solverBot.js';
+import { withDetourLazyVias } from './detourLazyVias.js';
 import { DEFAULT_TOLERANCE } from './botDriverV1.js';
 import { DEFAULT_CHECK_EVERY, chebyshevHeuristic, findEarliestArrival } from './mover.js';
 
@@ -354,12 +355,13 @@ describe('fidelity CHECKPOINTS — the FINE sites are opt-in, inert until they t
             } catch (e) { return e; }
             return null;
         };
-        const via = tripAt(5, true);
+        // the via SET is built ahead of the loop only without DETOUR_LAZY_VIAS (which plans each via as the loop comes to it)
+        const via = withDetourLazyVias(false, () => tripAt(5, true));
         expect(via).toBeInstanceOf(SolverRefusal);
         expect(via.message).toMatch(/while the DETOUR search built its via set, after 4 leg\(s\)/);
         expect(via.deadline).toMatchObject({ tripped: true, first: 'detour' });
         // opted out, the same counter is asked only by the loop (SF2's row above, unchanged)
-        expect(tripAt(3, false).message).toMatch(/DETOUR search after 2 preview\(s\)/);
+        expect(withDetourLazyVias(false, () => tripAt(3, false)).message).toMatch(/DETOUR search after 2 preview\(s\)/);
     }, 60000);
 });
 
