@@ -1127,10 +1127,9 @@ describe('M2 — Playback replays a bound recording', () => {
 // ---------------------------------------------------------------------------
 // Arc D slice 4b — the substrate-driven reset releases a stale park.
 //
-// `gameState:loopReset` is published only by `gameState.triggerLoopReset`,
-// i.e. exclusively by resourceChannels' out-of-mana flow; loops' own reset is
-// `_resetLoop` (which publishes `loopState:loopReset`). Until this slice the
-// substrate seam ran `_resetActionsProgress()` alone, so a Manual / Record /
+// A game whose mana ran out starts the new loop itself (`fireLoopResetTeleport`);
+// Loops hears `gameState:loopReset`, and `announceForeignNewLoop` at the end.
+// Until this slice that seam ran `_resetActionsProgress()` alone, so a Manual / Record /
 // Playback park survived a reset that had just teleported the player out of
 // the parked region — with the frame loop STOPPED, since both park entries
 // call stopProcessing(). Nothing re-dispatched, and a multi-run Playback
@@ -1167,6 +1166,13 @@ describe('slice 4b — a substrate-driven loop reset releases the park', () => {
     tick(loopState);
   }
 
+  /** A new loop a game started (`fireLoopResetTeleport`): its reset, its move (not here), then Loops' last step. */
+  function foreignLoop() {
+    gs.triggerLoopReset();
+    expect(loopState.isProcessing).toBe(false); // nothing goes on before the player was moved
+    loopState.announceForeignNewLoop();
+  }
+
   function seedRecording() {
     saveQueue(hashRulesData(RULES_DATA), {
       regionName: 'A', substrate: 'rec_sub',
@@ -1184,7 +1190,7 @@ describe('slice 4b — a substrate-driven loop reset releases the park', () => {
     // (the M6 bot cure, which bails on !isProcessing) would not have sufficed.
     expect(loopState.isProcessing).toBe(false);
 
-    gs.triggerLoopReset();
+    foreignLoop();
 
     expect(loopState._manualActionEntered).toBe(false);
     expect(loopState._manualRegionName).toBeNull();
@@ -1197,7 +1203,7 @@ describe('slice 4b — a substrate-driven loop reset releases the park', () => {
     park('playback');
     expect(loopState._boundReplayCheckedIndex).toBe(1);
 
-    gs.triggerLoopReset();
+    foreignLoop();
     expect(loopState._boundReplayCheckedIndex).toBe(-1);
 
     // Re-entering the block replays AGAIN. Left stale, the guard would send a
@@ -1214,7 +1220,7 @@ describe('slice 4b — a substrate-driven loop reset releases the park', () => {
     loopState.observeParkedLiveAction({ type: 'locationCheck', locationName: 'Performed', regionName: 'A' });
     expect(loopState._recordingBlock).toEqual({ region: 'A', instance: 1 });
 
-    gs.triggerLoopReset();
+    foreignLoop();
 
     expect(loopState._recordingBlock).toBeNull();
     expect(loopState._liveCaptureBuffer).toEqual([]);
@@ -1227,7 +1233,7 @@ describe('slice 4b — a substrate-driven loop reset releases the park', () => {
     loopState._handleManualWake_regionMove({ targetRegion: 'Elsewhere', oldRegion: 'A' });
     expect(loopState._queuePausedUntilReset).toBe(true);
 
-    gs.triggerLoopReset();
+    foreignLoop();
     expect(loopState._queuePausedUntilReset).toBe(false);
     expect(loopState.isProcessing).toBe(true);
   });
@@ -1235,7 +1241,7 @@ describe('slice 4b — a substrate-driven loop reset releases the park', () => {
   it('an UNPARKED queue is untouched — the release is a park release, not a start button', () => {
     expect(loopState._manualActionEntered).toBe(false);
     expect(loopState.isProcessing).toBe(false);
-    gs.triggerLoopReset();
+    foreignLoop();
     expect(loopState.isProcessing).toBe(false);
   });
 
@@ -1243,19 +1249,21 @@ describe('slice 4b — a substrate-driven loop reset releases the park', () => {
     seedRecording();
     park('playback');
     loopState.isPaused = true;
-    gs.triggerLoopReset();
+    foreignLoop();
     // The park is still released (it is stale either way), but resumeProcessing
     // declines while paused, so the reset cannot un-pause the player.
     expect(loopState._manualActionEntered).toBe(false);
     expect(loopState.isProcessing).toBe(false);
   });
 
-  it('a Bot park is left to _handleBotWake_regionChanged (M6)', () => {
+  it('a Bot walk is over, and the frame loop dormant under it starts again, with no region change to wake it', () => {
     loopState._botExecutedAction = { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B' };
+    loopState.isProcessing = true;
+    loopState._animationFrameId = null;
     gs.triggerLoopReset();
-    expect(loopState._botExecutedAction).toEqual({
-      type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B',
-    });
+    expect([loopState._botExecutedAction, loopState._animationFrameId]).toEqual([null, null]);
+    loopState.announceForeignNewLoop();
+    expect([loopState.isProcessing, loopState._animationFrameId]).toEqual([true, 1]);
   });
 });
 
@@ -2682,7 +2690,8 @@ describe('M5 — instant-apply Playback', () => {
 
     expect(loopState._manualActionEntered).toBe(false);
     expect(dispatched.filter((e) => e.name === 'user:locationCheck')).toHaveLength(0);
-    expect(dispatched.filter((e) => e.name === 'user:regionMove')).toHaveLength(0);
+    // Only the new loop's own move to the start: the departure is never played.
+    expect(dispatched.filter((e) => e.name === 'user:regionMove').map((e) => e.data.fromReset)).toEqual([true]);
     // The reset refilled the pool and restarted the queue.
     expect(gs.getCurrentMana()).toBe(gs.getMaxMana());
     expect(loopState.currentActionIndex).toBe(0);

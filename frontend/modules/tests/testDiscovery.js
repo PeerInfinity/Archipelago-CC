@@ -65,6 +65,7 @@ export const TEST_CASE_FILES = [
   './testCases/omsiUnlockTests.js',
   './testCases/omsiRegionSplitTests.js',
   './testCases/mazeConsumableTileTests.js',
+  './testCases/newLoopResetsTests.js',
   './testCases/mazeTileArtTests.js',
   './testCases/mazeRoomPanelTests.js',
   './testCases/mazeThingTests.js',

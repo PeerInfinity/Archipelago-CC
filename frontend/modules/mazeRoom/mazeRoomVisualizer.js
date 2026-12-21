@@ -161,6 +161,7 @@ export class MazeRoomVisualizer {
         // world behaviour — non-loop worlds have no resets by
         // construction.
         this._collectedConsumables = new Set(); // Set<"region|x,y">
+        this._loop = 0; // counts the loop resets
         this._onConsumableGrant = onConsumableGrant ?? null;
         this._onManaGrant = onManaGrant ?? null;
         this._target = null;           // { x, y, kind, name }
@@ -730,6 +731,7 @@ export class MazeRoomVisualizer {
         }
 
         const before = this._state;
+        const loop = this._loop;
         this._state = next;
         this._planIdx += 1;
         if (this._onStep) this._onStep(this._world, before, next);
@@ -737,12 +739,16 @@ export class MazeRoomVisualizer {
         // Region first, so the step's own events (a pickup on the boundary
         // cell) are filed under the region the player is now in.
         if (crossing && !askExit) this._crossInto(crossing);
+        // Telling a crossing or a check can finish the Loops queue, and its next loop is a new one: the walk is over and
+        // the room new, so nothing more of this step happens there.
+        if (this._loop !== loop) return;
 
         const events = detectStepEvents(this._world, oldPos, next.player_pos, this._inventory);
         const eventDescriptions = [];
         for (const ev of events) {
             const desc = this._handleEvent(ev);
             if (desc) eventDescriptions.push(desc);
+            if (this._loop !== loop) break;
         }
 
         this._log.push({
@@ -754,6 +760,7 @@ export class MazeRoomVisualizer {
             events: eventDescriptions,
             target: this._target ? { ...this._target } : null,
         });
+        if (this._loop !== loop) return;
 
         if (this._planIdx >= this._plan.length) {
             // Reached current target; drop it so the next tick replans.
@@ -823,6 +830,8 @@ export class MazeRoomVisualizer {
      */
     resetCollectedConsumables() {
         this._collectedConsumables.clear();
+        this._loop += 1; // a step under way sees that its room is over (`_tick`)
+        if (this._state) this._state.turn = 0; // a load of the same room keeps the count (`setWorld`)
     }
 
     /** Renderer query: has this consumable / mana tile been collected? */

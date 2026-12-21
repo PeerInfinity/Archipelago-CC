@@ -430,6 +430,11 @@
             "category": "JtA substrate"
         },
         {
+            "id": "jta-new-loop-every-button",
+            "enabled": true,
+            "category": "JtA substrate"
+        },
+        {
             "id": "jta-game-reset-triggers-loop-reset",
             "enabled": true,
             "category": "JtA substrate"
@@ -519,6 +524,11 @@
         },
         {
             "id": "omsi-out-of-mana-loop-reset",
+            "enabled": true,
+            "category": "Omsi substrate"
+        },
+        {
+            "id": "omsi-new-loop-every-button",
             "enabled": true,
             "category": "Omsi substrate"
         },
@@ -649,6 +659,11 @@
         },
         {
             "id": "maze-mana-tile-refills-pool",
+            "enabled": true,
+            "category": "Maze consumable tiles"
+        },
+        {
+            "id": "maze-new-loop-every-way-in",
             "enabled": true,
             "category": "Maze consumable tiles"
         },

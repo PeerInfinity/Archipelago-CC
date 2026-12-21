@@ -151,7 +151,10 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     });
     eventBus.subscribe('stateManager:snapshotUpdated', (data) => runtime.onSnapshot(data?.snapshot));
     eventBus.subscribe('gameState:loopReset', () => runtime.onLoopReset('gameState:loopReset'));
-    eventBus.subscribe('loopState:loopReset', () => runtime.onLoopReset('loopState:loopReset'));
+    // Loops' own event follows every new loop too; only the one for new rules (`paused`) stands alone.
+    eventBus.subscribe('loopState:loopReset', (data) => {
+        if (data?.paused === true) runtime.onLoopReset('loopState:loopReset');
+    });
     eventBus.subscribe(ACTION_COMPLETED_EVENT, (data) => runtime.onActionCompleted(data));
     eventBus.subscribe(ITEM_GRANTED_EVENT, (data) => runtime.onItemGranted(data));
 }

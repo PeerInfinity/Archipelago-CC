@@ -285,6 +285,11 @@ export function register(registrationApi) {
     return loopStateSingleton?._resolveLoopStartRegion?.() ?? null;
   });
 
+  // The last step of a new loop a game started, after its move to the start (`resourceChannels.fireLoopResetTeleport`).
+  registrationApi.registerPublicFunction(moduleInfo.name, 'announceForeignNewLoop', (data) => {
+    loopStateSingleton?.announceForeignNewLoop?.(data);
+  });
+
   // Whether loop mode is currently active. The canonical flag lives on
   // gameState (so substrates/timer can read it without coupling to loops);
   // this is a convenience accessor over it. New consumers can read
@@ -353,6 +358,8 @@ export function register(registrationApi) {
     // same predicate the substrates and the Playback panel-activation gates
     // (_handlePlaybackReplayEntry / _handleCustomQueueEntry) already consult.
     if (loopStateSingleton._currentBlockIsInstant?.() === true) return true;
+    // A new loop loads the start room again under a player who is already there: nobody went anywhere to look at.
+    if (loopStateSingleton.isStartReload?.() === true) return true;
     return loopStateSingleton.keepFocused === true
       && panelManagerInstance.isPanelActive(moduleInfo.componentType);
   });

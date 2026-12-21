@@ -772,7 +772,7 @@ export class SeedlingRegionGlue {
      * would be cheap and safe to implement."*).
      *
      * With the declared start = `Menu` (every committed preset) loops itself moves the player to the start region
-     * after this event, marked as the start arrival, so the binding teleports to `seedlingStartSpawn` — and this
+     * before this event, marked as the start arrival, so the binding teleports to `seedlingStartSpawn` — and this
      * DECLINES (silently, `why: null`: nothing is wrong). The queue's own `Menu` → start hop sends no second teleport
      * while the player still stands there (`_startHopAnswered`). When the declared start is itself one of OUR rooms
      * there is no such hop: the queue's first action happens IN that room, wherever the player stood. Then the player is moved there with the reset's own shape (`fromReset`, `updatePath: false`) and
@@ -782,7 +782,8 @@ export class SeedlingRegionGlue {
      * Declined BY NAME: loop mode off; a new-rules reset (`paused: true` — the load re-takes the start itself); the
      * player not in one of our regions (another substrate's reset is not ours to move); the queue's first move
      * entering the start room itself (it teleports there — a second warp would be a double teleport). Mana stays the
-     * loops'. `{mana, paused?}` → the decision, kept on `lastLoopReset` for a gate.
+     * loops'. A loop whose move Loops has sent already (`moved: true`, every new loop) is declined silently.
+     * `{mana, moved?, paused?}` → the decision, kept on `lastLoopReset` for a gate.
      */
     handleLoopReset(payload) {
         const decide = (taken, why, extra = {}) => {
@@ -792,6 +793,11 @@ export class SeedlingRegionGlue {
         };
         const loop = this.getLoop() ?? null;
         if (payload?.paused === true) return decide(false, 'a new-rules reset (the load takes the start itself)');
+        // Loops sent the player to the start for this very loop, as the start arrival: a second move would load it twice.
+        if (payload?.moved === true) {
+            this.lastLoopReset = { taken: false, why: null, moved: true, at: Date.now() };
+            return this.lastLoopReset;
+        }
         if (loop?.isLoopModeActive?.() !== true) return decide(false, 'loop mode is off');
         const procgen = this.getProcgen() ?? null;
         const start = restartTargetOf(loop.getStartRegions?.() ?? []);

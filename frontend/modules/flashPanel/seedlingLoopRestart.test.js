@@ -4,7 +4,7 @@
  * we can go ahead and set up code to handle the case where it is a Seedling region, if that would be cheap and safe
  * to implement."*).
  *
- * The event `loopState:loopReset` moves nobody; loops then moves the player to the loop start. WHAT THESE ROWS PIN:
+ * The event `loopState:loopReset` moves nobody: Loops has sent the player to the loop start before it (`moved: true`). WHAT THESE ROWS PIN:
  *   - THE HYPOTHESIS CASE (declared start = `Menu`, every committed preset): the glue's fallback DECLINES, loops' own
  *     move is the start arrival (ONE teleport, to `seedlingStartSpawn`), and the queue's first hop (`Menu` → the start
  *     region) sends a second one only when the player has left that spot;
@@ -31,6 +31,8 @@ import { FLASH_SEEDLING_GEN_SUBSTRATE_ID } from './flashSeedlingGenLibrary.js';
 import { register, initialize, _testOnly_resetModuleState } from '../procgenPlayer/index.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { LoopState } from '../loops/loopState.js';
+import { GameState } from '../gameState/state.js';
 
 const FRONTEND = fileURLToPath(new URL('../../', import.meta.url));
 const PLAYTHROUGH = JSON.parse(readFileSync(`${FRONTEND}presets/seedling_playthrough/AP_1/AP_1_rules.json`, 'utf8'));
@@ -92,6 +94,13 @@ describe('the glue — handleLoopReset decides (stubbed procgen + loop)', () => 
         menu.glue.expectBotArrivals = () => { order.push('menu-expect'); return 1; };
         menu.reset();
         expect(order).not.toContain('menu-expect');
+    });
+
+    it('⛔ a loop whose move Loops has sent (`moved`): nothing published, nothing stopped, no complaint', () => {
+        const h = harness({ queue: [{ type: 'regionMove', sourceRegion: 's', destinationRegion: 'r' }] });
+        h.reset({ mana: { current: 100, max: 100 }, moved: true });
+        expect([h.published, h.stops]).toEqual([[], []]);
+        expect(h.glue.lastLoopReset).toMatchObject({ taken: false, why: null, moved: true });
     });
 
     it('the generated entry counts as ours too', () => {
@@ -200,7 +209,10 @@ describe('end to end — procgenPlayer + glue + binding on the playthrough\'s ro
             registerEventBusPublisher: () => {},
         };
         const teleports = [];
+        const holds = [];
         const glue = new SeedlingRegionGlue({
+            stopBotWalks: () => { holds.push('stop'); return 0; },
+            expectBotArrivals: () => { holds.push('expect'); return 0; },
             eventBus: bus,
             getDispatcher: () => dispatcher,
             loadRegionEvent: FLASH_SEEDLING_LOAD_REGION_EVENT,
@@ -223,7 +235,7 @@ describe('end to end — procgenPlayer + glue + binding on the playthrough\'s ro
         bus.publish('stateManager:rulesLoaded', {});
         /** The game reports the level it stands in (the binding consumes its own teleport's echo). */
         const report = (level) => glue.apply(glue.binding.onStateReport('level', level));
-        ctx = { glue, bus, state, moves, teleports, report, receive: (d) => receive(d) };
+        ctx = { glue, bus, dispatcher, state, moves, teleports, holds, report, receive: (d) => receive(d) };
         return ctx;
     }
 
@@ -457,6 +469,46 @@ describe('end to end — procgenPlayer + glue + binding on the playthrough\'s ro
         // its echo is the arrival, not a crossing
         c.report(0);
         expect(c.state.here).toBe(START);
+    });
+
+    /** Loops' own new loop on this chain: the REAL LoopState and GameState, their move through the REAL procgenPlayer. */
+    function loopsOn(c, startRegions) {
+        const gs = new GameState(c.bus);
+        gs.setStartRegions(startRegions);
+        gs.setLoopModeActive(true);
+        const loops = new LoopState();
+        loops.setDependencies({ eventBus: c.bus, dispatcher: c.dispatcher,
+            stateManager: { getLatestStateSnapshot: () => ({ checkedLocations: [], inventory: {} }), getStaticData: () => null },
+            gameState: { getState: () => gs, getPath: () => [], getCurrentRegion: () => c.state.here, clearPath: () => {} } });
+        return loops;
+    }
+
+    it.each([['already IN the start room', START], ['in another room', AWAY]])(
+        '⛔ SEEDLING START, a new loop by Loops with the player %s: ONE teleport, to seedlingStartSpawn', async (_n, here) => {
+            const c = await boot({ startRegions: [START] });
+            c.report(0);
+            if (here === AWAY) goAway(c);
+            const loops = loopsOn(c, [START]);
+            const [n, m] = [c.teleports.length, c.moves.length];
+            loops._resetLoop();
+            expect(c.teleports.slice(n)).toEqual([[SPAWN.level, SPAWN.x, SPAWN.y]]);
+            expect(c.moves.slice(m)).toEqual([{ sourceRegion: here, targetRegion: START, fromReset: true, updatePath: false, restart: true }]);
+            expect(c.glue.binding).toMatchObject({ region: START, arrivedByStartHop: true, restarts: 1 });
+            expect(c.glue.lastLoopReset).toMatchObject({ taken: false, moved: true });
+            // the landing is the arrival, not a crossing
+            c.report(0);
+            expect([c.state.here, c.moves.length]).toEqual([START, m + 1]);
+        });
+
+    it('RESTART HOLD: at Loops\' own move no engine is told to expect an arrival, with a Menu start and with a Seedling start alike', async () => {
+        for (const start of ['Menu', START]) {
+            const c = await boot({ startRegions: [start] });
+            c.report(0);
+            goAway(c);
+            const n = c.teleports.length;
+            loopsOn(c, [start])._resetLoop();
+            expect([start, c.holds, c.teleports.length - n, c.state.here]).toEqual([start, [], 1, START]);
+        }
     });
 
     it('SEEDLING START with loop mode OFF: nothing moves', async () => {
