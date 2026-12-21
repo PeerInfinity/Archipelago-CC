@@ -539,6 +539,27 @@ async function padReleased(tc, panel) {
     await tc.pollForCondition(() => session.frames >= frame + 3, 'the ROM has seen the key released', 5000, 10);
 }
 
+/**
+ * The app is about to move the player, and the console follows (S18). Call this before the move and the answer after it:
+ * true (and reported) once the ROM has loaded the room. An ARRIVE sent while it plays shows the new place some frames
+ * earlier (as in any room load, it reads no pad meanwhile), and data-rom-state stays PLAYING: only its count of finished
+ * commands tells. The JS view loads at once.
+ */
+function romLoadsRoom(tc, panel, what) {
+    if (!panel._nesView) return async () => true;
+    const commands = () => {
+        const num = (v) => (typeof v === 'string' ? parseInt(v, 16) : v), { release, session } = panel._nesView;
+        const { space, offset, fields } = release.layout.debug_mirror;
+        return session.emu.readMem(space, num(offset) + num(fields.cmds));
+    };
+    const done = commands();
+    return async () => {
+        const loaded = await tc.pollForCondition(() => commands() !== done, `${what}: the room is loaded`, 10000, 20);
+        tc.reportCondition(`${what}: the ROM has loaded the room`, !!loaded);
+        return !!loaded;
+    };
+}
+
 /** Press one key and wait until the player stands on `to`. */
 async function pressTo(tc, key, to) {
     const panel = getPanelInstance();
@@ -645,10 +666,11 @@ async function openedInLoopMode(tc) {
                 if (!visit) return;
                 loops.setBlockMode('A', visit.instance, 'manual');
                 loops.setGameSpeed(10000);
+                const loaded = romLoadsRoom(tc, getPanelInstance(), `${view}: the queue's own move into A`);
                 loops.startProcessing();
                 const parked = await tc.pollForCondition(() => loops.livePlayRegion() === 'A', `${view}: the queue parks on A's Manual block`, 10000, 50);
                 tc.reportCondition(`${view}: the queue is parked on A's Manual block`, !!parked);
-                if (!parked) return;
+                if (!parked || !await loaded()) return;
                 if (!await walkKeys(tc, view, 'loop mode, parked: opens the latch, the lock and, crossing, the chest', OPEN_ALL)) return;
                 await tc.pollForCondition(() => allOpened(tc), `${view}: the AP state holds the three events`, 10000, 50);
                 said[view] = await apSays(tc);
@@ -795,8 +817,9 @@ async function refusedExit(tc) {
                             loops.setBlockMode(region, visit?.instance, 'manual');
                         }
                         loops.setGameSpeed(10000);
+                        const loaded = romLoadsRoom(tc, getPanelInstance(), `${what}: the queue's own move into A`);
                         loops.startProcessing();
-                        if (!await parkedOn(what, 'A')) return;
+                        if (!await parkedOn(what, 'A') || !await loaded()) return;
                     }
                     let [x, y] = [1, 1];
                     const walk = way.walk.map((d) => { x += STEP[d][0]; y += STEP[d][1]; return [KEYS[d], `${x},${y}`]; });
@@ -1022,19 +1045,11 @@ async function followsThePlayer(tc) {
         tc.reportCondition('the NES view is up', !!up);
         if (!up) return;
         const where = () => `app ${gs.getCurrentRegion()}, panel ${panel.currentRegionId} ${cell(panel.state.player_pos)}, console ${panel._nesView?.session?.region()} ${placeIn(panel)}`;
-        // The commands the ROM has finished. An ARRIVE sent while it plays shows the new place some frames before the room is
-        // loaded (as any room load, it reads no pad meanwhile), and data-rom-state stays PLAYING: only this tells it is done.
-        const commands = () => {
-            const num = (v) => (typeof v === 'string' ? parseInt(v, 16) : v), { release, session } = panel._nesView;
-            const { space, offset, fields } = release.layout.debug_mirror;
-            return session.emu.readMem(space, num(offset) + num(fields.cmds));
-        };
         const move = async (what, args, region, at) => {
-            const done = commands();
+            const loaded = romLoadsRoom(tc, panel, what);
             moveToRegion(...args);
-            const loaded = await tc.pollForCondition(() => commands() !== done, `${what}: the room is loaded`, 10000, 20);
-            tc.reportCondition(`${what}: the ROM has loaded the room`, !!loaded);
-            return await agreed(what, region, at) && !!loaded;
+            const ready = await loaded();
+            return await agreed(what, region, at) && ready;
         };
         const agreed = async (what, region, at) => {
             const ok = await tc.pollForCondition(() => gs.getCurrentRegion() === region && panel.currentRegionId === region
