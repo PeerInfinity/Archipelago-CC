@@ -91,11 +91,12 @@ export function watchBridgeSummary(watch) {
  *
  * @param {object|null|undefined} readout `window.__watch`
  * @param {{room:number|null, record:object}|null} setArm the held session, or null
+ * @param {{id:string, state:string}|null} [opening] the page's current opening (`labOpening`)
  */
-export function watchLabPayload(readout, setArm) {
+export function watchLabPayload(readout, setArm, opening = null) {
     if (setArm) {
         return makeSetRecordEnvelope({
-            substrate: 'seedling', room: setArm.room, record: setArm.record,
+            substrate: 'seedling', room: setArm.room, record: setArm.record, opening,
         });
     }
     return readout?.payload ?? null;
@@ -110,12 +111,15 @@ export function watchLabPayload(readout, setArm) {
  * @param {() => object} opts.readout             `() => window.__watch`
  * @param {(payload:object) => any} opts.load     the `?gen=` reconstruction
  * @param {(search:string) => any} opts.navigate  the ONE URL reader, no reload
+ * @param {(payload:object) => void} [opts.roomOpenRefused] the page's own words for a second host's refused room
+ * @param {() => number} opts.roomEdits  the unwritten edits of the open room
+ * @param {object} opts.opening                   the page's `labOpening` keeper, which outlives its arms
  * @param {() => ({room:number|null, record:object})|null} [opts.setArm]
  *        the EDIT arm's SET session, or `null` when it holds none — see
  *        `watchLabPayload`
  */
 export async function installWatchBridge({
-    iframeId, readout, load, navigate, setArm = () => null,
+    iframeId, readout, load, navigate, opening, roomEdits, roomOpenRefused, setArm = () => null,
 }) {
     if (!iframeId) return null;
     const client = new AdapterClient();
@@ -128,9 +132,12 @@ export async function installWatchBridge({
             // `__watch` on every arm switch, so a bridge holding a reference
             // would report the outgoing arm for as long as the page lived.
             summary: () => watchBridgeSummary(readout()),
-            payload: () => watchLabPayload(readout(), setArm()),
+            payload: () => watchLabPayload(readout(), setArm(), opening.report()),
             load,
             navigate,
+            opening,
+            roomEdits,
+            roomOpenRefused,
         },
         log: (level, ...args) => {
             const fn = console[level] || console.log;

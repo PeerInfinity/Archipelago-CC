@@ -190,7 +190,9 @@ import { createWorldSetAdapter, partAt, worldRecord } from '../procgenCore/world
  * lab panel INSTANCE by default and there is none inside `lab.html`;
  * `createPageLabTransport` is the panel-shaped object that replaces it.
  */
+import { leftWithoutCloseText, loadRefusedText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
 import { createPageLabTransport, openLabRoomEditor } from '../procgenLab/labRoomEditor.js';
+import { REFUSED_DOCUMENT, createOpeningKeeper } from '../procgenCore/labOpening.js';
 /**
  * ⛓ …and the DECLARATIONS come off the substrate entries themselves — `page`
  * and `arm` are the registry's words (W3 §9.2) and this file must not be the
@@ -505,6 +507,8 @@ export function main() {
      * genuinely the same document.
      */
     let bridge = null;
+    /** ⛓ leave-lab-without-close — the room another panel waits for, or none. ⛔ Page state: a source switch keeps it. */
+    const opening = createOpeningKeeper();
 
     /* ══════════════════════════════════════════════════════════════════
      * ⛓⛓⛓ EDITOR v3 E2c — THE SET ARM'S STATE
@@ -612,6 +616,8 @@ export function main() {
      * page's, and what this page holds is the door and the frame.
      */
     let foreignRoom = null;
+    /** ⛓ A frame whose page did not open the room: it stays in view, because its status line says why. */
+    let refusedForeignFrame = null;
     /** ⛓ …and which substrate the LAST foreign room was, so the sentence the
      *  fold prints can name it after the session has already been dropped.
      *  ⛔ DECLARED HERE and not beside its writer: a `let` declared below an
@@ -2763,8 +2769,12 @@ export function main() {
         ? null
         : { room: setRoomIndex, ops: setRoomSess.ops().length, session: setRoomSess });
 
-    /** ⛓ DROP the room session without writing it back — §21.5's DISCARD half. */
-    const discardSetRoom = () => {
+    /**
+     * ⛓ DROP the room session without writing it back — §21.5's DISCARD half. ⛔ EVERY way a room session ends comes
+     * through here, and only the set editor's CLOSE button says `closed` (after its fold worked): a host saves on that.
+     */
+    const discardSetRoom = ({ closed = false } = {}) => {
+        if (setRoomIndex !== null) opening.roomEnded({ closed });
         setRoomTool?.destroy();
         setRoomTool = null;
         if (setRoomLt?.alive()) setRoomLt.retire('the set room closed');
@@ -2857,6 +2867,7 @@ export function main() {
                 true);
             return false;
         }
+        closeForeignRoom(); // ⛓ a frame left from a room that did not open
         box.hidden = false;
         const transport = createPageLabTransport({
             page: decl.page,
@@ -2888,6 +2899,9 @@ export function main() {
             bus: transport.bus,
             transport,
             onSave: (returned) => foldForeignRoom(index, at, returned),
+            // ⛓ The room is no longer there to save: it is released here, its frame goes, and the world can open rooms again
+            onLeft: () => dropForeignRoom(leftWithoutCloseText(`room ${index}`, { reopen: false })),
+            onRefused: (why, page) => dropForeignRoom(notOpenedText(`room ${index}`, page, why), { keepFrame: true }),
         });
         if (!door.ok) {
             transport.dispose();
@@ -2934,13 +2948,28 @@ export function main() {
         render();
     };
 
+    /** ⛓ …and when it ended without a save: nothing is written to this world. */
+    const dropForeignRoom = (text, { keepFrame = false } = {}) => {
+        if (keepFrame) {
+            refusedForeignFrame = foreignRoom?.transport ?? null;
+            foreignRoom = null;
+        } else closeForeignRoom();
+        say(text, true);
+        setUi?.render();
+        render();
+    };
+
     /** ⛓ Drop the foreign session and its frame — the DISCARD half, §21.5's. */
     const closeForeignRoom = () => {
-        if (foreignRoom === null) return;
-        foreignSubstrateWas = foreignRoom.substrate;
-        foreignRoom.door?.close?.();
-        foreignRoom.transport?.dispose?.();
-        foreignRoom = null;
+        if (foreignRoom === null && refusedForeignFrame === null) return;
+        refusedForeignFrame?.dispose();
+        refusedForeignFrame = null;
+        if (foreignRoom !== null) {
+            foreignSubstrateWas = foreignRoom.substrate;
+            foreignRoom.door?.close?.();
+            foreignRoom.transport?.dispose?.();
+            foreignRoom = null;
+        }
         const box = $('labSetForeignFrame');
         if (box) box.hidden = true;
     };
@@ -3111,6 +3140,7 @@ export function main() {
         // ⛓ lab-maze-refused-rooms-fix (⚖ design-11 condition 1) — a room whose access the block-world search cannot
         //   count (a Dark Shield gate) opens and edits, and the lab SAYS it does not analyse its access.
         const countedNote = countedRequirementsNote(world);
+        opening.roomOpened(index);
         say(viewOnly
             ? `OPENED room ${index} ("${entry?.entry_id}") VIEW-ONLY — ${viewOnly}`
             : `OPENED room ${index} ("${entry?.entry_id}") — paint on the canvas, then press `
@@ -3558,10 +3588,11 @@ export function main() {
      * first commit; before it, `readBundle` reported the library in `notes` as
      * unclassifiable and this branch would have found nothing to take.
      */
-    const takeSetBundle = async (bytes, how) => {
+    const takeSetBundle = async (bytes, how, { refused = () => false } = {}) => {
         const { members, notes } = await readBundle(bytes, {
             jszip: await loadJSZipBrowser({ src: frontendUrl('libs/jszip/jszip.min.js') }),
         });
+        if (refused()) return false;
         const byKind = new Map(members.map((m) => [m.kind, m.doc]));
         /**
          * ⛓⛓⛓ EDITOR INTEGRATION W4 — **A BUNDLE CARRYING A `world` MEMBER IS
@@ -3612,9 +3643,25 @@ export function main() {
         return ok;
     };
 
+    /**
+     * ⚖ the maintainer 2026-12-20 — **THIS PAGE'S OWN LOAD BUTTONS DO NOTHING WHILE ANOTHER PANEL WAITS FOR A ROOM**, and
+     * say so. ⚠ Asked at the press AND again when a fetched, unpacked or picked document arrives: the host's room may
+     * have opened in between. ⛔ Never asked for the HOST's own document (`loadFromHost`).
+     */
+    const loadRefusedWhileOpen = () => {
+        if (!opening.waits()) return false;
+        const index = opening.waitingRoom();
+        const entry = setSession?.record().library?.entries?.[index];
+        setNote(loadRefusedText(entry?.entry_id ?? `room ${index}`), true);
+        render();
+        return true;
+    };
+
     /** ⛓ The paste box and the file input, through the ONE door above. */
     const loadSetFromBox = async () => {
+        if (loadRefusedWhileOpen()) return;
         await ensureSetSchemas();
+        if (loadRefusedWhileOpen()) return;
         let parsed;
         try {
             parsed = JSON.parse($('labSetText').value);
@@ -5201,11 +5248,13 @@ export function main() {
      * about the bytes.
      */
     const uploadSetFile = async (file, lt) => {
+        if (loadRefusedWhileOpen()) return;
         await ensureSetSchemas();
         const bytes = new Uint8Array(await file.arrayBuffer());
+        if (loadRefusedWhileOpen()) return;
         const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b;
         try {
-            if (isZip) await takeSetBundle(bytes, 'upload (.zip)');
+            if (isZip) await takeSetBundle(bytes, 'upload (.zip)', { refused: loadRefusedWhileOpen });
             else {
                 $('labSetText').value = new TextDecoder().decode(bytes);
                 takeSetJson(JSON.parse($('labSetText').value), 'upload');
@@ -5245,6 +5294,7 @@ export function main() {
                 listEl: $('labSetRecentList'),
                 noteEl: $('labSetRecentNote'),
                 onOpen: ({ set, overlay, others = [], lineageId, parent }) => {
+                    if (loadRefusedWhileOpen()) return false;
                     libraryOrigin = { lineageId, parent };
                     try {
                         return takeLibraryVersion({ set, overlay, others });
@@ -5285,6 +5335,7 @@ export function main() {
             e.target.value = '';
         });
         lt.on($('labLibraryLoad'), 'click', () => {
+            if (loadRefusedWhileOpen()) return;
             const file = $('labLibraryPick').value;
             if (!file) {
                 setNote('⛔ no served pack is offered — the index names none whose `substrates` '
@@ -5295,6 +5346,7 @@ export function main() {
             ensureSetSchemas()
                 .then(() => loadServedLibrary(fetch, file, { basePath: FRONTEND }))
                 .then((res) => lt.report('a served pack arrived after the arm was retired', () => {
+                    if (loadRefusedWhileOpen()) return;
                     holdLibrary(res, `served \`${file}\``);
                     render();
                 }));
@@ -6218,21 +6270,30 @@ export function main() {
         const sniff = sniffSetDocument(payload);
         if (sniff.kind === 'library' || sniff.kind === 'overlay') {
             $('labSetText').value = JSON.stringify(payload, null, 2);
-            ensureSetSchemas().then(() => {
+            // ⛓ The promise and the verdict are the bridge's: an opening begins when the document is HELD, not before
+            return ensureSetSchemas().then(() => {
                 // ⛓ F2 — a VIEW-ONLY room's original, beside the document: held by `holdLibrary` for THIS load only
                 pendingOriginal = sniff.kind === 'library' ? original : null;
                 pendingDestination = sniff.kind === 'library' ? destination : null;
-                takeSetJson(payload, 'the HOST');
-                pendingOriginal = null;
-                pendingDestination = null;
+                let taken = false;
+                try {
+                    taken = takeSetJson(payload, 'the HOST');
+                } catch (e) {
+                    setNote(`⛔ NOT LOADED — ${e.message}`, true);
+                } finally {
+                    pendingOriginal = null;
+                    pendingDestination = null;
+                }
+                // ⛓ The waiting panel's sentence points at the STATUS LINE, and the LOAD box's note is not it
+                if (!taken) say(setLoadNote, true);
                 render();
+                return taken ? undefined : { refused: REFUSED_DOCUMENT };
             });
-            return;
         }
         heldOriginal = null;
         heldForWorld = null;
         $('labText').value = JSON.stringify(payload, null, 2);
-        loadFromBox();
+        return loadFromBox();
     };
 
     /**
@@ -6287,6 +6348,8 @@ export function main() {
             readout: () => window.__mazeLab,
             load: loadFromHost,
             navigate,
+            opening,
+            roomEdits: () => setRoomSessionNow()?.ops ?? 0,
             /**
              * ⛓⛓⛓ EDITOR INTEGRATION W3 — **THE SET ARM, FOR THE PAYLOAD.**
              * ⛔ Off the SESSION and the open-room index, not off

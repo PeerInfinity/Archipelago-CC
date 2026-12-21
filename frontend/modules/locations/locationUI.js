@@ -20,6 +20,8 @@ import {
   logAndGetUnknownEvaluationCounter,
 } from '../commonUI/index.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
+import { LOCATION_CARD_ORIGINATOR } from '../regionView/clickActions.js';
+import { mountPanelClickStrip } from '../regionView/panelClickStrip.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -59,6 +61,8 @@ export class LocationUI {
     // this.dispatcher = getDispatcher(); // Removed from constructor
 
     this.container.element.appendChild(this.rootElement);
+    // ⛓ PANEL-CLICKS-1: what a click here runs, by this panel's own setting.
+    this.clicks = mountPanelClickStrip({ panelId: 'locations', host: this.rootElement, eventBus: this.eventBus });
 
     // Attach control listeners immediately
     this.attachEventListeners();
@@ -163,6 +167,7 @@ export class LocationUI {
   }
 
   onPanelDestroy() {
+    this.clicks?.destroy();
     if (this.settingsUnsubscribe) {
       this.settingsUnsubscribe();
       this.settingsUnsubscribe = null;
@@ -598,7 +603,11 @@ export class LocationUI {
     }
   }
 
-  async handleLocationClick(locationData) {
+  /**
+   * A click on a card: this panel's own click settings decide what runs (`regionView/panelClickStrip.js`).
+   * → what "Check it now" answers (a promise), else the click's result.
+   */
+  handleLocationClick(locationData) {
     if (!locationData || !locationData.name) {
       log('warn', '[LocationUI] Invalid locationData in handleLocationClick');
       return;
@@ -616,6 +625,16 @@ export class LocationUI {
         return;
       }
     }
+
+    const run = this.clicks.run({ regionName, locationName },
+      { eventBus: this.eventBus, checkNow: () => this.checkNow(locationData) });
+    return run.results.find((r) => typeof r.result?.then === 'function')?.result ?? run;
+  }
+
+  /** "Check it now": the card shows as pending, and one `user:locationCheck` goes out. */
+  async checkNow(locationData) {
+    const locationName = locationData.name;
+    const regionName = locationData.region || locationData.parent_region;
 
     // ADDED: Add to pending set and update UI
     this.pendingLocations.add(locationName);
@@ -652,7 +671,7 @@ export class LocationUI {
     const payload = {
       locationName: locationName,
       regionName: locationData.region, // Ensure regionName is correctly passed
-      originator: 'LocationCardClick',
+      originator: LOCATION_CARD_ORIGINATOR,
       originalDOMEvent: true, // Assuming this is a direct user click
       isLocationDiscovered: !this.isDiscoveryModeActive || discoveryStateSingleton.isLocationDiscovered(locationName),
       isRegionDiscovered: !this.isDiscoveryModeActive || discoveryStateSingleton.isRegionDiscovered(regionName),

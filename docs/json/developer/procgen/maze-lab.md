@@ -386,14 +386,17 @@ and talks to it over the `iframeAdapter` bridge. A host navigate keeps the page'
 
 | Event | Direction | Extra fields |
 |---|---|---|
-| `procgenLab:load` | host → page | `payload` |
+| `procgenLab:load` | host → page | `payload`; optional `opening` (`{id, room}`): the host waits for that room's CLOSE |
 | `procgenLab:navigate` | host → page | `search` |
 | `procgenLab:requestState` | host → page | — |
+| `procgenLab:release` | host → page | `opening` (the id): the host no longer waits for it |
 | `procgenLab:ready` | page → host | `url` |
-| `procgenLab:stateChanged` | page → host | `url`, `source`, `seed`, `step`, `identity`, `certified`, `edits`, `directives` |
+| `procgenLab:stateChanged` | page → host | `url`, `source`, `seed`, `step`, `identity`, `certified`, `edits`, `directives`, `opening` (`{id, state}` or `null`) |
 | `procgenLab:levelChanged` | page → host | `payload` |
 | `procgenLab:selectTile` | page → host | `tx`, `ty` |
 | `procgenLab:openInApworldEditor` | page → host | `rules`, `source` |
+
+**A room another panel opened.** Only this page's CLOSE of that room saves it; every other way it ends saves nothing, and the panel says so (the states are in [The Stepped Pipeline](./stepped-pipeline.md#when-an-edited-room-is-saved)). While a panel waits for the room, the page's own load buttons load nothing and say *"Nothing was loaded: "<name>" is still open for another panel. CLOSE the room first; its edits go back there."*
 
 `selectTile` fires on a canvas click in every mode. `openInApworldEditor` sends the set mode's compiled `rules.json` and the region atlas it was compiled from (`atlases`; the editing core describes the field); the panel puts the atlas in the host atlas cache and forwards the rules as `apworldEditor:loadRules` plus `ui:activatePanel`. The Region Map gains from it only where it has an atlas reader: in a WORLD, the Seedling rooms get their real extents. Maze rooms are drawn as generic boxes with or without it, so a SET-arm hand-over shows the same map as before. Its button is hidden when the page is standalone. See [the APWorld editor](../../modules/apworldEditor.md#the-links-tab).
 
@@ -413,6 +416,38 @@ The in-page half, `mazeLabBridge.js`, is imported dynamically only when `?iframe
 - **The library.** This page's writer files the close as it does at every lab door. A lone room derives no atlas, so the close is a won't-play draft under the document's name. It is a record in the document library's IndexedDB database, not a stored key.
 
 Tests: `mazeRoom/mazeLoadedRoomDoor.test.js` (the panel's real hooks, a fake page on the page transport, the lab's own `closeRoomSession`, and the real validator on the door's document), `mazeLabCapture.test.js` (the capture deps, the hub's round trip they must not move, and the kept blocks, buttons, actions, traps and landing tiles with their export), `mazeLoadedRoomDoor.slow.test.js` (every committed maze payload) and the in-app rows `maze-loaded-room-lab-door` (a procgen room, edited) and `maze-loaded-room-lab-door-counted-room` (a Seedling room, opened view-only; an edit refused by name). F2: `mazeDerivedCopy.test.js` (the press, the sentences and the banners by exact text) and the in-app `maze-lab-derived-room-editable-copy` (APWorld editor → Edit ▸ → the banner → two copies filed as new Lab sets).
+
+### Does a placed room fit its rules?
+
+The APWorld Editor asks this after every Edit ▸ save of a maze room
+([what it shows](../../modules/apworldEditor.md#the-warnings-after-the-save)). `mazeRoom/mazeRoomPromises.js`
+answers it (`looserRulesOf`, declared as `looserRules` on `mazeRegionRoundTrip`): which exits and checks have a rule
+that promises more than the room allows?
+
+- **The doors.** The entrance, and every crossing that lands in the room from a region the player reaches without
+  crossing this room. Where a crossing lands is play's own answer (`arrivedFromFor`, `mazeSpawn`), from a room of any
+  substrate.
+- **The player** holds a set of the room's items that makes the rule true, and every other item of the world that is
+  theirs. A set nobody can hold does not count. A world rule nothing can decide (a game's own helper) counts as open
+  when the question is whether the player can come in; the answer names the first one it needed (`assumed`).
+- **The room** is searched with the engine's own step (`mazeHazardRule.hazardReachCells`: waiting, moving hazards).
+  Where more items can only open more of the room, a rule is asked with its smallest item sets; elsewhere (an item sets
+  a trap or a pulser off, or a trap pulls whoever holds its item) with every set of the hand-rule check's axis.
+- **A hand rule** in the room is not read: the question is about the rule the world ends up with.
+- **Undecided** is an answer of its own, with its reason; the editor then says that the rules could not be checked,
+  unless it names a rule that promises too much: a condition it cannot read decides the case, an item axis
+  past the hand-rule check's bounds, or a search over its state limit.
+
+Known limits, both silent: a player who crosses the room, comes back by its far door and finds it reset; and a trap that
+pulls the player into a dead end beside the way, when every exit can be reached without stepping there. An item that
+sets a trap or a pulser off in a room whose items can't all be listed is undecided.
+The warning is also given where a player could
+not get stuck, for example because they always hold the missing item by then: the rules are still too loose
+there.
+
+Tests: `mazeRoom/mazeRoomPromises.test.js` (among them every wall and red door of a small room against the engine's own
+search), `apworldEditor/saveCheck.test.js`, `apworldEditor/saveCheckPanel.test.js`, and the in-app row
+`apworld-edit-room-warns-after-the-save`.
 
 ## The browser row
 

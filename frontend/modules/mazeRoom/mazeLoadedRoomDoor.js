@@ -74,6 +74,7 @@
  */
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { leftWithoutCloseText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
 import { openLabRoomEditor } from '../procgenLab/labRoomEditor.js';
 import { stampLibraryIdentity, validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
 import { createEditSession } from '../procgenCore/editCore.js';
@@ -303,6 +304,9 @@ export function openLoadedRoomInLab(panel, {
         ...(opened.session.original ? { original: opened.session.original } : {}),
         bus,
         transport,
+        // ⛓ Nothing was saved, so the room being played stays as it is
+        onLeft: () => done({ ok: false, regionId, why: leftWithoutCloseText(regionId, { reopen: false }) }),
+        onRefused: (why, page) => done({ ok: false, regionId, why: notOpenedText(regionId, page, why) }),
         onSave(saved) {
             let next;
             let nextWorld;
@@ -324,5 +328,7 @@ export function openLoadedRoomInLab(panel, {
             done({ ok: true, regionId, changed: true });
         },
     });
+    // ⛓ Another room is open there: the same sentence as when the page says it
+    if (res.refused) return { ...res, why: notOpenedText(regionId, res.page, res.refused) };
     return res.ok ? { ...res, regionId, ...(note ? { note } : {}) } : res;
 }

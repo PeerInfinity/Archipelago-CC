@@ -506,14 +506,18 @@ export async function buildSidecarOp({ saved, inspection }) {
  * working copy for now"*): `inspection` was built from `session.record()` and
  * the session is what the op is applied to. Nothing here reads applied state.
  *
+ * `onLeft()` / `onRefused(reason, page)` are the lab door's two other endings (`labRoomEditor.js`): nothing was saved.
+ *
  * @returns the editor's own handle when it has one (`{ok, why, close}` for the
  *   lab door), so the caller can PARK it and close it on a re-render.
  */
-export async function openRegionRoom(inspection, onOp) {
+export async function openRegionRoom(inspection, onOp, { onLeft, onRefused } = {}) {
     const onSave = (saved) => {
         buildSidecarOp({ saved, inspection }).then(onOp, (e) => onOp({ error: e.message }));
     };
     // ⛓ The ONE opener (⚖ region-editor-launch Q1): the editor's panel is
     //   created first when the layout has none.
-    return openRoomEditor(inspection.substrate, { ...inspection.session, onSave });
+    return openRoomEditor(inspection.substrate, {
+        ...inspection.session, onSave, ...(onLeft ? { onLeft } : {}), ...(onRefused ? { onRefused } : {}),
+    });
 }

@@ -232,7 +232,7 @@ describe('the ActionNodes runtime on the committed example', () => {
         expect(r1.checkSent).toBe(check.location);
         const sends = () => e.dispatched.filter((d) => d.event === 'user:locationCheck');
         expect(sends()).toHaveLength(1);
-        expect(sends()[0].data).toEqual({ locationName: check.location, regionName: check.node_id, fromLoop: true, fromVisit: true });
+        expect(sends()[0].data).toEqual({ locationName: check.location, regionName: check.node_id, fromLoop: true });
         rt.onLoopReset('gameState:loopReset');
         const r2 = doCheck();
         expect(r2.ok).toBe(true);
@@ -240,7 +240,7 @@ describe('the ActionNodes runtime on the committed example', () => {
         expect(sends()).toHaveLength(1);
     });
 
-    it('every check a visit sends says so (`fromVisit`), in Loop mode and outside it (LOOPBOT-INTERCEPT-1)', () => {
+    it('every check in reach is sent, once, in Loop mode and outside it, and says which', () => {
         for (const fromLoop of [true, false]) {
             const own = makeEnv();
             const r = new ActionNodesRuntime(own.env);
@@ -253,7 +253,7 @@ describe('the ActionNodes runtime on the committed example', () => {
             }
             const sends = own.dispatched.filter((d) => d.event === 'user:locationCheck').map((d) => d.data);
             expect(sends.length).toBeGreaterThan(0);
-            expect(sends.map((d) => [d.fromVisit, d.fromLoop])).toEqual(sends.map(() => [true, fromLoop]));
+            expect(sends.map((d) => d.fromLoop)).toEqual(sends.map(() => fromLoop));
             expect(new Set(sends.map((d) => d.locationName)).size).toBe(sends.length);
         }
     });

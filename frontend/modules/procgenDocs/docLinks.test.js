@@ -404,16 +404,18 @@ describe('the corpus census — printed, then pinned', () => {
          *   472 → 474  solve recorder (2026-12-20): seedling-solve-recording.md's progress-stream link and its README row (doc 354 → 356)
          *   474 → 476  sink tool (2026-12-20): maze-lab.md's link to maze.md's tile art and maze.md's link back (doc 356 → 358)
          *   476 → 478  maze press refusal (2026-12-20): maze-lab.md's link to editing-core.md (`pressRefusal`) and editing-core.md's link back (doc 358 → 360)
-         *   478 → 480  pull tool (2026-12-20): maze.md's pulls paragraph → maze-lab.md (doc 360 → 361), and maze-lab.md's pull tool → its own § An edit that would make a room the lab can't open again (`same-doc` 51 → 52)
+         *   478 → 481  leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced) (doc 360 → 363)
+         *   481 → 482  edit-room-warn (2026-12-20): maze-lab.md's link to the APWorld editor's warnings after a save (repo 43 → 44)
+         *   482 → 484  pull tool (2026-12-20): maze.md's pulls paragraph → maze-lab.md (doc 363 → 364), and maze-lab.md's pull tool → its own § An edit that would make a room the lab can't open again (`same-doc` 51 → 52)
          */
         expect(by).toEqual({
             'same-doc': 52,
-            doc: 361,
+            doc: 364,
             external: 24,
-            repo: 43,
+            repo: 44,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(480);
+        expect(CORPUS.length).toBe(484);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -442,8 +444,9 @@ describe('the corpus census — printed, then pinned', () => {
         //   354 → 356: solve recorder (2026-12-20): seedling-solve-recording.md's progress-stream link and its README row
         //   356 → 358: sink tool (2026-12-20): maze-lab.md's link to maze.md's tile art and maze.md's link back
         //   358 → 360: maze press refusal (2026-12-20): maze-lab.md's link to editing-core.md (`pressRefusal`) and editing-core.md's link back
-        //   360 → 361: pull tool (2026-12-20): maze.md's pulls paragraph → maze-lab.md
-        expect(docs).toHaveLength(361);
+        //   360 → 363: leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced)
+        //   363 → 364: pull tool (2026-12-20): maze.md's pulls paragraph → maze-lab.md
+        expect(docs).toHaveLength(364);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);
@@ -454,7 +457,7 @@ describe('the corpus census — printed, then pinned', () => {
         const repo = RESOLVED.filter((r) => r.kind === 'repo');
         //   44 → 42: history repo H-AP1 — noiz2sa.md's two links to the cloud measurement report are external now.
         //   42 → 43: mystery docs (2026-12-15) — action-nodes.md → its player guide, user/modules/actionNodes.md.
-        expect(repo).toHaveLength(43);
+        expect(repo).toHaveLength(44);
         for (const r of repo) expect(r.href.startsWith(`${REPO_URL}/`), r.href).toBe(true);
         /** ⛓ The four families the corpus actually names. */
         const tops = [...new Set(repo.map((r) => r.repoPath.split('/')[0]))].sort();

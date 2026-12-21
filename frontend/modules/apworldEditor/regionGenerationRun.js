@@ -121,6 +121,9 @@ export function initialisePageTimeoutSentence(seconds, substrate, player, progre
 /** ⛓ The job kind the worker dispatches an initialise on. */
 export const INITIALISE_JOB = 'initialise';
 
+/** ⛓ edit-room-warn — the job that asks whether a saved room still fits its rules (`saveCheck.js`); it builds nothing. */
+export const SAVE_CHECK_JOB = 'save-check';
+
 /** ⛓ The timeout sentence's fixed words. EXPORTED so rows assert the constant. */
 export const REGION_GENERATION_GAVE_UP = 'gave up after';
 
@@ -201,7 +204,7 @@ export async function runRegenerateJob(args, {
     const { registered, failed } = await loadLibraries();
     post({ type: 'ready', registered, failed, loadMs: now() - t0 });
     const t1 = now();
-    if (!registered.includes(args.substrate)) {
+    if (args.job !== SAVE_CHECK_JOB && !registered.includes(args.substrate)) {
         post({
             type: 'result', ok: false, unavailable: true, freeItems: [], hostsSurplus: false, ms: 0,
             threw: `the worker has no \`${args.substrate}\` — its libraries registered `
@@ -365,9 +368,10 @@ export function flagPendingGeneration(run, collect) {
  *
  * @param {object} args the job
  * @param {{progress?: Function, initialiseSlot: Function, zoneJobAnswer: Function,
- *   regenerateRegionEntry: Function, collect: Function, fetchJson: Function}} libs
+ *   regenerateRegionEntry: Function, saveCheckAnswer: Function, collect: Function, fetchJson: Function}} libs
  */
-export function workerJobAnswer(args, { progress, initialiseSlot, zoneJobAnswer, regenerateRegionEntry, collect, fetchJson }) {
+export function workerJobAnswer(args, { progress, initialiseSlot, zoneJobAnswer, regenerateRegionEntry, saveCheckAnswer, collect, fetchJson }) {
+    if (args?.job === SAVE_CHECK_JOB) return saveCheckAnswer(args);
     if (args?.job === INITIALISE_JOB) {
         return flagPendingGeneration(() => initialiseSlot({ ...args, onProgress: progress }), collect);
     }
@@ -533,7 +537,7 @@ export function runRegenerateOnPage(args, {
  * @param {{base, readJson}} io the pack io (default `browserPackIo()`)
  */
 export async function attachJobContent(args, io = browserPackIo()) {
-    if (!args) return args;
+    if (!args || args.job === SAVE_CHECK_JOB) return args;
     if (args.job === INITIALISE_JOB) return attachInitialiseContent(args, io);
     // The two source kinds `workerJobAnswer` and `regenerateRegionEntry` hand to no placer.
     if (args.source?.kind === 'zone' || args.source?.kind === 'library') return args;

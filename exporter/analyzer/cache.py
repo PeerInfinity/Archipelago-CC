@@ -50,3 +50,5 @@ def clear_caches():
     unparsed_lambda_cache.clear()
     closure_func_identity_cache.clear()
     source_unavailable_reported.clear()
+    from .built_rules import clear_source_caches
+    clear_source_caches()

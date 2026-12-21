@@ -3,8 +3,9 @@
  * `seedling_playthrough_maze` on the GAME's tile (the source exit's `arrivalTile` = the certifier's `atlasLandings`).
  * The named `ARRIVAL_TILE_EXCEPTIONS` (which would keep landing on the exit back) is EMPTY since tile-door-sink (⚖ the maintainer
  * 2026-12-10): the one crossing it held, L73 → L72 r0c11, lands at G (11,1) now that the door it used to land on is an
- * exit sink and the rows out of r0c11 are priced from (11,1). Reset Player in a shared level world goes back to the part
- * of the level the player is in.
+ * exit sink and the rows out of r0c11 are priced from (11,1). `sharedWorldResetCell` is where Reset Player puts the player
+ * when they came into the level by no door, and in loop mode; else it goes back to the door they came in by (⚖ the maintainer
+ * 2026-12-20, `mazeRoomUI.resetEntrance.test.js`).
  *
  * Play is driven as the app drives it: `buildWarehouse` (the maze's own deserializer) → `arrivedFromFor` (procgenPlayer's
  * `user:regionMove`) → `mazeSpawn` (the panel's `_adoptLoadedRegion`). Nothing here re-implements a landing.
@@ -146,7 +147,7 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
         expect(onDoor.filter((d) => !d.off).map((d) => [d.name, d.todayStuck])).toEqual(PAD_LANDINGS.map((n) => [n, true]));
     });
 
-    it('(e) Reset Player in a shared world lands in the CURRENT sub-region, for every non-carrier member', () => {
+    it('(e) Reset Player\'s fallback (no door came in by, or loop mode) lands in the CURRENT sub-region, for every non-carrier member', () => {
         const members = [];
         for (const region of WAREHOUSE.keys()) {
             const w = WAREHOUSE.get(region).world;
@@ -179,7 +180,7 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
     });
 
     // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): the ground of a pruned dead sub-region is still floor.
-    it('(f) on the ground of a pruned sub-region the player keeps the region they came from, and Reset Player goes there', () => {
+    it('(f) on the ground of a pruned sub-region the player keeps the region they came from, and Reset Player\'s fallback goes there', () => {
         const PARTITION = JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/atlases/seedling-subregion-partition.json'), 'utf8'));
         const levels = PARTITION.atlases[ATLAS.atlas_id].regions;
         let cells = 0;

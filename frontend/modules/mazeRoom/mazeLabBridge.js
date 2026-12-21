@@ -66,12 +66,13 @@ import { AdapterClient } from '../shared/adapterClient.js';
  *
  * @param {object|null|undefined} readout `window.__mazeLab`
  * @param {{room:number|null, record:object}|null} setArm the held session, or null
+ * @param {{id:string, state:string}|null} [opening] the page's current opening (`labOpening`)
  */
-export function mazeLabPayload(readout, setArm) {
+export function mazeLabPayload(readout, setArm, opening = null) {
     if (!readout || readout.fatal) return null;
     if (setArm) {
         return makeSetRecordEnvelope({
-            substrate: 'maze', room: setArm.room, record: setArm.record,
+            substrate: 'maze', room: setArm.room, record: setArm.record, opening,
         });
     }
     return readout.payload ?? null;
@@ -127,12 +128,14 @@ export function mazeLabSummary(readout, href) {
  * @param {() => object} opts.readout         `() => window.__mazeLab`
  * @param {(payload:object) => void} opts.load     the page's ONE reconstruction
  * @param {(search:string) => void} opts.navigate  the page's ONE URL reader
+ * @param {() => number} opts.roomEdits  the unwritten edits of the open room
+ * @param {object} opts.opening   the page's `labOpening` keeper, which outlives its arms
  * @param {() => ({room:number|null, record:object})|null} [opts.setArm]
  *        the SET arm's own session, or `null` when it holds none — see
  *        `mazeLabPayload`
  */
 export async function installMazeLabBridge({
-    iframeId, readout, load, navigate, setArm = () => null,
+    iframeId, readout, load, navigate, opening, roomEdits, setArm = () => null,
 }) {
     if (!iframeId) return null;
     const client = new AdapterClient();
@@ -147,9 +150,11 @@ export async function installMazeLabBridge({
             // file on disk are the same artifact. ⛓ …unless the SET arm is
             // holding a document, in which case what this page HAS is that
             // document — see `mazeLabPayload`.
-            payload: () => mazeLabPayload(readout(), setArm()),
+            payload: () => mazeLabPayload(readout(), setArm(), opening.report()),
             load,
             navigate,
+            opening,
+            roomEdits,
         },
         log: (level, ...args) => {
             const fn = console[level] || console.log;

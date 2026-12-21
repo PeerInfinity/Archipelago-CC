@@ -44,7 +44,6 @@
 //
 // This class touches no global: everything it reads comes through `deps`, so it runs under vitest.
 
-import { PLAYBACK_CHECK_INTERCEPTED_EVENT } from '../procgenCore/playbackEvents.js';
 
 export const MYSTERY_EVENTS = Object.freeze({
   QUESTION_SOLVED: 'mystery:questionSolved',
@@ -278,7 +277,7 @@ export class MysteryArchipelagoLogic {
    * @param {() => Array<{loop: number, actions: Array<{visit: string, at: number}>}>|null} [deps.getLoopRecord] - every
    *   loop played, for a world whose case has a typed present, else null; sent as `record`
    * @param {() => boolean} [deps.isBotAnswer] - is the page solving a request of the Playback Bot's? Its checks then
-   *   carry `fromBot`, so the bot's "Route clicks to bot" does not take them for the player's clicks
+   *   carry `fromBot`: the bot made them, not the player
    * @param {(level: string, message: string, ...data: any[]) => void} [deps.log]
    * @param {() => number} [deps.now] - the clock, in milliseconds
    */
@@ -321,8 +320,6 @@ export class MysteryArchipelagoLogic {
     // The connection events only say WHEN to look; what is so is asked of the client each time.
     // A check on its way belongs to its connection and its world: after either changes, a resend must go out.
     for (const event of ['game:connected', 'connection:close', 'stateManager:rulesLoaded']) sub(event, () => this._onItsWay.clear());
-    // "Route clicks to bot" took the check: nothing was sent, so nothing is on its way.
-    sub(PLAYBACK_CHECK_INTERCEPTED_EVENT, (data) => this._onItsWay.delete(data?.locationName));
     sub('game:connected', () => this.sendStateIfChanged());
     // After the client has applied the server's checked locations and items.
     sub('client:connectedStateApplied', () => this.sendStateIfChanged());

@@ -40,7 +40,7 @@ after a change to the strip list, the presets or the client's logic. Neither dep
   only to pushes to refs other than `main`: `main`, pull requests and `workflow_dispatch` runs never cancel or
   queue. So an intermediate head of a branch can end `cancelled` — read CI at the branch's last head.
 - **`unittests.yml` skips its matrix on a branch push whose changes pytest never reads** (frontend JS, non-Python
-  `scripts/procgen/`, `test_json/`, prose). Its first job, *Python tests needed?*, decides with
+  `scripts/procgen/`, prose; `test_json/` is a pytest folder and runs it). Its first job, *Python tests needed?*, decides with
   `scripts/test/python-tests-needed.py` (pinned by `test/test_python_tests_needed.py`). `main` and pull requests
   always run the matrix, and so does any push whose changed-file list cannot be read.
 

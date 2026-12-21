@@ -65,7 +65,7 @@ The map comes first. Under it are the view switches and a status line, then sect
 
 ### Runtime
 
-**Runtime** picks how the panel plays a maze: **JS** (the panel's own canvas, the default) or **NES** (the [NES view](#the-nes-view)). It is the same setting as **Maze Room › View** in the Settings panel, and it is saved. A change takes effect at the next region load; until then a line under the status line says **NES view starts at the next region** (or **ends**). The line appears however the setting changed: here, in the Settings panel, or from a tutorial.
+**Runtime** picks how the panel plays a maze: **JS** (the panel's own canvas, the default) or **NES** (the [NES view](#the-nes-view)). It is the same setting as **Maze Room › View** in the Settings panel, and it is saved. A change takes effect at the next region load; until then a line under the status line says **NES view starts at the next region** (or **ends**). Going back to JS, the NES view first finishes the step it is in: what that step opened or picked up is counted, and a step that crosses into another part of a level and onto an exit takes that exit, so the JS view starts in the room behind it. If the exit is refused, the JS view starts at the crossing. The line appears however the setting changed: here, in the Settings panel, or from a tutorial.
 
 ### Action queue
 
@@ -74,8 +74,8 @@ Every move you make is an entry here: ↑ ↓ → ← for moves, ◌ for waits, 
 ### Play this room
 
 - **Explore** walks to the nearest tile you have not seen, again and again, until the room is uncovered. (With fog off, there is nothing to uncover.)
-- **Reset Player** starts your visit to this room again: you go back to the room's entrance, and blocks you pushed, obstacles you struck and buttons you latched are back where the room starts them.
-- A walker that plays **this room only**: it fetches the room's items, then visits its exits. **⏭** Instant, **⏯** Step, **▶** Play, **⏹** Stop, **↺** Reset, at the chosen **Speed** (actions per second). Its step log is shown below it.
+- **Reset Player** starts your visit to this room again: you go back to the room's entrance, and blocks you pushed, obstacles you struck and buttons you latched are back where the room starts them. Explore, the playback bar and the Playback Bot go on from there too. In a Seedling level that is split into several regions, you go back to the entrance you came into the level by, also when you have walked on into another of its regions; the Regions list then shows that region again, as if you had walked back. If you came in by no entrance (the game started or was reloaded inside the level), you go to the entrance of the region you are in, and in Loop mode you always stay in the region you are in.
+- A walker that plays **this room only**: it fetches the room's items, then visits its exits. **⏭** Instant, **⏯** Step, **▶** Play, **⏹** Stop, **↺** Reset, at the chosen **Speed** (actions per second). Its step log is shown below it. **↺** puts you where **Reset Player** does and empties the step log; an Explore goes on from there, any other walk stops.
 - **Whole world: Playback Bot ▸** brings the [Playback Bot](playbackBot.md) forward, reopening it first if its tab was closed, to play a whole world instead, following its solution from region to region.
 
 ### Edit this room

@@ -1,6 +1,7 @@
 /**
  * ⛓ WALK ORDER (slice `bot-route-chooser`) — **WHICH SPHERE-LOG ROW THE BOT WALKS TO NEXT.** The walk loop's target
- * source when the bot checks the sphere log (`targetSource === 'sphere'`):
+ * source when the bot checks the sphere log (`targetSource === 'sphere'`). The 'reachable' source's single checks use
+ * the same choice over the rows reachable now (`playbackBotUI._pickReachable`; ⚖ the maintainer 2026-12-20, b690cbf5):
  *
  *  - `sphere-in-order` (the default) — the queue head, in the sphere log's listed order. Today's behaviour: the walk
  *    loop takes its old code path and never calls in here.
