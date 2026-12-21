@@ -62,7 +62,7 @@ import {
     OVERVIEW, exitArrowShapes, moveOrder, openRoomAfterChange, overviewLayout, reportOver, roomBookOf,
     roomRowsOf as coreRoomRowsOf, ruleTargetsOver,
 } from './setEditorCore.js';
-import { goneRoomLabel, goneWithEditsText, roomGoneText, savedWithoutText } from './setRoomTexts.js';
+import { goneRoomLabel, goneWithEditsText, ownDoorText, roomGoneText, savedWithoutText } from './setRoomTexts.js';
 import { ruleSchemaErrors } from './jsonSchemaCheck.js';
 import { UNDO_COMMAND_ID, mountEditorView } from './editorView.js';
 import { createLifetime } from './pageLifetime.js';
@@ -2043,8 +2043,8 @@ export function mountSetEditor({
             return;
         }
         // ⛓ what leads to a room that is gone is left out of what is saved, and said
-        const { record, gone } = open.closing?.() ?? { record: null, gone: [] };
-        const saved = gone.length > 0 ? { ...open.session, record: () => record } : open.session;
+        const { record, gone, clashes } = open.closing?.() ?? { record: open.session.record(), gone: [], clashes: [] };
+        const saved = { ...open.session, record: () => record };
         /**
          * ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f) — **A REFUSED CLOSE IS SAID.** It threw out of
          * this handler, so the page showed nothing. ⛔ CAUGHT ONLY TO SHOW IT: the room session stays open with its edits
@@ -2062,7 +2062,8 @@ export function mountSetEditor({
         }
         discardRoom({ closed: true, leftOut: gone.map(({ kind, tile, name }) => ({ kind, tile, name })) });
         stills.clear();
-        if (gone.length > 0) say(gone.map((ref) => savedWithoutText(open.name, ref, ref.name, WHERE)).join(' '), true);
+        const said = [...gone.map((ref) => savedWithoutText(open.name, ref, ref.name, WHERE)), ...clashes.map((ref) => ownDoorText(open.name, ref, ref.name))];
+        if (said.length > 0) say(said.join(' '), true);
         else {
             say(`the room session on room ${open.room} was CLOSED into the ${NOUN} — ${open.ops} room `
                 + 'edit(s) became ONE `replace-room`');

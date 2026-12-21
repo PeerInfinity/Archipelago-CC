@@ -12,7 +12,7 @@ import { followRoom } from '../procgenCore/setRoomFollow.js';
 import { indexOfRoom } from '../seedlingDemo/levelSetValidator.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
 import { createSeedlingEditAdapter } from '../seedlingDemo/seedlingEditAdapter.js';
-import { renumberRoomOp, renumberRoomRecord } from '../seedlingDemo/seedlingSetAdapter.js';
+import { mergeRoomDoors, renumberRoomOp, renumberRoomRecord } from '../seedlingDemo/seedlingSetAdapter.js';
 import { button, door, pit, plainSeedlingSet, roomOf, seedlingWorld } from './setRooms.testkit.js';
 
 /** Rooms r0 to r3 and home; r1 has a door to r2 at (2,2). Room `index` is open. */
@@ -32,6 +32,7 @@ const open = (index = 1, rooms = [roomOf(), roomOf({ entities: [door(2, 2, 2)] }
         numbers: {
             record: (at, record, remap) => renumberRoomRecord(set.record(), at, record, remap),
             op: (at, record, op, remap) => renumberRoomOp(set.record(), at, op, remap),
+            doors: (at, levels) => mergeRoomDoors(set.record(), at, levels),
         },
     });
     const edit = (op) => {
@@ -195,6 +196,89 @@ describe('a Seedling room', () => {
         w.go({ op: 'set-room-field', room: 0, field: 'name', value: 'other' });
         expect(w.follow.now()).toBe(1);
         expect([w.room.ops() === ops, w.room.record() === record]).toEqual([true, true]);
+    });
+});
+
+/**
+ * ⚖ the maintainer 2026-12-21 (ccd35b64 item 8). r1's door at (2,2) leads to r2, and r3 has a door at (6,6) of its own.
+ * ⛔ MUTANTS: the room's doors always count; the set's always count; no `start`, so the edits don't fit any more; `clashes` never said, or
+ * said for every changed door.
+ */
+describe('a door changed in the set while its room is open', () => {
+    const ROOMS = () => [roomOf(), roomOf({ entities: [door(2, 2, 2)] }), roomOf(), roomOf({ entities: [door(6, 6, 0)] }), roomOf()];
+    const CONNECT = { op: 'connect', from: [1, 0], to: [3, 0] };
+    const DISCONNECT = { op: 'disconnect', room: 1, exitIndex: 0 };
+    const MOVE = [{ op: 'remove', tx: 2, ty: 2 }, place(door(4, 4, 2))];
+    const DELETE = [MOVE[0]];
+    const CHANGE = [MOVE[0], place(door(2, 2, 0))];
+    const CLASH = [{ tile: { tx: 2, ty: 2 }, to: 3, name: 'r3' }];
+    /** `[tile, room]` of every door CLOSE would save, and what it would say. */
+    const closed = (r) => {
+        const { record, gone, clashes } = r.follow.closing();
+        expect(gone).toEqual([]);
+        return [record.entities.filter((e) => e.type === 'teleporter').map((e) => [e.x / 16, e.y / 16, Number(e.attrs.to)]), clashes];
+    };
+
+    it.each([
+        ['a wall painted, the door connected', [WALL], CONNECT, [[2, 2, 3]], []],
+        ['a wall painted, the door removed', [WALL], DISCONNECT, [], []],
+        ['moved, and connected', MOVE, CONNECT, [[4, 4, 2]], CLASH],
+        ['deleted, and connected', DELETE, CONNECT, [], CLASH],
+        ['changed, and connected', CHANGE, CONNECT, [[2, 2, 0]], CLASH],
+        ['moved, and removed', MOVE, DISCONNECT, [[4, 4, 2]], []],
+        ['deleted, and removed', DELETE, DISCONNECT, [], []],
+        ['another door made, and this one connected', [place(door(4, 4, 0))], CONNECT, [[2, 2, 3], [4, 4, 0]], []],
+        ['moved, and connected one way: no door there leads here', MOVE, { ...CONNECT, one_way: true }, [[4, 4, 2]], []],
+    ])('%s', (_what, edits, change, doors, clashes) => {
+        const r = open(1, ROOMS());
+        edits.forEach(r.edit);
+        r.go(change);
+        r.go({ op: 'reorder', order: [1, 0, 2, 3, 4] });
+        r.follow.now();
+        r.set.undo();
+        expect(closed(r)).toEqual([doors, clashes]);
+        expect(r.room.ops()).toHaveLength(edits.length);
+        r.set.undo();
+        const own = edits === MOVE ? [[4, 4, 2]] : edits === DELETE ? [] : edits === CHANGE ? [[2, 2, 0]] : [[2, 2, 2], ...doors.slice(1)];
+        expect(closed(r)).toEqual([own, []]);
+    });
+
+    it('connected before the room was opened: moving that door says nothing, whatever moves in the set', () => {
+        const r = open(1, [roomOf(), roomOf({ entities: [door(2, 2, 3)] }), roomOf(), roomOf({ entities: [door(6, 6, 1)] }), roomOf()]);
+        r.edit(MOVE[0]);
+        r.edit(place(door(4, 4, 3)));
+        r.go({ op: 'reorder', order: [3, 1, 0, 2, 4] });
+        expect(closed(r)).toEqual([[[4, 4, 0]], []]);
+    });
+
+    it('one door moved here and removed in the set, another one connected there: the open room shows both', () => {
+        const r = open(1, [roomOf(), roomOf({ entities: [door(2, 2, 2), door(7, 2, 0)] }), roomOf(), roomOf({ entities: [door(6, 6, 0)] }), roomOf()]);
+        MOVE.forEach(r.edit);
+        r.go(DISCONNECT);
+        r.go(CONNECT);
+        r.follow.now();
+        expect(r.refs().doors.sort()).toEqual([2, 3]);
+        expect(closed(r)[0].sort()).toEqual([[4, 4, 2], [7, 2, 3]]);
+    });
+
+    it('the room\'s own edit of it undone: the set\'s door counts again', () => {
+        const r = open(1, ROOMS());
+        DELETE.forEach(r.edit);
+        r.go(CONNECT);
+        r.follow.now();
+        r.room.undo();
+        expect(closed(r)).toEqual([[[2, 2, 3]], []]);
+    });
+
+    it('connected first, and deleted in the room after that: it is the room\'s, and it is said', () => {
+        const r = open(1, ROOMS());
+        r.edit(WALL);
+        r.go(CONNECT);
+        r.follow.now();
+        DELETE.forEach(r.edit);
+        expect(closed(r)).toEqual([[], CLASH]);
+        r.go({ op: 'reorder', order: [3, 0, 1, 2, 4] });
+        expect(closed(r)).toEqual([[], [{ ...CLASH[0], to: 0 }]]);
     });
 });
 

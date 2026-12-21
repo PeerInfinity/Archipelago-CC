@@ -8,8 +8,8 @@
  * ⛔ NO DOM. `held` is `{session, adapter, parts}`: the world's set session, its adapter and its part descriptors.
  */
 import { canonicalJson } from '../procgenCore/editCore.js';
-import { roomBookOf, roomNumberMap } from '../procgenCore/setEditorCore.js';
-import { goneRoomLabel, goneWithEditsText, onlyInFrameText, removedInFrameText, roomGoneText, savedWithoutText } from '../procgenCore/setRoomTexts.js';
+import { roomBookOf } from '../procgenCore/setEditorCore.js';
+import { goneRoomLabel, goneWithEditsText, onlyInFrameText, ownDoorText, removedInFrameText, roomGoneText, savedWithoutText } from '../procgenCore/setRoomTexts.js';
 import { partAt, partNamed } from '../procgenCore/worldSetAdapter.js';
 
 const WHERE = 'world';
@@ -90,16 +90,21 @@ export function foldForeignRoom(held, opened, rooms, { numbers = null, leftOut =
     if (now === null) return { what: 'gone', said: [roomGoneText(name, WHERE)] };
 
     const after = partTokens(held, opened.part);
-    const map = roomNumberMap(opened.tokens, after);
-    const { record, gone } = part.renumberRoom(partRecord, now.local, level, (old) => {
-        const to = map(old);
-        // ⛓ a number that named no room there must not come to name one here
-        return to === undefined && old >= opened.tokens.length ? Math.max(old, after.length) : to;
+    // ⛓ the world's rooms, then the ones that are gone: one numbering for the room as it was sent, as it came back and as it is
+    const list = [...after, ...opened.tokens.filter((t) => !after.includes(t))];
+    // ⛓ a number that named no room there must not come to name one here
+    const toList = (old) => (old < 0 ? old : old < opened.tokens.length ? list.indexOf(opened.tokens[old]) : old - opened.tokens.length + list.length);
+    const inList = (record) => part.renumberRoom(partRecord, now.local, record, toList).record;
+    const sent = inList(opened.sent);
+    const doors = part.mergeDoors(partRecord, now.local, {
+        origin: sent, base: sent, mine: inList(level), theirs: part.levelOfRoom(session.record().parts[opened.part].rooms[now.local]),
     });
+    const { record, gone } = part.renumberRoom(partRecord, now.local, doors.record, (n) => (n < after.length || n >= list.length ? n : null));
     const result = session.apply({ op: 'replace-room', room: now.index, record });
     if (!result.ok) return { what: 'refused', why: result.description, said: [] };
     return {
         what: result.applied || gone.length > 0 ? 'saved' : 'unchanged',
-        said: [...said, ...gone.map((ref) => savedWithoutText(name, ref, book.nameOf(opened.tokens[ref.to]), WHERE))],
+        said: [...said, ...gone.map((ref) => savedWithoutText(name, ref, book.nameOf(list[ref.to]), WHERE)),
+            ...doors.clashes.map((ref) => ownDoorText(name, ref, book.nameOf(after[ref.to])))],
     };
 }

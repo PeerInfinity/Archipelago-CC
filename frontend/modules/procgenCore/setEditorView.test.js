@@ -45,7 +45,7 @@ import { levelSetContentHash } from './levelSetReference.js';
 import { createLifetime } from './pageLifetime.js';
 import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
 import { buildLevelSet } from '../seedlingDemo/levelSetExporter.js';
-import { roomRecordOf, roomSourceKind } from '../seedlingDemo/levelSetValidator.js';
+import { indexOfRoom, roomRecordOf, roomSourceKind } from '../seedlingDemo/levelSetValidator.js';
 import { createSeedlingEditAdapter } from '../seedlingDemo/seedlingEditAdapter.js';
 import { createEditSession, resolveBase } from './editCore.js';
 import { followRoom } from './setRoomFollow.js';
@@ -53,7 +53,7 @@ import { emptyLevel } from '../seedlingDemo/procgenLevel.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
 import { emptyOverlay } from '../seedlingDemo/seedlingSetOverlay.js';
 import {
-    createSeedlingSetAdapter, createSetSession, setRecord, renumberRoomOp, renumberRoomRecord,
+    createSeedlingSetAdapter, createSetSession, setRecord, mergeRoomDoors, renumberRoomOp, renumberRoomRecord,
 } from '../seedlingDemo/seedlingSetAdapter.js';
 import { mountWatchSetEditor } from '../seedlingDemo/watchSetEditor.js';
 import {
@@ -391,6 +391,7 @@ const seedlingHarness = ({
             const numbers = {
                 record: (at, record, remap) => renumberRoomRecord(session.record(), at, record, remap),
                 op: (at, record, op, remap) => renumberRoomOp(session.record(), at, op, remap),
+                doors: (at, levels) => mergeRoomDoors(session.record(), at, levels),
             };
             open = { room, follow: followRoom({ held: { session, adapter }, index, room, read, numbers }) };
             return room;
@@ -2752,6 +2753,24 @@ describe('a room open with edits while the set changes', () => {
         click(h, 'editDownloadSet');
         expect(textOf(h, 'editSetNote')).toBe('⛔ NOT DOWNLOADED — "room 6" is no longer in this set, but it is still open with 1 edit(s). '
             + 'They can\'t be saved in this set any more. CLOSE drops them.');
+    });
+
+    /** ⚖ the maintainer 2026-12-21 (ccd35b64 item 8). ⛔ MUTANT: `clashes` not said. */
+    it('a door of it was connected in the set, and the person deleted it: the room\'s counts, and it is said', () => {
+        const { h } = mounted();
+        const exits = (room) => indexOfRoom(h.session.record().set.rooms[room]).exits;
+        const [mine] = exits(1);
+        const other = [2, 3, 4, 5].find((n) => n !== mine.to && exits(n).length > 0);
+        const room = h.openReal(1);
+        expect(room.apply({ op: 'remove', tx: mine.x / 16, ty: mine.y / 16 })).toMatchObject({ ok: true, applied: true });
+        const count = exits(1).length;
+        expect(h.session.apply({ op: 'connect', from: [1, 0], to: [other, 0] }).ok).toBe(true);
+        h.ui.render();
+        const all = names(h);
+        click(h, 'editRoomClose');
+        expect(h.said.at(-1).text).toBe(`"${all[1]}" was saved with your own change to its door at (${mine.x / 16},${mine.y / 16}). `
+            + `The door in "${all[other]}" still leads to "${all[1]}".`);
+        expect(exits(1)).toHaveLength(count - 1);
     });
 
     it('its new doors lead to rooms that are removed: each is left out and said, and the rest is saved', () => {

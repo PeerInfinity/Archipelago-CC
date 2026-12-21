@@ -12,7 +12,7 @@ import { followNumbers } from '../procgenCore/setEditorCore.js';
 import { followRoom } from '../procgenCore/setRoomFollow.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
 import { createSeedlingEditAdapter } from '../seedlingDemo/seedlingEditAdapter.js';
-import { renumberRoomOp, renumberRoomRecord } from '../seedlingDemo/seedlingSetAdapter.js';
+import { mergeRoomDoors, renumberRoomOp, renumberRoomRecord } from '../seedlingDemo/seedlingSetAdapter.js';
 import { indexOfRoom } from '../seedlingDemo/levelSetValidator.js';
 import { foldForeignRoom, foreignGoneText, foreignRoomLabel, foreignRoomNow, openedForeignRoom } from './mazeForeignRoom.js';
 import { button, door, pit, plainSeedlingSet, roomOf, seedlingWorld } from './setRooms.testkit.js';
@@ -68,6 +68,7 @@ const closedInFrame = (w, { edits = [], change = [], list = change.length }) => 
         numbers: {
             record: (at, record, remap) => renumberRoomRecord(set.record(), at, record, remap),
             op: (at, record, op, remap) => renumberRoomOp(set.record(), at, op, remap),
+            doors: (at, levels) => mergeRoomDoors(set.record(), at, levels),
         },
     });
     for (const { type, x, y, attrs } of edits) {
@@ -163,6 +164,45 @@ describe.each(ORDERS)('parts %s, %s', (...order) => {
         expect(refsOf(room)).toEqual({ doors: [0], pits: [], buttons: [0] });
         // ⛔ a `<control>` without a target would lead the pits to room 0 in the game
         expect(room.source.record.entities.filter((e) => e.type === 'control')).toEqual([]);
+    });
+
+    /** ⚖ the maintainer 2026-12-21 (5f4e49bf). ⛔ MUTANTS: the returned room's doors always count; the world's always count; the sentence left out. */
+    describe('a door of it changed in the world meanwhile', () => {
+        const start = () => {
+            const w = open(order, 1);
+            w.go({ op: 'replace-room', room: w.at(1), record: roomOf({ width: 11, entities: [door(3, 4, 2)] }) });
+            w.go({ op: 'replace-room', room: w.at(3), record: roomOf({ width: 13, entities: [door(6, 6, 0)] }) });
+            return { ...w, docs: { seed: seedOf(w) }, opened: openedForeignRoom(w, w.at(1)) };
+        };
+        const connect = (w) => w.go({ op: 'connect', from: [w.at(1), 0], to: [w.at(3), 0] });
+        const without = (rooms, more = []) => rooms.map((r, i) => (i !== 1 ? r : { ...r, source: { record: { ...r.source.record,
+            entities: [...r.source.record.entities.filter((e) => e.type !== 'teleporter'), ...more] } } }));
+        const doorsNow = (w, i = 1) => indexOfRoom(seedOf(w).rooms[i]).exits.map((e) => [e.x / 16, e.y / 16, e.to]);
+        const SAID = '"r1" was saved with your own change to its door at (3,4). The door in "r3" still leads to "r1".';
+
+        it('left alone in the room: the world\'s door counts, connected or removed, and nothing is said', () => {
+            const w = start();
+            connect(w);
+            expect(foldForeignRoom(w, w.opened, returned(w, EDIT))).toEqual({ what: 'saved', said: [] });
+            expect([doorsNow(w), doorsNow(w, 3)]).toEqual([[[3, 4, 3]], [[6, 6, 1]]]);
+            const v = start();
+            v.go({ op: 'disconnect', room: v.at(1), exitIndex: 0 });
+            v.go({ op: 'remove-room', room: v.at(2) });
+            expect(foldForeignRoom(v, v.opened, returned(v, EDIT))).toEqual({ what: 'saved', said: [] });
+            expect(doorsNow(v)).toEqual([]);
+        });
+
+        it.each([['moved', [door(5, 5, 2)], [[5, 5, 2]]], ['changed', [door(3, 4, 0)], [[3, 4, 0]]], ['deleted', [], []]])(
+            '%s in the room: the room\'s counts, and it is said when the world had connected it', (_what, more, want) => {
+                const w = start();
+                connect(w);
+                expect(foldForeignRoom(w, w.opened, without(returned(w), more))).toEqual({ what: 'saved', said: [SAID] });
+                expect(doorsNow(w)).toEqual(want);
+                const v = start();
+                v.go({ op: 'disconnect', room: v.at(1), exitIndex: 0 });
+                expect(foldForeignRoom(v, v.opened, without(returned(v), more)).said).toEqual([]);
+                expect(doorsNow(v)).toEqual(want);
+            });
     });
 
     it('a room that comes back without an edit is not written, whatever happened to the world', () => {

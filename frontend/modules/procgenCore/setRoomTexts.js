@@ -1,7 +1,7 @@
 /**
  * procgenCore/setRoomTexts — **WHAT A LAB SAYS WHEN AN OPEN ROOM AND THE ROOMS AROUND IT WENT APART.**
  *
- * ⚖ the maintainer 2026-12-20 and 2026-12-21, word for word (a0f93c6b, ed3f0eea, ccd35b64, f3df9821, 665b5ed0, 00f69d36, a6417b4b). `where` is `'set'` or
+ * ⚖ the maintainer 2026-12-20 and 2026-12-21, word for word (a0f93c6b, ed3f0eea, ccd35b64, f3df9821, 5f4e49bf, 665b5ed0, 00f69d36, a6417b4b). `where` is `'set'` or
  * `'world'`. ⛔ Several doors, pits or buttons are several of these sentences, each with its own tile and room; never one
  * sentence that joins or counts them.
  */
@@ -25,6 +25,10 @@ export const savedWithoutText = (name, ref, other, where) => savedWithout(name, 
 export const removedInFrameText = (name, ref, other) => savedWithout(name, ref, other, 'was removed in the frame');
 /** …and for what led to a room the person added in the frame's own list. */
 export const onlyInFrameText = (name, ref, other) => savedWithout(name, ref, other, "is only in the frame's own list");
+
+/** CLOSE kept the room's own version of a door that was connected in the set meanwhile. `other`: the room at the other end of that connection. */
+export const ownDoorText = (name, { tile: { tx, ty } }, other) => `${q(name)} was saved with your own change to its door at (${tx},${ty}). `
+    + `The door in ${q(other)} still leads to ${q(name)}.`;
 
 /** An open room with edits that is no longer there, wherever the lab would else say "CLOSE first": what keeps the edits, and what CLOSE does. */
 export const goneWithEditsText = (name, edits, where, canReturn = true) => `${q(name)} is no longer in this ${where}, but it is still open with `

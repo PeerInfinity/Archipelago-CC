@@ -95,7 +95,7 @@ import { replaceRuleAt } from '../procgenCore/ruleTreeOps.js';
 import { gateabilityOf } from '../procgenCore/setEditorCore.js';
 import { applyOverlayRules, deriveAtlas } from './seedlingAtlasDerivation.js';
 import {
-    REGION_NONE, dropRoomReferences, removeExitFromRecord, removeExitFromRoomXml, retargetRoomRecord,
+    REGION_NONE, dropRoomReferences, isExitEntity, removeExitFromRecord, removeExitFromRoomXml, retargetRoomRecord,
     retargetRoomXml, signForTransition,
 } from './levelSetExits.js';
 import { apMappingInvalidation } from './levelSetExporter.js';
@@ -339,6 +339,49 @@ export function renumberRoomOp(record, index, op, remap) {
     const alone = { ...EMPTY_ROOM_RECORD, entities: [body] };
     const [next] = renumberRoomRecord(record, index, alone, remap).record.entities;
     return canonicalJson(next.attrs) === canonicalJson(attrs) ? op : { ...op, attrs: next.attrs };
+}
+
+/**
+ * ⛓ **WHOSE DOOR COUNTS** when the set's room changed while the room was open (⚖ the maintainer 2026-12-21, ccd35b64 item 8): a
+ * door the room's edits left alone is the set's of now, also when it is gone there; one they moved, changed, deleted or
+ * made is the room's. A door is found by its kind and place, ⛔ never by its number in the list. All four are level records
+ * with ONE numbering of the rooms.
+ *
+ * @param {object} record  the set record of now, and `index` the room in it
+ * @param {object} o.origin  the room at its opening; `base` what its edits stand on now (the same, before any set change)
+ * @param {object} o.mine    the room with its edits; `theirs` the set's room of now
+ * @returns {{record: object, start: object, clashes: Array<{tile: object, to: number}>}} `record`: `mine` with the set's doors
+ *   where they count. `start`: `theirs` with `base`'s doors where the room's count, so the edits can be made on it again.
+ *   `clashes`: the set had connected a door that is the room's, and room `to` has a door that leads here
+ */
+export function mergeRoomDoors(record, index, { origin, base, mine, theirs }) {
+    const doorsOf = (level) => {
+        const doors = new Map();
+        for (const e of (level.entities ?? []).filter(isExitEntity)) {
+            const place = `${e.type} ${e.x} ${e.y}`;
+            doors.set([0, 1, 2, 3].map((n) => `${place} ${n}`).find((key) => !doors.has(key)) ?? place, e);
+        }
+        return doors;
+    };
+    const [was, on, own, now] = [origin, base, mine, theirs].map(doorsOf);
+    // ⛓ the sign is worked out from the regions, so it says nothing about whose door it is
+    const text = (e) => (e === undefined ? null : canonicalJson({ ...e, attrs: { ...e.attrs, sign: null } }));
+    const isOwn = (key) => text(own.get(key)) !== text(on.get(key));
+    /** `level` with, for each door, what `pick` says; a door it did not have goes to the end. */
+    const withDoors = (level, pick) => {
+        const has = doorsOf(level);
+        const next = new Map([...has].map(([key, e]) => [e, pick(key)]));
+        const more = [...new Set([...on.keys(), ...own.keys(), ...now.keys()])].filter((key) => !has.has(key)).map(pick);
+        return { ...level, entities: [...(level.entities ?? []).map((e) => (next.has(e) ? next.get(e) : e)), ...more].filter(Boolean) };
+    };
+    const clashes = [...now].filter(([key, e]) => isOwn(key) && ![text(was.get(key)), text(own.get(key))].includes(text(e)))
+        .map(([, e]) => ({ tile: tileOf(e), to: Number(e.attrs.to) }))
+        .filter(({ to }) => record.set.rooms[to] !== undefined && indexOfRoom(record.set.rooms[to]).exits.some((e) => e.to === index));
+    return {
+        record: withDoors(mine, (key) => (isOwn(key) ? own : now).get(key)),
+        start: withDoors(theirs, (key) => (isOwn(key) ? on : now).get(key)),
+        clashes,
+    };
 }
 
 /** What `indexOfRoom` needs around a single body. */

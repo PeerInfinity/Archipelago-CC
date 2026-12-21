@@ -19,7 +19,8 @@ import { roomBookOf } from './setEditorCore.js';
  * @param {object} o.room     its edit session (`editCore`)
  * @param {(index: number) => object} o.read  the set's room `index` of now, as the page opens it
  * @param {null|{record: Function, op: Function}} [o.numbers]  how this lab's rooms name other rooms, null when they don't:
- *   `record(index, record, remap) => {record, gone}` and `op(index, record, op, remap) => op`
+ *   `record(index, record, remap) => {record, gone}` and `op(index, record, op, remap) => op`; and whose door counts:
+ *   `doors(index, {origin, base, mine, theirs}) => {record, start, clashes}` (`mergeRoomDoors`)
  */
 export function followRoom({ held, index, room, read, numbers = null }) {
     const book = roomBookOf(held.session, held.adapter);
@@ -30,6 +31,8 @@ export function followRoom({ held, index, room, read, numbers = null }) {
     let seen = held.session.record();
     let at = index;
     let last = index;
+    /** The room as it was opened, with the numbers of `list`. */
+    let origin = room.baseRecord();
 
     /** Take the room to the numbers of `next`, over `base`. Answers whether it went. */
     const move = (base, next) => {
@@ -40,10 +43,12 @@ export function followRoom({ held, index, room, read, numbers = null }) {
         };
         const inOp = (op) => (numbers === null ? op : numbers.op(last, room.record(), op, remap));
         const lists = { ops: room.ops().map(inOp), undone: room.undoneOps().map(inOp) };
-        const own = () => (numbers === null ? room.baseRecord() : numbers.record(last, room.baseRecord(), remap).record);
+        const renumbered = (record) => (numbers === null ? record : numbers.record(last, record, remap).record);
+        const own = { origin: renumbered(origin), base: renumbered(room.baseRecord()), mine: renumbered(room.record()) };
+        const start = base === null || numbers === null ? base : numbers.doors(last, { ...own, theirs: base }).start;
         // ⛓ an edit that doesn't fit the set's room of now: what is on the screen stays, with the numbers of now
-        const went = (base !== null && room.rebase(base, lists).ok) || room.rebase(own(), lists).ok;
-        if (went) list = next;
+        const went = (start !== null && room.rebase(start, lists).ok) || room.rebase(own.base, lists).ok;
+        if (went) { list = next; origin = own.origin; }
     };
 
     const now = () => {
@@ -70,19 +75,28 @@ export function followRoom({ held, index, room, read, numbers = null }) {
         canReturn: () => book.canReturn(token),
         /**
          * The room as CLOSE saves it: what leads to a room that is gone is left out, and listed in `gone` with that room's `name`.
-         * @returns {{record: object, gone: Array<{kind: string, tile: object, name: string}>}}
+         * Its doors are the set's of now unless the person changed them; `clashes`: such a door that the set had connected, with the
+         * other room's `name`.
+         * @returns {{record: object, gone: Array<{kind: string, tile: object, name: string}>, clashes: Array<{tile: object, name: string}>}}
          */
         closing: () => {
             const index = now();
-            if (numbers === null) return { record: room.record(), gone: [] };
-            const count = book.tokens().length;
+            if (numbers === null) return { record: room.record(), gone: [], clashes: [] };
+            const tokens = book.tokens();
+            const count = tokens.length;
             // ⛔ through the token, never by comparing with `count`: after a `move` that fitted nowhere `list` is an older numbering
             const toNow = (n) => {
                 if (!Number.isInteger(n) || n < 0) return n;
                 return n < list.length ? book.numberOf(list[n]) : Math.max(n, count);
             };
-            const { record, gone } = numbers.record(index, room.record(), toNow);
-            return { record, gone: gone.map((ref) => ({ ...ref, name: book.nameOf(list[ref.to]) })) };
+            const mine = room.record();
+            const doors = index !== null && tokens.every((t, n) => t === list[n])
+                ? numbers.doors(index, { origin, base: room.baseRecord(), mine, theirs: read(index) }) : { record: mine, clashes: [] };
+            const { record, gone } = numbers.record(index, doors.record, toNow);
+            return {
+                record, gone: gone.map((ref) => ({ ...ref, name: book.nameOf(list[ref.to]) })),
+                clashes: doors.clashes.map((ref) => ({ ...ref, name: book.nameOf(tokens[ref.to]) })),
+            };
         },
     });
 }
