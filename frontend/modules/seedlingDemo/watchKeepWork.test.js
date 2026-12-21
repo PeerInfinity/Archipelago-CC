@@ -53,10 +53,11 @@ describe('a room of the set, open with edits', () => {
     });
 });
 
-describe('a level edited without a set', () => {
+describe('an edited level that is no room of a set', () => {
     const LEVEL = Object.freeze({ ...NOTHING_HELD, editedLevel: 3 });
     it('the SOURCE and SIDE menus ask, with the level\'s own number', () => {
         expect(keepWorkVerdict({ by: BY_SOURCE }, LEVEL)).toEqual({ ask: 'Level 3 has unsaved edits. Discard them and change the source?' });
+        expect(keepWorkVerdict({ by: BY_SOURCE }, { ...SET, editedLevel: 3 })).toEqual(keepWorkVerdict({ by: BY_SOURCE }, LEVEL)); // a set held too
         expect(keepWorkVerdict({ by: BY_SOURCE }, { ...LEVEL, editedLevel: 0 })).toEqual({ ask: 'Level 0 has unsaved edits. Discard them and change the source?' });
     });
 });
@@ -74,6 +75,10 @@ describe('a level with unsaved edits, and something sent or opened over it', () 
 
     it('the page\'s own load of a set or an overlay leaves the level where it is', () => {
         for (const what of ['levelset', 'overlay']) expect(refusal({ by: BY_OWN, what }, LEVEL)).toBe(null);
+    });
+
+    it('…also while a saved set is held', () => {
+        expect(refusal({ by: BY_SEND, what: 'levelset', setId: 'theirs' }, { ...SET, editedLevel: 3 })).toBe(`The set was not loaded, ${REST} SEND again.`);
     });
 
     it('an unsaved set is named before the level', () => {

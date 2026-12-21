@@ -46,7 +46,7 @@ export function keepWorkVerdict({ by, what = null, setId = null }, held = NOTHIN
     const roomOpen = held.roomEdits > 0;
     if (by === BY_SOURCE) {
         if (roomOpen) return { refuse: SOURCE_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN };
-        return held.editedLevel !== null && held.heldSetId === null ? { ask: discardForSourcePrompt(held.editedLevel) } : null;
+        return held.editedLevel !== null ? { ask: discardForSourcePrompt(held.editedLevel) } : null;
     }
     // ⛓ A person's own load of a set leaves an edited level on the canvas, so only the open room is asked about
     if (by === BY_OWN) {

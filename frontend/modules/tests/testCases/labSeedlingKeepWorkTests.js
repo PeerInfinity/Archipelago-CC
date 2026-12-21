@@ -234,6 +234,12 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
     await wait(() => ed().set.edits === n, `UNDO works past the switch (${n} left)`);
   }
 
+  /* a level edited while the set is held, no room open */
+  if (!await openLevel('level 3 is open beside the set') || !await ui.paint('level 3 has one edit')) return;
+  await ui.cancelled('a set held too: the SOURCE menu', () => ui.fire('source', 'generate'), LEVEL_SOURCE_ASK);
+  await ui.refused('a set held too: a set by SEND', () => ui.send(theirs), overLevel3('set was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
+  if (!await ui.undo('the level\'s edit is undone')) return;
+
   /* ── 3. SEND that the lab does not take, and SEND that it does ── */
   at('editSetAddRoom').click();
   await wait(() => ed().set.edits === 1, 'the set is changed');
