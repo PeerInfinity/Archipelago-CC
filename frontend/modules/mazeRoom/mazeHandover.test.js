@@ -688,6 +688,17 @@ describe('the same room loaded again is a new room', () => {
             expect([hasGoal('A'), hasGoal('B')]).toEqual([false, undefined]);
         });
 
+        it('hasGoal: a walk that waits for Archipelago\'s answer still has its goal; a load ends the waiting, and then it has none', () => {
+            const { p, move } = underWay(WALKS['the Playback Bot']);
+            for (const [x, y] of [[0, 1], [1, 0], [1, 1]]) p.world.tiles[y * p.world.width + x] = E.TILE_WALL;
+            p._visualizer._openChecks.add('a check with no answer yet');
+            p._handleWalkToCommand({ kind: 'tile', region: 'A', x: 0, y: 0 }); // no way there: the answer may open one
+            const { hasGoal } = p.getPlaybackController();
+            expect([p._visualizer.isWaiting(), p._visualizer.isStuck(), hasGoal('A')]).toEqual([true, false, true]);
+            move({ sourceRegion: 'A', targetRegion: 'A' });
+            expect([p._visualizer.isWaiting(), hasGoal('A')]).toEqual([false, false]);
+        });
+
         it('the Playback Bot\'s next command after the way back walks', () => {
             const { p, move } = underWay(WALKS['the Playback Bot']);
             move({ sourceRegion: 'A', targetRegion: 'Menu' });
