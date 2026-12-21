@@ -82,7 +82,7 @@ export const SOUND_ROOMS = {
         }),
     },
     'a pull\'s gate with a rule the check cannot read': {
-        want: { verdict: 'unverified', reason: 'axis' },
+        want: { verdict: 'unverified', reason: 'rule' },
         payload: room([
             '##########',
             '#P.......X',
