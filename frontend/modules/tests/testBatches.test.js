@@ -204,6 +204,17 @@ describe('testBatches', () => {
         expect(substrateRows().some((r) => testInBatch(r, 'incremental'))).toBe(true);
     });
 
+    it('mystery claims the Mystery mode and Action Nodes rows, on push, no WebGPU (split from fast, 2026-12-21)', () => {
+        const rows = substrateRows();
+        for (const category of ['Mystery mode', 'ActionNodes']) {
+            expect(categoryInBatch(category, 'mystery'), category).toBe(true);
+            expect(categoryInBatch(category, 'fast'), category).toBe(false);
+            expect(rows.some((r) => r.category === category && testInBatch(r, 'mystery')), category).toBe(true);
+        }
+        expect(listOnPushBatches()).toContain('mystery');
+        expect(batchNeedsWebgpu('mystery')).toBe(false);
+    });
+
     it('the Region Map: its Seedling rows in playback-bot (on push), its one classic-world smoke row in fast (js-19 e2)', () => {
         expect(categoryInBatch('Region Map: Seedling', 'playback-bot')).toBe(true);
         expect(categoryInBatch('Region Map: Seedling', 'fast')).toBe(false);
