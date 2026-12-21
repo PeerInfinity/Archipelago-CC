@@ -219,6 +219,14 @@ const testMazeLabOwnSeedlingRoomKept = (tc) => inMazeLab(tc, {
     await wait(() => framed().__editorEdit.editList.length === 0, 'the edit is undone again');
     edit();
     await wait(() => set()?.openRoom === 0 && set().library_id?.startsWith(`hub-${region}-`), 'undone: the editor\'s Edit ▸ opens its room');
+    hub._closeRoomEditor();
+
+    if (!await openWorldRoom() || !await place()) return;
+    const source = framed().document.getElementById('source');
+    source.value = 'generate';
+    source.dispatchEvent(new (framed().Event)('change', { bubbles: true }));
+    upload(library); // at once, while the page there is still switching
+    await wait(() => set()?.library_id === library.library_id && frames().length === 0, 'left through its SOURCE menu: the lab\'s own Load loads');
   } finally {
     hub._closeRoomEditor();
   }
@@ -229,7 +237,7 @@ registerTest({
   name: 'Maze lab: a world\'s Seedling room open in the real Seedling page, with an edit, is not lost to Edit ▸ or to another load; undone, nothing is refused',
   description: 'lab-maze-older-issues (⚖ the maintainer 2026-12-20, 2026-12-21): the hosted maze lab on the row\'s own database (asserted '
     + 'absent), the real APWorld Editor in front, a world of a level set and a maze library. The Seedling page\'s own count of edits, read by the maze '
-    + 'page, refuses both with the approved sentences; at 0 both go on. Frame put back; world reloaded; database deleted.',
+    + 'page, refuses both with the approved sentences; at 0, or once the room there was left through its SOURCE menu, they go on. Frame put back; world reloaded; database deleted.',
   testFunction: testMazeLabOwnSeedlingRoomKept,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode

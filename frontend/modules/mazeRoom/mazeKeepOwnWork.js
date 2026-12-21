@@ -61,7 +61,11 @@ export function noteLanded(session, record, answer) {
  */
 export function framedRoomEdits(iframe, room) {
     try {
-        const edit = iframe?.contentWindow?.__editorEdit;
+        const page = iframe?.contentWindow;
+        // ⛓ its SOURCE menu names the view it is in: once that is not the editor any more, the room was left and its count is a leftover
+        const view = page?.document?.getElementById('source')?.value;
+        if (view !== undefined && view !== 'edit') return 0;
+        const edit = page?.__editorEdit;
         return edit?.set?.openRoom === room && Number.isInteger(edit.edits) ? edit.edits : 0;
     } catch {
         return 0;

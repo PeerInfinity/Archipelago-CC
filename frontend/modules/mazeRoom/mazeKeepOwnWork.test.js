@@ -184,11 +184,14 @@ describe('a kept set under "Recent sets"', () => {
 
 /** The real Seedling page behind this shape is the in-app row `maze-lab-own-seedling-room-kept`. */
 describe('framedRoomEdits', () => {
-    const frame = (edit) => ({ contentWindow: { __editorEdit: edit } });
+    const frame = (edit, view = null) => ({
+        contentWindow: { __editorEdit: edit, ...(view ? { document: { getElementById: (id) => (id === 'source' ? { value: view } : null) } } : {}) },
+    });
 
     it('the count of the room that is open there', () => {
         expect(framedRoomEdits(frame({ edits: 2, set: { openRoom: 1 } }), 1)).toBe(2);
         expect(framedRoomEdits(frame({ edits: 0, set: { openRoom: 1 } }), 1)).toBe(0);
+        expect(framedRoomEdits(frame({ edits: 2, set: { openRoom: 1 } }, 'edit'), 1)).toBe(2);
     });
 
     it.each([
@@ -198,6 +201,7 @@ describe('framedRoomEdits', () => {
         ['a refused readout with no set', frame({ status: 'refused', edits: 3 })],
         ['no room open yet', frame({ edits: 3, set: { openRoom: null } })],
         ['another room open', frame({ edits: 3, set: { openRoom: 0 } })],
+        ['its SOURCE menu switched away, the old count still there', frame({ edits: 3, set: { openRoom: 1 } }, 'generate')],
         ['no count', frame({ set: { openRoom: 1 } })],
         ['a frame that can\'t be read', { get contentWindow() { return { get __editorEdit() { throw new Error('cross-origin'); } }; } }],
     ])('%s: no edits', (_what, iframe) => {
