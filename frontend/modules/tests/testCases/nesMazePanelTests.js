@@ -1022,6 +1022,20 @@ async function followsThePlayer(tc) {
         tc.reportCondition('the NES view is up', !!up);
         if (!up) return;
         const where = () => `app ${gs.getCurrentRegion()}, panel ${panel.currentRegionId} ${cell(panel.state.player_pos)}, console ${panel._nesView?.session?.region()} ${placeIn(panel)}`;
+        // The commands the ROM has finished. An ARRIVE sent while it plays shows the new place some frames before the room is
+        // loaded (as any room load, it reads no pad meanwhile), and data-rom-state stays PLAYING: only this tells it is done.
+        const commands = () => {
+            const num = (v) => (typeof v === 'string' ? parseInt(v, 16) : v), { release, session } = panel._nesView;
+            const { space, offset, fields } = release.layout.debug_mirror;
+            return session.emu.readMem(space, num(offset) + num(fields.cmds));
+        };
+        const move = async (what, args, region, at) => {
+            const done = commands();
+            moveToRegion(...args);
+            const loaded = await tc.pollForCondition(() => commands() !== done, `${what}: the room is loaded`, 10000, 20);
+            tc.reportCondition(`${what}: the ROM has loaded the room`, !!loaded);
+            return await agreed(what, region, at) && !!loaded;
+        };
         const agreed = async (what, region, at) => {
             const ok = await tc.pollForCondition(() => gs.getCurrentRegion() === region && panel.currentRegionId === region
                 && panel._nesView?.session?.region() === region && placeIn(panel) === at && cell(panel.state.player_pos) === at, what, 10000, 50);
@@ -1031,13 +1045,11 @@ async function followsThePlayer(tc) {
         const before = blocksIn(panel);
         if (!await walkKeys(tc, 'nes', 'pushes the block', [[RIGHT, '2,1'], [RIGHT, '3,1']])) return;
         tc.reportCondition(`the block has moved (${before} / ${blocksIn(panel)})`, blocksIn(panel) !== before);
-        moveToRegion('A', 'Menu', 'GameStart');
-        if (!await agreed('moved into the room the console is in', 'A', start)) return;
+        if (!await move('moved into the room the console is in', ['A', 'Menu', 'GameStart'], 'A', start)) return;
         const back = await tc.pollForCondition(() => blocksIn(panel) === before, 'the block is back', 5000, 50);
         tc.reportCondition('it is a fresh room: the block is back', !!back);
 
-        moveToRegion('Out', 'A');
-        if (!await agreed('moved into another room, no exit named', 'Out', cell(rooms.Out.playable_payload.entrance))) return;
+        if (!await move('moved into another room, no exit named', ['Out', 'A'], 'Out', cell(rooms.Out.playable_payload.entrance))) return;
 
         const { dispatcher } = panel.apis, { publish } = dispatcher;
         const moves = [];

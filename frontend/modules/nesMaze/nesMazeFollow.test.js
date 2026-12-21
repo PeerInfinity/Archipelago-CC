@@ -138,6 +138,21 @@ describe('the console goes where the app has the player', () => {
     });
 });
 
+describe('the room load of a follow', () => {
+    it('is over when the ROM counts the command: a press in that frame is read (the in-app row waits for it), in the same room too', () => {
+        for (const [at, press, to] of [[OUT_OWN, 3, { region: 'B' }], [START, 1, { region: 'A', x: START.x + 1, y: START.y }]]) {
+            const w = standing(ROMS.get(PLAIN));
+            const done = w.dbg('cmds');
+            w.elsewhere(at);
+            let n = 0;
+            for (; n < 30 && w.dbg('cmds') === done; n++) w.frames(1);
+            expect(n).toBeLessThan(30);
+            w.press(press, 40);
+            expect(w.s.place()).toMatchObject(to);
+        }
+    });
+});
+
 describe('the ROM\'s own moves are not followed again', () => {
     for (const way of WAYS) {
         it(`${way.name}: one ARRIVE for each answer`, () => {
