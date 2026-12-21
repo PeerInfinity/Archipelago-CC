@@ -193,6 +193,7 @@ import './modules/tests/testCases/omsiScheduleTests.js';
 import './modules/tests/testCases/omsiUnlockTests.js';
 import './modules/tests/testCases/omsiRegionSplitTests.js';
 import './modules/tests/testCases/mazeConsumableTileTests.js';
+import './modules/tests/testCases/newLoopResetsTests.js';
 import './modules/tests/testCases/mazeTileArtTests.js';
 import './modules/tests/testCases/mazeRoomPanelTests.js';
 import './modules/tests/testCases/mazeThingTests.js';
