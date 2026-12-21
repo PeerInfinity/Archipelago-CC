@@ -136,21 +136,28 @@ default) that first hop is taken automatically at load, exactly as
 
 | Control | Function |
 |---------|----------|
-| **Start** | Begin processing the action queue |
+| **Start** | Take the player to the start region and process the action queue from its first action |
 | **Pause** | Stop processing mid-queue (resume from same point) |
 | **Resume** | Continue from where you paused |
-| **Restart** | Reset the loop (refill mana) and start the queue from the beginning |
+| **Restart** | Start a new loop (refill mana, back to the start region) and run the queue from the beginning |
 | **Speed slider** | Adjust game speed (0.5x to 1000x, default 100x; the number box beside it takes 0.1x to 1000x) |
 | **Instant mode** | Global: timer actions complete in one frame (disables speed slider). Same outcome as normal speed, only faster: an action the pool cannot pay for drains what is left into region XP, does not complete, and the loop resets. Distinct from the per-block **Instant** checkbox described under [Block Modes](#playing-a-substrate-region-block-modes) |
 | **Auto-restart** | Keep the queue running instead of stopping when a loop reset interrupts it. Applies to resets **loops itself causes** — running the pool dry. A reset the underlying game causes (Journey to Ascension, Idle Loops) always continues, because the game has already restarted and stopping would only strand the queue behind it |
 | **Auto-resume** | Automatically resume processing when new actions are added after queue completion |
 | **Auto-remove** | Remove completed location checks and fully-explored explore actions from the queue |
-| **Clear queue** | Remove all queued actions |
+| **Clear queue** | Remove all queued actions and start a new loop (refill mana, back to the start region) |
 | **Clear explores** | Remove only explore actions from the queue |
+
+### Where the queue begins
+
+In Loop mode an empty queue ends at the **loop start** (below), wherever the player stands: one rule, `gameState.getLastRegionInPath()`. Every
+add that would begin the queue in another region is refused in one place (`gameState.refuseQueueStart`), and the Loops panel's banner names the
+click (`loops:clickIgnored`). A map's "Extend the path from its end" walks the whole way from the start, Action Nodes plans from it, and Start
+(or Step on a queue that hasn't run) takes the player there first; Resume moves nobody. Outside Loop mode none of this applies.
 
 ### Where a reset puts you
 
-**Clear queue** and a reset from running the pool dry (`fireLoopResetTeleport`, the
+**Clear queue**, **Restart** and a reset from running the pool dry (`fireLoopResetTeleport`, the
 maze and text-adventure legs) teleport the player to the **loop start** — where
 the LOAD put the player — by ONE rule (`LoopState._resolveLoopStartRegion`, public
 as `loops.getLoopStartRegion`; the mana-out leg asks it rather than keeping a
@@ -165,7 +172,7 @@ copy):
   stages, or skip off) the **declared start**, where the menu lists every exit —
   the same place the menu panel's Restart returns to.
 
-Until APWORLD SUBSTRATE CHANGE S3 both resets preferred the resolved start
+Until APWORLD SUBSTRATE CHANGE S3 the resets preferred the resolved start
 outright, so a multi-exit world's reset landed on its first placed stage.
 
 ### Processing States

@@ -1,7 +1,7 @@
 // Core state and UI for this module
 import loopStateSingleton from './loopStateSingleton.js';
 import { LoopUI } from './loopUI.js';
-import { handleUserLocationCheckForLoops, handleUserItemCheckForLoops, handleUserExitClickedForLoops, handleLoopExploreCompletedForLoops, initializeLoopEvents } from './loopEvents.js'; // Import handlers
+import { handleUserLocationCheckForLoops, handleUserItemCheckForLoops, handleUserExitClickedForLoops, handleLoopExploreCompletedForLoops, initializeLoopEvents, publishClickIgnored } from './loopEvents.js'; // Import handlers
 import panelManagerInstance from '../../app/core/panelManager.js';
 
 // Cost generation and management
@@ -540,6 +540,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     clearActionsAt: initializationApi.getModuleFunction('gameState', 'clearActionsAt'),
     removeAllActionsOfType: initializationApi.getModuleFunction('gameState', 'removeAllActionsOfType'),
     getCurrentRegion: initializationApi.getModuleFunction('gameState', 'getCurrentRegion'),
+    getQueueEndRegion: initializationApi.getModuleFunction('gameState', 'getQueueEndRegion'),
     getRegionCounts: initializationApi.getModuleFunction('gameState', 'getRegionCounts'),
     setStartRegions: initializationApi.getModuleFunction('gameState', 'setStartRegions'),
     isStartRegion: initializationApi.getModuleFunction('gameState', 'isStartRegion'),
@@ -567,6 +568,12 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
   initializationApi.getModuleFunction('gameState', 'setCustomActionGuard')?.(
     (actionName, regionName) => loopStateSingleton.customActionRefusal(actionName, regionName),
   );
+  // A queue begins at the loop start (⚖ the maintainer 2026-12-21, 502494b0): gameState refuses every other beginning,
+  // whoever asks, and the Loops panel's banner says so.
+  initializationApi.getModuleFunction('gameState', 'setQueueStartRule')?.({
+    start: () => loopStateSingleton._resolveLoopStartRegion(),
+    refused: publishClickIgnored,
+  });
   
   if (!gameStateAPI.getPath) {
     log('error', '[Loops Module] Could not get gameState API functions');

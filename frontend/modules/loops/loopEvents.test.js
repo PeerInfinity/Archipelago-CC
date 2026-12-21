@@ -32,6 +32,8 @@ const gameStateAPI = {
   },
   getPath: () => pathState,
   getCurrentRegion: () => currentRegionValue,
+  // gameState's own answer (gameState/queueStart.test.js): the last move's end, else the start.
+  getQueueEndRegion: () => pathState.findLast((e) => e.type === 'regionMove')?.destinationRegion ?? currentRegionValue,
   getState: () => ({ isLoopModeActive: mockLoopModeActive }),
 };
 
@@ -275,7 +277,7 @@ describe('loopEvents — append-or-feedback (loopQueue "append")', () => {
       });
     });
 
-    it('falls back to currentRegion when the queue has no regionMove entries', () => {
+    it('asks gameState where a queue without a move ends', () => {
       currentRegionValue = 'startRegion';
 
       handleUserLocationCheckForLoops({

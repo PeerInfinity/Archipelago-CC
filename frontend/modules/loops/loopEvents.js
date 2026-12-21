@@ -65,30 +65,11 @@ function buildMoveSequence(path) {
 }
 
 /**
- * Compute the "end region" of the loops queue: the destinationRegion
- * of the last `regionMove` entry in gameState.path, falling back to
- * the player's currentRegion when no regionMove entries exist.
- * Mirrors the implicit-region resolution in gameState's
- * addLocationCheck / addCustomAction.
- *
- * @returns {string|null}
- */
-function getQueueEndRegion(gameStateAPI) {
-  const path = gameStateAPI?.getPath?.() || [];
-  for (let i = path.length - 1; i >= 0; i--) {
-    if (path[i]?.type === 'regionMove') {
-      return path[i].destinationRegion;
-    }
-  }
-  return gameStateAPI?.getCurrentRegion?.() ?? null;
-}
-
-/**
  * Emit loops:clickIgnored so the loops panel can show inline feedback
  * for a dropped click. Best-effort — silently no-ops if the eventBus
  * isn't wired (e.g. headless tests that don't initialize loopEvents).
  */
-function publishClickIgnored({ kind, regionName, expectedRegion, payload, reason = null }) {
+export function publishClickIgnored({ kind, regionName, expectedRegion, payload, reason = null }) {
   if (!_eventBus?.publish) return;
   _eventBus.publish('loops:clickIgnored', {
     kind,                  // 'location' | 'exit' | 'move' | 'explore'
@@ -197,7 +178,7 @@ function appendLocationOrFeedback(locationName, regionName, isLocationDiscovered
     log('error', '[LoopsModule] GameState API not available');
     return;
   }
-  const queueEnd = getQueueEndRegion(gameStateAPI);
+  const queueEnd = (gameStateAPI.getQueueEndRegion?.() ?? null);
   if (queueEnd !== regionName) {
     log('info', `[LoopsModule] Dropping locationCheck for ${locationName} in ${regionName}: queue ends in ${queueEnd}`);
     publishClickIgnored({
@@ -433,7 +414,7 @@ function appendExitOrFeedback({ exitName, sourceRegion, destinationRegion, isDis
     log('error', '[LoopEvents] GameState API not available');
     return;
   }
-  const queueEnd = getQueueEndRegion(gameStateAPI);
+  const queueEnd = (gameStateAPI.getQueueEndRegion?.() ?? null);
   if (queueEnd !== sourceRegion) {
     log('info', `[LoopEvents] Dropping exitClicked for ${exitName} in ${sourceRegion}: queue ends in ${queueEnd}`);
     publishClickIgnored({

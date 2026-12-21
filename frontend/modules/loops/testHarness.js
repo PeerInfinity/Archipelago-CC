@@ -57,6 +57,7 @@ export function makeWired({ snapshot, staticData, startRegion = 'Menu' } = {}) {
       getState: () => gs,
       getPath: () => gs.getPath(),
       getCurrentRegion: () => gs.getCurrentRegion(),
+      getQueueEndRegion: () => gs.getLastRegionInPath(),
       clearPath: () => gs.clearPath(),
       removeAllActionsOfType: (t, n) => gs.removeAllActionsOfType(t, n),
       trimPath: (r, i) => gs.trimPath(r, i),

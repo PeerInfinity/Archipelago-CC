@@ -462,6 +462,12 @@ export const BUILT_IN_ACTIONS = Object.freeze([
             if (checksBlocked(ctx)) return { ok: false, reason: 'checks-disabled' };
             if (ctx.value === 'addToPath') {
                 const route = ctx.settings?.region?.[BUILT_IN_IDS.route];
+                // "Move the player there" adds nothing to the path, so the check would begin the Loops queue: asked before
+                // the move, a refused click moves nobody. The other routes begin at the start.
+                if (validRoute(route) && route.from === 'player'
+                    && h.gameState?.refuseQueueStart?.('location', ctx.regionName, { locationName: ctx.locationName })) {
+                    return { ok: false, reason: 'queue-start', moved: null };
+                }
                 const moved = validRoute(route) ? routeTo(h, ctx.regionName, route, ctx.panelId) : null;
                 const added = actions.addLocationCheckToPath(h, ctx.locationName, ctx.regionName);
                 return { ...added, moved };

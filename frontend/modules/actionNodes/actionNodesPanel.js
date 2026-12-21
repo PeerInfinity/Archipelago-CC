@@ -284,12 +284,7 @@ export class ActionNodesPanel {
  * where it is queued). `{ok}` or `{ok: false, code, text}`.
  */
 export function queueAct(gs, nodeId, label, { runtime = null, queue = [] } = {}) {
-    const path = gs?.getPath?.() ?? gs?.path ?? [];
-    let end = null;
-    for (let i = path.length - 1; i >= 0; i--) {
-        if (path[i].type === 'regionMove') { end = path[i].destinationRegion; break; }
-    }
-    end = end ?? gs?.getCurrentRegion?.() ?? null;
+    const end = gs?.getLastRegionInPath?.() ?? null;
     if (end !== nodeId) {
         return {
             ok: false, code: RUNTIME_REFUSALS.queueElsewhere,

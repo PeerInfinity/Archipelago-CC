@@ -36,12 +36,16 @@ While the queue waits for you to play the region yourself, a click there acts at
 
 ## Running it
 
+The queue always begins in the start region. While it is empty, a click that would add something in a later region is ignored, and the
+panel says so. **Start** takes you back to the start region when the queue begins from its first action; **Resume** leaves you where you
+are. Hard Reset takes you there too.
+
 | Control | What it does |
 |---|---|
 | **Start** / **Pause** / **Resume** | Run the queue, or pause it. |
-| **Restart** | Go back to the first action, refill the mana, and run. |
+| **Restart** | Start a new loop: a walk under way stops, you go back to the start region, the mana is refilled, and the queue runs from its first action. |
 | **Step** | Run the next action, then pause. At the end of the queue it becomes **Reset**: back to the start, mana refilled, paused. |
-| **Clear Queue** | Remove every action and go back to the start region. |
+| **Clear Queue** | Remove every action and start a new loop: a walk under way stops, you go back to the start region and the mana is refilled. |
 | **Expand All** / **Collapse All** | Open or fold every block. |
 | **Compact View** | Show the queue as one table. |
 
