@@ -618,8 +618,20 @@ async function panelClicksExitInLoopMode(tc) {
   const showAll = document.querySelector('#show-all-regions');
   const allShown = !!showAll?.checked;
   const setShowAll = (on) => { if (showAll && showAll.checked !== on) { showAll.checked = on; showAll.dispatchEvent(new Event('change')); } };
+  // The load drops the loop costs an earlier row left, after `rulesLoaded`, and leaves Loop mode with them: wait for it.
+  const load = async () => {
+    let cleared = false;
+    const onCleared = () => { cleared = true; };
+    tc.eventBus.subscribe('costDataManager:cleared', onCleared, 'tests');
+    try {
+      await tc.loadRulesFromFile(ADVENTURE);
+      tc.reportCondition('the load is through with the loop costs', await tc.pollForCondition(() => cleared, 'the loop costs cleared', WAIT, 25));
+    } finally {
+      tc.eventBus.unsubscribe('costDataManager:cleared', onCleared, 'tests');
+    }
+  };
   try {
-    await withStrips(tc, { load: () => tc.loadRulesFromFile(ADVENTURE), loop: true, ownDiscovery: true }, async (t) => {
+    await withStrips(tc, { load, loop: true, ownDiscovery: true }, async (t) => {
       setShowAll(false); // ticked, an exit click shows the region instead of moving the player
       const discoveryOn = () => t.ctx.getSetting('moduleSettings.discovery.enableDiscoveryMode', false);
       tc.reportCondition('Loop mode turned Discovery mode on', await tc.pollForCondition(discoveryOn, 'Discovery mode on', WAIT, 50));
