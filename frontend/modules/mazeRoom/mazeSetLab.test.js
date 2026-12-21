@@ -31,7 +31,7 @@ import { validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js'
 import { projectRegionToMaze } from '../procgenPipeline/regionAtlasMazeProjection.js';
 import { seedlingMazeProjectionDeps } from '../flashPanel/seedlingAtlasAnalysis.js';
 import { roomsOfSet } from '../seedlingDemo/seedlingSetAdapter.js';
-import { MAZE_CONDITION_DEPS, emptyMazeOverlay, mazeGridFor } from './mazeAtlasDerivation.js';
+import { MAZE_CONDITION_DEPS, emptyMazeOverlay, exitRuleKey, mazeGridFor } from './mazeAtlasDerivation.js';
 import { createEditSession } from '../procgenCore/editCore.js';
 import { worldLinkToDeletedExit } from './mazeCloseRefusal.js';
 import { ADAPTER_FNS } from '../procgenCore/setEditorView.js';
@@ -1119,6 +1119,26 @@ describe('⛓⛓⛓ W4 — the REPORT rows a world can only answer PER PART', ()
             ruleKeys: b.ruleKeys, compileRegionAtlas, validateRegionAtlas,
         });
         expect(rep.rows.filter((r) => r.kind === 'derive').map((r) => r.text)).toEqual([why]);
+        // the same sentence alone in the part's own row, in the list of doors, and after a refused edit
+        expect(b.reportRows(record, rep).filter((r) => r.kind === 'inert-rule')).toEqual([{ severity: 'warn', kind: 'inert-rule', text: why }]);
+        expect(worldDoorRows(record, h.parts, h.deps)).toEqual({ ok: false, why });
+        const refused = createWorldSetAdapter({ parts: h.parts }).apply(record, {
+            op: 'set-access-rule', room: offset + 1, target: exitRuleKey('exit_3'), rule: { rule: 'True_' },
+        });
+        expect(refused).toEqual({ ok: false, description: why, reason: 'MazeAtlasDerivationError' });
+    });
+
+    it('any other reason a part does not derive keeps today\'s words in all three', () => {
+        const h = w4Session();
+        const b = w4Bindings(h);
+        const record = structuredClone(h.session.record());
+        const offset = partSpans(record, h.parts).find((s) => s.part.id === 'mz').offset;
+        record.parts.mz.entries[1].payload.entrance = { x: 0, y: 0 };
+        expect(b.reportRows(record, null).find((r) => r.severity === 'warn').text).toMatch(/^part "mz": its own atlas does not derive, so its authored rules cannot be scanned — .*stands on a WALL/);
+        expect(worldDoorRows(record, h.parts, h.deps).why).toMatch(/^the world's atlas does not derive, so there are no exits to offer — .*stands on a WALL/);
+        expect(createWorldSetAdapter({ parts: h.parts }).apply(record, {
+            op: 'set-access-rule', room: offset + 1, target: exitRuleKey('exit_3'), rule: { rule: 'True_' },
+        }).description).toMatch(/^world: part "mz": .*stands on a WALL/);
     });
 
     it('`reportOver` prints neither row for a world, and the binding adds both', () => {

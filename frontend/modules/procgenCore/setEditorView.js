@@ -2359,7 +2359,7 @@ export function mountSetEditor({
                 members.push({ kind: 'region-atlas', doc: atlasMember });
             }
         } else {
-            notes.push(`no \`rules.json\` member — ${rep.download.rules.why}`);
+            notes.push(`no \`rules.json\` member — ${rep.download.rules.bundleWhy ?? rep.download.rules.why}`);
         }
         const indent = indentNow();
         let bytes;

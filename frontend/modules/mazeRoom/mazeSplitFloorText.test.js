@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { reportOver, ruleTargetsOver } from '../procgenCore/setEditorCore.js';
 import { TILE_FLOOR, TILE_WALL } from '../shared/procgen/mazeAlgorithms/gridTiles.js';
-import { deriveAtlasOf, emptyMazeOverlay } from './mazeAtlasDerivation.js';
-import { setRecord } from './mazeSetAdapter.js';
+import { deriveAtlasOf, emptyMazeOverlay, exitRuleKey } from './mazeAtlasDerivation.js';
+import { createMazeSetAdapter, setRecord } from './mazeSetAdapter.js';
 
 const PACK = JSON.parse(readFileSync(new URL('../../region-libraries/demo-maze-pack.json', import.meta.url), 'utf8'));
 const WIDTH = 7;
@@ -21,6 +21,7 @@ function recordOf(rows, extra = {}) {
     });
     return setRecord(pack, emptyMazeOverlay());
 }
+const RULE = { op: 'set-access-rule', room: 1, target: exitRuleKey('exit_3'), rule: { rule: 'True_' } };
 const NAME = PACK.entries[1].entry_id;
 
 const reported = (record) => {
@@ -46,11 +47,13 @@ describe('a split floor, in REPORT and in the access-rule form', () => {
         const record = recordOf(rows, extra);
         expect(reported(record)).toEqual([{ severity: 'error', kind: 'derive', text: says }]);
         expect(ruleTargetsOver(record, 1, {}, { deriveAtlasOf })).toMatchObject({ exits: [], why: says });
+        expect(createMazeSetAdapter().apply(record, RULE)).toMatchObject({ ok: false, description: says });
     });
 
     it('another reason the room does not derive keeps today\'s words', () => {
         const record = recordOf(FOUR, { entrance: { x: 0, y: 0 } });
         expect(reported(record)[0].text).toMatch(/^the atlas could not be derived — .*stands on a WALL/);
         expect(ruleTargetsOver(record, 1, {}, { deriveAtlasOf }).why).toMatch(/^the exit targets could not be derived — .*stands on a WALL/);
+        expect(createMazeSetAdapter().apply(record, RULE).description).toMatch(/^mazeAtlasDerivation: .*stands on a WALL/);
     });
 });

@@ -405,8 +405,8 @@ export function gateabilityOf(atlas, regionId, exitId) {
     };
 }
 
-/** ⛓ A derivation error's own sentence for a person (`reportText`, an own property the substrate sets), shown without this page's frame, or null. */
-const ownReportText = (e) => (Object.hasOwn(e, 'reportText') && typeof e.reportText === 'string' ? e.reportText : null);
+/** ⛓ A derivation error's own sentence for a person (`reportText`, an own property the substrate sets), shown without a page's frame, or null. */
+export const ownReportText = (e) => (Object.hasOwn(e, 'reportText') && typeof e.reportText === 'string' ? e.reportText : null);
 
 /**
  * The rule targets of ONE room: every exit id the derivation gives it — each
@@ -594,7 +594,8 @@ export function reportOver({
         derived = deriveAtlasOf(record, deps);
     } catch (e) {
         if (!(e instanceof Error)) throw e;
-        add('error', 'derive', ownReportText(e) ?? `the atlas could not be derived — ${e.message}`);
+        const own = ownReportText(e);
+        add('error', 'derive', own ?? `the atlas could not be derived — ${e.message}`);
         return Object.freeze({
             rows: Object.freeze(rows),
             rules: null,
@@ -603,6 +604,8 @@ export function reportOver({
                 rules: Object.freeze({
                     allowed: false,
                     why: 'the atlas does not derive, so there is nothing to compile',
+                    // ⛓ the bundle's note says this instead (⚖ the maintainer 2026-12-21); every other door says `why`
+                    ...(own === null ? {} : { bundleWhy: own }),
                 }),
             }),
         });

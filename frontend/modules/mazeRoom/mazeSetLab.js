@@ -34,7 +34,7 @@
 import { exitPocketRefusalOf } from './mazeExitPocket.js';
 import { classifyDocument } from '../presets/documentBundle.js';
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
-import { OVERVIEW, inertRulesOf, overlayLocationCount } from '../procgenCore/setEditorCore.js';
+import { OVERVIEW, inertRulesOf, overlayLocationCount, ownReportText } from '../procgenCore/setEditorCore.js';
 import { deriveWorldAtlasOf, worldRulesJsonOf } from '../procgenCore/worldDerivation.js';
 /**
  * ⛓ THE MAZE FLAVOUR'S NAME, from the module that DEFINES it — never the
@@ -905,18 +905,7 @@ export function worldSetBindings({
             validateForDownload: (session) => validateWorldForDownload(session, parts),
             deriveAtlasOf: (record, d) => deriveWorldAtlasOf(record, {
                 deps: d ?? deps,
-                // ⛓ a part's own sentence about a room names the room by the WORLD's number, the one on screen
-                parts: partSpans(record, parts).map(({ part, offset }) => ({
-                    ...part,
-                    deriveAtlasOf: (...args) => {
-                        try {
-                            return part.deriveAtlasOf(...args);
-                        } catch (e) {
-                            if (typeof e?.reportTextAt === 'function') e.reportText = e.reportTextAt(offset);
-                            throw e;
-                        }
-                    },
-                })),
+                parts: withWorldRoomNumbers(record, parts),
             }),
             rulesJsonOf: (session, d, { compileRegionAtlas } = {}) => {
                 // ⛓ F1 (⚖ the maintainer 920710cc): a world holding a maze room with interior exits is refused by name too
@@ -1079,6 +1068,19 @@ export function worldSetBindings({
         addRoomOp: null,
     };
 }
+
+/** ⛓ The parts, each naming a room by the WORLD's number, the one on screen, when its derivation says a sentence of its own about it. */
+const withWorldRoomNumbers = (record, parts) => partSpans(record, parts).map(({ part, offset }) => ({
+    ...part,
+    deriveAtlasOf: (...args) => {
+        try {
+            return part.deriveAtlasOf(...args);
+        } catch (e) {
+            if (typeof e?.reportTextAt === 'function') e.reportText = e.reportTextAt(offset);
+            throw e;
+        }
+    },
+}));
 
 /** ⛓ lab-maze-small-fixes — what the maze lab says when a room's CLOSE is refused (`mazeCloseRefusal.js`). */
 function closeRefusalText(error, setSession, roomSession, room, shown = room) {
@@ -1247,10 +1249,10 @@ export function worldDownloadMembers(session, parts, { validate = true } = {}) {
 export function worldDoorRows(record, parts, deps) {
     let derived;
     try {
-        derived = deriveWorldAtlasOf(record, { parts, deps });
+        derived = deriveWorldAtlasOf(record, { parts: withWorldRoomNumbers(record, parts), deps });
     } catch (e) {
         if (!(e instanceof Error)) throw e;
-        return { ok: false, why: `the world's atlas does not derive, so there are no exits to `
+        return { ok: false, why: ownReportText(e) ?? `the world's atlas does not derive, so there are no exits to `
             + `offer — ${e.message}` };
     }
     const byPart = new Map();
@@ -1570,7 +1572,7 @@ export function worldPartReportRows(record, parts, deps, {
             + 'counts every part\'s. It therefore reads 0/0 on an empty world and DISAGREES the '
             + 'moment any part holds a location. The per-part rows below are the answer.',
     });
-    for (const part of parts) {
+    for (const part of withWorldRoomNumbers(record, parts)) {
         const partRecord = partRecordOf(record, part);
         let atlas = derivedById.get(part.id) ?? null;
         try {
@@ -1580,7 +1582,7 @@ export function worldPartReportRows(record, parts, deps, {
             rows.push({
                 severity: 'warn',
                 kind: 'inert-rule',
-                text: `part "${part.id}": its own atlas does not derive, so its authored rules `
+                text: ownReportText(e) ?? `part "${part.id}": its own atlas does not derive, so its authored rules `
                     + `cannot be scanned — ${e.message}`,
             });
             continue;

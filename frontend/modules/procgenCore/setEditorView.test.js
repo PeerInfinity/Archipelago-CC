@@ -2139,6 +2139,22 @@ describe('⛓⛓⛓ EDITOR v3 E2b — the SAME mount, bound to `mazeSetAdapter`,
         expect(back.members.find((m) => m.kind === 'region-atlas').doc.description).toBe('the door\'s copy');
         expect(rep.atlas.description).not.toBe('the door\'s copy');
     });
+    it('a bundle without rules says a split floor\'s own sentence; the rules button keeps the short reason', async () => {
+        const h = mazeHarness({ loadZip: async () => loadJSZipNode() });
+        const { payload } = h.session.record().library.entries[1];
+        const tiles = [...payload.tiles];
+        for (const [x, y] of [[8, 9], [9, 8], [8, 7], [7, 8]]) tiles[y * payload.width + x] = 1;
+        tiles[8 * payload.width + 8] = 0;
+        const out = h.session.apply({ op: 'replace-room', room: 1, payload: { ...payload, tiles } });
+        expect(out.ok, out.description).toBe(true);
+        const rep = h.ui.runReport();
+        const says = rep.rows.find((r) => r.kind === 'derive').text;
+        expect(says).toMatch(/^Room 1 \("mz_hub"\) can't be exported: 6 tiles of its floor/);
+        expect(rep.download.rules.why).toBe('the atlas does not derive, so there is nothing to compile');
+        await pressDownload(h, 'editDownloadBundle', '__editorSetBundlePresses', '__editorSetBundleKinds');
+        expect(globalThis.__editorSetBundleKinds).not.toContain('rules');
+        expect(textOf(h, 'editSetNote')).toContain(`no \`rules.json\` member — ${says}`);
+    });
     it('…and a hook that THROWS refuses the bundle by name, writing nothing', async () => {
         const h = mazeHarness({
             loadZip: async () => loadJSZipNode(),
