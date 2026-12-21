@@ -1,0 +1,199 @@
+/**
+ * nes-maze-rom S18, the Maze panel's end (⚖ the maintainer 2026-12-20 4d84b897, "Follow the player"): a region load that puts
+ * the player somewhere puts the NES console there too. The real `MazeRoomUI` (`applyLoadedRegion`, its adopt, `syncView`),
+ * the real procgenPlayer answers (`arrivedFromFor`, `sharesWorld`), the real session and ROM. Stand-ins: the NES view's
+ * canvas and buttons, the frame loop (`w.frames`), and the dispatcher chain, synchronous as the app's is.
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const settings = vi.hoisted(() => ({ value: 'nes', async getSetting() { return this.value; }, async updateSetting(_k, v) { this.value = v; return true; } }));
+vi.mock('../../app/core/settingsManager.js', () => ({ default: settings }));
+
+const { loadEngineRelease } = await import('../../../scripts/nesrom/engineRelease.mjs');
+const { nesArtSourcesSync } = await import('../../../scripts/nesrom/nesArt.mjs');
+const { installRafShim, uninstallRafShim } = await import('../loops/testHarness.js');
+const { createGameStateSingleton, _testOnly_resetGameStateSingleton } = await import('../gameState/singleton.js');
+const discoveryStateSingleton = (await import('../discovery/singleton.js')).default;
+const { _testOnly_resetModuleState } = await import('../mazeRoom/index.js');
+const { MazeRoomUI } = await import('../mazeRoom/mazeRoomUI.js');
+const { deserializeMazeWorld } = await import('../mazeRoom/mazeRoomEngine.js');
+const { loadJsnes } = await import('../nesEmulator/nesEmulator.js');
+const { ROM_STATE } = await import('../nesRom/apnesHost.js');
+const { WAYS, refusedExitRules } = await import('../nesRom/refusedExit.testkit.js');
+const { buildRomImage } = await import('../nesRom/romImage.js');
+const { arrivedFromFor } = await import('../procgenPlayer/procgenPlayerEngine.js');
+const { createNesMazeSession } = await import('./nesMazeSession.js');
+const { NesMazeView } = await import('./nesMazeView.js');
+
+beforeAll(installRafShim);
+afterAll(uninstallRafShim);
+await loadJsnes();
+const rel = loadEngineRelease();
+const [PLAIN, CROSSING] = [WAYS.find((w) => !w.crosses), WAYS.find((w) => w.crosses)];
+const ROMS = new Map(WAYS.map((way) => { const rules = refusedExitRules(way); return [way, buildRomImage({ engine: rel.engine, layout: rel.layout, rules, art: nesArtSourcesSync(rules) })]; }));
+const BUTTON = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
+const flush = () => new Promise((r) => { setTimeout(r, 0); });
+
+beforeEach(() => { settings.value = 'nes'; _testOnly_resetModuleState(); discoveryStateSingleton.eventBus = { publish: () => {} }; });
+afterEach(() => { MazeRoomUI.moduleApis = undefined; vi.restoreAllMocks(); });
+
+/** The panel with the NES view of the world up and in play. `w.move(data)` = another panel's `user:regionMove`. */
+async function up(way = PLAIN) {
+    const sidecars = refusedExitRules(way).preset_sidecars['1'];
+    const level = deserializeMazeWorld(sidecars.A.playable_payload), out = deserializeMazeWorld(sidecars.Out.playable_payload);
+    const warehouse = new Map([['A', { world: level }], ['B', { world: level }], ['Out', { world: out }]]);
+    _testOnly_resetGameStateSingleton();
+    const gs = createGameStateSingleton({ subscribe: () => () => {}, unsubscribe: () => {}, publish: () => {} });
+    gs.setStartRegions(['A']);
+    const panel = new MazeRoomUI(null, {});
+    panel.render = () => {};
+    panel.rootElement = { focus: () => {} };
+    panel._obstacleEvents = { collect: () => {} };
+    const w = { panel, gs, moves: [], after: () => {} };
+    w.move = (data) => {
+        w.moves.push(`${data.sourceRegion}>${data.targetRegion}`);
+        const { world } = warehouse.get(data.targetRegion);
+        const same = data.fromReset !== true && world.sharedWorld && warehouse.get(data.sourceRegion)?.world === world;
+        panel.applyLoadedRegion({ region_id: data.targetRegion, world, arrivedFrom: arrivedFromFor(warehouse, data), ...(same ? { sameWorld: true } : {}) });
+        gs.setCurrentRegion(data.targetRegion);
+        w.after(data);
+        return gs.getCurrentRegion();
+    };
+    MazeRoomUI.moduleApis = { dispatcher: { publish: (e, data) => { if (e === 'user:regionMove') w.move(data); } } };
+    const rom = ROMS.get(way);
+    const s = w.s = createNesMazeSession({
+        rom: rom.bytes, built: rom, layout: rel.layout,
+        app: { checkLocation() {}, collectEvent() {}, mayMove: () => true, moveRegion: (m) => w.move(m) },
+    });
+    const send = s.host.send;
+    w.commands = [];
+    s.host.send = function (cmd, arg) { w.commands.push([cmd, arg]); return send.call(this, cmd, arg); };
+    const view = w.view = Object.assign(Object.create(NesMazeView.prototype), {
+        session: null, building: false, running: true, _unsubs: [], downloadUrl: null, stop() { this.running = false; }, releaseKeys() {}, handleKey() {},
+    });
+    panel._nesView = view;
+    w.move({ sourceRegion: 'Menu', targetRegion: 'A', exitName: 'GameStart' });
+    view.session = s;
+    w.frames = async (n) => { for (let i = 0; i < n && view.running; i++) { s.frame(); await flush(); } };
+    w.press = async (d, n = 14) => { s.setButtons([BUTTON[d]]); await w.frames(1); s.setButtons([]); await w.frames(n); };
+    for (let i = 0; i < 300 && s.romState() !== ROM_STATE.PLAYING; i++) await w.frames(1);
+    await w.frames(40);
+    for (const d of way.walk) await w.press(d);
+    w.moves.length = 0;
+    w.commands.length = 0;
+    return w;
+}
+/** The app, the panel and the console are in the same room, the console on the JS view's cell. */
+function agreed(w, region) {
+    const { x, y } = w.panel.state.player_pos;
+    expect([w.gs.getCurrentRegion(), w.panel.currentRegionId, w.s.place()]).toEqual([region, region, { region, x, y }]);
+}
+
+describe('a load from elsewhere: app, panel and console agree, on the JS view\'s cell', () => {
+    for (const [what, data, region] of [
+        ['a move through an exit', { sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' }, 'Out'],
+        ['a move with no exit name', { sourceRegion: 'A', targetRegion: 'Out' }, 'Out'],
+        ['a loop reset', { sourceRegion: 'B', targetRegion: 'A', fromReset: true, updatePath: false }, 'A'],
+        ['an exit\'s name from a room that does not have it', { sourceRegion: 'A', targetRegion: 'Out', exitName: 'Out -> B' }, 'Out'],
+    ]) {
+        it(what, async () => {
+            const w = await up();
+            w.move(data);
+            await w.frames(40);
+            agreed(w, region);
+            expect(w.moves.length).toBe(1);
+        });
+    }
+
+    it('a walk of several moves in a row', async () => {
+        const w = await up();
+        w.move({ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' });
+        w.move({ sourceRegion: 'Out', targetRegion: 'B', exitName: 'Out -> B' });
+        await w.frames(40);
+        agreed(w, 'B');
+        w.move({ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' });
+        w.move({ sourceRegion: 'Out', targetRegion: 'A' });
+        await w.frames(40);
+        agreed(w, 'A');
+    });
+
+    it('then its own exit is one move, from the room it is in', async () => {
+        const w = await up();
+        w.move({ sourceRegion: 'A', targetRegion: 'Out' });
+        await w.frames(40);
+        w.moves.length = 0;
+        await w.press(3, 40);
+        expect(w.moves).toEqual(['Out>B']);
+        agreed(w, 'B');
+    });
+
+    it('a move inside a level that keeps the player\'s cell tells the console nothing', async () => {
+        const w = await up();
+        const at = w.s.place();
+        w.move({ sourceRegion: 'B', targetRegion: 'A', exitName: 'B -> A' });
+        await w.frames(40);
+        expect([w.s.place(), w.commands]).toEqual([at, []]);
+    });
+});
+
+describe('the ROM\'s own moves', () => {
+    for (const way of WAYS) {
+        it(`${way.name}: answered, not followed`, async () => {
+            const w = await up(way);
+            await w.press(way.step, 60);
+            expect(w.moves).toEqual(way.crosses ? ['A>B', 'B>Out'] : ['B>Out']);
+            expect(w.commands.length).toBe(w.moves.length);
+            agreed(w, 'Out');
+        });
+    }
+
+    it('a loop reset inside the app\'s answer', async () => {
+        const w = await up();
+        w.after = (data) => { if (!data.fromReset) w.move({ sourceRegion: data.targetRegion, targetRegion: 'A', fromReset: true }); };
+        await w.press(PLAIN.step, 60);
+        expect(w.moves).toEqual(['B>Out', 'Out>A']);
+        agreed(w, 'A');
+    });
+});
+
+describe('a pending switch, and a view that fails', () => {
+    it('JS pending: a load from elsewhere switches at once, and the closing console moves nobody', async () => {
+        const w = await up(CROSSING);
+        w.s.setButtons([BUTTON[CROSSING.step]]); // the crossing is on its way, an exit behind it
+        for (let i = 0; i < 30 && !w.moves.length; i++) { w.s.frame(); await flush(); } // the crossing's own load has been looked at
+        expect(w.moves).toEqual(['A>B']);
+        settings.value = 'js';
+        w.move({ sourceRegion: 'B', targetRegion: 'A', fromReset: true });
+        for (let i = 0; i < 10; i++) await flush();
+        expect(w.panel._nesView).toBeNull();
+        expect(w.moves).toEqual(['A>B', 'B>A']);
+        expect([w.gs.getCurrentRegion(), w.panel.currentRegionId]).toEqual(['A', 'A']);
+    });
+
+    it('an error while following is logged; the region is loaded and the view setting read all the same', async () => {
+        const w = await up();
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const sync = vi.spyOn(w.panel, 'syncView');
+        const boom = new Error('boom');
+        w.view.follow = () => { throw boom; };
+        w.move({ sourceRegion: 'A', targetRegion: 'Out' });
+        expect(log.mock.calls.some((c) => c.includes(boom))).toBe(true);
+        expect([w.panel.currentRegionId, sync.mock.calls.length]).toEqual(['Out', 1]);
+    });
+
+    it('the view gets a copy of the cell; with no view open nothing is called', async () => {
+        const w = await up();
+        const heard = [];
+        w.view.follow = (at) => heard.push(at);
+        w.move({ sourceRegion: 'A', targetRegion: 'Out' });
+        const { x, y } = w.panel.state.player_pos;
+        expect(heard).toEqual([{ region: 'Out', x, y }]);
+        heard[0].x += 5;
+        expect(w.panel.state.player_pos).toEqual({ x, y });
+        await flush();
+        settings.value = 'js';
+        w.panel._nesView = null;
+        w.move({ sourceRegion: 'Out', targetRegion: 'A' });
+        expect(heard.length).toBe(1);
+    });
+});

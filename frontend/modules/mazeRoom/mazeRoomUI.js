@@ -2012,6 +2012,11 @@ export class MazeRoomUI {
      */
     applyLoadedRegion(payload) {
         this._adoptLoadedRegion(payload);
+        // ⛓ nes-maze-rom S18 (⚖ the maintainer 2026-12-20 4d84b897): the NES console goes where this load put the player
+        if (payload?.sameWorld !== true && this._nesView && this.state?.player_pos) {
+            const { x, y } = this.state.player_pos;
+            try { this._nesView.follow({ region: this.currentRegionId, x, y }); } catch (e) { console.error('[mazeRoom] the NES view did not follow a region load', e); }
+        }
         this.syncView();
     }
 
