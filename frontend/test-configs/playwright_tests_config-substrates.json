@@ -1396,6 +1396,12 @@
             "_comment": "lab-maze-older-issues (⚖ the maintainer 2026-12-20, 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), the real APWorld Editor in front, a world whose Seedling room is open in the real Seedling page inside the lab. One edit there refuses Edit ▸ and the lab's own Load; undone, both go on. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-source-keeps-room",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-leave-set-view (⚖ the maintainer 2026-12-21). The hosted maze lab on the row's own library database (asserted absent). The SOURCE menu over a room with an edit is refused and goes back; without edits, undone or after CLOSE it changes and the set is there on the way back; a single level by SEND leaves the room as it is. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-changed-world-loads-again",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1436,6 +1442,12 @@
             "enabled": true,
             "category": "Seedling JS lab",
             "_comment": "lab-edit-level-picker (⚖ the maintainer 2026-12-10 f9883018, 2026-12-11 594d8e4c). The hosted Seedling lab's EDIT arm at ?source=edit&level=1, the frame's confirm stubbed: a clean ▶ opens the next ATLAS level with no confirm and writes ?level=; an edit + ▶ asks the maintainer's text and Cancel keeps the level, its edit and the URL; a room download keeps the edits (no confirm after it, nor after an undo back to it); an edit since the download asks, and OK opens level M clean. No game started; the lab frame back to its boot query."
+        },
+        {
+            "id": "seedling-lab-keeps-work",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-leave-set-view (⚖ the maintainer 2026-12-21). The hosted Seedling lab on the row's own library database (asserted absent). A person's set, its open room and an edited level against the SOURCE and SIDE menus and the panel's SEND: refused, asked or kept, with the approved sentences. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
         },
         {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",

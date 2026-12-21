@@ -485,7 +485,7 @@ export const CHECK_SEEDLING_LOAD_VANILLA_AFTER_HANDOVER = Object.freeze({
                 {
                     step: {
                         id: 'source-edit',
-                        text: 'Pick **EDIT — a room, on its own** in the lab\'s **Source** drop-down (pick another source first if it already reads EDIT). The editor starts afresh, with no refusal.',
+                        text: 'Pick **EDIT — a room, on its own** in the lab\'s **Source** drop-down (pick another source first if it already reads EDIT). The set with your room is still listed, with no refusal.',
                         run: (ctx) => {
                             const w = labWindow(ctx);
                             const sel = ctx.query(inLab('seedling', '#source'));

@@ -176,10 +176,11 @@ export function labSetIdentity({ compileRegionAtlas, stampAtlasIdentity } = {}) 
  *     (`isSetSaveDownload`), or a host's room CLOSE (its record went back to that host). Host-handed or reader-loaded
  *     alike: edits made after a host's close return to nobody.
  * @param {{heldSetId: string|null, unsaved: boolean, roomEdits: number, openRoom: number|null,
- *   hostRoomOpen: boolean, handedSetId: string|null}} o
+ *   hostRoomOpen: boolean, handedSetId: string|null, elsewhere: boolean}} o  `elsewhere`: the page shows another view than EDIT,
+ *   where no download button is (⚖ the maintainer 2026-12-21)
  */
 export function handoverRefusalOf({ heldSetId = null, unsaved = false, roomEdits = 0, openRoom = null,
-    hostRoomOpen = false, handedSetId = null } = {}) {
+    hostRoomOpen = false, handedSetId = null, elsewhere = false } = {}) {
     if (heldSetId === null) return null;
     const head = `another panel's Edit ▸ handed over the set ${JSON.stringify(handedSetId)}, and this page holds the set `
         + `${JSON.stringify(heldSetId)}`;
@@ -191,8 +192,8 @@ export function handoverRefusalOf({ heldSetId = null, unsaved = false, roomEdits
     if (roomEdits <= 0 && !unsaved) return null;
     const what = [unsaved ? 'set edits not saved since its last download' : null,
         roomEdits > 0 ? `${roomEdits} unwritten edit(s) in open room ${openRoom}` : null].filter(Boolean).join(' and ');
-    return `${head} with ${what}${tail} Download the set (or its bundle), or reload this page to discard it, then `
-        + 'press Edit ▸ again.';
+    const way = elsewhere ? 'Set SOURCE to EDIT and download your set' : 'Download the set (or its bundle), or reload this page to discard it';
+    return `${head} with ${what}${tail} ${way}, then press Edit ▸ again.`;
 }
 
 /**

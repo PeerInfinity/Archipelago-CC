@@ -130,6 +130,7 @@ export const TEST_CASE_FILES = [
   './testCases/labEditVersionLineageTests.js',
   // ⛓ lab-edit-level-picker: the EDIT arm's level box (no game started), after F3's row, before the routes row.
   './testCases/labEditLevelPickerTests.js',
+  './testCases/labSeedlingKeepWorkTests.js',
   // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
   './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',
