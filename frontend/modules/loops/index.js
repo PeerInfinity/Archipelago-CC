@@ -1,13 +1,15 @@
 // Core state and UI for this module
 import loopStateSingleton from './loopStateSingleton.js';
 import { LoopUI } from './loopUI.js';
-import { handleUserLocationCheckForLoops, handleUserItemCheckForLoops, handleUserExitClickedForLoops, handleLoopExploreCompletedForLoops, initializeLoopEvents, clicksGoToQueue } from './loopEvents.js'; // Import handlers
+import { handleUserLocationCheckForLoops, handleUserItemCheckForLoops, handleUserExitClickedForLoops, handleLoopExploreCompletedForLoops, initializeLoopEvents } from './loopEvents.js'; // Import handlers
 import panelManagerInstance from '../../app/core/panelManager.js';
 
 // Cost generation and management
 import { CostDataManager } from './costDataManager.js';
 import { PathFinder } from '../shared/pathfinder.js';
 import { openLoopsPanelForLoopMode } from './loopModeEntry.js';
+import { makeLoopClickActions } from './loopClickActions.js';
+import { registerClickAction, unregisterClickAction, clickActionsChanged } from '../regionView/clickActions.js';
 import { getPanelOpener, whenPanelsCanOpen } from '../../app/core/panelOpener.js';
 import { subscribeWithReplay } from '../../app/core/eventBus.js';
 
@@ -291,9 +293,6 @@ export function register(registrationApi) {
     return _gameStateAPI?.getState?.()?.isLoopModeActive ?? false;
   });
 
-  // The Locations and Exits panels' "On click" line: what Click-to-queue does to their clicks (PANEL-CLICKS-1).
-  registrationApi.registerPublicFunction(moduleInfo.name, 'clicksGoToQueue', clicksGoToQueue);
-
   // Substrate index modules (maze, textAdventure) consult this before
   // publishing ui:activatePanel on loadRegion — when the user has
   // "Keep this panel focused" on AND the loops panel is the active
@@ -377,12 +376,6 @@ export function register(registrationApi) {
         type: 'boolean',
         default: false,
         label: 'Auto-Enter Loop Mode',
-      },
-      clickToQueue: {
-        type: 'string',
-        default: 'off',
-        enum: ['off', 'append', 'rebuildPath'],
-        label: 'Click to queue',
       },
       autoResumeOnNewAction: {
         type: 'boolean',
@@ -490,7 +483,6 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('loops:substrateActionCompleted');
   registrationApi.registerEventBusPublisher('loopState:newActionStarted');
   registrationApi.registerEventBusPublisher('loopState:exploreActionRepeated');
-  registrationApi.registerEventBusPublisher('loopUI:clickToQueueChanged');
   registrationApi.registerEventBusPublisher('loops:setLoopMode');
   registrationApi.registerEventBusPublisher('loops:clickIgnored');
   // ActionNodes design §3: a start-gate refusal (which entry, which region,
@@ -734,6 +726,17 @@ loops.queue          - Current action queue
     // freshly-set cost data alone.
     loopUnsubscribeHandles.push(
       _moduleEventBus.subscribe('files:jsonLoaded', handleFilesJsonLoaded)
+    );
+
+    // The "In Loop mode" row of the "On click" strips (loopClickActions.js): shown while Loop mode is on.
+    const rows = makeLoopClickActions(() => _gameStateAPI?.getState?.()?.isLoopModeActive ?? false);
+    for (const row of rows) {
+      unregisterClickAction(row.id);
+      registerClickAction(row);
+      loopUnsubscribeHandles.push(() => unregisterClickAction(row.id));
+    }
+    loopUnsubscribeHandles.push(
+      _moduleEventBus.subscribe('gameState:loopModeChanged', clickActionsChanged)
     );
   } else {
     log('error',

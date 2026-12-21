@@ -28,21 +28,6 @@ const DEFAULTS = {
   // publishing ui:activatePanel on loadRegion.
   keepFocused: false,
 
-  // Click-to-queue mode: what a user:locationCheck or user:exitClicked
-  // from another panel does while loop mode is active.
-  //   'off'         — (default) the click passes through and checks
-  //                   immediately, exactly as with loop mode off.
-  //   'append'      — append a single action to the end of the queue
-  //                   iff the click's region matches the queue's
-  //                   current end region; mismatches drop the click
-  //                   and emit loops:clickIgnored.
-  //   'rebuildPath' — CLEAR the queue and rebuild it as a path from
-  //                   the current location to the click target.
-  // Switching away from 'off' in the UI is gated by a confirmation
-  // modal. (Replaced an earlier boolean autoBuildPathOnClick setting,
-  // now fully removed — no migration retained.)
-  clickToQueue: 'off',
-
   // Mode applied to a region block that has no stored per-block mode.
   // 'playback' (default) preserves today's behavior — the system runs
   // new blocks automatically; 'manual' parks each new block for
@@ -54,8 +39,6 @@ const DEFAULTS = {
   // Default ON per the M2 ruling.
   autoSwitchToPlaybackAfterRecord: true,
 };
-
-const CLICK_TO_QUEUE_MODES = ['off', 'append', 'rebuildPath'];
 
 /**
  * DisplaySettingsManager (loops panel)
@@ -78,11 +61,6 @@ export class DisplaySettingsManager extends DisplaySettingsBase {
 
   async loadPersistedSettings() {
     await super.loadPersistedSettings();
-    // Sanitize: an unknown persisted clickToQueue value falls back to
-    // the safe default.
-    if (!CLICK_TO_QUEUE_MODES.includes(this.settings.clickToQueue)) {
-      this.settings.clickToQueue = 'off';
-    }
     // One-time cleanup of the legacy side-channel localStorage key.
     // Pre-Phase-A this module wrote settings here directly because
     // settingsManager.saveSettings() was a stub. Now persistence
@@ -134,10 +112,6 @@ export class DisplaySettingsManager extends DisplaySettingsBase {
     // Keep-focused checkbox
     const keepFocusedCheckbox = this.rootElement.querySelector('#loop-ui-toggle-keep-focused');
     if (keepFocusedCheckbox) keepFocusedCheckbox.checked = !!this.settings.keepFocused;
-
-    // Click-to-queue mode select
-    const clickToQueueSelect = this.rootElement.querySelector('#loop-ui-click-to-queue');
-    if (clickToQueueSelect) clickToQueueSelect.value = this.settings.clickToQueue;
 
     // Default-block-mode select
     const defaultBlockModeSelect = this.rootElement.querySelector('#loop-ui-default-block-mode');

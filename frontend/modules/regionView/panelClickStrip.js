@@ -1,19 +1,19 @@
 /**
  * ⛓ PANEL-CLICKS-1 (⚖ the maintainer 488d067e: a panel's click settings are its own) — the "On click" strip of a LIST panel
- * (Locations, Exits): its stored `moduleSettings.<panelId>.clickActions`, the strip at the top of the panel, and the run of
+ * (Locations, Exits, Regions): its stored `moduleSettings.<panelId>.clickActions`, the strip at the top of the panel, and the run of
  * one click. The map panels keep their own loaders (they migrate and copy each other's first value).
  *
  * Until the stored value is read the defaults hold, and the defaults are what a click did before the strip existed.
  */
 import settingsManager from '../../app/core/settingsManager.js';
-import { centralRegistry } from '../../app/core/centralRegistry.js';
-import { BUILT_IN_IDS, runClickActions } from './clickActions.js';
+import { BUILT_IN_IDS, activeActions, runClickActions } from './clickActions.js';
 import { mountClickActionsStrip } from './clickActionsUI.js';
 
-/** The two list panels: the list each shows, and its default. */
+/** The list panels: the list each shows, and its default. */
 export const LIST_PANELS = Object.freeze({
     locations: Object.freeze({ target: 'location', action: BUILT_IN_IDS.check }),
     exits: Object.freeze({ target: 'exit', action: BUILT_IN_IDS.takeExit }),
+    regions: Object.freeze({ target: 'location', action: BUILT_IN_IDS.check }),
 });
 
 export const clickActionsKeyOf = (panelId) => `moduleSettings.${panelId}.clickActions`;
@@ -34,23 +34,19 @@ export function listClickActionsSchemaEntry(panelId) {
     };
 }
 
-/** Does the Loops panel's Click-to-queue take clicks now (Loop mode on, and not "off")? */
-function clicksGoToQueue() {
-    return centralRegistry.getPublicFunction?.('loops', 'clicksGoToQueue')?.() === true;
-}
-
 const usable = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
 /**
  * @param {object} deps
- * @param {'locations'|'exits'} deps.panelId
+ * @param {'locations'|'exits'|'regions'} deps.panelId
  * @param {HTMLElement} deps.host - the panel's root; the strip becomes its first child
  * @param {object} deps.eventBus - the panel's bus
  * @param {object} [deps.settings] - the settings manager
- * @returns {{ strip, ready: Promise<void>, getSettings(): object, run(ctx: object, handles: object): object, destroy(): void }}
+ * @param {() => void} [deps.onChange] - told after a change of this panel's choices
+ * @returns {{ strip, ready: Promise<void>, getSettings(): object, run(ctx: object, handles: object): object, putsChecksInQueue(): boolean, destroy(): void }}
  */
-export function mountPanelClickStrip({ panelId, host, eventBus, settings = settingsManager, isQueued = clicksGoToQueue,
-    doc = globalThis.document }) {
+export function mountPanelClickStrip({ panelId, host, eventBus, settings = settingsManager, ask = undefined,
+    onChange = null, doc = globalThis.document }) {
     const { target } = LIST_PANELS[panelId];
     const key = clickActionsKeyOf(panelId);
     let current = defaultListClickActions(panelId);
@@ -59,7 +55,7 @@ export function mountPanelClickStrip({ panelId, host, eventBus, settings = setti
     const holder = doc.createElement('div');
     holder.style.flexShrink = '0';
     const strip = mountClickActionsStrip({
-        panelId, container: holder, targets: [target], queueNote: isQueued, doc,
+        panelId, container: holder, targets: [target], ask, doc,
         getSettings: () => current,
         saveSettings: (next, { seeded = false } = {}) => {
             current = next;
@@ -67,6 +63,7 @@ export function mountPanelClickStrip({ panelId, host, eventBus, settings = setti
             const persist = !(seeded && settings.hasOverride?.(key));
             Promise.resolve(settings.updateSetting(key, next, { persist }))
                 .catch((e) => console.warn(`${panelId}: could not save the click settings`, e));
+            if (!seeded) onChange?.();
         },
     });
     strip.element.style.maxWidth = 'none';   // a list panel's strip is as wide as the panel
@@ -85,21 +82,19 @@ export function mountPanelClickStrip({ panelId, host, eventBus, settings = setti
         strip.seed();
         strip.render();
     }
-    const offs = [
-        eventBus.subscribe('settings:changed', ({ key: changed } = {}) => { if (changed === '*' || changed === key) load(); }),
-        // After the Loops module's own listeners: what it answers must be the new state.
-        ...['loopUI:clickToQueueChanged', 'gameState:loopModeChanged']
-            .map((event) => eventBus.subscribe(event, () => queueMicrotask(() => strip.render()))),
-    ];
+    const off = eventBus.subscribe('settings:changed', ({ key: changed } = {}) => { if (changed === '*' || changed === key) load(); });
 
     return {
         strip,
         ready: load(),
         getSettings: () => current,
         run: (ctx, handles) => runClickActions(panelId, target, ctx, current, handles),
+        /** Does a click on a location put its check into the path or the Loops queue now? */
+        putsChecksInQueue: () => current.enabled !== false && activeActions(target, panelId, current[target])
+            .some(({ desc, value }) => (desc.id === BUILT_IN_IDS.check ? value === 'addToPath' : desc.replaces === BUILT_IN_IDS.check)),
         destroy() {
             destroyed = true;
-            for (const off of offs) if (typeof off === 'function') off();
+            if (typeof off === 'function') off();
             strip.destroy();
         },
     };

@@ -7,7 +7,6 @@ import commonUI from '../commonUI/index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { stateManagerProxySingleton } from '../stateManager/index.js';
 import settingsManager from '../../app/core/settingsManager.js';
-import { regionGraphLocationAddsToPath } from '../regionGraph/clickActionsSettings.js';
 import { getModuleEventBus } from './index.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
@@ -1079,10 +1078,8 @@ export class RegionBlockBuilder {
           }
         });
 
-        // Check if location is queued in the path (only if the Region Graph's location action adds checks to the path;
-        // CA-S4: read through its resolver, `clickActions.location['path.check'] === 'addToPath'`)
-        regionGraphLocationAddsToPath(settingsManager).then(addToPathEnabled => {
-          if (addToPathEnabled) {
+        // Check if location is queued in the path (only while a click in this panel puts checks there)
+        if (this.regionUI.clicks?.putsChecksInQueue()) {
             import('../gameState/singleton.js').then(({ getGameStateSingleton }) => {
               try {
                 const gameState = getGameStateSingleton();
@@ -1109,10 +1106,7 @@ export class RegionBlockBuilder {
             }).catch(() => {
               // Ignore import error
             });
-          }
-        }).catch(() => {
-          // Ignore settings error
-        });
+        }
         
         // Add status indicator
         const statusIndicator = document.createElement('span');
@@ -1171,54 +1165,8 @@ export class RegionBlockBuilder {
         
         // Make entire wrapper clickable if location is accessible and not checked
         if (locAccessible && !locChecked && !showAsPlaceholder) {
-          locationWrapper.addEventListener('click', async () => {
-            try {
-              log(
-                'info',
-                `[LocationWrapper] Clicked on location: ${locationDef.name}, Region: ${regionName}`
-              );
-
-              // Check if we should add to path: the Region Graph's location action (CA-S4: its resolved
-              // `clickActions.location['path.check'] === 'addToPath'`, which replaced the old `addLocationsToPath` key)
-              const shouldAddToPath = await regionGraphLocationAddsToPath(settingsManager);
-              
-              if (shouldAddToPath) {
-                // Add location check to path
-                log('info', `Adding location ${locationDef.name} to path`);
-                const { getGameStateSingleton } = await import('../gameState/singleton.js');
-                const gameState = getGameStateSingleton();
-                gameState.addLocationCheck(locationDef.name, regionName);
-                log('info', `Added location ${locationDef.name} to player path`);
-              } else {
-                // Original behavior - dispatch location check event
-                const { moduleDispatcher } = await import('./index.js');
-                
-                const payload = {
-                  locationName: locationDef.name,
-                  regionName: locationDef.region || regionName,
-                  originator: 'RegionPanelCheck',
-                  originalDOMEvent: true,
-                };
-
-                if (moduleDispatcher) {
-                  moduleDispatcher.publish('user:locationCheck', payload, {
-                    initialTarget: 'bottom',
-                  });
-                  log('info', 'Dispatched user:locationCheck', payload);
-                } else {
-                  log(
-                    'error',
-                    'Dispatcher not available to handle location check.'
-                  );
-                }
-              }
-            } catch (error) {
-              log(
-                'error',
-                `Error checking location ${locationDef.name}:`,
-                error
-              );
-            }
+          locationWrapper.addEventListener('click', () => {
+            this.regionUI.handleLocationClick(locationDef, regionName);
           });
         }
         

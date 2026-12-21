@@ -116,12 +116,12 @@ Or select "Loops" from the mode selector in the frontend.
 
 In the Loops panel itself, **Explore Region** and a click on an available exit or location row of a region's block append that action to the queue. The [Region Graph](../user/modules/regionGraph.md) and the Menu panel's exit buttons always append in loop mode.
 
-A click in the tracker panels (Regions, Locations, Exits) depends on the **Click-to-queue** setting (`moduleSettings.loops.clickToQueue`, in the panel's Controls): **Off** (the default) — the click acts at once, as it does outside loop mode; **Append to queue** — it adds the one action to the end of the queue, if the queue ends in that region; **Rebuild path (advanced)** — it replaces the queue with a path to the target:
+A click on a location or an exit in the Locations, Exits and Regions panels, and on a location in the two maps, follows the clicked panel's own "On click" strip (`moduleSettings.<panel>.clickActions`). While loop mode is on, the strip has the row **In Loop mode** (`loops.queueLocation` / `loops.queueExit`): **Same as above** (the default) — the click does what it does outside loop mode, under the strict rule; **Add it to the Loops queue** (`append`) — it adds the one action to the end of the queue, if the queue ends in that region; **Rebuild the Loops queue up to it** (`rebuild`) — it replaces the queue with a path to the target:
 
 - **Click a location** → Pathfinding calculates the route from Menu to the location's region, queues all the intermediate region moves, then queues the location check (or an explore action if the location is undiscovered)
 - **Click an exit** → Queues region moves along the path to the exit's source region, then moves through the exit (or queues an explore if the exit is undiscovered)
 
-In *Rebuild path*, each click replaces the current queue with a fresh path to the clicked target.
+With *Rebuild*, each click replaces the current queue with a fresh path to the clicked target. While the queue is parked for live play in a region, a click there acts at once whatever the row says. A game's own checks, the Spoiler Checklist and the proof panels never go into the queue.
 
 **Routes start at Menu** — `findDiscoveredPath` sources every route from
 `startRegions[0]`, the region the [Menu panel](../modules/menuPanel.md) owns.
@@ -417,7 +417,6 @@ Settings that survive across sessions (stored in localStorage):
 | `defaultSpeed` | 100 | Game speed multiplier |
 | `autoRestart` | false | Auto-restart loop on mana depletion |
 | `loopModeEnabled` | false | Enter loop mode at start-up |
-| `clickToQueue` | `off` | What a tracker click does in loop mode: `off`, `append` or `rebuildPath` |
 | `autoResumeOnNewAction` | false | Resume a finished queue when an action is added |
 | `autoRemoveCompleted` | false | Drop completed actions from the queue |
 | `instantMode` | false | Complete actions in one frame |

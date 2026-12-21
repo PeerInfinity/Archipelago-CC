@@ -584,7 +584,7 @@ export class SeedlingRegionGlue {
      * ⛓⛓ **THE TELEPORT TOOL THROUGH THE ARRIVAL PATH** (⚖ the user, 2026-10-28: *"check if the teleport tool is
      * missing any of the updates that would happen if the player manually walked through an exit"*).
      *
-     * The panel's Tools teleports (Go, Location, "TP on UI click") used to call `adapter.teleport` alone. The game
+     * The panel's Tools teleports (Go, Location, and a click in another panel) used to call `adapter.teleport` alone. The game
      * moved; nothing else did. Its level report then reached the binding as a crossing nobody walked: into a level
      * the AP region had an exit to, it was read as THAT DOOR (a "came from" the player never used, and the door's
      * arrival teleport overrode the spot asked for); into any other level it warned and the AP region stayed

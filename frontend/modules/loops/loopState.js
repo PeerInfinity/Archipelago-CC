@@ -80,13 +80,6 @@ function log(level, message, ...data) {
 }
 
 /**
- * Whether an evaluateActionGate verdict's reason means the strict gate
- * is simply OUT OF SCOPE for the event (loop mode off, AP-native
- * region, substrate not yet mode-integrated) — callers fall back to
- * their legacy behavior (e.g. clickToQueue interception) instead of
- * treating it as either live play or a block.
- */
-/**
  * The COARSE meaning of one recorded entry, or null when it has none.
  *
  * Two vocabularies reach `_applyCoarseReplacement` and this is the seam
@@ -127,11 +120,6 @@ export function coarseOf(entry) {
 /** A queue action that explores its region (the queue speaks it as an explore `customAction`). */
 function isExploreAction(action) {
   return action?.type === 'customAction' && action.actionName === 'explore';
-}
-
-export function gateReasonOutOfScope(reason) {
-  return reason === 'loopModeOff' || reason === 'noRegion'
-    || reason === 'apNative' || reason === 'substrateNotGated';
 }
 
 export class LoopState {

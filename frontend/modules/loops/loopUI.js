@@ -247,11 +247,6 @@ export class LoopUI {
                 <label class="auto-resume-label"><input type="checkbox" id="loop-ui-toggle-auto-resume" /> Auto-resume on new action</label>
                 <label class="auto-remove-label"><input type="checkbox" id="loop-ui-toggle-auto-remove" /> Auto-remove completed actions</label>
                 <label class="keep-focused-label" title="Suppress substrate panel activation while the queue is running"><input type="checkbox" id="loop-ui-toggle-keep-focused" /> Keep this panel focused</label>
-                <label class="click-to-queue-label" title="What a location/exit click from another panel does in loop mode: Off = checks immediately; Append = adds to the end of the queue; Rebuild path = clears the queue and builds a path to the target">Click-to-queue: <select id="loop-ui-click-to-queue">
-                  <option value="off">Off</option>
-                  <option value="append">Append to queue</option>
-                  <option value="rebuildPath">Rebuild path (advanced)</option>
-                </select></label>
               </div>
               <!--
                 Procgen-only group. Every control below drives the per-block
@@ -444,43 +439,6 @@ export class LoopUI {
       });
     }
 
-    // Click-to-queue mode. Switching away from 'off' shows a confirm()
-    // gate because both queue modes swallow clicks that would otherwise
-    // check immediately, and 'rebuildPath' additionally clears in-flight
-    // queues on every external click.
-    const clickToQueueSelect = querySelector('#loop-ui-click-to-queue');
-    if (clickToQueueSelect) {
-      const persistedMode = this.displaySettings.getSetting('clickToQueue') || 'off';
-      clickToQueueSelect.value = persistedMode;
-      // Publish the persisted value once so loopEvents.js picks up a
-      // restored non-'off' value across reloads (its own state defaults
-      // to 'off' at module-load time).
-      this.eventBus.publish('loopUI:clickToQueueChanged', { mode: persistedMode });
-      clickToQueueSelect.addEventListener('change', async () => {
-        const previousMode = this.displaySettings.getSetting('clickToQueue') || 'off';
-        const newMode = clickToQueueSelect.value;
-        if (newMode !== 'off') {
-          const confirmed = confirm(
-            newMode === 'rebuildPath'
-              ? 'Set click-to-queue to "Rebuild path"?\n\n' +
-                'Clicking a location or exit in another panel will CLEAR your current queue ' +
-                'and replace it with a path from your current region to the click target.\n\n' +
-                'Clicks will no longer check locations immediately while loop mode is active.'
-              : 'Set click-to-queue to "Append to queue"?\n\n' +
-                'Clicking a location or exit in another panel will append a single action to ' +
-                'the end of your queue; clicks for a different region than the queue ends in are ignored.\n\n' +
-                'Clicks will no longer check locations immediately while loop mode is active.'
-          );
-          if (!confirmed) {
-            clickToQueueSelect.value = previousMode;
-            return;
-          }
-        }
-        await this.displaySettings.setSetting('clickToQueue', newMode, true);
-        this.eventBus.publish('loopUI:clickToQueueChanged', { mode: newMode });
-      });
-    }
-
     // Persistent state banner for manual mode + queue-paused-until-reset.
     // Distinct from the transient clickIgnored banner above — these
     // states persist until the loop resets (paused-until-reset) or
@@ -581,7 +539,7 @@ export class LoopUI {
           message =
             `Blocked ${kindLabel} in ${regionName}: ${reasonText}. ` +
             `In loop mode you can act only while parked on a Manual or Record block — ` +
-            `build the queue with planning clicks (region graph / Click-to-queue) and press Start.`;
+            `build the queue with planning clicks (the Region Graph, or "In Loop mode" at the top of a panel) and press Start.`;
         } else {
           const expectedText = expectedRegion
             ? (reason === 'wrongRegion'
@@ -590,7 +548,7 @@ export class LoopUI {
             : 'the queue has no region yet';
           message =
             `Ignored ${kindLabel}: clicked in ${regionName}, but ${expectedText}. ` +
-            `Queue a regionMove to ${regionName} first, or set Click-to-queue to "Rebuild path" in Controls.`;
+            `Queue a regionMove to ${regionName} first, or set "In Loop mode" at the top of the Locations, Exits or Regions panel to "Rebuild the Loops queue up to it" and click there.`;
         }
         bannerEl.textContent = message;
         bannerEl.style.display = 'block';

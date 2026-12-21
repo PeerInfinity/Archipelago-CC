@@ -61,8 +61,8 @@ vi.mock('./index.js', () => ({
 const loopStateCalls = [];
 const gateCalls = [];
 const observeCalls = [];
-// Default: gate out of scope (AP-native region) — the legacy clickToQueue
-// contract applies unchanged.
+// Default: gate out of scope (AP-native region) — a click passes unless it
+// carries `loopQueue`.
 let mockGateVerdict = { allowed: true, reason: 'apNative' };
 vi.mock('./loopStateSingleton.js', () => ({
   default: {
@@ -93,11 +93,17 @@ vi.mock('../discovery/singleton.js', () => ({
 
 const {
   initializeLoopEvents,
-  handleUserExitClickedForLoops,
-  handleUserLocationCheckForLoops,
+  handleUserExitClickedForLoops: onExitClicked,
+  handleUserLocationCheckForLoops: onLocationCheck,
   handleLoopExploreCompletedForLoops,
   _testOnly_resetLoopEvents,
 } = await import('./loopEvents.js');
+
+// What the clicking panel's "In Loop mode" row says: null = "Same as above", the event carries nothing.
+let loopQueue = null;
+const marked = (data) => (loopQueue ? { ...data, loopQueue } : data);
+const handleUserExitClickedForLoops = (data, ...rest) => onExitClicked(marked(data), ...rest);
+const handleUserLocationCheckForLoops = (data, ...rest) => onLocationCheck(marked(data), ...rest);
 
 function makeEventBus() {
   const subs = new Map();
@@ -130,6 +136,7 @@ let bus;
 
 beforeEach(() => {
   _testOnly_resetLoopEvents();
+  loopQueue = null;
   dispatcherCalls.length = 0;
   gameStateCalls.length = 0;
   loopStateCalls.length = 0;
@@ -142,14 +149,13 @@ beforeEach(() => {
   currentRegionValue = null;
   bus = makeEventBus();
   initializeLoopEvents(bus);
-  // Default for the test bed: loop mode on, clickToQueue 'off', gate
-  // out of scope (AP-native) — clicks pass through, the legacy
-  // contract. Describe blocks below opt into 'append' / 'rebuildPath'
-  // and gate verdicts as needed.
+  // Default for the test bed: loop mode on, "Same as above", gate out of
+  // scope (AP-native) — clicks pass through. Describe blocks below opt into
+  // 'append' / 'rebuild' and gate verdicts as needed.
   mockLoopModeActive = true;
 });
 
-describe('loopEvents — clickToQueue off (default): pass-through', () => {
+describe('loopEvents — "Same as above" (default): pass-through', () => {
   it('user:locationCheck propagates up unchanged while loop mode is active', () => {
     handleUserLocationCheckForLoops({
       locationName: 'My Location',
@@ -190,9 +196,8 @@ describe('loopEvents — clickToQueue off (default): pass-through', () => {
     expect(propagations[0].opts).toEqual({ direction: 'up' });
   });
 
-  it('ignores malformed clickToQueueChanged payloads (stays in pass-through)', () => {
-    bus.publish('loopUI:clickToQueueChanged', { mode: 'bogus' });
-    bus.publish('loopUI:clickToQueueChanged', { active: true });
+  it('an unknown `loopQueue` value is no queue choice (stays in pass-through)', () => {
+    loopQueue = 'bogus';
 
     handleUserLocationCheckForLoops({
       locationName: 'My Location',
@@ -207,9 +212,9 @@ describe('loopEvents — clickToQueue off (default): pass-through', () => {
   });
 });
 
-describe('loopEvents — append-or-feedback (clickToQueue append)', () => {
+describe('loopEvents — append-or-feedback (loopQueue "append")', () => {
   beforeEach(() => {
-    bus.publish('loopUI:clickToQueueChanged', { mode: 'append' });
+    loopQueue = 'append';
   });
 
   describe('handleUserLocationCheckForLoops', () => {
@@ -359,9 +364,9 @@ describe('loopEvents — append-or-feedback (clickToQueue append)', () => {
   });
 });
 
-describe('loopEvents — rebuild path (clickToQueue rebuildPath, advanced legacy behavior)', () => {
+describe('loopEvents — rebuild path (loopQueue "rebuild")', () => {
   beforeEach(() => {
-    bus.publish('loopUI:clickToQueueChanged', { mode: 'rebuildPath' });
+    loopQueue = 'rebuild';
   });
 
   describe('handleUserExitClickedForLoops', () => {
@@ -459,7 +464,7 @@ describe('loopEvents — M3b strict action gate routing', () => {
     return bus.published.filter((p) => p.name === 'loops:clickIgnored');
   }
 
-  it('blocked verdict + clickToQueue off → locationCheck is swallowed with feedback', () => {
+  it('blocked verdict + "Same as above" → locationCheck is swallowed with feedback', () => {
     mockGateVerdict = { allowed: false, reason: 'emptyQueue', expectedRegion: null };
 
     handleUserLocationCheckForLoops({
@@ -478,8 +483,8 @@ describe('loopEvents — M3b strict action gate routing', () => {
     });
   });
 
-  it('blocked verdict + clickToQueue append → the click still AUTHORS (planning is never gated)', () => {
-    bus.publish('loopUI:clickToQueueChanged', { mode: 'append' });
+  it('blocked verdict + loopQueue "append" → the click still AUTHORS (planning is never gated)', () => {
+    loopQueue = 'append';
     mockGateVerdict = { allowed: false, reason: 'notStarted', expectedRegion: null };
     setQueueEndRegion('region_0_0');
 
@@ -509,6 +514,63 @@ describe('loopEvents — M3b strict action gate routing', () => {
     expect(ignoredEvents()).toEqual([]);
   });
 
+  // ⛓ PANEL-CLICKS-2: the click's own field decides, never who else is at work.
+  const LOC = { locationName: 'My Location', regionName: 'region_0_0' };
+  const EXIT = { exitName: 'east', sourceRegion: 'region_0_0', destinationRegion: 'region_1_0', isDiscovered: true };
+
+  for (const reason of ['queueExecution', 'apNative', 'substrateNotGated', 'planningSource']) {
+    it(`loopQueue + ${reason} → into the queue ONCE, and nothing is checked or moved (a bot at work included)`, () => {
+      mockGateVerdict = { allowed: true, reason };
+      loopQueue = 'append';
+      setQueueEndRegion('region_0_0');
+      handleUserLocationCheckForLoops(LOC);
+      handleUserExitClickedForLoops(EXIT);
+      expect(gameStateCalls.map((c) => c.method)).toEqual(['addLocationCheck', 'updatePath']);
+      expect(dispatcherCalls).toEqual([]);
+      expect(observeCalls).toEqual([]);
+    });
+  }
+
+  for (const queue of ['append', 'rebuild']) {
+    it(`parkedLivePlay + loopQueue "${queue}" → the click acts at once and the queue stays as it is`, () => {
+      mockGateVerdict = { allowed: true, reason: 'parkedLivePlay' };
+      loopQueue = queue;
+      setQueueEndRegion('region_0_0');
+      handleUserLocationCheckForLoops(LOC);
+      handleUserExitClickedForLoops(EXIT);
+      expect([propagationsOf('user:locationCheck').length, propagationsOf('user:exitClicked').length]).toEqual([1, 1]);
+      expect(observeCalls).toHaveLength(1);
+      expect([gameStateCalls, loopStateCalls]).toEqual([[], []]);
+    });
+
+    it(`loop mode off + loopQueue "${queue}" → the click acts, nothing is queued`, () => {
+      mockLoopModeActive = false;
+      loopQueue = queue;
+      handleUserLocationCheckForLoops(LOC);
+      handleUserExitClickedForLoops(EXIT);
+      expect(dispatcherCalls).toHaveLength(2);
+      expect([gameStateCalls, loopStateCalls]).toEqual([[], []]);
+    });
+  }
+
+  it('⛓ a game\'s own check counts at once, after a click of a panel went to the queue', () => {
+    mockGateVerdict = { allowed: true, reason: 'apNative' };
+    loopQueue = 'append';
+    setQueueEndRegion('region_0_0');
+    handleUserLocationCheckForLoops(LOC);
+    loopQueue = null;
+    mockGateVerdict = { allowed: true, reason: 'noRegion' };
+    // the mystery page's question (mysteryArchipelagoLogic.js), solved by hand
+    const own = { locationName: 'Question 01', sourceModule: 'mysteryArchipelago', reportedByGame: true };
+    handleUserLocationCheckForLoops(own);
+    // … and one that names it (a maze pickup, a Flash game, an iframe game)
+    const named = { ...LOC, sourceModule: 'iframe', reportedByGame: true };
+    handleUserLocationCheckForLoops(named);
+    expect(propagationsOf('user:locationCheck').map((c) => c.eventData)).toEqual([own, named]);
+    expect(gameStateCalls).toHaveLength(1);
+    expect(ignoredEvents()).toEqual([]);
+  });
+
   it('exempt verdict (planningSource / queueExecution) → passes through without observation', () => {
     mockGateVerdict = { allowed: true, reason: 'queueExecution' };
 
@@ -534,7 +596,7 @@ describe('loopEvents — M3b strict action gate routing', () => {
     expect(propagationsOf('user:locationCheck')).toHaveLength(1);
   });
 
-  it('blocked verdict + clickToQueue off → exitClicked is swallowed with feedback', () => {
+  it('blocked verdict + "Same as above" → exitClicked is swallowed with feedback', () => {
     mockGateVerdict = { allowed: false, reason: 'hardPause', expectedRegion: 'region_A' };
 
     handleUserExitClickedForLoops({

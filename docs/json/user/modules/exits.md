@@ -36,11 +36,11 @@ Each exit is displayed as a card showing:
 The row at the top of the panel sets what a click on an exit card does. The setting is this panel's own: no other panel's setting changes it.
 
 - **Folded**, it says what a click does, for example *On click: go through* or *On click: send the bot*. **⏸** beside it turns the clicks off; **▶** turns them back on.
-- **Unfolded** (press **▸**), it holds one choice: **Take the exit** — *Go through it now* (the default), *Send the bot through it*, or *off*. The [Playback Bot](playbackBot.md) takes exits of the region you are in.
+- **Unfolded** (press **▸**), it lists the choices:
+  - **Take the exit** — *Go through it now* (the default), *Send the bot through it*, or *off*. The [Playback Bot](playbackBot.md) takes exits of the region you are in.
+  - **In Loop mode** — there only while Loop mode is on: *Same as above* (the default), *Add it to the Loops queue*, or *Rebuild the Loops queue up to it*. See [what a click does in Loop mode](loops.md#clicks-in-other-panels).
 
 While a click sends the bot, a second line shows what the bot says, or why it could not go. While the bot is in a run, and in Loop mode, a click does not send it.
-
-In Loop mode, with **Click-to-queue** set in the [Loops](../../features/loops.md) panel, *Go through it now* adds to the Loops queue instead, and the strip says so.
 
 ## Interactions
 

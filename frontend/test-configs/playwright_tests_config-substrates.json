@@ -2807,12 +2807,6 @@
             "_comment": "CLICK ACTIONS CA-S4 (2026-11-20): discovery.discover, the registered action that replaced Discovery's regionGraph:nodeSelected listener (the event was retired in CA-S5). Discovery on with clickDiscoversRegion (session-only): a tap discovers an undiscovered region; loop mode's bundle (clickDiscoversRegion false): a tap discovers nothing. Reloads the world loaded before. On push (fast batch)."
         },
         {
-            "id": "test_regions_location_click_follows_graph_strip",
-            "enabled": true,
-            "category": "Region Graph",
-            "_comment": "CLICK ACTIONS CA-S4 (2026-11-20): the Regions panel reads the Region Graph's resolved clickActions location choice (the addLocationsToPath mirror is retired): 'add to path' queues a Regions-panel location click in the path, 'check it now' checks it. Reloads the world loaded before. On push (fast batch)."
-        },
-        {
             "id": "tutorial-walk-start-workbench",
             "enabled": true,
             "category": "Tutorial walks",
@@ -2985,6 +2979,24 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "PANEL-CLICKS-1: the same in a world of mazes; a walk with no way does not stop the next one."
+        },
+        {
+            "id": "panel-clicks-regions",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "PANEL-CLICKS-2: the Regions panel's own On click strip, outside Loop mode."
+        },
+        {
+            "id": "panel-clicks-loop-mode",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "PANEL-CLICKS-2: the In Loop mode row of the Locations, Exits and Regions panels; a game's own check counts at once."
+        },
+        {
+            "id": "panel-clicks-while-walked",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "PANEL-CLICKS-2: Add it to the Loops queue while a delegated maze walk goes on."
         },
         {
             "id": "playback-bot-direct-reachable",
@@ -3345,7 +3357,7 @@
             "id": "seedling-js-runtime-click-teleport",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "CLICK ACTIONS CA-S4 (user 2026-11-20T16:29:00Z, 'Per-map option'): seedling_atlas on js. The Graph's flash.teleport seeds from the box at the registration, then the strip decides (teleports with the box unticked; set false, no teleport with the box ticked); the Map's starts OFF (no teleport, box ticked), turned on it teleports; a non-map originator's location check still follows the box, the maps' never do. Batch seedling-js."
+            "_comment": "CLICK ACTIONS CA-S4 (user 2026-11-20T16:29:00Z, 'Per-map option'): seedling_atlas on js. PANEL-CLICKS-2: the Graph's and the Map's flash.teleport start OFF, turned on a click teleports; the Regions panel's own box teleports to the clicked location; nobody else's check teleports. Batch seedling-js."
         },
         {
             "id": "seedling-js-runtime-checkpoint-resume",
@@ -3592,6 +3604,11 @@
         },
         {
             "id": "mystery-mode-generate-costs",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-question-loop-mode",
             "enabled": true,
             "category": "Mystery mode"
         }

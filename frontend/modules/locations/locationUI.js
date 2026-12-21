@@ -627,18 +627,23 @@ export class LocationUI {
     }
 
     const run = this.clicks.run({ regionName, locationName },
-      { eventBus: this.eventBus, checkNow: () => this.checkNow(locationData) });
+      { eventBus: this.eventBus, checkNow: (ctx) => this.checkNow(locationData, ctx) });
     return run.results.find((r) => typeof r.result?.then === 'function')?.result ?? run;
   }
 
-  /** "Check it now": the card shows as pending, and one `user:locationCheck` goes out. */
-  async checkNow(locationData) {
+  /**
+   * "Check it now": the card shows as pending, and one `user:locationCheck` goes out. A click for the Loops queue
+   * (`loopQueue`) sends the same event with that field; nothing is being checked then, so the card is not pending.
+   */
+  async checkNow(locationData, { loopQueue = null } = {}) {
     const locationName = locationData.name;
     const regionName = locationData.region || locationData.parent_region;
 
     // ADDED: Add to pending set and update UI
-    this.pendingLocations.add(locationName);
-    this.updateLocationDisplay(); // Trigger UI update to show pending state immediately
+    if (!loopQueue) {
+      this.pendingLocations.add(locationName);
+      this.updateLocationDisplay(); // Trigger UI update to show pending state immediately
+    }
 
     if (!this.dispatcher) {
       log(
@@ -675,6 +680,7 @@ export class LocationUI {
       originalDOMEvent: true, // Assuming this is a direct user click
       isLocationDiscovered: !this.isDiscoveryModeActive || discoveryStateSingleton.isLocationDiscovered(locationName),
       isRegionDiscovered: !this.isDiscoveryModeActive || discoveryStateSingleton.isRegionDiscovered(regionName),
+      ...(loopQueue ? { loopQueue } : {}),
     };
 
     const currentDispatcher = getDispatcher(); // Re-fetch dispatcher instance when needed

@@ -24,7 +24,15 @@ Open a block to add actions:
 - **Exits** — click an available exit to queue moving through it.
 - **Locations** — click an available location to queue checking it.
 
-Clicking in other panels does not add to the queue unless you choose so with **Click-to-queue** (below); the [Region Graph](regionGraph.md) and the Menu panel's exits always queue in Loop mode.
+### Clicks in other panels
+
+The [Locations](locations.md), [Exits](exits.md) and [Regions](regions.md) panels and both maps ([Region Graph](regionGraph.md), [Region Map](regionMap.md)) each have an **On click** strip. While Loop mode is on, it has one more row, **In Loop mode**, for a click on a location or an exit:
+
+- **Same as above** (the default) — the click does what the strip says otherwise. Where a game plays the region, it counts only while the queue waits for you there; if not, the Loops panel says why. A click does not send the Playback Bot in Loop mode.
+- **Add it to the Loops queue** — the click adds the one action to the end of the queue. The queue has to end in that region; if it doesn't, the Loops panel says so.
+- **Rebuild the Loops queue up to it** — each click clears the queue and puts a path to the clicked place there. The panel asks once, when you choose it.
+
+While the queue waits for you to play the region yourself, a click there acts at once, whatever this row says. Each panel's choice is its own. A route set in a map's strip and the Menu panel's exits always go into the queue in Loop mode. A check a game makes itself (a question solved in the mystery game, a treasure picked up in a maze) is never put into the queue by these settings.
 
 ## Running it
 
@@ -48,7 +56,6 @@ Click **▼ Controls** to unfold the rest:
 - **Auto-resume on new action** — a finished queue carries on as soon as you add an action.
 - **Auto-remove completed actions** — drop actions from the list once they have run.
 - **Keep this panel focused** — stop the game panels coming to the front while the queue runs.
-- **Click-to-queue** — what a click in the Regions, Locations or Exits panel does in Loop mode: **Off** (the default — the click acts at once, as it would without Loop mode), **Append to queue** (add it to the end of the queue), or **Rebuild path (advanced)** (replace the queue with a path to what you clicked).
 - **Save Game** / **Load Game** keep the loop's progress — mana, experience, block settings — in your browser; **Export** / **Import** save it to or load it from a file. **Hard Reset** clears the queue, all experience and what has been discovered, and refills the mana (it asks first).
 - **Clear Explore Actions** removes every queued explore.
 
