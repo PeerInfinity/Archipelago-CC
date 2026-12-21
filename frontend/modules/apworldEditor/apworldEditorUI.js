@@ -173,7 +173,7 @@ import {
   initialisePageRetryBound, initialiseTimeoutSeconds, regionGenerationTimeoutSeconds, runRegenerateInWorker,
   runRegenerateOnPage,
 } from './regionGenerationRun.js';
-import { EDITED_ROOM_WORDING, saveCheckWarnings, startSaveCheck } from './saveCheck.js';
+import { EDITED_ROOM_WORDING, looserRulesOf, saveCheckWarnings, startSaveCheck } from './saveCheck.js';
 // ⛓ APWORLD SUBSTRATE CHANGE R7 — *Initialise procgen data* for a BARE slot: the
 //   door, the form's preview and answers (`initialiseFlow`), the op's record.
 import {
@@ -602,8 +602,9 @@ class ApworldEditorUI {
     this._openRooms = createOpenRooms();
     /**
      * ⛓⛓ edit-room-warn (⚖ the maintainer 2026-12-20) — the check of the last saved room (`_checkSavedRoom`), or null:
-     * `{doc, player, region, wording, handle, answer}`. It is about `doc` only, and has a worker of its own: a Generate
-     * never stops it and it never stops a Generate.
+     * `{doc, player, region, wording, asksRules, handle, answer}`. It is about `doc` only, and has a worker of its own: a
+     * Generate never stops it and it never stops a Generate. `asksRules`: the room's substrate checks its rules, so an
+     * answer that never came says they could not be checked.
      */
     this._saveCheck = null;
     /**
@@ -993,7 +994,8 @@ class ApworldEditorUI {
    */
   async _checkSavedRoom({ before, player, region, wording }) {
     this._endSaveCheck();
-    const check = { doc: this.rulesDoc, player: String(player), region, wording, handle: null, answer: null };
+    const asksRules = Boolean(looserRulesOf(this.rulesDoc, String(player), region, substrateRegistry));
+    const check = { doc: this.rulesDoc, player: String(player), region, wording, asksRules, handle: null, answer: null };
     this._saveCheck = check;
     this._drawSaveCheck();
     const budgetS = regionGenerationTimeoutSeconds(await settingsManager.getSetting(
@@ -1005,6 +1007,7 @@ class ApworldEditorUI {
     check.answer = answer;
     const why = answer.ok ? answer.undecided : answer.threw ?? (answer.timedOut ? `more than ${budgetS} s` : 'no answer');
     if (why) log('info', `the check of the saved room "${region}" has no full answer: ${why}`);
+    if (answer.goalUndecided) log('info', `the check of the saved room "${region}" has no goal answer: ${answer.goalUndecided}`);
     if (answer.assumed) log('info', `the check of the saved room "${region}" counted a rule it cannot read as open: ${answer.assumed}`);
     this._drawSaveCheck();
   }
@@ -1024,7 +1027,7 @@ class ApworldEditorUI {
     if (this._saveCheck && this._saveCheck.doc !== this.rulesDoc) this._endSaveCheck();
     const check = this._saveCheck;
     const texts = check?.answer && check.player === this.playerId
-      ? saveCheckWarnings(check.answer, check.region, check.wording) : [];
+      ? saveCheckWarnings(check.answer, check.region, check.wording, { asksRules: check.asksRules }) : [];
     this.saveWarnings.innerHTML = '';
     for (const text of texts) {
       const line = document.createElement('div');

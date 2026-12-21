@@ -3,9 +3,17 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    answerSaveCheck, EDITED_ROOM_WORDING, LOST_GOAL_WARNING, looserRulesWarning, saveCheckJob, saveCheckWarnings, startSaveCheck,
+    answerSaveCheck, EDITED_ROOM_WORDING, LOST_GOAL_WARNING, looserRulesWarning, ruleCheckUnanswered, saveCheckJob, saveCheckWarnings,
+    startSaveCheck,
 } from './saveCheck.js';
 import { attachJobContent, runRegenerateJob, SAVE_CHECK_JOB, workerJobAnswer } from './regionGenerationRun.js';
+
+/** `goal.throws`: the goal question throws, as a broken planner would. */
+const goal = vi.hoisted(() => ({ throws: false }));
+vi.mock('../procgenPipeline/spherePlanner.js', async (original) => {
+    const real = await original();
+    return { ...real, goalReachedByRules: (...a) => { if (goal.throws) throw new Error('planner'); return real.goalReachedByRules(...a); } };
+});
 
 const has = (item_name) => ({ rule: 'Has', args: { item_name } });
 const deepFreeze = (o) => {
@@ -50,7 +58,10 @@ describe('the words', () => {
         expect(of({ looser, lostGoal: false })).toEqual([rule]);
         expect(of({ looser: [], lostGoal: true })).toEqual([LOST_GOAL_WARNING]);
         expect(of({ looser: [], lostGoal: false })).toEqual([]);
-        expect(of({ ok: false, timedOut: true })).toEqual([]);
+    });
+
+    it('the rules that could not be checked, word for word', () => {
+        expect(EDITED_ROOM_WORDING.notChecked('region_1_2')).toBe('The rules of "region_1_2" could not be checked against the edited room.');
     });
 
     it('another save brings its own first and last sentence', () => {
@@ -76,7 +87,7 @@ describe('answerSaveCheck', () => {
 
     it('the rules of the document AFTER the save are asked, with the slot, the region and the registry', () => {
         const ask = vi.fn(() => ({ looser, undecided: null }));
-        expect(answer(WON, LOST, ask)).toEqual({ ok: true, looser, undecided: null, assumed: null, lostGoal: true });
+        expect(answer(WON, LOST, ask)).toEqual({ ok: true, looser, undecided: null, assumed: null, goalUndecided: null, lostGoal: true });
         const { record, player, region, registry } = ask.mock.calls[0][0];
         expect([player, region]).toEqual(['1', 'R']);
         expect(record.regions).toEqual(LOST.regions);
@@ -88,13 +99,66 @@ describe('answerSaveCheck', () => {
     });
 
     it('a substrate that declares no such question is not asked; the goal still is', () => {
-        expect(answer(WON, world({ key: false, substrate: 'silent' }))).toEqual({ ok: true, looser: [], undecided: null, assumed: null, lostGoal: true });
+        expect(answer(WON, world({ key: false, substrate: 'silent' }))).toEqual({ ok: true, looser: [], undecided: null, assumed: null, goalUndecided: null, lostGoal: true });
     });
 
     it('undecided or failed rules do not hide the lost goal', () => {
-        expect(answer(WON, LOST, () => ({ looser: [], undecided: 'why' }))).toEqual({ ok: true, looser: [], undecided: 'why', assumed: null, lostGoal: true });
+        expect(answer(WON, LOST, () => ({ looser: [], undecided: 'why' }))).toEqual({ ok: true, looser: [], undecided: 'why', assumed: null, goalUndecided: null, lostGoal: true });
         expect(answer(WON, LOST, () => { throw new Error('boom'); }))
-            .toEqual({ ok: true, looser: [], undecided: 'the rule check threw: boom', assumed: null, lostGoal: true });
+            .toEqual({ ok: true, looser: [], undecided: 'the rule check threw: boom', assumed: null, goalUndecided: null, lostGoal: true });
+    });
+});
+
+describe('the rules could not be checked (⚖ the maintainer 2026-12-20)', () => {
+    const R = 'R';
+    const NOT = EDITED_ROOM_WORDING.notChecked(R);
+    const of = (a, opts) => saveCheckWarnings(a, R, EDITED_ROOM_WORDING, opts);
+    const UNANSWERED = {
+        'undecided': { ok: true, looser: [], undecided: 'an unreadable condition', lostGoal: false },
+        'the rule check threw': answer(WON, WON, () => { throw new Error('boom'); }),
+        'over its time': { ok: false, timedOut: true },
+        'the worker failed': { ok: false, workerFailed: true, threw: 'worker' },
+        'the job threw': { ok: false, threw: 'x' },
+        'the worker lacks the substrate': { ok: false, unavailable: true, threw: 'no maze' },
+    };
+
+    it.each(Object.entries(UNANSWERED))('%s: the sentence, alone', (_, a) => {
+        expect(ruleCheckUnanswered(a)).toBe(true);
+        expect(of(a)).toEqual([NOT]);
+    });
+
+    it('beside the lost goal, the sentence first', () => {
+        expect(of({ ...UNANSWERED.undecided, lostGoal: true })).toEqual([NOT, LOST_GOAL_WARNING]);
+        expect(of(answer(WON, LOST, () => ({ looser: [], undecided: 'why' })))).toEqual([NOT, LOST_GOAL_WARNING]);
+    });
+
+    it('a warned room with an undecided part: only the warning', () => {
+        expect(of({ ok: true, looser, undecided: 'why', lostGoal: false })).toEqual([looserRulesWarning(R, looser, EDITED_ROOM_WORDING)]);
+    });
+
+    it('a harmless edit and a stopped check: nothing', () => {
+        expect(of(answer(WON, WON))).toEqual([]);
+        expect(of({ ok: false, cancelled: true })).toEqual([]);
+        expect(of(null)).toEqual([]);
+    });
+
+    it('a room whose substrate checks no rules: nothing, answered or not', () => {
+        expect(of(answer(WON, world({ substrate: 'silent' })), { asksRules: false })).toEqual([]);
+        for (const a of Object.values(UNANSWERED).filter((x) => !x.ok)) expect(of(a, { asksRules: false })).toEqual([]);
+    });
+
+    it('a goal check that throws alone: logged, no sentence, no goal line', () => {
+        goal.throws = true;
+        try {
+            const a = answer(WON, LOST);
+            expect(a).toEqual({ ok: true, looser: [], undecided: null, assumed: null, goalUndecided: 'the goal check threw: planner', lostGoal: false });
+            expect(of(a)).toEqual([]);
+        } finally { goal.throws = false; }
+    });
+
+    it('a save that brings its own wording without the sentence says nothing', () => {
+        const wording = { misfit: (r) => `A ${r}.`, advice: 'Z.' };
+        expect(saveCheckWarnings(UNANSWERED['over its time'], R, wording)).toEqual([]);
     });
 });
 
@@ -138,7 +202,7 @@ describe('startSaveCheck', () => {
         expect([a.w.terminated, b.w.terminated]).toEqual([1, 0]);
     });
 
-    it('a stopped check and one over its time answer nothing to show', async () => {
+    it('a stopped check shows nothing; one over its time says the rules could not be checked', async () => {
         const a = start();
         a.run.cancel();
         expect(saveCheckWarnings(await a.run.promise, 'R', EDITED_ROOM_WORDING)).toEqual([]);
@@ -147,6 +211,6 @@ describe('startSaveCheck', () => {
         vi.advanceTimersByTime(1000);
         const out = await b.run.promise;
         expect(out).toMatchObject({ ok: false, timedOut: true });
-        expect(saveCheckWarnings(out, 'R', EDITED_ROOM_WORDING)).toEqual([]);
+        expect(saveCheckWarnings(out, 'R', EDITED_ROOM_WORDING)).toEqual([EDITED_ROOM_WORDING.notChecked('R')]);
     });
 });

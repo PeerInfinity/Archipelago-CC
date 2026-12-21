@@ -144,14 +144,36 @@ describe('a saved room\'s check on the page', () => {
         expect(field.value).toBe('half typed');
     });
 
-    it('undecided, stopped or failed: nothing on the page', async () => {
-        for (const a of [{ ok: true, looser: [], undecided: 'why', lostGoal: false }, { ok: false, timedOut: true }, { ok: false, threw: 'x' }]) {
-            // eslint-disable-next-line no-await-in-loop
-            const panel = await open(W);
-            // eslint-disable-next-line no-await-in-loop
-            await (await save(panel, W, W.rooms[0])).answer(a);
-            expect([lines(panel), panel.saveWarnings.hidden]).toEqual([[], true]);
-        }
+    it.each([
+        ['undecided', { ok: true, looser: [], undecided: 'why', lostGoal: false }],
+        ['over its time', { ok: false, timedOut: true }],
+        ['the worker failed', { ok: false, workerFailed: true, threw: 'worker' }],
+        ['the job threw', { ok: false, threw: 'x' }],
+    ])('%s: the rules could not be checked, in the warning\'s place', async (_, a) => {
+        const panel = await open(W);
+        const [region] = W.rooms;
+        await (await save(panel, W, region)).answer(a);
+        expect([lines(panel), panel.saveWarnings.hidden]).toEqual([[EDITED_ROOM_WORDING.notChecked(region)], false]);
+    });
+
+    it('a warned room with an undecided part shows only the warning; a harmless edit nothing', async () => {
+        const panel = await open(W);
+        const [region] = W.rooms;
+        await (await save(panel, W, region)).answer({ ok: true, looser, undecided: 'why', lostGoal: false });
+        expect(lines(panel)).toEqual([looserRulesWarning(region, looser, EDITED_ROOM_WORDING)]);
+        await (await save(panel, W, W.rooms[1])).answer({ ok: true, looser: [], undecided: null, lostGoal: false });
+        expect([lines(panel), panel.saveWarnings.hidden]).toEqual([[], true]);
+    });
+
+    it('a room whose substrate checks no rules: no sentence, even over its time', async () => {
+        const doc = structuredClone(W.doc);
+        const [region] = W.rooms;
+        doc.preset_sidecars[W.player][region].substrate = 'no-rule-check';
+        const panel = await open({ ...W, doc });
+        panel._checkSavedRoom({ before: doc, player: W.player, region, wording: EDITED_ROOM_WORDING });
+        await vi.waitFor(() => expect(started).toHaveLength(1));
+        await started[0].answer({ ok: false, timedOut: true });
+        expect([lines(panel), panel.saveWarnings.hidden]).toEqual([[], true]);
     });
 
     it('a refused save and one that changed nothing start no check', async () => {
@@ -171,6 +193,17 @@ describe('the check is about one document', () => {
         await (await save(panel, W, W.rooms[0])).answer(BOTH);
         expect(lines(panel)).toHaveLength(2);
         panel._undo();
+        expect([lines(panel), panel.saveWarnings.hidden]).toEqual([[], true]);
+    });
+
+    it.each([
+        ['Undo', (panel) => panel._undo()],
+        ['the next change', (panel) => panel._applyOp({ op: 'set-key', key: 'game_name', value: 'other' })],
+    ])('%s takes the sentence away', async (_, act) => {
+        const panel = await open(W);
+        await (await save(panel, W, W.rooms[0])).answer({ ok: false, timedOut: true });
+        expect(lines(panel)).toHaveLength(1);
+        act(panel);
         expect([lines(panel), panel.saveWarnings.hidden]).toEqual([[], true]);
     });
 

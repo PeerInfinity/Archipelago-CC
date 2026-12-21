@@ -11,17 +11,23 @@
  *      opened (⚖ the maintainer 2026-12-20): a second edit that does not mend a lost world warns again.
  *
  * The answer is about `after` and nothing else. The caller shows it only while that is still its document.
- * "Cannot say" is never shown (`undecided` names why, for the log).
+ * A rule check that ends without a verdict (undecided, over its time, the worker failed) says so in one sentence of its
+ * own (⚖ the maintainer 2026-12-20), never beside the rule warning; `undecided` names why, for the log. A goal check
+ * that cannot say stays silent (`goalUndecided`, for the log).
  *
  * ⛔ No substrate named and no DOM: the panel, the worker and node rows import this file alike.
  */
 import { SAVE_CHECK_JOB, REGION_GENERATION_TIMEOUT_DEFAULT_S, runRegenerateInWorker } from './regionGenerationRun.js';
 import { goalReachedByRules } from '../procgenPipeline/spherePlanner.js';
 
-/** The wording after Edit ▸ (⚖ the maintainer 2026-12-20, word for word). Another save passes its own. */
+/**
+ * The wording after Edit ▸ (⚖ the maintainer 2026-12-20, word for word). Another save passes its own; one without
+ * `notChecked` says nothing when the rules could not be checked.
+ */
 export const EDITED_ROOM_WORDING = Object.freeze({
     misfit: (region) => `⚠ The edited room does not fit the rules of "${region}".`,
     advice: 'Undo, edit the room again, or change the rules.',
+    notChecked: (region) => `The rules of "${region}" could not be checked against the edited room.`,
 });
 
 /** What stands under a save that lost the goal (⚖ the maintainer 2026-12-20, word for word). */
@@ -33,10 +39,23 @@ export function looserRulesWarning(region, looser, wording) {
     return `${wording.misfit(region)} They promise more than the room allows for: ${names}. ${wording.advice}`;
 }
 
-/** The warnings an answer gives, in the order they stand. */
-export function saveCheckWarnings(answer, region, wording) {
+/**
+ * ⛓ Did the rule check end without a verdict? Undecided (or threw) in the worker, or no answer from it at all: over its
+ * time, the worker failed or refused. `asksRules`: the room's substrate has a rule check, so a missing answer missed one.
+ * A stopped check is no such end: it is about a document no longer on the page.
+ */
+export function ruleCheckUnanswered(answer, { asksRules = true } = {}) {
+    if (!answer || answer.cancelled) return false;
+    return answer.ok === false ? asksRules : Boolean(answer.undecided);
+}
+
+/** The lines an answer gives, in the order they stand: the rule warning, or else the sentence that they could not be checked; the goal. */
+export function saveCheckWarnings(answer, region, wording, { asksRules = true } = {}) {
+    const misfit = answer?.ok !== false && answer?.looser?.length > 0;
+    const unchecked = !misfit && wording.notChecked && ruleCheckUnanswered(answer, { asksRules });
     return [
-        ...(answer?.looser?.length > 0 ? [looserRulesWarning(region, answer.looser, wording)] : []),
+        ...(misfit ? [looserRulesWarning(region, answer.looser, wording)] : []),
+        ...(unchecked ? [wording.notChecked(region)] : []),
         ...(answer?.lostGoal ? [LOST_GOAL_WARNING] : []),
     ];
 }
@@ -65,19 +84,22 @@ export function saveCheckJob({ before, after, player, region }) {
 /** One slot's goal by the rules; null ("cannot say") in a world of several players, whose items lie in each other's slots. */
 const goalOf = (doc, player) => (Object.keys(doc.regions ?? {}).length > 1 ? null : goalReachedByRules(doc, { playerId: player }));
 
-/** ⛓ THE WORKER'S ANSWER: `{ok: true, looser: [{kind, name}], undecided: string|null, assumed: string|null, lostGoal: boolean}`
- * (`assumed`: the first world rule counted as open because nothing can decide it, for the log). */
+/** The substrate's rule check of a region of `doc`, or undefined when it declares none. */
+export const looserRulesOf = (doc, player, region, registry) =>
+    registry.get(doc.preset_sidecars?.[player]?.[region]?.substrate)?.regionRoundTrip?.looserRules;
+
+/** ⛓ THE WORKER'S ANSWER: `{ok: true, looser: [{kind, name}], undecided: string|null, assumed: string|null,
+ * goalUndecided: string|null, lostGoal: boolean}` (`undecided`: the rule check's, `goalUndecided`: the goal check's;
+ * `assumed`: the first world rule counted as open because nothing can decide it; all three for the log). */
 export function answerSaveCheck({ before, after, player, region }, { registry }) {
-    const out = { ok: true, looser: [], undecided: null, assumed: null, lostGoal: false };
-    const failed = (what, e) => { out.undecided ??= `${what} threw: ${e?.message ?? e}`; };
+    const out = { ok: true, looser: [], undecided: null, assumed: null, goalUndecided: null, lostGoal: false };
     try {
-        const substrate = after.preset_sidecars[player]?.[region]?.substrate;
-        const ask = registry.get(substrate)?.regionRoundTrip?.looserRules;
+        const ask = looserRulesOf(after, player, region, registry);
         if (ask) Object.assign(out, ask({ record: after, player, region, registry }));
-    } catch (e) { failed('the rule check', e); }
+    } catch (e) { out.undecided = `the rule check threw: ${e?.message ?? e}`; }
     try {
         out.lostGoal = goalOf(before, player) === true && goalOf(after, player) === false;
-    } catch (e) { failed('the goal check', e); }
+    } catch (e) { out.goalUndecided = `the goal check threw: ${e?.message ?? e}`; }
     return out;
 }
 
