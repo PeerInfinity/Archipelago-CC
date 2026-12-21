@@ -25,7 +25,7 @@ document.
 | `documentLinks.js` | the **Links** tab's rows |
 | `sidecarIssues.js` | (V0) the **sidecar validity report** — `sidecarIssues(doc, slot)`, the fourth validator: one pure function the validation bar, the per-region block and `check-sidecar-fields.mjs` all read |
 | `lostEvents.js` | the **lost-event warning** — `lostEvents(before, after, slot)` (the events a replaced room gave that nothing gives now and a rule still asks for) and `describeLostEvents` (its words), and the **lost-room warning** — `lostRooms` (the other regions a replaced room was the room of, which have none now) and `describeLostRoom`; asked by the panel's `_applyOp` after every applied edit |
-| `saveCheck.js` | the **check of a saved room** — `startSaveCheck` (the page's side: a worker of its own), `answerSaveCheck` (the worker's: the substrate's `looserRules`, and the goal before and after) and the two warnings' words; asked by the panel's `_checkSavedRoom` (see *Edit ▸ › The warnings after the save*) |
+| `saveCheck.js` | the **check of a saved room** — `startSaveCheck` (the page's side: a worker of its own), `answerSaveCheck` (the worker's: the substrate's `looserRules`, and the goal before and after) the two warnings' words and the sentence for rules that could not be checked; asked by the panel's `_checkSavedRoom` (see *Edit ▸ › The warnings after the save*) |
 | `sidecarRuleAgreement.js` | (G2b-1) `regionRuleAgreement(doc, slot, region)` — the payload's re-derived rules against the document's, per endpoint; `authored` disagreements fail, `derived` ones are counted. `check-sidecar-fields.mjs`' third layer |
 | `sidecarForm.js` | (D1) the sidecar block's **fields view** model — `sidecarFormModel(entry, {rulesSchema})`: the rows (the entry subschema's fields, then the substrate's declaration), the control each type draws, and `withSidecarField`, the whole entry one control's change writes |
 | `regionRoundTrip.js` | the per-region **Edit ▸** door — resolves the substrate's declarations, runs the baseline, folds a save into ONE op; (S0) `sidecarEntryFacts`, what a region's sidecar block says about its entry; and (S2) `deriveRegionRules`, the derivation half alone — a payload's own rules, named by the document |
@@ -2863,6 +2863,11 @@ editor warns, in lines of their own directly under the status text (⚖ the main
 
 > ⚠ By its rules, this world can't be won any more.
 
+Where the check can't tell whether the rules still fit, it says so in the rule line's place, never beside it
+(⚖ the maintainer 2026-12-20):
+
+> The rules of "region_1_2" could not be checked against the edited room.
+
 - **The rule line** is about the rules as they stand after the save, whoever wrote them. A rule that was too loose
   before the edit, and still is, is named again. It names every such exit and check. Only a substrate that declares
   `looserRules` on its `regionRoundTrip` is asked; today that is maze
@@ -2876,7 +2881,9 @@ editor warns, in lines of their own directly under the status text (⚖ the main
   typed in keeps its text, its focus and its place.
 - **About one document.** The next edit, an Undo, another world or a closed panel ends the check or takes the lines
   away; a late answer is dropped. The lines hide while another player slot is selected.
-- **No answer** (undecided, over the time limit, a failed worker) shows nothing; the log says why.
+- **No answer** (undecided, over the time limit, a failed worker) brings the sentence above; the log says why. A room
+  whose substrate declares no `looserRules` never gets it. A goal check that can't answer shows nothing; if it threw,
+  the log says so.
 - **A world rule the check can't read** (a game's own helper, as in A Link to the Past) counts as open when it asks
   whether a player can come into the room. The log names the first one it needed.
 

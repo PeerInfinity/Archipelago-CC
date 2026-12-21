@@ -22,7 +22,7 @@
  * ── WHAT IT CANNOT READ ─────────────────────────────────────────────────────────────────────────────────────────
  * A condition outside the readable kinds is an unknown yes/no, the same one in the rule and in the room: a rule counts as
  * too loose only when the room fails with every unknown true.
- * `undecided` names the first thing that stopped an answer; nobody shows it, the caller logs it.
+ * `undecided` names the first thing that stopped an answer; the caller logs it and says only that it could not check.
  *
  * ⛔ OUTSIDE THE ENGINE CLOSURE: it only calls the engine, and never writes to the record.
  */

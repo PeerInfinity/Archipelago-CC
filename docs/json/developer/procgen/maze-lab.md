@@ -422,12 +422,13 @@ that promises more than the room allows?
   Where more items can only open more of the room, a rule is asked with its smallest item sets; elsewhere (an item sets
   a trap or a pulser off, or a trap pulls whoever holds its item) with every set of the hand-rule check's axis.
 - **A hand rule** in the room is not read: the question is about the rule the world ends up with.
-- **Undecided** is an answer of its own, with its reason: a condition it cannot read decides the case, an item axis
+- **Undecided** is an answer of its own, with its reason; the editor then says that the rules could not be checked,
+  unless it names a rule that promises too much: a condition it cannot read decides the case, an item axis
   past the hand-rule check's bounds, or a search over its state limit.
 
-Known limits, all silent: a player who crosses the room, comes back by its far door and finds it reset; a trap that
-pulls the player into a dead end beside the way, when every exit can be reached without stepping there; and an item that
-sets a trap or a pulser off in a room whose items can't all be listed (undecided).
+Known limits, both silent: a player who crosses the room, comes back by its far door and finds it reset; and a trap that
+pulls the player into a dead end beside the way, when every exit can be reached without stepping there. An item that
+sets a trap or a pulser off in a room whose items can't all be listed is undecided.
 The warning is also given where a player could
 not get stuck, for example because they always hold the missing item by then: the rules are still too loose
 there.
