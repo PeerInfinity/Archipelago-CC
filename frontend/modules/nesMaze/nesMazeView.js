@@ -47,15 +47,21 @@ export const NES_KEY_MAP = Object.freeze({
 });
 export const keyButton = (key) => NES_KEY_MAP[key] ?? NES_KEY_MAP[String(key).toLowerCase()] ?? null;
 
+/** S19: Load state in loop mode, a state saved in another room. */
+export const otherRoomRefusal = (region) => `Not loaded: in loop mode you stay in the loop's room, and this state was saved in ${region}.`;
+
 export class NesMazeView {
     /**
-     * `getPlace`: where the host's player is (their region and cell), or null.
-     * @param {{ getDispatcher: () => object|null, getPlace?: () => ({ region: string, x: number, y: number }|null), ownKeys?: boolean }} opts
+     * `getPlace`: where the host's player is (their region and cell), or null. `getResetPlace`: where the host's own Reset
+     * Player puts them; null, or a place in another region: their region's own entrance. Read in loop mode only.
+     * @param {{ getDispatcher: () => object|null, getPlace?: () => ({ region: string, x: number, y: number }|null),
+     *   getResetPlace?: () => ({ region: string, x: number, y: number }|null), ownKeys?: boolean }} opts
      */
     constructor(opts = {}) {
         if (typeof opts.getDispatcher !== 'function') throw new Error('NesMazeView: needs getDispatcher()');
         this.getDispatcher = opts.getDispatcher;
         this.getPlace = opts.getPlace ?? (() => null);
+        this.getResetPlace = opts.getResetPlace ?? (() => null);
         this.ownKeys = opts.ownKeys !== false;
         this.lastRefusal = null;
         this.session = null;
@@ -202,6 +208,13 @@ export class NesMazeView {
                 if (from === region) return;
                 dispatcher?.publish?.('user:regionMove', { sourceRegion: from, targetRegion: region, exitName: null }, { initialTarget: 'bottom' });
             },
+            // S19 (⚖ the maintainer 2026-12-21 918109fe): in loop mode the room is the loop's
+            staysAt: () => {
+                const gs = getGameStateSingleton();
+                if (gs?.isLoopModeActive !== true) return null;
+                const region = gs.getCurrentRegion(), at = this.getResetPlace();
+                return at?.region === region ? at : { region };
+            },
             goal: () => this._say('Goal reached.'),
         };
     }
@@ -342,7 +355,7 @@ export class NesMazeView {
     }
     loadState() {
         if (!this.session || !this.saved) return;
-        this.session.loadState(this.saved);
+        if (!this.session.loadState(this.saved)) { this._say(otherRoomRefusal(this.saved.room), true); return; }
         this.draw();
         this._say(`State loaded (frame ${this.saved.frames}).`);
         this._renderStatus();

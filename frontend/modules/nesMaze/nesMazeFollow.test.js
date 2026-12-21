@@ -43,7 +43,7 @@ const OUT_OWN = { region: 'Out', ...WORLD.Out.playable_payload.entrance };
 const OUT_DOOR = (({ x, y }) => ({ region: 'Out', x, y }))(WORLD.Out.playable_payload.exits[0]);
 
 function play(rom, { inventory = {}, memory = createObstacleMemory(), keeps = true } = {}) {
-    const w = { log: [], region: 'A', onMove: () => {}, onPut: () => {}, inventory: { ...inventory }, checked: new Set(), queue: [], memory };
+    const w = { log: [], region: 'A', onMove: () => {}, onPut: () => {}, loop: null, inventory: { ...inventory }, checked: new Set(), queue: [], memory };
     const check = (name) => {
         w.log.push(name);
         w.checked.add(name);
@@ -54,6 +54,7 @@ function play(rom, { inventory = {}, memory = createObstacleMemory(), keeps = tr
         checkLocation: ({ locationName }) => check(locationName), collectEvent: check,
         remember: (p) => { if (keeps) memory.add([p]); return keeps; }, remembered: (p) => memory.has(p),
         mayMove: (m) => { w.log.push(`may ${m.exitName}`); return true; },
+        staysAt: () => w.loop,
         putPlayer: (region) => {
             if (w.region === region) return;
             w.log.push(`put ${region}`);
@@ -425,6 +426,85 @@ describe('the console\'s own Reset and Load state take the app\'s player along',
         expect(w.log.at(-1)).toBe('move B>Out');
         expect(w.log.filter((x) => EXIT_NAMES.includes(x)).sort()).toEqual([...EXIT_NAMES].sort());
         expect([w.region, w.s.region()]).toEqual(['Out', 'Out']);
+    });
+});
+
+/** ⛓ S19 (⚖ the maintainer 2026-12-21 918109fe): "Reset restarts the NES game in the current room. Load state refuses a state that was saved in another room, and says so." */
+describe('in loop mode the player stays in the loop\'s room', () => {
+    const inOut = (loop) => {
+        const w = standing(ROMS.get(PLAIN));
+        const ofA = structuredClone(w.s.saveState());
+        w.elsewhere(OUT_DOOR);
+        w.frames(30);
+        w.loop = loop;
+        w.arrives.length = 0;
+        return { w, ofA };
+    };
+
+    it('Reset restarts at the place the app names, else at the room\'s own entrance; the app hears of nothing', () => {
+        for (const [loop, at] of [[OUT_DOOR, OUT_DOOR], [{ region: 'Out' }, OUT_OWN]]) {
+            const { w } = inOut(loop);
+            w.s.reset();
+            w.frames(200);
+            agreed(w, at);
+            expect([w.log, w.arrives.length]).toEqual([[], 1]);
+        }
+    });
+
+    it('Reset in the world\'s start room: at the door the player came in by, not at the start', () => {
+        const rules = refusedExitRules(PLAIN);
+        rules.regions['1'].Menu.exits[0].connected_region = 'Out';
+        const w = play(build(rules));
+        w.region = 'Out';
+        w.frames(200);
+        agreed(w, OUT_OWN);
+        w.loop = OUT_DOOR;
+        w.s.reset();
+        w.frames(200);
+        agreed(w, OUT_DOOR);
+    });
+
+    it('a state of another room is refused, and nothing changes', () => {
+        const { w, ofA } = inOut({ region: 'Out' });
+        const was = JSON.stringify(w.s.saveState());
+        expect(w.s.loadState(ofA)).toBe(false);
+        expect(JSON.stringify(w.s.saveState())).toBe(was);
+        w.frames(60);
+        agreed(w, OUT_DOOR);
+        expect([w.log, w.arrives]).toEqual([[], []]);
+        w.loop = null; // the same state loads outside loop mode
+        expect(w.s.loadState(ofA)).toBe(true);
+        w.frames(60);
+        agreed(w, START);
+    });
+
+    it('a state of the same room loads as it was saved', () => {
+        const { w } = inOut({ region: 'Out' });
+        const st = structuredClone(w.s.saveState());
+        w.s.reset();
+        w.frames(200);
+        agreed(w, OUT_OWN);
+        w.arrives.length = 0;
+        expect(w.s.loadState(st)).toBe(true);
+        w.frames(60);
+        agreed(w, OUT_DOOR);
+        expect([w.log, w.arrives]).toEqual([[], []]);
+    });
+
+    it('a state saved before any room, or on the way to another: the console comes to the player\'s room', () => {
+        const early = play(ROMS.get(PLAIN));
+        early.frames(1);
+        const states = [early.s.saveState()];
+        const { w: way } = inOut(null);
+        way.elsewhere(B_OWN);
+        way.s.hostPass();
+        for (let n = 0; n < 4; n++) { states.push(way.s.saveState()); way.frames(1); }
+        for (const st of states) {
+            const { w } = inOut({ region: 'Out' });
+            if (!w.s.loadState(structuredClone(st))) continue; // in B already: refused
+            w.frames(250);
+            expect([w.region, w.s.region(), w.s.romState(), w.log]).toEqual(['Out', 'Out', ROM_STATE.PLAYING, []]);
+        }
     });
 });
 

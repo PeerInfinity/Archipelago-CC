@@ -42,7 +42,7 @@ const { _testOnly_resetGameStateSingleton, createGameStateSingleton } = await im
 const { crossGateRules } = await import('../mazeRoom/crossGateWorld.testkit.js');
 const { ROM_STATE } = await import('../nesRom/apnesHost.js');
 const { buildRomImage } = await import('../nesRom/romImage.js');
-const { NesMazeView } = await import('./nesMazeView.js');
+const { otherRoomRefusal, NesMazeView } = await import('./nesMazeView.js');
 
 at.rel = loadEngineRelease();
 at.build = (rules) => buildRomImage({ engine: at.rel.engine, layout: at.rel.layout, rules, art: nesArtSourcesSync(rules) });
@@ -51,7 +51,7 @@ const NOT_A_MAZE = { game_name: 'No Maze', preset_sidecars: {} };
 const OUT = { region: 'Out', ...crossGateRules().preset_sidecars['1'].Out.playable_payload.entrance };
 const load = (rules) => bus.publish('stateManager:rawJsonDataLoaded', { rawJsonData: rules, selectedPlayerInfo: { playerId: '1' } });
 
-let view, gs, place;
+let view, gs, place, resetPlace;
 /** The host: its player is at `at` now, by a region load, and the view is told. */
 const goes = (at) => { place = at; gs.setCurrentRegion(at.region); view.follow(at); };
 beforeEach(() => {
@@ -60,9 +60,9 @@ beforeEach(() => {
     bus.heard.clear();
     _testOnly_resetGameStateSingleton();
     gs = createGameStateSingleton({ subscribe: () => () => {}, unsubscribe: () => {}, publish: () => {} });
-    place = null;
+    place = resetPlace = null;
     view = Object.assign(Object.create(NesMazeView.prototype), {
-        getDispatcher: () => null, getPlace: () => place, placeIsOld: false, session: null, rulesPayload: null, building: false, _unsubs: [], held: new Set(), buildButton: {}, started: [],
+        getDispatcher: () => null, getPlace: () => place, getResetPlace: () => resetPlace, placeIsOld: false, session: null, rulesPayload: null, building: false, _unsubs: [], held: new Set(), buildButton: {}, started: [],
         _say(text, refusal = false) { this.message = text; this.refusal = refusal; },
         _renderStatus() {}, _setDownload() {}, stop() {}, start() { this.started.push(this.rom.built.manifest.game); },
     });
@@ -189,6 +189,37 @@ describe('a new ROM starts where the player is', () => {
             expect(moves.splice(0)).toEqual([['user:regionMove', { sourceRegion: 'Out', targetRegion: 'A', exitName: null }, { initialTarget: 'bottom' }]]);
             expect([gs.getCurrentRegion(), view.session.region()]).toEqual(['A', 'A']);
         }
+    });
+
+    it('loop mode: no move is published; Reset restarts where the host\'s own Reset Player does, Load state of another room is refused and says so', async () => {
+        const moves = [], said = [];
+        view.getDispatcher = () => ({ publish: (name) => moves.push(name) });
+        view.draw = () => {};
+        view._say = (...a) => said.push(a);
+        load(world('Old'));
+        goes(A);
+        await played();
+        view.saved = view.session.saveState();
+        goes(OUT);
+        run();
+        gs.setLoopModeActive(true);
+        said.length = 0;
+        view.loadState();
+        expect(said).toEqual([[otherRoomRefusal('A'), true]]);
+        run();
+        expect(view.session.place()).toEqual(OUT);
+        const own = { region: 'Out', ...crossGateRules().preset_sidecars['1'].Out.playable_payload.entrance };
+        for (const [at, where] of [[OUT, OUT], [null, own], [A, own]]) {
+            resetPlace = at;
+            view.reset();
+            run();
+            expect(view.session.place()).toEqual(where);
+        }
+        expect(moves).toEqual([]);
+        view.saved = view.session.saveState();
+        said.length = 0;
+        view.loadState();
+        expect(said.map(([, refused]) => !!refused)).toEqual([false]);
     });
 
     it('a tape\'s console, a host that knows no place, one the app does not agree with, a room of another kind: the world\'s start', async () => {

@@ -45,7 +45,9 @@
  * ⛓ S19 (⚖ the maintainer 2026-12-21 5dddbe40, "Close all three"): after the console's own Reset and Load state the app's
  * player goes where the console is: `app.putPlayer(region)`, which does nothing when they are there already (`tellPlace`).
  * The load the app makes for it is the answer, and is not followed: a loaded state keeps its room. The press comes after a
- * follow that still waits, so that one is dropped. A new ROM starts where the player is: `follow` before its first frame.
+ * follow that still waits, so that one is dropped. In loop mode (⚖ the maintainer 2026-12-21 918109fe, "Stay in the loop's
+ * room") the player never moves for them: Reset restarts in the app's room, and a state of another room is refused, which
+ * changes nothing. `app.staysAt()` alone says which of the two holds. A new ROM starts where the player is: `follow` before its first frame.
  *
  * The ROM's own start: once attached and in AWAIT_ARRIVAL with no command in flight, ARRIVE(start_entrance).
  *
@@ -123,9 +125,11 @@ export function romTables(built) {
 
 /**
  * @param {{ rom: Uint8Array, built: object, app: { checkLocation: Function, moveRegion: Function, mayMove?: Function, collectEvent?: Function,
- *           putPlayer?: (region: string) => void, remember?: (place: string) => boolean, remembered?: (place: string) => boolean, goal?: Function },
+ *           putPlayer?: (region: string) => void,
+ *           staysAt?: () => ({ region: string, x?: number, y?: number }|null), remember?: (place: string) => boolean, remembered?: (place: string) => boolean, goal?: Function },
  *           layout?: object, grantMode?: 'live'|'held', onFrame?: Function }} o
  * `app.putPlayer(region)`: the console is in `region` by its own Reset or Load state (absent: the app is not told).
+ * `app.staysAt()`: in loop mode the player's place, which Reset and Load state then leave as it is; else null.
  * `app.remember(place)`: a place was opened; false = the app keeps none (no AP state). `app.remembered(place)`: is it in the list.
  * `app.mayMove(move)` (no side effect on the AP state; absent = nothing is ever refused before the move) → boolean.
  */
@@ -228,9 +232,12 @@ export function createNesMazeSession(o) {
 
     /** S19: a loaded state whose room is not settled yet: it can hold an answer the ROM has still to carry out. */
     let unsettled = false;
-    /** S19: Reset and Load state put the console in `region`: the app's player goes there too. */
-    function tellPlace(region) {
-        if (region !== null) heedLoads(() => app.putPlayer?.(region), region);
+    /** S19: Reset (`fresh`) and Load state put the console in `region`: the app's player goes there too, or the console to them. */
+    function tellPlace(region, { fresh = false } = {}) {
+        const stays = app.staysAt?.() ?? null;
+        if (stays) {
+            if (fresh || stays.region !== region) s.follow(stays);
+        } else if (region !== null) heedLoads(() => app.putPlayer?.(region), region);
     }
     function settlePlace() {
         if (!unsettled || s.romState() !== ROM_STATE.PLAYING || !s.host.acked()) return;
@@ -467,14 +474,15 @@ export function createNesMazeSession(o) {
         s.powerCycle();
         waiting = sent = null;
         unsettled = false;
-        tellPlace(T.startRegion);
+        tellPlace(T.startRegion, { fresh: true });
     };
 
     /** The console's state, with what only the host knows about it (S12, `unannounced` in apnesHost.js). */
+    const inRoom = () => s.romState() === ROM_STATE.PLAYING || s.romState() === ROM_STATE.EXIT_PENDING;
     s.saveState = () => {
         const items = s.host.received.slice(0, s.itemsProcessed());
         const told = [...T.places.values()].filter((p) => s.host.checks.has(p.check) || items.includes(p.item)).map((p) => p.check);
-        return { ...emu.saveState(), unannounced: s.host.unannounced(), items, told };
+        return { ...emu.saveState(), room: inRoom() ? s.region() : null, unannounced: s.host.unannounced(), items, told };
     };
     /** S14: the received list for a ROM that has applied `items`: those first, then what it has not had. */
     function receivedAfter(items) {
@@ -487,19 +495,23 @@ export function createNesMazeSession(o) {
         });
         return [...first, ...rest.filter((id) => id !== 0)];
     }
+    /** @returns {boolean} false: refused, nothing changed (loop mode, a state of another room than the player's) */
     s.loadState = (state) => {
+        const stays = app.staysAt?.() ?? null;
+        if (stays && state.room && state.room !== stays.region) return false;
         finishAnswer();
         emu.loadState(state);
         crossExit = null; // the loaded step's exit is asked about anew
         waiting = sent = null;
         // before the state's checks and its exit are told: they are this room's. A state from before the first room: later
         unsettled = true;
-        if (s.romState() === ROM_STATE.PLAYING || s.romState() === ROM_STATE.EXIT_PENDING) tellPlace(s.region());
+        if (inRoom()) tellPlace(s.region());
         if (state.items) s.host.received = receivedAfter(state.items);
         for (const id of state.told ?? []) s.host.checks.add(id);
         s.host.afterLoadState(state.unannounced);
         if (s.host.attached && s.host.pendingExit) answerExit();
         if (s.host.attached && s.host.pendingCross) answerCross();
+        return true;
     };
 
     /** A tape's held button for one frame, then released for one (nesMazeDiff `rig.press`). */
