@@ -190,7 +190,7 @@ export function createNesMazeSession(o) {
 
     /** S18: where the app has the player and the ROM is not told yet, `{ region, entrance }`; and the one whose ARRIVE is out. */
     let waiting = null, sent = null;
-    /** The console changes under an ARRIVE that is out: it is to be sent again. */
+    /** An ARRIVE that is out got lost (Load state, or `settleSent`: a power cycle, a crossing): it is to be sent again. */
     const sendAgain = () => { waiting ??= sent; sent = null; };
     /** The loads heard while the app answers a move of the ROM, or null. */
     let inAnswer = null;
@@ -224,7 +224,7 @@ export function createNesMazeSession(o) {
                 for (const loc of locs) if (loc.opens !== null) reportCheck(loc);
                 for (const loc of locs) if (loc.opens === null) reportCheck(loc);
             },
-            onReset: () => { s.resets += 1; crossExit = null; sendAgain(); },
+            onReset: () => { s.resets += 1; crossExit = null; },
         });
         for (const name of s.knownNames) { const id = T.locationId.get(name); if (id) s.host.know(id); }
     }
@@ -402,7 +402,6 @@ export function createNesMazeSession(o) {
     s.resyncFrom = (want, checked) => {
         s.resyncs += 1;
         crossExit = null;
-        sendAgain();
         s.given = new Map();
         s.heldGrants = [];
         s.knownNames = new Set([...checked].filter((n) => T.locationId.has(n)));

@@ -198,6 +198,27 @@ describe('whatever the ROM is in the middle of', () => {
         });
     }
 
+    for (const [what, go] of [['Reset', (w) => w.s.reset()], ['Load state', (w, st) => w.s.loadState(st)],
+        ['the AP state going back', (w) => w.s.applySnapshot({ inventory: {}, checkedLocations: [] })]]) {
+        it(`${what} once the ARRIVE into the room the console is in is out, at every frame of it: the ARRIVE is made again`, () => {
+            for (const n of [0, 1, 2, 3]) {
+                const w = standing(ROMS.get(PLAIN), [], { inventory: { [SWORD]: 1 } });
+                w.elsewhere(OUT_OWN);
+                w.frames(30);
+                const st = w.s.saveState();
+                w.elsewhere(OUT_DOOR);
+                w.s.hostPass();
+                w.frames(n);
+                const over = w.s.place().x === OUT_DOOR.x && w.s.host.acked();
+                go(w, st);
+                w.frames(200);
+                expect(w.s.romState()).toBe(ROM_STATE.PLAYING);
+                // an ARRIVE that is over is not repeated: the console's own Reset and Load state do not ask the app
+                if (!over) agreed(w, OUT_DOOR);
+            }
+        });
+    }
+
     it('paused: it waits, and goes when the frames run again', () => {
         const w = standing(ROMS.get(PLAIN));
         w.elsewhere(OUT_OWN);
