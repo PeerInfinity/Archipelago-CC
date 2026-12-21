@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/wallLaneLeashStall.test — ⛓ SEEDLING HAMMER L102 FLYER: the PHASE arm's wall-lane wait at a leash-safe
- * stance (`WALL_LANE_LEASH_STALL`, OFF), its switch and its pure pieces (`leashSafe`, `doorstepOf`, `gatedSteer`);
+ * stance (`WALL_LANE_LEASH_STALL`, ON by default), its switch and its pure pieces (`leashSafe`, `doorstepOf`, `gatedSteer`);
  * ⛓ L102 CLOCK — the selection's pieces (`withWallLaneLeashSelect`, `leashCutKey`, `leashCutPassed`,
  * `leashSeriesAsks`, `leashCutBudget`). The leg witness is `hammerWallLaneLeashStall.train.test.js` (train tier).
  */
@@ -13,9 +13,9 @@ import { WALL_LANE_LEASH_STALL, WALL_LANE_LEASH_STALL_COUNTS, WALL_LANE_LEASH_ST
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 
 describe('WALL_LANE_LEASH_STALL — the switch', () => {
-    it('is OFF by default and named once in SOLVER_ENV_NAMES (beside BEAM_WALL_LANE, whose arm it follows)', () => {
-        expect(WALL_LANE_LEASH_STALL_DEFAULT).toBe(false);
-        expect(WALL_LANE_LEASH_STALL.enabled).toBe(process.env.SEEDLING_WALL_LANE_LEASH_STALL === '1');
+    it('is ON by default and named once in SOLVER_ENV_NAMES (beside BEAM_WALL_LANE, whose arm it follows)', () => {
+        expect(WALL_LANE_LEASH_STALL_DEFAULT).toBe(true);
+        expect(WALL_LANE_LEASH_STALL.enabled).toBe(process.env.SEEDLING_WALL_LANE_LEASH_STALL !== '0');
         expect(SOLVER_ENV_NAMES.filter((n) => n === 'SEEDLING_WALL_LANE_LEASH_STALL')).toHaveLength(1);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_BEAM_WALL_LANE');
     });

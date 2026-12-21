@@ -1,5 +1,5 @@
 /**
- * seedlingDemo/axePartialStall.test — ⛓ SEEDLING HAMMER L103: the AXE arm's partial stall (`AXE_PARTIAL_STALL`, OFF),
+ * seedlingDemo/axePartialStall.test — ⛓ SEEDLING HAMMER L103: the AXE arm's partial stall (`AXE_PARTIAL_STALL`, ON by default),
  * its switch and its pure predicate `axePartialOf`. The leg witness is `hammerAxePartialStall.test.js`.
  */
 import { describe, expect, it } from 'vitest';
@@ -19,9 +19,9 @@ const CLEAN = () => null;
 const STALL_HIT = () => ({ danger: true, tick: 3, sources: [AXE] });
 
 describe('AXE_PARTIAL_STALL — the switch', () => {
-    it('is OFF by default and named once in SOLVER_ENV_NAMES', () => {
-        expect(AXE_PARTIAL_STALL_DEFAULT).toBe(false);
-        expect(AXE_PARTIAL_STALL.enabled).toBe(process.env.SEEDLING_AXE_PARTIAL_STALL === '1');
+    it('is ON by default and named once in SOLVER_ENV_NAMES', () => {
+        expect(AXE_PARTIAL_STALL_DEFAULT).toBe(true);
+        expect(AXE_PARTIAL_STALL.enabled).toBe(process.env.SEEDLING_AXE_PARTIAL_STALL !== '0');
         expect(SOLVER_ENV_NAMES.filter((n) => n === 'SEEDLING_AXE_PARTIAL_STALL')).toHaveLength(1);
     });
 

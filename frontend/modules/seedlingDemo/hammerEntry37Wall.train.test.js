@@ -22,6 +22,7 @@ import { levelSourceFromAtlas } from './atlasSource.js';
 import { ANYTIME_PASSES, replayTape, solveAnytime } from './jsRuntimeSolver.js';
 import { AXE_TIMING_SWORD_SWAP_COUNTS, withAxeTimingSwordSwap } from './solverBot.js';
 import { WALK_BLADE_ARM_COUNTS, resetWalkBladeArmCounts, withWalkBladeArm } from './walkBladeArm.js';
+import { withL102Switches } from './l102SwitchesRig.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -64,7 +65,9 @@ describe('entry-37 wall — the captured request S1 37:8, both wand keys ON', ()
     // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON, the walk selects the
     // sword at t0, so the wand is never in `primary` at the axe: the request SOLVES (497 t, hitless; the AFTER row below).
     it('OFF: the axe-dodge refusal (the AXETIMING rung refused on the wand in `primary`)', () => {
-        const r = withWalkBladeArm(false, () => withContactFidelity(WAND_KEYS, () => withAxeTimingSwordSwap(false, () => solve(req))));
+        // The L102-L104 switches OFF too (AXE_PARTIAL_STALL drives past this axe).
+        const r = withL102Switches(() => withWalkBladeArm(false, () => withContactFidelity(WAND_KEYS,
+            () => withAxeTimingSwordSwap(false, () => solve(req)))));
         expect(r.kind).toBe('refusal');
         expect(r.answer).toBe('8c781b9832a7');
         expect(r.message).toContain('hazard:spinningaxe@128,80');
@@ -74,7 +77,8 @@ describe('entry-37 wall — the captured request S1 37:8, both wand keys ON', ()
         AXE_TIMING_SWORD_SWAP_COUNTS.landings.length = 0;
         // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON, no crossing swap is
         // needed (the sword is already selected): 497 t, not 617, hitless, no landing (the AFTER row below).
-        const r = withWalkBladeArm(false, () => withContactFidelity(WAND_KEYS, () => withAxeTimingSwordSwap(true, () => solve(req))));
+        const r = withL102Switches(() => withWalkBladeArm(false, () => withContactFidelity(WAND_KEYS,
+            () => withAxeTimingSwordSwap(true, () => solve(req)))));
         expect(r.ok).toBe(true);
         expect(r.answer).toBe('6fc9184e21ed');
         expect(r.ticks).toBe(617);
@@ -91,7 +95,7 @@ describe('entry-37 wall — the captured request S1 37:8, both wand keys ON', ()
     }, 600000);
 
     it('at the shipped defaults (WALK_BLADE_ARM ON since the WBA-arm flip): the walk selects the sword at t0 and the '
-        + 'full pass is a hitless 497-tick plan inside the 2560 budget, with no crossing swap', () => {
+        + 'answer is a hitless 497-tick plan inside the 2560 budget, with no crossing swap', () => {
         resetWalkBladeArmCounts();
         AXE_TIMING_SWORD_SWAP_COUNTS.landings.length = 0;
         const r = withContactFidelity(WAND_KEYS, () => solve(req));
@@ -100,7 +104,8 @@ describe('entry-37 wall — the captured request S1 37:8, both wand keys ON', ()
         expect(r.ticks).toBe(497);
         expect(r.hits).toBe(0);
         expect(r.work).toBeLessThanOrEqual(2560);
-        expect(r.passes.map((p) => [p.pass, p.ok])).toEqual([['dashless', false], ['full', true]]);
+        // AXE_PARTIAL_STALL solves the dashless pass too (it was refused), and the refill pass finds the same 497 ticks
+        expect(r.passes.map((p) => [p.pass, p.ok])).toEqual([['dashless', true], ['full', true], ['dash-refill', true]]);
         expect(r.equips[0]).toEqual([0, 'sword']);
         expect(r.equips.some(([, w]) => w === 'wand')).toBe(false);
         expect(WALK_BLADE_ARM_COUNTS.rows[0]).toEqual({ t: 0, level: 63, from: 'wand', slot: 0 });

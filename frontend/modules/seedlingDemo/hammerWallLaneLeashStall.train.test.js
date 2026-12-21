@@ -30,6 +30,8 @@ const ARM = ['DASH_STAND_SIGHT', 'OPP_AIM_CHASERS', 'KILLLOCK_PINNED_SPEAR', 'PR
     'SPEAR_PRESS_GATE_WAIT', 'PRESS_GLIDE_FOLLOW', 'PHASE_PARTIAL_PREFIX', 'PARTIAL_DODGE_REPROBE', 'BULB_SHOVE',
     'HAMMER_RUNG_STALL_SHARE', 'APITEM_START_WAIT', 'MODEL_LIMIT_REFUSAL', 'AXE_TURN_SIDE', 'PHASE_SERIES_PARTIAL',
     'PHASE_DODGE_ASK_PER_PREVIEW', 'BEAM_WALL_LANE'].map((n) => `SEEDLING_${n}`);
+/** The arm the rows were recorded in: without AXE_PARTIAL_STALL, AXE_DOORSTEP_KEEP and DETOUR_LAZY_VIAS. */
+const RECORDED = (on) => ({ AXE_TURN_SIDE: true, BEAM_WALL_LANE: true, WALL_LANE_LEASH_STALL: on });
 const BUDGET = 640;
 const TIMEOUT = 600_000;
 const sha = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12);
@@ -39,6 +41,7 @@ const was = {};
 beforeAll(async () => {
     for (const n of ARM) { was[n] = process.env[n]; process.env[n] = '1'; }
     M = {
+        ...(await import('./l102SwitchesRig.js')),
         ...(await import('./wallLaneLeashStall.js')),
         ...(await import('./jsRuntimeSolver.js')),
         ...(await import('./atlasSource.js')),
@@ -57,7 +60,7 @@ function solve(d, on) {
     const { passes = M.ANYTIME_PASSES, source, ...tape } = M.restoreRequest(req);
     const levelSource = M.levelSourceFromAtlas(source.records);
     M.resetWallLaneLeashStallCounts();
-    const answer = M.withWallLaneLeashStall(on, () => M.solveAnytime({ ...tape, source, levelSource }, { passes }));
+    const answer = M.withL102Switches(() => M.solveAnytime({ ...tape, source, levelSource }, { passes }), RECORDED(on));
     const counts = { ...M.WALL_LANE_LEASH_STALL_COUNTS };
     if (!answer.ok) return { answer, counts, text: String(answer.message ?? '') };
     const run = M.replayTape({ staging: tape.staging, perTick: tape.perTick, levelSource, equips: tape.equips ?? null,
