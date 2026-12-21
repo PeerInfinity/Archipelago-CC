@@ -281,13 +281,13 @@ function handleRegionMove(data) {
         // (the load's hop, a Restart's re-take, or the Menu panel's own exit
         // button with skip off) — the arrival a NEW GAME makes, which a
         // substrate may place differently from an ordinary door. `restart`:
-        // a Restart re-took it. A start that is itself warehoused has no hop to
-        // re-take (`sourceRegion` null), so there the RESET's move into it is
-        // the start arrival: `restart` AND `fromReset` (the loop-reset fallback,
-        // `flashPanel`'s `handleLoopReset`).
-        const isStartHop = target === startHop?.region && (startHop.sourceRegion
-            ? data?.sourceRegion === startHop.sourceRegion
-            : data?.restart === true && data?.fromReset === true);
+        // a Restart re-took it. A loop RESET's own move into the resolved start
+        // is that arrival too, from wherever the player stood: `restart` AND
+        // `fromReset` (loops' `_movePlayerToLoopStart`, and the fallback for a
+        // start that is itself warehoused, `flashPanel`'s `handleLoopReset`).
+        const isStartHop = target === startHop?.region
+            && ((!!startHop.sourceRegion && data?.sourceRegion === startHop.sourceRegion)
+                || (data?.restart === true && data?.fromReset === true));
         // ⛓ SHARED LEVEL WORLD (tile-primitives Stage 2): a move between two
         // regions of ONE level world is a walk inside it, not a load. The
         // region still changes (activeSubstrateChanged, gameState's current

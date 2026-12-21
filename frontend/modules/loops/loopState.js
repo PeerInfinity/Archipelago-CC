@@ -1030,6 +1030,8 @@ export class LoopState {
    * Teleport the player to the loop start: where the load put them
    * (_resolveLoopStartRegion — procgen's first warehoused region only
    * when the declared start is skipped, else the declared start).
+   * `restart: true`: procgenPlayer marks the region load as the start arrival, so a substrate with its own
+   * start position lands the player there rather than at a door.
    */
   _movePlayerToLoopStart() {
     const target = this._resolveLoopStartRegion();
@@ -1040,6 +1042,7 @@ export class LoopState {
       targetRegion: target,
       fromReset: true,
       updatePath: false,
+      restart: true,
     }, { initialTarget: 'bottom' });
   }
 

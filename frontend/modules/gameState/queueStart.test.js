@@ -153,7 +153,7 @@ describe('Start', () => {
         const { loopState, gs, moves } = queued();
         loopState.setPaused(false);
         expect([loopState.isProcessing, gs.getCurrentRegion(), gs.getPath().length]).toEqual([true, 'Menu', 2]);
-        expect(moves).toEqual([expect.objectContaining({ targetRegion: 'Menu', fromReset: true, updatePath: false })]);
+        expect(moves).toEqual([expect.objectContaining({ targetRegion: 'Menu', fromReset: true, updatePath: false, restart: true })]);
     });
     it('Step from idle does too, and an auto-start of a fresh queue', () => {
         const a = queued();

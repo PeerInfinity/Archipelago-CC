@@ -389,7 +389,7 @@ describe('loopEvents — rebuild path (loopQueue "rebuild")', () => {
         { method: 'updatePath', target: 'region_0_0', exit: 'GameStart', source: 'Menu' },
         { method: 'updatePath', target: 'region_1_0', exit: 'east', source: 'region_0_0' },
       ]);
-      expect(loopStateCalls).toContain('clearQueue');
+      expect(loopStateCalls).toEqual(['clearQueue']);
       const regionMoves = dispatcherCalls.filter(
         (c) => c.eventName === 'user:regionMove',
       );
@@ -432,7 +432,7 @@ describe('loopEvents — rebuild path (loopQueue "rebuild")', () => {
       expect(gameStateCalls.find(
         (c) => c.method === 'addLocationCheck' && c.loc === 'My Location',
       )).toBeDefined();
-      expect(loopStateCalls).toContain('clearQueue');
+      expect(loopStateCalls).toEqual(['clearQueue']);
     });
 
     it('system:locationCheck still propagates without queue-building', () => {
