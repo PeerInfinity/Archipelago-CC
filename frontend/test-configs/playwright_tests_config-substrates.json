@@ -1414,6 +1414,12 @@
             "_comment": "lab-maze-wrong-room (⚖ the maintainer 2026-12-20, 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), a world of Seedling rooms and a maze room. A Seedling room is painted in the real Seedling page while another room is removed, while that REMOVE is undone, and while it is removed itself; the downloaded world shows which room was written and where its door leads. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-open-room-stays",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-wrong-room (⚖ the maintainer 2026-12-21). The hosted maze lab on the row's own library database (asserted absent). A room with an edit stays open while the rooms around it move, are removed and come back; its own REMOVE is said and refuses what would drop the edit; CLOSE writes it at its number of now, also for a waiting panel. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-export-worker",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1454,6 +1460,12 @@
             "enabled": true,
             "category": "Seedling JS lab",
             "_comment": "lab-leave-set-view (⚖ the maintainer 2026-12-21). The hosted Seedling lab on the row's own library database (asserted absent). A person's set, its open room and an edited level against the SOURCE and SIDE menus and the panel's SEND: refused, asked or kept, with the approved sentences. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
+        },
+        {
+            "id": "seedling-lab-open-room-stays",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-maze-wrong-room (⚖ the maintainer 2026-12-21). The hosted Seedling lab on the row's own library database (asserted absent). A room with an edit stays open while the rooms around it move, are removed and come back; its own REMOVE is said and refuses what would drop the edit; CLOSE writes it at its number of now, also for a waiting panel. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
         },
         {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",
