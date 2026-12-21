@@ -407,16 +407,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   478 → 481  leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced) (doc 360 → 363)
          *   481 → 482  edit-room-warn (2026-12-20): maze-lab.md's link to the APWorld editor's warnings after a save (repo 43 → 44)
          *   482 → 484  pull tool (2026-12-20): maze.md's pulls paragraph → maze-lab.md (doc 363 → 364), and maze-lab.md's pull tool → its own § An edit that would make a room the lab can't open again (`same-doc` 51 → 52)
-         *   484 → 485  new-loop-resets1 (2026-12-21): playback-and-debugging.md's bullet on the Bot's loops → loop-recording.md § A new loop (doc 364 → 365)
+         *   484 → 486  new-loop-resets1 (2026-12-21): playback-and-debugging.md's bullet on the Bot's loops and jta.md's walks that span resets → loop-recording.md § A new loop (doc 364 → 366)
          */
         expect(by).toEqual({
             'same-doc': 52,
-            doc: 365,
+            doc: 366,
             external: 24,
             repo: 44,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(485);
+        expect(CORPUS.length).toBe(486);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -447,8 +447,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   358 → 360: maze press refusal (2026-12-20): maze-lab.md's link to editing-core.md (`pressRefusal`) and editing-core.md's link back
         //   360 → 363: leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced)
         //   363 → 364: pull tool (2026-12-20): maze.md's pulls paragraph → maze-lab.md
-        //   364 → 365: new-loop-resets1 (2026-12-21): playback-and-debugging.md's bullet on the Bot's loops → loop-recording.md § A new loop
-        expect(docs).toHaveLength(365);
+        //   364 → 366: new-loop-resets1 (2026-12-21): playback-and-debugging.md's bullet on the Bot's loops and jta.md's walks that span resets → loop-recording.md § A new loop
+        expect(docs).toHaveLength(366);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);
