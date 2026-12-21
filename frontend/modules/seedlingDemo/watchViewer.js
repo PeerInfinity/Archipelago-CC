@@ -10126,7 +10126,10 @@ async function runEditor(params, lifetime) {
     };
     const takeLevelSet = (set, overlay = null, { fromHost = false } = {}) => {
         if (!fromHost && (refuseWhileHostRoomOpen() || refuseOverRoom('levelset'))) return false;
-        const v = validateLevelSet(set);
+        // ⛓ `savedHash` is written only by this page, on a panel's document it checked and then changed (`onSetChange`): coming back
+        //   from another SOURCE, that one has the stamp of before. ⛔ A document from outside never has it, and keeps its own stamp
+        const changedHere = fromHost && Boolean(peekHostSetDocument()?.savedHash);
+        const v = validateLevelSet(changedHere ? stampLevelSetIdentity(structuredClone(set)) : set);
         if (!v.ok) {
             const why = `this JSON has \`rooms\`, so it is a LEVEL SET — and `
                 + `\`validateLevelSet\` REFUSES it: ${v.errors.join(' | ')}`;
