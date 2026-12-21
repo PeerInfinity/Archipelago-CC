@@ -4,7 +4,9 @@
 // `omsi_substrate_test` is loaded in the APWorld Editor. Its room `region_1_0` has a door on each side of its entrance.
 // Edit ▸, one wall painted in the lab, CLOSE: the wall cuts the way from the far door to `exit_0`, which the entrance
 // still has, so the rule warning names that exit. Undo takes the line away. Edit ▸ again, a wall beside the entrance:
-// nobody gets through to the goal any more, so the goal line stands alone.
+// nobody gets through to the goal any more, so the goal line stands alone. Undo; the row gives the room a gate on a rule
+// the check can't read, on the far door's way. Edit ▸, a wall before `exit_1`, whose rule the save closes with it: the
+// check can't tell whether `exit_0`'s rule still fits, so the sentence that the rules could not be checked stands alone, until the next change.
 //
 // ⛓ While the answer is on its way the row types into a field of the Regions tab and scrolls it: both must stay.
 // ⛓ The row SETS its own state (⚖): the lab frame on the row's OWN library database (deleted at the end), the frame put
@@ -22,10 +24,16 @@ const ROOM = 'region_1_0';
 /** In this room: one tile on the far door's way to `exit_0`; one beside the entrance that everybody passes. */
 const CUTS_THE_FAR_DOOR = { x: 1, y: 1 };
 const CUTS_THE_GOAL = { x: 3, y: 3 };
+/** On the far door's way, for the gate; and the only way past `exit_0` to `exit_1` (the save closes that rule itself). */
+const GATE_AT = { x: 2, y: 1 };
+const CUTS_EXIT_1 = { x: 5, y: 4 };
+/** A game's own helper, as the top-down worlds place it: no reader of rules can decide it. */
+const UNREADABLE = { rule: 'can_use_bombs', _original_ast_type: 'helper', _converted_from_ast: true };
 /** ⚖ the maintainer 2026-12-20, word for word. */
 const RULE_LINE = '⚠ The edited room does not fit the rules of "region_1_0". They promise more than the room allows for: '
   + 'exit "exit_0". Undo, edit the room again, or change the rules.';
 const GOAL_LINE = '⚠ By its rules, this world can\'t be won any more.';
+const NOT_CHECKED_LINE = 'The rules of "region_1_0" could not be checked against the edited room.';
 const HUB = '.apworld-editor-panel';
 const json = (v) => JSON.stringify(v);
 const lines = () => [...document.querySelectorAll(`${HUB} .apworld-save-warnings > div`)].map((d) => d.textContent);
@@ -69,8 +77,8 @@ async function testApworldEditRoomWarnsAfterTheSave(tc) {
     const select = document.querySelector(`${HUB} .apworld-player-select`);
     if (select && select.value !== '1') { select.value = '1'; select.dispatchEvent(new Event('change', { bubbles: true })); }
     const room = hub.rulesDoc.preset_sidecars['1'][ROOM].playable_payload;
-    tc.assertEqual('premise: both tiles are floor in the room', '0/0',
-      [CUTS_THE_FAR_DOOR, CUTS_THE_GOAL].map((c) => room.tiles[c.y * room.width + c.x]).join('/'));
+    tc.assertEqual('premise: the four tiles are floor in the room', '0/0/0/0',
+      [CUTS_THE_FAR_DOOR, CUTS_THE_GOAL, GATE_AT, CUTS_EXIT_1].map((c) => room.tiles[c.y * room.width + c.x]).join('/'));
 
     /** Edit ▸, one wall in the lab, CLOSE, and the op has landed in the editor. */
     const saveWithWall = async (cell) => {
@@ -130,6 +138,27 @@ async function testApworldEditRoomWarnsAfterTheSave(tc) {
     // ── 3. nobody gets to the goal any more ──
     if (!await saveWithWall(CUTS_THE_GOAL)) return tc.getOverallResult();
     tc.assertEqual('the goal line, word for word, alone', json([GOAL_LINE]), json(await warned()));
+    document.querySelector(`${HUB} .apworld-undo`)?.click();
+
+    // ── 4. a gate the check can't read: it says so, until the next change ──
+    const gated = structuredClone(room);
+    gated.obstacles.push({ ...GATE_AT, id: 'logic_gate_0' });
+    gated.obstacleLib.logic_gate_0 = {
+      name: 'Logic Gate', id: 'logic_gate_0', clear_set_type: 'rule', clear_rule: UNREADABLE,
+      color: '#b06eb8', display: { mode: 'tree' }, feature: 'logic_gate',
+    };
+    hub._applyOp({
+      op: 'replace-region-sidecar', player: '1', region: ROOM, payload: gated,
+      rules: { exits: { exit_0: { rule: 'True_' }, exit_1: UNREADABLE }, locations: {} },
+    });
+    tc.assertEqual('the room has its gate', 1, hub.rulesDoc.preset_sidecars['1'][ROOM].playable_payload.obstacles.length);
+    if (!await saveWithWall(CUTS_EXIT_1)) return tc.getOverallResult();
+    tc.assertEqual('the rules could not be checked, word for word, alone', json([NOT_CHECKED_LINE]), json(await warned()));
+    const [saidBox, underBox] = [hub.saveWarnings, hub.statusLabel].map((el) => el.getBoundingClientRect());
+    tc.reportCondition('the sentence stands directly under the status text', saidBox.height > 0 && Math.abs(saidBox.top - underBox.bottom) < 2);
+    hub._applyOp({ op: 'set-key', key: 'game_name', value: 'the next change' });
+    tc.assertEqual('the next change landed', 'the next change', hub.rulesDoc.game_name);
+    tc.assertEqual('the next change takes the sentence away', json([]), json(lines()));
   } catch (e) {
     tc.reportCondition(`the row ran without throwing: ${e.message}`, false);
   } finally {
@@ -150,7 +179,8 @@ registerTest({
   description: 'edit-room-warn: omsi_substrate_test in the APWorld Editor; a wall painted in the real maze lab cuts the far '
     + 'door\'s way to an exit, and after CLOSE the worker\'s answer names that exit in a line of its own while a field being '
     + 'typed in keeps its text, focus and scroll position; Undo takes the line away; a second wall cuts the way to the '
-    + 'goal, and the goal line stands alone. The lab frame is put back and the world reloaded.',
+    + 'goal, and the goal line stands alone; behind a gate whose rule the check cannot read it says that the rules could '
+    + 'not be checked, until the next change. The lab frame is put back and the world reloaded.',
   testFunction: testApworldEditRoomWarnsAfterTheSave,
   category: 'apworldEditor',
   enabled: false, // off by default — runs only in the test-substrates mode
