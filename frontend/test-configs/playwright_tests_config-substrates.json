@@ -3035,6 +3035,12 @@
             "_comment": "PANEL-CLICKS-2: the In Loop mode row of the Locations, Exits and Regions panels; a game's own check counts at once."
         },
         {
+            "id": "panel-clicks-exit-in-loop-mode",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "EXITS-CLICK-LOOP-1: in Loop mode the first click on an unknown exit discovers it, the next one goes through."
+        },
+        {
             "id": "panel-clicks-while-walked",
             "enabled": true,
             "category": "Playback Bot",
