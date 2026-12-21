@@ -13,7 +13,7 @@ import { applyEdits, loadPayload, openEditSession, projectSession } from './maze
 import { laneFrom } from './mazeMechanisms.js';
 import { pressRefusalBy, pullCauseOf, roomLoadError, setRoomLoadError } from './mazePressRefusal.js';
 import { buttonAt, clone, editableCopy, handRoom, presetRooms, pullsOf, walkPresses } from './mazePressWalk.fixture.js';
-import { isFloor } from './mazeRoomEngine.js';
+import { getTile, isFloor, TILE_WALL } from './mazeRoomEngine.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { serializeMazeLevel } from './procgenMaze.js';
 
@@ -182,18 +182,38 @@ describe('a paste, fill, move or stroke is one press', () => {
     const wallClip = (w) => rectCopy(adapter, w, { x: 4, y: 3, w: 1, h: 1 });
     /** The same trap, its tiles shut off from the entrance and the exit. */
     const SHUT = handRoom(['##########', '#P#.#....X', '##...#...#', '###.#....#', '####.....#', '##########'], pullsOf([3, 2, [[2, 2], [3, 1], [4, 2], [3, 3]]]));
+    /**
+     * ⛓ lab-maze-pull-tool — two traps whose tiles meet at (5,3), walled above and below by two lone pillars. A paste, a move and a
+     * flood can't put a wall on a trap's tile any more (a paste empties the tile first, Erase takes a trap, and a flood stops at a
+     * trap's tile, which now reads as a thing), so they end broken here by opening a pillar: two traps take that step.
+     */
+    const PILLARS = handRoom(['##########', '#P.......X', '#....#...#', '#........#', '#....#...#', '##########'],
+        pullsOf([3, 3, [[4, 3], [5, 3]]], [7, 3, [[6, 3], [5, 3]]]));
+    const floorClip = (w) => rectCopy(adapter, w, { x: 2, y: 2, w: 1, h: 1 });
     const built = [
-        ['a paste', (w) => rectPasteOps(adapter, w, wallClip(w), 3, 2)],
+        ['a paste', (w) => rectPasteOps(adapter, w, floorClip(w), 5, 2), PILLARS, TWO(5, 3)],
         ['a fill', (w) => rectFillOps(adapter, w, { x: 2, y: 2, w: 3, h: 1 }, { tile: 'wall' })],
-        ['a flood', (w) => floodOps(adapter, w, 4, 2, { tile: 'wall' }), SHUT],
-        ['a move', (w) => rectMoveOps(adapter, w, wallClip(w), { x: 4, y: 3 }, 3, 2)],
+        ['a flood', (w) => floodOps(adapter, w, 5, 2, { tile: 'floor' }), PILLARS, TWO(5, 3)],
+        ['a move', (w) => rectMoveOps(adapter, w, floorClip(w), { x: 2, y: 2 }, 5, 2), PILLARS, TWO(5, 3)],
         ['a stroke', () => group('stroke', [setTile(2, 2, 'wall'), setTile(3, 2, 'wall')])],
     ];
     /** ⛔ MUTANT: the group's words missing or said twice: red. */
-    it.each(built)('%s that ends broken is refused whole, and says so once', (_name, build, payload = ONE) => {
+    it.each(built)('%s that ends broken is refused whole, and says so once', (_name, build, payload = ONE, said = WALL_ON(3, 2)) => {
         const s = open(payload);
         s.apply(setTile(8, 4, 'wall'));
-        refusedWith(s, build(s.record()), WALL_ON(3, 2) + NOTHING);
+        refusedWith(s, build(s.record()), said + NOTHING);
+    });
+    /** ⛓ lab-maze-pull-tool — what a paste, a move and a flood over a trap's tile do now: the trap goes with the tile, as any thing does. */
+    it('a wall pasted or moved onto a trap\'s tile replaces the trap; a flood of walls stops at it', () => {
+        for (const build of [(w) => rectPasteOps(adapter, w, wallClip(w), 3, 2), (w) => rectMoveOps(adapter, w, wallClip(w), { x: 4, y: 3 }, 3, 2)]) {
+            const s = open(ONE);
+            s.apply(setTile(8, 4, 'wall'));
+            expect(s.apply(build(s.record())).applied).toBe(true);
+            expect([s.record().pulls, roomLoadError(s.record())]).toEqual([undefined, null]);
+        }
+        const s = open(SHUT);
+        expect(s.apply(floodOps(adapter, s.record(), 4, 2, { tile: 'wall' })).applied).toBe(true);
+        expect([s.record().pulls.length, getTile(s.record(), 3, 2) === TILE_WALL]).toEqual([1, false]);
     });
     /** ⛔ MUTANT: the check in the adapter's `apply`, or asked per member: red. */
     it('one that is broken in the middle and sound at the end is accepted', () => {
