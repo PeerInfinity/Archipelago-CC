@@ -25,6 +25,7 @@ import { HAND_RULES_FIELD } from './mazeHandRule.js';
 import { oneRoomLibrary } from './mazeHandRule.fixtures.js';
 import { handRuleDraftAt, withHandRule } from './mazeHandRuleTool.js';
 import { emptyMazeOverlay } from './mazeSetAdapter.js';
+import { LOST_GOAL_WARNING } from '../apworldEditor/saveCheck.js';
 import HELPERS from './tileSpike/maze_tiles.helpers.json' with { type: 'json' };
 import { cloneWorld, serializeMazeLevel } from './procgenMaze.js';
 
@@ -423,50 +424,108 @@ describe('a trap as the only way between two parts of the floor', () => {
     });
 });
 
+/** What the APWorld Editor's route needs, loaded once: Edit ▸, close, the one document op, and the check after a save. */
+const editorRoute = async () => {
+    const [{ readFileSync }, { applyRulesDocOp }, { buildSidecarOp, inspectRegionRoom }, { createMazeSetAdapter, createSetSession }, { truthCells },
+        { evaluateRuleAgainstInventory }, check, { substrateRegistry }] = await Promise.all([
+        import('node:fs'), import('../apworldEditor/rulesDocOps.js'), import('../apworldEditor/regionRoundTrip.js'),
+        import('./mazeSetAdapter.js'), import('./mazeDerivationStatus.fixture.js'), import('../shared/procgen/library.js'),
+        import('../apworldEditor/saveCheck.js'), import('../shared/procgen/substrateRegistry.js'), import('./mazeRoomLibrary.js')]);
+    /** `edit(world)` changes the region's room with the lab's ops; `hand`: `{rule, at: [x, y]}`, a rule the Hand rule tool drafts there. */
+    const save = async (doc, region, edit, hand = null) => {
+        const ins = await inspectRegionRoom(doc, '1', region);
+        const lib = structuredClone(ins.session.record);
+        const p0 = lib.entries[0].payload;
+        const w = deserializeMazeWorldWithKinds(structuredClone(p0));
+        edit(w);
+        lib.entries[0].payload = { ...p0, tiles: [...w.tiles], pulls: serializeMazeEntities(w).pulls, obstacleLib: { ...p0.obstacleLib, [w.pulls[0].gate]: w.obstacleLib[w.pulls[0].gate] } };
+        const set = createSetSession(createMazeSetAdapter(), { library: lib, overlay: {} });
+        if (hand) {
+            const payload = set.record().library.entries[0].payload;
+            expect(set.apply({ op: 'replace-room', room: 0, payload: withHandRule(payload, { ...handRuleDraftAt(payload, ...hand.at).draft, rule: hand.rule }) }).ok).toBe(true);
+        }
+        const r = await buildSidecarOp({ saved: set.record(), inspection: ins });
+        expect(r.error ?? null).toBe(null);
+        const a = applyRulesDocOp(doc, r.op);
+        expect(a.ok, a.error).toBe(true);
+        const answer = check.answerSaveCheck({ before: doc, after: a.doc, player: '1', region }, { registry: substrateRegistry });
+        return {
+            payload: a.doc.preset_sidecars['1'][region].playable_payload, exits: a.doc.regions['1'][region].exits, answer,
+            lines: check.saveCheckWarnings(answer, region, check.EDITED_ROOM_WORDING),
+        };
+    };
+    return { save, truthCells, evaluateRuleAgainstInventory, preset: (path) => JSON.parse(readFileSync(`frontend/presets/${path}`, 'utf8')) };
+};
+const MAZE_PRESET = 'procgen_maze/AP_1/AP_1_rules.json';
+const KEY = 'key_red';
+/** The tool's trap at (x,y), pulling from (4,3) alone. */
+const trapFrom43 = (w, x, y) => {
+    const placed = applyEditOp(w, { op: 'setPull', x, y, item: KEY });
+    expect(placed.ok, placed.description).toBe(true);
+    if (!placed.op.from.includes('4,3')) ok(w, tile(4, 3, `${x},${y}`));
+    for (const k of placed.op.from) if (k !== '4,3') ok(w, tile(...k.split(',').map(Number), `${x},${y}`));
+};
+const HAS_KEY = { rule: 'Has', args: { item_name: KEY } };
+
 /**
  * ⛓ The same case through the APWorld Editor's route (Edit ▸, close, the one document op) on `region_1_0` of procgen_maze AP_1: a wall
  * on (4,2) makes the tool's trap at (4,1) the only way to exit_1. The route writes the exit's rule from the engine alone, which
  * finds no way across: `False_`, stricter than the room. That is allowed (stricter, never looser; design-26 2026-12-20), with or
- * without the hand rule the Hand rule tool drafts. A trap off the way is the other case: its row comes with the save's rule check.
+ * without the hand rule the Hand rule tool drafts, and the check after the save names no rule: it says only that the world is lost by its rules.
  */
 describe('the APWorld Editor route, a trap as the only way to an exit', () => {
     it('writes the exit as False_, never looser than the engine, with or without a hand rule', async () => {
-        const [{ readFileSync }, { applyRulesDocOp }, { buildSidecarOp, inspectRegionRoom }, { createMazeSetAdapter, createSetSession }, { truthCells }, { evaluateRuleAgainstInventory }] = await Promise.all([
-            import('node:fs'), import('../apworldEditor/rulesDocOps.js'), import('../apworldEditor/regionRoundTrip.js'),
-            import('./mazeSetAdapter.js'), import('./mazeDerivationStatus.fixture.js'), import('../shared/procgen/library.js'),
-            import('./mazeRoomLibrary.js')]);
-        const doc = JSON.parse(readFileSync('frontend/presets/procgen_maze/AP_1/AP_1_rules.json', 'utf8'));
-        const KEY = 'key_red';
-        for (const rule of [null, { rule: 'Has', args: { item_name: KEY } }]) {
-            const ins = await inspectRegionRoom(doc, '1', 'region_1_0');
-            const lib = structuredClone(ins.session.record);
-            const p0 = lib.entries[0].payload;
-            const w = deserializeMazeWorldWithKinds(structuredClone({ ...p0, tiles: p0.tiles.map((t, i) => (i === 2 * p0.width + 4 ? 1 : t)) }));
-            const placed = applyEditOp(w, { op: 'setPull', x: 4, y: 1, item: KEY });
-            expect(placed.ok, placed.description).toBe(true);
-            if (!placed.op.from.includes('4,3')) ok(w, tile(4, 3, '4,1'));
-            for (const k of placed.op.from) if (k !== '4,3') ok(w, tile(...k.split(',').map(Number), '4,1'));
-            const e = serializeMazeEntities(w);
-            lib.entries[0].payload = { ...p0, tiles: [...w.tiles], pulls: e.pulls, obstacleLib: { ...p0.obstacleLib, [placed.op.gate]: w.obstacleLib[placed.op.gate] } };
-            const set = createSetSession(createMazeSetAdapter(), { library: lib, overlay: {} });
-            if (rule) {
-                const payload = set.record().library.entries[0].payload;
-                expect(set.apply({ op: 'replace-room', room: 0, payload: withHandRule(payload, { ...handRuleDraftAt(payload, 4, 1).draft, rule }) }).ok).toBe(true);
-            }
-            const r = await buildSidecarOp({ saved: set.record(), inspection: ins });
-            expect(r.error ?? null).toBe(null);
-            const a = applyRulesDocOp(doc, r.op);
-            expect(a.ok, a.error).toBe(true);
-            const p = a.doc.preset_sidecars['1'].region_1_0.playable_payload;
-            const exit = a.doc.regions['1'].region_1_0.exits.find((x) => x.name === 'exit_1');
+        const { save, preset, truthCells, evaluateRuleAgainstInventory } = await editorRoute();
+        const doc = preset(MAZE_PRESET);
+        for (const rule of [null, HAS_KEY]) {
+            const { payload: p, exits, answer, lines } = await save(doc, 'region_1_0', (w) => {
+                w.tiles[2 * w.width + 4] = 1;
+                trapFrom43(w, 4, 1);
+            }, rule && { rule, at: [4, 1] });
+            const exit = exits.find((x) => x.name === 'exit_1');
             const at = p.exits.find((x) => x.exit_id === 'exit_1');
             expect([p.pulls.length, p[HAND_RULES_FIELD]?.length ?? 0, exit.access_rule]).toEqual([1, rule ? 1 : 0, { rule: 'False_' }]);
-            for (const held of [[], [KEY]]) {
-                const reached = truthCells(deserializeMazeWorldWithKinds(structuredClone(p)), new Set(held)).cells.has(`${at.x},${at.y}`);
-                expect(!evaluateRuleAgainstInventory(exit.access_rule, new Set(held)) || reached).toBe(true); // never looser
-            }
+            const reached = (held) => truthCells(deserializeMazeWorldWithKinds(structuredClone(p)), new Set(held)).cells.has(`${at.x},${at.y}`);
+            for (const held of [[], [KEY]]) expect(!evaluateRuleAgainstInventory(exit.access_rule, new Set(held)) || reached(held)).toBe(true); // never looser
             // ⛓ control: with the key the engine does reach the exit, so False_ is stricter, not a match
-            expect(truthCells(deserializeMazeWorldWithKinds(structuredClone(p)), new Set([KEY])).cells.has(`${at.x},${at.y}`)).toBe(true);
+            expect(reached([KEY])).toBe(true);
+            expect([answer.looser, answer.undecided]).toEqual([[], null]);
+            expect(lines).toEqual([LOST_GOAL_WARNING]); // the way to the goal led through that exit
         }
+    });
+});
+
+/**
+ * ⛓ The other case: the trap at (5,4) stands off the way and pulls from (4,3), on the only way to exit_1. With the key the player
+ * can't get past, and the route's rule for the exit doesn't know. The save is kept and the editor WARNS, naming the exit, whatever the hand
+ * rule says. ⛔ The exit's own rule is not pinned: it is looser than the room, and a better route may tighten it.
+ */
+describe('the APWorld Editor route, a trap that pulls the player off the way to an exit', () => {
+    const WIDE = { rule: 'HasAll', args: { item_names: [KEY, ...Array.from({ length: 14 }, (_, i) => `Item ${i}`)] } };
+    it.each([['no hand rule', null], ['a verified hand rule', { rule: 'False_' }], ['a looser one that asks for the item', HAS_KEY],
+        ['a looser one that asks for nothing', { rule: 'True_' }], ['an unverified one', WIDE]])('warns after the save and names the exit: %s', async (_, rule) => {
+        const { save, preset, truthCells } = await editorRoute();
+        const { payload: p, answer, lines } = await save(preset(MAZE_PRESET), 'region_1_0', (w) => trapFrom43(w, 5, 4), rule && { rule, at: [4, 3] });
+        expect([p.pulls.length, p[HAND_RULES_FIELD]?.length ?? 0]).toEqual([1, rule ? 1 : 0]);
+        const at = p.exits.find((x) => x.exit_id === 'exit_1');
+        const reached = (held) => truthCells(deserializeMazeWorldWithKinds(structuredClone(p)), new Set(held)).cells.has(`${at.x},${at.y}`);
+        expect([reached([]), reached([KEY])]).toEqual([true, false]); // the engine: the trap takes the exit away
+        expect([answer.looser, answer.undecided]).toEqual([[{ kind: 'exit', name: 'exit_1' }], null]);
+        expect(lines).toEqual(['⚠ The edited room does not fit the rules of "region_1_0". They promise more than the room allows for: exit "exit_1". '
+            + 'Undo, edit the room again, or change the rules.']);
+    });
+});
+
+/** ⛓ A room whose items the check can't list: it says that it could not check (⚖ the maintainer 2026-12-20), and doesn't stay silent. */
+describe('the APWorld Editor route, a trap in a room the check cannot read', () => {
+    it('says that the rules could not be checked, and nothing else', async () => {
+        const { save, preset } = await editorRoute();
+        const { answer, lines } = await save(preset('procgen_topdown/AP_1/AP_1_rules.json'), 'YellowCastle', (w) => {
+            const placed = applyEditOp(w, { op: 'setPull', x: 5, y: 1, item: 'Sword' });
+            expect(placed.ok, placed.description).toBe(true);
+        });
+        expect(answer.looser).toEqual([]);
+        expect(answer.undecided).not.toBe(null);
+        expect(lines).toEqual(['The rules of "YellowCastle" could not be checked against the edited room.']);
     });
 });
