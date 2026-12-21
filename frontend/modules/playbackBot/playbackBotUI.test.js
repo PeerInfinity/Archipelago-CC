@@ -325,6 +325,16 @@ describe('PlaybackBotUI — sphere-log play loop', () => {
         expect(walkTo.args[0]).toEqual({ kind: 'location', name: 'Loc A' });
     });
 
+    it.each([['has no goal any more', false, 2], ['still has its goal', true, 1], ['shows another region', undefined, 1], ['does not answer (every other kind of room)', null, 1]])('the same region entered again, the controller %s', (_what, answer, times) => {
+        const { bot, controller } = makeBot();
+        if (answer !== null) controller.hasGoal = () => answer;
+        bot.onRegionMove({ targetRegion: 'region_a' });
+        bot.play();
+        bot.onRegionMove({ sourceRegion: 'Menu', targetRegion: 'region_a' });
+        const walks = controller.calls.filter((c) => c.method === 'walkTo');
+        expect(walks.map((c) => c.args[0])).toEqual(Array(times).fill({ kind: 'location', name: 'Loc A' }));
+    });
+
     it('cross-region head publishes walkTo exit using the first hop from PathFinder', () => {
         const pathFinder = {
             findPathWithExits: (from, to) => {
