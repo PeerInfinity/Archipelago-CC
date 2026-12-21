@@ -317,7 +317,7 @@ import {
 import { loadJSZipBrowser } from '../presets/loadJSZipBrowser.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
-import { BY_EDIT, BY_SEND, BY_SOURCE, NOTHING_HELD, keepWorkVerdict } from './watchKeepWork.js';
+import { BY_EDIT, BY_OWN, BY_SEND, BY_SOURCE, NOTHING_HELD, keepWorkVerdict } from './watchKeepWork.js';
 import { WATCH_SET_ATLAS, isSetSaveDownload, labSetIdentity } from './watchSetIdentity.js';
 import { statusLineAtTake } from './watchSaveLine.js';
 import { noteLanded } from '../mazeRoom/mazeKeepOwnWork.js';
@@ -9163,6 +9163,17 @@ async function runEditor(params, lifetime) {
         return true;
     };
     /**
+     * ⚖ the maintainer 2026-12-21 — a person's own load over a room open with edits: refused, before the document is checked or
+     * anything saved. ⛔ Never for a panel's document (its door asks) or the kept set (no room is open then).
+     */
+    const refuseOverRoom = (what) => {
+        const kept = keepWork({ by: BY_OWN, what });
+        if (!kept) return false;
+        $('editLoadNote').textContent = kept.refuse;
+        sayRefused(kept.refuse);
+        return true;
+    };
+    /**
      * ⛓ EDITOR INTEGRATION W3 — a RETIRED arm reports nothing to the host.
      * ⛔ Registered here, beside the locals it is about, rather than beside the
      * install: trap 259's law is that a subscription's undo is written where
@@ -10070,7 +10081,7 @@ async function runEditor(params, lifetime) {
         });
     };
     const takeLevelSet = (set, overlay = null, { fromHost = false } = {}) => {
-        if (!fromHost && refuseWhileHostRoomOpen()) return false;
+        if (!fromHost && (refuseWhileHostRoomOpen() || refuseOverRoom('levelset'))) return false;
         const v = validateLevelSet(set);
         if (!v.ok) {
             const why = `this JSON has \`rooms\`, so it is a LEVEL SET — and `
@@ -10295,7 +10306,7 @@ async function runEditor(params, lifetime) {
      * session as a broken document and silently kept the old overlay.
      */
     const takeOverlay = (overlay, { fromHost = false } = {}) => {
-        if (!fromHost && refuseWhileHostRoomOpen()) return false;
+        if (!fromHost && (refuseWhileHostRoomOpen() || refuseOverRoom('overlay'))) return false;
         if (!setSession) {
             heldOverlay = overlay;
             setNote(`HELD an OVERLAY (${overlay.overlay_id ?? 'unstamped'}) with no set to `

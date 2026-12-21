@@ -7,7 +7,7 @@
 // the end the frame back on its boot query and the database deleted. No game is started.
 import { registerTest } from '../testRegistry.js';
 import { labPanelInstances, openLabRoomEditor } from '../../procgenLab/labRoomEditor.js';
-import { LEVEL_OVER_EDITS_TEXT, SEND_NOT_LOADED_TEXT, SOURCE_OVER_EDITS_TEXT } from '../../procgenLab/labOpeningTexts.js';
+import { LEVEL_OVER_EDITS_TEXT, LOAD_OVER_EDITS_TEXT, OVERLAY_OVER_EDITS_TEXT, SEND_NOT_LOADED_TEXT, SOURCE_OVER_EDITS_TEXT } from '../../procgenLab/labOpeningTexts.js';
 import { SET_OVER_WORK_TEXT } from '../../seedlingDemo/watchKeepWork.js';
 import { ensureRoomEditorHost } from '../../procgenPipeline/regionEditors.js';
 import { freshLabPage } from './labEditPlayItTests.js';
@@ -53,6 +53,12 @@ async function inSeedlingLab(tc, rowId, body) {
       sourceTo: (value) => { win().__editorArm = null; fire('source', value); },
       arrives: (source, label) => wait(() => arrived(source), label, BOOT_WAIT),
       loadBox: (value) => { at('editLoad').value = typeof value === 'string' ? value : JSON.stringify(value); at('editLoadGo').click(); },
+      loadFile: (content, name) => {
+        const files = new (win().DataTransfer)();
+        files.items.add(new (win().File)([content], name));
+        at('editLoadFile').files = files.files;
+        at('editLoadFile').dispatchEvent(new (win().Event)('change', { bubbles: true }));
+      },
       openRoom: async (room, label) => {
         at(`editSetRowOpen_${room}`).click();
         return wait(() => ed()?.set?.openRoom === room && at('canvas').getBoundingClientRect().width > 0, label);
@@ -117,11 +123,13 @@ async function inSeedlingLab(tc, rowId, body) {
     ui.sourceTo('edit');
     if (!await ui.arrives('edit', 'the lab is in EDIT')) return tc.getOverallResult();
     const from = (rel) => import(/* @vite-ignore */ new URL(rel, document.baseURI).href);
-    const [{ buildLevelSet }, { emptyLevel }] = await Promise.all([
-      from('./modules/seedlingDemo/levelSetExporter.js'), from('./modules/seedlingDemo/procgenLevel.js'),
+    const [{ buildLevelSet }, { emptyLevel }, { emptyOverlay }, { writeBundle }, { loadJSZipBrowser, JSZIP_SCRIPT }] = await Promise.all([
+      from('./modules/seedlingDemo/levelSetExporter.js'), from('./modules/seedlingDemo/procgenLevel.js'), from('./modules/seedlingDemo/seedlingSetOverlay.js'),
+      from('./modules/presets/documentBundle.js'), from('./modules/presets/loadJSZipBrowser.js'),
     ]);
+    const bundleOf = async (set) => writeBundle([{ kind: 'level-set', doc: set }], { jszip: await loadJSZipBrowser({ src: JSZIP_SCRIPT }) });
     const makeSet = (id) => buildLevelSet([0, 1].map((n) => emptyLevel({ level: n })), { setId: id, link: true }).set;
-    await body({ ...ui, level, makeSet });
+    await body({ ...ui, level, makeSet, bundleOf, overlay: emptyOverlay() });
   } catch (e) {
     tc.reportCondition(`the row ran without throwing: ${e.message}`, false);
   } finally {
@@ -139,9 +147,10 @@ const LEVEL_SOURCE_ASK = 'Level 3 has unsaved edits. Discard them and change the
 // `hostLoad` without its question for a level → SEND takes the room away; `editedLevel` always null → SOURCE, SEND and
 // Edit ▸ drop the level's edit.
 const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) => {
-  const { wait, win, ed, at, level, makeSet } = ui;
+  const { wait, win, ed, at, level, makeSet, bundleOf, overlay } = ui;
   const mine = makeSet('keeps-work-mine');
   const theirs = makeSet('keeps-work-theirs');
+  const zip = await bundleOf(theirs);
   const openLevel = async (label) => {
     ui.fire('editLevel', '3');
     return wait(() => ed()?.base?.kind === 'atlas' && ed().base.level === 3 && ed().edits === 0, label);
@@ -189,6 +198,12 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   await ui.refused('the SOURCE menu', () => ui.fire('source', 'generate'), SOURCE_OVER_EDITS_TEXT);
   await ui.refused('the SIDE menu', () => ui.fire('side', 'wasm'), SOURCE_OVER_EDITS_TEXT);
   await ui.refused('a level by SEND', () => ui.send(level), LEVEL_OVER_EDITS_TEXT, LEVEL_OVER_EDITS_TEXT);
+  /* the page's own loads */
+  await ui.refused('a set in the LOAD box', () => ui.loadBox(theirs), LOAD_OVER_EDITS_TEXT);
+  await ui.refused('an overlay in the LOAD box', () => ui.loadBox(overlay), OVERLAY_OVER_EDITS_TEXT);
+  await ui.refused('the button for the original levels', () => at('editLoadVanilla').click(), LOAD_OVER_EDITS_TEXT);
+  await ui.refused('a set as a file', () => ui.loadFile(JSON.stringify(theirs), 'theirs.json'), LOAD_OVER_EDITS_TEXT);
+  await ui.refused('a bundle', () => ui.loadFile(zip, 'theirs.zip'), LOAD_OVER_EDITS_TEXT);
   if (!await ui.undo('the edit is undone')) return;
   ui.sourceTo('generate');
   await ui.arrives('generate', 'undone: SOURCE changes');

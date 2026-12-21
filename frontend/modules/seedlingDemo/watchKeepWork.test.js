@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpening.js';
-import { BY_EDIT, BY_SEND, BY_SOURCE, NOTHING_HELD, keepWorkVerdict } from './watchKeepWork.js';
+import { BY_EDIT, BY_OWN, BY_SEND, BY_SOURCE, NOTHING_HELD, keepWorkVerdict } from './watchKeepWork.js';
 import { handoverRefusalOf } from './watchSetIdentity.js';
 
 const VIEWER = readFileSync(fileURLToPath(new URL('./watchViewer.js', import.meta.url)), 'utf8');
@@ -39,6 +39,13 @@ describe('a room of the set, open with edits', () => {
         }
     });
 
+    it.each([
+        ['a set', 'levelset', 'The set was not loaded, because a room with edits is still open. CLOSE it first.'],
+        ['an overlay', 'overlay', 'The overlay was not loaded, because a room with edits is still open. CLOSE it first.'],
+    ])('the page\'s own load of %s is refused', (_n, what, text) => {
+        expect(refusal({ by: BY_OWN, what }, ROOM)).toBe(text);
+    });
+
     it('Edit ▸ of a set keeps the line it had', () => {
         expect(keepWorkVerdict({ by: BY_EDIT, what: 'levelset', setId: 'theirs' }, ROOM)).toEqual({
             refuse: `the HAND-OVER was REFUSED — ${handoverRefusalOf({ ...ROOM, handedSetId: 'theirs' })}`, reason: REFUSED_UNSAVED_WORK,
@@ -65,13 +72,18 @@ describe('a level with unsaved edits, and something sent or opened over it', () 
         expect(keepWorkVerdict(asked, LEVEL)).toEqual({ refuse: text, reason: REFUSED_UNSAVED_WORK });
     });
 
+    it('the page\'s own load of a set or an overlay leaves the level where it is', () => {
+        for (const what of ['levelset', 'overlay']) expect(refusal({ by: BY_OWN, what }, LEVEL)).toBe(null);
+    });
+
     it('an unsaved set is named before the level', () => {
         expect(refusal({ by: BY_SEND, what: 'levelset', setId: 'theirs' }, { ...SET, unsaved: true, editedLevel: 3 })).toMatch(/still holds unsaved work/);
     });
 });
 
 describe('nothing to lose: everything goes on', () => {
-    const asks = [{ by: BY_SOURCE }, { by: BY_SEND, what: 'level' }, { by: BY_EDIT, what: 'levelset', setId: 'theirs' }, { by: BY_SEND, what: 'levelset', setId: 'theirs' }];
+    const asks = [{ by: BY_SOURCE }, { by: BY_SEND, what: 'level' }, { by: BY_EDIT, what: 'levelset', setId: 'theirs' }, { by: BY_SEND, what: 'levelset', setId: 'theirs' },
+        { by: BY_OWN, what: 'levelset' }, { by: BY_OWN, what: 'overlay' }];
     it.each([
         ['nothing held', NOTHING_HELD], ['a saved set, no room open', SET], ['a room open without edits, or undone to none', { ...ROOM, roomEdits: 0 }],
     ])('%s', (_n, held) => {
@@ -80,6 +92,10 @@ describe('nothing to lose: everything goes on', () => {
 });
 
 describe('the page', () => {
+    it('asks before it checks a set or an overlay of its own, and not for a panel\'s document', () => {
+        expect(VIEWER.match(/if \(!fromHost && \(refuseWhileHostRoomOpen\(\) \|\| refuseOverRoom\('(levelset|overlay)'\)\)\) return false;/g)).toHaveLength(2);
+    });
+
     it('counts the open room\'s edits in one place', () => {
         expect(VIEWER.match(/openRoom !== null && session \?/g)).toHaveLength(1);
         expect(VIEWER).not.toMatch(/openRoom !== null[^\n]*session\??\.ops\(\)\.length > 0/);

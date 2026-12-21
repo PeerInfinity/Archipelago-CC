@@ -8,7 +8,7 @@
  */
 import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpening.js';
 import { LEVEL_OVER_EDITS } from '../procgenCore/labProtocol.js';
-import { LEVEL_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT } from '../procgenLab/labOpeningTexts.js';
+import { LEVEL_OVER_EDITS_TEXT, LOAD_OVER_EDITS_TEXT, OVERLAY_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT } from '../procgenLab/labOpeningTexts.js';
 import { discardForSourcePrompt } from './watchEditLevel.js';
 import { handoverRefusalOf } from './watchSetIdentity.js';
 
@@ -29,10 +29,11 @@ const overLevel = (by, what, level) => (level === null ? null : {
 /** What the page holds when there is nothing to lose. */
 export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, openRoom: null, hostRoomOpen: false, editedLevel: null });
 
-/** What arrives: the SOURCE or SIDE menu, a panel's Edit ▸, or the lab panel's SEND. */
+/** What arrives: the SOURCE or SIDE menu, a panel's Edit ▸, the lab panel's SEND, or a load button of the page's own. */
 export const BY_SOURCE = 'source';
 export const BY_EDIT = 'edit';
 export const BY_SEND = 'send';
+export const BY_OWN = 'own';
 
 /**
  * @param {{by: string, what?: 'levelset'|'overlay'|'level', setId?: string|null}} asked
@@ -46,6 +47,11 @@ export function keepWorkVerdict({ by, what = null, setId = null }, held = NOTHIN
     if (by === BY_SOURCE) {
         if (roomOpen) return { refuse: SOURCE_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN };
         return held.editedLevel !== null && held.heldSetId === null ? { ask: discardForSourcePrompt(held.editedLevel) } : null;
+    }
+    // ⛓ A person's own load of a set leaves an edited level on the canvas, so only the open room is asked about
+    if (by === BY_OWN) {
+        const text = { levelset: LOAD_OVER_EDITS_TEXT, overlay: OVERLAY_OVER_EDITS_TEXT }[what];
+        return roomOpen ? { refuse: text, reason: REFUSED_ROOM_OPEN } : null;
     }
     if (what === 'level') {
         return roomOpen ? { refuse: LEVEL_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN, sendWhy: LEVEL_OVER_EDITS } : overLevel(by, what, held.editedLevel);
