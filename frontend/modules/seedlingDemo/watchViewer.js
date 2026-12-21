@@ -4096,7 +4096,8 @@ let keptSet = null;
 /** What the page holds while EDIT is not the view: the kept set, or a panel's document with set edits nobody saved. */
 const workKept = () => {
     const [set, savedHash] = keptSet ? [keptSet.session.record().set, keptSet.savedHash] : [hostSetDocument?.set, hostSetDocument?.savedHash];
-    return set && savedHash ? { ...NOTHING_HELD, heldSetId: set.set_id, unsaved: levelSetContentHash(set) !== savedHash } : NOTHING_HELD;
+    return set && savedHash ? { ...NOTHING_HELD, heldSetId: set.set_id, unsaved: levelSetContentHash(set) !== savedHash,
+        setOps: keptSet?.session.ops().length ?? 0 } : NOTHING_HELD;
 };
 let workHeld = workKept;
 const installWorkHeld = (fn) => { workHeld = fn; };
@@ -9238,6 +9239,7 @@ async function runEditor(params, lifetime) {
         hostRoomOpen: opening.waits(),
         // ⛓ `roomDirty` is the level box's own test, so a downloaded edit doesn't count. A room of the set is never "a level"
         editedLevel: session && baseTag?.kind !== 'set-room' && roomDirty() ? session.record().level : null,
+        setOps: setSession?.ops().length ?? 0,
     }));
     lifetime.onRetire(() => installWorkHeld(workKept));
     let baseTag = null;
@@ -10689,6 +10691,7 @@ async function runEditor(params, lifetime) {
             : hostDoc.overlay ? takeOverlay(hostDoc.overlay, { fromHost: true }) : false;
         if (hostDoc.arriving) hostDoc.arriving.taken = taken;
         if (!taken && kept && !onto) takeKeptSet(kept);
+        if (!taken && onto) heldOverlay = kept.overlay; // ⛓ a refused overlay is not the one held
     }
 
     /**
@@ -12721,9 +12724,9 @@ async function hostLoad(payload, { library = null, send } = {}) {
         await navigateTo(q.toString(), `the HOST sent a ${got.kind}`);
         // ⛓ The arm took the document, or its own check refused it (the sentence is on the page)
         delete doc.arriving;
-        if (got.kind !== 'levelset' || arriving.taken) return undefined;
+        if (arriving.taken) return undefined;
         // ⛔ …and then it is not kept: the next source switch would take it, and refuse it, again
-        holdHostSetDocument(null);
+        holdHostSetDocument(got.kind === 'overlay' ? held : null);
         return { refused: REFUSED_DOCUMENT };
     }
     // ⚖ the maintainer 2026-12-21 — a level takes the page to GENERATE: not over a room or a level with edits

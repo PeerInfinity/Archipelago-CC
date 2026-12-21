@@ -86,6 +86,19 @@ describe('a level with unsaved edits, and something sent or opened over it', () 
     });
 });
 
+describe('an overlay by SEND', () => {
+    it('is refused over a set with edits, downloaded or not', () => {
+        for (const unsaved of [true, false]) {
+            expect(keepWorkVerdict({ by: BY_SEND, what: 'overlay' }, { ...SET, unsaved, setOps: 1 })).toEqual({
+                refuse: 'The overlay was not loaded, because the set in this lab has changes. Undo them, then press SEND again.', reason: REFUSED_UNSAVED_WORK,
+            });
+        }
+    });
+    it('goes onto a set without edits', () => {
+        expect(refusal({ by: BY_SEND, what: 'overlay' }, SET)).toBe(null);
+    });
+});
+
 describe('nothing to lose: everything goes on', () => {
     const asks = [{ by: BY_SOURCE }, { by: BY_SEND, what: 'level' }, { by: BY_EDIT, what: 'levelset', setId: 'theirs' }, { by: BY_SEND, what: 'levelset', setId: 'theirs' },
         { by: BY_OWN, what: 'levelset' }, { by: BY_OWN, what: 'overlay' }];

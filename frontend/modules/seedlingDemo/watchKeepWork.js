@@ -16,6 +16,10 @@ import { handoverRefusalOf } from './watchSetIdentity.js';
 export const SET_OVER_WORK_TEXT = 'The set was not loaded, because this lab still holds unsaved work. '
     + 'CLOSE any open room and download your set, then press SEND again.';
 
+/** ⚖ the maintainer 2026-12-21 — an overlay by SEND over a set with edits. */
+export const OVERLAY_OVER_SET_TEXT = 'The overlay was not loaded, because the set in this lab has changes. '
+    + 'Undo them, then press SEND again.';
+
 /** ⚖ the maintainer 2026-12-21 — a level with unsaved edits, and something sent or opened over it. */
 const overLevelText = (head, level, press) => `The ${head}, because level ${level} has unsaved edits. Download the level or undo its edits, `
     + `then press ${press} again.`;
@@ -27,7 +31,7 @@ const overLevel = (by, what, level) => (level === null ? null : {
 });
 
 /** What the page holds when there is nothing to lose. */
-export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, openRoom: null, hostRoomOpen: false, editedLevel: null });
+export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, openRoom: null, hostRoomOpen: false, editedLevel: null, setOps: 0 });
 
 /** What arrives: the SOURCE or SIDE menu, a panel's Edit ▸, the lab panel's SEND, or a load button of the page's own. */
 export const BY_SOURCE = 'source';
@@ -38,7 +42,8 @@ export const BY_OWN = 'own';
 /**
  * @param {{by: string, what?: 'levelset'|'overlay'|'level', setId?: string|null}} asked
  * @param {typeof NOTHING_HELD} held  `roomEdits`: the open room's unwritten edits; `unsaved`: the set differs from its last save;
- *   `editedLevel`: the number of a level on the canvas that is no room of the set and has edits nobody downloaded, or null
+ *   `editedLevel`: the number of a level on the canvas that is no room of the set and has edits nobody downloaded, or null;
+ *   `setOps`: the set's edits, saved or not (an overlay starts a new list, so a download doesn't free it)
  * @returns {null|{ask: string}|{refuse: string, reason: string, sendWhy?: string}}  `reason`: `labOpening`'s word for the host;
  *   `sendWhy`: `labProtocol`'s word for the panel's SEND, where the reason doesn't say it
  */
@@ -61,5 +66,6 @@ export function keepWorkVerdict({ by, what = null, setId = null }, held = NOTHIN
         if (why && by === BY_SEND) return { refuse: SET_OVER_WORK_TEXT, reason: REFUSED_UNSAVED_WORK };
         return why ? { refuse: `the HAND-OVER was REFUSED — ${why}`, reason: REFUSED_UNSAVED_WORK } : overLevel(by, what, held.editedLevel);
     }
+    if (what === 'overlay' && by === BY_SEND && held.setOps > 0) return { refuse: OVERLAY_OVER_SET_TEXT, reason: REFUSED_UNSAVED_WORK };
     return null;
 }

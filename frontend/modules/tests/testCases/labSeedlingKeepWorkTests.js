@@ -8,7 +8,7 @@
 import { registerTest } from '../testRegistry.js';
 import { labPanelInstances, openLabRoomEditor } from '../../procgenLab/labRoomEditor.js';
 import { LEVEL_OVER_EDITS_TEXT, LOAD_OVER_EDITS_TEXT, OVERLAY_OVER_EDITS_TEXT, SEND_NOT_LOADED_TEXT, SOURCE_OVER_EDITS_TEXT } from '../../procgenLab/labOpeningTexts.js';
-import { SET_OVER_WORK_TEXT } from '../../seedlingDemo/watchKeepWork.js';
+import { OVERLAY_OVER_SET_TEXT, SET_OVER_WORK_TEXT } from '../../seedlingDemo/watchKeepWork.js';
 import { ensureRoomEditorHost } from '../../procgenPipeline/regionEditors.js';
 import { freshLabPage } from './labEditPlayItTests.js';
 import { dbNameOf, endRowDb, startRowDb } from './labLibraryPlayTests.js';
@@ -129,7 +129,7 @@ async function inSeedlingLab(tc, rowId, body) {
     ]);
     const bundleOf = async (set) => writeBundle([{ kind: 'level-set', doc: set }], { jszip: await loadJSZipBrowser({ src: JSZIP_SCRIPT }) });
     const makeSet = (id) => buildLevelSet([0, 1].map((n) => emptyLevel({ level: n })), { setId: id, link: true }).set;
-    await body({ ...ui, level, makeSet, bundleOf, overlay: emptyOverlay() });
+    await body({ ...ui, level, makeSet, bundleOf, overlay: { ...emptyOverlay(), overlay_id: 'keeps-work-overlay' } });
   } catch (e) {
     tc.reportCondition(`the row ran without throwing: ${e.message}`, false);
   } finally {
@@ -244,6 +244,11 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   at('editSetAddRoom').click();
   await wait(() => ed().set.edits === 1, 'the set is changed');
   await ui.refused('a set by SEND over a changed set', () => ui.send(theirs), SET_OVER_WORK_TEXT, SEND_NOT_LOADED_TEXT);
+  await ui.refused('an overlay by SEND over a changed set', () => ui.send(overlay), OVERLAY_OVER_SET_TEXT, SEND_NOT_LOADED_TEXT);
+  ui.sourceTo('generate');
+  if (!await ui.arrives('generate', 'GENERATE is up, and the changed set is kept')) return;
+  await ui.refused('an overlay by SEND over a changed set, from GENERATE', () => ui.send(overlay), OVERLAY_OVER_SET_TEXT, SEND_NOT_LOADED_TEXT);
+  if (!await back('back in EDIT with the changed set')) return;
   at('editSetUndo').click();
   await wait(() => ed().set.edits === 0, 'the change is undone');
   const notLoaded = async (label, value, line) => {
@@ -253,11 +258,26 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   };
   await notLoaded('a broken set by SEND', { ...theirs, rooms: [{ name: 'broken' }] }, 'the LOAD box was REFUSED — ');
   tc.assertEqual('…and the person\'s set is still held', `${mine.set_id}/2/0/null/false`, held());
+  await notLoaded('a broken overlay by SEND', { ...overlay, rooms: { 0: { typo: 1 } } }, 'the LOAD box was REFUSED — ');
+  tc.assertEqual('…and the person\'s set is still held', `${mine.set_id}/2/0/null/false`, held());
   await notLoaded('a broken level by SEND', { hello: 1 }, 'the generate arm failed — ');
   if (!await back('back in EDIT after the broken level')) return;
   tc.assertEqual('…and the person\'s set is still held', `${mine.set_id}/2/0/null/false`, held());
   ui.send(theirs);
   await wait(() => ed()?.set?.set_id === theirs.set_id && ui.panelNote().startsWith('SENT'), 'a set by SEND over an unchanged set is loaded, and the panel keeps "SENT"');
+
+  /* ── 4. the way to keep the changes and take an overlay ── */
+  at('editSetAddRoom').click();
+  await wait(() => ed().set.edits === 1, 'their set is changed');
+  at('editDownloadSet').click();
+  await wait(() => win().__editorSetOut, 'the changed set is downloaded');
+  await ui.refused('the download alone does not free it', () => ui.send(overlay), OVERLAY_OVER_SET_TEXT, SEND_NOT_LOADED_TEXT);
+  ui.loadBox(win().__editorSetOut);
+  if (!await wait(() => ed().set.rooms === 3 && ed().set.edits === 0, 'the downloaded set is loaded') || !await ui.openRoom(0, 'its room 0 is open')) return;
+  const before = win().__editorEdit;
+  ui.send(overlay);
+  await wait(() => ed() !== before && ed()?.set?.overlay_id === overlay.overlay_id && ed().set.rooms === 3, 'an overlay by SEND goes onto the unchanged set');
+  tc.assertEqual('…and no room is open', null, ed().set.openRoom);
 });
 
 registerTest({
