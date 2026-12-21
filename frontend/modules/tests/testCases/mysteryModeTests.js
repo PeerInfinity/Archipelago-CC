@@ -12,12 +12,13 @@
  *
  * Each row boots the app in off-screen iframes, as the player's link does (no `reset=true`), and puts both storages
  * and the host layout back at the end. The case table is app/mode/mysteryCases.js (pinned against the presets by
- * mysteryCases.test.js). Runs in the `fast` batch of test-substrates: its category is one no other batch claims.
+ * mysteryCases.test.js). Runs in the `mystery` batch of test-substrates (testBatches.js).
  */
 import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { registerTest } from '../testRegistry.js';
 import { MYSTERY_CASE_PRESETS } from '../../../app/mode/mysteryCases.js';
 import { ROOT_CLASS as WELCOME_ROOT_CLASS } from '../../welcome/welcomeOverlay.js';
+import { BOT_SOLVE_PACE_SETTING } from '../../mysteryArchipelago/mysteryPage.js';
 import { layoutShape, snapshotStorage, restoreStorage } from './panelOpenOnDemandTests.js';
 
 const CATEGORY = 'Mystery mode';
@@ -30,7 +31,7 @@ const LOOP_OFF_QUIET_MS = 1500;
 const BOT_FIRST_STEP_MS = 20000;
 /** How long the bot has, with Instant, to play Custom House Fire to its end on the game's page (measured: about 35 s). */
 const BOT_WHOLE_CASE_MS = 120000;
-/** How long the bot has to play The Same Monday to its end at the pace a player gets (measured: 59 s, 8 CI runs). */
+/** How long the bot has, with Instant, to play The Same Monday to its end (the whole row is about 4 s; 60 s without Instant). */
 const BOT_WHOLE_DAY_MS = 180000;
 const DEFAULT_CASE = 'custom-house-fire';
 
@@ -264,11 +265,27 @@ const checkedOf = (w) => [...(w.stateManagerProxy?.getLatestStateSnapshot?.()?.c
 const nodeCounts = (w) => new Map((anRuntime(w)?.snapshot?.()?.nodes ?? []).map((n) => [n.id, n.count]));
 const botText = (w, part) => w.document.querySelector(`.playback-bot-${part}`)?.textContent ?? '(none)';
 
+/** Is Instant on in the app `w`, for what a time-loop case plays with: the Loops queue and the page's solver? */
+const instantOn = (w) => w.centralRegistry.getPublicFunction('loops', 'getLoopState')?.()?.instantMode === true
+    && w.centralRegistry.getPublicFunction('mysteryArchipelago', 'getBotSolvePace')?.() === 'instant';
+
+/**
+ * Instant for a case played in Loop mode, where the bot's own Instant box has no effect: the Loops queue's Instant, and
+ * the pace the page solves at (⚖ the maintainer 2026-12-21, 9f20feaf). Both live in the app `w` only: neither is saved.
+ */
+async function setLoopInstant(tc, w, id) {
+    w.centralRegistry.getPublicFunction('loops', 'getLoopState')().setInstantMode(true);
+    await w.settingsManager.updateSetting(BOT_SOLVE_PACE_SETTING, 'instant', { persist: false });
+    const on = await tc.pollForCondition(() => instantOn(w), `[${id}] Instant to be on`, SETTLE_TIMEOUT_MS, POLL_MS);
+    tc.reportCondition(`[${id}] Instant is on before Play (the Loops queue and the page's solver)`, on);
+}
+
 /**
  * Open the case's link with empty storages (no bot setting, mode save or page save left by an earlier row), press the
  * bot's own ▶ Play, and require a step that changed the world: a location checked that was not checked just before
  * Play and, in an Action Nodes case, a node performed more times than just before Play. `then(w, {play})` takes over
- * after Play is pressed, in place of that first step (`botPlaysOnThePage`); `prepare(w)` runs just before Play.
+ * after Play is pressed, in place of that first step (`botPlaysOnThePage`); `prepare(w)` runs just before Play. An Action
+ * Nodes case plays at Instant from Play on (`setLoopInstant`), so what `prepare` does still meets the player's pace.
  */
 async function botPlays(tc, id, { prepare = null, then = null } = {}) {
     await withChildApps(tc, async (boot) => {
@@ -294,6 +311,7 @@ async function botPlays(tc, id, { prepare = null, then = null } = {}) {
             return performed.size > 0;
         };
         await prepare?.(w);
+        if (isActionNodesCase(id)) await setLoopInstant(tc, w, id);
         play.click();
         if (then) {
             await then(w);
@@ -306,6 +324,7 @@ async function botPlays(tc, id, { prepare = null, then = null } = {}) {
             newChecks().slice(0, 3).join(' | ')}]; the bot says "${botText(w, 'status')}")`, newChecks().length > 0);
         if (needsNode) {
             tc.reportCondition(`[${id}] Play performed a node ([${[...performed].join(', ')}])`, performed.size > 0);
+            tc.reportCondition(`[${id}] Instant is still on after the step`, instantOn(w));
         }
         w.document.querySelector('.playback-bot .playback-control-bar-button-stop')?.click();
         const missing = [...new Set(w.__missingModuleCalls ?? [])];
@@ -372,9 +391,11 @@ async function botPlaysOnThePage(tc, id) {
  */
 async function botPlaysWithPanelOnSendBot(tc, id) {
     const sent = [];
+    const asks = [];
     let clicked = null;
     await botPlays(tc, id, {
         prepare: async (w) => {
+            w.eventBus.subscribe('mystery:autoSolve', (d) => { if (!d?.stop) asks.push(d); }, 'tests');
             w.eventBus.publish('ui:activatePanel', { panelId: 'locationsPanel' }, 'tests');
             const strip = await tc.pollForValue(() => w.document.querySelector('[data-panel-id="locations"]'),
                 `[${id}] the Locations panel's "On click" strip`, SETTLE_TIMEOUT_MS, POLL_MS);
@@ -420,6 +441,9 @@ async function botPlaysWithPanelOnSendBot(tc, id) {
             const twice = sent.filter((n, i) => sent.indexOf(n) !== i);
             tc.reportCondition(`[${id}] the visits sent ${sent.length} checks, none twice ([${twice.join(' | ')}])`,
                 sent.length > 1 && twice.length === 0);
+            const slow = asks.filter((d) => d?.instant !== true).map((d) => d?.question);
+            tc.reportCondition(`[${id}] it played at Instant: the queue to the end, and each of the ${asks.length} questions asked of the page (not: [${slow.join(', ')}])`,
+                instantOn(w) && asks.length > 0 && slow.length === 0);
         },
     });
     return tc.getOverallResult();
@@ -559,11 +583,11 @@ const TESTS = [
         (tc) => botPlaysOnThePage(tc, 'custom-house-fire')],
     ['mystery-mode-bot-same-monday', 'Mystery mode: the Playback Bot plays a time-loop case link (The Same Monday)',
         'Opens ?mode=mystery&case=same-monday with empty storages and presses the bot\'s Play: a location that was not '
-        + 'checked just before Play is checked, and a node is performed. Storages and host layout put back.',
+        + 'checked just before Play is checked, and a node is performed, with Loop mode\'s Instant on. Storages and host layout put back.',
         (tc) => botPlays(tc, 'same-monday')],
     ['mystery-mode-bot-route-clicks', 'Mystery mode: with the Locations panel on "Send the bot", the Playback Bot finishes a time-loop case (The Same Monday)',
         'Opens ?mode=mystery&case=same-monday with empty storages, sets the Locations panel\'s "On click" strip to "Send the '
-        + 'bot to check it", clicks a location there (it checks nothing itself) and presses the bot\'s Play: the bot finishes, '
+        + 'bot to check it", clicks a location there (it checks nothing itself), turns Loop mode\'s Instant on and presses the bot\'s Play: the bot finishes, '
         + 'every location is checked and no visit sent a check twice. Storages and host layout put back.',
         (tc) => botPlaysWithPanelOnSendBot(tc, 'same-monday')],
     ['mystery-mode-generate-costs', 'Mystery mode: Generate Costs works in Custom House Fire',
@@ -579,6 +603,6 @@ for (const [id, name, description, testFunction] of TESTS) {
         description,
         testFunction,
         category: CATEGORY,
-        enabled: false, // enrolled by the substrates config (fast batch)
+        enabled: false, // enrolled by the substrates config (mystery batch)
     });
 }

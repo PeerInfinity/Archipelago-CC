@@ -248,8 +248,9 @@ const REBUILD_WORDS = '"Rebuild" clears your Loops queue at every click, starts 
 /**
  * A world, Loop mode on or off, the strips at their defaults, an empty queue. `load()` loads the rules. Every check and
  * exit event is recorded with what it carried; the queue, the settings, `confirm` and Loop mode are put back.
+ * `ownDiscovery`: Discovery mode stays as Loop mode sets it, and only what the world starts with is known.
  */
-async function withStrips(tc, { load, loop }, body) {
+async function withStrips(tc, { load, loop, ownDiscovery = false }, body) {
   const ctx = buildContext({ eventBus: tc.eventBus });
   const open = (panelId) => tc.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
   const loopOn = () => centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.() === true;
@@ -276,12 +277,14 @@ async function withStrips(tc, { load, loop }, body) {
     for (const id of ['loopsPanel', 'exitsPanel', 'regionsPanel', 'locationsPanel']) open(id);
     await loopMode(loop);
     // Loop mode turns discovery on, and its preset blocks the maps' and the Regions panel's checks.
-    await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false);
-    await ctx.setSetting('moduleSettings.discovery.disableLocationCheckUI', false);
+    if (!ownDiscovery) {
+      await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false);
+      await ctx.setSetting('moduleSettings.discovery.disableLocationCheckUI', false);
+    }
     speed = L().gameSpeed;
     L().clearQueue();
     // "Add it" on an undiscovered location adds an Explore: this world is known.
-    for (const [name, r] of tc.stateManager.getStaticData().regions) {
+    for (const [name, r] of ownDiscovery ? [] : tc.stateManager.getStaticData().regions) {
       discoveryStateSingleton.discoverRegion(name);
       for (const l of r.locations ?? []) discoveryStateSingleton.discoverLocation(l.name);
       for (const e of r.exits ?? []) discoveryStateSingleton.discoverExit(name, e.name);
@@ -610,6 +613,56 @@ async function loopsNewLoopWhileWalked(tc) {
   return tc.getOverallResult();
 }
 
+/** ⚖ the maintainer 2026-12-21 (ff307542): in Loop mode a click on a known, open exit goes through, an unknown one is discovered first. */
+async function panelClicksExitInLoopMode(tc) {
+  const showAll = document.querySelector('#show-all-regions');
+  const allShown = !!showAll?.checked;
+  const setShowAll = (on) => { if (showAll && showAll.checked !== on) { showAll.checked = on; showAll.dispatchEvent(new Event('change')); } };
+  // The load drops the loop costs an earlier row left, after `rulesLoaded`, and leaves Loop mode with them: wait for it.
+  const load = async () => {
+    let cleared = false;
+    const onCleared = () => { cleared = true; };
+    tc.eventBus.subscribe('costDataManager:cleared', onCleared, 'tests');
+    try {
+      await tc.loadRulesFromFile(ADVENTURE);
+      tc.reportCondition('the load is through with the loop costs', await tc.pollForCondition(() => cleared, 'the loop costs cleared', WAIT, 25));
+    } finally {
+      tc.eventBus.unsubscribe('costDataManager:cleared', onCleared, 'tests');
+    }
+  };
+  try {
+    await withStrips(tc, { load, loop: true, ownDiscovery: true }, async (t) => {
+      setShowAll(false); // ticked, an exit click shows the region instead of moving the player
+      const discoveryOn = () => t.ctx.getSetting('moduleSettings.discovery.enableDiscoveryMode', false);
+      tc.reportCondition('Loop mode turned Discovery mode on', await tc.pollForCondition(discoveryOn, 'Discovery mode on', WAIT, 50));
+      tc.reportCondition(`the line says so ("${t.line('exits')}")`, t.line('exits') === 'On click: go through');
+      const start = t.here();
+      const reachable = (r) => t.snapshot().regionReachability?.[r] === 'reachable';
+      const exit = (t.staticData().regions.get(start)?.exits ?? []).find((e) => e.connected_region !== start && reachable(e.connected_region));
+      tc.reportCondition(`an open exit of ${start} (${exit?.name})`, !!exit);
+      if (!exit) return;
+      const known = () => discoveryStateSingleton.isExitDiscovered(start, exit.name) === true;
+      discoveryStateSingleton.undiscoverExit(start, exit.name);
+      tc.reportCondition(`"${exit.name}" is unknown`, !known());
+
+      (await t.card('exits', exit.name))?.click();
+      const discovered = await tc.pollForCondition(known, 'the discovery', WAIT, 25);
+      await quiet(700);
+      tc.reportCondition(`the first click only discovers it (now: ${t.here()}, queue: [${t.queue().join(' | ')}])`,
+        discovered && t.here() === start && t.queue().length === 0);
+
+      (await t.card('exits', exit.name))?.click();
+      const moved = await tc.pollForCondition(() => t.here() === exit.connected_region, `the move to ${exit.connected_region}`, WAIT, 25);
+      await quiet(700);
+      tc.reportCondition(`the next click goes through (now: ${t.here()}), the queue stays empty ([${t.queue().join(' | ')}]), no refusal`,
+        moved && t.here() === exit.connected_region && t.queue().length === 0 && t.ignored.length === 0);
+    });
+  } finally {
+    setShowAll(allShown);
+  }
+  return tc.getOverallResult();
+}
+
 for (const [id, name, description, testFunction] of [
   ['panel-clicks-send-bot-adventure', 'Panel clicks: "Send the bot" in the Locations and Exits panels (Adventure)',
     'Adventure, Loop mode off. "Check it now" checks at once; set to "Send the bot", a click on an open exit and on a location of '
@@ -625,6 +678,9 @@ for (const [id, name, description, testFunction] of [
     'Adventure, Loop mode on. "Add it" puts an exit and a location into the queue once and checks nothing; another panel at "Same as '
     + 'above" still acts at once; "Rebuild" asks when it is chosen, "no" keeps the old choice, "yes" makes the queue a path; a game\'s '
     + 'own check counts at once; with Loop mode off the rows are gone.', panelClicksLoopMode],
+  ['panel-clicks-exit-in-loop-mode', 'Panel clicks: an exit in the Exits panel in Loop mode',
+    'Adventure, Loop mode on, Discovery mode as Loop mode sets it. The first click on an unknown open exit only discovers it; the '
+    + 'next one takes the player through. The Loops queue stays empty.', panelClicksExitInLoopMode],
   ['panel-clicks-while-walked', 'Panel clicks: "Add it to the Loops queue" while a bot walks the queue\'s maze',
     'A generated maze world in Loop mode, its first block on Bot: during the walk a click on a location card goes into the queue '
     + 'once, nothing is checked, and the walk ends as it would.', panelClicksWhileWalked],

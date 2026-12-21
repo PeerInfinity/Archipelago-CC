@@ -127,7 +127,7 @@ describe('MazeRoomUI — item-action buttons', () => {
     let fakeDocument;
     const rowOf = (panel) => {
         globalThis.document = fakeDocument;
-        return panel._renderItemActionButtons(false);
+        return panel._renderItemActionButtons();
     };
     afterEach(() => { globalThis.document = saved; });
 

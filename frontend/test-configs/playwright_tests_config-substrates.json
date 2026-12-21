@@ -748,6 +748,12 @@
             "_comment": "maze-panel-pulls: Seedling level 108 in the Maze panel, real key presses, items held by the app: a WAIT beside each of three armed traps pulls the player over the lava, and the panel and the app are told each part of the level; without the Dark Suit the WAIT moves nobody. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-play-starts-where-you-stand",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-walk-start: Seedling level 36 in the Maze panel: real key presses, then the real play button. The walk goes on from where the player stands, one cell at most between two draws; Stop after more keys moves nobody. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
@@ -866,6 +872,12 @@
             "enabled": true,
             "category": "NES Maze view",
             "_comment": "nes-maze-rom S17 (⚖ the maintainer 2026-12-20 a8132c46): a pull (LavaTrap) in both views on a small world made in memory. Without the key the trap pulls nobody; with it its dots are orange on the NES canvas, a passing step arms the trap, a wait beside it ends on its cell, and so does a step into its reach; places and AP state are the same in both views. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-follows-the-player",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S18 (⚖ the maintainer 2026-12-20 4d84b897): the app moves the player while the NES view shows, on a small world made in memory: into the room the console is in (a fresh room, the pushed block is back) and into another one with no exit named. App, panel and console agree on region and cell each time, and the console's next exit is one move, from the room it is in. Rides `fast`."
         },
         {
             "id": "maze-thing-shows-text",
@@ -1390,6 +1402,12 @@
             "_comment": "lab-maze-older-issues (⚖ the maintainer 2026-12-20, 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), the real APWorld Editor in front, a world whose Seedling room is open in the real Seedling page inside the lab. One edit there refuses Edit ▸ and the lab's own Load; undone, both go on. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-source-keeps-room",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-leave-set-view (⚖ the maintainer 2026-12-21). The hosted maze lab on the row's own library database (asserted absent). The SOURCE menu over a room with an edit is refused and goes back; without edits, undone or after CLOSE it changes and the set is there on the way back; a single level by SEND leaves the room as it is. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-changed-world-loads-again",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1430,6 +1448,12 @@
             "enabled": true,
             "category": "Seedling JS lab",
             "_comment": "lab-edit-level-picker (⚖ the maintainer 2026-12-10 f9883018, 2026-12-11 594d8e4c). The hosted Seedling lab's EDIT arm at ?source=edit&level=1, the frame's confirm stubbed: a clean ▶ opens the next ATLAS level with no confirm and writes ?level=; an edit + ▶ asks the maintainer's text and Cancel keeps the level, its edit and the URL; a room download keeps the edits (no confirm after it, nor after an undo back to it); an edit since the download asks, and OK opens level M clean. No game started; the lab frame back to its boot query."
+        },
+        {
+            "id": "seedling-lab-keeps-work",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-leave-set-view (⚖ the maintainer 2026-12-21). The hosted Seedling lab on the row's own library database (asserted absent). A person's set, its open room and an edited level against the SOURCE and SIDE menus and the panel's SEND: refused, asked or kept, with the approved sentences. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
         },
         {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",
@@ -3051,6 +3075,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "PANEL-CLICKS-2: the In Loop mode row of the Locations, Exits and Regions panels; a game's own check counts at once."
+        },
+        {
+            "id": "panel-clicks-exit-in-loop-mode",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "EXITS-CLICK-LOOP-1: in Loop mode the first click on an unknown exit discovers it, the next one goes through."
         },
         {
             "id": "panel-clicks-while-walked",

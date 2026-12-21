@@ -341,6 +341,17 @@ describe('labProtocol — the per-field types', () => {
         }
     });
 
+    it('stateChanged.sendRefusedWhy: one of the closed list, and only beside sendRefused', () => {
+        const good = GOOD[LAB_EVENTS.stateChanged];
+        for (const why of ['set-over-edits', 'level-over-edits', 'not-loaded']) {
+            expect(() => assertStateChanged({ ...good, sendRefused: 1, sendRefusedWhy: why })).not.toThrow();
+            expect(() => assertStateChanged({ ...good, sendRefusedWhy: why })).toThrow(/sendRefusedWhy must be one of/);
+        }
+        for (const bad of [null, undefined, '', 'other']) {
+            expect(() => assertStateChanged({ ...good, sendRefused: 1, sendRefusedWhy: bad })).toThrow(/sendRefusedWhy must be one of/);
+        }
+    });
+
     /**
      * ⛓ F2 lab-maze-derived-view-copy (⚖ js-35 (b), 2026-12-07) — `load.original` is a VIEW-ONLY room 0's ORIGINAL,
      * beside the document: absent accepted (every other load), present must be `{region_id, playable_payload,
