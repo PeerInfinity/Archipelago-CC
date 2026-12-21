@@ -47,6 +47,8 @@ export const DERIVATION_CENSUS = 'tile derivability census, 2026-12-05 (with con
 
 const row = (verdict, why) => Object.freeze({ verdict, why });
 const on = (condition, whenTrue, whenFalse) => Object.freeze({ condition, true: whenTrue, false: whenFalse });
+/** ⛓ P14: what a person reads after `lava_pull (1 — unpriced room: refuse — ` (⚖ the maintainer 2817a95a, 2026-12-20). */
+export const PULL_NEEDS_HAND_RULE = 'being pulled in can leave the player stuck, and the exported rules cannot work that out. Give the trap a hand rule';
 
 const ALWAYS_PRICED = (what) => row('not_applicable', `${what} makes every room it is in priced (the engine's own branch choice)`);
 
@@ -147,9 +149,11 @@ export const MAZE_DERIVATION_STATUS = Object.freeze({
         unpriced: LOCK_NOT_COUNTED,
         priced: LOCK_NOT_COUNTED,
     }),
+    // ⛓ P14 (lab-maze-pull-tool; ⚖ the maintainer 2817a95a-9384-4f98-9d63-3d677888d48c, 2026-12-20, exactly as written): a pull can
+    //   take a way away for good (the Suit can remove a target), which the derived rules can't express, so only a hand rule exports it.
     lava_pull: Object.freeze({
-        unpriced: row('refuse', 'stranding (a non-monotone pull) is undetectable without a reachability search; F7\'s verifier decides'),
-        priced: row('refuse', 'stranding (a non-monotone pull) is undetectable without a reachability search; F7\'s verifier decides'),
+        unpriced: row('refuse', PULL_NEEDS_HAND_RULE),
+        priced: row('refuse', PULL_NEEDS_HAND_RULE),
     }),
     pulser: Object.freeze({
         unpriced: on('carried', CARRIED_PULSER,
