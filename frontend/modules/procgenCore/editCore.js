@@ -868,9 +868,61 @@ export function createEditSession(adapter, baseRecord, { base = null, certified 
             }
             undone = Object.freeze(undone.slice(0, -1));
             record = res.record;
-            ops = Object.freeze([...ops, res.op ?? op]);
+            // ⛓ THE SAME OBJECT, not an equal one: a caller may keep a fact about an op beside it (`rebase`)
+            ops = Object.freeze([...ops, op]);
             cert = null;
             return true;
+        },
+
+        /**
+         * ⛓⛓ **THE SAME EDITS ON ANOTHER STARTING RECORD** (lab-maze-wrong-room): the document an open room came from has
+         * changed around it, and its session goes on. `ops` and `undone` are this session's own lists unless the caller
+         * hands over rewritten ones; the objects handed over are the ones kept.
+         *
+         * ⛔ ALL OR NOTHING: `{ok: false}` with the refusing op's own sentence, and base, record, both lists and
+         * `certified` are what they were. Only the redo list may go alone (`redoDropped`), because an undone edit that no
+         * longer fits is not on the screen.
+         * ⚠ An op that changes nothing on the new record STAYS in the list, unlike in `apply` and in a fold: it is a
+         * person's edit, and the next `rebase` may be back onto a record where it does change something.
+         *
+         * @returns {{ok: boolean, changed: boolean, redoDropped?: boolean, description?: string, reason?: string}}
+         *   `changed: false`: nothing differs, and nothing was written.
+         */
+        rebase(nextBase, { ops: nextOps = ops, undone: nextUndone = undone } = {}) {
+            const sameList = (a, b) => a.length === b.length && a.every((op, i) => op === b[i]);
+            if (sameList(nextOps, ops) && sameList(nextUndone, undone) && adapter.equal(baseRecord, nextBase)) {
+                return Object.freeze({ ok: true, changed: false });
+            }
+            let at = nextBase;
+            /** ⛓ One op onto `at`, or its refusal: the op's own, else the finished press's, as `apply` asks them. */
+            const step = (op) => {
+                const res = applyOne(adapter, at, op);
+                if (!res.ok) return res;
+                const refused = adapter.equal(at, res.record) ? null : pressRefusalOf(adapter, at, res.record, op);
+                if (refused) return refused;
+                at = res.record;
+                return null;
+            };
+            for (const op of nextOps) {
+                const refused = step(op);
+                if (refused) {
+                    return Object.freeze({
+                        ok: false,
+                        changed: false,
+                        description: refused.description,
+                        ...(refused.reason ? { reason: refused.reason } : {}),
+                    });
+                }
+            }
+            const nextRecord = at;
+            // ⛓ REDO takes its list from the end, so that is the order it has to fit in
+            const redoDropped = [...nextUndone].reverse().some((op) => step(op) !== null);
+            if (!adapter.equal(record, nextRecord)) cert = null;
+            baseRecord = nextBase;
+            record = nextRecord;
+            ops = Object.freeze([...nextOps]);
+            undone = Object.freeze(redoDropped ? [] : [...nextUndone]);
+            return Object.freeze({ ok: true, changed: true, redoDropped });
         },
 
         /** ⛓ How many ops REDO can bring back (E1). */
