@@ -65,11 +65,13 @@
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { getRegionEditor, openRoomEditor } from '../procgenPipeline/regionEditors.js';
-import { extractItemRequirementFromRule } from '../procgenPipeline/ruleRequirements.js';
 import {
     apExitNameCandidates, apLocationNameCandidates,
 } from '../procgenCore/apLocationNaming.js';
 import { DEFAULT_PLAYER_ID } from '../shared/playerIdUtils.js';
+import { sameRule } from './roomRules.js';
+
+export { sameRule };
 
 const bytes = (v) => JSON.stringify(v ?? null);
 
@@ -179,29 +181,6 @@ export function sidecarEntryFacts(entry) {
         payloadKeys: payload ? Object.keys(payload) : [],
         payloadBytes: prettyBytes(payload),
     };
-}
-
-/**
- * ⛓⛓ **RULE EQUIVALENCE, OVER A NAMED FRAGMENT.** Two rule trees count as the
- * same rule when they are byte-equal, OR when `extractItemRequirementFromRule`
- * — the repo's own inverse compiler — reports the SAME item requirement for
- * both AND says it was EXACT for both.
- *
- * ⛔ The `exact` guard is load-bearing and measured: the extractor answers
- * `{requirement: [], exact: true}` for `True_` and `{requirement: [], exact:
- * false}` for `False_`, so without it an unreachable exit would compare equal
- * to an always-open one. With it, the fragment is exactly the one the extractor
- * documents as logically equivalent — `True_ / Has / And / HasAll` — which is
- * what the Python round trip renormalizes (`And(Has a, Has b)` ⇄
- * `HasAll([a, b])`) and therefore what this door has to see through.
- */
-export function sameRule(a, b) {
-    if (bytes(a) === bytes(b)) return true;
-    const ra = extractItemRequirementFromRule(a);
-    const rb = extractItemRequirementFromRule(b);
-    if (!ra.exact || !rb.exact) return false;
-    return [...ra.requirement].sort().join(' ') === [...rb.requirement].sort().join(' ')
-        && bytes(ra.counts) === bytes(rb.counts);
 }
 
 /**

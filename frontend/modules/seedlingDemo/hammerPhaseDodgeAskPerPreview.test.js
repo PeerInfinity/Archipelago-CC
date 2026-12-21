@@ -6,7 +6,8 @@
  * The state is the page's own request for the divergence-sweep leg `level_103 <- in_L104_144_128 ->
  * exit:out_teleporter_304_144` (the l103-axe fixture, budget 2560), its arrival's `Game.time` shifted by +55 — one of
  * the arrival phases that refuse at the page's budget and solve hitless at 10240 (report `seedling-hammer-l104-cost.md`).
- * Env: `partialDodgeReprobe`, `AXE_PARTIAL_STALL` and `PHASE_SERIES_PARTIAL` on (set A gives the same answers).
+ * Env: `partialDodgeReprobe`, `AXE_PARTIAL_STALL` and `PHASE_SERIES_PARTIAL` on, the other five L102-L104 switches off
+ * (with all six on, +55 solves on the first asks, another plan).
  *   - OFF: REFUSED at `beamtower@208,248` on the deadline. ~77 % of the units are `phase-dodge` asks, nearly all of them
  *     stall lengths the rest screen priced with no preview.
  *   - OFF at 10240: SOLVED in 4,657 units (answer `dac41437b376`).
@@ -25,9 +26,9 @@ import { describe, expect, it } from 'vitest';
 
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
-import { withAxePartialStall } from './axePartialStall.js';
 import { withContactFidelity } from './contactFidelity.js';
 import { ANYTIME_PASSES, replayTape, solveAnytime } from './jsRuntimeSolver.js';
+import { withL102Switches } from './l102SwitchesRig.js';
 import { withPhaseDodgeAskPerPreview } from './phaseDodgeAskPerPreview.js';
 import { withPhaseSeriesPartial } from './phaseSeriesPartial.js';
 
@@ -46,9 +47,9 @@ function solve(on, budgetWork = ROW.request.budgetWork) {
     else req.budgetWork = budgetWork;
     const { passes = ANYTIME_PASSES, source, ...tape } = restoreRequest(req);
     const levelSource = levelSourceFromAtlas(source.records);
-    const answer = withContactFidelity({ partialDodgeReprobe: true }, () => withAxePartialStall(true,
+    const answer = withContactFidelity({ partialDodgeReprobe: true }, () => withL102Switches(
         () => withPhaseSeriesPartial(true, () => withPhaseDodgeAskPerPreview(on,
-            () => solveAnytime({ ...tape, source, levelSource }, { passes })))));
+            () => solveAnytime({ ...tape, source, levelSource }, { passes }))), { AXE_PARTIAL_STALL: true }));
     const text = answer.ok ? JSON.stringify(answer.plan.solution.map((k) => [...k])) : String(answer.message ?? '');
     let play = null;
     if (answer.ok) {

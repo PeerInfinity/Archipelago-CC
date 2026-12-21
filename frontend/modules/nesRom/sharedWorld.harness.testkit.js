@@ -31,8 +31,10 @@ export const packS9 = (rules, engineFeatures = S9_FEATURES) => packWorld(rules, 
 /** S10's scrolling, then S11's opened obstacles. */
 export const S10_FEATURES = [...S9_FEATURES, 'scrolling'];
 export const S11_FEATURES = [...S10_FEATURES, 'obstacle_events'];
-/** S15's arrow traps (engine 0.13.0): the engine's world features now. */
+/** S15's arrow traps (engine 0.13.0). */
 export const S15_FEATURES = [...S11_FEATURES, 'arrow_traps'];
+/** S17's pulls (engine 0.14.0): the engine's world features now. */
+export const S17_FEATURES = [...S15_FEATURES, 'pulls'];
 export const packS11 = (rules) => packS9(rules, S11_FEATURES);
 
 const PLAYTHROUGH = fileURLToPath(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url));
@@ -57,6 +59,8 @@ export const s9Levels = (rules) => newLevels(S9_FEATURES, S8_FEATURES, rules);
 export const s11Levels = (rules) => newLevels(S11_FEATURES, S10_FEATURES, rules);
 /** The levels arrow traps make playable (S15). */
 export const s15Levels = (rules) => newLevels(S15_FEATURES, S11_FEATURES, rules);
+/** The levels pulls make playable (S17). */
+export const s17Levels = (rules) => newLevels(S17_FEATURES, S15_FEATURES, rules);
 function newLevels(have, had, rules = playthroughRules()) {
     const sc = rules.preset_sidecars['1'];
     const levels = [...new Set(Object.keys(sc).map((n) => n.split('__')[0]))];
@@ -89,15 +93,18 @@ function mazeState(world, room, s) {
     if (js.blockKinds !== undefined) js.blockKinds = v.blockKinds;
     if (js.latched !== undefined) js.latched = v.latched;
     if (js.facing !== undefined) { js.facing = FACING_NAMES[s.facing]; js.broken = v.broken; }
+    if (js.pullArmed !== undefined) js.pullArmed = armedNames(room, s.armed);
     return js;
 }
+/** S17: the armed traps of a packed state as the maze names them. */
+export const armedNames = (room, armed = 0) => room.pulls.filter((_, i) => (armed >> i) & 1).map((p) => posKey(p.x, p.y)).sort();
 const sortedKeys = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
 const mazeFields = (world, js) => JSON.stringify({ x: js.player_pos.x, y: js.player_pos.y, facing: js.facing ?? null, blocks: js.blocks ?? [],
-    kinds: world.blockLib ? sortedKeys(js.blockKinds) : null, latched: js.latched ?? [], broken: js.broken ?? [] });
+    kinds: world.blockLib ? sortedKeys(js.blockKinds) : null, latched: js.latched ?? [], broken: js.broken ?? [], armed: js.pullArmed ?? [] });
 function packedFields(world, room, s) {
     const v = mazeView(world, room, s);
     return JSON.stringify({ x: s.x, y: s.y, facing: s.facing === NO_FACING ? null : FACING_NAMES[s.facing], blocks: v.blocks,
-        kinds: world.blockLib ? sortedKeys(v.blockKinds) : null, latched: hasLatches(world) ? v.latched : [], broken: hasItemActions(world) ? v.broken : [] });
+        kinds: world.blockLib ? sortedKeys(v.blockKinds) : null, latched: hasLatches(world) ? v.latched : [], broken: hasItemActions(world) ? v.broken : [], armed: armedNames(room, s.armed) });
 }
 /** Every inventory of `maxes` (`[[name, max]]`): each item held 0..max times, as `[[name, count]]` without the zeros. */
 function* inventories(maxes) {
@@ -144,7 +151,7 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
     const t = withMemberEntrances(unpackWorld(bytes), input, ids);
     const regionName = new Map([...ids.regions].map(([n, id]) => [id, n]));
     const divergences = [];
-    const n = { states: 0, transitions: 0, refusals: 0, crossings: 0, nullLinkCrossings: 0, entryRefusals: 0, opens: 0, latches: 0, pushes: 0, pushCrossings: 0, pushExits: 0, subsets: 0 };
+    const n = { states: 0, transitions: 0, refusals: 0, crossings: 0, nullLinkCrossings: 0, entryRefusals: 0, opens: 0, latches: 0, pushes: 0, pushCrossings: 0, pushExits: 0, subsets: 0, reels: 0, reelCrossings: 0 };
     const checkName = new Map([...ids.locations].map(([nm, id]) => [id, nm]));
     for (const [carrier, world] of input.rooms) {
         const inputs = worldInputs(world);
@@ -161,7 +168,7 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
             const counts = new Uint8Array(t.itemCount + 1);
             for (const [nm, c] of held) counts[ids.items.get(nm)] = c;
             const inv = new Map(held);
-            const key = (s) => `${s.room},${s.x},${s.y},${s.facing},${s.blocks.join('.')},${s.latched.join('.')},${s.broken.join('.')}`;
+            const key = (s) => `${s.room},${s.x},${s.y},${s.facing},${s.blocks.join('.')},${s.latched.join('.')},${s.broken.join('.')},${s.armed ?? 0}`;
             const seen = new Set();
             const queue = [];
             for (const id of entrances) {
@@ -187,7 +194,7 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
                         const faced = facingAfterBump(jsS, jsIn);
                         if (faced) {
                             const e = createEngine(t, true);
-                            Object.assign(e, { room: s.room, x: s.x, y: s.y, facing: s.facing, broken: s.broken, blocks: s.blocks, latched: s.latched, counts });
+                            Object.assign(e, { room: s.room, x: s.x, y: s.y, facing: s.facing, broken: s.broken, blocks: s.blocks, latched: s.latched, armed: s.armed ?? 0, counts });
                             engineInput(t, e, pkIn);
                             if (FACING_NAMES[e.facing] !== faced.facing) divergences.push(`${where}: bump faces ${faced.facing}, engine ${FACING_NAMES[e.facing]}`);
                         }
@@ -202,9 +209,9 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
                     const pkOpens = pk.opens.map((id) => checkName.get(id)).sort().join('|');
                     if (jsOpens !== pkOpens) { divergences.push(`${where}: step opens [${jsOpens}], packed [${pkOpens}]`); continue; }
                     if (jsOpens) n.opens++;
-                    // the crossing: the panel asks it of the intended tile; a taken move lands on it
-                    const c = pkIn <= IN_W && world.sharedWorld
-                        ? sharedWorldCrossing(world, region, s.x + DXY[pkIn][0], s.y + DXY[pkIn][1]) : null;
+                    // the crossing: of the cell the step ends on (S17: a reel's too, on a wait as on a move)
+                    const at = js.player_pos;
+                    const c = world.sharedWorld && (at.x !== s.x || at.y !== s.y) ? sharedWorldCrossing(world, region, at.x, at.y) : null;
                     const pkTarget = pk.cross ? regionName.get(pk.cross) : null;
                     if ((c?.targetRegion ?? null) !== pkTarget) { divergences.push(`${where}: crossing ${c?.targetRegion ?? 'none'}, packed ${pkTarget ?? 'none'}`); continue; }
                     if (c) { n.crossings++; if (c.exitName === null) n.nullLinkCrossings++; }
@@ -215,7 +222,9 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
                         if (pk.exit || (pk.loc && /^(Away|Goal) @ /.test(checkName.get(pk.loc)))) n.pushExits++;
                     }
                     if (pk.latched.join('.') !== s.latched.join('.')) n.latches++;
-                    const next = { room: pk.cross || s.room, x: pk.x, y: pk.y, turn: 0, facing: pk.facing, broken: pk.broken, blocks: pk.blocks, latched: pk.latched };
+                    const next = { room: pk.cross || s.room, x: pk.x, y: pk.y, turn: 0, facing: pk.facing, broken: pk.broken, blocks: pk.blocks, latched: pk.latched, armed: pk.armed };
+                    const [dx, dy] = pkIn <= IN_W ? DXY[pkIn] : [0, 0];
+                    if (pk.x !== s.x + dx || pk.y !== s.y + dy) { n.reels++; if (pk.cross) n.reelCrossings++; }
                     if (!seen.has(key(next))) { seen.add(key(next)); queue.push(next); }
                 }
             }
@@ -253,6 +262,7 @@ export function loopDiffers(w) {
     if (names.region.get(e.room) !== js.room) bad.push(`room ${names.region.get(e.room)} vs ${js.room}`);
     if (js.state.player_pos.x !== e.x || js.state.player_pos.y !== e.y) bad.push('pos');
     if (js.state.turn !== e.turn) bad.push('turn');
+    if (armedNames(t.rooms[e.room - 1], e.armed).join() !== (js.state.pullArmed ?? []).join()) bad.push('armed traps');
     const held = jsHeld(js);
     for (let id = 1; id <= t.itemCount; id++) {
         const h = held.get(names.item.get(id)) ?? 0;

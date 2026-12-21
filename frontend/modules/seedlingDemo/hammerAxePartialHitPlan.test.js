@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/hammerAxePartialHitPlan.test — ⛓ SEEDLING HAMMER AXE HIT PLAN: the AXE arm's partial stall
- * (`AXE_PARTIAL_STALL`, OFF) keeps only a stall whose own samples pass the probe. ⚖ The user approved the slice on
+ * (`AXE_PARTIAL_STALL`, ON by default) keeps only a stall whose own samples pass the probe. ⚖ The user approved the slice on
  * 2026-12-09 ("(c) Axe hit plan (Recommended)").
  *
  * The defect: `previewWalk`'s stall (`stallHere`) pushes its standing samples WITHOUT asking `stopWhen`, so a stall
@@ -30,10 +30,15 @@ import { describe, expect, it } from 'vitest';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { AXE_PARTIAL_STALL_COUNTS, resetAxePartialStallCounts, withAxePartialStall } from './axePartialStall.js';
+import { withAxeDoorstepKeep } from './axeDoorstepKeep.js';
 import { withAxeHubHug } from './axeHubHug.js';
+import { withAxeTurnSide } from './axeTurnSide.js';
+import { withBeamWallLane } from './beamWallLane.js';
 import { withBulbShove } from './bulbShove.js';
 import { withContactFidelity } from './contactFidelity.js';
+import { withDetourLazyVias } from './detourLazyVias.js';
 import { ANYTIME_PASSES, solveAnytime } from './jsRuntimeSolver.js';
+import { withWallLaneLeashStall } from './wallLaneLeashStall.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROW = JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', 'hammer-l103-axe',
@@ -41,6 +46,9 @@ const ROW = JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', 'hammer-l1
 // the arrival phase (ticks added to the captured `staging.seam.time`) at which the partial was kept with a hit stall
 const PHASE_SHIFT = 9;
 const TIMEOUT = 120_000;
+/** The other five L102-L104 switches OFF (ON by default since 2026-12-19): this row is about `AXE_PARTIAL_STALL` alone. */
+const othersOff = (fn) => [withAxeTurnSide, withBeamWallLane, withWallLaneLeashStall, withAxeDoorstepKeep, withDetourLazyVias]
+    .reduce((inner, wrap) => () => wrap(false, inner), fn)();
 const sha = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12);
 
 function solve(on) {
@@ -51,8 +59,9 @@ function solve(on) {
     resetAxePartialStallCounts();
     // recorded before the L74/L75 pair went ON (2026-12-16): both pinned OFF, the BEFORE values kept (ON, both still
     // refuse at the axe, with another text: report `seedling-hammer-l74-l75.md`)
-    const answer = withBulbShove(false, () => withAxeHubHug(false, () => withContactFidelity({ partialDodgeReprobe: true },
-        () => withAxePartialStall(on, () => solveAnytime({ ...tape, source, levelSource }, { passes })))));
+    const answer = othersOff(() => withBulbShove(false, () => withAxeHubHug(false, () => withContactFidelity(
+        { partialDodgeReprobe: true },
+        () => withAxePartialStall(on, () => solveAnytime({ ...tape, source, levelSource }, { passes }))))));
     const text = answer.ok ? JSON.stringify(answer.plan.solution.map((k) => [...k])) : String(answer.message ?? '');
     return { answer, text, hash: sha(text), counts: { ...AXE_PARTIAL_STALL_COUNTS } };
 }

@@ -45,10 +45,16 @@ const READY_MADE = readJson(join(SERVED, SERVED_LIBRARY_INDEX)).libraries
     .map((row) => readJson(join(SERVED, row.file)))
     .flatMap((pack) => pack.entries.filter((e) => e.substrate === 'maze').map((entry) => ({ pack, entry })));
 
-const replaceWith = ({ pack, entry }, region, doc = MAZE) => applyRulesDocOp(doc, {
+/** A Generate with a ready-made room: the room, and the rules it brings to its region. */
+const generateWith = ({ pack, entry }, region, doc = MAZE) => applyRulesDocOp(doc, {
     op: 'regenerate-region-sidecar', player: P, region, substrate: 'maze',
     source: { kind: 'library', library_id: pack.library_id, entry_id: entry.entry_id, entry },
 });
+/** The same room, put in as a room alone: every rule of the world stays. */
+const replaceWith = (made, region, doc = MAZE) => {
+    const res = generateWith(made, region, doc);
+    return res.ok ? applyRulesDocOp(doc, { op: 'set-region-sidecar', player: P, region, entry: res.doc.preset_sidecars[P][region] }) : res;
+};
 
 /* ── the expectation, from the raw JSON ────────────────────────────────── */
 
@@ -150,6 +156,35 @@ describe('a room\'s own copy, placed over that room', () => {
         expect(privateNames, 'premise: the copy holds a private name').not.toEqual([]);
         expect(privateNames).not.toContain(event);
         expect(found(lostEvents(MAZE, res.doc, P))).toEqual({ [event]: asksFor(res.doc, event) });
+    });
+});
+
+describe('a Generate with a ready-made room, which brings its own rules', () => {
+    it('warns only for what the rules of other regions still ask for', () => {
+        const answers = { warned: 0, quieter: 0 };
+        for (const region of EVENT_ROOMS) {
+            const res = generateWith(READY_MADE[0], region);
+            if (!res.ok) continue;
+            const lost = lostEvents(MAZE, res.doc, P);
+            expect(found(lost), region).toEqual(expectedLoss(res.doc));
+            if (lost.length > 0) answers.warned += 1;
+            else if (lostEvents(MAZE, replaceWith(READY_MADE[0], region).doc, P).length > 0) answers.quieter += 1;
+        }
+        expect(answers.warned).toBeGreaterThan(0);
+        expect(answers.quieter).toBeGreaterThan(0);
+    });
+
+    it('L19: silent, for the one rule that asked went with the old room; L101: another region still asks', () => {
+        for (const [region, line] of [['level_19__r1c1', false], ['level_101__r0c6', true]]) {
+            for (const made of READY_MADE) {
+                const res = generateWith(made, region);
+                expect(res.ok, res.error).toBe(true);
+                const [event] = roomGives(ROOMS[region]);
+                expect(slotGives(res.doc).has(event), 'premise: the event is gone').toBe(false);
+                expect(asksFor(MAZE, event), 'premise: a rule asked for it').not.toEqual([]);
+                expect(lostEvents(MAZE, res.doc, P).some((l) => l.event === event), `${region} <- ${made.entry.entry_id}`).toBe(line);
+            }
+        }
     });
 });
 

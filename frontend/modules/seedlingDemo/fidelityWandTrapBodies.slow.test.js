@@ -19,6 +19,7 @@ import { atlasLevelSource } from './levelSource.js';
 import { runTape } from './tapeRunner.js';
 import { withWbaFlip } from './wbaFlipSet.js'; // ⛓ WBA SPLIT FLIP: BEFORE pins recorded without the flip set
 import { withWalkBladeArm } from './walkBladeArm.js';
+import { withL102Switches } from './l102SwitchesRig.js';
 import { replayOnce } from '../../../scripts/procgen/replay-seedling-solve-request.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -64,11 +65,14 @@ describe('WANDTRAPBODIES — the captured entry-37 request S1 37:8 (re-measure-1
         // ⛓ BEFORE pin, recorded with WALK_BLADE_ARM OFF. At the shipped defaults (WALK_BLADE_ARM ON) the walk selects the
         // held sword and this request SOLVES with no model hit, whatever the wand keys say, so this path is not reached
         // there: the AFTER row below pins that answer. This row keeps the wand-body coverage.
-        const off = await withWbaFlip(false, () => withWalkBladeArm(false, () => withContactFidelity({ [KEY]: false }, () => replayOnce(req))));
+        // The L102-L104 switches are OFF here too: AXE_PARTIAL_STALL drives past this axe and refuses later, at the bridge.
+        const before = (wand) => withL102Switches(() => withWbaFlip(false, () => withWalkBladeArm(false,
+            () => withContactFidelity({ [KEY]: wand }, () => replayOnce(req)))));
+        const off = await before(false);
         expect(off.answer).toBe('9c5ba5c37277');
         expect(off.message).toContain('levelRun: a WandShot in level 63 would collide with 5 Enemy-typed bod(ies) this run cannot '
             + 'place: grenade@128,128, darktrap@64,96, darktrap@80,64, darktrap@32,272, darktrap@128,272.');
-        const on = await withWbaFlip(false, () => withWalkBladeArm(false, () => withContactFidelity({ [KEY]: true }, () => replayOnce(req))));
+        const on = await before(true);
         expect(on.kind).toBe('refusal');
         expect(on.message).not.toContain('WandShot');
         expect(on.message).toMatch(/^solverBot\(wasm-exit-63\) reach-exit \(128,304\)->L65: the combat ladder is EXHAUSTED/);
@@ -82,8 +86,8 @@ describe('WANDTRAPBODIES — the captured entry-37 request S1 37:8 (re-measure-1
         const arms = [{ [KEY]: false }, { [KEY]: true }];
         for (const over of arms) {
             const r = await withContactFidelity(over, () => replayOnce(req));
-            const full = r.passes.find((p) => p.pass === 'full');
-            expect({ ok: r.ok, message: r.message, ticks: full?.ticks, modelHits: full?.modelHits, answer: r.answer })
+            const best = r.passes.filter((p) => p.ok).at(-1); // the pass that gave the answer
+            expect({ ok: r.ok, message: r.message, ticks: best?.ticks, modelHits: best?.modelHits, answer: r.answer })
                 .toEqual({ ok: true, message: null, ticks: 497, modelHits: { hits: 0, deaths: 0 }, answer: '948269aa1764' });
         }
     }, 600000);

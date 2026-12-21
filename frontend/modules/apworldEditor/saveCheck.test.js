@@ -3,7 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    answerSaveCheck, EDITED_ROOM_WORDING, LOST_GOAL_WARNING, looserRulesWarning, ruleCheckUnanswered, saveCheckJob, saveCheckWarnings,
+    answerSaveCheck, EDITED_ROOM_WORDING, LIBRARY_ROOM_WORDING, LOST_GOAL_WARNING, looserRulesWarning, ruleCheckUnanswered, saveCheckJob, saveCheckWarnings,
     startSaveCheck,
 } from './saveCheck.js';
 import { attachJobContent, runRegenerateJob, SAVE_CHECK_JOB, workerJobAnswer } from './regionGenerationRun.js';
@@ -67,6 +67,15 @@ describe('the words', () => {
     it('another save brings its own first and last sentence', () => {
         const wording = { misfit: (r) => `A ${r}.`, advice: 'Z.' };
         expect(looserRulesWarning('R', looser.slice(1), wording)).toBe('A R. They promise more than the room allows for: check "Chest". Z.');
+    });
+});
+
+describe('the words after a Generate with a library room (⚖ the maintainer 2026-12-20)', () => {
+    it('word for word', () => {
+        expect(looserRulesWarning('R', [{ kind: 'exit', name: 'east' }, { kind: 'check', name: 'Chest' }], LIBRARY_ROOM_WORDING))
+            .toBe('⚠ This room does not fit the rules of "R". They promise more than the room allows for: exit "east", check "Chest". '
+                + 'Undo, choose another room, or change the rules.');
+        expect(LIBRARY_ROOM_WORDING.notChecked('R')).toBe('The rules of "R" could not be checked against this room.');
     });
 });
 

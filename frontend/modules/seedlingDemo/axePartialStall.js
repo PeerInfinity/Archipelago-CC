@@ -1,6 +1,6 @@
 /**
  * axePartialStall — ⛓⛓⛓ SEEDLING HAMMER-PHASE AXE PARTIAL STALL: THE AXE ARM KEEPS A STALL THAT CLEARS EVERY HIT AXE
- * AND THEN MEETS ANOTHER KIND OF DANGER, AS THE PHASE ARM ALREADY DOES THE OTHER WAY ROUND (`AXE_PARTIAL_STALL`, OFF).
+ * AND THEN MEETS ANOTHER KIND OF DANGER, AS THE PHASE ARM ALREADY DOES THE OTHER WAY ROUND (`AXE_PARTIAL_STALL`, ON by default).
  *
  * ⚖ The user approved the slice on 2026-12-07 (*"L103 axe wall (Recommended)"*): the spinning-axe wall of the L103 leg
  * `level_103 <- in_L104_144_128 -> exit:out_teleporter_304_144`, refused on `spinningaxe@112,144` after 1027 dodge
@@ -27,14 +27,15 @@
  * probe), and the caller's reach test.
  *
  * ⛓ THE THREAD: read inside `solveSegment`'s ladder (solverBot), i.e. the page's SOLVE WORKER and node; no main-thread
- * mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_AXE_PARTIAL_STALL=1`) is the whole page
+ * mapper reads it, so the worker's env channel (`?seedlingSolverEnv=SEEDLING_AXE_PARTIAL_STALL=0`) is the whole page
  * wiring. `withAxePartialStall(enabled, fn)` for a row or a witness. OFF nothing here is read.
  */
 
+// ON with the other five L102-L104 switches (⚖ the maintainer 2026-12-16: on if no route is lost and no hit appears); `SEEDLING_AXE_PARTIAL_STALL=0` turns it off.
 export const AXE_PARTIAL_STALL = {
-    enabled: globalThis.process?.env?.SEEDLING_AXE_PARTIAL_STALL === '1',
+    enabled: globalThis.process?.env?.SEEDLING_AXE_PARTIAL_STALL !== '0',
 };
-export const AXE_PARTIAL_STALL_DEFAULT = false;
+export const AXE_PARTIAL_STALL_DEFAULT = true;
 
 /**
  * The instrument (ON only): `asked` (stall searches), `kept` (partials kept), `driven` (partials the arm returned),

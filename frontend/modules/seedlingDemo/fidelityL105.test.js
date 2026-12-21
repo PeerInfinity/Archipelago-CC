@@ -28,6 +28,7 @@ import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner
 import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
 import { beamTowerDriftedY } from './beamTower.js';
 import { solveSegment } from './solverBot.js';
+import { withBeamWallLane } from './beamWallLane.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { DEFAULT_DASH_MODE } from '../../../scripts/procgen/dashMode.js';
 
@@ -47,11 +48,12 @@ const perTickOf = (tape) => {
     return out;
 };
 const keysOf = (perTick) => perTick.map((k) => [...k].sort().join('+'));
-const solveAt = (on) => withContactFidelity({ previewBeamTowerDrift: on }, () => {
+// The witness tapes are the solver's plans without the wall lane (`BEAM_WALL_LANE`); the last row solves with it.
+const solveAt = (on, wallLane = false) => withBeamWallLane(wallLane, () => withContactFidelity({ previewBeamTowerDrift: on }, () => {
     const run = bootRun();
     const r = solveSegment({ run, goals: [EXIT], name: 'l105', boot: BOOT.boot, dashMode: DEFAULT_DASH_MODE });
     return { r, run };
-});
+}));
 /** The model replaying a witness tape, against the game's player rows `[t, x, y, level]`. */
 const replayAgainstGame = (w) => {
     const run = tapeRun(w.tape);
@@ -122,6 +124,17 @@ describe('L105 — a preview steps the drifting BeamTower Solid (previewBeamTowe
         expect(w.run.playerHits).toEqual([]);
         expect(ON.gameHits).toEqual([]);
         expect(ON.gameEnd).toEqual({ tick: 307, level: 106 });
+    });
+
+    it('ON with the wall lane (BEAM_WALL_LANE, the default): another way to L106, hitless, and the plan replays so on a fresh run', () => {
+        const { r, run } = solveAt(true, true);
+        expect(run.level).toBe(106);
+        expect(keysOf(r.perTick)).not.toEqual(keysOf(perTickOf(ON.tape)));
+        const again = bootRun();
+        for (const keys of r.perTick) again.advance(keys);
+        expect(again.level).toBe(106);
+        expect(again.playerHits).toEqual([]);
+        expect(again.ledger('playerDeaths')).toEqual([]);
     });
 
     it('the witness tape replays the boot\'s own trajectory (the tape carries no inventory_slots; the boot does)', () => {

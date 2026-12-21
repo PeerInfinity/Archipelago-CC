@@ -30,6 +30,8 @@ export const MECHANISM_TEXTS = Object.freeze({
     lock: (x, y, item, side) => `Placed a one-sided lock at (${x},${y}). It opens with ${item} from the ${side} side, and stays open until the player leaves the room.`,
     trap: (x, y, fires, names) => `Placed an arrow trap at (${x},${y}). It fires ${fires === 'unless_active' ? 'unless' : 'while'} the signal from ${names} is on.`,
     pulser: (x, y, names) => `Placed a pulser at (${x},${y}). It pulses while the signal from ${names} is on.`,
+    // ⛓ ⚖ the maintainer 2026-12-20: for a trap whose signal nothing sends any more
+    arrowsNow: (side) => `The arrows now fly ${side}.`,
     covers: (thing, x, y) => `The ${thing} now covers (${x},${y}).`,
     coversNoMore: (thing, x, y) => `The ${thing} no longer covers (${x},${y}).`,
     nothingToHear: () => 'There is nothing in this room to listen to yet. Place a button or a one-sided lock first.',
@@ -439,8 +441,9 @@ const OPS = {
         }
         const row = { x, y, id, label: held && held.label !== held.id ? held.label : id, lane };
         putTraps(world, held ? world.traps.map((t) => (t === held ? row : t)) : [...(world.traps ?? []), row], lib);
-        // ⛔ '' when nothing sends the signal any more: the sentence could name no sender
-        return ok('trap', names === '' ? '' : MECHANISM_TEXTS.trap(x, y, fires, names), { ...done, id: done.id ?? id });
+        // ⛔ when nothing sends the signal any more the sentence could name no sender: only a new way to fly is said, if the lane is one
+        const ways = held && !sameTiles(lane, held.lane) ? LOCK_SIDES.filter((side) => sameTiles(laneFrom(world, x, y, side), lane)) : [];
+        return ok('trap', names === '' ? (ways.length === 1 ? MECHANISM_TEXTS.arrowsNow(ways[0]) : '') : MECHANISM_TEXTS.trap(x, y, fires, names), { ...done, id: done.id ?? id });
     },
 
     /** `{x, y, of}`: the trap on tile `of` fires over (x, y) from now on, or no longer. */

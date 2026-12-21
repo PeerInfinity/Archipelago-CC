@@ -29,3 +29,6 @@ export function notOpenedText(name, page, reason) {
 export function loadRefusedText(name) {
     return `Nothing was loaded: "${name}" is still open for another panel. CLOSE the room first; its edits go back there.`;
 }
+
+/** A person's own load of a set over a room of theirs that is open with edits: the maze lab's note, and the lab panel's for SEND. */
+export const LOAD_OVER_EDITS_TEXT = 'The set was not loaded, because a room with edits is still open. CLOSE it first.';

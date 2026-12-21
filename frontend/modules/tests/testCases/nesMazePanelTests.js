@@ -74,7 +74,10 @@ import { CHEST_PLACE, rememberedRules, ROCK_PLACES, SWORD } from '../../nesRom/r
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { EXIT_NAMES, WAYS, refusedExitRules } from '../../nesRom/refusedExit.testkit.js';
 import { trapFixtureRules } from '../../nesRom/trapWorld.testkit.js';
-import { LANE_ARMED_NES, NES_MASTER_RGB } from '../../nesRom/chr.js';
+import { LANE_ARMED_NES, NES_MASTER_RGB, parseCssColour, quantise } from '../../nesRom/chr.js';
+import { KEY as SMALL_KEY } from '../../nesRom/blockWorld.testkit.js';
+import { pullFixtureRules } from '../../nesRom/pullWorld.testkit.js';
+import { COLORS as MAZE_COLOURS } from '../../mazeRoom/mazeRoomRender.js';
 
 const AP3 = './presets/procgen_maze/AP_3/AP_3_rules.json';
 const AP1 = './presets/procgen_maze/AP_1/AP_1_rules.json';
@@ -958,6 +961,45 @@ async function arrowTrap(tc) {
     return tc.getOverallResult();
 }
 
+async function pullTrap(tc) {
+    const rules = pullFixtureRules().pass;
+    const goal = apLocations(rules).find((n) => n.startsWith('Goal'));
+    const rgb = NES_MASTER_RGB[quantise(parseCssColour(MAZE_COLOURS.pullLive))], abgr = (0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16)) >>> 0;
+    const said = {};
+    for (const view of ['js', 'nes']) {
+        await withView(tc, view, async () => {
+            await loadFresh(tc, rules, `nes-maze-pull-${view}`);
+            const up = await tc.pollForCondition(() => !!getPanelInstance()?._nesView === (view === 'nes') && placeIn(getPanelInstance()) === '1,1',
+                `${view}: the player stands on 1,1`, 30000, 50);
+            tc.reportCondition(`${view}: the view is up, the goal unchecked`, !!up && !checkedSet(snapshotOf(tc)).has(goal));
+            if (!up) return;
+            // another look can have the dots' colour too: more of it than while they were dark is what counts
+            const orange = () => pixelsOf(getPanelInstance()._nesView).filter((v) => v === abgr).length;
+            const dark = view === 'nes' ? orange() : 0;
+            const places = [];
+            const toTheDisc = [[DOWN, '1,2'], [DOWN, '1,3'], [RIGHT, '2,3'], [RIGHT, '3,3']];
+            if (!await walkKeys(tc, view, 'without the key the trap pulls nobody', [...toTheDisc, [RIGHT, '4,3'], ...[3, 2, 1].map((x) => [LEFT, `${x},3`])])) return;
+            places.push(placeIn(getPanelInstance()));
+            if (!await walkKeys(tc, view, 'picks up the key', [[UP, '1,2'], [UP, '1,1'], [RIGHT, '2,1']])) return;
+            const held = await tc.pollForCondition(() => Number(snapshotOf(tc)?.inventory?.[SMALL_KEY] ?? 0) === 1
+                && (view === 'nes' ? orange() > dark : getPanelInstance().externalInventory?.has(SMALL_KEY)), `${view}: the key counts`, 10000, 50);
+            tc.reportCondition(`${view}: the key is held${view === 'nes' ? ' and the dots turned orange' : ''}`, !!held);
+            if (!held) return;
+            if (!await walkKeys(tc, view, 'the step that passes leaves the player beside the armed trap', [[LEFT, '1,1'], ...toTheDisc])) return;
+            if (!await walkKeys(tc, view, 'a wait there ends on the trap', [[' ', '6,3']])) return;
+            places.push(placeIn(getPanelInstance()));
+            if (!await walkKeys(tc, view, 'goes back and is reeled by a step', [[DOWN, '6,4'], [LEFT, '5,4'], [LEFT, '4,4'], [UP, '6,3']])) return;
+            places.push(placeIn(getPanelInstance()));
+            if (!await walkKeys(tc, view, 'goes on to the goal', [[DOWN, '6,4'], [RIGHT, '7,4']])) return;
+            const told = await tc.pollForCondition(() => checkedSet(snapshotOf(tc)).has(goal), `${view}: the goal is checked`, 10000, 50);
+            tc.reportCondition(`${view}: the goal is checked`, !!told);
+            said[view] = JSON.stringify([places, [...checkedSet(snapshotOf(tc))].sort()]);
+        });
+    }
+    tc.reportCondition(`both views say the same (js ${said.js}; nes ${said.nes})`, !!said.js && said.js === said.nes);
+    return tc.getOverallResult();
+}
+
 const ROWS = [
     ['nes-maze-ap3-tape-victory', 'Maze NES view: procgen_maze AP_3 played to victory from its tape, items from the AP state', ap3TapeVictory,
         'view = nes; loads procgen_maze AP_3 fresh; the Maze panel builds its ROM in the browser and replays the committed sphere tape '
@@ -995,6 +1037,9 @@ const ROWS = [
     ['nes-maze-arrow-trap', 'Maze NES view: an armed arrow trap\'s lane is red and refuses a step, as in the JS view', arrowTrap,
         'The same presses in both views, on a small world made in memory: a block on a button arms the lane (red on the NES screen), the step into it is '
         + 'refused, the block off the button silences it (dark) and the same step is taken, to the goal; places, block and AP state are the same.'],
+    ['nes-maze-pull', 'Maze NES view: a trap reels the player onto its cell, by a step and by a wait, as in the JS view', pullTrap,
+        'The same presses in both views, on a small world made in memory: without the key the trap pulls nobody (dark dots on the NES screen), with it '
+        + '(orange) a passing step arms the trap and a wait ends on its cell, and so does a plain step into its reach; places and AP state are the same.'],
 ];
 for (const [id, name, testFunction, description] of ROWS) {
     registerTest({ id, name, description, testFunction, category: 'NES Maze view', enabled: false });

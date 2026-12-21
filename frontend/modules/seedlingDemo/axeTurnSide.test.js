@@ -1,5 +1,5 @@
 /**
- * seedlingDemo/axeTurnSide.test — the `AXE_TURN_SIDE` switch (OFF) and its pure pieces on synthetic geometry. The
+ * seedlingDemo/axeTurnSide.test — the `AXE_TURN_SIDE` switch (ON by default) and its pure pieces on synthetic geometry. The
  * witness solve (the L101 leg's captured request) is `hammerAxeTurnSide.test.js`.
  */
 import { describe, expect, it } from 'vitest';
@@ -21,9 +21,9 @@ const over = [{ x: 116, y: 116 }, { x: 116, y: 84 }, { x: 84, y: 84 }, { x: 84, 
 const under = [{ x: 116, y: 116 }, { x: 84, y: 116 }, { x: 84, y: 84 }, { x: 84, y: 60 }];
 
 describe('AXE_TURN_SIDE switch', () => {
-    it('is OFF by default and named once in the worker env channel', () => {
-        expect(AXE_TURN_SIDE_DEFAULT).toBe(false);
-        expect(AXE_TURN_SIDE.enabled).toBe(globalThis.process?.env?.SEEDLING_AXE_TURN_SIDE === '1');
+    it('is ON by default and named once in the worker env channel', () => {
+        expect(AXE_TURN_SIDE_DEFAULT).toBe(true);
+        expect(AXE_TURN_SIDE.enabled).toBe(globalThis.process?.env?.SEEDLING_AXE_TURN_SIDE !== '0');
         expect(SOLVER_ENV_NAMES.filter((n) => n === 'SEEDLING_AXE_TURN_SIDE')).toHaveLength(1);
     });
 

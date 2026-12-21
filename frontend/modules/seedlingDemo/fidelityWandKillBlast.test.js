@@ -70,8 +70,8 @@ const firstHit = (w) => w.samples.find((s) => (s.hits ?? 0) > 0) ?? null;
 const SECOND = ['second-turret', 'second-sandtrap', 'second-lavatrap', 'second-drill', 'wallflyer-rest', 'chain-sandtrap'];
 
 describe('fidelity WANDKILLBLAST — the key', () => {
-    it('ships OFF, is the last key (after `wandShotKill`), and its env name is in the solver\'s table (sorted, unique)', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
+    it('ships ON (the wand-shot group), is the last key (after `wandShotKill`), and its env name is in the solver\'s table (sorted, unique)', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
         expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['wandShotChaserKill', 'crusherJamAware']); // ⛓ wave 75 (WANDCHASERKILL), wave 76 (CRUSHERJAM)
         expect(CONTACT_FIDELITY_KEYS[CONTACT_FIDELITY_KEYS.indexOf(KEY) - 1]).toBe(KILL);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WAND_KILL_BLAST_BODIES');

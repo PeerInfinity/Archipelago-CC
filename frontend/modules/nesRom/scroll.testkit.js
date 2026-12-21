@@ -8,7 +8,7 @@ import { createRig, buildWorld } from '../../../scripts/nesrom/nesMazeDiff.mjs';
 import { loadEngineRelease } from '../../../scripts/nesrom/engineRelease.mjs';
 import { scanHeader } from './apHeader.js';
 import { KIND_ROCK, NO_CELL, unpackWorld } from './packWorld.js';
-import { engineEffective, lanesArmed } from './packedStepper.js';
+import { engineEffective, gateOpen, lanesArmed } from './packedStepper.js';
 import { blockPayload } from './blockWorld.testkit.js';
 import { oneRoomRules } from './itemActionWorld.testkit.js';
 import { cameraOf, decodeRomArt, fbRgb, rgb, roomScroll, romScreen } from './romScreen.testkit.js';
@@ -73,7 +73,7 @@ export function scrollRig(rules, o = {}) {
             const r = rm.overlay.arg[i];
             if (rm.overlay.kind[i] === KIND_ROCK && (e.broken[r >> 3] >> (r & 7)) & 1) broken.add(rm.overlay.cell[i]);
         }
-        return { counts, gateMode: 0, live, broken, armed: lanesArmed(t, e, e.counts) };
+        return { counts, gateMode: 0, live, broken, armed: lanesArmed(t, e, e.counts) || (rm.pulls.length > 0 && gateOpen(t, rm.pulls[0].gate, counts, 0, null)) };
     };
     s.scr = romScreen({ fb: () => box.fb, mb, t, art, H, gates });
     s.cells = () => s.scr.roomCells().cells;
