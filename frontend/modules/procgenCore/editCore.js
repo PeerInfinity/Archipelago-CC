@@ -225,6 +225,11 @@ export const ADAPTER_OPTIONAL_MEMBERS = Object.freeze({
      * Absent: the substrate has no such check.
      */
     pressRefusal: 'function',
+    /**
+     * ⛓ `roomParts(record)` → `[{part, count}]`, a SET adapter's rooms part by part, in number order. Only for a set made
+     * of several documents (a world): absent, all rooms are one list of `bounds(record).w`.
+     */
+    roomParts: 'function',
 });
 
 /**
@@ -873,6 +878,8 @@ export function createEditSession(adapter, baseRecord, { base = null, certified 
 
         ops: () => ops,
         record: () => record,
+        /** ⛓ The record the ops start from. A reader that replays the op list itself needs it (`setEditorCore.roomTokens`). */
+        baseRecord: () => baseRecord,
         get certified() { return cert; },
 
         /** ⛓ THE ONE `false` SITE. An oracle verdict, and nothing else. */
