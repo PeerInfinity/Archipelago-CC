@@ -1378,6 +1378,12 @@
             "_comment": "lab-maze-older-issues (⚖ the maintainer 2026-12-20, 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), the real APWorld Editor in front, a world whose Seedling room is open in the real Seedling page inside the lab. One edit there refuses Edit ▸ and the lab's own Load; undone, both go on. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-changed-world-loads-again",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-world-reload (⚖ the maintainer 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), a world of a level set and a maze library. Each Seedling room is opened in the real Seedling page, painted and closed; the downloaded world loads again and every room opens with its edit. The same after a change in the maze room only. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-export-worker",
             "enabled": true,
             "category": "Lab sets: maze",
