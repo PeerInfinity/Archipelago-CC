@@ -91,7 +91,7 @@ describe('markGoalEvent + the state manager policy', () => {
     const all = Object.values(doc.regions['1']).flatMap((r) => r.locations);
     expect(all.filter((l) => l.event_kind === GOAL_EVENT_KIND).map((l) => l.name)).toEqual(['Final Boss Defeated']);
     expect(autoCollectsEvent({ event_kind: GOAL_EVENT_KIND })).toBe(false);
-    expect(playerChecksEvent({ event_kind: GOAL_EVENT_KIND })).toBe(true); // the Timer / bots check it like a location
+    expect(playerChecksEvent({ event_kind: GOAL_EVENT_KIND })).toBe(true); // bots check it like a location
   });
 
   it('refuses a location that has an ID or is missing', () => {
