@@ -157,8 +157,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // waited for STRIKELAPSE + LAPSECOST (its flip, licensed ⚖ 2026-10-14, "Flip after DD lands").
             strikeIframeLapse: true, fallRockPostFall: true, forecastSpeedByTerrain: true,
             // ⛓ fidelity L74ARRIVAL: `arrivalButtonArm` (a button under a room arrival presses on the first live
-            // frame) ships OFF.
-            arrivalButtonArm: false,
+            // frame) ships ON.
+            arrivalButtonArm: true,
             // ⛓ fidelity UNBILLEDGATE D2: `unbilledDamageGate` (`solverBot.UNBILLED_DAMAGE`) ships OFF.
             unbilledDamageGate: false,
             // ⛓ fidelity SMALLGAPS: `buttonFallReleaseStep` (D1), `waypointSlide` (D2), `lavaChainPlayerHit` (D3) shipped OFF —

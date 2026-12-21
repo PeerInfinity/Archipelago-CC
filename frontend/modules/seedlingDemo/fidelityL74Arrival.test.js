@@ -1,6 +1,6 @@
 /**
  * fidelity L74ARRIVAL — A BUTTON UNDER A ROOM ARRIVAL PRESSES ON THE WORLD'S FIRST LIVE FRAME
- * (`CONTACT_FIDELITY.arrivalButtonArm`, OFF by default).
+ * (`CONTACT_FIDELITY.arrivalButtonArm`, ON by default).
  *
  *     Button.as:27-39       update(): collideTypesInto(["Player","Enemy","Solid"], x, y, v) … activate = tempCheck
  *     FallRock.as:103-109   fall(): … trigger = true; Game.freezeObjects = true; waitToFallTimer = 60
@@ -62,10 +62,10 @@ const parted = (w, arm, release = false) => withContactFidelity({ arrivalButtonA
 });
 
 describe('L74ARRIVAL — the switch', () => {
-    it('ships OFF', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS.arrivalButtonArm).toBe(false);
+    it('ships ON', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS.arrivalButtonArm).toBe(true);
     });
-    // ⚖ (user, 2026-10-14) the release step is ON since the wave-16 harvest; the arm stays OFF.
+    // ⚖ (user, 2026-10-14) the release step is ON since the wave-16 harvest.
     it('SMALLGAPS D1: the release step ships ON', () => {
         expect(CONTACT_FIDELITY_DEFAULTS.buttonFallReleaseStep).toBe(true);
     });
@@ -82,7 +82,7 @@ describe('L74ARRIVAL D1 — a boot on button@288,128 freezes on its first live f
         expect(parted(W624, true, true)).toEqual([]);
         expect(parted(W624, false, true)).toEqual([]);
     });
-    it('the arm alone stands t1, the defaults stand t2 — each one tick, and each re-converges', () => {
+    it('the arm alone stands t1, the arm OFF stands t2 — each one tick, and each re-converges', () => {
         expect(parted(W624, true)).toEqual([1]);
         expect(parted(W624, false)).toEqual([2]);
     });
@@ -94,7 +94,7 @@ describe('L74ARRIVAL D1 — a boot on button@288,128 freezes on its first live f
             expect(r.firstDiff).toBeNull();
         }
     });
-    it('589, the release step OFF: the arm alone parts it at t1, the defaults at t2 — as W624', async () => {
+    it('589, the release step OFF: the arm alone parts it at t1, the arm OFF at t2 — as W624', async () => {
         const arm = await withContactFidelity({ arrivalButtonArm: true, buttonFallReleaseStep: false }, () => replayCapture(CAP589));
         expect(arm.firstDiff?.t).toBe(1);
         expect(arm.firstDiff.fields).toEqual(expect.arrayContaining([
