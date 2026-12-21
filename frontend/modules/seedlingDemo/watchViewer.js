@@ -9165,11 +9165,12 @@ async function runEditor(params, lifetime) {
     };
     /**
      * ⚖ the maintainer 2026-12-21 — a person's own load over a room open with edits: refused, before the document is checked or
-     * anything saved. ⛔ Never for a panel's document (its door asks) or the kept set (no room is open then).
+     * anything saved. A level over an edited level asks; Cancel answers true. ⛔ Never for a panel's document (its door asks) or the kept set (no room is open then).
      */
     const refuseOverRoom = (what) => {
         const kept = keepWork({ by: BY_OWN, what });
-        if (!kept) return false;
+        if (!kept || (kept.ask && window.confirm(kept.ask))) return false;
+        if (kept.ask) return true;
         $('editLoadNote').textContent = kept.refuse;
         sayRefused(kept.refuse);
         return true;
@@ -10487,6 +10488,17 @@ async function runEditor(params, lifetime) {
             + `PATH). Every room is OPENABLE — an \`embed\` never was.`;
     });
 
+    /** ⚖ the maintainer 2026-12-21 — a pasted level ENDS the set's open room, once it is open itself: CLOSE would write it there. */
+    const openPasted = (tag, edits = []) => {
+        if (refuseOverRoom('level') || !openBase(tag, edits)) return false;
+        if (openRoom !== null) {
+            discardRoom();
+            setNote('');
+            setUi?.render();
+        }
+        return true;
+    };
+
     /**
      * ⛓⛓⛓ **ONE INTAKE, THREE DOORS** (EDITOR v3 E1c). This was the body of
      * `#editLoadGo`. It is a function now because a FILE — a `.json`, a
@@ -10506,7 +10518,7 @@ async function runEditor(params, lifetime) {
             return false;
         }
         if (got.kind === 'oel') {
-            if (openBase({ kind: 'oel', xml: got.xml })) {
+            if (openPasted({ kind: 'oel', xml: got.xml })) {
                 editorUi.palette.setType(DEFAULT_PLACE_TYPE);
                 redraw('LOADED a pasted OEL');
                 return true;
@@ -10531,7 +10543,7 @@ async function runEditor(params, lifetime) {
             $('status').textContent = `the LOAD box was REFUSED — ${why}`;
             return false;
         }
-        if (openBase(tag, got.payload.edits ?? [])) {
+        if (openPasted(tag, got.payload.edits ?? [])) {
             editorUi.palette.setType(DEFAULT_PLACE_TYPE);
             redraw(`LOADED a payload — ${describeBase(baseTag)}, then `
                 + `${session.ops().length} edit(s)`);

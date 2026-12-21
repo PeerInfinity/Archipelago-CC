@@ -9,7 +9,7 @@
 import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpening.js';
 import { LEVEL_OVER_EDITS } from '../procgenCore/labProtocol.js';
 import { LEVEL_OVER_EDITS_TEXT, LOAD_OVER_EDITS_TEXT, OVERLAY_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT } from '../procgenLab/labOpeningTexts.js';
-import { discardForSourcePrompt } from './watchEditLevel.js';
+import { discardForLoadPrompt, discardForSourcePrompt } from './watchEditLevel.js';
 import { handoverRefusalOf } from './watchSetIdentity.js';
 
 /** ⚖ the maintainer 2026-12-21 — a set by SEND over unsaved work. */
@@ -53,10 +53,11 @@ export function keepWorkVerdict({ by, what = null, setId = null }, held = NOTHIN
         if (roomOpen) return { refuse: SOURCE_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN };
         return held.editedLevel !== null ? { ask: discardForSourcePrompt(held.editedLevel) } : null;
     }
-    // ⛓ A person's own load of a set leaves an edited level on the canvas, so only the open room is asked about
+    // ⛓ A person's own load of a set leaves an edited level on the canvas; a level replaces it
     if (by === BY_OWN) {
-        const text = { levelset: LOAD_OVER_EDITS_TEXT, overlay: OVERLAY_OVER_EDITS_TEXT }[what];
-        return roomOpen ? { refuse: text, reason: REFUSED_ROOM_OPEN } : null;
+        const text = { levelset: LOAD_OVER_EDITS_TEXT, overlay: OVERLAY_OVER_EDITS_TEXT, level: LEVEL_OVER_EDITS_TEXT }[what];
+        if (roomOpen) return { refuse: text, reason: REFUSED_ROOM_OPEN };
+        return what === 'level' && held.editedLevel !== null ? { ask: discardForLoadPrompt(held.editedLevel) } : null;
     }
     if (what === 'level') {
         return roomOpen ? { refuse: LEVEL_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN, sendWhy: LEVEL_OVER_EDITS } : overLevel(by, what, held.editedLevel);

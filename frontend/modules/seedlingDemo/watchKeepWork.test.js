@@ -42,6 +42,7 @@ describe('a room of the set, open with edits', () => {
     it.each([
         ['a set', 'levelset', 'The set was not loaded, because a room with edits is still open. CLOSE it first.'],
         ['an overlay', 'overlay', 'The overlay was not loaded, because a room with edits is still open. CLOSE it first.'],
+        ['a level', 'level', 'The level was not loaded, because a room with edits is still open. CLOSE it first.'],
     ])('the page\'s own load of %s is refused', (_n, what, text) => {
         expect(refusal({ by: BY_OWN, what }, ROOM)).toBe(text);
     });
@@ -77,6 +78,10 @@ describe('a level with unsaved edits, and something sent or opened over it', () 
         for (const what of ['levelset', 'overlay']) expect(refusal({ by: BY_OWN, what }, LEVEL)).toBe(null);
     });
 
+    it('the page\'s own load of a level asks', () => {
+        expect(keepWorkVerdict({ by: BY_OWN, what: 'level' }, LEVEL)).toEqual({ ask: 'Level 3 has unsaved edits. Discard them and load this level?' });
+    });
+
     it('…also while a saved set is held', () => {
         expect(refusal({ by: BY_SEND, what: 'levelset', setId: 'theirs' }, { ...SET, editedLevel: 3 })).toBe(`The set was not loaded, ${REST} SEND again.`);
     });
@@ -101,7 +106,7 @@ describe('an overlay by SEND', () => {
 
 describe('nothing to lose: everything goes on', () => {
     const asks = [{ by: BY_SOURCE }, { by: BY_SEND, what: 'level' }, { by: BY_EDIT, what: 'levelset', setId: 'theirs' }, { by: BY_SEND, what: 'levelset', setId: 'theirs' },
-        { by: BY_OWN, what: 'levelset' }, { by: BY_OWN, what: 'overlay' }];
+        { by: BY_OWN, what: 'levelset' }, { by: BY_OWN, what: 'overlay' }, { by: BY_OWN, what: 'level' }];
     it.each([
         ['nothing held', NOTHING_HELD], ['a saved set, no room open', SET], ['a room open without edits, or undone to none', { ...ROOM, roomEdits: 0 }],
     ])('%s', (_n, held) => {

@@ -141,6 +141,7 @@ async function inSeedlingLab(tc, rowId, body) {
 
 const ROW_ID = 'seedling-lab-keeps-work';
 const overLevel3 = (head, press) => `The ${head}, because level 3 has unsaved edits. Download the level or undo its edits, then press ${press} again.`;
+const LEVEL_LOAD_ASK = 'Level 3 has unsaved edits. Discard them and load this level?';
 const LEVEL_SOURCE_ASK = 'Level 3 has unsaved edits. Discard them and change the source?';
 
 // ⛔ MUTANTS: `wireSourceSelector` without its question → the room is left; without `showSourceFor` → the menu stays on GENERATE;
@@ -170,6 +171,13 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   }, overLevel3('room was not opened', 'Edit ▸'));
   await wait(() => refusals.join() === 'unsaved-work', 'the panel is told that the lab holds unsaved work');
   door.close?.();
+  /* a level in the LOAD box, as a payload */
+  const pasted = { base: { ...ed().base, level: 5 }, edits: [] };
+  await ui.cancelled('a level in the LOAD box', () => ui.loadBox(pasted), LEVEL_LOAD_ASK);
+  ui.answers(true);
+  ui.loadBox(pasted);
+  if (!await wait(() => ed()?.base?.level === 5 && ed().edits === 0, 'OK: the pasted level is open') || !await openLevel('level 3 is open after it')
+    || !await ui.paint('level 3 has one edit after it')) return;
   /* another level, and the question answered OK: free */
   ui.answers(true);
   ui.fire('editLevel', '4');
@@ -204,7 +212,17 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   await ui.refused('the button for the original levels', () => at('editLoadVanilla').click(), LOAD_OVER_EDITS_TEXT);
   await ui.refused('a set as a file', () => ui.loadFile(JSON.stringify(theirs), 'theirs.json'), LOAD_OVER_EDITS_TEXT);
   await ui.refused('a bundle', () => ui.loadFile(zip, 'theirs.zip'), LOAD_OVER_EDITS_TEXT);
+  await ui.refused('a level in the LOAD box', () => ui.loadBox(pasted), LEVEL_OVER_EDITS_TEXT);
   if (!await ui.undo('the edit is undone')) return;
+  /* over a room without edits it loads, and the room is ended: CLOSE has nothing to write */
+  const rooms = ed().set.edits;
+  ui.loadBox({ base: { ...pasted.base, level: 999 }, edits: [] });
+  await wait(() => at('editLoadNote').textContent !== '', 'a level that does not exist is not loaded');
+  tc.assertEqual('…and the room is still open', 0, ed().set.openRoom);
+  ui.loadBox(pasted);
+  await wait(() => ed()?.base?.level === 5 && ed().set.openRoom === null, 'the pasted level is open, and no room of the set is');
+  at('editRoomClose').click();
+  tc.assertEqual('…CLOSE writes nothing into the set', `${rooms}/5`, `${ed().set.edits}/${ed().base.level}`);
   ui.sourceTo('generate');
   await ui.arrives('generate', 'undone: SOURCE changes');
 
