@@ -1,6 +1,6 @@
 /**
  * procgenCore/labBridge — **THE IN-PAGE HALF OF THE HOSTING CONTRACT, ONCE.**
- * Connect to the host over the existing iframe adapter, route the three
+ * Connect to the host over the existing iframe adapter, route the four
  * host→page events by `iframeId`, publish the page→host ones.
  *
  * CONSTRUCTIVE-MODE arc, slice 4 (the constructive-mode kickoff
@@ -15,7 +15,7 @@
  * ── ⛔⛔ THE ORDER IS THE CONTRACT ─────────────────────────────────────
  *
  *   1. `client.connect()`            — the adapter registers this iframeId
- *   2. `subscribeEventBus` × 3       — the host bus now HAS these events
+ *   2. `subscribeEventBus` × 4       — the host bus now HAS these events
  *   3. `client.notifyAppReady()`     — the host publishes `iframe:appReady`
  *   4. publish `procgenLab:ready`    — the page's own "I am up and drawn"
  *
@@ -50,9 +50,10 @@
  * host panel's `destroy()` and stops every publish at the source.
  */
 
+import { OPENING_HELD, OPENING_REFUSED, REFUSED_DOCUMENT, REFUSED_ROOM, REFUSED_ROOM_OPEN, createOpeningKeeper } from './labOpening.js';
 import {
     LAB_EVENTS, addressedTo, assertLevelChanged, assertLoad, assertNavigate,
-    assertOpenInApworldEditor, assertReady, assertRequestState, assertSelectTile,
+    assertOpenInApworldEditor, assertReady, assertRelease, assertRequestState, assertSelectTile,
     assertStateChanged,
 } from './labProtocol.js';
 
@@ -68,7 +69,11 @@ import {
  *   `summary()`  → `{url, source, seed, step, identity, certified, edits, directives}`
  *                  (the page's OWN summary object's fields — never re-derived here)
  *   `payload()`  → the full level payload object, or null before the first draw
- *   `load(payloadObject)`  → the page's ONE reconstruction
+ *   `load(payloadObject)`  → the page's ONE reconstruction. Answers (or a promise of) `{refused: <reason>}` when
+ *                  the document was NOT taken, a reason of `labOpening.OPENING_REFUSAL_REASONS`
+ *   `roomOpenRefused(payloadObject)` → optional: the page's own words when a second host's room is refused here
+ *   `roomEdits()` → optional: the unwritten edits of the room open on the page
+ *   `opening`  → the page's `labOpening` keeper. A page that opens no rooms for a host may leave it out
  *   `navigate(searchString)` → the page's ONE URL reader, no reload
  */
 export async function createLabBridge({ substrate, client, iframeId, page, log = () => {} }) {
@@ -78,6 +83,8 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
      * first announce, so the first drawn level always counts as a change.
      */
     let lastLevelJson = null;
+    /** ⛓ Which room a host waits for, and how that went. The page marks it; this file begins, releases and reports it. */
+    const opening = page.opening ?? createOpeningKeeper();
 
     const address = () => ({ substrate, iframeId });
 
@@ -120,9 +127,44 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
 
     /* ── 2. SUBSCRIBE, BEFORE notifyAppReady ──────────────────────────── */
 
-    client.subscribeEventBus(LAB_EVENTS.load, async (data) => {
-        if (!mine(data)) return;
+    /**
+     * The host's loads and navigates, one after the other: a second host's load is judged when the first one is held, not
+     * while it arrives, and a navigate that is still running cannot be taken for the one a later document waits for.
+     */
+    let turns = Promise.resolve();
+    const inTurn = (work) => {
+        const turn = turns.then(work);
+        turns = turn.catch(() => {});
+        return turn;
+    };
+    client.subscribeEventBus(LAB_EVENTS.load, (data) => {
+        if (!mine(data)) return undefined;
         assertLoad(data);
+        return inTurn(() => takeLoad(data));
+    });
+
+    /** ⛓ leave-lab-without-close — NOT TAKEN: one message about the NEW id; the page's own opening is reported as before. */
+    const refuseLoad = (data, reason) => {
+        if (data.opening) announceState({ id: data.opening.id, state: OPENING_REFUSED, reason });
+        announce({ force: true });
+    };
+
+    /** Openings released while their document was still on its way in: nobody waits for them when it is held. */
+    const releasedEarly = new Set();
+
+    async function takeLoad(data) {
+        // ⚖ the maintainer 2026-12-20: one room at a time (`blocksAnother`)
+        if (data.opening && opening.blocksAnother(page.roomEdits?.() ?? 0)) {
+            page.roomOpenRefused?.(data.payload);
+            refuseLoad(data, REFUSED_ROOM_OPEN);
+            return;
+        }
+        // ⛓ A document nobody waits on has ONE sender, the lab panel's SEND button. It does nothing while another panel
+        //   waits, like the page's own load buttons, and says so itself (`procgenLabPanelUI._sendFromBox`)
+        if (!data.opening && opening.waits()) {
+            refuseLoad(data, REFUSED_ROOM_OPEN);
+            return;
+        }
         // ⛓ F3 — the optional `library` reaches the page as a second argument, ONLY when sent (a page that takes
         //   no second argument, the maze lab's, gets the same one-argument call as before)
         // ⛓ F2 — and the optional `original` the same way, ONLY when sent
@@ -130,7 +172,18 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
             ...(data.library ? { library: data.library } : {}), ...(data.original ? { original: data.original } : {}),
             ...(data.destination ? { destination: data.destination } : {}),
         };
-        await (Object.keys(beside).length ? page.load(data.payload, beside) : page.load(data.payload));
+        let answer;
+        try {
+            answer = await (Object.keys(beside).length ? page.load(data.payload, beside) : page.load(data.payload));
+        } catch (e) {
+            refuseLoad(data, REFUSED_DOCUMENT);
+            throw e;
+        }
+        if (answer?.refused) {
+            refuseLoad(data, answer.refused);
+            return;
+        }
+        opening.begin(data.opening && !releasedEarly.delete(data.opening.id) ? data.opening : null);
         /**
          * ⚠ FORCED, for `requestState`'s reason (MEASURED 2026-10-19,
          * region-editor-launch): a host that loads the SAME document again — a
@@ -140,12 +193,35 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
          * request, and it is answered.
          */
         announce({ force: true });
+    }
+
+    client.subscribeEventBus(LAB_EVENTS.navigate, (data) => {
+        if (!mine(data)) return undefined;
+        assertNavigate(data);
+        return inTurn(() => takeNavigate(data));
     });
 
-    client.subscribeEventBus(LAB_EVENTS.navigate, async (data) => {
+    async function takeNavigate(data) {
+        try {
+            await page.navigate(data.search);
+        } finally {
+            // ⛓ The page's navigate is over (the room opens inside it), and the opening is still only `held`: its room
+            //   did not open. Nobody can CLOSE it, so nothing may go on waiting for it. No timer is involved.
+            const now = opening.report();
+            if (now?.state === OPENING_HELD) {
+                opening.release(now.id);
+                announceState({ id: now.id, state: OPENING_REFUSED, reason: REFUSED_ROOM });
+                announce();
+            }
+        }
+    }
+
+    client.subscribeEventBus(LAB_EVENTS.release, (data) => {
         if (!mine(data)) return;
-        assertNavigate(data);
-        await page.navigate(data.search);
+        assertRelease(data);
+        if (opening.report()?.id === data.opening) opening.release(data.opening);
+        else releasedEarly.add(data.opening);
+        announce();
     });
 
     client.subscribeEventBus(LAB_EVENTS.requestState, (data) => {
@@ -159,16 +235,12 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
 
     /* ── THE PUBLISHES ────────────────────────────────────────────────── */
 
-    /**
-     * ⛓ ONE ENTRY FROM THE PAGE, called from its RENDER. Publishes
-     * `stateChanged` every time (it is small and the host mirrors it), and
-     * `levelChanged` only when the level actually moved.
-     */
-    function announce({ force = false } = {}) {
+    /** ⛓ The small one, with what it says about the opening. */
+    function announceState(report) {
         if (disposed) return null;
         const summary = page.summary();
         if (!summary) return null;
-        const state = publish(LAB_EVENTS.stateChanged, {
+        return publish(LAB_EVENTS.stateChanged, {
             ...address(),
             url: summary.url,
             source: summary.source,
@@ -178,7 +250,18 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
             certified: summary.certified,
             edits: summary.edits,
             directives: summary.directives,
+            opening: report,
         }, assertStateChanged);
+    }
+
+    /**
+     * ⛓ ONE ENTRY FROM THE PAGE, called from its RENDER. Publishes
+     * `stateChanged` every time (it is small and the host mirrors it), and
+     * `levelChanged` only when the level, or the opening in its envelope, moved.
+     */
+    function announce({ force = false } = {}) {
+        const state = announceState(opening.report());
+        if (!state) return null;
 
         const payload = page.payload();
         if (payload) {

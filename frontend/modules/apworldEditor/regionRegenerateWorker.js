@@ -57,6 +57,8 @@ function loadLibraries() {
             const { zoneJobAnswer } = await import('./regionContent.js');
             // ⛓ R7 — a WHOLE bare slot laid out and realised, one progress message per region.
             const { initialiseSlot } = await import('./slotInitialise.js');
+            // ⛓ edit-room-warn — does a saved room still fit its rules, and can the world still be won.
+            const { answerSaveCheck } = await import('./saveCheck.js');
             // ⛓ P5c — a realiser that yielded work it could not wait on (cloudberry's game
             //   page, which this worker does not have) is flagged; the page finishes it.
             const { collectPendingGenerations } = await import('../procgenPipeline/procgenPipelineEngine.js');
@@ -65,6 +67,7 @@ function loadLibraries() {
                 failed,
                 regenerate: (args, { progress } = {}) => workerJobAnswer(args, {
                     progress, initialiseSlot, zoneJobAnswer, regenerateRegionEntry,
+                    saveCheckAnswer: (job) => answerSaveCheck(job, { registry: substrateRegistry }),
                     collect: collectPendingGenerations, fetchJson: fetchServedJson,
                 }),
             };

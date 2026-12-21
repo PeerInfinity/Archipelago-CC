@@ -1,5 +1,6 @@
 // UI Class for this module
 import { LocationUI } from './locationUI.js';
+import { listClickActionsSchemaEntry } from '../regionView/panelClickStrip.js';
 import eventBus from '../../app/core/eventBus.js';
 
 // Helper function for logging with fallback
@@ -71,6 +72,7 @@ export function register(registrationApi) {
     type: 'object',
     properties: {
       columns: { type: 'number', default: 3, label: 'Columns' },
+      clickActions: listClickActionsSchemaEntry('locations'),
     },
   });
 
@@ -78,6 +80,7 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('stateManager:locationCollectionChanged');
   registrationApi.registerEventBusPublisher('ui:activatePanel');
   registrationApi.registerEventBusPublisher('ui:navigateToDungeon');
+  registrationApi.registerEventBusPublisher('ui:navigateToLocation'); // the strip's "Scroll the Regions panel to it"
   // ui:locationClicked removed - discovery is handled via dispatcher on user:locationCheck
 }
 

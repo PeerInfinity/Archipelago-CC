@@ -75,7 +75,6 @@ import * as storagePanelModule from './modules/storagePanel/index.js';
 import * as eventsModule from './modules/events/index.js';
 import * as stateManagerModule from './modules/stateManager/index.js';
 import * as clientModule from './modules/client/index.js';
-import * as timerModule from './modules/timer/index.js';
 import * as inventoryModule from './modules/inventory/index.js';
 import * as editorCoreModule from './modules/editorCore/index.js';
 import * as editorModule from './modules/editor/index.js';
@@ -176,6 +175,7 @@ import './modules/tests/testCases/timerTests.js';
 import './modules/tests/testCases/multiclientTests.js';
 import './modules/tests/testCases/spoilerTestPanelTests.js';
 import './modules/tests/testCases/playbackBotTests.js';
+import './modules/tests/testCases/panelClicksTests.js';
 import './modules/tests/testCases/discoveryModeTests.js';
 import './modules/tests/testCases/textAdventureWrapperTests.js';
 import './modules/tests/testCases/flashSubstrateTests.js';
@@ -200,6 +200,7 @@ import './modules/tests/testCases/mazeBlockModeTests.js';
 import './modules/tests/testCases/manaDepletionFlagTests.js';
 import './modules/tests/testCases/seedlingAtlasMazeTests.js';
 import './modules/tests/testCases/mazeObstacleEventTests.js';
+import './modules/tests/testCases/mazePanelPullTests.js';
 import './modules/tests/testCases/mazeCrossGateTests.js';
 import './modules/tests/testCases/seedlingJsRuntimeTests.js';
 import './modules/tests/testCases/taswBlockModeTests.js';
@@ -225,6 +226,7 @@ import './modules/tests/testCases/labSetsListTests.js';
 import './modules/tests/testCases/labSelfContainedTests.js';
 import './modules/tests/testCases/labEditorFoldTests.js';
 import './modules/tests/testCases/labMazeLibraryTests.js';
+import './modules/tests/testCases/apworldSaveCheckTests.js';
 import './modules/tests/testCases/labMazeHandRuleTests.js';
 import './modules/tests/testCases/labMazeStrikeTests.js';
 import './modules/tests/testCases/labMazeMechanismTests.js';
@@ -252,7 +254,6 @@ const BUNDLED_MODULES = {
   events: eventsModule,
   stateManager: stateManagerModule,
   client: clientModule,
-  timer: timerModule,
   inventory: inventoryModule,
   editorCore: editorCoreModule,
   editor: editorModule,

@@ -34,6 +34,7 @@ const READERS = {
     'frontend/modules/mazeRoom/mazeRegionRoundTrip.js': EDITOR,
     'frontend/modules/mazeRoom/mazeSetAdapter.js': EDITOR,
     'frontend/modules/mazeRoom/mazeRegionMapHooks.js': NAMES,
+    'frontend/modules/mazeRoom/mazeRoomPromises.js': NAMES,
     'frontend/modules/presets/presetUI.js': NAMES,
     'frontend/modules/tutorials/content/checks/nesMazeView.js': NAMES,
     'frontend/modules/procgenPipeline/regionAtlasPool.js': 'library rooms, which no world has placed yet',

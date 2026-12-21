@@ -15,7 +15,7 @@
 //     (stateManager/core/eventKinds.js), so reaching it finishes nothing: it stays a
 //     location to check, like our own worlds' Victory location;
 //   - a check of it takes the ordinary path, whoever sends it (a click, the Region
-//     Graph bulk check, the Timer, a bot, the Loop queue; ⚖ the maintainer 2026-11-17: no
+//     Graph bulk check, a bot, the Loop queue; ⚖ the maintainer 2026-11-17: no
 //     send restrictions this mode doesn't have elsewhere). The goal is reported when
 //     THIS connection saw it go from unchecked to checked and completion_condition
 //     holds over the SERVER's delivered items plus that one goal item, and not

@@ -736,6 +736,18 @@
             "_comment": "tile-refused-exits: a visit whose crossing also led onto a refused exit is recorded in loop mode and its block played back (Playback, Instant): the recording says so and the block finishes. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-reset-player-level-entrance",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "reset-to-level-door: on the same small world, the player comes into the level by the door from Out, walks into region A and presses the real Reset Player button: on the door in B, the app told once, the level fresh, the next crossing works by key and by the walker. In loop mode, parked on A's Manual block, it goes to A's entrance and the block stays parked; after a loop reset the door is forgotten. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-pull-ferry-by-hand",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-panel-pulls: Seedling level 108 in the Maze panel, real key presses, items held by the app: a WAIT beside each of three armed traps pulls the player over the lava, and the panel and the app are told each part of the level; without the Dark Suit the WAIT moves nobody. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
@@ -1546,6 +1558,12 @@
             "_comment": "region-editor-launch Q1 (the user, 2026-10-19: one shared opener). Closes every real maze lab tab, presses the hub's Edit ▸ on a maze region, and asserts regionEditors.openRoomEditor MADE a maze lab and parked the room session for that region with no refusal — before, the press said 'Open Procgen Lab — maze first'. The made tab is left on screen."
         },
         {
+            "id": "apworld-edit-room-warns-after-the-save",
+            "enabled": true,
+            "category": "apworldEditor",
+            "_comment": "edit-room-warn (the maintainer, 2026-12-20). Through the real editor, the real maze lab frame and the real worker: a wall that cuts the far door's way to an exit brings the rule warning naming it, a field being typed in keeps its text, focus and scroll position, Undo takes the line away, and a wall that cuts the way to the goal brings the goal line."
+        },
+        {
             "id": "apworld-bounce-reverse-link-selects-the-region",
             "enabled": true,
             "category": "apworldEditor",
@@ -2338,6 +2356,18 @@
             "_comment": "pipeline-edit-lost-parts (the maintainer, 2026-12-19): a button placed in the REAL maze lab that the pipeline's Edit opened keeps the room open with the approved sentence; undone, the room closes and the world compiles as before. A button put into the grid's room stops 4 Compile and Save to library by name. Runs in fast."
         },
         {
+            "id": "procgen-pipeline-only-close-saves",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "leave-lab-without-close (the maintainer, 2026-12-20): the REAL maze lab, shared by the pipeline and the APWorld Editor. The pipeline's room open with one edit: the lab's own Load and the editor's Edit are refused with the approved sentences, CLOSE still saves the edit. The editor's room: a source switch and another document each leave it, nothing is saved, and the lab loads again. Runs in fast."
+        },
+        {
+            "id": "procgen-pipeline-lab-pages-report-the-opening",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "leave-lab-without-close (the maintainer, 2026-12-20): both lab pages in frames of the row's own, with the real door: CLOSE, a broken document, a wrong room number, the largest room, a second room, the source switched away and back, and the Seedling lab's refusal over a person's own unsaved set. No wasm. Runs in fast."
+        },
+        {
             "id": "procgen-pipeline-bounce-edit-still-opens",
             "enabled": true,
             "category": "procgenPipeline",
@@ -2955,6 +2985,24 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "loop-mode-bot S1: the Playback Bot plays a PLAIN rules.json directly (Adventure, loop mode off, no substrate, no controller): its own checks and moves, counted only when they land. Done = every sphere-log location checked. Fast batch."
+        },
+        {
+            "id": "panel-clicks-send-bot-adventure",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "PANEL-CLICKS-1: the Locations and Exits panels' own On click setting in a world without rooms: check now, send the bot, the refusals, two clicks in a row, a click after a finished run."
+        },
+        {
+            "id": "panel-clicks-send-bot-maze",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "PANEL-CLICKS-1: the same in a world of mazes; a walk with no way does not stop the next one."
+        },
+        {
+            "id": "playback-bot-direct-reachable",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "The bot's 'Any reachable location' outside loop mode (Adventure): single checks at the Speed, then Instant batches. Done = every location checked."
         },
         {
             "id": "playback-bot-tile-kinds-demo",

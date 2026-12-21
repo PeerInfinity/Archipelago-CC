@@ -37,6 +37,9 @@ const GOOD = Object.freeze({
     [LAB_EVENTS.requestState]: {
         substrate: 'seedling', iframeId: 'procgenLab-seedling-1',
     },
+    [LAB_EVENTS.release]: {
+        substrate: 'maze', iframeId: 'procgenLab-maze-1', opening: 'opening-1',
+    },
     [LAB_EVENTS.ready]: {
         substrate: 'seedling', iframeId: 'procgenLab-seedling-1',
         url: 'http://x/frontend/modules/seedlingDemo/watch.html?source=generate',
@@ -45,7 +48,7 @@ const GOOD = Object.freeze({
         substrate: 'maze', iframeId: 'procgenLab-maze-1',
         url: 'http://x/frontend/modules/mazeRoom/lab.html?seed=3',
         source: 'generate', seed: 3, step: 4, identity: 'seed 3 · maze-v1 · 11x11',
-        certified: true, edits: 0, directives: [],
+        certified: true, edits: 0, directives: [], opening: { id: 'opening-1', state: 'open' },
     },
     [LAB_EVENTS.levelChanged]: {
         substrate: 'maze', iframeId: 'procgenLab-maze-1', payload: { level: { width: 11 } },
@@ -65,7 +68,7 @@ const ALL_EVENTS = Object.values(LAB_EVENTS);
 describe('labProtocol — the table itself', () => {
     it(`names all ${ALL_EVENTS.length} events under the procgenLab: prefix, and nothing else`,
         () => {
-            expect(ALL_EVENTS).toHaveLength(8);
+            expect(ALL_EVENTS).toHaveLength(9);
             for (const name of ALL_EVENTS) expect(name.startsWith(LAB_EVENT_PREFIX)).toBe(true);
             // ⛔ The two directions PARTITION the vocabulary — an event in
             // neither list is one no `register()` declares, and one in both is
@@ -93,10 +96,10 @@ describe('labProtocol — the table itself', () => {
         }
     });
 
-    it('⛓ spells stateChanged with §3.5\'s ten fields, stated here independently', () => {
+    it('⛓ spells stateChanged with §3.5\'s ten fields and the opening, stated here independently', () => {
         expect([...LAB_PAYLOAD_FIELDS[LAB_EVENTS.stateChanged]]).toEqual([
             'substrate', 'iframeId', 'url', 'source', 'seed', 'step', 'identity',
-            'certified', 'edits', 'directives',
+            'certified', 'edits', 'directives', 'opening',
         ]);
     });
 
@@ -152,6 +155,13 @@ describe('labProtocol — the ADDRESS is checked, not merely present', () => {
         expect(() => assertReady({ ...GOOD[LAB_EVENTS.ready], iframeId: '' }))
             .toThrow(/non-empty string/);
     });
+    it('a release names the opening it gives up', () => {
+        const release = LAB_VALIDATORS[LAB_EVENTS.release];
+        for (const opening of [null, 7, { id: 'opening-1' }]) {
+            expect(() => release({ ...GOOD[LAB_EVENTS.release], opening }), JSON.stringify(opening)).toThrow(/release.opening/);
+        }
+    });
+
     it('refuses a non-object payload before it looks at fields', () => {
         expect(() => assertLoad(null)).toThrow(/needs a payload object/);
         expect(() => assertLoad([])).toThrow(/needs a payload object/);
@@ -201,6 +211,24 @@ describe('labProtocol — the per-field types', () => {
         })).not.toThrow();
         expect(() => assertStateChanged({ ...GOOD[LAB_EVENTS.stateChanged], seed: 'three' }))
             .toThrow(/seed must be a finite number or null/);
+    });
+
+    it('stateChanged.opening is {id, state}, `refused` with a reason of the closed list, or null', () => {
+        const good = GOOD[LAB_EVENTS.stateChanged];
+        for (const opening of [null, { id: 'a', state: 'left' }, { id: 'a', state: 'refused', reason: 'room-open' }]) {
+            expect(() => assertStateChanged({ ...good, opening })).not.toThrow();
+        }
+        for (const opening of [undefined, 'a', { id: 'a' }, { id: 'a', state: 'refused' }, { id: 'a', state: 'refused', reason: 'x' }]) {
+            expect(() => assertStateChanged({ ...good, opening })).toThrow(/opening/);
+        }
+    });
+
+    it('load.opening is exactly {id, room}; absent is accepted', () => {
+        const good = GOOD[LAB_EVENTS.load];
+        expect(() => assertLoad({ ...good, opening: { id: 'a', room: 0 } })).not.toThrow();
+        for (const opening of [null, {}, { id: 'a' }, { id: '', room: 0 }, { id: 'a', room: -1 }, { id: 'a', room: 0, x: 1 }]) {
+            expect(() => assertLoad({ ...good, opening })).toThrow(/opening/);
+        }
     });
 
     it('stateChanged.edits is a NON-NEGATIVE integer', () => {
@@ -287,7 +315,7 @@ describe('labProtocol — the per-field types', () => {
         const good = GOOD[LAB_EVENTS.load];
         // ⛓ F2 lab-maze-derived-view-copy: `original` joins it (a deliberate pin move, named in its packet)
         // pipeline-edit-lost-parts: `destination` joins them (a deliberate pin move, named in its packet)
-        expect([...LAB_OPTIONAL_PAYLOAD_FIELDS[LAB_EVENTS.load]]).toEqual(['library', 'original', 'destination']);
+        expect([...LAB_OPTIONAL_PAYLOAD_FIELDS[LAB_EVENTS.load]]).toEqual(['library', 'original', 'destination', 'opening']);
         expect([...LAB_LIBRARY_REF_FIELDS]).toEqual(['lineageId', 'parent']);
         expect(() => assertLoad({ ...good })).not.toThrow();
         expect(() => assertLoad({ ...good, library: { lineageId: 'L', parent: 'E' } })).not.toThrow();

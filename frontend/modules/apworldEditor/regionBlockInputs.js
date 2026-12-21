@@ -33,7 +33,7 @@ export const FIELDS_NOT_READ = Object.freeze([
     '_focusHandler', '_keyHandler', 'isInitialized',
     'rawJsonUnsubscribe', 'loadRulesUnsubscribe', 'selectRegionUnsubscribe', 'settingsUnsubscribe', 'sphereLogUnsubscribe',
     '_opMessage', '_mapCache', '_mapMove', '_validationCache', '_sidecarIssueCache', '_nameCache', '_itemList', '_pickerFamily',
-    'roomEditorSession', '_regionGenSeeds', '_regionGenTicker', '_regionGenLastRun',
+    '_openRooms', '_regionGenSeeds', '_regionGenTicker', '_regionGenLastRun',
     '_initialise', '_initialiseTicker', '_initialiseLastRun', '_rawDraft', '_rawEdited', 'rawEditorView', 'rawStatus',
     '_expandedKeys', '_sidecarListOpen', '_placementFilter', '_appliedDocs', '_chosenPlayer', '_originSourceName',
     '_drawnRegions', '_touchedBlocks',

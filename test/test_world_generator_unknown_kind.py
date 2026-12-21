@@ -80,6 +80,9 @@ class TestKindsGivenCodegen(unittest.TestCase):
         code = gen._generate_expression({'type': 'weighted_count_true', 'count': 2, 'weighted_conditions': [
             [{'type': 'item_check', 'item': 'A'}, 1], [{'type': 'constant', 'value': True}, 2]]})
         self.assertEqual(code, "(((1 if (state.has('A', player)) else 0) + (2 if (True) else 0)) >= 2)")
+        code = gen._generate_expression({'type': 'count_true', 'count': 2, 'conditions': [
+            {'type': 'item_check', 'item': 'A'}, {'type': 'constant', 'value': True}]})
+        self.assertEqual(code, "(((1 if (state.has('A', player)) else 0) + (1 if (True) else 0)) >= 2)")
 
 
 if __name__ == '__main__':

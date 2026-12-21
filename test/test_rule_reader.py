@@ -1,0 +1,508 @@
+"""Rules the exporter reads from the game's own function (``exporter/analyzer/built_rules``) and when it does so
+(``rule_completeness.py``, ``rule_repair.py``).
+
+Every rule here is made up. Each one that can be read is compared with the real Python rule over many inventories.
+"""
+import functools
+import itertools
+import logging
+import re
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+from BaseClasses import CollectionState, MultiWorld, Region
+from exporter.analyzer.built_rules import BuiltRuleReader, Unreadable
+from exporter.analyzer.rule_completeness import PAGE_HELPERS, PAGE_NAMES, RuleCompleteness, unread_params
+from exporter.rule_repair import RuleSources, repair_incomplete_rules
+
+P = 1
+FRONTEND = Path(__file__).resolve().parent.parent / "frontend" / "modules" / "shared"
+
+
+class Inventory:
+    """Only the items of a CollectionState, with its own methods."""
+
+    def __init__(self, items):
+        self.prog_items = {P: Counter(items), 2: Counter()}
+
+
+for _name, _method in vars(CollectionState).items():
+    if _name.startswith(("has", "count")):
+        setattr(Inventory, _name, _method)
+
+INVENTORIES = [dict(zip("ABCD", counts)) for counts in itertools.product(range(2), range(3), range(4), range(2))]
+
+
+def answer(node, state):
+    """What the page makes of a node."""
+    kind = node["type"]
+    if kind == "constant":
+        return node["value"]
+    if kind in ("and", "or"):
+        return (all if kind == "and" else any)(answer(n, state) for n in node["conditions"])
+    if kind == "not":
+        return not answer(node["condition"], state)
+    if kind == "item_check":
+        return state.has(node["item"], P, node.get("count", 1))
+    if kind == "state_method":
+        args = [answer(a, state) for a in node["args"]]
+        return getattr(state, node["method"])(args[0], P, *args[1:])
+    if kind == "count_true":
+        return sum(answer(n, state) for n in node["conditions"]) >= node["count"]
+    if kind == "conditional":
+        return answer(node["if_true" if answer(node["test"], state) else "if_false"], state)
+    left, right = answer(node["left"], state), answer(node["right"], state)
+    return {"+": lambda: left + right, "*": lambda: left * right, "==": lambda: left == right,
+            ">=": lambda: left >= right, ">": lambda: left > right}[node["op"]]()
+
+
+# ---------------------------------------------------------------- rules that can be read
+def has(item, count=1):
+    return lambda state: state.has(item, P, count)
+
+
+def gate(previous, names, need):
+    """A boss behind other bosses."""
+    def rule(state, _previous=previous, _names=names, _need=need):
+        return (_previous is None or _previous(state)) and sum(state.has(n, P) for n in _names) >= _need
+    return rule
+
+
+def score(state, vowels, need, guesses=1, yellow=False):
+    total = 0
+    for letter, points in {"A": 10, "B": 7, "C": 3, "D": 1}.items():
+        if state.has(letter, P):
+            total += points
+    return state.has_from_list_unique(["A", "B"], P, vowels) and total >= need \
+        and (not yellow or state.has("D", P)) and state.has("C", P, guesses)
+
+
+class Logic:
+    """Rules that ask other rules of the same object."""
+    sizes = [["A"], ["B", "C"], ["D"]]
+
+    def __init__(self):
+        self.player = P
+        self.base = lambda state: has("A")(state) or (has("B")(state) and has("C")(state))
+
+    def pattern(self, n, extra=None):
+        if extra is None:
+            extra = lambda state: True  # noqa: E731
+        return lambda state: self.base(state) and state.has_any(self.names(n), self.player) and extra(state)
+
+    def names(self, n):
+        result = []
+        for i in range(len(self.sizes) - n):
+            result += self.sizes[-i - 1]
+        return result
+
+    def some(self, amount, state):
+        got = 0
+        for n in range(3):
+            if self.pattern(n)(state):
+                got += 1
+                if got >= amount:
+                    return True
+        return False
+
+
+def runs_off_the_end(state):
+    if state.has("A", P):
+        return True
+
+
+def counts_down(state):
+    left = 3
+    for letter in "ABC":
+        if state.has(letter, P):
+            left -= 1
+    return left <= 1
+
+
+def leaves_early(state):
+    for letter in "ABCD":
+        if not state.has(letter, P):
+            if letter == "C":
+                continue
+            return letter == "D"
+    return False
+
+
+def skips(state):
+    missing = 0
+    for letter in "ABC":
+        if state.has(letter, P):
+            continue
+        missing += 1
+    return missing >= 2
+
+
+def swaps(state):
+    a, b = 1, 2
+    if state.has("A", P):
+        a, b = b, a
+    if state.has("B", P):
+        a = a + b
+    return a * 3 > b + 2
+
+
+def fresh_list(state):
+    return ["A"]
+
+
+def grows_its_list(state):
+    names = fresh_list(state)
+    names.append("B")
+    return len(fresh_list(state)) == 1 and state.has_all(names, P)
+
+
+late = []
+for level in (1, 2, 3):
+    late.append(lambda state: state.has("C", P, level))
+early = [lambda state, level=level: state.has("C", P, level) for level in (1, 2, 3)]
+two_on_a_line = (lambda state: state.has("A", P)), (lambda state: state.has("B", P))
+logic = Logic()
+first_gate = gate(None, "AB", 1)
+row = [1, 10, 2, True]
+
+READABLE = {
+    "a returned rule": has("C", 2),
+    "a gate": first_gate,
+    "a gate behind a gate": gate(first_gate, "BCD", 2),
+    "a gate that needs nothing": gate(first_gate, "AB", 0),
+    "a gate that can't be met": gate(first_gate, "A", 2),
+    "a starred argument": lambda state: score(state, *row),
+    "a default argument": lambda state: score(state, 1, 10),
+    "a pattern": logic.pattern(1),
+    "a pattern with a rule in it": logic.pattern(2, first_gate),
+    "some of the rules": lambda state: logic.some(2, state),
+    "a late bound loop variable": late[0],
+    "a loop variable in a default": early[1],
+    "first of two on a line": two_on_a_line[0],
+    "second of two on a line": two_on_a_line[1],
+    "a lambda is true": lambda state: (lambda state, x: False),
+    "no return": lambda state: not runs_off_the_end(state),
+    "counting down": counts_down,
+    "leaving a loop early": leaves_early,
+    "skipping in a loop": skips,
+    "variables that change": swaps,
+    "in steps of two": lambda state: state.count("C", P) * 2 >= 3,
+    "weights": lambda state: not (state.count("C", P) * 2 + state.count("A", P) < 3),
+    "exactly two": lambda state: sum(state.has(k, P) for k in "ABC") == 2,
+    "never an odd number": lambda state: state.count("C", P) * 2 == 3,
+    "one number or another": lambda state: (2 if state.has("A", P) else state.count("C", P)) >= 2,
+    "all rules of a list": (lambda rules: lambda state: all(r(state) for r in rules))([first_gate, early[1]]),
+    "any rule of a list": (lambda rules: lambda state: any(r(state) for r in rules))([early[2], logic.pattern(0)]),
+    "a chained comparison": lambda state: 1 <= state.count("C", P) < 3,
+    "either but not both": lambda state: state.has("A", P) != state.has("B", P),
+    "a filtered list": lambda state: any(state.has(k, P) for k in "ABCD" if k not in "AC"),
+    "a fresh list each time": grows_its_list,
+}
+
+
+@pytest.mark.parametrize("name", READABLE)
+def test_a_read_rule_answers_as_the_game_does(name):
+    rule = READABLE[name]
+    node = BuiltRuleReader(P).read(rule)
+    for items in INVENTORIES:
+        state = Inventory(items)
+        assert bool(answer(node, state)) == bool(rule(state)), (items, node)
+
+
+def test_one_reader_gives_the_same_rules_as_a_new_one_for_each():
+    reader = BuiltRuleReader(P)
+    for rule in [*READABLE.values(), *READABLE.values()]:
+        assert reader.read(rule) == BuiltRuleReader(P).read(rule)
+
+
+def test_reaching_a_place():
+    region = Region("Cave", P, MultiWorld(1))
+    assert BuiltRuleReader(P).read(lambda state: region.can_reach(state)) == {"type": "can_reach", "region": "Cave"}
+    assert BuiltRuleReader(P).read(lambda state: state.can_reach("Top", "Location", P)) == {
+        "type": "location_check", "location": "Top"}
+
+
+# ---------------------------------------------------------------- rules that must be refused
+class Trap:
+    """Any use of it would run the game's code."""
+    @property
+    def names(self):
+        raise SystemExit("the game's code ran")
+
+    def __len__(self):
+        raise SystemExit("the game's code ran")
+
+    __bool__ = __eq__ = __len__
+    __hash__ = None
+
+
+trap, hits = Trap(), []
+
+
+def loops_while(state):
+    while state.has("A", P):
+        pass
+    return True
+
+
+def tries(state):
+    try:
+        return state.has("A", P)
+    except KeyError:
+        return True
+
+
+def asks_itself(state):
+    return state.has("A", P) and asks_itself(state)
+
+
+REFUSED = {
+    "while": loops_while,
+    "try": tries,
+    "endless": asks_itself,
+    "a property with code": lambda state: not trap.names,
+    "the truth of an object": lambda state: not trap,
+    "the length of an object": lambda state: len(trap) == 0,
+    "a comparison of an object": lambda state: trap == 1,
+    "a change of the game's data": lambda state: hits.append(1) or True,
+    "another player": lambda state: not state.has("A", 2),
+    "the state's own tables": lambda state: not state.prog_items[P]["A"],
+    "None compared": lambda state: runs_off_the_end(state) != False,  # noqa: E712
+    "a wrapped function": functools.lru_cache(lambda state: True),
+    "a list that depends on the state": lambda state: len([k for k in "AB" if state.has(k, P)]) < 2,
+    "a name that depends on the state": lambda state: not state.has("A" if state.has("B", P) else "C", P),
+}
+
+
+@pytest.mark.parametrize("name", REFUSED)
+def test_what_has_no_certain_equivalent_is_refused(name):
+    reader = BuiltRuleReader(P)
+    for _ in range(2):
+        with pytest.raises(Unreadable):
+            reader.read(REFUSED[name])
+    assert hits == []
+    assert reader.read(first_gate) == BuiltRuleReader(P).read(first_gate)
+
+
+# ---------------------------------------------------------------- is a rule incomplete?
+def name(n):
+    return {"type": "name", "name": n}
+
+
+def constant(value):
+    return {"type": "constant", "value": value}
+
+
+def helper(n, *args, **kwargs):
+    return {"type": "helper", "name": n, "args": list(args), "kwargs": kwargs}
+
+
+def check(item):
+    return {"type": "item_check", "item": item}
+
+
+def sum_of(element):
+    return {"type": "sum_of", "element_rule": element, "iterator_info": {
+        "type": "comprehension_details", "target": name("n"), "iterator": constant(["A", "B"])}}
+
+
+HELPERS = {
+    "good": {"params": ["item", "n"], "defaults": {"n": 1},
+             "body": {"type": "item_check", "item": name("item"), "count": name("n")}},
+    "deaf": {"params": ["n"], "defaults": {"n": 1}, "body": check("A")},
+    "lost_inside": {"params": [], "body": {"type": "and", "conditions": [helper("nowhere")]}},
+    "calls_itself": {"params": [], "body": {"type": "or", "conditions": [helper("calls_itself"), check("A")]}},
+    "bare": check("A"),
+    "needs_option": {"params": ["goal"], "body": {"type": "compare", "left": name("goal"), "op": "==",
+                                                  "right": constant(1)}},
+    "count_table": {"params": ["level"], "body": {"type": "state_method", "method": "has_all_counts",
+                                                  "args": [constant({"A": name("level")})]}},
+}
+COMPLETE = [
+    check("A"), helper("good", constant("A")), helper("good", item=constant("A")), helper("deaf"),
+    helper("deaf", constant(1)), helper("calls_itself"), helper("bare"), helper("len", constant([1])), name("world"),
+    name("goal"), helper("needs_option"), sum_of({"type": "state_method", "method": "count", "args": [name("n")]}),
+    constant({"type": "name", "name": "not a rule"}), helper("count_table", constant(3)),
+    {"type": "block", "statements": [{"type": "for_iter", "var": "x", "iterable": constant(["A"]), "body": [
+        {"type": "tuple_assign", "targets": ["a", "b"], "value": constant([1, 2])}, name("x"), name("a"), name("b")]}]},
+    {"type": "all_of", "element_rule": {"type": "compare", "left": name("item"), "op": ">", "right": name("n")},
+     "iterator_info": {"type": "comprehension_details", "iterator": constant([["A", 1]]),
+                       "target": {"type": "tuple", "elements": [name("item"), name("n")]}}},
+]
+INCOMPLETE = {
+    "has no body": helper("nowhere"),
+    "has no body (in helper 'lost_inside')": helper("lost_inside"),
+    "nothing sets 'rating'": {"type": "not", "condition": name("rating")},
+    "gets no 'item'": helper("good"),
+    "ignores its 'n'": helper("deaf", constant(2)),
+    "yes/no": sum_of(check("A")),
+    "'clause' has no body": {"type": "for_iter", "var": "clause", "iterable": constant(["<function>"]),
+                             "body": [helper("clause")]},
+}
+
+
+@pytest.mark.parametrize("rule", COMPLETE, ids=str)
+def test_a_complete_rule(rule):
+    assert RuleCompleteness(HELPERS, {"options": {"goal": 1}}).missing(rule) is None
+
+
+@pytest.mark.parametrize("sign", INCOMPLETE)
+def test_an_incomplete_rule(sign):
+    completeness = RuleCompleteness(HELPERS)
+    for _ in range(2):  # the second answer comes from what it remembers
+        assert sign in completeness.missing(INCOMPLETE[sign])
+
+
+def test_the_page_knows_the_names_listed_for_it():
+    """The tables follow the page's code."""
+    helpers = (FRONTEND / "ruleEngine" / "astHelpers.js").read_text()
+    generic = (FRONTEND / "gameLogic" / "generic" / "genericLogic.js").read_text()
+    generic = generic[generic.index("helperFunctions = {"):]
+    assert PAGE_HELPERS == set(re.findall(r"rule\.name === '(\w+)'", helpers)) \
+        | set(re.findall(r"^  (\w+)\(snapshot", generic, re.M))
+    interface = (FRONTEND / "snapshotInterface.js").read_text()
+    known = interface[interface.index("switch (name) {"):interface.index("default:", interface.index("switch (name) {"))]
+    only_general_helpers = {"logic", "StateLogic", "Bosses", "sm", "smbm"}
+    assert PAGE_NAMES - {"location", "hat_type_to_item"} == \
+        set(re.findall(r"^ +case '(\w+)':", known, re.M)) - only_general_helpers
+    assert "'hat_type_to_item': {" in interface and "contextVariables.location" in interface
+
+
+# ---------------------------------------------------------------- the last step of an export
+def export(*spots, kind="locations", helpers=None):
+    """Export data and sources for ``(name, rule today, the functions, whether the analysis failed)``."""
+    sources, data = RuleSources(), []
+    for spot, rule, functions, failed in spots:
+        data.append({"name": spot, "access_rule": rule})
+        for function in functions:
+            sources.add(P, kind, "Cave", spot, function, failed)
+    return {"regions": {"1": {"Cave": {kind: data}}}, "helpers": {"1": helpers or {}}, "world": {}}, sources
+
+
+def rules(data, kind="locations"):
+    return [spot["access_rule"] for spot in data["regions"]["1"]["Cave"][kind]]
+
+
+LOST = helper("nowhere")
+RULE_BUILDER = {"rule": "And", "children": [LOST]}
+
+
+@pytest.mark.parametrize("kind", ["locations", "exits"])
+def test_only_an_incomplete_rule_is_replaced(kind):
+    data, sources = export(("a", check("B"), [has("A")], False), ("b", LOST, [has("A")], False),
+                           ("c", RULE_BUILDER, [has("A")], False), kind=kind)
+    done = repair_incomplete_rules(data, sources, P)
+    assert rules(data, kind) == [check("B"), check("A"), RULE_BUILDER]
+    assert (done["incomplete"], done["read"], done["refused"]) == (1, 1, 0)
+
+
+def test_no_rule_counts_only_where_the_analysis_failed():
+    data, sources = export(("failed", None, [has("A")], True), ("on purpose", None, [has("A")], False))
+    repair_incomplete_rules(data, sources, P)
+    assert rules(data) == [check("A"), None]
+
+
+def test_a_refused_rule_stays():
+    data, sources = export(("a", LOST, [tries], False))
+    assert repair_incomplete_rules(data, sources, P)["refused"] == 1
+    assert rules(data) == [LOST]
+
+
+def test_a_place_with_two_functions_or_none_stays():
+    data, sources = export(("two", LOST, [has("A"), has("B")], False), ("none", LOST, [], False))
+    sources.add(P, "locations", "Cave", "two", has("C"), False)
+    sources.add(2, "locations", "Cave", "none", has("C"), False)
+    done = repair_incomplete_rules(data, sources, P)
+    assert rules(data) == [LOST, LOST]
+    assert (done["two functions"], done["no function"], done["incomplete without a function"]) == (1, 1, 2)
+
+
+def test_a_reader_that_throws_is_a_refusal_with_one_line_in_the_log(monkeypatch, caplog):
+    def read(self, rule):
+        raise ZeroDivisionError("oops")
+    monkeypatch.setattr(BuiltRuleReader, "read", read)
+    data, sources = export(("Old Chest", LOST, [has("A")], False))
+    with caplog.at_level(logging.WARNING):
+        assert repair_incomplete_rules(data, sources, P)["refused"] == 1
+    assert rules(data) == [LOST]
+    assert len(caplog.records) == 1 and "Old Chest" in caplog.text and "oops" in caplog.text
+
+
+def test_a_check_that_throws_breaks_no_export(caplog):
+    def broken(name):
+        raise RuntimeError("the game's module crashes")
+    data, sources = export(("Old Chest", helper("deaf", constant(2)), [has("A")], False))
+    data["helpers"] = {str(P): HELPERS}
+    sources.find_helper[P] = broken
+    with caplog.at_level(logging.WARNING):
+        repair_incomplete_rules(data, sources, P)
+    assert rules(data) == [helper("deaf", constant(2))]
+    assert len(caplog.records) == 1 and "Old Chest" in caplog.text
+
+
+def export_of_one_rule(rule):
+    """A whole export of a small game, with ``rule`` on one location: what is written there, and the helpers."""
+    from exporter.exporter import prepare_export_data
+    from test.general import setup_multiworld
+    from worlds import AutoWorldRegister
+
+    multiworld = setup_multiworld([AutoWorldRegister.world_types["APQuest"]], seed=1)
+    location = next(iter(multiworld.get_locations(1)))
+    location.access_rule = rule
+    data = prepare_export_data(multiworld)
+    found, = [spot["access_rule"] for region in data["regions"]["1"].values() for spot in region["locations"]
+              if spot["name"] == location.name]
+    return found, data
+
+
+def test_a_whole_export_reads_an_incomplete_rule():
+    rule = gate(gate(None, ["Key"], 1), ["Key", "Sword"], 2)
+    found, data = export_of_one_rule(rule)
+    assert RuleCompleteness(data["helpers"].get("1"), data["world"]["1"]).missing(found) is None
+    for items in ([], ["Key"], ["Sword"], ["Key", "Sword"]):
+        state = Inventory(items)
+        assert answer(found, state) == rule(state)
+
+
+def counting_helper(state, player, coins):
+    return (state.has("Key", player) or state.has("Sword", player)) and coins > 1
+
+
+def deaf_helper(state, player, coins):
+    return state.has("Key", player) or state.has("Sword", player)
+
+
+def test_an_argument_the_python_function_ignores_too_is_not_lost():
+    """Super Mario Land 2 has such a function."""
+    found, data = export_of_one_rule(lambda state: deaf_helper(state, 1, state.count("Key", 1)))
+    assert found["type"] == "helper" and found["name"] == "deaf_helper" and found["args"]
+    assert data["helpers"]["1"]["deaf_helper"]["params"] == ["coins"]
+
+
+def test_the_same_where_the_games_own_file_writes_the_helper(monkeypatch):
+    from exporter.games.base import GenericGameExportHandler
+
+    body = {"params": ["coins"], "body": {"type": "item_check", "item": "Key"}}
+    own = {"deaf_helper": body, "counting_helper": body}
+    monkeypatch.setattr(GenericGameExportHandler, "get_helper_definitions", lambda self, world: own)
+    assert export_of_one_rule(lambda state: deaf_helper(state, 1, state.count("Key", 1)))[0]["type"] == "helper"
+    # This function reads what the written body ignores
+    assert export_of_one_rule(lambda state: counting_helper(state, 1, state.count("Key", 1)))[0]["type"] != "helper"
+
+
+def test_which_parameters_a_function_never_reads():
+    def function(state, used, unused, inner, *, named, other=1):
+        return used and named and (lambda: inner)
+    assert unread_params(function) == {"state", "unused", "other"}
+    assert unread_params(len) == frozenset()
+
+
+def test_a_game_file_may_write_no_rule(monkeypatch):
+    from exporter.games.base import GenericGameExportHandler
+
+    assert export_of_one_rule(has("Key"))[0] is not None
+    monkeypatch.setattr(GenericGameExportHandler, "override_rule_analysis",
+                        lambda self, rule, name=None: {"__terraria_handled__": True, "__value__": None}, raising=False)
+    assert export_of_one_rule(has("Key"))[0] is None

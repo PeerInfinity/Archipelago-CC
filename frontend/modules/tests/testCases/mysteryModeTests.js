@@ -365,21 +365,27 @@ async function botPlaysOnThePage(tc, id) {
 
 /**
  * LOOPBOT-INTERCEPT-1 (⚖ the maintainer 2026-12-16, 44f09dae-d082-4be1-a331-389af0d5f582 and
- * 80a6b2ca-82e1-42f6-b5e8-5d2cc1c439b5): with "Route clicks to bot" ticked BEFORE Play the bot finishes a time-loop case.
- * Judged by the state manager's own list of checked locations against the world's. The box still takes what it is for: a
- * click on a location in the Locations panel, made first, is the only check it takes.
+ * 80a6b2ca-82e1-42f6-b5e8-5d2cc1c439b5), since PANEL-CLICKS-1 for the panel's own setting: with the Locations panel set to
+ * "Send the bot" BEFORE Play the bot finishes a time-loop case. Judged by the state manager's own list of checked locations
+ * against the world's: every check a visit makes counts. A click on a location, made first, checks nothing itself.
  */
-async function botPlaysWithClicksRouted(tc, id) {
-    const taken = [];
+async function botPlaysWithPanelOnSendBot(tc, id) {
     const sent = [];
     let clicked = null;
     await botPlays(tc, id, {
         prepare: async (w) => {
-            const box = w.document.querySelector('.playback-bot-intercept input[type="checkbox"]');
-            tc.reportCondition(`[${id}] "Route clicks to bot" starts unticked`, box?.checked === false);
-            box?.click();
-            tc.reportCondition(`[${id}] "Route clicks to bot" is ticked before Play`, box?.checked === true);
-            w.eventBus.subscribe('playback:checkIntercepted', (d) => taken.push(d?.locationName), 'tests');
+            w.eventBus.publish('ui:activatePanel', { panelId: 'locationsPanel' }, 'tests');
+            const strip = await tc.pollForValue(() => w.document.querySelector('[data-panel-id="locations"]'),
+                `[${id}] the Locations panel's "On click" strip`, SETTLE_TIMEOUT_MS, POLL_MS);
+            const line = () => strip?.querySelector('.click-actions-strip-summary')?.textContent ?? '(no strip)';
+            tc.reportCondition(`[${id}] the panel starts at "Check it now" ("${line()}")`, line() === 'On click: check');
+            strip?.querySelector('.click-actions-strip-toggle')?.click();
+            const menu = strip?.querySelector('select[data-action-id="path.check"]');
+            if (menu) {
+                menu.value = 'bot';
+                menu.dispatchEvent(new w.Event('change', { bubbles: true }));
+            }
+            tc.reportCondition(`[${id}] the panel is set to "Send the bot" before Play ("${line()}")`, line() === 'On click: send the bot');
             // What the visits send, counted where they send it (the runtime's own record is not asked).
             const rt = anRuntime(w);
             const dispatch = rt.env.dispatch;
@@ -387,15 +393,18 @@ async function botPlaysWithClicksRouted(tc, id) {
                 if (event === 'user:locationCheck') sent.push(data?.locationName);
                 return dispatch(event, data, opts);
             };
-            w.eventBus.publish('ui:activatePanel', { panelId: 'locationsPanel' }, 'tests');
             // A card its own state calls available (reachable and not checked), wherever it is in the list.
             const card = await tc.pollForValue(() => w.document.querySelector('.location-card.fully-reachable[data-location]'),
                 `[${id}] an available location in the Locations panel`, SETTLE_TIMEOUT_MS, POLL_MS);
             clicked = card ? JSON.parse(decodeURIComponent(card.dataset.location)).name : null;
+            const before = botText(w, 'status');
             card?.click();
-            await tc.pollForCondition(() => taken.length > 0, `[${id}] the box to take the click`, SETTLE_TIMEOUT_MS, POLL_MS);
-            tc.reportCondition(`[${id}] the click on "${clicked}" went to the bot ([${taken.join(' | ')}]) and checked nothing`,
-                clicked !== null && taken.length === 1 && taken[0] === clicked && !checkedOf(w).includes(clicked));
+            // The click reached the bot: its line has left what it said before.
+            const reached = await tc.pollForCondition(() => botText(w, 'status') !== before && !/^Sphere log loaded/.test(botText(w, 'status')),
+                `[${id}] the bot to answer the click`, SETTLE_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition(`[${id}] the click reached the bot ("${before}" → "${botText(w, 'status')}")`, reached);
+            tc.reportCondition(`[${id}] the click on "${clicked}" checked nothing itself`,
+                clicked !== null && !checkedOf(w).includes(clicked) && !w.document.querySelector('.location-card.pending'));
         },
         then: async (w) => {
             const all = [...w.stateManagerProxy.getStaticData().locations.keys()];
@@ -410,8 +419,6 @@ async function botPlaysWithClicksRouted(tc, id) {
             const twice = sent.filter((n, i) => sent.indexOf(n) !== i);
             tc.reportCondition(`[${id}] the visits sent ${sent.length} checks, none twice ([${twice.join(' | ')}])`,
                 sent.length > 1 && twice.length === 0);
-            tc.reportCondition(`[${id}] the box took the click and no visit's check ([${taken.join(' | ')}])`,
-                taken.length === 1 && taken[0] === clicked);
         },
     });
     return tc.getOverallResult();
@@ -473,11 +480,11 @@ const TESTS = [
         'Opens ?mode=mystery&case=same-monday with empty storages and presses the bot\'s Play: a location that was not '
         + 'checked just before Play is checked, and a node is performed. Storages and host layout put back.',
         (tc) => botPlays(tc, 'same-monday')],
-    ['mystery-mode-bot-route-clicks', 'Mystery mode: with "Route clicks to bot" ticked, the Playback Bot finishes a time-loop case (The Same Monday)',
-        'Opens ?mode=mystery&case=same-monday with empty storages, ticks "Route clicks to bot", clicks a location in the '
-        + 'Locations panel (the box takes it) and presses the bot\'s Play: the bot finishes, every location is checked, no '
-        + 'visit sent a check twice and the box took none of theirs. Storages and host layout put back.',
-        (tc) => botPlaysWithClicksRouted(tc, 'same-monday')],
+    ['mystery-mode-bot-route-clicks', 'Mystery mode: with the Locations panel on "Send the bot", the Playback Bot finishes a time-loop case (The Same Monday)',
+        'Opens ?mode=mystery&case=same-monday with empty storages, sets the Locations panel\'s "On click" strip to "Send the '
+        + 'bot to check it", clicks a location there (it checks nothing itself) and presses the bot\'s Play: the bot finishes, '
+        + 'every location is checked and no visit sent a check twice. Storages and host layout put back.',
+        (tc) => botPlaysWithPanelOnSendBot(tc, 'same-monday')],
     ['mystery-mode-generate-costs', 'Mystery mode: Generate Costs works in Custom House Fire',
         'Opens ?mode=mystery&case=custom-house-fire with empty storages and presses the Loops panel\'s Generate Costs: no '
         + 'message refuses it, the case\'s locations get costs and Loop mode turns on. Storages and host layout put back.',

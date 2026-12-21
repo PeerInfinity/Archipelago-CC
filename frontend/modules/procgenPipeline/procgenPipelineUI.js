@@ -93,6 +93,8 @@ import {
     assertWorldNumbers, attachEnvelopeContent, browserPackIo, loadContentSet, loadSelectableContentPacks, pickedContentList,
 } from './worldContent.js';
 import { getRegionEditor, openRoomEditor, roomEditorKindOf } from './regionEditors.js';
+import { createOpenRooms } from './openRooms.js';
+import { leftWithoutCloseText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
 import { openPipelineRoom, regionFromPipelineSave } from './pipelineRoomEdit.js';
 import { peekSphereStateSingleton } from '../sphereState/singleton.js';
 import {
@@ -284,6 +286,8 @@ export class ProcgenPipelineUI {
 
     constructor(container, componentState) {
         this.container = container;
+        /** The rooms this panel has open in the labs, one per lab at most. */
+        this._labRooms = createOpenRooms();
         this.params = this._defaultParams();
         this.scenario = {
             items: { ...DEFAULT_SCENARIO.items },
@@ -510,12 +514,15 @@ export class ProcgenPipelineUI {
         if (this._unsubRawJsonLoaded) { this._unsubRawJsonLoaded(); this._unsubRawJsonLoaded = null; }
         if (this._unsubSphereLog) { this._unsubSphereLog(); this._unsubSphereLog = null; }
         if (this._unsubHandoff) { this._unsubHandoff(); this._unsubHandoff = null; }
+        // ⛓ A lab must not wait for a panel that is gone (its own load buttons would stay refused)
+        this._closeLabRooms();
         setPanelInstance(null);
     }
     onPanelShow() { this.render(); }
     onPanelResize() {}
 
     render() {
+        this._dropLabRoomsOffGrid();
         this.rootElement.innerHTML = '';
         // Preset bar, mode toggle and the Generate-button row stay
         // unwrapped — they anchor the panel and shouldn't be foldable.
@@ -3392,7 +3399,7 @@ export class ProcgenPipelineUI {
             return this._openLabRoom(region, {
                 ...(st?.growConfig?.itemLib ? { baseItemLib: st.growConfig.itemLib } : {}),
                 itemPool: Object.keys(this.scenario?.items ?? {}),
-            }, writeBack);
+            }, writeBack, () => !!this._stepState?.grow?.grid?.allRegions().includes(region));
         }
         const contract = this._buildRegionContract(region, nd);
         return this._openPanelRoom(region, { region, contract, onSave: writeBack });
@@ -3403,7 +3410,16 @@ export class ProcgenPipelineUI {
     // back (pipelineRoomEdit.js — the declaration the APWorld editor's Edit ▸
     // uses), and `writeBack` gets a live region descriptor exactly as a panel
     // editor's save hands one. Every refusal on the way is SHOWN.
-    async _openLabRoom(region, ctxOpts, writeBack) {
+    // ⛓ `stillThere()` answers whether the very region the room was opened from (the OBJECT, not its name) is still on
+    // the grid its save would be written to. ⚖ the maintainer 2026-12-20: once it is not, the room is given up.
+    async _openLabRoom(region, ctxOpts, writeBack, stillThere) {
+        const name = region.region_id;
+        const editing = () => {
+            this.message = `Editing "${name}" in the ${region.substrate} lab. `
+                + 'Save there (close the room) to write it back here.';
+            this.warning = '';
+            this.render();
+        };
         let opened;
         try {
             opened = await openPipelineRoom(region, ctxOpts);
@@ -3411,24 +3427,49 @@ export class ProcgenPipelineUI {
             opened = { ok: false, why: err.message };
         }
         if (!opened.ok) return this._showEditRefusal(opened.why);
-        this._labRoomHandle?.close?.();
-        this._labRoomHandle = null;
+        // ⚖ The same room again, still open: nothing is reloaded, the lab comes to the front
+        const open = this._labRooms.openAt(region);
+        if (open) {
+            open.handle.raise();
+            return editing();
+        }
+        const mine = this._labRooms.start(region, region.substrate, { name, stillThere });
+        const ended = (text) => {
+            if (mine.over) return; // given up for a later press, which has its own line
+            this._labRooms.end(mine);
+            this.message = text;
+            this.warning = '';
+            this.render();
+        };
         const handle = await openRoomEditor(region.substrate, {
             ...opened.session,
+            onLeft: () => ended(leftWithoutCloseText(name)),
+            onRefused: (why, page) => ended(notOpenedText(name, page, why)),
             onSave: (saved) => {
-                this._labRoomHandle = null;
+                this._labRooms.end(mine);
                 regionFromPipelineSave(opened, saved).then(
                     (out) => (out.error ? this._showEditRefusal(out.error, 'Save') : writeBack(out.region)),
                     (err) => this._showEditRefusal(err.message, 'Save'),
                 );
             },
         });
+        if (handle?.refused) return ended(notOpenedText(name, handle.page, handle.refused));
+        if (handle?.ok === false) this._labRooms.end(mine);
         if (!this._reportEditDoor(handle, region)) return;
-        this._labRoomHandle = handle;
-        this.message = `Editing "${region.region_id}" in the ${region.substrate} lab. `
-            + 'Save there (close the room) to write it back here.';
-        this.warning = '';
-        this.render();
+        if (this._labRooms.opened(mine, handle)) editing();
+    }
+
+    /** Give up on every room open in a lab: nothing is written back, and the labs are told. */
+    _closeLabRooms() {
+        for (const room of this._labRooms.all()) this._labRooms.close(room);
+    }
+
+    /** ⚖ A run that replaced the region took the open room's way back with it: said now, once, in front of the run's own line. */
+    _dropLabRoomsOffGrid() {
+        const gone = this._labRooms.all().filter((room) => !room.stillThere());
+        for (const room of gone) this._labRooms.close(room);
+        const open = gone.filter((room) => room.handle);
+        if (open.length) this.message = [...open.map((room) => leftWithoutCloseText(room.name, { reopen: false })), this.message].filter(Boolean).join(' ');
     }
 
     // ⛓ A `kind: 'panel'` door (bounce), through the ONE opener: its panel is
@@ -3547,7 +3588,7 @@ export class ProcgenPipelineUI {
         const cell = node?.cell ?? this._nodeForRegion(origRegion)?.cell;
         // ⛔ Said, not dropped: a Save that arrives after a re-run cleared the
         //   grid (or moved the region) would otherwise vanish without a word.
-        if (!grid || !editedRegion || !cell || grid.getRegion(cell)?.region_id !== origRegion.region_id) {
+        if (!grid || !editedRegion || !cell || grid.getRegion(cell) !== origRegion) {
             return this._showEditRefusal(`"${origRegion.region_id}" is no longer on this run's grid `
                 + '(the world was re-run while the editor was open), so the edit was not written back.', 'Save');
         }
@@ -5380,12 +5421,19 @@ export class ProcgenPipelineUI {
             this.render();
             return;
         }
-        const writeBack = (editedRegion) => this._onRegionEditedTD(regionId, editedRegion);
+        // ⛓ The region this layout holds now; a save is written back only while it is still that one
+        const onGridNow = () => {
+            const now = this._tdState?.layout;
+            const at = now?.cellsByName?.get?.(regionId);
+            return (at && now.grid?.getRegion(at)) ?? null;
+        };
+        const held = onGridNow();
+        const writeBack = (editedRegion) => this._onRegionEditedTD(regionId, editedRegion, held);
         if (roomEditorKindOf(region?.substrate) === 'lab') {
             return this._openLabRoom(region, {
                 itemPool: Object.keys(st.compileIn?.sourceItemDefs ?? st.source?.items?.['1'] ?? {}),
                 expectedItems: [...(st.compileIn?.startingItems ?? [])],
-            }, writeBack);
+            }, writeBack, () => !!held && onGridNow() === held);
         }
         const regionParams = st.opts?.regionParams ?? {};
         let contract;
@@ -5412,11 +5460,11 @@ export class ProcgenPipelineUI {
     // the live grid and re-run 3..4 (_invalidateFromTD(1) → keep 2, drop 34). The
     // edited region carries fresh forward exits with no back-exit; 3 re-adds the
     // back-exit (guarded against duplication) and re-stitches.
-    _onRegionEditedTD(regionId, editedRegion) {
+    _onRegionEditedTD(regionId, editedRegion, held) {
         const layout = this._tdState?.layout;
         const grid = layout?.grid;
         const cell = layout?.cellsByName?.get?.(regionId);
-        if (!grid || !cell || !editedRegion || grid.getRegion(cell)?.region_id !== regionId) {
+        if (!grid || !cell || !editedRegion || grid.getRegion(cell) !== held) {
             return this._showEditRefusal(`"${regionId}" is no longer on this run's grid `
                 + '(the world was re-run while the editor was open), so the edit was not written back.', 'Save');
         }

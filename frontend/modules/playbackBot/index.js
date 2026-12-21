@@ -3,15 +3,16 @@
  * through a recorded playthrough. Was originally a widget hosted by
  * the Presets panel; Phase 1 of the playback-bot refactor moves it
  * into its own module + panel so its dispatcher receivers can live
- * here (instead of in `presets/index.js`) and so the upcoming click-
- * intercept seam is properly module-scoped.
+ * here (instead of in `presets/index.js`).
  *
  * The module:
  *   - registers the `playbackBotPanel` component class
  *   - registers `playback:command` as an eventBus publisher
- *   - subscribes to user/system:locationCheck and user:regionMove on
- *     the dispatcher, propagating each forward and forwarding to the
+ *   - subscribes to user/system:locationCheck, user:exitClicked and
+ *     user:regionMove on the dispatcher, propagating EVERY one forward
+ *     (the bot takes nobody's check or exit) and forwarding to the
  *     active panel's bot
+ *   - registers itself as what the panels' "Send the bot" asks
  *   - tracks the currently-mounted panel via setActivePanel/
  *     getActivePanel so dispatcher receivers can reach the bot
  *     without a circular import
@@ -21,9 +22,11 @@
 
 import { PlaybackBotPanel } from './playbackBotPanel.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
-import { PLAYBACK_CHECK_INTERCEPTED_EVENT, PLAYBACK_WALK_FAILED_EVENT, PLAYBACK_WALK_NOTE_EVENT } from '../procgenCore/playbackEvents.js';
+import { PLAYBACK_WALK_FAILED_EVENT, PLAYBACK_WALK_NOTE_EVENT } from '../procgenCore/playbackEvents.js';
 import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';
 import { PLAN_UPDATED_EVENT } from './botPlan.js';
+import { setBotSender } from '../regionView/clickActions.js';
+import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 export const moduleInfo = {
     name: 'playbackBot',
@@ -36,11 +39,10 @@ export const moduleInfo = {
     description: 'Replays a sphere log\'s playthrough by driving the current region\'s game, with play, step, speed and walk-to; or checks any reachable location on a timer.',
     requires: [],
     storage: [
-        { key: 'playbackBot_intercept', kind: STORAGE_KINDS.state, label: 'Playback Bot: intercept toggle' },
         { key: 'playbackBot_mazeCollect', kind: STORAGE_KINDS.state, label: 'Playback Bot: maze collect policy' },
         { key: 'playbackBot_manaStrategy', kind: STORAGE_KINDS.state, label: 'Playback Bot: loop-mode mana strategy' },
         { key: 'playbackBot_targetSource', kind: STORAGE_KINDS.state, label: 'Playback Bot: check next (sphere log / any reachable)' },
-        { key: 'playbackBot_walkOrder', kind: STORAGE_KINDS.state, label: 'Playback Bot: walk order (in order / cheapest in sphere / cheapest reachable)' },
+        { key: 'playbackBot_walkOrder', kind: STORAGE_KINDS.state, label: 'Playback Bot: walk order (sphere log, and any reachable location\'s single checks)' },
         { key: 'playbackBot_routeEvents', kind: STORAGE_KINDS.state, label: 'Playback Bot: clear the route\'s events first (off by default)' },
         { key: 'playbackBot_logReasoning', kind: STORAGE_KINDS.state, label: 'Playback Bot: log a substrate loop plan\'s reasoning (off by default)' },
     ],
@@ -52,8 +54,31 @@ export const moduleInfo = {
 // (mazeRoom.setPanelInstance, procgenPipeline.setPanelInstance) so
 // each module's receivers don't need to know about each other.
 let _activePanel = null;
-export function setActivePanel(panel) { _activePanel = panel; }
+export function setActivePanel(panel) { _activePanel = panel; tellStatus(); }
 export function getActivePanel() { return _activePanel; }
+
+/**
+ * ⛓ "SEND THE BOT" (PANEL-CLICKS-1) — what the panels' "On click" strips ask (`regionView/clickActions.js` `setBotSender`).
+ * The bot lives in its panel: with the panel closed, a click opens it (behind the tab in front), then sends the bot.
+ */
+const statusListeners = new Set();
+/** The panel tells it whenever the bot's status line changes. */
+export function tellStatus() {
+    for (const fn of [...statusListeners]) fn();
+}
+export const BOT_SENDER = Object.freeze({
+    send(target) {
+        const bot = getActivePanel()?.getBot?.();
+        if (bot) return bot.sendByClick(target);
+        afterPanelOpen('playbackBotPanel', () => getActivePanel()?.getBot?.()?.sendByClick(target));
+        return { ok: true, opening: true };
+    },
+    status: () => getActivePanel()?.getBot?.()?.getStatusText() ?? null,
+    onStatusChanged(fn) {
+        statusListeners.add(fn);
+        return () => { statusListeners.delete(fn); };
+    },
+});
 
 let _moduleEventBus = null;
 let _moduleDispatcher = null;
@@ -78,7 +103,6 @@ export function register(registrationApi) {
     registrationApi.registerEventBusPublisher('playback:command');
     // AN-MYST-3: a loop run that ended as failed, by name (loopModeRunner.js LOOP_RUN_FAILED_EVENT).
     registrationApi.registerEventBusPublisher(LOOP_RUN_FAILED_EVENT);
-    registrationApi.registerEventBusPublisher(PLAYBACK_CHECK_INTERCEPTED_EVENT);
     // ⛓ BOT PLAN (slice bot-plan-path): the plan the bot holds for its current goal, on every change (botPlan.js);
     // the Region Graph draws it. `getPlan` lets a panel mounted later read the current one.
     registrationApi.registerEventBusPublisher(PLAN_UPDATED_EVENT);
@@ -101,30 +125,14 @@ export function register(registrationApi) {
     // the bot's PathFinder.findPathWithExits depends on stateManager's
     // post-event snapshot to evaluate exit access rules correctly).
     //
-    // Phase 0 of the refactor split user:locationCheck into user: +
-    // system: so the Phase 2 intercept can swallow user clicks
-    // without looping on the bot's own pickup events. Both flavors
-    // run through the same handler here; propagation forwards the
-    // same event name received.
-    //
-    // Phase 2 intercept logic: when the bot's intercept toggle is on,
-    // user:locationCheck and user:exitClicked are SWALLOWED (no
-    // propagation) and translated into a walkTo for the bot. system:
-    // events ALWAYS propagate — they're not user clicks, and the bot
-    // already drives its progress through them.
+    // ⚖ the maintainer 488d067e — the bot only LISTENS here: it takes no
+    // check and no exit, whoever sends it and whatever a panel is set
+    // to. A panel that sends the bot asks it (BOT_SENDER, above).
     registrationApi.registerDispatcherReceiver(
         'playbackBot',
         'user:locationCheck',
         (data) => {
             const bot = getActivePanel()?.getBot();
-            // A click, then: not the bot's own check, and not one a finished Action Nodes visit made (`fromVisit`).
-            if (bot?.isInterceptEnabled?.() && !data?.fromBot && !data?.fromVisit) {
-                bot.logDispatcherEvent?.('user:locationCheck', data, 'intercepted');
-                // Before the walk: what the sender sends again for the bot's own request must go out.
-                _moduleEventBus?.publish?.(PLAYBACK_CHECK_INTERCEPTED_EVENT, { locationName: data?.locationName });
-                bot.walkToLocation?.(data?.locationName);
-                return; // swallow — do NOT propagate
-            }
             try {
                 _moduleDispatcher?.publishToNextModule?.(
                     'playbackBot', 'user:locationCheck', data, { direction: 'up' });
@@ -132,7 +140,7 @@ export function register(registrationApi) {
                 log('warn', 'playbackBot: user:locationCheck propagation threw', e);
             }
             try {
-                bot?.logDispatcherEvent?.('user:locationCheck', data, 'propagated');
+                bot?.logDispatcherEvent?.('user:locationCheck', data);
                 bot?.onLocationCheck?.(data);
             } catch (e) {
                 log('warn', 'playbackBot: bot.onLocationCheck threw', e);
@@ -145,8 +153,7 @@ export function register(registrationApi) {
         'playbackBot',
         'system:locationCheck',
         (data) => {
-            // system: never intercepts — it represents the bot's own
-            // pickups (visualizer reclassified them in Phase 0).
+            // system: the bot's own pickups.
             try {
                 _moduleDispatcher?.publishToNextModule?.(
                     'playbackBot', 'system:locationCheck', data, { direction: 'up' });
@@ -155,7 +162,7 @@ export function register(registrationApi) {
             }
             try {
                 const bot = getActivePanel()?.getBot();
-                bot?.logDispatcherEvent?.('system:locationCheck', data, 'propagated');
+                bot?.logDispatcherEvent?.('system:locationCheck', data);
                 bot?.onLocationCheck?.(data);
             } catch (e) {
                 log('warn', 'playbackBot: bot.onLocationCheck threw', e);
@@ -169,11 +176,6 @@ export function register(registrationApi) {
         'user:exitClicked',
         (data) => {
             const bot = getActivePanel()?.getBot();
-            if (bot?.isInterceptEnabled?.() && !data?.fromBot) {
-                bot.logDispatcherEvent?.('user:exitClicked', data, 'intercepted');
-                bot.walkToExit?.(data?.exitName);
-                return; // swallow — do NOT propagate
-            }
             try {
                 _moduleDispatcher?.publishToNextModule?.(
                     'playbackBot', 'user:exitClicked', data, { direction: 'up' });
@@ -182,7 +184,7 @@ export function register(registrationApi) {
             }
             // No bot handler for exit clicks (the bot's queue is
             // location-driven, not exit-driven); just log + propagate.
-            bot?.logDispatcherEvent?.('user:exitClicked', data, 'propagated');
+            bot?.logDispatcherEvent?.('user:exitClicked', data);
         },
         { direction: 'up', condition: 'unconditional', timing: 'immediate' },
     );
@@ -199,7 +201,7 @@ export function register(registrationApi) {
             }
             try {
                 const bot = getActivePanel()?.getBot();
-                bot?.logDispatcherEvent?.('user:regionMove', data, 'propagated');
+                bot?.logDispatcherEvent?.('user:regionMove', data);
                 bot?.onRegionMove?.(data);
             } catch (e) {
                 log('warn', 'playbackBot: bot.onRegionMove threw', e);
@@ -283,7 +285,19 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     };
     _moduleEventBus?.subscribe?.('stateManager:locationCheckRejected', onCheckRejected, 'playbackBot');
 
+    // ⛓ "SEND THE BOT" — offered while the module is on; a click's walk ends when Loop mode goes on.
+    const onLoopMode = (data) => getActivePanel()?.getBot()?.onLoopModeChanged?.(data?.active === true);
+    _moduleEventBus?.subscribe?.('gameState:loopModeChanged', onLoopMode, 'playbackBot');
+    const onModuleState = (data) => {
+        if (data?.moduleId === moduleInfo.name) setBotSender(data.enabled ? BOT_SENDER : null);
+    };
+    _moduleEventBus?.subscribe?.('module:stateChanged', onModuleState, 'playbackBot');
+    setBotSender(BOT_SENDER);
+
     return () => {
+        setBotSender(null);
+        _moduleEventBus?.unsubscribe?.('gameState:loopModeChanged', onLoopMode, 'playbackBot');
+        _moduleEventBus?.unsubscribe?.('module:stateChanged', onModuleState, 'playbackBot');
         _moduleEventBus?.unsubscribe?.('maze:consumableCollected', onConsumable, 'playbackBot');
         _moduleEventBus?.unsubscribe?.(PLAYBACK_WALK_FAILED_EVENT, onWalkFailed, 'playbackBot');
         _moduleEventBus?.unsubscribe?.(PLAYBACK_WALK_NOTE_EVENT, onWalkNote, 'playbackBot');

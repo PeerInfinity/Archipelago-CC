@@ -332,6 +332,7 @@ class HelperStatementMixin:
             'map': self._expr_map,
             'lambda': self._expr_lambda,
             'dict_lambda_lookup': self._expr_dict_lambda_lookup,
+            'count_true': self._expr_count_true,
             'weighted_count_true': self._expr_weighted_count_true,
         }
 

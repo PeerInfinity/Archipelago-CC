@@ -11,6 +11,7 @@ Report: `CC/docs/region-map/step2-view-model.md`.
 | `regionActions.js` | Moves (`planDirectMove` + `publishRegionMove`, the ⛓ restart step), path edits (add, overwrite; always all the way), location checks (single, bulk), select/show publishes. Explicit handles in, a result out (`{ ok: false, reason: 'no-path' }`). The one-step moves and option left in CA-S3 with their last caller | `clickActions.js`; Region Graph (`navigationManager.js`, `graphInteractionManager.js`); Region Map (`regionMap/regionMapClickActions.js`) |
 | `clickActions.js` | The click-action registry: which named actions a click on a region or a location RUNS, per panel. `registerClickAction` / `unregisterClickAction` / `listClickActions` / `getClickAction` / `onClickActionsChanged`, `runClickActions`, the built-in path actions, `routeStatusText` / `clickStatusOf`, `migrateRegionGraphClickKeys` / `defaultClickActions` | Region Graph (CA-S2: `graphInteractionManager.js`); Region Map (CA-S3: `regionMap/regionMapClickActions.js`); the panel-owned actions (CA-S4: Regions, Flash, Discovery, the two centre actions; see below); apcalc and vibeCodingSim (the generic event) |
 | `clickActionsUI.js` | The shared "On click" strip: `mountClickActionsStrip({ panelId, container, getSettings, saveSettings })`. Renders the registry generically, edits a panel's `clickActions` | Region Graph (CA-S2); Region Map (CA-S3) |
+| `panelClickStrip.js` | The "On click" strip of a LIST panel (PANEL-CLICKS-1): its stored `moduleSettings.<panel>.clickActions`, the strip at the top of the panel, the run of one click. `mountPanelClickStrip({ panelId, host, eventBus })` → `{ strip, ready, getSettings, run, destroy }`, `listClickActionsSchemaEntry(panelId)` | Locations, Exits |
 | `goToPicker.js` | The "Go to a region / location" picker's wiring, one copy for both maps: `pickerSelectors(prefix)`, `fillList(list, names)` (sorted `<option>`s), `setupGoToPicker({ root, selectors, lists, regions, locations, goRegion, goLocation })` → `{ refresh, say }` (refresh on open and on a box's focus; a trimmed, non-blank name goes to `goRegion` / `goLocation`). Each panel keeps its own markup, lists, actions and status wording | Region Graph (`regionGraph/nodePicker.js`, `rg-pick*`); Region Map (`regionMap/regionMapPicker.js`, `region-map-pick*`) |
 
 ## Rules
@@ -18,6 +19,7 @@ Report: `CC/docs/region-map/step2-view-model.md`.
 - **Nothing here imports Cytoscape, the DOM, a panel or a singleton.** Every collaborator is an argument (the
   discovery context's `discovery`, an action's `h.dispatcher`, …). `clickActionsUI.js` is the one DOM builder: it
   builds through its `doc` argument (the page's `document` by default), so the tests mount it on a fake.
+  `panelClickStrip.js` sits above both and defaults to the app's settings manager; the tests hand it theirs.
 - **Reachability comes from the snapshot.** `regionColorState` is the colour a view SHOWS (an accessibility filter or
   discovery can turn it off); `isRegionReachable` is raw. The Region Graph's location nodes follow the former — the
   equivalence run showed that switching them to raw reachability changes what they show.
@@ -34,11 +36,11 @@ Report: `CC/docs/region-map/step2-view-model.md`.
 
 ## Click actions (`clickActions.js`)
 
-What a click on a map panel DOES is a list of named **actions**, owned by panels, and a per-panel settings object
+What a click on a map panel, the Locations panel or the Exits panel DOES is a list of named **actions**, owned by panels, and a per-panel settings object
 saying which of them a click runs. It replaces the Region Graph's seven "On Region Node Click" checkboxes.
 
-**An action** is `{ id, owner, label, target: 'region'|'location', kind: 'toggle'|'choice', choices?, order?, run(h, ctx),
-summary?, choiceLabels?, initial?, offeredTo? }`.
+**An action** is `{ id, owner, label, target: 'region'|'location'|'exit', kind: 'toggle'|'choice', choices?, order?, run(h,
+ctx), summary?, choiceLabels?, initial?, offeredTo?, choiceOffered?, choiceLoaded? }`.
 
 - The id is namespaced by its owner (`path.route`, `regions.open`, `flash.teleport`). A duplicate id throws, naming
   the owner that holds it.
@@ -54,6 +56,9 @@ summary?, choiceLabels?, initial?, offeredTo? }`.
   centre itself).
 - `summary` (a string, or `(value) => string`) is the action's word in the strip's collapsed line (default: `label`);
   `choiceLabels` (`{ value: text }`) labels a choice's values in the strip. Both are optional and display-only.
+- `choiceOffered(value, panelId)` (PANEL-CLICKS-1): `false` leaves one value of a choice out of that panel's menu (no
+  "Add the check to the path" in Locations). `choiceLoaded(value)`: `false` while what the value needs is not on this
+  page; the strip then offers it only where it is already chosen, as "(not loaded)".
 - `onClickActionsChanged(listener)` tells a listener after every register / unregister (a plain listener list, no
   event bus); the strip re-renders on it.
 
@@ -63,12 +68,19 @@ summary?, choiceLabels?, initial?, offeredTo? }`.
 |---|---|---|---|
 | `path.route` | region | choice | `{ from: 'pathEnd'\|'start'\|'player' }` (always all the way), or `false` |
 | `path.checkAll` | region | toggle | check every accessible, unchecked location there |
-| `path.check` | location | choice | `'now'` (one `user:locationCheck`) or `'addToPath'` (the parent region's `path.route`, then a path check) |
+| `path.check` | location | choice | `'now'` (one `user:locationCheck`), `'bot'` (below) or `'addToPath'` (the parent region's `path.route`, then a path check; the maps only) |
+| `path.takeExit` | exit | choice | `'now'` (the panel's own `h.takeExitNow`) or `'bot'` |
+
+**"Send the bot"** (`'bot'`, ⚖ the maintainer 488d067e: a panel's click settings are its own). The action ASKS the
+Playback Bot (`getBotSender()`, registered by `playbackBot/index.js` with `setBotSender`) and publishes nothing: no
+check or exit event is ever taken from another module. With no sender a click answers `bot-not-loaded`. A strip whose
+setting sends the bot shows the sender's `status()` as its second line, `Bot: …`.
 
 - Their moves go out under `source: 'regionView-path-<panelId>'` (`pathSourceFor`), which loop mode classifies as
   planning. A panel-owned play action keeps its own source and stays gated.
 - `locationChecksAllowed` (discovery's `disableLocationCheckUI`) blocks `path.checkAll` and `path.check`. It does not
   block `path.route`.
+- `h.checkNow(ctx)` (optional): the panel's own immediate check, in place of the maps' (Locations: its pending card).
 - Extra handles beyond `regionActions`': `h.originators = { check, bulkCheck }` (the panel's originator strings),
   `h.beforePathExecute()` (optional; passed as the path edits' `beforeExecute`), and `h.onError` (optional).
 - ⚖ There is no "one step" (user, 2026-11-17T23:00:54Z: *"I think I want to entirely remove the "move player one
@@ -127,8 +139,8 @@ Each is registered by its owner's module (a panel that is not loaded registers n
 
 Flash's actions are registered while its game can teleport (`gameConfig.teleport`) and unregistered on teardown.
 ⚖ user 2026-11-20T16:29:00Z, *"Per-map option (Recommended)"*: a map click teleports only through its own option; the
-box keeps the location checks of every OTHER panel (`isMapClickOriginator` filters the two maps' originators,
-`MAP_CLICK_ORIGINATORS`).
+box keeps the location checks of every OTHER panel (`isStripClickOriginator` filters the
+two maps' and the Locations panel's originators).
 
 **The generic click events** (`REGION_CLICKED` / `LOCATION_CLICKED`, design §4.3): `regionView:regionClicked`
 `{ panelId, regionName }` and `regionView:locationClicked` `{ panelId, regionName, locationName }`, published by both
@@ -146,7 +158,10 @@ setExpanded, isExpanded, destroy }`. The host keeps its `clickActions` in memory
 
 - **Collapsed:** one line — `On click: extend path · Regions — location: check` — and the ⏸ master switch
   (`enabled`; `▶` resumes). Paused, the line reads `On click: ⏸ paused`.
-- **Expanded:** a Region list and a Location list from `listClickActions(target)`. A `toggle` is a checkbox. A
+- **Targets:** `targets` (default Region and Location) names the lists a panel shows; with one, the line has no prefix.
+- **`queueNote`** (Locations, Exits): while it answers true (Loop mode with Click-to-queue on), the line says that clicks
+  go to the Loops queue.
+- **Expanded:** one list per target from `listClickActions(target)`. A `toggle` is a checkbox. A
   `choice` is a select whose first option is "off" (`false`): `choices` as an array is one select (the value is the
   choice), as `{ field: [values] }` one select per field (the value is `{ field: value }`, only the declared fields).
 - **Unknown ids are kept.** An enabled id with no registered action (its panel is not loaded) shows greyed out,
@@ -160,7 +175,7 @@ setExpanded, isExpanded, destroy }`. The host keeps its `clickActions` in memory
 ## Tests
 
 `regionViewModel.test.js`, `regionViewState.test.js`, `clickActions.test.js`, `clickActions.equivalence.test.js`,
-`panelClickActions.test.js` and `panelClickActions.equivalence.test.js` (CA-S4: the panel-owned actions, and base vs tip
+`panelClickStrip.test.js` (Locations and Exits, over the real panels' handlers), `panelClickActions.test.js` and `panelClickActions.equivalence.test.js` (CA-S4: the panel-owned actions, and base vs tip
 with the four old listeners kept verbatim in `legacyNodeSelectedListeners.testkit.js`),
 `reachabilityCopies.equivalence.test.js` (region-view-dedup: each replaced inline reachability test, kept verbatim in
 `legacyReachabilityCopies.testkit.js`, against `isRegionReachable`), `clickActionsUI.test.js` (the strip, on `procgenCore/fakeEditorDom.testkit.js`), `regionActions.test.js` (it carries

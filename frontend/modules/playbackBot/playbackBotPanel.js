@@ -16,7 +16,7 @@
  */
 
 import { PlaybackBotUI } from './playbackBotUI.js';
-import { setActivePanel } from './index.js';
+import { setActivePanel, tellStatus } from './index.js';
 import { getSphereStateSingleton } from '../sphereState/singleton.js';
 import { stateManagerProxySingleton as stateManager, getLastRawJsonData } from '../stateManager/index.js';
 import { PathFinder } from '../shared/pathfinder.js';
@@ -38,6 +38,7 @@ import { mysteryBlockOf } from '../mysteryArchipelago/mysteryArchipelagoLogic.js
 import { MYSTERY_WALK_REFUSALS } from '../mysteryArchipelago/mysteryPlaybackController.js';
 import { mountChecksLine } from '../commonUI/checksLine.js';
 import { MINI_BUTTON_CLASS, MINI_BUTTON_TEXT, MINI_BUTTON_TITLE } from './miniButton.js';
+import { checkInOneBatch } from './reachableTargets.js';
 import {
     getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
 } from '../commonUI/rulesPendingNotice.js';
@@ -141,7 +142,7 @@ export class PlaybackBotPanel {
         // etc.), the bot's queue/cursor/region/checked-set/log all
         // pertain to the *previous* world and would corrupt the new
         // run's first play(). Reset everything to a clean slate; the
-        // user-preference toggles (intercept, rate) survive — those
+        // user-preference choices (the rate) survive — those
         // live outside the playback-state set that reset() touches.
         //
         // Subscribe to rawJsonDataLoaded (fires BEFORE rulesLoaded),
@@ -330,7 +331,10 @@ export class PlaybackBotPanel {
             getCurrentRegion: () => centralRegistry.getPublicFunction?.('gameState', 'getCurrentRegion')?.() ?? null,
             isLoopModeActive: () => !!centralRegistry.getPublicFunction?.('loops', 'isLoopModeActive')?.(),
             loopRunnerDeps: this._loopRunnerDeps(),
-            timer: this._timerDeps(),
+            // ⛓ ANY REACHABLE LOCATION — many checks in one worker pass, then the server is told of them all at once.
+            checkAll: (names) => checkInOneBatch(names, {
+                stateManager, sendToServer: centralRegistry.getPublicFunction?.('client', 'sendBatchLocationChecks'),
+            }),
             // ⛓ DISCOVERY — the discovery target source's reads (playbackBotUI._discoveryView): no placements.
             discovery: this._discoveryDeps(),
             // ⛓ CONNECTED CHECKS — a connected check lands on the server's echo, not at the flush.
@@ -338,6 +342,8 @@ export class PlaybackBotPanel {
             // ⛓ BOT PLAN — the plan the bot holds, for the Region Graph (display only).
             publishPlan: (payload) => eventBus.publish(PLAN_UPDATED_EVENT, payload, 'playbackBot'),
             mysteryPage: this._mysteryPageDeps(),
+            // ⛓ THE PANELS' BOT LINE — their "Bot: …" follows the status line.
+            onStatusText: tellStatus,
         });
     }
 
@@ -357,32 +363,6 @@ export class PlaybackBotPanel {
             solveQuestion: ask('solveQuestion'),
             finishCase: ask('finishCase'),
             stopSolving: () => api('stopSolving')?.(),
-        };
-    }
-
-    /**
-     * ⛓ TARGET SOURCE 'reachable' — the timer module's TimerLogic, as the bot drives it (Play = Begin, Step = Quick
-     * Check). Null when the timer module is not loaded: the bot then offers the sphere log only.
-     */
-    _timerDeps() {
-        const getLogic = centralRegistry.getPublicFunction?.('timer', 'getTimerLogic');
-        if (typeof getLogic !== 'function') return null;
-        const logic = () => getLogic() ?? null;
-        return {
-            begin: () => logic()?.begin(),
-            stop: () => logic()?.stop(),
-            quickCheck: async () => !!(await logic()?.determineAndDispatchQuickCheck()),
-            isRunning: () => !!logic()?.isRunning(),
-            onRunningChanged: (fn) => {
-                const onStarted = () => fn(true);
-                const onStopped = () => fn(false);
-                eventBus.subscribe('timer:started', onStarted, 'playbackBot');
-                eventBus.subscribe('timer:stopped', onStopped, 'playbackBot');
-                return () => {
-                    eventBus.unsubscribe?.('timer:started', onStarted, 'playbackBot');
-                    eventBus.unsubscribe?.('timer:stopped', onStopped, 'playbackBot');
-                };
-            },
         };
     }
 
@@ -525,9 +505,6 @@ export class PlaybackBotPanel {
 
     _renderEmptyOverlay() {
         const hasLog = this._hasSphereLog();
-        // Without a sphere log the bot can still check any reachable location (its timer source): keep it
-        // visible then, with the placeholder as a note above it.
-        const usable = hasLog || !!this._bot?.hasTimer?.();
         const botEl = this._bot?.getElement();
 
         // Detach previous placeholder if any.
@@ -536,16 +513,9 @@ export class PlaybackBotPanel {
             this._emptyEl = null;
         }
 
-        // Always keep the bot element mounted; toggle visibility so the
-        // bot's internal state survives between sphere-log loads. When
-        // the empty-state placeholder is up, hide the bot (display:none)
-        // — the placeholder takes its place visually.
-        if (botEl) {
-            if (botEl.parentNode !== this.rootElement) {
-                this.rootElement.appendChild(botEl);
-            }
-            botEl.style.display = usable ? '' : 'none';
-        }
+        // Without a sphere log the bot can still check any reachable location, so it stays in view, with the placeholder
+        // as a note above it.
+        if (botEl && botEl.parentNode !== this.rootElement) this.rootElement.appendChild(botEl);
 
         if (!hasLog) {
             const placeholder = document.createElement('div');
@@ -554,10 +524,10 @@ export class PlaybackBotPanel {
                 <div class="playback-bot-empty-state-heading">No sphere log loaded.</div>
                 <div class="playback-bot-empty-state-body">
                     Generate a world in the Procgen Pipeline and press Load into frontend, or pick a preset with a sphere log in the Presets panel, to begin.
-                    ${usable ? 'Without one, set <b>Check next</b> to <b>Any reachable location</b>: it needs no sphere log.' : ''}
+                    Without one, set <b>Check next</b> to <b>Any reachable location</b>: it needs no sphere log.
                 </div>
             `;
-            if (usable && botEl) this.rootElement.insertBefore(placeholder, botEl);
+            if (botEl) this.rootElement.insertBefore(placeholder, botEl);
             else this.rootElement.appendChild(placeholder);
             this._emptyEl = placeholder;
         }

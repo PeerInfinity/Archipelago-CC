@@ -10,7 +10,7 @@
  * door is the lab page the arc already built, hosted in that substrate's lab panel
  * (`mazeProcgenLabPanel` / `seedlingProcgenLabPanel`, `labModules.js`).
  *
- * ── ⛓⛓⛓ THREE MOVES, AND NOT ONE NEW PROTOCOL FIELD ──────────────────
+ * ── ⛓⛓⛓ THREE MOVES ──────────────────
  *
  *   1. **A DOCUMENT IN** — `procgenLab:load` carries the SET document
  *      (`payload` is an OPAQUE object to `assertLoad`), and each page's
@@ -26,13 +26,26 @@
  *      is a `labRoomEnvelope` while a SET arm holds a session. The page's own
  *      close folds ONE `replace-room` into the record and re-announces.
  *
- * ── ⛔⛔ THE CLOSE IS A **TRANSITION**, NEVER A COUNT ──────────────────
+ * ── ⛔⛔ ONLY THE PAGE'S CLOSE OF **THIS** OPENING IS A SAVE ────────────
  *
- * `onSave` fires when the envelope's `room` goes `n → null`. ⚠ Trap 599's
+ * ⚖ the maintainer 2026-12-20. Each press sends an opening `{id, room}` beside
+ * the document, and the page reports that id with a state (`labOpening.js`):
+ * `onSave` fires on `closed` with OUR id, in an envelope, because the record
+ * travels there. ⛔ "No room is open any more" is NOT a save: a source switch,
+ * another document, a reload and a moved room look the same.
+ *
+ * Every opening ends in exactly ONE of three calls, or in none after the
+ * host's own `close()`:
+ *   `onSave(record)`   the page's CLOSE
+ *   `onLeft()`         it ended any other way; nothing is saved
+ *   `onRefused(why)`   the page did not take the document; `why` is
+ *                      `labOpening.OPENING_REFUSAL_REASONS`' word
+ *
+ * ⚠ Trap 599's
  * family: a wait on the number of edits cannot tell one three-cell stroke from
  * three presses, and a close that folded a NO-OP room session would move no
  * count at all — the host would sit forever on a room the reader already shut.
- * The transition is a fact about the page's session, published by the page,
+ * The state is a fact about the page's session, published by the page,
  * and it is the same signal whether the reader made 0 edits or 40.
  *
  * ── ⛓ WHY THE PANEL INSTANCES ARE REGISTERED HERE ────────────────────
@@ -52,7 +65,10 @@
  */
 
 import { LAB_EVENTS, SUBSTRATES, addressedTo } from '../procgenCore/labProtocol.js';
-import { openRoomOf } from '../procgenCore/labRoomEnvelope.js';
+import {
+    OPENING_CLOSED, OPENING_HELD, OPENING_LEFT, OPENING_OPEN, OPENING_REFUSED, REFUSED_ROOM, REFUSED_ROOM_OPEN, newOpeningId,
+} from '../procgenCore/labOpening.js';
+import { isSetRecordEnvelope } from '../procgenCore/labRoomEnvelope.js';
 import { LAB_MODULES } from './labModules.js';
 /**
  * ⛓ EDITOR INTEGRATION W4 — **THE WIRE FORMAT, FROM THE ONE PLACE IT LIVES.**
@@ -125,10 +141,21 @@ export function registerLabPanelInstance(panel) {
     instances.add(panel);
 }
 
-/** Called by `ProcgenLabPanelUI.destroy()`. Idempotent. */
+/** Called by `ProcgenLabPanelUI.destroy()`. Idempotent. ⛓ The panel's page goes with it, and so does a room open there. */
 export function unregisterLabPanelInstance(panel) {
     instances.delete(panel);
+    for (const end of [...(openingsOf(panel).waiting.values())]) end();
 }
+
+/**
+ * ⛓ What this host knows of one panel's openings: the ORDER their documents were sent in (an id seen later in the page
+ * than ours has taken our place; an older one is old news), and those still waiting, each with the call that ends it.
+ */
+const openings = new WeakMap();
+const openingsOf = (panel) => {
+    if (!openings.has(panel)) openings.set(panel, { order: new Map(), waiting: new Map(), openId: null });
+    return openings.get(panel);
+};
 
 /** ⛓ Every mounted lab panel, in mount order. */
 export function labPanelInstances() {
@@ -156,7 +183,7 @@ export function clearLabPanelInstances() {
  * ══════════════════════════════════════════════════════════════════════ */
 
 /** ⛓ A refusal is a RETURN VALUE, never a throw — see `openLabRoomEditor`. */
-const refuse = (why) => ({ ok: false, why, close() {} });
+const refuse = (why, more = {}) => ({ ok: false, why, ...more, isOpen: () => false, raise() {}, close() {} });
 
 /**
  * Open room `room` of `record` in `page`'s lab, and call `onSave(record)` ONCE
@@ -178,7 +205,9 @@ const refuse = (why) => ({ ok: false, why, close() {} });
  * @param {string} opts.arm        that page's `?source=` for its SET arm
  * @param {number} opts.room       0-based index into the document's rooms
  * @param {object} opts.record     the SET document to hand in
- * @param {(record:object)=>void} opts.onSave  called ONCE, on the close
+ * @param {(record:object)=>void} opts.onSave  called ONCE, on the page's CLOSE of this opening
+ * @param {()=>void} [opts.onLeft]  called ONCE instead, when the room ended any other way
+ * @param {(reason:string, page:string)=>void} [opts.onRefused]  called ONCE instead, when the page did not take the document
  * @param {{lineageId: string, parent: string}} [opts.library]  F3: the library version this edit continues
  *   (a Lab sets version the game is playing); the page checks it in its own library before using it
  * @param {{region_id: string, playable_payload: object, map_document?: string}} [opts.original]  F2: a VIEW-ONLY
@@ -187,13 +216,14 @@ const refuse = (why) => ({ ok: false, why, close() {} });
  *   (`registerAppEventBus`, called by `procgenLabPanelUI` at its import) — ⛔ this
  *   module does not IMPORT it, see the registry docblock
  * @param {object} [opts.transport] a PANEL-SHAPED host (EDITOR INTEGRATION W4,
- *   §9.6 #1) — `{substrate, iframeId, load, navigate, raise?, _note?}`. Supplied,
+ *   §9.6 #1) — `{substrate, iframeId, load, navigate, release?, raise?, _note?}`. Supplied,
  *   it REPLACES the mounted-panel lookup, which is what lets a lab PAGE be the
  *   host. See `createPageLabTransport`.
- * @returns {{ok:boolean, why?:string, close:()=>void}}
+ * @returns {{ok:boolean, why?:string, refused?:string, isOpen:()=>boolean, raise:()=>void, close:()=>void}}
+ *   `refused` (with `page`): the reason word, when ANOTHER room is known to be open on that panel (nothing was sent)
  */
 export function openLabRoomEditor({
-    page, arm, room = 0, record, onSave, bus = null, transport = null, library = null, original = null, destination = null,
+    page, arm, room = 0, record, onSave, onLeft = () => {}, onRefused = () => {}, bus = null, transport = null, library = null, original = null, destination = null,
 } = {}) {
     const theBus = bus ?? APP_BUS;
     if (!SUBSTRATES.includes(page)) {
@@ -231,7 +261,7 @@ export function openLabRoomEditor({
      * Seedling room has no panel to find. An injected transport is a
      * PANEL-SHAPED object (`substrate`, `iframeId`, `load`, `navigate`,
      * `raise?`, `_note?`) and everything below is unchanged: the three phases,
-     * the ONE navigate, the close-as-a-TRANSITION. ⛔ The `bus` is already a
+     * the ONE navigate, the one call at the end. ⛔ The `bus` is already a
      * parameter, which is the other half — a page hands in its own.
      */
     const panel = transport ?? findLabPanel(page);
@@ -249,85 +279,142 @@ export function openLabRoomEditor({
     //   raises the FIRST panel of a type, and a reader may open two of one lab.
     try { panel.raise?.(); } catch { /* the layout may be mid-teardown */ }
 
-    let sent;
-    try {
-        // ⛓ F3 — the library version this edit continues travels BESIDE the document, never inside it (its hash is
-        //   pinned); absent, the call is the one-argument call every host made before
-        // ⛓ F2 lab-maze-derived-view-copy — a VIEW-ONLY room's ORIGINAL travels beside it the same way (the round trip
-        //   puts it on the session only for such a room, so every other load is the call it was)
-        const beside = { ...(library ? { library } : {}), ...(original ? { original } : {}), ...(destination ? { destination } : {}) };
-        sent = Object.keys(beside).length ? panel.load(record, beside) : panel.load(record);
-    } catch (e) {
-        return refuse(`labRoomEditor: the ${page} lab refused the document — ${e.message}`);
-    }
-    // ⚠ `false` is NOT a failure: the panel QUEUES a load for a frame that has
-    //   not connected and flushes it on `iframe:appReady`. Only a throw is one.
-    void sent;
-
-    const search = `?source=${arm}&room=${room}`;
-
-    /**
-     * ⛓⛓ THE THREE PHASES, AND EACH ONE IS A FACT THE PAGE PUBLISHED.
-     *   'holding'   — waiting for the page to report it is holding a SET document
-     *   'open'      — the envelope named OUR room; the reader is editing
-     *   'done'      — `onSave` has fired, exactly once
-     */
-    let phase = 'holding';
-    let navigated = false;
-
-    const handler = (data) => {
-        if (phase === 'done') return;
-        if (!addressedTo(data, panel.iframeId)) return;
-        const open = openRoomOf(data?.payload);
-        // ⛔ `undefined` = this is the LADDER payload, not a SET envelope. It is
-        //   not a state change here: the page is simply not on the SET arm yet.
-        if (open === undefined) return;
-
-        if (open === room) {
-            phase = 'open';
-            return;
-        }
-        if (phase === 'open' && open === null) {
-            phase = 'done';
-            off();
-            onSave(data.payload.record);
-            return;
-        }
-        // ⛓ The page is holding the document with no room open — ask for ours.
-        //   ⚠ ONCE: a navigate per announce would re-open the room the reader
-        //   just closed, and the close would never be seen.
-        if (!navigated && open === null) {
-            navigated = true;
-            try {
-                panel.navigate(search);
-            } catch (e) {
-                phase = 'done';
-                off();
-                // ⛔ REPORTED WHERE THE PANEL REPORTS, not swallowed: a navigate
-                //   the page refused leaves a document held and no room open,
-                //   and a silent one would look like a reader who never pressed.
-                panel._note?.(`labRoomEditor: ${e.message}`, true);
-            }
-        }
-    };
-
-    const off = () => {
-        theBus?.unsubscribe?.(LAB_EVENTS.levelChanged, handler, MODULE_ID);
-    };
-
     if (!theBus) {
         return refuse('labRoomEditor: no event bus — the app registers its own at '
             + '`procgenLabPanelUI`\'s import and a PAGE hands one in. ⛔ Said rather than '
             + 'defaulted: a door whose close reached nobody would lose the edit silently.');
     }
-    theBus.subscribe(LAB_EVENTS.levelChanged, handler, MODULE_ID);
+
+    /**
+     * ⚖ the maintainer 2026-12-20 — one room at a time. The page refuses a second one itself; this is the same answer
+     * at the press, when the page itself last reported a room open there, so the panel never says "Editing …" first.
+     * In any doubt the document is sent and the page decides.
+     */
+    const known = openingsOf(panel);
+    if (known.openId !== null) {
+        return refuse(`labRoomEditor: another room is still open in the ${page} lab.`, { refused: REFUSED_ROOM_OPEN, page });
+    }
+
+    const opening = { id: newOpeningId(), room };
+    let sent;
+    try {
+        // ⛓ F3 — the library version this edit continues travels BESIDE the document, never inside it (its hash is
+        //   pinned)
+        // ⛓ F2 lab-maze-derived-view-copy — a VIEW-ONLY room's ORIGINAL travels beside it the same way (the round trip
+        //   puts it on the session only for such a room, so every other load is the call it was)
+        const beside = { ...(library ? { library } : {}), ...(original ? { original } : {}), ...(destination ? { destination } : {}), opening };
+        sent = panel.load(record, beside);
+    } catch (e) {
+        return refuse(`labRoomEditor: the ${page} lab refused the document — ${e.message}`);
+    }
+    // ⚠ `false` is NOT a failure: the panel QUEUES a load for a frame that has
+    //   not connected and flushes it on `iframe:appReady`. Only a throw is one.
+
+    const search = `?source=${arm}&room=${room}`;
+
+    /**
+     * ⛓⛓ THE THREE PHASES, AND EACH ONE IS A FACT THE PAGE PUBLISHED.
+     *   'holding'   — waiting for the page to report it holds OUR document
+     *   'open'      — the page reported our room open; the reader is editing
+     *   'done'      — one of the three calls has been made, or `close()` was
+     */
+    let phase = 'holding';
+    let navigated = false;
+    /** Has the page reported our id yet? Before that, "no opening" is only a page that is still starting. */
+    let seen = false;
+    /**
+     * ⚠ `false` is a load the panel QUEUED: the first `ready` is then the page it was queued for, not a reload. The queue
+     * goes out on `iframe:appReady`, and the page posts that and its `ready` in one go (`labBridge`), so no press falls
+     * between the two.
+     */
+    let startDue = sent === false;
+    const mine = known.order.size;
+    known.order.set(opening.id, mine);
+
+    const finish = (call) => {
+        if (phase === 'done') return;
+        phase = 'done';
+        theBus.unsubscribe?.(LAB_EVENTS.levelChanged, onLevel, MODULE_ID);
+        theBus.unsubscribe?.(LAB_EVENTS.stateChanged, onState, MODULE_ID);
+        theBus.unsubscribe?.(LAB_EVENTS.ready, onReady, MODULE_ID);
+        known.waiting.delete(opening.id);
+        if (known.openId === opening.id) known.openId = null;
+        call?.();
+    };
+    const left = () => finish(() => onLeft());
+
+    /** One report of the page's opening. `record` only with an envelope: that is where a save's document is. */
+    const judge = (report, record = null) => {
+        if (phase === 'done') return;
+        if (!report) {
+            if (seen) left();
+            return;
+        }
+        if (report.id !== opening.id) {
+            // a refusal of somebody else's room, and old news, leave ours alone; a LATER document has replaced ours
+            const theirs = known.order.get(report.id);
+            if (report.state !== OPENING_REFUSED && theirs !== undefined && theirs > mine) left();
+            return;
+        }
+        seen = true;
+        if (report.state === OPENING_REFUSED) {
+            finish(() => onRefused(report.reason, page));
+        } else if (report.state === OPENING_LEFT) {
+            left();
+        } else if (report.state === OPENING_CLOSED) {
+            if (known.openId === opening.id) known.openId = null;
+            // ⛔ `stateChanged` comes first and carries no record: the envelope behind it is the save
+            if (record) finish(() => onSave(record));
+        } else if (report.state === OPENING_OPEN) {
+            phase = 'open';
+            known.openId = opening.id;
+        } else if (report.state === OPENING_HELD && record && !navigated) {
+            // ⛓ The page holds the document: ask for our room. ⚠ ONCE
+            navigated = true;
+            try {
+                panel.navigate(search);
+            } catch (e) {
+                // ⛔ REPORTED WHERE THE PANEL REPORTS, not swallowed
+                panel._note?.(`labRoomEditor: ${e.message}`, true);
+                panel.release?.(opening.id);
+                finish(() => onRefused(REFUSED_ROOM, page)); // nobody ever saw that room
+            }
+        }
+    };
+
+    const onState = (data) => {
+        if (addressedTo(data, panel.iframeId)) judge(data.opening);
+    };
+    const onLevel = (data) => {
+        if (!addressedTo(data, panel.iframeId)) return;
+        const payload = data.payload;
+        if (isSetRecordEnvelope(payload)) judge(payload.opening, payload.record);
+        // ⛔ The ladder payload: before our room opened it says nothing; after, the page shows another document
+        else if (phase === 'open') left();
+    };
+    /** A NEW page in that frame holds nothing of ours, whatever the old one held. */
+    const onReady = (data) => {
+        if (!addressedTo(data, panel.iframeId)) return;
+        if (startDue) startDue = false;
+        else left();
+    };
+
+    known.waiting.set(opening.id, left);
+    theBus.subscribe(LAB_EVENTS.levelChanged, onLevel, MODULE_ID);
+    theBus.subscribe(LAB_EVENTS.stateChanged, onState, MODULE_ID);
+    theBus.subscribe(LAB_EVENTS.ready, onReady, MODULE_ID);
 
     return {
         ok: true,
-        /** ⛓ Give up on this room. ⛔ `onSave` never fires after it. */
+        /** Is our room open in the page right now? */
+        isOpen: () => phase === 'open',
+        /** Bring the lab to the front. */
+        raise() { try { panel.raise?.(); } catch { /* the layout may be mid-teardown */ } },
+        /** ⛓ Give up on this room: none of the three calls is made after it, and the page is told. */
         close() {
-            phase = 'done';
-            off();
+            if (phase === 'done') return;
+            finish(null);
+            try { panel.release?.(opening.id); } catch { /* the panel may be mid-teardown */ }
         },
     };
 }
@@ -370,9 +457,9 @@ export function bindPageLabRoomEditor({ page, arm, transport, bus }) {
  * what is missing is the four wire messages that client waits for.
  *
  * ⛓ **NOTHING ABOUT THE CONTRACT MOVES.** `openLabRoomEditor`'s three phases,
- * its ONE navigate and its close-as-a-TRANSITION are unchanged; this supplies
- * the same four members a panel does (`substrate`, `iframeId`, `load`,
- * `navigate`) and a bus for the fifth.
+ * its ONE navigate and its one call at the end are unchanged; this supplies
+ * the same members a panel does (`substrate`, `iframeId`, `load`, `navigate`,
+ * `release`) and a bus.
  */
 
 /**
@@ -423,8 +510,7 @@ export function createPageLabBus() {
  *                        event reaches); a page transport pushes straight down
  *                        its one frame and reads the set nowhere. It never
  *                        needed one either: `procgenCore/labBridge.js`
- *                        subscribes ×3 (`:112-124`) BEFORE `notifyAppReady()`
- *                        (`:174`), the order its own docblock (`:17-19`) states
+ *                        subscribes to its events BEFORE `notifyAppReady()`, the order its own docblock (`:17-19`) states
  *                        as the contract, so nothing can arrive early enough to
  *                        need re-sending.
  *   `IFRAME_APP_READY` → the child has subscribed AND drawn. This is the flush
@@ -564,8 +650,14 @@ export function createPageLabTransport({
         iframeId,
         bus,
         iframe,
-        load: (payload) => send(LAB_EVENTS.load, { ...address(), payload }),
+        load: (payload, beside = {}) => send(LAB_EVENTS.load, { ...address(), payload, ...beside }),
         navigate: (search) => send(LAB_EVENTS.navigate, { ...address(), search }),
+        /** The panel's `release`: a load still queued goes out without its opening; an unready page is told nothing. */
+        release: (opening) => {
+            const waiting = queued.get(LAB_EVENTS.load);
+            if (waiting?.opening?.id === opening) delete waiting.opening;
+            return ready ? sendEvent(LAB_EVENTS.release, { ...address(), opening }) : false;
+        },
         /** ⛓ The frame is ON the page and there is no stack to raise it out of —
          *  a no-op that SAYS it is one rather than an absent member the opener
          *  would have to feature-detect. */

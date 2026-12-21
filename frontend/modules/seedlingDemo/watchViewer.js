@@ -204,6 +204,7 @@ import {
 } from './watchGenerate.js';
 // ⛓ SLICE 7: the ONE formatter/normalizer for a skeleton spec — the identity
 // line, the URL bar and this form all spell a room the same way.
+import { REFUSED_DOCUMENT, REFUSED_UNSAVED_WORK, createOpeningKeeper } from '../procgenCore/labOpening.js';
 import { formatSkeleton } from '../procgenCore/skeletonKinds.js';
 import { readRoomParam } from '../procgenCore/urlParams.js';
 /**
@@ -831,6 +832,9 @@ function resetPageChrome() {
  * `check-seedling-editor-boot.mjs` gates it.
  */
 let hostBridge = null;
+
+/** ⛓ leave-lab-without-close — the room another panel waits for, or none. ⛔ Module level: a source switch keeps it. */
+const opening = createOpeningKeeper();
 
 /**
  * ⛓⛓ THE PAYLOAD A HOST HANDED OVER, WAITING FOR THE ARM THAT READS IT.
@@ -9103,35 +9107,29 @@ async function runEditor(params, lifetime) {
     /** ⛓ Which room of the SET the room session below was opened on, or null. */
     let openRoom = null;
     /**
-     * ⛓⛓⛓ **A HOST'S ROOM IS OPEN** — true from the moment `?room=` opens a room
-     * of the HELD HOST DOCUMENT (an Edit ▸ handover) until that room session ends.
-     *
-     * ⚖ THE RULE (slice seedling-load-vanilla-fix, ⚖ the maintainer 2026-11-15):
-     *   · WHILE IT IS OPEN the reader's LOAD doors REFUSE, by name. The owning
-     *     panel is waiting for this room's close, and the close it would see after
-     *     a new set (`openRoom = null`) would hand it THAT set as the room's save.
-     *   · ONCE IT CLOSES (or is discarded) the held host document is RELEASED.
-     *     The host has its record (the close's announce carries it); each Edit ▸
-     *     sends its document again. ⛔ Kept, it was re-taken on the next remount —
-     *     a SOURCE switch — and `validateLevelSet` refused it: its stamp predates
-     *     the folded close (an EDITED SET REUSING ITS ID), so the page lost the
-     *     set and said so in the LOAD box's words.
+     * ⛓⛓⛓ **A ROOM OF THE HELD HOST DOCUMENT IS OPEN** — true from the moment `?room=` opens one until that room
+     * session ends. It decides ONE thing: how long the host's document is KEPT. Once the room is closed or discarded the
+     * document is RELEASED: each Edit ▸ sends its document again, and ⛔ kept, it was re-taken on the next remount (a
+     * SOURCE switch) and `validateLevelSet` refused it, because its stamp predates the folded close.
+     * ⛔ Whether a panel still WAITS for the room is another fact, and it is `labOpening`'s (`opening.waits()`): the room
+     * comes back after a source switch, but by then it is this page's own and its CLOSE goes to nobody.
+     * ⚖ While a panel waits, the reader's LOAD doors REFUSE, by name (the maintainer 2026-11-15).
      */
-    let hostRoomOpen = false;
-    /** ⛓ Is the host's room still open? Releases the held document once it is not. */
-    const hostRoomStillOpen = () => {
-        if (hostRoomOpen && openRoom === null) {
-            hostRoomOpen = false;
+    let hostDocRoomOpen = false;
+    const syncHostDocument = () => {
+        if (hostDocRoomOpen && openRoom === null) {
+            hostDocRoomOpen = false;
             holdHostSetDocument(null);
-            // ⛓ S4 — the close's announce handed this record back to the host: that is its save.
-            markSetSaved();
+            // ⛓ S4 — the close's announce handed this record back to the host: that is its save. ⛔ Only a close a host
+            //   was still waiting for: after a room was left, or released, the edits went to nobody.
+            if (opening.savedByClose()) markSetSaved();
         }
-        return hostRoomOpen;
+        return hostDocRoomOpen;
     };
     /** ⛔ The reader's LOAD doors, while a host's room is open: refused, with the sentence. */
     const refuseWhileHostRoomOpen = () => {
-        if (!hostRoomStillOpen()) return false;
-        const why = `room ${openRoom} was HANDED OVER by another panel (its Edit ▸) and is still `
+        if (!opening.waits()) return false;
+        const why = `room ${opening.waitingRoom()} was HANDED OVER by another panel (its Edit ▸) and is still `
             + 'OPEN — CLOSE the handed-over room first. Its edits go back to the panel that '
             + 'opened it, and a document loaded now would replace them.';
         $('editLoadNote').textContent = `⛔ REFUSED — ${why}`;
@@ -9146,8 +9144,8 @@ async function runEditor(params, lifetime) {
      * the subscription is, and this is the module-level handle's own undo.
      */
     lifetime.onRetire(() => installSetArmSnapshot(() => null));
-    // ⛓ A remount after the host's room closed must not re-take its document.
-    lifetime.onRetire(() => { hostRoomStillOpen(); });
+    // ⛓ A remount after the host's room closed must not re-take its document; a room still open is left, not closed.
+    lifetime.onRetire(() => { syncHostDocument(); if (openRoom !== null) opening.roomEnded(); });
     const adapter = createSeedlingEditAdapter({
         schema: null,
         levelSource: levelSourceFromAtlas(atlas),
@@ -9191,7 +9189,7 @@ async function runEditor(params, lifetime) {
         unsaved: !!setSession && setHashNow() !== setSessionSavedHash,
         roomEdits: openRoom !== null && session ? session.ops().length : 0,
         openRoom,
-        hostRoomOpen: hostRoomStillOpen(),
+        hostRoomOpen: opening.waits(),
         handedSetId: set?.set_id ?? null,
     }));
     lifetime.onRetire(() => installHandoverRefusal(() => null));
@@ -9945,15 +9943,18 @@ async function runEditor(params, lifetime) {
         }
         const setId = setSession.record().set.set_id;
         if (!openBase({ kind: 'set-room', set_id: setId, room: index })) return false;
+        if (openRoom !== null) opening.roomEnded();
         openRoom = index;
+        opening.roomOpened(index);
         editorUi.palette.setType(DEFAULT_PLACE_TYPE);
         setNote(`OPEN: ${describeBase(baseTag)}`);
         redraw(`OPENED ${describeBase(baseTag)}`);
         return true;
     };
 
-    /** ⛓ Drop the room session without writing it back — the DISCARD half of §20.11 #2. */
-    const discardRoom = () => {
+    /** ⛓ Drop the room session without writing it back — the DISCARD half of §20.11 #2. `closed`: CLOSE folded it first. */
+    const discardRoom = ({ closed = false } = {}) => {
+        if (openRoom !== null) opening.roomEnded({ closed });
         openRoom = null;
     };
 
@@ -10069,8 +10070,11 @@ async function runEditor(params, lifetime) {
             $('editLibraryStatus').className = 'note';
         }
         setRoomSource = setSessionRoomSource(setSession);
+        if (openRoom !== null) opening.roomEnded();
         openRoom = null;
         markSetSaved();
+        // ⛓ A host's document taken again after a source switch may hold set edits nobody saved: they stay unsaved
+        if (fromHost && peekHostSetDocument()?.savedHash) setSessionSavedHash = peekHostSetDocument().savedHash;
         // ⛓ A set the READER loaded is theirs: the host's document is not held for it.
         if (!fromHost) holdHostSetDocument(null);
         /**
@@ -10080,7 +10084,7 @@ async function runEditor(params, lifetime) {
          * it, so a retired arm reports nothing.
          */
         installSetArmSnapshot(() => (setSession
-            ? { room: openRoom, record: setSession.record() }
+            ? { room: openRoom, record: setSession.record(), roomEdits: openRoom !== null && session ? session.ops().length : 0 }
             : null));
         setUi?.destroy();
         setUi = mountWatchSetEditor({
@@ -10150,15 +10154,16 @@ async function runEditor(params, lifetime) {
                  * while a host handed one over — a set the READER pasted is
                  * theirs and this page has never restored one across a switch.
                  * ⛓ And only while the host's ROOM is open: its close RELEASES
-                 * the document (`hostRoomStillOpen`), so a later remount cannot
+                 * the document (`syncHostDocument`), so a later remount cannot
                  * re-take a copy whose stamp predates the fold.
                  */
-                if (hostRoomStillOpen() && peekHostSetDocument()) {
+                if (syncHostDocument() && peekHostSetDocument()) {
                     holdHostSetDocument({
                         // ⛓ F3 — the hand-over's confirmed lineage (and its line) stay with the document
                         ...peekHostSetDocument(),
                         set: setSession.record().set,
                         overlay: setSession.record().overlay,
+                        savedHash: setSessionSavedHash,
                     });
                 }
                 /**
@@ -10617,17 +10622,23 @@ async function runEditor(params, lifetime) {
      * adapter resolves to nothing.
      */
     if (params.room !== null && params.room !== undefined) {
+        // ⛓ Said on the status line too: a waiting panel's sentence points there
+        const notOpened = (why) => {
+            setNote(why, true);
+            $('status').className = 'bad';
+            $('status').textContent = why;
+        };
         if (!setSession) {
-            setNote(`⛔ ?room=${params.room} — this arm is holding NO level set, so there is `
+            notOpened(`⛔ ?room=${params.room} — this arm is holding NO level set, so there is `
                 + 'no room to open. Load one into the LOAD box above, or send one over '
-                + '`procgenLab:load`.', true);
+                + '`procgenLab:load`.');
         } else if (params.room >= setSession.record().set.rooms.length) {
-            setNote(`⛔ ?room=${params.room} — the held set "`
+            notOpened(`⛔ ?room=${params.room} — the held set "`
                 + `${setSession.record().set.set_id ?? '(unstamped)'}" has `
                 + `${setSession.record().set.rooms.length} room(s), numbered from 0. No room `
-                + 'was opened.', true);
+                + 'was opened.');
         } else {
-            hostRoomOpen = openRoomAt(params.room) && Boolean(hostDoc?.set);
+            hostDocRoomOpen = openRoomAt(params.room) && Boolean(hostDoc?.set);
         }
         setUi?.render();
         render();
@@ -12517,6 +12528,13 @@ async function installHostBridge() {
             iframeId,
             readout: () => window.__watch,
             load: hostLoad,
+            opening,
+            roomEdits: () => setArmSnapshot()?.roomEdits ?? 0,
+            roomOpenRefused: (payload) => {
+                const got = sniffLoadBox(JSON.stringify(payload));
+                const why = got.kind === 'levelset' ? handoverRefusal(got.set) : null;
+                if (why) sayHandoverRefused(why);
+            },
             navigate: (search) => navigateTo(search, 'the HOST navigated'),
             /**
              * ⛓⛓ EDITOR INTEGRATION W3 — the SET arm's own session, for the
@@ -12531,6 +12549,17 @@ async function installHostBridge() {
         // eslint-disable-next-line no-console
         console.error('watchViewer: the host bridge would not install —', e.message);
     }
+}
+
+/** ⛓ S4 — a hand-over this page did not take: said on the status line, where the waiting panel's sentence points. */
+function sayHandoverRefused(why) {
+    const status = document.getElementById('status');
+    if (status) {
+        status.className = 'bad';
+        status.textContent = `the HAND-OVER was REFUSED — ${why}`;
+    }
+    // eslint-disable-next-line no-console
+    console.warn(`watchViewer: the hand-over was REFUSED — ${why}`);
 }
 
 /**
@@ -12566,14 +12595,8 @@ async function hostLoad(payload, { library = null } = {}) {
         // ⛓ S4 — nothing of the reader's is clobbered: refused by name, the document NOT held, no navigate.
         const refused = got.kind === 'levelset' ? handoverRefusal(got.set) : null;
         if (refused) {
-            const status = document.getElementById('status');
-            if (status) {
-                status.className = 'bad';
-                status.textContent = `the HAND-OVER was REFUSED — ${refused}`;
-            }
-            // eslint-disable-next-line no-console
-            console.warn(`watchViewer: the hand-over was REFUSED — ${refused}`);
-            return;
+            sayHandoverRefused(refused);
+            return { refused: REFUSED_UNSAVED_WORK };
         }
         const held = peekHostSetDocument();
         /**
@@ -12607,11 +12630,16 @@ async function hostLoad(payload, { library = null } = {}) {
         q.delete('gen');
         q.delete('room');
         await navigateTo(q.toString(), `the HOST sent a ${got.kind}`);
-        return;
+        // ⛓ The arm took the document, or its own check refused it (the sentence is on the page)
+        if (got.kind !== 'levelset' || setArmSnapshot() !== null) return undefined;
+        // ⛔ …and then it is not kept: the next source switch would take it, and refuse it, again
+        holdHostSetDocument(null);
+        return { refused: REFUSED_DOCUMENT };
     }
     pendingHostPayload = payload;
     const q = new URLSearchParams(window.location.search);
     q.set('source', 'generate');
     q.delete('gen');
     await navigateTo(q.toString(), 'the HOST sent a level payload');
+    return undefined;
 }
