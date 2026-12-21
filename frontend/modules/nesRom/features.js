@@ -65,6 +65,7 @@ export const PAYLOAD_FEATURES = Object.freeze({
     // S15 (engine 0.13.0): the limits are `trapLimits` below
     traps: 'arrow_traps',
     trapLib: 'arrow_traps',
+    // S17 (engine 0.14.0): the limits are `pullLimits` below
     pulls: 'pulls',
     pulsers: 'pulsers',
     // S9 (engine 0.9.0): a shared level world (the carrier's `shared_world`: members, owner map, links) and entry gates
@@ -88,7 +89,7 @@ export const PAYLOAD_FEATURES = Object.freeze({
 /**
  * ⛓ ITEM ACTIONS (S7, engine 0.7.0): the obstacle library keys of a STRUCK obstacle. `struck_by`, `struck_from` and
  * `at` are the strike (the maze's `strikeTargets`); `kind` is read only as `rock`, the one struck kind the engine
- * plays (a rope `activates` a token, a pole kills dark traps, a door or a pull is another mechanism): any other kind is
+ * plays (a rope `activates` a token, a pole kills dark traps, a door or a pull (S17) is another mechanism): any other kind is
  * refused as `obstacle:kind=<kind>`.
  */
 const OBSTACLE_ITEM_ACTION_KEYS = new Set(['struck_by', 'struck_from', 'at']);
@@ -177,6 +178,41 @@ function trapLimits(p) {
     return out;
 }
 
+/**
+ * ⛓ PULLS (S17, engine 0.14.0; ⚖ the maintainer 2026-12-20 a8132c46). The keys of a pull, as `checkPulls` reads them; any
+ * other is refused as `pull:<key>`. The engine plays up to 8 traps a room, all with one clearance (the dots of a room turn
+ * together), in a room without blocks, buttons or item actions, and no cell a trap reaches has anything on it that a step
+ * would report: the maze takes an item on the cell a reel starts from, a host asks for the cell it ends on.
+ * A room that differs is refused by name (`pullLimits`).
+ */
+const PULL_KEYS = new Set(['x', 'y', 'from', 'gate', 'yields', 'passes', 'range']);
+export const MAX_ROOM_PULLS = 8;
+
+/** What of a room's pulls the engine does not play: `[feature, detail]` pairs. */
+function pullLimits(p) {
+    const out = [];
+    const pulls = p.pulls ?? [];
+    if (pulls.length === 0) return out;
+    for (const t of pulls) for (const k of Object.keys(t)) if (!PULL_KEYS.has(k)) out.push([`pull:${k}`, `the trap at (${t.x},${t.y}) has a key "${k}"`]);
+    if (pulls.length > MAX_ROOM_PULLS) out.push(['pulls:count', `${pulls.length} traps, over ${MAX_ROOM_PULLS} a room`]);
+    const has = [['blocks', p.blocks], ['buttons', p.buttons], ['item actions', Object.keys(p.action_lib ?? {})]].filter(([, v]) => v?.length).map(([n]) => n);
+    if (has.length) out.push(['pulls:room', `a room with pulls and ${has.join(' and ')}`]);
+    const clearance = (id) => { const e = p.obstacleLib?.[id] ?? {}; return JSON.stringify([e.clear_set_type ?? null, e.clear_set ?? null, e.clear_rule ?? null]); };
+    if (new Set(pulls.map((t) => clearance(t.gate))).size > 1) out.push(['pulls:two_gates', `traps with different clearances: ${pulls.map((t) => `"${t.gate}"`).join(', ')}`]);
+    const tells = [
+        ...(p.items ?? []).map((i) => [i, 'an item']),
+        ...[...(p.exits ?? []), ...(p.exit ? [p.exit] : [])].map((e) => [e, 'an exit']),
+        ...(p.obstacles ?? []).filter((o) => p.obstacleLib?.[o.id]?.events?.length || p.obstacleLib?.[o.id]?.memory).map((o) => [o, 'an obstacle that stays open']),
+    ];
+    for (const t of pulls) {
+        for (const [c, what] of tells) {
+            if (c.x === t.x && c.y === t.y) out.push(['pulls:cell', `the trap at (${t.x},${t.y}) stands on ${what}`]);
+            else if ((t.from ?? []).some((f) => f.x === c.x && f.y === c.y)) out.push(['pulls:cell', `the trap at (${t.x},${t.y}) grabs from (${c.x},${c.y}), which has ${what}`]);
+        }
+    }
+    return out;
+}
+
 /** The sidecar (around `playable_payload`) keys a maze room may carry. */
 const SIDECAR_KEYS = new Set(['substrate', 'render_hint', 'grid_cell', 'playable_payload', 'biome', 'grow_telemetry']);
 
@@ -236,6 +272,7 @@ export function worldFeatures(sidecars) {
                 if (OBSTACLE_ITEM_ACTION_KEYS.has(k)) { add('item_actions', `obstacle ${id} key "${k}"`); continue; }
                 if (k === 'kind') {
                     if (STRUCK_KINDS.includes(entry.kind)) add('item_actions', `obstacle ${id} kind "${entry.kind}"`);
+                    else if (entry.kind === 'pull') add('pulls', `obstacle ${id} kind "pull"`);
                     else if (GATE_KINDS.includes(entry.kind)) add('rule_gates', `obstacle ${id} kind "${entry.kind}"`);
                     else add(`obstacle:kind=${entry.kind}`, `obstacle ${id} kind "${entry.kind}"`);
                     continue;
@@ -258,7 +295,7 @@ export function worldFeatures(sidecars) {
                 add(`block:${k}`, `block kind ${kind} key "${k}"`);
             }
         }
-        for (const [feature, detail] of trapLimits(p)) add(feature, detail);
+        for (const [feature, detail] of [...trapLimits(p), ...pullLimits(p)]) add(feature, detail);
         for (const [id, entry] of Object.entries(p.buttonLib ?? {})) {
             for (const k of Object.keys(entry ?? {})) {
                 if (!BUTTON_KEYS.has(k)) { add(`button:${k}`, `button ${id} key "${k}"`); continue; }

@@ -298,7 +298,7 @@ export function createRig(world, o = {}) {
             room_actions: dbg(DBF.room_actions),
             // S8 (0.8.0): the room's block cells and the latched buttons, per visit
             ...(m0.room ? { blocks: [...Array(16).keys()].map((i) => dbg16(DBF.blocks + 2 * i)).join(','),
-                latched: [0, 1, 2, 3].map((b) => dbg(DBF.latched + b)).join(','), push_hold: dbg(DBF.push_hold) } : {}),
+                latched: [0, 1, 2, 3].map((b) => dbg(DBF.latched + b)).join(','), push_hold: dbg(DBF.push_hold), pull_armed: dbg(DBF.pull_armed) } : {}),
             // S9 (0.9.0): the crossing in flight
             pending_cross: dbg16(DBF.pending_cross),
         };
@@ -311,7 +311,7 @@ export function createRig(world, o = {}) {
             pending_exit: m.pendingExit, from_x: m.fromX, from_y: m.fromY, engine_error: 0, vanilla: m.vanilla,
             facing: m.facing, mb_facing: m.facing, sel_action: m.sel, broken: [...m.broken].join(','),
             room_actions: m.room ? (t.rooms[m.room - 1].actions?.length ?? 0) : 0,
-            ...(m.room ? { blocks: [...m.blocks].join(','), latched: [...m.latched].join(','), push_hold: 0 } : {}),
+            ...(m.room ? { blocks: [...m.blocks].join(','), latched: [...m.latched].join(','), push_hold: 0, pull_armed: m.armed } : {}),
             pending_cross: m.pendingCross,
         };
         const bad = Object.keys(want).filter((f) => got[f] !== want[f]);
@@ -363,6 +363,10 @@ export function createRig(world, o = {}) {
                 const latched = [...room.buttons.map((b) => key(b.cell)), ...room.openers.map((_, i) => sided[i].key)]
                     .filter((_, i) => (m.latched[i >> 3] >> (i & 7)) & 1).sort();
                 if (latched.join('|') !== [...(js.state.latched ?? [])].sort().join('|')) bad.push('step:latched');
+            }
+            if (m.room && js.state.pullArmed !== undefined) {
+                const list = t.rooms[m.room - 1].pulls.filter((_, i) => (m.armed >> i) & 1).map((p) => `${p.x},${p.y}`).sort();
+                if (list.join() !== [...js.state.pullArmed].sort().join()) bad.push('step:armed');
             }
             const held = rig.held();
             for (let id = 1; id <= t.itemCount; id++) {

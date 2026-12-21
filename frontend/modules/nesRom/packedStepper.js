@@ -55,6 +55,10 @@
  *     no block (as moved so far) and not the player, and (unless it sinks) no gate shut for the state BEFORE the use.
  *   Every accepted step then latches each latch button the player or a block stands on.
  *
+ * ⛓ PULLS (S17, header 0x46; the maze's `checkPulls` and the pull half of its `step` are the reference). The state gains
+ * `armed` (bit i = the room's trap i), per visit: ARRIVE clears it. `pullStep` has the rule. A room with pulls has no block,
+ * button or item action (features.js `pullLimits`).
+ *
  * ⛓ SHARED LEVEL WORLDS, ENTRY GATES, DOORS AND LATCH EVENTS (S9, data format 5; the maze's `step`, `shutEntryAt`,
  * `hasEntryGate`, `sharedWorldCrossing` and the panel's `_executeCrossAction` are the reference).
  *   N/E/S/W → an ENTRY entry on the target whose mask has the move's bit refuses it unless its gate is open (gate 0:
@@ -315,6 +319,45 @@ function strikePushes(t, room, s, k, eff, gateMode, gateBits) {
     return blocks;
 }
 
+const hasCell = (bits, c) => ((bits[c >> 3] >> (c & 7)) & 1) !== 0;
+/**
+ * S17: what the room's pulls make of one step: `dir` 0..3 = the move `from` → `to`, IN_WAIT = a wait on `to` (the maze's
+ * `pullsTaking`, `pullArmedAt`, `pullAfterMove` and `armedAfter`). A trap takes a move into its disc from outside it, or while it
+ * is armed, unless it yields that move; it takes a wait in its disc while it is armed and its gate is open. Two takers: null, the
+ * step is refused. One taker with its gate open: a move that passes arms it, any other step is reeled onto its cell. After that
+ * a trap whose range does not hold the player's cell disarms. Returns { armed, x, y } (x = -1: not reeled).
+ */
+function pullStep(t, room, armed, from, to, dir, eff, gateMode, gateBits) {
+    let taker = -1;
+    let pass = false;
+    for (let i = 0; i < room.pulls.length; i++) {
+        const p = room.pulls[i];
+        const a = (armed >> i) & 1;
+        if (!hasCell(p.disc, to)) continue;
+        if (dir === IN_WAIT) {
+            if (!a || p.cell === to || !gateOpen(t, p.gate, eff, gateMode, gateBits)) continue;
+        } else {
+            if (!a && hasCell(p.disc, from)) continue;
+            let m = 0;
+            for (let j = 0; j < p.steps.length; j++) if (p.steps[j].cell === to) m = p.steps[j].mask;
+            if ((m >> (4 + dir)) & 1) continue;
+            if (taker < 0) pass = ((m >> dir) & 1) !== 0;
+        }
+        if (taker >= 0) return null;
+        taker = i;
+    }
+    let x = -1;
+    let y = -1;
+    let land = to;
+    let add = 0;
+    if (taker >= 0 && (dir === IN_WAIT || gateOpen(t, room.pulls[taker].gate, eff, gateMode, gateBits))) {
+        if (dir !== IN_WAIT && pass) add = 1 << taker;
+        else { ({ x, y, cell: land } = room.pulls[taker]); armed &= ~(1 << taker); }
+    }
+    for (let i = 0; i < room.pulls.length; i++) if (!hasCell(room.pulls[i].range, land)) armed &= ~(1 << i);
+    return { armed: armed | add, x, y };
+}
+
 const laneArmed = (t, arg, eff) => (eff[t.itemCount + arg % LANE_UNLESS] >= 1) !== (arg >= LANE_UNLESS);
 /** S15: does the player of state `s` stand on a lane cell that is armed for it? */
 function inArmedLane(t, room, s, counts) {
@@ -355,7 +398,9 @@ export function stepPacked(t, s, input, counts, gateMode = GATE_MODE_ROM_RULES, 
     }
     if (r.latched !== undefined) noteLatches(t, room, r, counts, { from: s.y * room.width + s.x, opens: r.opens, gateMode, gateBits });
     if (r.open !== 0 && !r.opens.includes(r.open)) r.opens.push(r.open);
-    r.cross = input <= IN_W ? crossAt(t, s.room, r.y * room.width + r.x) : 0;
+    r.armed ??= s.armed ?? 0;
+    // the cell the step ENDS on (S17: a reel's too, so a wait can cross)
+    r.cross = r.x !== s.x || r.y !== s.y ? crossAt(t, s.room, r.y * room.width + r.x) : 0;
     return r;
 }
 
@@ -378,8 +423,15 @@ function stepCore(t, s, input, counts, gateMode, gateBits) {
     const latched = s.latched ? Uint8Array.from(s.latched) : undefined;
     const eff = effective(t, room, s, counts);
     if (input === IN_WAIT) {
-        return { room: s.room, x: s.x, y: s.y, turn: s.turn + 1, facing, broken: s.broken, blocks: s.blocks, latched,
+        const waited = { room: s.room, x: s.x, y: s.y, turn: s.turn + 1, facing, broken: s.broken, blocks: s.blocks, latched,
             loc: 0, locItem: 0, exit: 0, exitEntrance: 0, open: 0 };
+        if (room.pulls.length === 0) return waited;
+        const here = s.y * room.width + s.x;
+        const p = pullStep(t, room, s.armed ?? 0, here, here, IN_WAIT, eff, gateMode, gateBits);
+        if (p === null) return null;
+        if (p.x >= 0) { waited.x = p.x; waited.y = p.y; }
+        waited.armed = p.armed;
+        return waited;
     }
     if (input >= IN_TURN && input < IN_TURN + 4) {
         if (facing === NO_FACING) return null;
@@ -422,6 +474,14 @@ function stepCore(t, s, input, counts, gateMode, gateBits) {
             // v5: the maze's shutEntryAt (gate 0 = no entry that way)
             if ((ov.arg2[i] >> input) & 1 && (ov.arg[i] === 0 || !gateOpen(t, ov.arg[i], eff, gateMode, gateBits))) return null;
         }
+    }
+    if (room.pulls.length) {
+        const p = pullStep(t, room, s.armed ?? 0, s.y * room.width + s.x, cell, input, eff, gateMode, gateBits);
+        if (p === null) return null;
+        const moved = { room: s.room, x: nx, y: ny, turn: s.turn + 1, facing: facing === NO_FACING ? NO_FACING : input, broken: s.broken,
+            blocks: s.blocks, latched, loc, locItem, exit, exitEntrance, open, armed: p.armed };
+        // reeled: the player ends on the trap's cell, which holds nothing (features.js `pullLimits`)
+        return p.x < 0 ? moved : { ...moved, x: p.x, y: p.y, loc: 0, locItem: 0, exit: 0, exitEntrance: 0, open: 0 };
     }
     let blocks = s.blocks;
     const b = blockAt(s.blocks, cell);
@@ -503,6 +563,7 @@ export function createEngine(t, vanilla = false) {
         room: 0, x: 0, y: 0, turn: 0,
         facing: NO_FACING, broken: new Uint8Array(4),
         blocks: new Uint16Array(MAX_ROOM_BLOCKS).fill(NO_CELL), latched: new Uint8Array(4), // S8, per visit
+        armed: 0, // S17, per visit: bit i = the room's trap i
         sel: 0, // the selected action (S7 pad layer): its name index, 0 = none chosen yet; world-wide, kept across rooms
         fromX: 0, fromY: 0,
         counts: new Uint8Array(t.itemCount + 1),
@@ -551,6 +612,7 @@ export function engineArrive(t, e, entranceId) {
     e.broken = s.broken;
     e.blocks = s.blocks;
     e.latched = s.latched;
+    e.armed = 0;
     e.pendingExit = 0;
     e.pendingCross = 0;
     e.exitAfterCross = 0;
@@ -573,6 +635,7 @@ function undoStep(e) {
     if (e.before === null) return;
     e.blocks = e.before.blocks;
     e.latched = e.before.latched;
+    e.armed = e.before.armed;
     e.facing = e.before.facing;
     e.turn -= 1;
     for (let i = 0; i < e.marked.length; i++) e.locChecked[(e.marked[i] - 1) >> 3] &= ~(1 << ((e.marked[i] - 1) & 7));
@@ -601,13 +664,13 @@ function engineTakeExit(t, e, exit, exitEntrance) {
 export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBits = null) {
     const mode = e.vanilla ? GATE_MODE_ROM_RULES : gateMode; // spec §8: VANILLA is ROM_RULES
     const r = stepPacked(t, { room: e.room, x: e.x, y: e.y, turn: e.turn, facing: e.facing, broken: e.broken, blocks: e.blocks,
-        latched: e.latched }, input, e.counts, mode, gateBits);
+        latched: e.latched, armed: e.armed }, input, e.counts, mode, gateBits);
     if (r === null) {
         // the maze's facingAfterBump: a refused move still turns a player who has a facing
         if (input >= IN_N && input <= IN_W && e.facing !== NO_FACING) e.facing = input;
         return null;
     }
-    e.before = { blocks: e.blocks, latched: e.latched, facing: e.facing };
+    e.before = { blocks: e.blocks, latched: e.latched, facing: e.facing, armed: e.armed };
     e.marked = [];
     e.fromX = e.x;
     e.fromY = e.y;
@@ -618,6 +681,7 @@ export function engineInput(t, e, input, gateMode = GATE_MODE_ROM_RULES, gateBit
     e.broken = r.broken;
     e.blocks = r.blocks;
     e.latched = r.latched;
+    e.armed = r.armed;
     // S11: what a crossing step opened is told only once a host accepts it (a refused one opened nothing)
     if (r.cross === 0 || e.vanilla) engineCheckOpens(t, e, r.opens);
     // S9: a crossing is answered first: the location the step

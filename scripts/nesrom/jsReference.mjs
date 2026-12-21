@@ -15,7 +15,7 @@
  *
  * S9, a SHARED LEVEL WORLD: the walker's `room` is the AP region; its world is the carrier's (`carrier`). A move onto
  * a cell another region owns is a crossing, as the maze panel's `_executeCrossAction` makes it: the crossing is asked
- * of `sharedWorldCrossing` before the step; VANILLA switches the region; a host answers it (`jsCross` / `jsStay`).
+ * of `sharedWorldCrossing` for the cell the step ends on (S17: a move's or a reeled WAIT's); VANILLA switches the region; a host answers it (`jsCross` / `jsStay`).
  * S11, OPENED OBSTACLES: the events a step opened are `obstacleEventsOpened`'s (the maze's own answer; S14 `stepOpens` adds a remembered chest), checked once each
  * as the panel's collector does; VANILLA holds the event's item at once. A host answers a crossing first, and a
  * refused one (`jsStay`) is no step: it latched and opened nothing (as `executeMazeEntry` when its gate refuses).
@@ -109,11 +109,12 @@ export function jsHeld(w) {
 export function jsInput(w, input) {
     const world = worldOfRegion(w.rooms, w.carrier, w.room);
     const mi = mazeInput(world, input);
-    // S9: the panel asks the crossing of the intended tile, before the step
-    const DXY = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-    const crossing = input < INPUT_OF.WAIT && world.sharedWorld
-        ? sharedWorldCrossing(world, w.room, w.state.player_pos.x + DXY[input][0], w.state.player_pos.y + DXY[input][1]) : null;
     const next = mi === null ? null : step(world, w.state, mi, w.vanilla ? undefined : w.override);
+    const at = next?.player_pos;
+    const moved = !!at && (at.x !== w.state.player_pos.x || at.y !== w.state.player_pos.y);
+    // the crossing is the one of the cell the step ENDS on: a pull's reel can end elsewhere, on a WAIT too (S17,
+    // ⚖ the maintainer 2026-12-20 a8132c46 "Where they land")
+    const crossing = moved && world.sharedWorld ? sharedWorldCrossing(world, w.room, at.x, at.y) : null;
     if (next === null) {
         // the maze's facingAfterBump (mazeQueueExecutor): a refused MOVE still turns a player who has a facing
         if (input < INPUT_OF.WAIT) w.state = facingAfterBump(w.state, mi) ?? w.state;
@@ -126,7 +127,7 @@ export function jsInput(w, input) {
     w.made = []; // the checks this step made
     w.asked = crossing && !w.vanilla ? { opened } : null;
     if (!w.asked) jsOpen(w, opened);
-    if (input >= INPUT_OF.WAIT) return { loc: null, exit: null, cross: null, opened };
+    if (!moved) return { loc: null, exit: null, cross: null, opened };
     let cross = null;
     if (crossing) {
         cross = { sourceRegion: crossing.sourceRegion, targetRegion: crossing.targetRegion, exitName: crossing.exitName };
