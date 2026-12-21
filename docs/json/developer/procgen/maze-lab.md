@@ -47,9 +47,9 @@ Such an edit is refused when it is made, in the `edit` mode and in a set's open 
 
 For a paste, fill, move or stroke the sentence ends with "Nothing was changed."; the group is judged by the room it ends in, so a broken step in its middle is allowed. Undo, redo, `?gen=` and opening `edit` on a state with edits replay without asking (`createEditSession`'s `edits`), so an old list such as "arrow trap placed, then erased" still opens.
 
-**Known limit.** ATTEMPT, in the `generate` mode, adds a template to the room on screen without going through the session, so it is not checked. In a loaded room with a trap that pulls it can put a wall on the trap's tile and report the template as KEPT; that room does not load again.
+**ATTEMPT**, in the `generate` mode, adds a template to the room on screen without going through the session. It asks the same question of every place it tries (`mazeLab.openableModel`): a place that would make the room impossible to open is refused like any other illegal place, and the walk takes the next one. STEP and RUN-ALL never ask.
 
-Tests: `mazePressRefusal.test.js` (the sentences, replay, and a seeded walk of the lab's own presses) and `procgenCore/editCorePressRefusal.test.js`.
+Tests: `mazeAttemptOpens.test.js` (ATTEMPT), `mazePressRefusal.test.js` (the sentences, replay, and a seeded walk of the lab's own presses) and `procgenCore/editCorePressRefusal.test.js`.
 
 ### What LOAD accepts
 
