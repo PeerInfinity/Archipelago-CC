@@ -40,6 +40,9 @@ const solve = (doc, level, boot, goal, extra = {}) => {
 };
 const thrown = (f) => { try { f(); } catch (e) { return e; } throw new Error('expected a throw'); };
 
+// ⛓ `arrivalButtonArm` OFF: the arrival's rock freezes the tick AFTER the first, so the press at t0 meets it. ON, the first
+// tick itself is the frozen one and the same goal is refused at the button instead (its own row below).
+const L74_BUTTON_LATE = { arrivalButtonArm: false };
 const FROZEN = () => solve(ATLAS, 74, { x: 288, y: 128 }, { kind: 'reach-exit', exit: { x: 288, y: 144 } });
 const PIT = () => solve(ATLAS, 43, { x: 176, y: 448 }, { kind: 'reach-exit', exit: { x: 144, y: 64 } });
 const ORPHAN = () => solve(withoutEntity(ATLAS, 29, 'fallrock', 112, 112), 29, { x: 16, y: 224 },
@@ -69,8 +72,8 @@ describe('housekeep D1: a named throw leaves solveSegment as a SolverRefusal', (
         expect(progressKind(e)).toBe('unmodelled');
     });
 
-    it('sweep leg 631 (L74 on the L73 door\'s button): the frozen-tick press', () => {
-        const e = thrown(FROZEN);
+    it('sweep leg 631 (L74 on the L73 door\'s button), arrivalButtonArm OFF: the frozen-tick press', () => {
+        const e = withContactFidelity(L74_BUTTON_LATE, () => thrown(FROZEN));
         expect(e.name).toBe('SolverRefusal');
         expect(e instanceof SolverRefusal).toBe(true);
         expect(e.obstacle).toEqual({ kind: 'unmodelled-frozen-press', code: 'FROZEN_TICK_PRESS' });
@@ -81,6 +84,13 @@ describe('housekeep D1: a named throw leaves solveSegment as a SolverRefusal', (
         expect(e.message).toBe(e.cause.message);
         expect(progressKind(e)).toBe('unmodelled');
         expect(progressKind(e.cause)).toBe('unmodelled');
+    });
+
+    it('the same leg, arrivalButtonArm ON: no press meets a frozen tick, and the refusal names the button', () => {
+        const e = withContactFidelity({ arrivalButtonArm: true }, () => thrown(FROZEN));
+        expect(e instanceof SolverRefusal).toBe(true);
+        expect(e.obstacle).toMatchObject({ kind: 'proximity-hazard', id: 'button@288,128', tag: 'button' });
+        expect(e.message).not.toMatch(/FROZEN tick/);
     });
 
     // ⛓ PITPORT's flip (⚖ user "Harvest + flip, re-pin", 2026-10-23): ON a LIVE door on its pit is an exit (the game takes
@@ -110,8 +120,8 @@ describe('housekeep D1: a named throw leaves solveSegment as a SolverRefusal', (
 
     it('under the progress hook: the segment ends refused, its last why the refusal, no node tallies error', () => {
         let peek = null;
-        const e = thrown(() => solve(ATLAS, 74, { x: 288, y: 128 }, { kind: 'reach-exit', exit: { x: 288, y: 144 } },
-            { onProgress: (site, p) => { peek = p; } }));
+        const e = withContactFidelity(L74_BUTTON_LATE, () => thrown(() => solve(ATLAS, 74, { x: 288, y: 128 },
+            { kind: 'reach-exit', exit: { x: 288, y: 144 } }, { onProgress: (site, p) => { peek = p; } })));
         expect(e.name).toBe('SolverRefusal');
         expect(e instanceof SolverRefusal).toBe(true);
         const snap = typeof peek === 'function' ? peek() : peek;
