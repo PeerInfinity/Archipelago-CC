@@ -3,7 +3,7 @@
  * sessions, and real maze rooms, without a page.
  *
  * ⛔ MUTANTS: the edits not renumbered; a new door read with the list of the opening; a gone room's number kept as it is; the
- * redo list not renumbered; the old list dropped after a set change that didn't fit; the room looked up by its old number.
+ * redo list not renumbered; CLOSE reads the numbers with the list of now although they are older; the old list dropped after a set change that didn't fit; the room looked up by its old number.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -16,7 +16,7 @@ import { renumberRoomOp, renumberRoomRecord } from '../seedlingDemo/seedlingSetA
 import { button, door, pit, plainSeedlingSet, roomOf } from './setRooms.testkit.js';
 
 /** Rooms r0 to r3 and home; r1 has a door to r2 at (2,2). Room `index` is open. */
-const open = (index = 1, rooms = [roomOf(), roomOf({ entities: [door(2, 2, 2)] }), roomOf(), roomOf(), roomOf()]) => {
+const open = (index = 1, rooms = [roomOf(), roomOf({ entities: [door(2, 2, 2)] }), roomOf(), roomOf(), roomOf()], wrap = (session) => session) => {
     const held = plainSeedlingSet(rooms, { home: rooms.length - 1 });
     const set = held.session;
     const go = (op) => {
@@ -28,7 +28,7 @@ const open = (index = 1, rooms = [roomOf(), roomOf({ entities: [door(2, 2, 2)] }
     const read = (room) => resolveBase(adapter, { kind: 'set-room', set_id: set.record().set.set_id, room });
     const room = createEditSession(adapter, read(index));
     const follow = followRoom({
-        held, index, room, read,
+        held, index, room: wrap(room), read,
         numbers: {
             record: (at, record, remap) => renumberRoomRecord(set.record(), at, record, remap),
             op: (at, record, op, remap) => renumberRoomOp(set.record(), at, op, remap),
@@ -153,6 +153,39 @@ describe('a Seedling room', () => {
         expect(w.refs().doors).toEqual([2]);
         expect(w.room.ops()).toHaveLength(1);
         expect(w.follow.closing().gone).toEqual([]);
+    });
+
+    it('nothing fitted, so the screen has the numbers of before: CLOSE still writes each door to its own room', () => {
+        const w = open(1, undefined, (session) => ({ ...session, rebase: () => ({ ok: false }) }));
+        w.edit(place(door(3, 4, 3)));
+        w.edit(place(door(4, 4, 4)));
+        w.go({ op: 'remove-room', room: 3 });
+        w.go({ op: 'remove-room', room: 0 });
+        expect(w.follow.now()).toBe(0);
+        expect(w.refs().doors).toEqual([2, 3, 4]);
+        const { record, gone } = w.follow.closing();
+        expect(w.refs(record).doors).toEqual([1, 2]);
+        expect(gone.map(({ tile, name }) => [tile, name])).toEqual([[{ tx: 3, ty: 4 }, 'r3']]);
+    });
+
+    it('two rooms that are gone keep two numbers, and each UNDO brings its own back', () => {
+        const w = open();
+        w.edit(place(door(3, 4, 3)));
+        w.edit(place(door(4, 4, 0)));
+        w.go({ op: 'remove-room', room: 3 });
+        w.go({ op: 'remove-room', room: 0 });
+        w.follow.now();
+        const [, third, first] = w.refs().doors;
+        expect(third).not.toBe(first);
+        expect(Math.min(third, first)).toBeGreaterThanOrEqual(w.set.record().set.rooms.length);
+        expect(w.follow.closing().gone.map(({ name }) => name).sort()).toEqual(['r0', 'r3']);
+        w.set.undo();
+        w.follow.now();
+        expect(w.refs().doors[2]).toBe(0);
+        expect(w.follow.closing().gone.map(({ name }) => name)).toEqual(['r3']);
+        w.set.undo();
+        w.follow.now();
+        expect(w.refs().doors).toEqual([2, 3, 0]);
     });
 
     it('a set change that does not touch the room leaves its session alone', () => {

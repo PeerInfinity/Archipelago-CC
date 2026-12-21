@@ -76,7 +76,12 @@ export function followRoom({ held, index, room, read, numbers = null }) {
             const index = now();
             if (numbers === null) return { record: room.record(), gone: [] };
             const count = book.tokens().length;
-            const { record, gone } = numbers.record(index, room.record(), (n) => (n >= count && n < list.length ? null : n));
+            // ⛔ through the token, never by comparing with `count`: after a `move` that fitted nowhere `list` is an older numbering
+            const toNow = (n) => {
+                if (!Number.isInteger(n) || n < 0) return n;
+                return n < list.length ? book.numberOf(list[n]) : Math.max(n, count);
+            };
+            const { record, gone } = numbers.record(index, room.record(), toNow);
             return { record, gone: gone.map((ref) => ({ ...ref, name: book.nameOf(list[ref.to]) })) };
         },
     });
