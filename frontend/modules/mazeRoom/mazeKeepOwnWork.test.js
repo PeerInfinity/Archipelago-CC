@@ -189,9 +189,9 @@ describe('framedRoomEdits', () => {
     });
 
     it('the count of the room that is open there', () => {
-        expect(framedRoomEdits(frame({ edits: 2, set: { openRoom: 1 } }), 1)).toBe(2);
-        expect(framedRoomEdits(frame({ edits: 0, set: { openRoom: 1 } }), 1)).toBe(0);
-        expect(framedRoomEdits(frame({ edits: 2, set: { openRoom: 1 } }, 'edit'), 1)).toBe(2);
+        expect(framedRoomEdits(frame({ edits: 2, set: { openRoom: 1 } }))).toBe(2);
+        expect(framedRoomEdits(frame({ edits: 0, set: { openRoom: 1 } }))).toBe(0);
+        expect(framedRoomEdits(frame({ edits: 2, set: { openRoom: 1 } }, 'edit'))).toBe(2);
     });
 
     it.each([
@@ -200,11 +200,10 @@ describe('framedRoomEdits', () => {
         ['a page without the readout', { contentWindow: {} }],
         ['a refused readout with no set', frame({ status: 'refused', edits: 3 })],
         ['no room open yet', frame({ edits: 3, set: { openRoom: null } })],
-        ['another room open', frame({ edits: 3, set: { openRoom: 0 } })],
         ['its SOURCE menu switched away, the old count still there', frame({ edits: 3, set: { openRoom: 1 } }, 'generate')],
         ['no count', frame({ set: { openRoom: 1 } })],
         ['a frame that can\'t be read', { get contentWindow() { return { get __editorEdit() { throw new Error('cross-origin'); } }; } }],
     ])('%s: no edits', (_what, iframe) => {
-        expect(framedRoomEdits(iframe, 1)).toBe(0);
+        expect(framedRoomEdits(iframe)).toBe(0);
     });
 });

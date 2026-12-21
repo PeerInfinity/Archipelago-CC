@@ -103,11 +103,15 @@ describe('SECUSE W0 — the model against the witness', () => {
             expect(modelRows(W.arms['C-fire'], 3)).toEqual(gameRows('C-fire', 3));
         });
     });
-    it('ON, a RESIDUE (not this slice\'s): the t0 fire window rides the L73→L74 teleport and its t5 hit tick is refused on '
+    it('ON, a RESIDUE (not this slice\'s): the t0 fire window rides the L73→L74 teleport and its hit tick is refused on '
         + 'L74\'s arrival freeze, where the game walks on (a new world\'s Player has no fire window)', () => {
-        withContactFidelity({ secondaryUse: true }, () => {
-            expect(() => modelRows(W.arms['C-fire'])).toThrow(/a fire window's hit tick 5 falls on a FROZEN tick/);
-        });
+        // ⛓ `arrivalButtonArm` ON freezes L74's first live tick (t4); OFF, the one after it (t5).
+        for (const [arrivalButtonArm, tick] of [[false, 5], [true, 4]]) {
+            withContactFidelity({ secondaryUse: true, arrivalButtonArm }, () => {
+                expect(() => modelRows(W.arms['C-fire']))
+                    .toThrow(new RegExp(`a fire window's hit tick ${tick} falls on a FROZEN tick`));
+            });
+        }
         expect(W.arms['C-fire'].samples.slice(4).map((s) => s.level)).toEqual([74, 74, 74]);
     });
     it('ON (C4, seedling-js-xc-model): both X+C arms are the game\'s at every sample — the sword one a same-frame '

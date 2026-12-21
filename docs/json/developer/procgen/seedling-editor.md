@@ -72,7 +72,7 @@ The overlay (`seedlingSetOverlay.js`, built on `procgenCore/setOverlay.js`) is `
 | Op | Shape | Refuses when |
 |---|---|---|
 | `add-room` | `{record \| xml, name?, music?, at?}` — the payload's kind is the new room's kind | neither payload or both; the document does not parse or has no size; `at` outside `0..rooms.length`; an exit names a room the new set will not have |
-| `remove-room` | `{room, retarget?}` | it would empty the set; a transition targets the room and `retarget` does not say where it goes (the refusal lists them) |
+| `remove-room` | `{room, retarget?}` | it would empty the set; a transition targets the room and `retarget` does not say where it goes, or a `buttonroom` in another room works there (the refusal lists them) |
 | `reorder` | `{order}` — `rooms_new[i] = rooms_old[order[i]]` | `order` is not a permutation |
 | `connect` | `{from: [room, exit], to: [room, exit], one_way?, arrival?}` | an exit ordinal the room lacks; a self-join; a non-integer arrival |
 | `disconnect` | `{room, exitIndex}` | no such exit; the exit element has children; the overlay has marked that exit's entity as a location (use `unmark-location` first) |
@@ -83,6 +83,8 @@ The overlay (`seedlingSetOverlay.js`, built on `procgenCore/setOverlay.js`) is `
 | `replace-room` | `{room, record \| xml}` | neither payload or both; the document does not parse; it has a transition outside the set |
 | `set-overlay` | `{room, overlay}` | the overlay validator refuses the shape |
 | `set-overlay-field` | `{path, value}` over `OVERLAY_FIELDS` (`neverEnter`, `regions`); `value: null` deletes the key | any other path. A `regions` write recomputes the sign on every transition in the set |
+
+**A renumbering keeps every reference right.** `add-room`, `remove-room` and `reorder` rewrite everything that names a room by number: exits (`to`), pits (`<control fallthrough>`), buttons that work in another room (`<buttonroom room>`; -1 means its own room and stays), the manifest's room fields and the overlay's keys.
 
 Notes on the ops:
 

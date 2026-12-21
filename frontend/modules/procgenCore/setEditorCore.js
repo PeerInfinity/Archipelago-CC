@@ -38,6 +38,7 @@
  * substrate prices its own scan; the COLUMN the price gates is here.
  */
 
+import { GROUP_OP } from './editCore.js';
 import {
     DEFAULT_PLAYER_ID, reachableRegions, regionsOf, startRegionsOf,
 } from './rulesGraph.js';
@@ -164,6 +165,123 @@ export const removeRoomMapping = (room) => (old) => {
     if (old === room) return null;
     return old > room ? old - 1 : old;
 };
+
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓ WHICH ROOM IS IT? — a room's number changes, the room does not
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** The set ops that give rooms other numbers. */
+export const ROOM_NUMBER_OP_KINDS = Object.freeze(['add-room', 'remove-room', 'reorder']);
+
+/** …and those that leave every room where it is. ⛔ An op in neither list THROWS: a new kind has to be put in one. */
+export const ROOM_KEEPING_OP_KINDS = Object.freeze([
+    'connect', 'disconnect', 'mark-location', 'replace-room', 'set-access-rule', 'set-field', 'set-overlay',
+    'set-overlay-field', 'set-room-field', 'unmark-location',
+]);
+
+let addsSeen = 0;
+/** One number per op OBJECT: UNDO and REDO keep the object, so an ADD that comes back brings the same room back. */
+const ADD_IDS = new WeakMap();
+const addIdOf = (op) => {
+    if (!ADD_IDS.has(op)) ADD_IDS.set(op, addsSeen += 1);
+    return ADD_IDS.get(op);
+};
+
+/**
+ * ⛓⛓ **THE ROOMS OF A SET AS TOKENS**: `tokens[n]` is the identity of the room that has number n once `ops` are applied.
+ * Two equal tokens are the same room, whatever ADD, REMOVE, a move, UNDO or REDO did in between.
+ * ⛔ Not the number (it moves), not the name (two rooms can share one), not the op's place in the list (ADD, UNDO and
+ * another ADD put a different room in the same place).
+ *
+ * @param {Array<{part: string|null, count: number}>} parts  the STARTING record's rooms, part by part in number order. A
+ *   plain set is one part. A world's `add-room` and `reorder` name their part and count inside it; `remove-room` counts
+ *   over the whole world
+ * @param {object[]} ops  the set session's op list
+ * @returns {string[]}
+ */
+export function roomTokens(parts, ops) {
+    const lists = parts.map(({ part, count }) => ({
+        part, tokens: Array.from({ length: count }, (_, i) => `room:${part ?? ''}:${i}`),
+    }));
+    const listOf = (op) => {
+        const list = lists.length === 1 && op.part === undefined ? lists[0] : lists.find((l) => l.part === op.part);
+        if (!list) fail(`setEditorCore: \`${op.op}\` names part ${JSON.stringify(op.part)}, which this set does not have`);
+        return list;
+    };
+    const times = new Map();
+    const step = (op) => {
+        if (op.op === GROUP_OP) { op.ops.forEach(step); return; }
+        if (op.op === 'add-room') {
+            const list = listOf(op);
+            // ⛓ one op object can stand in the list twice, and then it made two rooms
+            const nth = (times.get(op) ?? 0) + 1;
+            times.set(op, nth);
+            list.tokens.splice(op.at ?? list.tokens.length, 0, `add:${addIdOf(op)}:${nth}`);
+        } else if (op.op === 'remove-room') {
+            let at = op.room;
+            const list = lists.find((l) => {
+                if (at < l.tokens.length) return true;
+                at -= l.tokens.length;
+                return false;
+            });
+            list.tokens.splice(at, 1);
+        } else if (op.op === 'reorder') {
+            const list = listOf(op);
+            list.tokens = op.order.map((i) => list.tokens[i]);
+        } else if (!ROOM_KEEPING_OP_KINDS.includes(op.op)) {
+            fail(`setEditorCore: roomTokens does not know the set op "${op.op}". Put it into ROOM_NUMBER_OP_KINDS (with its `
+                + 'effect) or ROOM_KEEPING_OP_KINDS.');
+        }
+    };
+    ops.forEach(step);
+    return lists.flatMap((l) => l.tokens);
+}
+
+/** The old → new number map between two token lists: `null` for a room that is gone, `undefined` for a number that named no room. */
+export const roomNumberMap = (before, after) => (old) => {
+    if (!Number.isInteger(old) || old < 0 || old >= before.length) return undefined;
+    const at = after.indexOf(before[old]);
+    return at === -1 ? null : at;
+};
+
+const ROOM_BOOKS = new WeakMap();
+/**
+ * ⛓ **THE ROOMS OF ONE SET SESSION, BY TOKEN**, with the last name each one had: a removed room can't be asked any more.
+ * One book per session object, so everything that holds the session reads the same one.
+ * @param {object} session  a set session (`editCore`)
+ * @param {object} adapter  its adapter. `roomParts(record)` when its rooms come from several documents
+ */
+export function roomBookOf(session, adapter) {
+    if (ROOM_BOOKS.has(session)) return ROOM_BOOKS.get(session);
+    const names = new Map();
+    let read = { base: null, ops: null, tokens: null };
+    const tokens = () => {
+        const base = session.baseRecord();
+        const ops = session.ops();
+        if (read.base !== base || read.ops !== ops) {
+            const parts = adapter.roomParts?.(base) ?? [{ part: null, count: adapter.bounds(base).w }];
+            read = { base, ops, tokens: Object.freeze(roomTokens(parts, ops)) };
+        }
+        return read.tokens;
+    };
+    const book = Object.freeze({
+        tokens,
+        /** The number the room has now, or null once it is gone. */
+        numberOf: (token) => {
+            const at = tokens().indexOf(token);
+            return at === -1 ? null : at;
+        },
+        /** Remember every room's name of now. Called after each change of the set. */
+        note: () => {
+            const record = session.record();
+            tokens().forEach((token, i) => names.set(token, adapter.readCell(record, i, 0)?.room?.name || `room ${i}`));
+        },
+        nameOf: (token) => names.get(token) ?? null,
+    });
+    book.note();
+    ROOM_BOOKS.set(session, book);
+    return book;
+}
 
 /**
  * ⛓⛓⛓ **§20.11 #2 — WHAT A RENUMBERING DOES TO AN OPEN ROOM SESSION.**

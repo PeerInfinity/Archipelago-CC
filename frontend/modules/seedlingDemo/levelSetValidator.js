@@ -365,7 +365,9 @@ export function parseRoomXml(xml) {
             });
         }
         if (el === 'buttonroom' && a.room !== undefined && a.room !== '') {
-            buttonRooms.push({ room: intOr(a.room, NaN), tset: intOr(a.tset, -1) });
+            buttonRooms.push({
+                room: intOr(a.room, NaN), tset: intOr(a.tset, -1), x: intOr(a.x, NaN), y: intOr(a.y, NaN),
+            });
         }
         if (el === 'finalboss') {
             finalBosses.push({ tag: intOr(a.tag, -1) });
@@ -539,7 +541,9 @@ export function indexRoom(record) {
             });
         }
         if (el === 'buttonroom' && a.room !== undefined && a.room !== '') {
-            buttonRooms.push({ room: intOr(a.room, NaN), tset: intOr(a.tset, -1) });
+            buttonRooms.push({
+                room: intOr(a.room, NaN), tset: intOr(a.tset, -1), x: intOr(a.x, NaN), y: intOr(a.y, NaN),
+            });
         }
         if (el === 'finalboss') finalBosses.push({ tag: intOr(a.tag, -1) });
         if (el === 'moonrock') moonrocks.push({ x: intOr(a.x, NaN), y: intOr(a.y, NaN) });
