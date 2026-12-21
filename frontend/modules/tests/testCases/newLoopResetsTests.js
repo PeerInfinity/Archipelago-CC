@@ -202,9 +202,18 @@ async function mazeEveryWayIn(tc) {
             return tc.pollForCondition(() => at(to), `the player on ${to.x},${to.y}`, WAIT, 20);
         };
         const ways = [...BUTTONS.map(([name, selector]) => [name, () => press(tc, selector)]),
-            ['the mana running out on a step', async () => {
+            ['the mana running out on a step by hand in a Manual block', async () => {
+                const exit = [...room().world.exits.values()].find((e) => e.targetRegion && e.targetRegion !== start);
+                gs().updatePath(exit.targetRegion, exit.exitName ?? exit.name, start);
+                for (const v of resolveQueueBlocks(L.getActionQueue()).visits) if (v.name === start) L.setBlockMode(start, v.instance, 'manual');
+                L.startProcessing();
+                const parked = await tc.pollForCondition(() => L.livePlayRegion() === start, `the queue waiting for the player in ${start}`, WAIT, 20);
+                tc.assertEqual('a step by hand is paid for: the Manual block waits', true, !!parked);
                 gs().deductMana(gs().getCurrentMana() - 0.001);
-                await step(home);
+                const back = `${Math.sign(home.x - cell.x)},${Math.sign(home.y - cell.y)}`;
+                const key = { '1,0': 'ArrowRight', '-1,0': 'ArrowLeft', '0,1': 'ArrowDown', '0,-1': 'ArrowUp' }[back];
+                room().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+                await tc.pollForCondition(() => t.seen.loops > 0, 'the new loop', 5000, 20);
             }]];
         for (const [name, go] of ways) {
             tileThere();
