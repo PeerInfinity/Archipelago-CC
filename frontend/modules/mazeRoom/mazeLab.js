@@ -908,21 +908,19 @@ export function keptTemplatesOf(summary, palette) {
     });
 }
 
-/**
- * ⛓ Where the goal stands NOW: the exit tool may have moved it since the model was made. The model's own tile when the
- * room has that exit no more.
- */
-function goalPosOf({ model, record }) {
-    const exit = record?.exits?.get(model.goalExitId ?? MAZE_DEFAULTS.goalExitId);
-    return exit ? { x: exit.x, y: exit.y } : model.goalPos;
-}
+/** ⛓ The exit a room's goal is: its first one, for a room from a file and for the room on screen alike. Moving an exit keeps its place. */
+const goalExitOf = (world) => [...world.exits.values()][0];
 
 /** The state's own oracle — one construction, every caller. */
-export const oracleFor = (state) => mazeOracle({
-    model: { ...state.model, goalPos: goalPosOf(state) },
-    items: state.palette.items ?? null,
-    budget: state.budget,
-});
+export function oracleFor(state) {
+    // ⛓ asked now: the exit tool may have moved or deleted the goal since the model was made
+    const goal = goalExitOf(state.record);
+    return mazeOracle({
+        model: goal ? { ...state.model, goalPos: { x: goal.x, y: goal.y } } : state.model,
+        items: state.palette.items ?? null,
+        budget: state.budget,
+    });
+}
 
 /**
  * ⛓ The model an ATTEMPT places with: a place that makes a room the lab can't open again (`mazePressRefusal.roomLoadError`:
@@ -2071,7 +2069,7 @@ export function loadPayload(payload, { biome = DEFAULT_MAZE_BIOME } = {}) {
      * `skeleton` block still rides onto the state below — the loaded level
      * SAYS which kind produced it.
      */
-    const goal = [...world.exits.values()][0];
+    const goal = goalExitOf(world);
     const model = mazeModel({
         seed,
         width: world.width,
@@ -2082,7 +2080,6 @@ export function loadPayload(payload, { biome = DEFAULT_MAZE_BIOME } = {}) {
         ...model,
         goalCell: Object.freeze({ tx: goal.x, ty: goal.y }),
         goalPos: Object.freeze({ x: goal.x, y: goal.y }),
-        goalExitId: goal.exit_id,
     });
     return Object.freeze({
         seed,

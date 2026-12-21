@@ -1,5 +1,7 @@
 /** lab-maze-older-issues (d) — SOLVE walks to where the goal stands now, also after the exit tool moved it (⚖ the maintainer 2026-12-20). */
 import { describe, expect, it } from 'vitest';
+import { createEditSession } from '../procgenCore/editCore.js';
+import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { applyDirective, applyEditOpToState, certify, generateStep, labPayload, loadPayload, solveState } from './mazeLab.js';
 
 const generated = () => generateStep({ seed: 1, step: 0 });
@@ -43,5 +45,36 @@ describe.each([['a generated room', generated], ['a loaded room, whose goal has 
         const before = room();
         const { x, y } = goalOf(before);
         expect(endOf(press(before, { op: 'setExit', x: 5, y: 5, exit_id: null }))).toMatchObject({ verdict: 'SOLVED', at: { x, y } });
+    });
+
+    describe('goal deleted, other exits left: SOLVE ends where it does after a save and a load', () => {
+        const place = (state, x, y) => press(state, { op: 'setExit', x, y, exit_id: null });
+        const goalless = (state) => press(state, { op: 'clearExit', x: goalOf(state).x, y: goalOf(state).y });
+        const agrees = (state, at) => {
+            expect(endOf(state)).toMatchObject({ verdict: 'SOLVED', at });
+            expect(endOf(reload(state))).toEqual(endOf(state));
+        };
+
+        it('one exit left', () => agrees(goalless(place(room(), 5, 5)), { x: 5, y: 5 }));
+
+        it('two exits left, and the first of them moved', () => {
+            const state = goalless(place(place(room(), 5, 5), 3, 5));
+            agrees(state, { x: 5, y: 5 });
+            agrees(press(state, { op: 'setExit', x: 4, y: 2, exit_id: goalOf(state).exit_id }), { x: 4, y: 2 });
+        });
+
+        it('a new exit placed after the deletion', () => agrees(place(goalless(place(room(), 5, 5)), 3, 5), { x: 5, y: 5 }));
+
+        it('a wall on the goal\'s old tile doesn\'t matter; undo of the deletion brings the goal back', () => {
+            const before = place(room(), 5, 5);
+            const { x, y } = goalOf(before);
+            const session = createEditSession(mazeEditAdapter, before.record);
+            expect(session.apply({ op: 'clearExit', x, y }).ok).toBe(true);
+            expect(session.apply({ op: 'setTile', x, y, tile: 'wall' }).ok).toBe(true);
+            agrees({ ...before, record: session.record() }, { x: 5, y: 5 });
+            session.undo();
+            session.undo();
+            expect(endOf({ ...before, record: session.record() })).toMatchObject({ verdict: 'SOLVED', at: { x, y } });
+        });
     });
 });

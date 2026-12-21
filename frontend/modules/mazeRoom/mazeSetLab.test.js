@@ -819,6 +819,19 @@ describe('⛓ lab-maze-small-fixes — a refused CLOSE in a WORLD, worded by the
         });
 
         it.each([
+            ['a link to it', { from: SEED, to: MAZE, one_way: true }],
+            ['a one-way link out of it', { from: MAZE, to: SEED, one_way: true }],
+        ])('%s: with the deletion undone the room closes, and the world derives', (_name, op) => {
+            const h = w4Session();
+            h.go({ op: 'connect', ...op });
+            const room = createEditSession(mazeEditAdapter, deserializeMazeWorld(structuredClone(h.session.record().parts.mz.entries[0].payload)));
+            const gone = new Map([...room.record().exits].filter(([id]) => id !== 'exit_3'));
+            expect(closing(h, 2, { ...room.record(), exits: gone }).error).not.toBe(null);
+            expect(closing(h, 2, room.record()).error).toBe(null);
+            expect(() => w4Bindings(h).adapterFns.deriveAtlasOf(h.session.record())).not.toThrow();
+        });
+
+        it.each([
             ['nothing deleted', { from: SEED, to: MAZE, one_way: true }, { gone: [] }],
             ['another exit deleted', { from: SEED, to: MAZE, one_way: true }, { gone: ['exit_0'] }],
             ['no link between the parts', null, {}],
