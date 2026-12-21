@@ -567,6 +567,7 @@ export class MazeRoomUI {
         this._subscribeToLoopsQueue();
         this._subscribeToLoopsNewLoop();
         this._subscribeToActiveSubstrate();
+        this._subscribeToRegionChanged();
         this._subscribeToRulesData();
         this._subscribeToRulesPending();
         this._subscribeToViewSetting();
@@ -2162,6 +2163,7 @@ export class MazeRoomUI {
         // An ordinary entry may hand back the same world object, changed.
         this._invalidateRulesReadout();
         if (payload.world === this.world && (payload.region_id ?? null) === this.currentRegionId) this._endWalkUnderWay();
+        else this._endWalkOfTheRoomLeft();
         this.world = payload.world;
         this.state = this._freshState(this.world, payload.region_id ?? null);
         this._takeChestNames(payload.region_id ?? null);
@@ -2262,6 +2264,7 @@ export class MazeRoomUI {
         if (this._unsubCostData) { this._unsubCostData(); this._unsubCostData = null; }
         if (this._unsubLoopsBegan) { this._unsubLoopsBegan(); this._unsubLoopsBegan = null; }
         if (this._unsubLoopsNewLoop) { this._unsubLoopsNewLoop(); this._unsubLoopsNewLoop = null; }
+        if (this._unsubRegionChanged) { this._unsubRegionChanged(); this._unsubRegionChanged = null; }
         if (this._unsubActiveSubstrate) { this._unsubActiveSubstrate(); this._unsubActiveSubstrate = null; }
         if (this._unsubRulesLoaded) { this._unsubRulesLoaded(); this._unsubRulesLoaded = null; }
         if (this._unsubRulesPending) { this._unsubRulesPending(); this._unsubRulesPending = null; }
@@ -2616,12 +2619,13 @@ export class MazeRoomUI {
         const walker = this._visualizer;
         if (!walker || this._loopModeOn()) return undefined;
         const { target } = walker.getState();
+        const by = walker.startedBy();
         walker.restartAt(this.currentRegionId, this.state.player_pos);
         this._giveRoomStateToWalker();
         if (walker.isWaiting()) return undefined; // it plans again, from here, when Archipelago answers
         if (this._directExploreActive) return () => this._chainDirectExplore();
         // the Playback Bot hears a region change and plans anew; in the same region its leg is still the one it wants
-        return target && !regionChanged && walker.isExternallyControlled() ? () => walker.walkToTile(target) : undefined;
+        return target && !regionChanged && walker.isExternallyControlled() ? () => walker.walkToTile({ ...target, by }) : undefined;
     }
 
     /**
@@ -2647,8 +2651,8 @@ export class MazeRoomUI {
     }
 
     /**
-     * The room the panel shows is loaded again: a walk under way ends there, whoever drives it, and a Loops queue action is
-     * answered. A walker that left through an exit itself is not under way: it goes on as in any room.
+     * The room the panel shows is loaded again, or left (`_endWalkOfTheRoomLeft`): a walk under way ends, whoever drives it, and
+     * a Loops queue action is answered. A walker that left through an exit itself is not under way: it goes on as in any room.
      */
     _endWalkUnderWay() {
         const walker = this._visualizer;
@@ -2661,6 +2665,29 @@ export class MazeRoomUI {
         }
         walker.endWalk();
         if (driven) this._publishLoopsCompleted(false);
+    }
+
+    /**
+     * The player left the room, and not by the walk's own way out: the walk is over (⚖ the maintainer 2026-12-21). Two walks
+     * go on: the Playback Bot's, which leaves the menu on purpose, and the Loops queue's, which Loops decides about.
+     */
+    _endWalkOfTheRoomLeft() {
+        if (this._loopsDrivenAction || this._visualizer?.startedBy() === 'bot') return;
+        this._endWalkUnderWay();
+    }
+
+    /**
+     * `gameState:regionChanged` is the one event that tells of every way out: a move to a place that is no maze and "Trim
+     * Path" load no room here. A walk's own crossing has set the panel's region before it. A `resync` is no move.
+     */
+    _subscribeToRegionChanged() {
+        if (!eventBus?.subscribe) return;
+        const handler = (data) => {
+            if (data?.resync || this.currentRegionId === null || data?.newRegion === this.currentRegionId) return;
+            this._endWalkOfTheRoomLeft();
+        };
+        eventBus.subscribe('gameState:regionChanged', handler, 'mazeRoom');
+        this._unsubRegionChanged = () => eventBus.unsubscribe?.('gameState:regionChanged', handler, 'mazeRoom');
     }
 
     /** As `_restartWalker`, for ↺ Reset, after the walker forgot everything: in loop mode too, and only an Explore goes on. */
@@ -2804,7 +2831,7 @@ export class MazeRoomUI {
         // Set BEFORE walkToTile: an unreachable tile sets the visualizer stuck
         // synchronously, and _onVisualizerChange reports it to the bot then.
         this._botWalkTarget = { ...target };
-        this._visualizer.walkToTile({ x: tile.x, y: tile.y, name: target.name ?? null });
+        this._visualizer.walkToTile({ x: tile.x, y: tile.y, name: target.name ?? null, by: 'bot' });
         return true;
     }
 
@@ -2818,10 +2845,10 @@ export class MazeRoomUI {
         if (!this._playbackController) {
             this._playbackController = {
                 // sdc-maze-cover-input: the clock commands move the player, so they do nothing while pending.
-                play:    (rateHz) => this._visualizerWalk('play', rateHz),
+                play:    (rateHz) => this._visualizerWalk('play', rateHz, { by: 'bot' }),
                 stop:    () => this._visualizer?.stop(),
-                step:    () => this._visualizerWalk('step'),
-                instant: () => this._visualizerWalk('instant'),
+                step:    () => this._visualizerWalk('step', { by: 'bot' }),
+                instant: () => this._visualizerWalk('instant', { by: 'bot' }),
                 reset:   () => {
                     this._agreedRoom = null; // the walker starts over, and the player with it, wherever either stood
                     this._visualizer?.freshStart();
