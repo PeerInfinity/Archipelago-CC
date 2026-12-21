@@ -1,0 +1,37 @@
+    at StateManagerProxy.initializeWorker (file://frontend/modules/stateManager/stateManagerProxy.js:253:25)
+    at new StateManagerProxy (file://frontend/modules/stateManager/stateManagerProxy.js:121:10)
+    at file://frontend/modules/stateManager/stateManagerProxySingleton.js:64:36
+    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)
+    at async file://scripts/procgen/registerPipelineSubstrates.js:56:17
+    at async main (file://CC/docs/cloud-reports/rules-er-rewire-census-evidence/tools/certify-seed.mjs:59:5)
+    at async file://CC/docs/cloud-reports/rules-er-rewire-census-evidence/tools/certify-seed.mjs:27:41
+SOURCE: seed 1 — shuffled atlas seedling-17dc1386, 46 departure(s) moved, 58843 ms
+BUILT 255 regions in 30484 ms; permissive 0
+SEED 1: 7 problems / 32 accepted / 0 threw; 18 accepted row(s); clean 109/115; wall 112299 ms
+  PROBLEM level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared (walk-in from level_101__r4c9) holding [Ghost Spear]: derived true, atlas false
+  PROBLEM level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false
+  PROBLEM level_16__r3c7 → level_98__r3c3 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false
+  PROBLEM level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false
+  PROBLEM level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false
+  PROBLEM level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false
+  PROBLEM level_60__r5c0 @ L60 flag 0: lock@128,80 cleared (walk-in from level_60__r5c9) holding [Ghost Spear]: derived true, atlas false
+  ACCEPTED-ROW level_39__r0c9 @ Level 039 - Totem Part 72,40 (walk-in from level_39__r25c9) (from level_39__r25c9): by L39 flag 8: wandlock@144,592 cleared | no AP crossing into level_39__r25c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_39__r0c9 → level_40__r35c20 (walk-in from level_39__r25c9) (from level_39__r25c9): by L39 flag 8: wandlock@144,592 cleared | no AP crossing into level_39__r25c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_39__r25c9 → level_39__r0c9 (from level_39__r25c9): by L39 flag 8: wandlock@144,592 cleared | no AP crossing into level_39__r25c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_39__r25c9 → level_39__r2c11 (from level_39__r25c9): by L39 flag 8: wandlock@144,592 cleared | no AP crossing into level_39__r25c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_57 @ Level 057 - Tentacled Beast (from level_57): by Progressive Swim | no AP crossing into level_57 from outside its world admits this arrival
+  ACCEPTED-ROW level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared (walk-in from level_63__r6c9) (from level_63__r6c9): by Progressive Swim | no AP crossing into level_63__r6c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_63__r0c1 → level_61__r0c10 (walk-in from level_63__r6c9) (from level_63__r6c9): by Progressive Swim | no AP crossing into level_63__r6c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_63__r0c1 → level_61__r6c12 (walk-in from level_63__r6c9) (from level_63__r6c9): by Progressive Swim | no AP crossing into level_63__r6c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_63__r0c1 → level_62 (walk-in from level_63__r6c9) (from level_63__r6c9): by Progressive Swim | no AP crossing into level_63__r6c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_63__r10c2 @ L63 flag 6: lightpole@48,272 cleared (walk-in from level_63__r6c9) (from level_63__r6c9): by Progressive Swim | no AP crossing into level_63__r6c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_63__r10c2 → level_61__r13c12 (walk-in from level_63__r6c9) (from level_63__r6c9): by Progressive Swim | no AP crossing into level_63__r6c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_63__r10c2 → level_65__r0c2 (walk-in from level_63__r6c9) (from level_63__r6c9): by Progressive Swim | no AP crossing into level_63__r6c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9) (from level_63__r6c9): by Ghost Spear | Progressive Swim | no AP crossing into level_63__r6c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared (from level_63__r6c9): by Progressive Swim | no AP crossing into level_63__r6c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_63__r6c9 → level_63__r0c1 (from level_63__r6c9): by Progressive Swim | no AP crossing into level_63__r6c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_63__r6c9 → level_63__r10c2 (from level_63__r6c9): by Progressive Swim | no AP crossing into level_63__r6c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_63__r6c9 → level_63__r6c15 (from level_63__r6c9): by Ghost Spear | Progressive Swim | no AP crossing into level_63__r6c9 from outside its world admits this arrival
+  ACCEPTED-ROW level_82 @ Level 082 - King of Fire (from level_82): by Dark Suit
+EXIT 0
