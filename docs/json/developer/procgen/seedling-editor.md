@@ -125,7 +125,7 @@ A `flash_seedling_gen` region opens on the EDIT arm from the pipeline's Edit ▸
 - **What a save may change.** Tiles, and every entity except the doors and AP items. A save that moves, removes or adds a door or an AP item, or resizes the room, is refused with a sentence: those cells belong to the world (a neighbour's door lands on a door's `entrance_spawn`; a location's tag is its AP identity). Entities are compared with their attribute values as strings, because `buildLevelSet` writes every OEL attribute as a string.
 - **Rules.** An edit moves no rule. A generated room's rules come from the world (`extractGenRules` copies them), and the pipeline keeps the exit fields its serializer does not write (a grown exit's `isBackExit`, from which Compile composes the back exit's gate).
 - **Certification.** A changed room is re-checked by `seedlingGenRoom.certifyGenRoom`: the generator's own oracle, under the model of the room's own draw (`redrawGenRoom`, which reproduces the draw from the payload's seed, size and knobs), with every door as a wall, once for the goal cell and once for each other location (given a pickup there). The verdict is stamped on `generation.edited` (`{certified: true}` or `{certified: false, failures}`). A room that fails is saved and flagged, never refused; the entry's `regionEditStatus` turns the stamp into the flag the pipeline and the APWorld Editor show. An unedited save returns the payload byte for byte.
-- **While the room is open, and after.** The page holds the host's document so that a remount re-opens the room. While the handed-over room is open, the page's LOAD doors (the box, a file, LOAD the VANILLA 116) refuse and say to close the handed-over room first, because the host takes the next close as the room's save. Closing or discarding the room releases the held document: the host already has the record, and each Edit ▸ sends its document again. The lab is the reader's again, and a later SOURCE switch starts the EDIT arm empty. (Before this, the arm re-took the folded copy on that switch, and `validateLevelSet` refused it as an edited set reusing its id.) The feature check `seedling-load-vanilla-after-handover` walks both halves.
+- **While the room is open, and after.** The page holds the host's document so that a remount re-opens the room. While the handed-over room is open, the page's LOAD doors (the box, a file, LOAD the VANILLA 116) refuse and say to close the handed-over room first, because the host takes the next close as the room's save. Closing or discarding the room releases the held document: the host already has the record, and each Edit ▸ sends its document again. The lab is the reader's again, and a later SOURCE switch keeps its set as it keeps any other (*A person's work is kept*, below): the live session, never the held document, because `validateLevelSet` refuses an edited set that reuses its id. The feature check `seedling-load-vanilla-after-handover` walks both halves.
 - **The Source drop-down follows.** A host navigate sets the page's Source and side drop-downs to the arm it mounts (`showSourceFor`, the helper the boot uses too), so after Edit ▸ Source reads EDIT and re-picking it does not remount. The same feature check asserts it right after the handover.
 - **Real-game rooms** (`flash_seedling`) do not open from a world. They are read-only there: their access rules come from the committed playthrough atlas, not from their layout, and a change to one goes in as a reviewed `SEEDLING_SET_PATCHES` row.
 
@@ -341,6 +341,27 @@ The set editor saves into the browser's document library by itself ([Procgen Edi
 - **Keeping the library** (⚖ the maintainer, "Ask once, at first save"). At the first save that lands, the page asks the browser once to keep this site's storage for sure (`navigator.storage.persist()`, `createPersistOnce` in `watchLibraryCore.js`), unless it already does. **Firefox shows its one-time permission prompt then**; Chromium answers by itself from how much the site is used, without a prompt (under the test driver it answers "not granted", measured). The answer is the line under the status (`#editLibraryPersist`) and `__labLibrary.persist`. A refusal or an error changes nothing else: the save stands, and a best-effort library can still be cleared by the browser when space runs low, so a download stays the backup.
 
 Tests: `seedlingDemo/watchLibraryCore.test.js` (also the leave warning both ways and the single `persist()` call), the browser row `scripts/procgen/check-seedling-lab-library.mjs` (save points, reload, Recent sets, won't-play, storage full, two tabs, a cleared lineage, a hidden page), and the in-app row `seedling-lab-library-leave-warning-navigation`.
+
+### A person's work is kept
+
+⚖ The maintainer 2026-12-21. `seedlingDemo/watchKeepWork.js` answers, for everything that would replace what the page holds, whether it goes on, asks or is refused, and holds the sentences. The page asks it (`keepWork`) before anything changes: the menu, the address, the held document, the library.
+
+| what arrives | a room open with edits | a level with edits (no room of a set) | a changed set |
+|---|---|---|---|
+| the SOURCE or SIDE menu | refused | asks | kept, and back in EDIT |
+| Edit ▸ of another panel | refused | refused | refused while it isn't saved |
+| a set by the lab panel's SEND | refused | refused | refused while it isn't saved |
+| an overlay by SEND | refused | refused | refused until its edits are undone |
+| a level by SEND | refused | refused | kept |
+| a set or an overlay in the LOAD box, a file, Recent sets, the vanilla button | refused | goes on, the level stays | a set replaces it; an overlay is refused by the set's note |
+| a level in the LOAD box | refused | asks | kept |
+
+- **The set is kept while another view is up** (`keptSet` in `watchViewer.js`): its session with its undo, its overlay, the unsaved mark and the library entry, with no room open. The other views never show it. A panel's document whose room is still open is a different thing, and has its own holder (`hostSetDocument`).
+- **What counts as an edit.** A room's edits are those not yet written by CLOSE; undone, they don't count. A level's edits don't count once it is downloaded, as at the level box.
+- **A level pasted over a room without edits** ends that room, so CLOSE can't write the level into the set.
+- ⚠ Known limits: a level edited in GENERATE is not asked about. A pasted payload whose base is a room of a set isn't counted as an edited level. A pasted OEL without a level number is called "Level 0" in the questions.
+
+Tests: `seedlingDemo/watchKeepWork.test.js` (every case and sentence) and the in-app row `seedling-lab-keeps-work`.
 
 ## Related documentation
 
