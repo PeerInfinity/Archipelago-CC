@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import * as E from './mazeRoomEngine.js';
+import { SWORD, SWORD_ACTION_LIB } from './mazeItemActions.fixtures.js';
+import { keyToMazeEntry } from './mazeKeys.js';
 import { mazeObstacleMemory } from './mazeObstacleMemory.js';
 import { createGameStateSingleton, getGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
@@ -371,49 +373,171 @@ describe('what the walker reports', () => {
     }, 30000);
 });
 
-describe('a hand press while a walk is under way', () => {
-    it.each([['the bot\'s walk', (p) => p._handleWalkToCommand({ kind: 'tile', region: 'A', x: 7, y: 2 })],
-        ['the play button\'s own walk', (p) => { p._visualizerWalk('play'); }]])('%s goes on from there to the same goal', (_n, start) => {
-        const p = panelIn(room());
-        start(p);
-        const v = p._visualizer;
-        v.step();
-        v.step();
-        const goal = v.getState().target;
-        press(p, 'S');
-        const hand = at(p.state);
-        expect(hand).toBe('3,3');
-        v.step();
-        const trail = [hand, at(p.state)];
-        expect(jumps(trail)).toEqual([]);
-        expect(v.getState().target).toMatchObject({ x: goal.x, y: goal.y });
-        const rest = walk(p, 20);
-        expect(jumps(rest)).toEqual([]);
-        expect(rest.at(-1)).toBe(`${goal.x},${goal.y}`);
-    });
-
-    it('Explore goes on when the player reaches its goal by hand', () => {
-        const p = panelIn(room());
-        p.fogEnabled = true;
+describe('during an automatic walk the keys do nothing (⚖ the maintainer 2026-12-21)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    /** Like `panelIn`, but the walker's own clock runs it; nobody ticks it by hand. */
+    function live() {
+        const p = new MazeRoomUI(null, {});
+        p.render = () => {};
+        MazeRoomUI.moduleApis = { dispatcher: { publish: vi.fn() } };
+        const w = Object.assign(room(), { manaEnabled: true, actionLib: structuredClone(SWORD_ACTION_LIB) });
+        w.exits.get('E').x = 8;
+        p.applyLoadedRegion({ region_id: 'A', world: w, arrivedFrom: null });
+        Object.assign(p, { externalInventory: new Map([[SWORD, 1]]), _perTileMoveCost: () => 1, fogEnabled: true, _computeVisibleAt: (c) => new Set([`${c.x},${c.y}`]) });
         p.seenTilesByRegion.set(p._seenSetKey(), new Set(['1,2']));
-        p._computeVisibleAt = (pos) => new Set([`${pos.x},${pos.y}`]);
-        p._onExploreButtonClick();
-        const { target } = p._visualizer.getState();
-        const d = [['E', 1, 0], ['W', -1, 0], ['S', 0, 1], ['N', 0, -1]].find(([, dx, dy]) => target.x === 1 + dx && target.y === 2 + dy);
-        press(p, d[0]);
-        expect(at(p.state)).toBe(`${target.x},${target.y}`);
-        p._visualizer.step();
-        expect(p._visualizer.getState().target).not.toBe(null);
-        expect(p._visualizer.getState().target).not.toMatchObject({ x: target.x, y: target.y });
+        p._publishLoopsCompleted = vi.fn();
+        return p;
+    }
+    const bot = (x, y) => (p) => { p._handleWalkToCommand({ kind: 'tile', region: 'A', x, y }); p.getPlaybackController().play(4); };
+    const WALKS = {
+        '▶': (p) => p._visualizerWalk('play', 4),
+        'an Explore': (p) => p._onExploreButtonClick(),
+        'the Playback Bot': bot(7, 3),
+        'the Loop queue': (p) => p._onLoopsSubstrateActionBegan({ action: { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B' } }),
+    };
+    const later = (ms) => vi.advanceTimersByTime(ms);
+    const flat = (x) => JSON.stringify(x, (k, v) => (v instanceof Set || v instanceof Map ? [...v] : v));
+    const all = (p) => flat([p.state, p._visualizer._state, p._visualizer._target, p._mazeQueue.snapshot(), p.message, p._replayDriver, getGameStateSingleton().getCurrentMana()]);
+    const KEYS = [['ArrowDown'], ['ArrowUp'], [' '], ['ArrowUp', true], [Object.values(SWORD_ACTION_LIB)[0].key], ['Backspace']];
+    /** Every way in: move, wait, turn, item, Backspace, and what the item buttons call. How many keys the page never got. */
+    const pressAll = (p) => {
+        const kept = vi.fn();
+        for (const [key, shiftKey = false] of KEYS) p._handleKeydown({ key, shiftKey, preventDefault: kept });
+        for (const [key, shiftKey = false] of KEYS.slice(3, 5)) {
+            const spec = keyToMazeEntry({ key, shiftKey }, p.world.actionLib);
+            expect(spec).toBeTruthy();
+            p._pressEntry(spec);
+        }
+        return kept.mock.calls.length;
+    };
+    const keysWork = (p) => {
+        const from = at(p.state);
+        const cells = ['S', 'N', 'W', 'E'].map((k) => { press(p, k); return at(p.state); });
+        expect(new Set([from, ...cells]).size, 'the keys move the player').toBeGreaterThan(1);
+    };
+
+    it.each(Object.entries(WALKS))('%s: the same walk, mana and end as without the presses', (_n, start) => {
+        const play = (pressing) => {
+            const p = live();
+            p._mazeQueue.add(keyToMazeEntry({ key: 'ArrowDown' }, null)); // something Backspace could take
+            start(p);
+            const trail = [at(p.state)];
+            const mana = getGameStateSingleton().getCurrentMana();
+            let pressed = 0;
+            for (let i = 0; i < 1500 && p._walkUnderWay(); i++) {
+                if (pressing) {
+                    const before = all(p);
+                    expect(pressAll(p)).toBe(KEYS.length);
+                    expect(all(p)).toBe(before);
+                    pressed += 1;
+                }
+                later(20);
+                trail.push(at(p.state));
+            }
+            expect(p._walkUnderWay()).toBe(false);
+            if (pressing) expect(pressed).toBeGreaterThan(5);
+            return { trail, paid: mana - getGameStateSingleton().getCurrentMana(), queue: p._mazeQueue.length, log: p._visualizer._log.length, ended: p._publishLoopsCompleted.mock.calls };
+        };
+        const quiet = play(false);
+        expect(new Set(quiet.trail).size).toBeGreaterThan(5);
+        expect(play(true)).toEqual(quiet);
     });
 
-    it('while the Loop queue drives the walk a key does nothing', () => {
-        const p = panelIn(room());
-        p._onLoopsSubstrateActionBegan({ action: { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B' } });
-        p._visualizer.step();
-        const before = [at(p.state), p._mazeQueue.length];
+    const OVER = {
+        'Stop': (p) => { WALKS['▶'](p); later(600); p._visualizer.stop(); },
+        'an Explore and Stop': (p) => { WALKS['an Explore'](p); later(600); p._visualizer.stop(); },
+        '"Done."': (p) => { p.world.exits.clear(); WALKS['▶'](p); later(600); expect(p._visualizer.isCompleted()).toBe(true); },
+        'stuck': (p) => {
+            for (const y of [0, 1, 2, 3, 4]) p.world.tiles[y * p.world.width + 5] = E.TILE_WALL;
+            bot(7, 2)(p);
+            expect(p._visualizer.isStuck()).toBe(true);
+        },
+        'a load that ended the walk': (p) => {
+            WALKS['▶'](p);
+            later(600);
+            p.applyLoadedRegion({ region_id: 'A', world: p.world, arrivedFrom: null });
+        },
+        'a leg of the bot, the clock still running': (p) => { bot(3, 2)(p); later(3000); expect([at(p.state), p._visualizer.isRunning()]).toEqual(['3,2', true]); },
+        'an Explore to its end': (p) => { WALKS['an Explore'](p); later(60000); expect(p._directExploreActive && !p._visualizer.isAwaitingRegionLoad()).toBe(false); },
+        'the way out through an exit, no room loaded yet': (p) => { WALKS['▶'](p); later(5000); expect([p._visualizer.isAwaitingRegionLoad(), p._visualizer.isRunning()]).toEqual([true, true]); },
+    };
+    it.each(Object.entries(OVER))('the keys work again after %s', (_n, end) => {
+        const p = live();
+        end(p);
+        expect(p._walkUnderWay()).toBe(false);
+        keysWork(p);
+    });
+
+    it('the Loop queue\'s walk, stopped in the playback bar, is still the queue\'s: the keys do nothing', () => {
+        const p = live();
+        WALKS['the Loop queue'](p);
+        later(600);
+        p._visualizer.stop();
+        const before = all(p);
+        pressAll(p);
+        expect([p._visualizer.isWalking(), all(p)]).toEqual([false, before]);
+    });
+
+    it('between two presses of Step the keys count, and the next Step goes on from there', () => {
+        const p = live();
+        const step = () => p._visualizerWalk('step');
+        step();
+        step();
+        const goal = p._visualizer.getState().target;
         press(p, 'S');
-        expect([at(p.state), p._mazeQueue.length]).toEqual(before);
+        expect(at(p.state)).toBe('3,3');
+        const trail = [at(p.state)];
+        for (let i = 0; i < 20 && !p._visualizer.isAwaitingRegionLoad(); i++) { step(); trail.push(at(p.state)); }
+        expect([jumps(trail), trail.at(-1)]).toEqual([[], `${goal.x},${goal.y}`]);
+    });
+
+    describe('a walk that waits for Archipelago is under way', () => {
+        const waiting = (clock = true) => {
+            const p = live();
+            for (const [x, y] of [[7, 0], [7, 1], [8, 1]]) p.world.tiles[y * p.world.width + x] = E.TILE_WALL;
+            p._visualizer._openChecks.add('a check with no answer yet');
+            bot(8, 0)(p);
+            if (!clock) p._visualizer._clock.stop(); // as after ⏭
+            expect([p._visualizer.isWaiting(), p._visualizer.isRunning()]).toEqual([true, clock]);
+            const before = all(p);
+            expect(pressAll(p)).toBe(KEYS.length);
+            expect(all(p)).toBe(before);
+            return p;
+        };
+        it('also when the clock stands', () => { expect(waiting(false)._walkUnderWay()).toBe(true); });
+        it('Stop ends it, and the keys work', () => {
+            const p = waiting();
+            p.getPlaybackController().stop();
+            keysWork(p);
+        });
+        it('the answer ends it: no way there still, so the walk is stuck, and the keys work', () => {
+            const p = waiting();
+            p._visualizer.settleCheck('a check with no answer yet');
+            expect([p._visualizer.isWaiting(), p._visualizer.isStuck()]).toEqual([false, true]);
+            keysWork(p);
+        });
+    });
+
+    it('an Explore stopped, its goal reached by hand, ▶: it goes on to the next', () => {
+        const p = live();
+        WALKS['an Explore'](p);
+        p._visualizer.stop();
+        const { target } = p._visualizer.getState();
+        const [key] = [['E', 1, 0], ['W', -1, 0], ['S', 0, 1], ['N', 0, -1]].find(([, dx, dy]) => target.x === 1 + dx && target.y === 2 + dy);
+        press(p, key);
+        expect(at(p.state)).toBe(`${target.x},${target.y}`);
+        p._visualizerWalk('play', 4);
+        later(1000);
+        expect(at(p.state)).not.toBe(`${target.x},${target.y}`);
+    });
+
+    it('the keys of a replay of the panel\'s own queue still take over', () => {
+        const p = live();
+        p._replayDriver = { stop: vi.fn() };
+        const stop = vi.spyOn(p, '_stopReplay').mockImplementation(() => { p._replayDriver = null; });
+        press(p, 'S');
+        expect([stop.mock.calls.length, at(p.state)]).toEqual([1, '1,3']);
     });
 });
 

@@ -486,6 +486,15 @@ export class MazeRoomVisualizer {
     isCompleted() { return this._completed; }
     isStuck() { return this._stuck; }
     isWaiting() { return this._waiting !== null; }
+    /**
+     * Is a walk under way? It waits for Archipelago, or the clock runs and there is somewhere to go: a goal, or the walker
+     * picks its own. Not between two presses of Step, and not once the walker is out through an exit.
+     */
+    isWalking() {
+        if (this._awaitingRegionLoad) return false;
+        if (this._waiting) return true;
+        return this._clock.isRunning() && (!!this._target || !this._externallyControlled);
+    }
     /** True from the step out through an exit until a room is loaded. */
     isAwaitingRegionLoad() { return this._awaitingRegionLoad; }
     isExternallyControlled() { return this._externallyControlled; }

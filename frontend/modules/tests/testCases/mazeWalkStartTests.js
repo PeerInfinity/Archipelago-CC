@@ -88,6 +88,13 @@ async function playStartsHere(tc) {
         tc.assertEqual('no jump: one cell at most between two draws', '', far.join(' '));
         if (p.currentRegionId !== ROOM) { tc.reportCondition('the walk is still in the room', false); return tc.getOverallResult(); }
 
+        const queued = p._mazeQueue.length;
+        const before = at();
+        const walking = p._visualizer.isRunning();
+        for (const key of Object.values(KEYS)) p.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        tc.reportCondition('the keys were pressed during the walk', walking);
+        tc.assertEqual('keys during the walk do nothing', `${before}, ${queued} in the queue`, `${at()}, ${p._mazeQueue.length} in the queue`);
+
         click('stop');
         const moved = byHand(2);
         p._visualizer.stop();
@@ -105,7 +112,7 @@ registerTest({
     id: 'maze-play-starts-where-you-stand',
     name: 'Maze: the play button walks on from where you stand',
     description: 'Seedling level 36 in the Maze panel: some cells by real key presses, then the real play button. The player walks on from '
-        + 'there, one cell at a time, and Stop after more keys leaves the player where they are.',
+        + 'there, one cell at a time, keys during the walk do nothing, and Stop after more keys leaves the player where they are.',
     testFunction: playStartsHere,
     category: 'Maze crossing gate',
     enabled: false,

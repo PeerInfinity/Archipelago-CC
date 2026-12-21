@@ -2451,7 +2451,7 @@ export class MazeRoomUI {
             line.appendChild(msg);
         }
         // Read-only while the loops queue drives the walk (as the queue).
-        const itemRow = this._renderItemActionButtons(!!this._loopsDrivenAction);
+        const itemRow = this._renderItemActionButtons(this._walkUnderWay());
         if (itemRow) line.appendChild(itemRow);
         const inv = this._renderInventory();
         if (inv) line.appendChild(inv);
@@ -2613,6 +2613,11 @@ export class MazeRoomUI {
         return given;
     }
 
+    /** An automatic walk is under way (the Loops queue's, ▶, Explore, the Playback Bot's): keys and item buttons do nothing (⚖ the maintainer 2026-12-21). */
+    _walkUnderWay() {
+        return !!this._loopsDrivenAction || !!this._visualizer?.isWalking?.();
+    }
+
     /** The walker is about to plan or move: hand the room over if the player changed it by hand. True when it did. */
     _takeHandPlay() {
         if (!this.state || this._agreedRoom === null || roomKeyOf(this.state) === this._agreedRoom) return false;
@@ -2622,8 +2627,7 @@ export class MazeRoomUI {
 
     /**
      * The room the panel shows is loaded again: a walk under way ends there, whoever drives it, and a Loops queue action is
-     * answered. A walker that left through an exit of
-     * its own accord is not under way: it goes on as in any room.
+     * answered. A walker that left through an exit itself is not under way: it goes on as in any room.
      */
     _endWalkUnderWay() {
         const walker = this._visualizer;
@@ -3401,7 +3405,7 @@ export class MazeRoomUI {
         // remains → walkToTile the next leg. None → publish
         // completed:true. Out-of-mana is already handled upstream by
         // _fireLoopReset (which clears tracking + publishes false).
-        // A leg can also end because the player reached its goal by hand.
+        // A leg can also end because the player reached its goal by hand, after Stop or between two Steps.
         const legMayBeOver = stepHappened || this._handPlayTaken;
         if (!vState?.target) this._handPlayTaken = false;
         if (
@@ -4847,11 +4851,10 @@ export class MazeRoomUI {
             }
             return;
         }
-        // While loops is driving, the queue mirrors the visualizer.
-        // Direct input would race the visualizer's execution. Swallow
-        // the keystroke so default browser behavior (e.g. spacebar
+        // During an automatic walk, whoever drives it, the keys do nothing.
+        // Swallow the keystroke so default browser behavior (e.g. spacebar
         // scrolling) doesn't fire either.
-        if (this._loopsDrivenAction) {
+        if (this._walkUnderWay()) {
             if (e.key === 'Backspace' || keyToMazeEntry(e, this.world.actionLib)) e.preventDefault();
             return;
         }
@@ -4882,7 +4885,7 @@ export class MazeRoomUI {
      * the item-action buttons so a click and a key are the same press.
      */
     _pressEntry(spec) {
-        if (!this.world || !this.state || this._loopsDrivenAction) return;
+        if (!this.world || !this.state || this._walkUnderWay()) return;
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         this._batchRenders(() => this._pressEntryNow(spec));
     }
