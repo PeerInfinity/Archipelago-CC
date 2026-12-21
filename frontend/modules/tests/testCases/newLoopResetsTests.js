@@ -64,7 +64,10 @@ async function withLoops(tc, { preset, panels }, run) {
         L.setAutoRestartQueue(saved.autoRestart);
         L.instantMode = saved.instant;
         gs().clearPath();
-        gs().setLoopModeActive(false); // a leaked flag would gate a later row's world
+        // Left the way the app leaves it: the flag alone would keep Loop mode's discovery settings on for the next row's world.
+        tc.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+        await centralRegistry.getPublicFunction('discovery', 'syncDiscoveryOverrides')({ loopActive: false });
+        tc.assertEqual('cleanup: Loop mode is off', false, gs().isLoopModeActive);
     }
     return tc.getOverallResult();
 }
@@ -120,7 +123,9 @@ async function jtaEveryButton(tc) {
                 await tc.pollForCondition(() => Math.abs(state().currentEnergy - gs().getCurrentMana()) < 0.5, 'the game\'s energy is the pool', WAIT, 20);
             },
             dirty() {
-                getJtaIframe().contentWindow.setEnergy(Math.max(1, state().currentEnergy - 20));
+                tc.log(`before the mark: energy ${state().currentEnergy}, pool ${gs().getCurrentMana()} of ${gs().getMaxMana()}`);
+                // Half the pool's maximum, not "20 less": the pool may stand above its maximum.
+                getJtaIframe().contentWindow.setEnergy(gs().getMaxMana() / 2);
             },
             runs: () => state().energyResetCount,
             fresh: () => state().currentEnergy > gs().getMaxMana() - 10,
