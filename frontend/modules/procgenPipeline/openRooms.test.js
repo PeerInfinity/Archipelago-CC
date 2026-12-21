@@ -75,7 +75,8 @@ const PANELS = {
         Object.assign(ui, {
             _openRooms: createOpenRooms(), rulesDoc: { at: AT }, playerId: '1', _opMessage: '', _documentToken: 0,
             _regionGenSeeds: new Map(), _roomVerdicts: new Map(), _expandedSidecarJson: new Set(), _render() {},
-            _applyOp(op) { wrote.push([op.room, op.room]); },
+            _applyOp(op) { wrote.push([op.room, op.room]); return { ok: true, applied: true, description: op.room }; },
+            _checkSavedRoom() {},
         });
         return {
             ui, wrote,

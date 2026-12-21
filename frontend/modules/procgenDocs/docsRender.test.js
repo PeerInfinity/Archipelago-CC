@@ -349,7 +349,8 @@ describe('⛓ the links the render emits', () => {
         //   474 → 476: sink tool (2026-12-20): maze-lab.md's link to maze.md's tile art and maze.md's link back
         //   476 → 478: maze press refusal (2026-12-20): maze-lab.md's link to editing-core.md (`pressRefusal`) and editing-core.md's link back
         //   478 → 481: leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced)
-        expect(checked).toBe(481);
+        //   481 → 482: edit-room-warn (2026-12-20): maze-lab.md's link to the APWorld editor's warnings after a save
+        expect(checked).toBe(482);
     });
 
     it('tags each link with the kind that produced it', () => {

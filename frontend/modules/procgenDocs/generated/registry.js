@@ -9968,10 +9968,11 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "{checksDestination, open, save, savePayload}",
+                    "short": "5 keys",
                     "type": "object",
                     "value": [
                         "checksDestination",
+                        "looserRules",
                         "open",
                         "save",
                         "savePayload"
