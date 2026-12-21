@@ -8,7 +8,7 @@
 import { registerTest } from '../testRegistry.js';
 import { labPanelInstances, openLabRoomEditor } from '../../procgenLab/labRoomEditor.js';
 import { LEVEL_OVER_EDITS_TEXT, LOAD_OVER_EDITS_TEXT, OVERLAY_OVER_EDITS_TEXT, SEND_NOT_LOADED_TEXT, SOURCE_OVER_EDITS_TEXT } from '../../procgenLab/labOpeningTexts.js';
-import { OVERLAY_OVER_SET_TEXT, SET_OVER_WORK_TEXT } from '../../seedlingDemo/watchKeepWork.js';
+import { OVERLAY_OVER_SET_TEXT, SET_OVER_WORK_ELSEWHERE_TEXT, SET_OVER_WORK_TEXT, BY_EDIT, NOTHING_HELD, keepWorkVerdict } from '../../seedlingDemo/watchKeepWork.js';
 import { ensureRoomEditorHost } from '../../procgenPipeline/regionEditors.js';
 import { freshLabPage } from './labEditPlayItTests.js';
 import { dbNameOf, endRowDb, startRowDb } from './labLibraryPlayTests.js';
@@ -164,13 +164,16 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   await ui.refused('a level by SEND', () => ui.send(level), overLevel3('level was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
   await ui.refused('a set by SEND', () => ui.send(theirs), overLevel3('set was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
   /* another panel's Edit ▸, through its real opener */
-  const refusals = [];
-  let door = null;
-  await ui.refused('a panel\'s Edit ▸', () => {
-    door = openLabRoomEditor({ page: 'seedling', arm: 'edit', room: 0, record: theirs, bus: tc.eventBus, transport: ui.lab(), onSave() {}, onLeft() {}, onRefused: (why) => refusals.push(why) });
-  }, overLevel3('room was not opened', 'Edit ▸'));
-  await wait(() => refusals.join() === 'unsaved-work', 'the panel is told that the lab holds unsaved work');
-  door.close?.();
+  const editRefused = async (label, text) => {
+    const refusals = [];
+    let door = null;
+    await ui.refused(label, () => {
+      door = openLabRoomEditor({ page: 'seedling', arm: 'edit', room: 0, record: theirs, bus: tc.eventBus, transport: ui.lab(), onSave() {}, onLeft() {}, onRefused: (why) => refusals.push(why) });
+    }, text);
+    await wait(() => refusals.join() === 'unsaved-work', `${label}: the panel is told that the lab holds unsaved work`);
+    door.close?.();
+  };
+  await editRefused('a panel\'s Edit ▸', overLevel3('room was not opened', 'Edit ▸'));
   /* a level in the LOAD box, as a payload */
   const pasted = { base: { ...ed().base, level: 5 }, edits: [] };
   await ui.cancelled('a level in the LOAD box', () => ui.loadBox(pasted), LEVEL_LOAD_ASK);
@@ -265,6 +268,9 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   await ui.refused('an overlay by SEND over a changed set', () => ui.send(overlay), OVERLAY_OVER_SET_TEXT, SEND_NOT_LOADED_TEXT);
   ui.sourceTo('generate');
   if (!await ui.arrives('generate', 'GENERATE is up, and the changed set is kept')) return;
+  await ui.refused('a set by SEND over a changed set, from GENERATE', () => ui.send(theirs), SET_OVER_WORK_ELSEWHERE_TEXT, SEND_NOT_LOADED_TEXT);
+  await editRefused('a panel\'s Edit ▸ over a changed set, from GENERATE', keepWorkVerdict({ by: BY_EDIT, what: 'levelset', setId: theirs.set_id },
+    { ...NOTHING_HELD, heldSetId: mine.set_id, unsaved: true, elsewhere: true }).refuse);
   await ui.refused('an overlay by SEND over a changed set, from GENERATE', () => ui.send(overlay), OVERLAY_OVER_SET_TEXT, SEND_NOT_LOADED_TEXT);
   if (!await back('back in EDIT with the changed set')) return;
   at('editSetUndo').click();

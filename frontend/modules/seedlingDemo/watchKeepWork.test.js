@@ -91,6 +91,21 @@ describe('a level with unsaved edits, and something sent or opened over it', () 
     });
 });
 
+describe('a set over a changed set, in another view than EDIT', () => {
+    const KEPT = Object.freeze({ ...SET, unsaved: true, elsewhere: true });
+    it('by SEND: the way out starts at the SOURCE menu', () => {
+        expect(refusal({ by: BY_SEND, what: 'levelset', setId: 'theirs' }, KEPT)).toBe('The set was not loaded, because this lab still holds unsaved work. '
+            + 'Set SOURCE to EDIT and download your set, then press SEND again.');
+    });
+    it('by Edit ▸: only the end of the sentence is another one', () => {
+        const asked = { by: BY_EDIT, what: 'levelset', setId: 'theirs' };
+        const [there, here] = [refusal(asked, KEPT), refusal(asked, { ...KEPT, elsewhere: false })];
+        const END = 'Set SOURCE to EDIT and download your set, then press Edit ▸ again.';
+        expect(there).toBe(here.replace('Download the set (or its bundle), or reload this page to discard it, then press Edit ▸ again.', END));
+        expect(there.endsWith(` it was NOT replaced. ${END}`)).toBe(true);
+    });
+});
+
 describe('an overlay by SEND', () => {
     it('is refused over a set with edits, downloaded or not', () => {
         for (const unsaved of [true, false]) {

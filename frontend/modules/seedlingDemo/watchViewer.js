@@ -4097,7 +4097,7 @@ let keptSet = null;
 const workKept = () => {
     const [set, savedHash] = keptSet ? [keptSet.session.record().set, keptSet.savedHash] : [hostSetDocument?.set, hostSetDocument?.savedHash];
     return set && savedHash ? { ...NOTHING_HELD, heldSetId: set.set_id, unsaved: levelSetContentHash(set) !== savedHash,
-        setOps: keptSet?.session.ops().length ?? 0 } : NOTHING_HELD;
+        setOps: keptSet?.session.ops().length ?? 0, elsewhere: true } : NOTHING_HELD;
 };
 let workHeld = workKept;
 const installWorkHeld = (fn) => { workHeld = fn; };
