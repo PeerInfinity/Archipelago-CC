@@ -248,7 +248,7 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   }
   if (!await back('back in EDIT from two other views')) return;
   tc.assertEqual('the changed set is still held, with its change and no room open', `${mine.set_id}/2/1/null/false`, held());
-  tc.assertEqual('the panel is told the same about it as before', envelope, told());
+  await wait(() => told() === envelope, 'the panel is told the same about it as before');
   at('editSetAddRoom').click();
   await wait(() => saves().length === 2, 'a further change is saved');
   tc.assertEqual('…into the same entry of the library', saves()[0]?.lineage_id, saves()[1]?.lineage_id);
@@ -295,8 +295,9 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   /* ── 4. the way to keep the changes and take an overlay ── */
   at('editSetAddRoom').click();
   await wait(() => ed().set.edits === 1, 'their set is changed');
+  const saved = saves().length;
   at('editDownloadSet').click();
-  await wait(() => win().__editorSetOut, 'the changed set is downloaded');
+  await wait(() => win().__editorSetOut && saves().length > saved, 'the changed set is downloaded, and that is a version too');
   await ui.refused('the download alone does not free it', () => ui.send(overlay), OVERLAY_OVER_SET_TEXT, SEND_NOT_LOADED_TEXT);
   ui.loadBox(win().__editorSetOut);
   if (!await wait(() => ed().set.rooms === 3 && ed().set.edits === 0, 'the downloaded set is loaded') || !await ui.openRoom(0, 'its room 0 is open')) return;
