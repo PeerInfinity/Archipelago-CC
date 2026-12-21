@@ -1094,36 +1094,19 @@
             "name": "Open Waters top right area to Open Waters top right area, Mithalas entrance",
             "connected_region": "Open Waters top right area, Mithalas entrance",
             "access_rule": {
-              "rule": "Or",
-              "children": [
-                {
-                  "rule": "_has_bind_song",
-                  "_original_ast_type": "helper",
-                  "_converted_from_ast": true
-                },
-                {
-                  "rule": "_has_damaging_item",
-                  "_original_ast_type": "helper",
-                  "_converted_from_ast": true,
-                  "args": [
-                    {
-                      "rule": "Constant",
-                      "args": {
-                        "value": [
-                          "Energy Form",
-                          "Beast Form",
-                          "Li and Li Song",
-                          "Baby Nautilus",
-                          "Baby Piranha",
-                          "Baby Blaster",
-                          "Urchin Costume"
-                        ]
-                      },
-                      "_converted_from_ast": true
-                    }
-                  ]
-                }
-              ]
+              "rule": "HasAny",
+              "args": {
+                "item_names": [
+                  "Baby Blaster",
+                  "Baby Nautilus",
+                  "Baby Piranha",
+                  "Beast Form",
+                  "Bind Song",
+                  "Energy Form",
+                  "Li and Li Song",
+                  "Urchin Costume"
+                ]
+              }
             }
           },
           {
