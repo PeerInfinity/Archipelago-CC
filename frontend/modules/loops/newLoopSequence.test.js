@@ -152,6 +152,21 @@ describe('auto-remove at a new loop', () => {
   });
 });
 
+describe('a game runs out of mana', () => {
+  it.each([[false, 0, ['A', 'Chest', 'B']], [true, 1, ['A', 'B']]])('with Loop mode %s: Loops says it %i times, and the queue is %j', (on, told, queue) => {
+    gs.setLoopModeActive(on);
+    loops.setAutoRemoveCompleted(true);
+    checked.push('Chest'); // checked since: an auto-remove at a new loop takes it out
+    const loopUI = { isLoopModeActive: on, getLoopState: () => loops };
+    for (const f of ['_updateManaDisplay', '_handleLoopReset', 'renderLoopPanel', '_scheduleRender', '_updateRegionsInQueue', '_updateLoopStats']) loopUI[f] = () => {};
+    new EventCoordinator(bus, loopUI, loops).subscribeToEvents();
+    log.length = 0;
+    fireLoopResetTeleport({ sourceRegion: 'S', dispatcher });
+    expect([seen('gameState:loopReset').length, seen('move').length, seen('loopState:loopReset').length]).toEqual([1, 1, told]);
+    expect([loops.getActionQueue().map((a) => a.locationName ?? a.destinationRegion), loops.isProcessing]).toEqual([queue, false]);
+  });
+});
+
 describe('the Playback Bot\'s loops', () => {
   function runner() {
     loops.costDataManager = { isLoaded: () => true };

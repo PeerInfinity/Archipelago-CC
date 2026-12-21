@@ -183,7 +183,7 @@ A wrong region change while a block is parked (a non-target exit, or the player 
 
 1. **Reset.** `gameState.triggerLoopReset()` fills the mana and publishes `gameState:loopReset`, once. Every game resets on it, and a walk under way in a maze ends (the queue's own, a replay, Explore, the bar's, the Playback Bot's). Nobody answers the queue for it: an answer would reach the new loop's queue.
 2. **Move.** `user:regionMove` to the loop start with `fromReset`, also when the player already stands there, because that loads its room anew. While Loops sends it to a player who is already there, `loops.isFocusLocked()` is true, so no game's panel comes to the front.
-3. **Announce.** `loopState:loopReset {mana, moved}` goes out, once, and what was parked goes on. `moved` says that the move was sent; the Seedling glue then sends none of its own.
+3. **Announce.** `loopState:loopReset {mana, moved}` goes out, once (not with Loop mode off, where a maze can still run out of mana), and what was parked goes on. `moved` says that the move was sent; the Seedling glue then sends none of its own.
 
 | Way in | Runs it through |
 |---|---|

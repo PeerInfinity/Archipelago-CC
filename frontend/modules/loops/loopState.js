@@ -4321,9 +4321,12 @@ export class LoopState {
     this._resetQueueState();
   }
 
-  /** The end of a new loop a game started, after its move to the start: the one `loopState:loopReset`, then go on. */
+  /**
+   * The end of a new loop a game started, after its move to the start: the one `loopState:loopReset`, then go on. With
+   * Loop mode off there is no loop to announce (a maze walk that ran out of mana): Loop Stats and the banner stay as they are.
+   */
   announceForeignNewLoop({ moved = false } = {}) {
-    this._publishLoopReset(moved);
+    if (this._gs()?.isLoopModeActive) this._publishLoopReset(moved);
     const goOn = this._goOnAfterForeignLoop;
     this._goOnAfterForeignLoop = null;
     goOn?.();
