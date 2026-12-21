@@ -1408,6 +1408,12 @@
             "_comment": "lab-world-reload (⚖ the maintainer 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), a world of a level set and a maze library. Each Seedling room is opened in the real Seedling page, painted and closed; the downloaded world loads again and every room opens with its edit. The same after a change in the maze room only. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-world-room-comes-back",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-wrong-room (⚖ the maintainer 2026-12-20, 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), a world of Seedling rooms and a maze room. A Seedling room is painted in the real Seedling page while another room is removed, while that REMOVE is undone, and while it is removed itself; the downloaded world shows which room was written and where its door leads. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-export-worker",
             "enabled": true,
             "category": "Lab sets: maze",
