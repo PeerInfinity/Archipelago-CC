@@ -357,11 +357,13 @@ export function routeBefore(goal, sphere, collected) {
  * L113's FinalDoor rule naming L114's Watcher flag, `FinalDoor.as:50`'s cross-level read) — and never the leg's own
  * location goal. Collection order, then level, then tag; `{eventId, level, tag}` each.
  */
-export function routeCarry({ goal, sphere, flags, collected, reads }) {
+export function routeCarry({ goal, goalItem, sphere, flags, collected, reads }) {
     const before = routeBefore(goal, sphere, collected);
     if (!before) return [];
-    return flags.filter((f) => Number.isInteger(f.row) && before(f.row) && reads.has(f.eventId)
-        && !(goal.kind === 'location' && goal.name === f.name))
+    // ⛓ rules-near-side-fixes: a location goal's own EVENT is never carried, whichever of its places the goal is (an
+    //   event's credit grants the same item, `goalItem`, under its own name).
+    const own = (f) => goal.kind === 'location' && (goal.name === f.name || (goalItem != null && goalItem === f.item));
+    return flags.filter((f) => Number.isInteger(f.row) && before(f.row) && reads.has(f.eventId) && !own(f))
         .sort((a, b) => a.row - b.row || a.level - b.level || a.tag - b.tag)
         .map((f) => ({ eventId: f.eventId, level: f.level, tag: f.tag }));
 }
@@ -727,8 +729,16 @@ async function main() {
         };
         // ⛓ ROUTE CARRY (opt-in): the route's collection rows, its mappable game_state flags, each level's reads
         const collected = CARRY ? collectionRows(log) : null;
-        const carryFlags = CARRY ? gameStateEventsOf(rules, '1').map((e) => ({ ...stagedFlagOf({ ...e, kind: 'game_state' }), name: e.name }))
-            .filter((f) => !f.why).map((f) => ({ ...f, row: collected.get(f.name) ?? null })) : [];
+        // ⛓ rules-near-side-fixes: an event earned in two places (a CREDIT, `credit_of`) is one flag, collected at the
+        //   earliest row of any of its places.
+        const placesOf = (name) => [name, ...Object.values(rulesRegions).flatMap((r) => (r.locations ?? [])
+            .filter((l) => l.credit_of === name).map((l) => l.name))];
+        const firstRow = (name) => {
+            const rows = placesOf(name).map((n) => collected.get(n)).filter((r) => Number.isInteger(r));
+            return rows.length ? Math.min(...rows) : null;
+        };
+        const carryFlags = CARRY ? gameStateEventsOf(rules, '1').map((e) => ({ ...stagedFlagOf({ ...e, kind: 'game_state' }), name: e.name, item: e.item }))
+            .filter((f) => !f.why).map((f) => ({ ...f, row: firstRow(f.name) })) : [];
         const levelByRegion = new Map(regions.map(([r, p]) => [r, p.level]));
         const readsCache = new Map();
         const readsOf = (level) => {
@@ -862,7 +872,7 @@ async function main() {
                 (rule) => namedGameStateEvents(rule, byItem)) : leg;
             // ⛓ ROUTE CARRY (opt-in; ⚖ test-harness staging only, as the events): the flags the route cleared before it
             const lineOnly = (reads) => { const on = lineReads(trace, a, g.rule, byItem); return new Set([...reads].filter((id) => on.has(id))); };
-            const carriedLeg = CARRY ? withRouteCarry(staged, routeCarry({ goal: g.goal, sphere: g.sphere, flags: carryFlags,
+            const carriedLeg = CARRY ? withRouteCarry(staged, routeCarry({ goal: g.goal, goalItem: g.item, sphere: g.sphere, flags: carryFlags,
                 collected, reads: LINE ? lineOnly(readsOf(pl.level)) : readsOf(pl.level) })) : staged;
             const out = ROPE_ROCK ? withRopeRockCarry(carriedLeg, ROPE_ROCK) : carriedLeg;
             seen.set(k, out);
