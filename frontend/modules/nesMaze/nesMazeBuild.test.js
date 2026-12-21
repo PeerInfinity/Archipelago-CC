@@ -169,6 +169,28 @@ describe('a new ROM starts where the player is', () => {
         expect(view.session.place()).toEqual(B);
     });
 
+    it('Reset and Load state publish the move Reset Player does, once, and none where the player is', async () => {
+        const moves = [];
+        view.draw = () => {};
+        view.getDispatcher = () => ({ publish: (name, data, o) => { moves.push([name, data, o]); goes({ ...A, region: data.targetRegion }); } });
+        load(world('Old'));
+        goes(A);
+        await played();
+        view.saved = view.session.saveState();
+        for (const press of [() => view.reset(), () => view.loadState()]) {
+            press();
+            run();
+            expect(moves).toEqual([]);
+            goes(OUT);
+            run();
+            expect(view.session.region()).toBe('Out');
+            press();
+            run();
+            expect(moves.splice(0)).toEqual([['user:regionMove', { sourceRegion: 'Out', targetRegion: 'A', exitName: null }, { initialTarget: 'bottom' }]]);
+            expect([gs.getCurrentRegion(), view.session.region()]).toEqual(['A', 'A']);
+        }
+    });
+
     it('a tape\'s console, a host that knows no place, one the app does not agree with, a room of another kind: the world\'s start', async () => {
         const cases = [
             [() => goes(OUT), { grantMode: 'held', autoplay: false }],
