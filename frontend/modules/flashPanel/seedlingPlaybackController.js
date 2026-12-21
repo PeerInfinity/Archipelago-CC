@@ -193,7 +193,9 @@ export function resolveSeedlingAtlasGoal(target, atlas, { liveLevel = null, regi
         // ⛓ OBSTACLE EVENTS — a saved obstacle's event is no pickup: its check is the game's flag (the collector's).
         // ⛓ EVENT GOALS — it is walked as the solver's `clear-tag` (`atlasEventGoal`), anchored in the room the rules
         // reach it from (its `side` region's level); a record that names no flag or no obstacle cell is refused.
-        const ev = (atlas?.events ?? []).find((x) => x.location === name);
+        // ⛓ rules-near-side-fixes: an event CREDIT is its event's goal, anchored in the CREDIT's side room (the near side).
+        const ev = (atlas?.events ?? []).find((x) => x.location === name)
+            ?? (atlas?.credits ?? []).find((x) => x.location === name);
         if (ev) {
             const regions = atlas?.regions instanceof Map ? atlas.regions : new Map(Object.entries(atlas?.regions ?? {}));
             const goal = atlasEventGoal(ev, regions.get(ev.side)?.level ?? null, name);
@@ -287,10 +289,15 @@ export function realRoomLinks(rules, regions) {
  *
  * @param {object} rules  the raw rules.json
  * @param {string} [playerId='1']
- * @returns {{events: Array<{location, eventId, level, tag, obstacle, action, side, across}>, refused: Array<{location, why}>}}
+ * ⛓ rules-near-side-fixes: an event CREDIT (`credit_of`) is listed in `credits` (the same record plus `creditOf`), never
+ * in `events`: the collector reads `events`, so a flag collects its event's own location once.
+ *
+ * @returns {{events: Array<{location, eventId, level, tag, obstacle, action, side, across}>,
+ *   credits: Array<{location, creditOf, eventId, level, tag, obstacle, action, side, across}>, refused: Array<{location, why}>}}
  */
 export function runtimeEventsOf(rules, playerId = ATLAS_CHECK_PLAYER) {
     const events = [];
+    const credits = [];
     const refused = [];
     for (const region of Object.values(rules?.regions?.[String(playerId)] ?? {})) {
         for (const loc of region?.locations ?? []) {
@@ -301,17 +308,18 @@ export function runtimeEventsOf(rules, playerId = ATLAS_CHECK_PLAYER) {
                     + `does not know — not bound as a pickup (only '${GAME_STATE_EVENT_KIND}' events are read)` });
                 continue;
             }
+            const row = { location: loc.name, eventId: loc.event_id ?? null, level: loc.obstacle?.level ?? null,
+                tag: loc.obstacle?.tag ?? null, obstacle: loc.obstacle ?? null, action: loc.action ?? null,
+                side: loc.side ?? null, across: [...(loc.across ?? [])] };
             // ⛓ rules-near-side-fixes: an event's CREDIT (`credit_of`, a second place to earn the same flag, holding the same
             // item — `seedlingObstacleEvents.eventCreditAt`) is not a second event: the flag collects the event's own location,
-            // once, whichever side set it (`SeedlingEventCollector._eventAt` reads the first row of a flag), and the item it
-            // grants is the one every rule names.
-            if (loc.credit_of !== undefined) continue;
-            events.push({ location: loc.name, eventId: loc.event_id ?? null, level: loc.obstacle?.level ?? null,
-                tag: loc.obstacle?.tag ?? null, obstacle: loc.obstacle ?? null, action: loc.action ?? null,
-                side: loc.side ?? null, across: [...(loc.across ?? [])] });
+            // once, whichever side set it (`SeedlingEventCollector` reads `events` only), and the item it grants is the one
+            // every rule names. It is the map's FOURTH class: a walk goal (its event's clear-tag, from the credit's side).
+            if (loc.credit_of !== undefined) { credits.push({ ...row, creditOf: loc.credit_of }); continue; }
+            events.push(row);
         }
     }
-    return { events, refused };
+    return { events, credits, refused };
 }
 
 /**
@@ -466,6 +474,7 @@ export function rulesAtlasOf(rules, atlases = [SEEDLING_PLAYTHROUGH_ATLAS_DOC], 
  *   exits      the rules' own `flash_seedling` sidecars (`regions`), as on the atlas arm, plus the logical
  *              sub-region links (`realRoomLinks`), each refused by name.
  *   events     ⛓ OBSTACLE EVENTS — the rules' game-state events (`runtimeEventsOf`); an unknown kind is refused.
+ *   credits    ⛓ rules-near-side-fixes — the events' CREDITS (`runtimeEventsOf`): each walks to its event from its own side.
  *
  * @param {object} o
  * @param {Array} o.entries      the vanilla arm's placement entries
@@ -513,7 +522,8 @@ export function vanillaArmPlaybackMap({ entries = [], encounters = [], reports =
         bound.push({ location: e.location, level: e.level, tag: e.tag, entityType: held.type });
     }
     const ev = runtimeEventsOf(rules, roomPlayerOf(playerId));
-    return { arm: RANDOMIZER_ARMS.VANILLA, entries: bound, refused: [...refused, ...ev.refused], events: ev.events, regions,
+    return { arm: RANDOMIZER_ARMS.VANILLA, entries: bound, refused: [...refused, ...ev.refused], events: ev.events,
+        credits: ev.credits, regions,
         links: realRoomLinks(rules, regions), ...(bosses.length ? { bosses } : {}) };
 }
 
@@ -544,7 +554,7 @@ export function realRoomPlaybackMap(loaded, rawRules, { atlases = [SEEDLING_PLAY
     if (loaded.arm === RANDOMIZER_ARMS.ATLAS) {
         const ev = runtimeEventsOf(rawRules, player);
         return { arm: RANDOMIZER_ARMS.ATLAS, entries: loaded.entries ?? [], refused: ev.refused.length ? [...(loaded.refused ?? []), ...ev.refused] : loaded.refused ?? [],
-            events: ev.events, regions, links: realRoomLinks(rawRules, regions), ...pit };
+            events: ev.events, credits: ev.credits, regions, links: realRoomLinks(rawRules, regions), ...pit };
     }
     // The vanilla arm's result carries no `arm` field (its shape predates the other two): it is the arm
     // whose load DELIVERED a rewritten set.

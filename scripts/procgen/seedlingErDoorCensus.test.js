@@ -137,12 +137,12 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
 
     // History of `gated`: rules-certifier-tail charged L54 r1c8 -> L53 r14c9 and L91 -> L89 r1c10 with Swim (+2);
     // rules-l16-l17-trap-transition closed L16 r3c7 -> L17 until the rope is cut (+1, DEPARTURE-owned: the event is L16's own).
+    // ⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21): L101's stairs are free both ways (-2), and the LANDING one,
+    //   L102 r5c9 -> L101 r4c9, was the landing-event row that goes (gatedLandingEvent 17 -> 16).
     it('(B) the gated cross-level AP exits are counted; the ones on a stairs doorway are named, each conjunct owned by rule', () => {
-        expect(c.gates).toMatchObject({ crossLevel: 320, gated: 66, gatedLandingEvent: 17, gatedLandingTerrain: 15 });
+        expect(c.gates).toMatchObject({ crossLevel: 320, gated: 64, gatedLandingEvent: 16, gatedLandingTerrain: 15 });
         expect(c.gates.apExitsWithNoConnection).toEqual([]);
         expect(c.gates.stairsRows.map((r) => `${r.apExit} ${r.owners.map((o) => o.owner).join('+')}`)).toEqual([
-            'level_101__r4c9 -> level_102__r5c9 DEPARTURE',
-            'level_102__r5c9 -> level_101__r4c9 LANDING',
             'level_12__r13c6 -> level_5__r1c1 LANDING/terrain',
             'level_16__r3c7 -> level_17 DEPARTURE',
             'level_17 -> level_16__r3c7 LANDING',
