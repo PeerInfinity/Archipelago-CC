@@ -748,6 +748,12 @@
             "_comment": "maze-panel-pulls: Seedling level 108 in the Maze panel, real key presses, items held by the app: a WAIT beside each of three armed traps pulls the player over the lava, and the panel and the app are told each part of the level; without the Dark Suit the WAIT moves nobody. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-play-starts-where-you-stand",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-walk-start: Seedling level 36 in the Maze panel: real key presses, then the real play button. The walk goes on from where the player stands, one cell at most between two draws; Stop after more keys moves nobody. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
