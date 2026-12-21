@@ -78,6 +78,12 @@ export async function worldRig(tc, { library, doc }, levelsOf) {
     }
     return await wait(() => w.__editorEdit.editList.length === 1 && tiles() !== before, label) ? tiles() : null;
   };
+  /** One click on a canvas, at a fraction of its width and height. */
+  const clickAt = (canvas, fx, fy) => {
+    const box = canvas.getBoundingClientRect();
+    const { MouseEvent } = canvas.ownerDocument.defaultView;
+    canvas.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: box.left + fx * box.width, clientY: box.top + fy * box.height }));
+  };
   const closeSeedling = (label) => {
     framed().document.getElementById('editRoomClose').click();
     return wait(() => set().foreignRoom === null && framed() === null, label);
@@ -90,5 +96,5 @@ export async function worldRig(tc, { library, doc }, levelsOf) {
   /** The level set in a downloaded world. */
   const levelSetIn = async (bytes) => (await made.bundle.readBundle(bytes, { jszip: made.jszip })).members.find((m) => m.kind === 'level-set').doc;
 
-  return { zip, levels, set, framed, wait, load, openSeedling, tiles, paint, closeSeedling, download, levelSetIn };
+  return { zip, levels, set, framed, wait, load, openSeedling, tiles, paint, clickAt, closeSeedling, download, levelSetIn };
 }

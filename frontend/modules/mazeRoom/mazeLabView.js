@@ -3000,7 +3000,6 @@ export function main() {
         const done = foldForeignRoom(foreignRoom.held, opened, returned?.set?.rooms ?? returned?.rooms ?? [], how);
         closeForeignRoom();
         if (done.what === 'refused') say(`⛔ the room came back and was REFUSED — ${done.why}`, true);
-        else if (done.said.length > 0) say(done.said.join(' '), true);
         else if (done.what === 'unchanged') {
             say(`${label} came back UNCHANGED — the reader closed it with no edit, so no `
                 + '`replace-room` was minted (an op that changes nothing is not an edit)');
@@ -3009,6 +3008,8 @@ export function main() {
                 + 'ONE `replace-room`');
         }
         setUi?.render();
+        // ⛓ after the set's render: its exit list has a line of its own when the picked door is gone, and it stood over this one
+        if (done.said?.length > 0) say(done.said.join(' '), true);
         render();
     };
 

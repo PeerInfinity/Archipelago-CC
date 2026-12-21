@@ -102,7 +102,9 @@ const testMazeOpenRoomStays = (tc) => inMazeLab(tc, {
     edit: async (label) => {
       at('labSetPalette').querySelector('button[data-type="wall"]').click();
       clickCell(WALL.x, WALL.y);
-      return wait(() => ops() === 1, label);
+      // ⛓ 00f69d36 item 6: the note promises nothing about MOVE UP any more
+      const note = `room ${set()?.openRoom} — 1 unwritten edit(s); CLOSE folds them into ONE \`replace-room\``;
+      return wait(() => ops() === 1 && at('labSetRoomNote').textContent === note, label);
     },
     close: async (label) => found(await closeRoom(label)),
     source: (value) => { at('source').value = value; at('source').dispatchEvent(new (win().Event)('change', { bubbles: true })); },
@@ -123,6 +125,55 @@ const testMazeOpenRoomStays = (tc) => inMazeLab(tc, {
 /* ── the Seedling lab ── */
 const SEEDLING_ROW = 'seedling-lab-open-room-stays';
 
+/**
+ * ⛓ ccd35b64 item 8: a door the set connects while its room is open. "first" and "second" each have a door to "home"; the CONNECT
+ * gesture joins the two. Left alone, the set's door counts after CLOSE; deleted in the room, the room's counts, and it is said.
+ * ⛔ MUTANT: CLOSE writes the open room's own doors.
+ */
+async function doorsOfNow(tc, ui, makeSet) {
+  const AT = { tx: 7, ty: 4 };
+  const door = { type: 'teleporter', x: AT.tx * 16, y: AT.ty * 16, attrs: { to: '2', playerx: '32', playery: '32', sign: '0' }, nodes: [] };
+  const doors = makeSet('open-room-doors', [door, door]);
+  const click = (canvas, fx, fy) => {
+    const box = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(new (ui.win().MouseEvent)('click', { bubbles: true, clientX: box.left + fx * box.width, clientY: box.top + fy * box.height }));
+  };
+  const doorTo = () => (ui.ed().level.entities ?? []).filter((e) => e.type === 'teleporter').map((e) => Number(e.attrs.to));
+  const connect = async () => {
+    const n = ui.ed().set.edits;
+    ui.at('editSetGesture').click();
+    click(ui.at('editSetOverview'), 0.5 / 3, 0.5);
+    click(ui.at('editSetOverview'), 1.5 / 3, 0.5);
+    return ui.wait(() => ui.ed().set.edits === n + 1, 'the doors of "first" and "second" are connected in the set');
+  };
+  ui.loadBox(doors);
+  if (!await ui.wait(() => ui.ed()?.set?.set_id === doors.set_id, 'the lab holds a set with two doors')) return false;
+  // the strip: one cell for each room, so a click needs no map geometry
+  const map = ui.at('editSetMapView');
+  if (map.checked) map.click();
+
+  if (!await ui.openRoom(0, 'doors: "first" is open')) return false;
+  ui.fire('genEditTool', 'remove');
+  const { width, height } = ui.ed().level;
+  click(ui.at('canvas'), (AT.tx + 0.5) / width, (AT.ty + 0.5) / height);
+  if (!await ui.wait(() => ui.ed().edits === 1 && doorTo().length === 0, 'its door is deleted') || !await connect() || !await ui.close('doors: CLOSE')) return false;
+  const said = `"first" was saved with your own change to its door at (${AT.tx},${AT.ty}). The door in "second" still leads to "first".`;
+  tc.reportCondition(`deleted in the room: the lab says what still leads here ("${ui.status()}")`, ui.status().includes(said));
+  if (!await ui.openRoom(0, '"first" is open again')) return false;
+  tc.assertEqual('…and the door stays deleted', '[]', j(doorTo()));
+  if (!await ui.close('"first" is closed again')) return false;
+
+  const rows = ui.ed().set.edits;
+  ui.at('editSetUndo').click();
+  ui.at('editSetUndo').click();
+  if (!await ui.wait(() => ui.ed().set.edits === rows - 2, 'the set is as it was loaded') || !await ui.openRoom(0, 'doors: "first" is open once more')
+    || !await ui.paint('it has one edit, and its door is left alone') || !await connect() || !await ui.close('doors: CLOSE again')) return false;
+  tc.reportCondition('left alone in the room: nothing is said about a door', !ui.status().includes('your own change'));
+  if (!await ui.openRoom(0, '"first" is open for the last time')) return false;
+  tc.assertEqual('…and its door leads where the set connected it', '[1]', j(doorTo()));
+  return ui.close('"first" is closed for the last time');
+}
+
 const testSeedlingOpenRoomStays = (tc) => inSeedlingLab(tc, SEEDLING_ROW, async (ui) => {
   const from = (rel) => import(/* @vite-ignore */ new URL(rel, document.baseURI).href);
   const [{ buildLevelSet }, { emptyLevel }, { stampLevelSetIdentity }] = await Promise.all([
@@ -130,8 +181,11 @@ const testSeedlingOpenRoomStays = (tc) => inSeedlingLab(tc, SEEDLING_ROW, async 
   ]);
   // ⛓ the game starts in "home", so the others can go
   const NAMES = ['first', 'second', 'home'];
-  const makeSet = (setId) => {
-    const { set } = buildLevelSet(NAMES.map((_, level) => emptyLevel({ level })), { setId });
+  const makeSet = (setId, doors = []) => {
+    const { set } = buildLevelSet(NAMES.map((_, level) => {
+      const record = emptyLevel({ level });
+      return doors[level] ? { ...record, entities: [...(record.entities ?? []), doors[level]] } : record;
+    }), { setId });
     return stampLevelSetIdentity({ ...set, rooms: set.rooms.map((r, i) => ({ ...r, name: NAMES[i] })), start: { ...set.start, level: 2 }, menu_rooms: [2] });
   };
   const mine = makeSet('open-room-stays');
@@ -158,6 +212,8 @@ const testSeedlingOpenRoomStays = (tc) => inSeedlingLab(tc, SEEDLING_ROW, async 
 
   // ⛓ a set that was not downloaded is never replaced by another panel's room
   ui.at('editDownloadSet').click();
+  if (!await doorsOfNow(tc, ui, makeSet)) return;
+  ui.at('editDownloadSet').click();
   const saved = await panelWaits(tc, lab, 'seedling', makeSet('open-room-panel'));
   tc.assertEqual('…and that is where its edit is', j([1, true]), j(saved && found(saved)));
 });
@@ -178,7 +234,8 @@ registerTest({
   name: 'Seedling lab: a room that is open with edits stays open when the set around it changes',
   description: 'lab-maze-wrong-room (⚖ the maintainer 2026-12-21): the hosted Seedling lab on the row\'s own database (asserted absent). A painted '
     + 'room stays open through a move, a REMOVE of another room and an UNDO; its own REMOVE is said, OPEN and SOURCE are refused, and an UNDO brings '
-    + 'it back; CLOSE writes it at its number of now. Then the same for a room a panel waits for. No game. Frame put back; database deleted.',
+    + 'it back; CLOSE writes it at its number of now. A door the set connects meanwhile is kept, unless it was changed in the room. Then a room a '
+    + 'panel waits for. No game. Frame put back; database deleted.',
   testFunction: testSeedlingOpenRoomStays,
   category: 'Seedling JS lab',
   enabled: false, // off by default — runs only in the test-substrates mode

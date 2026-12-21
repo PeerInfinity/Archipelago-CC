@@ -2063,12 +2063,13 @@ export function mountSetEditor({
         discardRoom({ closed: true, leftOut: gone.map(({ kind, tile, name }) => ({ kind, tile, name })) });
         stills.clear();
         const said = [...gone.map((ref) => savedWithoutText(open.name, ref, ref.name, WHERE)), ...clashes.map((ref) => ownDoorText(open.name, ref, ref.name))];
-        if (said.length > 0) say(said.join(' '), true);
-        else {
+        if (said.length === 0) {
             say(`the room session on room ${open.room} was CLOSED into the ${NOUN} — ${open.ops} room `
                 + 'edit(s) became ONE `replace-room`');
         }
         render();
+        // ⛓ after the render: refilling the exit list has a line of its own when the picked door is gone, and it stood over this one
+        if (said.length > 0) say(said.join(' '), true);
         onSetChange?.({ why: 'close' });
     });
 

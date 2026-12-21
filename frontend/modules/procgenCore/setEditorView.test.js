@@ -45,6 +45,8 @@ import { levelSetContentHash } from './levelSetReference.js';
 import { createLifetime } from './pageLifetime.js';
 import { tileTypeForPlacement } from '../flashPanel/seedlingSemantics.js';
 import { buildLevelSet } from '../seedlingDemo/levelSetExporter.js';
+import { worldSetBindings } from '../mazeRoom/mazeSetLab.js';
+import { seedlingWorld } from '../mazeRoom/setRooms.testkit.js';
 import { indexOfRoom, roomRecordOf, roomSourceKind } from '../seedlingDemo/levelSetValidator.js';
 import { createSeedlingEditAdapter } from '../seedlingDemo/seedlingEditAdapter.js';
 import { createEditSession, resolveBase } from './editCore.js';
@@ -2730,6 +2732,25 @@ describe('a room open with edits while the set changes', () => {
         expect(seen).toEqual(['room']);
     });
 
+    /** ⚖ the maintainer 2026-12-21 (f3df9821 item 4): the same line in a WORLD, with a world's own bindings. ⛔ MUTANT: the number for a gone room. */
+    it('a world\'s room, removed: the ROOM line names it, as gone from this world', () => {
+        const w = seedlingWorld();
+        const { offset } = w.spans().find((s) => s.part.id === 'mz');
+        const doc = new FakeDocument();
+        const room = { ops: () => [WALL], undoneOps: () => [], record: () => null, baseRecord: () => null, rebase: () => ({ ok: true }) };
+        const open = { room, follow: followRoom({ held: w, index: offset + 1, room, read: () => null }) };
+        const ui = mountSetEditor({
+            lifetime: createLifetime('setEditorView.test.world'), session: w.session, adapter: w.adapter, deps: {}, compileRegionAtlas, validateRegionAtlas,
+            atlasSchema: ATLAS_SCHEMA, ...worldSetBindings({ parts: w.parts, deps: {}, parseOel: parseOelLevel, drawMazeStill: () => null, gameName: 'World' }),
+            say: () => {}, roomSession: () => realNow(open), openRoomAt: () => false, discardRoom: () => {}, download: () => {}, doc,
+        });
+        ui.render();
+        const line = () => doc.getElementById('editSetIdentity').textContent;
+        expect(line()).toContain(`ROOM ${offset + 1} open with 1 edit(s)`);
+        click({ doc }, `editSetRowRemove_${offset + 1}`);
+        expect(line()).toContain('ROOM "Hub" (no longer in this world) open with 1 edit(s)');
+    });
+
     it('removed, then UNDO: it is back with its edits, and CLOSE saves them', () => {
         const { h } = mounted();
         click(h, 'editSetAddRoom');
@@ -2771,6 +2792,24 @@ describe('a room open with edits while the set changes', () => {
         expect(h.said.at(-1).text).toBe(`"${all[1]}" was saved with your own change to its door at (${mine.x / 16},${mine.y / 16}). `
             + `The door in "${all[other]}" still leads to "${all[1]}".`);
         expect(exits(1)).toHaveLength(count - 1);
+    });
+
+    /** ⛔ MUTANT: the sentence said before the render: the exit list's own line about the picked door stands over it. */
+    it('…also when that door is the one picked in the exit list', () => {
+        const { h } = mounted();
+        const exits = (room) => indexOfRoom(h.session.record().set.rooms[room]).exits;
+        const mine = exits(0).at(-1);
+        const other = [1, 2, 3, 4, 5].find((n) => n !== mine.to && exits(n).length > 0);
+        const room = h.openReal(0);
+        expect(room.apply({ op: 'remove', tx: mine.x / 16, ty: mine.y / 16 })).toMatchObject({ ok: true, applied: true });
+        expect(h.session.apply({ op: 'connect', from: [0, exits(0).length - 1], to: [other, 0] }).ok).toBe(true);
+        h.ui.render();
+        h.doc.getElementById('editSetExitList').value = String(exits(0).length - 1);
+        const all = names(h);
+        click(h, 'editRoomClose');
+        expect(h.said.map(({ text }) => text).filter((t) => t.startsWith('the exit '))).toHaveLength(1);
+        expect(h.said.at(-1).text).toBe(`"${all[0]}" was saved with your own change to its door at (${mine.x / 16},${mine.y / 16}). `
+            + `The door in "${all[other]}" still leads to "${all[0]}".`);
     });
 
     it('its new doors lead to rooms that are removed: each is left out and said, and the rest is saved', () => {
