@@ -54,7 +54,7 @@ import {
     registerAppEventBus, registerLabPanelInstance, unregisterLabPanelInstance,
 } from './labRoomEditor.js';
 import { LAB_MODULES, SHARED_LAB_MODULE_ID } from './labModules.js';
-import { LOAD_OVER_EDITS_TEXT, loadRefusedText } from './labOpeningTexts.js';
+import { loadRefusedText, sendRefusedText } from './labOpeningTexts.js';
 import { OPENING_HELD, OPENING_OPEN } from '../procgenCore/labOpening.js';
 
 /**
@@ -373,7 +373,7 @@ export class ProcgenLabPanelUI {
             if (!addressedTo(data, this.iframeId)) return;
             this.lastState = data;
             this.connected = true;
-            if (data.sendRefused !== undefined && data.sendRefused === this.presses) this._note(LOAD_OVER_EDITS_TEXT, true);
+            if (data.sendRefused !== undefined && data.sendRefused === this.presses) this._note(sendRefusedText(data.sendRefusedWhy), true);
             this._render();
         });
         this._on(LAB_EVENTS.levelChanged, (data) => {
