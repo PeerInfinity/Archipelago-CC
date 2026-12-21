@@ -205,7 +205,6 @@ import {
 // ⛓ SLICE 7: the ONE formatter/normalizer for a skeleton spec — the identity
 // line, the URL bar and this form all spell a room the same way.
 import { REFUSED_DOCUMENT, createOpeningKeeper } from '../procgenCore/labOpening.js';
-import { LEVEL_OVER_EDITS } from '../procgenCore/labProtocol.js';
 import { formatSkeleton } from '../procgenCore/skeletonKinds.js';
 import { readRoomParam } from '../procgenCore/urlParams.js';
 /**
@@ -12671,7 +12670,7 @@ async function hostLoad(payload, { library = null, send } = {}) {
         const kept = keepWork({ by, what: got.kind, setId: got.set?.set_id ?? null });
         if (kept) {
             sayRefused(kept.refuse);
-            return { refused: kept.reason };
+            return { refused: kept.reason, sendWhy: kept.sendWhy };
         }
         const held = peekHostSetDocument();
         /**
@@ -12716,11 +12715,11 @@ async function hostLoad(payload, { library = null, send } = {}) {
         holdHostSetDocument(null);
         return { refused: REFUSED_DOCUMENT };
     }
-    // ⚖ the maintainer 2026-12-21 — a level takes the page to GENERATE: not while a room is open with edits
+    // ⚖ the maintainer 2026-12-21 — a level takes the page to GENERATE: not over a room or a level with edits
     const kept = keepWork({ by, what: 'level' });
     if (kept) {
         sayRefused(kept.refuse);
-        return { refused: kept.reason, sendWhy: LEVEL_OVER_EDITS };
+        return { refused: kept.reason, sendWhy: kept.sendWhy };
     }
     pendingHostPayload = payload;
     const q = new URLSearchParams(window.location.search);

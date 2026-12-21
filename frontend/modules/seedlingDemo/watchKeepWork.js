@@ -7,6 +7,7 @@
  * ⛔ NO DOM and no state of its own, so every case is a node row.
  */
 import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpening.js';
+import { LEVEL_OVER_EDITS } from '../procgenCore/labProtocol.js';
 import { LEVEL_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT } from '../procgenLab/labOpeningTexts.js';
 import { discardForSourcePrompt } from './watchEditLevel.js';
 import { handoverRefusalOf } from './watchSetIdentity.js';
@@ -14,6 +15,16 @@ import { handoverRefusalOf } from './watchSetIdentity.js';
 /** ⚖ the maintainer 2026-12-21 — a set by SEND over unsaved work. */
 export const SET_OVER_WORK_TEXT = 'The set was not loaded, because this lab still holds unsaved work. '
     + 'CLOSE any open room and download your set, then press SEND again.';
+
+/** ⚖ the maintainer 2026-12-21 — a level with unsaved edits, and something sent or opened over it. */
+const overLevelText = (head, level, press) => `The ${head}, because level ${level} has unsaved edits. Download the level or undo its edits, `
+    + `then press ${press} again.`;
+const WHAT = Object.freeze({ levelset: 'set', overlay: 'overlay', level: 'level' });
+/** The refusal of `what` over the edited level, or null when there is none. */
+const overLevel = (by, what, level) => (level === null ? null : {
+    refuse: by === BY_EDIT ? overLevelText('room was not opened', level, 'Edit ▸') : overLevelText(`${WHAT[what]} was not loaded`, level, 'SEND'),
+    reason: REFUSED_UNSAVED_WORK,
+});
 
 /** What the page holds when there is nothing to lose. */
 export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, openRoom: null, hostRoomOpen: false, editedLevel: null });
@@ -27,7 +38,8 @@ export const BY_SEND = 'send';
  * @param {{by: string, what?: 'levelset'|'overlay'|'level', setId?: string|null}} asked
  * @param {typeof NOTHING_HELD} held  `roomEdits`: the open room's unwritten edits; `unsaved`: the set differs from its last save;
  *   `editedLevel`: the number of a level on the canvas that is no room of the set and has edits nobody downloaded, or null
- * @returns {null|{ask: string}|{refuse: string, reason: string}}  `reason`: `labOpening`'s word for the host
+ * @returns {null|{ask: string}|{refuse: string, reason: string, sendWhy?: string}}  `reason`: `labOpening`'s word for the host;
+ *   `sendWhy`: `labProtocol`'s word for the panel's SEND, where the reason doesn't say it
  */
 export function keepWorkVerdict({ by, what = null, setId = null }, held = NOTHING_HELD) {
     const roomOpen = held.roomEdits > 0;
@@ -35,11 +47,13 @@ export function keepWorkVerdict({ by, what = null, setId = null }, held = NOTHIN
         if (roomOpen) return { refuse: SOURCE_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN };
         return held.editedLevel !== null && held.heldSetId === null ? { ask: discardForSourcePrompt(held.editedLevel) } : null;
     }
-    if (what === 'level') return roomOpen ? { refuse: LEVEL_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN } : null;
+    if (what === 'level') {
+        return roomOpen ? { refuse: LEVEL_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN, sendWhy: LEVEL_OVER_EDITS } : overLevel(by, what, held.editedLevel);
+    }
     if (what === 'levelset') {
         const why = handoverRefusalOf({ ...held, handedSetId: setId });
         if (why && by === BY_SEND) return { refuse: SET_OVER_WORK_TEXT, reason: REFUSED_UNSAVED_WORK };
-        return why ? { refuse: `the HAND-OVER was REFUSED — ${why}`, reason: REFUSED_UNSAVED_WORK } : null;
+        return why ? { refuse: `the HAND-OVER was REFUSED — ${why}`, reason: REFUSED_UNSAVED_WORK } : overLevel(by, what, held.editedLevel);
     }
     return null;
 }

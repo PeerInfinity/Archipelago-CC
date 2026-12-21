@@ -26,7 +26,7 @@ describe('a room of the set, open with edits', () => {
 
     it('a level by SEND is refused', () => {
         expect(keepWorkVerdict({ by: BY_SEND, what: 'level' }, ROOM)).toEqual({
-            refuse: 'The level was not loaded, because a room with edits is still open. CLOSE it first.', reason: REFUSED_ROOM_OPEN,
+            refuse: 'The level was not loaded, because a room with edits is still open. CLOSE it first.', reason: REFUSED_ROOM_OPEN, sendWhy: 'level-over-edits',
         });
     });
 
@@ -51,6 +51,22 @@ describe('a level edited without a set', () => {
     it('the SOURCE and SIDE menus ask, with the level\'s own number', () => {
         expect(keepWorkVerdict({ by: BY_SOURCE }, LEVEL)).toEqual({ ask: 'Level 3 has unsaved edits. Discard them and change the source?' });
         expect(keepWorkVerdict({ by: BY_SOURCE }, { ...LEVEL, editedLevel: 0 })).toEqual({ ask: 'Level 0 has unsaved edits. Discard them and change the source?' });
+    });
+});
+
+describe('a level with unsaved edits, and something sent or opened over it', () => {
+    const LEVEL = Object.freeze({ ...NOTHING_HELD, editedLevel: 3 });
+    const REST = 'because level 3 has unsaved edits. Download the level or undo its edits, then press';
+    it.each([
+        ['a level by SEND', { by: BY_SEND, what: 'level' }, `The level was not loaded, ${REST} SEND again.`],
+        ['a set by SEND', { by: BY_SEND, what: 'levelset', setId: 'theirs' }, `The set was not loaded, ${REST} SEND again.`],
+        ['a panel\'s Edit ▸', { by: BY_EDIT, what: 'levelset', setId: 'theirs' }, `The room was not opened, ${REST} Edit ▸ again.`],
+    ])('%s is refused', (_n, asked, text) => {
+        expect(keepWorkVerdict(asked, LEVEL)).toEqual({ refuse: text, reason: REFUSED_UNSAVED_WORK });
+    });
+
+    it('an unsaved set is named before the level', () => {
+        expect(refusal({ by: BY_SEND, what: 'levelset', setId: 'theirs' }, { ...SET, unsaved: true, editedLevel: 3 })).toMatch(/still holds unsaved work/);
     });
 });
 

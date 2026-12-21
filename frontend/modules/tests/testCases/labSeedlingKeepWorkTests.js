@@ -6,7 +6,7 @@
 // ⛓ The rows SET their own state (⚖): a fresh frame on their own database, `window.confirm` of the frame recorded and answered, and at
 // the end the frame back on its boot query and the database deleted. No game is started.
 import { registerTest } from '../testRegistry.js';
-import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
+import { labPanelInstances, openLabRoomEditor } from '../../procgenLab/labRoomEditor.js';
 import { LEVEL_OVER_EDITS_TEXT, SEND_NOT_LOADED_TEXT, SOURCE_OVER_EDITS_TEXT } from '../../procgenLab/labOpeningTexts.js';
 import { SET_OVER_WORK_TEXT } from '../../seedlingDemo/watchKeepWork.js';
 import { ensureRoomEditorHost } from '../../procgenPipeline/regionEditors.js';
@@ -132,13 +132,16 @@ async function inSeedlingLab(tc, rowId, body) {
 }
 
 const ROW_ID = 'seedling-lab-keeps-work';
+const overLevel3 = (head, press) => `The ${head}, because level 3 has unsaved edits. Download the level or undo its edits, then press ${press} again.`;
 const LEVEL_SOURCE_ASK = 'Level 3 has unsaved edits. Discard them and change the source?';
 
 // ⛔ MUTANTS: `wireSourceSelector` without its question → the room is left; without `showSourceFor` → the menu stays on GENERATE;
-// `hostLoad` without its question for a level → SEND takes the room away; `editedLevel` always null → SOURCE drops the level's edit.
+// `hostLoad` without its question for a level → SEND takes the room away; `editedLevel` always null → SOURCE, SEND and
+// Edit ▸ drop the level's edit.
 const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) => {
   const { wait, win, ed, at, level, makeSet } = ui;
   const mine = makeSet('keeps-work-mine');
+  const theirs = makeSet('keeps-work-theirs');
   const openLevel = async (label) => {
     ui.fire('editLevel', '3');
     return wait(() => ed()?.base?.kind === 'atlas' && ed().base.level === 3 && ed().edits === 0, label);
@@ -148,6 +151,22 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   if (!await openLevel('level 3 is open') || !await ui.paint('level 3 has one edit')) return;
   await ui.cancelled('the SOURCE menu', () => ui.fire('source', 'generate'), LEVEL_SOURCE_ASK);
   await ui.cancelled('the SIDE menu', () => ui.fire('side', 'wasm'), LEVEL_SOURCE_ASK);
+  await ui.refused('a level by SEND', () => ui.send(level), overLevel3('level was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
+  await ui.refused('a set by SEND', () => ui.send(theirs), overLevel3('set was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
+  /* another panel's Edit ▸, through its real opener */
+  const refusals = [];
+  let door = null;
+  await ui.refused('a panel\'s Edit ▸', () => {
+    door = openLabRoomEditor({ page: 'seedling', arm: 'edit', room: 0, record: theirs, bus: tc.eventBus, transport: ui.lab(), onSave() {}, onLeft() {}, onRefused: (why) => refusals.push(why) });
+  }, overLevel3('room was not opened', 'Edit ▸'));
+  await wait(() => refusals.join() === 'unsaved-work', 'the panel is told that the lab holds unsaved work');
+  door.close?.();
+  /* another level, and the question answered OK: free */
+  ui.answers(true);
+  ui.fire('editLevel', '4');
+  if (!await wait(() => ed()?.base?.level === 4 && ed().edits === 0, 'another level is picked') || !await openLevel('level 3 is open once more')
+    || !await ui.paint('level 3 has one edit once more')) return;
+
   ui.answers(false);
   at('editDownload').click();
   ui.sourceTo('generate');
@@ -201,7 +220,6 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   }
 
   /* ── 3. SEND that the lab does not take, and SEND that it does ── */
-  const theirs = makeSet('keeps-work-theirs');
   at('editSetAddRoom').click();
   await wait(() => ed().set.edits === 1, 'the set is changed');
   await ui.refused('a set by SEND over a changed set', () => ui.send(theirs), SET_OVER_WORK_TEXT, SEND_NOT_LOADED_TEXT);
