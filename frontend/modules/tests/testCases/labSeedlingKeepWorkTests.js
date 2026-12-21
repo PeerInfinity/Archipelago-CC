@@ -41,8 +41,12 @@ async function inSeedlingLab(tc, rowId, body) {
       for (const type of ['input', 'change']) at(id).dispatchEvent(new (win().Event)(type, { bubbles: true }));
     };
     const arrived = (source) => win().__editorArm?.source === source && at('source').value === source && win().__watch?.source === source;
+    /** The frame's own question, recorded and answered. */
+    const asked = [];
+    let answer = false;
+    const answers = (yes) => { answer = yes; asked.length = 0; win().confirm = (text) => { asked.push(String(text)); return answer; }; };
     const ui = {
-      lab, win, at, ed, wait, fire,
+      asked, answers, lab, win, at, ed, wait, fire,
       status: () => at('status').textContent,
       sourceTo: (value) => { win().__editorArm = null; fire('source', value); },
       arrives: (source, label) => wait(() => arrived(source), label, BOOT_WAIT),
@@ -89,6 +93,16 @@ async function inSeedlingLab(tc, rowId, body) {
       tc.assertEqual('…and everything is as before', before, ui.state());
     };
 
+    /** `press` asks `text`; Cancel, and nothing moved. */
+    ui.cancelled = async (label, press, text) => {
+      const before = ui.state();
+      answers(false);
+      press();
+      await wait(() => asked.length > 0, `${label}: the lab asks`);
+      tc.assertEqual(`${label}: the question`, text, asked.join('|'));
+      tc.assertEqual('…Cancel, and everything is as before', before, ui.state());
+    };
+
     /* a level the GENERATE view made: what the panel's SEND hands over */
     const src = new URL(lab().initialSrc, location.href);
     for (const [key, value] of Object.entries({ source: 'generate', seed: '1', libraryDb: dbName })) src.searchParams.set(key, value);
@@ -113,12 +127,36 @@ async function inSeedlingLab(tc, rowId, body) {
 }
 
 const ROW_ID = 'seedling-lab-keeps-work';
+const LEVEL_SOURCE_ASK = 'Level 3 has unsaved edits. Discard them and change the source?';
 
 // ⛔ MUTANTS: `wireSourceSelector` without its question → the room is left; without `showSourceFor` → the menu stays on GENERATE;
-// `hostLoad` without its question for a level → SEND takes the room away.
+// `hostLoad` without its question for a level → SEND takes the room away; `editedLevel` always null → SOURCE drops the level's edit.
 const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) => {
   const { wait, win, ed, at, level, makeSet } = ui;
   const mine = makeSet('keeps-work-mine');
+  const openLevel = async (label) => {
+    ui.fire('editLevel', '3');
+    return wait(() => ed()?.base?.kind === 'atlas' && ed().base.level === 3 && ed().edits === 0, label);
+  };
+
+  /* ── 0. a level edited without a set ── */
+  if (!await openLevel('level 3 is open') || !await ui.paint('level 3 has one edit')) return;
+  await ui.cancelled('the SOURCE menu', () => ui.fire('source', 'generate'), LEVEL_SOURCE_ASK);
+  await ui.cancelled('the SIDE menu', () => ui.fire('side', 'wasm'), LEVEL_SOURCE_ASK);
+  ui.answers(false);
+  at('editDownload').click();
+  ui.sourceTo('generate');
+  if (!await ui.arrives('generate', 'downloaded: SOURCE changes')) return;
+  tc.assertEqual('…without a question', 0, ui.asked.length);
+  ui.sourceTo('edit');
+  if (!await ui.arrives('edit', 'back in EDIT') || !await openLevel('level 3 is open again') || !await ui.paint('level 3 has one edit again')) return;
+  ui.answers(true);
+  ui.sourceTo('generate');
+  if (!await ui.arrives('generate', 'OK: SOURCE changes')) return;
+  tc.assertEqual('…after the question', LEVEL_SOURCE_ASK, ui.asked.join('|'));
+  ui.sourceTo('edit');
+  if (!await ui.arrives('edit', 'back in EDIT once more')) return;
+
   ui.loadBox(mine);
   if (!await wait(() => ed()?.set?.set_id === mine.set_id, 'the lab holds the person\'s set')) return;
 

@@ -1,17 +1,18 @@
 /**
  * seedlingDemo/watchKeepWork — **WHAT THE SEEDLING LAB DOES WHEN SOMETHING WOULD REPLACE A PERSON'S WORK**, in one place.
  *
- * The page (`watchViewer.js`) says what it holds and what arrives; this answers go on (null) or refuse, with the sentence.
+ * The page (`watchViewer.js`) says what it holds and what arrives; this answers go on (null), ask or refuse, with the sentence.
  * ⚖ the maintainer 2026-12-21: the sentences are approved word for word. ⛔ The page asks BEFORE it changes anything: the menu,
  * the address, the frame, the document it holds, the library.
  * ⛔ NO DOM and no state of its own, so every case is a node row.
  */
 import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpening.js';
 import { LEVEL_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT } from '../procgenLab/labOpeningTexts.js';
+import { discardForSourcePrompt } from './watchEditLevel.js';
 import { handoverRefusalOf } from './watchSetIdentity.js';
 
 /** What the page holds when there is nothing to lose. */
-export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, openRoom: null, hostRoomOpen: false });
+export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, openRoom: null, hostRoomOpen: false, editedLevel: null });
 
 /** What arrives: the SOURCE or SIDE menu, a panel's Edit ▸, or the lab panel's SEND. */
 export const BY_SOURCE = 'source';
@@ -20,12 +21,16 @@ export const BY_SEND = 'send';
 
 /**
  * @param {{by: string, what?: 'levelset'|'overlay'|'level', setId?: string|null}} asked
- * @param {typeof NOTHING_HELD} held  `roomEdits`: the open room's unwritten edits; `unsaved`: the set differs from its last save
- * @returns {null|{refuse: string, reason: string}}  `reason`: `labOpening`'s word for the host
+ * @param {typeof NOTHING_HELD} held  `roomEdits`: the open room's unwritten edits; `unsaved`: the set differs from its last save;
+ *   `editedLevel`: the number of a level on the canvas that is no room of the set and has edits nobody downloaded, or null
+ * @returns {null|{ask: string}|{refuse: string, reason: string}}  `reason`: `labOpening`'s word for the host
  */
 export function keepWorkVerdict({ by, what = null, setId = null }, held = NOTHING_HELD) {
     const roomOpen = held.roomEdits > 0;
-    if (by === BY_SOURCE) return roomOpen ? { refuse: SOURCE_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN } : null;
+    if (by === BY_SOURCE) {
+        if (roomOpen) return { refuse: SOURCE_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN };
+        return held.editedLevel !== null && held.heldSetId === null ? { ask: discardForSourcePrompt(held.editedLevel) } : null;
+    }
     if (what === 'level') return roomOpen ? { refuse: LEVEL_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN } : null;
     if (what === 'levelset') {
         const why = handoverRefusalOf({ ...held, handedSetId: setId });

@@ -9225,6 +9225,8 @@ async function runEditor(params, lifetime) {
         roomEdits: openRoomEdits(),
         openRoom,
         hostRoomOpen: opening.waits(),
+        // ⛓ `roomDirty` is the level box's own test, so a downloaded edit doesn't count. A room of the set is never "a level"
+        editedLevel: session && baseTag?.kind !== 'set-room' && roomDirty() ? session.record().level : null,
     }));
     lifetime.onRetire(() => installWorkHeld(workKept));
     let baseTag = null;
@@ -12053,12 +12055,12 @@ function showPanelsFor(source) {
  */
 function wireSourceSelector(params, onSwitch) {
     showSourceFor(params);
-    // ⚖ the maintainer 2026-12-21: not over a room with edits. Refused, both menus go back: the address still names this arm.
+    // ⚖ the maintainer 2026-12-21: not over a room with edits, and an edited level is asked about. Refused or cancelled, both menus go back: the address still names this arm.
     const change = (source, side) => {
         const kept = keepWork({ by: BY_SOURCE });
-        if (!kept) return onSwitch(source, side);
+        if (!kept || (kept.ask && window.confirm(kept.ask))) return onSwitch(source, side);
         showSourceFor(readParams());
-        sayRefused(kept.refuse);
+        if (kept.refuse) sayRefused(kept.refuse);
         return undefined;
     };
     const sel = $('source');

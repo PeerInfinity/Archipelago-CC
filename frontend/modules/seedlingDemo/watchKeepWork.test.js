@@ -37,6 +37,14 @@ describe('a room of the set, open with edits', () => {
     });
 });
 
+describe('a level edited without a set', () => {
+    const LEVEL = Object.freeze({ ...NOTHING_HELD, editedLevel: 3 });
+    it('the SOURCE and SIDE menus ask, with the level\'s own number', () => {
+        expect(keepWorkVerdict({ by: BY_SOURCE }, LEVEL)).toEqual({ ask: 'Level 3 has unsaved edits. Discard them and change the source?' });
+        expect(keepWorkVerdict({ by: BY_SOURCE }, { ...LEVEL, editedLevel: 0 })).toEqual({ ask: 'Level 0 has unsaved edits. Discard them and change the source?' });
+    });
+});
+
 describe('nothing to lose: everything goes on', () => {
     const asks = [{ by: BY_SOURCE }, { by: BY_SEND, what: 'level' }, { by: BY_EDIT, what: 'levelset', setId: 'theirs' }];
     it.each([

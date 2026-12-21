@@ -44,6 +44,11 @@ export function discardPrompt(here, wanted) {
     return `Level ${here} has unsaved edits. Discard them and open level ${wanted}?`;
 }
 
+/** ⚖ the maintainer 2026-12-21, exactly as approved: the same question at the SOURCE menu. */
+export function discardForSourcePrompt(here) {
+    return `Level ${here} has unsaved edits. Discard them and change the source?`;
+}
+
 /**
  * The address bar after level `level` opened: `level` set, every other key kept (`iframeId`/`hostOrigin` included).
  * The caller hands it to `history.replaceState`, so a pick adds no history entry.
