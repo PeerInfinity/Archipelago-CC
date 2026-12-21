@@ -454,6 +454,29 @@ describe('Loop mode: the walk that runs, and is paid for, is the one the queue s
     });
 });
 
+// Follows from the general rule. Whether it stays is the maintainer's to say: the walk costs more than the queue showed.
+describe('Reset Player while the Loop queue walks', () => {
+    it.each([['a walk to an exit', { type: 'regionMove', destinationRegion: 'B' }],
+        ['an Explore', { type: 'customAction', actionName: 'explore' }]])('%s goes on from the entrance; the reset itself is free', (_n, action) => {
+        const p = panelIn(Object.assign(room(), { manaEnabled: true }));
+        Object.assign(p, { externalInventory: new Map(), rootElement: { focus() {} }, _perTileMoveCost: () => 1, _loopModeOn: () => true, fogEnabled: true });
+        p._computeVisibleAt = (pos) => new Set([`${pos.x},${pos.y}`]);
+        p.seenTilesByRegion.set(p._seenSetKey(), new Set(['1,2']));
+        const gs = getGameStateSingleton();
+        const mana = gs.getCurrentMana();
+        p._onLoopsSubstrateActionBegan({ action: { sourceRegion: 'A', ...action } });
+        for (let i = 0; i < 3; i++) p._visualizer.step();
+        const paid = mana - gs.getCurrentMana();
+        const { cursor } = p._mazeQueue.snapshot();
+        p._onResetPlayerClick();
+        expect([at(p.state), mana - gs.getCurrentMana(), p._mazeQueue.snapshot().cursor]).toEqual(['1,2', paid, cursor]);
+        const trail = [at(p.state)];
+        for (let i = 0; i < 60 && p._loopsDrivenAction && !p._visualizer._awaitingRegionLoad; i++) { p._visualizer.step(); trail.push(at(p.state)); }
+        expect(jumps(trail)).toEqual([]);
+        expect(trail.length).toBeGreaterThan(2);
+    });
+});
+
 describe('without a hand move nothing is handed over', () => {
     it('in walks through real rooms', () => {
         for (const n of LEVELS.slice(0, 12)) {
