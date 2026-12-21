@@ -143,6 +143,22 @@ export const TEST_BATCHES = Object.freeze({
         // No WebGPU: every one of these rows ran green in fast, which launches
         // without it.
     }),
+    mystery: Object.freeze({
+        description:
+            'The Mystery mode and Action Nodes rows: the case links and the bot '
+            + 'playing them, and the Action Nodes runtime, its cards and its time. '
+            + 'Split from fast on 2026-12-21 (⚖ the maintainer, "Split it"), when '
+            + 'fast read 60 % of its budget (357.1 s of 600 s, train 504; '
+            + 'HEADROOM_WARN_FRACTION is 0.7); these 28 rows were about 120 s of '
+            + 'it. On push, and on the bundled boot on push too '
+            + '(test-templates.yml, substrates-bundled-mystery), so moving them '
+            + 'out of fast kept their bundled coverage.',
+        // The category is set on BOTH sides of each row, as for incremental. The
+        // Action Nodes rows of category 'Playback Bot' stay in playback-bot.
+        categories: Object.freeze(['Mystery mode', 'ActionNodes']),
+        // No WebGPU: every one of these rows ran green in fast, which launches
+        // without it.
+    }),
     apworld: Object.freeze({
         description:
             'The apworld editor rows. Over half of the substrate roster, so '
