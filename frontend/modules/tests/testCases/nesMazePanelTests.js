@@ -887,7 +887,7 @@ async function strikeWith(tc, action, jsKey) {
         for (let i = 0; i < 4 && selected() !== want; i++) await tap('Shift');
         tc.assertEqual(`nes: the ${action} is selected`, want, selected());
     }
-    await tap(jsKey);
+    await tap(view ? 'z' : jsKey); // the pad's A is Z, whatever is selected
 }
 
 async function rememberedRockAndChest(tc) {
@@ -1038,17 +1038,19 @@ async function pullTrap(tc) {
 
 async function ropeCut(tc) {
     const rgb = NES_MASTER_RGB[quantise(parseCssColour(ROPE_COLOUR))], abgr = (0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16)) >>> 0;
-    const upIn = (view) => tc.pollForCondition(() => !!getPanelInstance()?._nesView === (view === 'nes') && placeIn(getPanelInstance()) === '1,1',
-        `${view}: the player stands on 1,1`, 30000, 50);
+    const upIn = (view, at) => tc.pollForCondition(() => !!getPanelInstance()?._nesView === (view === 'nes') && placeIn(getPanelInstance()) === at,
+        `${view}: the player stands on ${at}`, 30000, 50);
     const event = () => { const s = snapshotOf(tc); return `${checkedSet(s).has(ROPE_EVENT)} ${Number(s?.inventory?.[ROPE_EVENT] ?? 0)}`; };
     /** In the NES view: how much of the screen has the rope's colour. */
     const drawn = () => pixelsOf(getPanelInstance()._nesView).filter((v) => v === abgr).length;
     const through = [[RIGHT, '2,1'], [RIGHT, '3,1'], [RIGHT, '4,1'], [RIGHT, '5,1']];
+    const out = [RIGHT, '2,1'], aside = [LEFT, '1,1']; // the hall: in on its exit's cell, off it, and the next step goes back
+    const fromExit = [[LEFT, '5,1'], [LEFT, '4,1'], [LEFT, '3,1']];
     const said = {};
     for (const [first, second] of [['nes', 'js'], ['js', 'nes']]) {
         await withView(tc, first, async () => {
             await loadFresh(tc, ropeAndHall(), `nes-maze-rope-${first}`);
-            const up = await upIn(first);
+            const up = await upIn(first, '1,1');
             tc.reportCondition(`${first}: the view is up, the rope's event not made`, !!up && event() === 'false 0');
             if (!up) return;
             if (!await walkKeys(tc, first, 'picks up the spear and goes to the rope', through.slice(0, 2))) return;
@@ -1064,17 +1066,17 @@ async function ropeCut(tc) {
                 const gone = await tc.pollForCondition(() => drawn() < whole, 'the rope is gone from the NES screen', 5000, 50);
                 tc.reportCondition(`nes: the rope is gone from the screen (${whole} px, now ${drawn()})`, !!gone);
             }
-            if (!await walkKeys(tc, first, 'walks through it and leaves by the exit', [...through.slice(2), [RIGHT, '1,1']])) return;
-            if (!await walkKeys(tc, first, 'comes back: the rope is still cut', [[RIGHT, '1,1'], ...through, [RIGHT, '1,1']])) return;
-            // the other view from the next region load on; a new console stands at the world's start, as the JS view does
+            if (!await walkKeys(tc, first, 'walks through it and leaves by the exit', [...through.slice(2), out])) return;
+            if (!await walkKeys(tc, first, 'comes back: the rope is still cut', [aside, [RIGHT, '6,1'], ...fromExit, ...through.slice(2), out, aside])) return;
+            // the other view from the next region load on: the JS view stands on the exit's cell, a new console at the world's start
             await settingsManager.updateSetting(MAZE_VIEW_SETTING, second, { persist: false });
             getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: RIGHT, bubbles: true }));
-            const other = await upIn(second);
+            const other = await upIn(second, second === 'js' ? '6,1' : '1,1');
             getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: RIGHT, bubbles: true }));
             await padReleased(tc, getPanelInstance());
             tc.reportCondition(`${first} to ${second}: the other view is up`, !!other);
             if (!other) return;
-            if (!await walkKeys(tc, second, 'the rope is cut in the other view too', through)) return;
+            if (!await walkKeys(tc, second, 'the rope is cut in the other view too', second === 'js' ? fromExit : through)) return;
             await tc.stateManager.pingWorker('after-rope', 5000);
             tc.assertEqual(`${first}, then ${second}: the event was made once`, 'true 1', event());
             said[first] = JSON.stringify([...checkedSet(snapshotOf(tc))].sort());

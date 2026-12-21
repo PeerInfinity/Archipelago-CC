@@ -13,7 +13,7 @@ import { IN_TURN, IN_USE } from './packedStepper.js';
 import { SPEAR } from './blockWorld.testkit.js';
 import { pressInput } from './trapWorld.testkit.js';
 import { strikeRig } from './ropeLegs.testkit.js';
-import { ELSEWHERE_EVENT, POLE_EVENT, ROPE_EVENT, ropeFixtureRules } from './ropeWorld.testkit.js';
+import { ELSEWHERE_EVENT, POLE_EVENT, ROPE_EVENT, ropeAndHall, ropeFixtureRules } from './ropeWorld.testkit.js';
 
 const FIX = ropeFixtureRules();
 const E = 1, S = 2, W = 3, USE = IN_USE;
@@ -99,6 +99,23 @@ describe('the look and the state follow each other', () => {
             expect(s.rig.divergences).toEqual([]);
             s.expectLook(name);
         }
+    });
+
+    it('a refused exit (STAY) leaves the cut as it was, in the state and in the picture', () => {
+        const s = strikeRig(ropeAndHall());
+        s.give(SPEAR);
+        s.go(E, E, E, USE, E, E);
+        expect([s.rig.model.x, s.rig.model.broken[0]]).toEqual([5, 1]); // through the rope, beside the exit
+        s.expectLook('beside the exit');
+        const before = s.held(), picture = Uint32Array.from(s.box.fb);
+        s.rig.exitsPolicy = 'cycle'; s.rig.exitCycle = 1; // STAY
+        s.go(E);
+        s.settle();
+        expect(s.rig.tally.stays).toBe(1);
+        expect(s.held()).toBe(before);
+        s.expectLook('after STAY');
+        expect(s.box.fb).toEqual(picture);
+        expect(s.rig.divergences).toEqual([]);
     });
 
     it('the event of another place opens the pole or the door when it comes, wherever the player stands', () => {
