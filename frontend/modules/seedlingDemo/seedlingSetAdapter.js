@@ -81,7 +81,7 @@
 
 import { saveRefusal } from './entityLinks.js';
 import {
-    canonicalJson, createEditSession, foldEdits, group,
+    canonicalJson, createEditSession, foldEdits, group, isGroup,
 } from '../procgenCore/editCore.js';
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
 import { ruleSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
@@ -320,6 +320,29 @@ export function renumberRoomRecord(record, index, levelRecord, remap) {
     });
     return { record: next.source.record, gone };
 }
+
+/**
+ * ⛓ The same for ONE EDIT of an open room (`watchEdit`'s ops): the room number a placed body, or a changed attribute list,
+ * carries. ⛔ `remap` has a number for every room here (`setRoomFollow.js`), so nothing is left out of an edit.
+ * ⚠ An `attrs` op doesn't say what stands on the cell; its keys do, as each of the three belongs to one kind of element.
+ */
+export function renumberRoomOp(record, index, op, remap) {
+    if (isGroup(op)) {
+        const ops = op.ops.map((o) => renumberRoomOp(record, index, o, remap));
+        return ops.every((o, i) => o === op.ops[i]) ? op : group(op.label, ops);
+    }
+    if (op.op !== 'place' && op.op !== 'attrs') return op;
+    const attrs = op.attrs ?? {};
+    const type = op.type ?? ('to' in attrs ? 'teleporter' : 'fallthrough' in attrs ? 'control' : 'room' in attrs ? 'buttonroom' : null);
+    if (type === null) return op;
+    const body = { type, x: 0, y: 0, attrs };
+    const alone = { ...EMPTY_ROOM_RECORD, entities: [body] };
+    const [next] = renumberRoomRecord(record, index, alone, remap).record.entities;
+    return canonicalJson(next.attrs) === canonicalJson(attrs) ? op : { ...op, attrs: next.attrs };
+}
+
+/** What `indexOfRoom` needs around a single body. */
+const EMPTY_ROOM_RECORD = Object.freeze({ width: 10, height: 10, layers: Object.freeze([]) });
 
 /** The tile numbers the lab shows for an entity. */
 const tileOf = ({ x, y }) => ({ tx: Math.floor(x / TILE_PX), ty: Math.floor(y / TILE_PX) });

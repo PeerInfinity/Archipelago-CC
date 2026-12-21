@@ -277,6 +277,10 @@ export function roomBookOf(session, adapter) {
             tokens().forEach((token, i) => names.set(token, adapter.readCell(record, i, 0)?.room?.name || `room ${i}`));
         },
         nameOf: (token) => names.get(token) ?? null,
+        /** Can the set's UNDO bring this room back? Not when the ADD that made it was itself undone: the set has no REDO. */
+        canReturn: (token) => !token.startsWith('add:') || session.ops().some(function made(op) {
+            return op.op === GROUP_OP ? op.ops.some(made) : op.op === 'add-room' && token.startsWith(`add:${addIdOf(op)}:`);
+        }),
     });
     book.note();
     ROOM_BOOKS.set(session, book);
