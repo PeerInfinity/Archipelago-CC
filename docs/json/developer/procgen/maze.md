@@ -325,6 +325,8 @@ BFS pathfinding (`findPath`) used by the playback controller, the queue and the 
 
 On an item-action world without hazards, the visualizer, the panel's loops queue mirror, its explore target and its best-exit distance use `planItemActions(world, state, target, opts)` instead. It runs a BFS over the engine's own states (`step` with `worldInputs(world)`, de-duplicated by `mazeVisitedKey`), so a walk may turn and strike a rock on its way, and the plan is one `step` accepts, block pushes included. `inputsToEntries` turns the plan into queue entries. Hazards on such a world are refused by name: this planner does not model hazard timing.
 
+A world with `pulls` and no hazards is planned the same way (`plansByStates`, `stateWalkPlanner`), because a cell search cannot see a reel: its walk ran into a wall after the first one, and it found no way over lava that only a reel crosses. The walker now waits beside an armed trap where that is the way. The room is searched once for a whole list of targets, moves tried in `findPath`'s order, so where no pull is in the way the walk is the one `findPath` plans. The search stops at `PULL_PLAN_STATES` states, because each armed trap in range can double them; past that the walk is `findPath`'s, which can end in the wrong place. Every other world keeps `findPath`.
+
 ## Panel and runtime
 
 The panel (`mazeRoomUI.js`, component `mazeRoomPanel`) subscribes to `maze:loadRegion`. A load that arrives before the panel mounts is buffered (`pendingLoadRegion` in `index.js`) and drained by the constructor. On load the module activates its panel unless the loops panel has "Keep this panel focused" set while its queue is driving.

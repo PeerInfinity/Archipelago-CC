@@ -9,6 +9,7 @@ import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { executeMazeEntry, intendedTileFor, projectActions } from './mazeQueueExecutor.js';
 import { waitEntry } from './mazeKeys.js';
+import { findPath, stateWalkPlanner, stepsToInputs } from './mazeAutopather.js';
 import {
     checkPulls, checkSharedWorld, createState, createWorld, deserializeMazeWorld, getExitAt, mazeVisitedKey, setTile, sharedWorldCrossing,
     sharedWorldOwnerAt, step, whyBlocked, worldInputs, TILE_WALL, INPUT_WAIT,
@@ -53,6 +54,15 @@ const press = (panel, keys) => {
     for (const k of keys.split(' ')) panel._handleKeydown({ key: KEYS[k], shiftKey: false, preventDefault: () => {} });
 };
 const at = (panel) => `${panel.state.player_pos.x},${panel.state.player_pos.y}`;
+
+/** Aim the walker at (x, y) and step it until it is there or stuck. */
+const walk = (panel, x, y) => {
+    const v = panel._visualizer;
+    v.setInventory(panel.externalInventory);
+    v.walkToTile({ x, y });
+    for (let i = 0; i < 400 && !v.isStuck() && v.getState().target; i++) v.step();
+    return v;
+};
 
 /** A corridor (y = 1) past two traps in alcoves at (3,2) and (5,2); (4,1) lies in both discs. */
 function twoTraps({ start = { x: 1, y: 1 }, item = false } = {}) {
@@ -273,15 +283,6 @@ describe('the region follows the cell the player lands on, reeled or not', () =>
 });
 
 describe('the walker and the hand share the armed traps', () => {
-    /** Aim the walker at (x, y) and step it until it is there or stuck. */
-    const walk = (panel, x, y) => {
-        const v = panel._visualizer;
-        v.setInventory(panel.externalInventory);
-        v.walkToTile({ x, y });
-        for (let i = 0; i < 400 && !v.isStuck() && v.getState().target; i++) v.step();
-        return v;
-    };
-
     it('level 77: the walker stops in a disc with the trap armed, and a WAIT by hand is reeled', () => {
         const panel = panelIn(levelWorld(77), CARRIER[77], levelItems(77));
         walk(panel, 4, 11);
@@ -295,5 +296,107 @@ describe('the walker and the hand share the armed traps', () => {
         walk(panel, 4, 11);
         walk(panel, 4, 7);
         expect([at(panel), panel.state.pullArmed]).toEqual(['4,7', []]);
+    });
+});
+
+describe('the walker plans with the pulls', () => {
+    /** The cells the engine can stand on from `state` (an exit ends the walk), by `mazeVisitedKey` search. */
+    const reach = (world, state, items) => {
+        const seen = new Set([mazeVisitedKey(state)]);
+        const queue = [state];
+        for (let h = 0; h < queue.length; h++) {
+            const { x, y } = queue[h].player_pos;
+            if (h > 0 && getExitAt(world, x, y)) continue;
+            for (const input of worldInputs(world)) {
+                const next = step(world, queue[h], input, items);
+                if (next === null || seen.has(mazeVisitedKey(next))) continue;
+                seen.add(mazeVisitedKey(next));
+                queue.push(next);
+            }
+        }
+        return new Set(queue.map((s) => `${s.player_pos.x},${s.player_pos.y}`));
+    };
+
+    for (const n of Object.keys(CARRIER)) {
+        for (const suited of [true, false]) {
+            it(`level ${n} ${suited ? 'with every item' : 'without the suit'}: it arrives wherever the engine can go, and says "no path" nowhere else`, () => {
+                const items = levelItems(n);
+                if (!suited) items.delete(SUIT);
+                const world = levelWorld(n);
+                const cells = reach(world, createState(world), items);
+                const panel = panelIn(world, CARRIER[n], items);
+                const v = panel._visualizer;
+                v._onExitCross = null; // stay in the level
+                for (let i = 0; i < world.width * world.height; i++) {
+                    const x = i % world.width;
+                    const y = Math.floor(i / world.width);
+                    if (world.tiles[i] === TILE_WALL) continue;
+                    v.reset({ silent: true });
+                    v.setRegion(CARRIER[n]);
+                    walk(panel, x, y);
+                    const { player_pos: p, log } = v.getState();
+                    if (cells.has(`${x},${y}`)) expect(`${p.x},${p.y}`, `walk to ${x},${y}`).toBe(`${x},${y}`);
+                    else expect(log.at(-1)?.reason, `walk to ${x},${y}`).toBe('unreachable');
+                }
+            });
+        }
+    }
+
+    it('over the ferry the walk and the region moves are the hand\'s', () => {
+        const panel = panelIn(levelWorld(108), CARRIER[108], levelItems(108));
+        walk(panel, 8, 14);
+        expect(at(panel)).toBe('8,14');
+        expect(published.filter((p) => p.event === 'user:regionMove').map((p) => p.data.targetRegion.split('__')[1]))
+            .toEqual(['r5c8', 'r8c8', 'r11c8', 'r14c8']);
+    });
+
+    it('a reel the loop-mode gate refuses stops the walk once, by name, where the player stood', () => {
+        const panel = panelIn(levelWorld(108), CARRIER[108], levelItems(108));
+        let asked = 0;
+        panel._crossGate = () => () => { asked += 1; return 'no'; };
+        const v = walk(panel, 8, 14);
+        for (let i = 0; i < 20; i++) v.step();
+        expect([asked, v.isStuck(), at(panel), panel.currentRegionId]).toEqual([1, true, '8,3', CARRIER[108]]);
+        expect(v.getState().log.at(-1)).toMatchObject({ reason: 'gated', input: 'WAIT' });
+    });
+
+    it('a WAIT the engine refuses stops the walk with the engine\'s sentence', () => {
+        const world = twoTraps();
+        const panel = panelIn(world, 'R', suit);
+        const v = panel._visualizer;
+        v.setInventory(suit);
+        v._state.player_pos = { x: 4, y: 1 };
+        v._state.pullArmed = ['3,2', '5,2'];
+        Object.assign(v, { _target: { x: 3, y: 2 }, _plan: [INPUT_WAIT], _planIdx: 0 });
+        const why = whyBlocked(world, v._state, INPUT_WAIT, suit);
+        v.step();
+        expect(v.isStuck()).toBe(true);
+        expect(v.getState().log.at(-1).description).toContain(why);
+    });
+
+    it('without the suit nothing pulls, and every walk is the one the tile search plans', () => {
+        for (const n of Object.keys(CARRIER)) {
+            const world = levelWorld(n);
+            const items = levelItems(n);
+            items.delete(SUIT);
+            const opts = { inventory: items, obstacleLib: world.obstacleLib, excludeOtherExits: true };
+            const state = createState(world);
+            const planner = stateWalkPlanner(world, state, opts);
+            for (let i = 0; i < world.width * world.height; i++) {
+                const target = { kind: 'tile', x: i % world.width, y: Math.floor(i / world.width) };
+                const cells = findPath(world, state.player_pos, target, opts);
+                expect(planner(target)?.inputs ?? null, `level ${n} to ${target.x},${target.y}`).toEqual(cells && stepsToInputs(cells.steps));
+            }
+        }
+    });
+
+    it('past its limit it plans as if there were no pulls, and never as "no path" for that alone', () => {
+        const world = levelWorld(77);
+        const state = createState(world);
+        const opts = { inventory: levelItems(77), obstacleLib: world.obstacleLib, excludeOtherExits: true };
+        const target = { kind: 'tile', x: 6, y: 18 };
+        const cells = findPath(world, state.player_pos, target, opts);
+        expect(stateWalkPlanner(world, state, { ...opts, cap: 3 })(target).inputs).toEqual(stepsToInputs(cells.steps));
+        expect(stateWalkPlanner(world, state, opts)(target).inputs).not.toEqual(stepsToInputs(cells.steps));
     });
 });
