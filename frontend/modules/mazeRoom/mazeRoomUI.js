@@ -2803,6 +2803,8 @@ export class MazeRoomUI {
                 },
                 setRate: (rateHz) => this._visualizer?.setRate(rateHz),
                 walkTo:  (target) => this._handleWalkToCommand(target),
+                // optional slot: is a walk under way in `region`? undefined for a region this panel does not show
+                hasGoal: (region) => (region === this.currentRegionId ? !!this._visualizer?.getState().target : undefined),
                 replayActions: (actions, opts) => this._replaySavedActions(actions, opts),
                 // X1: optional slot — lets a collect-policy-driven bot
                 // find detour targets without knowing it drives a maze.

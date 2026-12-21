@@ -1065,6 +1065,9 @@ export class PlaybackBotUI {
             }
             const fromRegion = this._currentRegion;
             this._currentRegion = target;
+            // The same region again, its room loaded anew: a controller that answers `hasGoal` says whether the walk asked
+            // for there is over. Then it is asked for again (`_publishWalkTo` drops a repeated target).
+            if (target === fromRegion && this._resolveController()?.hasGoal?.(target) === false) this._lastPublishedTarget = null;
             // ⛓ BOT PLAN — a landed hop leaves the plan (the replan that follows replaces it).
             if (this._plan) {
                 this._setPlan(shrinkPlan(this._plan, {

@@ -680,6 +680,14 @@ describe('the same room loaded again is a new room', () => {
             oneRoom(p);
         });
 
+        it('hasGoal: true during the bot\'s walk, false once a load ended it, no answer for another region', () => {
+            const { p, move } = underWay(WALKS['the Playback Bot']);
+            const { hasGoal } = p.getPlaybackController();
+            expect([hasGoal('A'), hasGoal('B')]).toEqual([true, undefined]);
+            move({ sourceRegion: 'A', targetRegion: 'A' });
+            expect([hasGoal('A'), hasGoal('B')]).toEqual([false, undefined]);
+        });
+
         it('the Playback Bot\'s next command after the way back walks', () => {
             const { p, move } = underWay(WALKS['the Playback Bot']);
             move({ sourceRegion: 'A', targetRegion: 'Menu' });
