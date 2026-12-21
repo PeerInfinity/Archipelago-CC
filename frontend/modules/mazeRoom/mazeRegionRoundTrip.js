@@ -71,6 +71,7 @@ import { COPY_PRESS, viewOnlyKindOf } from './mazeDerivedCopy.js';
 import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { reseatThings } from './mazeThings.js';
+import { looserRulesOf } from './mazeRoomPromises.js';
 import { ONE_WAY_PASS, TILE_KINDS_FIELD, deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 
 /** ⛓ The three deps the capture path takes — the maze's own, in one place. */
@@ -421,8 +422,9 @@ function restampItems(edited, original, itemsByTile) {
 
 /**
  * ⛓ The declaration the registry entry carries. ⛔ DATA, like `roomEditor`. `checksDestination`: the lab asks, before it
- * closes a room, what the place the room goes to would lose of it, so the host says which place that is.
+ * closes a room, what the place the room goes to would lose of it, so the host says which place that is. `looserRules`:
+ * which rules of a placed region promise more than its room allows (`mazeRoomPromises.looserRulesOf`).
  */
-export const mazeRegionRoundTrip = Object.freeze({ open, save, savePayload, checksDestination: true });
+export const mazeRegionRoundTrip = Object.freeze({ open, save, savePayload, checksDestination: true, looserRules: looserRulesOf });
 
 export default mazeRegionRoundTrip;

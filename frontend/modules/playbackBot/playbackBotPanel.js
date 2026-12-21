@@ -16,7 +16,7 @@
  */
 
 import { PlaybackBotUI } from './playbackBotUI.js';
-import { setActivePanel } from './index.js';
+import { setActivePanel, tellStatus } from './index.js';
 import { getSphereStateSingleton } from '../sphereState/singleton.js';
 import { stateManagerProxySingleton as stateManager, getLastRawJsonData } from '../stateManager/index.js';
 import { PathFinder } from '../shared/pathfinder.js';
@@ -142,7 +142,7 @@ export class PlaybackBotPanel {
         // etc.), the bot's queue/cursor/region/checked-set/log all
         // pertain to the *previous* world and would corrupt the new
         // run's first play(). Reset everything to a clean slate; the
-        // user-preference toggles (intercept, rate) survive — those
+        // user-preference choices (the rate) survive — those
         // live outside the playback-state set that reset() touches.
         //
         // Subscribe to rawJsonDataLoaded (fires BEFORE rulesLoaded),
@@ -342,6 +342,8 @@ export class PlaybackBotPanel {
             // ⛓ BOT PLAN — the plan the bot holds, for the Region Graph (display only).
             publishPlan: (payload) => eventBus.publish(PLAN_UPDATED_EVENT, payload, 'playbackBot'),
             mysteryPage: this._mysteryPageDeps(),
+            // ⛓ THE PANELS' BOT LINE — their "Bot: …" follows the status line.
+            onStatusText: tellStatus,
         });
     }
 

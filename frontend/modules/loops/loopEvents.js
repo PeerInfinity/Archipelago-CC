@@ -106,6 +106,11 @@ function publishClickIgnored({ kind, regionName, expectedRegion, payload, reason
   });
 }
 
+/** Does Click-to-queue take the clicks of other panels now? (Loop mode on and the setting not "off".) */
+export function clicksGoToQueue() {
+  return clickToQueueMode !== 'off' && loopModeActive();
+}
+
 /**
  * Initialize event handlers and subscribe to loop mode + advanced-toggle
  * changes. Should be called when the module initializes.

@@ -36,7 +36,8 @@ export const ACTION_LOCATION_CHECK = 'locationCheck';
  *             name the ACTION ID"), so a rebinding moves no recording.
  *   `cross` — a walk-through region BOUNDARY inside one shared level world
  *             (⚖ "Shared level world"; the overlay is Stage 2). actionId = the
- *             direction stepped (the engine step IS a move); `params` =
+ *             direction stepped (the engine step IS a move), or `WAIT` when an
+ *             armed pull reeled a waiting player across; `params` =
  *             `{boundary, sourceRegion, targetRegion}`, so a replay publishes
  *             the region move WITHOUT an exit lookup, and the loop-mode gate
  *             is asked BEFORE the in-world step. Never folds.
