@@ -922,10 +922,10 @@
         "director.js": 4,
         "forcedHit.js": 2,
         "oppFallbackHits.js": 1,
-        "solverBot.js": 167,
+        "solverBot.js": 169,
         "wandChaserWindow.js": 6
       },
-      "sites": 243,
+      "sites": 245,
       "seen": "both",
       "via": [
         "direct",
@@ -1001,7 +1001,7 @@
           "bulbShove.js": 2,
           "forcedHit.js": 1,
           "oppFallbackHits.js": 1,
-          "solverBot.js": 98,
+          "solverBot.js": 100,
           "wandChaserWindow.js": 3
         },
         "presses": {
