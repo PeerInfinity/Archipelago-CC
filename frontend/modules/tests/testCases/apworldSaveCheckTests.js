@@ -154,7 +154,11 @@ async function testApworldEditRoomWarnsAfterTheSave(tc) {
     tc.assertEqual('the room has its gate', 1, hub.rulesDoc.preset_sidecars['1'][ROOM].playable_payload.obstacles.length);
     if (!await saveWithWall(CUTS_EXIT_1)) return tc.getOverallResult();
     tc.assertEqual('the rules could not be checked, word for word, alone', json([NOT_CHECKED_LINE]), json(await warned()));
+    // CLOSE leaves the lab in front, and a hidden panel has no boxes to measure
+    showHub();
+    await tc.pollForCondition(() => hub.saveWarnings.getBoundingClientRect().height > 0, 'the editor is in front again', WAIT, 50);
     const [saidBox, underBox] = [hub.saveWarnings, hub.statusLabel].map((el) => el.getBoundingClientRect());
+    tc.log(`the sentence: top ${saidBox.top}, height ${saidBox.height}; the status text: bottom ${underBox.bottom}`);
     tc.reportCondition('the sentence stands directly under the status text', saidBox.height > 0 && Math.abs(saidBox.top - underBox.bottom) < 2);
     hub._applyOp({ op: 'set-key', key: 'game_name', value: 'the next change' });
     tc.assertEqual('the next change landed', 'the next change', hub.rulesDoc.game_name);
