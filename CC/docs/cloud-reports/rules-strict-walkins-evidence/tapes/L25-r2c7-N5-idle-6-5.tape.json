@@ -1,0 +1,59 @@
+{
+ "tape_version": 8,
+ "game": "seedling",
+ "boot": {
+  "level": 25,
+  "x": 128,
+  "y": 32
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [],
+ "persistence": [],
+ "despawn": [],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 1,
+  "split": false,
+  "cosmetic": 0,
+  "fp": 0
+ },
+ "seam": {},
+ "tick0": null,
+ "hold": false,
+ "tick_count": 407,
+ "inputs": [
+  {
+   "key": "left",
+   "from": 0,
+   "to": 7
+  },
+  {
+   "key": "down",
+   "from": 7,
+   "to": 47
+  },
+  {
+   "key": "left",
+   "from": 57,
+   "to": 77
+  },
+  {
+   "key": "down",
+   "from": 87,
+   "to": 107
+  }
+ ],
+ "name": "walkin-L25-r2c7-N5-idle-6-5",
+ "description": "rules-strict-walkins L25-r2c7 N5-idle-6-5"
+}

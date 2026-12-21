@@ -1,0 +1,113 @@
+{
+ "tape_version": 8,
+ "game": "seedling",
+ "boot": {
+  "level": 60,
+  "x": 144,
+  "y": 80
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [
+  {
+   "level": 60,
+   "items": [
+    "ghostsword",
+    "spear",
+    "sword"
+   ]
+  }
+ ],
+ "persistence": [],
+ "despawn": [],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 1,
+  "split": false,
+  "cosmetic": 0,
+  "fp": 0
+ },
+ "seam": {},
+ "tick0": null,
+ "hold": false,
+ "tick_count": 570,
+ "inputs": [
+  {
+   "key": "up",
+   "from": 140,
+   "to": 143
+  },
+  {
+   "key": "left",
+   "from": 148,
+   "to": 149
+  },
+  {
+   "key": "primary",
+   "from": 149,
+   "to": 150
+  },
+  {
+   "key": "primary",
+   "from": 179,
+   "to": 180
+  },
+  {
+   "key": "primary",
+   "from": 209,
+   "to": 210
+  },
+  {
+   "key": "primary",
+   "from": 239,
+   "to": 240
+  },
+  {
+   "key": "primary",
+   "from": 269,
+   "to": 270
+  },
+  {
+   "key": "down",
+   "from": 299,
+   "to": 300
+  },
+  {
+   "key": "primary",
+   "from": 300,
+   "to": 301
+  },
+  {
+   "key": "primary",
+   "from": 330,
+   "to": 331
+  },
+  {
+   "key": "primary",
+   "from": 360,
+   "to": 361
+  },
+  {
+   "key": "primary",
+   "from": 390,
+   "to": 391
+  },
+  {
+   "key": "primary",
+   "from": 420,
+   "to": 421
+  }
+ ],
+ "name": "walkin-L60-r5c9-other-ghostsword",
+ "description": "rules-strict-walkins L60-r5c9 other-ghostsword"
+}

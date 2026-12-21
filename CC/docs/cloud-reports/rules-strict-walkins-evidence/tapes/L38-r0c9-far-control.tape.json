@@ -1,0 +1,69 @@
+{
+ "tape_version": 8,
+ "game": "seedling",
+ "boot": {
+  "level": 38,
+  "x": 144,
+  "y": 288
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [],
+ "persistence": [],
+ "despawn": [],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 1,
+  "split": false,
+  "cosmetic": 0,
+  "fp": 0
+ },
+ "seam": {},
+ "tick0": null,
+ "hold": false,
+ "tick_count": 645,
+ "inputs": [
+  {
+   "key": "up",
+   "from": 0,
+   "to": 145
+  },
+  {
+   "key": "down",
+   "from": 175,
+   "to": 258
+  },
+  {
+   "key": "right",
+   "from": 268,
+   "to": 324
+  },
+  {
+   "key": "left",
+   "from": 384,
+   "to": 440
+  },
+  {
+   "key": "up",
+   "from": 445,
+   "to": 565
+  },
+  {
+   "key": "up",
+   "from": 585,
+   "to": 625
+  }
+ ],
+ "name": "walkin-L38-r0c9-far-control",
+ "description": "rules-strict-walkins L38-r0c9 far-control"
+}

@@ -1,0 +1,226 @@
+{
+ "tape_version": 8,
+ "game": "seedling",
+ "boot": {
+  "level": 25,
+  "x": 16,
+  "y": 96
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [
+  {
+   "level": 25,
+   "items": [
+    "spear"
+   ]
+  }
+ ],
+ "persistence": [],
+ "despawn": [],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 1,
+  "split": false,
+  "cosmetic": 0,
+  "fp": 0
+ },
+ "seam": {},
+ "tick0": null,
+ "hold": false,
+ "tick_count": 431,
+ "inputs": [
+  {
+   "key": "right",
+   "from": 0,
+   "to": 14
+  },
+  {
+   "key": "up",
+   "from": 14,
+   "to": 26
+  },
+  {
+   "key": "up",
+   "from": 29,
+   "to": 30
+  },
+  {
+   "key": "primary",
+   "from": 30,
+   "to": 31
+  },
+  {
+   "key": "right",
+   "from": 45,
+   "to": 46
+  },
+  {
+   "key": "primary",
+   "from": 46,
+   "to": 47
+  },
+  {
+   "key": "up",
+   "from": 61,
+   "to": 62
+  },
+  {
+   "key": "primary",
+   "from": 62,
+   "to": 63
+  },
+  {
+   "key": "right",
+   "from": 77,
+   "to": 78
+  },
+  {
+   "key": "primary",
+   "from": 78,
+   "to": 79
+  },
+  {
+   "key": "up",
+   "from": 93,
+   "to": 94
+  },
+  {
+   "key": "primary",
+   "from": 94,
+   "to": 95
+  },
+  {
+   "key": "right",
+   "from": 109,
+   "to": 110
+  },
+  {
+   "key": "primary",
+   "from": 110,
+   "to": 111
+  },
+  {
+   "key": "up",
+   "from": 125,
+   "to": 126
+  },
+  {
+   "key": "primary",
+   "from": 126,
+   "to": 127
+  },
+  {
+   "key": "right",
+   "from": 141,
+   "to": 142
+  },
+  {
+   "key": "primary",
+   "from": 142,
+   "to": 143
+  },
+  {
+   "key": "up",
+   "from": 157,
+   "to": 158
+  },
+  {
+   "key": "primary",
+   "from": 158,
+   "to": 159
+  },
+  {
+   "key": "right",
+   "from": 173,
+   "to": 174
+  },
+  {
+   "key": "primary",
+   "from": 174,
+   "to": 175
+  },
+  {
+   "key": "up",
+   "from": 189,
+   "to": 190
+  },
+  {
+   "key": "primary",
+   "from": 190,
+   "to": 191
+  },
+  {
+   "key": "right",
+   "from": 205,
+   "to": 206
+  },
+  {
+   "key": "primary",
+   "from": 206,
+   "to": 207
+  },
+  {
+   "key": "up",
+   "from": 221,
+   "to": 222
+  },
+  {
+   "key": "primary",
+   "from": 222,
+   "to": 223
+  },
+  {
+   "key": "right",
+   "from": 237,
+   "to": 238
+  },
+  {
+   "key": "primary",
+   "from": 238,
+   "to": 239
+  },
+  {
+   "key": "up",
+   "from": 253,
+   "to": 254
+  },
+  {
+   "key": "primary",
+   "from": 254,
+   "to": 255
+  },
+  {
+   "key": "right",
+   "from": 269,
+   "to": 270
+  },
+  {
+   "key": "primary",
+   "from": 270,
+   "to": 271
+  },
+  {
+   "key": "right",
+   "from": 285,
+   "to": 331
+  },
+  {
+   "key": "down",
+   "from": 341,
+   "to": 401
+  }
+ ],
+ "name": "walkin-L25-r3c2-N1-down-x104",
+ "description": "rules-strict-walkins L25-r3c2 N1-down-x104"
+}

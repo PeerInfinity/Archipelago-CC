@@ -1,0 +1,44 @@
+L11-r0c2  N1-down-centre     del p1 cleared=False on_top_ticks=123 deepest_bottom_over_chest=47.95 chest_top=48 probe_line_y=65 touched_line_at=never
+L11-r0c2  N1-down-centre     del p2 cleared=False on_top_ticks=123 deepest_bottom_over_chest=47.95 chest_top=48 probe_line_y=65 touched_line_at=never
+L11-r0c2  N1-down-centre     van p1 cleared=False on_top_ticks=123 deepest_bottom_over_chest=47.95 chest_top=48 probe_line_y=65 touched_line_at=never
+L11-r0c2  N2-down-west       del p1 cleared=False on_top_ticks=123 deepest_bottom_over_chest=47.95 chest_top=48 probe_line_y=65 touched_line_at=never
+L11-r0c2  N2-down-west       del p2 cleared=False on_top_ticks=123 deepest_bottom_over_chest=47.95 chest_top=48 probe_line_y=65 touched_line_at=never
+L11-r0c2  N3-down-east       del p1 cleared=False on_top_ticks=123 deepest_bottom_over_chest=47.95 chest_top=48 probe_line_y=65 touched_line_at=never
+L11-r0c2  N3-down-east       del p2 cleared=False on_top_ticks=123 deepest_bottom_over_chest=47.95 chest_top=48 probe_line_y=65 touched_line_at=never
+L11-r0c2  N4-idle            del p1 cleared=False on_top_ticks=323 deepest_bottom_over_chest=47.95 chest_top=48 probe_line_y=65 touched_line_at=never
+L11-r0c2  N4-idle            del p2 cleared=False on_top_ticks=323 deepest_bottom_over_chest=47.95 chest_top=48 probe_line_y=65 touched_line_at=never
+L11-r0c2  far-control        del p1 cleared=True  on_top_ticks=  0 deepest_bottom_over_chest=75 chest_top=48 probe_line_y=65 touched_line_at=[15, 16, 17]
+L11-r0c2  far-control        del p2 cleared=True  on_top_ticks=  0 deepest_bottom_over_chest=75 chest_top=48 probe_line_y=65 touched_line_at=[15, 16, 17]
+L25-r2c7  N1-down-x102       del p1 cleared=False on_top_ticks= 24 deepest_bottom_over_chest=95.99 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r2c7  N1-down-x102       del p2 cleared=False on_top_ticks= 24 deepest_bottom_over_chest=95.99 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r2c7  N1-down-x102       van p1 cleared=False on_top_ticks= 24 deepest_bottom_over_chest=95.99 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r2c7  N2-down-x98        del p1 cleared=False on_top_ticks= 51 deepest_bottom_over_chest=95.95 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r2c7  N2-down-x98        del p2 cleared=False on_top_ticks= 51 deepest_bottom_over_chest=95.95 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r2c7  N3-down-x108       del p1 cleared=False on_top_ticks= 43 deepest_bottom_over_chest=95.99 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r2c7  N3-down-x108       del p2 cleared=False on_top_ticks= 43 deepest_bottom_over_chest=95.99 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r2c7  N4-corner-7-6      del p1 cleared=False on_top_ticks=  0 deepest_bottom_over_chest=None chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r2c7  N4-corner-7-6      del p2 cleared=False on_top_ticks=  0 deepest_bottom_over_chest=None chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r2c7  N5-idle-6-5        del p1 cleared=False on_top_ticks= 24 deepest_bottom_over_chest=95.99 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r2c7  N5-idle-6-5        del p2 cleared=False on_top_ticks= 24 deepest_bottom_over_chest=95.99 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r2c7  far-control        del p1 cleared=True  on_top_ticks=  0 deepest_bottom_over_chest=123 chest_top=96 probe_line_y=113 touched_line_at=[15, 16, 17]
+L25-r2c7  far-control        del p2 cleared=True  on_top_ticks=  0 deepest_bottom_over_chest=123 chest_top=96 probe_line_y=113 touched_line_at=[15, 16, 17]
+L25-r3c2  N1-down-x104       del p1 cleared=False on_top_ticks=103 deepest_bottom_over_chest=95.75 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r3c2  N1-down-x104       del p2 cleared=False on_top_ticks=103 deepest_bottom_over_chest=95.75 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r3c2  N1-down-x104       van p1 cleared=False on_top_ticks=103 deepest_bottom_over_chest=95.75 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r3c2  N2-thrust-down     del p1 cleared=False on_top_ticks=184 deepest_bottom_over_chest=95.8 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r3c2  N2-thrust-down     del p2 cleared=False on_top_ticks=184 deepest_bottom_over_chest=95.8 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r3c2  N3-corner-7-6      del p1 cleared=False on_top_ticks= 17 deepest_bottom_over_chest=95.75 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r3c2  N3-corner-7-6      del p2 cleared=False on_top_ticks= 17 deepest_bottom_over_chest=95.75 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r3c2  N4-idle-6-5        del p1 cleared=False on_top_ticks=333 deepest_bottom_over_chest=95.85 chest_top=96 probe_line_y=113 touched_line_at=never
+L25-r3c2  N4-idle-6-5        del p2 cleared=False on_top_ticks=333 deepest_bottom_over_chest=95.85 chest_top=96 probe_line_y=113 touched_line_at=never
+L38-r0c9  N1-down-centre     del p1 cleared=False on_top_ticks= 90 deepest_bottom_over_chest=111.75 chest_top=112 probe_line_y=129 touched_line_at=never
+L38-r0c9  N1-down-centre     del p2 cleared=False on_top_ticks= 90 deepest_bottom_over_chest=111.75 chest_top=112 probe_line_y=129 touched_line_at=never
+L38-r0c9  N1-down-centre     van p1 cleared=False on_top_ticks= 90 deepest_bottom_over_chest=111.75 chest_top=112 probe_line_y=129 touched_line_at=never
+L38-r0c9  N2-down-west       del p1 cleared=False on_top_ticks= 90 deepest_bottom_over_chest=111.75 chest_top=112 probe_line_y=129 touched_line_at=never
+L38-r0c9  N2-down-west       del p2 cleared=False on_top_ticks= 90 deepest_bottom_over_chest=111.75 chest_top=112 probe_line_y=129 touched_line_at=never
+L38-r0c9  N3-down-east       del p1 cleared=False on_top_ticks= 90 deepest_bottom_over_chest=111.75 chest_top=112 probe_line_y=129 touched_line_at=never
+L38-r0c9  N3-down-east       del p2 cleared=False on_top_ticks= 90 deepest_bottom_over_chest=111.75 chest_top=112 probe_line_y=129 touched_line_at=never
+L38-r0c9  N4-idle            del p1 cleared=False on_top_ticks=  0 deepest_bottom_over_chest=110.95 chest_top=112 probe_line_y=129 touched_line_at=never
+L38-r0c9  N4-idle            del p2 cleared=False on_top_ticks=  0 deepest_bottom_over_chest=110.95 chest_top=112 probe_line_y=129 touched_line_at=never
+L38-r0c9  far-control        del p1 cleared=True  on_top_ticks=  1 deepest_bottom_over_chest=299 chest_top=112 probe_line_y=129 touched_line_at=[141, 142, 143]
+L38-r0c9  far-control        del p2 cleared=True  on_top_ticks=  1 deepest_bottom_over_chest=299 chest_top=112 probe_line_y=129 touched_line_at=[141, 142, 143]

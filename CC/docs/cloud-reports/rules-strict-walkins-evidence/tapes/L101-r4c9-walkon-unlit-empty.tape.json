@@ -1,0 +1,49 @@
+{
+ "tape_version": 8,
+ "game": "seedling",
+ "boot": {
+  "level": 101,
+  "x": 144,
+  "y": 80
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [],
+ "persistence": [],
+ "despawn": [],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 1,
+  "split": false,
+  "cosmetic": 0,
+  "fp": 0
+ },
+ "seam": {},
+ "tick0": null,
+ "hold": false,
+ "tick_count": 147,
+ "inputs": [
+  {
+   "key": "up",
+   "from": 10,
+   "to": 11
+  },
+  {
+   "key": "down",
+   "from": 77,
+   "to": 117
+  }
+ ],
+ "name": "walkin-L101-r4c9-walkon-unlit-empty",
+ "description": "rules-strict-walkins L101-r4c9 walkon-unlit-empty"
+}
