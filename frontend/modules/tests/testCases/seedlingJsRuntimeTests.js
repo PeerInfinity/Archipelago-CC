@@ -2405,6 +2405,11 @@ export async function seedlingJsRuntimeSolverStopButton(tc) {
             'a solve is in flight and the panel\'s Stop is ENABLED', 15000, 50);
         tc.reportCondition('Stop is enabled while the solve runs', !!enabled);
         if (!enabled) return tc.getOverallResult();
+        // ⛓ `solving` is true from the moment the worker is ASKED; on a busy machine its first message comes later. The row
+        //   presses Stop on a worker that runs.
+        const started = await tc.pollForCondition(() => hold.record.started > 0, 'the solve\'s worker has started', 30000, 50);
+        tc.reportCondition('the solve\'s worker has started before Stop is pressed', !!started);
+        if (!started) return tc.getOverallResult();
         const heldAt = rt.run.ticksCompleted;
         row.stop.click();
         const failed = await tc.pollForCondition(() => rt.playback.state === 'failed', 'Stop failed the goal', 5000, 50);
@@ -3510,6 +3515,11 @@ export const seedlingWasmRuntimeSolverStopButton = (tc) => withRuntimeRestored(t
         tc.log(`[wasm] held worker ${JSON.stringify(hold.record)}; controller ${JSON.stringify(controller()?.status?.() ?? null)}`);
         tc.reportCondition('[wasm] Stop is enabled while the wasm engine solves', !!enabled);
         if (!enabled) return;
+        // ⛓ `solving` is true from the moment the worker is ASKED; on a busy machine its first message comes later, and a Stop
+        //   pressed before it is the `1/0/1` this row was red with. The row presses Stop on a worker that runs.
+        const started = await tc.pollForCondition(() => hold.record.started > 0, '[wasm] the solver worker has started', 30000, 50);
+        tc.reportCondition('[wasm] the solver worker has started before Stop is pressed', !!started);
+        if (!started) return;
         row.stop.click();
         const failed = await tc.pollForCondition(() => errorStatuses(bot).length > 0, '[wasm] Stop failed the walk', 10000, 100);
         const errors = errorStatuses(bot);
