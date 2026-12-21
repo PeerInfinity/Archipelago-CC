@@ -141,6 +141,24 @@
  *      Measured: `rules-landing-contact-census` (the cloud reports), the census probe
  *      `probe-seedling-landing-contact.mjs`.
  *
+ * ⚖ the maintainer 2026-12-20 (answer "All as recommended", the maintainer's own idea): an arrival that lands
+ * ON its exit must be able to step off it — a door fires again only after the player's box (4×5 px) has left
+ * its 16×16 tile (`Teleporter.as`) — the first `tile` rows (`tileRow`):
+ *
+ *  12–13. `l3-exit-floor-right` + `l3-wall-over-water` — L3 (`Dungeon1/1`): L11's door lands ON
+ *      `teleporter@96,128` → L11 (tile (6,8)) with `breakablerock@96,112` above, stone left and right and
+ *      the room's edge below, so a bare player could never leave the exit (only Sword, Ghost Spear or Fire
+ *      broke the rock). The stone at (7,8) (tx 48) becomes dungeon floor (tx 96, the exit tile's own) and
+ *      the water at (7,7) (tx 32) becomes stone (tx 48): the wall moves up one tile. The player steps right,
+ *      then left onto the exit, and crosses to L11. The exit and the rock stay.
+ *  14–17. `l37-stairs-floor-north` + `l37-wall-north`/`-west`/`-east` — L37 (`OverWorld/region2`, answer
+ *      "Tile + 3 walls"): L97's stairs land ON `stairsdown@576,144` → L97 (tile (36,9), Igneous Stone tx 288)
+ *      with lava on all four sides, so only the Dark Suit let the player off. The lava at (36,8) becomes
+ *      Igneous Stone (tx 288), and the three lava cells around it — (36,7), (35,8), (37,8) — become Dark
+ *      Stone (tx 272, Solid), so the new cell is a dead end: up, then down onto the stairs, and the player
+ *      crosses to L97. The stairs stay; no `cliffsides` cell is touched. ⚠ The stairs' generated region
+ *      re-keys (`level_37__r9c36` → `level_37__r8c36`, the rules planner's regeneration).
+ *
  * ── ⛔ WHERE THIS APPLIES, AND WHERE IT DOES NOT ─────────────────────────────
  *
  * ONE caller: `levelSetExporter.vanillaRecordSet`, the single source of the
@@ -169,6 +187,8 @@
  *   · a record in NEITHER state REFUSES BY NAME — the extract moved under the
  *     patch, and guessing which entity was meant would deliver a room nobody
  *     approved.
+ * A `tile` row (`tileRow`) reads the record's `layers` instead of its
+ * `entities`, under the same three rules, one cell of one named layer per row.
  */
 
 export class SetPatchError extends Error {
@@ -190,6 +210,12 @@ export const SET_PATCH_IDS = Object.freeze({
     l32BossrockMoved: 'l32-bossrock-moved',
     l43FallrockRemoved: 'l43-fallrock-removed',
     l73LavarunnerMoved: 'l73-lavarunner-moved',
+    l3ExitFloorRight: 'l3-exit-floor-right',
+    l3WallOverWater: 'l3-wall-over-water',
+    l37StairsFloorNorth: 'l37-stairs-floor-north',
+    l37WallNorth: 'l37-wall-north',
+    l37WallWest: 'l37-wall-west',
+    l37WallEast: 'l37-wall-east',
 });
 
 /**
@@ -200,7 +226,10 @@ export const SET_PATCH_IDS = Object.freeze({
  * the named attrs of the one entity `match` names (the BEFORE is `match.attrs`,
  * the AFTER is `match.attrs` overlaid with `attrs`); `op: 'move'` re-places the
  * one entity `match` names at `to: {x, y}`, its attrs untouched (the BEFORE is
- * `match` at its placement, the AFTER is `match`'s type and attrs at `to`).
+ * `match` at its placement, the AFTER is `match`'s type and attrs at `to`);
+ * `op: 'tile'` re-tiles ONE cell of a named layer (`tileRow` below: the BEFORE
+ * and the AFTER are the cell's `[tx, ty]`, `cell` is in tiles, as the layer's
+ * `[x, y, tx, ty]` entries are).
  */
 export const PATCH_MOONROCK_REMOVED = Object.freeze({
     id: SET_PATCH_IDS.moonrockRemoved,
@@ -304,6 +333,65 @@ export const PATCH_L73_LAVARUNNER_MOVED = Object.freeze({
         + 'behind the Dark Stone r1c3 it no longer reaches the arrival, and it still guards the rock crossing',
 });
 
+/**
+ * One `tile` row: in `level`, the cell (`x`, `y`) — in TILES, the layer's own `[x, y, tx, ty]` units — of the
+ * layer named `layer` goes from `before` to `after`, each its `[tx, ty]` (tileset px, the extract's spelling).
+ * The contract is the entity ops': a cell already holding `after` is left alone (IDEMPOTENT); a cell holding
+ * `before` is re-tiled in a copy (record, `layers`, the layer and its `tiles` are new; the input is not
+ * mutated); and a cell holding NEITHER, a missing or doubled layer, or a cell with no tile (or two) REFUSES BY
+ * NAME. A tile row never adds or removes a cell: the room's outline stays the extract's.
+ */
+export const tileRow = (id, level, layer, x, y, before, after, why) => Object.freeze({
+    id, level, op: 'tile', layer,
+    cell: Object.freeze({ x, y }), before: Object.freeze([...before]), after: Object.freeze([...after]), why,
+});
+
+/**
+ * ⚖ the maintainer 2026-12-20 (header, edits 12–13): L3's L11 landing gets a way off. The wall right of the exit
+ * moves up one tile, over the water, and dungeon floor takes its place. In tiles: (6,8) is the exit
+ * (`teleporter@96,128` → L11, floor tx 96), (6,7) holds `breakablerock@96,112`, both stay.
+ */
+export const PATCH_L3_EXIT_FLOOR_RIGHT = tileRow(SET_PATCH_IDS.l3ExitFloorRight, 3, 'tiles', 7, 8, [48, 0], [96, 0],
+    'L11\'s door lands ON `teleporter@96,128` → L11, and a door fires again only once the player\'s box has left '
+    + 'it; with the rock above and stone, water and stone around, only Sword, Ghost Spear or Fire freed the '
+    + 'player. The stone at (7,8) becomes the exit tile\'s own dungeon floor, so a bare player steps right off '
+    + 'the exit and back onto it, and leaves (⚖ the maintainer 2026-12-20)');
+
+export const PATCH_L3_WALL_OVER_WATER = tileRow(SET_PATCH_IDS.l3WallOverWater, 3, 'tiles', 7, 7, [32, 0], [48, 0],
+    'the stone that stood at (7,8) moves up one tile, over the water at (7,7), so the new floor cell is closed '
+    + 'above and the room gains no route but the step off its exit (⚖ the maintainer 2026-12-20)');
+
+/** L3's two rows, in the table's order (⚖ the maintainer 2026-12-20). */
+export const L3_EXIT_TILES = Object.freeze([PATCH_L3_EXIT_FLOOR_RIGHT, PATCH_L3_WALL_OVER_WATER]);
+
+/**
+ * ⚖ the maintainer 2026-12-20 (header, edits 14–17): L37's L97 landing gets a way off. In tiles: (36,9) is
+ * `stairsdown@576,144` → L97 on Igneous Stone (tx 288) in the lava (tx 304); (36,8) north of it becomes that
+ * floor, and the three lava cells around the new floor, (36,7), (35,8) and (37,8), become Dark Stone (tx 272:
+ * `Game.as` tile column 17 → type 15, Solid in `Tile.as`'s type list), so the new cell is a dead end.
+ */
+const L37_WHY_WALL = 'one of the three lava cells around the new floor north of L37\'s stairs becomes Dark Stone, the '
+    + 'lava levels\' solid wall, so the new cell opens no route but the step off the stairs (⚖ the maintainer '
+    + '2026-12-20)';
+
+export const PATCH_L37_STAIRS_FLOOR_NORTH = tileRow(SET_PATCH_IDS.l37StairsFloorNorth, 37, 'tiles', 36, 8,
+    [304, 0], [288, 0],
+    'L97\'s stairs land ON `stairsdown@576,144` → L97, in lava on every side, and a door fires again only once the '
+    + 'player\'s box has left it; only the Dark Suit freed the player. The lava at (36,8) becomes the stairs\' own '
+    + 'Igneous Stone, so a bare player steps up off the stairs and back down onto them, and leaves (⚖ the '
+    + 'maintainer 2026-12-20)');
+export const PATCH_L37_WALL_NORTH = tileRow(SET_PATCH_IDS.l37WallNorth, 37, 'tiles', 36, 7, [304, 0], [272, 0],
+    `${L37_WHY_WALL}: (36,7), north of it`);
+export const PATCH_L37_WALL_WEST = tileRow(SET_PATCH_IDS.l37WallWest, 37, 'tiles', 35, 8, [304, 0], [272, 0],
+    `${L37_WHY_WALL}: (35,8), west of it`);
+export const PATCH_L37_WALL_EAST = tileRow(SET_PATCH_IDS.l37WallEast, 37, 'tiles', 37, 8, [304, 0], [272, 0],
+    `${L37_WHY_WALL}: (37,8), east of it`);
+
+/** L37's four rows, in the table's order (⚖ the maintainer 2026-12-20). */
+export const L37_STAIRS_TILES = Object.freeze([
+    PATCH_L37_STAIRS_FLOOR_NORTH, PATCH_L37_WALL_NORTH, PATCH_L37_WALL_WEST, PATCH_L37_WALL_EAST,
+]);
+
 /** L110's control, repointed so its pit's fall arrives at L2 (`x`, `y`) — `xOff`/`yOff` solved from (64,64). */
 const l110RepointTo = (id, x, y, why) => Object.freeze({
     id,
@@ -325,7 +413,7 @@ export const PATCH_L110_FALL_OFF_STAIRS = l110RepointTo(SET_PATCH_IDS.l110FallOf
     + 'fall-from-ceiling descent does not cross L2\'s `stairsup@48,16`');
 
 /**
- * ⚖ THE TABLE THE DELIVERY CARRIES. Edits 1, 3, 4–8, 9, 10 and 11: edit 2 is STOPPED (the
+ * ⚖ THE TABLE THE DELIVERY CARRIES. Edits 1, 3, 4–8, 9, 10, 11, 12–13 and 14–17: edit 2 is STOPPED (the
  * header above) — `PATCH_L110_FALL_TO_L2` and `PATCH_L110_FALL_OFF_STAIRS` stand
  * ready for the user's choice.
  */
@@ -336,6 +424,8 @@ export const SEEDLING_SET_PATCHES = Object.freeze([
     PATCH_L32_BOSSROCK_MOVED,
     PATCH_L43_FALLROCK_REMOVED,
     PATCH_L73_LAVARUNNER_MOVED,
+    ...L3_EXIT_TILES,
+    ...L37_STAIRS_TILES,
 ]);
 
 const sameAttrs = (have, want) => Object.entries(want)
@@ -348,6 +438,7 @@ const describe = (m) => `${m.type}@${m.x},${m.y} ${JSON.stringify(m.attrs)}`;
  * when the patch changed it, the input otherwise.
  */
 function applyOne(patch, record) {
+    if (patch.op === 'tile') return applyTile(patch, record);
     const entities = Array.isArray(record?.entities) ? record.entities : fail(
         `seedlingSetPatches: ${patch.id} — level ${patch.level}'s record has no \`entities\` array`);
     const before = entities.filter((e) => at(e, patch.match) && sameAttrs(e.attrs, patch.match.attrs));
@@ -414,6 +505,48 @@ function applyOne(patch, record) {
         };
     }
     return fail(`seedlingSetPatches: ${patch.id} has an unknown op ${JSON.stringify(patch.op)}`);
+}
+
+const sameTile = (t, [tx, ty]) => Number(t[2]) === tx && Number(t[3]) === ty;
+
+/**
+ * One `tile` patch against one record (the contract under `tileRow`): `{record, applied}`, `record` a copy
+ * (record, `layers`, the one layer, its `tiles`) when the cell changed, the input otherwise.
+ */
+function applyTile(patch, record) {
+    const where = `${patch.id} — level ${patch.level}`;
+    const pair = (v) => Array.isArray(v) && v.length === 2 && v.every(Number.isInteger);
+    if (typeof patch.layer !== 'string' || !Number.isInteger(patch.cell?.x) || !Number.isInteger(patch.cell?.y)
+        || !pair(patch.before) || !pair(patch.after)) {
+        fail(`seedlingSetPatches: ${patch.id} — a \`tile\` names a \`layer\`, a \`cell: {x, y}\` and its \`before\` `
+            + 'and `after` as [tx, ty]');
+    }
+    const { layer: name, cell: { x, y }, before, after } = patch;
+    const cellName = `layer \`${name}\` cell (${x},${y})`;
+    const layers = record?.layers;
+    if (layers === null || typeof layers !== 'object') fail(`seedlingSetPatches: ${where}'s record has no \`layers\``);
+    const keys = Object.keys(layers).filter((k) => layers[k]?.name === name);
+    if (keys.length !== 1) {
+        fail(`seedlingSetPatches: ${where} holds ${keys.length} layer(s) named \`${name}\`; the patch names exactly one`);
+    }
+    const layer = layers[keys[0]];
+    const tiles = Array.isArray(layer.tiles) ? layer.tiles : fail(
+        `seedlingSetPatches: ${where}'s layer \`${name}\` has no \`tiles\` array`);
+    const hits = tiles.filter((t) => Array.isArray(t) && Number(t[0]) === x && Number(t[1]) === y);
+    if (hits.length !== 1) {
+        fail(`seedlingSetPatches: ${where} holds ${hits.length} tile(s) at ${cellName}; the patch names exactly one`);
+    }
+    const [hit] = hits;
+    if (sameTile(hit, after)) return { record, applied: false };
+    if (!sameTile(hit, before)) {
+        fail(`seedlingSetPatches: ${where} holds [${hit[2]}, ${hit[3]}] at ${cellName}, neither the BEFORE `
+            + `${JSON.stringify(before)} nor the AFTER ${JSON.stringify(after)}; the extract moved under the patch`);
+    }
+    const nextLayer = { ...layer, tiles: tiles.map((t) => (t === hit ? [t[0], t[1], after[0], after[1], ...t.slice(4)] : t)) };
+    const nextLayers = Array.isArray(layers)
+        ? layers.map((l, i) => (String(i) === keys[0] ? nextLayer : l))
+        : { ...layers, [keys[0]]: nextLayer };
+    return { record: { ...record, layers: nextLayers }, applied: true };
 }
 
 /**

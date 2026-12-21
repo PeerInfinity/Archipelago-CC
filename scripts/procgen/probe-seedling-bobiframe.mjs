@@ -14,8 +14,8 @@
  * `CONTACT_FIDELITY.chaserSpinnerWalls` (L40CONTACT D1, OFF by default): with it ON the model is the game at 0 px for
  * the whole tape — player, every Bob (position, `hits`, `hits_timer`) and every Spinner.
  *
- * Each witness tape in `fixtures/bobiframe-witness/<name>.tape.json` is played on the game (the default build — p4g when recorded, p4h since P2 —
- * headless logic-only) on the DELIVERED AP record set (`fidelityL25ApItem.l25Sets`, the set the playthrough page
+ * Each witness tape in `fixtures/bobiframe-witness/<name>.tape.json` is played on the game (p4g, the build they were recorded on;
+ * `SEEDLING_PAGE` picks another; headless logic-only) on the DELIVERED AP record set (`fidelityL25ApItem.l25Sets`, the set the playthrough page
  * mounts: L40's chest is an `apitem`, which a spinner crosses and a vanilla Chest does not), sampled with
  * `botMobiles()` + `botStatus()` at the Bot's own observation point (the last poll before the tick advanced), and
  * compared with the model's replay with `chaserSpinnerWalls` OFF and ON.
@@ -56,7 +56,10 @@ async function main() {
     const HOST = arg('host', `http://localhost:${process.env.SEEDLING_PORT || '8000'}`).replace(/\/+$/, '');
     const ONLY = arg('only', null)?.split(',') ?? null;
     const RECORD = process.argv.includes('--record');
-    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4h';
+    // The recordings are p4g witnesses (`fidelityBobIframe.test.js` pins the page and replays with P4G_CAPABILITIES). An
+    // unnamed build is p4h, whose `<apitem kind="chest">` is Solid to a spinner, so a default re-record would part from
+    // them. The page defaults to p4g and the model replays the SAME build the page runs.
+    const PAGE = process.env.SEEDLING_PAGE || 'seedling_bot_ap_p4g';
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE, 'game.html'))) {
         console.log(`SKIP: no wasm artifact ${PAGE}`);
         process.exit(0);
@@ -68,6 +71,12 @@ async function main() {
     const { createRunForStaging, stagingFromTape } = await M('tapeRunner.js');
     const { withContactFidelity } = await M('contactFidelity.js');
     const { l25Sets } = await M('fidelityL25ApItem.js');
+    const { P4G_CAPABILITIES, P4H_CAPABILITIES } = await M('modelBuild.js');
+    const BUILDS = { seedling_bot_ap_p4g: P4G_CAPABILITIES, seedling_bot_ap_p4h: P4H_CAPABILITIES };
+    if (!BUILDS[PAGE]) {
+        console.error(`ERROR: no model build for page ${PAGE} (known: ${Object.keys(BUILDS).join(', ')})`);
+        process.exit(2);
+    }
     const SETS = l25Sets(REPO);
     const DIR = join(REPO, BOBIFRAME_WITNESS_DIR);
     const names = readdirSync(DIR).filter((f) => f.endsWith('.tape.json')).map((f) => f.slice(0, -'.tape.json'.length))
@@ -83,7 +92,7 @@ async function main() {
 
     /** The model's replay: `rows[t]` after tick t (`rows[0]` = boot) — the player, every bob, every spinner. */
     const model = (tape, walls) => withContactFidelity({ chaserSpinnerWalls: walls }, () => {
-        const run = createRunForStaging(stagingFromTape(tape), SETS.deliveredSource);
+        const run = createRunForStaging(stagingFromTape(tape), SETS.deliveredSource, { capabilities: BUILDS[PAGE] });
         const snap = () => ({
             x: run.state.x, y: run.state.y,
             bobs: run.entities('chasers').filter((c) => c.id.startsWith('bob@') && c.removed !== true)
