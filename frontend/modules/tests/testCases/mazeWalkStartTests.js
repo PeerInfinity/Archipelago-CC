@@ -18,6 +18,8 @@ import { moveToRegion } from '../../omsiSubstrateWrapper/test-helpers.js';
 
 const PRESET_PATH = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
 const ROOM = 'level_36';
+/** A room with item actions, so with item buttons (level 36 has none). */
+const ITEM_ROOM = 'level_3__r0c4';
 const KEYS = { [INPUT_N]: 'ArrowUp', [INPUT_S]: 'ArrowDown', [INPUT_E]: 'ArrowRight', [INPUT_W]: 'ArrowLeft' };
 
 async function playStartsHere(tc) {
@@ -88,9 +90,6 @@ async function playStartsHere(tc) {
         tc.assertEqual('no jump: one cell at most between two draws', '', far.join(' '));
         if (p.currentRegionId !== ROOM) { tc.reportCondition('the walk is still in the room', false); return tc.getOverallResult(); }
 
-        const grey = () => [...p.rootElement.querySelectorAll('button.maze-room-item-action')].map((b) => b.disabled);
-        const during = grey();
-        tc.reportCondition(`the item buttons are greyed out during the walk (${during.length})`, during.length > 0 && during.every(Boolean));
         const queued = p._mazeQueue.length;
         const before = at();
         const walking = p._visualizer.isRunning();
@@ -99,11 +98,22 @@ async function playStartsHere(tc) {
         tc.assertEqual('keys during the walk do nothing', `${before}, ${queued} in the queue`, `${at()}, ${p._mazeQueue.length} in the queue`);
 
         click('stop');
-        const after = grey();
-        tc.reportCondition('after Stop the item buttons work again', after.length === during.length && !after.some(Boolean));
         const moved = byHand(2);
         p._visualizer.stop();
         tc.assertEqual('after Stop and more keys, a second Stop moves nobody', moved, at());
+
+        moveToRegion(ITEM_ROOM, gs.getCurrentRegion());
+        const there = await tc.pollForCondition(() => p.currentRegionId === ITEM_ROOM && gs.getCurrentRegion() === ITEM_ROOM,
+            `the player is in ${ITEM_ROOM}`, 15000, 50);
+        tc.reportCondition(`the player is in ${ITEM_ROOM}`, !!there);
+        if (!there) return tc.getOverallResult();
+        const greyed = () => [...p.rootElement.querySelectorAll('button.maze-room-item-action')].map((b) => b.disabled);
+        const all = greyed().length;
+        tc.reportCondition(`the room has item buttons (${all}), and they work`, all > 0 && !greyed().some(Boolean));
+        click('play');
+        tc.assertEqual('the walk greys every item button', `${all} of ${all}`, `${greyed().filter(Boolean).length} of ${greyed().length}`);
+        click('stop');
+        tc.assertEqual('after Stop every item button works again', `0 of ${all}`, `${greyed().filter(Boolean).length} of ${greyed().length}`);
     } finally {
         watched?.();
         panel()?._visualizer?.stop();
@@ -117,7 +127,8 @@ registerTest({
     id: 'maze-play-starts-where-you-stand',
     name: 'Maze: the play button walks on from where you stand',
     description: 'Seedling level 36 in the Maze panel: some cells by real key presses, then the real play button. The player walks on from '
-        + 'there, one cell at a time, keys during the walk do nothing, and Stop after more keys leaves the player where they are.',
+        + 'there, one cell at a time, keys during the walk do nothing, and Stop after more keys leaves the player where they are. In a room with item '
+        + 'buttons, they are greyed out during the walk and work again after Stop.',
     testFunction: playStartsHere,
     category: 'Maze crossing gate',
     enabled: false,

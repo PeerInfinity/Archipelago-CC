@@ -68,4 +68,16 @@ describe('the room loaded again under a walk of the real Loops queue', () => {
         vi.advanceTimersByTime(20000);
         expect(answers).toEqual([[true, true]]);
     });
+
+    it('the load first, then the new loop, then another load: still the one answer', () => {
+        begin(TO_B());
+        vi.advanceTimersByTime(700);
+        load();
+        loops._resetLoop();
+        const next = TO_B();
+        loops._delegatedAction = next;
+        load();
+        vi.advanceTimersByTime(20000);
+        expect([answers, loops._delegatedAction === next, at()]).toEqual([[[false, true]], true, '1,2']);
+    });
 });
