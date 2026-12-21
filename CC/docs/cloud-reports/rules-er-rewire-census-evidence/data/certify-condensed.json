@@ -1,0 +1,1132 @@
+{
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  5,
+  6
+ ],
+ "perSeed": {
+  "0": {
+   "atlas_id": "seedling-26b2a4a2",
+   "moved": 0,
+   "permissive": 0,
+   "counts": {
+    "problems": 7,
+    "accepted": 32,
+    "acceptedRows": 18,
+    "skipped": 113,
+    "impossibleSkipped": 585,
+    "lines": 1106,
+    "threw": 0,
+    "clean": 109
+   },
+   "problems": [
+    "level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared (walk-in from level_101__r4c9) holding [Ghost Spear]: derived true, atlas false",
+    "level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false",
+    "level_16__r3c7 → level_17 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false",
+    "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false",
+    "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false",
+    "level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false",
+    "level_60__r5c0 @ L60 flag 0: lock@128,80 cleared (walk-in from level_60__r5c9) holding [Ghost Spear]: derived true, atlas false"
+   ],
+   "acceptedRows": [
+    {
+     "label": "level_39__r0c9 @ Level 039 - Totem Part 72,40 (walk-in from level_39__r25c9)",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r0c9 → level_40__r35c20 (walk-in from level_39__r25c9)",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r25c9 → level_39__r0c9",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r25c9 → level_39__r2c11",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_57 @ Level 057 - Tentacled Beast",
+     "source": "level_57",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_57 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_61__r0c10 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_61__r6c12 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_62 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 @ L63 flag 6: lightpole@48,272 cleared (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 → level_61__r13c12 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 → level_65__r0c2 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Ghost Spear",
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r0c1",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r10c2",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r6c15",
+     "source": "level_63__r6c9",
+     "by": [
+      "Ghost Spear",
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_82 @ Level 082 - King of Fire",
+     "source": "level_82",
+     "by": [
+      "Dark Suit"
+     ]
+    }
+   ]
+  },
+  "1": {
+   "atlas_id": "seedling-17dc1386",
+   "moved": 46,
+   "permissive": 0,
+   "counts": {
+    "problems": 7,
+    "accepted": 32,
+    "acceptedRows": 18,
+    "skipped": 111,
+    "impossibleSkipped": 586,
+    "lines": 1106,
+    "threw": 0,
+    "clean": 109
+   },
+   "problems": [
+    "level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared (walk-in from level_101__r4c9) holding [Ghost Spear]: derived true, atlas false",
+    "level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false",
+    "level_16__r3c7 → level_98__r3c3 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false",
+    "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false",
+    "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false",
+    "level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false",
+    "level_60__r5c0 @ L60 flag 0: lock@128,80 cleared (walk-in from level_60__r5c9) holding [Ghost Spear]: derived true, atlas false"
+   ],
+   "acceptedRows": [
+    {
+     "label": "level_39__r0c9 @ Level 039 - Totem Part 72,40 (walk-in from level_39__r25c9)",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r0c9 → level_40__r35c20 (walk-in from level_39__r25c9)",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r25c9 → level_39__r0c9",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r25c9 → level_39__r2c11",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_57 @ Level 057 - Tentacled Beast",
+     "source": "level_57",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_57 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_61__r0c10 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_61__r6c12 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_62 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 @ L63 flag 6: lightpole@48,272 cleared (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 → level_61__r13c12 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 → level_65__r0c2 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Ghost Spear",
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r0c1",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r10c2",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r6c15",
+     "source": "level_63__r6c9",
+     "by": [
+      "Ghost Spear",
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_82 @ Level 082 - King of Fire",
+     "source": "level_82",
+     "by": [
+      "Dark Suit"
+     ]
+    }
+   ]
+  },
+  "2": {
+   "atlas_id": "seedling-ddb070ba",
+   "moved": 48,
+   "permissive": 0,
+   "counts": {
+    "problems": 7,
+    "accepted": 32,
+    "acceptedRows": 18,
+    "skipped": 113,
+    "impossibleSkipped": 583,
+    "lines": 1106,
+    "threw": 0,
+    "clean": 109
+   },
+   "problems": [
+    "level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared (walk-in from level_101__r4c9) holding [Ghost Spear]: derived true, atlas false",
+    "level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false",
+    "level_16__r3c7 → level_6 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false",
+    "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false",
+    "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false",
+    "level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false",
+    "level_60__r5c0 @ L60 flag 0: lock@128,80 cleared (walk-in from level_60__r5c9) holding [Ghost Spear]: derived true, atlas false"
+   ],
+   "acceptedRows": [
+    {
+     "label": "level_39__r0c9 @ Level 039 - Totem Part 72,40 (walk-in from level_39__r25c9)",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r0c9 → level_40__r35c20 (walk-in from level_39__r25c9)",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r25c9 → level_39__r0c9",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r25c9 → level_39__r2c11",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_57 @ Level 057 - Tentacled Beast",
+     "source": "level_57",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_57 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_61__r0c10 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_61__r6c12 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_62 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 @ L63 flag 6: lightpole@48,272 cleared (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 → level_61__r13c12 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 → level_65__r0c2 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Ghost Spear",
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r0c1",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r10c2",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r6c15",
+     "source": "level_63__r6c9",
+     "by": [
+      "Ghost Spear",
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_82 @ Level 082 - King of Fire",
+     "source": "level_82",
+     "by": [
+      "Dark Suit",
+      "Ghost Spear"
+     ]
+    }
+   ]
+  },
+  "3": {
+   "atlas_id": "seedling-392acbf0",
+   "moved": 50,
+   "permissive": 0,
+   "counts": {
+    "problems": 10,
+    "accepted": 32,
+    "acceptedRows": 18,
+    "skipped": 113,
+    "impossibleSkipped": 603,
+    "lines": 1106,
+    "threw": 0,
+    "clean": 108
+   },
+   "problems": [
+    "level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared (walk-in from level_101__r4c9) holding [Ghost Spear]: derived true, atlas false",
+    "level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false",
+    "level_16__r3c7 → level_6 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false",
+    "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false",
+    "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false",
+    "level_37__r0c18 → level_37__r8c36 holding [Dark Suit,Progressive Swim]: derived false, atlas true",
+    "level_37__r12c6 → level_37__r8c36 holding [Dark Suit,Progressive Swim]: derived false, atlas true",
+    "level_37__r8c36 → level_101__r4c9 holding []: derived true, atlas false",
+    "level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false",
+    "level_60__r5c0 @ L60 flag 0: lock@128,80 cleared (walk-in from level_60__r5c9) holding [Ghost Spear]: derived true, atlas false"
+   ],
+   "acceptedRows": [
+    {
+     "label": "level_39__r0c9 @ Level 039 - Totem Part 72,40 (walk-in from level_39__r25c9)",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r0c9 → level_40__r35c20 (walk-in from level_39__r25c9)",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r25c9 → level_39__r0c9",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r25c9 → level_39__r2c11",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_57 @ Level 057 - Tentacled Beast",
+     "source": "level_57",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_57 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_61__r0c10 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_61__r6c12 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_62 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 @ L63 flag 6: lightpole@48,272 cleared (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 → level_61__r13c12 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 → level_65__r0c2 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Ghost Spear",
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r0c1",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r10c2",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r6c15",
+     "source": "level_63__r6c9",
+     "by": [
+      "Ghost Spear",
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_82 @ Level 082 - King of Fire",
+     "source": "level_82",
+     "by": [
+      "Dark Suit"
+     ]
+    }
+   ]
+  },
+  "5": {
+   "atlas_id": "seedling-b79c4f1a",
+   "moved": 48,
+   "permissive": 0,
+   "counts": {
+    "problems": 7,
+    "accepted": 32,
+    "acceptedRows": 18,
+    "skipped": 111,
+    "impossibleSkipped": 586,
+    "lines": 1106,
+    "threw": 0,
+    "clean": 109
+   },
+   "problems": [
+    "level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared (walk-in from level_101__r4c9) holding [Ghost Spear]: derived true, atlas false",
+    "level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false",
+    "level_16__r3c7 → level_98__r3c3 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false",
+    "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false",
+    "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false",
+    "level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false",
+    "level_60__r5c0 @ L60 flag 0: lock@128,80 cleared (walk-in from level_60__r5c9) holding [Ghost Spear]: derived true, atlas false"
+   ],
+   "acceptedRows": [
+    {
+     "label": "level_39__r0c9 @ Level 039 - Totem Part 72,40 (walk-in from level_39__r25c9)",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r0c9 → level_40__r35c20 (walk-in from level_39__r25c9)",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r25c9 → level_39__r0c9",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r25c9 → level_39__r2c11",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_57 @ Level 057 - Tentacled Beast",
+     "source": "level_57",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_57 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_61__r0c10 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_61__r6c12 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_62 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 @ L63 flag 6: lightpole@48,272 cleared (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 → level_61__r13c12 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 → level_65__r0c2 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Ghost Spear",
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r0c1",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r10c2",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r6c15",
+     "source": "level_63__r6c9",
+     "by": [
+      "Ghost Spear",
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_82 @ Level 082 - King of Fire",
+     "source": "level_82",
+     "by": [
+      "Dark Suit",
+      "Ghost Spear"
+     ]
+    }
+   ]
+  },
+  "6": {
+   "atlas_id": "seedling-6ee3a288",
+   "moved": 48,
+   "permissive": 0,
+   "counts": {
+    "problems": 7,
+    "accepted": 32,
+    "acceptedRows": 18,
+    "skipped": 111,
+    "impossibleSkipped": 577,
+    "lines": 1106,
+    "threw": 0,
+    "clean": 109
+   },
+   "problems": [
+    "level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared (walk-in from level_101__r4c9) holding [Ghost Spear]: derived true, atlas false",
+    "level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false",
+    "level_16__r3c7 → level_20__r3c1 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false",
+    "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false",
+    "level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false",
+    "level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false",
+    "level_60__r5c0 @ L60 flag 0: lock@128,80 cleared (walk-in from level_60__r5c9) holding [Ghost Spear]: derived true, atlas false"
+   ],
+   "acceptedRows": [
+    {
+     "label": "level_39__r0c9 @ Level 039 - Totem Part 72,40 (walk-in from level_39__r25c9)",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r0c9 → level_40__r35c20 (walk-in from level_39__r25c9)",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r25c9 → level_39__r0c9",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_39__r25c9 → level_39__r2c11",
+     "source": "level_39__r25c9",
+     "by": [
+      "L39 flag 8: wandlock@144,592 cleared",
+      "no AP crossing into level_39__r25c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_57 @ Level 057 - Tentacled Beast",
+     "source": "level_57",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_57 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_61__r0c10 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_61__r6c12 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r0c1 → level_62 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 @ L63 flag 6: lightpole@48,272 cleared (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 → level_61__r13c12 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r10c2 → level_65__r0c2 (walk-in from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c15 @ Level 063 - Chest (from level_63__r6c9)",
+     "source": "level_63__r6c9",
+     "by": [
+      "Ghost Spear",
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 @ L63 flag 7: lightpole@112,272 cleared",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r0c1",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r10c2",
+     "source": "level_63__r6c9",
+     "by": [
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_63__r6c9 → level_63__r6c15",
+     "source": "level_63__r6c9",
+     "by": [
+      "Ghost Spear",
+      "Progressive Swim",
+      "no AP crossing into level_63__r6c9 from outside its world admits this arrival"
+     ]
+    },
+    {
+     "label": "level_82 @ Level 082 - King of Fire",
+     "source": "level_82",
+     "by": [
+      "Dark Suit"
+     ]
+    }
+   ]
+  }
+ },
+ "diffFromVanilla": {
+  "1": {
+   "problemsAdded": [
+    "level_16__r3c7 → level_98__r3c3 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false"
+   ],
+   "problemsGone": [
+    "level_16__r3c7 → level_17 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false"
+   ],
+   "acceptedAdded": [],
+   "acceptedGone": []
+  },
+  "2": {
+   "problemsAdded": [
+    "level_16__r3c7 → level_6 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false"
+   ],
+   "problemsGone": [
+    "level_16__r3c7 → level_17 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false"
+   ],
+   "acceptedAdded": [
+    {
+     "label": "level_82 @ Level 082 - King of Fire",
+     "source": "level_82",
+     "by": [
+      "Dark Suit",
+      "Ghost Spear"
+     ]
+    }
+   ],
+   "acceptedGone": [
+    {
+     "label": "level_82 @ Level 082 - King of Fire",
+     "source": "level_82",
+     "by": [
+      "Dark Suit"
+     ]
+    }
+   ]
+  },
+  "3": {
+   "problemsAdded": [
+    "level_16__r3c7 → level_6 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false",
+    "level_37__r0c18 → level_37__r8c36 holding [Dark Suit,Progressive Swim]: derived false, atlas true",
+    "level_37__r12c6 → level_37__r8c36 holding [Dark Suit,Progressive Swim]: derived false, atlas true",
+    "level_37__r8c36 → level_101__r4c9 holding []: derived true, atlas false"
+   ],
+   "problemsGone": [
+    "level_16__r3c7 → level_17 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false"
+   ],
+   "acceptedAdded": [],
+   "acceptedGone": []
+  },
+  "5": {
+   "problemsAdded": [
+    "level_16__r3c7 → level_98__r3c3 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false"
+   ],
+   "problemsGone": [
+    "level_16__r3c7 → level_17 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false"
+   ],
+   "acceptedAdded": [
+    {
+     "label": "level_82 @ Level 082 - King of Fire",
+     "source": "level_82",
+     "by": [
+      "Dark Suit",
+      "Ghost Spear"
+     ]
+    }
+   ],
+   "acceptedGone": [
+    {
+     "label": "level_82 @ Level 082 - King of Fire",
+     "source": "level_82",
+     "by": [
+      "Dark Suit"
+     ]
+    }
+   ]
+  },
+  "6": {
+   "problemsAdded": [
+    "level_16__r3c7 → level_20__r3c1 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false"
+   ],
+   "problemsGone": [
+    "level_16__r3c7 → level_17 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false"
+   ],
+   "acceptedAdded": [],
+   "acceptedGone": []
+  }
+ }
+}

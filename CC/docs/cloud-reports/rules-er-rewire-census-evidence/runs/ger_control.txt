@@ -1,0 +1,2 @@
+CensusVanillaItems.yaml seed 1: OK; 0 pairing line(s)
+CensusVanillaItems.yaml seed 2: OK; 0 pairing line(s)

@@ -1,0 +1,869 @@
+[
+ {
+  "kind": "vanilla",
+  "n": 0,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 1,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 2,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_101__r4c9: static 0 / producer null",
+   "Blue Key|level_101__r4c9: static 0 / producer null",
+   "Dark Suit|level_101__r4c9: static 0 / producer null",
+   "Fire|level_101__r4c9: static 0 / producer null",
+   "Fire Wand Fusion|level_101__r4c9: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "cyclic",
+  "n": 3,
+  "compared": 22116,
+  "unreachableLocationsProducer": 90,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 4,
+  "compared": 22116,
+  "unreachableLocationsProducer": 87,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 5,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_5__r1c1: static 0 / producer null",
+   "Blue Key|level_5__r1c1: static 0 / producer null",
+   "Dark Suit|level_5__r1c1: static 0 / producer null",
+   "Fire|level_5__r1c1: static 0 / producer null",
+   "Fire Wand Fusion|level_5__r1c1: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "cyclic",
+  "n": 6,
+  "compared": 22116,
+  "unreachableLocationsProducer": 90,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 7,
+  "compared": 22116,
+  "unreachableLocationsProducer": 89,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 8,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 9,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_101__r4c9: static 0 / producer null",
+   "Blue Key|level_101__r4c9: static 0 / producer null",
+   "Dark Suit|level_101__r4c9: static 0 / producer null",
+   "Fire|level_101__r4c9: static 0 / producer null",
+   "Fire Wand Fusion|level_101__r4c9: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "cyclic",
+  "n": 10,
+  "compared": 22116,
+  "unreachableLocationsProducer": 90,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 11,
+  "compared": 22116,
+  "unreachableLocationsProducer": 66,
+  "differences": [],
+  "mutantDifferences": 62,
+  "mutantSample": [
+   "-|level_16__r3c7: static 2 / producer 3",
+   "Blue Key|level_16__r3c7: static 2 / producer 3",
+   "Dark Suit|level_16__r3c7: static 2 / producer 3",
+   "Fire|level_16__r3c7: static 2 / producer 3",
+   "Fire Wand Fusion|level_16__r3c7: static 2 / producer 3"
+  ]
+ },
+ {
+  "kind": "cyclic",
+  "n": 12,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_5__r1c1: static 0 / producer null",
+   "Blue Key|level_5__r1c1: static 0 / producer null",
+   "Dark Suit|level_5__r1c1: static 0 / producer null",
+   "Fire|level_5__r1c1: static 0 / producer null",
+   "Fire Wand Fusion|level_5__r1c1: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "cyclic",
+  "n": 13,
+  "compared": 22116,
+  "unreachableLocationsProducer": 90,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_101__r4c9: static 0 / producer null",
+   "Blue Key|level_101__r4c9: static 0 / producer null",
+   "Dark Suit|level_101__r4c9: static 0 / producer null",
+   "Fire|level_101__r4c9: static 0 / producer null",
+   "Fire Wand Fusion|level_101__r4c9: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "cyclic",
+  "n": 14,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 15,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 16,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 17,
+  "compared": 22116,
+  "unreachableLocationsProducer": 90,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 18,
+  "compared": 22116,
+  "unreachableLocationsProducer": 90,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_16__r3c7: static 0 / producer null",
+   "Blue Key|level_16__r3c7: static 0 / producer null",
+   "Dark Suit|level_16__r3c7: static 0 / producer null",
+   "Fire|level_16__r3c7: static 0 / producer null",
+   "Fire Wand Fusion|level_16__r3c7: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "cyclic",
+  "n": 19,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 20,
+  "compared": 22116,
+  "unreachableLocationsProducer": 90,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 21,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 22,
+  "compared": 22116,
+  "unreachableLocationsProducer": 86,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 23,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "cyclic",
+  "n": 24,
+  "compared": 22116,
+  "unreachableLocationsProducer": 86,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 1,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_101__r4c9: static 0 / producer null",
+   "Blue Key|level_101__r4c9: static 0 / producer null",
+   "Dark Suit|level_101__r4c9: static 0 / producer null",
+   "Fire|level_101__r4c9: static 0 / producer null",
+   "Fire Wand Fusion|level_101__r4c9: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "random",
+  "n": 2,
+  "compared": 22116,
+  "unreachableLocationsProducer": 90,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 3,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 4,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 5,
+  "compared": 22116,
+  "unreachableLocationsProducer": 84,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 6,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_5__r1c1: static 0 / producer null",
+   "Blue Key|level_5__r1c1: static 0 / producer null",
+   "Dark Suit|level_5__r1c1: static 0 / producer null",
+   "Fire|level_5__r1c1: static 0 / producer null",
+   "Fire Wand Fusion|level_5__r1c1: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "random",
+  "n": 7,
+  "compared": 22116,
+  "unreachableLocationsProducer": 90,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 8,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_101__r4c9: static 0 / producer null",
+   "Blue Key|level_101__r4c9: static 0 / producer null",
+   "Dark Suit|level_101__r4c9: static 0 / producer null",
+   "Fire|level_101__r4c9: static 0 / producer null",
+   "Fire Wand Fusion|level_101__r4c9: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "random",
+  "n": 9,
+  "compared": 22116,
+  "unreachableLocationsProducer": 87,
+  "differences": [],
+  "mutantDifferences": 128,
+  "mutantSample": [
+   "-|level_5__r1c1: static 0 / producer null",
+   "-|level_16__r3c7: static 0 / producer null",
+   "Blue Key|level_5__r1c1: static 0 / producer null",
+   "Blue Key|level_16__r3c7: static 0 / producer null",
+   "Dark Suit|level_5__r1c1: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "random",
+  "n": 10,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 11,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_16__r3c7: static 0 / producer null",
+   "Blue Key|level_16__r3c7: static 0 / producer null",
+   "Dark Suit|level_16__r3c7: static 0 / producer null",
+   "Fire|level_16__r3c7: static 0 / producer null",
+   "Fire Wand Fusion|level_16__r3c7: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "random",
+  "n": 12,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 13,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 14,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_101__r4c9: static 0 / producer null",
+   "Blue Key|level_101__r4c9: static 0 / producer null",
+   "Dark Suit|level_101__r4c9: static 0 / producer null",
+   "Fire|level_101__r4c9: static 0 / producer null",
+   "Fire Wand Fusion|level_101__r4c9: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "random",
+  "n": 15,
+  "compared": 22116,
+  "unreachableLocationsProducer": 87,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 16,
+  "compared": 22116,
+  "unreachableLocationsProducer": 87,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 17,
+  "compared": 22116,
+  "unreachableLocationsProducer": 90,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_5__r1c1: static 0 / producer null",
+   "Blue Key|level_5__r1c1: static 0 / producer null",
+   "Dark Suit|level_5__r1c1: static 0 / producer null",
+   "Fire|level_5__r1c1: static 0 / producer null",
+   "Fire Wand Fusion|level_5__r1c1: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "random",
+  "n": 18,
+  "compared": 22116,
+  "unreachableLocationsProducer": 70,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_16__r3c7: static 0 / producer null",
+   "Blue Key|level_16__r3c7: static 0 / producer null",
+   "Dark Suit|level_16__r3c7: static 0 / producer null",
+   "Fire|level_16__r3c7: static 0 / producer null",
+   "Fire Wand Fusion|level_16__r3c7: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "random",
+  "n": 19,
+  "compared": 22116,
+  "unreachableLocationsProducer": 90,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 20,
+  "compared": 22116,
+  "unreachableLocationsProducer": 89,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 21,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 22,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_5__r1c1: static 0 / producer null",
+   "Blue Key|level_5__r1c1: static 0 / producer null",
+   "Dark Suit|level_5__r1c1: static 0 / producer null",
+   "Fire|level_5__r1c1: static 0 / producer null",
+   "Fire Wand Fusion|level_5__r1c1: static 0 / producer null"
+  ]
+ },
+ {
+  "kind": "random",
+  "n": 23,
+  "compared": 22116,
+  "unreachableLocationsProducer": 91,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 24,
+  "compared": 22116,
+  "unreachableLocationsProducer": 90,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "random",
+  "n": 25,
+  "compared": 22116,
+  "unreachableLocationsProducer": 89,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "seed",
+  "n": 1,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 46,
+  "mutantSample": [
+   "-|level_16__r3c7: static 12 / producer 13",
+   "Blue Key|level_16__r3c7: static 12 / producer 13",
+   "Fire Wand Fusion|level_16__r3c7: static 12 / producer 13",
+   "Green Key|level_16__r3c7: static 12 / producer 13",
+   "Health|level_16__r3c7: static 12 / producer 13"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 2,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "seed",
+  "n": 3,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 123,
+  "mutantSample": [
+   "-|level_5__r1c1: static 1 / producer 4",
+   "-|level_16__r3c7: static 4 / producer 5",
+   "Blue Key|level_5__r1c1: static 1 / producer 4",
+   "Blue Key|level_16__r3c7: static 4 / producer 5",
+   "Dark Suit|level_5__r1c1: static 1 / producer 4"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 4,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "seed",
+  "n": 5,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 3,
+  "mutantSample": [
+   "Blue Key|level_16__r3c7: static 13 / producer null",
+   "L16 flag 0: rope@32,16 cleared|level_16__r3c7: static 13 / producer null",
+   "Progressive Swim|level_5__r1c1: static 5 / producer null"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 6,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 1,
+  "mutantSample": [
+   "L16 flag 0: rope@32,16 cleared|level_16__r3c7: static 9 / producer null"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 7,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "seed",
+  "n": 8,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_16__r3c7: static 0 / producer 3",
+   "Blue Key|level_16__r3c7: static 0 / producer 3",
+   "Dark Suit|level_16__r3c7: static 0 / producer 3",
+   "Fire|level_16__r3c7: static 0 / producer 3",
+   "Fire Wand Fusion|level_16__r3c7: static 0 / producer 3"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 9,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 113,
+  "mutantSample": [
+   "-|level_16__r3c7: static 11 / producer 12",
+   "-|level_101__r4c9: static 0 / producer 5",
+   "Blue Key|level_16__r3c7: static 11 / producer 12",
+   "Blue Key|level_101__r4c9: static 0 / producer 5",
+   "Dark Suit|level_101__r4c9: static 0 / producer 5"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 10,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "seed",
+  "n": 11,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 63,
+  "mutantSample": [
+   "-|level_101__r4c9: static 2 / producer 9",
+   "Blue Key|level_101__r4c9: static 2 / producer 9",
+   "Dark Suit|level_101__r4c9: static 2 / producer 9",
+   "Fire|level_101__r4c9: static 2 / producer null",
+   "Fire Wand Fusion|level_101__r4c9: static 2 / producer 9"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 12,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 59,
+  "mutantSample": [
+   "-|level_16__r3c7: static 4 / producer 5",
+   "Blue Key|level_16__r3c7: static 4 / producer 5",
+   "Dark Suit|level_16__r3c7: static 4 / producer 5",
+   "Fire|level_16__r3c7: static 4 / producer 5",
+   "Fire Wand Fusion|level_16__r3c7: static 4 / producer 5"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 13,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 54,
+  "mutantSample": [
+   "-|level_16__r3c7: static 8 / producer 14",
+   "Blue Key|level_16__r3c7: static 8 / producer 14",
+   "Dark Suit|level_16__r3c7: static 8 / producer null",
+   "Fire Wand Fusion|level_16__r3c7: static 8 / producer 14",
+   "Health|level_16__r3c7: static 8 / producer 14"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 14,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 62,
+  "mutantSample": [
+   "-|level_101__r4c9: static 2 / producer 6",
+   "Blue Key|level_101__r4c9: static 2 / producer 6",
+   "Dark Suit|level_101__r4c9: static 2 / producer 6",
+   "Fire|level_101__r4c9: static 2 / producer null",
+   "Fire Wand Fusion|level_101__r4c9: static 2 / producer 6"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 15,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 0,
+  "mutantSample": []
+ },
+ {
+  "kind": "seed",
+  "n": 16,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 59,
+  "mutantSample": [
+   "-|level_16__r3c7: static 5 / producer 9",
+   "Blue Key|level_16__r3c7: static 5 / producer null",
+   "Dark Suit|level_16__r3c7: static 5 / producer 9",
+   "Fire|level_16__r3c7: static 5 / producer null",
+   "Fire Wand Fusion|level_16__r3c7: static 5 / producer 9"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 17,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 120,
+  "mutantSample": [
+   "-|level_5__r1c1: static 2 / producer 5",
+   "-|level_16__r3c7: static 5 / producer 6",
+   "Blue Key|level_5__r1c1: static 2 / producer 5",
+   "Blue Key|level_16__r3c7: static 5 / producer 6",
+   "Dark Suit|level_5__r1c1: static 2 / producer 5"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 18,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 60,
+  "mutantSample": [
+   "-|level_16__r3c7: static 4 / producer 12",
+   "Blue Key|level_16__r3c7: static 4 / producer 12",
+   "Dark Suit|level_16__r3c7: static 4 / producer null",
+   "Fire Wand Fusion|level_16__r3c7: static 4 / producer 12",
+   "Ghost Spear|level_16__r3c7: static 4 / producer null"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 19,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 61,
+  "mutantSample": [
+   "-|level_16__r3c7: static 3 / producer 6",
+   "Blue Key|level_16__r3c7: static 3 / producer null",
+   "Dark Suit|level_16__r3c7: static 3 / producer 6",
+   "Fire Wand Fusion|level_16__r3c7: static 3 / producer 6",
+   "Ghost Spear|level_16__r3c7: static 3 / producer 6"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 20,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 2,
+  "mutantSample": [
+   "Ghost Spear|level_101__r4c9: static 5 / producer null",
+   "L62 flag 0: lightpole@120,200 cleared|level_101__r4c9: static 5 / producer null"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 21,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 64,
+  "mutantSample": [
+   "-|level_16__r3c7: static 0 / producer 7",
+   "Blue Key|level_16__r3c7: static 0 / producer 7",
+   "Dark Suit|level_16__r3c7: static 0 / producer 7",
+   "Fire|level_16__r3c7: static 0 / producer null",
+   "Fire Wand Fusion|level_16__r3c7: static 0 / producer 7"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 22,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 63,
+  "mutantSample": [
+   "-|level_101__r4c9: static 2 / producer 9",
+   "Blue Key|level_101__r4c9: static 2 / producer 9",
+   "Dark Suit|level_101__r4c9: static 2 / producer 9",
+   "Fire|level_101__r4c9: static 2 / producer null",
+   "Fire Wand Fusion|level_101__r4c9: static 2 / producer 9"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 23,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 123,
+  "mutantSample": [
+   "-|level_16__r3c7: static 5 / producer 6",
+   "-|level_101__r4c9: static 0 / producer 7",
+   "Blue Key|level_16__r3c7: static 5 / producer 6",
+   "Blue Key|level_101__r4c9: static 0 / producer 7",
+   "Dark Suit|level_16__r3c7: static 5 / producer 6"
+  ]
+ },
+ {
+  "kind": "seed",
+  "n": 24,
+  "compared": 22116,
+  "unreachableLocationsProducer": 0,
+  "differences": [],
+  "mutantDifferences": 60,
+  "mutantSample": [
+   "-|level_16__r3c7: static 4 / producer 5",
+   "Blue Key|level_16__r3c7: static 4 / producer 5",
+   "Dark Suit|level_16__r3c7: static 4 / producer 5",
+   "Fire Wand Fusion|level_16__r3c7: static 4 / producer 5",
+   "Ghost Spear|level_16__r3c7: static 4 / producer 5"
+  ]
+ }
+]

@@ -1,0 +1,502 @@
+{
+ "heldLayouts": [
+  "random-1",
+  "random-2",
+  "random-3",
+  "random-4",
+  "random-5",
+  "random-6",
+  "random-7",
+  "random-8",
+  "random-9",
+  "random-10",
+  "random-11",
+  "random-12",
+  "random-13",
+  "random-14",
+  "random-15",
+  "random-16",
+  "random-17",
+  "random-18",
+  "random-19",
+  "random-20",
+  "random-21",
+  "random-22",
+  "random-23",
+  "random-24",
+  "random-25",
+  "seed-1",
+  "seed-2",
+  "seed-3",
+  "seed-4",
+  "seed-5",
+  "seed-6",
+  "seed-7",
+  "seed-8",
+  "seed-9",
+  "seed-10",
+  "seed-11",
+  "seed-12",
+  "seed-13",
+  "seed-14",
+  "seed-15",
+  "seed-16",
+  "seed-17",
+  "seed-18",
+  "seed-19",
+  "seed-20",
+  "seed-21",
+  "seed-22",
+  "seed-23",
+  "seed-24"
+ ],
+ "observations": 2548,
+ "mismatches": [],
+ "coverage": {
+  "possibleDirected": 1250,
+  "heldOutDirected": 1064,
+  "seedDirected": 706
+ },
+ "newPartnerClassInSeeds": [
+  {
+   "x": "L100:out_stairsdown_48_96",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ]
+  },
+  {
+   "x": "L101:out_stairsup_144_96",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L101:out_stairsup_48_96",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L102:out_stairsdown_160_96",
+   "classes": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ]
+  },
+  {
+   "x": "L10:out_stairsup_48_16",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L11:out_stairsdown_32_80",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ]
+  },
+  {
+   "x": "L12:out_stairsdown_96_240",
+   "classes": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}"
+   ]
+  },
+  {
+   "x": "L13:out_stairsdown_32_32",
+   "classes": [
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}"
+   ]
+  },
+  {
+   "x": "L13:out_stairsdown_96_32",
+   "classes": [
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}"
+   ]
+  },
+  {
+   "x": "L15:out_stairsdown_144_16",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ]
+  },
+  {
+   "x": "L15:out_stairsup_32_64",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L16:out_stairsdown_112_64",
+   "classes": [
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ]
+  },
+  {
+   "x": "L17:out_stairsup_32_48",
+   "classes": [
+    "{\"rule\":\"True_\"}"
+   ]
+  },
+  {
+   "x": "L18:out_stairsdown_16_16",
+   "classes": [
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ]
+  },
+  {
+   "x": "L19:out_stairsup_16_96",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L20:out_stairsdown_192_48",
+   "classes": [
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ]
+  },
+  {
+   "x": "L20:out_stairsup_16_48",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L23:out_stairsup_32_32",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L24:out_stairsdown_96_96",
+   "classes": [
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ]
+  },
+  {
+   "x": "L29:out_stairsdown_112_32",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ]
+  },
+  {
+   "x": "L30:out_stairsdown_192_48",
+   "classes": [
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ]
+  },
+  {
+   "x": "L30:out_stairsup_224_160",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L37:out_stairsdown_576_144",
+   "classes": [
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ]
+  },
+  {
+   "x": "L43:out_stairsup_176_464",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L51:out_stairsup_176_144",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L53:out_stairsdown_32_144",
+   "classes": [
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}"
+   ]
+  },
+  {
+   "x": "L5:out_stairsup_16_16",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L6:out_stairsup_224_32",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L8:out_stairsup_144_32",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L96:out_stairsup_32_32",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L97:out_stairsdown_32_48",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ]
+  },
+  {
+   "x": "L98:out_stairsup_112_112",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ]
+  },
+  {
+   "x": "L99:out_stairsdown_112_112",
+   "classes": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}"
+   ]
+  }
+ ],
+ "neverMetNewPartnerClassInSeeds": [
+  {
+   "x": "L0:out_stairsdown_32_192",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 16
+  },
+  {
+   "x": "L102:out_stairsdown_64_96",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 15
+  },
+  {
+   "x": "L13:out_stairsup_64_144",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 14
+  },
+  {
+   "x": "L14:out_stairsdown_32_64",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 13
+  },
+  {
+   "x": "L14:out_stairsup_176_64",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 15
+  },
+  {
+   "x": "L16:out_stairsup_16_64",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 10
+  },
+  {
+   "x": "L16:out_stairsup_352_80",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 13
+  },
+  {
+   "x": "L31:out_stairsup_160_384",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 15
+  },
+  {
+   "x": "L31:out_stairsup_384_96",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 14
+  },
+  {
+   "x": "L32:out_stairsdown_72_136",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 13
+  },
+  {
+   "x": "L40:out_stairsdown_320_576",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 12
+  },
+  {
+   "x": "L4:out_stairsdown_64_16",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 12
+  },
+  {
+   "x": "L5:out_stairsup_80_16",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 16
+  },
+  {
+   "x": "L7:out_stairsdown_16_32",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 14
+  },
+  {
+   "x": "L7:out_stairsdown_192_32",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 14
+  },
+  {
+   "x": "L97:out_stairsup_32_16",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 15
+  },
+  {
+   "x": "L99:out_stairsup_48_96",
+   "vanillaLandingClass": "{\"rule\":\"True_\"}",
+   "partnersSeen": 14
+  }
+ ],
+ "recompileEqualsPipeline": [
+  {
+   "seed": 1,
+   "same": true,
+   "attempts": 1,
+   "moved": 46
+  },
+  {
+   "seed": 2,
+   "same": true,
+   "attempts": 4,
+   "moved": 48
+  },
+  {
+   "seed": 3,
+   "same": true,
+   "attempts": 1,
+   "moved": 50
+  },
+  {
+   "seed": 4,
+   "same": true,
+   "attempts": 2,
+   "moved": 44
+  },
+  {
+   "seed": 5,
+   "same": true,
+   "attempts": 5,
+   "moved": 48
+  },
+  {
+   "seed": 6,
+   "same": true,
+   "attempts": 6,
+   "moved": 48
+  },
+  {
+   "seed": 7,
+   "same": true,
+   "attempts": 3,
+   "moved": 48
+  },
+  {
+   "seed": 8,
+   "same": true,
+   "attempts": 2,
+   "moved": 46
+  },
+  {
+   "seed": 9,
+   "same": true,
+   "attempts": 8,
+   "moved": 46
+  },
+  {
+   "seed": 10,
+   "same": true,
+   "attempts": 3,
+   "moved": 48
+  },
+  {
+   "seed": 11,
+   "same": true,
+   "attempts": 1,
+   "moved": 48
+  },
+  {
+   "seed": 12,
+   "same": true,
+   "attempts": 5,
+   "moved": 48
+  },
+  {
+   "seed": 13,
+   "same": true,
+   "attempts": 2,
+   "moved": 48
+  },
+  {
+   "seed": 14,
+   "same": true,
+   "attempts": 1,
+   "moved": 46
+  },
+  {
+   "seed": 15,
+   "same": true,
+   "attempts": 3,
+   "moved": 50
+  },
+  {
+   "seed": 16,
+   "same": true,
+   "attempts": 5,
+   "moved": 44
+  },
+  {
+   "seed": 17,
+   "same": true,
+   "attempts": 8,
+   "moved": 46
+  },
+  {
+   "seed": 18,
+   "same": true,
+   "attempts": 4,
+   "moved": 44
+  },
+  {
+   "seed": 19,
+   "same": true,
+   "attempts": 11,
+   "moved": 44
+  },
+  {
+   "seed": 20,
+   "same": true,
+   "attempts": 1,
+   "moved": 46
+  },
+  {
+   "seed": 21,
+   "same": true,
+   "attempts": 5,
+   "moved": 48
+  },
+  {
+   "seed": 22,
+   "same": true,
+   "attempts": 15,
+   "moved": 46
+  },
+  {
+   "seed": 23,
+   "same": true,
+   "attempts": 3,
+   "moved": 50
+  },
+  {
+   "seed": 24,
+   "same": true,
+   "attempts": 3,
+   "moved": 48
+  }
+ ]
+}

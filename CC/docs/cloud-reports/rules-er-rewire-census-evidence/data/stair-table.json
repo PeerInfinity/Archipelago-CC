@@ -1,0 +1,1253 @@
+{
+ "trainLayouts": [
+  "cyclic-0",
+  "cyclic-1",
+  "cyclic-2",
+  "cyclic-3",
+  "cyclic-4",
+  "cyclic-5",
+  "cyclic-6",
+  "cyclic-7",
+  "cyclic-8",
+  "cyclic-9",
+  "cyclic-10",
+  "cyclic-11",
+  "cyclic-12",
+  "cyclic-13",
+  "cyclic-14",
+  "cyclic-15",
+  "cyclic-16",
+  "cyclic-17",
+  "cyclic-18",
+  "cyclic-19",
+  "cyclic-20",
+  "cyclic-21",
+  "cyclic-22",
+  "cyclic-23",
+  "cyclic-24"
+ ],
+ "trainMismatch": [],
+ "table": [
+  {
+   "exit": "L0:out_stairsdown_256_272",
+   "group": "stairsdown",
+   "apName": "level_0__r7c6 -> level_2",
+   "region": "level_0__r7c6",
+   "vanillaPartner": "L2:out_stairsup_48_16",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "pinned",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 1,
+   "gatedInFit": 0,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L0:out_stairsdown_32_192",
+   "group": "stairsdown",
+   "apName": "level_0__r7c6 -> level_13",
+   "region": "level_0__r7c6",
+   "vanillaPartner": "L13:out_stairsup_64_144",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L2:out_stairsup_48_16",
+   "group": "stairsup",
+   "apName": "level_2 -> level_0__r7c6",
+   "region": "level_2",
+   "vanillaPartner": "L0:out_stairsdown_256_272",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "pinned",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 1,
+   "gatedInFit": 0,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L4:out_stairsdown_64_16",
+   "group": "stairsdown",
+   "apName": "level_4 -> level_5__r1c5",
+   "region": "level_4",
+   "vanillaPartner": "L5:out_stairsup_80_16",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L5:out_stairsup_16_16",
+   "group": "stairsup",
+   "apName": "level_5__r1c1 -> level_12__r13c6",
+   "region": "level_5__r1c1",
+   "vanillaPartner": "L12:out_stairsdown_96_240",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartSources": [
+    "playthroughLandingGates"
+   ],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L5:out_stairsup_80_16",
+   "group": "stairsup",
+   "apName": "level_5__r1c5 -> level_4",
+   "region": "level_5__r1c5",
+   "vanillaPartner": "L4:out_stairsdown_64_16",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L6:out_stairsup_224_32",
+   "group": "stairsup",
+   "apName": "level_6 -> level_7",
+   "region": "level_6",
+   "vanillaPartner": "L7:out_stairsdown_16_32",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L7:out_stairsdown_16_32",
+   "group": "stairsdown",
+   "apName": "level_7 -> level_6",
+   "region": "level_7",
+   "vanillaPartner": "L6:out_stairsup_224_32",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L7:out_stairsdown_192_32",
+   "group": "stairsdown",
+   "apName": "level_7 -> level_8",
+   "region": "level_7",
+   "vanillaPartner": "L8:out_stairsup_144_32",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L8:out_stairsup_144_32",
+   "group": "stairsup",
+   "apName": "level_8 -> level_7",
+   "region": "level_8",
+   "vanillaPartner": "L7:out_stairsdown_192_32",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L10:out_stairsup_48_16",
+   "group": "stairsup",
+   "apName": "level_10 -> level_11__r4c2",
+   "region": "level_10",
+   "vanillaPartner": "L11:out_stairsdown_32_80",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L11:out_stairsdown_32_80",
+   "group": "stairsdown",
+   "apName": "level_11__r4c2 -> level_10",
+   "region": "level_11__r4c2",
+   "vanillaPartner": "L10:out_stairsup_48_16",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L12:out_stairsdown_96_240",
+   "group": "stairsdown",
+   "apName": "level_12__r13c6 -> level_5__r1c1",
+   "region": "level_12__r13c6",
+   "vanillaPartner": "L5:out_stairsup_16_16",
+   "vanillaRule": "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}",
+   "class": "LANDING",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [
+    {
+     "conjunct": "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}",
+     "sources": [
+      "playthroughLandingGates"
+     ]
+    }
+   ],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}",
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L13:out_stairsdown_32_32",
+   "group": "stairsdown",
+   "apName": "level_13 -> level_14",
+   "region": "level_13",
+   "vanillaPartner": "L14:out_stairsup_176_64",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L13:out_stairsdown_96_32",
+   "group": "stairsdown",
+   "apName": "level_13 -> level_20__r3c1",
+   "region": "level_13",
+   "vanillaPartner": "L20:out_stairsup_16_48",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L13:out_stairsup_64_144",
+   "group": "stairsup",
+   "apName": "level_13 -> level_0__r7c6",
+   "region": "level_13",
+   "vanillaPartner": "L0:out_stairsdown_32_192",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L14:out_stairsdown_32_64",
+   "group": "stairsdown",
+   "apName": "level_14 -> level_15__r1c5",
+   "region": "level_14",
+   "vanillaPartner": "L15:out_stairsup_32_64",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L14:out_stairsup_176_64",
+   "group": "stairsup",
+   "apName": "level_14 -> level_13",
+   "region": "level_14",
+   "vanillaPartner": "L13:out_stairsdown_32_32",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L15:out_stairsdown_144_16",
+   "group": "stairsdown",
+   "apName": "level_15__r1c9 -> level_16__r1c1",
+   "region": "level_15__r1c9",
+   "vanillaPartner": "L16:out_stairsup_16_64",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L15:out_stairsup_32_64",
+   "group": "stairsup",
+   "apName": "level_15__r1c5 -> level_14",
+   "region": "level_15__r1c5",
+   "vanillaPartner": "L14:out_stairsdown_32_64",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L16:out_stairsdown_112_64",
+   "group": "stairsdown",
+   "apName": "level_16__r3c7 -> level_17",
+   "region": "level_16__r3c7",
+   "vanillaPartner": "L17:out_stairsup_32_48",
+   "vanillaRule": "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}",
+   "class": "DEPARTURE",
+   "departurePart": [
+    {
+     "conjunct": "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}",
+     "sources": [
+      "playthroughRopeEvents"
+     ]
+    }
+   ],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 25,
+   "distinctRulesInFit": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}",
+    "{\"rule\":\"And\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}},{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}]}",
+    "{\"rule\":\"And\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}]}"
+   ],
+   "landingPartGivenToArrivals": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartSources": [
+    "playthroughRopeEvents"
+   ],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L16:out_stairsup_16_64",
+   "group": "stairsup",
+   "apName": "level_16__r1c1 -> level_15__r1c9",
+   "region": "level_16__r1c1",
+   "vanillaPartner": "L15:out_stairsdown_144_16",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L16:out_stairsup_352_80",
+   "group": "stairsup",
+   "apName": "level_16__r4c21 -> level_18__r1c1",
+   "region": "level_16__r4c21",
+   "vanillaPartner": "L18:out_stairsdown_16_16",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L17:out_stairsup_32_48",
+   "group": "stairsup",
+   "apName": "level_17 -> level_16__r3c7",
+   "region": "level_17",
+   "vanillaPartner": "L16:out_stairsdown_112_64",
+   "vanillaRule": "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}",
+   "class": "LANDING",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [
+    {
+     "conjunct": "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}",
+     "sources": [
+      "playthroughRopeEvents"
+     ]
+    }
+   ],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}",
+    "{\"rule\":\"True_\"}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L18:out_stairsdown_16_16",
+   "group": "stairsdown",
+   "apName": "level_18__r1c1 -> level_16__r4c21",
+   "region": "level_18__r1c1",
+   "vanillaPartner": "L16:out_stairsup_352_80",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L19:out_stairsup_16_96",
+   "group": "stairsup",
+   "apName": "level_19__r1c1 -> level_20__r1c4",
+   "region": "level_19__r1c1",
+   "vanillaPartner": "L20:out_stairsdown_192_48",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L20:out_stairsdown_192_48",
+   "group": "stairsdown",
+   "apName": "level_20__r1c4 -> level_19__r1c1",
+   "region": "level_20__r1c4",
+   "vanillaPartner": "L19:out_stairsup_16_96",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L20:out_stairsup_16_48",
+   "group": "stairsup",
+   "apName": "level_20__r3c1 -> level_13",
+   "region": "level_20__r3c1",
+   "vanillaPartner": "L13:out_stairsdown_96_32",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L23:out_stairsup_32_32",
+   "group": "stairsup",
+   "apName": "level_23 -> level_24",
+   "region": "level_23",
+   "vanillaPartner": "L24:out_stairsdown_96_96",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L24:out_stairsdown_96_96",
+   "group": "stairsdown",
+   "apName": "level_24 -> level_23",
+   "region": "level_24",
+   "vanillaPartner": "L23:out_stairsup_32_32",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L29:out_stairsdown_112_32",
+   "group": "stairsdown",
+   "apName": "level_29__r2c2 -> level_31__r5c24",
+   "region": "level_29__r2c2",
+   "vanillaPartner": "L31:out_stairsup_384_96",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L30:out_stairsdown_192_48",
+   "group": "stairsdown",
+   "apName": "level_30__r2c10 -> level_31__r24c10",
+   "region": "level_30__r2c10",
+   "vanillaPartner": "L31:out_stairsup_160_384",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L30:out_stairsup_224_160",
+   "group": "stairsup",
+   "apName": "level_30__r8c13 -> level_32",
+   "region": "level_30__r8c13",
+   "vanillaPartner": "L32:out_stairsdown_72_136",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L31:out_stairsup_160_384",
+   "group": "stairsup",
+   "apName": "level_31__r24c10 -> level_30__r2c10",
+   "region": "level_31__r24c10",
+   "vanillaPartner": "L30:out_stairsdown_192_48",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L31:out_stairsup_384_96",
+   "group": "stairsup",
+   "apName": "level_31__r5c24 -> level_29__r2c2",
+   "region": "level_31__r5c24",
+   "vanillaPartner": "L29:out_stairsdown_112_32",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L32:out_stairsdown_72_136",
+   "group": "stairsdown",
+   "apName": "level_32 -> level_30__r8c13",
+   "region": "level_32",
+   "vanillaPartner": "L30:out_stairsup_224_160",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L37:out_stairsdown_576_144",
+   "group": "stairsdown",
+   "apName": "level_37__r8c36 -> level_97",
+   "region": "level_37__r8c36",
+   "vanillaPartner": "L97:out_stairsup_32_16",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L40:out_stairsdown_320_576",
+   "group": "stairsdown",
+   "apName": "level_40__r35c20 -> level_43__r13c7",
+   "region": "level_40__r35c20",
+   "vanillaPartner": "L43:out_stairsup_176_464",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L43:out_stairsup_176_464",
+   "group": "stairsup",
+   "apName": "level_43__r13c7 -> level_40__r35c20",
+   "region": "level_43__r13c7",
+   "vanillaPartner": "L40:out_stairsdown_320_576",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L51:out_stairsup_176_144",
+   "group": "stairsup",
+   "apName": "level_51__r3c10 -> level_53__r2c2",
+   "region": "level_51__r3c10",
+   "vanillaPartner": "L53:out_stairsdown_32_144",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L53:out_stairsdown_32_144",
+   "group": "stairsdown",
+   "apName": "level_53__r2c2 -> level_51__r3c10",
+   "region": "level_53__r2c2",
+   "vanillaPartner": "L51:out_stairsup_176_144",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L96:out_stairsup_32_32",
+   "group": "stairsup",
+   "apName": "level_96 -> level_97",
+   "region": "level_96",
+   "vanillaPartner": "L97:out_stairsdown_32_48",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L97:out_stairsdown_32_48",
+   "group": "stairsdown",
+   "apName": "level_97 -> level_96",
+   "region": "level_97",
+   "vanillaPartner": "L96:out_stairsup_32_32",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L97:out_stairsup_32_16",
+   "group": "stairsup",
+   "apName": "level_97 -> level_37__r8c36",
+   "region": "level_97",
+   "vanillaPartner": "L37:out_stairsdown_576_144",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L98:out_stairsup_112_112",
+   "group": "stairsup",
+   "apName": "level_98__r3c3 -> level_99__r7c5",
+   "region": "level_98__r3c3",
+   "vanillaPartner": "L99:out_stairsdown_112_112",
+   "vanillaRule": "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Shield\",\"count\":2}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Sword\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Wand\"}}]}",
+   "class": "DEPARTURE",
+   "departurePart": [
+    {
+     "conjunct": "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Shield\",\"count\":2}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Sword\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Wand\"}}]}",
+     "sources": [
+      "buildPlaythroughAtlas (atlas exit row)",
+      "applyDerivedRuleTable (derived-rule table)"
+     ]
+    }
+   ],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 25,
+   "distinctRulesInFit": [
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Shield\",\"count\":2}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Sword\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Wand\"}}]}",
+    "{\"rule\":\"And\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}},{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Shield\",\"count\":2}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Sword\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Wand\"}}]}]}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Shield\",\"count\":2}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Sword\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Wand\"}}]}"
+   },
+   "atlasRow": "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Shield\",\"count\":2}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Sword\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"Wand\"}}]}"
+  },
+  {
+   "exit": "L99:out_stairsdown_112_112",
+   "group": "stairsdown",
+   "apName": "level_99__r7c5 -> level_98__r3c3",
+   "region": "level_99__r7c5",
+   "vanillaPartner": "L98:out_stairsup_112_112",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L99:out_stairsup_48_96",
+   "group": "stairsup",
+   "apName": "level_99__r2c4 -> level_100__r2c3",
+   "region": "level_99__r2c4",
+   "vanillaPartner": "L100:out_stairsdown_48_96",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L100:out_stairsdown_48_96",
+   "group": "stairsdown",
+   "apName": "level_100__r2c3 -> level_99__r2c4",
+   "region": "level_100__r2c3",
+   "vanillaPartner": "L99:out_stairsup_48_96",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L101:out_stairsup_144_96",
+   "group": "stairsup",
+   "apName": "level_101__r4c9 -> level_102__r5c9",
+   "region": "level_101__r4c9",
+   "vanillaPartner": "L102:out_stairsdown_160_96",
+   "vanillaRule": "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}",
+   "class": "DEPARTURE",
+   "departurePart": [
+    {
+     "conjunct": "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}",
+     "sources": [
+      "playthroughInRoomPoleEvents"
+     ]
+    }
+   ],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 25,
+   "distinctRulesInFit": [
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}",
+    "{\"rule\":\"And\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}]}"
+   ],
+   "landingPartGivenToArrivals": [
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}"
+   ],
+   "landingPartSources": [
+    "playthroughInRoomPoleEvents"
+   ],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L101:out_stairsup_48_96",
+   "group": "stairsup",
+   "apName": "level_101__r4c2 -> level_102__r5c3",
+   "region": "level_101__r4c2",
+   "vanillaPartner": "L102:out_stairsdown_64_96",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 1,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"L16 flag 0: rope@32,16 cleared\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L102:out_stairsdown_160_96",
+   "group": "stairsdown",
+   "apName": "level_102__r5c9 -> level_101__r4c9",
+   "region": "level_102__r5c9",
+   "vanillaPartner": "L101:out_stairsup_144_96",
+   "vanillaRule": "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+   "class": "LANDING",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [
+    {
+     "conjunct": "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+     "sources": [
+      "playthroughInRoomPoleEvents"
+     ]
+    }
+   ],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}",
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": null,
+   "atlasRow": "{\"rule\":\"True_\"}"
+  },
+  {
+   "exit": "L102:out_stairsdown_64_96",
+   "group": "stairsdown",
+   "apName": "level_102__r5c3 -> level_101__r4c2",
+   "region": "level_102__r5c3",
+   "vanillaPartner": "L101:out_stairsup_48_96",
+   "vanillaRule": "{\"rule\":\"True_\"}",
+   "class": "free",
+   "departurePart": [],
+   "landingPartOfVanillaLanding": [],
+   "partnersSeenInFit": 25,
+   "gatedInFit": 2,
+   "distinctRulesInFit": [
+    "{\"rule\":\"True_\"}",
+    "{\"rule\":\"Has\",\"args\":{\"item_name\":\"Progressive Swim\"}}",
+    "{\"rule\":\"Or\",\"children\":[{\"rule\":\"Has\",\"args\":{\"item_name\":\"Ghost Spear\"}},{\"rule\":\"Has\",\"args\":{\"item_name\":\"L101 flag 0: lightpole@144,64 cleared\"}}]}"
+   ],
+   "landingPartGivenToArrivals": [],
+   "landingPartSources": [],
+   "tableRow": {
+    "vanilla": "applied",
+    "rule": "{\"rule\":\"True_\"}"
+   },
+   "atlasRow": "{\"rule\":\"True_\"}"
+  }
+ ]
+}

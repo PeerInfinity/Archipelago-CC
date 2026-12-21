@@ -1,0 +1,60 @@
+ Pokemon Emerald                         : v2.5.0  | Items:  291 | Locations:  1338
+ Pokemon Red and Blue                    : v0.0.0  | Items:  207 | Locations:   709
+ Procgen Maze WorldGen                   : v1.0.0  | Items:    2 | Locations:     3
+ Raft                                    : v0.0.0  | Items:  325 | Locations:   154
+ Risk of Rain 2                          : v1.5.0  | Items:   59 | Locations:  1262
+ Sonic Adventure 2 Battle                : v2.4.2  | Items:  182 | Locations:  2555
+ Satisfactory                            : v2.2.0  | Items:  805 | Locations:   706
+ Saving Princess                         : v1.0.0  | Items:   20 | Locations:    36
+ Starcraft 2                             : v4.0.0  | Items: 1716 | Locations:  3668
+ Seedling                                : v0.0.0  | Items:   19 | Locations:    47
+ Seedling Playthrough                    : v1.0.0  | Items:   20 | Locations:    48
+ shapez                                  : v0.0.0  | Items:   67 | Locations:  3543
+ Shivers                                 : v2.7.5  | Items:   76 | Locations:   117
+ A Short Hike                            : v0.0.0  | Items:   37 | Locations:   131
+ Super Metroid                           : v0.0.0  | Items:   24 | Locations:   101
+ Super Mario 64                          : v0.0.0  | Items:   40 | Locations:   164
+ Super Mario World                       : v2.1.1  | Items:   29 | Locations:   765
+ SMZ3                                    : v0.0.0  | Items:  151 | Locations:   316
+ Secret of Evermore                      : v0.50.1 | Items:  165 | Locations:   913
+ Stardew Valley                          : v7.4.0  | Items: 1060 | Locations:  4051
+ Subnautica                              : v0.0.0  | Items:  104 | Locations:   181
+ Terraria                                : v0.0.0  | Items:  188 | Locations:   159
+ Timespinner                             : v1.38.0 | Items:  202 | Locations:   748
+ The Legend of Zelda                     : v1.0.0  | Items:   33 | Locations:   155
+ TOEM original                           : v1.0.0  | Items:  137 | Locations:   253
+ TOEM original WorldGen                  : v1.0.0  | Items:  138 | Locations:   157
+ TOEM rule builder                       : v1.0.0  | Items:  137 | Locations:   253
+ TOEM rule builder WorldGen              : v1.0.0  | Items:  138 | Locations:   157
+ TUNIC                                   : v4.2.7  | Items:  182 | Locations:  6860
+ The Wind Waker                          : v0.0.0  | Items:  152 | Locations:   313
+ Undertale                               : v0.0.0  | Items:   85 | Locations:   122
+ VVVVVV                                  : v0.0.0  | Items:   20 | Locations:    20
+ Wargroove                               : v1.0.0  | Items:   31 | Locations:    38
+ The Witness                             : v8.0.0  | Items:  271 | Locations:  1004
+ Yacht Dice                              : v2.1.4  | Items:   47 | Locations:  1000
+ Yoshi's Island                          : v1.0.0  | Items:   69 | Locations:   235
+ Yu-Gi-Oh! 2006                          : v0.0.0  | Items:  172 | Locations:   165
+Creating MultiWorld.
+Creating Items.
+Calculating Access Rules.
+Running Item Plando.
+Running Pre Main Fill.
+Filling the multiworld with 0 items.
+Progression balancing skipped.
+Beginning output...
+Discovered 32 game export handlers
+Generating output files (2/2).
+Calculating playthrough.
+Attempting to open spoiler log file for sphere data at: /tmp/claude-0/s/042174630487/scratchpad/wt/output/AP_14089154938208861744_sphere_log.jsonl
+Spoiler sphere log will be written to: /tmp/claude-0/s/042174630487/scratchpad/wt/output/AP_14089154938208861744_sphere_log.jsonl
+Closed spoiler log file: /tmp/claude-0/s/042174630487/scratchpad/wt/output/AP_14089154938208861744_sphere_log.jsonl
+Successfully wrote rules to /tmp/claude-0/s/042174630487/scratchpad/wt/output/AP_14089154938208861744_rules.json (0.85 MB)
+Found world directory 'seedling_playthrough' for game 'Seedling Playthrough' in world-mapping.json
+Detected single game world (Seedling Playthrough), using 'seedling_playthrough' preset folder.
+Updating preset directory: /tmp/claude-0/s/042174630487/scratchpad/wt/frontend/presets/seedling_playthrough/AP_14089154938208861744
+Copied 4 files to preset directory /tmp/claude-0/s/042174630487/scratchpad/wt/frontend/presets/seedling_playthrough/AP_14089154938208861744
+Updated preset_files.json with 4 files for seedling_playthrough/AP_14089154938208861744
+Creating final archive at /tmp/claude-0/s/042174630487/scratchpad/wt/output/AP_14089154938208861744.zip
+Done. Enjoy. Total Time: 0.5431743860000324
+EXIT 0

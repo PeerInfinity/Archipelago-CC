@@ -1,0 +1,40 @@
+random 13: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 91; mutant (no landing parts) 0
+random 14: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 91; mutant (no landing parts) 64
+random 15: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 87; mutant (no landing parts) 0
+random 16: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 87; mutant (no landing parts) 0
+random 17: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 90; mutant (no landing parts) 64
+random 18: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 70; mutant (no landing parts) 64
+random 19: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 90; mutant (no landing parts) 0
+random 20: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 89; mutant (no landing parts) 0
+random 21: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 91; mutant (no landing parts) 0
+random 22: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 91; mutant (no landing parts) 64
+random 23: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 91; mutant (no landing parts) 0
+random 24: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 90; mutant (no landing parts) 0
+random 25: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 89; mutant (no landing parts) 0
+seed 1: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 46
+seed 2: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 0
+seed 3: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 123
+seed 4: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 0
+seed 5: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 3
+seed 6: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 1
+seed 7: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 0
+seed 8: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 64
+seed 9: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 113
+seed 10: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 0
+seed 11: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 63
+seed 12: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 59
+seed 13: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 54
+seed 14: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 62
+seed 15: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 0
+seed 16: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 59
+seed 17: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 120
+seed 18: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 60
+seed 19: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 61
+seed 20: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 2
+seed 21: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 64
+seed 22: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 63
+seed 23: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 123
+seed 24: 0 difference(s) of 22116 compared (64 sweeps); producer unreachable locations 0; mutant (no landing parts) 60
+
+74/74 layout(s): the static landing-node graph rewired = the producer's recompile (every sphere, every withheld-item reach)
+mutant: 35/74 layout(s) differ (the check sees landing parts)

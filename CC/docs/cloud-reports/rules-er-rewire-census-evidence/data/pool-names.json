@@ -1,0 +1,366 @@
+[
+ {
+  "id": "L0:out_stairsdown_256_272",
+  "group": "stairsdown",
+  "pinned": true,
+  "apName": "level_0__r7c6 -> level_2",
+  "region": "level_0__r7c6"
+ },
+ {
+  "id": "L0:out_stairsdown_32_192",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_0__r7c6 -> level_13",
+  "region": "level_0__r7c6"
+ },
+ {
+  "id": "L2:out_stairsup_48_16",
+  "group": "stairsup",
+  "pinned": true,
+  "apName": "level_2 -> level_0__r7c6",
+  "region": "level_2"
+ },
+ {
+  "id": "L4:out_stairsdown_64_16",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_4 -> level_5__r1c5",
+  "region": "level_4"
+ },
+ {
+  "id": "L5:out_stairsup_16_16",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_5__r1c1 -> level_12__r13c6",
+  "region": "level_5__r1c1"
+ },
+ {
+  "id": "L5:out_stairsup_80_16",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_5__r1c5 -> level_4",
+  "region": "level_5__r1c5"
+ },
+ {
+  "id": "L6:out_stairsup_224_32",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_6 -> level_7",
+  "region": "level_6"
+ },
+ {
+  "id": "L7:out_stairsdown_16_32",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_7 -> level_6",
+  "region": "level_7"
+ },
+ {
+  "id": "L7:out_stairsdown_192_32",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_7 -> level_8",
+  "region": "level_7"
+ },
+ {
+  "id": "L8:out_stairsup_144_32",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_8 -> level_7",
+  "region": "level_8"
+ },
+ {
+  "id": "L10:out_stairsup_48_16",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_10 -> level_11__r4c2",
+  "region": "level_10"
+ },
+ {
+  "id": "L11:out_stairsdown_32_80",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_11__r4c2 -> level_10",
+  "region": "level_11__r4c2"
+ },
+ {
+  "id": "L12:out_stairsdown_96_240",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_12__r13c6 -> level_5__r1c1",
+  "region": "level_12__r13c6"
+ },
+ {
+  "id": "L13:out_stairsdown_32_32",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_13 -> level_14",
+  "region": "level_13"
+ },
+ {
+  "id": "L13:out_stairsdown_96_32",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_13 -> level_20__r3c1",
+  "region": "level_13"
+ },
+ {
+  "id": "L13:out_stairsup_64_144",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_13 -> level_0__r7c6",
+  "region": "level_13"
+ },
+ {
+  "id": "L14:out_stairsdown_32_64",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_14 -> level_15__r1c5",
+  "region": "level_14"
+ },
+ {
+  "id": "L14:out_stairsup_176_64",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_14 -> level_13",
+  "region": "level_14"
+ },
+ {
+  "id": "L15:out_stairsdown_144_16",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_15__r1c9 -> level_16__r1c1",
+  "region": "level_15__r1c9"
+ },
+ {
+  "id": "L15:out_stairsup_32_64",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_15__r1c5 -> level_14",
+  "region": "level_15__r1c5"
+ },
+ {
+  "id": "L16:out_stairsdown_112_64",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_16__r3c7 -> level_17",
+  "region": "level_16__r3c7"
+ },
+ {
+  "id": "L16:out_stairsup_16_64",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_16__r1c1 -> level_15__r1c9",
+  "region": "level_16__r1c1"
+ },
+ {
+  "id": "L16:out_stairsup_352_80",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_16__r4c21 -> level_18__r1c1",
+  "region": "level_16__r4c21"
+ },
+ {
+  "id": "L17:out_stairsup_32_48",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_17 -> level_16__r3c7",
+  "region": "level_17"
+ },
+ {
+  "id": "L18:out_stairsdown_16_16",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_18__r1c1 -> level_16__r4c21",
+  "region": "level_18__r1c1"
+ },
+ {
+  "id": "L19:out_stairsup_16_96",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_19__r1c1 -> level_20__r1c4",
+  "region": "level_19__r1c1"
+ },
+ {
+  "id": "L20:out_stairsdown_192_48",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_20__r1c4 -> level_19__r1c1",
+  "region": "level_20__r1c4"
+ },
+ {
+  "id": "L20:out_stairsup_16_48",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_20__r3c1 -> level_13",
+  "region": "level_20__r3c1"
+ },
+ {
+  "id": "L23:out_stairsup_32_32",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_23 -> level_24",
+  "region": "level_23"
+ },
+ {
+  "id": "L24:out_stairsdown_96_96",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_24 -> level_23",
+  "region": "level_24"
+ },
+ {
+  "id": "L29:out_stairsdown_112_32",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_29__r2c2 -> level_31__r5c24",
+  "region": "level_29__r2c2"
+ },
+ {
+  "id": "L30:out_stairsdown_192_48",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_30__r2c10 -> level_31__r24c10",
+  "region": "level_30__r2c10"
+ },
+ {
+  "id": "L30:out_stairsup_224_160",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_30__r8c13 -> level_32",
+  "region": "level_30__r8c13"
+ },
+ {
+  "id": "L31:out_stairsup_160_384",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_31__r24c10 -> level_30__r2c10",
+  "region": "level_31__r24c10"
+ },
+ {
+  "id": "L31:out_stairsup_384_96",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_31__r5c24 -> level_29__r2c2",
+  "region": "level_31__r5c24"
+ },
+ {
+  "id": "L32:out_stairsdown_72_136",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_32 -> level_30__r8c13",
+  "region": "level_32"
+ },
+ {
+  "id": "L37:out_stairsdown_576_144",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_37__r8c36 -> level_97",
+  "region": "level_37__r8c36"
+ },
+ {
+  "id": "L40:out_stairsdown_320_576",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_40__r35c20 -> level_43__r13c7",
+  "region": "level_40__r35c20"
+ },
+ {
+  "id": "L43:out_stairsup_176_464",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_43__r13c7 -> level_40__r35c20",
+  "region": "level_43__r13c7"
+ },
+ {
+  "id": "L51:out_stairsup_176_144",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_51__r3c10 -> level_53__r2c2",
+  "region": "level_51__r3c10"
+ },
+ {
+  "id": "L53:out_stairsdown_32_144",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_53__r2c2 -> level_51__r3c10",
+  "region": "level_53__r2c2"
+ },
+ {
+  "id": "L96:out_stairsup_32_32",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_96 -> level_97",
+  "region": "level_96"
+ },
+ {
+  "id": "L97:out_stairsdown_32_48",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_97 -> level_96",
+  "region": "level_97"
+ },
+ {
+  "id": "L97:out_stairsup_32_16",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_97 -> level_37__r8c36",
+  "region": "level_97"
+ },
+ {
+  "id": "L98:out_stairsup_112_112",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_98__r3c3 -> level_99__r7c5",
+  "region": "level_98__r3c3"
+ },
+ {
+  "id": "L99:out_stairsdown_112_112",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_99__r7c5 -> level_98__r3c3",
+  "region": "level_99__r7c5"
+ },
+ {
+  "id": "L99:out_stairsup_48_96",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_99__r2c4 -> level_100__r2c3",
+  "region": "level_99__r2c4"
+ },
+ {
+  "id": "L100:out_stairsdown_48_96",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_100__r2c3 -> level_99__r2c4",
+  "region": "level_100__r2c3"
+ },
+ {
+  "id": "L101:out_stairsup_144_96",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_101__r4c9 -> level_102__r5c9",
+  "region": "level_101__r4c9"
+ },
+ {
+  "id": "L101:out_stairsup_48_96",
+  "group": "stairsup",
+  "pinned": false,
+  "apName": "level_101__r4c2 -> level_102__r5c3",
+  "region": "level_101__r4c2"
+ },
+ {
+  "id": "L102:out_stairsdown_160_96",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_102__r5c9 -> level_101__r4c9",
+  "region": "level_102__r5c9"
+ },
+ {
+  "id": "L102:out_stairsdown_64_96",
+  "group": "stairsdown",
+  "pinned": false,
+  "apName": "level_102__r5c3 -> level_101__r4c2",
+  "region": "level_102__r5c3"
+ }
+]
