@@ -3,7 +3,7 @@
  * pulls you").
  *
  *   maze-pull-ferry-by-hand — level 108 of the committed Seedling playthrough maze. Its lava is crossed only by waiting beside
- *     each of three armed traps. Without the items a WAIT moves nobody; with them the player crosses with real key presses, and
+ *     each of three armed traps. Without the Dark Suit a WAIT moves nobody; with it the player crosses with real key presses, and
  *     the panel and the app are told each part of the level the player lands in, over an exit the world has.
  *
  * The row loads its own world, and puts the view setting back.
@@ -21,6 +21,7 @@ const ROOM = 'level_108__r2c0';
 const AWAY = 'level_0__r7c6';
 const TO_THE_FERRY = ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown'];
 const WAIT = ' ';
+const SUIT = 'Dark Suit';
 
 async function ferryByHand(tc) {
     const gs = getGameStateSingleton();
@@ -46,19 +47,27 @@ async function ferryByHand(tc) {
         await tc.stateManager.pingWorker('after-rules-load', 5000);
         tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
 
-        if (!await enter(ROOM)) return tc.getOverallResult();
+        const { items } = await (await fetch(PRESET_PATH)).json();
+        const give = async (list) => {
+            for (const i of list) await tc.stateManager.addItemToInventory(i.name, i.max_count ?? 1);
+            await tc.stateManager.pingWorker('after-items', 5000);
+            const last = list.at(-1).name;
+            const held = await tc.pollForCondition(() => getPanelInstance()?.externalInventory?.has(last), `the panel holds "${last}"`, 10000, 50);
+            tc.reportCondition(`the app holds the items, and the panel reads them there ("${last}")`, !!held);
+            return !!held;
+        };
+        const all = Object.values(items['1']).filter((x) => !x.event);
+
+        // everything but the suit: the lava's first cell opens to the Ghost Spear too, the traps to the suit alone
+        if (!await enter(ROOM) || !await give(all.filter((i) => i.name !== SUIT))) return tc.getOverallResult();
         for (const key of TO_THE_FERRY) press(key);
         const beside = at();
+        tc.reportCondition(`the player stands beside a trap (${beside})`, getPanelInstance().world.pulls.some((p) => p.disc.has(beside)));
         press(WAIT);
-        tc.assertEqual('without the items, a wait beside the first trap moves nobody', beside, at());
+        tc.assertEqual('without the suit, a wait beside the first trap moves nobody', beside, at());
 
-        const { items } = await (await fetch(PRESET_PATH)).json();
-        for (const i of Object.values(items['1']).filter((x) => !x.event)) await tc.stateManager.addItemToInventory(i.name, i.max_count ?? 1);
-        await tc.stateManager.pingWorker('after-items', 5000);
-        const held = await tc.pollForCondition(() => getPanelInstance()?.externalInventory?.has('Dark Suit'), 'the panel holds the items', 10000, 50);
-        tc.reportCondition('the app holds the items, and the panel reads them there', !!held);
-        // a fresh visit: the step into a trap's reach arms it only while the items are held
-        if (!held || !await enter(AWAY) || !await enter(ROOM)) return tc.getOverallResult();
+        // a fresh visit: the step into a trap's reach arms it only while the suit is held
+        if (!await give(all.filter((i) => i.name === SUIT)) || !await enter(AWAY) || !await enter(ROOM)) return tc.getOverallResult();
 
         for (const key of TO_THE_FERRY) press(key);
         tc.assertEqual('beside the first trap, at the lava', `${beside} ${ROOM} ${ROOM}`, where());
@@ -86,7 +95,7 @@ async function ferryByHand(tc) {
 registerTest({
     id: 'maze-pull-ferry-by-hand',
     name: 'Maze: waiting beside a trap that pulls you crosses level 108\'s lava',
-    description: 'Seedling level 108 in the Maze panel, by real key presses: without the items a wait moves nobody; with them held by the app each '
+    description: 'Seedling level 108 in the Maze panel, by real key presses: without the Dark Suit a wait moves nobody; with it held by the app each '
         + 'wait pulls the player onto the next trap, and the panel and the app follow into that part of the level.',
     testFunction: ferryByHand,
     category: 'Maze crossing gate',

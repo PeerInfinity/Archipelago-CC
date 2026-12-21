@@ -745,7 +745,7 @@
             "id": "maze-pull-ferry-by-hand",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "maze-panel-pulls: Seedling level 108 in the Maze panel, real key presses, items held by the app: a WAIT beside each of three armed traps pulls the player over the lava, and the panel and the app are told each part of the level; without the items the WAIT moves nobody. Loads its own rules. JS view only. Rides `fast`."
+            "_comment": "maze-panel-pulls: Seedling level 108 in the Maze panel, real key presses, items held by the app: a WAIT beside each of three armed traps pulls the player over the lava, and the panel and the app are told each part of the level; without the Dark Suit the WAIT moves nobody. Loads its own rules. JS view only. Rides `fast`."
         },
         {
             "id": "maze-seedling-art-static-room",
