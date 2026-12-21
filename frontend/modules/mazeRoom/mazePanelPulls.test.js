@@ -271,3 +271,29 @@ describe('the region follows the cell the player lands on, reeled or not', () =>
         expect(crossings).toBeGreaterThan(0);
     });
 });
+
+describe('the walker and the hand share the armed traps', () => {
+    /** Aim the walker at (x, y) and step it until it is there or stuck. */
+    const walk = (panel, x, y) => {
+        const v = panel._visualizer;
+        v.setInventory(panel.externalInventory);
+        v.walkToTile({ x, y });
+        for (let i = 0; i < 400 && !v.isStuck() && v.getState().target; i++) v.step();
+        return v;
+    };
+
+    it('level 77: the walker stops in a disc with the trap armed, and a WAIT by hand is reeled', () => {
+        const panel = panelIn(levelWorld(77), CARRIER[77], levelItems(77));
+        walk(panel, 4, 11);
+        expect([at(panel), panel.state.pullArmed]).toEqual(['4,11', ['6,12']]);
+        press(panel, 'WAIT');
+        expect(at(panel)).toBe('6,12');
+    });
+
+    it('a trap the walker disarmed is disarmed for the hand', () => {
+        const panel = panelIn(levelWorld(77), CARRIER[77], levelItems(77));
+        walk(panel, 4, 11);
+        walk(panel, 4, 7);
+        expect([at(panel), panel.state.pullArmed]).toEqual(['4,7', []]);
+    });
+});

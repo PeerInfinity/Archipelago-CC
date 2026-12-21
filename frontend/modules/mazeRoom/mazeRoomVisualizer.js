@@ -570,6 +570,8 @@ export class MazeRoomVisualizer {
             ...(this._state?.broken !== undefined ? { broken: this._state.broken.slice() } : {}),
             // ⛓ LATCHING BUTTONS: present only on a world that places one (session tile-mechanisms-m4-latch).
             ...(this._state?.latched !== undefined ? { latched: this._state.latched.slice() } : {}),
+            // ⛓ PULLS: present, empty or not, only on a world where a trap can be passed armed.
+            ...(this._state?.pullArmed !== undefined ? { pullArmed: this._state.pullArmed.slice() } : {}),
             inventory: new Map(this._inventory),
             checkedLocations: new Set(this._checkedLocations),
             target: this._target ? { ...this._target } : null,

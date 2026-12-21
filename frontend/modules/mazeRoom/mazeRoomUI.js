@@ -3232,6 +3232,8 @@ export class MazeRoomUI {
                 ...(Array.isArray(vState.broken) ? { broken: vState.broken.slice() } : {}),
                 // ⛓ LATCHING BUTTONS: the visit's latched presses, the same copy (session tile-mechanisms-m4-latch).
                 ...(Array.isArray(vState.latched) ? { latched: vState.latched.slice() } : {}),
+                // ⛓ PULLS: the armed traps, an empty set too (a reel or leaving disarms), so a WAIT by hand after a walk reels.
+                ...(Array.isArray(vState.pullArmed) ? { pullArmed: vState.pullArmed.slice() } : {}),
             });
         }
         // Tick detection: the visualizer's turn counter strictly
