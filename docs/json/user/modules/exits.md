@@ -44,7 +44,7 @@ While a click sends the bot, a second line shows what the bot says, or why it co
 
 ## Interactions
 
-**Click an exit card** to go through it, or to do what the **On click** strip is set to. In Loop mode the first click on an unknown exit only discovers it, and a click on a known, open exit takes you through. Regions that are game rooms are different: there the click does not take you through in Loop mode.
+**Click an exit card** to go through it, or to do what the **On click** strip is set to. In Loop mode the first click on an unknown exit only discovers it, and a click on a known, open exit takes you through. A game room with its own Loop mode rule refuses the click with a message, unless you are playing that room yourself or the queue is playing it. In some rooms, such as mazes, leaving this way while a Record block is running doesn't save the recording; leave through the room's own door to save it.
 
 Region name links within exit cards navigate to that region in the Regions panel.
 
