@@ -986,6 +986,19 @@ export function overlayEntitySemantics(entity, base, ctx = null) {
 }
 
 /**
+ * ⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21 "Fix the maze"): the ONE side an overlay row's one-sided Solid is opened
+ * from (its `probe`: the AP chest's line under its bottom edge, `APChest.as:75`), or `null`. The rules read the row itself
+ * (`directionalLocks`); the maze projection reads this, so maze and rules take the side from one row. The lock family is ruled
+ * by `lockRuling` (its key side is the semantics row's `probe`), so it is never answered here.
+ */
+export function overlayOpeningSide(entity) {
+    const tag = entity?.type;
+    if (tag === undefined || LOCK_FAMILY.has(tag)) return null;
+    const row = PLAYTHROUGH_ENTITY_OVERLAY[tag];
+    return row?.kind === 'directional' && typeof row.probe === 'string' ? row.probe : null;
+}
+
+/**
  * ⛔ THE TRAP ROOM — never-enter, and the ruling is §6.1's (it named TWO; L57 is lifted, below).
  *
  * L57 (TentacleBeast) and L69 (LightBoss) have NO EXIT until their boss dies

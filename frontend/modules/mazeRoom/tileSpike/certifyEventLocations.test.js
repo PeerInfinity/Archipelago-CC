@@ -187,8 +187,8 @@ describe('L38\'s press opens L39: carried (⚖ "Carry + name"), produced on its 
         expect(out.lines).toContain('level_38__r8c9>level_38__r0c9=[[]]');
         // ⛓ tile-door-sink: that landing (9,1) is r0c9's entrance now (its door (9,0) is sunk): no `<@9,1` tag
         expect(out.lines).toContain(`level_38__r0c9@${E}=[[]]`);
-        // ⛓ rules-checker-fixes F3: r8c9's chest priced from r0c9's walk-in is LOOSER (opened from the line under it, r0c9's side)
-        //   — the fixture's OPEN_WALK_INS, reported, not excused.
+        // ⛓ rules-checker-fixes F3: r8c9's chest priced from r0c9's walk-in came back LOOSER (the maze opened it from r0c9's side);
+        //   ⛓ rules-near-side-fixes: the maze opens it from the line UNDER it now (`APChest.as:75`), so no L38 row is left open.
         expect(out.problems).toEqual(OPEN_WALK_INS.filter((row) => row.startsWith('level_38__')));
         expect(out.lines).toContain(`level_38__r0c9->level_39__r25c9=${JSON.stringify([[E]])}`);
         expect(out.lines).toContain(`level_39__r25c9->level_38__r0c9=${JSON.stringify([[E]])}`);

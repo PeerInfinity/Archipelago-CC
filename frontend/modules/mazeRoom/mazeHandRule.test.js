@@ -496,8 +496,10 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ rule-page-any-all-filter (2026-12-21): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed.
  * ⛓ rules-checker-fixes (2026-12-20): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value changed (the certifier
  *   and `deriveLevelWorldLogic.js` are in the engine closure); the check's code is byte-identical, so no verdict can move.
+ * ⛓ rules-near-side-fixes (2026-12-21): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value and its comment changed
+ *   (`deriveTileLogic.js` reads an event's `raised_from`); the check's code is token-identical, so no verdict can move.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 6, md5: '3cf129269f2f1906f56ae1040efaea42' });
+const VERIFIER_SOURCE = Object.freeze({ version: 6, md5: 'bc10874e7b808c6339287487725bffcc' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({
