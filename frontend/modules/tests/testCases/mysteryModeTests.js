@@ -14,6 +14,7 @@
  * and the host layout back at the end. The case table is app/mode/mysteryCases.js (pinned against the presets by
  * mysteryCases.test.js). Runs in the `fast` batch of test-substrates: its category is one no other batch claims.
  */
+import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { registerTest } from '../testRegistry.js';
 import { MYSTERY_CASE_PRESETS } from '../../../app/mode/mysteryCases.js';
 import { ROOT_CLASS as WELCOME_ROOT_CLASS } from '../../welcome/welcomeOverlay.js';
@@ -455,7 +456,87 @@ async function generateCosts(tc) {
     return tc.getOverallResult();
 }
 
+// ─── 6. A question solved on the page counts at once in Loop mode ───────────
+
+/**
+ * PANEL-CLICKS-2 (⚖ the maintainer 2026-12-20, 6cbdbfed): with every panel's "In Loop mode" row on a queue choice, a question
+ * solved in the game counts at its FIRST send. The page sends a check again when it stays open, so the sends are counted.
+ */
+async function questionCountsInLoopMode(tc) {
+    const id = DEFAULT_CASE;
+    await withChildApps(tc, async (boot) => {
+        localStorage.clear();
+        sessionStorage.clear();
+        const w = await boot(`mode=mystery&case=${id}`);
+        if (!w || !await checkCase(tc, w, id)) return;
+        w.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' }, 'tests');
+        const button = await tc.pollForValue(() => w.document.querySelector('#loop-ui-generate-costs-inline'),
+            `[${id}] the Generate Costs button`, SETTLE_TIMEOUT_MS, POLL_MS);
+        await tc.pollForCondition(() => (w.centralRegistry.getPublicFunction('sphereState', 'getSphereData')?.() ?? []).length > 0,
+            `[${id}] the sphere log to load`, SETTLE_TIMEOUT_MS, POLL_MS);
+        button?.click();
+        tc.reportCondition(`[${id}] Loop mode is on`, await tc.pollForCondition(() => loopModeOf(w), 'loop mode on', SETTLE_TIMEOUT_MS, POLL_MS));
+        const loops = w.centralRegistry.getPublicFunction('loops', 'getLoopState')();
+        const names = storyOf(w).locations;
+        const open = Object.entries(names).filter(([name]) => !checkedOf(w).includes(name));
+        tc.reportCondition(`[${id}] questions of the case are open (${open.length})`, open.length > 2);
+        // The page counts a question while the queue is parked for the player on the case: a check queued there, its block on Manual.
+        const region = [...staticData(w).locations.values()].find((l) => l.name === open[0]?.[0])?.region;
+        const gs = (name, ...args) => w.centralRegistry.getPublicFunction('gameState', name)?.(...args);
+        loops.clearQueue();
+        const from = gs('getCurrentRegion');
+        const way = (staticData(w).regions.get(from)?.exits ?? []).find((e) => e.connected_region === region);
+        if (from !== region) gs('updatePath', region, way?.name ?? null, from);
+        gs('addLocationCheck', open.pop()[0], region);
+        for (const v of resolveQueueBlocks(loops.getActionQueue()).visits) if (v.name === region) loops.setBlockMode(region, v.instance, 'manual');
+        loops.setInstantMode(true);
+        loops.startProcessing();
+        tc.reportCondition(`[${id}] the queue is parked for the player in "${region}"`,
+            await tc.pollForCondition(() => loops.livePlayRegion?.() === region, `[${id}] the park`, SETTLE_TIMEOUT_MS, POLL_MS));
+        w.eventBus.publish('ui:activatePanel', { panelId: 'mysteryPanel' }, 'tests');
+        for (const choice of ['append', 'rebuild']) {
+            // The Locations panel's row, by its own menu (its question answered yes).
+            w.confirm = () => true;
+            w.eventBus.publish('ui:activatePanel', { panelId: 'locationsPanel' }, 'tests');
+            const strip = await tc.pollForValue(() => w.document.querySelector('[data-panel-id="locations"]'), 'the Locations strip', SETTLE_TIMEOUT_MS, POLL_MS);
+            if (!strip.querySelector('select[data-action-id]')) strip.querySelector('.click-actions-strip-toggle').click();
+            const menu = await tc.pollForValue(() => strip.querySelector('select[data-action-id="loops.queueLocation"]'), 'the row "In Loop mode"', SETTLE_TIMEOUT_MS, POLL_MS);
+            menu.value = choice;
+            menu.dispatchEvent(new w.Event('change', { bubbles: true }));
+            const [name, questionId] = open.shift();
+            const sends = [];
+            const d = w.eventDispatcher;
+            const { publish } = d;
+            d.publish = function record(...args) {
+                const at = args.indexOf('user:locationCheck');
+                if (at >= 0 && args[at + 1]?.locationName === name) sends.push({ ...args[at + 1] });
+                return publish.apply(this, args);
+            };
+            const queued = () => loops.getActionQueue().filter((a) => a.locationName === name).length;
+            try {
+                // The framed page solves it and reports it itself. A page still loading loses the request: asked again every 3 s.
+                let asked = 0;
+                const counted = await tc.pollForCondition(() => {
+                    if (!sends.length && Date.now() - asked > 3000) {
+                        asked = Date.now();
+                        w.eventBus.publish('mystery:autoSolve', { story: id, question: questionId, instant: true }, 'mysteryArchipelago');
+                    }
+                    return checkedOf(w).includes(name);
+                }, `[${id}] "${name}" to count`, SETTLE_TIMEOUT_MS, 10);
+                tc.reportCondition(`[${id}] the row on "${choice}": "${name}" (${questionId}) counts at its first send (${sends.length}), not queued (${queued()})`,
+                    counted && sends.length === 1 && queued() === 0 && !('loopQueue' in sends[0]));
+            } finally { delete d.publish; if (d.publish !== publish) d.publish = publish; }
+        }
+    });
+    return tc.getOverallResult();
+}
+
 const TESTS = [
+    ['mystery-mode-question-loop-mode', 'Mystery mode: a question solved in Loop mode counts at once, whatever the panels\' click settings',
+        'Opens ?mode=mystery&case=custom-house-fire with empty storages, turns Loop mode on by Generate Costs, sets the Locations '
+        + 'panel\'s "In Loop mode" row to "Add it" and then "Rebuild": a solved question is checked at its first send and is not '
+        + 'put into the queue. Storages and host layout put back.',
+        questionCountsInLoopMode],
     ['mystery-mode-cases', 'Mystery mode: each case link opens its world, the ruled panels, its Loop state and its case',
         'Boots ?mode=mystery&case=<id> for each of the 7 cases in an off-screen iframe: mode mystery, layout "mystery", the '
         + 'case\'s world, exactly the 8 ruled tabs and no other panel module, no welcome card, Loop mode on for the Action '

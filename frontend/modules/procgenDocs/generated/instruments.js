@@ -17594,7 +17594,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "Seedling LOOP-MODE RESTART (⚖ the user, 2026-10-06: *\"Loop mode has its own restart mechanic, which returns to the start region and also resets mana.\"* / *\"The start region should always be menu, not a Seedling region.\"*) — the loops' Restart moves nobody (`loopState.restartFromStart` → `_resetLoop`: mana, progress,…",
+            "oneLiner": "Seedling LOOP-MODE RESTART (⚖ the user, 2026-10-06: *\"Loop mode has its own restart mechanic, which returns to the start region and also resets mana.\"* / *\"The start region should always be menu, not a Seedling region.\"*) — the loops' Restart (`loopState.restartFromStart`: mana, progress, index 0) takes the player t…",
             "path": "scripts/procgen/probe-seedling-loop-restart.mjs"
         },
         {

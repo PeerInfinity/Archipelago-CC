@@ -5646,7 +5646,7 @@ registerTest({
 //     on, from the same room: the same AP region in gameState and the binding, the same spot, no warning, no check.
 //     The two differences are the point: the teleport names no door (the binding's `arrivedFrom` is null, the move's
 //     exit is null — main's read the stairs: a door nobody took) and adds no path entry (the Restart's warp shape).
-//     Then "TP on UI click" from a region-graph click into the dungeon, which the start has NO door to: gameState,
+//     Then the Region Graph's "Teleport there in Flash" into the dungeon, which the start has NO door to: gameState,
 //     the binding and the game all reach it (main: the vanilla `region_coords` has no atlas ids, nothing moved).
 
 const TOOLS_START = 'overworld_start__r8c0';
@@ -5762,8 +5762,6 @@ const toolsRestartAndTeleport = (runtime) => async (tc) => withRuntimeRestored(t
     tc.log(`[${runtime}] the Playback Bot before this row: ${bot ? `active ${!!bot.isActive?.()}` : 'not mounted'}; stopped`);
     bot?.stop?.();
     const recorder = toolsMoveRecorder();
-    const tpCheckbox = panel.teleportOnClickCheckbox;
-    const tpWas = tpCheckbox?.checked ?? false;
     try {
         // ── A WALKED EXIT: the owl's nest's stairs up, by keys ──
         toolsMove(TOOLS_START, TOOLS_OWLS, `${TOOLS_START} -> ${TOOLS_OWLS}`);
@@ -5803,9 +5801,7 @@ const toolsRestartAndTeleport = (runtime) => async (tc) => withRuntimeRestored(t
 
         // ── A MAP CLICK'S TELEPORT into the dungeon, which the start has no door to. ⛓ CA-S4 (⚖ user
         // 2026-11-20T16:29:00Z, "Per-map option"): through the Region Graph's registered `flash.teleport` click action
-        // (the "On click" strip's option), as a Graph click with only that action on runs it; the box is off and
-        // plays no part (a map click no longer teleports through it). ──
-        if (tpCheckbox) tpCheckbox.checked = false;
+        // (the "On click" strip's option), as a Graph click with only that action on runs it. ──
         const { runClickActions } = await import('../../regionView/clickActions.js');
         const clicked = runClickActions('regionGraph', 'region', { regionName: TOOLS_DUNGEON },
             { enabled: true, region: { 'flash.teleport': true }, location: {} }, {});
@@ -5866,7 +5862,6 @@ const toolsRestartAndTeleport = (runtime) => async (tc) => withRuntimeRestored(t
         assertNoDeathNoHalt(tc, runtime, up.rt);
     } finally {
         recorder.stop();
-        if (tpCheckbox) tpCheckbox.checked = tpWas;
     }
 });
 
@@ -5887,19 +5882,16 @@ for (const [runtime, fn] of [['js', seedlingJsRuntimeToolsRestartTeleport], ['wa
     });
 }
 
-// ── ⛓ CA-S4: A MAP CLICK TELEPORTS ONLY THROUGH THAT MAP'S OWN OPTION (js) ──────────────────────────────────────────
+// ── ⛓ CA-S4 / PANEL-CLICKS-2: A CLICK TELEPORTS ONLY THROUGH THE CLICKED PANEL'S OWN OPTION (js) ─────────────────────
 //
-// ⚖ user, session 84c8ab35, 2026-11-20T16:29:00Z, "Per-map option (Recommended)": each map's "On click" strip has
-// its own "Teleport in Flash" (`flash.teleport`); the Region Graph's starts with the current box setting, the Region
-// Map's starts OFF; Flash's "TP on UI click" box keeps working only for clicks outside the two maps. Four legs, each
-// setting its own state (session-only click settings, the box put back):
-//   1. GRAPH FIRST RUN: with the Graph's config naming no `flash.teleport`, the box TICKED at the moment the action
-//      registers seeds the Graph's value `true`; with the box then UNTICKED a Graph click teleports (the strip decides);
-//      the Graph's value set `false` and the box ticked, a Graph click does not (the box does not);
-//   2. MAP DEFAULT OFF: the Map seeds `false`; a Map click does not teleport, even with the box ticked;
+// ⚖ user, session 84c8ab35, 2026-11-20T16:29:00Z, "Per-map option (Recommended)"; ⚖ the maintainer 2026-12-20 (6cbdbfed):
+// each panel's "On click" strip has its own "Teleport in Flash", off at first, and the Flash panel has no box of its own.
+// Each leg sets its own state (session-only click settings):
+//   1. GRAPH: it seeds `false`; set on, a Graph click teleports; set off, it does not;
+//   2. MAP DEFAULT OFF: the Map seeds `false`; a Map click does not teleport;
 //   3. MAP ON: the Map's `flash.teleport` on, a Map click teleports;
-//   4. A NON-MAP SOURCE: a location check from another originator still follows the box; the two maps' originators
-//      never do (the real dispatcher chain, Flash's receiver; the teleport recorded, not made).
+//   4. REGIONS: a click on a location in the Regions panel teleports with that strip's box on, and not with it off; a
+//      check that arrives from another panel or game teleports nobody (the teleport recorded, not made).
 export async function seedlingJsRuntimeClickTeleport(tc) {
     return withRuntimeRestored(tc, async () => {
         const CA = await import('../../regionView/clickActions.js');
@@ -5911,8 +5903,6 @@ export async function seedlingJsRuntimeClickTeleport(tc) {
         const up = await atlasPresetOn(tc, 'js', ATLAS_PATH, TOOLS_START);
         if (!up) return;
         const { panel } = up;
-        const box = panel.teleportOnClickCheckbox;
-        const boxWas = box?.checked ?? false;
         tc.reportCondition('[js] Flash registered flash.teleport for this teleport-capable game',
             !!CA.getClickAction('flash.teleport'));
         const overrides = [];
@@ -5935,30 +5925,24 @@ export async function seedlingJsRuntimeClickTeleport(tc) {
         };
         let openedMap = false;
         try {
-            // ── 1. THE GRAPH'S FIRST RUN follows the box AT THAT MOMENT; after that the strip decides ──
-            // The Graph's config names no flash.teleport (a first run): its strip seeds the value the moment it next
-            // loads with the action registered — here, the write of this row's config — from the box AT THAT MOMENT.
-            box.checked = true;
+            // ── 1. THE GRAPH: off at first, then what its strip says ──
             await setSession(GRAPH_KEY, only());
             const seeded = await tc.pollForValue(async () => {
                 const v = (await settingsManager.getSetting(GRAPH_KEY))?.region?.['flash.teleport'];
                 return v === undefined ? null : { v };
             }, '[js] the Graph seeded flash.teleport', 5000, 100);
-            tc.assertEqual('[js] GRAPH FIRST RUN: the box ticked at the registration seeds the Graph\'s flash.teleport true',
-                true, seeded?.v);
-            box.checked = false;
-            const graphSettings = await settingsManager.getSetting(GRAPH_KEY);
-            const g1 = CA.runClickActions('regionGraph', 'region', { regionName: TOOLS_DUNGEON }, graphSettings, {});
-            tc.log(`[js] Graph click (box now unticked): ${JSON.stringify(g1?.results)}`);
+            tc.assertEqual('[js] GRAPH FIRST RUN: its flash.teleport starts OFF', false, seeded?.v);
+            await setSession(GRAPH_KEY, only({ 'flash.teleport': true }));
+            const g1 = CA.runClickActions('regionGraph', 'region', { regionName: TOOLS_DUNGEON }, await settingsManager.getSetting(GRAPH_KEY), {});
+            tc.log(`[js] Graph click (on): ${JSON.stringify(g1?.results)}`);
             const inDungeon = await toolsSettledIn(tc, '[js] the Graph\'s own option teleported', TOOLS_DUNGEON, 3);
-            tc.reportCondition('[js] GRAPH: its stored flash.teleport (true) teleports with the box UNTICKED (the strip decides)', !!inDungeon);
+            tc.reportCondition('[js] GRAPH ON: its flash.teleport teleports', !!inDungeon);
             await backToStart('graph');
             await setSession(GRAPH_KEY, only({ 'flash.teleport': false }));
-            box.checked = true;
             CA.runClickActions('regionGraph', 'region', { regionName: TOOLS_DUNGEON }, await settingsManager.getSetting(GRAPH_KEY), {});
-            await staysOut('GRAPH: its flash.teleport false and the box TICKED');
+            await staysOut('GRAPH OFF');
 
-            // ── 2. THE MAP STARTS OFF, and the box does not teleport a Map click ──
+            // ── 2. THE MAP STARTS OFF ──
             openedMap = mapPanels().length === 0;
             if (openedMap) await panelManager.createPanelForComponent('regionMapPanel', 'Region Map', 2);
             const map = await tc.pollForValue(() => {
@@ -5974,21 +5958,20 @@ export async function seedlingJsRuntimeClickTeleport(tc) {
                 const v = map.clickActions?.region?.['flash.teleport'];
                 return v === undefined ? null : { v };
             }, '[js] the Map seeded flash.teleport', 5000, 100);
-            tc.assertEqual('[js] MAP: its flash.teleport starts OFF (seeded false, the box ticked)', false, mapSeed?.v);
+            tc.assertEqual('[js] MAP: its flash.teleport starts OFF (seeded false)', false, mapSeed?.v);
             const frame = [...map.frames.values()].find((f) => f.key === TOOLS_DUNGEON)
                 ?? [...map.frames.values()].find((f) => (map.view?.get()?.displayGroups?.get(f.key)?.members ?? []).includes(TOOLS_DUNGEON));
             tc.reportCondition(`[js] the Map draws ${TOOLS_DUNGEON}`, !!frame);
             if (!frame) return;
             const m1 = await map.clickAt(frame);
-            tc.log(`[js] Map click (OFF, box ticked): ${JSON.stringify(m1?.result)}`);
+            tc.log(`[js] Map click (OFF): ${JSON.stringify(m1?.result)}`);
             tc.reportCondition('[js] MAP OFF: the click runs no flash.teleport', !(m1?.result?.results ?? []).some((r) => r.id === 'flash.teleport'));
             tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
-            await staysOut('MAP OFF with the box TICKED');
+            await staysOut('MAP OFF');
 
             // ── 3. THE MAP'S OPTION ON: a Map click teleports ──
             await setSession(REGION_MAP_CLICK_ACTIONS_KEY, only({ 'flash.teleport': true }));
             await tc.pollForCondition(() => map.clickActions?.region?.['flash.teleport'] === true, '[js] the Map holds flash.teleport on', 3000, 50);
-            box.checked = false;
             const m2 = await map.clickAt(frame);
             tc.log(`[js] Map click (ON): ${JSON.stringify(m2?.result)}`);
             tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
@@ -5996,27 +5979,38 @@ export async function seedlingJsRuntimeClickTeleport(tc) {
             tc.reportCondition('[js] MAP ON: a Map click teleports into the dungeon', !!viaMap);
             await backToStart('map');
 
-            // ── 4. A NON-MAP SOURCE still follows the box; a map originator never does ──
+            // ── 4. THE REGIONS PANEL has its own box; nobody else's check teleports ──
             const asked = [];
             const realTp = panel._teleportToLocation;
             panel._teleportToLocation = (name) => { asked.push(name); };
             try {
-                box.checked = true;
+                const [regionName, held] = [...(tc.stateManager.getStaticData?.()?.regions ?? [])].find(([, r]) => r.locations?.length > 0) ?? [];
+                const loc = held?.locations?.[0]?.name ?? null;
+                tc.reportCondition(`[js] the world has a location ("${loc}" in ${regionName})`, !!loc);
+                if (!loc) return;
                 const d = getSeedlingRegionGlue()?.getDispatcher?.();
-                const loc = (tc.stateManager.getStaticData?.() ?? null)?.regions?.get?.(TOOLS_DUNGEON)?.locations?.[0]?.name
-                    ?? 'no-such-location';
                 for (const originator of ['tests-non-map', REGION_GRAPH_ORIGINATORS.check, 'regionMapCheck']) {
-                    d?.publish?.('user:locationCheck', { locationName: loc, regionName: TOOLS_DUNGEON, originator }, { initialTarget: 'bottom' });
+                    d?.publish?.('user:locationCheck', { locationName: loc, regionName, originator }, { initialTarget: 'bottom' });
                 }
                 await new Promise((r) => setTimeout(r, 500));
-                tc.log(`[js] the box asked to teleport to: ${JSON.stringify(asked)} (location ${loc})`);
-                tc.assertEqual('[js] NON-MAP SOURCE: the ticked box teleports for another originator\'s check, never for a map\'s',
-                    JSON.stringify([loc]), JSON.stringify(asked));
+                tc.assertEqual('[js] another panel\'s or a game\'s check teleports nobody', '[]', JSON.stringify(asked));
+                const { mountPanelClickStrip } = await import('../../regionView/panelClickStrip.js');
+                const REGIONS_KEY = 'moduleSettings.regions.clickActions';
+                for (const [on, expected] of [[false, []], [true, [loc]]]) {
+                    await setSession(REGIONS_KEY, { enabled: true, location: { 'path.check': false, 'flash.teleportLocation': on } });
+                    const strip = mountPanelClickStrip({ panelId: 'regions', host: document.createElement('div'), eventBus: tc.eventBus });
+                    try {
+                        await strip.ready;
+                        asked.length = 0;
+                        strip.run({ regionName, locationName: loc }, {});
+                        tc.assertEqual(`[js] REGIONS: its teleport box ${on ? 'ON teleports to the location' : 'OFF teleports nobody'}`,
+                            JSON.stringify(expected), JSON.stringify(asked));
+                    } finally { strip.destroy(); }
+                }
             } finally {
                 panel._teleportToLocation = realTp;
             }
         } finally {
-            if (box) box.checked = boxWas;
             for (const k of new Set(overrides)) await settingsManager.clearOverride(k);
             if (openedMap) {
                 try { await panelManager.destroyPanelByComponentType('regionMapPanel'); } catch (e) { tc.log(`close the Map: ${e.message}`); }
@@ -6028,12 +6022,10 @@ export async function seedlingJsRuntimeClickTeleport(tc) {
 
 registerTest({
     id: 'seedling-js-runtime-click-teleport',
-    name: 'Seedling JS runtime: a map click teleports only through that map\'s own "On click" option',
-    description: 'CA-S4 (user 2026-11-20T16:29:00Z, "Per-map option"): on seedling_atlas with flashPanel.runtime = js. The Graph\'s '
-        + 'flash.teleport is seeded from the box at the registration (ticked → true) and then teleports with the box unticked; '
-        + 'set false, a Graph click does not teleport with the box ticked. The Map seeds it OFF: a Map click does not teleport, '
-        + 'box ticked; turned on, a Map click teleports into the dungeon. A location check from another originator still '
-        + 'follows the box; the two maps\' originators never do.',
+    name: 'Seedling JS runtime: a click teleports only through the clicked panel\'s own "On click" option',
+    description: 'On seedling_atlas with flashPanel.runtime = js. The Graph\'s and the Map\'s flash.teleport start off: no '
+        + 'teleport; turned on, a click teleports into the dungeon. The Regions panel\'s own box teleports to the clicked location '
+        + 'when it is on and nobody when it is off. A location check from another panel or a game teleports nobody.',
     testFunction: seedlingJsRuntimeClickTeleport,
     category: seedlingRuntimeCategory('seedling-js-runtime-click-teleport'),
     enabled: false, // off by default — runs only in the test-substrates mode

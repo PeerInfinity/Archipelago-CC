@@ -132,6 +132,7 @@ export function register(registrationApi) {
     // entirely when no start region resolves.
     if (typeof registrationApi.registerEventBusSubscriberIntent === 'function') {
         registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'gameState:loopReset');
+        registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'loopState:loopReset');
         registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'connection:close');
         for (const name of [MEMORY_RULES_EVENT, ...MEMORY_RESTORE_EVENTS]) {
             registrationApi.registerEventBusSubscriberIntent('mazeRoom', name);

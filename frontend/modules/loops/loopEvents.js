@@ -1,5 +1,4 @@
 import loopStateSingleton from './loopStateSingleton.js';
-import { gateReasonOutOfScope } from './loopState.js';
 import { getLoopsModuleDispatcher, moduleInfo, getGameStateAPI, getPathFinder } from './index.js'; // Import the dispatcher getter, moduleInfo, and gameState API
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
@@ -11,17 +10,11 @@ function loopModeActive() {
   return getGameStateAPI()?.getState?.()?.isLoopModeActive ?? false;
 }
 
-// Track the click-to-queue mode setting. 'off' (the default) lets a
-// user:locationCheck / user:exitClicked from another panel pass
-// through to stateManager even while loop mode is active — the click
-// checks immediately, exactly as with loop mode off. 'append' appends
-// a single action to the queue iff the click's region matches the
-// queue's current end region — mismatches are dropped with feedback
-// (loops:clickIgnored). 'rebuildPath' is the legacy "clear queue and
-// pathfind from current to target" behavior. Synced from the loops UI
-// via the 'loopUI:clickToQueueChanged' event in initializeLoopEvents.
-const CLICK_TO_QUEUE_MODES = ['off', 'append', 'rebuildPath'];
-let clickToQueueMode = 'off';
+// "In Loop mode" (loopClickActions.js): a click carries what its own panel wants done with it, `loopQueue`:
+// 'append' adds one action, if the click's region is where the queue ends (else dropped with feedback,
+// loops:clickIgnored); 'rebuild' clears the queue and puts a path to the clicked place there. No other
+// event carries it.
+const loopQueueOf = (eventData) => (['append', 'rebuild'].includes(eventData?.loopQueue) ? eventData.loopQueue : null);
 
 // EventBus reference captured at initialization so the click-ignored
 // feedback event can be published from the intercept handlers without
@@ -72,30 +65,11 @@ function buildMoveSequence(path) {
 }
 
 /**
- * Compute the "end region" of the loops queue: the destinationRegion
- * of the last `regionMove` entry in gameState.path, falling back to
- * the player's currentRegion when no regionMove entries exist.
- * Mirrors the implicit-region resolution in gameState's
- * addLocationCheck / addCustomAction.
- *
- * @returns {string|null}
- */
-function getQueueEndRegion(gameStateAPI) {
-  const path = gameStateAPI?.getPath?.() || [];
-  for (let i = path.length - 1; i >= 0; i--) {
-    if (path[i]?.type === 'regionMove') {
-      return path[i].destinationRegion;
-    }
-  }
-  return gameStateAPI?.getCurrentRegion?.() ?? null;
-}
-
-/**
  * Emit loops:clickIgnored so the loops panel can show inline feedback
  * for a dropped click. Best-effort — silently no-ops if the eventBus
  * isn't wired (e.g. headless tests that don't initialize loopEvents).
  */
-function publishClickIgnored({ kind, regionName, expectedRegion, payload, reason = null }) {
+export function publishClickIgnored({ kind, regionName, expectedRegion, payload, reason = null }) {
   if (!_eventBus?.publish) return;
   _eventBus.publish('loops:clickIgnored', {
     kind,                  // 'location' | 'exit' | 'move' | 'explore'
@@ -106,14 +80,8 @@ function publishClickIgnored({ kind, regionName, expectedRegion, payload, reason
   });
 }
 
-/** Does Click-to-queue take the clicks of other panels now? (Loop mode on and the setting not "off".) */
-export function clicksGoToQueue() {
-  return clickToQueueMode !== 'off' && loopModeActive();
-}
-
 /**
- * Initialize event handlers and subscribe to loop mode + advanced-toggle
- * changes. Should be called when the module initializes.
+ * Keep the event bus for the feedback event. Should be called when the module initializes.
  * @param {EventBus} eventBus - The event bus instance
  */
 export function initializeLoopEvents(eventBus) {
@@ -124,23 +92,13 @@ export function initializeLoopEvents(eventBus) {
 
   _eventBus = eventBus;
 
-  // Subscribe to the click-to-queue mode setting. Default stays 'off'
-  // until the UI tells us otherwise.
-  eventBus.subscribe('loopUI:clickToQueueChanged', (data) => {
-    if (data && CLICK_TO_QUEUE_MODES.includes(data.mode)) {
-      clickToQueueMode = data.mode;
-      log('info', '[LoopEvents] clickToQueue mode changed:', clickToQueueMode);
-    }
-  });
-
   // Note: user:exitClicked is now handled via dispatcher (handleUserExitClickedForLoops)
 }
 
 /**
  * Path-rebuild branch: clear the queue, pathfind from the current
  * location to the clicked region, then append the final action
- * (locationCheck or explore). This is the legacy behavior, now gated
- * behind the clickToQueue 'rebuildPath' mode.
+ * (locationCheck or explore). A click with `loopQueue: 'rebuild'`.
  */
 function rebuildQueueToLocation(locationName, regionName, isLocationDiscovered) {
   const gameStateAPI = getGameStateAPI();
@@ -220,7 +178,7 @@ function appendLocationOrFeedback(locationName, regionName, isLocationDiscovered
     log('error', '[LoopsModule] GameState API not available');
     return;
   }
-  const queueEnd = getQueueEndRegion(gameStateAPI);
+  const queueEnd = (gameStateAPI.getQueueEndRegion?.() ?? null);
   if (queueEnd !== regionName) {
     log('info', `[LoopsModule] Dropping locationCheck for ${locationName} in ${regionName}: queue ends in ${queueEnd}`);
     publishClickIgnored({
@@ -251,16 +209,16 @@ function appendLocationOrFeedback(locationName, regionName, isLocationDiscovered
  *      unchanged (queue execution / substrate-internal events always
  *      pass).
  *   2. The strict action gate:
- *      - exempt (planning source, delegation/solver) → propagate.
  *      - parked live play on a matching Manual/Record block → observe
  *        (charge + capture per the rulings) and propagate; the click
- *        checks for real.
- *      - out of scope (AP-native region, substrate not yet mode-
- *        integrated) → legacy behavior: clickToQueue 'off' passes
- *        through, 'append'/'rebuildPath' intercept as authoring.
- *      - blocked → clickToQueue 'append'/'rebuildPath' still author
- *        (planning is never blocked); 'off' swallows the click and
- *        publishes loops:clickIgnored feedback.
+ *        checks for real, whatever the panel's "In Loop mode" row says.
+ *      - the click carries `loopQueue` → it goes into the queue (planning
+ *        is never blocked, and a bot at work doesn't change it).
+ *      - exempt (planning source, delegation/solver) or out of scope
+ *        (AP-native region, substrate not yet mode-integrated, no region)
+ *        → propagate.
+ *      - blocked → swallow the click and publish loops:clickIgnored
+ *        feedback.
  *
  * @param {object} eventData - The data associated with the event.
  * @param {string} eventName - 'user:locationCheck' or 'system:locationCheck'.
@@ -310,33 +268,14 @@ export function handleUserLocationCheckForLoops(eventData, eventName = 'user:loc
     passThrough();
     return;
   }
-  if (verdict.allowed && !gateReasonOutOfScope(verdict.reason)) {
-    // Exempt dispatch (planning source, delegation/solver execution).
-    passThrough();
-    return;
-  }
-  const outOfScope = verdict.allowed; // gate doesn't apply to this event
-
-  // Out-of-scope events keep the legacy pass-through default.
-  if (outOfScope && clickToQueueMode === 'off') {
-    passThrough();
-    return;
-  }
-
-  if (!locationName || !regionName) {
-    log('warn', '[LoopsModule] Missing locationName or regionName in event data');
-    return;
-  }
-
-  // Planning modes author the click instead of performing it — never
-  // blocked by the gate.
-  if (clickToQueueMode === 'rebuildPath' || clickToQueueMode === 'append') {
+  const loopQueue = loopQueueOf(eventData);
+  if (loopQueue && locationName && regionName) {
     if (!discoveryStateSingleton.isRegionDiscovered(regionName)) {
       log('info', `[LoopsModule] Region ${regionName} not discovered, ignoring click`);
       return;
     }
     const isLocationDiscovered = discoveryStateSingleton.isLocationDiscovered(locationName);
-    if (clickToQueueMode === 'rebuildPath') {
+    if (loopQueue === 'rebuild') {
       rebuildQueueToLocation(locationName, regionName, isLocationDiscovered);
     } else {
       appendLocationOrFeedback(locationName, regionName, isLocationDiscovered);
@@ -344,7 +283,12 @@ export function handleUserLocationCheckForLoops(eventData, eventName = 'user:loc
     return;
   }
 
-  // Blocked live play (strict gate, clickToQueue 'off'). warn (not
+  if (verdict.allowed) {
+    passThrough();
+    return;
+  }
+
+  // Blocked live play (strict gate). warn (not
   // info) so swallowed clicks are visible in captured logs.
   log('warn', `[LoopsModule] Gate blocked locationCheck for ${locationName} in ${regionName}: ${verdict.reason}`);
   publishClickIgnored({
@@ -399,8 +343,7 @@ export function handleUserItemCheckForLoops(eventData, propagationOptions) {
 /**
  * Path-rebuild branch for exit clicks. Clears the queue, pathfinds to
  * the source region, appends the final regionMove (if discovered) or
- * an explore action (if not). Legacy behavior gated behind the
- * clickToQueue 'rebuildPath' mode.
+ * an explore action (if not). A click with `loopQueue: 'rebuild'`.
  */
 function rebuildQueueToExit({ exitName, sourceRegion, destinationRegion, isDiscovered }) {
   const gameStateAPI = getGameStateAPI();
@@ -471,7 +414,7 @@ function appendExitOrFeedback({ exitName, sourceRegion, destinationRegion, isDis
     log('error', '[LoopEvents] GameState API not available');
     return;
   }
-  const queueEnd = getQueueEndRegion(gameStateAPI);
+  const queueEnd = (gameStateAPI.getQueueEndRegion?.() ?? null);
   if (queueEnd !== sourceRegion) {
     log('info', `[LoopEvents] Dropping exitClicked for ${exitName} in ${sourceRegion}: queue ends in ${queueEnd}`);
     publishClickIgnored({
@@ -496,12 +439,9 @@ function appendExitOrFeedback({ exitName, sourceRegion, destinationRegion, isDis
 
 /**
  * Handles the 'user:exitClicked' event from the Exits module via dispatcher.
- * Decision order mirrors handleUserLocationCheckForLoops (M3b "gate
- * first, then mode"): unconditional pass-through for loop-mode-off /
- * fromLoop; then the strict gate (parked live play and exempt
- * dispatches pass; out-of-scope keeps the legacy clickToQueue
- * behavior; blocked clicks author in planning modes or are swallowed
- * with feedback in 'off').
+ * Decision order mirrors handleUserLocationCheckForLoops: loop mode off or
+ * fromLoop passes; parked live play passes; a click with `loopQueue` goes
+ * into the queue; then the strict gate's other verdicts.
  *
  * @param {object} eventData - The exit click data
  * @param {object} propagationOptions - Options related to event propagation
@@ -535,30 +475,24 @@ export function handleUserExitClickedForLoops(eventData, propagationOptions) {
     eventName: 'user:exitClicked',
     data: eventData,
   });
-  if (verdict.allowed && !gateReasonOutOfScope(verdict.reason)) {
-    // Parked live play or an exempt dispatch — the click moves for real
-    // (discovery / regions handle it downstream).
-    passThrough();
-    return;
-  }
-  const outOfScope = verdict.allowed;
-
-  if (outOfScope && clickToQueueMode === 'off') {
-    passThrough();
-    return;
-  }
-
-  if (clickToQueueMode === 'rebuildPath' || clickToQueueMode === 'append') {
-    log('info', '[LoopEvents] Loop mode active, intercepting exit click (authoring)');
-    if (clickToQueueMode === 'rebuildPath') {
+  const loopQueue = verdict.reason === 'parkedLivePlay' ? null : loopQueueOf(eventData);
+  if (loopQueue) {
+    log('info', '[LoopEvents] Exit click goes to the Loops queue:', loopQueue);
+    if (loopQueue === 'rebuild') {
       rebuildQueueToExit(eventData);
     } else {
       appendExitOrFeedback(eventData);
     }
     return;
   }
+  if (verdict.allowed) {
+    // Parked live play, an exempt dispatch or out of scope — the click moves for real
+    // (discovery / regions handle it downstream).
+    passThrough();
+    return;
+  }
 
-  // Blocked live play (strict gate, clickToQueue 'off').
+  // Blocked live play (strict gate).
   log('warn', `[LoopEvents] Gate blocked exitClicked for ${eventData?.exitName} in ${eventData?.sourceRegion}: ${verdict.reason}`);
   publishClickIgnored({
     kind: 'exit',
@@ -582,9 +516,8 @@ export function handleUserExitClickedForLoops(eventData, propagationOptions) {
  * capture allowed parked live-play ones. The queue's own explore
  * completions carry fromLoop and pass through untouched.
  *
- * Unlike clicks, explores have no planning-mode fallback: click-to-
- * queue authors explores via location/exit clicks on undiscovered
- * targets, never via this event.
+ * Unlike clicks, explores never go into the queue from here: a queued click
+ * on an undiscovered location or exit adds the explore itself.
  */
 export function handleLoopExploreCompletedForLoops(eventData, propagationOptions) {
   const dispatcher = getLoopsModuleDispatcher();
@@ -633,6 +566,5 @@ export function handleLoopExploreCompletedForLoops(eventData, propagationOptions
 // Test-only — reset module-scope state between cases. (Loop-mode active
 // state lives on gameState now, so it isn't reset here.)
 export function _testOnly_resetLoopEvents() {
-  clickToQueueMode = 'off';
   _eventBus = null;
 }

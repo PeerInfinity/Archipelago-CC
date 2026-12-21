@@ -160,21 +160,6 @@ export function register(registrationApi) {
   loadSeedlingGenerator();
   loadDoorGateEvaluator();
 
-  // Observe user:locationCheck as it flows through the dispatcher
-  // chain, so the panel's "TP on UI click" feature can react to
-  // clicks in the Regions/Locations/etc. panels without gating on
-  // the event-bus layer (which doesn't carry this event). The
-  // handler always propagates — it's observation-only.
-  // user: + system:locationCheck — observe both, propagate same name.
-  for (const evName of ['user:locationCheck', 'system:locationCheck']) {
-    registrationApi.registerDispatcherReceiver(
-      moduleInfo.name,
-      evName,
-      (data) => handleUserLocationCheckForFlashPanel(data, evName),
-      { direction: 'up', condition: 'conditional', timing: 'immediate' }
-    );
-  }
-
   // Transport selection (read by FlashPanelUI at panel init; changing
   // it takes effect the next time a flash panel initializes). Mirrors
   // the moduleSettings.bounceDemo.renderer pattern.
@@ -407,30 +392,6 @@ export function register(registrationApi) {
   registrationApi.registerEventBusSubscriberIntent(PLAN_UPDATED_EVENT);
 
   log('info', '[FlashPanel Module] Registration complete.');
-}
-
-/**
- * Dispatcher receiver for user:locationCheck. Observes the event
- * (handing it to the active panel so it can teleport on UI click),
- * then propagates up the chain so the normal client/stateManager
- * flow continues.
- */
-function handleUserLocationCheckForFlashPanel(eventData, eventName = 'user:locationCheck') {
-  try {
-    if (activePanelInstance && typeof activePanelInstance.handleUserLocationCheck === 'function') {
-      activePanelInstance.handleUserLocationCheck(eventData);
-    }
-  } catch (e) {
-    log('error', '[FlashPanel Module] handleUserLocationCheck error:', e);
-  }
-  if (moduleDispatcher && typeof moduleDispatcher.publishToNextModule === 'function') {
-    moduleDispatcher.publishToNextModule(
-      moduleInfo.name,
-      eventName,
-      eventData,
-      { direction: 'up' }
-    );
-  }
 }
 
 export function setActivePanelInstance(instance) {

@@ -80,13 +80,6 @@ function log(level, message, ...data) {
 }
 
 /**
- * Whether an evaluateActionGate verdict's reason means the strict gate
- * is simply OUT OF SCOPE for the event (loop mode off, AP-native
- * region, substrate not yet mode-integrated) — callers fall back to
- * their legacy behavior (e.g. clickToQueue interception) instead of
- * treating it as either live play or a block.
- */
-/**
  * The COARSE meaning of one recorded entry, or null when it has none.
  *
  * Two vocabularies reach `_applyCoarseReplacement` and this is the seam
@@ -127,11 +120,6 @@ export function coarseOf(entry) {
 /** A queue action that explores its region (the queue speaks it as an explore `customAction`). */
 function isExploreAction(action) {
   return action?.type === 'customAction' && action.actionName === 'explore';
-}
-
-export function gateReasonOutOfScope(reason) {
-  return reason === 'loopModeOff' || reason === 'noRegion'
-    || reason === 'apNative' || reason === 'substrateNotGated';
 }
 
 export class LoopState {
@@ -896,6 +884,7 @@ export class LoopState {
     // Auto-resume from waiting state is handled by EventCoordinator
     // listening to gameState:pathUpdated.
     if (!this.isProcessing && !this.isPaused && !this._queueCompleted) {
+      if (this._queueNotBegun()) this._movePlayerToLoopStart();
       this.startProcessing();
     }
   }
@@ -958,15 +947,13 @@ export class LoopState {
     return true;
   }
   /**
-   * Clear the queue. Stops processing, clears ALL path entries
-   * (including regionMoves), clears progress/completion tracking,
-   * teleports the player to the resolved loop start, and emits a
-   * single queue update. Used before building a new queue from
-   * scratch.
+   * Clear the queue and start a new loop (⚖ the maintainer 2026-12-21, ec8e1eb8, 7d9421b6). Stops processing, clears
+   * ALL path entries (including regionMoves) and the progress/completion tracking, then `_newLoop()`: the reset the
+   * Restart button does, and the player to the loop start. An empty queue is a new loop too. Emits a single queue
+   * update. `newLoop: false` (the Playback Bot, whose own Restart follows) moves the player without the reset.
    *
-   * Distinct from `restartFromStart()`, which preserves the queue,
-   * refills mana, resets progress, and snaps to index 0 (no teleport,
-   * no path clearing).
+   * Distinct from `restartFromStart()`, which preserves the queue
+   * and runs it again.
    *
    * Phase 6g: path clearing now happens via gameState.clearPath() —
    * unlike the prior gameState.reset() call, this preserves
@@ -986,7 +973,7 @@ export class LoopState {
    * user:regionMove on completion — by which point the player is
    * already at resolvedStart, so setCurrentRegion is a no-op.
    */
-  clearQueue() {
+  clearQueue({ newLoop = true } = {}) {
     // Stop processing
     if (this.isProcessing) {
       this.stopProcessing();
@@ -1013,28 +1000,50 @@ export class LoopState {
       this.gameState.trimPath?.();
     }
 
-    // Teleport the player to the loop start: where the load put them
-    // (_resolveLoopStartRegion — procgen's first warehoused region only
-    // when the declared start is skipped, else the declared start).
-    const loopStartRegion = this._resolveLoopStartRegion();
-    if (
-      loopStartRegion
-      && this.dispatcher?.publish
-      && this.gameState?.getCurrentRegion?.() !== loopStartRegion
-    ) {
-      this.dispatcher.publish('user:regionMove', {
-        sourceRegion: this.gameState.getCurrentRegion?.() ?? null,
-        targetRegion: loopStartRegion,
-        fromReset: true,
-        updatePath: false,
-      }, { initialTarget: 'bottom' });
-    }
+    if (newLoop) this._newLoop();
+    else this._movePlayerToLoopStart();
 
     // Emit single queue update with the now-empty queue
     const queue = this.getActionQueue();
     this.eventBus.publish('loopState:queueUpdated', {
       queue: queue,
     });
+  }
+
+  /** A new loop, as Clear Queue, "Rebuild" and Restart start one: the reset, then the player at the loop start. */
+  _newLoop() {
+    this._resetLoop();
+    this._movePlayerToLoopStart();
+  }
+
+  /**
+   * Nothing of the queue has run yet: a Start or Step from here begins at the first action, so the player is taken to
+   * the loop start first (⚖ the maintainer 2026-12-21, 502494b0). Resume, a finished queue and a parked block: never.
+   */
+  _queueNotBegun() {
+    if (this.getProcessingState() !== 'idle' || this._manualActionEntered) return false;
+    const first = this.getActionQueue()[0];
+    return !!first && !first.completed && !(this.actionQueueManager.getProgress(first.pathIndex) > 0);
+  }
+
+  /**
+   * Teleport the player to the loop start: where the load put them
+   * (_resolveLoopStartRegion — procgen's first warehoused region only
+   * when the declared start is skipped, else the declared start).
+   * `restart: true`: procgenPlayer marks the region load as the start arrival, so a substrate with its own
+   * start position lands the player there rather than at a door.
+   */
+  _movePlayerToLoopStart() {
+    const target = this._resolveLoopStartRegion();
+    const from = this.gameState?.getCurrentRegion?.() ?? null;
+    if (!target || !this.dispatcher?.publish || from === target) return;
+    this.dispatcher.publish('user:regionMove', {
+      sourceRegion: from,
+      targetRegion: target,
+      fromReset: true,
+      updatePath: false,
+      restart: true,
+    }, { initialTarget: 'bottom' });
   }
 
   /**
@@ -1274,6 +1283,7 @@ export class LoopState {
       this.isPaused = false;
       this.resumeProcessing();
     } else {
+      if (this._queueNotBegun()) this._movePlayerToLoopStart();
       this.startProcessing();
     }
     // Defensive: if startup didn't actually start processing (e.g.,
@@ -1307,6 +1317,7 @@ export class LoopState {
    * @param {boolean} isPaused - Whether to pause or unpause
    */
   setPaused(isPaused) {
+    const begins = !isPaused && this._queueNotBegun();
     this.isPaused = isPaused;
 
     if (isPaused) {
@@ -1323,6 +1334,7 @@ export class LoopState {
           this._resetLoop();
         }
 
+        if (begins) this._movePlayerToLoopStart();
         this.startProcessing();
       }
     }
@@ -4613,14 +4625,13 @@ export class LoopState {
   }
 
   /**
-   * Restart the queue from index 0. Refills mana, resets action
-   * progress, snaps to the first action, clears _queueCompleted, then
-   * either auto-starts processing or lands paused based on autoStart.
+   * Restart the queue from index 0 in a new loop (`_newLoop()`): refills mana, resets action
+   * progress, snaps to the first action, clears _queueCompleted and takes the player to the
+   * loop start (⚖ the maintainer 2026-12-21, 7d9421b6), then either auto-starts processing or
+   * lands paused based on autoStart.
    *
    * Distinct from:
-   *   - clearQueue() — clears the path (including regionMoves) and
-   *     teleports the player to the resolved loop start (heavier
-   *     "back to scratch"); does not preserve queue state.
+   *   - clearQueue() — a new loop too, but the queue is emptied.
    *   - _resetLoop() — internal mutation primitive (mana refill,
    *     progress reset, index 0); used here and by the OOM reset path.
    *
@@ -4635,7 +4646,7 @@ export class LoopState {
       this.stopProcessing();
     }
 
-    this._resetLoop();
+    this._newLoop();
 
     // _resetLoop publishes loopState:loopReset (which refreshes mana
     // and progress-bar DOM), but the action-item rendering (cost/index

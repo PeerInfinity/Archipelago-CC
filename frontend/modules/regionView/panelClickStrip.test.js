@@ -2,6 +2,7 @@
  * PANEL-CLICKS-1: the Locations and Exits panels' own click settings, over the REAL panels' click handlers. Untouched, a
  * click sends exactly the event it always sent (the whole payload is compared).
  */
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { FakeElement } from '../procgenCore/fakeEditorDom.testkit.js';
 
@@ -10,7 +11,10 @@ const dispatcher = { publish: (...args) => sent.push(args) };
 const bus = { publish: (...a) => sent.push(['bus', ...a]), subscribe: () => () => {} };
 vi.mock('../locations/index.js', () => ({ getDispatcher: () => dispatcher, getModuleEventBus: () => bus }));
 vi.mock('../exits/index.js', () => ({ getExitsModuleDispatcher: () => dispatcher, getModuleEventBus: () => bus }));
+vi.mock('../regions/index.js', () => ({ moduleDispatcher: dispatcher, getModuleEventBus: () => bus }));
 vi.mock('../stateManager/index.js', () => ({ stateManagerProxySingleton: { getLatestStateSnapshot: async () => ({}), getStaticData: () => null } }));
+const path = [];
+vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ addLocationCheck: (...a) => path.push(a) }) }));
 
 const CA = await import('./clickActions.js');
 const UI = await import('./clickActionsUI.js');
@@ -18,6 +22,10 @@ const { mountPanelClickStrip, clickActionsKeyOf, defaultListClickActions } = awa
 const { LocationUI } = await import('../locations/locationUI.js');
 const { ExitUI } = await import('../exits/exitUI.js');
 const { REGIONS_SCROLL_TO_ACTION } = await import('../regions/regionsClickActions.js');
+const { RegionUI } = await import('../regions/regionUI.js');
+const { REGIONS_OPEN_ACTION } = await import('../regions/regionsClickActions.js');
+const { makeLoopClickActions, REBUILD_QUESTION } = await import('../loops/loopClickActions.js');
+const { makeFlashTeleportActions } = await import('../flashPanel/flashClickActions.js');
 const { STRIP } = UI;
 
 /** The kit's element, with what a mount at the TOP of a panel needs. */
@@ -35,11 +43,11 @@ function settingsOf(values = {}) {
     const stored = new Map(Object.entries(values));
     return { stored, getSetting: async (k, d) => (stored.has(k) ? stored.get(k) : d), updateSetting: async (k, v) => { stored.set(k, v); }, hasOverride: () => false };
 }
-async function mount(panelId, { settings = settingsOf(), queued = () => false } = {}) {
+async function mount(panelId, { settings = settingsOf(), ask, onChange } = {}) {
     const host = new El('div');
     host.appendChild(new El('p'));
     const handlers = {};
-    const clicks = mountPanelClickStrip({ panelId, host, doc, settings, isQueued: queued,
+    const clicks = mountPanelClickStrip({ panelId, host, doc, settings, ask, onChange,
         eventBus: { subscribe: (e, fn) => { handlers[e] = fn; return () => { delete handlers[e]; }; } } });
     mounted.push(clicks);
     await clicks.ready;
@@ -51,11 +59,15 @@ function locationsPanel(clicks, { discovery = false } = {}) {
         discoverySettings: { disableLocationCheckUI: discovery } });
 }
 const exitsPanel = (clicks) => Object.assign(Object.create(ExitUI.prototype), { clicks });
+const regionsPanel = (clicks) => Object.assign(Object.create(RegionUI.prototype), { clicks });
 const CARD = { name: 'Loc A', region: 'R' };
 const EXIT = { name: 'x', region: 'R', connected_region: 'S', access_rule: { type: 'constant', value: true } };
 const LOCATION_EVENT = ['user:locationCheck', { locationName: 'Loc A', regionName: 'R', originator: 'LocationCardClick', originalDOMEvent: true,
     isLocationDiscovered: true, isRegionDiscovered: true }, { initialTarget: 'bottom' }];
 const EXIT_EVENT = ['user:exitClicked', { exitName: 'x', sourceRegion: 'R', destinationRegion: 'S', accessRule: EXIT.access_rule, isDiscovered: false }];
+
+const REGION_PANEL_EVENT = ['user:locationCheck', { locationName: 'Loc A', regionName: 'R', originator: 'RegionPanelCheck', originalDOMEvent: true },
+    { initialTarget: 'bottom' }];
 
 /** A bot that records what it is asked and can speak. */
 function fakeBot() {
@@ -64,7 +76,7 @@ function fakeBot() {
     return b;
 }
 
-beforeEach(() => { CA.resetClickActionsForTests(); sent.length = 0; });
+beforeEach(() => { CA.resetClickActionsForTests(); sent.length = 0; path.length = 0; });
 afterEach(() => { for (const c of mounted.splice(0)) c.destroy(); CA.resetClickActionsForTests(); });
 
 describe('untouched, the panels do what they always did', () => {
@@ -203,21 +215,223 @@ describe('the strip\'s menu and lines', () => {
         expect(bot.fns.size).toBe(0);
     });
 
-    it('Click-to-queue in Loop mode: the line says where the clicks go, until it is off', async () => {
-        let queued = true;
-        const { handlers, line, clicks, host } = await mount('exits', { queued: () => queued });
-        expect(line()).toBe('On click: add to the Loops queue (set in the Loops panel: Click-to-queue)');
-        queued = false;
-        handlers['loopUI:clickToQueueChanged']({ mode: 'off' });
-        await Promise.resolve();
-        expect(line()).toBe('On click: go through');
-        queued = true;
-        press(one(host, STRIP.master));
-        expect(line()).toBe('On click: ⏸ paused');
-        expect(clicks.getSettings().enabled).toBe(false);
-    });
-
     it('the defaults are fresh objects', () => {
         expect(defaultListClickActions('locations')).not.toBe(defaultListClickActions('locations'));
+    });
+});
+
+describe('the Regions panel\'s own strip', () => {
+    const at = (value, extra = {}) => settingsOf({ [clickActionsKeyOf('regions')]: { enabled: true, location: { 'path.check': value, ...extra } } });
+
+    it('untouched: the same event, the whole payload; the location\'s own region wins over the block\'s', async () => {
+        const { clicks, line } = await mount('regions');
+        expect(line()).toBe('On click: check');
+        regionsPanel(clicks).handleLocationClick(CARD, 'block');
+        regionsPanel(clicks).handleLocationClick({ name: 'Loc A' }, 'R');
+        expect(sent).toEqual([REGION_PANEL_EVENT, REGION_PANEL_EVENT]);
+        expect(path).toEqual([]);
+    });
+
+    it('⛓ the Region Graph\'s "Add the check to the path" is the Region Graph\'s', async () => {
+        const settings = settingsOf({ 'moduleSettings.regionGraph.clickActions': { enabled: true, location: { 'path.check': 'addToPath' } },
+            'moduleSettings.regionGraph.addLocationsToPath': true });
+        const { clicks } = await mount('regions', { settings });
+        regionsPanel(clicks).handleLocationClick(CARD, 'R');
+        expect([sent, path]).toEqual([[REGION_PANEL_EVENT], []]);
+        expect(clicks.putsChecksInQueue()).toBe(false);
+    });
+
+    it('its own "Add the check to the path" adds only the check: no event, no route', async () => {
+        const { clicks, line } = await mount('regions', { settings: at('addToPath') });
+        expect(line()).toBe('On click: add check to path');
+        regionsPanel(clicks).handleLocationClick(CARD, 'R');
+        expect([sent, path]).toEqual([[], [['Loc A', 'R']]]);
+        expect(clicks.putsChecksInQueue()).toBe(true);
+    });
+
+    it('"Send the bot": the bot is asked, no event; paused: nothing', async () => {
+        const bot = fakeBot();
+        CA.setBotSender(bot);
+        const { clicks, host } = await mount('regions', { settings: at('bot') });
+        regionsPanel(clicks).handleLocationClick(CARD, 'R');
+        press(one(host, STRIP.master));
+        regionsPanel(clicks).handleLocationClick(CARD, 'R');
+        expect(bot.asked).toEqual([{ kind: 'location', name: 'Loc A', regionName: 'R' }]);
+        expect(sent).toEqual([]);
+    });
+
+    it('its menu: the approved options; nothing scrolls the panel to itself', async () => {
+        CA.setBotSender(fakeBot());
+        CA.registerClickAction(REGIONS_SCROLL_TO_ACTION);
+        CA.registerClickAction(REGIONS_OPEN_ACTION);
+        const { clicks, host } = await mount('regions');
+        clicks.strip.setExpanded(true);
+        expect(all(host).filter((n) => n.tagName === 'select').map((n) => n.children.map((o) => o.textContent)))
+            .toEqual([['off', 'Check it now', 'Send the bot to check it', 'Add the check to the path']]);
+        expect(CA.listClickActions('location', 'regions').map((d) => d.id)).toEqual(['path.check']);
+    });
+
+    it('⛓ "Teleport to it in Flash": only with its box on', async () => {
+        const calls = [];
+        for (const d of makeFlashTeleportActions(() => ({ adapter: {}, _teleportToLocation: (l) => calls.push(l) }))) CA.registerClickAction(d);
+        const off = await mount('regions');
+        regionsPanel(off.clicks).handleLocationClick(CARD, 'R');
+        expect(calls).toEqual([]);
+        const on = await mount('regions', { settings: at('now', { 'flash.teleportLocation': true }) });
+        regionsPanel(on.clicks).handleLocationClick(CARD, 'R');
+        expect(calls).toEqual(['Loc A']);
+        expect(sent).toEqual([REGION_PANEL_EVENT, REGION_PANEL_EVENT]);
+    });
+
+    it('a choice made in the strip is told to the panel (its "Queued" labels)', async () => {
+        let told = 0;
+        const { host, clicks } = await mount('regions', { onChange: () => { told += 1; } });
+        clicks.strip.setExpanded(true);
+        expect(told).toBe(0);
+        const sel = all(host).find((n) => n.tagName === 'select');
+        sel.value = 'addToPath';
+        sel.dispatch('change');
+        expect(told).toBe(1);
+        expect(clicks.putsChecksInQueue()).toBe(true);
+    });
+});
+
+describe('"In Loop mode"', () => {
+    let on;
+    const loop = (v) => { on = v; CA.clickActionsChanged(); };
+    beforeEach(() => { on = true; for (const d of makeLoopClickActions(() => on)) CA.registerClickAction(d); });
+
+    const PANELS = {
+        locations: { list: 'location', base: 'path.check', row: 'loops.queueLocation', event: LOCATION_EVENT, does: 'check',
+            click: (c) => locationsPanel(c).handleLocationClick(CARD) },
+        exits: { list: 'exit', base: 'path.takeExit', row: 'loops.queueExit', event: EXIT_EVENT, does: 'go through',
+            click: (c) => exitsPanel(c).handleExitClick(EXIT) },
+        regions: { list: 'location', base: 'path.check', row: 'loops.queueLocation', event: REGION_PANEL_EVENT, does: 'check',
+            click: (c) => regionsPanel(c).handleLocationClick(CARD, 'R') },
+    };
+    const settingsWith = (panel, base, value) => settingsOf({ [clickActionsKeyOf(panel)]: { enabled: true,
+        [PANELS[panel].list]: { [PANELS[panel].base]: base, [PANELS[panel].row]: value } } });
+    const settle = () => new Promise((r) => setTimeout(r, 20));
+    const queuedEvent = (event, loopQueue) => [event[0], { ...event[1], loopQueue }, ...event.slice(2)];
+
+    for (const [panel, P] of Object.entries(PANELS)) {
+        it(`${panel}, "Same as above": the same event as ever, Loop mode on or off`, async () => {
+            const { clicks, line } = await mount(panel);
+            expect(line()).toBe(`On click: ${P.does}`);
+            for (const mode of [true, false]) { loop(mode); P.click(clicks); await settle(); }
+            expect(sent).toEqual([P.event, P.event]);
+        });
+
+        for (const base of ['now', 'bot', false]) {
+            it(`${panel}, the row above at ${base}: a queue choice sends ONE event for the queue and asks no bot; out of Loop mode the row above counts`, async () => {
+                const bot = fakeBot();
+                bot.says = 'idle';
+                CA.setBotSender(bot);
+                for (const [value, text] of [['append', 'add to the Loops queue'], ['rebuild', 'rebuild the Loops queue']]) {
+                    sent.length = 0;
+                    loop(true);
+                    const { clicks, line, botLine } = await mount(panel, { settings: settingsWith(panel, base, value) });
+                    expect(line()).toBe(`On click: ${text}`);
+                    expect(botLine().style.display).toBe('none');
+                    P.click(clicks);
+                    await settle();
+                    expect(sent).toEqual([queuedEvent(P.event, value)]);
+                    expect(bot.asked).toEqual([]);
+                    loop(false);
+                    expect(line()).toBe({ now: `On click: ${P.does}`, bot: 'On click: send the bot', false: 'On click: nothing' }[base]);
+                    sent.length = 0;
+                    P.click(clicks);
+                    await settle();
+                    expect(sent).toEqual(base === 'now' ? [P.event] : []);
+                    expect(bot.asked.splice(0)).toHaveLength(base === 'bot' ? 1 : 0);
+                }
+            });
+        }
+
+        it(`${panel}: paused, a click does nothing in Loop mode either`, async () => {
+            const { clicks, host, line } = await mount(panel, { settings: settingsWith(panel, 'now', 'append') });
+            press(one(host, STRIP.master));
+            expect(line()).toBe('On click: ⏸ paused');
+            P.click(clicks);
+            await settle();
+            expect(sent).toEqual([]);
+        });
+
+        it(`⛓ ${panel}: another panel's choice does not steer it`, async () => {
+            const others = Object.fromEntries(['locations', 'exits', 'regions', 'regionGraph', 'regionMap'].filter((p) => p !== panel)
+                .map((p) => [clickActionsKeyOf(p), { enabled: true, location: { 'loops.queueLocation': 'rebuild' }, exit: { 'loops.queueExit': 'rebuild' } }]));
+            const { clicks } = await mount(panel, { settings: settingsOf(others) });
+            P.click(clicks);
+            await settle();
+            expect(sent).toEqual([P.event]);
+        });
+    }
+
+    it('a queued click leaves no card pending', async () => {
+        const { clicks } = await mount('locations', { settings: settingsWith('locations', 'now', 'append') });
+        const p = locationsPanel(clicks);
+        await p.handleLocationClick(CARD);
+        expect(p.pendingLocations.size).toBe(0);
+    });
+
+    it('the row: the approved words, last in its list, there only in Loop mode', async () => {
+        const { clicks, host } = await mount('locations');
+        clicks.strip.setExpanded(true);
+        const row = () => all(host).filter((n) => n.className === STRIP.row).at(-1);
+        expect(row().dataset.actionId).toBe('loops.queueLocation');
+        expect(all(row()).map((n) => n.textContent).join('|')).toMatch(/In Loop mode/);
+        expect(all(row()).filter((n) => n.tagName === 'option').map((o) => o.textContent))
+            .toEqual(['Same as above', 'Add it to the Loops queue', 'Rebuild the Loops queue up to it']);
+        loop(false);
+        expect(row().dataset.actionId).toBe('path.check');
+    });
+
+    it('"Rebuild" asks when it is chosen; "no" keeps the old choice, "Add it" asks nothing', async () => {
+        const asked = [];
+        let answer = false;
+        const { clicks, host, settings } = await mount('locations', { ask: (t) => { asked.push(t); return answer; } });
+        clicks.strip.setExpanded(true);
+        const select = () => all(host).filter((n) => n.tagName === 'select').at(-1);
+        const choose = (v) => { const s = select(); s.value = v; s.dispatch('change'); };
+        const stored = () => settings.stored.get(clickActionsKeyOf('locations'))?.location?.['loops.queueLocation'];
+        choose('append');
+        expect([asked, stored()]).toEqual([[], 'append']);
+        choose('rebuild');
+        expect([asked, stored(), select().value]).toEqual([[REBUILD_QUESTION], 'append', 'append']);
+        answer = true;
+        choose('rebuild');
+        expect([stored(), select().value]).toEqual(['rebuild', 'rebuild']);
+        expect(REBUILD_QUESTION).toBe('"Rebuild" clears your Loops queue at every click, starts a new loop and puts a path to the clicked place there. Use it?');
+    });
+
+    it('the Regions panel\'s "Queued" label: either queue choice counts, only in Loop mode', async () => {
+        for (const value of ['append', 'rebuild']) {
+            const { clicks } = await mount('regions', { settings: settingsWith('regions', 'now', value) });
+            loop(true);
+            expect(clicks.putsChecksInQueue()).toBe(true);
+            loop(false);
+            expect(clicks.putsChecksInQueue()).toBe(false);
+        }
+    });
+
+    it('the maps: a location click has it, with the map\'s own mark; a region click does not', () => {
+        for (const panelId of ['regionGraph', 'regionMap']) {
+            expect(CA.listClickActions('region', panelId).some((d) => d.owner === 'loops')).toBe(false);
+            sent.length = 0;
+            CA.runClickActions(panelId, 'location', { regionName: 'R', locationName: 'Loc A' },
+                { enabled: true, location: { 'path.check': 'now', 'loops.queueLocation': 'append' } },
+                { dispatcher, originators: { check: `${panelId}Mark` } });
+            expect(sent).toEqual([['user:locationCheck', { locationName: 'Loc A', regionName: 'R', originator: `${panelId}Mark`,
+                originalDOMEvent: true, loopQueue: 'append' }, { initialTarget: 'bottom' }]]);
+        }
+    });
+
+    it('⛓ no other sender can carry the mark: only the strip\'s code and the Loops handlers name it', () => {
+        const root = new URL('../', import.meta.url);
+        const files = readdirSync(root, { recursive: true }).filter((f) => f.endsWith('.js') && !/\.test\.js$|testkit|node_modules|^tests[\\/]/.test(f));
+        const naming = files.filter((f) => readFileSync(new URL(f.replaceAll('\\', '/'), root), 'utf8').includes('loopQueue'));
+        expect(files.length).toBeGreaterThan(500);
+        expect(naming.map((f) => f.replaceAll('\\', '/')).sort()).toEqual(['exits/exitUI.js', 'locations/locationUI.js', 'loops/loopClickActions.js',
+            'loops/loopEvents.js', 'regionView/clickActions.js', 'regionView/regionActions.js']);
     });
 });

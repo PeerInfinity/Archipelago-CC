@@ -469,6 +469,20 @@ describe('"completed before" (⚖ the maintainer\'s Q6, minimal form): each node
         expect(rt.loopNumber).toBe(2);
     });
 
+    it('a reload straight after a reset keeps the new loop\'s number; once something is done in it, the next one', () => {
+        const storage = memoryStorage();
+        const reload = () => runtimeOf(HARBOUR_RULES, { storage }).rt;
+        const a = runtimeOf(HARBOUR_RULES, { storage }).rt;
+        loopAct(a, 'walk');
+        a.onLoopReset('loopState:loopReset');
+        expect(a.loopNumber).toBe(2);
+        expect(reload().loopNumber).toBe(2);
+        const b = reload();
+        expect(b.loopNumber).toBe(2);
+        loopAct(b, 'walk');
+        expect(reload().loopNumber).toBe(3);
+    });
+
     it('is saved per world under the declared prefix and read back on a reload; another world keeps its own', () => {
         const storage = memoryStorage();
         const a = runtimeOf(HARBOUR_RULES, { storage }).rt;

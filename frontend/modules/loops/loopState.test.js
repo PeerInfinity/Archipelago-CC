@@ -290,15 +290,48 @@ describe('LoopState — clearQueue (Phase 6g)', () => {
     expect(gs.getPath()).toEqual([]);
   });
 
-  it('preserves mana / XP (does NOT call gameState.reset)', () => {
+  it('starts a new loop: mana full, one loopState:loopReset after the queue is empty, then the player at the start; XP stays', () => {
     gs.setStartRegions(['Menu']);
+    gs.updatePath('region_0_0', null, 'Menu');
+    gs.setCurrentRegion('region_0_0');
     gs.deductMana(40);
     gs.addRegionXP('region_0_0', 60);
+    const seen = [];
+    const { publish } = bus;
+    bus.publish = (name, data) => {
+      if (name === 'loopState:loopReset') seen.push(`reset, queue ${gs.getPath().length}`);
+      return publish(name, data);
+    };
+    const { publish: send } = dispatcher;
+    dispatcher.publish = (name, data, opts) => { seen.push(`${name} ${data.targetRegion}`); return send(name, data, opts); };
 
     loopState.clearQueue();
 
-    expect(gs.getCurrentMana()).toBe(60);
+    expect(seen).toEqual(['reset, queue 0', 'user:regionMove Menu']);
+    expect(gs.getCurrentMana()).toBe(gs.getMaxMana());
     expect(gs.getRegionXP('region_0_0').xp).toBeGreaterThan(0);
+  });
+
+  it('an empty queue is a new loop too; `newLoop: false` moves the player and resets nothing', () => {
+    gs.setStartRegions(['Menu']);
+    const resets = () => bus.events.filter((e) => e.name === 'loopState:loopReset').length;
+    gs.deductMana(40);
+    loopState.clearQueue();
+    expect([resets(), gs.getCurrentMana()]).toEqual([1, gs.getMaxMana()]);
+
+    gs.setCurrentRegion('region_1_0');
+    gs.deductMana(40);
+    loopState.clearQueue({ newLoop: false });
+    expect([resets(), gs.getCurrentMana()]).toEqual([1, gs.getMaxMana() - 40]);
+    expect(dispatcher.calls.filter((c) => c.eventName === 'user:regionMove').map((c) => c.eventData.targetRegion)).toEqual(['Menu']);
+  });
+
+  it('releases a parked block and a queue paused until the reset', () => {
+    loopState._manualActionEntered = true;
+    loopState._manualRegionName = 'region_0_0';
+    loopState._queuePausedUntilReset = true;
+    loopState.clearQueue();
+    expect([loopState._manualActionEntered, loopState._manualRegionName, loopState._queuePausedUntilReset]).toEqual([false, null, false]);
   });
 
   it('teleports to procgenPlayer.getResolvedStartRegion when registered', () => {

@@ -1,4 +1,4 @@
-// PANEL-CLICKS-1 (⚖ the maintainer 488d067e): the Locations and Exits panels have their own "On click" setting. These rows
+// PANEL-CLICKS-1 and -2 (⚖ the maintainer 488d067e, 6cbdbfed): each panel has its own "On click" setting. These rows
 // click the real cards and judge by what LANDED (the state manager's checks, the player's region) and by what the panel's
 // own strip says. Each sets its world, its settings and the bot, and puts them back.
 
@@ -10,6 +10,10 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import { evaluateRule } from '../../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../../shared/snapshotInterface.js';
+import { arrangeShuffledSpiral, buildRulesJson } from '../../procgenPipeline/procgenPipelineEngine.js';
+import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
+import discoveryStateSingleton from '../../discovery/singleton.js';
+import { getPanelInstance as getMazePanel } from '../../mazeRoom/index.js';
 
 const ADVENTURE = './presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 const MAZE = './presets/procgen_topdown/AP_2/AP_2_rules.json';
@@ -234,6 +238,378 @@ async function panelClicksMaze(tc) {
   return tc.getOverallResult();
 }
 
+// ── PANEL-CLICKS-2 (⚖ the maintainer 2026-12-20, 6cbdbfed): the Regions panel's own strip, and the row "In Loop mode" ──
+
+const LIST = { locations: 'location', exits: 'exit', regions: 'location' };
+const PANEL_IDS = { locations: 'locationsPanel', exits: 'exitsPanel', regions: 'regionsPanel' };
+const keyOf = (panel) => `moduleSettings.${panel}.clickActions`;
+const REBUILD_WORDS = '"Rebuild" clears your Loops queue at every click, starts a new loop and puts a path to the clicked place there. Use it?';
+
+/**
+ * A world, Loop mode on or off, the strips at their defaults, an empty queue. `load()` loads the rules. Every check and
+ * exit event is recorded with what it carried; the queue, the settings, `confirm` and Loop mode are put back.
+ */
+async function withStrips(tc, { load, loop }, body) {
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const open = (panelId) => tc.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
+  const loopOn = () => centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.() === true;
+  const loopMode = async (on) => {
+    if (loopOn() !== on) tc.eventBus.publish('loops:setLoopMode', { action: on ? 'enable' : 'disable', activatePanel: false }, 'tests');
+    tc.reportCondition(`Loop mode is ${on ? 'on' : 'off'}`, await tc.pollForCondition(() => loopOn() === on, `loop mode ${on}`, WAIT, 50));
+  };
+  const L = () => centralRegistry.getPublicFunction('loops', 'getLoopState')?.();
+  const { confirm } = window;
+  const asked = [];
+  let answer = true;
+  window.confirm = (text) => { asked.push(text); return answer; };
+  const ignored = [];
+  const onIgnored = (d) => ignored.push(d);
+  tc.eventBus.subscribe('loops:clickIgnored', onIgnored, 'tests');
+  let speed = null;
+  try {
+    if (loopOn()) await loopMode(false);
+    await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false);
+    for (const [panel, list] of Object.entries(LIST)) {
+      await ctx.setSetting(keyOf(panel), { enabled: true, [list]: { [list === 'exit' ? 'path.takeExit' : 'path.check']: 'now' } });
+    }
+    await load();
+    for (const id of ['loopsPanel', 'exitsPanel', 'regionsPanel', 'locationsPanel']) open(id);
+    await loopMode(loop);
+    // Loop mode turns discovery on, and its preset blocks the maps' and the Regions panel's checks.
+    await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false);
+    await ctx.setSetting('moduleSettings.discovery.disableLocationCheckUI', false);
+    speed = L().gameSpeed;
+    L().clearQueue();
+    // "Add it" on an undiscovered location adds an Explore: this world is known.
+    for (const [name, r] of tc.stateManager.getStaticData().regions) {
+      discoveryStateSingleton.discoverRegion(name);
+      for (const l of r.locations ?? []) discoveryStateSingleton.discoverLocation(l.name);
+      for (const e of r.exits ?? []) discoveryStateSingleton.discoverExit(name, e.name);
+    }
+    const snapshot = () => tc.stateManager.getLatestStateSnapshot();
+    const strip = (panel) => document.querySelector(`.click-actions-strip[data-panel-id="${panel}"], [data-panel-id="${panel}"]`);
+    const t = {
+      ctx, open, loopMode, L, asked, ignored, snapshot, strip,
+      answer: (v) => { answer = v; },
+      gs: getGameStateSingleton(),
+      staticData: () => tc.stateManager.getStaticData(),
+      checked: (name) => (snapshot()?.checkedLocations ?? []).includes(name),
+      here: () => getGameStateSingleton().getCurrentRegion(),
+      queue: () => (L().getActionQueue() ?? []).map((q) => `${q.type}:${q.locationName ?? q.destinationRegion ?? q.actionName}`),
+      line: (panel) => strip(panel)?.querySelector('.click-actions-strip-summary')?.textContent ?? '(no strip)',
+      /** The strip's own menu, as the player uses it. */
+      choose: (panel, id, value) => {
+        if (!strip(panel)?.querySelector('select[data-action-id]')) strip(panel)?.querySelector('.click-actions-strip-toggle')?.click();
+        const menu = strip(panel)?.querySelector(`select[data-action-id="${id}"]`);
+        if (!menu) return null;
+        menu.value = value;
+        menu.dispatchEvent(new Event('change', { bubbles: true }));
+        return strip(panel).querySelector(`select[data-action-id="${id}"]`)?.value ?? null;
+      },
+      row: (panel, id) => !!strip(panel)?.querySelector(`select[data-action-id="${id}"]`),
+      card: async (panel, name) => {
+        open(PANEL_IDS[panel]);
+        const kind = LIST[panel];
+        const found = await tc.pollForValue(() => [...document.querySelectorAll(`.${kind}-card[data-${kind}]`)]
+          .find((el) => JSON.parse(decodeURIComponent(el.dataset[kind])).name === name), `the card of "${name}"`, WAIT, 50);
+        if (!found) tc.reportCondition(`the ${panel} panel shows "${name}"`, false);
+        return found;
+      },
+      /** A location's line in the Regions panel (its region's block open). */
+      regionLine: async (name, region) => {
+        open('regionsPanel');
+        let tries = 0; // a panel that is still loading skips the request: asked again every 20th look
+        const found = await tc.pollForValue(() => {
+          const shown = [...document.querySelectorAll('.regions-panel-container .location-wrapper')].find((w) => w.textContent.includes(name));
+          // 'commonUI' is a registered publisher of it
+          if (!shown && tries++ % 20 === 0) tc.eventBus.publish('ui:navigateToLocation', { locationName: name, regionName: region }, 'commonUI');
+          return shown;
+        }, `"${name}" in the Regions panel`, WAIT, 50);
+        if (!found) tc.reportCondition(`the Regions panel shows "${name}"`, false);
+        return found;
+      },
+      reachable: () => [...tc.stateManager.getStaticData().locations.values()]
+        .map((l) => ({ name: l.name, region: l.region ?? l.parent_region_name ?? l.parent_region }))
+        .filter((l) => !(snapshot().checkedLocations ?? []).includes(l.name) && snapshot().locationReachability?.[l.name] === 'reachable'),
+    };
+    await tc.pollForCondition(() => t.here() && t.reachable().length > 0 && Object.keys(LIST).every((p) => strip(p)), 'the world and the three strips', WAIT, 50);
+    await body(t);
+  } catch (error) {
+    tc.reportCondition(`error-free: ${error.message}`, false);
+  } finally {
+    window.confirm = confirm;
+    tc.eventBus.unsubscribe('loops:clickIgnored', onIgnored, 'tests');
+    if (speed !== null) L()?.setGameSpeed?.(speed);
+    L()?.clearQueue?.();
+    await ctx.restoreSettings();
+    ctx.dispose();
+    if (loopOn()) tc.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+    await tc.pollForCondition(() => !loopOn(), 'loop mode off again', 5000, 50);
+  }
+}
+
+/** The Regions panel's own strip, outside Loop mode; the Region Graph's setting does not steer it. */
+async function panelClicksRegions(tc) {
+  await withStrips(tc, { load: () => tc.loadRulesFromFile(ADVENTURE), loop: false }, async (t) => {
+    tc.reportCondition(`the Regions panel has its strip ("${t.line('regions')}")`, t.line('regions') === 'On click: check');
+    tc.reportCondition('no "In Loop mode" row outside Loop mode', t.choose('regions', 'path.check', 'now') === 'now' && !t.row('regions', 'loops.queueLocation'));
+    // One region with three of them, the path leading there: the path holds no check before the first move.
+    const from = t.here();
+    const way = [...(t.staticData().regions.get(from)?.exits ?? [])].find((e) => t.reachable().filter((l) => l.region === e.connected_region).length > 2);
+    const [a, b, c] = t.reachable().filter((l) => l.region === way?.connected_region);
+    tc.reportCondition(`three locations in reach, one exit away (${way?.connected_region})`, !!c);
+    if (!c) return;
+    t.gs.updatePath(way.connected_region, way.name, from);
+    await t.ctx.setSetting('moduleSettings.regionGraph.clickActions', { enabled: true, region: {}, location: { 'path.check': 'addToPath' } });
+    (await t.regionLine(a.name, a.region))?.click();
+    tc.reportCondition(`the Region Graph on "Add the check to the path": a click on "${a.name}" here still checks it`,
+      await tc.pollForCondition(() => t.checked(a.name), `the check of "${a.name}"`, WAIT, 50));
+
+    const before = t.gs.getPath().length;
+    tc.assertEqual('the strip takes "Add the check to the path"', 'addToPath', t.choose('regions', 'path.check', 'addToPath'));
+    tc.reportCondition(`the line says so ("${t.line('regions')}")`, t.line('regions') === 'On click: add check to path');
+    const line = await t.regionLine(b.name, b.region);
+    line?.click();
+    await quiet(700);
+    const added = t.gs.getPath().slice(before);
+    tc.reportCondition(`it adds only the check, no route (${JSON.stringify(added.map((p) => p.type))}); nothing is checked, nobody moves`,
+      added.length === 1 && added.every((p) => p.type === 'locationCheck' && p.locationName === b.name) && !t.checked(b.name) && t.here() === from);
+
+    const length = t.gs.getPath().length;
+    t.strip('regions').querySelector('.click-actions-strip-master').click();
+    tc.reportCondition(`paused ("${t.line('regions')}")`, t.line('regions') === 'On click: ⏸ paused');
+    (await t.regionLine(c.name, c.region))?.click();
+    await quiet(700);
+    tc.reportCondition('a paused strip does nothing', !t.checked(c.name) && t.gs.getPath().length === length);
+    t.strip('regions').querySelector('.click-actions-strip-master').click();
+  });
+  return tc.getOverallResult();
+}
+
+/** "In Loop mode": each panel's own choice, "Same as above", the question of "Rebuild", a game's own check. */
+async function panelClicksLoopMode(tc) {
+  await withStrips(tc, { load: () => tc.loadRulesFromFile(ADVENTURE), loop: true }, async (t) => {
+    for (const [panel, id] of [['locations', 'loops.queueLocation'], ['exits', 'loops.queueExit'], ['regions', 'loops.queueLocation']]) {
+      t.strip(panel).querySelector('.click-actions-strip-toggle').click();
+      tc.reportCondition(`the ${panel} strip has the row "In Loop mode"`, t.row(panel, id));
+    }
+    const start = t.here();
+    const exit = [...(t.staticData().regions.get(start)?.exits ?? [])].find((e) => e.connected_region && e.connected_region !== start && t.snapshot().regionReachability?.[e.connected_region] === 'reachable')
+      ?? [...(t.staticData().regions.get(start)?.exits ?? [])].find((e) => e.connected_region);
+
+    // Exits: "Add it" puts the move into the queue; nobody moves.
+    tc.assertEqual('Exits takes "Add it to the Loops queue"', 'append', t.choose('exits', 'loops.queueExit', 'append'));
+    tc.reportCondition(`its line says so ("${t.line('exits')}")`, t.line('exits') === 'On click: add to the Loops queue');
+    (await t.card('exits', exit.name))?.click();
+    const queued = await tc.pollForCondition(() => t.queue().length === 1, 'the move in the queue', WAIT, 25);
+    tc.reportCondition(`the exit went into the queue once ([${t.queue().join(' | ')}]), nobody moved`, queued && t.queue()[0] === `regionMove:${exit.connected_region}` && t.here() === start);
+
+    // Locations still says "Same as above": the click checks, whatever the Exits panel is set to.
+    const same = t.reachable();
+    (await t.card('locations', same[0].name))?.click();
+    tc.reportCondition(`Locations at "Same as above": "${same[0].name}" is checked at once, the queue stays`,
+      await tc.pollForCondition(() => t.checked(same[0].name), 'the check', WAIT, 25) && t.queue().length === 1);
+
+    // Regions: "Add it", in the region where the queue ends.
+    const inEnd = t.reachable().find((l) => l.region === exit.connected_region);
+    tc.assertEqual('Regions takes "Add it to the Loops queue"', 'append', t.choose('regions', 'loops.queueLocation', 'append'));
+    if (inEnd) {
+      (await t.regionLine(inEnd.name, inEnd.region))?.click();
+      const there = await tc.pollForCondition(() => t.queue().length === 2, 'the check in the queue', WAIT, 25);
+      tc.reportCondition(`"${inEnd.name}" went into the queue ([${t.queue().join(' | ')}]) and is not checked`, there && t.queue()[1] === `locationCheck:${inEnd.name}` && !t.checked(inEnd.name));
+      const label = await t.regionLine(inEnd.name, inEnd.region);
+      tc.reportCondition('the Regions panel marks it "Queued"', /Queued/.test(label?.textContent ?? ''));
+    } else tc.reportCondition(`a location to check in ${exit.connected_region}`, false);
+    const elsewhere = t.reachable().find((l) => l.region !== exit.connected_region);
+    if (elsewhere) {
+      const n = t.queue().length;
+      t.ignored.length = 0;
+      (await t.regionLine(elsewhere.name, elsewhere.region))?.click();
+      await quiet(700);
+      tc.reportCondition(`"${elsewhere.name}", where the queue does not end, is not added and the Loops panel is told (${t.ignored.length})`,
+        t.queue().length === n && t.ignored.length === 1 && !t.checked(elsewhere.name));
+    }
+
+    // "Rebuild": asked when it is chosen; "no" keeps the old choice.
+    t.answer(false);
+    tc.assertEqual('"Rebuild", answered no: Locations keeps "Same as above"', '', String(t.choose('locations', 'loops.queueLocation', 'rebuild')));
+    tc.assertEqual('… after the question', JSON.stringify([REBUILD_WORDS]), JSON.stringify(t.asked));
+    t.answer(true);
+    tc.assertEqual('"Rebuild", answered yes', 'rebuild', t.choose('locations', 'loops.queueLocation', 'rebuild'));
+    const target = t.reachable()[0];
+    (await t.card('locations', target.name))?.click();
+    const rebuilt = await tc.pollForCondition(() => t.queue().at(-1) === `locationCheck:${target.name}`, 'the rebuilt queue', WAIT, 25);
+    tc.reportCondition(`the queue is a path to "${target.name}" ([${t.queue().join(' | ')}]), nothing checked`,
+      rebuilt && t.queue().slice(0, -1).every((q) => q.startsWith('regionMove:')) && !t.checked(target.name));
+    tc.reportCondition('no card is left pending', !document.querySelector('.location-card.pending'));
+    tc.reportCondition('no click asked again', t.asked.length === 2);
+
+    // A game's own check counts at once, with every panel's row on a queue choice.
+    const own = t.reachable().find((l) => l.name !== target.name);
+    const n = t.queue().length;
+    window.eventDispatcher.publish('tests', 'user:locationCheck', { locationName: own.name, sourceModule: 'tests', reportedByGame: true }, { initialTarget: 'bottom' });
+    tc.reportCondition(`a game's own check of "${own.name}" counts at once and is not queued`,
+      await tc.pollForCondition(() => t.checked(own.name), 'the game\'s check', WAIT, 25) && t.queue().length === n);
+
+    // Loop mode off: the rows are gone, the click checks again.
+    await t.loopMode(false);
+    tc.reportCondition(`Loop mode off: the line is the row above again ("${t.line('locations')}")`,
+      await tc.pollForCondition(() => t.line('locations') === 'On click: check' && !t.row('locations', 'loops.queueLocation'), 'the rows gone', 5000, 25));
+    (await t.card('locations', target.name))?.click();
+    tc.reportCondition(`… and a click checks "${target.name}"`, await tc.pollForCondition(() => t.checked(target.name), 'the check', WAIT, 25));
+  });
+  return tc.getOverallResult();
+}
+
+/** "Add it" while a bot walks the queue's maze: the click lands in the queue and the walk goes on. */
+/** A generated world of mazes in Loop mode; `load` puts the player in its start room. */
+function mazeWorld(tc) {
+  const { grid, startCell, stats } = arrangeShuffledSpiral({ regionSize: { width: 9, height: 9 }, itemPool: { victory: 3 }, obstaclePool: {},
+    seed: 5, regionParams: {}, growthParams: { substrateQuotas: { maze: 3 }, maxItemsPerRegion: 2, startSubstrate: 'maze' } });
+  const rules = buildRulesJson(grid, { startCell, seed: 5, enableLoopMode: true, regionXpEffect: 'cost', completionConditionItem: 'victory',
+    procgenMetadata: { driver: 'panel-clicks-mazes', stop_reason: stats.stopReason } });
+  const load = async () => {
+    const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);
+    tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'panelClicksMazes' }, 'tests');
+    await loaded;
+    await tc.stateManager.pingWorker('after-rules-load', 3000);
+  };
+  return load;
+}
+
+async function panelClicksWhileWalked(tc) {
+  const load = mazeWorld(tc);
+  await withStrips(tc, { load, loop: true }, async (t) => {
+    const start = t.here();
+    const exits = (r) => (t.staticData().regions.get(r)?.exits ?? []).filter((e) => e.connected_region && e.connected_region !== r);
+    // The queue ends where a location is in reach.
+    const target = t.reachable().find((l) => l.region !== start);
+    const cameBy = new Map([[start, null]]);
+    for (const r of cameBy.keys()) for (const e of exits(r)) if (!cameBy.has(e.connected_region)) cameBy.set(e.connected_region, { from: r, e });
+    const way = [];
+    for (let at = target?.region; cameBy.get(at); at = cameBy.get(at).from) way.unshift(cameBy.get(at));
+    tc.reportCondition(`a way of ${way.length} move(s) to "${target?.name}" (in reach: ${t.reachable().map((l) => l.region).join(', ')})`, way.length > 0);
+    if (!way.length) return;
+    const exit = way[0].e;
+    t.open('mazeRoomPanel');
+    const maze = await tc.pollForValue(() => getMazePanel(), 'the maze panel', WAIT, 50);
+    t.choose('locations', 'loops.queueLocation', 'append');
+    for (const { from, e } of way) t.gs.updatePath(e.connected_region, e.name, from);
+    for (const v of resolveQueueBlocks(t.L().getActionQueue()).visits) if (v.name === start) t.L().setBlockMode(start, v.instance, 'bot');
+    const card = await t.card('locations', target.name);
+    const done = [];
+    const onDone = (d) => done.push(d?.completed);
+    tc.eventBus.subscribe('loops:substrateActionCompleted', onDone, 'tests');
+    try {
+      t.L().startProcessing();
+      const walking = await tc.pollForCondition(() => !!maze?._loopsDrivenAction && !!t.L()._delegatedAction, 'the bot to walk the maze', WAIT, 10);
+      const before = { queue: t.queue().length, at: t.here() };
+      card?.click();
+      const landed = await tc.pollForCondition(() => t.queue().length === before.queue + 1, 'the click in the queue', 5000, 5);
+      const still = !!maze?._loopsDrivenAction && t.here() === start && done.length === 0;
+      tc.reportCondition(`the bot walks (${walking}); the click went into the queue ([${t.queue().join(' | ')}]) and the walk goes on`,
+        walking && landed && still && t.queue().at(-1) === `locationCheck:${target.name}` && !t.checked(target.name));
+      tc.reportCondition(`the walk then ends in ${exit.connected_region} (now: ${t.here()})`,
+        await tc.pollForCondition(() => done[0] === true && t.here() === exit.connected_region, 'the walk to end', WAIT * 2, 50));
+    } finally {
+      tc.eventBus.unsubscribe('loops:substrateActionCompleted', onDone, 'tests');
+      t.L().stopProcessing();
+    }
+  });
+  return tc.getOverallResult();
+}
+
+/**
+ * PANEL-CLICKS-2, point 5 and choice A: a new loop while the queue walks the maze, and where a queue begins. The queue
+ * starts in the start room itself (no first hop from the Menu).
+ */
+async function loopsNewLoopWhileWalked(tc) {
+  await withStrips(tc, { load: mazeWorld(tc), loop: true }, async (t) => {
+    const start = t.here();
+    const exit = (t.staticData().regions.get(start)?.exits ?? []).find((e) => e.connected_region && e.connected_region !== start);
+    const room = exit?.connected_region;
+    const target = t.reachable().find((l) => l.region !== start);
+    tc.reportCondition(`a room next to the start (${room}) and a location in reach ("${target?.name}" in ${target?.region})`, !!room && !!target);
+    if (!room || !target) return;
+    t.open('mazeRoomPanel');
+    const maze = await tc.pollForValue(() => getMazePanel(), 'the maze panel', WAIT, 50);
+    t.open('loopsPanel');
+    const button = async (sel) => (await tc.pollForValue(() => document.querySelector(sel), sel, WAIT, 50))?.click();
+    const done = [];
+    const resets = [];
+    const onDone = (d) => done.push(d?.completed);
+    const onReset = () => resets.push(1);
+    tc.eventBus.subscribe('loops:substrateActionCompleted', onDone, 'tests');
+    tc.eventBus.subscribe('loopState:loopReset', onReset, 'tests');
+    /** The queue: one move out of the start room, its block on Bot; back once the maze walks it. */
+    const walk = async () => {
+      t.gs.updatePath(room, exit.name, start);
+      for (const v of resolveQueueBlocks(t.L().getActionQueue()).visits) if (v.name === start) t.L().setBlockMode(start, v.instance, 'bot');
+      t.L().startProcessing();
+      const walks = await tc.pollForCondition(() => !!maze?._loopsDrivenAction && !!t.L()._delegatedAction, 'the queue to walk the maze', WAIT, 5);
+      done.length = 0;
+      resets.length = 0;
+      return walks;
+    };
+    const stopped = () => !maze._loopsDrivenAction && !maze._visualizer.isRunning() && done.length === 0;
+    try {
+      // Clear Queue, during the walk.
+      let walks = await walk();
+      await button('#loop-ui-clear-queue');
+      const at = JSON.stringify(maze.state?.player_pos);
+      await new Promise((r) => { setTimeout(r, 1200); });
+      tc.reportCondition(`Clear Queue during a walk (${walks}): one new loop (${resets.length}), the walk stops and answers nothing, the queue is empty, the player in ${t.here()}`,
+        walks && resets.length === 1 && stopped() && t.queue().filter((q) => !q.startsWith('regionMove')).length === 0
+        && t.here() === start && JSON.stringify(maze.state?.player_pos) === at);
+
+      // Restart, during the walk: the same queue walks again and ends once.
+      walks = await walk();
+      t.L().restartFromStart();
+      const ended = await tc.pollForCondition(() => done.length > 0 && t.here() === room, 'the restarted walk to end', WAIT * 2, 20);
+      tc.reportCondition(`Restart during a walk (${walks}): one new loop (${resets.length}), the queue is walked again, one answer (${JSON.stringify(done)}), the player in ${t.here()}`,
+        walks && resets.length === 1 && ended && done.length === 1 && done[0] === true);
+
+      // Restart with the player in the later room: back to the start room, and the queue runs.
+      await tc.pollForCondition(() => t.L().getProcessingState() !== 'running', 'the queue to finish', WAIT, 20);
+      done.length = 0;
+      const from = t.here();
+      await button('#loop-ui-toggle-restart');
+      const backAt = t.here();
+      const again = await tc.pollForCondition(() => done.length > 0 && t.here() === room, 'the second run to end', WAIT * 2, 20);
+      tc.reportCondition(`Restart in ${from}: the player is in ${backAt} at once and the queue runs to its end (${JSON.stringify(done)})`,
+        from === room && backAt === start && again && done.length === 1 && done[0] === true);
+
+      // "Rebuild" by a click, during the walk.
+      t.L().clearQueue();
+      t.answer(true);
+      t.choose('locations', 'loops.queueLocation', 'rebuild');
+      const card = await t.card('locations', target.name);
+      walks = await walk();
+      card?.click();
+      const rebuilt = await tc.pollForCondition(() => t.queue().at(-1) === `locationCheck:${target.name}`, 'the rebuilt queue', WAIT, 10);
+      await new Promise((r) => { setTimeout(r, 600); });
+      tc.reportCondition(`"Rebuild" during a walk (${walks}): one new loop (${resets.length}), the walk answers nothing (${JSON.stringify(done)}), the queue leads to "${target.name}" ([${t.queue().join(' | ')}])`,
+        walks && rebuilt && resets.length === 1 && done.length === 0 && t.here() === start);
+
+      // "Add it" in a later room with an empty queue: refused, with the banner; Start is offered nothing.
+      t.L().clearQueue();
+      t.choose('locations', 'loops.queueLocation', 'append');
+      const banner = document.querySelector('#loop-feedback-banner');
+      if (banner) banner.style.display = 'none';
+      const empty = t.queue().join(' | ');
+      (await t.card('locations', target.name))?.click();
+      await tc.pollForCondition(() => banner?.style.display !== 'none', 'the banner', 5000, 20);
+      tc.reportCondition(`"Add it" on "${target.name}" with an empty queue is refused, and the Loops banner says so ("${banner?.textContent}")`,
+        t.queue().join(' | ') === empty && banner?.style.display !== 'none' && banner.textContent.includes('Rebuild') && !t.checked(target.name));
+    } finally {
+      tc.eventBus.unsubscribe('loops:substrateActionCompleted', onDone, 'tests');
+      tc.eventBus.unsubscribe('loopState:loopReset', onReset, 'tests');
+      t.L().stopProcessing();
+    }
+  });
+  return tc.getOverallResult();
+}
+
 for (const [id, name, description, testFunction] of [
   ['panel-clicks-send-bot-adventure', 'Panel clicks: "Send the bot" in the Locations and Exits panels (Adventure)',
     'Adventure, Loop mode off. "Check it now" checks at once; set to "Send the bot", a click on an open exit and on a location of '
@@ -242,6 +618,20 @@ for (const [id, name, description, testFunction] of [
   ['panel-clicks-send-bot-maze', 'Panel clicks: "Send the bot" in a world of mazes',
     'A generated maze world: a locked exit is refused; after a walk with no way, a click on a location in the room '
     + 'still walks the bot there; a second click on it does nothing; a click on an open exit walks the bot through.', panelClicksMaze],
+  ['panel-clicks-regions', 'Panel clicks: the Regions panel\'s own "On click" strip',
+    'Adventure, Loop mode off. A click on a location checks it, also with the Region Graph on "Add the check to the path"; the '
+    + 'panel\'s own "Add the check to the path" adds only the check; a paused strip does nothing.', panelClicksRegions],
+  ['panel-clicks-loop-mode', 'Panel clicks: "In Loop mode" in the Locations, Exits and Regions panels',
+    'Adventure, Loop mode on. "Add it" puts an exit and a location into the queue once and checks nothing; another panel at "Same as '
+    + 'above" still acts at once; "Rebuild" asks when it is chosen, "no" keeps the old choice, "yes" makes the queue a path; a game\'s '
+    + 'own check counts at once; with Loop mode off the rows are gone.', panelClicksLoopMode],
+  ['panel-clicks-while-walked', 'Panel clicks: "Add it to the Loops queue" while a bot walks the queue\'s maze',
+    'A generated maze world in Loop mode, its first block on Bot: during the walk a click on a location card goes into the queue '
+    + 'once, nothing is checked, and the walk ends as it would.', panelClicksWhileWalked],
+  ['loops-new-loop-while-walked', 'Loops: Clear Queue, Restart and "Rebuild" while the queue walks a maze',
+    'A generated maze world in Loop mode, its queue starting in the start room. Clear Queue, Restart and "Rebuild" each begin one new '
+    + 'loop, stop the walk without an answer and take the player to the start room; "Add it" in a later room with an empty queue is '
+    + 'refused with the Loops banner.', loopsNewLoopWhileWalked],
 ]) {
   registerTest({ id, name, description, testFunction, category: 'Playback Bot', enabled: false });
 }

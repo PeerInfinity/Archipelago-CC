@@ -115,6 +115,7 @@ const staticData = { regions: new Map([
 vi.spyOn(stateManagerProxySingleton, 'getStaticData').mockImplementation(() => staticData);
 vi.spyOn(stateManagerProxySingleton, 'getLatestStateSnapshot').mockImplementation(() => ({ checkedLocations: [] }));
 
+(await import('../gameState/singleton.js')).createGameStateSingleton({ publish: () => {} });
 const { RegionMapUI } = await import('./regionMapUI.js');
 const { moduleHandles } = await import('./regionMapSettings.js');
 const { loadRegionMapClickActions, REGION_CLICKED, LOCATION_CLICKED } = await import('./regionMapClickActions.js');

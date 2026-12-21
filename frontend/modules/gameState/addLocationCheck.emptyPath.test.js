@@ -36,7 +36,7 @@ describe('addLocationCheck on an EMPTY path, Loop mode on', () => {
     expect(bus.publish.mock.calls.some(([n]) => n === 'gameState:pathUpdated')).toBe(true);
   });
 
-  it('falls back to currentRegion when no region is given', () => {
+  it('falls back to where the queue ends (the start) when no region is given', () => {
     gs.addLocationCheck('Top Middle Chest');
     expect(gs.getPath()).toEqual([
       { type: 'locationCheck', locationName: 'Top Middle Chest', sourceRegion: 'Overworld', instanceNumber: 1 },
@@ -44,6 +44,7 @@ describe('addLocationCheck on an EMPTY path, Loop mode on', () => {
   });
 
   it('takes the region from staticData when no region is given', () => {
+    gs.setStartRegions(['Overworld', 'Right Room']);
     const staticData = { locations: new Map([['Far Chest', { region: 'Right Room' }]]) };
     gs.addLocationCheck('Far Chest', null, staticData);
     expect(gs.getPath()[0]).toMatchObject({ sourceRegion: 'Right Room', instanceNumber: 1 });

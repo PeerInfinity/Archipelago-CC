@@ -11,9 +11,8 @@
  *     Each panel's config is the config itself (the Map's: the base's first-run copy of the Graph's, the same object).
  *   - AFTER: the tip's code: the REAL Discovery module (`discovery.discover` registered by its `initialize`), the REAL
  *     apcalc and vibeCodingSim modules (their filtered `regionView:regionClicked` listeners), Flash's REAL actions
- *     (`_setupTeleportUI` on a FlashPanelUI stand-in) and its REAL `handleUserLocationCheck`, `regions.scrollTo` and the
- *     two centre actions. The Graph's config is SEEDED as its strip seeds it (`withInitialValues`, with the Flash box as
- *     it is at the seed: unticked on a real first run, ticked measured too); the Map's is the tip's first-run copy
+ *     (`_setupTeleportUI` on a FlashPanelUI stand-in), `regions.scrollTo` and the
+ *     two centre actions. The Graph's config is SEEDED as its strip seeds it (`withInitialValues`); the Map's is the tip's first-run copy
  *     (`withoutPerPanelInitials`) seeded for the Map.
  *   - Both sides click through the REAL `GraphInteractionManager` / `NavigationManager` (Region Graph) and the REAL
  *     `runRegionMapClick` (Region Map), with the REAL `regionActions` over a recording dispatcher; a `user:locationCheck`
@@ -21,15 +20,14 @@
  *
  * DIMENSIONS: 7 configs × 2 (box at click time) × 3 (discovery bundle: off, click-discovers, loop mode) × 5 clicks
  * (Graph region "Field", Graph region "C" (apcalc's reset branch), Graph location "chest", Map region "Field", Map
- * location "chest") × 2 (the box at the Graph's seed: unticked = a real first run; ticked).
+ * location "chest").
  *
  * COMPARED, per row: the whole ordered log of observable calls (dispatches, the Regions-panel events and Show-All
  * changes, the selection events, the teleports, the discoveries, apcalc's and vibeCodingSim's calls).
  * THE ALLOWED DELTAS, each named and counted (any other difference fails the row):
  *   G. the generic event: the Region Graph now publishes `regionView:regionClicked` / `locationClicked` (one per click);
  *   F. the Flash box no longer teleports on a map click (⚖ user 2026-11-20T16:29:00Z): a teleport the base made with
- *      the box ticked and the tip does not, on a Graph or a Map click; with the seed-ticked Graph, a teleport the tip
- *      makes through `flash.teleport*` where the base made none (the strip decides, not the check);
+ *      the box ticked and the tip does not, on a Graph or a Map click (since PANEL-CLICKS-2 the tip has no box);
  *   I. the interleaving of independent listeners: apcalc / vibeCodingSim now hear the generic event, published before
  *      the actions, so they run before `discovery.discover`; the base ran Discovery first (both on one event). Each
  *      channel's own order is still compared.
@@ -172,7 +170,7 @@ function useRegistry(side) {
 rec.onDispatch = (panel, name, data) => {
     rec.log.push({ ch: 'play', name, args: [panel, data] });
     if (name === 'user:locationCheck' || name === 'system:locationCheck') {
-        (rec.side === 'base' ? baseFlashL : tipFlash).handleUserLocationCheck(data);
+        if (rec.side === 'base') baseFlashL.handleUserLocationCheck(data); // the tip's Flash hears no check
     }
 };
 
@@ -245,19 +243,17 @@ async function setBundle(b) {
 }
 
 /** One click on one side → its log (the generic events split off). */
-function run(side, click, cfg, bundle, boxAtClick, boxAtSeed) {
+function run(side, click, cfg, bundle, boxAtClick) {
     useRegistry(side);
     rec.side = side;
     rec.bus = side === 'base' ? busBase : busTip;
     let settings;
     if (side === 'base') settings = { graph: structuredClone(cfg), map: structuredClone(cfg) };
     else {
-        tipFlash.teleportOnClickCheckbox.checked = boxAtSeed;
         settings = { graph: CA.withInitialValues('regionGraph', structuredClone(cfg)).settings,
             map: CA.withInitialValues('regionMap', CA.withoutPerPanelInitials(structuredClone(cfg))).settings };
     }
     baseFlash.teleportOnClickCheckbox.checked = boxAtClick;
-    tipFlash.teleportOnClickCheckbox.checked = boxAtClick;
     rec.log = [];
     rec.showAll = true;
     if (side === 'base') baseSelect(click);
@@ -278,11 +274,11 @@ describe('CA-S4 equivalence: base d358d50e02 vs tip, Region Graph and Region Map
             await setBundle(bundle);
             for (const [cName, cfg] of Object.entries(CONFIGS)) {
                 for (const click of Object.keys(CLICKS)) {
-                    for (const boxAtSeed of [false, true]) {
+                    {
                         for (const boxAtClick of [false, true]) {
-                            const row = `${bName}/${cName}/${click}/seed:${boxAtSeed}/box:${boxAtClick}`;
-                            const bAll = run('base', click, cfg, bundle, boxAtClick, boxAtSeed);
-                            const t = run('tip', click, cfg, bundle, boxAtClick, boxAtSeed);
+                            const row = `${bName}/${cName}/${click}/box:${boxAtClick}`;
+                            const bAll = run('base', click, cfg, bundle, boxAtClick);
+                            const t = run('tip', click, cfg, bundle, boxAtClick);
                             tally.rows++;
                             // S (CA-S5): the retired select publish — one per region click at base, none at the tip.
                             const bSel = byCh(bAll.log, 'select');
@@ -306,14 +302,12 @@ describe('CA-S4 equivalence: base d358d50e02 vs tip, Region Graph and Region Map
                             const bf = byCh(b.log, 'flash');
                             const tf = byCh(t.log, 'flash');
                             if (JSON.stringify(bf) !== JSON.stringify(tf)) {
-                                // allowed only as the ruled change: a map click with the box ticked (lost), or the
-                                // seed-ticked Graph's own option (the strip decides)
-                                const ruled = (boxAtClick && tf.length === 0 && bf.length > 0)
-                                    || (boxAtSeed && click.startsWith('graph'));
+                                // allowed only as the ruled change: a map click with the base's box ticked (lost)
+                                const ruled = boxAtClick && tf.length === 0 && bf.length > 0;
                                 if (!ruled) tally.other.push(row);
                                 expect(ruled, `${row}: Flash ${JSON.stringify(bf)} → ${JSON.stringify(tf)}`).toBe(true);
                                 tally.F++;
-                                const k = `${click} seed:${boxAtSeed} box:${boxAtClick}: ${bf.length}→${tf.length}`;
+                                const k = `${click} box:${boxAtClick}: ${bf.length}→${tf.length}`;
                                 tally.Fdetail[k] = (tally.Fdetail[k] ?? 0) + 1;
                             }
                             // the whole order, Flash aside: equal, or I (independent listeners interleaved)
@@ -343,10 +337,10 @@ describe('CA-S4 equivalence: base d358d50e02 vs tip, Region Graph and Region Map
 
     it('the tally (the report\'s table)', () => {
         console.log('CA-S4 EQUIVALENCE', JSON.stringify(tally, null, 1));
-        expect(tally.rows).toBe(3 * 7 * 5 * 2 * 2);
+        expect(tally.rows).toBe(3 * 7 * 5 * 2);
         expect(tally.other).toEqual([]);
-        // S: one per region click (Graph "Field", Graph "C", Map "Field") per bundle × config × box × seed.
-        expect(tally.S).toBe(3 * 7 * 3 * 2 * 2);
+        // S: one per region click (Graph "Field", Graph "C", Map "Field") per bundle × config × box.
+        expect(tally.S).toBe(3 * 7 * 3 * 2);
     });
 });
 

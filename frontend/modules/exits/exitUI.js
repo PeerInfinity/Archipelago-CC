@@ -349,18 +349,18 @@ export class ExitUI {
   /** A click on a card: this panel's own click settings decide what runs (`regionView/panelClickStrip.js`). */
   handleExitClick(exit) {
     return this.clicks.run({ regionName: exit.region || exit.parentRegion, exitName: exit.name },
-      { eventBus: this.eventBus, takeExitNow: () => this.takeExitNow(exit) });
+      { eventBus: this.eventBus, takeExitNow: (ctx) => this.takeExitNow(exit, ctx) });
   }
 
   /**
    * "Go through it now".
    * Publishes user:exitClicked via dispatcher. The event chain is:
-   * - Loops module: if loop mode active, intercepts (queues moves/explore)
+   * - Loops module: with Loop mode on, its gate; a click for the Loops queue (`loopQueue`) goes into it
    * - Discovery module: if discovery mode active, discovers the exit, then blocks
    * - Regions module: performs the region move (only reached when neither loop nor discovery mode active)
    * @param {Object} exit - The exit data
    */
-  takeExitNow(exit) {
+  takeExitNow(exit, { loopQueue = null } = {}) {
     const sourceRegion = exit.region || exit.parentRegion;
     const connectedRegion = exit.connected_region || exit.connectedRegion;
 
@@ -374,7 +374,8 @@ export class ExitUI {
           sourceRegion: sourceRegion,
           destinationRegion: connectedRegion,
           accessRule: exit.access_rule,
-          isDiscovered: discoveryStateSingleton.isExitDiscovered(sourceRegion, exit.name)
+          isDiscovered: discoveryStateSingleton.isExitDiscovered(sourceRegion, exit.name),
+          ...(loopQueue ? { loopQueue } : {}),
         });
       } else {
         log('warn', '[ExitUI] Dispatcher not available for publishing exit click events');
