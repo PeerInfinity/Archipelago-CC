@@ -49,6 +49,8 @@ export const STRIKE_TOOL_LABELS = Object.freeze({
 export const STRIKE_TOOL_TEXTS = Object.freeze({
     stanceHint: 'Select a rock or pole, then click the tile the player strikes from.',
     signalGone: (thing, names) => `The ${thing} is gone, and nothing else sends its signal. Still waiting for it: ${names}.`,
+    // ⛓ ⚖ the maintainer 2026-12-20: the button is still there, with another signal
+    signalLeft: (thing, names) => `The ${thing} no longer sends its old signal. Still waiting for it: ${names}.`,
     stricter: (names) => '⚠ With strike items or blocks in a room, the exported rules can ask for more than the room really '
         + `needs. Here that can happen because of: ${names}.`,
     // ⛓ F5 (M18, ⚖ the maintainer 51dff996-aeb7-48ca-a7ac-0705973cb38f, 2026-12-17): the press placed the room's first button
@@ -321,10 +323,18 @@ const WATCHED = new Set(['setStruck', 'setStrikeItem', 'setBlockKind', 'setStruc
     'setBlock', 'setButton', 'setObstacle', 'clearEntity', ...MECHANISM_OPS]);
 
 /**
+ * Why nothing sends `source`'s signal after `op`. ⛔ Only a press of its own (no move, no paste) can have changed the button's signal.
+ */
+function lostSignalText({ kind, key, name }, after, op, names) {
+    const pressed = `${op?.x},${op?.y}`;
+    if (op?.op === 'setMechButton' && op.copy === undefined && kind === 'button' && key === pressed && after.buttons?.has(key)) {
+        return STRIKE_TOOL_TEXTS.signalLeft(name, names);
+    }
+    return STRIKE_TOOL_TEXTS.signalGone(name, names);
+}
+
+/**
  * ⛓ What a person is told after a press that changed `before` into `after` (M36, T17, T18 or M18, T19), in that order; `[]` for most.
- * M36 when a lab-made lock's opening tile became a wall, by any op. T18 (M18 when buttons alone did it) only when the press made the
- * room priced and an entry gate asks for something, a lab-made lock's own gates not counted (the rules get those exactly); T19 only for a reason to refuse
- * the export that was not there before.
  */
 export function strikeLinesAfter(before, after, op) {
     const ops = op?.op === 'group' ? op.ops : [op];
@@ -333,11 +343,12 @@ export function strikeLinesAfter(before, after, op) {
     const lines = shutLocks(after).filter((key) => !wasShut.has(key)).map((key) => MECHANISM_TEXTS.lockShut(...xyOf(key)));
     if (!ops.some((o) => WATCHED.has(o?.op))) return lines;
     const seen = new Set();
-    for (const { signal, name } of signalSources(before)) {
+    for (const source of signalSources(before)) {
+        const { signal } = source;
         if (seen.has(signal) || sends(after, signal)) continue;
         seen.add(signal);
         const waiting = waitingFor(after, signal);
-        if (waiting.length > 0) lines.push(STRIKE_TOOL_TEXTS.signalGone(name, waiting.join(', ')));
+        if (waiting.length > 0) lines.push(lostSignalText(source, after, op, waiting.join(', ')));
     }
     if (!worldIsPriced(before) && worldIsPriced(after)) {
         const gates = [...(after.entryGates ?? [])].filter(([key, gate]) => isGatedEntry({ gate })

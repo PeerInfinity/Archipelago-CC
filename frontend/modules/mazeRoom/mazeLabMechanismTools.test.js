@@ -122,7 +122,7 @@ describe('what the selects offer', () => {
         expect(buttonSignalChoices(w, false, t.selectedIn(w))).toEqual([{ value: 'button_1_held', label: 'new signal' }]);
     });
 
-    it('⛓ the only sender of a signal something waits for keeps it; after any change the form offers, no line says a button still there is gone', () => {
+    it('⛓ the only sender of a signal something waits for may leave it; after any change the form offers, no line says a button still there is gone', () => {
         const w = fresh();
         const t = armed('mechButton');
         click(w, t, 2, 1);
@@ -141,8 +141,10 @@ describe('what the selects offer', () => {
             }
         };
         click(w, t, 2, 1);
-        expect(buttonSignalChoices(w, false, t.selectedIn(w))).toEqual([{ value: 'button_1_held', label: 'same as door at (6,1)' }]);
+        expect(buttonSignalChoices(w, false, t.selectedIn(w))).toEqual([{ value: null, label: 'new signal' }, { value: 'button_1_held', label: 'same as door at (6,1)' },
+            { value: 'button_2_held', label: 'same as button at (2,3)' }]);
         everyChange(w);
+        expect([...new Set(said)]).toEqual(['The button at (2,1) no longer sends its old signal. Still waiting for it: door at (6,1).']);
         // both buttons on the one signal: either may leave it
         ok(w, { op: 'setMechButton', x: 2, y: 3, id: 'button_2', latch: false, signal: 'button_1_held' });
         click(w, t, 2, 1);
@@ -217,5 +219,25 @@ describe('the lines after a press', () => {
         click(w, armed('mechLock', { item: 'Shield', side: 'W' }), 4, 2);
         ok(w, { op: 'setSignalDoor', x: 6, y: 1, signal: 'lock_1_open' });
         expect(after(w, { op: 'clearEntity', x: 4, y: 2 }).join(' ')).toContain('door at (6,1)');
+    });
+
+    /** The status line of one press: the op's own sentence, then its lines. */
+    const status = (w, op) => { const before = cloneWorld(w); const r = ok(w, op); return [r.description, ...strikeLinesAfter(before, w, r.op)].filter(Boolean).join(' '); };
+
+    it('a button that leaves its signal says what still waits for it; not while another sends it, nor for a change of how it is pressed', () => {
+        const w = fresh();
+        const t = armed('mechButton');
+        click(w, t, 2, 1);
+        ok(w, { op: 'setSignalDoor', x: 6, y: 1, signal: 'button_1_held' });
+        click(w, t, 2, 1);
+        expect(status(w, t.changeOp(w, { latch: true }))).not.toContain('Still waiting');
+        expect(status(w, t.changeOp(w, { signal: null }))).toBe('Placed a button at (2,1). Once pressed, it stays down until the player leaves the room. '
+            + 'The button at (2,1) no longer sends its old signal. Still waiting for it: door at (6,1).');
+        const two = fresh();
+        click(two, t, 2, 1);
+        ok(two, { op: 'setMechButton', x: 2, y: 3, id: 'button_2', latch: false, signal: 'button_1_held' });
+        ok(two, { op: 'setSignalDoor', x: 6, y: 1, signal: 'button_1_held' });
+        click(two, t, 2, 1);
+        expect(status(two, t.changeOp(two, { signal: null }))).not.toContain('Still waiting');
     });
 });
