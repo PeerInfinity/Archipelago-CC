@@ -72,12 +72,31 @@ const testWorldRoomComesBack = (tc) => inMazeLab(tc, {
 
   /* ── 3. the open room itself is removed ── */
   if (!await load(zip, 'the lab holds the first world once more')) return;
-  painted = await paintIn(1, 'its own REMOVE');
-  if (painted === null || !await press('editSetRowRemove_1', all - 1, 'the open room is removed')) return;
+  const note = () => doc().getElementById('labSetRoomNote').textContent;
+  const label = '"second" (no longer in this world)';
+  /** Both ways to open another room: a Seedling room, then the maze's. */
+  const refusals = () => ['editSetRowOpen_0', `editSetRowOpen_${all - 2}`].map((id) => { doc().getElementById(id).click(); return status(); });
+  if (!await openSeedling(1, 'its own REMOVE: the room opens') || !await press('editSetRowRemove_1', all - 1, 'the open room is removed')) return;
+  tc.reportCondition('its own REMOVE, no edit: the note above the frame names the room', note().startsWith(`${label} (part "seed") is open in the `));
+  const [other, maze] = refusals();
+  tc.reportCondition(`its own REMOVE, no edit: another Seedling room is refused by that name ("${other}")`, other.startsWith(`⛔ ${label} is already open in the `));
+  tc.reportCondition(`its own REMOVE, no edit: the maze room is refused by that name ("${maze}")`, maze.startsWith(`⛔ ${label} is open in the `));
+  painted = await paint('its own REMOVE: it has one edit');
+  if (painted === null) return;
+  const keep = '"second" is no longer in this world, but it is still open with 1 edit(s). To keep them, undo world changes until it is back. '
+    + 'CLOSE drops them.';
+  if (!await wait(() => note() === keep, 'its own REMOVE, one edit: the note above the frame says how to keep it')) return;
+  tc.assertEqual('its own REMOVE, one edit: another room is refused with the same words', JSON.stringify([keep, keep]), JSON.stringify(refusals()));
   if (!await closeSeedling('its own REMOVE: the room is closed')) return;
   tc.assertEqual('its own REMOVE: the lab says that nothing was saved', '"second" is no longer in this world, so its edits were not saved.', status());
   tc.assertEqual('its own REMOVE: no room is written', JSON.stringify([['first', 'plain', null], ['third', 'plain', null], ['home', 'plain', null]]),
     JSON.stringify(await roomsNow('its own REMOVE: the world is downloaded', painted)));
+
+  /* ── 4. a room without edits is removed ── */
+  if (!await openSeedling(0, 'no edit: the room opens') || !await press('editSetRowRemove_0', all - 2, 'no edit: the open room is removed')) return;
+  if (!await closeSeedling('no edit: the room is closed')) return;
+  tc.reportCondition(`no edit: the lab names the room that came back ("${status()}")`,
+    status().startsWith('"first" (no longer in this world) came back UNCHANGED — '));
 });
 
 registerTest({

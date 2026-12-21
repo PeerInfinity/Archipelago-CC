@@ -1,5 +1,5 @@
 /**
- * In-app rows for the ActionNodes runtime (slices AN-2, AN-1b), category "ActionNodes", in batch `fast`.
+ * In-app rows for the ActionNodes runtime (slices AN-2, AN-1b), category "ActionNodes", in batch `mystery`.
  *
  * Every row loads the committed example preset itself, sets its own queue, speed and flags, and puts them back. The
  * numbers it checks (prices, results, which item a check holds, the exits and what is discovered) are read from the

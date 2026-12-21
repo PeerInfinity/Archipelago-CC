@@ -9,7 +9,7 @@
  */
 import { canonicalJson } from '../procgenCore/editCore.js';
 import { roomBookOf, roomNumberMap } from '../procgenCore/setEditorCore.js';
-import { roomGoneText, savedWithoutText } from '../procgenCore/setRoomTexts.js';
+import { goneRoomLabel, goneWithEditsText, roomGoneText, savedWithoutText } from '../procgenCore/setRoomTexts.js';
 import { partAt, partNamed } from '../procgenCore/worldSetAdapter.js';
 
 const WHERE = 'world';
@@ -35,6 +35,21 @@ export function openedForeignRoom(held, index) {
 export function foreignRoomNow(held, opened) {
     const index = roomBookOf(held.session, held.adapter).numberOf(opened.token);
     return index === null ? null : { index, local: partAt(held.session.record(), index, held.parts).local };
+}
+
+/** How the world page's lines name the opened room: `room 2`, or by name once it is gone. */
+export function foreignRoomLabel(held, opened) {
+    const now = foreignRoomNow(held, opened);
+    return now === null ? goneRoomLabel(roomBookOf(held.session, held.adapter).nameOf(opened.token), WHERE) : `room ${now.index}`;
+}
+
+/**
+ * What the page says INSTEAD of "CLOSE it first" while the opened room is gone and has `edits` unwritten edits; else null.
+ * ⛓ The UNDO always brings it back: a world has no ADD ROOM, so every room that is gone went by a REMOVE.
+ */
+export function foreignGoneText(held, opened, edits) {
+    if (edits === 0 || foreignRoomNow(held, opened) !== null) return null;
+    return goneWithEditsText(roomBookOf(held.session, held.adapter).nameOf(opened.token), edits, WHERE);
 }
 
 /**
