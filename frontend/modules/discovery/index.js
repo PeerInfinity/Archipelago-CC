@@ -177,7 +177,7 @@ export function register(registrationApi) {
   );
 
   // Register dispatcher receiver for user:exitClicked
-  // Chain: Loops (intercepts if loop mode) → Discovery (discovers + blocks if discovery mode) → Regions (moves)
+  // Chain: Loops (its gate and queue, in Loop mode) → Discovery (discovers; passes some clicks on) → Regions (moves)
   registrationApi.registerDispatcherReceiver(
     moduleInfo.name,
     'user:exitClicked',
@@ -552,9 +552,9 @@ function handleLocationCheckForDiscovery(eventData, eventName = 'user:locationCh
 
 /**
  * Handle user:exitClicked for discovery purposes.
- * If discovery mode is active: discovers the exit, then blocks propagation
- * (regions module should not perform a move when discovery mode is active).
- * If discovery mode is NOT active: propagates to the next handler (regions module).
+ * Discovery mode off: the click goes on to the next handler (the regions module, which moves the player).
+ * Discovery mode on: an unknown exit is only discovered. A click on a KNOWN exit goes on in Loop mode (its gate and
+ * its queue have had the click before this handler) and in a walk-to-reveal world; else it stops here.
  */
 function handleExitClickedForDiscovery(eventData) {
   if (!_settings.enableDiscoveryMode) {
@@ -570,13 +570,16 @@ function handleExitClickedForDiscovery(eventData) {
     return;
   }
 
-  // A walk-to-reveal world (its `discovery_mode` block says on, loop mode
-  // off): an exit the player already knows is a real move. Scoped to such
-  // worlds — hand-enabled discovery, the discovery-* settings modes and loop
-  // mode keep the click-only-discovers behaviour below.
+  // An exit the player already knows is a real move in Loop mode, which turns
+  // discovery on by itself (⚖ the maintainer 2026-12-21, ff307542; from game
+  // rooms too, where the Loops gate lets the click pass: cc146b6c), and in a
+  // walk-to-reveal world (its `discovery_mode` block says on). Hand-enabled
+  // discovery and the discovery-* settings modes keep the
+  // click-only-discovers behaviour below. Read BEFORE the exit is discovered.
   const { exitName: clickedExit, sourceRegion: clickedSource } = eventData || {};
-  const walkMove = (_worldDiscoveryMode === 'on' || _worldDiscoveryMode === ACTION_NODES_BUNDLE)
-    && !isLoopModeActive()
+  const knownExitMoves = isLoopModeActive()
+    || _worldDiscoveryMode === 'on' || _worldDiscoveryMode === ACTION_NODES_BUNDLE;
+  const goesOn = knownExitMoves
     && !!discoveryStateSingleton?.isExitDiscovered(clickedSource, clickedExit);
 
   // Discovery mode is active - discover the exit if settings allow
@@ -598,7 +601,7 @@ function handleExitClickedForDiscovery(eventData) {
     }
   }
 
-  if (walkMove && _moduleDispatcher) {
+  if (goesOn && _moduleDispatcher) {
     _moduleDispatcher.publishToNextModule(
       moduleInfo.name,
       'user:exitClicked',
@@ -608,7 +611,7 @@ function handleExitClickedForDiscovery(eventData) {
     return;
   }
 
-  // Block propagation - don't let regions module perform a move in discovery mode
+  // Block propagation - the click only discovered, or does nothing more
 }
 
 /**

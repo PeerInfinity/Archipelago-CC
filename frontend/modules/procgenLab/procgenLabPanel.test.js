@@ -524,6 +524,18 @@ describe('procgenLabPanel — the panel validates what it sends', () => {
             expect(new Set(s.loads).size).toBe(2);
         });
 
+        it.each([
+            ['set-over-edits', 'The set was not loaded, because a room with edits is still open. CLOSE it first.'],
+            ['level-over-edits', 'The level was not loaded, because a room with edits is still open. CLOSE it first.'],
+            ['not-loaded', 'The lab did not load this. Its status line says why.'],
+            ['a word from a later page', 'The set was not loaded, because a room with edits is still open. CLOSE it first.'],
+        ])('the page\'s word %s has its own sentence', (sendRefusedWhy, text) => {
+            const s = sender();
+            s.at('send').onclick();
+            s.state({ sendRefused: s.loads[0], sendRefusedWhy });
+            expect(s.note()).toBe(text);
+        });
+
         it.each([['SEND', 'send', /^SENT/], ['TAKE', 'take', /nothing to take yet/]])('an answer to an earlier press does not replace the note of a later %s', (_n, role, note) => {
             const s = sender();
             s.at('send').onclick();

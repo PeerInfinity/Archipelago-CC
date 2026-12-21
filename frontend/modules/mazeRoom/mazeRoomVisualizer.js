@@ -20,7 +20,6 @@
  * See docs/json/developer/procgen/playback-and-debugging.md.
  */
 
-import { openCells } from './mazeObstacleMemory.js';
 import {
     INPUT_N, INPUT_S, INPUT_E, INPUT_W,
     step,
@@ -44,6 +43,26 @@ const STEP_DELTAS = {
 };
 
 const DEFAULT_RATE_HZ = 4;
+
+// The fields of an engine state that stay the walker's own; every other one is the ROOM's (cell, facing, blocks, …), a
+// field the engine gains later included.
+const WALKER_OWN_FIELDS = ['turn', 'inventory'];
+
+/** The room's part of an engine state as text, to compare two by value. */
+export function roomKeyOf(state) {
+    const plain = (k, v) => {
+        if (v instanceof Map) return [...v].sort();
+        if (v instanceof Set) return [...v].sort();
+        return v && typeof v === 'object' && !Array.isArray(v)
+            ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v;
+    };
+    return JSON.stringify(Object.fromEntries(Object.entries(state).filter(([k]) => !WALKER_OWN_FIELDS.includes(k))), plain);
+}
+
+/** A deep copy of the room's part of an engine state. */
+export function roomPartOf(state) {
+    return structuredClone(Object.fromEntries(Object.entries(state).filter(([k]) => !WALKER_OWN_FIELDS.includes(k))));
+}
 
 export class MazeRoomVisualizer {
     constructor({
@@ -71,7 +90,11 @@ export class MazeRoomVisualizer {
         // ARCHIPELAGO DECIDES: `() => {inventory, checked}` (its latest word) or null when nobody does. While it answers,
         // the walker's inventory is that one, and `onApSnapshot()` must be called each time it changes.
         apState = null,
+        // HAND PLAY: called before anything that plans or moves. The panel hands over the room (`adoptRoomState`) when the
+        // player changed it by hand since this walker last spoke, and answers true.
+        takeHandPlay = null,
     } = {}) {
+        this._takeHandPlay = takeHandPlay;
         this._apState = apState;
         // Checks this walker sent that Archipelago has not answered yet, oldest first.
         this._openChecks = new Set();
@@ -180,6 +203,20 @@ export class MazeRoomVisualizer {
     }
 
     /**
+     * Take over the room as `roomState` (an engine state of the SAME world object) has it, and the region: every field
+     * but the walker's own turn count and inventory, copied. Only that: no report, event or log row, and a walk's plan
+     * and target stay (a caller whose room no longer fits them ends or replans the walk). False, and nothing done,
+     * without a state on either side or on another world.
+     */
+    adoptRoomState(world, regionId, roomState) {
+        if (!this._state || !roomState || world !== this._world) return false;
+        const own = Object.fromEntries(WALKER_OWN_FIELDS.filter((k) => k in this._state).map((k) => [k, this._state[k]]));
+        this._state = { ...roomPartOf(roomState), ...own };
+        this._regionId = regionId ?? null;
+        return true;
+    }
+
+    /**
      * Reset Player and the bar's ↺ Reset: this visit starts over at `at`, in `regionId`, on a fresh level. The walk's
      * plan is dropped (the caller sets a new one going); the log, the inventory, the checks, the clock and a wait for
      * Archipelago stay.
@@ -200,46 +237,42 @@ export class MazeRoomVisualizer {
         return this._regionId;
     }
 
+    /** The room's part of this walker's state, copied; null without a state. */
+    getRoomState() {
+        return this._state ? roomPartOf(this._state) : null;
+    }
+
+    /**
+     * Go on from what the player did by hand. The plan was made for the old place, so it goes; the target stays, and the
+     * next tick plans to it again. "Stuck" was about the old room.
+     */
+    _catchUp() {
+        if (!this._takeHandPlay?.()) return;
+        this._plan = [];
+        this._planIdx = 0;
+        this._stuck = false;
+    }
+
     setWorld(world, regionId, { freshStart = false, spawnAt = null } = {}) {
         const same = this._world === world && this._regionId === regionId;
         this._world = world ?? null;
         this._regionId = regionId ?? null;
         this._endWaiting();
         // `_openChecks` stays: the answer to a check from the room before may be the key to a door in this one.
-        if (same) {
-            // Re-entry into the same region (typical when bouncing
-            // back through another substrate — e.g. maze -> text-
-            // adventure -> maze with the warehouse handing back the
-            // same world reference). The early-exit shortcut used to
-            // skip everything below, which left _awaitingRegionLoad
-            // stuck at true from the prior exit-cross — every
-            // subsequent _tick then returned immediately at the
-            // awaitingRegionLoad gate even though the load *was*
-            // already complete. Always clear the gate, and re-apply
-            // spawnAt so the player lands at the arrival exit instead
-            // of the previous walk's terminal tile. Inventory / log /
-            // _stuck / _completed persist.
-            this._awaitingRegionLoad = false;
-            if (spawnAt && this._state) {
-                this._state.player_pos = { x: spawnAt.x, y: spawnAt.y };
-            }
-            // this state is the last visit's: what was opened since, by hand, is open here too
-            if (this._state) openCells(this._state, this._freshState(this._world, this._regionId).broken ?? []);
-            this._notifyChange();
-            return;
-        }
-
-        if (freshStart) {
+        if (freshStart && !same) {
             this.reset({ silent: false });
             return;
         }
 
         // Continuation: keep inventory + checkedLocations + visited
         // sets + log; reset position to new entrance and clear the
-        // pending region-load gate. If the clock was running, it
+        // pending region-load gate. The room is always new, also when it is the one the walker was in (⚖ the maintainer
+        // 2026-12-21); there the turn count goes on, or a loop block would pay for the load as a wait. If the clock was running, it
         // keeps ticking — the next tick re-plans against the new
         // world and (usually) finds a new target there.
+        const turn = same ? this._state?.turn : undefined;
         this._state = this._world ? this._freshState(this._world, this._regionId) : null;
+        if (this._state && turn !== undefined) this._state.turn = turn;
         if (this._state && spawnAt) {
             this._state.player_pos = { x: spawnAt.x, y: spawnAt.y };
         }
@@ -249,7 +282,7 @@ export class MazeRoomVisualizer {
         this._completed = false;
         this._stuck = false;
         this._awaitingRegionLoad = false;
-        this._publishSnapshot();
+        if (!same) this._publishSnapshot();
         this._notifyChange();
     }
 
@@ -292,6 +325,7 @@ export class MazeRoomVisualizer {
     }
 
     play(rateHz = DEFAULT_RATE_HZ) {
+        this._catchUp();
         if (this._completed || this._stuck) return;
         if (this._waiting) this._waiting.instant = false;
         this._clock.start(rateHz);
@@ -322,6 +356,7 @@ export class MazeRoomVisualizer {
     }
 
     instant() {
+        this._catchUp();
         if (this._completed || this._stuck) return;
         const SAFETY = 5000;
         let i = 0;
@@ -450,6 +485,17 @@ export class MazeRoomVisualizer {
     isCompleted() { return this._completed; }
     isStuck() { return this._stuck; }
     isWaiting() { return this._waiting !== null; }
+    /**
+     * Is a walk under way? It waits for Archipelago, or the clock runs and there is somewhere to go: a goal, or the walker
+     * picks its own. Not between two presses of Step, and not once the walker is out through an exit.
+     */
+    isWalking() {
+        if (this._awaitingRegionLoad) return false;
+        if (this._waiting) return true;
+        return this._clock.isRunning() && (!!this._target || !this._externallyControlled);
+    }
+    /** True from the step out through an exit until a room is loaded. */
+    isAwaitingRegionLoad() { return this._awaitingRegionLoad; }
     isExternallyControlled() { return this._externallyControlled; }
 
     /**
@@ -474,6 +520,7 @@ export class MazeRoomVisualizer {
     walkToTile({ x, y, name = null } = {}) {
         this._externallyControlled = true;
         if (!this._world || !this._state) return;
+        this._catchUp();
         this._endWaiting();
         // "Stuck" was about the last walk: a new one plans again (and is stuck again when the level still refuses it).
         this._stuck = false;
@@ -597,12 +644,18 @@ export class MazeRoomVisualizer {
             // automatically once the new region arrives.
             return;
         }
+        this._catchUp();
         if (!this._world || !this._state || this._completed || this._stuck) {
             this._clock.stop();
             return;
         }
         if (this._waiting) return; // Archipelago's next word ends it (`onApSnapshot`)
 
+        // A target with nothing planned to it: the player played by hand meanwhile (`_catchUp`).
+        if (this._target && this._planIdx >= this._plan.length) {
+            this._planAgain();
+            if (this._stuck || this._waiting || this._awaitingRegionLoad) return;
+        }
         if (!this._target || this._planIdx >= this._plan.length) {
             // Externally-controlled mode: an outer controller owns
             // target selection. When the current leg is done we sit
@@ -709,6 +762,17 @@ export class MazeRoomVisualizer {
 
         this._publishSnapshot();
         this._notifyChange();
+    }
+
+    /** Plan to the same target from here. A controller's leg answers as `walkToTile` does; the walker's own picks another. */
+    _planAgain() {
+        if (this._externallyControlled) {
+            this.walkToTile(this._target);
+            return;
+        }
+        this._plan = this._planTilePath(this._target) ?? [];
+        this._planIdx = 0;
+        if (this._plan.length === 0) this._target = null;
     }
 
     /** The walk is in the crossing's target region now; the world, and so the walker's state, is the same. */
