@@ -7,7 +7,8 @@
 // the end the frame back on its boot query and the database deleted. No game is started.
 import { registerTest } from '../testRegistry.js';
 import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
-import { LEVEL_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT } from '../../procgenLab/labOpeningTexts.js';
+import { LEVEL_OVER_EDITS_TEXT, SEND_NOT_LOADED_TEXT, SOURCE_OVER_EDITS_TEXT } from '../../procgenLab/labOpeningTexts.js';
+import { SET_OVER_WORK_TEXT } from '../../seedlingDemo/watchKeepWork.js';
 import { ensureRoomEditorHost } from '../../procgenPipeline/regionEditors.js';
 import { freshLabPage } from './labEditPlayItTests.js';
 import { dbNameOf, endRowDb, startRowDb } from './labLibraryPlayTests.js';
@@ -83,14 +84,17 @@ async function inSeedlingLab(tc, rowId, body) {
         saves: win().__labLibrary?.saves.length ?? 0,
       }),
     };
-    /** `press` is refused with `text` on the status line, and nothing else moved. */
-    ui.refused = async (label, press, text) => {
+    /** `press` is refused with `text` on the status line, and nothing else moved. `panel`: what the lab panel says to its SEND. */
+    ui.refused = async (label, press, text, panel = null) => {
       const before = ui.state();
       at('status').textContent = '';
       press();
       await wait(() => ui.status() !== '', `${label}: the lab answers`);
       tc.assertEqual(`${label}: refused, and the status line says why`, text, ui.status());
       tc.assertEqual('…and everything is as before', before, ui.state());
+      if (panel === null) return;
+      await tc.pollForCondition(() => ui.panelNote() === panel, `${label}: the panel says so`, WAIT, 50);
+      tc.assertEqual('…and the panel says so', panel, ui.panelNote());
     };
 
     /** `press` asks `text`; Cancel, and nothing moved. */
@@ -164,7 +168,7 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   if (!await ui.openRoom(0, 'room 0 is open') || !await ui.paint('room 0 has one edit')) return;
   await ui.refused('the SOURCE menu', () => ui.fire('source', 'generate'), SOURCE_OVER_EDITS_TEXT);
   await ui.refused('the SIDE menu', () => ui.fire('side', 'wasm'), SOURCE_OVER_EDITS_TEXT);
-  await ui.refused('a level by SEND', () => ui.send(level), LEVEL_OVER_EDITS_TEXT);
+  await ui.refused('a level by SEND', () => ui.send(level), LEVEL_OVER_EDITS_TEXT, LEVEL_OVER_EDITS_TEXT);
   if (!await ui.undo('the edit is undone')) return;
   ui.sourceTo('generate');
   await ui.arrives('generate', 'undone: SOURCE changes');
@@ -194,6 +198,26 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
     at('editSetUndo').click();
     await wait(() => ed().set.edits === n, `UNDO works past the switch (${n} left)`);
   }
+
+  /* ── 3. SEND that the lab does not take, and SEND that it does ── */
+  const theirs = makeSet('keeps-work-theirs');
+  at('editSetAddRoom').click();
+  await wait(() => ed().set.edits === 1, 'the set is changed');
+  await ui.refused('a set by SEND over a changed set', () => ui.send(theirs), SET_OVER_WORK_TEXT, SEND_NOT_LOADED_TEXT);
+  at('editSetUndo').click();
+  await wait(() => ed().set.edits === 0, 'the change is undone');
+  const notLoaded = async (label, value, line) => {
+    at('status').textContent = '';
+    ui.send(value);
+    await wait(() => ui.status().startsWith(line) && ui.panelNote() === SEND_NOT_LOADED_TEXT, `${label}: not loaded, and both say so`, BOOT_WAIT);
+  };
+  await notLoaded('a broken set by SEND', { ...theirs, rooms: [{ name: 'broken' }] }, 'the LOAD box was REFUSED — ');
+  tc.assertEqual('…and the person\'s set is still held', `${mine.set_id}/2/0/null/false`, held());
+  await notLoaded('a broken level by SEND', { hello: 1 }, 'the generate arm failed — ');
+  if (!await back('back in EDIT after the broken level')) return;
+  tc.assertEqual('…and the person\'s set is still held', `${mine.set_id}/2/0/null/false`, held());
+  ui.send(theirs);
+  await wait(() => ed()?.set?.set_id === theirs.set_id && ui.panelNote().startsWith('SENT'), 'a set by SEND over an unchanged set is loaded, and the panel keeps "SENT"');
 });
 
 registerTest({

@@ -205,6 +205,7 @@ import {
 // ⛓ SLICE 7: the ONE formatter/normalizer for a skeleton spec — the identity
 // line, the URL bar and this form all spell a room the same way.
 import { REFUSED_DOCUMENT, createOpeningKeeper } from '../procgenCore/labOpening.js';
+import { LEVEL_OVER_EDITS } from '../procgenCore/labProtocol.js';
 import { formatSkeleton } from '../procgenCore/skeletonKinds.js';
 import { readRoomParam } from '../procgenCore/urlParams.js';
 /**
@@ -12644,7 +12645,8 @@ async function installHostBridge() {
  * fetch a FILE the host did not send; the payload in hand is the identity now,
  * and the URL must not name a different one.
  */
-async function hostLoad(payload, { library = null } = {}) {
+async function hostLoad(payload, { library = null, send } = {}) {
+    const by = send === undefined ? BY_EDIT : BY_SEND;
     /**
      * ⛓⛓⛓ EDITOR INTEGRATION W3 — **THE SNIFF IS `sniffLoadBox`, NOT A SECOND
      * TEST.** It is the page's ONE classifier (`documentBundle.classifyDocument`
@@ -12666,7 +12668,7 @@ async function hostLoad(payload, { library = null } = {}) {
     const got = sniffLoadBox(JSON.stringify(payload));
     if (got.kind === 'levelset' || got.kind === 'overlay') {
         // ⛓ S4 — nothing of the reader's is clobbered: refused by name, the document NOT held, no navigate.
-        const kept = keepWork({ by: BY_EDIT, what: got.kind, setId: got.set?.set_id ?? null });
+        const kept = keepWork({ by, what: got.kind, setId: got.set?.set_id ?? null });
         if (kept) {
             sayRefused(kept.refuse);
             return { refused: kept.reason };
@@ -12715,15 +12717,19 @@ async function hostLoad(payload, { library = null } = {}) {
         return { refused: REFUSED_DOCUMENT };
     }
     // ⚖ the maintainer 2026-12-21 — a level takes the page to GENERATE: not while a room is open with edits
-    const kept = keepWork({ by: BY_SEND, what: 'level' });
+    const kept = keepWork({ by, what: 'level' });
     if (kept) {
         sayRefused(kept.refuse);
-        return { refused: kept.reason };
+        return { refused: kept.reason, sendWhy: LEVEL_OVER_EDITS };
     }
     pendingHostPayload = payload;
     const q = new URLSearchParams(window.location.search);
     q.set('source', 'generate');
     q.delete('gen');
     await navigateTo(q.toString(), 'the HOST sent a level payload');
-    return undefined;
+    const made = window.__editorGenerate;
+    if (made?.status !== 'refused') return undefined;
+    // ⛓ The panel's sentence points at the status line, so the reason stands there too (the view threw: it has no verdict)
+    if (send !== undefined && !('verdict' in made)) sayRefused(`the generate arm failed — ${made.message}`);
+    return { refused: REFUSED_DOCUMENT };
 }

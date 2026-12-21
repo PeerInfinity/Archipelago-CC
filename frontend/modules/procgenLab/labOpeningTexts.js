@@ -6,6 +6,7 @@
  */
 
 import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpening.js';
+import { LEVEL_OVER_EDITS, NOT_LOADED, SET_OVER_EDITS } from '../procgenCore/labProtocol.js';
 import { LAB_MODULES } from './labModules.js';
 
 /** The room ended without CLOSE. `reopen: false` where the panel has no Edit ▸ for that room any more. */
@@ -36,3 +37,11 @@ export const LOAD_OVER_EDITS_TEXT = 'The set was not loaded, because a room with
 export const LEVEL_OVER_EDITS_TEXT = 'The level was not loaded, because a room with edits is still open. CLOSE it first.';
 /** ⚖ the maintainer 2026-12-21 — either lab's SOURCE menu over a room that is open with edits. The menu goes back. */
 export const SOURCE_OVER_EDITS_TEXT = 'The source was not changed, because a room with edits is still open. CLOSE it first.';
+/** ⚖ the maintainer 2026-12-21 — the lab panel, for a SEND the lab did not take. */
+export const SEND_NOT_LOADED_TEXT = 'The lab did not load this. Its status line says why.';
+
+const SEND_REFUSED_TEXTS = Object.freeze({
+    [SET_OVER_EDITS]: LOAD_OVER_EDITS_TEXT, [LEVEL_OVER_EDITS]: LEVEL_OVER_EDITS_TEXT, [NOT_LOADED]: SEND_NOT_LOADED_TEXT,
+});
+/** What the lab panel says for `labProtocol`'s word. No word, or one it doesn't know: the sentence there was before the words. */
+export const sendRefusedText = (why) => (Object.hasOwn(SEND_REFUSED_TEXTS, why ?? '') ? SEND_REFUSED_TEXTS[why] : LOAD_OVER_EDITS_TEXT);

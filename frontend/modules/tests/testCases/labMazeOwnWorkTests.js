@@ -10,7 +10,7 @@
 // ⛓ The row SETS its own state (⚖), through `labMazeMechanismTests.inMazeLab`. Registered right after the sink tool's row.
 import { registerTest } from '../testRegistry.js';
 import { inMazeLab } from './labMazeMechanismTests.js';
-import { LOAD_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT, notOpenedText } from '../../procgenLab/labOpeningTexts.js';
+import { LOAD_OVER_EDITS_TEXT, SEND_NOT_LOADED_TEXT, SOURCE_OVER_EDITS_TEXT, notOpenedText } from '../../procgenLab/labOpeningTexts.js';
 import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 import { LAB_EVENTS, addressedTo } from '../../procgenCore/labProtocol.js';
 import { OPENING_LEFT } from '../../procgenCore/labOpening.js';
@@ -324,6 +324,14 @@ const testMazeLabSourceKeepsRoom = (tc) => inMazeLab(tc, {
   await tc.pollForCondition(() => at('status').textContent.startsWith('loaded a '), 'a level by SEND is loaded', WAIT, 50);
   tc.assertEqual('a single level by SEND: the room stays open with its edit', `${before}|true`, `${state()}|${send.note().startsWith('SENT')}`);
   await closeRoom('the room with a wall');
+  for (const [what, broken] of [['level', { hello: 1 }], ['set', { ...library, entries: [{}] }]]) {
+    const other = panelSend(broken);
+    at('status').textContent = '';
+    other.press();
+    await tc.pollForCondition(() => other.note() === SEND_NOT_LOADED_TEXT, `a broken ${what} by SEND: the panel answers`, WAIT, 50);
+    tc.assertEqual(`a broken ${what} by SEND: the panel says it was not loaded, and the status line says why`, `${SEND_NOT_LOADED_TEXT}|true`,
+      `${other.note()}|${at('status').textContent !== ''}`);
+  }
   awayAndBack('after CLOSE');
 
   /* a trap that pulls you in: its placing is an edit like any other */

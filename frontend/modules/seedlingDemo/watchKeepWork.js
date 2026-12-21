@@ -11,6 +11,10 @@ import { LEVEL_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT } from '../procgenLab/lab
 import { discardForSourcePrompt } from './watchEditLevel.js';
 import { handoverRefusalOf } from './watchSetIdentity.js';
 
+/** ⚖ the maintainer 2026-12-21 — a set by SEND over unsaved work. */
+export const SET_OVER_WORK_TEXT = 'The set was not loaded, because this lab still holds unsaved work. '
+    + 'CLOSE any open room and download your set, then press SEND again.';
+
 /** What the page holds when there is nothing to lose. */
 export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, openRoom: null, hostRoomOpen: false, editedLevel: null });
 
@@ -34,6 +38,7 @@ export function keepWorkVerdict({ by, what = null, setId = null }, held = NOTHIN
     if (what === 'level') return roomOpen ? { refuse: LEVEL_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN } : null;
     if (what === 'levelset') {
         const why = handoverRefusalOf({ ...held, handedSetId: setId });
+        if (why && by === BY_SEND) return { refuse: SET_OVER_WORK_TEXT, reason: REFUSED_UNSAVED_WORK };
         return why ? { refuse: `the HAND-OVER was REFUSED — ${why}`, reason: REFUSED_UNSAVED_WORK } : null;
     }
     return null;

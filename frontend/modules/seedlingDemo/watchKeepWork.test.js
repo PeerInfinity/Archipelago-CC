@@ -30,6 +30,15 @@ describe('a room of the set, open with edits', () => {
         });
     });
 
+    it('a set by SEND is refused, over a room with edits and over a changed set', () => {
+        for (const held of [ROOM, { ...SET, unsaved: true }]) {
+            expect(keepWorkVerdict({ by: BY_SEND, what: 'levelset', setId: 'theirs' }, held)).toEqual({
+                refuse: 'The set was not loaded, because this lab still holds unsaved work. CLOSE any open room and download your set, then press SEND again.',
+                reason: REFUSED_UNSAVED_WORK,
+            });
+        }
+    });
+
     it('Edit ▸ of a set keeps the line it had', () => {
         expect(keepWorkVerdict({ by: BY_EDIT, what: 'levelset', setId: 'theirs' }, ROOM)).toEqual({
             refuse: `the HAND-OVER was REFUSED — ${handoverRefusalOf({ ...ROOM, handedSetId: 'theirs' })}`, reason: REFUSED_UNSAVED_WORK,
@@ -46,7 +55,7 @@ describe('a level edited without a set', () => {
 });
 
 describe('nothing to lose: everything goes on', () => {
-    const asks = [{ by: BY_SOURCE }, { by: BY_SEND, what: 'level' }, { by: BY_EDIT, what: 'levelset', setId: 'theirs' }];
+    const asks = [{ by: BY_SOURCE }, { by: BY_SEND, what: 'level' }, { by: BY_EDIT, what: 'levelset', setId: 'theirs' }, { by: BY_SEND, what: 'levelset', setId: 'theirs' }];
     it.each([
         ['nothing held', NOTHING_HELD], ['a saved set, no room open', SET], ['a room open without edits, or undone to none', { ...ROOM, roomEdits: 0 }],
     ])('%s', (_n, held) => {

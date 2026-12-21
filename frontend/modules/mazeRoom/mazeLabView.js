@@ -2468,7 +2468,9 @@ export function main() {
         render();
     };
 
+    /** ⛓ Answers for the panel's SEND: undefined, or `{refused}` when the box held no level this page can read. */
     const loadFromBox = () => {
+        let refused;
         try {
             const payload = JSON.parse($('labText').value);
             const loaded = adopt(loadPayload(payload));
@@ -2493,8 +2495,10 @@ export function main() {
                 + `${(state.edits ?? []).length} recorded edit(s) — UNCERTIFIED until SOLVE`);
         } catch (e) {
             say(e.message, true);
+            refused = { refused: REFUSED_DOCUMENT };
         }
         render();
+        return refused;
     };
 
     /* ══════════════════════════════════════════════════════════════════
