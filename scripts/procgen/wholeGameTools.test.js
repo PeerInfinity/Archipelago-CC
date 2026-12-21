@@ -111,6 +111,20 @@ describe('probe-seedling-whole-game-certify — shards and merge', () => {
         ];
         expect(mergeArm(parts, new Set(['level_62'])).skipped).toEqual([k]);
     });
+    it('merges the accepted ROWS (every excuse per point) and the impossible-event skips across shards (rules-checker-fixes F4)', () => {
+        const row = { label: 'L', source: 's', by: ['a', 'b'], points: [{ point: 'x', by: ['a', 'b'] }] };
+        const imp = { label: 'level_9 → level_8', points: 2, of: 8, why: 'impossible' };
+        const parts = [
+            { shard: 0, problems: [], accepted: [{ label: 'L', source: 's', by: 'a' }], acceptedRows: [row], lines: [], impossibleSkipped: [imp] },
+            { shard: 1, problems: [], accepted: [{ label: 'L', source: 's', by: 'a' }], acceptedRows: [structuredClone(row)], lines: [], impossibleSkipped: [{ ...imp }] },
+            { shard: 2, problems: [], accepted: [], lines: [] },
+        ];
+        const m = mergeArm(parts, new Set(['level_9']));
+        expect(m.acceptedRows).toEqual([row]);
+        expect(m.accepted).toEqual([{ label: 'L', source: 's', by: 'a' }]);
+        expect(m.impossibleSkipped).toEqual([imp]);
+        expect(m.skipped).toEqual([]);
+    });
 });
 
 describe('probe-seedling-l3-water-door — tapes and reading', () => {

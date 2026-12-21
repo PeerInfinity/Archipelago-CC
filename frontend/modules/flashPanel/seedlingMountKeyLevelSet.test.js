@@ -64,9 +64,11 @@ const BASE = [
     //   the other five hold.
     // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): the same three rows move
     //   (atlas id 90cd68d6 -> dde5fd62); the other five hold.
-    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', 'cc1341175867f4c4', 'seedlingJsSave_244cdad7b953d054'],
-    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', '328aa0d14cad88b6', 'seedlingJsSave_dda50b17297153cc'],
-    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '97fe0e8dc5c5f4be', 'seedlingJsSave_95a6a6f5330a3ace'],
+    // ⛓ the L3 + L37 level tiles (⚖ the maintainer 2026-12-20): the same three rows move (atlas id dde5fd62 -> 26b2a4a2);
+    //   the other five hold.
+    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '997561475e00bbc9', 'seedlingJsSave_f33f7fe458622c2f'],
+    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', '247574911d0ad22c', 'seedlingJsSave_0c34580030e85d53'],
+    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '89f01626fe1066fe', 'seedlingJsSave_2557b37a7d2d20f9'],
     ['frontend/presets/seedling_sphere_room/AP_1/AP_1_rules.json', 'f2647945cec94156', 'seedlingJsSave_3b35e90c86c174f1'],
     ['frontend/presets/seedling_spiral_room/AP_1/AP_1_rules.json', '1bf561d73a81adad', 'seedlingJsSave_41513aef0ee6808e'],
 ];

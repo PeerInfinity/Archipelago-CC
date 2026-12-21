@@ -117,12 +117,12 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
 
     /**
      * ⛓ The arrivals that land ON an exit tile. The fix's own (the named exception's door) walk off in one move; the
-     * two that do not are the GAME's landing and today's alike (`PAD_LANDINGS`): L3 r8c6's pad is boxed by a rock the
-     * player STRIKES first (sword / spear / fire), and L84 r2c4 lands inside Seedling's 3×3 teleporter grid, where every
-     * neighbour is another teleporter. Neither is moved by this fix (the mutant lands there too).
+     * one that does not is the GAME's landing and today's alike (`PAD_LANDINGS`): L84 r2c4 lands inside Seedling's 3×3
+     * teleporter grid, where every neighbour is another teleporter. It is not moved by this fix (the mutant lands there too).
+     * L3 r8c6's pad was a second one, until the L3 level tile (`seedlingSetPatches.js`) gave it a tile to step to.
      */
     it('(f) an arrival ON an exit tile walks off in one move, without re-triggering it (or is a named pad, as today)', () => {
-        const PAD_LANDINGS = ['level_11__r0c2 -> level_3__r8c6', 'level_83 -> level_84__r2c4'];
+        const PAD_LANDINGS = ['level_83 -> level_84__r2c4'];
         const everyItem = new Set();
         const walk = (r) => { if (r?.rule === 'Has') everyItem.add(r.args.item_name); for (const k of r?.children ?? []) walk(k); };
         for (const r of Object.values(RULES.regions['1'])) for (const e of r.exits ?? []) walk(e.access_rule);

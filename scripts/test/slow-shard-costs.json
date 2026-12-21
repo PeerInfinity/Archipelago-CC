@@ -47,10 +47,20 @@
         "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js"
       ],
       "note": "median of 261, 232 and 204 s (js-land trains 477 to 479, 2026-12-20), in place of the older median (134 s)"
+    },
+    "rulesCheckerFixes": {
+      "run": 50803071735,
+      "sha": "7708291621",
+      "files": [
+        "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.slow.test.js",
+        "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js",
+        "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.slow.test.js"
+      ],
+      "note": "one sample each with the certifier's walk-in check, in place of 29, 232 and 80 s"
     }
   },
   "seconds": {
-    "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js": 232,
+    "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js": 313,
     "frontend/modules/nesRom/romDifferential.slow.test.js": 213,
     "frontend/modules/mazeRoom/mazeLoadedRoomDoor.slow.test.js": 185,
     "frontend/modules/seedlingDemo/strikePreviewLean.slow.test.js": 181,
@@ -62,7 +72,7 @@
     "frontend/modules/seedlingDemo/fidelityWandEnemyBodies.slow.test.js": 105,
     "frontend/modules/seedlingDemo/solveProgress.slow.test.js": 98,
     "frontend/modules/seedlingDemo/hammerClearTagChain.slow.test.js": 84,
-    "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.slow.test.js": 80,
+    "frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.slow.test.js": 103,
     "frontend/modules/seedlingDemo/procgenKillGateDemand.slow.test.js": 80,
     "frontend/modules/seedlingDemo/fidelityCrusherJam.slow.test.js": 76,
     "frontend/modules/seedlingDemo/fidelityRopeStance.slow.test.js": 75,
@@ -85,7 +95,7 @@
     "frontend/modules/seedlingDemo/fidelityWandChaserHit.slow.test.js": 35,
     "frontend/modules/seedlingDemo/seedlingGenGoalLootSweep.slow.test.js": 34,
     "scripts/procgen/mazeInputOutputSplit.slow.test.js": 31,
-    "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.slow.test.js": 29,
+    "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.slow.test.js": 55,
     "frontend/modules/seedlingDemo/jsRuntimeTape.slow.test.js": 29,
     "frontend/modules/mazeRoom/mazeObstacleMemoryRoutes.slow.test.js": 27,
     "frontend/modules/nesRom/scrollLevels.slow.test.js": 26,

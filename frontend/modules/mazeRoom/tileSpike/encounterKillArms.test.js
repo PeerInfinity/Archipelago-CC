@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { playthroughEncounterLockOpeners } from '../../../../scripts/procgen/make-seedling-playthrough-rules.mjs';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
-import { RULES, ATLAS, PERMISSIVE, CLOSED_L53, CLOSED_L60 } from './deriveLevelWorldLogic.fixture.js';
+import { RULES, ATLAS, PERMISSIVE, CLOSED_L53, CLOSED_L60, OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
 
 const AP1 = JSON.parse(readFileSync(new URL('../../../presets/seedling_playthrough/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
 const has = (item_name) => ({ rule: 'Has', args: { item_name } });
@@ -111,7 +111,10 @@ describe('both closed rows, each with its red-first mutant', () => {
     });
     it('L60: no problem at the lock\'s room; with the across gate reduced to its event, OPEN_L60 returns', () => {
         const target = CLOSED_L60.match(/→ (level_\d+__r\d+c\d+)/)[1];
-        expect(certify(RULES, target).problems).toEqual([]);
+        // ⛓ rules-checker-fixes F3: the lock's own row priced from r5c9's walk-in is LOOSER (the Spear opens it across, as this
+        //   grade says; AP binds it in r5c0 behind the Swim) — the fixture's OPEN_WALK_INS, reported, not excused.
+        expect(certify(RULES, target).problems).toEqual(OPEN_WALK_INS.filter((row) => row.startsWith(`${target} `)));
+        expect(certify(RULES, target).problems).toHaveLength(1);
         const eventOnly = mutant(levelOf(target), (lib) => {
             const or = lib.clear_rule;
             if (or?.rule === 'Or' && or.children.length === 2 && or.children[0].rule === 'Has' && / flag \d+: lock@/.test(or.children[0].args.item_name)) lib.clear_rule = or.children[0];

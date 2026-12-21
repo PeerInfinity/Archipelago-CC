@@ -397,25 +397,51 @@ describe('the rules producer\'s permissive bound', () => {
         expect(out.accepted.filter((a) => a.label.startsWith('level_89'))).toEqual([]);
     });
 
-    it('a STRICTER Feather row is a problem, accepted only by a permissive name', () => {
+    // ⛓ rules-checker-fixes F2: the foothold anchors on the cells a member is PRICED from (its game landings), not its
+    // `shared_world` entrance: with L91 wired, r1c10's entrance (13,0) is the L91 exit tile itself, which a walk-in pays that exit's
+    // Swim×2 to step onto (the game lands L91's crossing on (13,1)). MUTANT (anchor on the entrance alone): the r1c15 walk-in with
+    // one Swim reads as not in r1c10.
+    it('the foothold rule anchors L89 r1c10 on its L91 landing, not on the exit tile its entrance sits on', () => {
+        const rules = JSON.parse(buildPlaythroughMaze({ levels: [...L89, 'level_90', 'level_91'] }).text);
+        const regions = Object.keys(rules.preset_sidecars['1']).filter((n) => n.startsWith('level_89'));
+        expect(certify(rules, { regions }).problems).toEqual([]);
+        expect(certify(rules, { regions, footholdRule: 'entrance' }).problems)
+            .toEqual(['level_89__r1c15 → level_89__r1c10 holding [Progressive Swim]: derived false, atlas true']);
+    }, 300_000);
+
+    // ⛓ FENCED (slice rules-checker-fixes, F1; ⚖ the maintainer 2026-12-20): an entry excuses only the derived rule it STATES.
+    it('a STRICTER Feather row is a problem, accepted only by an entry that states the measured derived rule', () => {
         const row = `level_89__r1c10 @ ${FEATHER} (from level_89__r11c12)`;
         const exits = [
             'level_89__r11c12 → level_89__r1c10 holding [Progressive Swim]: derived false, atlas true',
             'level_89__r11c12 → level_89__r1c15 holding [Progressive Swim]: derived false, atlas true',
         ];
-        expect(certify(stricter()).problems).toEqual([...exits, `${row} holding [Progressive Swim]: derived false, atlas true`]);
-        // The list names LOCATIONS only: the lowered exits stay problems, the Feather's row is accepted by name.
-        const out = certify(stricter(), { permissive: [KEY_89] });
+        const bare = certify(stricter(), { rows: true });
+        expect(bare.problems).toEqual([...exits, `${row} holding [Progressive Swim]: derived false, atlas true`]);
+        const measured = bare.rows.find((r) => r.label === row).derived;
+        const base = `the rules producer leaves ${KEY_89} uncharged (permissiveBindings)`;
+        // A bare NAME (the producer's form) states no difference: it excuses nothing, and the problem says so.
+        const named = certify(stricter(), { permissive: [KEY_89] });
+        expect(named.problems).toEqual([...exits,
+            `${row} holding [Progressive Swim]: derived false, atlas true — ${base}, but its entry states no expected derived rule, so it excuses nothing`]);
+        expect(named.accepted).toEqual([]);
+        // The entry that states the measured rule: the list names LOCATIONS only, the lowered exits stay problems.
+        const out = certify(stricter(), { permissive: [{ location: KEY_89, derived: measured, why: 'pin' }] });
         expect(out.problems).toEqual(exits);
-        const why = `the rules producer leaves ${KEY_89} uncharged (permissiveBindings)`;
+        const why = `${base}; derived ${JSON.stringify(measured)} as stated (pin)`;
         expect(out.accepted).toContainEqual({ label: row, source: 'level_89__r11c12', by: why });
         expect(out.lines).toContain(`accepted: ${row} — ${why}`);
+        // MUTANT: an entry stating ANOTHER derived rule (the cause moved) excuses nothing; the problem names both rules.
+        const other = { rule: 'Has', args: { item_name: 'Fire' } };
+        const fenced = certify(stricter(), { permissive: [{ location: KEY_89, derived: other }] });
+        expect(fenced.problems).toEqual([...exits,
+            `${row} holding [Progressive Swim]: derived false, atlas true — ${base}, but its entry states derived ${JSON.stringify(other)}, measured ${JSON.stringify(measured)}`]);
     });
 
     it('a LOOSER row on a permissive location is still a problem', () => {
         const rules = compile(L89);
         rules.regions['1'].level_89__r1c10.locations.find((l) => l.name === FEATHER).access_rule = { rule: 'Has', args: { item_name: 'Fire' } };
         const out = certify(rules, { permissive: [KEY_89] });
-        expect(out.problems.some((p) => p.startsWith(`level_89__r1c10 @ ${FEATHER}`) && p.endsWith('derived true, atlas false'))).toBe(true);
+        expect(out.problems.some((p) => p.startsWith(`level_89__r1c10 @ ${FEATHER}`) && p.includes('derived true, atlas false'))).toBe(true);
     });
 });

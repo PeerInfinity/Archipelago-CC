@@ -74,7 +74,7 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_3__r8c6 -> level_3__r0c4", player),
-        HasAny('Progressive Sword', 'Ghost Spear', 'Fire')
+        HasAny('Progressive Sword', 'Ghost Spear')
     )
 
     world.set_rule(
@@ -438,12 +438,12 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_37__r5c33 -> level_37__r9c36", player),
+        multiworld.get_entrance("level_37__r5c33 -> level_37__r8c36", player),
         Has('Dark Suit', 1)
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_37__r9c36 -> level_37__r5c33", player),
+        multiworld.get_entrance("level_37__r8c36 -> level_37__r5c33", player),
         Has('Dark Suit', 1)
     )
 
