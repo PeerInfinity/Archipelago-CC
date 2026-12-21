@@ -168,6 +168,13 @@ async function testMazeLabHandRuleTrap(tc) {
     tc.assertEqual('the tool\'s label is S1', '✎ Hand rule', q('button[data-handrule="arm"]')?.textContent ?? null);
     if (!await openDraft('author')) return tc.getOverallResult();
     tc.assertEqual('author: a NEW hand rule', true, H()?.tool?.isNew);
+    // ⛓ lab-maze-wrong-room (⚖ the maintainer 2026-12-21): the draft goes along with its room. ⛔ MUTANT: `handTool.room` keeps the old number
+    const draft = H().tool.id;
+    for (const [id, room, label] of [['editSetAddRoom', 0, 'a room is added'], ['editSetRowUp_1', 1, 'it moves in front'], ['editSetUndo', 0, 'the move is undone'],
+      ['editSetUndo', 0, 'the ADD is undone']]) {
+      doc().getElementById(id).click();
+      tc.assertEqual(`author: ${label}, and the draft is still the open room's`, json([room, room, draft]), json([S()?.openRoom, H()?.tool?.room, H()?.tool?.id]));
+    }
     tc.assertEqual('author: the side picker is S3', json(['any side', 'N', 'E', 'S', 'W']),
       json([...(q('select[data-handrule="side"]')?.options ?? [])].map((o) => o.textContent)));
     tc.assertEqual('author: the rule types offered are the hand-rule kinds',

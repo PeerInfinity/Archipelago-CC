@@ -407,15 +407,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   478 → 481  leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced) (doc 360 → 363)
          *   481 → 482  edit-room-warn (2026-12-20): maze-lab.md's link to the APWorld editor's warnings after a save (repo 43 → 44)
          *   482 → 484  pull tool (2026-12-20): maze.md's pulls paragraph → maze-lab.md (doc 363 → 364), and maze-lab.md's pull tool → its own § An edit that would make a room the lab can't open again (`same-doc` 51 → 52)
+         *   484 → 486  lab-maze-wrong-room (2026-12-21): seedling-editor.md § A room stays open when the set around it changes, linked from maze-lab (doc 364 → 365) and from its own keys paragraph (`same-doc` 52 → 53)
          */
         expect(by).toEqual({
-            'same-doc': 52,
-            doc: 364,
+            'same-doc': 53,
+            doc: 365,
             external: 24,
             repo: 44,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(484);
+        expect(CORPUS.length).toBe(486);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -446,7 +447,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   358 → 360: maze press refusal (2026-12-20): maze-lab.md's link to editing-core.md (`pressRefusal`) and editing-core.md's link back
         //   360 → 363: leave-lab-without-close (2026-12-20): stepped-pipeline.md § When an edited room is saved, linked from maze-lab, editing-core (×2) and substrate-registry (one link there replaced)
         //   363 → 364: pull tool (2026-12-20): maze.md's pulls paragraph → maze-lab.md
-        expect(docs).toHaveLength(364);
+        //   364 → 365: lab-maze-wrong-room (2026-12-21): seedling-editor.md § A room stays open when the set around it changes, linked from maze-lab
+        expect(docs).toHaveLength(365);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);
