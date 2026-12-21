@@ -88,6 +88,9 @@ async function playStartsHere(tc) {
         tc.assertEqual('no jump: one cell at most between two draws', '', far.join(' '));
         if (p.currentRegionId !== ROOM) { tc.reportCondition('the walk is still in the room', false); return tc.getOverallResult(); }
 
+        const grey = () => [...p.rootElement.querySelectorAll('button.maze-room-item-action')].map((b) => b.disabled);
+        const during = grey();
+        tc.reportCondition(`the item buttons are greyed out during the walk (${during.length})`, during.length > 0 && during.every(Boolean));
         const queued = p._mazeQueue.length;
         const before = at();
         const walking = p._visualizer.isRunning();
@@ -96,6 +99,8 @@ async function playStartsHere(tc) {
         tc.assertEqual('keys during the walk do nothing', `${before}, ${queued} in the queue`, `${at()}, ${p._mazeQueue.length} in the queue`);
 
         click('stop');
+        const after = grey();
+        tc.reportCondition('after Stop the item buttons work again', after.length === during.length && !after.some(Boolean));
         const moved = byHand(2);
         p._visualizer.stop();
         tc.assertEqual('after Stop and more keys, a second Stop moves nobody', moved, at());
