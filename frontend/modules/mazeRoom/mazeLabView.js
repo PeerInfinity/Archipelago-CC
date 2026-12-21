@@ -190,9 +190,9 @@ import { createWorldSetAdapter, partAt, worldRecord } from '../procgenCore/world
  * lab panel INSTANCE by default and there is none inside `lab.html`;
  * `createPageLabTransport` is the panel-shaped object that replaces it.
  */
-import { leftWithoutCloseText, loadRefusedText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
+import { LOAD_OVER_EDITS_TEXT, leftWithoutCloseText, loadRefusedText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
 import { createPageLabTransport, openLabRoomEditor } from '../procgenLab/labRoomEditor.js';
-import { REFUSED_DOCUMENT, REFUSED_UNSAVED_WORK, createOpeningKeeper } from '../procgenCore/labOpening.js';
+import { REFUSED_DOCUMENT, REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK, createOpeningKeeper } from '../procgenCore/labOpening.js';
 /**
  * ⛓ …and the DECLARATIONS come off the substrate entries themselves — `page`
  * and `arm` are the registry's words (W3 §9.2) and this file must not be the
@@ -226,7 +226,7 @@ import {
 } from '../procgenPipeline/regionLibraryLoader.js';
 import { EXIT_POCKET_PREFIX, exitPocketNoteOf } from './mazeExitPocket.js';
 import { parseForOpen } from './mazeOpenLibrary.js';
-import { LOAD_OVER_EDITS_TEXT, SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
+import { SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
 
 import {
     createMazeSetAdapter, createSetSession, emptyMazeOverlay, setRecord, viewOnlyRefusal,
@@ -6294,9 +6294,12 @@ export function main() {
     const loadFromHost = (payload, { original = null, destination = null } = {}) => {
         const sniff = sniffSetDocument(payload);
         if (sniff.kind === 'library' || sniff.kind === 'overlay') {
+            // ⚖ the maintainer 2026-12-21 — the lab panel's SEND is a person's own load too. A panel's Edit ▸ was asked by the bridge
+            if (loadRefusedOverEdits()) return { refused: REFUSED_ROOM_OPEN };
             $('labSetText').value = JSON.stringify(payload, null, 2);
             // ⛓ The promise and the verdict are the bridge's: an opening begins when the document is HELD, not before
             return ensureSetSchemas().then(() => {
+                if (loadRefusedOverEdits()) return { refused: REFUSED_ROOM_OPEN }; // edited while the schemas were on their way
                 // ⛓ F2 — a VIEW-ONLY room's original, beside the document: held by `holdLibrary` for THIS load only
                 pendingOriginal = sniff.kind === 'library' ? original : null;
                 pendingDestination = sniff.kind === 'library' ? destination : null;

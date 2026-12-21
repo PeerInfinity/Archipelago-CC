@@ -362,7 +362,7 @@ The set arm saves the library or world it holds into the browser's document libr
 - **A changed set is saved before another document replaces it** (⚖ the maintainer 2026-12-20, 2026-12-21). Changed means that the set has edits whose exact state isn't in the library yet. The save is a draft in the set's own lineage, also when the arm was left and entered again in between.
   - *Edit ▸ from another panel* waits for the finished save (`mazeKeepOwnWork.keepUntilSaved`: ten seconds at most, and again if the set changed meanwhile). If it fails, the set stays, the panel's room isn't opened (reason `unsaved-work`) and the status line says why.
   - *The person's own load* doesn't wait. If the save fails, the load goes on and the library line says NOT saved.
-- **A room open with edits is not replaced either.** Edit ▸ is refused with the reason `room-open`, and the page's own loads (paste, a file, a bundle, a served pack, Recent sets) with a sentence in the load note. The refusal comes first: nothing is saved or changed. A room without edits refuses nothing. A world's Seedling room, open in the frame below, counts too: `mazeKeepOwnWork.framedRoomEdits` reads the Seedling page's own `__editorEdit.edits`, because the count that page publishes is the generate mode's and stays 0. A frame that can't be read yet counts as no edits. ⚠ Known limit: after a room that did NOT open, its frame stays on the page so that its message can be read; edits made in that leftover frame are not counted.
+- **A room open with edits is not replaced either.** Edit ▸ is refused with the reason `room-open`, and the page's own loads (paste, a file, a bundle, a served pack, Recent sets) with a sentence in the load note. The lab panel's SEND of a set is such a load: the sentence stands in the panel too, in place of "SENT" (`stateChanged.sendRefused` names the press). The refusal comes first: nothing is saved or changed. A room without edits refuses nothing. A world's Seedling room, open in the frame below, counts too: `mazeKeepOwnWork.framedRoomEdits` reads the Seedling page's own `__editorEdit.edits`, because the count that page publishes is the generate mode's and stays 0. A frame that can't be read yet counts as no edits. ⚠ Known limit: after a room that did NOT open, its frame stays on the page so that its message can be read; edits made in that leftover frame are not counted.
 - **In the app.** The Presets panel's **Lab sets** lists maze versions beside Seedling ones; Load takes the bundle intake, so the app plays that version's rooms and the Region Map names its atlas. A maze version shows no room count there (the count reads a level set's `rooms`).
 
 Tests: `mazeRoom/mazeLibraryMembers.test.js` (members on both arms, save points, the draft, won't-play, the lineage over a reload, storage full, the stamp, the census of the derivations' callers, the atlas cache bound), `mazeRoom/mazeKeepOwnWork.test.js` (the wait, and the writer's `keep`), `procgenLab/labOpeningRoundTrip.test.js` (who refuses, and in which order), and the in-app rows `maze-lab-own-work-kept`, `maze-lab-own-seedling-room-kept`, `maze-lab-sets-two-versions` and `maze-lab-set-gated-room-derived` (a set holding one key door: REPORT compiles, the downloaded `rules.json` carries the door's gate, the save is a version; the same cell as a path-mode arrow trap: REPORT refuses by name, `rules.json` is disabled, the save is a won't-play draft).
@@ -379,12 +379,12 @@ and talks to it over the `iframeAdapter` bridge. A host navigate keeps the page'
 
 | Event | Direction | Extra fields |
 |---|---|---|
-| `procgenLab:load` | host → page | `payload`; optional `opening` (`{id, room}`): the host waits for that room's CLOSE |
+| `procgenLab:load` | host → page | `payload`; optional `opening` (`{id, room}`): the host waits for that room's CLOSE; optional `send`: the number of a press of the panel's SEND |
 | `procgenLab:navigate` | host → page | `search` |
 | `procgenLab:requestState` | host → page | — |
 | `procgenLab:release` | host → page | `opening` (the id): the host no longer waits for it |
 | `procgenLab:ready` | page → host | `url` |
-| `procgenLab:stateChanged` | page → host | `url`, `source`, `seed`, `step`, `identity`, `certified`, `edits`, `directives`, `opening` (`{id, state}` or `null`) |
+| `procgenLab:stateChanged` | page → host | `url`, `source`, `seed`, `step`, `identity`, `certified`, `edits`, `directives`, `opening` (`{id, state}` or `null`); optional `sendRefused`: the `send` of a set not loaded over a room with edits |
 | `procgenLab:levelChanged` | page → host | `payload` |
 | `procgenLab:selectTile` | page → host | `tx`, `ty` |
 | `procgenLab:openInApworldEditor` | page → host | `rules`, `source` |

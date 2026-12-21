@@ -199,6 +199,9 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
             throw e;
         }
         if (answer?.refused) {
+            // ⚖ the maintainer 2026-12-21: SEND over the person's own room with edits. The panel shows it for THAT press
+            const pressed = answer.refused === REFUSED_ROOM_OPEN && data.send !== undefined;
+            if (pressed) announceState(opening.report(), { sendRefused: data.send });
             refuseLoad(data, answer.refused);
             return;
         }
@@ -254,8 +257,8 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
 
     /* ── THE PUBLISHES ────────────────────────────────────────────────── */
 
-    /** ⛓ The small one, with what it says about the opening. */
-    function announceState(report) {
+    /** ⛓ The small one, with what it says about the opening. `beside`: an optional field of the protocol. */
+    function announceState(report, beside = {}) {
         if (disposed) return null;
         const summary = page.summary();
         if (!summary) return null;
@@ -270,6 +273,7 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
             edits: summary.edits,
             directives: summary.directives,
             opening: report,
+            ...beside,
         }, assertStateChanged);
     }
 

@@ -4,7 +4,8 @@
  * What the page makes of both is measured in a browser (the in-app row and the before/after table of the slice).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KEEP_ROUNDS, KEEP_WAIT_MS, LOAD_OVER_EDITS_TEXT, SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
+import { KEEP_ROUNDS, KEEP_WAIT_MS, SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
+import { LOAD_OVER_EDITS_TEXT } from '../procgenLab/labOpeningTexts.js';
 
 const settle = () => new Promise((done) => { setTimeout(done, 0); });
 

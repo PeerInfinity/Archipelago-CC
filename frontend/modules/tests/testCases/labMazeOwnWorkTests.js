@@ -2,15 +2,17 @@
 // lab on the row's OWN database (asserted absent) and the real APWorld Editor in front of it. A changed set whose save fails is not
 // replaced by the editor's Edit ▸, and both say why; pressed again, the set is a draft in the library when the editor's room is in its
 // place. An own room with an edit refuses Edit ▸ and the lab's own Load, writing nothing. ⛔ MUTANTS: the page declares no `keepOwnWork`
-// → the first press replaces the set; no `ownRoomEdits` → the last Edit ▸ replaces the room.
+// → the first press replaces the set; no `ownRoomEdits` → the last Edit ▸ replaces the room;
+// `loadFromHost` without `loadRefusedOverEdits` → SEND replaces it.
 // …and the same for a world's SEEDLING room, open in the real Seedling page inside the lab: an edit there refuses both, its undo
 // neither. ⛔ MUTANT: `__editorEdit.edits` renamed or left at 0 in `watchViewer.js` → the edit is lost again, and this row is red.
 //
 // ⛓ The row SETS its own state (⚖), through `labMazeMechanismTests.inMazeLab`. Registered right after the sink tool's row.
 import { registerTest } from '../testRegistry.js';
 import { inMazeLab } from './labMazeMechanismTests.js';
-import { notOpenedText } from '../../procgenLab/labOpeningTexts.js';
-import { LOAD_OVER_EDITS_TEXT, SET_NOT_KEPT_TEXT } from '../../mazeRoom/mazeKeepOwnWork.js';
+import { LOAD_OVER_EDITS_TEXT, notOpenedText } from '../../procgenLab/labOpeningTexts.js';
+import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
+import { SET_NOT_KEPT_TEXT } from '../../mazeRoom/mazeKeepOwnWork.js';
 
 const ROW_ID = 'maze-lab-own-work-kept';
 const WAIT = 20000;
@@ -43,10 +45,20 @@ async function editorWithMaze(tc, tag) {
   };
 }
 
+/** The maze lab panel's own SEND, with `value` in its box. */
+function panelSend(value) {
+  const root = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe).getRootElement();
+  const at = (role) => root.querySelector(`[data-role="${role}"]`);
+  return {
+    press() { at('payload').value = JSON.stringify(value); at('send').click(); },
+    note: () => at('note').textContent,
+  };
+}
+
 const testMazeLabOwnWorkKept = (tc) => inMazeLab(tc, {
   rowId: ROW_ID, libraryId: 'own_work', name: 'own work row: a corridor', rows: ['#######', '#......', '#######'],
   item: { x: 4, y: 1, name: 'In the corridor' }, exit: { x: 6, y: 1 },
-}, async ({ library, paste, openRoom, clickCell, says, doc, ops }) => {
+}, async ({ library, paste, openRoom, closeRoom, clickCell, says, doc, ops }) => {
   const win = () => doc().defaultView;
   const set = () => win().__mazeLab?.set ?? null;
   const saves = () => win().__labLibrary?.saves ?? [];
@@ -90,8 +102,21 @@ const testMazeLabOwnWorkKept = (tc) => inMazeLab(tc, {
     const note = () => doc().getElementById('labSetLoadNote').textContent;
     await wait(() => note() === LOAD_OVER_EDITS_TEXT, 'the lab\'s own Load is refused');
     tc.assertEqual('the lab\'s own Load is refused', LOAD_OVER_EDITS_TEXT, note());
+    /* the lab panel's SEND: refused in the panel and in the lab */
+    const send = panelSend(library);
+    doc().getElementById('labSetLoadNote').textContent = '';
+    send.press();
+    await wait(() => send.note() === LOAD_OVER_EDITS_TEXT && note() === LOAD_OVER_EDITS_TEXT, 'the panel\'s SEND is refused');
+    tc.assertEqual('the panel\'s SEND is refused, in the panel and in the lab', `${LOAD_OVER_EDITS_TEXT}|${LOAD_OVER_EDITS_TEXT}`, `${send.note()}|${note()}`);
     tc.assertEqual('the room is still open with its edit, and nothing was saved', `${library.library_id}/0/1/${before}`,
       `${set()?.library_id}/${set()?.openRoom}/${ops()}/${saves().length}`);
+    /* the room open again without an edit: SEND loads, and says what it always said */
+    await closeRoom('the edited room');
+    if (!await openRoom('the room without an edit')) return;
+    send.press();
+    await wait(() => set()?.openRoom == null && note() !== LOAD_OVER_EDITS_TEXT, 'no edit: the panel\'s SEND loads');
+    tc.assertEqual('no edit: the panel\'s SEND loads and says so', `${library.library_id}/true/true`,
+      `${set()?.library_id}/${set()?.openRoom == null}/${send.note().startsWith('SENT')}`);
   } finally {
     hub._closeRoomEditor();
     win().__labLibraryFailNext = null;
@@ -103,7 +128,7 @@ registerTest({
   name: 'Maze lab and APWorld Editor: Edit ▸ never costs a person their own changed set or an open room with edits',
   description: 'lab-maze-older-issues (⚖ the maintainer 2026-12-20, 2026-12-21): the hosted maze lab on the row\'s own database (asserted '
     + 'absent), the real APWorld Editor in front. A changed set whose save fails stays, with the approved sentences in both; pressed again it is '
-    + 'saved once and listed under Recent sets, and the editor\'s room opens. An own room with an edit refuses Edit ▸ and the lab\'s own Load. '
+    + 'saved once and listed under Recent sets, and the editor\'s room opens. An own room with an edit refuses Edit ▸, the lab\'s own Load and the lab panel\'s SEND; without an edit SEND loads. '
     + 'Frame put back; world reloaded; database deleted.',
   testFunction: testMazeLabOwnWorkKept,
   category: 'Lab sets: maze',

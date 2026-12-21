@@ -47,6 +47,7 @@ async function startPage(bus, substrate, { refuse = null, gate = null, navigateG
             },
             load: async (payload) => {
                 if (gate) await gate();
+                if (own && page.edits > 0) return { refused: 'room-open' };
                 if (refuse) return { refused: refuse };
                 end();
                 page.held = structuredClone(payload);
@@ -577,6 +578,42 @@ describe('the maze lab with a person\'s own work in it', () => {
         await r.opened('B');
         expect(r.lab.page.held.name).toBe('B');
         expect(r.kept).toEqual([]);
+    });
+
+    it('SEND over an own room with edits: the page says which press it refused, and holds on to its own', async () => {
+        const r = await ownWork({ edits: 1 });
+        const refused = [];
+        r.bus.subscribe(LAB_EVENTS.stateChanged, (d) => refused.push(d.sendRefused));
+        r.panel.load(doc('SENT'), { send: 7 });
+        await settle();
+        expect(refused.filter((n) => n !== undefined)).toEqual([7]);
+        expect(refused.at(-1)).toBeUndefined(); // said once, not repeated with every later state
+        expect(r.lab.page).toMatchObject({ room: 2, edits: 1 });
+        expect(r.lab.page.held.name).toBe('MINE');
+        r.lab.close();
+        r.panel.load(doc('SENT'), { send: 8 });
+        await settle();
+        expect(refused.filter((n) => n !== undefined)).toEqual([7]);
+        expect(r.lab.page.held.name).toBe('SENT');
+    });
+
+    it('SEND into a page without the member, a broken document, and a load with no press: as before, no word about a press', async () => {
+        for (const [options, send] of [[{ substrate: 'seedling', declares: false }, 1], [{}, undefined]]) {
+            const r = await ownWork({ edits: 1, ...options });
+            const seen = [];
+            r.bus.subscribe(LAB_EVENTS.stateChanged, (d) => seen.push(Object.hasOwn(d, 'sendRefused')));
+            r.panel.load(doc('SENT'), send ? { send } : {});
+            await settle();
+            expect(seen.length).toBeGreaterThan(0);
+            expect(seen).not.toContain(true);
+            expect(r.lab.page.held.name).toBe(options.declares === false ? 'SENT' : 'MINE');
+        }
+        const r = await rig('maze', { refuse: 'document' });
+        const seen = [];
+        r.bus.subscribe(LAB_EVENTS.stateChanged, (d) => seen.push(Object.hasOwn(d, 'sendRefused')));
+        r.panel.load(doc('SENT'), { send: 1 });
+        await settle();
+        expect(seen).not.toContain(true);
     });
 
     it('another panel\'s open room is named before the person\'s own', async () => {

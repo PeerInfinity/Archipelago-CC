@@ -3,16 +3,13 @@
  *
  * ⚖ the maintainer 2026-12-20 and 2026-12-21, sentences word for word:
  *   · another panel's Edit ▸ replaces a changed set only once it is saved under "Recent sets". Not saved: it stays;
- *   · a person's own load over a room open with edits is refused.
+ *   · a person's own load over a room open with edits is refused (`labOpeningTexts.LOAD_OVER_EDITS_TEXT`).
  * ⛔ NO DOM, no library import: the page hands in what is unsaved and how to save it.
  */
 
 /** The status line when a changed set could not be saved, so a panel's room was not opened over it. */
 export const SET_NOT_KEPT_TEXT = 'Your set could not be saved under "Recent sets", so it was not replaced. '
     + 'Download it, or load another set, then press Edit ▸ again.';
-
-/** The LOAD box's note when a person loads a set over a room that is open with edits. */
-export const LOAD_OVER_EDITS_TEXT = 'The set was not loaded, because a room with edits is still open. CLOSE it first.';
 
 /** A save takes well under a second; a browser that has not answered by then is taken for one that will not. */
 export const KEEP_WAIT_MS = 10_000;
