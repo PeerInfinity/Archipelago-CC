@@ -1,0 +1,9 @@
+OFF: built seedling-26b2a4a2 in 25.4 s; 0 D* record(s)
+ON:  built seedling-1304bcdd in 12.9 s; 46 D* record(s), 7 loosened
+PASS: (a) the ON build succeeds and compiles
+PASS: (b) ON vs OFF = exactly the 7 listed rows (by name, both ways)
+PASS: (c) every changed row is a loosened D* row at theta 25, and OFF walked nothing
+PASS: (e) the prune dropped 72 D* record(s), each for a pruned endpoint; the 11 loosened are exactly prunedRows
+PASS: (d) Level 074 - Darkshield from level_74 r8c18 with [Dark Suit]: OFF false, ON false
+ALL CHECKS PASSED
+probe-rule-k exit 0

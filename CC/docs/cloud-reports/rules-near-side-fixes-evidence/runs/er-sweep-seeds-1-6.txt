@@ -1,0 +1,27 @@
+# before = worktree at base 2abf3412 ; after = this branch's regenerated tree (separate processes, one per seed)
+## before
+seed 1: PASS  swept 92/92  digest c0806d8eef01ad23  goal The Seed@Level 115 - The Seed  (49.3s)
+1/1 seed(s) pass; 0 fail; wall 49.3s
+seed 2: PASS  swept 92/92  digest 59402724bf41e0da  goal The Seed@Level 115 - The Seed  (68.3s)
+1/1 seed(s) pass; 0 fail; wall 68.3s
+seed 3: PASS  swept 92/92  digest b2c4c7c7bd5cf779  goal The Seed@Level 115 - The Seed  (49.4s)
+1/1 seed(s) pass; 0 fail; wall 49.4s
+seed 4: PASS  swept 92/92  digest 358c95938c65a597  goal The Seed@Level 115 - The Seed  (61.4s)
+1/1 seed(s) pass; 0 fail; wall 61.4s
+seed 5: PASS  swept 92/92  digest 67977cc348330c14  goal The Seed@Level 115 - The Seed  (69.5s)
+1/1 seed(s) pass; 0 fail; wall 69.5s
+seed 6: PASS  swept 92/92  digest 83fc022af9e8b401  goal The Seed@Level 115 - The Seed  (77.7s)
+1/1 seed(s) pass; 0 fail; wall 77.7s
+## after
+seed 1: PASS  swept 94/94  digest 49d826d364da5ef9  goal The Seed@Level 115 - The Seed  (48.2s)
+1/1 seed(s) pass; 0 fail; wall 48.2s
+seed 2: PASS  swept 94/94  digest e7efd13f76d4845b  goal The Seed@Level 115 - The Seed  (61.2s)
+1/1 seed(s) pass; 0 fail; wall 61.2s
+seed 3: PASS  swept 94/94  digest 18fcbfd352a26a94  goal The Seed@Level 115 - The Seed  (48.8s)
+1/1 seed(s) pass; 0 fail; wall 48.8s
+seed 4: PASS  swept 94/94  digest 1674d1a1fcc35812  goal The Seed@Level 115 - The Seed  (54.4s)
+1/1 seed(s) pass; 0 fail; wall 54.4s
+seed 5: PASS  swept 94/94  digest 6067feff5b53cd50  goal The Seed@Level 115 - The Seed  (59.7s)
+1/1 seed(s) pass; 0 fail; wall 59.7s
+seed 6: PASS  swept 94/94  digest 46cfd53077124f8d  goal The Seed@Level 115 - The Seed  (78.1s)
+1/1 seed(s) pass; 0 fail; wall 78.1s

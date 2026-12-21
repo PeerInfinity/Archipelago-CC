@@ -1,0 +1,12 @@
+regen-seedling --check: 10 step(s); python = ./.venv/bin/python; logs in .cache/regen-seedling/
+rules          OK [34.0s]
+partition      OK [17.8s]
+world          OK [0.5s]
+template       OK: Players/Templates/Seedling Playthrough.yaml matches a fresh build [3.2s]
+host-settings  OK [0.1s]
+seed1          OK: 4 files + the seedling_playthrough row match a fresh build [3.5s]
+maze           OK [43.1s]
+er             OK [49.4s]
+sphere-order   OK [0.1s]
+census         STALE: FAIL  campaign-frontier.json: sources [1.7s]
+total 153.3s — 1 step(s) not OK

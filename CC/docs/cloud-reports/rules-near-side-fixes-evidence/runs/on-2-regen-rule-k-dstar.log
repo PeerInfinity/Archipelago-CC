@@ -1,0 +1,24 @@
+regen-seedling --write: 4 step(s); python = python3; logs in .cache/regen-seedling/; Rule K D* ON
+rules          WROTE [32.9s]
+partition      WROTE [16.0s]
+maze           WROTE [42.4s]
+er             WROTE [58.6s]
+total 149.9s — every step OK
+
+git status --short:
+ M frontend/modules/flashPanel/atlases/seedling-playthrough.json
+ M frontend/modules/flashPanel/atlases/seedling-subregion-partition.json
+ T frontend/modules/shared
+ M frontend/presets/seedling_er/AP_1/AP_1_rules.json
+ M frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json
+ M frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json
+?? node_modules
+?? rule-k-dstar-on/
+
+md5 of the committed artifacts these steps write (M = differs from HEAD):
+  cab51398a098eb3c2a4029b57dae3327  M frontend/modules/flashPanel/atlases/seedling-playthrough.json
+  6c179308da7229c35c915b75d2f0d9ec  M frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json
+  88e409d8c1053d3bff7ea1258b14c386  M frontend/modules/flashPanel/atlases/seedling-subregion-partition.json
+  5677fad08653939759bae1730108c2c1  M frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json
+  44e8f8ed33370d36aa846d6ef84a377a  M frontend/presets/seedling_er/AP_1/AP_1_rules.json
+regen exit 0

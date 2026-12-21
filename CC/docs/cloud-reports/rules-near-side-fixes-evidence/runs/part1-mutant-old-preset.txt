@@ -1,0 +1,7 @@
+     [32m✓[39m the population: every chest event is placed once, and the overlay names the south side[32m 1[2mms[22m[39m
+[31m     [31m×[31m each chest event carries raised_from from the overlay row, and neither probe nor opens_from[39m[32m 5[2mms[22m[39m
+[31m     [31m×[31m the deriver raises the event from the south neighbour only (mutant: without raised_from, from another side)[39m[32m 3[2mms[22m[39m
+     [32m✓[39m the played maze opens it by the step north from below, and from no other side, holding every real item[32m 2[2mms[22m[39m
+     [32m✓[39m mutant: the chest cell without its entry gates is entered and opened from the north[32m 0[2mms[22m[39m
+     [32m✓[39m the projection reads the side off the overlay row: a chest gets raised_from, a BossLock keeps its probe, a rock neither[32m 1[2mms[22m[39m
+     [32m✓[39m a chest stays a chest: no lab lock, not a one-sided lock in the lab census, dropped from a placed library room, no sided opener[32m 1[2mms[22m[39m

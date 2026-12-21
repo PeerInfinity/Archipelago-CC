@@ -1,0 +1,57 @@
+RED   seal-arm-crossing: Tests  4 failed | 26 passed (30)
+      × L101's shape: entered beyond only from the place with the Spear, left beyond only for the Spear → both doors free, a credit in p 7ms
+      × the committed rules carry exactly the fresh derivation's events, each an AP event in the open side 9ms
+      × rules-near-side-fixes: L60 and L101 are earned from the near side too (a CREDIT each), and only they 2ms
+      × rules-near-side-fixes: a pocket door is freed only with a credit — L65's pocket passes the test unwitnessed and keeps its gates 1ms
+RED   seal-already-credited: Tests  3 failed | 4 passed (7)
+      × a crossing that does not cost the Spear: both doors keep their gates, no credit 5ms
+      × a crossing into p from ANOTHER sub-region than the place (the Spear held, the event not earned there): the way out stays gated, no credit 1ms
+      × a landing in p beyond the pocket: the way out stays gated, no credit (the way in is still free) 1ms
+      FAIL  scripts/procgen/seedlingPocketSeal.test.js > pocketSeal — a pocket door is free only where the barrier stands between nothing the rules open > a crossing that does not cost the Spear: both doors keep their gates, no credit
+RED   seal-and-some: Tests  4 failed | 3 passed (7)
+      × L101's shape: entered beyond only from the place with the Spear, left beyond only for the Spear → both doors free, a credit in p 6ms
+      × a landing in p beyond the pocket: the way out stays gated, no credit (the way in is still free) 1ms
+      × something of p beyond the pocket cheaper than the barrier (a free location, a free door): the way in stays gated 1ms
+      × And needs one child to imply; Or needs every child; a wanted Or is any of its children; counts compare 3ms
+RED   seal-or-every: Tests  1 failed | 6 passed (7)
+      × And needs one child to imply; Or needs every child; a wanted Or is any of its children; counts compare 6ms
+      FAIL  scripts/procgen/seedlingPocketSeal.test.js > sealImplies — sound, structural > And needs one child to imply; Or needs every child; a wanted Or is any of its children; counts compare
+RED   freed-without-credit: Tests  1 failed | 22 passed (23)
+      × rules-near-side-fixes: a pocket door is freed only with a credit — L65's pocket passes the test unwitnessed and keeps its gates 8ms
+      FAIL  scripts/procgen/seedlingPlaythroughObstacleEvents.test.js > the playthrough's obstacle events > rules-near-side-fixes: a pocket door is freed only with a credit — L65's pocket passes the test unwitnessed and keeps its gates
+RED   no-encounter-credits: Tests  2 failed | 21 passed (23)
+      × the committed rules carry exactly the fresh derivation's events, each an AP event in the open side 13ms
+      × rules-near-side-fixes: L60 and L101 are earned from the near side too (a CREDIT each), and only they 2ms
+      FAIL  scripts/procgen/seedlingPlaythroughObstacleEvents.test.js > the playthrough's obstacle events > the committed rules carry exactly the fresh derivation's events, each an AP event in the open side
+      FAIL  scripts/procgen/seedlingPlaythroughObstacleEvents.test.js > the playthrough's obstacle events > rules-near-side-fixes: L60 and L101 are earned from the near side too (a CREDIT each), and only they
+RED   no-pole-credits: Tests  2 failed | 21 passed (23)
+      × the committed rules carry exactly the fresh derivation's events, each an AP event in the open side 13ms
+      × rules-near-side-fixes: L60 and L101 are earned from the near side too (a CREDIT each), and only they 2ms
+      FAIL  scripts/procgen/seedlingPlaythroughObstacleEvents.test.js > the playthrough's obstacle events > the committed rules carry exactly the fresh derivation's events, each an AP event in the open side
+      FAIL  scripts/procgen/seedlingPlaythroughObstacleEvents.test.js > the playthrough's obstacle events > rules-near-side-fixes: L60 and L101 are earned from the near side too (a CREDIT each), and only they
+RED   compiler-no-credit-branch: Tests  2 failed | 80 passed (82)
+      × two locations, one item: counted twice, both holding it 11ms
+      × a credit of an event this compile did not mint, or of another flag, is refused; a plain reuse of the item still collides 2ms
+      FAIL  frontend/modules/procgenPipeline/regionAtlasCompiler.test.js > derived events — a CREDIT holds its event's own item > two locations, one item: counted twice, both holding it
+      FAIL  frontend/modules/procgenPipeline/regionAtlasCompiler.test.js > derived events — a CREDIT holds its event's own item > a credit of an event this compile did not mint, or of another flag, is refused; a plain reuse of the item still collides
+RED   cert-own-place-only: Tests  3 failed | 11 passed (14)
+      × L60: the certifier finds nothing open (the walk-in reaches the credit), and the same rules without it reopen the row 101ms
+      × L101: the certifier finds nothing open (the walk-in reaches the credit), and the same rules without it reopen the row 171ms
+      × L60: no problem at the lock's room; with the across gate reduced to its event, OPEN_L60 returns 49ms
+      FAIL  frontend/modules/mazeRoom/tileSpike/certifyEventCredits.test.js > an event earned in two places > L60: the certifier finds nothing open (the walk-in reaches the credit), and the same rules without it reopen the row
+RED   cert-credit-not-priced: Tests  2 failed | 12 passed (14)
+      × L60: the certifier finds nothing open (the walk-in reaches the credit), and the same rules without it reopen the row 93ms
+      × L101: the certifier finds nothing open (the walk-in reaches the credit), and the same rules without it reopen the row 185ms
+      FAIL  frontend/modules/mazeRoom/tileSpike/certifyEventCredits.test.js > an event earned in two places > L60: the certifier finds nothing open (the walk-in reaches the credit), and the same rules without it reopen the row
+      FAIL  frontend/modules/mazeRoom/tileSpike/certifyEventCredits.test.js > an event earned in two places > L101: the certifier finds nothing open (the walk-in reaches the credit), and the same rules without it reopen the row
+RED   cert-event-rule-overwrite: Tests  1 failed | 13 passed (14)
+      × a credit ADDS a place: holding the event is possible where EITHER place's rule held (the Or), never only the credit's 107ms
+      FAIL  frontend/modules/mazeRoom/tileSpike/certifyEventCredits.test.js > an event earned in two places > a credit ADDS a place: holding the event is possible where EITHER place's rule held (the Or), never only the credit's
+RED   runtime-collects-credit: Tests  1 failed | 5 passed (6)
+      × the runtime reads one event per flag: the event's own location, never its credit 8ms
+      FAIL  frontend/modules/mazeRoom/tileSpike/certifyEventCredits.test.js > an event earned in two places > the runtime reads one event per flag: the event's own location, never its credit
+RED   maze-needed-by-name: Tests  1 failed | 5 passed (6)
+      × the maze preset keeps a credit with its event, by item, and drops both together 6ms
+      FAIL  frontend/modules/mazeRoom/tileSpike/certifyEventCredits.test.js > an event earned in two places > the maze preset keeps a credit with its event, by item, and drops both together
+every mutant went red
+EXIT 0

@@ -1,0 +1,17 @@
+CHANNEL: headless logic-only (no wasm: a node measurement of the maze-derived rules)
+BUILT: 115 levels, 255 regions, 2264561 B in 46064 ms
+ECHOES: planted {"loc":48,"ex":640,"ix":196,"evt":35,"gate":24,"ixr":21,"ixg":4,"rope":2,"ropegate":2,"hand":19}; copied {"loc":10,"ex":9,"ix":1,"evt":0,"gate":0,"ixr":0,"ixg":0,"rope":0,"ropegate":0}; in shared worlds {"loc":7,"ex":5,"ix":0,"evt":0,"gate":0,"ixr":0,"ixg":0,"rope":0,"ropegate":0}; 21 AP elements; 9375 ms
+CERT: 1 problems / 38 accepted / 0 threw; 766 rows; wall 74768 ms, shard ms 74622/68154, heap MB 455/366
+  PROBLEM level_16__r3c7 → level_17 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false
+WITNESSED BINDINGS: 3 (L63 flag 1: lightpole@64,88 cleared; L63 flag 6: lightpole@48,272 cleared; L71 flag 2: shieldlock@288,256 cleared)
+SUMMARY: {"certifier":{"problems":1,"accepted":38,"threw":0},"echoes":{"copied":{"loc":10,"ex":9,"ix":1,"evt":0,"gate":0,"ixr":0,"ixg":0,"rope":0,"ropegate":0},"elements":21},"labels":{"pair":{"path-vs-edge":150,"derived":173},"exit":{"derived":277,"echoed":13,"arrival-dependent":80,"path-vs-edge":18},"location":{"derived":63,"echoed":13,"path-vs-edge":13,"arrival-dependent":31}},"w0":{"exit":{"equal":266,"arrival-dependent":40,"stricter":6,"looser":5},"location":{"equal":64,"stricter":12,"arrival-dependent":16}},"elements":409,"echoedElements":21,"unpriced":146,"sharedBinding":174,"bindingWitnessed":15,"arrivals":{"regionsPriced":217,"arrivalNodes":259,"regionsPerArrivalCount":{"1":179,"2":34,"3":4},"regionsArrivalDependent":28},"routeA":{"classes":{"walk-in from another member":113,"overridable":56,"several arrivals":16,"internal-only":32},"overridableElements":125,"overridableEchoed":9,"overridableEchoFree":116,"regionsWithAnEchoFreeOverride":54,"overridablePartial":13,"overridableExact":101,"regionsWithAnExactOverride":48},"table":{"rows":99,"regions":47,"excluded":2}}
+WROTE: <on-worktree>/rule-k-dstar-on/derived-rules.json (831 element rows)
+TABLE: 99 rows in 47 regions; 2 exact elements excluded
+PASS: the derived-rule table matches frontend/modules/flashPanel/atlases/seedling-playthrough-derived-rules.json
+  DRIFT certifier.problems: expected 7, measured 1
+  DRIFT sharedBinding: expected 176, measured 174
+  DRIFT table.rows: expected 98, measured 99
+  DRIFT table.excluded: expected 3, measured 2
+FAIL: 4 count(s) drifted from scripts/procgen/seedling-derived-rules-expected.rule-k-dstar-on.json
+1 CHECK(S) FAILED
+derived exit 1

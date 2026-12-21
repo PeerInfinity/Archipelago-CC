@@ -1,0 +1,59 @@
+regen-seedling --write: 10 step(s); python = ./.venv/bin/python; logs in .cache/regen-seedling/
+rules          WROTE [35.4s]
+partition      WROTE [17.1s]
+world          WROTE [0.5s]
+template       WROTE [3.1s]
+host-settings  WROTE [0.1s]
+seed1          WROTE: byte-identical to before [3.0s]
+maze           WROTE [42.2s]
+er             WROTE [48.3s]
+sphere-order   WROTE [0.1s]
+census         STALE: FAIL  campaign-frontier.json: sources [1.3s]
+total 151.0s — 1 step(s) not OK
+
+git status --short:
+ M frontend/modules/flashPanel/atlases/seedling-playthrough-derived-rules.json
+ M frontend/presets/seedling_er/AP_1/AP_1_rules.json
+ M frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json
+ M frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744.archipelago
+ M frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_Spoiler.txt
+ M frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json
+ M frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_sphere_log.jsonl
+ M frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json
+ M worlds/seedling_playthrough/Locations.py
+ M worlds/seedling_playthrough/Rules.py
+ M worlds/seedling_playthrough/__init__.py
+ M worlds/seedling_playthrough/_worldgen_rules.json
+?? CC/docs/cloud-reports/rules-near-side-fixes-evidence/
+
+md5 of the committed artifacts these steps write (M = differs from HEAD):
+  b7f298142c46e9de5af44d4a8c863fa5    frontend/modules/flashPanel/atlases/seedling-playthrough.json
+  57487f8ffd517a18c4b64a80cdd2096d  M frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json
+  7f82f04d1f0908b3f8608a2e1c612305    frontend/modules/flashPanel/atlases/seedling-subregion-partition.json
+  f415b16f9ea95181312f4d836c3c8a9e    worlds/seedling_playthrough/Items.py
+  6060f3e6bf41c169e5dbb597cd492481  M worlds/seedling_playthrough/Locations.py
+  336c1aa2edf2ad7763d3a8322d11c5f5    worlds/seedling_playthrough/Options.py
+  7c89ffa9fbc749a20070658c567fd70a    worlds/seedling_playthrough/Regions.py
+  dc15480a3e4dce0dc29de5efc02487ce  M worlds/seedling_playthrough/Rules.py
+  b09d4fc8eb2d9d10510d48ca22491020  M worlds/seedling_playthrough/__init__.py
+  33f88919b8bbcfc24cc7594b8212f28a    worlds/seedling_playthrough/_ext/__init__.py
+  89052f0454ab87609e59416a37a166d7    worlds/seedling_playthrough/_ext/_game.py
+  4ab6afeafe0e88222f4aa97e19f018b6    worlds/seedling_playthrough/_ext/extra_rules.py
+  5654276f4bd9008852733c9984ab6b22    worlds/seedling_playthrough/_ext/world_mixin.py
+  c7349876715b4b12165c3a98ec518e77    worlds/seedling_playthrough/_spoiler_hook_client.py
+  4e2801b77decea2f8f2a191a7b9f2332    worlds/seedling_playthrough/_worldgen_flash_panel.json
+  8eefdac938bbe500af19de442dd2d1c8    worlds/seedling_playthrough/_worldgen_options.json
+  13cc043b58d6bfccfaf9b9bdbbda977e    worlds/seedling_playthrough/_worldgen_region_atlas.json
+  debc9cb40af1b40720ddeff74a6c58e6  M worlds/seedling_playthrough/_worldgen_rules.json
+  cdfd503fcf771ccad7fd1fddfdb3c5df    worlds/seedling_playthrough/_worldgen_sidecars.json
+  54b1285b58e33842e810bf0f3f4a9531    worlds/seedling_playthrough/archipelago.json
+  d5e3a62f2954b5243b13698daa812ab4    worlds/seedling_playthrough/docs/en_Seedling Playthrough.md
+  5fb134be656a9ad523d41a28e72698d7    worlds/seedling_playthrough/docs/setup_en.md
+  44417d04c8b5566f3d4658b73ef34fc8  M frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744.archipelago
+  a02c3463ded87b42e6390ed4be87cf9b  M frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_Spoiler.txt
+  2c41b5311d4f24c6d58a8ff3e5e65983  M frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json
+  559bb6a2024b1346a7412e7460594978  M frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_sphere_log.jsonl
+  2c33e776d710d4dfdabb61e6e96cd337    frontend/presets/preset_files.json
+  51bd0b3db11f368b10e23636abcf83bb  M frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json
+  d6c4533c508d2bf285e9a1972da2ad80  M frontend/presets/seedling_er/AP_1/AP_1_rules.json
+  29a0c9657acf291a825eda2a3c7da636    frontend/modules/flashPanel/atlases/seedling-sphere-order.json

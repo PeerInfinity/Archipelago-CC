@@ -1,0 +1,27 @@
+chest events: 3
+  L11 flag 0: chest@32,48 cleared (owner level_11__r4c2)
+  L25 flag 0: chest@96,96 cleared (owner level_25__r7c6)
+  L38 flag 1: chest@144,112 cleared (owner level_38__r8c9)
+
+L11: regions level_11__r0c2, level_11__r4c2
+  problems old 1 new 0; accepted old 0 new 0; lines old 10 new 10
+  - problem gone: level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false
+  - line: level_11__r4c2@L11 flag 0: chest@32,48 cleared<~level_11__r0c2=[[]]
+  + line: level_11__r4c2@L11 flag 0: chest@32,48 cleared<~level_11__r0c2=[["Progressive Swim"]]
+
+L25: regions level_25__r2c7, level_25__r3c2, level_25__r7c6
+  problems old 2 new 0; accepted old 0 new 0; lines old 21 new 21
+  - problem gone: level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false
+  - problem gone: level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false
+  - line: level_25__r7c6@L25 flag 0: chest@96,96 cleared<~level_25__r2c7=[[]]
+  - line: level_25__r7c6@L25 flag 0: chest@96,96 cleared<~level_25__r3c2=[["Ghost Spear"],["Progressive Shield"],["Progressive Sword"],["Wand"]]
+  + line: level_25__r7c6@L25 flag 0: chest@96,96 cleared<~level_25__r2c7=[]
+  + line: level_25__r7c6@L25 flag 0: chest@96,96 cleared<~level_25__r3c2=[]
+
+L38: regions level_38__r0c9, level_38__r8c9
+  problems old 1 new 0; accepted old 0 new 0; lines old 12 new 12
+  - problem gone: level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false
+  - line: level_38__r8c9@L38 flag 1: chest@144,112 cleared<~level_38__r0c9=[[]]
+  + line: level_38__r8c9@L38 flag 1: chest@144,112 cleared<~level_38__r0c9=[]
+
+changed lines: 8
