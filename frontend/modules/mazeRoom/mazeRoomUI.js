@@ -31,7 +31,7 @@ import { getDiscoverySettings } from '../discovery/index.js';
 import eventBus from '../../app/core/eventBus.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { MazeRoomEditor, PALETTE_ENTRIES, PALETTE_TYPES } from './mazeRoomEditor.js';
-import { MazeRoomVisualizer } from './mazeRoomVisualizer.js';
+import { MazeRoomVisualizer, roomKeyOf } from './mazeRoomVisualizer.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import {
@@ -408,7 +408,11 @@ export class MazeRoomUI {
             exitGate: () => (this._loopsDrivenAction ? null : this._exitGate()),
             onRegionCross: (crossing) => this._onVisualizerRegionCross(crossing),
             onStep: (world, before, after) => this._reportOpenedObstacles(world, before, after),
+            takeHandPlay: () => this._takeHandPlay(),
         });
+        // The room as panel and walker last agreed on it (`roomKeyOf`): what the walker last reported or was given. Another
+        // room here = the player's hand; another one there = the walker's news. Null: nothing agreed yet.
+        this._agreedRoom = null;
         // OBSTACLE MEMORY: the names of the opened chests without an event (`_takeChestNames`).
         this._chestNames = new Set();
         // OBSTACLE EVENTS: an opened obstacle that has an event is collected, so it stays open on later visits.
@@ -2137,6 +2141,8 @@ export class MazeRoomUI {
         this._lastConsumableResetCount = null;
         // An ordinary entry may hand back the same world object, changed.
         this._invalidateRulesReadout();
+        const goOn = payload.world === this.world && (payload.region_id ?? null) === this.currentRegionId
+            ? this._walkToGoOnWith() : undefined;
         this.world = payload.world;
         this.state = this._freshState(this.world, payload.region_id ?? null);
         this._takeChestNames(payload.region_id ?? null);
@@ -2183,6 +2189,7 @@ export class MazeRoomUI {
         // — without this its createState(world) would reset to the
         // geometric-center entrance, then _onVisualizerChange mirrors
         // that back into the panel and clobbers the arrivedFrom spawn.
+        this._handPlayTaken = false;
         this._visualizer?.setWorld(this.world, this.currentRegionId, { spawnAt });
         // Switch into playback mode: inventory truth comes from
         // stateManager snapshots from now on. Seed from the current
@@ -2214,6 +2221,7 @@ export class MazeRoomUI {
         } else if (this.world?.fogEnabled === false) {
             this._discoverEverythingInRegion();
         }
+        goOn?.(); // the same room again, under a walk: its plan went with the old room
         if (!skipRender) {
             this.render();
             this._focusWhenVisible();
@@ -2589,6 +2597,7 @@ export class MazeRoomUI {
         if (!walker || this._loopModeOn()) return undefined;
         const { target } = walker.getState();
         walker.restartAt(this.currentRegionId, this.state.player_pos);
+        this._giveRoomStateToWalker();
         if (walker.isWaiting()) return undefined; // it plans again, from here, when Archipelago answers
         if (this._directExploreActive) return () => this._chainDirectExplore();
         // the Playback Bot hears a region change and plans anew; in the same region its leg is still the one it wants
@@ -2600,12 +2609,29 @@ export class MazeRoomUI {
      * which plays on a state of its own. The ONE hand-over (`adoptRoomState` says what it leaves alone). True when done.
      */
     _giveRoomStateToWalker() {
-        return this._visualizer?.adoptRoomState?.(this.world, this.currentRegionId, this.state) ?? false;
+        const given = this._visualizer?.adoptRoomState?.(this.world, this.currentRegionId, this.state) ?? false;
+        if (given) this._agreedRoom = roomKeyOf(this.state);
+        return given;
+    }
+
+    /** The walker is about to plan or move: hand the room over if the player changed it by hand. True when it did. */
+    _takeHandPlay() {
+        if (!this.state || this._agreedRoom === null || roomKeyOf(this.state) === this._agreedRoom) return false;
+        this._handPlayTaken = this._giveRoomStateToWalker();
+        return this._handPlayTaken;
+    }
+
+    /** What sends the walk under way to its goal again once its room is new, or undefined (the walker's own walk does it itself). */
+    _walkToGoOnWith() {
+        const walker = this._visualizer;
+        const target = walker?.getState?.().target;
+        return target && walker.isExternallyControlled() ? () => walker.walkToTile(target) : undefined;
     }
 
     /** The same for ↺ Reset, after the walker forgot everything: in loop mode too, and only an Explore goes on. */
     _startWalkerOver() {
         this._visualizer?.restartAt(this.currentRegionId, this.state.player_pos);
+        this._giveRoomStateToWalker();
         this._lastVisualizerTurn = null; // its turns start at 0 again, which is no wait that a loop block pays for
         if (this._directExploreActive) return () => this._chainDirectExplore();
         const block = this._loopsDrivenAction;
@@ -2761,7 +2787,10 @@ export class MazeRoomUI {
                 stop:    () => this._visualizer?.stop(),
                 step:    () => this._visualizerWalk('step'),
                 instant: () => this._visualizerWalk('instant'),
-                reset:   () => this._visualizer?.freshStart(),
+                reset:   () => {
+                    this._agreedRoom = null; // the walker starts over, and the player with it, wherever either stood
+                    this._visualizer?.freshStart();
+                },
                 setRate: (rateHz) => this._visualizer?.setRate(rateHz),
                 walkTo:  (target) => this._handleWalkToCommand(target),
                 replayActions: (actions, opts) => this._replaySavedActions(actions, opts),
@@ -3223,39 +3252,29 @@ export class MazeRoomUI {
         let stepHappened = false;
         let newPos = null;
         if (vState?.player_pos && this.state) {
+            // What the walker reports is news only when ITS room changed since the two last agreed. Else (Stop, a new item)
+            // the panel's room stands: the player may have changed it by hand meanwhile (⚖ the maintainer 2026-12-21).
+            const room = this._visualizer.getRoomState?.() ?? { player_pos: { ...vState.player_pos } };
+            const key = roomKeyOf(room);
+            const news = this._agreedRoom === null || key !== this._agreedRoom;
+            this._agreedRoom = key;
             const oldPos = this.state.player_pos;
-            newPos = { ...vState.player_pos };
+            newPos = news ? room.player_pos : { ...oldPos };
             stepHappened = !!oldPos && (oldPos.x !== newPos.x || oldPos.y !== newPos.y);
             // ⛓ tile-offgrid-display: the visualizer moves the player IN this state object, so a step ends the landing
             //   draw here (the sprite snaps to the cell), not by the state's identity.
             if (stepHappened) this._landingDraw = null;
             /**
-             * ⛓⛓⛓ D5 — **THE TURN IS COPIED BESIDE THE POSITION**, in the one
-             * statement, because they are one fact about one tick. Before this
-             * the mirror carried `player_pos` alone, so during a loops-delegated
-             * walk the panel's own counter stood still and *"Reached exit in N
-             * steps."* under-counted the whole walk — the residue S2a named
-             * (§30) when it fixed the visualizer's `getState().turn` and left
-             * this reader unfinished.
-             *
-             * ⛔ Guarded on the TYPE and not on truthiness: turn 0 is a real
-             * turn, and a visualizer that carries no counter (an older stub)
-             * must leave the panel's own number alone rather than blank it.
-             * ⛔ And it is a copy, not an increment: the visualizer is the
-             * authority on how many turns its walk took, exactly as it is on
-             * where the player is.
+             * ⛓⛓⛓ D5 — **THE TURN IS COPIED BESIDE THE ROOM**, in the one statement, because they are one fact about one
+             * tick: *"Reached exit in N steps."* counts a walk's turns too.
+             * ⛔ Guarded on the TYPE and not on truthiness: turn 0 is a real turn, and a visualizer that carries no counter
+             * (an older stub) must leave the panel's own number alone rather than blank it.
+             * ⛔ And it is a copy, not an increment: the visualizer is the authority on how many turns its walk took. Like
+             * the room it is news only when it changed there.
              */
             Object.assign(this.state, {
-                player_pos: newPos,
-                ...(typeof vState.turn === 'number' ? { turn: vState.turn } : {}),
-                // ⛓ ITEM ACTIONS: a visualizer turn / strike changes facing and
-                // the broken set without moving — same one-fact-per-tick copy.
-                ...(vState.facing !== undefined ? { facing: vState.facing } : {}),
-                ...(Array.isArray(vState.broken) ? { broken: vState.broken.slice() } : {}),
-                // ⛓ LATCHING BUTTONS: the visit's latched presses, the same copy (session tile-mechanisms-m4-latch).
-                ...(Array.isArray(vState.latched) ? { latched: vState.latched.slice() } : {}),
-                // ⛓ PULLS: the armed traps, an empty set too (a reel or leaving disarms), so a WAIT by hand after a walk reels.
-                ...(Array.isArray(vState.pullArmed) ? { pullArmed: vState.pullArmed.slice() } : {}),
+                ...(news ? room : {}),
+                ...(typeof vState.turn === 'number' && (news || vState.turn !== this._lastVisualizerTurn) ? { turn: vState.turn } : {}),
             });
         }
         // Tick detection: the visualizer's turn counter strictly
@@ -3370,8 +3389,11 @@ export class MazeRoomUI {
         // remains → walkToTile the next leg. None → publish
         // completed:true. Out-of-mana is already handled upstream by
         // _fireLoopReset (which clears tracking + publishes false).
+        // A leg can also end because the player reached its goal by hand.
+        const legMayBeOver = stepHappened || this._handPlayTaken;
+        if (!vState?.target) this._handPlayTaken = false;
         if (
-            stepHappened
+            legMayBeOver
             && this._loopsDrivenAction?.type === 'customAction'
             && this._loopsDrivenAction?.actionName === 'explore'
             && vState
@@ -3390,7 +3412,7 @@ export class MazeRoomUI {
             this.message = 'Explore halted: visualizer stuck (unreachable target).';
         }
         if (
-            stepHappened
+            legMayBeOver
             && this._directExploreActive
             && vState
             && !vState.stuck
