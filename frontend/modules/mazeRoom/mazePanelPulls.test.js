@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { executeMazeEntry, intendedTileFor, projectActions } from './mazeQueueExecutor.js';
-import { waitEntry } from './mazeKeys.js';
+import { describeMazeAction, waitEntry } from './mazeKeys.js';
 import { findPath, stateWalkPlanner, stepsToInputs } from './mazeAutopather.js';
 import {
     checkPulls, checkSharedWorld, createState, createWorld, deserializeMazeWorld, getExitAt, mazeVisitedKey, setTile, sharedWorldCrossing,
@@ -201,6 +201,7 @@ describe('the region follows the cell the player lands on, reeled or not', () =>
         const recorded = projectActions(panel._mazeQueue.snapshot().entries);
         const waits = recorded.filter((a) => a.actionType === 'cross' && a.actionId === 'WAIT');
         expect(waits.map((a) => a.params.boundary)).toEqual(['8,5', '8,8', '8,11']);
+        expect(describeMazeAction(waits[0])).toBe('cross WAIT → level_108__r5c8');
         published = [];
         const again = panelIn(levelWorld(108), CARRIER[108], levelItems(108));
         expect(again._replaySavedActions(recorded, { instant: true })).toBe(true);
