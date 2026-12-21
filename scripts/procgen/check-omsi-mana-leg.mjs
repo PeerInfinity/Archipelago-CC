@@ -101,8 +101,8 @@ const OMSI_REGION = 'region_1_1';
  * The omsi region's one graph exit and where it leads — the hop the parked
  * block departs on. Kept in step with `omsiSubstrateWrapper/test-helpers.js`
  * (`OMSI_TEST_EXIT` / `OMSI_TEST_EXIT_TARGET`), which the green in-app rows
- * park with; this script cannot import that module (it is browser-side), so
- * the values are re-declared and the park FAILS BY NAME if they drift.
+ * park with; Node cannot import that module (it is browser-side), so the
+ * values are re-declared and the park FAILS BY NAME if they drift.
  */
 const OMSI_EXIT = 'exit_N';
 const OMSI_EXIT_TARGET = 'region_1_0';
@@ -266,13 +266,10 @@ async function moveTo(target, source) {
  * died 30 s later on "per-batch draining", which reads like the mana mirror
  * being broken.
  *
- * This mirrors `omsiSubstrateWrapper/test-helpers.js`'s `parkManualBlocks` —
- * what the green in-app rows `omsi-out-of-mana-loop-reset` and
- * `omsi-loop-exhaustion-single-reset` use — step for step: clear the path
- * (loops' own clearQueue would teleport the player out), queue the region's
- * one graph exit as the block's departure, set the block Manual, hurry the
- * arrival move, start processing. It cannot import that module (browser-side
- * only), so it re-declares the exit constants above and fails by name.
+ * The park IS `omsiSubstrateWrapper/test-helpers.js`'s `parkManualBlocks`, run
+ * in the page (as the in-app row `omsi-loop-exhaustion-single-reset` runs it):
+ * the queue begins in the loop start, the player walks to the region through
+ * the real exits, and its one graph exit is the block's departure.
  *
  * ⛔ It does NOT unpark. Legs 3–5 (reset, re-entry, victory) all need the
  * gate open; `unparkManualBlocks` also switches loop mode off, which would
@@ -320,26 +317,27 @@ async function settleRegionEvents(quietMs = 1500, maxMs = 15000) {
 async function parkOmsiBlock() {
     return page.evaluate(async ([region, exitName, exitTarget]) => {
         const { getGameStateSingleton } = await import('./modules/gameState/singleton.js');
-        const gs = getGameStateSingleton();
-        if (gs?.isLoopModeActive !== true) return { ok: false, why: 'loop mode is not active' };
+        if (getGameStateSingleton()?.isLoopModeActive !== true) return { ok: false, why: 'loop mode is not active' };
         const loopState = (await import('./modules/loops/loopStateSingleton.js')).default;
-        const { resolveQueueBlocks } = await import('./modules/loops/blockIdentity.js');
+        const { parkManualBlocks } = await import('./modules/omsiSubstrateWrapper/test-helpers.js');
+        const { default: stateManager } = await import('./modules/stateManager/stateManagerProxySingleton.js');
         window.__loopStateForVerify = loopState;   // so state() can read the park flag
-        gs.clearPath?.();
-        gs.updatePath(exitTarget, exitName, region);
-        const { visits } = resolveQueueBlocks(loopState.getActionQueue());
-        const visit = visits.find((v) => v.name === region);
-        if (!visit) {
-            return { ok: false, why: `no queue block resolved for ${region} — queued `
-                + `${region} -[${exitName}]-> ${exitTarget}; visits: `
-                + JSON.stringify(visits.map((v) => v.name)) };
-        }
-        loopState.setBlockMode(region, visit.instance, 'manual');
-        loopState.setBlockInstant(region, visit.instance, false);
-        loopState.setGameSpeed(10000);   // hurry any arrival move to the park
-        loopState.startProcessing();
-        return { ok: true, instance: visit.instance,
-            mode: loopState.getBlockMode(region, visit.instance) };
+        const said = [];
+        const park = await parkManualBlocks({
+            log: (line) => said.push(line),
+            stateManager,
+            pollForCondition: async (fn, what, ms, every) => {
+                for (const end = Date.now() + ms; Date.now() < end;) {
+                    if (fn()) return true;
+                    await new Promise((r) => setTimeout(r, every));
+                }
+                said.push(`timed out: ${what}`);
+                return false;
+            },
+        }, [{ from: region, to: exitTarget, exit: exitName }]);
+        if (!park) return { ok: false, why: said.join('; ') };
+        const instance = park.instances.get(region);
+        return { ok: true, instance, mode: loopState.getBlockMode(region, instance) };
     }, [OMSI_REGION, OMSI_EXIT, OMSI_EXIT_TARGET]);
 }
 

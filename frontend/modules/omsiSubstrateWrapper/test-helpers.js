@@ -288,13 +288,13 @@ export function watchRegionMoves() {
  * omsi is FINE-GRAINED (the registry supplies takeLastRecording), so loops
  * charges nothing for this play: the bridge's mana mirror is the economy.
  *
- * The existing path is CLEARED first (gameState.clearPath, not loops'
- * clearQueue — that one teleports the player to the loop start). The tests
- * put the player in the region with a synthetic exit-less move, which loop
- * mode does not record in the path, so whatever the path holds is the
- * procgen start hop: replaying it from index 0 would walk the player out of
- * the region before ever reaching our block. Clearing makes the first hop's
- * source block the one the queue parks on immediately.
+ * The existing path is CLEARED first (whatever it holds is the procgen start
+ * hop, not this plan). In Loop mode a queue begins in the loop start and
+ * nowhere else, so when the first hop leaves a later region, the way there
+ * from the start goes in front of it, and the player walks it as a player
+ * does: each region on the way is a Manual block, left through its real exit
+ * while the queue is parked on it. The region is therefore entered anew, by
+ * its door; its per-region state comes back with it.
  *
  * Returns a restore handle (with the resolved block instances), or null if
  * loop mode is off (gate inactive — no parking needed) or the queue never
@@ -309,9 +309,21 @@ export async function parkManualBlocks(testController, hops, mode = 'manual') {
     const loopStateSingleton = (await import('../loops/loopStateSingleton.js')).default;
     const { resolveQueueBlocks } = await import('../loops/blockIdentity.js');
 
+    const approach = await wayFromLoopStart(testController, loopStateSingleton, hops[0].from);
+    if (!approach) return null;
+
     gs.clearPath?.();
-    for (const hop of hops) gs.updatePath(hop.to, hop.exit ?? null, hop.from);
-    const { visits } = resolveQueueBlocks(loopStateSingleton.getActionQueue());
+    for (const hop of [...approach, ...hops]) {
+        if (gs.updatePath(hop.to, hop.exit ?? null, hop.from) === false) {
+            testController.log(`the queue refused the move ${hop.from} → ${hop.to}`);
+            return null;
+        }
+    }
+    const allVisits = resolveQueueBlocks(loopStateSingleton.getActionQueue()).visits;
+    for (const visit of allVisits.slice(0, approach.length)) {
+        loopStateSingleton.setBlockMode(visit.name, visit.instance, 'manual');
+    }
+    const visits = allVisits.slice(approach.length);
     const modeFor = new Map(hops.map((h) => [h.from, h.mode ?? mode]));
     const instantFor = new Map(hops.map((h) => [h.from, h.instant === true]));
     const sources = new Set(hops.map((h) => h.from));
@@ -333,9 +345,24 @@ export async function parkManualBlocks(testController, hops, mode = 'manual') {
     }
     const savedSpeed = loopStateSingleton.gameSpeed;
     loopStateSingleton.setGameSpeed(10000);   // hurry any arrival move to the park
+    if (approach.length) loopStateSingleton._movePlayerToLoopStart(); // as the Start button does
     loopStateSingleton.startProcessing();
+    for (const hop of approach) {
+        const here = await testController.pollForCondition(
+            () => loopStateSingleton._manualActionEntered === true
+                && loopStateSingleton._manualRegionName === hop.from
+                && readCurrentRegion() === hop.from,
+            `queue parked in ${hop.from}, on the way to ${hops[0].from}`,
+            8000, 100);
+        if (!here) {
+            testController.log(`queue did not park in ${hop.from}, on the way to ${hops[0].from}`);
+            return null;
+        }
+        moveToRegion(hop.to, hop.from, hop.exit);
+    }
     const parked = await testController.pollForCondition(
-        () => loopStateSingleton._manualActionEntered === true,
+        () => loopStateSingleton._manualActionEntered === true
+            && loopStateSingleton._manualRegionName === hops[0].from,
         `queue parked on the ${mode} block in ${hops[0].from}`,
         8000, 100);
     if (!parked) {
@@ -343,6 +370,18 @@ export async function parkManualBlocks(testController, hops, mode = 'manual') {
         return null;
     }
     return { loopStateSingleton, savedSpeed, gs, instances };
+}
+
+/** The moves from the loop start to `region`, `[{ from, to, exit }]`; [] when it is the start, null when there is no way. */
+async function wayFromLoopStart(testController, loopState, region) {
+    const { findRoute } = await import('../playbackBot/loopDriver.js');
+    const start = loopState._resolveLoopStartRegion();
+    const regions = testController.stateManager.getStaticData?.()?.regions;
+    const exitsOf = (name) => (regions?.get(name)?.exits ?? [])
+        .map((e) => ({ name: e.name, to: e.connected_region }));
+    const way = findRoute(start, region, exitsOf);
+    if (!way) testController.log(`no way from the loop start ${start} to ${region}`);
+    return way;
 }
 
 /**

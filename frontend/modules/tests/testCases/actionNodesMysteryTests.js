@@ -225,6 +225,9 @@ async function papersAndLoop(tc) {
             && mystery.items[itemAt(p.location)] !== undefined);
         const paper = mystery.items[itemAt(visit.location)];
         tc.reportCondition(`a visit one hop from the start holds a paper (${visit.name} → ${paper})`, !!paper);
+        // The queue begins at the declared start (the Menu), as every Loops queue does.
+        const menu = gs().startRegions[0];
+        gs().updatePath(block.start, `${menu} -> ${block.start}`, menu);
         gs().updatePath(visitId, `${block.start} -> ${visitId}`, block.start);
         gs().addCustomAction('act', { nodeId: visitId, label: visit.name, regionName: visitId });
         loopStateSingleton.startProcessing();
