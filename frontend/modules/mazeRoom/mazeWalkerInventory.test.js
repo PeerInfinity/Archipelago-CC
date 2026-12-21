@@ -374,6 +374,26 @@ describe('the walker in the panel: Archipelago decides', () => {
                 expect(done).toEqual([]);
             });
 
+            it.each([
+                ['its goal is elsewhere', 11],
+                ['the player lands on the exit it was walking to', 0],
+            ])('the same room loaded again, %s: the ended walk is not taken up, nobody moves or leaves', (_what, goal) => {
+                const left = [];
+                const world = corridor({ door: null, length: 12, items: { 11: 'gem' } });
+                world.exits.set('0,0', { exit_id: 'back', exitName: 'back', x: 0, y: 0, targetRegion: 'Before' });
+                load(world);
+                panel._visualizer._onExitCross = (exit) => left.push(exit.exit_id);
+                loopAction(11);
+                while (walker().player_pos.x < 3) vi.advanceTimersByTime(20);
+                panel._visualizer.walkToTile({ x: goal, y: 0 });
+                newLoop();
+                load(world);
+                const at = walker().player_pos;
+                panel._visualizer.play();
+                vi.advanceTimersByTime(60000);
+                expect([walker().target, walker().player_pos, left]).toEqual([null, at, []]);
+            });
+
             it('a walk that waits for Archipelago: the waiting ends and answers nothing', () => {
                 connected(true);
                 WALKS['the loop queue'].go();

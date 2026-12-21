@@ -304,6 +304,14 @@ export class MazeRoomVisualizer {
         this._notifyChange();
     }
 
+    /** Stop, and the walk is over: no goal and no plan stay that a later load or press could take up again. */
+    endWalk() {
+        this._target = null;
+        this._plan = [];
+        this._planIdx = 0;
+        this.stop();
+    }
+
     step() {
         // Single-step regardless of clock state.
         this._tick();

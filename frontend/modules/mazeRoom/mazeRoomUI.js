@@ -1183,7 +1183,7 @@ export class MazeRoomUI {
         const handler = () => {
             if (!this._loopsDrivenAction) return;
             this._clearLoopsDrivenTracking();
-            this._visualizer?.stop?.();
+            this._visualizer?.endWalk?.();
             this._clearPendingEntries();
             this.render();
         };
