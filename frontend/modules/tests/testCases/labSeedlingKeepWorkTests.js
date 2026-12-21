@@ -41,7 +41,8 @@ async function inSeedlingLab(tc, rowId, body) {
       at(id).value = value;
       for (const type of ['input', 'change']) at(id).dispatchEvent(new (win().Event)(type, { bubbles: true }));
     };
-    const arrived = (source) => win().__editorArm?.source === source && at('source').value === source && win().__watch?.source === source;
+    // ⛓ REPLAY without a tape draws the game's start and reports no finished mount
+    const arrived = (source) => (source === 'replay' || win().__editorArm?.source === source) && at('source').value === source && win().__watch?.source === source;
     /** The frame's own question, recorded and answered. */
     const asked = [];
     let answer = false;
