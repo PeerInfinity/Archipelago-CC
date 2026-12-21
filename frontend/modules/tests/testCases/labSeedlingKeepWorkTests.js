@@ -179,6 +179,11 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   /* a level in the LOAD box, as a payload */
   const pasted = { base: { ...ed().base, level: 5 }, edits: [] };
   await ui.cancelled('a level in the LOAD box', () => ui.loadBox(pasted), LEVEL_LOAD_ASK);
+  ui.answers(false);
+  at('editLoadNote').textContent = '';
+  ui.loadBox({ base: { ...pasted.base, level: 999 }, edits: [] });
+  await wait(() => at('editLoadNote').textContent !== '', 'a level that does not exist is not loaded over the edited level');
+  tc.assertEqual('…it is refused without a question, and the edit stays', '0/3/1', `${ui.asked.length}/${ed().base.level}/${ed().edits}`);
   ui.answers(true);
   ui.loadBox(pasted);
   if (!await wait(() => ed()?.base?.level === 5 && ed().edits === 0, 'OK: the pasted level is open') || !await openLevel('level 3 is open after it')

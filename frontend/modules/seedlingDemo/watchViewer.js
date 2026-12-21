@@ -9165,12 +9165,11 @@ async function runEditor(params, lifetime) {
     };
     /**
      * ⚖ the maintainer 2026-12-21 — a person's own load over a room open with edits: refused, before the document is checked or
-     * anything saved. A level over an edited level asks; Cancel answers true. ⛔ Never for a panel's document (its door asks) or the kept set (no room is open then).
+     * anything saved. ⛔ Never for a panel's document (its door asks) or the kept set (no room is open then).
      */
     const refuseOverRoom = (what) => {
         const kept = keepWork({ by: BY_OWN, what });
-        if (!kept || (kept.ask && window.confirm(kept.ask))) return false;
-        if (kept.ask) return true;
+        if (!kept?.refuse) return false;
         $('editLoadNote').textContent = kept.refuse;
         sayRefused(kept.refuse);
         return true;
@@ -9736,7 +9735,7 @@ async function runEditor(params, lifetime) {
      * blank screen — the reader would have lost the room they were editing to
      * find out that a paste was wrong.
      */
-    const openBase = (tag, edits = [], suppliedRecord = null) => {
+    const openBase = (tag, edits = [], suppliedRecord = null, mayOpen = () => true) => {
         let record;
         try {
             /**
@@ -9764,6 +9763,7 @@ async function runEditor(params, lifetime) {
                 return false;
             }
         }
+        if (!mayOpen()) return false;
         session = next;
         baseTag = tag;
         pastedRoom = false;
@@ -10495,7 +10495,9 @@ async function runEditor(params, lifetime) {
 
     /** ⚖ the maintainer 2026-12-21 — a pasted level ENDS the set's open room, once it is open itself: CLOSE would write it there. */
     const openPasted = (tag, edits = []) => {
-        if (refuseOverRoom('level') || !openBase(tag, edits)) return false;
+        // ⛓ Asked only once the level can open: a broken one is refused without a question
+        const mayOpen = () => { const ask = keepWork({ by: BY_OWN, what: 'level' })?.ask; return !ask || window.confirm(ask); };
+        if (refuseOverRoom('level') || !openBase(tag, edits, null, mayOpen)) return false;
         pastedRoom = true;
         if (openRoom !== null) {
             discardRoom();
