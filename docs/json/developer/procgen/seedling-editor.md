@@ -370,10 +370,11 @@ Tests: `seedlingDemo/watchKeepWork.test.js` (every case and sentence) and the in
 In both labs (⚖ the maintainer 2026-12-21). ADD, REMOVE, ▲, ▼ and their UNDO leave an open room open, with its edits, its undo and its redo. `followRoom` (`procgenCore/setRoomFollow.js`) keeps it:
 
 - **Its number is asked for, not told.** The room is known by its token (`roomBookOf`), and every reader asks `now()` first, which looks at the set's record. No way of changing the set can be forgotten.
-- **The room numbers inside it are always those of now**, in the set's room and in the person's own edits. A room that is gone gets a number past the end of the list, one of its own, and its real number back when an UNDO brings the room back.
+- **The room numbers inside it are always those of now**, in the set's room and in the person's own edits. A room that is gone gets a number past the end of the list, one of its own, and its real number back when an UNDO brings the room back. What the person copied (RECT) is renumbered too, so PASTE and MOVE can't name another room. A number typed into the PLACE form stays as typed.
 - **Its own REMOVE** leaves it on the screen under its name, as "(no longer in this set)". With edits, opening another room, loading, leaving through SOURCE and downloading are refused; the text says that undoing set changes keeps the edits and that CLOSE drops them (`setRoomTexts.js`, `labOpeningTexts.js`). A room whose ADD was undone can't come back, and the text says that instead.
 - **CLOSE** writes the room at its number of now. What leads to a room that is gone is left out, one sentence each.
 - **A door changed in the set meanwhile** (`mergeRoomDoors` in `seedlingSetAdapter.js`): a door the room's edits left alone is the set's of now, also when it was disconnected there. One they moved, changed, deleted or made is the room's. A door is found by its kind and place. If the set had connected a door that is the room's, the other room's door still leads here, and the lab says so.
+- **Over another SOURCE.** A panel's document that was changed here has the stamp of before. `takeLevelSet` checks it as a stamped copy, because the page itself changed it (`savedHash` beside the held document); every document from outside is checked by its own stamp.
 
 There is no REDO of set changes in either lab. Tests: `mazeRoom/setRoomFollow.test.js`, `procgenCore/setEditorView.test.js`, and one in-app row per lab, `seedling-lab-open-room-stays` and `maze-lab-open-room-stays`.
 

@@ -14,6 +14,7 @@
 //   `solverRouteTilesTests` (LAST) in testDiscovery / init-bundled.
 import { registerTest } from '../testRegistry.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
+import { goneWithEditsText } from '../../procgenCore/setRoomTexts.js';
 import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 import { restoreWorld } from './labApworldDoorTests.js';
 import { clearCaches, dbNameOf, endRowDb, startRowDb, withLibrary } from './labLibraryPlayTests.js';
@@ -175,6 +176,22 @@ async function testMazeLabHandRuleTrap(tc) {
       doc().getElementById(id).click();
       tc.assertEqual(`author: ${label}, and the draft is still the open room's`, json([room, room, draft]), json([S()?.openRoom, H()?.tool?.room, H()?.tool?.id]));
     }
+    // ⛓ …and it waits while its own room is gone. A hand rule needs a room without edits; one edit is what keeps a removed room open
+    const drafted = () => json([S()?.openRoomGone ?? null, S()?.openRoomOps ?? null, H()?.tool?.id ?? null, !!q('[data-handrule="rule"] select')]);
+    const wall = () => { doc().querySelector('#labSetPalette button[data-type="wall"]').click(); clickCell(2, 1); };
+    doc().getElementById('editSetAddRoom').click();
+    wall();
+    tc.assertEqual('author: one edit in the room, and the draft is there', json([false, 1, draft, true]), drafted());
+    doc().getElementById('editSetRowRemove_0').click();
+    tc.assertEqual('author: its room is removed, and the draft is there', json([true, 1, draft, true]), drafted());
+    q('button[data-handrule="save"]').click();
+    tc.assertEqual('author: Save is refused with the sentence of a removed room', goneWithEditsText(library.entries[0].name || library.entries[0].entry_id, 1, 'set'), status());
+    tc.assertEqual('…and no room has a hand rule', 0, H()?.rows?.length ?? null);
+    for (const id of ['editSetUndo', 'editSetUndo']) doc().getElementById(id).click();
+    tc.assertEqual('author: the REMOVE and the ADD are undone, and it is that room\'s draft', json([false, 1, draft, true]), drafted());
+    tc.assertEqual('…at its number of now', json([0, 0]), json([S()?.openRoom, H()?.tool?.room]));
+    doc().dispatchEvent(new (win().KeyboardEvent)('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+    tc.assertEqual('author: the edit is undone', json([false, 0, draft, true]), drafted());
     tc.assertEqual('author: the side picker is S3', json(['any side', 'N', 'E', 'S', 'W']),
       json([...(q('select[data-handrule="side"]')?.options ?? [])].map((o) => o.textContent)));
     tc.assertEqual('author: the rule types offered are the hand-rule kinds',

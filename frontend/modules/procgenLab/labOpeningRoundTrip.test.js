@@ -784,6 +784,28 @@ describe('the rooms of the document move while a panel waits', () => {
         expect(still.calls).toEqual([['save', ['r0', 'r1', 'r2'], { numbers: null, leftOut: [] }]]);
     });
 
+    /** The app and a lab page can be of two versions (a cached frame). ⛔ MUTANT: `isOpeningReport` asks for the fields, or refuses one it doesn't know. */
+    it('a page that knows nothing of moved rooms: CLOSE saves its document as it is; a page with fields this host does not know: the same', async () => {
+        const oneRoom = () => { throw new Error('asked without numbers'); };
+        for (const change of [({ id, state }) => ({ id, state }), ({ id, state }) => ({ id, state, later: { than: 'this host' } })]) {
+            const w = await waiting({ oneRoom });
+            const { report } = w.lab.opening;
+            w.lab.opening.report = () => { const now = report(); return now && change(now); };
+            w.list.numbers = [1, 0, 2];
+            w.lab.say();
+            expect(w.handle.isOpen()).toBe(true);
+            w.lab.close();
+            expect(w.calls).toEqual([['save', ['r0', 'r1', 'r2'], { numbers: null, leftOut: [] }]]);
+        }
+        const gone = await waiting();
+        const { report } = gone.lab.opening;
+        gone.lab.opening.report = () => { const now = report(); return now && { id: now.id, state: now.state }; };
+        gone.list.numbers = [0, null, 1];
+        gone.lab.end();
+        gone.lab.say();
+        expect(gone.calls).toEqual([['left', { gone: false }]]);
+    });
+
     it('its room was removed: the panel hears that, not that CLOSE was not pressed', async () => {
         const w = await waiting();
         w.list.numbers = [0, null, 1];
