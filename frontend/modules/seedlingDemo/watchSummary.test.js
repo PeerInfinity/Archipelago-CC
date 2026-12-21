@@ -119,7 +119,7 @@ describe('watchBridge — the projection onto stateChanged', () => {
             source: 'generate', href: HREF, generate: GENERATE_OK, generated: PAYLOAD,
         });
         const message = {
-            substrate: 'seedling', iframeId: 'procgenLab-seedling-1', ...watchBridgeSummary(w),
+            substrate: 'seedling', iframeId: 'procgenLab-seedling-1', ...watchBridgeSummary(w), opening: null,
         };
         expect(() => assertStateChanged(message)).not.toThrow();
     });
@@ -127,7 +127,7 @@ describe('watchBridge — the projection onto stateChanged', () => {
     it('⛓⛓ …and so does the no-ladder arm\'s, with its nulls intact', () => {
         const w = watchSummary({ source: 'replay', href: HREF });
         const message = {
-            substrate: 'seedling', iframeId: 'procgenLab-seedling-1', ...watchBridgeSummary(w),
+            substrate: 'seedling', iframeId: 'procgenLab-seedling-1', ...watchBridgeSummary(w), opening: null,
         };
         expect(() => assertStateChanged(message)).not.toThrow();
         expect(message.seed).toBe(null);

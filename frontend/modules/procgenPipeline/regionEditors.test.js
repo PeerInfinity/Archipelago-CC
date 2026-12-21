@@ -94,7 +94,7 @@ function fakePanel(substrate, iframeId = `procgenLab-${substrate}-${(panelSeq +=
         iframeId,
         loads: [],
         navigates: [],
-        load(r) { this.loads.push(r); return true; },
+        load(r, beside) { this.loads.push(r); this.opening = beside?.opening; return true; },
         navigate(s) { this.navigates.push(s); return true; },
         raise() { return true; },
         _note() {},
@@ -177,7 +177,8 @@ describe('regionEditors — the answer comes off the substrate entry', () => {
 
         const announce = (substrate, iframeId, room) => eventBus.publish(
             'procgenLab:levelChanged',
-            { substrate, iframeId, payload: { kind: 'set-record', substrate, room, record: RECORD } },
+            { substrate, iframeId, payload: { kind: 'set-record', substrate, room, record: RECORD,
+                opening: { id: (substrate === 'maze' ? maze : seed).opening.id, state: 'held' } } },
             'testFrame');
         announce('maze', maze.iframeId, null);
         announce('seedling', seed.iframeId, null);

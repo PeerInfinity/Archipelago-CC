@@ -86,7 +86,8 @@ async function editCloseOffersPlayIt(tc) {
     const transport = {
       get substrate() { return lab()?.substrate; },
       get iframeId() { return lab()?.iframeId; },
-      load: (d) => lab().load(d),
+      load: (d, beside) => lab().load(d, beside),
+      release: (opening) => lab().release(opening),
       navigate: (search) => lab().navigate(`${search}&libraryDb=${dbName}`),
       raise: () => lab()?.raise?.(),
       _note: (...a) => lab()?._note?.(...a),

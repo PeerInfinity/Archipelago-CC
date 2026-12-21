@@ -2344,6 +2344,18 @@
             "_comment": "pipeline-edit-lost-parts (the maintainer, 2026-12-19): a button placed in the REAL maze lab that the pipeline's Edit opened keeps the room open with the approved sentence; undone, the room closes and the world compiles as before. A button put into the grid's room stops 4 Compile and Save to library by name. Runs in fast."
         },
         {
+            "id": "procgen-pipeline-only-close-saves",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "leave-lab-without-close (the maintainer, 2026-12-20): the REAL maze lab, shared by the pipeline and the APWorld Editor. The pipeline's room open with one edit: the lab's own Load and the editor's Edit are refused with the approved sentences, CLOSE still saves the edit. The editor's room: a source switch and another document each leave it, nothing is saved, and the lab loads again. Runs in fast."
+        },
+        {
+            "id": "procgen-pipeline-lab-pages-report-the-opening",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "leave-lab-without-close (the maintainer, 2026-12-20): both lab pages in frames of the row's own, with the real door: CLOSE, a broken document, a wrong room number, the largest room, a second room, the source switched away and back, and the Seedling lab's refusal over a person's own unsaved set. No wasm. Runs in fast."
+        },
+        {
             "id": "procgen-pipeline-bounce-edit-still-opens",
             "enabled": true,
             "category": "procgenPipeline",

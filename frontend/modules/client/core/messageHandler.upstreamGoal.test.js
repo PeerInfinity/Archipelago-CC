@@ -3,7 +3,7 @@
  * no send restrictions this mode doesn't have elsewhere).
  *
  * A check of the goal location takes the ordinary path, whoever sends it (a card, a node, the Region Graph bulk
- * check, the Timer, a bot, the Loop queue, a game report); it reports exactly one StatusUpdate 30 when this
+ * check, a bot, the Loop queue, a game report); it reports exactly one StatusUpdate 30 when this
  * connection saw the goal go from unchecked to checked and the SERVER's items complete it. Negatives: nothing when
  * the goal becomes reachable or on ReceivedItems/sync alone, out of logic, already checked before, on another
  * document / seed / slot, when the state manager does not record the check, when the server's items don't complete
@@ -162,7 +162,6 @@ describe('any sender checks it; the goal is reported once', () => {
     ['a Locations card', 'user:locationCheck', CARD],
     ['a Region Graph node', 'user:locationCheck', NODE],
     ['the Region Graph bulk check', 'user:locationCheck', { originator: 'RegionGraphBulkCheck', originalDOMEvent: true }],
-    ['the Timer', 'user:locationCheck', { originator: 'TimerModuleAuto', fromBot: true, originalDOMEvent: false }],
     ['the Playback Bot', 'user:locationCheck', { originator: 'PlaybackBot', fromBot: true }],
     ['the Loop queue executing the action', 'user:locationCheck', { fromLoop: true }],
     ['a game report', 'user:locationCheck', { originator: 'TextAdventure', reportedByGame: true }],
@@ -184,7 +183,7 @@ describe('any sender checks it; the goal is reported once', () => {
     expect(goalFrames()).toHaveLength(1);
   });
 
-  it('the Timer\'s batch path (checked locally first, then sendBatchLocationChecks) reports too', async () => {
+  it('the batch path (checked locally first, then sendBatchLocationChecks) reports too', async () => {
     arm();
     smState.reachability[GOAL] = 'checked'; // batchCheckLocations already ran
     await messageHandler._noteUpstreamGoalCheck(GOAL, 'reachable');

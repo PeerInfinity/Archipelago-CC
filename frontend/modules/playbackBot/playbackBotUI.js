@@ -25,7 +25,7 @@ import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { LoopModeRunner } from './loopModeRunner.js';
 import { DEFAULT_MANA_STRATEGY, MANA_STRATEGIES, MANA_STRATEGY_LABELS } from './loopDriver.js';
 import { WALK_ORDERS, WALK_ORDER_LABELS, chooseWalkTarget, frozenFindPath, hypotheticalFindPath, parseWalkOrder, rowMetaOf } from './walkOrder.js';
-import { isAutoCollectedEvent, nearestReachable } from './reachableTargets.js';
+import { nearestReachable, reachableView, uncheckedLocations } from './reachableTargets.js';
 import { ReachableChecker } from './reachableChecker.js';
 import { routeEventsPlan } from './routeEvents.js';
 import { planDiscoveryGoal } from './discoveryPlanner.js';
@@ -1570,9 +1570,7 @@ export class PlaybackBotUI {
 
     /** What the checker sees: how many locations are unchecked, and those reachable now. */
     _reachableView() {
-        const unchecked = this._uncheckedLocations();
-        const reach = this._stateManagerProxy?.getLatestStateSnapshot?.()?.locationReachability ?? {};
-        return { left: unchecked.length, reachable: unchecked.filter((l) => reach[l.name] === 'reachable') };
+        return reachableView(this._getStaticData?.() ?? null, this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null);
     }
 
     /**
@@ -1669,14 +1667,7 @@ export class PlaybackBotUI {
 
     /** The locations the player checks (never an auto-collected event) that the snapshot does not hold as checked. */
     _uncheckedLocations() {
-        const staticData = this._getStaticData?.() ?? null;
-        const checked = new Set(this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations ?? []);
-        const out = [];
-        for (const loc of staticData?.locations?.values?.() ?? []) {
-            if (!loc?.name || checked.has(loc.name) || isAutoCollectedEvent(loc, staticData.items)) continue;
-            out.push({ name: loc.name, region: loc.parent_region ?? loc.region ?? null });
-        }
-        return out;
+        return uncheckedLocations(this._getStaticData?.() ?? null, this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null);
     }
 
     /** ⛓ TARGET SOURCE 'reachable' in Loop mode — the checkable location nearest to the loop start, or null. */

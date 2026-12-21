@@ -117,7 +117,6 @@ Documented in depth in the [procgen developer docs](../developer/procgen/README.
 - [Discovery](./discovery.md)
 - [GameState](./gameState.md)
 - [Sphere State](./sphereState.md)
-- [Timer](./timer.md)
 - [Editor Core](./editorCore.md)
 - [IframeAdapter](./iframeAdapter.md)
 - [WindowAdapter](./windowAdapter.md)

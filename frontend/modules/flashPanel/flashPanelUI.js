@@ -42,6 +42,7 @@ import { atlasCache } from '../procgenCore/atlasCache.js';
 // ⛓ S4 — Edit ▸ opens a held set's room back in the lab: the ONE opener both Edit ▸ callers use (⚖ region-editor-launch
 // Q1). ⛔ STATIC, for the same reason as the caches: its lab-panel registry is module state.
 import { openRoomEditor } from '../procgenPipeline/regionEditors.js';
+import { leftWithoutCloseText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
 // ⛓ RE2 — the JS runtime's save, one localStorage key per room (the mount key).
 import { createJsSaveController, JS_SAVE_DEFAULT, JS_SAVE_SETTING_KEY } from './seedlingJsSave.js';
 import { createWasmSaveController } from './seedlingWasmSave.js';
@@ -3121,10 +3122,14 @@ export class FlashPanelUI {
       this._levelSetHoldState = this._levelSetHold?.state() ?? null;
     }
     this._heldSetEdit = ref ? { set_id: ref.set_id, content_hash: ref.content_hash } : null;
-    if (!ref) { this._heldSetEditHandle?.close?.(); this._heldSetEditHandle = null; }
+    // ⚖ the maintainer 2026-12-20 — another game, or none: the room still open in the lab has no game to come back to
+    const open = this._heldSetEditRoom;
+    const dropped = open && (!ref || open.ref.set_id !== ref.set_id || open.ref.content_hash !== ref.content_hash) ? open : null;
+    if (dropped) { dropped.handle.close(); this._heldSetEditRoom = null; }
     // ⛓ B7 — an offer (or its look-up) belongs to the game it was made for: another set, or none, ends it
     const offered = this._playIt?.ref;
     if (!ref || (offered && (offered.set_id !== ref.set_id || offered.content_hash !== ref.content_hash))) this._cancelPlayIt();
+    if (dropped) this._showPlayIt(leftWithoutCloseText(`room ${dropped.room}`, { reopen: false }));
     if (this.editRoomButton) this.editRoomButton.style.display = this._heldSetEdit ? '' : 'none';
   }
 
@@ -3165,25 +3170,47 @@ export class FlashPanelUI {
       return say(false, `the game reports no room of this set (level ${JSON.stringify(room)}; the set has `
         + `${got.set.rooms.length} rooms)`);
     }
-    this._heldSetEditHandle?.close?.();
+    // ⚖ the maintainer 2026-12-20 — the same room again, still open: nothing is reloaded, the lab comes to the front
+    const was = this._heldSetEditRoom;
+    if (was?.handle.isOpen() && was.room === room && was.ref.set_id === ref.set_id && was.ref.content_hash === ref.content_hash) {
+      was.handle.raise();
+      return say(true, was.said.why, was.said.extra);
+    }
+    // ⛔ Another room that is really open is NOT given up for this one: the lab refuses the second
+    if (was && !was.handle.isOpen()) { was.handle.close(); this._heldSetEditRoom = null; }
     this._cancelPlayIt();
     // ⛓ B7 — the lab files the close as a library version AFTER it announces it; the offer names the version saved
     // since THIS hand-over, by the edited set's content (`_offerEditedVersion`). ⛔ It never loads anything itself.
     const since = Date.now();
     // ⛓ F3 — a Lab sets version continues its lineage in the lab (which checks it first); anything else is a new entry
     const { lineage, why: newWhy } = this._labLineageOf(ref);
+    const mine = { ref, room, handle: null, said: null };
+    const ended = (text) => {
+      mine.over = true;
+      if (this._heldSetEditRoom === mine) this._heldSetEditRoom = null;
+      if (text) this._showPlayIt(text);
+    };
     const handle = await open('flash_seedling', {
       room,
       record: structuredClone(got.set),
       ...(lineage ? { library: lineage } : {}),
-      onSave: (record) => this._offerEditedVersion({ record, room, ref, loadKey, since }),
+      onSave: (record) => { ended(null); return this._offerEditedVersion({ record, room, ref, loadKey, since }); },
+      onLeft: () => ended(leftWithoutCloseText(`room ${room}`, { reopen: false })),
+      onRefused: (why, page) => ended(notOpenedText(`room ${room}`, page, why)),
     });
-    this._heldSetEditHandle = handle ?? null;
+    if (handle?.refused) {
+      const text = notOpenedText(`room ${room}`, handle.page, handle.refused);
+      this._showPlayIt(text);
+      return say(false, text);
+    }
     if (handle && handle.ok === false) return say(false, handle.why ?? 'the lab door refused');
-    return say(true, `room ${room} of ${ref.set_id} (content hash ${ref.content_hash}) handed to the Seedling lab`
+    mine.said = { why: `room ${room} of ${ref.set_id} (content hash ${ref.content_hash}) handed to the Seedling lab`
       + (lineage ? ` as the next version of lab set ${lineage.lineageId} (after ${lineage.parent})`
         : ` as a new lab set (${newWhy})`),
-      { room, set_id: ref.set_id, lineage });
+      extra: { room, set_id: ref.set_id, lineage } };
+    mine.handle = handle;
+    if (handle && !mine.over) this._heldSetEditRoom = mine;
+    return say(true, mine.said.why, mine.said.extra);
   }
 
   /** ⛓ F3 — the Presets panel's "which Lab sets version is this game?" (`presets.labOriginOf`), or null when absent. */
