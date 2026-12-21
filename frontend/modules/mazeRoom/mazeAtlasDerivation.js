@@ -767,8 +767,9 @@ function tell(listener, event) {
  * ⛓ 5: F5 lab-maze-mechanisms — a trap or a pulser waiting for a one-sided lock an item opens refuses; a lock's private name
  *   leaves the rules; old button and guard-door records nothing uses are not judged.
  * ⛓ 6: F5's second landing — in a room with no button, block or strike item a pulser waiting for any one-sided lock refuses.
+ * ⛓ 7: F6 lab-maze-pull-tool — a trap that pulls you in still refuses, with a new sentence (`PULL_NEEDS_HAND_RULE`); no rule moves.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 6;
+export const MAZE_EXPORT_DERIVATION_VERSION = 7;
 
 /** The arrival cells of room `index`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). */
 function arrivalsOf(entries, overlay, index) {
