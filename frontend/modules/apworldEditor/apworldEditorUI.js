@@ -6488,7 +6488,7 @@ class ApworldEditorUI {
     let handle;
     try {
       handle = await openRegionRoom(inspection, (out) => this._onRoomEdited(mine, out), {
-        onLeft: () => ended(leftWithoutCloseText(regionName)),
+        onLeft: (how) => ended(leftWithoutCloseText(regionName, how)),
         onRefused: (why, page) => ended(notOpenedText(regionName, page, why)),
       });
     } catch (err) {

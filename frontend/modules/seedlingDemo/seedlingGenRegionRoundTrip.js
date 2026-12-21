@@ -43,6 +43,7 @@ import { GEN_ROOM_TILE_SIZE, deserializeGenRoom } from './seedlingGenRoomPayload
 import { certifyGenRoom, extractGenRules } from './seedlingGenRoom.js';
 import { stableStringify } from '../procgenCore/contentIdentity.js';
 import { saveRefusal } from './entityLinks.js';
+import { renumberRoomRecord } from './seedlingSetAdapter.js';
 
 const cellPx = (cell) => ({ x: cell.tx * GEN_ROOM_TILE_SIZE, y: cell.ty * GEN_ROOM_TILE_SIZE });
 const key = (e) => stableStringify(e);
@@ -96,6 +97,18 @@ function markersOf(record, payload) {
         || (e.type === 'teleporter' && doorPx.has(key({ x: e.x, y: e.y }))));
 }
 
+/**
+ * ⛓ The one-room document again, when rooms were added or moved in the lab (`labRoomEditor`'s `oneRoom`): `save` reads the first,
+ * and its doors lead to room 0, itself. ⛔ A door to another room must not come to lead there: `+ 1`, so `save` refuses it as ever.
+ */
+function oneRoom(record, room) {
+    const at = record.set.rooms[room];
+    const level = at?.source?.record;
+    if (!level) return { ...record, set: { ...record.set, rooms: [at] } };
+    const { record: back } = renumberRoomRecord(record, room, level, (n) => (n < 0 ? n : n === room ? 0 : n + 1));
+    return { ...record, set: { ...record.set, rooms: [{ ...at, source: { ...at.source, record: back } }] } };
+}
+
 function open({ regionId, payload }) {
     const played = roomAsPlayed(payload);
     const start = payload.exits.length > 0 ? payload.exits[0].entrance_spawn : cellPx(payload.start);
@@ -108,7 +121,7 @@ function open({ regionId, payload }) {
         provenance: { region: regionId },
     });
     return {
-        session: { record: set, room: 0 },
+        session: { record: set, room: 0, oneRoom },
         unedited: { set, overlay: {} },
     };
 }

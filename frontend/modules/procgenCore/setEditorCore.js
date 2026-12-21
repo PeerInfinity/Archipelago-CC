@@ -287,6 +287,14 @@ export function roomBookOf(session, adapter) {
     return book;
 }
 
+/** `() => numbers`: for each room of the set as it is at this call, its number at the call of the answer, or null once it is gone. */
+export function followNumbers(session, adapter) {
+    const book = roomBookOf(session, adapter);
+    book.note();
+    const taken = book.tokens();
+    return () => taken.map((token) => book.numberOf(token));
+}
+
 /**
  * ⛓⛓⛓ **WHAT A CHANGE OF THE SET MEANS FOR THE OPEN ROOM** (⚖ the maintainer 2026-12-21, ccd35b64 item 7). A room WITH edits stays
  * open with them, wherever it stands now and also once it is gone: nothing ends and nothing is said here. One WITHOUT edits

@@ -9,9 +9,9 @@ import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpeni
 import { LEVEL_OVER_EDITS, NOT_LOADED, SET_OVER_EDITS } from '../procgenCore/labProtocol.js';
 import { LAB_MODULES } from './labModules.js';
 
-/** The room ended without CLOSE. `reopen: false` where the panel has no Edit ▸ for that room any more. */
-export function leftWithoutCloseText(name, { reopen = true } = {}) {
-    return `"${name}" was left without CLOSE, so nothing was saved.${reopen ? ' Press Edit ▸ to open it again.' : ''}`;
+/** The room ended without CLOSE, or `gone`: with it, after it was removed. `reopen: false` where the panel has no Edit ▸ for that room any more. */
+export function leftWithoutCloseText(name, { reopen = true, gone = false } = {}) {
+    return `"${name}" was ${gone ? 'removed in the lab' : 'left without CLOSE'}, so nothing was saved.${reopen ? ' Press Edit ▸ to open it again.' : ''}`;
 }
 
 /** The lab did not open the room, by `labOpening`'s reason. */

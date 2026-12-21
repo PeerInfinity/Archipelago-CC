@@ -3443,7 +3443,7 @@ export class ProcgenPipelineUI {
         };
         const handle = await openRoomEditor(region.substrate, {
             ...opened.session,
-            onLeft: () => ended(leftWithoutCloseText(name)),
+            onLeft: (how) => ended(leftWithoutCloseText(name, how)),
             onRefused: (why, page) => ended(notOpenedText(name, page, why)),
             onSave: (saved) => {
                 this._labRooms.end(mine);

@@ -20,7 +20,7 @@ async function door(substrate, session) {
     d.up = !rig.holding;
     const end = (call) => (...args) => { if (d.over) return; d.over = true; d.up = false; call(...args); };
     d.CLOSE = end((saved) => session.onSave(saved ?? { room: session.name }));
-    d.leave = end(() => session.onLeft());
+    d.leave = (how = { gone: false }) => end(() => session.onLeft(how))();
     return { ok: true, isOpen: () => d.up, raise: () => { d.raised += 1; }, close: () => { d.closed += 1; end(() => {})(); } };
 }
 
@@ -142,6 +142,15 @@ describe.each(Object.keys(PANELS))('%s: a room open in each lab', (which) => {
         p.s.CLOSE();
         await settle();
         expect(p.wrote).toEqual([['S1', 'S1']]);
+    });
+
+    /** ⚖ the maintainer 2026-12-21 (665b5ed0). ⛔ MUTANT: the panel drops `how`. */
+    it('one was removed in the lab: said in those words, about that one', async () => {
+        const p = await both();
+        p.m.leave({ gone: true });
+        expect(p.line()).toBe('"M1" was removed in the lab, so nothing was saved. Press Edit ▸ to open it again.');
+        p.s.leave({ gone: false });
+        expect(p.line()).toBe(`${LEFT('S1')} Press Edit ▸ to open it again.`);
     });
 
     it('a second room in the SAME lab is refused, and changes nothing for the rooms that are open', async () => {

@@ -227,7 +227,7 @@ import {
 import { EXIT_POCKET_PREFIX, exitPocketNoteOf } from './mazeExitPocket.js';
 import { parseForOpen } from './mazeOpenLibrary.js';
 import { foldForeignRoom, foreignGoneText, foreignRoomLabel, foreignRoomNow, openedForeignRoom } from './mazeForeignRoom.js';
-import { roomBookOf } from '../procgenCore/setEditorCore.js';
+import { followNumbers, roomBookOf } from '../procgenCore/setEditorCore.js';
 import { followRoom } from '../procgenCore/setRoomFollow.js';
 import { goneRoomLabel, goneWithEditsText } from '../procgenCore/setRoomTexts.js';
 import { SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
@@ -2662,6 +2662,7 @@ export function main() {
             const base = { kind: 'world', world_id: heldWorld.world_id ?? null };
             setSession = createSetSession(
                 setAdapter, worldRecord(heldWorld, heldWorldDocs), { base });
+            opening.follow(followNumbers(setSession, setAdapter));
             return;
         }
         worldParts = null;
@@ -2675,6 +2676,7 @@ export function main() {
         if (heldOverlay?.overlay_id) base.overlay_id = heldOverlay.overlay_id;
         setSession = createSetSession(
             setAdapter, setRecord(heldLibrary, heldOverlay ?? emptyMazeOverlay()), { base });
+        opening.follow(followNumbers(setSession, setAdapter));
     };
 
     /**
@@ -2831,8 +2833,8 @@ export function main() {
      * ⛓ DROP the room session without writing it back — §21.5's DISCARD half. ⛔ EVERY way a room session ends comes
      * through here, and only the set editor's CLOSE button says `closed` (after its fold worked): a host saves on that.
      */
-    const discardSetRoom = ({ closed = false } = {}) => {
-        if (setRoomIndex !== null) opening.roomEnded({ closed });
+    const discardSetRoom = ({ closed = false, leftOut = [] } = {}) => {
+        if (setRoomIndex !== null) opening.roomEnded({ closed, leftOut });
         setRoomTool?.destroy();
         setRoomTool = null;
         if (setRoomLt?.alive()) setRoomLt.retire('the set room closed');
@@ -2960,9 +2962,9 @@ export function main() {
             record: doc,
             bus: transport.bus,
             transport,
-            onSave: (returned) => takeForeignRoom(opened, returned),
+            onSave: (returned, how) => takeForeignRoom(opened, returned, how),
             // ⛓ The room is no longer there to save: it is released here, its frame goes, and the world can open rooms again
-            onLeft: () => dropForeignRoom(leftWithoutCloseText(foreignName(), { reopen: false })),
+            onLeft: (how) => dropForeignRoom(leftWithoutCloseText(foreignName(), { reopen: false, ...how })),
             onRefused: (why, page) => dropForeignRoom(notOpenedText(foreignName(), page, why), { keepFrame: true }),
         });
         if (!door.ok) {
@@ -2992,11 +2994,10 @@ export function main() {
     const foreignGoneNow = () => foreignGoneText(foreignRoom.held, foreignRoom.opened, framedRoomEdits(foreignRoom.transport.iframe));
     const foreignName = () => (foreignNow() === null ? goneForeignName() : `room ${foreignNow().index}`);
 
-    /** ⛓ …and the return leg: room `local` OF the returned document, into the room that was opened. */
-    const takeForeignRoom = (opened, returned) => {
-        const room = returned?.set?.rooms?.[opened.local] ?? returned?.rooms?.[opened.local] ?? null;
+    /** ⛓ …and the return leg: the room that was handed out, from the returned document, into the room that was opened. */
+    const takeForeignRoom = (opened, returned, how) => {
         const label = foreignLabel();
-        const done = foldForeignRoom(foreignRoom.held, opened, room);
+        const done = foldForeignRoom(foreignRoom.held, opened, returned?.set?.rooms ?? returned?.rooms ?? [], how);
         closeForeignRoom();
         if (done.what === 'refused') say(`⛔ the room came back and was REFUSED — ${done.why}`, true);
         else if (done.said.length > 0) say(done.said.join(' '), true);
@@ -5982,13 +5983,15 @@ export function main() {
              * already printed.
              */
             if (params.room !== null && params.room !== undefined) {
+                // ⛓ The rooms may have moved since the document came with that number. A gone one is told like one that never was
+                const room = setSession ? opening.numberNow(params.room) : null;
                 if (!setSession) {
                     say(`⛔ ?room=${params.room} — this arm is holding NO region library, so `
                         + 'there is no room to open. Load one first (the LOAD box, Upload, a '
                         + 'served pack, or `?library=`), or send one over `procgenLab:load`.',
                     true);
                     render();
-                } else if (params.room >= setRoomCount()) {
+                } else if (room === null || room >= setRoomCount()) {
                     /**
                      * ⛔ THE BOUND IS CHECKED HERE AND NOT INSIDE `openSetRoomAt`:
                      * that function's callers are the strip's own presses, which
@@ -6003,7 +6006,7 @@ export function main() {
                         + ` has ${setRoomCount()} room(s), numbered from `
                         + '0. No room was opened.', true);
                     render();
-                } else if (!openSetRoomAt(params.room)) {
+                } else if (!openSetRoomAt(room)) {
                     // ⛓ `openSetRoomAt` printed its own reason (a room already
                     //   open with unwritten edits, or one that would not open).
                     render();

@@ -592,8 +592,10 @@ export class ProcgenLabPanelUI {
         this.presses += 1;
         // ⚖ the maintainer 2026-12-20 — another panel's room is open here: a load button does nothing, and says so
         const now = this.lastState?.opening;
-        if ([OPENING_HELD, OPENING_OPEN].includes(now?.state)) {
-            this._note(loadRefusedText(`room ${this.openingRooms.get(now.id) ?? 0}`), true);
+        // ⛓ …unless that room was removed there: then the page says what keeps its edits
+        if ([OPENING_HELD, OPENING_OPEN].includes(now?.state) && !now.gone) {
+            const asked = this.openingRooms.get(now.id) ?? 0;
+            this._note(loadRefusedText(`room ${now.numbers?.[asked] ?? asked}`), true);
             return;
         }
         let payload;

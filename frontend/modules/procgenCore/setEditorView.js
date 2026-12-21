@@ -2060,7 +2060,7 @@ export function mountSetEditor({
             say(adapterFns.closeRefusalText?.(e, session, open.session, open.room) ?? e.message, true, { now: true });
             return;
         }
-        discardRoom({ closed: true });
+        discardRoom({ closed: true, leftOut: gone.map(({ kind, tile, name }) => ({ kind, tile, name })) });
         stills.clear();
         if (gone.length > 0) say(gone.map((ref) => savedWithoutText(open.name, ref, ref.name, WHERE)).join(' '), true);
         else {

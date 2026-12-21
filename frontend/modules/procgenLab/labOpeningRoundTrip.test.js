@@ -746,3 +746,69 @@ describe('the maze lab with a person\'s own work in it', () => {
         expect(c.handle.isOpen()).toBe(true);
     });
 });
+
+/** ⚖ the maintainer 2026-12-21. ⛔ MUTANTS: `numbers` not handed on; `oneRoom` not asked; a gone room's panel told `left`; the host answers a gone room itself. */
+describe('the rooms of the document move while a panel waits', () => {
+    const waiting = async (extra = {}) => {
+        const r = await rig('maze');
+        const list = { numbers: [0, 1, 2] };
+        const calls = [];
+        r.lab.opening.follow(() => list.numbers);
+        const handle = openLabRoomEditor({
+            page: 'maze', arm: 'set', room: 1, record: doc('A'), bus: r.bus,
+            onSave: (record, how) => calls.push(['save', record.rooms, how]),
+            onLeft: (how) => calls.push(['left', how]),
+            onRefused: (why) => calls.push(['refused', why]),
+            ...extra,
+        });
+        await settle();
+        expect(handle.isOpen()).toBe(true);
+        return { ...r, list, calls, handle };
+    };
+
+    it('CLOSE hands on the document as it is and the numbers', async () => {
+        const w = await waiting();
+        w.list.numbers = [1, 0, 2];
+        w.lab.close();
+        expect(w.calls).toEqual([['save', ['r0', 'r1', 'r2'], { numbers: [1, 0, 2], leftOut: [] }]]);
+    });
+
+    it('a host of one room gets that room first, and only when rooms moved', async () => {
+        const oneRoom = (record, room) => ({ ...record, rooms: [`${record.rooms[room]} at ${room}`] });
+        const moved = await waiting({ oneRoom });
+        moved.list.numbers = [0, 2, 1];
+        moved.lab.close();
+        expect(moved.calls[0][1]).toEqual(['r2 at 2']);
+        const still = await waiting({ oneRoom });
+        still.lab.close();
+        expect(still.calls).toEqual([['save', ['r0', 'r1', 'r2'], { numbers: null, leftOut: [] }]]);
+    });
+
+    it('its room was removed: the panel hears that, not that CLOSE was not pressed', async () => {
+        const w = await waiting();
+        w.list.numbers = [0, null, 1];
+        w.lab.end();
+        w.lab.say();
+        expect(w.calls).toEqual([['left', { gone: true }]]);
+        expect(leftWithoutCloseText('region_5_1', { gone: true })).toBe('"region_5_1" was removed in the lab, so nothing was saved. Press Edit ▸ to open it again.');
+        expect(leftWithoutCloseText('region_5_1', { gone: true, reopen: false })).toBe('"region_5_1" was removed in the lab, so nothing was saved.');
+        expect(leftWithoutCloseText('region_5_1', { gone: false })).toBe('"region_5_1" was left without CLOSE, so nothing was saved. Press Edit ▸ to open it again.');
+    });
+
+    it('its room was removed and is still open: the next Edit ▸ is the page\'s to answer; after the UNDO the panel answers again', async () => {
+        const w = await waiting();
+        w.lab.edit();
+        w.list.numbers = [0, null, 1];
+        w.lab.say();
+        const before = w.sent.length;
+        const b = w.press('B');
+        await settle();
+        expect(w.sent).toHaveLength(before + 1);
+        expect(b.calls).toEqual([['refused', 'room-open', 'maze']]); // this page has no word about gone rooms
+        expect(w.calls).toEqual([]);
+        w.list.numbers = [0, 1, 2];
+        w.lab.say();
+        expect(w.press('B').handle).toMatchObject({ ok: false, refused: 'room-open' });
+        expect(w.sent).toHaveLength(before + 1);
+    });
+});

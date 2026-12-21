@@ -13,7 +13,7 @@ import { indexOfRoom } from '../seedlingDemo/levelSetValidator.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
 import { createSeedlingEditAdapter } from '../seedlingDemo/seedlingEditAdapter.js';
 import { renumberRoomOp, renumberRoomRecord } from '../seedlingDemo/seedlingSetAdapter.js';
-import { button, door, pit, plainSeedlingSet, roomOf } from './setRooms.testkit.js';
+import { button, door, pit, plainSeedlingSet, roomOf, seedlingWorld } from './setRooms.testkit.js';
 
 /** Rooms r0 to r3 and home; r1 has a door to r2 at (2,2). Room `index` is open. */
 const open = (index = 1, rooms = [roomOf(), roomOf({ entities: [door(2, 2, 2)] }), roomOf(), roomOf(), roomOf()], wrap = (session) => session) => {
@@ -195,5 +195,15 @@ describe('a Seedling room', () => {
         w.go({ op: 'set-room-field', room: 0, field: 'name', value: 'other' });
         expect(w.follow.now()).toBe(1);
         expect([w.room.ops() === ops, w.room.record() === record]).toEqual([true, true]);
+    });
+});
+
+describe('a host of one maze room', () => {
+    it('ADD in front in the lab: it gets its own room back, first and alone', async () => {
+        const { mazeRegionRoundTrip } = await import('./mazeRegionRoundTrip.js');
+        const { payload } = seedlingWorld().docs.mz.entries[0];
+        const { session } = mazeRegionRoundTrip.open({ regionId: 'R', payload });
+        const record = { library: { ...session.record, entries: [{ entry_id: 'new' }, ...session.record.entries] }, overlay: {} };
+        expect(session.oneRoom(record, 1)).toEqual({ library: session.record, overlay: {} });
     });
 });

@@ -205,6 +205,7 @@ import {
 // ⛓ SLICE 7: the ONE formatter/normalizer for a skeleton spec — the identity
 // line, the URL bar and this form all spell a room the same way.
 import { REFUSED_DOCUMENT, createOpeningKeeper } from '../procgenCore/labOpening.js';
+import { followNumbers } from '../procgenCore/setEditorCore.js';
 import { followRoom } from '../procgenCore/setRoomFollow.js';
 import { goneRoomLabel, goneWithEditsText } from '../procgenCore/setRoomTexts.js';
 import { formatSkeleton } from '../procgenCore/skeletonKinds.js';
@@ -10040,8 +10041,8 @@ async function runEditor(params, lifetime) {
     let shownRoom = null;
 
     /** ⛓ Drop the room session without writing it back — the DISCARD half of §20.11 #2. `closed`: CLOSE folded it first. */
-    const discardRoom = ({ closed = false } = {}) => {
-        if (openRoom !== null) opening.roomEnded({ closed });
+    const discardRoom = ({ closed = false, leftOut = [] } = {}) => {
+        if (openRoom !== null) opening.roomEnded({ closed, leftOut });
         openRoom = null;
         roomFollow = null;
     };
@@ -10147,7 +10148,9 @@ async function runEditor(params, lifetime) {
         }
         // ⛓ B3: the OLD session's pending draft is written before the session changes under it.
         libraryWriter?.flush();
+        if (openRoom !== null) opening.roomEnded();
         setSession = createSetSession(setAdapter, record, { base });
+        opening.follow(followNumbers(setSession, setAdapter));
         // ⛓ F3 — a host hand-over whose named version this library confirmed (`hostLoad`) continues that lineage
         const hostLibrary = fromHost ? (peekHostSetDocument()?.library ?? null) : null;
         librarySession = libraryOrigin ?? hostLibrary ?? { lineageId: null, parent: null };
@@ -10160,7 +10163,6 @@ async function runEditor(params, lifetime) {
             $('editLibraryStatus').className = 'note';
         }
         setRoomSource = setSessionRoomSource(setSession);
-        if (openRoom !== null) opening.roomEnded();
         openRoom = null;
         roomFollow = null;
         markSetSaved();
@@ -12447,6 +12449,9 @@ async function switchArm(source, side = null) {
     if (side) q.set('side', side);
     // ⛓ `?room=` stays only for a panel's document that brings its room back; the person's own set comes back with none open
     if (!hostSetDocument?.set || keptSet || (setArmSnapshot() !== null && !opening.waits())) q.delete('room');
+    // ⛓ …and it comes back by the number that room has in the document as it is now
+    else if (q.has('room') && opening.waitingRoom() !== null) q.set('room', String(opening.waitingRoom()));
+    else if (opening.waits()) q.delete('room');
     /**
      * ⛔ THE ARM'S OWN BOUNDS DO NOT FOLLOW IT. `?tickbudget=` means one thing
      * to GENERATE and `?tick=` means another to the scrub cursor; what makes
