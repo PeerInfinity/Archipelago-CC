@@ -742,6 +742,12 @@
             "_comment": "reset-to-level-door: on the same small world, the player comes into the level by the door from Out, walks into region A and presses the real Reset Player button: on the door in B, the app told once, the level fresh, the next crossing works by key and by the walker. In loop mode, parked on A's Manual block, it goes to A's entrance and the block stays parked; after a loop reset the door is forgotten. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-pull-ferry-by-hand",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-panel-pulls: Seedling level 108 in the Maze panel, real key presses, items held by the app: a WAIT beside each of three armed traps pulls the player over the lava, and the panel and the app are told each part of the level; without the items the WAIT moves nobody. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
