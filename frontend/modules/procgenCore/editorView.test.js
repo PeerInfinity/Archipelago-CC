@@ -1272,6 +1272,24 @@ describe('⛓⛓⛓ the SHARED tools are opt-in, named by id among the page\'s o
         expect(t.last().text).toMatch(/declares no `clearOps`, so a CLEAR cannot be built/);
     });
 
+    /** ⛓ lab-maze-wrong-room. MUTANT: a mapped clip counts as a new one — the spent selection moves a second time. */
+    it('⛓ `mapClip` changes every cell of what was copied; a spent selection stays spent; with nothing copied it does nothing', () => {
+        const clearOps = (record, x, y) => [{ op: 'setTile', x, y, tile: 'a' }];
+        const t = harness({ tools: [EDIT_TOOLS.MOVE], adapter: { ...toyAdapter, clearOps } });
+        t.view.mapClip(() => { throw new Error('no cell to ask about'); });
+        expect(t.view.clip).toBe(null);
+        t.view.setTool(TOOLS.RECT); t.click(0, 0); t.click(1, 0);
+        t.view.mapClip((cell) => ({ ...cell, tile: 'b' }));
+        expect(t.view.clip).toMatchObject({ w: 2, h: 1 });
+        t.view.setTool(TOOLS.PASTE); t.click(3, 3);
+        expect([3, 4].map((x) => toyAdapter.readCell(t.session.record(), x, 3).tile)).toEqual(['b', 'b']);
+        expect(t.view.clipSpent).toBe(false);
+        t.view.setTool(EDIT_TOOLS.MOVE); t.click(3, 1);
+        expect(t.view.clipSpent).toBe(true);
+        t.view.mapClip((cell) => cell);
+        expect(t.view.clipSpent).toBe(true);
+    });
+
     it('⛓ MOVE refuses with nothing selected, by name', () => {
         const t = harness({ tools: [EDIT_TOOLS.MOVE] });
         t.view.setTool(EDIT_TOOLS.MOVE);

@@ -21,6 +21,7 @@ import { roomBookOf } from './setEditorCore.js';
  * @param {null|{record: Function, op: Function}} [o.numbers]  how this lab's rooms name other rooms, null when they don't:
  *   `record(index, record, remap) => {record, gone}` and `op(index, record, op, remap) => op`; and whose door counts:
  *   `doors(index, {origin, base, mine, theirs}) => {record, start, clashes}` (`mergeRoomDoors`)
+ *   `copied(renumber)`, optional: what the person copied in the open room gets the same numbers, `renumber(op) => op`
  */
 export function followRoom({ held, index, room, read, numbers = null }) {
     const book = roomBookOf(held.session, held.adapter);
@@ -48,7 +49,10 @@ export function followRoom({ held, index, room, read, numbers = null }) {
         const start = base === null || numbers === null ? base : numbers.doors(last, { ...own, theirs: base }).start;
         // ⛓ an edit that doesn't fit the set's room of now: what is on the screen stays, with the numbers of now
         const went = (start !== null && room.rebase(start, lists).ok) || room.rebase(own.base, lists).ok;
-        if (went) { list = next; origin = own.origin; }
+        if (!went) return;
+        numbers?.copied?.((op) => numbers.op(last, room.record(), op, remap));
+        list = next;
+        origin = own.origin;
     };
 
     const now = () => {

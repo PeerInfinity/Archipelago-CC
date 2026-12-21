@@ -341,6 +341,11 @@ export function renumberRoomOp(record, index, op, remap) {
     return canonicalJson(next.attrs) === canonicalJson(attrs) ? op : { ...op, attrs: next.attrs };
 }
 
+/** ⛓ …and for one copied cell (`readSeedlingCell`), with `renumber(op) => op` from `setRoomFollow.js`. */
+export const renumberCopiedCell = (cell, renumber) => ({
+    ...cell, entities: cell.entities.map((e) => ({ ...e, attrs: renumber({ op: 'place', type: e.type, attrs: e.attrs }).attrs })),
+});
+
 /**
  * ⛓ **WHOSE DOOR COUNTS** when the set's room changed while the room was open (⚖ the maintainer 2026-12-21, ccd35b64 item 8): a
  * door the room's edits left alone is the set's of now, also when it is gone there; one they moved, changed, deleted or

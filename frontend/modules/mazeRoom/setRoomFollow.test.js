@@ -3,16 +3,17 @@
  * sessions, and real maze rooms, without a page.
  *
  * ⛔ MUTANTS: the edits not renumbered; a new door read with the list of the opening; a gone room's number kept as it is; the
- * redo list not renumbered; CLOSE reads the numbers with the list of now although they are older; the old list dropped after a set change that didn't fit; the room looked up by its old number.
+ * redo list not renumbered; CLOSE reads the numbers with the list of now although they are older; the old list dropped after a set change that didn't fit; the room looked up by its old number;
+ * the copy not renumbered.
  */
 import { describe, expect, it } from 'vitest';
 
-import { canonicalJson, createEditSession, group, resolveBase } from '../procgenCore/editCore.js';
+import { canonicalJson, createEditSession, group, rectCopy, rectPasteOps, resolveBase } from '../procgenCore/editCore.js';
 import { followRoom } from '../procgenCore/setRoomFollow.js';
 import { indexOfRoom } from '../seedlingDemo/levelSetValidator.js';
 import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
 import { createSeedlingEditAdapter } from '../seedlingDemo/seedlingEditAdapter.js';
-import { mergeRoomDoors, renumberRoomOp, renumberRoomRecord } from '../seedlingDemo/seedlingSetAdapter.js';
+import { mergeRoomDoors, renumberCopiedCell, renumberRoomOp, renumberRoomRecord } from '../seedlingDemo/seedlingSetAdapter.js';
 import { button, door, pit, plainSeedlingSet, roomOf, seedlingWorld } from './setRooms.testkit.js';
 
 /** Rooms r0 to r3 and home; r1 has a door to r2 at (2,2). Room `index` is open. */
@@ -27,12 +28,15 @@ const open = (index = 1, rooms = [roomOf(), roomOf({ entities: [door(2, 2, 2)] }
     const adapter = createSeedlingEditAdapter({ parseOel: parseOelLevel, levelSetSource: () => set.record().set });
     const read = (room) => resolveBase(adapter, { kind: 'set-room', set_id: set.record().set.set_id, room });
     const room = createEditSession(adapter, read(index));
+    let clip = null;
     const follow = followRoom({
         held, index, room: wrap(room), read,
         numbers: {
             record: (at, record, remap) => renumberRoomRecord(set.record(), at, record, remap),
             op: (at, record, op, remap) => renumberRoomOp(set.record(), at, op, remap),
             doors: (at, levels) => mergeRoomDoors(set.record(), at, levels),
+            // what `editorView`'s `mapClip` does
+            copied: (renumber) => { if (clip) clip = { ...clip, cells: clip.cells.map((row) => row.map((cell) => renumberCopiedCell(cell, renumber))) }; },
         },
     });
     const edit = (op) => {
@@ -43,7 +47,9 @@ const open = (index = 1, rooms = [roomOf(), roomOf({ entities: [door(2, 2, 2)] }
         const doc = indexOfRoom({ source: { record } });
         return { doors: doc.exits.map((e) => e.to), pits: doc.fallthroughs.map((f) => f.to), buttons: doc.buttonRooms.map((b) => b.room) };
     };
-    return { set, go, room, follow, edit, refs };
+    const copy = (x, y) => { clip = rectCopy(adapter, room.record(), { x, y, w: 1, h: 1 }); };
+    const paste = (x, y) => edit(rectPasteOps(adapter, room.record(), clip, x, y));
+    return { set, go, room, follow, edit, refs, copy, paste };
 };
 const place = ({ type, x, y, attrs }) => ({ op: 'place', tx: x / 16, ty: y / 16, type, attrs });
 const WALL = { op: 'paint', tx: 5, ty: 5, column: 3 };
@@ -132,6 +138,31 @@ describe('a Seedling room', () => {
         w.set.undo();
         w.follow.now();
         expect(w.refs().doors).toEqual([2, 3]);
+        expect(w.follow.closing().gone).toEqual([]);
+    });
+
+    it('one copy of a door and a button, made before several set changes, is pasted with the numbers of now each time', () => {
+        const w = open(0, [roomOf(), roomOf(), roomOf(), roomOf(), roomOf()]);
+        w.edit(place(door(3, 4, 2)));
+        w.edit(place(button(3, 4, 3)));
+        w.copy(3, 4);
+        // two set changes with no look at the room in between; the second takes the door's room away
+        w.go({ op: 'remove-room', room: 1 });
+        w.go({ op: 'remove-room', room: 1 });
+        w.follow.now();
+        w.paste(6, 6);
+        const gone = w.refs().doors[0];
+        expect(gone).toBeGreaterThanOrEqual(w.set.record().set.rooms.length);
+        expect(w.refs()).toMatchObject({ doors: [gone, gone], buttons: [1, 1] });
+        expect(w.follow.closing().gone.map(({ kind, name }) => [kind, name])).toEqual([['exit', 'r2'], ['exit', 'r2']]);
+        w.set.undo();
+        w.follow.now();
+        w.paste(7, 7);
+        expect(w.refs()).toMatchObject({ doors: [1, 1, 1], buttons: [2, 2, 2] });
+        w.set.undo();
+        w.follow.now();
+        w.paste(8, 8);
+        expect(w.refs()).toMatchObject({ doors: [2, 2, 2, 2], buttons: [3, 3, 3, 3] });
         expect(w.follow.closing().gone).toEqual([]);
     });
 

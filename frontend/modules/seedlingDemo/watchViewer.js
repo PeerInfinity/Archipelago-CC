@@ -311,7 +311,7 @@ import { createSeedlingEditAdapter } from './seedlingEditAdapter.js';
  */
 import { editorVanillaSet, mountWatchSetEditor } from './watchSetEditor.js';
 import {
-    createSeedlingSetAdapter, createSetSession, downloadSet, mergeRoomDoors, renumberRoomOp, renumberRoomRecord, setRecord, setSessionRoomSource,
+    createSeedlingSetAdapter, createSetSession, downloadSet, mergeRoomDoors, renumberCopiedCell, renumberRoomOp, renumberRoomRecord, setRecord, setSessionRoomSource,
 } from './seedlingSetAdapter.js';
 import { emptyOverlay } from './seedlingSetOverlay.js';
 import {
@@ -10027,6 +10027,7 @@ async function runEditor(params, lifetime) {
                 record: (at, record, remap) => renumberRoomRecord(held.session.record(), at, record, remap),
                 op: (at, record, op, remap) => renumberRoomOp(held.session.record(), at, op, remap),
                 doors: (at, levels) => mergeRoomDoors(held.session.record(), at, levels),
+                copied: (renumber) => editorUi.view.mapClip((cell) => renumberCopiedCell(cell, renumber)),
             },
         });
         openRoom = index;
