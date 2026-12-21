@@ -862,6 +862,12 @@
             "_comment": "nes-maze-rom S15 (⚖ the maintainer 2026-12-20 2817a95a): an arrow trap in both views on a small world made in memory. A block on a button arms the lane (its red dots are on the NES canvas), the step into it is refused, the block off the button silences it and the same step is taken, to the goal; places, block and AP state are the same in both views. Rides `fast`."
         },
         {
+            "id": "nes-maze-pull",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S17 (⚖ the maintainer 2026-12-20 a8132c46): a pull (LavaTrap) in both views on a small world made in memory. Without the key the trap pulls nobody; with it its dots are orange on the NES canvas, a passing step arms the trap, a wait beside it ends on its cell, and so does a step into its reach; places and AP state are the same in both views. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",
@@ -1358,6 +1364,18 @@
             "enabled": true,
             "category": "Lab sets: maze",
             "_comment": "F6 lab-maze-hazards (⚖ the maintainer 2817a95a). The hosted maze lab on the row's own library database (asserted absent). A one-room corridor with a corner: the tool 'Place where blocks sink' refuses the entrance (T21), makes the corner such a place and the canvas marks it; a block is put before it. CLOSE, REPORT: the corridor exports as it did empty; the library read back and pasted again exports the same; the place erased, the rules change; the block erased too, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-own-work-kept",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-older-issues (⚖ the maintainer 2026-12-20, 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), the real APWorld Editor in front. A changed set whose save fails is not replaced by Edit ▸ and both say why; pressed again it is saved once, listed under Recent sets, and the editor's room opens. An own room with an edit refuses Edit ▸ and the lab's own Load. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-own-seedling-room-kept",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-older-issues (⚖ the maintainer 2026-12-20, 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), the real APWorld Editor in front, a world whose Seedling room is open in the real Seedling page inside the lab. One edit there refuses Edit ▸ and the lab's own Load; undone, both go on. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-export-worker",

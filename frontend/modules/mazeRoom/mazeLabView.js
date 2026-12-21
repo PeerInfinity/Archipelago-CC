@@ -190,9 +190,9 @@ import { createWorldSetAdapter, partAt, worldRecord } from '../procgenCore/world
  * lab panel INSTANCE by default and there is none inside `lab.html`;
  * `createPageLabTransport` is the panel-shaped object that replaces it.
  */
-import { leftWithoutCloseText, loadRefusedText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
+import { LOAD_OVER_EDITS_TEXT, leftWithoutCloseText, loadRefusedText, notOpenedText } from '../procgenLab/labOpeningTexts.js';
 import { createPageLabTransport, openLabRoomEditor } from '../procgenLab/labRoomEditor.js';
-import { REFUSED_DOCUMENT, createOpeningKeeper } from '../procgenCore/labOpening.js';
+import { REFUSED_DOCUMENT, REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK, createOpeningKeeper } from '../procgenCore/labOpening.js';
 /**
  * ⛓ …and the DECLARATIONS come off the substrate entries themselves — `page`
  * and `arm` are the registry's words (W3 §9.2) and this file must not be the
@@ -222,17 +222,12 @@ import { mountSetEditor } from '../procgenCore/setEditorView.js';
 import { compileRegionAtlas, substrateIdFor } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import {
-    loadServedIndex, loadServedLibrary, parseRegionLibrary, registryCapabilityCheck,
+    loadServedIndex, loadServedLibrary, parseRegionLibrary,
 } from '../procgenPipeline/regionLibraryLoader.js';
-import { EXIT_POCKET_PREFIX, exitPocketNoteOf, pocketsAsWarnings } from './mazeExitPocket.js';
+import { EXIT_POCKET_PREFIX, exitPocketNoteOf } from './mazeExitPocket.js';
+import { parseForOpen } from './mazeOpenLibrary.js';
+import { SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
 
-/**
- * ⛓ tile-d3-exit-pocket (⚖ design-13 ruling (C), 2026-12-07) — **THE LAB'S OPEN DOORS** (Recent sets, paste/upload,
- * a world's region-library part) read a library with an `exit pocket:` as a WARNING, so a won't-play draft saved
- * for a pocket, or a saved copy of a pack from before its repair, still opens to be carved. ⛔ Only these doors:
- * the served-pack pick and `?library=` keep the plain check, and every other capability error stays an error here.
- */
-const parseForOpen = (text) => parseRegionLibrary(text, { capabilityCheck: pocketsAsWarnings(registryCapabilityCheck) });
 import {
     createMazeSetAdapter, createSetSession, emptyMazeOverlay, setRecord, viewOnlyRefusal,
 } from './mazeSetAdapter.js';
@@ -2548,23 +2543,32 @@ export function main() {
     let libraryOrigin = null;
     const libraryRecord = () => setSession?.record() ?? null;
     const withLibrary = () => {
-        const lt = setArmLt;
-        if (!lt?.alive()) return Promise.resolve(null);
+        // ⛓ With another arm on screen the held set can still have to be saved: a host's document is about to replace it
+        const lt = setArmLt ?? libraryWriterLt ?? lifetimes.current();
         if (libraryWriterLt === lt && libraryLoad) return libraryLoad;
         libraryWriterLt = lt;
         libraryWriter = null;
+        const session = librarySession;
         libraryLoad = import('./mazeLibrary.js').then((m) => {
-            if (!lt.alive() || libraryWriterLt !== lt) return null;
+            if (libraryWriterLt !== lt) return null;
             libraryWriter = m.createMazeLabLibrary({
-                lifetime: lt,
+                lifetime: lt.alive() ? lt : lifetimes.current(),
                 schemas: { rulesSchema, atlasSchema },
                 getRecord: libraryRecord,
                 statusEl: $('editLibraryStatus'),
-                session: librarySession,
+                session,
+                // ⛓ A later writer (the arm left and entered again) goes on in the same lineage
+                onLanded: noteLanded,
             });
             return libraryWriter;
         });
         return libraryLoad;
+    };
+    /** The held set, when it was changed here and exactly this state of it is not in the library yet. */
+    const unsavedSet = () => {
+        if (!setSession || setSession.ops().length === 0) return null;
+        const record = setSession.record();
+        return record === librarySession.landed ? null : record;
     };
     const libraryChanged = (why) => {
         if (!why || why === 'select' || why === 'room' || !setSession) return;
@@ -2574,18 +2578,33 @@ export function main() {
         }
         // ⛓ The first save: the record at THIS moment is what a save point saves (an edit's draft reads it when it fires).
         const at = setSession.record();
+        const session = setSession;
         withLibrary().then((w) => {
             if (!w) return;
-            if (why === 'op') w.changed(why);
-            else w.changed(why, at);
+            // ⛔ An edit of a set that has been replaced meanwhile is `openSetSession`'s to save, not a draft of the new one
+            if (why === 'op') { if (setSession === session) w.changed(why); } else w.changed(why, at);
         });
     };
-    /** ⛓ A new SET SESSION: the old one's pending draft is written first, then the writer starts the new lineage. */
+    /**
+     * ⛓ A new SET SESSION: the old one's unsaved change is on its way to the library first, in ITS lineage, then the writer
+     * starts the new one. Not waited for: a person's own load goes on when the save fails, and the library line says so. A
+     * host's document waits before it comes here (`keepOwnWork`).
+     */
     const openSetSession = () => {
-        if (libraryWriterLt === setArmLt) libraryWriter?.flush();
+        const old = unsavedSet();
+        const writerOfOld = () => (libraryWriter && (setArmLt === null || libraryWriterLt === setArmLt) ? libraryWriter : null);
+        // ⛓ In order also while the writer is still being imported
+        const loading = old !== null || (libraryLoad !== null && (setArmLt === null || libraryWriterLt === setArmLt)) ? withLibrary() : null;
+        const tell = (fn) => {
+            const now = writerOfOld();
+            if (now) fn(now);
+            else loading?.then((w) => { if (w) fn(w); }).catch(() => {});
+        };
+        if (old !== null) tell((w) => { w.keep(old).catch(() => {}); });
         openSetSessionNow();
-        librarySession = libraryOrigin ?? { lineageId: null, parent: null };
-        if (libraryWriterLt === setArmLt) libraryWriter?.startSession(librarySession, libraryRecord);
+        const next = { ...(libraryOrigin ?? { lineageId: null, parent: null }) };
+        librarySession = next;
+        tell((w) => w.startSession(next, libraryRecord));
     };
 
     const openSetSessionNow = () => {
@@ -3553,9 +3572,9 @@ export function main() {
      * NAMED rather than called "not a library" (a true sentence about the wrong
      * subject).
      */
-    const takeSetJson = (parsed, how) => {
+    const takeSetJson = (parsed, how, { fromHost = false } = {}) => {
         const sniff = sniffSetDocument(parsed);
-        if (sniff.kind === 'library') return holdLibrary(parseForOpen(JSON.stringify(parsed)), how);
+        if (sniff.kind === 'library') return holdLibrary(parseForOpen(JSON.stringify(parsed), { fromHost }), how);
         if (sniff.kind === 'overlay') return holdOverlay(parsed, how);
         setNote(`⛔ NOT LOADED — ${sniff.why}`, true);
         return false;
@@ -3625,13 +3644,37 @@ export function main() {
         return ok;
     };
 
+    /** The unwritten edits of a room the person opened here: this page's own, or a world's Seedling room in the frame. */
+    const ownRoomEdits = () => (setRoomSessionNow()?.ops ?? 0)
+        + (foreignRoom === null ? 0 : framedRoomEdits(foreignRoom.transport.iframe, foreignRoom.local));
+
+    /** ⚖ the maintainer 2026-12-21 — nor over a room that is open with edits. Asked before anything is saved or replaced. */
+    const loadRefusedOverEdits = () => {
+        if (ownRoomEdits() === 0) return false;
+        setNote(LOAD_OVER_EDITS_TEXT, true);
+        render();
+        return true;
+    };
+
+    /** ⚖ the maintainer 2026-12-20 — a host's room replaces a changed set only once that set is in the library. */
+    const keepOwnWork = async () => {
+        const safe = await keepUntilSaved({
+            unsaved: unsavedSet,
+            keep: async (record) => (await withLibrary())?.keep(record) ?? false,
+        });
+        if (safe) return undefined;
+        say(SET_NOT_KEPT_TEXT, true);
+        render();
+        return { refused: REFUSED_UNSAVED_WORK };
+    };
+
     /**
      * ⚖ the maintainer 2026-12-20 — **THIS PAGE'S OWN LOAD BUTTONS DO NOTHING WHILE ANOTHER PANEL WAITS FOR A ROOM**, and
      * say so. ⚠ Asked at the press AND again when a fetched, unpacked or picked document arrives: the host's room may
      * have opened in between. ⛔ Never asked for the HOST's own document (`loadFromHost`).
      */
     const loadRefusedWhileOpen = () => {
-        if (!opening.waits()) return false;
+        if (!opening.waits()) return loadRefusedOverEdits();
         const index = opening.waitingRoom();
         const entry = setSession?.record().library?.entries?.[index];
         setNote(loadRefusedText(entry?.entry_id ?? `room ${index}`), true);
@@ -6251,15 +6294,18 @@ export function main() {
     const loadFromHost = (payload, { original = null, destination = null } = {}) => {
         const sniff = sniffSetDocument(payload);
         if (sniff.kind === 'library' || sniff.kind === 'overlay') {
+            // ⚖ the maintainer 2026-12-21 — the lab panel's SEND is a person's own load too. A panel's Edit ▸ was asked by the bridge
+            if (loadRefusedOverEdits()) return { refused: REFUSED_ROOM_OPEN };
             $('labSetText').value = JSON.stringify(payload, null, 2);
             // ⛓ The promise and the verdict are the bridge's: an opening begins when the document is HELD, not before
             return ensureSetSchemas().then(() => {
+                if (loadRefusedOverEdits()) return { refused: REFUSED_ROOM_OPEN }; // edited while the schemas were on their way
                 // ⛓ F2 — a VIEW-ONLY room's original, beside the document: held by `holdLibrary` for THIS load only
                 pendingOriginal = sniff.kind === 'library' ? original : null;
                 pendingDestination = sniff.kind === 'library' ? destination : null;
                 let taken = false;
                 try {
-                    taken = takeSetJson(payload, 'the HOST');
+                    taken = takeSetJson(payload, 'the HOST', { fromHost: true });
                 } catch (e) {
                     setNote(`⛔ NOT LOADED — ${e.message}`, true);
                 } finally {
@@ -6332,6 +6378,8 @@ export function main() {
             navigate,
             opening,
             roomEdits: () => setRoomSessionNow()?.ops ?? 0,
+            ownRoomEdits,
+            keepOwnWork,
             /**
              * ⛓⛓⛓ EDITOR INTEGRATION W3 — **THE SET ARM, FOR THE PAYLOAD.**
              * ⛔ Off the SESSION and the open-room index, not off

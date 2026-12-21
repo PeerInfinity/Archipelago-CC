@@ -55,7 +55,7 @@ import { canonicalJson, createEditSession, foldEdits, group } from '../procgenCo
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
 import { replaceRuleAt } from '../procgenCore/ruleTreeOps.js';
 import { ruleSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
-import { gateabilityOf } from '../procgenCore/setEditorCore.js';
+import { gateabilityOf, ownReportText } from '../procgenCore/setEditorCore.js';
 import {
     stampLibraryIdentity, validateRegionLibrary,
 } from '../procgenPipeline/regionLibraryValidator.js';
@@ -814,7 +814,9 @@ export function createMazeSetAdapter({
             } catch (err) {
                 if (isMazeSetRefusal(err)) {
                     // ⛓ lab-maze-small-fixes (⚖ the maintainer 2026-12-17, 618b202f, question 4): the sentence, without
-                    //   the adapter's names in front
+                    //   the adapter's names in front. ⛓ A split floor says its own (`reportTextAt`: a world asks for its room number)
+                    const own = ownReportText(err);
+                    if (own !== null) return { ok: false, description: own, reason: err.name, reportTextAt: err.reportTextAt };
                     return { ok: false, description: err.message.replace(/^mazeSetAdapter: /, ''), reason: err.name };
                 }
                 throw err;

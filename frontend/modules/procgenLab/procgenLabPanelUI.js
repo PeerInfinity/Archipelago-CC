@@ -54,7 +54,7 @@ import {
     registerAppEventBus, registerLabPanelInstance, unregisterLabPanelInstance,
 } from './labRoomEditor.js';
 import { LAB_MODULES, SHARED_LAB_MODULE_ID } from './labModules.js';
-import { loadRefusedText } from './labOpeningTexts.js';
+import { LOAD_OVER_EDITS_TEXT, loadRefusedText } from './labOpeningTexts.js';
 import { OPENING_HELD, OPENING_OPEN } from '../procgenCore/labOpening.js';
 
 /**
@@ -170,6 +170,8 @@ export class ProcgenLabPanelUI {
         this.lastLevel = null;
         /** ⛓ The room each opening sent from here asked for: the page reports an opening by its id alone. */
         this.openingRooms = new Map();
+        /** The buttons pressed here so far: a page's word about one SEND is shown only while nothing was pressed after it. */
+        this.presses = 0;
         /** ⛓ lab-apworld-door-map — the last door-A hand-over's atlases: `{put: [atlas_id], refused: [{atlas_id, why}]}`. */
         this.lastAtlasHandover = { put: [], refused: [] };
         /**
@@ -371,6 +373,7 @@ export class ProcgenLabPanelUI {
             if (!addressedTo(data, this.iframeId)) return;
             this.lastState = data;
             this.connected = true;
+            if (data.sendRefused !== undefined && data.sendRefused === this.presses) this._note(LOAD_OVER_EDITS_TEXT, true);
             this._render();
         });
         this._on(LAB_EVENTS.levelChanged, (data) => {
@@ -513,12 +516,12 @@ export class ProcgenLabPanelUI {
      * ══════════════════════════════════════════════════════════════════ */
 
     /** Load a level payload into the frame. Queued while it is not connected. */
-    load(payload, { library = null, original = null, destination = null, opening = null } = {}) {
+    load(payload, { library = null, original = null, destination = null, opening = null, send = null } = {}) {
         // ⛓ F3 — `library` (`{lineageId, parent}`) is labProtocol's optional field, sent only when given
         // ⛓ F2 — `original` (a view-only room's ORIGINAL, beside the document) likewise: absent unless given
         const message = {
             ...this._address(), payload, ...(library ? { library } : {}), ...(original ? { original } : {}),
-            ...(destination ? { destination } : {}), ...(opening ? { opening } : {}),
+            ...(destination ? { destination } : {}), ...(opening ? { opening } : {}), ...(send ? { send } : {}),
         };
         assertLoad(message);
         if (!this.connected) {
@@ -586,6 +589,7 @@ export class ProcgenLabPanelUI {
      * ══════════════════════════════════════════════════════════════════ */
 
     _sendFromBox() {
+        this.presses += 1;
         // ⚖ the maintainer 2026-12-20 — another panel's room is open here: a load button does nothing, and says so
         const now = this.lastState?.opening;
         if ([OPENING_HELD, OPENING_OPEN].includes(now?.state)) {
@@ -603,7 +607,7 @@ export class ProcgenLabPanelUI {
             return;
         }
         try {
-            const sent = this.load(payload);
+            const sent = this.load(payload, { send: this.presses });
             if (sent) this._note('SENT — the page reconstructs it and reports agreement');
         } catch (e) {
             this._note(e.message, true);
@@ -611,6 +615,7 @@ export class ProcgenLabPanelUI {
     }
 
     _takeIntoBox() {
+        this.presses += 1;
         if (!this.lastLevel) {
             this._note('nothing to take yet — the page has not reported a level '
                 + '(procgenLab:levelChanged)', true);

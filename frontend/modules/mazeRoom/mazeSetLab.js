@@ -34,7 +34,7 @@
 import { exitPocketRefusalOf } from './mazeExitPocket.js';
 import { classifyDocument } from '../presets/documentBundle.js';
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
-import { OVERVIEW, inertRulesOf, overlayLocationCount } from '../procgenCore/setEditorCore.js';
+import { OVERVIEW, inertRulesOf, overlayLocationCount, ownReportText } from '../procgenCore/setEditorCore.js';
 import { deriveWorldAtlasOf, worldRulesJsonOf } from '../procgenCore/worldDerivation.js';
 /**
  * ⛓ THE MAZE FLAVOUR'S NAME, from the module that DEFINES it — never the
@@ -57,7 +57,7 @@ import {
     isMazeSetRefusal, locationRuleKey, deriveAtlasOf, readSetCell, rulesJsonOf,
     setRecord as mazeSetRecord, validateForDownload, whatLinksHere,
 } from './mazeSetAdapter.js';
-import { mazeCloseRefusalText } from './mazeCloseRefusal.js';
+import { CLOSE_REFUSAL_TEXTS, mazeCloseRefusalText, worldLinkToDeletedExit } from './mazeCloseRefusal.js';
 import { addedPartsLoss } from './mazeWorldLoss.js';
 /**
  * ⛓⛓ EDITOR INTEGRATION W4 — **SEEDLING'S DOCUMENT HALF, AND ONLY THAT.** See
@@ -903,7 +903,10 @@ export function worldSetBindings({
             exitsOfRoom: (record, room) => exitsOfWorldRoom(record, room, parts)
                 .map((ex) => ({ ...ex, part: partAt(record, room, parts).part.id })),
             validateForDownload: (session) => validateWorldForDownload(session, parts),
-            deriveAtlasOf: (record, d) => deriveWorldAtlasOf(record, { parts, deps: d ?? deps }),
+            deriveAtlasOf: (record, d) => deriveWorldAtlasOf(record, {
+                deps: d ?? deps,
+                parts: withWorldRoomNumbers(record, parts),
+            }),
             rulesJsonOf: (session, d, { compileRegionAtlas } = {}) => {
                 // ⛓ F1 (⚖ the maintainer 920710cc): a world holding a maze room with interior exits is refused by name too
                 for (const span of partSpans(session.record(), parts)) refuseInterior(span.record?.library?.entries);
@@ -921,12 +924,20 @@ export function worldSetBindings({
              */
             closeRoomSession: (setSession, roomSession, room) => {
                 const at = partAt(setSession.record(), room, parts, '`closeRoomSession`');
+                const link = worldLinkToDeletedExit(setSession.record().world?.links, {
+                    part: at.part.id, room: at.local, entry: at.record?.library?.entries?.[at.local], world: roomSession.record(),
+                });
+                if (link !== null) {
+                    throw Object.assign(new Error(`mazeSetLab: closing room ${room} into the world was REFUSED — exit "${link.exit}" was `
+                        + `deleted, and a link ${link.part === null ? 'leads out of it' : `from part "${link.part}" leads to it`}`), { worldLink: link });
+                }
                 return at.part.closeRoomSession(
                     partSessionShim(setSession, at), roomSession, at.local,
                 );
             },
             /** ⛓ …and a refused close is worded by the part that refused it, with the room number this page shows. */
             closeRefusalText: (error, setSession, roomSession, room) => {
+                if (error?.worldLink?.part) return CLOSE_REFUSAL_TEXTS.linkedFromPart(room, error.worldLink.exit, error.worldLink.part);
                 const at = partAt(setSession.record(), room, parts, '`closeRefusalText`');
                 return at.part.closeRefusalText?.(error, partSessionShim(setSession, at), roomSession, at.local, room);
             },
@@ -1057,6 +1068,19 @@ export function worldSetBindings({
         addRoomOp: null,
     };
 }
+
+/** ⛓ The parts, each naming a room by the WORLD's number, the one on screen, when its derivation says a sentence of its own about it. */
+const withWorldRoomNumbers = (record, parts) => partSpans(record, parts).map(({ part, offset }) => ({
+    ...part,
+    deriveAtlasOf: (...args) => {
+        try {
+            return part.deriveAtlasOf(...args);
+        } catch (e) {
+            if (typeof e?.reportTextAt === 'function') e.reportText = e.reportTextAt(offset);
+            throw e;
+        }
+    },
+}));
 
 /** ⛓ lab-maze-small-fixes — what the maze lab says when a room's CLOSE is refused (`mazeCloseRefusal.js`). */
 function closeRefusalText(error, setSession, roomSession, room, shown = room) {
@@ -1225,10 +1249,10 @@ export function worldDownloadMembers(session, parts, { validate = true } = {}) {
 export function worldDoorRows(record, parts, deps) {
     let derived;
     try {
-        derived = deriveWorldAtlasOf(record, { parts, deps });
+        derived = deriveWorldAtlasOf(record, { parts: withWorldRoomNumbers(record, parts), deps });
     } catch (e) {
         if (!(e instanceof Error)) throw e;
-        return { ok: false, why: `the world's atlas does not derive, so there are no exits to `
+        return { ok: false, why: ownReportText(e) ?? `the world's atlas does not derive, so there are no exits to `
             + `offer — ${e.message}` };
     }
     const byPart = new Map();
@@ -1548,7 +1572,7 @@ export function worldPartReportRows(record, parts, deps, {
             + 'counts every part\'s. It therefore reads 0/0 on an empty world and DISAGREES the '
             + 'moment any part holds a location. The per-part rows below are the answer.',
     });
-    for (const part of parts) {
+    for (const part of withWorldRoomNumbers(record, parts)) {
         const partRecord = partRecordOf(record, part);
         let atlas = derivedById.get(part.id) ?? null;
         try {
@@ -1558,7 +1582,7 @@ export function worldPartReportRows(record, parts, deps, {
             rows.push({
                 severity: 'warn',
                 kind: 'inert-rule',
-                text: `part "${part.id}": its own atlas does not derive, so its authored rules `
+                text: ownReportText(e) ?? `part "${part.id}": its own atlas does not derive, so its authored rules `
                     + `cannot be scanned — ${e.message}`,
             });
             continue;

@@ -50,8 +50,8 @@ export const LAB_PALETTE_ENTRIES = Object.freeze(PALETTE_ENTRIES.filter((e) => e
 /**
  * What a button may send: a new signal, or one the room already has, less a lab-made lock's own name (its lock would then open
  * from anywhere) and, for a button that stays down, a pulser's (the engine refuses it). `on`, the selected button, is not named
- * as a sender of its own signal; with nothing else on that signal, its first choice is the signal it has. While something waits
- * for its signal and nothing else sends it, that signal is the only choice: to rewire, erase the button and place it again.
+ * as a sender of its own signal; with nothing else on that signal, its first choice is the signal it has. A signal something waits
+ * for may be left too: the press then says what still waits for it (`strikeLinesAfter`).
  */
 export function buttonSignalChoices(world, latch, on = null) {
     const pulsers = new Set((world?.pulsers ?? []).map((p) => p?.token));
@@ -63,10 +63,6 @@ export function buttonSignalChoices(world, latch, on = null) {
         .map((s) => ({ value: s, names: [...new Set([...waitingFor(world, s), ...signalSources(world).filter((c) => c.signal === s).map((c) => c.name)])].filter((n) => n !== self) }))
         .filter((c) => c.names.length > 0);
     const own = on && !shared.some((c) => c.value === on.signal) ? on.signal : null;
-    // ⛓ F4's "is gone" line would be false for a button that is still there, so its signal stays while something waits for it alone
-    if (on && waitingFor(world, on.signal).length > 0 && !signalSources(world).some((s) => s.signal === on.signal && s.name !== self)) {
-        return [{ value: on.signal, label: STRIKE_TOOL_LABELS.sameSignal(waitingFor(world, on.signal).join(', ')) }];
-    }
     return [{ value: own, label: STRIKE_TOOL_LABELS.newSignal },
         ...shared.map(({ value, names }) => ({ value, label: STRIKE_TOOL_LABELS.sameSignal(names.join(', ')) }))];
 }

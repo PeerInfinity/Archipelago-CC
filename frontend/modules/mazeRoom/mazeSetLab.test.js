@@ -22,7 +22,7 @@ import {
     worldPartDescriptors, worldSetBindings,
 } from './mazeSetLab.js';
 import { deriveWorldAtlasOf, partOfRegion } from '../procgenCore/worldDerivation.js';
-import { reportOver, roomRowsOf } from '../procgenCore/setEditorCore.js';
+import { reportOver, roomRowsOf, ruleTargetsOver } from '../procgenCore/setEditorCore.js';
 import { rulesJsonSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
 import { loadAtlasSchema, loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
 import { reachableRegions, regionsOf } from '../procgenCore/rulesGraph.js';
@@ -31,10 +31,11 @@ import { validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js'
 import { projectRegionToMaze } from '../procgenPipeline/regionAtlasMazeProjection.js';
 import { seedlingMazeProjectionDeps } from '../flashPanel/seedlingAtlasAnalysis.js';
 import { roomsOfSet } from '../seedlingDemo/seedlingSetAdapter.js';
-import { MAZE_CONDITION_DEPS, emptyMazeOverlay, mazeGridFor } from './mazeAtlasDerivation.js';
+import { MAZE_CONDITION_DEPS, emptyMazeOverlay, exitRuleKey, mazeGridFor } from './mazeAtlasDerivation.js';
 import { createEditSession } from '../procgenCore/editCore.js';
+import { worldLinkToDeletedExit } from './mazeCloseRefusal.js';
 import { ADAPTER_FNS } from '../procgenCore/setEditorView.js';
-import { createWorldSetAdapter, worldRecord } from '../procgenCore/worldSetAdapter.js';
+import { createWorldSetAdapter, partSpans, worldRecord } from '../procgenCore/worldSetAdapter.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { classifyDocument } from '../presets/documentBundle.js';
 import { emptyWorld } from '../procgenCore/worldDocument.js';
@@ -784,6 +785,76 @@ describe('⛓ lab-maze-small-fixes — a refused CLOSE in a WORLD, worded by the
             + 'deleted but is still linked to another room. Undo the deletion (Ctrl+Z), or pick exit_1 in room 2\'s exit list and '
             + 'press "DISCONNECT the selected exit". Then close the room.');
     });
+
+    describe('a deleted exit that a link between two parts needs (⚖ the maintainer 2026-12-20)', () => {
+        const SEED = { part: 'seed', room: 1, exit: 'out_teleporter_128_128' };
+        const MAZE = { part: 'mz', room: 0, exit: 'exit_3' };
+        /** The maze part's room `local`, without the exits `gone`, closed into a world with the one link `op`. */
+        const closed = (op, { gone = ['exit_3'], local = 0 } = {}) => {
+            const h = w4Session();
+            if (op) h.go({ op: 'connect', ...op });
+            const world = deserializeMazeWorld(structuredClone(h.session.record().parts.mz.entries[local].payload));
+            world.exits = new Map([...world.exits].filter(([id]) => !gone.includes(id)));
+            const before = h.session.record();
+            const out = closing(h, 2 + local, world);
+            return { ...out, h, stayed: h.session.record() === before };
+        };
+        const REFUSED = 'Room 2 was not closed: exit exit_3 was deleted, but a link from part "seed" leads to it. Remove that link or undo the deletion.';
+
+        it.each([
+            ['a one-way link to it', { from: SEED, to: MAZE, one_way: true }],
+            ['a two-way link, drawn from the other part', { from: SEED, to: MAZE, one_way: false }],
+            ['a two-way link, drawn from the exit', { from: MAZE, to: SEED, one_way: false }],
+        ])('%s: refused with the approved sentence, and nothing is written', (_name, op) => {
+            const { said, stayed } = closed(op);
+            expect(said).toBe(REFUSED);
+            expect(stayed).toBe(true);
+        });
+
+        it('a one-way link OUT of it: refused too, in the general words, because no link leads to it', () => {
+            const { said, stayed } = closed({ from: MAZE, to: SEED, one_way: true });
+            expect(said).toBe('Room 2 ("mz_cross") was not closed, and your edits are still open. Something in this room can\'t be saved. '
+                + 'Undo your last edits, then close the room. The browser console has the details.');
+            expect(stayed).toBe(true);
+        });
+
+        it.each([
+            ['a link to it', { from: SEED, to: MAZE, one_way: true }],
+            ['a one-way link out of it', { from: MAZE, to: SEED, one_way: true }],
+        ])('%s: with the deletion undone the room closes, and the world derives', (_name, op) => {
+            const h = w4Session();
+            h.go({ op: 'connect', ...op });
+            const room = createEditSession(mazeEditAdapter, deserializeMazeWorld(structuredClone(h.session.record().parts.mz.entries[0].payload)));
+            const gone = new Map([...room.record().exits].filter(([id]) => id !== 'exit_3'));
+            expect(closing(h, 2, { ...room.record(), exits: gone }).error).not.toBe(null);
+            expect(closing(h, 2, room.record()).error).toBe(null);
+            expect(() => w4Bindings(h).adapterFns.deriveAtlasOf(h.session.record())).not.toThrow();
+        });
+
+        it.each([
+            ['nothing deleted', { from: SEED, to: MAZE, one_way: true }, { gone: [] }],
+            ['another exit deleted', { from: SEED, to: MAZE, one_way: true }, { gone: ['exit_0'] }],
+            ['no link between the parts', null, {}],
+            ['the exit of the same name in the next room', { from: SEED, to: MAZE, one_way: true }, { local: 1, gone: ['exit_0', 'exit_2'] }],
+        ])('%s: it closes', (_name, op, options) => {
+            const { error, stayed } = closed(op, options);
+            expect(error).toBe(null);
+            expect(stayed).toBe(options.gone?.length === 0); // written, unless the close had nothing to write
+        });
+
+        it('a link of the other part\'s room with the same number is not this room\'s; an exit gone before the room was opened is no deletion', () => {
+            const entry = { payload: { exits: [{ exit_id: 'e' }] } };
+            const none = { exits: new Map() };
+            const to = (part, room, exit) => [{ from: { part: 'a', room: 5, exit: 'x' }, to: { part, room, exit }, one_way: true }];
+            expect(worldLinkToDeletedExit(to('mz', 0, 'e'), { part: 'mz', room: 0, entry, world: none })).toEqual({ exit: 'e', part: 'a' });
+            expect(worldLinkToDeletedExit(to('b', 0, 'e'), { part: 'mz', room: 0, entry, world: none })).toBe(null);
+            expect(worldLinkToDeletedExit(to('mz', 1, 'e'), { part: 'mz', room: 0, entry, world: none })).toBe(null);
+            expect(worldLinkToDeletedExit(to('mz', 0, 'f'), { part: 'mz', room: 0, entry, world: none })).toBe(null);
+            const two = [{ from: { part: 'mz', room: 0, exit: 'e' }, to: { part: 'c', room: 0, exit: 'y' }, one_way: true }, ...to('mz', 0, 'e')];
+            expect(worldLinkToDeletedExit(two, { part: 'mz', room: 0, entry, world: none })).toEqual({ exit: 'e', part: 'a' });
+        });
+    });
+
     it('a Seedling room: no words of its own here, so the page shows the close\'s', () => {
         const h = w4Session();
         const base = h.session.record().parts.seed.rooms[0].source.record;
@@ -1030,6 +1101,46 @@ describe('⛓⛓⛓ W4 — the REPORT rows a world can only answer PER PART', ()
      * prints NEITHER — and the mutant this catches is a world REPORT that says
      * *"every authored rule gates something"* over an overlay it never looked at.
      */
+    it('a maze room with a split floor is named by its number in the WORLD, in REPORT and in the access-rule form', () => {
+        const h = w4Session();
+        const b = w4Bindings(h);
+        const record = structuredClone(h.session.record());
+        const offset = partSpans(record, h.parts).find((s) => s.part.id === 'mz').offset;
+        expect(offset).toBeGreaterThan(0);
+        const entry = record.parts.mz.entries[1];
+        const { width, tiles } = entry.payload;
+        const alone = tiles.findIndex((t, i) => t !== 1 && i % width > 1 && i % width < width - 2 && i > 2 * width && i < tiles.length - 2 * width
+            && i !== entry.payload.entrance.y * width + entry.payload.entrance.x);
+        for (const i of [alone - 1, alone + 1, alone - width, alone + width]) tiles[i] = 1;
+        const why = ruleTargetsOver(record, offset + 1, h.deps, { deriveAtlasOf: b.adapterFns.deriveAtlasOf }).why;
+        expect(why).toMatch(new RegExp(`^Room ${offset + 1} \\("${entry.entry_id}"\\) can't be exported: `));
+        const rep = reportOver({
+            session: { ...h.session, record: () => record }, deps: h.deps, adapterFns: b.adapterFns, document: b.document,
+            ruleKeys: b.ruleKeys, compileRegionAtlas, validateRegionAtlas,
+        });
+        expect(rep.rows.filter((r) => r.kind === 'derive').map((r) => r.text)).toEqual([why]);
+        // the same sentence alone in the part's own row, in the list of doors, and after a refused edit
+        expect(b.reportRows(record, rep).filter((r) => r.kind === 'inert-rule')).toEqual([{ severity: 'warn', kind: 'inert-rule', text: why }]);
+        expect(worldDoorRows(record, h.parts, h.deps)).toEqual({ ok: false, why });
+        const refused = createWorldSetAdapter({ parts: h.parts }).apply(record, {
+            op: 'set-access-rule', room: offset + 1, target: exitRuleKey('exit_3'), rule: { rule: 'True_' },
+        });
+        expect(refused).toEqual({ ok: false, description: why, reason: 'MazeAtlasDerivationError' });
+    });
+
+    it('any other reason a part does not derive keeps today\'s words in all three', () => {
+        const h = w4Session();
+        const b = w4Bindings(h);
+        const record = structuredClone(h.session.record());
+        const offset = partSpans(record, h.parts).find((s) => s.part.id === 'mz').offset;
+        record.parts.mz.entries[1].payload.entrance = { x: 0, y: 0 };
+        expect(b.reportRows(record, null).find((r) => r.severity === 'warn').text).toMatch(/^part "mz": its own atlas does not derive, so its authored rules cannot be scanned — .*stands on a WALL/);
+        expect(worldDoorRows(record, h.parts, h.deps).why).toMatch(/^the world's atlas does not derive, so there are no exits to offer — .*stands on a WALL/);
+        expect(createWorldSetAdapter({ parts: h.parts }).apply(record, {
+            op: 'set-access-rule', room: offset + 1, target: exitRuleKey('exit_3'), rule: { rule: 'True_' },
+        }).description).toMatch(/^world: part "mz": .*stands on a WALL/);
+    });
+
     it('`reportOver` prints neither row for a world, and the binding adds both', () => {
         const h = w4Session();
         const b = w4Bindings(h);

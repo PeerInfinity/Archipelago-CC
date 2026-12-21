@@ -72,11 +72,15 @@ export function stampLibraryIdentity(library, baseId = null) {
 // opts.entryCapabilityCheck(entry): optional substrate-aware hook (F2 wires the
 //   registry's instantiate/capture adapters here) returning { errors: string[] }
 //   for capability-metadata-vs-payload mismatches the pure validator can't see.
+// opts.allowNoExit: a room under construction. An EMPTY `exit_sides` is no error; one that is missing or isn't an array
+//   still is. Default false: only the maze lab's own opening asks for it (`mazeRoom/mazeOpenLibrary.js`), so such a
+//   library is read back there and refused everywhere else.
 export function validateRegionLibrary(library, opts = {}) {
     const errors = [];
     const warnings = [];
     const err = (m) => errors.push(m);
     const warn = (m) => warnings.push(m);
+    const allowNoExit = opts.allowNoExit === true;
     const kinds = opts.knownSubstrates ?? LIBRARY_V1_SUBSTRATES;
     const capCheck = typeof opts.entryCapabilityCheck === 'function' ? opts.entryCapabilityCheck : null;
 
@@ -170,7 +174,8 @@ export function validateRegionLibrary(library, opts = {}) {
         // exit_sides — EDGE sides only: valid, no duplicates; non-empty unless the entry has interior exits
         // (≥ 1 exit of either kind).
         const sides = entry.exit_sides;
-        if (!Array.isArray(sides) || (sides.length === 0 && !(hasInterior && kind === 'procedural'))) {
+        const mayBeEmpty = allowNoExit || (hasInterior && kind === 'procedural');
+        if (!Array.isArray(sides) || (sides.length === 0 && !mayBeEmpty)) {
             err(`${where}.exit_sides must be a non-empty array`);
         } else {
             const seen = new Set();

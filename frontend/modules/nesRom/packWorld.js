@@ -82,8 +82,15 @@
  *                           opened obstacle reports (0 = an ordinary location). A ROM with no host grants it itself
  *   ── S15, arrow traps ──
  *   0x44 2  off_armed_palettes 0 = no room has an arrow trap; else 16 bytes: the background palettes while a room's lanes
- *                           are armed (off_palettes' own = while they are silent)
- *   0x46 2  reserved        0
+ *                           are armed (off_palettes' own = while they are silent). S17: or no pull; else also a room's
+ *                           pulls live (and inert): one block, a room has lanes or pulls
+ *   ── S17, pulls ──
+ *   0x46 2  off_pulls       0 = no room has a pull; else u8 n, n × (u16 the room's off_walls, u16 its table). A table: u8
+ *                           traps (at most 8), traps × 12 bytes: u16 cell, u8 x, u8 y, u16 gate id (its clearance), u16
+ *                           off_disc, u16 off_range (cell bitsets as the walls'; the disc holds the trap's cell; a trap
+ *                           without a range has its disc), u16 off_steps (u8 n, n × (u16 the cell stepped onto, u8 mask:
+ *                           bits 0-3 = the moves (N E S W) that PASS, bits 4-7 = those the trap YIELDS)). The rule:
+ *                           packedStepper `pullStep`. A trap's index is its bit in the state's `armed` byte
  *
  * Room table: room_count × 8 bytes, room id r at index r-1:
  *   +0 u8 width   +1 u8 height   (a cell index is a u16 since v6; width × height ≤ 4096, the engine's tables)
@@ -102,6 +109,7 @@
  *   kind 7 LANE      arg = the token of the room's trap group, + 256 = armed while it is NOT held   arg2 = the look (S15)
  *     a floor cell of an arrow trap's lane: a step that would end on it while the group is armed is refused; one group a
  *     room (features.js `trapLimits`). A lane's wall cells have no entry: they stay plain wall
+ *   kind 8 PULL      arg = 0                               arg2 = the look (S17): a cell a pull reaches, or a trap's own
  *   kind 4 ROCK      arg = the rock's index in the room's rock list (v3)   arg2 = 0
  *     a struck obstacle's cell; it also carries the obstacle's GATE entry (its clearance rule and look), which is open
  *     while the rock is broken (this visit)
@@ -147,7 +155,7 @@ import {
     KIND_EXIT, KIND_GATE, KIND_LOCATION, METATILE_ENTRY_BYTES, OVERLAY_ENTRY_BYTES, PALETTE_BYTES, ROOM_ENTRY_BYTES,
     KIND_ROCK, ROOM_EXT_BYTES, ACTION_ENTRY_BYTES, FACING_NAMES, NO_FACING, MAX_ROOM_ACTIONS, MAX_ROOM_ROCKS,
     ROOM_BLOCKS_BYTES, BLOCK_ENTRY_BYTES, BLOCK_WALK, BUTTON_ENTRY_BYTES, BUTTON_LATCH, MAX_ROOM_BLOCKS, MAX_ROOM_BUTTONS,
-    NO_CELL, KIND_ENTRY, KIND_OPEN, KIND_LANE, LANE_UNLESS, BG_PALETTE_BYTES, ENGINE_MAX_CELLS, OPENER_ENTRY_BYTES, ROCK_HEAD_BYTES,
+    NO_CELL, KIND_ENTRY, KIND_OPEN, KIND_LANE, KIND_PULL, PULL_ENTRY_BYTES, LANE_UNLESS, BG_PALETTE_BYTES, ENGINE_MAX_CELLS, OPENER_ENTRY_BYTES, ROCK_HEAD_BYTES,
 } from './dataFormat.js';
 import { actionItems, DEFAULT_FACING, hasItemActions, sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
 import { LATCH_EVENT_PLAYED } from './features.js';
@@ -322,6 +330,42 @@ class Writer {
     }
     patch16(at, v) { this.bytes[at] = v & 0xFF; this.bytes[at + 1] = v >> 8; }
     raw(arr) { for (const b of arr) this.u8(b); }
+}
+
+/** S17: one room's pull table (the header comment, `0x46`). Equal bitsets are written once. */
+function writePulls(w, world, ids, room) {
+    const { width, height, pulls } = world;
+    const cellOf = (key) => { const [x, y] = key.split(',').map(Number); return y * width + x; };
+    const stepOf = (key) => { const [from, to] = key.split('>').map(cellOf); return { to, dir: [-width, 1, width, -1].indexOf(to - from) }; };
+    w.u8(pulls.length);
+    const at = w.at;
+    for (const p of pulls) {
+        w.u16(cellOf(`${p.x},${p.y}`));
+        w.u8(p.x);
+        w.u8(p.y);
+        w.u16(ids.gates.get(canonicalJson(clearanceRule(world.obstacleLib[p.gate], `room ${room} pull ${p.gate}`))));
+        for (let i = 0; i < 3; i++) w.u16(0); // the disc, the range, the steps: patched below
+    }
+    const written = new Map();
+    const bitset = (field, cells) => {
+        const bits = new Uint8Array((width * height + 7) >> 3);
+        for (const c of cells) { const n = cellOf(c); bits[n >> 3] |= 1 << (n & 7); }
+        const same = bits.join();
+        if (!written.has(same)) { written.set(same, w.at); w.raw(bits); }
+        w.patch16(field, written.get(same));
+    };
+    pulls.forEach((p, i) => {
+        const e = at + i * PULL_ENTRY_BYTES;
+        bitset(e + 6, p.disc);
+        bitset(e + 8, p.range ?? p.disc);
+        const masks = new Map(); // cell stepped onto → bits 0-3 the moves that pass, 4-7 those that yield
+        for (const [keys, shift] of [[p.passes, 0], [p.yields, 4]]) {
+            for (const key of keys) { const { to, dir } = stepOf(key); masks.set(to, (masks.get(to) ?? 0) | (1 << (dir + shift))); }
+        }
+        w.patch16(e + 10, w.at);
+        w.u8(masks.size);
+        for (const [to, mask] of [...masks].sort((a, b) => a[0] - b[0])) { w.u16(to); w.u8(mask); }
+    });
 }
 
 /**
@@ -521,6 +565,13 @@ export function packWorld(rules, opts = {}) {
                 entries.push([cell(x, y), KIND_LANE, token + (group.fires === 'unless_active' ? LANE_UNLESS : 0), look]);
             }
         }
+        // S17: the look of the cells the room's pulls reach (the rule is in the pull table, below)
+        for (const pk of new Set((world.pulls ?? []).flatMap((p) => [...p.disc]))) {
+            const look = art.pullLook.get(`${r.name}|${pk}`);
+            if (look === undefined) continue; // a wall cell
+            const [x, y] = pk.split(',').map(Number);
+            entries.push([cell(x, y), KIND_PULL, 0, look]);
+        }
         entries.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
         const offOverlay = w.at;
         const runs = overlayRuns(entries, width);
@@ -539,6 +590,19 @@ export function packWorld(rules, opts = {}) {
         const from = offRooms + (ids.regions.get(carrierOf(r.name)) - 1) * ROOM_ENTRY_BYTES;
         const to = offRooms + (r.id - 1) * ROOM_ENTRY_BYTES;
         for (let i = 0; i < ROOM_ENTRY_BYTES; i++) w.bytes[to + i] = w.bytes[from + i];
+    }
+
+    // S17: the pulls. The engine finds a room's table by its walls, which every member of a shared world has from its carrier.
+    const pulling = roomNames.filter((r) => isCarrier(r.name) && input.rooms.get(r.name).pulls?.length);
+    sizes.pulls = 0;
+    if (pulling.length > 0) {
+        const at = w.at;
+        const wallsAt = (r) => { const o = offRooms + (r.id - 1) * ROOM_ENTRY_BYTES + 4; return w.bytes[o] | (w.bytes[o + 1] << 8); };
+        w.patch16(0x46, at);
+        w.u8(pulling.length);
+        for (const r of pulling) { w.u16(wallsAt(r)); w.u16(0); }
+        pulling.forEach((r, k) => { w.patch16(at + 1 + k * 4 + 2, w.at); writePulls(w, input.rooms.get(r.name), ids, r.name); });
+        sizes.pulls = w.at - at;
     }
 
     // the art blocks (chr.js)
@@ -768,6 +832,18 @@ export function unpackWorld(bytes) {
         const ov = { n, cell: Uint16Array.from(list, (e) => e[0]), kind: Uint8Array.from(list, (e) => e[1]), arg: Uint16Array.from(list, (e) => e[2]), arg2: Uint16Array.from(list, (e) => e[3]) };
         t.rooms.push({ width, height, entranceX: bytes[e + 2], entranceY: bytes[e + 3], walls, overlay: ov });
     }
+    // S17: each room's pulls; the members of a shared world have their carrier's walls, so its pulls too
+    const pullsAt = new Map();
+    const offPulls = u16(0x46);
+    for (let k = 0; offPulls && k < bytes[offPulls]; k++) {
+        const o = u16(offPulls + 3 + k * 4);
+        pullsAt.set(u16(offPulls + 1 + k * 4), Array.from({ length: bytes[o] }, (_, i) => {
+            const e = o + 1 + i * PULL_ENTRY_BYTES, st = u16(e + 10);
+            return { cell: u16(e), x: bytes[e + 2], y: bytes[e + 3], gate: u16(e + 4), disc: bytes.subarray(u16(e + 6)), range: bytes.subarray(u16(e + 8)),
+                steps: Array.from({ length: bytes[st] }, (_s, j) => ({ cell: u16(st + 1 + j * 3), mask: bytes[st + 3 + j * 3] })) };
+        }));
+    }
+    t.rooms.forEach((room, r) => { room.pulls = pullsAt.get(u16(offRooms + r * ROOM_ENTRY_BYTES + 4)) ?? []; });
     t.itemMax = new Uint8Array(t.itemCount + 1);
     for (let i = 0; i < t.itemCount; i++) t.itemMax[i + 1] = bytes[offItems + i];
     t.entranceRoom = new Uint16Array(t.entranceCount + 1);
