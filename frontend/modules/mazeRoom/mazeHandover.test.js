@@ -454,26 +454,66 @@ describe('Loop mode: the walk that runs, and is paid for, is the one the queue s
     });
 });
 
-// Follows from the general rule. Whether it stays is the maintainer's to say: the walk costs more than the queue showed.
-describe('Reset Player while the Loop queue walks', () => {
-    it.each([['a walk to an exit', { type: 'regionMove', destinationRegion: 'B' }],
-        ['an Explore', { type: 'customAction', actionName: 'explore' }]])('%s goes on from the entrance; the reset itself is free', (_n, action) => {
-        const p = panelIn(Object.assign(room(), { manaEnabled: true }));
-        Object.assign(p, { externalInventory: new Map(), rootElement: { focus() {} }, _perTileMoveCost: () => 1, _loopModeOn: () => true, fogEnabled: true });
-        p._computeVisibleAt = (pos) => new Set([`${pos.x},${pos.y}`]);
+describe('Reset Player while the Loop queue walks does nothing, like the keys', () => {
+    const ACTIONS = [['a walk to an exit', { type: 'regionMove', destinationRegion: 'B' }],
+        ['a walk to a check', { type: 'locationCheck', locationName: 'Chest' }],
+        ['an Explore', { type: 'customAction', actionName: 'explore' }]];
+    /** The queue's block played to its end; `during(p)` once, after two steps. */
+    const play = (action, during = () => {}) => {
+        const w = Object.assign(room(), { manaEnabled: true });
+        w.items.set('6,3', 'key');
+        w.itemLocationNames = new Map([['6,3', 'Chest']]);
+        const p = panelIn(w);
+        Object.assign(p, { externalInventory: new Map(), rootElement: { focus() {} }, fogEnabled: true, _isLoopModeActive: true, _loopModeOn: () => true });
+        Object.assign(p, { _perTileMoveCost: () => 1, _locationTileCost: () => 1, _computeVisibleAt: (c) => new Set([`${c.x},${c.y}`]) });
         p.seenTilesByRegion.set(p._seenSetKey(), new Set(['1,2']));
+        const ended = vi.spyOn(p, '_publishLoopsCompleted').mockImplementation(() => {});
         const gs = getGameStateSingleton();
+        gs.currentMana = 1000;
         const mana = gs.getCurrentMana();
         p._onLoopsSubstrateActionBegan({ action: { sourceRegion: 'A', ...action } });
-        for (let i = 0; i < 3; i++) p._visualizer.step();
-        const paid = mana - gs.getCurrentMana();
-        const { cursor } = p._mazeQueue.snapshot();
-        p._onResetPlayerClick();
-        expect([at(p.state), mana - gs.getCurrentMana(), p._mazeQueue.snapshot().cursor]).toEqual(['1,2', paid, cursor]);
+        const shown = p._mazeQueue.length;
         const trail = [at(p.state)];
-        for (let i = 0; i < 60 && p._loopsDrivenAction && !p._visualizer._awaitingRegionLoad; i++) { p._visualizer.step(); trail.push(at(p.state)); }
-        expect(jumps(trail)).toEqual([]);
-        expect(trail.length).toBeGreaterThan(2);
+        for (let i = 0; i < 80 && p._loopsDrivenAction && !p._visualizer._awaitingRegionLoad; i++) {
+            if (i === 2) during(p);
+            p._visualizer.step();
+            trail.push(at(p.state));
+        }
+        return { p, shown, trail, paid: mana - gs.getCurrentMana(), ended: ended.mock.calls };
+    };
+    const seen = ({ p, ...r }) => ({ ...r, message: p.message, log: p._visualizer._log.length });
+
+    it.each(ACTIONS)('%s: the same walk, cost and end as without the press', (_n, action) => {
+        const quiet = play(action);
+        let changed = null;
+        const pressed = play(action, (p) => {
+            const now = () => JSON.stringify([p.state, p._mazeQueue.snapshot(), p.message, getGameStateSingleton().getCurrentMana()], (k, v) => (v instanceof Set ? [...v] : v));
+            const before = now();
+            p._onResetPlayerClick();
+            changed = now() !== before;
+        });
+        expect(changed).toBe(false);
+        expect(seen(pressed)).toEqual(seen(quiet));
+        expect(pressed.trail.length).toBeGreaterThan(4);
+        // the last step, onto the exit or the check, is the free one
+        if (action.type !== 'customAction') expect(pressed.paid).toBe(pressed.trail.length - 2);
+    });
+
+    it('it works again right after the walk', () => {
+        const { p } = play(ACTIONS[1][1]);
+        expect([p._loopsDrivenAction, at(p.state)]).toEqual([null, '6,3']);
+        p._onResetPlayerClick();
+        expect(at(p.state)).toBe('1,2');
+    });
+
+    it('the bar\'s Reset still resets: the player at the entrance, nothing charged', () => {
+        let there = null;
+        play(ACTIONS[0][1], (p) => {
+            const mana = getGameStateSingleton().getCurrentMana();
+            p._onPlaybackResetClick();
+            there = [at(p.state), p._visualizer.isRunning(), mana - getGameStateSingleton().getCurrentMana()];
+        });
+        expect(there).toEqual(['1,2', false, 0]);
     });
 });
 

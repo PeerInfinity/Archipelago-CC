@@ -2537,6 +2537,7 @@ export class MazeRoomUI {
      * `sameWorld`, so the state made here is kept.
      */
     _onResetPlayerClick() {
+        if (this._loopsDrivenAction) return; // the Loops queue walks the player: ignored, like the keys (⚖ the maintainer 2026-12-21)
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         this._resetPlayer();
         this.rootElement.focus();
