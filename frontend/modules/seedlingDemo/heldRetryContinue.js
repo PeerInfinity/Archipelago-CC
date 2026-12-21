@@ -9,11 +9,15 @@
  * take the retry; their first asks were ~1220 of ~4870 s.
  *
  * ON, two things change:
- *  - THE MARK (`solverBot.withSolveDeadline`): a `SolverBotError` raised after the segment's deadline tripped carries the
- *    deadline (`e.deadline`), as a `SolverRefusal` always did. MEASURED: L40 asks 9aefd2e24297 and c9426fbdccc3 trip
+ *  - THE MARK (`solverBot.withSolveDeadline`, asked by `shouldStop.marksErrors`): in a request that may continue (below),
+ *    a `SolverBotError` raised after the segment's deadline tripped carries the deadline (`e.deadline`), as a
+ *    `SolverRefusal` always did. MEASURED: L40 asks 9aefd2e24297 and c9426fbdccc3 trip
  *    the dashless pass's budget at `walk`; the press kill then skips its HAMMER_SAFETY fallback because the deadline
  *    tripped (`execKillByPressHold`) and rethrows its `SolverBotError` unmarked, so the page counted the budget's
  *    refusal as the room's word and the retry skipped that pass. Marked, the retry runs it: 1642 t -> 1722 t (hitless).
+ *    ⚖ The maintainer, 2026-12-20: *"Yes please."* to keeping it to the requests that may continue. In a request that
+ *    may not (the wasm page's), the mark alone makes the retry repeat the dashless pass: those two asks went 177 -> 259 s
+ *    and 179 -> 286 s, and no other of the 85 moved.
  *  - THE CONTINUE (`jsRuntimeSolver.solveAnytime`, asked by a request's `continueBudgetWork`, which the JS page's
  *    FIRST ask carries: `budget × SOLVE_RETRY_BUDGET_FACTOR`): when the budget trips with no plan in hand, at any site
  *    but `sword-dash`, the attempt does not stop: its work clock is set back to the pass's start and its budget becomes

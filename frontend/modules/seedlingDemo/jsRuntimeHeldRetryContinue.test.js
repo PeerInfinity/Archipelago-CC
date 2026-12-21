@@ -3,7 +3,8 @@
  * retry instead of stopping at the budget, and a budget's refusal carries its mark (`heldRetryContinue.js`).
  *
  *   (a) the switch: ON by default, its env name in the one table, its wrapper restores, the page URL turns it off;
- *   (b) THE MARK — a `SolverBotError` thrown after a tripped deadline carries `deadline` (ON), as before (OFF);
+ *   (b) THE MARK — a `SolverBotError` thrown after a tripped deadline carries `deadline` where the caller's `shouldStop`
+ *       asks for it (`marksErrors`), and only a request that may continue asks (`jsRuntimeHeldRetryMark.test.js`);
  *   (c) `passShouldStop`'s `extend`: asked ONCE, at the ask that would first trip the budget;
  *   (d) THE EQUIVALENCE — a real solve (L39's walk request, the dashless pass cut at a non-dash site) continued from a
  *       small budget answers exactly what the held retry's own request answers (route, work, pass rows);
@@ -12,7 +13,7 @@
  *   (f) SOLVE AHEAD — a continued answer plans no retry; a retry's request never carries `continueBudgetWork`.
  *
  * ── THE MUTATION LIST (measured; each row's reds, the rest green) ──
- *   m1 the mark fix removed (solverBot `withSolveDeadline`'s new arm)          -> (b) "ON: a SolverBotError …"
+ *   m1 the mark fix removed (solverBot `withSolveDeadline`'s new arm)          -> (b) "asked: a SolverBotError …"
  *   m2 the continue allowed at `sword-dash`                                   -> (c) "a `sword-dash` trip …"
  *   m3 no `rebase` (the continued pass keeps the first ask's count)            -> (d)
  *   m4 the page does not count a continued answer as its retry               -> (e) "a continued cut …"
@@ -61,10 +62,10 @@ describe('(b) THE MARK — a solver error after a tripped deadline is the budget
     const tape = loadTape('r9-solve-2');
     const run = () => createRunForStaging(stagingFromTape(tape), SOURCE);
     /** A deadline that trips at once (`planSwordDash` asks `sword-dash` before any work), then `thrown` is raised. */
-    const tripThenThrow = (thrown) => {
+    const tripThenThrow = (thrown, marksErrors = true) => {
         const r = run();
         try {
-            withSolveDeadline({ shouldStop: () => true }, () => {
+            withSolveDeadline({ shouldStop: Object.assign(() => true, { marksErrors }) }, () => {
                 expect(planSwordDash(r, [{ x: r.state.x + 32, y: r.state.y }]).why).toBe('deadline');
                 throw thrown;
             });
@@ -74,15 +75,15 @@ describe('(b) THE MARK — a solver error after a tripped deadline is the budget
         throw new Error('nothing was thrown');
     };
 
-    it('ON: a SolverBotError carries the deadline; its message is unchanged', () => {
+    it('asked: a SolverBotError carries the deadline; its message is unchanged', () => {
         const e = tripThenThrow(new SolverBotError('HAMMER_SAFETY (stub)', { code: 'stub' }));
         expect(e.deadline).toEqual({ tripped: true, first: 'sword-dash', sites: { 'sword-dash': 1 } });
         expect(e.message).toBe('HAMMER_SAFETY (stub)');
     });
 
-    it('OFF: it leaves unmarked, as before the slice', () => withHeldRetryContinue(false, () => {
-        expect(tripThenThrow(new SolverBotError('HAMMER_SAFETY (stub)')).deadline).toBeUndefined();
-    }));
+    it('not asked: it leaves unmarked, as before the slice', () => {
+        expect(tripThenThrow(new SolverBotError('HAMMER_SAFETY (stub)'), false).deadline).toBeUndefined();
+    });
 
     it('a SolverRefusal is marked as it always was; an inner mark stands; a plain Error and an untripped deadline get none', () => {
         const refusal = tripThenThrow(new SolverRefusal('no corridor (stub)'));
@@ -93,7 +94,7 @@ describe('(b) THE MARK — a solver error after a tripped deadline is the budget
         expect(tripThenThrow(inner).deadline.first).toBe('walk');
         expect(tripThenThrow(new Error('plain')).deadline).toBeUndefined();
         let untripped = null;
-        try { withSolveDeadline({ shouldStop: () => false }, () => { throw new SolverBotError('x'); }); } catch (e) { untripped = e; }
+        try { withSolveDeadline({ shouldStop: Object.assign(() => false, { marksErrors: true }) }, () => { throw new SolverBotError('x'); }); } catch (e) { untripped = e; }
         expect(untripped.deadline).toBeUndefined();
     });
 });

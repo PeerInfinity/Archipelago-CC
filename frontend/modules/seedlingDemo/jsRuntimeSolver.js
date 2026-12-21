@@ -942,6 +942,9 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         } : null;
         const shouldStop = passShouldStop(p, { budgetWork, windowWork, planInHand: best?.ok === true, work, limit,
             ...(DASH_ONLY_WINDOW.enabled ? { dashOnly: true } : {}), ...(extend ? { extend } : {}) });
+        // ⛓ seedling-held-retry-continue, THE MARK: only a request that may continue asks for it, so a request without
+        // `continueBudgetWork` (the wasm page's, a held retry's) answers as before the slice
+        if (mayContinue) shouldStop.marksErrors = true;
         // ⛓ RECALIBRATE — a budgeted pass always asks the FINE checkpoints (`FINE_CHECKPOINTS`): the constants
         // above are counted in fine units, so every production path (JS page, wasm arrival, continuation,
         // held retry — all of them requests to this function) spends the unit they were calibrated in.
