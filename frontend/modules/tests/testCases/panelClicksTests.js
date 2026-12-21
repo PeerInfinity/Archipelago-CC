@@ -462,17 +462,23 @@ async function panelClicksLoopMode(tc) {
 }
 
 /** "Add it" while a bot walks the queue's maze: the click lands in the queue and the walk goes on. */
-async function panelClicksWhileWalked(tc) {
+/** A generated world of mazes in Loop mode; `load` puts the player in its start room. */
+function mazeWorld(tc) {
   const { grid, startCell, stats } = arrangeShuffledSpiral({ regionSize: { width: 9, height: 9 }, itemPool: { victory: 3 }, obstaclePool: {},
     seed: 5, regionParams: {}, growthParams: { substrateQuotas: { maze: 3 }, maxItemsPerRegion: 2, startSubstrate: 'maze' } });
   const rules = buildRulesJson(grid, { startCell, seed: 5, enableLoopMode: true, regionXpEffect: 'cost', completionConditionItem: 'victory',
-    procgenMetadata: { driver: 'panel-clicks-while-walked', stop_reason: stats.stopReason } });
+    procgenMetadata: { driver: 'panel-clicks-mazes', stop_reason: stats.stopReason } });
   const load = async () => {
     const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);
-    tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'panelClicksWhileWalked' }, 'tests');
+    tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'panelClicksMazes' }, 'tests');
     await loaded;
     await tc.stateManager.pingWorker('after-rules-load', 3000);
   };
+  return load;
+}
+
+async function panelClicksWhileWalked(tc) {
+  const load = mazeWorld(tc);
   await withStrips(tc, { load, loop: true }, async (t) => {
     const start = t.here();
     const exits = (r) => (t.staticData().regions.get(r)?.exits ?? []).filter((e) => e.connected_region && e.connected_region !== r);
@@ -513,6 +519,97 @@ async function panelClicksWhileWalked(tc) {
   return tc.getOverallResult();
 }
 
+/**
+ * PANEL-CLICKS-2, point 5 and choice A: a new loop while the queue walks the maze, and where a queue begins. The queue
+ * starts in the start room itself (no first hop from the Menu).
+ */
+async function loopsNewLoopWhileWalked(tc) {
+  await withStrips(tc, { load: mazeWorld(tc), loop: true }, async (t) => {
+    const start = t.here();
+    const exit = (t.staticData().regions.get(start)?.exits ?? []).find((e) => e.connected_region && e.connected_region !== start);
+    const room = exit?.connected_region;
+    const target = t.reachable().find((l) => l.region !== start);
+    tc.reportCondition(`a room next to the start (${room}) and a location in reach ("${target?.name}" in ${target?.region})`, !!room && !!target);
+    if (!room || !target) return;
+    t.open('mazeRoomPanel');
+    const maze = await tc.pollForValue(() => getMazePanel(), 'the maze panel', WAIT, 50);
+    t.open('loopsPanel');
+    const button = async (sel) => (await tc.pollForValue(() => document.querySelector(sel), sel, WAIT, 50))?.click();
+    const done = [];
+    const resets = [];
+    const onDone = (d) => done.push(d?.completed);
+    const onReset = () => resets.push(1);
+    tc.eventBus.subscribe('loops:substrateActionCompleted', onDone, 'tests');
+    tc.eventBus.subscribe('loopState:loopReset', onReset, 'tests');
+    /** The queue: one move out of the start room, its block on Bot; back once the maze walks it. */
+    const walk = async () => {
+      t.gs.updatePath(room, exit.name, start);
+      for (const v of resolveQueueBlocks(t.L().getActionQueue()).visits) if (v.name === start) t.L().setBlockMode(start, v.instance, 'bot');
+      t.L().startProcessing();
+      const walks = await tc.pollForCondition(() => !!maze?._loopsDrivenAction && !!t.L()._delegatedAction, 'the queue to walk the maze', WAIT, 5);
+      done.length = 0;
+      resets.length = 0;
+      return walks;
+    };
+    const stopped = () => !maze._loopsDrivenAction && !maze._visualizer.isRunning() && done.length === 0;
+    try {
+      // Clear Queue, during the walk.
+      let walks = await walk();
+      await button('#loop-ui-clear-queue');
+      const at = JSON.stringify(maze.state?.player_pos);
+      await new Promise((r) => { setTimeout(r, 1200); });
+      tc.reportCondition(`Clear Queue during a walk (${walks}): one new loop (${resets.length}), the walk stops and answers nothing, the queue is empty, the player in ${t.here()}`,
+        walks && resets.length === 1 && stopped() && t.queue().filter((q) => !q.startsWith('regionMove')).length === 0
+        && t.here() === start && JSON.stringify(maze.state?.player_pos) === at);
+
+      // Restart, during the walk: the same queue walks again and ends once.
+      walks = await walk();
+      t.L().restartFromStart();
+      const ended = await tc.pollForCondition(() => done.length > 0 && t.here() === room, 'the restarted walk to end', WAIT * 2, 20);
+      tc.reportCondition(`Restart during a walk (${walks}): one new loop (${resets.length}), the queue is walked again, one answer (${JSON.stringify(done)}), the player in ${t.here()}`,
+        walks && resets.length === 1 && ended && done.length === 1 && done[0] === true);
+
+      // Restart with the player in the later room: back to the start room, and the queue runs.
+      await tc.pollForCondition(() => t.L().getProcessingState() !== 'running', 'the queue to finish', WAIT, 20);
+      done.length = 0;
+      const from = t.here();
+      await button('#loop-ui-toggle-restart');
+      const backAt = t.here();
+      const again = await tc.pollForCondition(() => done.length > 0 && t.here() === room, 'the second run to end', WAIT * 2, 20);
+      tc.reportCondition(`Restart in ${from}: the player is in ${backAt} at once and the queue runs to its end (${JSON.stringify(done)})`,
+        from === room && backAt === start && again && done.length === 1 && done[0] === true);
+
+      // "Rebuild" by a click, during the walk.
+      t.L().clearQueue();
+      t.answer(true);
+      t.choose('locations', 'loops.queueLocation', 'rebuild');
+      const card = await t.card('locations', target.name);
+      walks = await walk();
+      card?.click();
+      const rebuilt = await tc.pollForCondition(() => t.queue().at(-1) === `locationCheck:${target.name}`, 'the rebuilt queue', WAIT, 10);
+      await new Promise((r) => { setTimeout(r, 600); });
+      tc.reportCondition(`"Rebuild" during a walk (${walks}): one new loop (${resets.length}), the walk answers nothing (${JSON.stringify(done)}), the queue leads to "${target.name}" ([${t.queue().join(' | ')}])`,
+        walks && rebuilt && resets.length === 1 && done.length === 0 && t.here() === start);
+
+      // "Add it" in a later room with an empty queue: refused, with the banner; Start is offered nothing.
+      t.L().clearQueue();
+      t.choose('locations', 'loops.queueLocation', 'append');
+      const banner = document.querySelector('#loop-feedback-banner');
+      if (banner) banner.style.display = 'none';
+      const empty = t.queue().join(' | ');
+      (await t.card('locations', target.name))?.click();
+      await tc.pollForCondition(() => banner?.style.display !== 'none', 'the banner', 5000, 20);
+      tc.reportCondition(`"Add it" on "${target.name}" with an empty queue is refused, and the Loops banner says so ("${banner?.textContent}")`,
+        t.queue().join(' | ') === empty && banner?.style.display !== 'none' && banner.textContent.includes('Rebuild') && !t.checked(target.name));
+    } finally {
+      tc.eventBus.unsubscribe('loops:substrateActionCompleted', onDone, 'tests');
+      tc.eventBus.unsubscribe('loopState:loopReset', onReset, 'tests');
+      t.L().stopProcessing();
+    }
+  });
+  return tc.getOverallResult();
+}
+
 for (const [id, name, description, testFunction] of [
   ['panel-clicks-send-bot-adventure', 'Panel clicks: "Send the bot" in the Locations and Exits panels (Adventure)',
     'Adventure, Loop mode off. "Check it now" checks at once; set to "Send the bot", a click on an open exit and on a location of '
@@ -531,6 +628,10 @@ for (const [id, name, description, testFunction] of [
   ['panel-clicks-while-walked', 'Panel clicks: "Add it to the Loops queue" while a bot walks the queue\'s maze',
     'A generated maze world in Loop mode, its first block on Bot: during the walk a click on a location card goes into the queue '
     + 'once, nothing is checked, and the walk ends as it would.', panelClicksWhileWalked],
+  ['loops-new-loop-while-walked', 'Loops: Clear Queue, Restart and "Rebuild" while the queue walks a maze',
+    'A generated maze world in Loop mode, its queue starting in the start room. Clear Queue, Restart and "Rebuild" each begin one new '
+    + 'loop, stop the walk without an answer and take the player to the start room; "Add it" in a later room with an empty queue is '
+    + 'refused with the Loops banner.', loopsNewLoopWhileWalked],
 ]) {
   registerTest({ id, name, description, testFunction, category: 'Playback Bot', enabled: false });
 }

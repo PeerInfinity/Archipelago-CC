@@ -365,6 +365,7 @@ export class MazeRoomUI {
         // path entry (the queue already has the original).
         this._loopsDrivenAction = null;
         this._unsubLoopsBegan = null;
+        this._unsubLoopsNewLoop = null;
 
         // Playback control bar — Phase 1.3 stub mount. Actions log to
         // the console for now; Phase 3 wires them to the visualizer.
@@ -560,6 +561,7 @@ export class MazeRoomUI {
         this._subscribeToManaChanges();
         this._subscribeToCostDataChanges();
         this._subscribeToLoopsQueue();
+        this._subscribeToLoopsNewLoop();
         this._subscribeToActiveSubstrate();
         this._subscribeToRulesData();
         this._subscribeToRulesPending();
@@ -1169,6 +1171,24 @@ export class MazeRoomUI {
         eventBus.subscribe('loops:substrateActionBegan', handler, 'mazeRoom');
         this._unsubLoopsBegan = () =>
             eventBus.unsubscribe?.('loops:substrateActionBegan', handler, 'mazeRoom');
+    }
+
+    /**
+     * The Loops queue began a new loop (Clear Queue, "Rebuild", Restart, out of mana): the walk it was driving here is over.
+     * No `loops:substrateActionCompleted`: it would answer an action of the NEW queue. The tracking goes first, because
+     * stopping a walk that waits for Archipelago reports it. The player's own walk and the Playback Bot's go on.
+     */
+    _subscribeToLoopsNewLoop() {
+        if (!eventBus?.subscribe) return;
+        const handler = () => {
+            if (!this._loopsDrivenAction) return;
+            this._clearLoopsDrivenTracking();
+            this._visualizer?.stop?.();
+            this._clearPendingEntries();
+            this.render();
+        };
+        eventBus.subscribe('loopState:loopReset', handler, 'mazeRoom');
+        this._unsubLoopsNewLoop = () => eventBus.unsubscribe?.('loopState:loopReset', handler, 'mazeRoom');
     }
 
     _onLoopsSubstrateActionBegan(data) {
@@ -2235,6 +2255,7 @@ export class MazeRoomUI {
         if (this._unsubManaChanged) { this._unsubManaChanged(); this._unsubManaChanged = null; }
         if (this._unsubCostData) { this._unsubCostData(); this._unsubCostData = null; }
         if (this._unsubLoopsBegan) { this._unsubLoopsBegan(); this._unsubLoopsBegan = null; }
+        if (this._unsubLoopsNewLoop) { this._unsubLoopsNewLoop(); this._unsubLoopsNewLoop = null; }
         if (this._unsubActiveSubstrate) { this._unsubActiveSubstrate(); this._unsubActiveSubstrate = null; }
         if (this._unsubRulesLoaded) { this._unsubRulesLoaded(); this._unsubRulesLoaded = null; }
         if (this._unsubRulesPending) { this._unsubRulesPending(); this._unsubRulesPending = null; }

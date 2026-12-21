@@ -3011,6 +3011,12 @@
             "_comment": "PANEL-CLICKS-2: Add it to the Loops queue while a delegated maze walk goes on."
         },
         {
+            "id": "loops-new-loop-while-walked",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "PANEL-CLICKS-2: a new loop (Clear Queue, Restart, Rebuild) during a delegated maze walk, and the refusal of a queue that would begin in a later room."
+        },
+        {
             "id": "playback-bot-direct-reachable",
             "enabled": true,
             "category": "Playback Bot",
