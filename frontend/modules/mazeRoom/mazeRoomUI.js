@@ -2450,7 +2450,7 @@ export class MazeRoomUI {
             msg.textContent = this.message;
             line.appendChild(msg);
         }
-        // Read-only while the loops queue drives the walk (as the queue).
+        // Greyed out during any automatic walk.
         const itemRow = this._renderItemActionButtons();
         if (itemRow) line.appendChild(itemRow);
         const inv = this._renderInventory();
