@@ -201,10 +201,10 @@ describe('fidelity WANDTRAPBODIES — the census (what a shot still cannot place
         });
     }, 120000);
 
-    it('a room whose only unplaced bodies are trap bodies fires ON; a residue class still refuses by name (L59: turret)', () => {
+    it('a room whose only unplaced bodies are trap bodies fires ON; with `wandShotEnemyBodies` OFF a residue class still refuses by name (L59: turret)', () => {
         const press = (level, boot) => parseTape(JSON.stringify({ ...wandTrapTape('a-live'), boot, tick_count: 20 }));
         expect(playTo(press(63, { level: 63, x: 24, y: 104 }), { [KEY]: true }).error).toBeNull();
-        const r59 = playTo(press(59, { level: 59, x: 32, y: 128 }), { [KEY]: true });
+        const r59 = playTo(press(59, { level: 59, x: 32, y: 128 }), { [KEY]: true, wandShotEnemyBodies: false });
         expect(r59.error).toMatch(/a WandShot in level 59 would collide with 1 Enemy-typed bod\(ies\) this run cannot place: turret@152,64\./);
     });
 });

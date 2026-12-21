@@ -136,7 +136,8 @@ describe('SPEAR_PRESS_GATE_WAIT — the one reader', () => {
 
 describe('the witness: a spear thrust pressed inside a WandShot window (r8-solve-11 staging, L63)', () => {
     const levelSource = atlasLevelSource();
-    const WAND_KEYS = { wandShotTrapBodies: true, wandShotEnemyBodies: true };
+    // ⛓ `wandShotChaserHit` OFF: these rows' recorded end is its refusal. It ships ON (the wand-shot group); the last row runs it.
+    const WAND_KEYS = { wandShotTrapBodies: true, wandShotEnemyBodies: true, wandShotChaserHit: false };
     const fixture = () => {
         const tape = parseTape(JSON.parse(readFileSync(join(HERE, 'fixtures', 'tapes', 'r8-solve-11.json'), 'utf8')));
         const staging = solveStaging(stagingFromTape(tape));
@@ -151,16 +152,21 @@ describe('the witness: a spear thrust pressed inside a WandShot window (r8-solve
     // ⛓ BEFORE pin: recorded with WALK_BLADE_ARM OFF (ON by default since the WBA-arm flip). ON, the walks select the
     // held sword, so none fires the wand at the jellyfish: the gate is asked 4 times (one 2-tick wait at t6) and the
     // solve reaches (0,96) hitless in 390 t.
-    const solve = (on) => withWalkBladeArm(false, () => withContactFidelity(WAND_KEYS, () => withSpearPressGateWait(on, () => {
+    const solve = (on, keys = WAND_KEYS) => withWalkBladeArm(false, () => withContactFidelity(keys, () => withSpearPressGateWait(on, () => {
         const staging = fixture();
         const run = replayTape({ staging, perTick, levelSource, equips, scratchPersistence: true });
         expect(run.progress('primaryWeapon')).toBe('wand');
         expect(run.progress('slashInfo').openUntil.wanding).toBe(7);
         resetSpearPressGateWaitCounts();
         try {
-            solveFromTape({ staging, perTick, live: liveOf(run), levelSource, scratchPersistence: true, equips,
+            const plan = solveFromTape({ staging, perTick, live: liveOf(run), levelSource, scratchPersistence: true, equips,
                 solverGoal: { kind: 'reach-exit', exit: { x: 0, y: 96 } } });
-            return { error: null, counts: structuredClone(SPEAR_PRESS_GATE_WAIT_COUNTS) };
+            const counts = structuredClone(SPEAR_PRESS_GATE_WAIT_COUNTS);
+            // the plan's keys and equips on a fresh run, after the prefix
+            const fresh = replayTape({ staging, levelSource, scratchPersistence: true,
+                perTick: [...perTick, ...plan.solution.map((k) => new Set(k))],
+                equips: new Map([...equips, ...[...(plan.equipsAt ?? [])].map(([i, slot]) => [i + perTick.length, slot])]) });
+            return { error: null, counts, ticks: plan.solution.length, hits: fresh.ledger('playerHits').length, level: fresh.level };
         } catch (e) {
             return { error: String(e.message), counts: structuredClone(SPEAR_PRESS_GATE_WAIT_COUNTS) };
         }
@@ -179,5 +185,11 @@ describe('the witness: a spear thrust pressed inside a WandShot window (r8-solve
         // not a solve: the walk to route step 2 fires the still-selected wand at a jellyfish (a hand-over, see the report)
         expect(error).not.toContain('route step 1/4');
         expect(error).toMatch(/^levelRun: a wand shot \(wand@63#\d+\) reached the enemy "jellyfish@160,64"/);
+    });
+
+    it('ON with `wandShotChaserHit` ON: the shot lands on the jellyfish and the request solves into L61, 483 t hitless (WALK_BLADE_ARM OFF: the shipped plan is 390 t)', () => {
+        const r = solve(true, { ...WAND_KEYS, wandShotChaserHit: true });
+        expect(r.error).toBeNull();
+        expect(r).toMatchObject({ ticks: 483, hits: 0, level: 61 });
     });
 });
