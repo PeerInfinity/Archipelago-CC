@@ -1975,7 +1975,7 @@ export function createRuntimeSolver({
         const passes = heldRetryPasses(passesAfter(p.request.passes ?? ANYTIME_PASSES, p.handle.answered ?? 0), cut);
         if (passes.length === 0) return false;
         const next = p.budget * SOLVE_RETRY_BUDGET_FACTOR;
-        // eslint-disable-next-line no-unused-vars -- ⛓ seedling-held-retry-continue: the retry is not continued again
+        // ⛓ seedling-held-retry-continue: the retry is not continued again
         const { continueBudgetWork: _continue, ...asked } = p.request;
         const request = { ...asked, passes, budgetWork: next };
         const budgets = [...p.budgets, next];
