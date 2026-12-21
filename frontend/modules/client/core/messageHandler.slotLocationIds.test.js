@@ -9,7 +9,7 @@
  * is kept, and _serverLocationIdFor answers null for an id outside it: an event, checked locally.
  *
  * Rows: the set itself; before any Connected nothing changes; after it the goal and a non-goal event are ID-less
- * (single check, the Timer's batch split, a held game check replayed after Connected), an id'd location still
+ * (single check, a batch's split, a held game check replayed after Connected), an id'd location still
  * sends; the set is refreshed at every Connected (a reconnect to another room).
  */
 
@@ -203,7 +203,7 @@ describe('the derived goal named in the DataPackage takes the ID-less path', () 
     expect(goalFrames()).toHaveLength(1);
   });
 
-  it('the Timer\'s batch: split puts the goal and the event under idless, the id\'d one under ids', async () => {
+  it('a batch: split puts the goal and the event under idless, the id\'d one under ids', async () => {
     await connectAndLogIn();
     const out = await messageHandler.splitLocationChecks(['Bottom Left Chest', GOAL, EVENT]);
     expect(out).toEqual({ ids: [1001], idless: [GOAL, EVENT] });

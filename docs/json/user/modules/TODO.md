@@ -53,7 +53,6 @@ Background modules that power the UI panels — useful for users who want to und
 
 - [ ] stateManager.md — Game state, logic evaluation, and accessibility
 - [ ] client.md — WebSocket connection to the Archipelago server
-- [ ] timer.md — Automated location checking timer logic
 - [ ] discovery.md — Discovered state tracking for Archipelago Loops
 - [ ] sphereState.md — Sphere log data and progression tracking
 - [ ] metaGame.md — Scripted/tutorial experience orchestration

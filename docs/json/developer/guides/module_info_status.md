@@ -60,7 +60,6 @@ Generated: 2026-01-10T19:59:58.329Z
 | sphereState | sphereState | ❌ | ❌ | ❌ | ❌ | Manages sphere log data and... | ❌ | ❌ | ❌ |
 | stateManager | stateManager | ❌ | ❌ | ❌ | ❌ | Core game state management ... | ❌ | ❌ | ❌ |
 | testModule | testModule | ❌ | ❌ | ❌ | ❌ | A simple panel loaded dynam... | ❌ | ❌ | ❌ |
-| timer | timer | ❌ | ❌ | ❌ | ❌ | Manages the location check ... | ❌ | ❌ | ❌ |
 | windowAdapter | windowAdapter | ❌ | ❌ | ❌ | ❌ | Adapter for window-based mo... | ❌ | ❌ | ❌ |
 
 ## Legend

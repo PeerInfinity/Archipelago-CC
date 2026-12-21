@@ -94,13 +94,13 @@ The project includes end-to-end multiclient tests that verify client-server comm
 The multiclient tests (`test_json/e2e/multiclient.spec.js`) support two configurations:
 
 1. **Multi-Client Test (Default)**: Tests both clients simultaneously
-   - Client 1: Sends location checks via automatic timer
+   - Client 1: Checks every location in batches and sends the checks
    - Client 2: Receives location checks from the server
    - Verifies that both clients stay synchronized
    - Run with: `npx playwright test test_json/e2e/multiclient.spec.js`
 
 2. **Single-Client Test**: Tests only one client
-   - Useful for debugging client connection and timer functionality
+   - Useful for debugging the client connection
    - Run with: `ENABLE_SINGLE_CLIENT=true npx playwright test test_json/e2e/multiclient.spec.js`
 
 **Running Multiclient Tests:**
