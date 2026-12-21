@@ -6193,7 +6193,42 @@
             }
           }
         ],
-        "locations": []
+        "locations": [
+          {
+            "name": "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+            "id": null,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Ghost Spear"
+              }
+            },
+            "item": {
+              "name": "L60 flag 0: lock@128,80 cleared",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true,
+            "event_id": "flag:L60:0",
+            "event_kind": "game_state",
+            "obstacle": {
+              "level": 60,
+              "tag": 0,
+              "class": "lock",
+              "x": 128,
+              "y": 80
+            },
+            "action": {
+              "verb": "opened by its activation group (turnOff)",
+              "item": null
+            },
+            "side": "level_60__r5c9",
+            "across": [],
+            "credit_of": "L60 flag 0: lock@128,80 cleared"
+          }
+        ]
       },
       "level_61__r0c7": {
         "name": "level_61__r0c7",
@@ -11282,14 +11317,46 @@
             "name": "level_101__r4c9 -> level_102__r5c9",
             "connected_region": "level_102__r5c9",
             "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "L101 flag 0: lightpole@144,64 cleared"
-              }
+              "rule": "True_"
             }
           }
         ],
-        "locations": []
+        "locations": [
+          {
+            "name": "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)",
+            "id": null,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Ghost Spear"
+              }
+            },
+            "item": {
+              "name": "L101 flag 0: lightpole@144,64 cleared",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true,
+            "event_id": "flag:L101:0",
+            "event_kind": "game_state",
+            "obstacle": {
+              "level": 101,
+              "tag": 0,
+              "class": "lightpole",
+              "x": 144,
+              "y": 64
+            },
+            "action": {
+              "verb": "lit by a Spear thrust",
+              "item": "hasSpear"
+            },
+            "side": "level_101__r4c9",
+            "across": [],
+            "credit_of": "L101 flag 0: lightpole@144,64 cleared"
+          }
+        ]
       },
       "level_102__r5c3": {
         "name": "level_102__r5c3",
@@ -11318,13 +11385,7 @@
             "name": "level_102__r5c9 -> level_101__r4c9",
             "connected_region": "level_101__r4c9",
             "access_rule": {
-              "rule": "HasAny",
-              "args": {
-                "item_names": [
-                  "Ghost Spear",
-                  "L101 flag 0: lightpole@144,64 cleared"
-                ]
-              }
+              "rule": "True_"
             }
           },
           {
@@ -12551,7 +12612,7 @@
         "classification": "progression",
         "event": true,
         "type": "Event",
-        "max_count": 1
+        "max_count": 2
       },
       "L63 flag 1: lightpole@64,88 cleared": {
         "name": "L63 flag 1: lightpole@64,88 cleared",
@@ -12650,7 +12711,7 @@
         "classification": "progression",
         "event": true,
         "type": "Event",
-        "max_count": 1
+        "max_count": 2
       },
       "L112 flag 1: rocklock@112,16 cleared": {
         "name": "L112 flag 1: rocklock@112,16 cleared",
@@ -12704,7 +12765,7 @@
       "Health": 1,
       "L0 flag 1: breakablerock@288,176 cleared": 1,
       "L0 flag 4: breakablerock@80,112 cleared": 1,
-      "L101 flag 0: lightpole@144,64 cleared": 1,
+      "L101 flag 0: lightpole@144,64 cleared": 2,
       "L11 flag 0: chest@32,48 cleared": 1,
       "L112 flag 1: rocklock@112,16 cleared": 1,
       "L113 flag 0: finaldoor@112,0 cleared": 1,
@@ -12737,7 +12798,7 @@
       "L48 flag 1: bosslock@48,144 cleared": 1,
       "L53 flag 2: lock@144,208 cleared": 1,
       "L58 flag 1: yeti@56,56 cleared": 1,
-      "L60 flag 0: lock@128,80 cleared": 1,
+      "L60 flag 0: lock@128,80 cleared": 2,
       "L62 flag 0: lightpole@120,200 cleared": 1,
       "L63 flag 1: lightpole@64,88 cleared": 1,
       "L63 flag 6: lightpole@48,272 cleared": 1,
@@ -12834,6 +12895,7 @@
       "Level 055 - Boss Key 3": "Blue Key",
       "L58 flag 1: yeti@56,56 cleared": "L58 flag 1: yeti@56,56 cleared",
       "L60 flag 0: lock@128,80 cleared": "L60 flag 0: lock@128,80 cleared",
+      "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)": "L60 flag 0: lock@128,80 cleared",
       "L63 flag 1: lightpole@64,88 cleared": "L63 flag 1: lightpole@64,88 cleared",
       "L62 flag 0: lightpole@120,200 cleared": "L62 flag 0: lightpole@120,200 cleared",
       "L63 flag 7: lightpole@112,272 cleared": "L63 flag 7: lightpole@112,272 cleared",
@@ -12847,6 +12909,7 @@
       "Level 079 - Darksuit": "Dark Suit",
       "L99 flag 0: lock@80,96 cleared": "L99 flag 0: lock@80,96 cleared",
       "L101 flag 0: lightpole@144,64 cleared": "L101 flag 0: lightpole@144,64 cleared",
+      "L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)": "L101 flag 0: lightpole@144,64 cleared",
       "Level 106 - Ghostsword": "Ghost Sword Fusion",
       "Level 109 - Firewand": "Fire Wand Fusion",
       "L112 flag 1: rocklock@112,16 cleared": "L112 flag 1: rocklock@112,16 cleared",
