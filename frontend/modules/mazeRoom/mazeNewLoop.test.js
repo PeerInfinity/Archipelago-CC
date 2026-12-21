@@ -12,6 +12,7 @@ import { createGameStateSingleton, _testOnly_resetGameStateSingleton } from '../
 import { fireLoopResetTeleport } from '../resourceChannels/resourceChannelsLibrary.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
+import { PlaybackBotUI } from '../playbackBot/playbackBotUI.js';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { createWorld, setItem } from './mazeRoomEngine.js';
@@ -21,7 +22,7 @@ beforeAll(installRafShim);
 afterAll(uninstallRafShim);
 
 const OTHER = { S: 'A', A: 'B' };
-let gs, loops, panel, log, sent, worlds, unsubs;
+let gs, loops, panel, log, sent, worlds, unsubs, hear;
 
 /** A room 9 wide: the entrance (1,2), a mana tile (3,2), an exit at (8,2) and, in A, a check at (2,2) and one ON the exit. */
 function room(id) {
@@ -81,6 +82,7 @@ beforeEach(() => {
     log = [];
     sent = [];
     unsubs = [];
+    hear = () => {};
     const bus = {
         publish: (e, d) => { log.push(e); eventBus.registerPublisher(e, 'test'); eventBus.publish(e, d, 'test'); },
         subscribe: (e, cb) => { eventBus.subscribe(e, cb, 'test'); unsubs.push(() => eventBus.unsubscribe(e, cb, 'test')); return () => {}; },
@@ -105,6 +107,7 @@ beforeEach(() => {
                 log.push(`move ${data.targetRegion}`);
                 if (worlds[data.targetRegion]) load(data.targetRegion);
                 gs.setCurrentRegion(data.targetRegion, data.fromReset ? { fromReset: true } : {});
+                hear(data);
             } else if (name === 'system:locationCheck') {
                 log.push('check');
                 sent.push({ ...data, playerAt: at(), gate: loops.evaluateActionGate({ kind: 'location', regionName: data.regionName, eventName: name, data }).allowed });
@@ -236,14 +239,43 @@ describe('the turn count starts at 0, so the first report is no wait and the fir
     it('after a new loop at the start, whatever the old loop had counted', () => {
         panel._visualizer._state.turn = 5;
         panel._onVisualizerChange();
-        loops.restartFromStart();
         const deduct = vi.spyOn(gs, 'deductMana');
+        loops.restartFromStart();
         panel._loopsDrivenAction = { type: 'regionMove', sourceRegion: 'S', destinationRegion: 'A' };
         panel._onVisualizerChange();
-        expect([panel.state.turn, deduct.mock.calls.length]).toEqual([0, 0]);
-        panel._visualizer._state.turn = 1;
+        expect([panel.state.turn, panel._visualizer._state.turn, deduct.mock.calls.length]).toEqual([0, 0, 0]);
+        panel._visualizer._state.turn += 1;
         panel._onVisualizerChange();
         expect(deduct).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('the Playback Bot goes on with its list after a new loop', () => {
+    it.each([['S', 'far gem'], ['A', 'far gem']])('while it walks in %s to "%s"', async (region, target) => {
+        gs.setLoopModeActive(false); // in Loop mode its runner plays the queue instead (`loops/newLoopSequence.test.js`)
+        panel._isLoopModeActive = false;
+        setItem(worlds[region], 6, 2, 'gem');
+        worlds[region].itemLocationNames.set('6,2', target);
+        const steps = [{ region: 'S', exitUsed: null }, { region: 'A', exitUsed: 'from S' }];
+        const bot = new PlaybackBotUI({
+            getSphereData: () => [{ sphereIndex: 0, fractionalIndex: 1, locations: [target] }],
+            getStaticData: () => ({ regions: new Map(['S', 'A'].map((id) => [id, { locations: id === region ? [{ name: target }] : [] }])) }),
+            getActiveController: () => panel.getPlaybackController(),
+            pathFinder: { findPathWithExits: (from, to) => (from === 'S' && to === 'A' ? { steps, length: 1 } : null) },
+        });
+        hear = (data) => bot.onRegionMove(data);
+        if (region === 'A') { load('A'); gs.setCurrentRegion('A'); }
+        bot.onRegionMove({ targetRegion: region });
+        bot.play();
+        await vi.advanceTimersByTimeAsync(300);
+        expect([panel._visualizer.isRunning(), sent.some((s) => s.locationName === target)]).toEqual([true, false]);
+        log.length = 0;
+        sent.length = 0;
+        gs.currentMana = 0;
+        fireLoopResetTeleport({ sourceRegion: region, dispatcher: MazeRoomUI.moduleApis.dispatcher });
+        expect([count('gameState:loopReset'), at()]).toEqual([1, 'S S 1']);
+        await vi.advanceTimersByTimeAsync(20000);
+        expect(sent.map((s) => s.locationName).at(-1)).toBe(target);
     });
 });
 
@@ -293,6 +325,16 @@ describe('the last mana by hand in a Loops block', () => {
             hand(moveEntry('E'));
             expect([sent.map((s) => s.locationName), log.filter((n) => n.startsWith('move')), at(), gs.getCurrentMana()])
                 .toEqual([[name], ['move S'], 'S S 1', gs.getMaxMana()]);
+        });
+        it('a loop that the panel started itself says nothing about a later step, also when new rules count from 0 again', () => {
+            hand(moveEntry('E')); // the panel's own new loop
+            gs.setLoopModeActive(true);
+            panel._isLoopModeActive = true;
+            gs.loopResetCount = 0;
+            drive('manual', 0.001);
+            sent.length = 0;
+            hand(moveEntry('E'));
+            expect([gs.loopResetCount, sent.map((s) => s.locationName)]).toEqual([1, ['check']]);
         });
         it('in another room: the room is gone before the check is told, as before', () => {
             gs.setCurrentRegion('A');

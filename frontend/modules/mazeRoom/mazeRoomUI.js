@@ -650,7 +650,8 @@ export class MazeRoomUI {
      * ends (the Loops queue's, a replay, Explore, the bar's, the Playback Bot's, which plans anew). This comes BEFORE the
      * move to the start, so the room that load brings finds nothing under way and no action to answer: an answer would
      * reach the new queue. The tracking goes first, because stopping a walk that waits for Archipelago reports it. The
-     * turn count starts at 0 on both sides, so nothing about the new room is read as a wait that a loop block pays for.
+     * turn count starts at 0 on both sides (a load of the same room keeps the walker's), so nothing about the new room is
+     * read as a wait that a loop block pays for.
      *
      * This is an EXPLICIT subscription rather than a piggyback on the
      * incidental `fromReset` user:regionMove → _adoptLoadedRegion →
@@ -679,6 +680,7 @@ export class MazeRoomUI {
             if (Number.isFinite(count) && count === this._lastConsumableResetCount) return;
             this._lastConsumableResetCount = Number.isFinite(count) ? count : null;
             this._visualizer?.resetCollectedConsumables?.();
+            this._lastVisualizerTurn = 0;
             this._pendingFreshLocationCheck = null;
             this._directExploreActive = false;
             this._stopReplay();
@@ -1185,13 +1187,13 @@ export class MazeRoomUI {
     }
 
     /**
-     * New rules (`paused`): Loops starts over with no `gameState:loopReset`, and the walk its queue was driving here is
-     * over. Every other `loopState:loopReset` ends a new loop that `_subscribeToLoopReset` has already served.
+     * New rules: Loops starts over with no `gameState:loopReset`, and the walk its queue was driving here is over. At the
+     * `loopState:loopReset` of a new loop nothing is driven here: `_subscribeToLoopReset` has already ended it.
      */
     _subscribeToLoopsNewLoop() {
         if (!eventBus?.subscribe) return;
-        const handler = (data) => {
-            if (data?.paused === true && this._loopsDrivenAction) this._endWalkOfTheOldLoop();
+        const handler = () => {
+            if (this._loopsDrivenAction) this._endWalkOfTheOldLoop();
         };
         eventBus.subscribe('loopState:loopReset', handler, 'mazeRoom');
         this._unsubLoopsNewLoop = () => eventBus.unsubscribe?.('loopState:loopReset', handler, 'mazeRoom');
@@ -1772,7 +1774,7 @@ export class MazeRoomUI {
         // continue into the new region after teleport.
         this._visualizer?.stop?.();
 
-        this._ownNewLoop = this._loopCount() + 1;
+        this._ownNewLoop = true;
         fireLoopResetTeleport({
             sourceRegion,
             dispatcher: this.apis?.dispatcher,
@@ -5506,10 +5508,11 @@ export class MazeRoomUI {
                     const lastStep = {
                         world: this.world, regionId: this.currentRegionId, oldPos, newPos: next.player_pos, checked: this._currentCheckedLocations(),
                     };
+                    this._ownNewLoop = false; // whether THIS spend makes the panel start it itself (`_fireLoopReset`)
                     const cost = this._deductMazeStepMana(next.player_pos);
                     // The step took the last mana and a new loop began: the rest of it belongs to the room before.
                     if (this._loopCount() !== loop) {
-                        if (this._ownNewLoop !== this._loopCount() || lastStep.regionId === this.currentRegionId) this._tellPaidCheck(lastStep);
+                        if (!this._ownNewLoop || lastStep.regionId === this.currentRegionId) this._tellPaidCheck(lastStep);
                         return null;
                     }
                     if (this.world?.manaEnabled && !this._loopsDrivenAction) {

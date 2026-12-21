@@ -831,6 +831,7 @@ export class MazeRoomVisualizer {
     resetCollectedConsumables() {
         this._collectedConsumables.clear();
         this._loop += 1; // a step under way sees that its room is over (`_tick`)
+        if (this._state) this._state.turn = 0; // a load of the same room keeps the count (`setWorld`)
     }
 
     /** Renderer query: has this consumable / mana tile been collected? */
