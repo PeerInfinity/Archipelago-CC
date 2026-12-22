@@ -118,6 +118,7 @@ import {
 import { moveEntry } from './mazeKeys.js';
 import { executeMazeEntry, expandEntries, isExitRefused, isRefused } from './mazeQueueExecutor.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { finishThings } from './mazeLabThings.js';
 import { savedThingsSerializer, thingsDeserializer } from './mazeThings.js';
 import { roomLoadError } from './mazePressRefusal.js';
 import { SEED_MAX, rngFor } from './procgenRng.js';
@@ -1086,12 +1087,19 @@ export function applyDirective(state, spec, index) {
         anchorsOffered: out.anchorsOffered,
         anchorsWalked: out.anchorsWalked,
     });
+    const kept = out.outcome === 'KEPT';
+    // The template may stand where a character, object or note stood: they are seated as after an edit.
+    const record = kept ? finishThings(state.record, out.record, { ops: [] }) : out.record;
+    // A room with things: the new base has the edits in it, and folded again an old "Erase entity" would take a character
+    // that has moved there since. Kept nothing: the base and the edits stay, so UNDO still brings an erased one back.
+    const withThings = [state.record, state.baseRecord].some((r) => r?.things?.length);
     return Object.freeze({
         ...state,
-        record: out.record,
+        record,
         /** ⛓ SLICE A2 — a DIRECTIVE is not an EDIT: it moves the base the edit
          *  fold starts from, exactly as a ladder rung does. */
-        baseRecord: out.record,
+        baseRecord: withThings && !kept ? state.baseRecord : record,
+        ...(withThings && kept ? { edits: Object.freeze([]) } : {}),
         trace: Object.freeze([...(state.trace ?? []), ...out.rows]),
         keptTemplates: out.outcome === 'KEPT'
             ? Object.freeze([...state.keptTemplates, template])
