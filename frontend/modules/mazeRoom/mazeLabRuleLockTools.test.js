@@ -1,0 +1,222 @@
+/** F8 lab-maze-rule-locks — the lab's tool "Lock with a rule": which op a click builds, the draft of a selected lock, the form's words, and the lists beside two brushes (⚖ the maintainer 2026-12-22, 21ddceee). */
+import { describe, expect, it } from 'vitest';
+
+import { applyEditOp } from './mazeRoomEditor.js';
+import { deserializeMazeWorld } from './mazeRoomEngine.js';
+import { createEditSession } from '../procgenCore/editCore.js';
+import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { MECHANISM_TOOLS } from './mazeLabMechanismTools.js';
+import { createLabFeatureTool } from './mazeLabFeatureTools.js';
+import { PLACES_LABEL, RULE_LOCK_FORM_TEXTS as T, RULE_LOCK_TOOL, createLabRuleLockTool, placesChoices } from './mazeLabRuleLockTools.js';
+import { room } from './mazeDerivationStatus.fixture.js';
+
+const has = (item_name, count) => ({ rule: 'Has', args: { item_name, ...(count ? { count } : {}) } });
+const M = (more = {}) => ({ M: { id: 'M', name: 'G', clear_set_type: 'rule', clear_rule: has('a'), color: '#123456', ...more } });
+const world = (more = {}, extra = {}) => deserializeMazeWorld(room(['#########', '#P..M..RX', '#...M...#', '#########'],
+    { M: { obstacle: 'M' }, R: { obstacle: 'door_red' } }, { obstacleLib: M(more), ...extra }));
+const open = (more, extra) => createEditSession(mazeEditAdapter, world(more, extra));
+const armed = () => { const t = createLabRuleLockTool(); t.arm(RULE_LOCK_TOOL.kind); return t; };
+/** A click of the page: the tool's op, then the session. */
+const click = (t, s, x, y) => { const op = t.opAt(s.record(), x, y); return op === null || op.refused ? op : s.apply(op); };
+const selected = (more, extra) => { const t = armed(), s = open(more, extra); click(t, s, 4, 1); return { t, s }; };
+
+describe('the approved words (item 1)', () => {
+    it('are the approved ones', () => {
+        expect([RULE_LOCK_TOOL.label, T.newLock, T.thisLock, T.changeThis, T.changeAll(3), T.cancel, T.shared(3), T.unsaved, PLACES_LABEL]).toEqual([
+            'Lock with a rule', 'New lock. It opens with:', 'This lock opens with:', 'Change this tile', 'Change all 3 tiles', 'Cancel',
+            '3 tiles share this lock.', 'The lock\'s rule isn\'t saved yet. Press "Change this tile" or "Cancel" first.', 'Places',
+        ]);
+        expect([T.notAHandRule, T.losesPicture, T.otherSides, T.notExported]).toEqual([
+            'This rule opens the lock in the room. A hand rule only changes what the export asks for.',
+            'If you change this rule, the lock loses its picture and becomes a plain lock.',
+            "From some sides this tile asks for something else. This tool doesn't change that.",
+            'The room can be played, but not exported: with a block, button or strike item in the room, a lock can\'t ask for more than one of an item.',
+        ]);
+    });
+});
+
+describe('clicks', () => {
+    it('arming goes through F3\'s tool and leaves the other tools unarmed', () => {
+        const f = createLabFeatureTool();
+        f.arm(RULE_LOCK_TOOL.kind);
+        expect([f.armed, f.ruleLock.armed, f.mechanism.armed]).toEqual(['ruleLock', 'ruleLock', null]);
+        expect(f.opAt(world(), 4, 1)).toMatchObject({ op: 'setRuleLock' });
+        f.arm(MECHANISM_TOOLS[0].kind);
+        expect(f.ruleLock.armed).toBeNull();
+        expect(f.ruleLock.opAt(world(), 4, 1)).toBeNull();
+    });
+
+    it('on a free tile: a new lock with the form\'s rule; an unfilled form is refused', () => {
+        const t = armed(), s = open();
+        expect(click(t, s, 2, 1).description).toBe('Choose the item that opens the lock first.');
+        t.brush.rule = has('Sword', 1);
+        expect(click(t, s, 2, 1).description).toBe('Placed a lock at (2,1), opened by Sword.');
+        t.brush.rule.args.item_name = 'Wand';
+        expect(s.record().obstacleLib.rule_lock_1.clear_rule).toEqual(has('Sword'));
+    });
+
+    it('on a lock: selects it, and writes nothing', () => {
+        const { t, s } = selected();
+        expect(s.ops()).toEqual([]);
+        expect(t.selectedIn(s.record())).toMatchObject({ x: 4, y: 1, id: 'M', tiles: 2, changed: false });
+        t.holder(s.record()).rule.args.item_name = 'z';
+        expect(s.record().obstacleLib.M.clear_rule).toEqual(has('a'));
+    });
+
+    it('on an obstacle without a rule: refused, and what was selected stays', () => {
+        const { t, s } = selected();
+        expect(click(t, s, 7, 1).refused).toEqual(expect.any(String));
+        expect(t.selectedIn(s.record())).not.toBeNull();
+    });
+
+    it('a view-only room: no selection, so nothing can wait', () => {
+        const t = armed(), s = open();
+        t.viewOnly = true;
+        click(t, s, 4, 1);
+        expect(t.selectedIn(s.record())).toBeNull();
+    });
+});
+
+describe('the draft of a selected lock', () => {
+    const drafted = (rule = has('b')) => { const r = selected(); r.t.holder(r.s.record()).rule = rule; return r; };
+
+    it('waits until it is saved or cancelled, also with another tool', () => {
+        const { t, s } = drafted();
+        expect(t.waits(s.record())).toBe(true);
+        t.arm(null);
+        expect(t.waits(s.record())).toBe(true);
+        expect(t.formIn(s.record())).not.toBeNull();
+        expect(s.ops()).toEqual([]);
+        t.drop();
+        expect(t.waits(s.record())).toBe(false);
+        expect(t.formIn(s.record())).toBeNull();
+    });
+
+    it('an unchanged one goes with the tool, and typing the old rule again is no change', () => {
+        const { t, s } = drafted(has('a', 1));
+        expect(t.waits(s.record())).toBe(false);
+        t.arm(null);
+        expect(t.selected).toBeNull();
+    });
+
+    it('a brush rule never waits', () => {
+        const t = armed();
+        t.brush.rule = has('zz');
+        expect(t.waits(world())).toBe(false);
+    });
+
+    it.each([false, true])('its button saves it (all: %s)', (all) => {
+        const { t, s } = drafted();
+        expect(s.apply(t.changeOp(s.record(), all)).ok).toBe(true);
+        expect(t.waits(s.record())).toBe(false);
+        expect(t.selectedIn(s.record())).toMatchObject({ x: 4, y: 1, tiles: all ? 2 : 1 });
+        expect(s.record().obstacleLib[s.record().obstacles.get('4,2')].clear_rule).toEqual(all ? has('b') : has('a'));
+    });
+
+    it('a field without a usable value waits too, and neither button nor click writes', () => {
+        const { t, s } = selected();
+        t.unread = 'why';
+        expect(t.waits(s.record())).toBe(true);
+        expect([t.changeOp(s.record(), false), t.changeOp(s.record(), true), t.opAt(s.record(), 2, 1)]).toEqual([{ refused: 'why' }, { refused: 'why' }, { refused: 'why' }]);
+        t.drop();
+        expect(t.unread).toBeNull();
+    });
+
+    it('UNDO and REDO under it: an untouched form follows the lock, a changed draft stays and is measured against the lock now', () => {
+        const { t, s } = drafted();
+        s.apply(t.changeOp(s.record(), true));
+        t.formIn(s.record()); // the page draws after every press
+        const rev = t.rev;
+        s.undo();
+        expect(t.waits(s.record())).toBe(false);
+        expect(t.holder(s.record()).rule).toEqual(has('a'));
+        expect(t.rev).toBeGreaterThan(rev);
+        t.holder(s.record()).rule = has('b');
+        s.redo();
+        expect(t.waits(s.record())).toBe(false);
+        t.holder(s.record()).rule = has('c');
+        s.undo();
+        expect(t.waits(s.record())).toBe(true);
+        expect(s.apply(t.changeOp(s.record(), true)).description).toBe('2 locks now open with c.');
+    });
+
+    it('the lock erased, painted away or undone: the draft goes, and the form is the brush\'s', () => {
+        const { t, s } = drafted();
+        s.apply({ op: 'clearEntity', x: 4, y: 1, thingsFirst: true });
+        expect(t.waits(s.record())).toBe(false);
+        expect(t.selected).toBeNull();
+        expect(t.formIn(s.record()).heading).toBe(T.newLock);
+        const n = armed(), r = open();
+        n.brush.rule = has('Sword');
+        click(n, r, 2, 1);
+        click(n, r, 2, 1);
+        n.holder(r.record()).rule = has('Wand');
+        expect(n.waits(r.record())).toBe(true);
+        r.undo();
+        expect(n.waits(r.record())).toBe(false);
+    });
+});
+
+describe('what the form shows', () => {
+    const PRICED = { buttons: [{ x: 2, y: 2, id: 'b' }], buttonLib: { b: { kind: 'button', holds: 'sw_A0' } } };
+    it('nothing without the tool; the brush\'s form; a shared lock; a lock of one tile', () => {
+        expect(createLabRuleLockTool().formIn(world())).toBeNull();
+        expect(armed().formIn(world())).toEqual({ on: null, heading: T.newLock, notes: [T.notAHandRule], changeThis: false, changeAll: 0 });
+        const { t, s } = selected();
+        expect(t.formIn(s.record())).toMatchObject({ heading: T.thisLock, notes: [T.shared(2), T.notAHandRule], changeThis: true, changeAll: 2 });
+        t.selected.rule = has('b');
+        s.apply(t.changeOp(s.record(), false));
+        expect(t.formIn(s.record())).toMatchObject({ notes: [T.notAHandRule], changeThis: true, changeAll: 0 });
+    });
+
+    it('a shared lock with an event: only together', () => {
+        const { t, s } = selected({ events: [{ name: 'ev' }] });
+        const f = t.formIn(s.record());
+        expect(f).toMatchObject({ changeThis: false, changeAll: 2 });
+        expect(f.notes).toContain('These tiles share something the room remembers, so they can only be changed together.');
+    });
+
+    it('a picture, and sides that ask for something else', () => {
+        const { t, s } = selected({ concept: 'guardian' }, { entry_gates: [{ x: 4, y: 1, dir: 'W', gate: 'door_red' }] });
+        expect(t.formIn(s.record()).notes).toEqual([T.shared(2), T.losesPicture, T.otherSides, T.notAHandRule]);
+    });
+
+    it('a count, only in a room with a block, button or strike item, and only where there is an export', () => {
+        for (const [extra, rule, alone, said] of [[PRICED, has('b', 2), false, true], [PRICED, has('b', 1), false, false], [{}, has('b', 2), false, false], [PRICED, has('b', 2), true, false]]) {
+            const t = armed();
+            t.brush.rule = rule;
+            const { notes } = t.formIn(world({}, extra), { alone });
+            expect(notes.includes(T.notExported)).toBe(said);
+            expect(notes.includes(T.notAHandRule)).toBe(!alone);
+        }
+    });
+});
+
+describe('the lists beside the Item and Obstacle brushes (item 2)', () => {
+    const ids = (...a) => placesChoices(...a).map((c) => c.value);
+    it('the obstacles are the coloured key doors the room has; every item the room has; no other brush has a list', () => {
+        const w = world();
+        const doors = ids('obstacle', w, 'door_red');
+        expect(doors).toContain('door_red');
+        expect(doors.length).toBeGreaterThan(1);
+        expect(doors.every((id) => id.startsWith('door_'))).toBe(true);
+        expect(ids('item', w, 'victory')).toEqual(Object.keys(w.itemLib));
+        expect(placesChoices('wall', w)).toBeNull();
+    });
+
+    it('each choice can be placed', () => {
+        const w = world();
+        for (const [type, op] of [['obstacle', 'setObstacle'], ['item', 'setItem']]) {
+            for (const id of ids(type, w, null)) expect(applyEditOp(world(), { op, x: 2, y: 1, id }).ok, id).toBe(true);
+        }
+    });
+
+    it('what the brush places now is listed, wherever it stands in the room\'s own list', () => {
+        const w = world();
+        w.itemLib = { other: { id: 'other' }, ...w.itemLib };
+        expect(ids('item', w, 'victory')[0]).toBe('other');
+        expect(ids('item', w, 'victory')).toContain('victory');
+        expect(ids('obstacle', w, 'M')).toContain('M');
+        expect(ids('obstacle', w, 'door_red')).not.toContain('M');
+    });
+});
