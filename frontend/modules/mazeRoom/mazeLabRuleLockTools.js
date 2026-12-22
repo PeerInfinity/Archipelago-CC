@@ -134,6 +134,12 @@ export function createLabRuleLockTool() {
 
 /* ── the two lists beside the Item and Obstacle brushes ─────────────── */
 
+/**
+ * What the brush of a list places in the room on the screen: `now`, unless it was `chosen` in the list and this room (after an
+ * UNDO, say) does not have it. Then the brush is back at `first`, what it places before anything is chosen.
+ */
+export const stillPlaced = (choices, now, chosen, first) => (chosen && !choices.some((c) => c.value === now) ? first : now);
+
 /** The label of both lists. */
 export const PLACES_LABEL = 'Places';
 

@@ -11,9 +11,10 @@ import { createMazeEditAdapter, mazeEditAdapter } from './mazeEditAdapter.js';
 import { createEditSession, rectCopy, rectMoveOps, rectPasteOps } from '../procgenCore/editCore.js';
 import { closeRoomSession, createMazeSetAdapter, createSetSession, setRecord } from './mazeSetAdapter.js';
 import { engineRulesOf, exportVerdictsOf } from './mazeAtlasDerivation.js';
+import { placedRoomPayload } from './mazeLibraryEntry.js';
 import { cellsOfObstacle } from './mazeStrikeFeatures.js';
 import { RULE_LOCK_TEXTS, namesInRule, plainRule, ruleText } from './mazeRuleLocks.js';
-import { applyEditOpToState, labPayload, loadPayload, undoEdit } from './mazeLab.js';
+import { applyDirective, applyEditOpToState, labPayload, loadPayload, undoEdit } from './mazeLab.js';
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { isConceptGate } from './mazeConcepts.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
@@ -359,6 +360,19 @@ describe('saved and loaded', () => {
         expect(bytes(undoEdit(state).record)).toBe(bytes(base.record));
     });
 
+    it.each([
+        ['one tile, then the others', [set(4, 1, has('b')), set(4, 2, TRUE, { all: true })], [has('b'), TRUE, TRUE]],
+        ['all, then one tile', [set(4, 1, has('b'), { all: true }), set(4, 1, TRUE)], [TRUE, has('b'), has('b')]],
+        ['one tile twice', [set(4, 1, has('b')), set(4, 1, TRUE)], [TRUE, has('a'), has('a')]],
+    ])('a changed rule after an ATTEMPT is the rule the person gave: %s', (_what, ops, want) => {
+        let state = loadPayload({ substrate: 'maze', seed: 1, playable_payload: PAYLOAD({}, { items: [{ x: 1, y: 3, id: 'b' }], itemLib: { b: { id: 'b', name: 'b' } } }) });
+        for (const op of ops) state = applyEditOpToState(state, op).state;
+        for (let i = 0; i < 3; i += 1) state = applyDirective(state, { template: 'wall-segment', params: { ori: 'h', len: 1 } }, i);
+        expect(state.directives.some((d) => d.outcome === 'KEPT')).toBe(true);
+        expect([1, 2, 3].map((y) => ruleAt(state.record, 4, y))).toEqual(want);
+        expect([1, 2, 3].map((y) => ruleAt(loadPayload(JSON.parse(JSON.stringify(labPayload(state)))).record, 4, y))).toEqual(want);
+    });
+
     it.each([false, true])('a set\'s room: CLOSE, open and CLOSE again give the same bytes (all: %s)', (all) => {
         const lib = createSetSession(createMazeSetAdapter(), setRecord({ schema_version: 1, library_id: 't', name: 't', entries: [{ entry_id: 'r0', substrate: 'maze', payload: PAYLOAD() }] }));
         const now = () => lib.record().library.entries[0].payload;
@@ -393,6 +407,18 @@ describe('played: the exported rules are what the room does', () => {
             seen.add(opens);
         }
         expect([...seen].sort()).toEqual([false, true]);
+    });
+});
+
+describe('placed in a generated world', () => {
+    it('the lock keeps its rule and opens by it', () => {
+        const w = load(SINGLE());
+        ok(w, set(4, 1, DEEP));
+        const placed = load(placedRoomPayload(serializeMazeLevel(w)));
+        expect(ruleAt(placed, 4, 1)).toEqual(DEEP);
+        for (const inv of [['a'], ['Sword'], ['Sword', 'Shield'], ['Sword', 'Shield', 'Shield'], ['Sword', 'Wand']]) {
+            expect(reaches(placed, 5, inv), inv.join()).toBe(reaches(w, 5, inv));
+        }
     });
 });
 

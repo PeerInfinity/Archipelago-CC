@@ -7,7 +7,7 @@ import { createEditSession } from '../procgenCore/editCore.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { MECHANISM_TOOLS } from './mazeLabMechanismTools.js';
 import { createLabFeatureTool } from './mazeLabFeatureTools.js';
-import { PLACES_LABEL, RULE_LOCK_FORM_TEXTS as T, RULE_LOCK_TOOL, createLabRuleLockTool, placesChoices } from './mazeLabRuleLockTools.js';
+import { PLACES_LABEL, RULE_LOCK_FORM_TEXTS as T, RULE_LOCK_TOOL, createLabRuleLockTool, placesChoices, stillPlaced } from './mazeLabRuleLockTools.js';
 import { room } from './mazeDerivationStatus.fixture.js';
 
 const has = (item_name, count) => ({ rule: 'Has', args: { item_name, ...(count ? { count } : {}) } });
@@ -202,6 +202,11 @@ describe('the lists beside the Item and Obstacle brushes (item 2)', () => {
         expect(doors.every((id) => id.startsWith('door_'))).toBe(true);
         expect(ids('item', w, 'victory')).toEqual(Object.keys(w.itemLib));
         expect(placesChoices('wall', w)).toBeNull();
+    });
+
+    it('a chosen entry the room on the screen does not have: the brush is back at its start; without a choice nothing changes', () => {
+        const list = [{ value: 'a' }, { value: 'b' }];
+        expect([stillPlaced(list, 'b', true, 'a'), stillPlaced(list, 'gone', true, 'a'), stillPlaced(list, 'gone', false, 'a')]).toEqual(['b', 'a', 'gone']);
     });
 
     it('each choice can be placed', () => {
