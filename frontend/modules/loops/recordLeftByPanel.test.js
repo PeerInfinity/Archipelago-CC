@@ -293,7 +293,18 @@ describe('the room after one that a walker left', () => {
     'the keys': { mode: 'manual', walk: () => w.press('ArrowRight', 2) },
     'a Bot block': { mode: 'bot', walk: step },
     'the Playback Bot': { mode: 'manual', walk: () => { w.panel.getPlaybackController().walkTo({ kind: 'exit', name: 'A -> B' }); step(); } },
-    Explore: { mode: 'manual', walk: () => { w.panel.fogEnabled = true; w.panel.seenTilesByRegion.set(w.panel._seenSetKey(), new Set(['1,1', '2,1', '3,1', '4,1'])); w.panel._onExploreButtonClick(); step(); } },
+'the play button': { mode: 'manual', walk: () => { for (let i = 0; i < 40 && w.gs.getCurrentRegion() === 'A'; i += 1) w.panel._playByHand('step'); } },
+    // Explore stays in its room; the play button pressed after it leaves
+    'Explore, then the play button': { mode: 'manual', walk: () => {
+      w.panel.fogEnabled = true;
+      w.panel._expandFogVisibility(w.panel._computeVisibleAt(w.panel.state.player_pos)); // what the room's load does with the fog on
+      const from = w.panel.state.player_pos.x;
+      w.panel._onExploreButtonClick();
+      for (let i = 0; i < 40 && w.panel._directExploreActive; i += 1) w.panel._visualizer.step();
+      expect([w.gs.getCurrentRegion(), w.panel._directExploreActive]).toEqual(['A', false]);
+      expect(w.panel.state.player_pos.x).not.toBe(from);
+      WALKS['the play button'].walk();
+    } },
   };
   for (const [who, { mode, walk }] of Object.entries(WALKS)) {
     it(`${who}: the next room, walked by keys through its door, is saved as played`, async () => {
