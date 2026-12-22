@@ -12,7 +12,7 @@
  *                          derived-rule table is applied by ATLAS ENDPOINT and the moved exits are skipped by name (R-A3),
  *                          and the play-time references (`atlas_ref`, `region_atlas`) name `authored`'s rooms. Every
  *                          producer guard `main` holds at exit is a THROW here (composed ≠ table, an uncharged floored
- *                          way in, a stray rope event): on a shuffled doc they are defects, not rejected draws.
+ *                          way in, a stray rope event, a freed staircase arrival that is not sealed): on a shuffled doc they are defects, not rejected draws.
  *   checks(rules, ctx)     Seedling's own refusals of a compiled layout (a reason per refusal; the mode takes the next draw):
  *     EARLY-SPHERE         the shuffled sphere walk collects at least one advancement location in sphere 0 or 1 AND
  *                          sphere 0 is not smaller than vanilla's. Why this bound: the start sub-region (L0 r7c6) is where
@@ -93,6 +93,7 @@ export async function seedlingEntranceShuffleHooks() {
                 ...out.disagrees.map((d) => `COMPOSED ≠ TABLE at ${d.key} (${d.compare})`),
                 ...out.uncharged.map((u) => `a way into a floored level is not charged its entry gate: ${u.exit}`),
                 ...out.stray.map((n) => `the rules name a rope event never minted: ${n}`),
+                ...out.unsealed,
             ];
             if (defects.length) throw new Error(`seedling entranceShuffle: the producer's guards refuse the compile: ${defects.join('; ')}`);
             const notes = (out.override.skipped ?? []).map((s) => `derived-rule table: ${s.key} skipped (${s.at}: ${s.why})`);

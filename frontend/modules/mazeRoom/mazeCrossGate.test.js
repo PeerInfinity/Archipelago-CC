@@ -206,6 +206,15 @@ describe('a crossing the gate allows runs as before', () => {
         });
     }
 
+    it("the walker's crossing loads nothing: the open visit is the same one afterwards, and stays open", () => {
+        panel._startVisitRecording({ region_id: 'A', world: panel.world });
+        const visit = panel._visitRecording;
+        panel._onVisualizerRegionCross({ sourceRegion: 'A', targetRegion: 'B' });
+        expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['B', 'B']);
+        expect(panel._visitRecording).toBe(visit);
+        expect(panel._takeLastRecording()).toBeNull();
+    });
+
     it('one step that crosses AND lands on an exit: the crossing is told first, then the exit', () => {
         standAt(LANE.exit);
         key('ArrowRight');

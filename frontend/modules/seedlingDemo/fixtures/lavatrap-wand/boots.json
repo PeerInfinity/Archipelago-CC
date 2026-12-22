@@ -1,0 +1,242 @@
+{
+ "note": "the vanilla survey's boots for its steps 189 (L77 to L78), 190 (L78 to L79) and 233 (L108 to L109, where the route holds the Dark Suit and the Ghost Sword as well): one staging, three arrivals and goals",
+ "staging": {
+  "boot": {
+   "level": 77,
+   "x": 16,
+   "y": 32
+  },
+  "noclip": false,
+  "noDamage": false,
+  "noHazards": [],
+  "grants": [],
+  "persistence": [
+   {
+    "level": 5,
+    "tag": 0
+   },
+   {
+    "level": 8,
+    "tag": 0
+   },
+   {
+    "level": 8,
+    "tag": 1
+   },
+   {
+    "level": 10,
+    "tag": 0
+   },
+   {
+    "level": 11,
+    "tag": 0
+   },
+   {
+    "level": 0,
+    "tag": 1
+   },
+   {
+    "level": 16,
+    "tag": 0
+   },
+   {
+    "level": 18,
+    "tag": 0
+   },
+   {
+    "level": 19,
+    "tag": 1
+   },
+   {
+    "level": 26,
+    "tag": 0
+   },
+   {
+    "level": 25,
+    "tag": 0
+   },
+   {
+    "level": 31,
+    "tag": 0
+   },
+   {
+    "level": 30,
+    "tag": 2
+   },
+   {
+    "level": 30,
+    "tag": 0
+   },
+   {
+    "level": 12,
+    "tag": 3
+   },
+   {
+    "level": 38,
+    "tag": 1
+   },
+   {
+    "level": 39,
+    "tag": 8
+   },
+   {
+    "level": 53,
+    "tag": 2
+   },
+   {
+    "level": 40,
+    "tag": 12
+   },
+   {
+    "level": 58,
+    "tag": 1
+   },
+   {
+    "level": 60,
+    "tag": 0
+   },
+   {
+    "level": 62,
+    "tag": 0
+   },
+   {
+    "level": 40,
+    "tag": 8
+   },
+   {
+    "level": 40,
+    "tag": 7
+   },
+   {
+    "level": 40,
+    "tag": 1
+   },
+   {
+    "level": 68,
+    "tag": 0
+   },
+   {
+    "level": 71,
+    "tag": 2
+   }
+  ],
+  "despawn": [],
+  "equips": [],
+  "pins": [
+   "sound",
+   "dead_frames"
+  ],
+  "save": {
+   "totem_parts": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "keys": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "seal_parts": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ]
+  },
+  "rng": {
+   "seed": 418414780,
+   "split": true,
+   "cosmetic": 0,
+   "fp": 1763053598
+  },
+  "seam": {
+   "items": {
+    "hasSword": true,
+    "hasGhostSword": false,
+    "hasShield": true,
+    "hasFire": true,
+    "hasWand": true,
+    "hasFireWand": false,
+    "canSwim": true,
+    "hasSpear": true,
+    "hasDarkShield": true,
+    "hasDarkSuit": false,
+    "hasDarkSword": true,
+    "hasFeather": true,
+    "hasTorch": true
+   },
+   "beam": false,
+   "rock_set": false,
+   "hits_max": 3,
+   "first_use": false,
+   "extended": false,
+   "time": 8586,
+   "primary": 0,
+   "secondary": 0,
+   "grass_cut": 0,
+   "cutscene": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "menu_state": 0,
+   "music": {
+    "set": "Room",
+    "index": 1
+   }
+  }
+ },
+ "rooms": {
+  "77": {
+   "boot": {
+    "level": 77,
+    "x": 16,
+    "y": 32
+   },
+   "exit": {
+    "x": 96,
+    "y": 304
+   }
+  },
+  "78": {
+   "boot": {
+    "level": 78,
+    "x": 256,
+    "y": 16
+   },
+   "exit": {
+    "x": 32,
+    "y": 0
+   }
+  },
+  "108": {
+   "boot": {
+    "level": 108,
+    "x": 16,
+    "y": 32
+   },
+   "exit": {
+    "x": 224,
+    "y": 224
+   }
+  }
+ }
+}

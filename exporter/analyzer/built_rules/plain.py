@@ -37,7 +37,7 @@ def is_option(value: Any) -> bool:
 def is_plain(value: Any, depth: int = 0) -> bool:
     """Data on which Python's operators run no code of the game."""
     kind = type(value)
-    if kind in _PLAIN:
+    if kind in _PLAIN or kind is type:
         return True
     if depth > 8:
         return False
@@ -56,7 +56,8 @@ def plain(value: Any, what: str) -> Any:
 
 BINARY: Dict[type, Callable[[Any, Any], Any]] = {
     ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
-    ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod}
+    ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow}
+OP_TEXT = {ast.Mult: '*', ast.Div: '/', ast.FloorDiv: '//', ast.Mod: '%', ast.Pow: '**'}
 NUMBER_COMPARE: Dict[str, Callable[[Any, Any], Any]] = {
     '==': operator.eq, '!=': operator.ne, '<': operator.lt, '<=': operator.le, '>': operator.gt, '>=': operator.ge}
 COMPARE = {ast.Eq: '==', ast.NotEq: '!=', ast.Lt: '<', ast.LtE: '<=', ast.Gt: '>', ast.GtE: '>='}

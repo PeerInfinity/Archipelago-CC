@@ -25,7 +25,7 @@ import { readFileSync } from 'node:fs';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
 import { playthroughPermissiveLocations } from '../../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
-import { OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
+import { OPEN_ROWS } from './deriveLevelWorldLogic.fixture.js';
 
 const RULES = JSON.parse(readFileSync(
     new URL('../../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
@@ -37,7 +37,8 @@ const PERMISSIVE = playthroughPermissiveLocations();
 // ⛓ tile-encounter-kill-arms: `OPEN_L53` and `OPEN_L60` closed (deriveLevelWorldLogic.fixture.js's CLOSED_* note).
 // ⛓ tile-weapon-effect: the two Wand-only reaches tile-k-arm-prime named are closed (the fixture's OPEN_ARM_PRIME note).
 // ⛓ rules-checker-fixes F2: OPEN_L63 closed too (the fixture's note). F3: the walk-in rows are open by name (OPEN_WALK_INS).
-const OPEN = OPEN_WALK_INS;
+// ⛓ rules-er-arrival-charges: + the freed staircase arrivals the certifier does not count (OPEN_TURN_ROUNDS), many to a level: compared sorted.
+const OPEN = [...OPEN_ROWS].sort();
 
 const SIDECARS = RULES.preset_sidecars['1'];
 /** The level that owns sidecar region `name`: its carrier's `atlas_region` (a level world's first sub-region carries it). */
@@ -54,8 +55,10 @@ for (const name of Object.keys(SIDECARS)) {
     if (!LEVELS.has(level)) LEVELS.set(level, []);
     LEVELS.get(level).push(name);
 }
-/** An OPEN row belongs to the level whose region it starts with (`<region> → …`). */
-const openIn = (regions) => OPEN.filter((row) => regions.some((r) => row.startsWith(`${r} `)));
+/** An OPEN row belongs to the level whose region it starts with (`<region> → …`); an armed arrival's row (`… → <region> holding …:
+ *  AP enters, but the arrival stands in an armed lane`) to the level it lands in, whose own entrance raises it. */
+const ownerOf = (row) => (row.endsWith('stands in an armed lane') ? row.split(' → ')[1] : row);
+const openIn = (regions) => OPEN.filter((row) => regions.some((r) => ownerOf(row).startsWith(`${r} `)));
 
 const ran = new Map(); // level → { native, scripted } problems, filled by the level tests for the whole verdict
 
@@ -74,8 +77,8 @@ describe('seedling_playthrough_maze — scripted ≡ native on every region, one
             const native = certifyPlaythroughMaze(RULES, HELPERS, { ...opts, native: true });
             const scripted = certifyPlaythroughMaze(RULES, HELPERS, { ...opts, native: false });
             ran.set(level, { native: native.problems, scripted: scripted.problems });
-            expect(native.problems).toEqual(openIn(regions));
-            expect(scripted.problems).toEqual(openIn(regions));
+            expect([...native.problems].sort()).toEqual(openIn(regions));
+            expect([...scripted.problems].sort()).toEqual(openIn(regions));
             expect(scripted.lines).toEqual(native.lines);
         });
     }
@@ -84,7 +87,7 @@ describe('seedling_playthrough_maze — scripted ≡ native on every region, one
     // rows (so an OPEN row that closes reds here, as it did there). Runs last; its input is what the level tests recorded.
     it('whole verdict: every level ran, and the problems over all levels are exactly the named OPEN rows', () => {
         expect([...LEVELS.keys()].filter((level) => !ran.has(level))).toEqual([]);
-        expect([...LEVELS.keys()].flatMap((level) => ran.get(level).native)).toEqual(OPEN);
-        expect([...LEVELS.keys()].flatMap((level) => ran.get(level).scripted)).toEqual(OPEN);
+        expect([...LEVELS.keys()].flatMap((level) => ran.get(level).native).sort()).toEqual(OPEN);
+        expect([...LEVELS.keys()].flatMap((level) => ran.get(level).scripted).sort()).toEqual(OPEN);
     });
 });
