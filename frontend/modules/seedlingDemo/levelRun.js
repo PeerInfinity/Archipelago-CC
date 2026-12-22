@@ -13494,8 +13494,9 @@ export function createLevelRun({
      * `probe-seedling-ladder2-phase.mjs` (L59 and L63 spawn inside a wall and
      * blast on the same schedule — the fall is not collidable).
      *
-     * ⚠ The grenade's removal is NOT fed to the room's roster: no model
-     * consumer counts a placed grenade out today, and that is unchanged.
+     * ⚠ The grenade's removal reaches the kill-lock count only under
+     * `CONTACT_FIDELITY.placedGrenadeLeavesCount` (fidelity GRENADECOUNT, OFF
+     * by default); OFF, no model consumer counts a placed grenade out.
      */
     function stepPlacedGrenadesNow() {
         const census = world.combat?.enemies;
@@ -13536,6 +13537,10 @@ export function createLevelRun({
             } else if (ev === 'removed') {
                 placedGrenadeEvents.push({ t: ticksCompleted, level, id: g.id, what: 'removed',
                     dist: null, hitPlayer: false });
+                // ⛓ fidelity GRENADECOUNT: the removal lowers the count, so the kill-lock ledger runs here (not at the blast).
+                if (CONTACT_FIDELITY.placedGrenadeLeavesCount) {
+                    assertChaserRemovalIsDeclared({ id: g.id }, 'a placed grenade was removed after its blast');
+                }
             }
         }
     }
@@ -14146,6 +14151,10 @@ export function createLevelRun({
         // ⛓ KILLLOCK K4: a removed IceTurret corpse has left `classCount(IceTurret)` too.
         if (KILLLOCK_BODIES.turretRemovalLedger) {
             for (const t of turretStateFor(level).values()) if (t.removed) goneIds.add(t.id);
+        }
+        // ⛓ fidelity GRENADECOUNT: and a removed placed grenade has left `classCount(Grenade)`.
+        if (CONTACT_FIDELITY.placedGrenadeLeavesCount) {
+            for (const g of placedGrenadeStates.get(level) ?? []) if (g.removed) goneIds.add(g.id);
         }
         goneIds.add(c.id);
         const after = (census ?? []).filter((e) => !goneIds.has(`${e.tag}@${e.x},${e.y}`))
