@@ -9,6 +9,7 @@ import types
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from ..custom_rules import Unreadable
+from .named import NamedFunctions
 from .plain import CONTAINERS, KEYS, NATIVE, PLAIN_METHODS, core_behaviour, is_option, is_plain, plain
 from .source import assigned_names, function_node
 from .values import (
@@ -44,8 +45,10 @@ class Frame:
 class CallReader:
     """Calls, names and attributes. The subclass walks the statements and expressions."""
 
-    def __init__(self, player: int):
+    def __init__(self, player: int, named: Optional[NamedFunctions] = None):
         self.player = player
+        self.named = named  # None: every function is written out
+        self.refused_calls: Dict[Any, Tuple[Any, str]] = {}
         # What functions of only the state answer, or why they can't be read. Rules share such functions
         self.answers: Dict[int, Tuple[Any, Any]] = {}
         self.refused: Dict[int, Tuple[Any, str]] = {}
@@ -96,10 +99,34 @@ class CallReader:
             if not func.__module__ or func.__code__.co_flags & (
                     inspect.CO_GENERATOR | inspect.CO_COROUTINE | inspect.CO_ASYNC_GENERATOR):
                 raise Unreadable(f'call of {func.__qualname__}')
+            key = self.named.key(func, args, kwargs) if self.named is not None else None
+            if key is not None:
+                return self.named_call(key, func, args, kwargs)
             if len(args) == 1 and args[0] is STATE and not kwargs:
                 return self.ask(func)
             return self.run_function(func, args, kwargs)
         return self.builtin(func, args, kwargs)
+
+    def named_call(self, key: Any, func: types.FunctionType, args: List[Any], kwargs: Dict[str, Any]) -> Any:
+        """A call of one of the game's named functions: read once, then answered by a call of its helper."""
+        assert self.named is not None
+        known = self.named.get(key)
+        if known is not None:
+            return known.answer
+        if key in self.refused_calls:
+            raise Unreadable(self.refused_calls[key][1])
+        collections = [a for a in args + list(kwargs.values()) if type(a) in (list, set, dict)]
+        before = repr(collections)
+        try:
+            result = self.run_function(func, args, kwargs)
+        except TooLarge:  # says something about the whole rule, not about this function
+            raise
+        except Unreadable as e:
+            self.refused_calls[key] = (func, args, kwargs), str(e)
+            raise
+        if repr(collections) != before:
+            return result  # it did more than answer
+        return self.named.keep(key, func, args, kwargs, result)
 
     def ask(self, func: types.FunctionType) -> Any:
         """The answer of a function that takes only the state, worked out once for all rules."""

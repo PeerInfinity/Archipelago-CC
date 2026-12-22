@@ -1,5 +1,5 @@
-"""Rules the exporter reads from the game's own function (``exporter/analyzer/built_rules``) and when it does so
-(``rule_completeness.py``, ``rule_repair.py``).
+"""Rules the exporter reads from the game's own function (``exporter/analyzer/built_rules``), and how they get into
+the export (``rule_completeness.py``, ``rule_repair.py``).
 
 Every rule here is made up. Each one that can be read is compared with the real Python rule over many inventories.
 """
@@ -14,8 +14,8 @@ import pytest
 
 from BaseClasses import CollectionState, MultiWorld, Region
 from exporter.analyzer.built_rules import BuiltRuleReader, Unreadable
-from exporter.analyzer.rule_completeness import PAGE_HELPERS, PAGE_NAMES, RuleCompleteness, unread_params
-from exporter.rule_repair import RuleSources, repair_incomplete_rules
+from exporter.analyzer.rule_completeness import PAGE_HELPERS, PAGE_NAMES, PAGE_RULES, RuleCompleteness, unread_params
+from exporter.rule_repair import RuleSources, reread_rules
 
 P = 1
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend" / "modules" / "shared"
@@ -355,6 +355,13 @@ def test_an_incomplete_rule(sign):
         assert sign in completeness.missing(INCOMPLETE[sign])
 
 
+def test_the_page_answers_the_kinds_listed_for_it():
+    from rule_builder.rules import DEFAULT_RULES
+
+    evaluator = (FRONTEND / "ruleEngine" / "ruleBuilderEvaluator.js").read_text()
+    assert PAGE_RULES == set(re.findall(r"^      case '(\w+)'", evaluator, re.M)) - set(DEFAULT_RULES)
+
+
 def test_the_page_knows_the_names_listed_for_it():
     """The tables follow the page's code."""
     helpers = (FRONTEND / "ruleEngine" / "astHelpers.js").read_text()
@@ -390,23 +397,25 @@ RULE_BUILDER = {"rule": "And", "children": [LOST]}
 
 
 @pytest.mark.parametrize("kind", ["locations", "exits"])
-def test_only_an_incomplete_rule_is_replaced(kind):
+def test_every_rule_with_a_function_is_replaced(kind):
     data, sources = export(("a", check("B"), [has("A")], False), ("b", LOST, [has("A")], False),
                            ("c", RULE_BUILDER, [has("A")], False), kind=kind)
-    done = repair_incomplete_rules(data, sources, P)
-    assert rules(data, kind) == [check("B"), check("A"), RULE_BUILDER]
-    assert (done["incomplete"], done["read"], done["refused"]) == (1, 1, 0)
+    done = reread_rules(data, sources, P)
+    assert rules(data, kind) == [check("A"), check("A"), RULE_BUILDER]
+    assert (done["incomplete"], done["read"], done["refused"]) == (1, 2, 0)
 
 
-def test_no_rule_counts_only_where_the_analysis_failed():
-    data, sources = export(("failed", None, [has("A")], True), ("on purpose", None, [has("A")], False))
-    repair_incomplete_rules(data, sources, P)
-    assert rules(data) == [check("A"), None]
+def test_no_rule_is_replaced_by_a_condition_only():
+    """An open place is closed where the game's function asks for something, and stays as it is otherwise."""
+    data, sources = export(("failed", None, [has("A")], True), ("on purpose", None, [has("A")], False),
+                           ("open", None, [lambda state: True], False))
+    assert reread_rules(data, sources, P)["incomplete"] == 1
+    assert rules(data) == [check("A"), check("A"), None]
 
 
 def test_a_refused_rule_stays():
     data, sources = export(("a", LOST, [tries], False))
-    assert repair_incomplete_rules(data, sources, P)["refused"] == 1
+    assert reread_rules(data, sources, P)["refused"] == 1
     assert rules(data) == [LOST]
 
 
@@ -414,7 +423,7 @@ def test_a_place_with_two_functions_or_none_stays():
     data, sources = export(("two", LOST, [has("A"), has("B")], False), ("none", LOST, [], False))
     sources.add(P, "locations", "Cave", "two", has("C"), False)
     sources.add(2, "locations", "Cave", "none", has("C"), False)
-    done = repair_incomplete_rules(data, sources, P)
+    done = reread_rules(data, sources, P)
     assert rules(data) == [LOST, LOST]
     assert (done["two functions"], done["no function"], done["incomplete without a function"]) == (1, 1, 2)
 
@@ -425,7 +434,7 @@ def test_a_reader_that_throws_is_a_refusal_with_one_line_in_the_log(monkeypatch,
     monkeypatch.setattr(BuiltRuleReader, "read", read)
     data, sources = export(("Old Chest", LOST, [has("A")], False))
     with caplog.at_level(logging.WARNING):
-        assert repair_incomplete_rules(data, sources, P)["refused"] == 1
+        assert reread_rules(data, sources, P)["refused"] == 1
     assert rules(data) == [LOST]
     assert len(caplog.records) == 1 and "Old Chest" in caplog.text and "oops" in caplog.text
 
@@ -433,11 +442,11 @@ def test_a_reader_that_throws_is_a_refusal_with_one_line_in_the_log(monkeypatch,
 def test_a_check_that_throws_breaks_no_export(caplog):
     def broken(name):
         raise RuntimeError("the game's module crashes")
-    data, sources = export(("Old Chest", helper("deaf", constant(2)), [has("A")], False))
+    data, sources = export(("Old Chest", helper("deaf", constant(2)), [tries], False))
     data["helpers"] = {str(P): HELPERS}
     sources.find_helper[P] = broken
     with caplog.at_level(logging.WARNING):
-        repair_incomplete_rules(data, sources, P)
+        reread_rules(data, sources, P)
     assert rules(data) == [helper("deaf", constant(2))]
     assert len(caplog.records) == 1 and "Old Chest" in caplog.text
 
@@ -474,22 +483,23 @@ def deaf_helper(state, player, coins):
     return state.has("Key", player) or state.has("Sword", player)
 
 
-def test_an_argument_the_python_function_ignores_too_is_not_lost():
+@pytest.mark.parametrize("own_file", [False, True])
+def test_an_argument_the_python_function_ignores_too_is_not_lost(monkeypatch, own_file):
     """Super Mario Land 2 has such a function."""
-    found, data = export_of_one_rule(lambda state: deaf_helper(state, 1, state.count("Key", 1)))
-    assert found["type"] == "helper" and found["name"] == "deaf_helper" and found["args"]
-    assert data["helpers"]["1"]["deaf_helper"]["params"] == ["coins"]
-
-
-def test_the_same_where_the_games_own_file_writes_the_helper(monkeypatch):
     from exporter.games.base import GenericGameExportHandler
 
-    body = {"params": ["coins"], "body": {"type": "item_check", "item": "Key"}}
-    own = {"deaf_helper": body, "counting_helper": body}
-    monkeypatch.setattr(GenericGameExportHandler, "get_helper_definitions", lambda self, world: own)
-    assert export_of_one_rule(lambda state: deaf_helper(state, 1, state.count("Key", 1)))[0]["type"] == "helper"
-    # This function reads what the written body ignores
-    assert export_of_one_rule(lambda state: counting_helper(state, 1, state.count("Key", 1)))[0]["type"] != "helper"
+    if own_file:
+        body = {"params": ["coins"], "body": {"type": "item_check", "item": "Key"}}
+        monkeypatch.setattr(GenericGameExportHandler, "get_helper_definitions",
+                            lambda self, world: {"deaf_helper": body, "counting_helper": body})
+    found = []
+    monkeypatch.setattr(BuiltRuleReader, "read", refuse)  # so that the check sees the rule of today
+    monkeypatch.setattr("exporter.exporter.reread_rules", lambda *args: found.append(reread_rules(*args)))
+    export_of_one_rule(lambda state: deaf_helper(state, 1, state.count("Key", 1)))
+    export_of_one_rule(lambda state: counting_helper(state, 1, state.count("Key", 1)))
+    assert found[0]["incomplete"] == 0
+    # This function reads what the body written by the game's file ignores
+    assert found[1]["incomplete"] == own_file
 
 
 def test_which_parameters_a_function_never_reads():
@@ -499,10 +509,16 @@ def test_which_parameters_a_function_never_reads():
     assert unread_params(len) == frozenset()
 
 
-def test_a_game_file_may_write_no_rule(monkeypatch):
+def refuse(self, rule):
+    raise Unreadable("not today")
+
+
+def test_a_game_file_may_write_no_rule_where_the_function_cannot_be_read(monkeypatch):
     from exporter.games.base import GenericGameExportHandler
 
-    assert export_of_one_rule(has("Key"))[0] is not None
+    assert export_of_one_rule(has("Key"))[0] == check("Key")
     monkeypatch.setattr(GenericGameExportHandler, "override_rule_analysis",
                         lambda self, rule, name=None: {"__terraria_handled__": True, "__value__": None}, raising=False)
+    assert export_of_one_rule(has("Key"))[0] == check("Key")
+    monkeypatch.setattr(BuiltRuleReader, "read", refuse)
     assert export_of_one_rule(has("Key"))[0] is None

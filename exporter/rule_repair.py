@@ -1,21 +1,37 @@
 """
-The last step of an export: rules that are visibly incomplete are read again, from the game's own function.
+The last step of an export: the rules are read again, from the game's own functions.
 
 While the regions are processed, RuleSources remembers which function each rule came from. When the rules are
-finished (after the helpers and the game's own exporter file), `repair_incomplete_rules` looks at each of them and
-puts in what BuiltRuleReader reads. A rule the reader can't read stays as it is.
+finished (after the helpers and the game's own exporter file), `reread_rules` puts in what BuiltRuleReader reads,
+with the game's named functions kept as helpers. A rule the reader can't read stays as it is.
+
+If that makes the player's file too large (`largest_allowed`), only the visibly incomplete rules are read again.
 """
 
+import json
 import logging
 from collections import Counter
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from .analyzer.built_rules import BuiltRuleReader, Unreadable
-from .analyzer.rule_completeness import RuleCompleteness
+from .analyzer.built_rules.named import NamedFunctions, helper_table
+from .analyzer.rule_completeness import PAGE_HELPERS, PAGE_RULES, RuleCompleteness
 
 logger = logging.getLogger(__name__)
 
 Place = Tuple[int, str, str, str]
+
+# A file may double, since that is harmless for a small one, and it may always grow by 1 MB, which the page hardly
+# notices. Beyond both, a game gets a slow download and nothing for it.
+MAX_GROWTH_FACTOR = 2
+MAX_GROWTH_BYTES = 1_000_000
+# Only ends a runaway: the largest file known has 17 MB
+MAX_INCOMPLETE_BYTES = 100_000_000
+
+
+def largest_allowed(size: int) -> int:
+    """How large a file of `size` bytes may become."""
+    return max(MAX_GROWTH_FACTOR * size, size + MAX_GROWTH_BYTES)
 
 
 class RuleSources:
@@ -36,47 +52,204 @@ class RuleSources:
         return {place[1:]: source for place, source in self._known.items() if place[0] == player}
 
 
-def repair_incomplete_rules(export_data: Dict[str, Any], sources: RuleSources, player: int) -> Counter:
-    """Replace the player's incomplete rules where the reader can read them. Returns what was done, counted."""
-    def own(part: str) -> Any:
-        return (export_data.get(part) or {}).get(str(player)) or {}
+class Spot(NamedTuple):
+    """A location or exit with a rule that can be read again."""
+    data: Dict[str, Any]
+    today: Any  # its rule before
+    function: Any
+    missing: Optional[str]  # what is visibly missing in the rule of today
+    label: str
 
-    known = sources.of(player)
-    completeness = RuleCompleteness(own('helpers'), own('world'), sources.find_helper.get(player))
-    reader = BuiltRuleReader(player)
-    done: Counter = Counter()
-    for region_name, region in own('regions').items():
-        for kind in ('locations', 'exits'):
-            for spot in region.get(kind) or []:
-                place = (kind, region_name, spot.get('name'))
-                source = known.get(place)
-                rule = spot.get('access_rule')
-                if source is None:
-                    done['two functions' if place in known else 'no function'] += 1
-                if isinstance(rule, dict) and 'rule' in rule:
-                    continue  # a Rule Builder rule says itself what it is
-                missing = None
-                try:
-                    if rule is None:
-                        missing = 'no rule' if source is not None and source[1] else None
-                    else:
-                        missing = completeness.missing(rule)
-                    if not missing:
-                        continue
-                    done['incomplete'] += 1
+
+class Reading(NamedTuple):
+    """New rules, not yet in the export."""
+    rules: List[Tuple[Spot, Any]]
+    helpers: Dict[str, Any]
+    done: Counter
+    longer: bool  # than the rules and helpers of today
+
+
+class RuleRereading:
+    """The rules of one player."""
+
+    def __init__(self, export_data: Dict[str, Any], sources: RuleSources, player: int, world: Any = None,
+                 file_size: Optional[Callable[[], int]] = None):
+        self.export_data, self.player, self.world = export_data, player, world
+        self.file_size = file_size
+        self.had_helpers = str(player) in (export_data.get('helpers') or {})
+        self.old_helpers = self.own('helpers')
+        self.regions = self.own('regions')
+        self.found: Counter = Counter()
+        self.spots = self.find_spots(sources)
+        self._old_size: Optional[int] = None
+
+    def own(self, part: str) -> Any:
+        return (self.export_data.get(part) or {}).get(str(self.player)) or {}
+
+    def find_spots(self, sources: RuleSources) -> List[Spot]:
+        known = sources.of(self.player)
+        completeness = RuleCompleteness(self.old_helpers, self.own('world'), sources.find_helper.get(self.player))
+        spots = []
+        for region_name, region in self.regions.items():
+            for kind in ('locations', 'exits'):
+                for data in region.get(kind) or []:
+                    place = (kind, region_name, data.get('name'))
+                    label = f"{kind[:-1]} '{data.get('name')}' in '{region_name}'"
+                    source, rule = known.get(place), data.get('access_rule')
                     if source is None:
-                        done['incomplete without a function'] += 1
-                        continue
-                    spot['access_rule'] = reader.read(source[0])
-                    done['read'] += 1
-                    logger.debug(f"Read the rule of {kind[:-1]} '{spot.get('name')}' from its function: {missing}")
-                except Unreadable as e:
-                    done['refused'] += 1
-                    logger.debug(f"Kept the incomplete rule of {kind[:-1]} '{spot.get('name')}' ({missing}): {e}")
-                except Exception as e:
-                    done['refused'] += 1
-                    logger.warning(f"Reading the rule of {kind[:-1]} '{spot.get('name')}' in '{region_name}' "
-                                   f"failed, kept as it is: {type(e).__name__}: {e}")
-    if done['incomplete']:
-        logger.info(f"Incomplete rules of player {player}: {dict(done)}")
+                        self.found['two functions' if place in known else 'no function'] += 1
+                    if isinstance(rule, dict) and 'rule' in rule:
+                        continue  # a Rule Builder rule says itself what it is
+                    missing = None
+                    try:
+                        if rule is not None:
+                            missing = completeness.missing(rule)
+                        elif source is not None and source[1]:
+                            missing = 'no rule'
+                    except Exception as e:
+                        logger.warning(f"Checking the rule of {label} failed: {type(e).__name__}: {e}")
+                    if missing:
+                        self.found['incomplete'] += 1
+                        if source is None:
+                            self.found['incomplete without a function'] += 1
+                    if source is not None:
+                        spots.append(Spot(data, rule, source[0], missing, label))
+        return spots
+
+    # -- reading ------------------------------------------------------------------------------
+    def read(self, spots: List[Spot], allowed: Callable[[], int]) -> Optional[Reading]:
+        """
+        The rules of `spots` from their functions; None where they grow larger than `allowed`.
+
+        Counted is the text without spaces, which is far shorter than what is written, so a stop here is only for
+        rules that are too large for certain. `allowed` is asked only when it can matter.
+        """
+        named = NamedFunctions(self.world)
+        reader = BuiltRuleReader(self.player, named)
+        rules: List[Tuple[Spot, Any]] = []
+        done: Counter = Counter()
+        size = bodies = 0
+        for spot in spots:
+            try:
+                new = reader.read(spot.function)
+            except Exception as e:
+                done['refused'] += 1
+                if isinstance(e, Unreadable):
+                    logger.debug(f"Kept the rule of {spot.label} ({spot.missing or 'complete'}): {e}")
+                else:
+                    logger.warning(f"Reading the rule of {spot.label} failed, kept as it is: {type(e).__name__}: {e}")
+                continue
+            done['read'] += 1
+            size += _length(new)
+            for function in named.order[bodies:]:
+                size += _length(function.body)
+            bodies = len(named.order)
+            if size > MAX_GROWTH_BYTES and size > allowed():
+                return None
+            if spot.today is None and new == {'type': 'constant', 'value': True}:
+                continue  # no rule says the same
+            rules.append((spot, new))
+        self.put(rules, self.old_helpers)
+        helpers = self.old_helpers
+        if rules:
+            regions = [{k: v for k, v in region.items() if k != 'entrances'}  # these don't reach the file
+                       for region in self.regions.values()]
+            player = str(self.player)
+            others = [part[player] if isinstance(part, dict) and player in part else part
+                      for key, part in self.export_data.items() if key not in ('regions', 'helpers')]
+            helpers = helper_table(named, regions, others, self.old_helpers, self.reserved_names())
+        self.undo()
+        longer = sum(_length(new) for _, new in rules) + _length(helpers) \
+            > sum(_length(spot.today) for spot, _ in rules) + _length(self.old_helpers)
+        return Reading(rules, helpers, done, longer)
+
+    def reserved_names(self) -> set:
+        """Names the page answers before it looks for a helper."""
+        from rule_builder.rules import DEFAULT_RULES, CustomRuleRegister
+        own = CustomRuleRegister.custom_rules.get(self.world.game, {}) if self.world is not None else {}
+        return {*PAGE_HELPERS, *PAGE_RULES, *DEFAULT_RULES, *own}
+
+    # -- the export ---------------------------------------------------------------------------
+    def put(self, rules: List[Tuple[Spot, Any]], helpers: Dict[str, Any]) -> None:
+        for spot, new in rules:
+            spot.data['access_rule'] = new
+        if helpers or self.had_helpers:
+            self.export_data.setdefault('helpers', {})[str(self.player)] = helpers
+
+    def undo(self) -> None:
+        for spot in self.spots:
+            if spot.data.get('access_rule') is not spot.today:
+                spot.data['access_rule'] = spot.today
+        if self.had_helpers:
+            self.export_data['helpers'][str(self.player)] = self.old_helpers
+        else:
+            (self.export_data.get('helpers') or {}).pop(str(self.player), None)
+
+    def size_with(self, reading: Reading) -> int:
+        assert self.file_size is not None
+        self.put(reading.rules, reading.helpers)
+        try:
+            return self.file_size()
+        finally:
+            self.undo()
+
+    def old_size(self) -> int:
+        """The file without anything read again."""
+        assert self.file_size is not None
+        if self._old_size is None:
+            self._old_size = self.file_size()
+        return self._old_size
+
+    def choose(self) -> Optional[Reading]:
+        """Every rule, or only the incomplete ones where every rule makes the file too large; None for no rule."""
+        if self.file_size is None:
+            return self.read(self.spots, lambda: MAX_INCOMPLETE_BYTES)
+        first = largest_allowed
+        every = self.read(self.spots, lambda: first(self.old_size()))
+        size = None
+        if every is not None:
+            if not every.longer:
+                return every
+            size = self.size_with(every)
+            if size <= first(self.old_size()):
+                return every
+        # Too large next to the file without any reading. What counts is the file with the incomplete rules read
+        incomplete = self.read([s for s in self.spots if s.missing], lambda: MAX_INCOMPLETE_BYTES)
+        if incomplete is None:
+            logger.warning(f"No rule of player {self.player} is read from the game's own code: even the incomplete "
+                           f"ones alone take more than {MAX_INCOMPLETE_BYTES:,} bytes")
+            return None
+        base = self.size_with(incomplete)
+        if every is None and first(base) > first(self.old_size()):
+            every = self.read(self.spots, lambda: first(base))
+            size = None if every is None else self.size_with(every)
+        if every is not None and size is not None and size <= first(base):
+            return every
+        logger.info(f"Player {self.player}: only the incomplete rules are read from the game's own code. With every "
+                    f"rule the file would have {f'{size:,}' if size else 'over ' + format(first(base), ',')} bytes "
+                    f"instead of {base:,}")
+        incomplete.done['too large with every rule'] += 1
+        return incomplete
+
+
+def _length(value: Any) -> int:
+    return len(json.dumps(value, separators=(',', ':'), default=str))
+
+
+def reread_rules(export_data: Dict[str, Any], sources: RuleSources, player: int, world: Any = None,
+                 file_size: Optional[Callable[[], int]] = None) -> Counter:
+    """
+    Replace the player's rules by what the game's own functions say, where the reader can read them.
+
+    `file_size` tells how large the player's file is with the export as it is at that moment; without it there is
+    no size limit. Returns what was done, counted.
+    """
+    rereading = RuleRereading(export_data, sources, player, world, file_size)
+    reading = rereading.choose()
+    done = rereading.found
+    if reading is not None:
+        rereading.put(reading.rules, reading.helpers)
+        done += reading.done
+    if done['read'] or done['refused']:
+        logger.info(f"Rules of player {player} read from the game's own code: {dict(done)}")
     return done
