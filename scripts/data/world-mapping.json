@@ -12,7 +12,7 @@
   },
   "A Link to the Past": {
     "exporter_path": "exporter/games/official/alttp.py",
-    "exporter_size": 14313,
+    "exporter_size": 6306,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "A Link to the Past",
