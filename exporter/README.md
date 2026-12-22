@@ -140,6 +140,7 @@ exporter/
 ├── exporter.py              # Main export orchestrator
 ├── pickle_exporter.py       # Pickle-based multiworld export
 ├── constants.py             # Safety limits & configuration
+├── rule_repair.py           # Last step: reads every rule again from the game's own function
 ├── sphere_logger.py         # Sphere tracking during generation
 ├── profiling.py             # Performance profiling
 │
@@ -148,6 +149,8 @@ exporter/
 │   ├── rule_analyzer.py     # Core AST visitor (RuleAnalyzer)
 │   ├── expression_resolver.py
 │   ├── cache.py
+│   ├── rule_completeness.py # Which rules are visibly incomplete
+│   ├── built_rules/         # The reader used by rule_repair.py
 │   └── ast_visitors/        # Modular AST node handlers
 │
 ├── converter/               # Bidirectional format conversion
@@ -185,6 +188,15 @@ rule_dict = analyze_rule(
 - `analysis.py` - Main API entry point
 - `rule_analyzer.py` - `RuleAnalyzer` class that traverses Python AST
 - `ast_visitors/` - Modular visitors for different AST node types
+
+### Reading every rule from the game's own function (`rule_repair.py`, `analyzer/built_rules/`)
+
+When the analyzer and the game handlers are done, `reread_rules()` goes through each player's locations and exits once more. The reader walks the rule function itself, with the values it really holds in this seed (options, item names, other functions), so only what depends on the collected items is left in the rule. It does this for every game and has no list of game names.
+
+- **What it can't read stays as it was.** A rule is refused rather than guessed, for instance when it uses a counter that the page doesn't know.
+- **Named helpers stay calls.** A named function or method of the game becomes a `helper` node, with its body once in the player's `helpers`. A second body for the same name, or a name that the page uses itself, gets a number: `can_dive__2`. Old helpers that nothing calls any more are left out.
+- **Size limit, per player.** If the file would get more than twice as large and more than 1 MB larger than with only the visibly incomplete rules read, only those are read. The limit doesn't count if a rule would then stay without a readable form.
+- **In the log:** `Rules of player 1 read from the game's own code: {'incomplete': 90, 'read': 304}`. With `--log_level debug` each refused rule is listed with the reason.
 
 ### Converter (`converter/`)
 
