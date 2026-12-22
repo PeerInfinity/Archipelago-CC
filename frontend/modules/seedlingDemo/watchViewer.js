@@ -10010,7 +10010,9 @@ async function runEditor(params, lifetime) {
      */
     const openRoomAt = (index) => {
         if (!setSession) return false;
-        if (roomNow() !== index && openRoomEdits() > 0) {
+        // ⚖ the maintainer 2026-12-21: also the room that is open already
+        roomNow();
+        if (openRoomEdits() > 0) {
             setNote(roomGoneNow() ?? `⛔ room ${openRoom} is open with ${openRoomEdits()} unwritten edit(s). `
                 + 'CLOSE it into the SET first (that is ONE `replace-room-xml`), or its edits '
                 + 'go nowhere — a room session is the only place they live until then.', true);
