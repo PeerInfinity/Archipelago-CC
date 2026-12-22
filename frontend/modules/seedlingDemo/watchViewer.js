@@ -10052,9 +10052,13 @@ async function runEditor(params, lifetime) {
         // ⚖ the maintainer 2026-12-21: also the room that is open already
         roomNow();
         if (openRoomEdits() > 0) {
-            setNote(roomGoneNow() ?? `⛔ room ${openRoom} is open with ${openRoomEdits()} unwritten edit(s). `
-                + 'CLOSE it into the SET first (that is ONE `replace-room-xml`), or its edits '
-                + 'go nowhere — a room session is the only place they live until then.', true);
+            const [gone, edits] = [roomGoneNow(), openRoomEdits()];
+            if (gone) setNote(gone, true);
+            else {
+                setUi.noteOnOpenRoom((room) => `⛔ room ${room} is open with ${edits} unwritten edit(s). `
+                    + 'CLOSE it into the SET first (that is ONE `replace-room-xml`), or its edits '
+                    + 'go nowhere — a room session is the only place they live until then.');
+            }
             return false;
         }
         const setId = setSession.record().set.set_id;
