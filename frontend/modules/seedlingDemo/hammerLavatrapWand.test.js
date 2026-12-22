@@ -7,7 +7,7 @@
  *     page's 640 units, and the plan played on a fresh run takes no hit, never enters the trap's reach, and lands exactly
  *     the hits the trap has;
  *   - ON with no wand, and with a wall on every line to the trap: refused, the reason named; with the Dark Suit the
- *     answer is the OFF one (the tongue is a ferry).
+ *     answer is the OFF one (the tongue is a ferry), also where the planner names the trap.
  * The three-trap room is `hammerLavatrapWand.train.test.js`.
  */
 import { readFileSync } from 'node:fs';
@@ -44,7 +44,7 @@ describe('LAVATRAP_WAND — the switch', () => {
     });
 
     it('its functions name no level and no placement', () => {
-        const from = SOURCE.indexOf('const isLavaTrapObstacle');
+        const from = SOURCE.indexOf('const lavaTrapBars');
         const body = SOURCE.slice(from, SOURCE.indexOf('\n}\n', SOURCE.indexOf('function execLavaTrap(', from)));
         expect(body.length).toBeGreaterThan(2000);
         expect(body).not.toMatch(/level\s*===\s*\d|@\d+,\d+|\b(77|78)\b/);
@@ -118,5 +118,13 @@ describe('LAVATRAP_WAND — the one-trap room, the survey\'s own boot', () => {
         const a = askRoom(77, { items });
         expect(a.rows).toEqual([]);
         expect(answerOf(a)).toBe(answerOf(askRoom(77, { on: false, items })));
+    });
+
+    it('with the suit in a room whose traps the planner names (the ferry room), ON is OFF: no trap is shot', () => {
+        const items = { hasDarkSuit: true, hasGhostSword: true };
+        const a = askRoom(108, { items });
+        expect(a.rows).toEqual([]);
+        expect(a.answer.message).toMatch(/proximity-hazard:lavatrap .*No strategy row exists for this obstacle\./);
+        expect(answerOf(a)).toBe(answerOf(askRoom(108, { on: false, items })));
     });
 });

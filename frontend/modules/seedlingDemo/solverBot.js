@@ -2821,7 +2821,9 @@ function execWand(run, perTick, resolved, ctx) {
  * verb's own check on every tick, never the hit ledger's. A plain wand shot takes 0.5 of `hitsMax` 3 behind 30 i-frames,
  * the death is `play("die")` and a removal: no Explosion, no tag (a new visit builds the trap again).
  *
- *   · WHO: a run that holds the wand. With the Dark Suit the tongue is a ferry and the planner names no trap at all.
+ *   · WHO: a run that holds the wand and NOT the Dark Suit. With the suit the tongue carries the player and does not kill:
+ *     the trap is the ferry, and a dead one carries nobody. A suited run is not asked anything here (`lavaTrapBars`): the
+ *     planner still names a trap on its frontier (L108 from the route's own boot), and its refusal stays the table's.
  *   · WHERE (`lavaTrapStands`, cheap geometry only, memoised per tick): plannable cells of the two lattices in line with a
  *     live trap, outside every live trap's disc by the walk's tolerance, whose shot — the model's own, previewed against
  *     the live solids and the other traps — first stops on that trap. The trap the frontier named comes first, then any
@@ -2851,7 +2853,9 @@ export function resetLavaTrapWandCounts() {
     LAVATRAP_WAND_COUNTS.rows = [];
 }
 
-const isLavaTrapObstacle = (o) => o?.kind === 'proximity-hazard' && o.tag === 'lavatrap';
+/** Is this the verb's question: the switch ON, a lava trap named, and no Dark Suit (with it the trap is a ferry)? */
+const lavaTrapBars = (run, o) => LAVATRAP_WAND.enabled && o?.kind === 'proximity-hazard' && o.tag === 'lavatrap'
+    && !run.progress('inventory')?.hasDarkSuit;
 
 /** The live lava traps: the census body and the disc the planner avoids (a removed trap is in neither). */
 function liveLavaTraps(run) {
@@ -4028,7 +4032,7 @@ function refineStrategy(run, strategy, obstacle) {
         if (strategy === 'wand' && obstacle?.tag === 'wandlock') strategy = 'hold';
     }
     // ⛓ hammer-phase LAVATRAP-WAND (OFF: no row, as the table has none): a lava trap this run can shoot from a stand
-    if (LAVATRAP_WAND.enabled && isLavaTrapObstacle(obstacle)) return lavaTrapGate(run) === null ? 'trapshot' : null;
+    if (lavaTrapBars(run, obstacle)) return lavaTrapGate(run) === null ? 'trapshot' : null;
     if (strategy !== 'hold') return strategy;
     // ⛓ hammer-phase NEW-LOCKS (`ROCKLOCK_KILL`, OFF: no `solid:rocklock` row, so this is never reached): the instance's
     // own opener — a kill-lock is `kill`; a group rocklock has no verb here (`obstacleGateFor` names its gate).
@@ -7224,9 +7228,7 @@ export function exitAimFor(world, index, opts = {}) {
  */
 export function obstacleGateFor(run, obstacle) {
     // ⛓ hammer-phase LAVATRAP-WAND (OFF: null, as before): why this run has no shot at the trap
-    if (LAVATRAP_WAND.enabled && isLavaTrapObstacle(obstacle)) {
-        return lavaTrapGate(run);
-    }
+    if (lavaTrapBars(run, obstacle)) return lavaTrapGate(run);
     if (obstacle?.kind !== 'solid') return null;
     if (obstacle.tag === 'finaldoor') {
         return {

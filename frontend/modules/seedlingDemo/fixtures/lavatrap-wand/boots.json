@@ -1,5 +1,5 @@
 {
- "note": "the vanilla survey's boots for its steps 189 (L77 to L78) and 190 (L78 to L79): one staging, two arrivals and goals",
+ "note": "the vanilla survey's boots for its steps 189 (L77 to L78), 190 (L78 to L79) and 233 (L108 to L109, where the route holds the Dark Suit and the Ghost Sword as well): one staging, three arrivals and goals",
  "staging": {
   "boot": {
    "level": 77,
@@ -225,6 +225,17 @@
    "exit": {
     "x": 32,
     "y": 0
+   }
+  },
+  "108": {
+   "boot": {
+    "level": 108,
+    "x": 16,
+    "y": 32
+   },
+   "exit": {
+    "x": 224,
+    "y": 224
    }
   }
  }

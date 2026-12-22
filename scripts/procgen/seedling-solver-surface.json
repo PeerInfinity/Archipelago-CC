@@ -1260,10 +1260,10 @@
         "bulbPlacement.js": 1,
         "director.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 203,
+        "solverBot.js": 204,
         "strikePolicy.js": 2
       },
-      "sites": 239,
+      "sites": 240,
       "seen": "both",
       "via": [
         "direct",
@@ -1298,7 +1298,7 @@
           "botDriverV2.js": 7,
           "bulbPlacement.js": 1,
           "lightsVerb.js": 3,
-          "solverBot.js": 66
+          "solverBot.js": 67
         },
         "inventorySlots": {
           "solverBot.js": 33
