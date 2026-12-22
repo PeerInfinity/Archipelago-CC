@@ -120,7 +120,7 @@ import {
     savedLevelOf, skeletonCatalogue, stepFromParams, withConvertedFrom, writeLabParams,
     DEFAULT_WALL_MAZE_BIOME, WALL_MAZE_KNOBS, generateWallMaze, wallMazeOfState, wallMazeStatsLine,
 } from './mazeLab.js';
-import { ATTEMPT_UNDO_TEXTS, arrive, attemptOn, noEditsText, redoOn, undoOn } from './mazeLabAttemptUndo.js';
+import { ATTEMPT_UNDO_TEXTS, arrive, attemptOn, noEditsText, redoCountOf, redoOn, undoOn } from './mazeLabAttemptUndo.js';
 import { describePresetLink, openPresetRegion } from './mazeLabPreset.js';
 import { seedlingLinkFor, seedlingOriginOf } from './mazeSeedlingLink.js';
 /**
@@ -809,7 +809,7 @@ export function main() {
             lastSolve = null;
             clearPlay();
             say(redone.attempt ? ATTEMPT_UNDO_TEXTS.redone(redone.attempt)
-                : `redid one edit — ${session.redoCount()} more can be redone. Still UNCERTIFIED`);
+                : `redid one edit — ${redoCountOf(redone.at)} more can be redone. Still UNCERTIFIED`);
             render();
         },
     };

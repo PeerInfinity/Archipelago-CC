@@ -7,7 +7,7 @@ import {
     agreementWithPayload, applyEdits, certifyInto, describeState, generateStep, generateWithDirectives, labPayload, loadPayload, paletteFor, planFrames,
     projectSession, savedLevelOf, solveState, undoEdit,
 } from './mazeLab.js';
-import { ATTEMPT_UNDO_TEXTS, arrive, attemptOn, noEditsText, redoOn, undoOn } from './mazeLabAttemptUndo.js';
+import { ATTEMPT_UNDO_TEXTS, arrive, attemptOn, noEditsText, redoCountOf, redoOn, undoOn } from './mazeLabAttemptUndo.js';
 
 const SIZE = { width: 9, height: 7 };
 const text = (v) => JSON.parse(JSON.stringify(v));
@@ -102,6 +102,7 @@ describe.each(Object.entries(ROOMS))('a room %s', (_name, room) => {
             expect([level(at), (at.state.directives ?? []).length]).toEqual([files[i], lines[i]]);
         }
         for (let i = 1; i < rooms.length; i += 1) {
+            expect(redoCountOf(at)).toBe(rooms.length - i);
             at = redo(at);
             expect([level(at), (at.state.directives ?? []).length]).toEqual([files[i], lines[i]]);
         }

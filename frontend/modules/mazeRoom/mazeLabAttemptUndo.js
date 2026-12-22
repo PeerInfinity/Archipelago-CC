@@ -34,6 +34,13 @@ function stillNext(session, takenBack) {
     return ops.length === takenBack.on.length && ops.every((op, i) => op === takenBack.on[i]) ? takenBack : null;
 }
 
+/** How many times REDO can be pressed: undone edits and taken-back ATTEMPTs. */
+export function redoCountOf({ session, takenBack }) {
+    let n = session.redoCount();
+    for (let back = stillNext(session, takenBack); back; back = back.then) n += 1 + back.undone.length;
+    return n;
+}
+
 /** ATTEMPT. A refused one leaves the session alone, so UNDO and REDO of the edits go on; a taken-back ATTEMPT is dropped. */
 export function attemptOn(at, spec, options) {
     const next = applyDirective(at.state, spec, (at.state.directives ?? []).length);

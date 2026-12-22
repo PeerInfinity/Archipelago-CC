@@ -1487,8 +1487,9 @@ const editOpOf = (edit) => (edit && typeof edit.op === 'object' && edit.op ? edi
  * ⚠ A GROUP IS ONE ENTRY, so undoing a stroke, a paste or a flood removes the
  * whole thing. ⚠ At ZERO edits it goes back to the state before the last kept
  * ATTEMPT; with none it returns the state unchanged, so a page can call it
- * unconditionally and a readout cannot claim an undo that did not happen. Uncertified stays uncertified — the oracle has still not been asked
- * about the world now on screen.
+ * unconditionally and a readout cannot claim an undo that did not happen.
+ * After an edit is undone the room is uncertified: the oracle has not been
+ * asked about the world now on screen.
  */
 export function undoEdit(state) {
     const edits = state.edits ?? [];
