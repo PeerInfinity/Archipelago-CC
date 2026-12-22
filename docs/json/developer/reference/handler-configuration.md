@@ -87,7 +87,7 @@ No handler sets `HELPER_MODULES` at the moment, since the modules are found by t
 HELPER_MODULES = ['worlds.alttp.StateHelpers', 'worlds.alttp.Shops']
 ```
 
-### Example: Overcooked! 2
+No handler sets `HELPERS_TO_PRESERVE` at the moment. It would be:
 
 ```python
 HELPERS_TO_PRESERVE = {'has_requirements_for_level_star', 'has_requirements_for_level_access'}
