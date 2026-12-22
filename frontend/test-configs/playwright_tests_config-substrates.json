@@ -775,6 +775,12 @@
             "_comment": "maze-leave-ends-walk: a generated maze world that starts at Menu, Loop mode off: the real play button, then the real Restart button, and the player stays at Menu until the exit there is clicked; the same with Explore; a walk left alone goes on through its own exits. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-play-after-explore",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-explore-then-play: a generated maze world, Loop mode off, the real buttons: Explore and Stop, Explore to its end, the Playback Bot's Play and Stop; each time Explore and Play can be pressed again and Play walks the room and goes out. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-queue-walk-exit-click",
             "enabled": true,
             "category": "Maze crossing gate",

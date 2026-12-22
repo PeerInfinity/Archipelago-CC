@@ -794,7 +794,8 @@ describe('the same room loaded again is a new room', () => {
             expect(answers).toEqual(who.startsWith('the Loop queue') ? [false] : []);
         });
 
-        it.each(Object.keys(WALKS))('%s, out through an exit that leads back to its own room: one region move, the queue told once', (who) => {
+        // an Explore of the button never goes out
+        it.each(Object.keys(WALKS).filter((who) => who !== 'an Explore'))('%s, out through an exit that leads back to its own room: one region move, the queue told once', (who) => {
             const start = who === 'the Loop queue, to an exit'
                 ? (p) => p._onLoopsSubstrateActionBegan({ action: { ...EXIT, destinationRegion: 'A' } }) : WALKS[who];
             const { p } = underWay(start, { leadsTo: 'A' });

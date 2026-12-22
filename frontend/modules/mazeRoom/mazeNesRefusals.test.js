@@ -375,6 +375,80 @@ describe('the NES view comes up at a region load: a walk ends once, with one ans
     });
 });
 
+describe('Explore, ▶ and the Bot\'s kept goal (slice maze-explore-then-play)', () => {
+    const TO_NEXT = { kind: 'exit', name: 'to A' };
+    /** Nothing seen but the exit and where the player stands. */
+    const explore = () => { p.fogEnabled = true; p.seenTilesByRegion.set(p._seenSetKey(), new Set(['8,2', at()])); p._onExploreButtonClick(); };
+    /** In the JS view: `start` a walk while the ROM of A is built; the ROM then stands, or the caller goes on. */
+    async function whileBuilding(start) {
+        settings.view = 'js';
+        await enter('S');
+        let built;
+        nes.hold = new Promise((r) => { built = r; });
+        settings.view = 'nes';
+        move({ targetRegion: 'A' });
+        await settle();
+        start();
+        await settle(700);
+        expect([p._visualizer.isRunning(), at() === '1,2']).toEqual([true, false]);
+        return async () => { built(); await settle(); };
+    }
+
+    it('an Explore that began while the ROM was built: it ends when the ROM stands, with no word, and its message goes', async () => {
+        const stands = await whileBuilding(explore);
+        await stands();
+        const here = at();
+        await settle(20000);
+        expect([p._directExploreActive, p._visualizer.isRunning(), p.message, said(), at() === here]).toEqual([false, false, '', [], true]);
+    });
+
+    it('▶, Step, Instant and Explore under the NES view: nothing walks, and the walker keeps what it was doing', async () => {
+        const stands = await whileBuilding(explore);
+        await stands();
+        const [here, own] = [at(), vi.spyOn(p._visualizer, 'pickOwnGoals')];
+        for (const cmd of ['play', 'step', 'instant']) p._playByHand(cmd);
+        p._onExploreButtonClick();
+        await settle(20000);
+        expect([at() === here, own.mock.calls.length, p._goalsFrom, p._directExploreActive, count('move')]).toEqual([true, 0, 'explore', false, 1]);
+    });
+
+    it('the Bot under the NES view: Play, Step and Instant take up no goal and make the walker pick none', async () => {
+        const stands = await whileBuilding(explore);
+        await stands();
+        const [own, waits] = [vi.spyOn(p._visualizer, 'pickOwnGoals'), vi.spyOn(p._visualizer, 'awaitGoal')];
+        const here = at();
+        for (const leg of [null, { target: TO_NEXT, world: p.world, region: p.currentRegionId, over: false }]) {
+            p._botLeg = leg;
+            for (const cmd of ['play', 'step', 'instant']) p._botWalk(cmd);
+            await settle(5000);
+        }
+        expect([own.mock.calls.length, waits.mock.calls.length, count(PLAYBACK_WALK_FAILED_EVENT), at() === here]).toEqual([0, 0, 0, true]);
+    });
+
+    it.each([['walking', false], ['stopped', true]])('the Bot\'s goal, %s, is over once the NES view stands: told once, and not taken up again', async (_n, stopped) => {
+        const c = p.getPlaybackController();
+        const stands = await whileBuilding(() => { c.walkTo({ kind: 'exit', name: 'to B' }); c.play(4); });
+        if (stopped) c.stop();
+        await stands();
+        expect([p._botLeg.over, count(PLAYBACK_WALK_FAILED_EVENT), p._visualizer.isRunning()]).toEqual([true, 1, false]);
+    });
+
+    it.each([['the NES view', NES_NEEDS_JS], ['pending rules', RULES_PENDING_REFUSAL]])('the queue took an Explore over, then %s: the queue is answered once', async (_n, reason) => {
+        settings.view = 'js';
+        await enter('S');
+        explore();
+        await settle(300);
+        startQueue();
+        await settle(300);
+        p._directExploreActive = true; // as when the queue's walk took it over
+        expect(p._loopsDrivenAction).not.toBe(null);
+        heard.length = 0;
+        p._haltInputDrivers(reason);
+        expect(of('loops:substrateActionCompleted').map((d) => d.completed)).toEqual([false]);
+        expect([p._directExploreActive, p._visualizer.isRunning()]).toEqual([false, false]);
+    });
+});
+
 describe('the Loops queue by itself', () => {
     it.each([['on', true], ['off', false]])('refused in the start room, Auto-restart %s: it stops and does not circle', async (_n, auto) => {
         await enter('S');
