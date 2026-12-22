@@ -1,0 +1,1830 @@
+{
+ "before": "(base) frontend/presets/seedling_er/AP_1/AP_1_rules.json",
+ "after": "frontend/presets/seedling_er/AP_1/AP_1_rules.json",
+ "itemSets": 2000,
+ "items": 16,
+ "events": 44,
+ "differences": {
+  "check gained: Level 040 - Totem Part 160,640": {
+   "sets": 833,
+   "smallest": {}
+  },
+  "check gained: Level 039 - Totem Part 72,40": {
+   "sets": 833,
+   "smallest": {}
+  },
+  "check lost: Level 029 - Boss Key 1": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "check lost: Level 011 - Chest": {
+   "sets": 812,
+   "smallest": {}
+  },
+  "check lost: L11 flag 0: chest@32,48 cleared": {
+   "sets": 812,
+   "smallest": {}
+  },
+  "region gained: level_16__r1c1": {
+   "sets": 1268,
+   "smallest": {}
+  },
+  "region gained: level_40__r35c20": {
+   "sets": 833,
+   "smallest": {}
+  },
+  "region gained: level_40__r31c8": {
+   "sets": 833,
+   "smallest": {}
+  },
+  "region gained: level_39__r0c9": {
+   "sets": 833,
+   "smallest": {}
+  },
+  "region lost: level_23": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "region lost: level_21": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "region lost: level_22__r0c6": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "region lost: level_29__r5c0": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "region lost: level_22__r8c0": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "region lost: level_29__r2c2": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "region lost: level_25__r2c7": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "region lost: level_30__r0c4": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "region lost: level_25__r3c2": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "region lost: level_26__r2c4": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "region lost: level_27": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "region lost: level_11__r4c2": {
+   "sets": 812,
+   "smallest": {}
+  },
+  "region lost: level_28__r11c4": {
+   "sets": 357,
+   "smallest": {}
+  },
+  "region lost: level_11__r0c2": {
+   "sets": 401,
+   "smallest": {}
+  },
+  "region lost: level_3__r8c6": {
+   "sets": 401,
+   "smallest": {}
+  },
+  "region lost: level_16__r3c7": {
+   "sets": 697,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Dark Suit": 1
+   }
+  },
+  "check gained: Level 098 - Chest": {
+   "sets": 946,
+   "smallest": {
+    "Progressive Swim": 2
+   }
+  },
+  "region gained: level_32": {
+   "sets": 535,
+   "smallest": {
+    "Progressive Swim": 2
+   }
+  },
+  "region gained: level_98__r3c3": {
+   "sets": 946,
+   "smallest": {
+    "Progressive Swim": 2
+   }
+  },
+  "region gained: level_93__r5c7": {
+   "sets": 597,
+   "smallest": {
+    "Progressive Swim": 2
+   }
+  },
+  "region gained: level_93__r10c7": {
+   "sets": 597,
+   "smallest": {
+    "Progressive Swim": 2
+   }
+  },
+  "check gained: L16 flag 0: rope@32,16 cleared": {
+   "sets": 902,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "check gained: Level 040 - Chest": {
+   "sets": 620,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "check gained: Level 032 - Bob Boss": {
+   "sets": 346,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1
+   }
+  },
+  "check gained: Level 032 - Times": {
+   "sets": 346,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1
+   }
+  },
+  "check lost: Level 015 - Chest": {
+   "sets": 836,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_96": {
+   "sets": 940,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_40__r48c46": {
+   "sets": 620,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_40__r30c10": {
+   "sets": 677,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_40__r51c46": {
+   "sets": 620,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_40__r26c13": {
+   "sets": 677,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_43__r13c7": {
+   "sets": 677,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_16__r4c21": {
+   "sets": 961,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_99__r2c4": {
+   "sets": 766,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_16__r1c9": {
+   "sets": 902,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_24": {
+   "sets": 961,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region lost: level_14": {
+   "sets": 1098,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region lost: level_15__r1c5": {
+   "sets": 1240,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region lost: level_15__r1c9": {
+   "sets": 1186,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region lost: level_15__r6c8": {
+   "sets": 836,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1
+   }
+  },
+  "region lost: level_6": {
+   "sets": 1098,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region lost: level_5__r1c5": {
+   "sets": 1098,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region lost: level_5__r1c1": {
+   "sets": 694,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1
+   }
+  },
+  "region lost: level_100__r2c3": {
+   "sets": 415,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1
+   }
+  },
+  "region lost: level_100__r4c10": {
+   "sets": 415,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1
+   }
+  },
+  "check gained: Level 030 - Torchpickup": {
+   "sets": 48,
+   "smallest": {
+    "Fire": 1
+   }
+  },
+  "check gained: Level 017 - Chest": {
+   "sets": 48,
+   "smallest": {
+    "Fire": 1
+   }
+  },
+  "check gained: L24 flag 0: burnabletree@32,128 cleared": {
+   "sets": 561,
+   "smallest": {
+    "Fire": 1
+   }
+  },
+  "region gained: level_30__r2c10": {
+   "sets": 48,
+   "smallest": {
+    "Fire": 1
+   }
+  },
+  "region gained: level_28__r1c18": {
+   "sets": 48,
+   "smallest": {
+    "Fire": 1
+   }
+  },
+  "region gained: level_31__r5c24": {
+   "sets": 48,
+   "smallest": {
+    "Fire": 1
+   }
+  },
+  "region gained: level_7": {
+   "sets": 48,
+   "smallest": {
+    "Fire": 1
+   }
+  },
+  "region gained: level_100__r2c3": {
+   "sets": 17,
+   "smallest": {
+    "Fire": 1,
+    "Progressive Swim": 1
+   }
+  },
+  "region gained: level_17": {
+   "sets": 48,
+   "smallest": {
+    "Fire": 1
+   }
+  },
+  "region gained: level_12__r40c4": {
+   "sets": 561,
+   "smallest": {
+    "Fire": 1
+   }
+  },
+  "region lost: level_99__r7c5": {
+   "sets": 514,
+   "smallest": {
+    "Fire": 1,
+    "Progressive Swim": 1
+   }
+  },
+  "region lost: level_19__r1c1": {
+   "sets": 375,
+   "smallest": {
+    "Fire": 1
+   }
+  },
+  "check gained: Level 106 - Ghostsword": {
+   "sets": 245,
+   "smallest": {
+    "Progressive Shield": 1
+   }
+  },
+  "region gained: level_102__r5c3": {
+   "sets": 245,
+   "smallest": {
+    "Progressive Shield": 1
+   }
+  },
+  "region gained: level_103": {
+   "sets": 245,
+   "smallest": {
+    "Progressive Shield": 1
+   }
+  },
+  "region gained: level_104": {
+   "sets": 245,
+   "smallest": {
+    "Progressive Shield": 1
+   }
+  },
+  "region gained: level_105": {
+   "sets": 245,
+   "smallest": {
+    "Progressive Shield": 1
+   }
+  },
+  "region gained: level_106": {
+   "sets": 245,
+   "smallest": {
+    "Progressive Shield": 1
+   }
+  },
+  "region gained: level_101__r4c2": {
+   "sets": 245,
+   "smallest": {
+    "Progressive Shield": 1
+   }
+  },
+  "region gained: level_18__r1c1": {
+   "sets": 245,
+   "smallest": {
+    "Progressive Shield": 1
+   }
+  },
+  "check gained: L18 flag 0: lock@144,112 cleared": {
+   "sets": 188,
+   "smallest": {
+    "Progressive Shield": 2
+   }
+  },
+  "check lost: L26 flag 0: rocklock@112,208 cleared": {
+   "sets": 206,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "check lost: Level 025 - Chest": {
+   "sets": 206,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "check lost: L25 flag 0: chest@96,96 cleared": {
+   "sets": 206,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_18__r7c10": {
+   "sets": 188,
+   "smallest": {
+    "Progressive Shield": 2
+   }
+  },
+  "region gained: level_19__r5c5": {
+   "sets": 188,
+   "smallest": {
+    "Progressive Shield": 2
+   }
+  },
+  "region lost: level_26__r13c8": {
+   "sets": 206,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region lost: level_28__r0c6": {
+   "sets": 206,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region lost: level_25__r7c6": {
+   "sets": 206,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_19__r1c1": {
+   "sets": 165,
+   "smallest": {
+    "Dark Suit": 1,
+    "Progressive Swim": 2
+   }
+  },
+  "check lost: L28 flag 0: rope@160,64 cleared": {
+   "sets": 86,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_37__r8c36": {
+   "sets": 225,
+   "smallest": {
+    "Progressive Sword": 1,
+    "Red Key": 1
+   }
+  },
+  "region gained: level_12__r13c6": {
+   "sets": 677,
+   "smallest": {
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_53__r2c2": {
+   "sets": 546,
+   "smallest": {
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "check gained: Level 043 - Wand": {
+   "sets": 177,
+   "smallest": {
+    "Totem Shard": 5,
+    "Progressive Sword": 1
+   }
+  },
+  "check gained: L30 flag 0: bosslock@64,32 cleared": {
+   "sets": 13,
+   "smallest": {
+    "Fire": 1,
+    "Green Key": 1
+   }
+  },
+  "check gained: L30 flag 2: bosslock@224,208 cleared": {
+   "sets": 13,
+   "smallest": {
+    "Fire": 1,
+    "Green Key": 1
+   }
+  },
+  "check gained: L31 flag 0: bosslock@192,432 cleared": {
+   "sets": 13,
+   "smallest": {
+    "Fire": 1,
+    "Green Key": 1
+   }
+  },
+  "check gained: L12 flag 3: bosslock@80,656 cleared": {
+   "sets": 285,
+   "smallest": {
+    "Fire": 1,
+    "Green Key": 1
+   }
+  },
+  "region gained: level_30__r8c13": {
+   "sets": 11,
+   "smallest": {
+    "Fire": 1,
+    "Green Key": 1
+   }
+  },
+  "check gained: Level 043 - Totem of Lacste": {
+   "sets": 108,
+   "smallest": {
+    "Wand": 1,
+    "Totem Shard": 5
+   }
+  },
+  "check gained: Level 038 - Chest": {
+   "sets": 35,
+   "smallest": {
+    "Wand": 1,
+    "Totem Shard": 5
+   }
+  },
+  "check gained: L38 flag 1: chest@144,112 cleared": {
+   "sets": 35,
+   "smallest": {
+    "Wand": 1,
+    "Totem Shard": 5
+   }
+  },
+  "check gained: L39 flag 8: wandlock@144,592 cleared": {
+   "sets": 35,
+   "smallest": {
+    "Wand": 1,
+    "Totem Shard": 5
+   }
+  },
+  "region gained: level_43__r8c7": {
+   "sets": 108,
+   "smallest": {
+    "Wand": 1,
+    "Totem Shard": 5
+   }
+  },
+  "region gained: level_43__r3c8": {
+   "sets": 108,
+   "smallest": {
+    "Wand": 1,
+    "Totem Shard": 5
+   }
+  },
+  "region gained: level_37__r0c18": {
+   "sets": 35,
+   "smallest": {
+    "Wand": 1,
+    "Totem Shard": 5
+   }
+  },
+  "region gained: level_38__r8c9": {
+   "sets": 35,
+   "smallest": {
+    "Wand": 1,
+    "Totem Shard": 5
+   }
+  },
+  "region gained: level_38__r0c9": {
+   "sets": 35,
+   "smallest": {
+    "Wand": 1,
+    "Totem Shard": 5
+   }
+  },
+  "region gained: level_39__r25c9": {
+   "sets": 35,
+   "smallest": {
+    "Wand": 1,
+    "Totem Shard": 5
+   }
+  },
+  "check lost: L99 flag 0: lock@80,96 cleared": {
+   "sets": 433,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "check lost: L53 flag 2: lock@144,208 cleared": {
+   "sets": 352,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "check lost: Level 109 - Firewand": {
+   "sets": 262,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Fire Wand Fusion": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region lost: level_53__r9c10": {
+   "sets": 352,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_48__r7c0": {
+   "sets": 387,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_48__r4c3": {
+   "sets": 387,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_102__r5c9": {
+   "sets": 433,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_107": {
+   "sets": 433,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_108__r2c0": {
+   "sets": 433,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_108__r5c8": {
+   "sets": 262,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Fire Wand Fusion": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region lost: level_108__r8c8": {
+   "sets": 262,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Fire Wand Fusion": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region lost: level_108__r11c8": {
+   "sets": 262,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Fire Wand Fusion": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region lost: level_108__r14c8": {
+   "sets": 262,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Fire Wand Fusion": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region lost: level_109": {
+   "sets": 262,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Fire Wand Fusion": 1,
+    "Dark Suit": 1
+   }
+  },
+  "check gained: L12 flag 11: bosslock@112,192 cleared": {
+   "sets": 339,
+   "smallest": {
+    "Fire": 1,
+    "Yellow Key": 1,
+    "Green Key": 1,
+    "Totem Shard": 5
+   }
+  },
+  "check lost: Level 055 - Boss Key 3": {
+   "sets": 258,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "check lost: Level 049 - Conch": {
+   "sets": 224,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_53__r14c9": {
+   "sets": 258,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_54__r1c8": {
+   "sets": 258,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_54__r18c15": {
+   "sets": 258,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_54__r27c8": {
+   "sets": 258,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_52__r0c7": {
+   "sets": 258,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_52__r2c2": {
+   "sets": 258,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_52__r5c10": {
+   "sets": 224,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_55": {
+   "sets": 258,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_51__r14c6": {
+   "sets": 224,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_56": {
+   "sets": 224,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_51__r3c10": {
+   "sets": 224,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_50": {
+   "sets": 224,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "region lost: level_49": {
+   "sets": 224,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Progressive Sword": 1,
+    "Green Key": 1
+   }
+  },
+  "check gained: Level 082 - King of Fire": {
+   "sets": 414,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Ghost Spear": 1,
+    "Fire Wand Fusion": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region gained: level_82": {
+   "sets": 414,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Ghost Spear": 1,
+    "Fire Wand Fusion": 1,
+    "Dark Suit": 1
+   }
+  },
+  "check lost: L12 flag 11: bosslock@112,192 cleared": {
+   "sets": 65,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Ghost Spear": 1,
+    "Yellow Key": 1,
+    "Wand": 1,
+    "Dark Suit": 1,
+    "Seal": 16
+   }
+  },
+  "region lost: level_12__r13c6": {
+   "sets": 65,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Ghost Spear": 1,
+    "Yellow Key": 1,
+    "Wand": 1,
+    "Dark Suit": 1,
+    "Seal": 16
+   }
+  },
+  "check lost: Level 020 - Shield": {
+   "sets": 54,
+   "smallest": {
+    "Progressive Sword": 1,
+    "Ghost Spear": 1,
+    "Ghost Sword Fusion": 1
+   }
+  },
+  "check lost: L20 flag 0: shieldlocknorm@176,16 cleared": {
+   "sets": 44,
+   "smallest": {
+    "Progressive Sword": 1,
+    "Ghost Spear": 1,
+    "Ghost Sword Fusion": 1,
+    "Progressive Shield": 2,
+    "Fire Wand Fusion": 1
+   }
+  },
+  "check lost: L20 flag 4: lock@32,80 cleared": {
+   "sets": 44,
+   "smallest": {
+    "Progressive Sword": 1,
+    "Ghost Spear": 1,
+    "Ghost Sword Fusion": 1,
+    "Progressive Shield": 2,
+    "Fire Wand Fusion": 1
+   }
+  },
+  "region gained: level_37__r5c33": {
+   "sets": 51,
+   "smallest": {
+    "Progressive Sword": 1,
+    "Red Key": 1,
+    "Dark Suit": 1,
+    "Purple Key": 1
+   }
+  },
+  "region lost: level_20__r1c4": {
+   "sets": 54,
+   "smallest": {
+    "Progressive Sword": 1,
+    "Ghost Spear": 1,
+    "Ghost Sword Fusion": 1
+   }
+  },
+  "region lost: level_20__r1c12": {
+   "sets": 44,
+   "smallest": {
+    "Progressive Sword": 1,
+    "Ghost Spear": 1,
+    "Ghost Sword Fusion": 1,
+    "Progressive Shield": 2,
+    "Fire Wand Fusion": 1
+   }
+  },
+  "check lost: Level 057 - Tentacled Beast": {
+   "sets": 124,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Blue Key": 1
+   }
+  },
+  "check lost: L58 flag 1: yeti@56,56 cleared": {
+   "sets": 124,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Blue Key": 1
+   }
+  },
+  "region lost: level_57": {
+   "sets": 124,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Blue Key": 1
+   }
+  },
+  "region lost: level_58__r4c1": {
+   "sets": 124,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Blue Key": 1
+   }
+  },
+  "region lost: level_58__r1c4": {
+   "sets": 124,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Blue Key": 1
+   }
+  },
+  "region lost: level_58__r3c3": {
+   "sets": 124,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Blue Key": 1
+   }
+  },
+  "region lost: level_58__r6c5": {
+   "sets": 124,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Green Key": 1,
+    "Blue Key": 1
+   }
+  },
+  "region lost: level_30__r8c13": {
+   "sets": 156,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Blue Key": 1
+   }
+  },
+  "check gained: Level 109 - Firewand": {
+   "sets": 27,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Fire": 1,
+    "Progressive Shield": 2,
+    "Dark Suit": 1,
+    "Blue Key": 1,
+    "Seal": 16
+   }
+  },
+  "region gained: level_102__r5c9": {
+   "sets": 59,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Blue Key": 1
+   }
+  },
+  "region gained: level_107": {
+   "sets": 59,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Blue Key": 1
+   }
+  },
+  "region gained: level_108__r2c0": {
+   "sets": 59,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Blue Key": 1
+   }
+  },
+  "region gained: level_108__r5c8": {
+   "sets": 27,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Fire": 1,
+    "Progressive Shield": 2,
+    "Dark Suit": 1,
+    "Blue Key": 1,
+    "Seal": 16
+   }
+  },
+  "region gained: level_108__r8c8": {
+   "sets": 27,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Fire": 1,
+    "Progressive Shield": 2,
+    "Dark Suit": 1,
+    "Blue Key": 1,
+    "Seal": 16
+   }
+  },
+  "region gained: level_108__r11c8": {
+   "sets": 27,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Fire": 1,
+    "Progressive Shield": 2,
+    "Dark Suit": 1,
+    "Blue Key": 1,
+    "Seal": 16
+   }
+  },
+  "region gained: level_108__r14c8": {
+   "sets": 27,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Fire": 1,
+    "Progressive Shield": 2,
+    "Dark Suit": 1,
+    "Blue Key": 1,
+    "Seal": 16
+   }
+  },
+  "region gained: level_109": {
+   "sets": 27,
+   "smallest": {
+    "Progressive Swim": 2,
+    "Fire": 1,
+    "Progressive Shield": 2,
+    "Dark Suit": 1,
+    "Blue Key": 1,
+    "Seal": 16
+   }
+  },
+  "region gained: level_14": {
+   "sets": 6,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Blue Key": 1
+   }
+  },
+  "region gained: level_5__r1c5": {
+   "sets": 6,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Blue Key": 1
+   }
+  },
+  "region gained: level_5__r1c1": {
+   "sets": 6,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Blue Key": 1
+   }
+  },
+  "region gained: level_6": {
+   "sets": 6,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Blue Key": 1
+   }
+  },
+  "region gained: level_39__r2c11": {
+   "sets": 18,
+   "smallest": {
+    "Progressive Sword": 1,
+    "Progressive Shield": 2,
+    "Wand": 1,
+    "Purple Key": 1,
+    "Totem Shard": 5
+   }
+  },
+  "check gained: Level 046 - Chest": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "check gained: Level 012 - Witch": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "check gained: L12 flag 10: shieldlocknorm@288,704 cleared": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "check gained: Level 012 - Chest": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "check gained: L12 flag 7: magicallock@32,864 cleared": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "check gained: Level 036 - Chest": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "check gained: L60 flag 0: lock@128,80 cleared": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "check gained: L62 flag 0: lightpole@120,200 cleared": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "check gained: L63 flag 1: lightpole@64,88 cleared": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "check gained: Level 064 - Ghostspear": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_37__r12c6": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_44__r6c4": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_12__r0c37": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_44__r0c4": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_44__r4c2": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_45__r0c7": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_87__r1c3": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_46__r0c11": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_87__r0c23": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_89__r11c12": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_92__r7c17": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_88": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_46__r1c26": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_46__r6c24": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_47__r2c9": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_93__r14c7": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_0__r2c13": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_12__r0c19": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_48__r18c7": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_12__r42c28": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_12__r43c21": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_95": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_35": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_36": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_33": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_34": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_59": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_67__r6c11": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_60__r5c0": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_60__r5c9": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_61__r0c7": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_61__r6c12": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_62": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_63__r0c1": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_61__r0c10": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_64": {
+   "sets": 5,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "check lost: Level 106 - Ghostsword": {
+   "sets": 11,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region lost: level_102__r5c3": {
+   "sets": 11,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region lost: level_103": {
+   "sets": 11,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region lost: level_104": {
+   "sets": 11,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region lost: level_105": {
+   "sets": 11,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region lost: level_106": {
+   "sets": 11,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region lost: level_101__r4c2": {
+   "sets": 8,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Dark Suit": 1
+   }
+  },
+  "region lost: level_18__r1c1": {
+   "sets": 8,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Dark Suit": 1
+   }
+  },
+  "check gained: L12 flag 4: bosslock@416,240 cleared": {
+   "sets": 3,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "check gained: L12 flag 5: bosslock@432,240 cleared": {
+   "sets": 3,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Red Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "check gained: L12 flag 12: bosslock@32,864 cleared": {
+   "sets": 3,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Ghost Sword Fusion": 1,
+    "Yellow Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Fire Wand Fusion": 1,
+    "Purple Key": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_83": {
+   "sets": 3,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Ghost Sword Fusion": 1,
+    "Yellow Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Fire Wand Fusion": 1,
+    "Purple Key": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_84__r2c4": {
+   "sets": 3,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Ghost Sword Fusion": 1,
+    "Yellow Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Fire Wand Fusion": 1,
+    "Purple Key": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_85": {
+   "sets": 3,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Ghost Sword Fusion": 1,
+    "Yellow Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Fire Wand Fusion": 1,
+    "Purple Key": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  },
+  "region gained: level_71__r13c7": {
+   "sets": 3,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Ghost Sword Fusion": 1,
+    "Yellow Key": 1,
+    "Progressive Shield": 1,
+    "Wand": 1,
+    "Fire Wand Fusion": 1,
+    "Purple Key": 1,
+    "Totem Shard": 5,
+    "Seal": 16
+   }
+  }
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "before": "(base) frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json",
+ "after": "frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json",
+ "itemSets": 2000,
+ "items": 16,
+ "events": 44,
+ "differences": {
+  "region lost: level_16__r3c7": {
+   "sets": 1599,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "check gained: Level 017 - Chest": {
+   "sets": 198,
+   "smallest": {
+    "Progressive Swim": 1
+   }
+  },
+  "region gained: level_17": {
+   "sets": 198,
+   "smallest": {
+    "Progressive Swim": 1
+   }
+  }
+ }
+}

@@ -1,0 +1,17 @@
+seedling/AP_14089154938208861744: eligible, arm vanilla, set seedling-ap-record-ecbef65d; L16 stairsdown 128,112->48,48; L17 stairsup 32,48->112,112
+seedling_atlas/AP_1: eligible, arm atlas, set none (built-in map); L16 stairsdown undefined; L17 stairsup undefined
+seedling_atlas_host/AP_1: eligible, arm atlas, set none (built-in map); L16 stairsdown undefined; L17 stairsup undefined
+seedling_atlas_location/AP_1: eligible, arm atlas, set none (built-in map); L16 stairsdown undefined; L17 stairsup undefined
+seedling_atlas_maze/AP_1: no game panel (maze tiles only)
+seedling_atlas_sphere/AP_1: no game panel (maze tiles only)
+seedling_er/AP_1: eligible, arm vanilla, set seedling-ap-record-10edb2eb; L16 stairsdown 128,112->144,48; L17 stairsup 32,48->96,80
+seedling_generated_chestdoor/AP_1: ineligible, arm null, set none (built-in map); L16 stairsdown undefined; L17 stairsup undefined
+seedling_generated_host/AP_1: ineligible, arm null, set none (built-in map); L16 stairsdown undefined; L17 stairsup undefined
+seedling_generated_leaf/AP_1: ineligible, arm null, set none (built-in map); L16 stairsdown undefined; L17 stairsup undefined
+seedling_generated_room/AP_1: ineligible, arm null, set none (built-in map); L16 stairsdown undefined; L17 stairsup undefined
+seedling_generated_swim/AP_1: ineligible, arm null, set none (built-in map); L16 stairsdown undefined; L17 stairsup undefined
+seedling_playthrough/AP_1: eligible, arm vanilla, set seedling-ap-record-dc16fca6; L16 stairsdown 128,112->48,48; L17 stairsup 32,48->112,112
+seedling_playthrough/AP_14089154938208861744: eligible, arm vanilla, set seedling-ap-record-dc16fca6; L16 stairsdown 128,112->48,48; L17 stairsup 32,48->112,112
+seedling_playthrough_maze/AP_1: no game panel (maze tiles only)
+seedling_sphere_room/AP_1: eligible, arm atlas, set none (built-in map); L16 stairsdown undefined; L17 stairsup undefined
+seedling_spiral_room/AP_1: eligible, arm atlas, set none (built-in map); L16 stairsdown undefined; L17 stairsup undefined

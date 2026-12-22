@@ -1,0 +1,127 @@
+== seedling_playthrough/AP_1/AP_1
+EXIT level_16__r1c1 -> level_16__r3c7 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r3c7') 
+   new None
+EXIT level_16__r1c1 -> level_17 
+   old None 
+   new ('{"rule": "True_"}', 'level_17')
+EXIT level_16__r1c9 -> level_16__r3c7 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r3c7') 
+   new None
+EXIT level_16__r3c7 -> level_16__r1c1 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r1c1') 
+   new None
+EXIT level_16__r3c7 -> level_16__r1c9 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r1c9') 
+   new None
+EXIT level_16__r3c7 -> level_17 
+   old ('{"rule": "True_"}', 'level_17') 
+   new None
+EXIT level_17 -> level_16__r1c1 
+   old None 
+   new ('{"rule": "True_"}', 'level_16__r1c1')
+EXIT level_17 -> level_16__r3c7 
+   old ('{"rule": "True_"}', 'level_16__r3c7') 
+   new None
+REGION level_16__r3c7 
+   old () 
+   new None
+TOPKEY differs provenance
+TOPKEY differs region_atlas
+TOPKEY differs preset_sidecars
+== seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744
+EXIT level_16__r1c1 -> level_16__r3c7 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r3c7') 
+   new None
+EXIT level_16__r1c1 -> level_17 
+   old None 
+   new ('{"rule": "True_"}', 'level_17')
+EXIT level_16__r1c9 -> level_16__r3c7 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r3c7') 
+   new None
+EXIT level_16__r3c7 -> level_16__r1c1 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r1c1') 
+   new None
+EXIT level_16__r3c7 -> level_16__r1c9 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r1c9') 
+   new None
+EXIT level_16__r3c7 -> level_17 
+   old ('{"rule": "True_"}', 'level_17') 
+   new None
+EXIT level_17 -> level_16__r1c1 
+   old None 
+   new ('{"rule": "True_"}', 'level_16__r1c1')
+EXIT level_17 -> level_16__r3c7 
+   old ('{"rule": "True_"}', 'level_16__r3c7') 
+   new None
+REGION level_16__r3c7 
+   old () 
+   new None
+TOPKEY differs region_atlas
+TOPKEY differs preset_sidecars
+== seedling_playthrough_maze/AP_1/AP_1
+EXIT level_16__r1c1 -> level_16__r3c7 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r3c7') 
+   new None
+EXIT level_16__r1c1 -> level_17 
+   old None 
+   new ('{"rule": "True_"}', 'level_17')
+EXIT level_16__r1c9 -> level_16__r3c7 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r3c7') 
+   new None
+EXIT level_16__r3c7 -> level_16__r1c1 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r1c1') 
+   new None
+EXIT level_16__r3c7 -> level_16__r1c9 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r1c9') 
+   new None
+EXIT level_16__r3c7 -> level_17 
+   old ('{"rule": "True_"}', 'level_17') 
+   new None
+EXIT level_17 -> level_16__r1c1 
+   old None 
+   new ('{"rule": "True_"}', 'level_16__r1c1')
+EXIT level_17 -> level_16__r3c7 
+   old ('{"rule": "True_"}', 'level_16__r3c7') 
+   new None
+REGION level_16__r3c7 
+   old () 
+   new None
+TOPKEY differs sphere_log
+TOPKEY differs region_atlas
+TOPKEY differs preset_sidecars
+== seedling_er, the OLD shuffle compiled on both rooms
+EXIT level_16__r1c1 -> level_16__r3c7 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r3c7') 
+   new None
+EXIT level_16__r1c1 -> level_98__r3c3 
+   old None 
+   new ('{"rule": "True_"}', 'level_98__r3c3')
+EXIT level_16__r1c9 -> level_16__r3c7 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r3c7') 
+   new None
+EXIT level_16__r3c7 -> level_16__r1c1 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r1c1') 
+   new None
+EXIT level_16__r3c7 -> level_16__r1c9 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r1c9') 
+   new None
+EXIT level_16__r3c7 -> level_98__r3c3 
+   old ('{"rule": "True_"}', 'level_98__r3c3') 
+   new None
+EXIT level_98__r3c3 -> level_16__r1c1 
+   old None 
+   new ('{"rule": "Or", "children": [{"rule": "Has", "args": {"item_name": "Ghost Spear"}}, {"rule": "Has", "args": {"item_name": "Progressive Sword"}}, {"rule": "Has", "args": {"item_name": "Wand"}}, {"rule": "Has", "args": {"item_name": "Progressive Shield", "count": 2}}]}', 'level_16__r1c1')
+EXIT level_98__r3c3 -> level_16__r3c7 
+   old ('{"rule": "Or", "children": [{"rule": "Has", "args": {"item_name": "Ghost Spear"}}, {"rule": "Has", "args": {"item_name": "Progressive Sword"}}, {"rule": "Has", "args": {"item_name": "Wand"}}, {"rule": "Has", "args": {"item_name": "Progressive Shield", "count": 2}}]}', 'level_16__r3c7') 
+   new None
+REGION level_16__r3c7 
+   old () 
+   new None
+TOPKEY differs region_atlas
+TOPKEY differs game_directory
+TOPKEY differs preset_sidecars
+TOPKEY differs entrance_randomization
+TOPKEY differs provenance
+TOPKEY differs game_name
+TOPKEY differs world

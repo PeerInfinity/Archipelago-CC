@@ -1,0 +1,13 @@
+scripts/procgen/seedlingErStaircaseRules.train.test.js 0
+scripts/procgen/seedlingPitHitlessCostWitness.train.test.js 0
+frontend/modules/mazeRoom/tileSpike/tileArrival.train.test.js 0
+frontend/modules/mazeRoom/tileSpike/sphereOrderLevels.train.test.js 0
+frontend/modules/mazeRoom/tileSpike/learnLattice.train.test.js 0
+frontend/modules/seedlingDemo/hammerL98L99.train.test.js 0
+frontend/modules/seedlingDemo/hammerWallFlyerDrillKill.train.test.js 0
+frontend/modules/mazeRoom/mazeExportDerived.train.test.js 0
+frontend/modules/mazeRoom/tileSpike/compactReach.train.test.js 0
+frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.latchSandwich.train.test.js 1
+frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.train.test.js 0
+frontend/modules/seedlingDemo/declineIdleReask.train.test.js 0
+frontend/modules/seedlingDemo/fidelityCorpseBump2.train.test.js 0

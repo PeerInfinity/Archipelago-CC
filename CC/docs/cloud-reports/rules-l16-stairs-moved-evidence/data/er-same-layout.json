@@ -1,0 +1,45 @@
+{
+ "before": "(base) frontend/presets/seedling_er/AP_1/AP_1_rules.json",
+ "after": "(old shuffle compiled on the new rooms)",
+ "itemSets": 2000,
+ "items": 16,
+ "events": 44,
+ "differences": {
+  "region lost: level_16__r3c7": {
+   "sets": 697,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Fire": 1,
+    "Dark Suit": 1
+   }
+  },
+  "check gained: Level 098 - Chest": {
+   "sets": 35,
+   "smallest": {
+    "Dark Suit": 1,
+    "Progressive Swim": 2
+   }
+  },
+  "region gained: level_98__r3c3": {
+   "sets": 35,
+   "smallest": {
+    "Dark Suit": 1,
+    "Progressive Swim": 2
+   }
+  },
+  "region gained: level_93__r5c7": {
+   "sets": 35,
+   "smallest": {
+    "Dark Suit": 1,
+    "Progressive Swim": 2
+   }
+  },
+  "region gained: level_93__r10c7": {
+   "sets": 35,
+   "smallest": {
+    "Dark Suit": 1,
+    "Progressive Swim": 2
+   }
+  }
+ }
+}
