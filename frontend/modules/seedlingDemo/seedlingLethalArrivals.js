@@ -24,6 +24,9 @@
 //     model's measure below, `arrivalIsLethal`), so the idle charge stays, and it is STRICTER than the game there by choice: a
 //     player who arrives holding left survives without the item. The only arrival that is not charged is one
 //     that is not lethal idle; stepping back out of the door is no arrival and needs no rule.
+//     ⛓ EXCEPT a SHUFFLED STAIRCASE's arrival that can turn round (rules-er-arrival-charges, ⚖ the maintainer 2026-12-21,
+//     L5): `turnRoundWalk` below measures the walk back out of the door the arrival stands beside, and the producer
+//     (`arrivalTurnsRound`) frees the arrival only when nothing else of its region is cheaper than the charge.
 //
 // ⛓ The firewall's allowed direction (§6.3): an atlas producer reads the model; the model reads nothing
 // back. Imported by the generator only (the model's run is heavy; nothing in the browser asks this).
@@ -71,4 +74,37 @@ export function arrivalIsLethal(level, x, y, { levelSource, ticks = LETHAL_ARRIV
         if (deaths.length > 0) return { lethal: true, outcome: `die@${deaths[0].t}:${deaths[0].source}` };
     }
     return { lethal: false, outcome: 'alive' };
+}
+
+/** The inputs a turn-round is asked at: one direction HELD from the arrival's first tick. */
+const TURN_ROUND_KEYS = Object.freeze(['up', 'down', 'left', 'right']);
+
+/**
+ * ⛓⛓ rules-er-arrival-charges — **CAN AN ITEM-LESS ARRIVAL WALK BACK OUT OF THE DOOR IT STANDS BESIDE, UNHURT?** The physics
+ * model, booted at the landing with NO items and no saved flag cleared, holding ONE direction from the first tick, takes
+ * `door` (an entity of `level`) before any hit and before any death. "Takes the door" is read off the run: the first
+ * transition goes to the door's own `to` and spawns the body on the door's own `playerx` / `playery`.
+ *
+ * The game's own answer at the two arrivals this frees: L5's water, `up` back in L12 at t8, 0 deaths (history repo,
+ * `cloud-report-rules-l5-water-arrival.md`); L16's armed lane, `down` back in L17 at t6, 0 hits
+ * (`fixtures/chaser-witness/arrowlane-l16-arrival-down.json`). A held direction is the weakest player there is, so a walk
+ * that needs two is answered null: the strict side.
+ *
+ * @returns {{keys:string, t:number}|null} the first direction (in `up, down, left, right` order) that does it, or null
+ */
+export function turnRoundWalk(level, x, y, door, { levelSource, ticks = LETHAL_ARRIVAL_TICKS } = {}) {
+    const to = Number(door.attrs?.to);
+    const out = spawnFromBoot({ x: Number(door.attrs?.playerx), y: Number(door.attrs?.playery) });
+    for (const keys of TURN_ROUND_KEYS) {
+        const run = createLevelRun({ levelSource, boot: { level: level.level, x, y }, pins: ['sound', 'dead_frames'], grants: [] });
+        for (let t = 0; t < ticks; t += 1) {
+            run.advance(new Set([keys]));
+            if ((run.playerDeaths ?? []).length > 0 || (run.playerHits ?? []).length > 0) break;
+            const [taken] = run.transitions;
+            if (!taken) continue;
+            if (taken.to_level === to && run.state.x === out.x && run.state.y === out.y) return { keys, t: taken.t };
+            break;
+        }
+    }
+    return null;
 }
