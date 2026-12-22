@@ -226,7 +226,7 @@ import {
 } from '../procgenPipeline/regionLibraryLoader.js';
 import { EXIT_POCKET_PREFIX, exitPocketNoteOf } from './mazeExitPocket.js';
 import { parseForOpen } from './mazeOpenLibrary.js';
-import { foldForeignRoom, foreignGoneText, foreignRoomLabel, foreignRoomNow, openedForeignRoom } from './mazeForeignRoom.js';
+import { foldForeignRoom, foreignGoneText, foreignRoomLabel, foreignRoomNow, openedForeignRoom, othersNotTaken } from './mazeForeignRoom.js';
 import { followNumbers, roomBookOf } from '../procgenCore/setEditorCore.js';
 import { followRoom } from '../procgenCore/setRoomFollow.js';
 import { goneRoomLabel, goneWithEditsText } from '../procgenCore/setRoomTexts.js';
@@ -3001,20 +3001,26 @@ export function main() {
     /** ⛓ …and the return leg: the room that was handed out, from the returned document, into the room that was opened. */
     const takeForeignRoom = (opened, returned, how) => {
         const label = foreignLabel();
+        const before = setSession.record();
         const done = foldForeignRoom(foreignRoom.held, opened, returned?.set?.rooms ?? returned?.rooms ?? [], how);
+        const others = othersNotTaken(foreignRoom.held, opened, returned, done, how);
         closeForeignRoom();
-        if (done.what === 'refused') say(`⛔ the room came back and was REFUSED — ${done.why}`, true);
+        let line = `${label} came back from the ${foreignSubstrateWas ?? 'other'} editor as ONE \`replace-room\``;
+        if (done.what === 'refused') line = `⛔ the room came back and was REFUSED — ${done.why}`;
         else if (done.what === 'unchanged') {
-            say(`${label} came back UNCHANGED — the reader closed it with no edit, so no `
-                + '`replace-room` was minted (an op that changes nothing is not an edit)');
-        } else {
-            say(`${label} came back from the ${foreignSubstrateWas ?? 'other'} editor as `
-                + 'ONE `replace-room`');
+            line = `${label} came back UNCHANGED — the reader closed it with no edit, so no `
+                + '`replace-room` was minted (an op that changes nothing is not an edit)';
         }
+        say(line, done.what === 'refused');
         setUi?.render();
         // ⛓ after the set's render: its exit list has a line of its own when the picked door is gone, and it stood over this one
-        if (done.said?.length > 0) say(done.said.join(' '), true);
+        if (done.said.length > 0) line = done.said.join(' ');
+        if (others !== null) line = `${line}${line.endsWith('.') ? '' : '.'} ${others}`;
+        if (done.said.length > 0 || others !== null) say(line, true);
+        fillDoorSelects(); // ⛓ the room may have come back with other doors
         render();
+        // ⛓ The save point of any other CLOSE. ⛔ Asked of the record and not of `done.what`, which is also `saved` when only a door was left out
+        if (setSession.record() !== before) libraryChanged('close');
     };
 
     /** ⛓ …and when it ended without a save: nothing is written to this world. */

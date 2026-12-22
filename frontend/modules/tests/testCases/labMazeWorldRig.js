@@ -28,8 +28,10 @@ export async function worldRig(tc, { library, doc }, levelsOf) {
     { id: 'seed', kind: 'level-set', overlay: made.emptyOverlay(), substrate: 'flash_seedling', doc_id: levels.set_id },
     { id: 'mz', kind: 'region-library', overlay: made.emptyMazeOverlay(), substrate: 'maze', doc_id: library.library_id },
   ]);
-  const zip = await made.bundle.writeBundle([{ kind: 'world', doc: world }, { kind: 'level-set', doc: levels }, { kind: 'region-library', doc: library }],
+  /** The file, with `changes` in its world document. */
+  const zipWith = (changes) => made.bundle.writeBundle([{ kind: 'world', doc: { ...world, ...changes } }, { kind: 'level-set', doc: levels }, { kind: 'region-library', doc: library }],
     { jszip: made.jszip });
+  const zip = await zipWith({});
 
   const win = () => doc().defaultView;
   const set = () => win().__mazeLab?.set ?? null;
@@ -43,19 +45,24 @@ export async function worldRig(tc, { library, doc }, levelsOf) {
     return ok;
   };
 
-  const load = async (bytes, label) => {
+  /** Upload the file, whatever the lab makes of it. */
+  const upload = (bytes) => {
     panel().raise(); // ⛓ behind another panel of its stack the canvas has no size, and a click no tile
     loadNote().textContent = '';
-    const upload = doc().getElementById('labSetUpload');
+    const box = doc().getElementById('labSetUpload');
     const files = new (win().DataTransfer)();
     files.items.add(new (win().File)([bytes], 'world.zip', { type: 'application/zip' }));
-    upload.files = files.files;
-    upload.dispatchEvent(new (win().Event)('change', { bubbles: true }));
+    box.files = files.files;
+    box.dispatchEvent(new (win().Event)('change', { bubbles: true }));
+  };
+  const load = async (bytes, label) => {
+    upload(bytes);
     return wait(() => loadNote().textContent.startsWith('LOADED the world') && set()?.world != null && set().mounted, label);
   };
-  const openSeedling = (room, label) => {
+  /** `local`: its number in the level set, when the level set isn't the world's first part. */
+  const openSeedling = (room, label, local = room) => {
     doc().getElementById(`editSetRowOpen_${room}`).click();
-    return wait(() => framed()?.__editorEdit?.set?.openRoom === room && !framed().document.getElementById('editRoomClose').disabled
+    return wait(() => framed()?.__editorEdit?.set?.openRoom === local && !framed().document.getElementById('editRoomClose').disabled
       && panel().iframe.getBoundingClientRect().width > 0 && framed().document.getElementById('canvas').getBoundingClientRect().width > 0, label, FRAME_WAIT);
   };
   const tiles = () => JSON.stringify(framed().__editorEdit.level.layers);
@@ -96,5 +103,5 @@ export async function worldRig(tc, { library, doc }, levelsOf) {
   /** The level set in a downloaded world. */
   const levelSetIn = async (bytes) => (await made.bundle.readBundle(bytes, { jszip: made.jszip })).members.find((m) => m.kind === 'level-set').doc;
 
-  return { zip, levels, set, framed, wait, load, openSeedling, tiles, paint, clickAt, closeSeedling, download, levelSetIn };
+  return { zip, zipWith, upload, loadNote, levels, set, framed, wait, load, openSeedling, tiles, paint, clickAt, closeSeedling, download, levelSetIn };
 }

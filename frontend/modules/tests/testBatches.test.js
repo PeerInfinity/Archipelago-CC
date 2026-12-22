@@ -125,7 +125,8 @@ describe('testBatches', () => {
         expect(listOnPushBatches()).toContain('seedling-lab');
         expect(batchNeedsWebgpu('seedling-lab')).toBe(false);
         // The 11 rows moved (⚖ the maintainer 2026-12-08), by name, and only they — plus the rows added to the category
-        // since: lab-edit-level-picker's (⚖ the maintainer 2026-12-10 f9883018), lab-leave-set-view's and lab-maze-wrong-room's (2026-12-21).
+        // since: lab-edit-level-picker's (⚖ the maintainer 2026-12-10 f9883018), lab-leave-set-view's and lab-maze-wrong-room's (2026-12-21),
+        // lab-quick-repair's and lab-last-gaps' (2026-12-22).
         const rows = substrateRows();
         expect(rows.filter((r) => testInBatch(r, 'seedling-lab')).map((r) => r.id).sort()).toEqual([
             'seedling-js-runtime-lab-apworld-door-after-bundle-measured',
@@ -139,11 +140,15 @@ describe('testBatches', () => {
             'seedling-js-runtime-lab-library-running-version-held',
             'seedling-js-runtime-lab-rules-alone-plays',
             'seedling-js-runtime-lab-sets-list-loads-version',
+            'seedling-lab-closed-room-loads-edits',
             'seedling-lab-keeps-generated',
+            'seedling-lab-keeps-made-in-edit',
             'seedling-lab-keeps-rooms',
             'seedling-lab-keeps-work',
             'seedling-lab-library-leave-warning-navigation',
+            'seedling-lab-made-level-loads-again',
             'seedling-lab-open-room-stays',
+            'seedling-lab-saves-after-edit-is-left',
         ]);
         // Most lab rows are factory-built (the literal-registration pin above cannot
         // read them), so the registration side is held here: no lab*.js file still

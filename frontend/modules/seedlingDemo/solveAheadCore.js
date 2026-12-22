@@ -152,7 +152,9 @@ export const FAILED_PROBLEMS_KEPT = 64;
 export function takeHeldRetry(p, handle) {
     const held = handle?.heldRetry ?? null;
     if (!held || p.retries >= held.retries) return false;
-    p.request = { ...p.request, passes: held.passes, budgetWork: held.budget };
+    // eslint-disable-next-line no-unused-vars -- ⛓ seedling-held-retry-continue: the retry is not continued again
+    const { continueBudgetWork: _continue, ...asked } = p.request;
+    p.request = { ...asked, passes: held.passes, budgetWork: held.budget };
     p.budget = held.budget;
     p.budgets = [...held.budgets];
     p.retries = held.retries;

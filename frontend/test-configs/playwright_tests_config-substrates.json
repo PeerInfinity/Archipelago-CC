@@ -775,6 +775,12 @@
             "_comment": "maze-leave-ends-walk: a generated maze world that starts at Menu, Loop mode off: the real play button, then the real Restart button, and the player stays at Menu until the exit there is clicked; the same with Explore; a walk left alone goes on through its own exits. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-play-after-explore",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-explore-then-play: a generated maze world, Loop mode off, the real buttons: Explore and Stop, Explore to its end, the Playback Bot's Play and Stop; each time Explore and Play can be pressed again and Play walks the room and goes out. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-queue-walk-exit-click",
             "enabled": true,
             "category": "Maze crossing gate",
@@ -911,6 +917,12 @@
             "enabled": true,
             "category": "NES Maze view",
             "_comment": "nes-maze-rom S18 (⚖ the maintainer 2026-12-20 4d84b897): the app moves the player while the NES view shows, on a small world made in memory: into the room the console is in (a fresh room, the pushed block is back) and into another one with no exit named. App, panel and console agree on region and cell each time, and the console's next exit is one move, from the room it is in. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-app-goes-with-the-console",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S19 (⚖ the maintainer 2026-12-21 5dddbe40, 662fd934): on a small world made in memory, Load state and Reset move the app's player to the console's room by one move each, Build ROM starts the new console in the player's room with none, and a walk of the Playback Bot is refused once with the reason. App, panel and console agree on the region each time. Rides `fast`."
         },
         {
             "id": "maze-thing-shows-text",
@@ -1453,6 +1465,24 @@
             "_comment": "lab-maze-wrong-room (⚖ the maintainer 2026-12-20, 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), a world of Seedling rooms and a maze room. A Seedling room is painted in the real Seedling page while another room is removed, while that REMOVE is undone, and while it is removed itself; the downloaded world shows which room was written and where its door leads. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-world-room-is-saved",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-quick-repair (⚖ the maintainer 2026-12-22). The hosted maze lab on the row's own library database (asserted absent), a world of Seedling rooms and a maze room. A Seedling room painted in the real Seedling page and closed is the page's only change: the world is under Recent sets and opens from there with the edit. A room that comes back unchanged, or was removed, saves nothing. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-world-says-what-stays-behind",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-last-gaps (⚖ the maintainer 2026-12-22). The hosted maze lab on the row's own library database (asserted absent), a world of Seedling rooms and a maze room. After CLOSE in the real Seedling page the lab says when the frame's other set changes were not taken, and says nothing when there were none. No game. World reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-world-door-lists-after-close",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-last-gaps (⚖ the maintainer 2026-12-22). The hosted maze lab on the row's own library database (asserted absent), a world of Seedling rooms and a maze room. A door deleted in the real Seedling page is gone from the exit lists of the box that connects two parts right after CLOSE. No game. World reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-open-room-stays",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1517,6 +1547,30 @@
             "enabled": true,
             "category": "Seedling JS lab",
             "_comment": "lab-leave-set-view (⚖ the maintainer 2026-12-21). The hosted Seedling lab on the row's own library database (asserted absent). An edited level in GENERATE: the menus, STEP, RUN-ALL, RESET and CLEAR ask, SEND and Edit ▸ are refused; downloaded or undone, everything goes on. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
+        },
+        {
+            "id": "seedling-lab-closed-room-loads-edits",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-quick-repair (⚖ the maintainer 2026-12-22). The hosted Seedling lab on the row's own library database (asserted absent). With a closed room on the screen, a room of the set (LOAD box) and an original level (file) load with their edits; a file whose edits do not fit is refused and the closed room stays closed; a level by SEND loads. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
+        },
+        {
+            "id": "seedling-lab-made-level-loads-again",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-last-gaps (⚖ the maintainer 2026-12-22). The hosted Seedling lab on the row's own library database (asserted absent). A generated level at the first, second and last step with an edit, with a directed attempt, and past a step that kept nothing comes back by SEND at its own step, with its edits. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
+        },
+        {
+            "id": "seedling-lab-keeps-made-in-edit",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-last-gaps (⚖ the maintainer 2026-12-22). The hosted Seedling lab on the row's own library database (asserted absent). A level painted in GENERATE and opened in EDIT is not dropped without a question at any way out; only the OEL download frees it. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
+        },
+        {
+            "id": "seedling-lab-saves-after-edit-is-left",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-last-gaps (⚖ the maintainer 2026-12-22). The hosted Seedling lab on the row's own library database (asserted absent). A set changed in the same moment as the view is saved once, and coming back while the save runs goes on in the same entry. The library's worker holds back a save. No game. Database deleted. Batch seedling-lab (on push)."
         },
         {
             "id": "seedling-lab-open-room-stays",

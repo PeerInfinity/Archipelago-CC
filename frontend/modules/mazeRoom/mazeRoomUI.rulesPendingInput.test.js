@@ -53,6 +53,7 @@ import { _testOnly_resetModuleState } from './index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { setSlotRulesPending, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { moveEntry } from './mazeKeys.js';
+import { createWorld } from './mazeRoomEngine.js';
 import { saveQueue, _testOnly_clearAll as resetSavedQueues } from '../loops/savedQueueStore.js';
 import { hashRulesData, clearRulesHashCache } from '../shared/rulesHash.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
@@ -349,5 +350,44 @@ describe('Maze Room: no game input while this slot\'s rules are pending', () => 
       action: { type: 'locationCheck', sourceRegion: 'Corridor', locationName: LOCATION },
     });
     expect(walk).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a walk that waits for Archipelago (its goal cannot be reached yet) when the rules go pending', () => {
+  /** A 5x3 room walled down its middle: the exit (4,0) is out of reach, and a check has no answer yet, so a walk to it waits. */
+  function waitingPanel() {
+    const panel = new MazeRoomUI(null, {});
+    panel.render = () => {};
+    const world = createWorld(5, 3, { entrance: { x: 0, y: 0 }, exits: [{ exit_id: 'E', x: 4, y: 0, side: 'E', exitName: 'out', targetRegion: 'B' }] });
+    for (const y of [0, 1, 2]) world.tiles[y * 5 + 2] = 1;
+    panel.applyLoadedRegion({ region_id: 'Corridor', world, arrivedFrom: null });
+    panel._visualizer._openChecks.add('a check with no answer yet');
+    return panel;
+  }
+  const told = (ev) => busPublished.filter((p) => p.ev === ev).map((p) => p.data);
+
+  // ⚖ the maintainer 2026-12-22 d485cf79 ("Yes, say it there too"): before, a waiting walk ended and the bot was told nothing.
+  it('the bot\'s: it is told once, by name', () => {
+    const panel = waitingPanel();
+    const target = { kind: 'exit', name: 'out' };
+    panel.getPlaybackController().walkTo(target);
+    expect(panel._visualizer.isWaiting()).toBe(true);
+    pend();
+    panel._applyRulesPending();
+    expect([panel._visualizer.isWaiting(), told(PLAYBACK_WALK_FAILED_EVENT)]).toEqual([false, [{ substrate: 'maze', target, reason: RULES_PENDING_REFUSAL }]]);
+  });
+
+  it.each([['a move', { type: 'regionMove', destinationRegion: 'B' }], ['an Explore with nothing left to see', null]])('the Loops queue\'s, %s: one answer', (_n, move) => {
+    const panel = waitingPanel();
+    if (move) panel._onLoopsSubstrateActionBegan({ action: { sourceRegion: 'Corridor', ...move } });
+    else {
+      panel._loopsDrivenAction = { type: 'customAction', actionName: 'explore', sourceRegion: 'Corridor' };
+      vi.spyOn(panel, '_resolveExploreTarget').mockReturnValue({ alreadyComplete: true });
+      panel._chainExploreOrComplete();
+    }
+    expect(panel._visualizer.isWaiting()).toBe(true);
+    pend();
+    panel._applyRulesPending();
+    expect([panel._visualizer.isWaiting(), panel._loopsDrivenAction, told('loops:substrateActionCompleted')]).toEqual([false, null, [{ completed: false }]]);
   });
 });

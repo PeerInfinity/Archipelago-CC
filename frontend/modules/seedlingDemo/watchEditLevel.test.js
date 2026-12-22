@@ -128,8 +128,10 @@ describe('roomDirtyOf — ⚖ 594d8e4c "No, unless edited since"', () => {
     });
     it('both room downloads mark the list, the open resets it, and the box asks through roomDirty', () => {
         expect(VIEWER.match(/markRoomKept\(\);/g)?.length).toBe(2);
-        expect(VIEWER).toContain('const roomDirty = () => (session ? roomDirtyOf(session.ops(), keptOps) : false);');
-        expect(VIEWER).toContain('        keptOps = [];\n        syncLevelBox();');
+        // ⛓ a level from GENERATE: its payload keeps nothing (EDIT refuses it), and the edits it came with count until the OEL holds them
+        expect(VIEWER.match(/if \(baseTag\?\.kind !== 'generate'\) markRoomKept\(\);/g)?.length).toBe(1);
+        expect(VIEWER).toContain('const roomDirty = () => (session ? unkeptBase || roomDirtyOf(session.ops(), keptOps) : false);');
+        expect(VIEWER).toContain('        keptOps = [];\n        unkeptBase = false;\n        syncLevelBox();');
         expect(VIEWER).toContain('            dirty: roomDirty(),');
     });
 });

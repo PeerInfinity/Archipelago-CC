@@ -25,13 +25,17 @@ export const OVERLAY_OVER_SET_TEXT = 'The overlay was not loaded, because the se
 /** ⚖ the maintainer 2026-12-21 — a level with unsaved edits, and something sent or opened over it. */
 const overLevelText = (head, level, press) => `The ${head}, because ${level} has unsaved edits. Download the level or undo its edits, `
     + `then press ${press} again.`;
+/** ⚖ the maintainer 2026-12-22 — the same for a level from GENERATE that EDIT holds: no file but the OEL brings that one back, so the sentence names its button. */
+const overMadeLevelText = (head, level, press) => `The ${head}, because ${level} has unsaved edits. Press "Download the ROOM as OEL", `
+    + `then press ${press} again.`;
 const WHAT = Object.freeze({ levelset: 'set', overlay: 'overlay', level: 'level' });
 /** The refusal of `what` over the edited level, EDIT's or GENERATE's, or null when there is none. */
 const overLevel = (by, what, held) => {
     if (held.editedLevel === null && !held.generated) return null;
     const level = held.generated ? 'the generated level' : `level ${held.editedLevel}`;
+    const say = held.levelMade && !held.generated ? overMadeLevelText : overLevelText;
     return {
-        refuse: by === BY_EDIT ? overLevelText('room was not opened', level, 'Edit ▸') : overLevelText(`${WHAT[what]} was not loaded`, level, 'SEND'),
+        refuse: by === BY_EDIT ? say('room was not opened', level, 'Edit ▸') : say(`${WHAT[what]} was not loaded`, level, 'SEND'),
         reason: REFUSED_UNSAVED_WORK,
     };
 };
@@ -44,17 +48,21 @@ const TAKES_THE_LEVEL = Object.freeze(['solve', 'manual']);
 
 /** ⚖ the maintainer 2026-12-21 — an edit on a room that CLOSE has ended: it would reach no set. */
 export const ROOM_CLOSED_TEXT = 'This room is closed. Press OPEN to edit it again.';
+/** ⚖ the maintainer 2026-12-22 — the room was removed, or another set came over it, and its picture is still there. */
+export const ROOM_ENDED_TEXT = 'This room is no longer open. Press OPEN on a room of the set to edit it.';
+/** How the room on the canvas ended (`roomOver`), and what a press on it is told. */
+export const ROOM_OVER_TEXT = Object.freeze({ closed: ROOM_CLOSED_TEXT, ended: ROOM_ENDED_TEXT });
 /**
- * `adapter` for the EDIT view's own session, with every finished press refused while `isClosed()`. ⛔ A new object: the adapter
- * given is left as it was. ⚠ UNDO and REDO don't ask an adapter (`editCore`), so the page asks before those two itself.
+ * `adapter` for the EDIT view's own session, with every finished press refused while `roomOver()` names an end. ⛔ A new object: the
+ * adapter given is left as it was. ⚠ UNDO and REDO don't ask an adapter (`editCore`), so the page asks before those two itself.
  */
-export const refusingWhenClosed = (adapter, isClosed) => ({
+export const refusingWhenOver = (adapter, roomOver) => ({
     ...adapter,
-    pressRefusal: () => (isClosed() ? { reason: 'room-closed', description: ROOM_CLOSED_TEXT } : null),
+    pressRefusal: () => (roomOver() === null ? null : { reason: `room-${roomOver()}`, description: ROOM_OVER_TEXT[roomOver()] }),
 });
 
 /** What the page holds when there is nothing to lose. */
-export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, gone: null, openRoom: null, hostRoomOpen: false, editedLevel: null, generated: false, setOps: 0, elsewhere: false });
+export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, gone: null, openRoom: null, hostRoomOpen: false, editedLevel: null, levelMade: false, generated: false, setOps: 0, elsewhere: false });
 
 /** What arrives: the SOURCE or SIDE menu, a panel's Edit ▸, the lab panel's SEND, a load button of the page's own, a room of the held set to open, or a button of GENERATE's that makes the level anew. */
 export const BY_SOURCE = 'source';
@@ -69,7 +77,7 @@ export const BY_REMAKE = 'remake';
  * @param {typeof NOTHING_HELD} held  `roomEdits`: the open room's unwritten edits; `gone`: the sentence about that room
  *   once it is gone from the set, else null; `unsaved`: the set differs from its last save;
  *   `editedLevel`: the number of a level on the canvas that is no room of the set and has edits nobody downloaded, or null;
- *   `generated`: GENERATE's level has edits nobody downloaded;
+ *   `levelMade`: that level came from GENERATE's "Open in editor"; `generated`: GENERATE's level has edits nobody downloaded;
  *   `setOps`: the set's edits, saved or not (an overlay starts a new list, so a download doesn't free it);
  *   `elsewhere`: the page shows another view than EDIT
  * @returns {null|{ask: string}|{refuse: string, reason: string, sendWhy?: string}}  `reason`: `labOpening`'s word for the host;
@@ -128,4 +136,18 @@ export function writeEarlySaves(early, writer, now) {
         writer.changed(save.why, save.at);
     }
     return of === null || of === now;
+}
+
+/**
+ * …and when EDIT was left before the writer had loaded: the same saves, by a writer of no view. ⛔ It reads each save's own set session, never what
+ * is on screen. ⛓ The list is EMPTIED here: the EDIT the person comes back to shares it, so each save is written once, by whoever takes it first.
+ * @param {(first: object) => object} writerFor  a writer for the first save's set, without a status line
+ * @returns {Promise<void>}  done once the last one has an answer: only then does its library entry have a number to go on with
+ */
+export async function writeLateSaves(early, writerFor) {
+    const taken = early.splice(0);
+    if (taken.length === 0) return;
+    const writer = writerFor(taken[0]);
+    writeEarlySaves(taken, writer, null);
+    await writer.keep(taken.at(-1).of.record()); // ⛓ now, not after the draft's delay; a record already on its way isn't sent twice
 }
