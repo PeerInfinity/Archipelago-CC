@@ -341,6 +341,9 @@ def generate_rules_py(data: ExtractedData) -> str:
     if data.progression_mapping:
         for components in data.progression_mapping.values():
             obtainable_items.update(components)
+    # Counters that rise with the items are asked for like items
+    for counters in data.counter_items.values():
+        obtainable_items.update(counters)
     # Include all items that have definitions in the items table. These are real items
     # that may not be in the pool due to option settings (e.g., "Key for Front Door"
     # when front_door_usable=false in Shivers). Their Has() rules should be preserved

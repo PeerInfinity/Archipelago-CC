@@ -81,17 +81,11 @@ and self.belt_rule[recipe.minimal_belt_speed - 1](state)
 
 ---
 
-## Fork Workaround
+## In This Fork
 
-The exporter handler (`exporter/games/official/satisfactory.py`) intentionally **omits** belt speed checks in `_build_single_recipe_rule()` to match the original world's actual behavior:
-
-```python
-# NOTE: belt_rule is dead code in Python's StateLogic.py - the belt_rule
-# callable is referenced but never called with (state), so it always
-# evaluates as truthy. We omit it here to match actual Python behavior.
-```
-
-This ensures exported rules produce identical logic to the upstream Python world, where belt speed is effectively unchecked.
+No workaround is needed. The exporter reads each rule from the game's own function, by what Python does with it
+(`exporter/rule_repair.py`). A callable that is only tested for truth is true there too, so the exported rules have no
+belt speed check either.
 
 ---
 
@@ -113,5 +107,4 @@ This bug exists in upstream Archipelago. It has not been reported or fixed upstr
 |---------|------|
 | Buggy code | `worlds/satisfactory/StateLogic.py:121-163` |
 | Belt rule definition | `worlds/satisfactory/StateLogic.py:58, 113-114` |
-| Exporter workaround | `exporter/games/official/satisfactory.py:679-682` |
 | Similar bug (ALttP) | [bunny-rules.md](../alttp/bunny-rules.md) |

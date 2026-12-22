@@ -363,12 +363,12 @@
     "world_directory": "codingadventure_worldgen"
   },
   "DLCQuest": {
-    "exporter_path": "exporter/games/official/dlcquest.py",
-    "exporter_size": 1203,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "DLCQuest",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "DLCQuest.yaml",
     "world_directory": "dlcquest"
@@ -891,12 +891,12 @@
     "world_directory": "smz3"
   },
   "Satisfactory": {
-    "exporter_path": "exporter/games/official/satisfactory.py",
-    "exporter_size": 42784,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Satisfactory",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Satisfactory.yaml",
     "world_directory": "satisfactory"
