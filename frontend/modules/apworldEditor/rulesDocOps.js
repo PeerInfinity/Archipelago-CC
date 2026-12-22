@@ -424,7 +424,8 @@ const VERBATIM_OPS = new Set(['set-key', 'replace-document', 'clear']);
 /**
  * The packs whose pictures the slot's rooms need (`worldContent.TILE_PACKS_KEY`), worked out again when an op changed one of
  * them, so UNDO, a shorter fold, takes it back. A slot without a `procgen_metadata` block gets none: that block is
- * what says the slot was generated.
+ * what says the slot was generated. The list is for pictures only, so it never stops an edit: where it can't be worked
+ * out (something else in the slot is malformed, or a substrate isn't registered) it stays as it was.
  */
 function withTilePacks(before, res, op) {
     if (!res.ok || VERBATIM_OPS.has(op.op)) return res;
@@ -432,8 +433,13 @@ function withTilePacks(before, res, op) {
     for (const [p, sidecars] of Object.entries(doc.preset_sidecars ?? {})) {
         const meta = doc.procgen_metadata?.[p];
         if (!meta || sidecars === before.preset_sidecars?.[p]) continue;
-        const packs = tilePacksToRecord(sidecars, meta);
-        if (JSON.stringify(packs) === JSON.stringify(meta[TILE_PACKS_KEY] ?? [])) continue;
+        let packs = null;
+        try {
+            packs = tilePacksToRecord(sidecars, meta);
+        } catch (err) {
+            console.warn(`apworld: player ${p}'s \`${TILE_PACKS_KEY}\` list could not be worked out and stays as it was: ${err.message}`);
+        }
+        if (packs === null || JSON.stringify(packs) === JSON.stringify(meta[TILE_PACKS_KEY] ?? [])) continue;
         const { [TILE_PACKS_KEY]: _was, ...rest } = meta;
         doc = setPath(doc, ['procgen_metadata', p], packs.length > 0 ? { ...rest, [TILE_PACKS_KEY]: packs } : rest);
     }

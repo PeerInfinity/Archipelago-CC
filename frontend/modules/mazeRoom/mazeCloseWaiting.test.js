@@ -89,11 +89,22 @@ describe.each(LAB_DESTINATIONS)('a room going back to: %s', (destination) => {
         l.does(wall(2, 1));
         expect(l.close()).toBe(refusal('something'));
     });
-    it('a room that came with its object on a covered tile still closes', () => {
+    it('a room that came with its object on a covered tile stays open too, until a tile is freed', () => {
         const p = crowded([sign]);
         p.tiles[p.width + 2] = 1;
         const l = lab(p, destination);
+        expect(l.close()).toBe(refusal('Old sign'));
+        l.does(floor(4, 1));
         expect(l.close()).toBe(null);
+        expect(l.inWorld().things).toEqual([{ ...sign, x: 4, y: 1 }]);
+    });
+    it('a view-only room closes: nobody can free a tile in it, and the original goes back', () => {
+        const p = crowded([sign]);
+        p.tiles[p.width + 2] = 1;
+        p.exits = p.exits.map((e) => ({ ...e, side: null }));
+        const l = lab(p, destination);
+        expect(l.close()).toBe(null);
+        expect(l.inWorld()).toEqual(p);
     });
 });
 
@@ -117,6 +128,26 @@ it('a room of a set, which goes into no world, closes with its waiting object', 
     l.does(wall(2, 1));
     expect(l.close()).toBe(null);
     expect(l.inSet().things).toEqual([sign]);
+});
+
+it('neither panel hands over such a room: the APWorld Editor\'s Edit is off for it, and the pipeline\'s room has no such thing any more', async () => {
+    const p = crowded([sign]);
+    p.tiles[p.width + 2] = 1;
+    const doc = await grow('sphereGrowth', pack({ Hall: {} }));
+    const [name, sidecar] = Object.entries(doc.preset_sidecars['1']).find(([, e]) => e.substrate === 'maze');
+    const ok = await inspectRegionRoom(doc, '1', name);
+    const cell = freeFloorCells(sidecar.playable_payload)[0];
+    const { fogEnabled, ...room } = sidecar.playable_payload; // the file's own order
+    sidecar.playable_payload = { ...room, things: [{ id: sign.id, ...cell, kind: sign.kind, concept: sign.concept, name: sign.name }], fogEnabled };
+    const seated = await inspectRegionRoom(doc, '1', name);
+    sidecar.playable_payload.tiles[cell.y * sidecar.playable_payload.width + cell.x] = 1;
+    const covered = await inspectRegionRoom(doc, '1', name);
+    expect([ok.ok, seated.ok, covered.ok], seated.why).toEqual([true, true, false]);
+
+    const live = substrateRegistryEntry.deserializeWorld(structuredClone(p));
+    const piped = await openPipelineRoom({ region_id: 'r', substrate: 'maze', cell: { gx: 0, gy: 0 }, playable_payload: live, exits: live.exits, entrance: live.entrance, extracted_rules: substrateRegistryEntry.extractPathsAndObstacles(live, { regionId: 'r' }) });
+    expect(piped.ok, piped.why).toBe(true);
+    expect(piped.session.record.entries[0].payload.things).toBeUndefined();
 });
 
 it('each panel says where the room goes back to, in a load the lab takes', async () => {

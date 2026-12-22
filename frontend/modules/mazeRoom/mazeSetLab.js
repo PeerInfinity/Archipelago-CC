@@ -59,6 +59,7 @@ import {
     setRecord as mazeSetRecord, validateForDownload, whatLinksHere,
 } from './mazeSetAdapter.js';
 import { CLOSE_REFUSAL_TEXTS, mazeCloseRefusalText, worldLinkToDeletedExit } from './mazeCloseRefusal.js';
+import { viewOnlyKindOf } from './mazeDerivedCopy.js';
 import { closedRoomLoss } from './mazeWorldLoss.js';
 /**
  * ⛓⛓ EDITOR INTEGRATION W4 — **SEEDLING'S DOCUMENT HALF, AND ONLY THAT.** See
@@ -385,7 +386,7 @@ export function mazeSetBindings({
             },
             closeRoomSession: (set, open, room) => {
                 const opened = room === 0 ? openedForWorld() : null;
-                return closeRoomSession(set, open, room, opened ? { lossOf: (payload) => closedRoomLoss(payload, opened) } : {});
+                return closeRoomSession(set, open, room, opened ? { lossOf: (payload) => closedRoomLoss(payload, opened, { viewOnly: viewOnlyKindOf(set.record().library.entries[room]) !== null }) } : {});
             },
             closeRefusalText,
             download: (session) => {

@@ -8334,7 +8334,7 @@ export function buildRulesJson(grid, opts = {}) {
         if (goalContainers) slotMetadata.goalContainers = goalContainers;
         // the packs of the rugs and pillars that came with a room from a room pack, for their pictures only
         const tilePacks = tilePacksToRecord(scaffold.preset_sidecars?.[String(playerId)], procgenMetadata);
-        if (tilePacks.length > 0) slotMetadata[TILE_PACKS_KEY] = tilePacks;
+        if (tilePacks?.length > 0) slotMetadata[TILE_PACKS_KEY] = tilePacks;
         scaffold.procgen_metadata = { [String(playerId)]: slotMetadata };
         // ⛓⛓ APWORLD SUBSTRATE CHANGE R6b — the config each content source was
         // installed with, for every source that declares

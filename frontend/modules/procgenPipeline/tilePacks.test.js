@@ -2,7 +2,8 @@
  * A world's file names the packs whose rugs and pillars its rooms brought along, so that they have their pictures (⚖ the
  * maintainer 2026-12-20): written by the pipeline and the APWorld Editor, read by the two views, never by the generator.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { applyRulesDocOp } from '../apworldEditor/rulesDocOps.js';
@@ -14,6 +15,7 @@ import { drawMazeCompositeRegion, mazeCompositeArtSettled, mazeCompositeStackOf,
 import { substrateRegistryEntry as MAZE } from '../mazeRoom/mazeRoomLibrary.js';
 import { MazeRoomUI } from '../mazeRoom/mazeRoomUI.js';
 import { MAZE_TILE_PLACEHOLDER } from '../mazeRoom/mazeTileArt.js';
+import '../textAdventureSubstrateWrapper/textAdventureSubstrateWrapperLibrary.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { appendSphere, importSphereEnvelope } from './sphereSteps.js';
 import { grow, pack, payload } from './roomPack.fixture.js';
@@ -55,11 +57,20 @@ describe('what is written', () => {
         expect(Object.hasOwn(plain.procgen_metadata['1'], TILE_PACKS_KEY)).toBe(false);
     });
 
-    it('the committed worlds with special tiles name their packs already', () => {
-        const doc = JSON.parse(readFileSync(new URL('../../presets/tile_kinds_demo/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
-        const [[p, sidecars]] = Object.entries(doc.preset_sidecars);
-        expect(Object.values(sidecars).some((s) => s.playable_payload?.tileKinds?.length > 0)).toBe(true);
-        expect(tilePacksToRecord(sidecars, doc.procgen_metadata[p])).toEqual([]);
+    it('no committed world would change: each names the packs of its special tiles already', () => {
+        const presets = fileURLToPath(new URL('../../presets/', import.meta.url));
+        let withTiles = 0;
+        for (const f of readdirSync(presets, { recursive: true }).filter((name) => name.endsWith('_rules.json'))) {
+            const text = readFileSync(`${presets}${f}`, 'utf8');
+            if (!text.includes('"tileKinds"')) continue;
+            const doc = JSON.parse(text);
+            for (const [p, sidecars] of Object.entries(doc.preset_sidecars ?? {})) {
+                const rooms = Object.fromEntries(Object.entries(sidecars).filter(([, s]) => s?.substrate === 'maze'));
+                withTiles += Object.values(rooms).filter((s) => s.playable_payload?.tileKinds?.length > 0).length;
+                expect(tilePacksToRecord(rooms, doc.procgen_metadata?.[p]), f).toEqual(doc.procgen_metadata?.[p]?.[TILE_PACKS_KEY] ?? []);
+            }
+        }
+        expect(withTiles).toBeGreaterThan(0);
     });
 });
 
@@ -89,6 +100,22 @@ describe('the APWorld Editor', () => {
         const bare = doc({}, undefined);
         delete bare.procgen_metadata;
         expect(put(bare, 'r', { tileKinds: [RUG] })).not.toHaveProperty('procgen_metadata');
+    });
+    it.each([
+        ['`exists` is no list', (d) => { d.procgen_metadata[1].exists = 'furniture'; }],
+        ['a room is null', (d) => { d.preset_sidecars[1].q = null; }],
+        ['a special tile is null', (d) => { d.preset_sidecars[1].q = { substrate: 'maze', playable_payload: { tileKinds: [null] } }; }],
+    ])('never stops an edit of another room: %s; the list stays as it was, and it is said', (_, spoil) => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const before = doc({ tileKinds: [RUG] }, { driver: 'sphere-growth', tilePacks: ['furniture', 'old'] });
+        spoil(before);
+        expect(recorded(put(before, 's', { wall: true }))).toEqual(['furniture', 'old']);
+        expect(warn.mock.calls.flat().join()).toContain("player 1's `tilePacks` list");
+    });
+    it('a room of a substrate that isn\'t registered: nobody can say, so the list stays', () => {
+        const before = doc({ tileKinds: [RUG] }, { driver: 'sphere-growth', tilePacks: ['old'] });
+        before.preset_sidecars[1].q = { substrate: 'not-registered', playable_payload: {} };
+        expect(recorded(put(before, 's', { wall: true }))).toEqual(['old']);
     });
     it('leaves a document or a key that is put down whole as it was handed in', () => {
         const next = doc({ tileKinds: [RUG] });
@@ -142,7 +169,9 @@ describe('the views', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         for (const bad of ['furniture', [3], ['Bad Id'], { a: 1 }]) {
             warn.mockClear();
-            expect(documentTilePacksOf({ procgen_metadata: { 2: { tilePacks: bad } } }, '2')).toEqual([]);
+            const doc = { procgen_metadata: { 2: { tilePacks: bad } } };
+            for (let draw = 0; draw < 3; draw++) expect(documentTilePacksOf(doc, '2')).toEqual([]);
+            expect(warn).toHaveBeenCalledTimes(1);
             expect(warn.mock.calls[0][0]).toContain('player 2\'s `tilePacks` list');
         }
     });

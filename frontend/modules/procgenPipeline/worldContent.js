@@ -613,12 +613,16 @@ export const TILE_PACKS_KEY = 'tilePacks';
 
 /**
  * What player `p`'s rooms need under that key: sorted, `[]` when nothing. Each substrate answers for its own rooms
- * (registry field `tilePacksOf`); a pack its pictures come from anyway is left out.
+ * (registry field `tilePacksOf`); a pack its pictures come from anyway is left out. `null`: a room's substrate isn't
+ * registered here, so nobody can say what it needs.
  */
 export function tilePacksToRecord(sidecars, meta, registry = substrateRegistry) {
     const out = new Set();
     for (const { substrate, playable_payload: payload } of Object.values(sidecars ?? {})) {
-        const packs = payload ? registry.get(substrate)?.tilePacksOf?.(payload) ?? [] : [];
+        if (!payload) continue;
+        const entry = registry.get(substrate);
+        if (!entry) return null;
+        const packs = entry.tilePacksOf?.(payload) ?? [];
         if (packs.length === 0) continue;
         const named = effectiveContentStack({
             substrateIds: [substrate], exists: meta?.[RECORDED_EXISTS_KEY], content: meta?.[RECORDED_CONTENT_KEY], registry,
@@ -628,11 +632,17 @@ export function tilePacksToRecord(sidecars, meta, registry = substrateRegistry) 
     return [...out].sort();
 }
 
+/** The slots whose list was called unreadable: the views read it at every draw, and it is said once. */
+const unreadable = new WeakSet();
+
 /** The packs a document records for player `p`. It is for pictures only, so a list that is none is ignored, by name. */
 export function documentTilePacksOf(doc, player) {
+    const meta = doc?.procgen_metadata?.[String(player)];
     try {
-        return [...assertPackListParam(TILE_PACKS_KEY, doc?.procgen_metadata?.[String(player)]?.[TILE_PACKS_KEY])];
+        return [...assertPackListParam(TILE_PACKS_KEY, meta?.[TILE_PACKS_KEY])];
     } catch (err) {
+        if (unreadable.has(meta)) return [];
+        unreadable.add(meta);
         console.warn(`[worldContent] player ${player}'s \`${TILE_PACKS_KEY}\` list is unreadable, so its tiles are drawn without it: ${err.message}`);
         return [];
     }
