@@ -1,0 +1,1784 @@
+{
+ "layout": "random-1",
+ "itemSets": 1218,
+ "items": [
+  "Blue Key",
+  "Dark Suit",
+  "Fire",
+  "Fire Wand Fusion",
+  "Ghost Spear",
+  "Ghost Sword Fusion",
+  "Green Key",
+  "Progressive Shield",
+  "Progressive Swim",
+  "Progressive Sword",
+  "Purple Key",
+  "Red Key",
+  "Seal",
+  "Totem Shard",
+  "Wand",
+  "Yellow Key"
+ ],
+ "rows": [
+  {
+   "arrival": "L0:out_stairsdown_256_272",
+   "pinned": true,
+   "region": "level_0__r7c6",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L0:out_stairsdown_32_192",
+   "pinned": false,
+   "region": "level_0__r7c6",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L2:out_stairsup_48_16",
+   "pinned": true,
+   "region": "level_2",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L4:out_stairsdown_64_16",
+   "pinned": false,
+   "region": "level_4",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L5:out_stairsup_16_16",
+   "pinned": false,
+   "region": "level_5__r1c1",
+   "charge": {
+    "rule": "Has",
+    "args": {
+     "item_name": "Progressive Swim"
+    }
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 382,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "kept": {
+    "checksDiffer": 63,
+    "regionsDiffer": 382,
+    "extra": [
+     "+level_5__r1c1",
+     "+level_7",
+     "+level_82",
+     "+level_96"
+    ],
+    "ex": {
+     "items": {
+      "Dark Suit": 1,
+      "Progressive Sword": 1
+     },
+     "charged": 2,
+     "free": 3
+    }
+   },
+   "mutants": {
+    "crossing": {
+     "seen": true,
+     "checksDiffer": 230,
+     "guard": true
+    },
+    "door": {
+     "seen": true,
+     "checksDiffer": 382,
+     "guard": true
+    },
+    "location": {
+     "seen": true,
+     "checksDiffer": 382,
+     "guard": true
+    }
+   }
+  },
+  {
+   "arrival": "L5:out_stairsup_80_16",
+   "pinned": false,
+   "region": "level_5__r1c5",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L6:out_stairsup_224_32",
+   "pinned": false,
+   "region": "level_6",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L7:out_stairsdown_16_32",
+   "pinned": false,
+   "region": "level_7",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 382,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L7:out_stairsdown_192_32",
+   "pinned": false,
+   "region": "level_7",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 0,
+    "extra": [],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L8:out_stairsup_144_32",
+   "pinned": false,
+   "region": "level_8",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L10:out_stairsup_48_16",
+   "pinned": false,
+   "region": "level_10",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L11:out_stairsdown_32_80",
+   "pinned": false,
+   "region": "level_11__r4c2",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L12:out_stairsdown_96_240",
+   "pinned": false,
+   "region": "level_12__r13c6",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L13:out_stairsdown_32_32",
+   "pinned": false,
+   "region": "level_13",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L13:out_stairsdown_96_32",
+   "pinned": false,
+   "region": "level_13",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L13:out_stairsup_64_144",
+   "pinned": false,
+   "region": "level_13",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L14:out_stairsdown_32_64",
+   "pinned": false,
+   "region": "level_14",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L14:out_stairsup_176_64",
+   "pinned": false,
+   "region": "level_14",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L15:out_stairsdown_144_16",
+   "pinned": false,
+   "region": "level_15__r1c9",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L15:out_stairsup_32_64",
+   "pinned": false,
+   "region": "level_15__r1c5",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L16:out_stairsdown_112_64",
+   "pinned": false,
+   "region": "level_16__r3c7",
+   "charge": {
+    "rule": "Has",
+    "args": {
+     "item_name": "L16 flag 0: rope@32,16 cleared"
+    }
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 1218,
+    "extra": [
+     "+level_16__r3c7",
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "kept": {
+    "checksDiffer": 1218,
+    "regionsDiffer": 1218,
+    "extra": [
+     "+level_16__r3c7",
+     "+level_17",
+     "+level_5__r1c1"
+    ],
+    "ex": {
+     "items": {},
+     "charged": 1,
+     "free": 2
+    }
+   },
+   "mutants": {
+    "crossing": {
+     "seen": true,
+     "checksDiffer": 1218,
+     "guard": true
+    },
+    "door": {
+     "seen": true,
+     "checksDiffer": 1109,
+     "guard": true
+    },
+    "location": {
+     "seen": true,
+     "checksDiffer": 1218,
+     "guard": true
+    }
+   }
+  },
+  {
+   "arrival": "L16:out_stairsup_16_64",
+   "pinned": false,
+   "region": "level_16__r1c1",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L16:out_stairsup_352_80",
+   "pinned": false,
+   "region": "level_16__r4c21",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L17:out_stairsup_32_48",
+   "pinned": false,
+   "region": "level_17",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L18:out_stairsdown_16_16",
+   "pinned": false,
+   "region": "level_18__r1c1",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L19:out_stairsup_16_96",
+   "pinned": false,
+   "region": "level_19__r1c1",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L20:out_stairsdown_192_48",
+   "pinned": false,
+   "region": "level_20__r1c4",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L20:out_stairsup_16_48",
+   "pinned": false,
+   "region": "level_20__r3c1",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L23:out_stairsup_32_32",
+   "pinned": false,
+   "region": "level_23",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L24:out_stairsdown_96_96",
+   "pinned": false,
+   "region": "level_24",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L29:out_stairsdown_112_32",
+   "pinned": false,
+   "region": "level_29__r2c2",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L30:out_stairsdown_192_48",
+   "pinned": false,
+   "region": "level_30__r2c10",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L30:out_stairsup_224_160",
+   "pinned": false,
+   "region": "level_30__r8c13",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L31:out_stairsup_160_384",
+   "pinned": false,
+   "region": "level_31__r24c10",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L31:out_stairsup_384_96",
+   "pinned": false,
+   "region": "level_31__r5c24",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L32:out_stairsdown_72_136",
+   "pinned": false,
+   "region": "level_32",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L37:out_stairsdown_576_144",
+   "pinned": false,
+   "region": "level_37__r8c36",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L40:out_stairsdown_320_576",
+   "pinned": false,
+   "region": "level_40__r35c20",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L43:out_stairsup_176_464",
+   "pinned": false,
+   "region": "level_43__r13c7",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L51:out_stairsup_176_144",
+   "pinned": false,
+   "region": "level_51__r3c10",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L53:out_stairsdown_32_144",
+   "pinned": false,
+   "region": "level_53__r2c2",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L96:out_stairsup_32_32",
+   "pinned": false,
+   "region": "level_96",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 0,
+    "extra": [],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L97:out_stairsdown_32_48",
+   "pinned": false,
+   "region": "level_97",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L97:out_stairsup_32_16",
+   "pinned": false,
+   "region": "level_97",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L98:out_stairsup_112_112",
+   "pinned": false,
+   "region": "level_98__r3c3",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L99:out_stairsdown_112_112",
+   "pinned": false,
+   "region": "level_99__r7c5",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L99:out_stairsup_48_96",
+   "pinned": false,
+   "region": "level_99__r2c4",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L100:out_stairsdown_48_96",
+   "pinned": false,
+   "region": "level_100__r2c3",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L101:out_stairsup_144_96",
+   "pinned": false,
+   "region": "level_101__r4c9",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L101:out_stairsup_144_96 (historic charge)",
+   "pinned": false,
+   "region": "level_101__r4c9",
+   "charge": {
+    "rule": "Or",
+    "children": [
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "Ghost Spear"
+      }
+     },
+     {
+      "rule": "Has",
+      "args": {
+       "item_name": "L101 flag 0: lightpole@144,64 cleared"
+      }
+     }
+    ]
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "kept": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": true
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": true
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": true
+    }
+   }
+  },
+  {
+   "arrival": "L101:out_stairsup_48_96",
+   "pinned": false,
+   "region": "level_101__r4c2",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L102:out_stairsdown_160_96",
+   "pinned": false,
+   "region": "level_102__r5c9",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  },
+  {
+   "arrival": "L102:out_stairsdown_64_96",
+   "pinned": false,
+   "region": "level_102__r5c3",
+   "charge": {
+    "rule": "True_"
+   },
+   "coupled": {
+    "checksDiffer": 0,
+    "regionsDiffer": 21,
+    "extra": [
+     "+level_5__r1c1"
+    ],
+    "ex": null
+   },
+   "mutants": {
+    "crossing": {
+     "none": "the region has no internal way out"
+    },
+    "door": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    },
+    "location": {
+     "seen": false,
+     "checksDiffer": 0,
+     "guard": "no charge: nothing to guard"
+    }
+   }
+  }
+ ]
+}

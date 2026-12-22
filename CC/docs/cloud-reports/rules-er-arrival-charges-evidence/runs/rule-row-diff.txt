@@ -1,0 +1,40 @@
+== seedling_playthrough/AP_1/AP_1
+EXIT level_12__r13c6 -> level_5__r1c1 
+   old ('{"rule": "Has", "args": {"item_name": "Progressive Swim"}}', 'level_5__r1c1') 
+   new ('{"rule": "True_"}', 'level_5__r1c1')
+EXIT level_16__r3c7 -> level_17 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_17') 
+   new ('{"rule": "True_"}', 'level_17')
+EXIT level_17 -> level_16__r3c7 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r3c7') 
+   new ('{"rule": "True_"}', 'level_16__r3c7')
+== seedling_er/AP_1/AP_1
+EXIT level_100__r2c3 -> level_5__r1c1 
+   old ('{"rule": "Has", "args": {"item_name": "Progressive Swim"}}', 'level_5__r1c1') 
+   new ('{"rule": "True_"}', 'level_5__r1c1')
+EXIT level_16__r3c7 -> level_98__r3c3 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_98__r3c3') 
+   new ('{"rule": "True_"}', 'level_98__r3c3')
+EXIT level_98__r3c3 -> level_16__r3c7 
+   old ('{"rule": "And", "children": [{"rule": "Or", "children": [{"rule": "Has", "args": {"item_name": "Ghost Spear"}}, {"rule": "Has", "args": {"item_name": "Progressive Sword"}}, {"rule": "Has", "args": {"item_name": "Wand"}}, {"rule": "Has", "args": {"item_name": "Progressive Shield", "count": 2}}]}, {"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}]}', 'level_16__r3c7') 
+   new ('{"rule": "Or", "children": [{"rule": "Has", "args": {"item_name": "Ghost Spear"}}, {"rule": "Has", "args": {"item_name": "Progressive Sword"}}, {"rule": "Has", "args": {"item_name": "Wand"}}, {"rule": "Has", "args": {"item_name": "Progressive Shield", "count": 2}}]}', 'level_16__r3c7')
+== seedling_playthrough_maze/AP_1/AP_1
+EXIT level_12__r13c6 -> level_5__r1c1 
+   old ('{"rule": "Has", "args": {"item_name": "Progressive Swim"}}', 'level_5__r1c1') 
+   new ('{"rule": "True_"}', 'level_5__r1c1')
+EXIT level_16__r3c7 -> level_17 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_17') 
+   new ('{"rule": "True_"}', 'level_17')
+EXIT level_17 -> level_16__r3c7 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r3c7') 
+   new ('{"rule": "True_"}', 'level_16__r3c7')
+== seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744
+EXIT level_12__r13c6 -> level_5__r1c1 
+   old ('{"rule": "Has", "args": {"item_name": "Progressive Swim"}}', 'level_5__r1c1') 
+   new ('{"rule": "True_"}', 'level_5__r1c1')
+EXIT level_16__r3c7 -> level_17 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_17') 
+   new ('{"rule": "True_"}', 'level_17')
+EXIT level_17 -> level_16__r3c7 
+   old ('{"rule": "Has", "args": {"item_name": "L16 flag 0: rope@32,16 cleared"}}', 'level_16__r3c7') 
+   new ('{"rule": "True_"}', 'level_16__r3c7')

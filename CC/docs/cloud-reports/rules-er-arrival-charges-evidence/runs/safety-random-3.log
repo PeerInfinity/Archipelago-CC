@@ -1,0 +1,10 @@
+random-3: 53 arrival rows, 1218 item sets, 23.0s; checks differ (coupled) on 0 row(s)
+  L5:out_stairsup_16_16 [level_5__r1c1] charge {"rule":"Has","args":{"item_name":"Progressive Swim"}}
+     coupled: checks differ 0, regions differ 523 ["+level_16__r3c7","+level_5__r1c1"]; kept door: checks differ 205 ["+level_10","+level_101__r4c2","+level_101__r4c9","+level_102__r5c3","+level_102__r5c9","+level_103"]
+     mutants: crossing SEEN (205), door SEEN (382), location SEEN (382)
+  L16:out_stairsdown_112_64 [level_16__r3c7] charge {"rule":"Has","args":{"item_name":"L16 flag 0: rope@32,16 cleared"}}
+     coupled: checks differ 0, regions differ 1218 ["+level_16__r3c7","+level_5__r1c1"]; kept door: checks differ 322 ["+level_16__r3c7","+level_5__r1c1","+level_82","+level_96"]
+     mutants: crossing SEEN (1218), door SEEN (1109), location SEEN (1218)
+  L101:out_stairsup_144_96 (historic charge) [level_101__r4c9] charge {"rule":"Or","children":[{"rule":"Has","args":{"item_name":"Ghost Spear"}},{"rule":"Has","args":{"item_name":"L101 flag 0: lightpole@144,64 cleared"}}]}
+     coupled: checks differ 0, regions differ 873 ["+level_101__r4c9","+level_16__r3c7","+level_5__r1c1"]; kept door: checks differ 75 ["+level_101__r4c9","+level_11__r4c2","+level_14","+level_16__r3c7","+level_5__r1c1","+level_99__r2c4"]
+     mutants: crossing SEEN (19), door SEEN (638), location SEEN (638)

@@ -1,0 +1,9 @@
+  not gated level_12/out_stairsdown_96_240 -> L5 (16, 32): a staircase arrival that turns round: sealed at {"rule":"Has","args":{"item_name":"Progressive Swim"}}; `up` is back out of out_stairsup_16_16 at t8, unhurt
+2 staircase arrival(s) free because they turn round
+  FREE L12 stairsdown@96,240 -> level_5__r1c1: sealed at {"rule":"Has","args":{"item_name":"Progressive Swim"}}; `up` is back out of out_stairsup_16_16 at t8, unhurt
+  FREE L17 stairsup@32,48 -> level_16__r3c7: sealed at {"rule":"Has","args":{"item_name":"L16 flag 0: rope@32,16 cleared"}}; `down` is back out of out_stairsdown_112_64 at t6, unhurt; 5 charged arrival(s) outside the staircase pool fit too (kept charged)
+  KEPT L52 teleporter@0,112 -> level_51__r14c6: sealed at {"rule":"Has","args":{"item_name":"Progressive Swim"}}; `right` is back out of out_teleporter_256_256 at t8, unhurt
+  KEPT L52 teleporter@112,0 -> level_54__r27c8: sealed at {"rule":"Has","args":{"item_name":"Progressive Swim"}}; `down` is back out of out_teleporter_128_464 at t7, unhurt
+  KEPT L53 teleporter@144,240 -> level_54__r1c8: sealed at {"rule":"Has","args":{"item_name":"Progressive Swim"}}; `up` is back out of out_teleporter_144_0 at t8, unhurt
+  KEPT L53 teleporter@208,64 -> level_48__r7c0: sealed at {"rule":"Has","args":{"item_name":"Progressive Swim"}}; `left` is back out of out_teleporter_0_112 at t8, unhurt
+  KEPT L98 teleporter@112,192 -> level_93__r5c7: sealed at {"rule":"Has","args":{"item_name":"Progressive Swim"}}; `up` is back out of out_teleporter_112_80 at t8, unhurt

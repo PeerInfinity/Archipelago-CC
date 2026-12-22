@@ -1,0 +1,28 @@
+{'problems': 1, 'accepted': 38, 'acceptedRows': 24, 'skipped': 111, 'impossibleSkipped': 588, 'lines': 1106, 'threw': 0, 'clean': 114, 'levels': 115, 'shardMs': 2, 'wallMs': 139507}
+{'problems': 13, 'accepted': 39, 'acceptedRows': 25, 'skipped': 110, 'impossibleSkipped': 589, 'lines': 1106, 'threw': 0, 'clean': 114, 'levels': 115, 'shardMs': 2, 'wallMs': 233145}
+- problems "level_16__r3c7 → level_98__r3c3 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Swim]: AP enters, but the arrival stands in an armed lane"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Fire,Ghost Spear]: AP enters, but the arrival stands in an armed lane"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Fire,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Fire,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Ghost Spear,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Ghost Spear,Progressive Swim]: AP enters, but the arrival stands in an armed lane"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Ghost Spear,Progressive Swim]: derived false, atlas true"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Ghost Spear,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Ghost Spear]: AP enters, but the arrival stands in an armed lane"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_98__r3c3 → level_16__r3c7 holding [Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ accepted {"by": "Progressive Swim", "label": "level_100__r2c3 → level_5__r1c1", "source": "level_100__r2c3"}
++ acceptedRows {"by": ["Progressive Swim"], "label": "level_100__r2c3 → level_5__r1c1", "points": [{"by": ["Progressive Swim"], "point": ""}, {"by": ["Progressive Swim"], "point": "Ghost Spear"}, {"by": ["Progressive Swim"], "point": "Progressive Sword"}, {"by": ["Progressive Swim"], "point": "Ghost Spear,Progressive Sword"}], "source": "level_100__r2c3"}
+- skipped {"label": "level_5__r1c1 → level_100__r2c3 (landing 1,2)", "of": 2, "points": 1}
+- impossibleSkipped {"label": "level_98__r3c3 → level_16__r3c7", "of": 144, "points": 18, "why": "impossible"}
++ impossibleSkipped {"label": "level_16__r3c7 → level_98__r3c3 (walk-in from level_16__r1c1)", "of": 32, "points": 2, "why": "impossible"}
++ impossibleSkipped {"label": "level_98__r3c3 → level_16__r3c7", "of": 14, "partial": true, "points": 3, "why": "impossible"}
+- shardMs 132706
+- shardMs 139276
++ shardMs 221917
++ shardMs 232630
+- wallMs 139507
++ wallMs 233145

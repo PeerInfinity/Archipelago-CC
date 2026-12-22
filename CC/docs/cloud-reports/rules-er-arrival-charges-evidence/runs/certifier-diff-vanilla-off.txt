@@ -1,0 +1,50 @@
+{'problems': 1, 'accepted': 32, 'acceptedRows': 18, 'skipped': 113, 'impossibleSkipped': 581, 'lines': 1106, 'threw': 0, 'clean': 114, 'levels': 115, 'shardMs': 2, 'wallMs': 158063}
+{'problems': 22, 'accepted': 33, 'acceptedRows': 19, 'skipped': 110, 'impossibleSkipped': 581, 'lines': 1106, 'threw': 0, 'clean': 113, 'levels': 115, 'shardMs': 2, 'wallMs': 182655}
+- problems "level_16__r3c7 → level_17 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false"
++ problems "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r0c19) holding [L12 flag 11: bosslock@112,192 cleared,Yellow Key]: derived false, atlas true"
++ problems "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r0c37) holding [L12 flag 11: bosslock@112,192 cleared,L12 flag 4: bosslock@416,240 cleared,Red Key,Yellow Key]: derived false, atlas true"
++ problems "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r40c4) holding [Fire,Green Key,L12 flag 11: bosslock@112,192 cleared,Yellow Key]: derived false, atlas true"
++ problems "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r42c28) holding [Fire,L12 flag 11: bosslock@112,192 cleared,L12 flag 12: bosslock@32,864 cleared,L12 flag 4: bosslock@416,240 cleared,L12 flag 7: magicallock@32,864 cleared,Red Key,Wand,Yellow Key]: derived false, atlas true"
++ problems "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r43c21) holding [L12 flag 10: shieldlocknorm@288,704 cleared,L12 flag 11: bosslock@112,192 cleared,Progressive Shield,Yellow Key]: derived false, atlas true"
++ problems "level_12__r13c6 → level_5__r1c1 holding []: derived false, atlas true"
++ problems "level_17 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Swim]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Fire,Ghost Spear]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Fire,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Fire,Progressive Swim]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Fire,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Fire]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Ghost Spear,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Ghost Spear,Progressive Swim]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Ghost Spear,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Ghost Spear]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Progressive Swim]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding [Progressive Sword]: AP enters, but the arrival stands in an armed lane"
++ problems "level_17 → level_16__r3c7 holding []: AP enters, but the arrival stands in an armed lane"
++ accepted {"by": "L16 flag 0: rope@32,16 cleared", "label": "level_17 → level_16__r3c7 (landing 3,3)", "source": "level_17"}
++ acceptedRows {"by": ["L16 flag 0: rope@32,16 cleared"], "label": "level_17 → level_16__r3c7 (landing 3,3)", "points": [{"by": ["L16 flag 0: rope@32,16 cleared"], "point": ""}, {"by": ["L16 flag 0: rope@32,16 cleared"], "point": "L17 chest 8,1 open"}], "source": "level_17"}
+- skipped {"label": "level_17 @ Level 017 - Chest (landing 3,3)", "of": 4, "points": 2}
+- skipped {"label": "level_17 → level_16__r3c7 (landing 3,3)", "of": 4, "points": 2}
+- skipped {"label": "level_5__r1c1 → level_12__r13c6 (landing 1,2)", "of": 2, "points": 1}
+- impossibleSkipped {"label": "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r0c19)", "of": 262144, "points": 235144, "why": "impossible"}
+- impossibleSkipped {"label": "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r0c37)", "of": 262144, "points": 235144, "why": "impossible"}
+- impossibleSkipped {"label": "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r40c4)", "of": 262144, "points": 235144, "why": "impossible"}
+- impossibleSkipped {"label": "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r42c28)", "of": 262144, "points": 235144, "why": "impossible"}
+- impossibleSkipped {"label": "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r43c21)", "of": 262144, "points": 235144, "why": "impossible"}
+- impossibleSkipped {"label": "level_12__r13c6 → level_5__r1c1", "of": 262144, "points": 235144, "why": "impossible"}
++ impossibleSkipped {"label": "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r0c19)", "of": 131137, "partial": true, "points": 125712, "why": "impossible"}
++ impossibleSkipped {"label": "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r0c37)", "of": 164417, "partial": true, "points": 157408, "why": "impossible"}
++ impossibleSkipped {"label": "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r40c4)", "of": 131142, "partial": true, "points": 125712, "why": "impossible"}
++ impossibleSkipped {"label": "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r42c28)", "of": 232130, "partial": true, "points": 215856, "why": "impossible"}
++ impossibleSkipped {"label": "level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r43c21)", "of": 139361, "partial": true, "points": 133648, "why": "impossible"}
++ impossibleSkipped {"label": "level_16__r3c7 → level_17 (walk-in from level_16__r1c1)", "of": 32, "points": 2, "why": "impossible"}
+- clean 114
++ clean 113
+- shardMs 150122
+- shardMs 157776
++ shardMs 179650
++ shardMs 182257
+- wallMs 158063
++ wallMs 182655
