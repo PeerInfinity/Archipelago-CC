@@ -320,7 +320,9 @@ import {
 import { loadJSZipBrowser } from '../presets/loadJSZipBrowser.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
-import { BY_EDIT, BY_OWN, BY_SEND, BY_SOURCE, NOTHING_HELD, keepWorkVerdict } from './watchKeepWork.js';
+import {
+    BY_EDIT, BY_OWN, BY_REMAKE, BY_ROOM, BY_SEND, BY_SOURCE, NOTHING_HELD, ROOM_CLOSED_TEXT, keepWorkVerdict, refusingWhenClosed, writeEarlySaves,
+} from './watchKeepWork.js';
 import { WATCH_SET_ATLAS, isSetSaveDownload, labSetIdentity } from './watchSetIdentity.js';
 import { statusLineAtTake } from './watchSaveLine.js';
 import { noteLanded } from '../mazeRoom/mazeKeepOwnWork.js';
@@ -4091,7 +4093,7 @@ const installSetArmSnapshot = (fn) => { setArmSnapshot = fn; };
  */
 /**
  * ⛓⛓ ⚖ the maintainer 2026-12-21 — **THE PERSON'S OWN SET, KEPT WHILE ANOTHER VIEW IS UP**: `{session, overlay, savedHash, library,
- * draftDue}`, or null. EDIT fills it when it is left and takes it back when it is entered. ⛔ It is the live set SESSION, never the
+ * early}`, or null (`early`: its saves the library's writer had not loaded for). EDIT fills it when it is left and takes it back when it is entered. ⛔ It is the live set SESSION, never the
  * document: an edited set's stamp is older than its contents, and `validateLevelSet` refuses that. So it has its undo too.
  * ⛔ Beside `hostSetDocument`, not in it: that one is a panel's document whose room is still open.
  */
@@ -4105,6 +4107,11 @@ const workKept = () => {
 let workHeld = workKept;
 const installWorkHeld = (fn) => { workHeld = fn; };
 const keepWork = (asked) => keepWorkVerdict(asked, workHeld());
+/** The question before `asked` drops an edited level: true when there is none, or it was answered OK. */
+const mayDrop = (asked) => {
+    const ask = keepWork(asked)?.ask;
+    return !ask || window.confirm(ask);
+};
 /** A refusal, on the status line: where a waiting panel's sentence points too. */
 function sayRefused(text) {
     const status = document.getElementById('status');
@@ -6603,6 +6610,16 @@ async function runGenerate(params, lifetime) {
     let state = null;
     let lastPayload = null;
     /**
+     * ⛓ THE LEVEL SOMEBODY HAS AS A FILE, as text: the last download, or the one `?gen=` or a SEND brought in. ⚖ the maintainer 2026-12-21: the edits
+     * in it are not unsaved. ⛓ The LEVEL and not its edit list: the same list on another seed's level is other work.
+     */
+    let keptLevel = null;
+    installWorkHeld(() => ({
+        ...workKept(),
+        generated: (state?.edits ?? []).length > 0 && JSON.stringify(state.record) !== keptLevel,
+    }));
+    lifetime.onRetire(() => installWorkHeld(workKept));
+    /**
      * ⛓⛓⛓ SLICE 6 — THE ARMED CLICK. ⛓⛓ SLICE 11 GAVE IT A SECOND KIND, AND
      * **EDITOR v3 C1 GAVE THE WHOLE THING TO `editorView`.**
      *
@@ -7954,6 +7971,8 @@ async function runGenerate(params, lifetime) {
         }
     };
 
+    /** ⛓ `readForm`'s answer when the person keeps the edited level: nothing was taken from the form. */
+    const CANCELLED = Symbol('cancelled');
     /**
      * ⛔ READ THE FORM, AND RESET THE LADDER IF ITS IDENTITY CHANGED.
      *
@@ -7966,6 +7985,7 @@ async function runGenerate(params, lifetime) {
      * whole finding was a control that edited a value nobody read).
      */
     function readForm() {
+        const owned = [payloadDropped, payload];
         /**
          * ⛔ AND THE PAYLOAD STOPS OWNING THE URL HERE, AT THE FIRST PRESS.
          *
@@ -8064,6 +8084,11 @@ async function runGenerate(params, lifetime) {
             params: elementsIsHead ? readElementParams(elementsValue) : {},
             list: urlElementList,
         });
+        // ⚖ the maintainer 2026-12-21: asked once the form is known to be good, and before anything of it is taken
+        if (!mayDrop({ by: BY_REMAKE })) {
+            [payloadDropped, payload] = owned;
+            return CANCELLED;
+        }
         const changedControls = [];
         if (nextSeed !== seed) changedControls.push('seed');
         if (nextBiome !== biome) changedControls.push('biome');
@@ -8387,6 +8412,7 @@ async function runGenerate(params, lifetime) {
      * construction without it — which is what re-running the ladder is.
      */
     $('genDirectivesClear').onclick = async () => {
+        if (!mayDrop({ by: BY_REMAKE })) return;
         busy(true);
         try {
             const n = state.directives.length;
@@ -8460,7 +8486,8 @@ async function runGenerate(params, lifetime) {
      */
     const pressForm = () => {
         try {
-            return { ok: true, changed: readForm() };
+            const changed = readForm();
+            return { ok: changed !== CANCELLED, changed };
         } catch (e) {
             $('status').className = 'bad';
             $('status').textContent = `⛔ the form was REFUSED — ${e.message}`;
@@ -8699,6 +8726,7 @@ async function runGenerate(params, lifetime) {
         a.download = `generated-s${seed}-${biome}-c${step}.json`;
         a.click();
         URL.revokeObjectURL(a.href);
+        keptLevel = JSON.stringify(lastPayload.level);
     };
 
     // ── the skeleton, before anything is drawn ───────────────────────────
@@ -8908,6 +8936,7 @@ async function runGenerate(params, lifetime) {
         await new Promise((r) => requestAnimationFrame(r));
         if (!lifetime.alive()) return;
         state = editStates(state, payload.edits);
+        keptLevel = JSON.stringify(state.record);
         certified = null;
         const out = await show(`?gen= — ${state.edits.length} manual edit(s) replayed`);
         if (!out.drew) return;
@@ -9207,17 +9236,26 @@ async function runEditor(params, lifetime) {
         // ⛓ Asked before `roomEnded`: a room a panel still waits for comes back with the panel's document, not from here
         if (setSession && !opening.waits()) {
             keptSet = { session: setSession, overlay: heldOverlay, savedHash: setSessionSavedHash, library: librarySession,
-                draftDue: libraryLoad !== null && libraryWriter === null };
+                early: earlySaves };
         }
         if (openRoom !== null) opening.roomEnded();
     });
-    const adapter = createSeedlingEditAdapter({
+    /** ⛓ CLOSE ended the room on the canvas, and nothing was opened since. ⛔ Set by CLOSE only: a room can end in other ways. */
+    let roomClosed = false;
+    const adapter = refusingWhenClosed(createSeedlingEditAdapter({
         schema: null,
         levelSource: levelSourceFromAtlas(atlas),
         vanillaSetId,
         parseOel: parseOelLevel,
         levelSetSource: (id) => (setRoomSource ? setRoomSource(id) : null),
-    });
+    }), () => roomClosed);
+    /** ⛓ UNDO and REDO on a closed room: refused as a press is. */
+    const refuseOnClosedRoom = () => {
+        if (!roomClosed) return false;
+        $('status').className = 'bad';
+        $('status').textContent = ROOM_CLOSED_TEXT;
+        return true;
+    };
     /**
      * ⛓ THE SET ADAPTER'S OWN DEPENDENCIES, all injected — the OEL parser, the
      * tile size the derivation measures in, the semantics table's classifier and
@@ -9786,6 +9824,7 @@ async function runEditor(params, lifetime) {
         session = next;
         baseTag = tag;
         pastedRoom = false;
+        roomClosed = false;
         editorUi?.destroy();
         editorUi = mountEditor();
         keptOps = [];
@@ -9929,6 +9968,7 @@ async function runEditor(params, lifetime) {
                 id: UNDO_COMMAND_ID,
                 label: 'UNDO the last edit',
                 run: () => {
+                    if (refuseOnClosedRoom()) return;
                     const n = session.ops().length;
                     if (!session.undo()) return;
                     redraw(`UNDO — ${n - 1} edit(s) remain`);
@@ -9941,6 +9981,7 @@ async function runEditor(params, lifetime) {
                 id: REDO_COMMAND_ID,
                 label: 'REDO the last undone edit',
                 run: () => {
+                    if (refuseOnClosedRoom()) return;
                     if (!session.redo()) {
                         $('status').className = 'bad';
                         $('status').textContent = 'nothing to REDO — no edit has been undone '
@@ -10008,14 +10049,20 @@ async function runEditor(params, lifetime) {
      */
     const openRoomAt = (index) => {
         if (!setSession) return false;
-        if (roomNow() !== index && openRoomEdits() > 0) {
-            setNote(roomGoneNow() ?? `⛔ room ${openRoom} is open with ${openRoomEdits()} unwritten edit(s). `
-                + 'CLOSE it into the SET first (that is ONE `replace-room-xml`), or its edits '
-                + 'go nowhere — a room session is the only place they live until then.', true);
+        // ⚖ the maintainer 2026-12-21: also the room that is open already
+        roomNow();
+        if (openRoomEdits() > 0) {
+            const [gone, edits] = [roomGoneNow(), openRoomEdits()];
+            if (gone) setNote(gone, true);
+            else {
+                setUi.noteOnOpenRoom((room) => `⛔ room ${room} is open with ${edits} unwritten edit(s). `
+                    + 'CLOSE it into the SET first (that is ONE `replace-room-xml`), or its edits '
+                    + 'go nowhere — a room session is the only place they live until then.');
+            }
             return false;
         }
         const setId = setSession.record().set.set_id;
-        if (!openBase({ kind: 'set-room', set_id: setId, room: index })) return false;
+        if (!openBase({ kind: 'set-room', set_id: setId, room: index }, [], null, () => mayDrop({ by: BY_ROOM, room: index }))) return false;
         if (openRoom !== null) opening.roomEnded();
         const held = { session: setSession, adapter: setAdapter };
         roomFollow = followRoom({
@@ -10047,6 +10094,10 @@ async function runEditor(params, lifetime) {
         if (openRoom !== null) opening.roomEnded({ closed, leftOut });
         openRoom = null;
         roomFollow = null;
+        if (closed) {
+            roomClosed = true;
+            editorUi.setMode('off');
+        }
     };
 
     /**
@@ -10087,6 +10138,8 @@ async function runEditor(params, lifetime) {
     let libraryLoad = null;
     let librarySession = { lineageId: null, parent: null };
     let libraryOrigin = null;
+    /** ⛓ The saves that wait for the writer to load (`writeEarlySaves`). */
+    let earlySaves = [];
     const libraryRecord = () => setSession?.record() ?? null;
     const withLibrary = () => (libraryLoad ??= import('./watchLibrary.js').then((m) => {
         if (!lifetime.alive()) return null;
@@ -10107,6 +10160,9 @@ async function runEditor(params, lifetime) {
                 ]),
             },
         });
+        const early = earlySaves;
+        earlySaves = [];
+        if (!writeEarlySaves(early, libraryWriter, setSession)) libraryWriter.startSession(librarySession, libraryRecord);
         return libraryWriter;
     }));
     const libraryChanged = (why) => {
@@ -10115,14 +10171,9 @@ async function runEditor(params, lifetime) {
             libraryWriter.changed(why);
             return;
         }
-        // ⛓ The first save: the record at THIS moment is what a save point saves, so it is held until the
-        // writer has loaded (an edit's draft reads the record when it fires, as always).
-        const at = setSession.record();
-        withLibrary().then((w) => {
-            if (!w) return;
-            if (why === 'op') w.changed(why);
-            else w.changed(why, at);
-        });
+        // ⛓ The first saves: held until the writer has loaded, each with the set it was made for
+        earlySaves.push({ of: setSession, library: librarySession, why, at: setSession.record() });
+        withLibrary();
     };
     const takeLevelSet = (set, overlay = null, { fromHost = false } = {}) => {
         if (!fromHost && (refuseWhileHostRoomOpen() || refuseOverRoom('levelset'))) return false;
@@ -10343,8 +10394,11 @@ async function runEditor(params, lifetime) {
         setSessionSavedHash = kept.savedHash;
         setRoomSource = setSessionRoomSource(setSession);
         showHeldSet();
-        // ⛓ Its first save was still loading the writer when EDIT was left, and that save was dropped
-        if (kept.draftDue) libraryChanged('op');
+        // ⛓ EDIT was left while its first saves still waited for the writer
+        if (kept.early.length > 0) {
+            earlySaves = kept.early;
+            withLibrary();
+        }
     };
 
     /**
@@ -10544,8 +10598,7 @@ async function runEditor(params, lifetime) {
     /** ⚖ the maintainer 2026-12-21 — a pasted level ENDS the set's open room, once it is open itself: CLOSE would write it there. */
     const openPasted = (tag, edits = []) => {
         // ⛓ Asked only once the level can open: a broken one is refused without a question
-        const mayOpen = () => { const ask = keepWork({ by: BY_OWN, what: 'level' })?.ask; return !ask || window.confirm(ask); };
-        if (refuseOverRoom('level') || !openBase(tag, edits, null, mayOpen)) return false;
+        if (refuseOverRoom('level') || !openBase(tag, edits, null, () => mayDrop({ by: BY_OWN, what: 'level' }))) return false;
         pastedRoom = true;
         if (openRoom !== null) {
             discardRoom();
@@ -12146,7 +12199,7 @@ function wireSourceSelector(params, onSwitch) {
     showSourceFor(params);
     // ⚖ the maintainer 2026-12-21: not over a room with edits, and an edited level is asked about. Refused or cancelled, both menus go back: the address still names this arm.
     const change = (source, side) => {
-        const kept = keepWork({ by: BY_SOURCE });
+        const kept = keepWork({ by: BY_SOURCE, source });
         if (!kept || (kept.ask && window.confirm(kept.ask))) return onSwitch(source, side);
         showSourceFor(readParams());
         if (kept.refuse) sayRefused(kept.refuse);

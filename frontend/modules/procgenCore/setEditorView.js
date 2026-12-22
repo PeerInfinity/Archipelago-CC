@@ -1360,6 +1360,26 @@ export function mountSetEditor({
         n.className = bad ? 'note bad' : 'note';
     };
 
+    /**
+     * ⛓ ⚖ the maintainer 2026-12-21 (909ccc05) — A REFUSAL ON THE NOTE LINE THAT NAMES THE OPEN ROOM FOLLOWS ITS NUMBER. `text(room)` is the
+     * sentence for a number; `settleOpenRoom` writes it again when that room has another one. ⛔ Only while it is still the line
+     * shown and the same room is open: any other note, and another room, is left alone.
+     */
+    let roomNote = null;
+    const noteOnOpenRoom = (text) => {
+        const { room, session: of } = roomSession();
+        roomNote = { text, of, shown: text(room) };
+        setNote(roomNote.shown, true);
+    };
+    const followRoomNote = (open) => {
+        if (!roomNote) return;
+        if ($('editSetNote')?.textContent !== roomNote.shown || open?.session !== roomNote.of) {
+            roomNote = null;
+            return;
+        }
+        if (!open.gone && roomNote.text(open.room) !== roomNote.shown) noteOnOpenRoom(roomNote.text);
+    };
+
     /* ── SELECTION ─────────────────────────────────────────────────── */
 
     function selectRoom(index) {
@@ -1799,6 +1819,7 @@ export function mountSetEditor({
         const after = openRoomAfterChange(openWas?.session === open?.session ? openWas : null, open, changing ?? 'a change of the set');
         changing = null;
         openWas = open && !after.end ? { session: open.session, room: open.room } : null;
+        followRoomNote(open);
         if (after.end) discardRoom();
         if (after.note) setNote(after.note, after.end);
     }
@@ -2103,9 +2124,9 @@ export function mountSetEditor({
             return;
         }
         if (open && open.ops > 0) {
-            setNote(`⛔ NOT DOWNLOADED — room ${open.room} is open with ${open.ops} unwritten `
+            noteOnOpenRoom((room) => `⛔ NOT DOWNLOADED — room ${room} is open with ${open.ops} unwritten `
                 + 'edit(s). Press CLOSE first: that makes them ONE `replace-room` in the '
-                + `${NOUN} session, and the download stamps once over everything.`, true);
+                + `${NOUN} session, and the download stamps once over everything.`);
             return;
         }
         const check = adapterFns.validateForDownload(session);
@@ -2337,9 +2358,9 @@ export function mountSetEditor({
             return;
         }
         if (open && open.ops > 0) {
-            setNote(`⛔ NOT BUNDLED — room ${open.room} is open with ${open.ops} unwritten `
+            noteOnOpenRoom((room) => `⛔ NOT BUNDLED — room ${room} is open with ${open.ops} unwritten `
                 + 'edit(s). Press CLOSE first: the bundle stamps once over everything, exactly '
-                + 'as the download beside it does.', true);
+                + 'as the download beside it does.');
             return;
         }
         const check = adapterFns.validateForDownload(session);
@@ -2444,6 +2465,7 @@ export function mountSetEditor({
         substrates: () => [...substrateFlags],
         applySet,
         selectRoom,
+        noteOnOpenRoom,
         /**
          * ⛓ E3 — the MAP, as its last paint left it: `null` with no provider or with the strip shown. Positions are
          * grid cells; `rule` is `canonical` | `sticky` | `unchanged`, `moved` how many rooms the last re-layout moved.

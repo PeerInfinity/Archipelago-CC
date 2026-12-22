@@ -94,7 +94,7 @@ Shared modules for the documents every substrate uses:
 | `atlasOps.js` | `applyAtlasOp(atlas, op)` over `ATLAS_OP_KINDS`, pure and copy-on-write; also `deriveEdgeSide` and `unwiredExits`. |
 | `ruleTreeOps.js` | `getRuleAt`, `replaceRuleAt`, `removeRuleAt`, `wrapRuleAt`, `ruleTreePaths` — path-addressed rule-tree edits, copy-on-write. |
 | `deepEqualKeyOrder.js` | Deep equality in which key order counts (see above). |
-| `setEditorCore.js` | The set editor's substrate-free calculations: `roomRowsOf`, `moveOrder` and the renumbering mappings, `renumberDecision`, the `OVERVIEW` strip layout and `exitArrowShapes`, `gateabilityOf`, `inertRulesOf`, `freeEdgesOf`, `reportOver`. |
+| `setEditorCore.js` | The set editor's substrate-free calculations: `roomRowsOf`, `moveOrder` and the renumbering mappings, `openRoomAfterChange`, the `OVERVIEW` strip layout and `exitArrowShapes`, `gateabilityOf`, `inertRulesOf`, `freeEdgesOf`, `reportOver`. |
 | `setOverlay.js` | `createSetOverlay(spec)` — the shape of a set's authored overlay — and `applyOverlayRules(atlas, byRoom)`. |
 | `setEditorView.js` | `mountSetEditor(opts)` — the set editor's DOM (see below). |
 | `setMapLayout.js` | The set MAP's substrate-free half: `canonicalLayout`, the sticky rule, `frameOf`, `mapLinkShapes`, door ticks and picking, behind `createSetMapProvider(reader)`. A substrate's reader says which links a set has and which way each door leads (`seedlingDemo/seedlingSetMap.js`, `mazeRoom/mazeSetMap.js`). |

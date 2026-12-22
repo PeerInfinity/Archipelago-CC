@@ -593,6 +593,18 @@ try {
     await page.selectOption('#genEditTerrain', 'wall');
     await clickCell(PAINT_OK);
     await settledEdits(1);
+    /** ⛓ ⚖ the maintainer 2026-12-21: STEP asks first. Cancel keeps the edit and the step. */
+    const asked = [];
+    let answer = false;
+    const answerDialog = (d) => { asked.push(d.message()); void (answer ? d.accept() : d.dismiss()); };
+    page.on('dialog', answerDialog);
+    const beforeStep = await read();
+    await page.click('#genStep');
+    const cancelled = await read();
+    check(asked.length === 1 && json(cancelled.payload) === json(beforeStep.payload)
+        && cancelled.gen.step === beforeStep.gen.step,
+        '⛓ STEP over an edited level ASKS, and Cancel leaves the level, its edit and the step', json(asked));
+    answer = true;
     await page.click('#genStep');
     await page.waitForFunction(() => window.__editorGenerate?.edits === 0
         && !document.getElementById('genRunAll').disabled, null, { timeout: 300000 });
@@ -600,6 +612,7 @@ try {
     check(stepped.gen.edits === 0 && stepped.gen.step === 1,
         '⛓⛓ STEP with edits present RESETS to the skeleton and climbs one rung — the prefix '
         + 'property does NOT cross a hand edit', `step ${stepped.gen.step}`);
+    page.off('dialog', answerDialog);
     check(json(stepped.payload.level) === json(generateStep({ ...SUBJECT, step: 1 }).record),
         '⛓ …and the level is the plain ladder\'s step 1, byte for byte — the edits are gone');
 

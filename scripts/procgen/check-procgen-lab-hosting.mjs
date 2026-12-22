@@ -99,6 +99,7 @@ import { PRE_SWORD_PALETTE } from '../../frontend/modules/seedlingDemo/procgenPa
 import { buildLevelSet } from '../../frontend/modules/seedlingDemo/levelSetExporter.js';
 import { emptyLevel } from '../../frontend/modules/seedlingDemo/procgenLevel.js';
 import { validateLevelSet } from '../../frontend/modules/seedlingDemo/levelSetValidator.js';
+import { BY_SEND, NOTHING_HELD, keepWorkVerdict } from '../../frontend/modules/seedlingDemo/watchKeepWork.js';
 import { closeServer, serveRepoRoot } from './serveRepoRoot.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 
@@ -538,7 +539,7 @@ try {
     const mazeFrame = await frameOf('maze');
     const seedFrame = await frameOf('seedling');
 
-    const settledFrame = (frame, pred, why) => frame.waitForFunction(pred, null,
+    const settledFrame = (frame, pred, why, arg = null) => frame.waitForFunction(pred, arg,
         { timeout: 120000 })
         .catch((e) => { throw new Error(`STUCK waiting for ${why}: ${e.message}`); });
 
@@ -970,12 +971,26 @@ try {
      * ⚠ IT RUNS LAST, ON PURPOSE (trap 299): it is a second `load` addressed to
      * the Seedling frame, and claim 7b counts those.
      */
-    await page.evaluate(({ iframeId, payload }) => {
+    const sendDirected = () => page.evaluate(({ iframeId, payload }) => {
         const node = [...document.querySelectorAll('.procgen-lab-root')]
             .find((n) => n.dataset.iframeId === iframeId);
         node.querySelector('[data-role="payload"]').value = JSON.stringify(payload);
         node.querySelector('[data-role="send"]').onclick();
     }, { iframeId: seed.iframeId, payload: directedSeedlingPayload });
+    /**
+     * ⛓ 6c's edit is still on the level and nobody downloaded it, so the first SEND is refused and the edit stays
+     * (⚖ the maintainer 2026-12-21, ccd35b64). Undone, as the sentence says, the same SEND goes through.
+     */
+    await sendDirected();
+    const overEdit = keepWorkVerdict({ by: BY_SEND, what: 'level' }, { ...NOTHING_HELD, generated: true }).refuse;
+    await settledFrame(seedFrame, (text) => document.getElementById('status').textContent.includes(text),
+        'the Seedling frame to refuse a SEND over its edited level', overEdit);
+    const kept = await seedFrame.evaluate(() => ({ edits: window.__watch.edits, directives: window.__watch.directives?.length ?? 0 }));
+    check(kept.edits === 1 && kept.directives === 0,
+        '⛓ a SEND over an edited generated level is refused in the frame\'s own status line, and the edit stays', json(kept));
+    await seedFrame.evaluate(() => document.getElementById('genEditUndo').click());
+    await settledFrame(seedFrame, () => window.__watch?.edits === 0, 'the edit to be undone');
+    await sendDirected();
     /**
      * ⛔ THE WAIT NAMES THE CLAIM'S OWN FIELD — TWO directives on the frame.
      * The frame already holds a `payloadCheck` from claim 6 and one manual edit
