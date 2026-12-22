@@ -38,10 +38,13 @@ const isLabel = (field) => (field !== 'obstacleLib' && TILE_GRID_SIDECAR_FIELDS[
 
 const struckPlaced = (p) => (p.obstacles ?? []).some((o) => (p.obstacleLib?.[o.id]?.struck_by ?? []).length > 0);
 const THING_NAMES = Object.freeze({ character: 'characters', object: 'objects', info: 'notes' });
+/** Only the kinds the file lacks: a character that stands on another tile there is kept, and a note beside it is what is lost. */
+const lostThings = (p, file) => Object.keys(THING_NAMES).filter((kind) => p.things.some((t) => t.kind === kind
+    && !(file?.things ?? []).some((f) => isKept(t, f, ['x', 'y'])))).map((kind) => THING_NAMES[kind]);
 
 /**
  * Field → the plain words a person reads for it. A library (`buttonLib`, `action_lib`) is a part only where something in
- * the room uses it, and then has that thing's name.
+ * the room uses it, and then has that thing's name. `file`: what the finished file has of the room.
  */
 const PART_NAMES = Object.freeze({
     blocks: () => ['pushable blocks'],
@@ -59,7 +62,7 @@ const PART_NAMES = Object.freeze({
         ...(p.entry_gates.some((g) => g.gate === null) ? ['one-way steps'] : []),
     ],
     tileKinds: () => ['special tiles'],
-    things: (p) => Object.keys(THING_NAMES).filter((k) => p.things.some((t) => t.kind === k)).map((k) => THING_NAMES[k]),
+    things: lostThings,
 });
 
 const isObject = (v) => v !== null && typeof v === 'object';
@@ -81,26 +84,29 @@ function isKept(a, b, skip = []) {
 }
 
 /**
- * The payload fields of `payload` that a placed copy would not have.
+ * The payload fields of `payload` that a placed copy would not have, each with its plain words (null: no name here).
  * @param {object} payload a serialized maze room (not mutated)
  * @param {{place: Function, write: Function, read: Function}} deps `place`: the deserializer a placement uses; `write`
  *   and `read`: the registry's pair, which writes the finished file and loads it
- * @returns {string[]}
+ * @returns {Map<string, string[]|null>}
  */
-export function lostFieldsOf(payload, { place, write, read }) {
+function lostPartsOf(payload, { place, write, read }) {
     const json = (v) => JSON.parse(JSON.stringify(v));
     const room = json(placedRoomPayload(payload));
     const written = json(write(place(structuredClone(room)), null));
-    const lost = (file) => Object.keys(room).filter((k) => {
-        if (isLabel(k) || !isFilled(room[k]) || (PART_NAMES[k]?.(room) ?? [k]).length === 0) return false;
-        if (k === 'obstacleLib') return !isKept(room[k], { ...json(DEFAULT_OBSTACLES), ...file[k] });
+    const kept = (k, file) => {
+        if (k === 'obstacleLib') return isKept(room[k], { ...json(DEFAULT_OBSTACLES), ...file[k] });
         // the names of places and neighbours are the world's, given afresh to every placed room
-        if (k === 'items') return !isKept(room[k], file[k], ['id', 'locationName']);
-        return !isKept(room[k], file[k], k === 'exits' ? EXIT_NOTES : []);
-    });
+        if (k === 'items') return isKept(room[k], file[k], ['id', 'locationName']);
+        return isKept(room[k], file[k], k === 'exits' ? EXIT_NOTES : []);
+    };
+    const lost = (file) => new Map(Object.keys(room)
+        .filter((k) => !isLabel(k) && isFilled(room[k]) && !kept(k, file))
+        .map((k) => [k, PART_NAMES[k]?.(room, file) ?? null])
+        .filter(([, names]) => names === null || names.length > 0));
     const first = lost(written);
     // a room that lost something may not load again; then what is missing is already known
-    return first.length > 0 ? first : lost(json(write(read(written), null)));
+    return first.size > 0 ? first : lost(json(write(read(written), null)));
 }
 
 /**
@@ -111,12 +117,12 @@ export function lostFieldsOf(payload, { place, write, read }) {
  */
 export function mazePlacementLoss(payload, deps, counts = () => true) {
     const room = placedRoomPayload(payload);
-    const fields = lostFieldsOf(payload, deps).filter(counts);
+    const lost = [...lostPartsOf(payload, deps)].filter(([field]) => counts(field));
     const handRules = HAND_RULES_REFUSE && isFilled(room[HAND_RULES_FIELD]) && counts(HAND_RULES_FIELD);
-    if (fields.length === 0 && !handRules) return null;
+    if (lost.length === 0 && !handRules) return null;
     return {
-        parts: [...new Set(fields.flatMap((k) => PART_NAMES[k]?.(room) ?? []))],
-        unnamed: fields.filter((k) => !(k in PART_NAMES)),
+        parts: [...new Set(lost.flatMap(([, names]) => names ?? []))],
+        unnamed: lost.filter(([, names]) => names === null).map(([field]) => field),
         handRules,
     };
 }

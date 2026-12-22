@@ -979,6 +979,7 @@ export const substrateRegistryEntry = Object.freeze({
         instant: true,
         requiresLoopMode: true,
         executeVia: 'solver',
+        recordingNotSavedWhy: 'you left by a panel, not inside the game',
     }),
 
     // Cross-substrate sharing: participates in the shared-mana channel.

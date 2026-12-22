@@ -46,3 +46,19 @@ export function isLoopModePlanningSource(source) {
         || source.startsWith('procgenPlayer')
         || source.startsWith('menuPanel');
 }
+
+/** The `source` tags of the lists' own clicks: the Exits panel's (sent by the Regions module), the Regions panel's. */
+const LIST_PANEL_SOURCES = new Set(['regionsModule:exitClicked', 'regionBlockBuilder']);
+
+/**
+ * Did a click in a panel make this move, and not the game's own way out (a maze's door)? By name, never by the mere
+ * presence of a `source`: a game's door may carry one (Seedling's `seedlingRegionGlue`), and so may the start hop. The
+ * queue's own moves and the resets are nobody's click.
+ * @param {{source?: string, fromLoop?: boolean, fromReset?: boolean, restart?: boolean}} move
+ */
+export function isPanelMove(move) {
+    const { source, fromLoop, fromReset, restart } = move ?? {};
+    if (fromLoop || fromReset || restart || typeof source !== 'string') return false;
+    return LIST_PANEL_SOURCES.has(source)
+        || (isLoopModePlanningSource(source) && !source.startsWith('procgenPlayer'));
+}

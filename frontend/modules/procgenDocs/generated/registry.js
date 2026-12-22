@@ -60,7 +60,7 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js"
         },
         {
-            "fields": 43,
+            "fields": 44,
             "id": "maze",
             "label": "Maze",
             "registeredBy": "frontend/modules/mazeRoom/mazeRoomLibrary.js"
@@ -161,6 +161,7 @@ export const REGISTRY = frz({
                 "loopSupport.pool",
                 "loopSupport.queueActions",
                 "loopSupport.record",
+                "loopSupport.recordingNotSavedWhy",
                 "loopSupport.requiresLoopMode",
                 "loopSupport.strictQueueActions",
                 "loopSupport.summaryRecording",
@@ -274,6 +275,7 @@ export const REGISTRY = frz({
                 "libraryEntryLoss",
                 "libraryEntryRefusal",
                 "regionLoss",
+                "tilePacksOf",
                 "validateLibraryEntry"
             ],
             "title": "Build-time — region library entries (capture / instantiate / validate)"
@@ -6693,7 +6695,7 @@ export const REGISTRY = frz({
                 {
                     "id": "jta",
                     "present": true,
-                    "short": "8 keys",
+                    "short": "9 keys",
                     "type": "object",
                     "value": [
                         "customQueues",
@@ -6703,13 +6705,14 @@ export const REGISTRY = frz({
                         "playback",
                         "queueActions",
                         "record",
+                        "recordingNotSavedWhy",
                         "requiresLoopMode"
                     ]
                 },
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "6 keys",
+                    "short": "7 keys",
                     "type": "object",
                     "value": [
                         "customQueues",
@@ -6717,7 +6720,8 @@ export const REGISTRY = frz({
                         "manual",
                         "playback",
                         "queueActions",
-                        "record"
+                        "record",
+                        "recordingNotSavedWhy"
                     ]
                 },
                 {
@@ -6756,7 +6760,7 @@ export const REGISTRY = frz({
                 {
                     "id": "omsi",
                     "present": true,
-                    "short": "8 keys",
+                    "short": "9 keys",
                     "type": "object",
                     "value": [
                         "customQueues",
@@ -6766,6 +6770,7 @@ export const REGISTRY = frz({
                         "playback",
                         "queueActions",
                         "record",
+                        "recordingNotSavedWhy",
                         "requiresLoopMode"
                     ]
                 },
@@ -8103,6 +8108,95 @@ export const REGISTRY = frz({
             "documentedHow": "table",
             "group": "Loop mode",
             "name": "loopSupport.record"
+        },
+        {
+            "carriedBy": [
+                "jta",
+                "maze",
+                "omsi"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": true,
+                    "short": "you left by a panel, not inside the game",
+                    "type": "string",
+                    "value": "you left by a panel, not inside the game"
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "you left without walking through its door",
+                    "type": "string",
+                    "value": "you left without walking through its door"
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": true,
+                    "short": "you left by a panel, not inside the game",
+                    "type": "string",
+                    "value": "you left by a panel, not inside the game"
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Loop mode",
+            "name": "loopSupport.recordingNotSavedWhy"
         },
         {
             "carriedBy": [
@@ -12038,6 +12132,93 @@ export const REGISTRY = frz({
             "documentedHow": "table",
             "group": "Loop mode",
             "name": "takeLastRecording"
+        },
+        {
+            "carriedBy": [
+                "maze"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — region library entries (capture / instantiate / validate)",
+            "name": "tilePacksOf"
         },
         {
             "carriedBy": [

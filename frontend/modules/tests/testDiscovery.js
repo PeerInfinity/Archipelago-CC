@@ -76,6 +76,7 @@ export const TEST_CASE_FILES = [
   './testCases/mazePanelPullTests.js',
   './testCases/mazeWalkStartTests.js',
   './testCases/mazeLeaveEndsWalkTests.js',
+  './testCases/mazeRecordLeftByPanelTests.js',
   './testCases/mazeCrossGateTests.js',
   './testCases/mazeQueueExploreTests.js',
   './testCases/seedlingJsRuntimeTests.js',
@@ -137,6 +138,7 @@ export const TEST_CASE_FILES = [
   './testCases/labSeedlingKeepWorkTests.js',
   './testCases/labSeedlingLastGapsTests.js',
   './testCases/labOpenRoomStaysTests.js',
+  './testCases/labMazeWorldRoomTests.js',
   // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
   './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',

@@ -31,6 +31,7 @@ import { getDiscoverySettings } from '../discovery/index.js';
 // which point `this.apis.eventBus` is still null).
 import eventBus from '../../app/core/eventBus.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
+import { createTilePacks } from './mazeTilePacks.js';
 import { MazeRoomEditor, PALETTE_ENTRIES, PALETTE_TYPES } from './mazeRoomEditor.js';
 import { MazeRoomVisualizer, roomKeyOf } from './mazeRoomVisualizer.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
@@ -106,7 +107,7 @@ import { placedTileKindDrift, placedTileKindRefusals } from './mazeTileKinds.js'
 import { drawMazeThings, mazeThingLines, thingAt } from './mazeThingOverlay.js';
 import { browserDecoder, browserRasteriser } from '../artLibrary/artLibrary.js';
 import {
-    RECORDED_EXISTS_KEY, browserPackIo, documentContentOf, documentWorldSettingsOf, effectiveContentStack,
+    RECORDED_EXISTS_KEY, browserPackIo, documentContentOf, documentTilePacksOf, documentWorldSettingsOf, effectiveContentStack,
 } from '../procgenPipeline/worldContent.js';
 /**
  * ⛓ DEDUP M6 — the ONE pixel→tile conversion, DOM-free and unit-tested. The
@@ -394,6 +395,8 @@ export class MazeRoomUI {
         // the current world; auto-runs after each edit.
         this.editMode = false;
         this._editor = null;
+        this._tilePacks = createTilePacks({ io: () => this._currentTileArtIo(), contentRoles: substrateRegistryEntry.contentRoles ?? null });
+        this._redrawTilePacks = () => { if (this._tileKindsShown()) this.render(); };
         this._editorMessage = '';
         this._verifierResult = null;
 
@@ -3310,12 +3313,12 @@ export class MazeRoomUI {
         // the dispatched event so gameState skips a duplicate path
         // entry (the queue already enqueued the original regionMove).
         const fromLoop = this._loopsDrivenAction != null;
+        const visit = this._visitRecording;
         dispatcher.publish('user:regionMove', this._exitMoveData(exit, { sourceRegion, fromLoop }), { initialTarget: 'bottom' });
 
-        // Finalize the region-visit recording with the departure exit
-        // id and hand it to savedQueueStore (always-on; replaces the
-        // bestPaths-style "only-on-loops-driven-completion" capture).
-        this._finalizeVisitOnExit(exit.exit_id ?? exit.exitName ?? null);
+        // When the move loaded a room here, that room's visit is open by now, and it stays open. (The visit is
+        // compared, not the region: an exit can lead back to its own room.)
+        if (this._visitRecording === visit) this._finalizeVisitOnExit(exit.exit_id ?? exit.exitName ?? null);
 
         // Hand control back to the loops queue. Clear the queue-driven
         // marker BEFORE publishing completion so any re-entrant flows
@@ -3534,6 +3537,15 @@ export class MazeRoomUI {
     }
 
     /**
+     * The queue's walk did one entry: its row is done. Not in the room the walk's exit has just loaded: its queue is
+     * empty, and a cursor behind the end of the queue refuses every key pressed there.
+     */
+    _advanceWalkedEntry() {
+        const q = this._mazeQueue;
+        if (q && q.cursor < q.length) q.advance();
+    }
+
+    /**
      * Visualizer ticked — mirror its player_pos into the panel's
      * state so the canvas redraws show the bot moving. (What is
      * held and what is taken comes from stateManager's snapshots,
@@ -3611,7 +3623,7 @@ export class MazeRoomUI {
             // verb done so the icon row drains in lockstep. No
             // executor invocation — the side effects already happened
             // via the visualizer.
-            this._mazeQueue?.advance();
+            this._advanceWalkedEntry();
             // Phase 2e: every tile-step is a turn — tick hazards. The
             // autopather doesn't currently plan around hazards (v1
             // limitation), so if a delegated walk ends in a doomed
@@ -3649,7 +3661,7 @@ export class MazeRoomUI {
                 });
                 this._loopsDrivenCost += cost;
             }
-            this._mazeQueue?.advance();
+            this._advanceWalkedEntry();
             this._tickAndCheckHazards();
             if (!this._loopsDrivenAction) {
                 this._pendingFreshLocationCheck = null;
@@ -4893,9 +4905,13 @@ export class MazeRoomUI {
         return this._tileArt.status === 'ready' ? this._tileArt.tileArt : null;
     }
 
+    _currentTileArtIo() {
+        return this._tileArtIo ?? { ...browserPackIo(), decode: browserDecoder(), rasterise: browserRasteriser() };
+    }
+
     _startTileArtLoad(stack, key) {
         this._tileArt = { status: 'loading', key, tileArt: null, keyed: {}, failed: [] };
-        const io = this._tileArtIo ?? { ...browserPackIo(), decode: browserDecoder(), rasterise: browserRasteriser() };
+        const io = this._currentTileArtIo();
         // R5: the maze's roles, so the load also resolves each concept gate's and item's art key.
         loadMazeTileArt(stack, { contentRoles: substrateRegistryEntry.contentRoles ?? null, ...io }).then((loaded) => {
             if (this._tileArt?.key !== key) return;
@@ -4907,7 +4923,29 @@ export class MazeRoomUI {
             if (this._tileArt?.key !== key) return;
             console.error(`[mazeRoom] tile art did not load (drawn in the maze's own colours): ${err.message}`);
             this._tileArt = { status: 'failed', key, tileArt: null, keyed: {}, failed: [], error: err.message };
+            if (this._tileKindsShown()) this.render(); // tiles of other packs don't need this stack
         });
+    }
+
+    /**
+     * The pictures of a special tile that came with a room from a room pack: from the packs the loaded world names for them
+     * (`worldContent.TILE_PACKS_KEY`), each loaded on its own, so one that isn't installed costs only its own tiles.
+     */
+    _tilePackArt(kind) {
+        let packs = null; // as in the lab: from the tile's own pack
+        try {
+            const { rules, player } = this._loadedRules();
+            if (rules && player !== null && player !== undefined) packs = documentTilePacksOf(rules, player);
+        } catch { /* no loaded world to ask: `_tileArtStack` said so */ }
+        return this._tilePacks.of(kind, { packs, stack: this._tileArtStack(), redraw: this._redrawTilePacks });
+    }
+
+    /** The declared kinds of the room's special tiles: the world's own packs' first, then those of the packs above. */
+    _declaredTileKinds() {
+        const own = this._tileArt?.tileKinds ?? {};
+        const brought = [...new Set(this.world?.tileKinds?.values() ?? [])].filter((kind) => !Object.hasOwn(own, kind))
+            .map((kind) => [kind, this._tilePackArt(kind)?.tileKinds?.[kind]]).filter(([, row]) => row !== undefined);
+        return { ...own, ...Object.fromEntries(brought) };
     }
 
     /** What the in-app row reads: the stack, the load, which things the art keys and from which pack. */
@@ -4932,6 +4970,7 @@ export class MazeRoomUI {
      */
     setTileArtSourceForTests(io, { content = null } = {}) {
         this._tileArtIo = io;
+        this._tilePacks.clear();
         this._tileArt = null;
         this._tileArtContentOverride = content;
         this.render();
@@ -4972,6 +5011,7 @@ export class MazeRoomUI {
             ? drawMazeTileKinds(ctx, this.world, {
                 tilePx: view.tilePx, playerPos: view.playerPos, fogEnabled: view.fogEnabled,
                 isTileVisible: view.isTileVisible, tileArt: view.tileArt, tileKinds: this._tileArt?.tileKinds ?? null,
+                packArt: (kind) => this._tilePackArt(kind),
             })
             : [];
         // ⛓ CONTENT SETS PASS-1 — a placed kind's baked pass that the loaded packs now declare differently is DRIFT:
@@ -5009,15 +5049,15 @@ export class MazeRoomUI {
             shown: this._tileKindsShown(),
             ready,
             draws: JSON.parse(JSON.stringify(this._tileKindDraws ?? [])),
-            refusals: ready ? placedTileKindRefusals(this.world, this._tileArt?.tileKinds ?? {}) : [],
+            refusals: ready ? placedTileKindRefusals(this.world, this._declaredTileKinds()) : [],
             // ⛓ PASS-1 — the placed kinds whose baked pass the loaded packs now declare differently (by name; kept).
-            drift: ready ? placedTileKindDrift(this.world, this._tileArt?.tileKinds ?? {}) : [],
+            drift: ready ? placedTileKindDrift(this.world, this._declaredTileKinds()) : [],
         };
     }
 
     /** ⛓ PASS-1 — the drift `getTileKindStatus` lists, warned on the console once per (world, stack). */
     _warnTileKindDrift() {
-        const drift = placedTileKindDrift(this.world, this._tileArt?.tileKinds ?? {});
+        const drift = placedTileKindDrift(this.world, this._declaredTileKinds());
         const key = drift.length ? `${this._tileArt?.key}|${JSON.stringify(drift)}` : null;
         if (key && key !== this._tileKindDriftWarned) {
             for (const d of drift) console.warn(`[mazeRoomUI] ${d.description}`);

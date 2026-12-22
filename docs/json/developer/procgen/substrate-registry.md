@@ -99,6 +99,7 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.playback` | boolean | Recorded visits can be replayed: by `replayActions` on fine-grained substrates, or by the loops executor for coarse ones. |
 | `loopSupport.instant` | boolean | A Playback or Bot block can run in one burst (the per-block Instant toggle; summary substrates declare it without the toggle). For Bot blocks the toggle shows only when `loopState.regionBotHonorsInstant` holds (`instant`, `executeVia: 'solver'` and fine-grained), so wire the Bot before declaring all three. |
 | `loopSupport.summaryRecording` | boolean | Summary capture: Record stores the visit's net result and Playback applies it instantly; regions are priced by time. A real recorder (`takeLastRecording`) wins if both are present. |
+| `loopSupport.recordingNotSavedWhy` | string | For a substrate with `takeLastRecording`: how the Loops panel's line *Recording of … not saved: …* ends when a Record block was left by a click in a panel. See "The Record flow" in `loop-recording.md`. |
 | `loopSupport.playClock` | boolean | The substrate's page reports whether its own clock runs (`substrate:playClock` {region, running[, stats]}, through `flashSubstrate/bridge.js` `setPlayClock`); a summary region whose last report says stopped is not drained and its seconds are not recorded. A report whose `stats` carry `gameSeconds` is charged per game second played instead, and a summary keeps the last `stats` as `playStats`. Without it, reports are ignored. See [loop-recording.md](./loop-recording.md#the-play-clock). |
 | `settlePlayClock` | `(region) → report \| null` (optional; top-level entry field) | For a play clock the host POLLS: report the clock of the visit to `region` now, so Loops can charge the play since the last poll when the park ends (`loopState._settlePlayClockTail`; the Seedling entries' `settleSeedlingPlayClock`). A page that reports on every game second and every stop needs none. See [loop-recording.md](./loop-recording.md#the-play-clock). |
 | `loopSupport.customQueues` | boolean | The legacy custom-queue dropdown (attach a saved queue as a `customQueue` action). |
@@ -293,6 +294,7 @@ A **region library** stores a generated region as an entry and re-instantiates i
 | `libraryEntryRefusal(entry, ctx)` | Why `instantiateLibraryEntryForSpecs` would refuse this entry for `ctx`, or `null`. The editor's picker disables such entries, and the engine's sphere library source does not pick them; there `ctx` also carries `entranceSide`, `entryGate`, `exitPlans` and `slot` (what the plan says the player holds, `procgenPipeline/librarySlotFit.js`), and the answer is one of that file's `SLOT_MISS` (`{stage, reason}`) instead of a sentence. Maze, bounce and Cloudberry check there that the player can get back out, reach the node's items and go on to every child. |
 | `libraryEntryLoss(entry)` | What a placed copy of this entry would lose in a finished world, whatever the place, or `null`: `{parts, unnamed, handRules}` (plain words, fields without a plain word, and whether its hand rules would go unused). Sphere growth, the shuffled spiral and the editor don't use such an entry and say why in the sentence of `procgenPipeline/libraryEntryLoss.js`. The maze writes and reads the room back to find out (`mazeRoom/mazeLostParts.js`); a substrate without the field is asked nothing. |
 | `regionLoss(region)` | The same question for a live region of the world, which goes into the file as it is: the same answer, or `null`. The pipeline's Compile stops on it (`procgenPipelineEngine.regionLossRefusal`, three rooms by name, then a count), and "Save to library ▸" refuses. The maze's is `mazeRoom/mazeWorldLoss.js`. |
+| `tilePacksOf(payload)` | The packs of the special tiles in a room's payload, `[]` when none. The world's file names those it doesn't name anyway, for their pictures only (`procgen_metadata[p].tilePacks`, `concepts.md`). |
 | `validateLibraryEntry(entry)` | Refuse an entry this substrate cannot instantiate. |
 | `instantiateAtlasEntryForSpecs(entry, ctx)` | Instantiate a region-atlas entry (a piece of a real map): rules come with the entry, surplus exits are pruned, locations keep their names. |
 
@@ -329,7 +331,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 128 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 130 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -393,7 +395,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `loopBot` | {onStop, planLoop} | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport` | 8 keys | 8 keys | 9 keys | 5 keys | 5 keys | 8 keys | 6 keys | 8 keys | 9 keys | 8 keys | 8 keys |
+| `loopSupport` | 8 keys | 8 keys | 9 keys | 5 keys | 5 keys | 9 keys | 7 keys | 8 keys | 9 keys | 9 keys | 8 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.botActsAtOnce` | — | — | — | — | — | — | — | yes | — | — | yes |
@@ -408,6 +410,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `loopSupport.pool` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.queueActions` | regionMove, act, wait | regionMove, locationCheck | regionMove, locationCheck | regionMove, locationCheck | regionMove, locationCheck | regionMove | regionMove, locationCheck, explore | regionMove, locationCheck | regionMove, locationCheck | regionMove | regionMove, locationCheck, explore |
 | `loopSupport.record` | — | yes | yes | — | — | yes | yes | yes | yes | yes | yes |
+| `loopSupport.recordingNotSavedWhy` | — | — | — | — | — | you left by a panel, not inside the game | you left without walking through its door | — | — | you left by a panel, not inside the game | — |
 | `loopSupport.requiresLoopMode` | — | — | — | — | — | yes | — | — | — | yes | — |
 | `loopSupport.strictQueueActions` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.summaryRecording` | — | yes | yes | — | — | — | — | — | yes | — | — |
@@ -521,6 +524,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `libraryEntryLoss` | — | — | — | — | — | — | fn | — | — | — | — |
 | `libraryEntryRefusal` | — | fn | fn | — | — | — | fn | — | — | — | — |
 | `regionLoss` | — | — | — | — | — | — | fn | — | — | — | — |
+| `tilePacksOf` | — | — | — | — | — | — | fn | — | — | — | — |
 | `validateLibraryEntry` | — | fn | fn | — | — | — | fn | — | — | — | — |
 
 **Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)**

@@ -6,7 +6,7 @@
 import { tileGridDeserializer, tileGridSerializer } from '../shared/procgen/adapterPrimitives.js';
 import { captureSerialize, namesOnlyExtraction } from './mazeLabCapture.js';
 import { mazePlacementLoss } from './mazeLostParts.js';
-import { thingsDeserializer, thingsSerializer } from './mazeThings.js';
+import { thingsDeserializer, thingsSerializer, thingsWithoutCell } from './mazeThings.js';
 import { tileKindsDeserializer } from './mazeTileKinds.js';
 import { tileKindsSerializer } from './mazeTileKindsGen.js';
 
@@ -35,3 +35,16 @@ export function mazeRegionLoss(region) {
 /** For an edited room: the parts added or changed since `opened`. A part that is as it was then doesn't count. */
 export const addedPartsLoss = (payload, opened) => mazePlacementLoss(payload, FILE,
     (field) => JSON.stringify(payload[field]) !== JSON.stringify(opened[field]));
+
+/**
+ * What an edited room would lose in the world `opened` came from; null for nothing (⚖ the maintainer 2026-12-22, 639edeb2,
+ * question 2 = A). `{noTileFor: name}`: an object or note that a wall or a special tile took the last free tile from.
+ * It is asked first and for every world, because no world's file has a place for it. Otherwise the parts, for a world
+ * the pipeline writes. A view-only room (`viewOnly`) loses nothing: its save is the original, and nobody can free a tile in it.
+ * @param {{destination: string, payload: object}} opened  `labProtocol.LAB_DESTINATIONS`, and the room as the host sent it
+ */
+export function closedRoomLoss(payload, opened, { viewOnly = false } = {}) {
+    const waiting = viewOnly ? undefined : thingsWithoutCell(payload)[0];
+    if (waiting) return { noTileFor: waiting.name ?? 'something' };
+    return opened.destination === 'pipeline' ? addedPartsLoss(payload, opened.payload) : null;
+}

@@ -320,7 +320,7 @@ If you skip the getting-started setup, you may encounter dependency errors or ot
 
 2. **Create Game-Specific Exporter (if needed):** In `exporter/games/`, create a new file for your game if it doesn't exist. The exporter uses a tiered structure:
    - `exporter/games/base/generic.py` - Base generic handler (use as template)
-   - `exporter/games/official/` - Official Archipelago games (e.g., `ahit.py`)
+   - `exporter/games/official/` - Official Archipelago games (only a few games have one, e.g. `alttp.py`)
    - `exporter/games/unofficial/` - Unofficial/community games
 
    Create your game handler in the appropriate subdirectory based on whether it's an official or unofficial world.

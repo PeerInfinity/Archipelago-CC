@@ -381,9 +381,8 @@ def create_playthrough_with_logging(spoiler: "Spoiler", create_paths: bool = Tru
     try:
         # Main implementation with logging
 
-        # Call postprocess_regions for games that need to add missing regions
-        # This ensures regions like Aquaria's "Home Waters, behind rock" are available
-        # before sphere calculation begins
+        # Lists the regions a world connected without adding them to the multiworld (Aquaria's "Home Waters, behind
+        # rock"), before sphere calculation begins
         from exporter.games import get_game_export_handler
         for player_id in multiworld.player_ids:
             world = multiworld.worlds[player_id]

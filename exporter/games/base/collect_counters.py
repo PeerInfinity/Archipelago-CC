@@ -12,9 +12,12 @@ A counter is exported only if, for every item:
 and the total a new game starts with is what its starting items add up to. Anything else (a maximum, a set-once
 flag, a percentage, a bonus for a combination) is left out, as are names the frontend already resolves another
 way: real items, resolved progressive items and accumulator targets.
+
+``find_handed_out_items`` does the same for real items: those that ``collect()`` hands out beside the one collected.
 """
 import random
-from typing import Any, Dict, Iterable, List, Set, Tuple
+from contextlib import contextmanager
+from typing import Any, Dict, Iterable, Iterator, List, Set, Tuple
 
 
 def find_additive_counters(world: Any, covered: Iterable[str] = ()) -> Tuple[Dict[str, Dict[str, int]], Dict[str, str]]:
@@ -27,6 +30,56 @@ def find_additive_counters(world: Any, covered: Iterable[str] = ()) -> Tuple[Dic
 
     if type(world).collect is World.collect:
         return {}, {}
+    with _undisturbed(world):
+        return _Probe(world).run(set(covered))
+
+
+def find_first_copy_counters(world: Any) -> Dict[str, Dict[str, int]]:
+    """
+    Return ``{counter: {item name: amount}}`` for the counters that only the first copy of an item raises, such as the
+    number of different relics. A rule can ask for them as a sum over the items.
+
+    Checked are one copy after the other of each item, and the whole item pool in two orders.
+    """
+    from worlds.AutoWorld import World
+
+    if type(world).collect is World.collect:
+        return {}
+    with _undisturbed(world):
+        return _Probe(world).first_copies()
+
+
+def find_handed_out_items(world: Any, known: Iterable[str] = ()) -> Dict[str, Dict[str, Any]]:
+    """
+    Return the items for which the world's own ``collect()`` also hands out another item, as entries of
+    ``progression_mapping``: level N is the item that copy N hands out.
+
+    ``known`` names the items that are already resolved another way. A copy that hands out more than one item, more
+    than one of it, or one that an earlier copy handed out ends the levels.
+    """
+    from worlds.AutoWorld import World
+
+    if type(world).collect is World.collect:
+        return {}
+    with _undisturbed(world):
+        return _Probe(world).handed_out(set(known))
+
+
+def new_and_full_state(world: Any) -> Tuple[Any, Any]:
+    """A new state of the multiworld, and one that has every item of this player."""
+    from BaseClasses import CollectionState
+
+    with _undisturbed(world):
+        new, probe = CollectionState(world.multiworld), _Probe(world)
+        for item in probe.pool:
+            world.collect(probe.state, item)
+    return new, probe.state
+
+
+@contextmanager
+def _undisturbed(world: Any) -> Iterator[None]:
+    """The world's random generators are put back as they were, and its plain values: some count what they create."""
+    values = {name: value for name, value in vars(world).items() if type(value) in (int, float, bool, str)}
     saved = []
     for generator in (random, world.multiworld.random, world.random):
         try:
@@ -34,10 +87,11 @@ def find_additive_counters(world: Any, covered: Iterable[str] = ()) -> Tuple[Dic
         except (RuntimeError, NotImplementedError):
             pass  # locked during output (nothing can draw from it), or a race seed's system source (no state)
     try:
-        return _Probe(world).run(set(covered))
+        yield
     finally:
         for generator, state in saved:
             generator.setstate(state)
+        vars(world).update(values)
 
 
 class _Probe:
@@ -82,6 +136,67 @@ class _Probe:
             found[counter] = {name: self.effects[name][counter] for name in names
                               if counter in self.effects.get(name, {})}
         return found, self.left_out
+
+    def first_copies(self) -> Dict[str, Dict[str, int]]:
+        effects: Dict[str, Dict[str, int]] = {}
+        for item in self.pool:
+            if item.name not in effects:
+                collect, remove = self.world.collect, self.world.remove
+                changes = [self._change(step, item) for step in (collect, collect, remove, remove)]
+                effects[item.name] = effect = {}
+                for counter in set().union(*changes):
+                    first, second, third, fourth = (change.get(counter, 0) for change in changes)
+                    if first > 0 and second == third == 0 and fourth == -first:
+                        effect[counter] = first
+                    else:
+                        self._leave_out(counter, f"'{item.name}' does not count once")
+        found: Dict[str, Dict[str, int]] = {}
+        for name, effect in effects.items():
+            for counter, amount in effect.items():
+                if counter not in self.left_out:
+                    found.setdefault(counter, {})[name] = amount
+        for order in (self.pool, self.pool[::-1]) if found else ():
+            for step in (self.world.collect, self.world.remove):
+                for item in order:
+                    step(self.state, item)
+                    held = self._held()
+                    for counter in list(found):
+                        if held.get(counter, 0) != sum(n for name, n in found[counter].items() if held.get(name, 0)):
+                            del found[counter]
+        return {counter: dict(sorted(found[counter].items())) for counter in sorted(found)}
+
+    def handed_out(self, known: Set[str]) -> Dict[str, Dict[str, Any]]:
+        found = {}
+        for name in self.world.item_name_to_id:
+            if name in known:
+                continue
+            try:
+                item = self.world.create_item(name)
+            except Exception:  # not every world can create every item it names
+                continue
+            before = dict(self._held())
+            levels: List[str] = []
+            copies = 0
+            while True:
+                held = dict(self._held())
+                copies += 1
+                if not self.world.collect(self.state, item):
+                    break
+                changed = {n: count - held.get(n, 0) for n, count in self._held().items()
+                           if n != name and count != held.get(n, 0)}
+                other = next(iter(changed), None)
+                if len(changed) != 1 or changed[other] != 1 or other in levels \
+                        or other not in self.world.item_name_to_id:
+                    break
+                levels.append(other)
+            for _ in range(copies):
+                self.world.remove(self.state, item)
+            if dict(self._held()) != before:
+                self.state = type(self.state)(self.world.multiworld)
+            if levels:
+                found[name] = {"base_item": name,
+                               "items": [{"name": n, "level": level} for level, n in enumerate(levels, 1)]}
+        return found
 
     def _held(self) -> Dict[str, Any]:
         return self.state.prog_items[self.player]

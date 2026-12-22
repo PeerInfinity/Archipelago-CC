@@ -671,7 +671,8 @@ export class RegionBlockBuilder {
                     sourceRegion: regionName,
                     sourceUID: uid,
                     targetRegion: entrance.sourceRegion,
-                    exitName: entrance.returnExit ? entrance.returnExit.name : entrance.exitName
+                    exitName: entrance.returnExit ? entrance.returnExit.name : entrance.exitName,
+                    source: 'regionBlockBuilder'
                   }, 'bottom');
                   log('info', `[Entrance Block] Moving from ${regionName} to ${entrance.sourceRegion}`);
                 } else {

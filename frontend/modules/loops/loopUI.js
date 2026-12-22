@@ -516,6 +516,15 @@ export class LoopUI {
     // doesn't match the loops queue's current end region.
     if (!this._clickIgnoredUnsubscribe) {
       const bannerEl = querySelector('#loop-feedback-banner');
+      const showFeedback = (message) => {
+        if (!bannerEl) return;
+        bannerEl.textContent = message;
+        bannerEl.style.display = 'block';
+        clearTimeout(this._clickIgnoredHideTimeout);
+        this._clickIgnoredHideTimeout = setTimeout(() => {
+          bannerEl.style.display = 'none';
+        }, 5000);
+      };
       const handler = ({ kind, regionName, expectedRegion, reason }) => {
         if (!bannerEl) return;
         const kindLabel = {
@@ -550,14 +559,17 @@ export class LoopUI {
             `Ignored ${kindLabel}: clicked in ${regionName}, but ${expectedText}. ` +
             `Queue a regionMove to ${regionName} first, or set "In Loop mode" at the top of the Locations, Exits or Regions panel to "Rebuild the Loops queue up to it" and click there.`;
         }
-        bannerEl.textContent = message;
-        bannerEl.style.display = 'block';
-        clearTimeout(this._clickIgnoredHideTimeout);
-        this._clickIgnoredHideTimeout = setTimeout(() => {
-          if (bannerEl) bannerEl.style.display = 'none';
-        }, 5000);
+        showFeedback(message);
       };
-      this._clickIgnoredUnsubscribe = this.eventBus.subscribe('loops:clickIgnored', handler);
+      // A Record block left by a click in a panel. In this line, not the state banner: the next parked block writes there.
+      const onRecordingNotSaved = ({ region, instance, why }) => showFeedback(
+        `Recording of ${this.loopBlockBuilder.blockName(region, instance).displayName} not saved: ${why}.`,
+      );
+      const unsubscribes = [
+        this.eventBus.subscribe('loops:clickIgnored', handler),
+        this.eventBus.subscribe('loops:recordingNotSaved', onRecordingNotSaved),
+      ];
+      this._clickIgnoredUnsubscribe = () => unsubscribes.forEach((off) => off?.());
     }
 
     attachButtonHandler('loop-ui-expand-collapse-all', function () {
