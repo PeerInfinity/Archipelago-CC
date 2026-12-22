@@ -426,6 +426,8 @@ function handleRegionMove(data, propagationOptions) {
             data.targetRegion,
             {
                 ...(data.fromReset ? { fromReset: true } : {}),
+                // The queue's own move, or a walk's or replay's it started: Loops tells a player's move from it.
+                ...(data.fromLoop ? { fromLoop: true } : {}),
                 ...(data.exitName ? { exitName: data.exitName } : {}),
                 ...(data.sourceRegion ? { sourceRegion: data.sourceRegion } : {}),
             },

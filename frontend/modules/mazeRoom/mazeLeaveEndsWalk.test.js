@@ -245,7 +245,7 @@ describe('what is no way out', () => {
     });
 });
 
-describe('a walk the Loops queue drives is Loops\' own', () => {
+describe('a walk the Loops queue drives', () => {
     let loops, answers;
     const TO_B = { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B' };
     beforeEach(() => {
@@ -259,13 +259,23 @@ describe('a walk the Loops queue drives is Loops\' own', () => {
     afterEach(() => loops.stopTimeDrain());
     const queue = () => { loops.currentAction = TO_B; loops.isProcessing = true; loops._beginDelegatedAction(); };
 
-    // Only what the panel does at the move. What Loops makes of it is Loops' matter, and not said here.
-    it.each([['through the exit it wants', 'B'], ['through another exit', 'C'], ['to the menu', 'Menu']])('another panel moves the player %s: the panel neither ends that walk nor answers it', (_n, targetRegion) => {
+    // Only what the panel does at the move. What the queue makes of it: `mazeQueueWalkClick.test.js`.
+    it.each([['through the exit it wants', 'B', '1,2'], ['through another exit', 'C', '1,2'], ['to the menu', 'Menu', null]])('another panel moves the player %s: the walk is over, and the panel does not answer', (_n, targetRegion, cell) => {
         underWay(queue);
-        const end = vi.spyOn(p, '_endWalkUnderWay');
-        const stop = vi.spyOn(p._visualizer, 'stop');
+        const here = at(p);
         move({ targetRegion });
-        expect([end.mock.calls.length, stop.mock.calls.length, answers, p._loopsDrivenAction]).toEqual([0, 0, [], TO_B]);
+        expect([answers, p._loopsDrivenAction]).toEqual([[], null]);
+        vi.advanceTimersByTime(20000);
+        expect([state(), answers, told]).toEqual([[targetRegion, cell ?? here, false, null, false], [], []]);
+    });
+
+    it('it took over an Explore by hand: that is over too, and does not start in the next room', () => {
+        underWay(explore);
+        queue();
+        expect([p._directExploreActive, p._loopsDrivenAction]).toEqual([true, TO_B]);
+        move({ targetRegion: 'C' });
+        vi.advanceTimersByTime(20000);
+        expect([state(), answers, told]).toEqual([['C', '1,2', false, null, false], [], []]);
     });
 
     it('its own room loaded again: answered once, by `false`', () => {
