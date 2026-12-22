@@ -184,6 +184,10 @@
  * it among the presets (the vanilla arm, and the atlas arm's 11 retags); the
  * four atlas presets allocate 0 retags, deliver no set, and run the BUILT-IN
  * map — Moonrock and L37's fallrock included — so they stay VANILLA.
+ * ⛓ Measured again by rules-l16-stairs-moved (every committed Seedling preset through `loadSeedlingRandomizer`): three
+ * presets are delivered patched, `seedling_playthrough` (both seeds), `seedling_er` (its shuffle retargets the patched
+ * doors) and `seedling` (the upstream world, same vanilla arm). The atlas presets still deliver no set, and
+ * `seedling_playthrough_maze` runs no game: its tiles are built from the patched rooms by the producer.
  *
  * NOT applied to: `flashPanel/atlases/seedling-map.json` itself (the faithful
  * extract of the game's OEL), `levelSource.loadAtlas()` (the model's built-in

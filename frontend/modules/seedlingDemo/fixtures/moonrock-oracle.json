@@ -1,19 +1,19 @@
 {
   "source": "probe-seedling-moonrock.mjs --record (seedling fidelity MOONROCK)",
   "build": "seedling_bot_ap_p4g",
-  "delivered_set_id": "seedling-vanilla-record-7b1d4437",
+  "delivered_set_id": "seedling-vanilla-record-416c4c0f",
   "variant_set_ids": {
-    "delivered": "seedling-vanilla-record-7b1d4437",
+    "delivered": "seedling-vanilla-record-416c4c0f",
     "delivered:unpatched": "seedling-vanilla-record-1040ace1",
-    "delivered:approved": "seedling-vanilla-record-4f6bcc48",
-    "delivered:off-stairs": "seedling-vanilla-record-507ed49a"
+    "delivered:approved": "seedling-vanilla-record-8758c9f0",
+    "delivered:off-stairs": "seedling-vanilla-record-a5a0a092"
   },
   "arms": [
     {
       "tape": "fall",
       "world": "delivered",
       "mounted": {
-        "active": "seedling-vanilla-record-7b1d4437",
+        "active": "seedling-vanilla-record-416c4c0f",
         "table_levels": 116
       },
       "observations": 151,
@@ -145,7 +145,7 @@
       "tape": "fall",
       "world": "delivered:approved",
       "mounted": {
-        "active": "seedling-vanilla-record-4f6bcc48",
+        "active": "seedling-vanilla-record-8758c9f0",
         "table_levels": 116
       },
       "observations": 151,
@@ -211,7 +211,7 @@
       "tape": "fall",
       "world": "delivered:off-stairs",
       "mounted": {
-        "active": "seedling-vanilla-record-507ed49a",
+        "active": "seedling-vanilla-record-a5a0a092",
         "table_levels": 116
       },
       "observations": 151,
@@ -322,7 +322,7 @@
       "tape": "fallRockSet",
       "world": "delivered",
       "mounted": {
-        "active": "seedling-vanilla-record-7b1d4437",
+        "active": "seedling-vanilla-record-416c4c0f",
         "table_levels": 116
       },
       "observations": 151,
@@ -454,7 +454,7 @@
       "tape": "fallRockSet",
       "world": "delivered:approved",
       "mounted": {
-        "active": "seedling-vanilla-record-4f6bcc48",
+        "active": "seedling-vanilla-record-8758c9f0",
         "table_levels": 116
       },
       "observations": 151,
@@ -520,7 +520,7 @@
       "tape": "fallRockSet",
       "world": "delivered:off-stairs",
       "mounted": {
-        "active": "seedling-vanilla-record-507ed49a",
+        "active": "seedling-vanilla-record-a5a0a092",
         "table_levels": 116
       },
       "observations": 151,
@@ -631,7 +631,7 @@
       "tape": "shield",
       "world": "delivered",
       "mounted": {
-        "active": "seedling-vanilla-record-7b1d4437",
+        "active": "seedling-vanilla-record-416c4c0f",
         "table_levels": 116
       },
       "observations": 161,
@@ -725,7 +725,7 @@
       "tape": "shield",
       "world": "delivered:approved",
       "mounted": {
-        "active": "seedling-vanilla-record-4f6bcc48",
+        "active": "seedling-vanilla-record-8758c9f0",
         "table_levels": 116
       },
       "observations": 161,
@@ -791,7 +791,7 @@
       "tape": "shield",
       "world": "delivered:off-stairs",
       "mounted": {
-        "active": "seedling-vanilla-record-507ed49a",
+        "active": "seedling-vanilla-record-a5a0a092",
         "table_levels": 116
       },
       "observations": 161,
