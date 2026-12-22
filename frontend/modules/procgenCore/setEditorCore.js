@@ -277,63 +277,45 @@ export function roomBookOf(session, adapter) {
             tokens().forEach((token, i) => names.set(token, adapter.readCell(record, i, 0)?.room?.name || `room ${i}`));
         },
         nameOf: (token) => names.get(token) ?? null,
+        /** Can the set's UNDO bring this room back? Not when the ADD that made it was itself undone: the set has no REDO. */
+        canReturn: (token) => !token.startsWith('add:') || session.ops().some(function made(op) {
+            return op.op === GROUP_OP ? op.ops.some(made) : op.op === 'add-room' && token.startsWith(`add:${addIdOf(op)}:`);
+        }),
     });
     book.note();
     ROOM_BOOKS.set(session, book);
     return book;
 }
 
+/** `() => numbers`: for each room of the set as it is at this call, its number at the call of the answer, or null once it is gone. */
+export function followNumbers(session, adapter) {
+    const book = roomBookOf(session, adapter);
+    book.note();
+    const taken = book.tokens();
+    return () => taken.map((token) => book.numberOf(token));
+}
+
 /**
- * ⛓⛓⛓ **§20.11 #2 — WHAT A RENUMBERING DOES TO AN OPEN ROOM SESSION.**
+ * ⛓⛓⛓ **WHAT A CHANGE OF THE SET MEANS FOR THE OPEN ROOM** (⚖ the maintainer 2026-12-21, ccd35b64 item 7). A room WITH edits stays
+ * open with them, wherever it stands now and also once it is gone: nothing ends and nothing is said here. One WITHOUT edits
+ * goes along to its new number, or ends when its room is gone, and either is said.
  *
- * *"A room session left open while the set is reordered is holding a record
- * whose room index no longer means what it did… nothing refuses that today, and
- * it would not be visible until the write-back."*
- *
- * ⛔ **THE RULING, AND IT IS THE PAGE'S TO MAKE:** a room session with EDITS in
- * it is **DISCARDED**, loudly, naming how many edits went; one with ZERO ops is
- * silently REOPENED on the room's new index.
- *
- * ⛔ NOT closed-and-written-back. Writing back would turn a press on MOVE UP
- * into a room replacement nobody asked for, and it would land in the same
- * group as the reorder — a person who moved a room would find an edit to its
- * contents in the payload. ⚠ And not kept open either: the base tag names a
- * room INDEX, and after the renumbering that index is a different room, so the
- * write-back would overwrite a room the reader never opened.
- *
- * @param {{room: number, ops: number}|null} open  the open room session, or null
- * @param {Function} mapOldToNew  `(old) => new|null`
- * @param {string} what           the op, for the sentence
+ * @param {{room: number}|null} was  the open room at the last look, or null
+ * @param {{room: number, ops: number, gone?: boolean}|null} open  the SAME room session now
+ * @param {string} what  the change, for the sentence
+ * @returns {{end: boolean, note: string|null}}
  */
-export function renumberDecision(open, mapOldToNew, what) {
-    if (!open) return Object.freeze({ action: 'none', room: null, warning: null });
-    const next = mapOldToNew(open.room);
-    if (open.ops > 0) {
+export function openRoomAfterChange(was, open, what) {
+    const stays = Object.freeze({ end: false, note: null });
+    if (!was || !open || open.ops > 0) return stays;
+    if (open.gone) {
         return Object.freeze({
-            action: 'discard',
-            room: null,
-            warning: `⛔ the room session on room ${open.room} was DISCARDED — ${what} renumbers `
-                + `the rooms, so room ${open.room} no longer names the room that was open, and `
-                + `${open.ops} unwritten edit(s) went with it. ⚠ Close a room BEFORE reordering `
-                + 'and its edits become one `replace-room` in the set; a write-back after '
-                + 'the renumbering would land on a room nobody opened.',
+            end: true,
+            note: `⛓ the room session on room ${was.room} was closed — ${what} removed that room. It held no edits, so nothing was lost.`,
         });
     }
-    if (next === null) {
-        return Object.freeze({
-            action: 'discard',
-            room: null,
-            warning: `⛓ the room session on room ${open.room} was closed — ${what} removed that `
-                + 'room. It held no edits, so nothing was lost.',
-        });
-    }
-    return Object.freeze({
-        action: 'reopen',
-        room: next,
-        warning: next === open.room ? null
-            : `⛓ the open room moved to index ${next} (it held no edits, so it was simply `
-                + 'reopened there).',
-    });
+    if (open.room === was.room) return stays;
+    return Object.freeze({ end: false, note: `⛓ the open room moved to index ${open.room} (it held no edits, so it was simply reopened there).` });
 }
 
 /* ══════════════════════════════════════════════════════════════════════

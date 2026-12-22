@@ -3416,7 +3416,7 @@ try {
         + 'on the page: a close re-captures ONE room and touches nothing else',
         json(otherRooms));
 
-    /* ── CLAIM 19b: an UNEDITED close, and §21.5's DISCARD ───────────── */
+    /* ── CLAIM 19b: an UNEDITED close, and an open room over a renumbering */
     await load(setUrl, () => window.__mazeLab?.set?.mounted === true, 'the SET arm, fresh again');
     await page.click('#editSetRowOpen_2');
     await settled(() => window.__mazeLab?.set?.openRoom === 2, 'room 2 open');
@@ -3431,19 +3431,50 @@ try {
         + 'comes back `null` (§28.5)', json(unedited.set.opList));
     await page.click('#editSetRowOpen_2');
     await settled(() => window.__mazeLab?.set?.openRoom === 2, 'room 2 open again');
-    await paintRoom(MAZE_PACK.entries[2].payload,
-        firstFloorCell(MAZE_PACK.entries[2].payload));
-    await settled(() => window.__mazeLab?.set?.openRoomOps === 1, 'an edit in room 2');
     await page.click('#editSetRowUp_2');
-    await settled(() => window.__mazeLab?.set?.openRoom === null, 'the DISCARD');
+    await settled(() => window.__mazeLab?.set?.openRoom === 1, 'the unedited room at its new number');
+    const cleanNote = await page.textContent('#editSetNote');
+    check(/moved to index 1/.test(cleanNote) && (await read()).set.openRoomOps === 0,
+        '⛓⛓ **CLAIM 19c** — a room open WITHOUT edits goes along to its new number, and the page says so',
+        cleanNote.slice(0, 140));
+    const stayCell = firstFloorCell(MAZE_PACK.entries[2].payload);
+    await paintRoom(MAZE_PACK.entries[2].payload, stayCell);
+    await settled(() => window.__mazeLab?.set?.openRoomOps === 1, 'an edit in the open room');
+    await page.click('#editSetRowDown_1');
+    await settled(() => window.__mazeLab?.set?.ops === 2, 'the second reorder');
     const moved = await read();
     const moveNote = await page.textContent('#editSetNote');
-    check(/DISCARDED/.test(moveNote) && moved.set.openRoom === null
-        && json(moved.set.opList) === json(['reorder']),
-        '⛓⛓⛓ **CLAIM 19c — §21.5 ON THE SECOND SUBSTRATE: MOVE UP WITH AN EDITED ROOM OPEN '
-        + 'DISCARDS IT, LOUDLY** — and the reorder still lands. ⛔ NOT written back: a press on '
-        + 'MOVE UP would otherwise become a `replace-room` nobody asked for, inside the '
-        + 'reorder\'s own group', `${json(moved.set.opList)} · ${moveNote.slice(0, 140)}`);
+    const moveIdentity = await page.textContent('#editSetIdentity');
+    check(moved.set.openRoom === 2 && moved.set.openRoomGone === false && moved.set.openRoomOps === 1
+        && moveIdentity.includes('ROOM 2 open with 1 edit(s)') && !/DISCARDED/.test(moveNote)
+        && json(moved.set.opList) === json(['reorder', 'reorder']),
+        '⛓⛓⛓ **CLAIM 19c — ONE OPEN WITH EDITS STAYS OPEN WITH THEM** (⚖ the maintainer 2026-12-21; until then it '
+        + 'was DISCARDED), under its number of now, 1 → 2, and the reorder lands. ⛔ MUTANT: `openRoomAfterChange` '
+        + 'ends a room with edits, as it did before the ruling',
+        `${json(moved.set.opList)} · room ${moved.set.openRoom} · ${moveIdentity}`);
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('Control+z');
+    await settled(() => window.__mazeLab?.set?.openRoomOps === 0, 'the UNDO in the room that moved');
+    const movedUndo = await read();
+    check(movedUndo.set.openRoom === 2 && movedUndo.set.ops === 2,
+        '⛓⛓ …**AND ITS UNDO STILL TAKES BACK ITS OWN EDIT**, and no change of the library',
+        `room ${movedUndo.set.openRoom} · library ${movedUndo.set.ops}`);
+    await paintRoom(MAZE_PACK.entries[2].payload, stayCell);
+    await settled(() => window.__mazeLab?.set?.openRoomOps === 1, 'the edit again');
+    await page.click('#editRoomClose');
+    await settled(() => window.__mazeLab?.set?.openRoom === null, 'the CLOSE of the room that moved');
+    const movedClosed = await read();
+    await page.click('#editDownloadSet');
+    await settled(() => window.__editorSetOut !== undefined, 'the download after the move');
+    const movedOut = await page.evaluate(() => window.__editorSetOut);
+    const movedCells = MAZE_PACK.entries.flatMap((e, n) => e.payload.tiles
+        .map((t, k) => (t === movedOut.entries[n].payload.tiles[k] ? null : [n, k])).filter(Boolean));
+    check(json(movedClosed.set.opList) === json(['reorder', 'reorder', 'replace-room'])
+        && json(movedCells) === json([[2, stayCell.idx]]),
+        '⛓⛓⛓ **AND CLOSE WRITES IT INTO THE ROOM IT WAS OPENED FROM, AT ITS NUMBER OF NOW** — ONE '
+        + '`replace-room`, and the download differs from the pack in the painted cell of room 2 alone (the edit '
+        + 'was made while that room was number 1)',
+        `${json(movedClosed.set.opList)} · changed cells [room, index] ${json(movedCells)}`);
 
     /* ── CLAIM 19d: §21.5 — WHICH SESSION `Ctrl+Z` HITS ──────────────── */
     /**

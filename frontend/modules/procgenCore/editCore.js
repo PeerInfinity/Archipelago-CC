@@ -929,6 +929,8 @@ export function createEditSession(adapter, baseRecord, { base = null, certified 
         redoCount: () => undone.length,
 
         ops: () => ops,
+        /** ⛓ …and those ops, the next one to come back LAST. `rebase` takes both lists. */
+        undoneOps: () => undone,
         record: () => record,
         /** ⛓ The record the ops start from. A reader that replays the op list itself needs it (`setEditorCore.roomTokens`). */
         baseRecord: () => baseRecord,

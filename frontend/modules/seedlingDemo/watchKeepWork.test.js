@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpening.js';
+import { goneWithEditsText } from '../procgenCore/setRoomTexts.js';
 import { BY_EDIT, BY_OWN, BY_SEND, BY_SOURCE, NOTHING_HELD, keepWorkVerdict } from './watchKeepWork.js';
 import { handoverRefusalOf } from './watchSetIdentity.js';
 
@@ -51,6 +52,29 @@ describe('a room of the set, open with edits', () => {
         expect(keepWorkVerdict({ by: BY_EDIT, what: 'levelset', setId: 'theirs' }, ROOM)).toEqual({
             refuse: `the HAND-OVER was REFUSED — ${handoverRefusalOf({ ...ROOM, handedSetId: 'theirs' })}`, reason: REFUSED_UNSAVED_WORK,
         });
+    });
+});
+
+/** ⚖ the maintainer 2026-12-21 (a6417b4b): "CLOSE it first" would drop these edits. The same presses over a room that is still there are above. */
+describe('a room open with edits that was removed from the set', () => {
+    const TEXT = goneWithEditsText('level_10', 1, 'set');
+    const GONE = Object.freeze({ ...ROOM, gone: TEXT });
+    it.each([
+        ['the SOURCE and SIDE menus', { by: BY_SOURCE }, 'The source was not changed. '],
+        ['the page\'s own load of a set', { by: BY_OWN, what: 'levelset' }, 'The set was not loaded. '],
+        ['…of an overlay', { by: BY_OWN, what: 'overlay' }, 'The overlay was not loaded. '],
+        ['…of a level', { by: BY_OWN, what: 'level' }, 'The level was not loaded. '],
+        ['a set by SEND', { by: BY_SEND, what: 'levelset', setId: 'theirs' }, 'The set was not loaded. '],
+        ['an overlay by SEND', { by: BY_SEND, what: 'overlay' }, 'The overlay was not loaded. '],
+        ['a level by SEND', { by: BY_SEND, what: 'level' }, 'The level was not loaded. '],
+        ['Edit ▸ of another panel', { by: BY_EDIT, what: 'levelset', setId: 'theirs' }, ''],
+    ])('%s: what keeps the edits, and the panel is sent to this line', (_n, asked, head) => {
+        for (const hostRoomOpen of [false, true]) {
+            expect(keepWorkVerdict(asked, { ...GONE, hostRoomOpen })).toEqual({
+                refuse: `${head}"level_10" is no longer in this set, but it is still open with 1 edit(s). To keep them, undo set changes until it is back. CLOSE drops them.`,
+                reason: REFUSED_UNSAVED_WORK,
+            });
+        }
     });
 });
 

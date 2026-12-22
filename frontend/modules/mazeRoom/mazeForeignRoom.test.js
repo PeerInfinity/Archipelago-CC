@@ -7,10 +7,15 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { canonicalJson } from '../procgenCore/editCore.js';
+import { canonicalJson, createEditSession, resolveBase } from '../procgenCore/editCore.js';
+import { followNumbers } from '../procgenCore/setEditorCore.js';
+import { followRoom } from '../procgenCore/setRoomFollow.js';
+import { parseOelLevel } from '../seedlingDemo/procgenLevelOel.js';
+import { createSeedlingEditAdapter } from '../seedlingDemo/seedlingEditAdapter.js';
+import { mergeRoomDoors, renumberRoomOp, renumberRoomRecord } from '../seedlingDemo/seedlingSetAdapter.js';
 import { indexOfRoom } from '../seedlingDemo/levelSetValidator.js';
 import { foldForeignRoom, foreignGoneText, foreignRoomLabel, foreignRoomNow, openedForeignRoom } from './mazeForeignRoom.js';
-import { button, door, pit, roomOf, seedlingWorld } from './setRooms.testkit.js';
+import { button, door, pit, plainSeedlingSet, roomOf, seedlingWorld } from './setRooms.testkit.js';
 
 const ORDERS = [['seed', 'mz'], ['mz', 'seed']];
 const seedOf = (w) => w.session.record().parts.seed;
@@ -32,11 +37,49 @@ const open = (order, local) => {
     const opened = openedForeignRoom(w, at(local));
     return { ...w, at, go, opened, names: () => seedOf(w).rooms.map((r) => r.name) };
 };
-/** What the frame's page hands back: its copy's room, with `entities` added to it. */
-const returned = (w, entities = []) => {
-    const room = w.docs.seed.rooms[w.opened.local];
+/** What the frame's page hands back: the rooms of its copy, with `entities` added to the one that was handed out. */
+const returned = (w, entities = []) => w.docs.seed.rooms.map((room, i) => {
+    if (i !== w.opened.local) return room;
     const { record } = room.source;
     return { ...room, source: { record: { ...record, entities: [...record.entities, ...entities] } } };
+});
+
+/**
+ * The frame's page with a list of its own: a real set session over the copy, `edits` in the open room, `change` of that list,
+ * then CLOSE. Answers the rooms and `how`, as `labRoomEditor` hands them on.
+ */
+const closedInFrame = (w, { edits = [], change = [], list = change.length }) => {
+    const rooms = w.docs.seed.rooms.map((r) => r.source.record);
+    const held = plainSeedlingSet(rooms, { home: rooms.length - 1 });
+    const set = held.session;
+    const go = (op) => {
+        const res = set.apply(op);
+        expect(res.ok, res.description).toBe(true);
+    };
+    seedOf(w).rooms.forEach((r, room) => go({ op: 'set-room-field', room, field: 'name', value: r.name }));
+    const numbersNow = followNumbers(set, held.adapter);
+    const adapter = createSeedlingEditAdapter({ parseOel: parseOelLevel, levelSetSource: () => set.record().set });
+    const read = (room) => resolveBase(adapter, { kind: 'set-room', set_id: set.record().set.set_id, room });
+    change.slice(0, list).forEach(go);
+    const index = numbersNow()[w.opened.local];
+    const room = createEditSession(adapter, read(index));
+    const follow = followRoom({
+        held, index, room, read,
+        numbers: {
+            record: (at, record, remap) => renumberRoomRecord(set.record(), at, record, remap),
+            op: (at, record, op, remap) => renumberRoomOp(set.record(), at, op, remap),
+            doors: (at, levels) => mergeRoomDoors(set.record(), at, levels),
+        },
+    });
+    for (const { type, x, y, attrs } of edits) {
+        const res = room.apply({ op: 'place', tx: x / 16, ty: y / 16, type, attrs });
+        expect(res, res.description).toMatchObject({ ok: true, applied: true });
+    }
+    change.slice(list).forEach(go);
+    const { record, gone: leftOut } = follow.closing();
+    if (edits.length > 0) go({ op: 'replace-room', room: follow.now(), record });
+    const numbers = numbersNow();
+    return [set.record().set.rooms, { numbers: numbers.some((n, i) => n !== i) ? numbers : null, leftOut }];
 };
 const EDIT = [button(6, 6, -1)];
 const isEdited = (room) => indexOfRoom(room).buttonRooms.some((b) => b.room === -1);
@@ -123,6 +166,45 @@ describe.each(ORDERS)('parts %s, %s', (...order) => {
         expect(room.source.record.entities.filter((e) => e.type === 'control')).toEqual([]);
     });
 
+    /** ⚖ the maintainer 2026-12-21 (5f4e49bf). ⛔ MUTANTS: the returned room's doors always count; the world's always count; the sentence left out. */
+    describe('a door of it changed in the world meanwhile', () => {
+        const start = () => {
+            const w = open(order, 1);
+            w.go({ op: 'replace-room', room: w.at(1), record: roomOf({ width: 11, entities: [door(3, 4, 2)] }) });
+            w.go({ op: 'replace-room', room: w.at(3), record: roomOf({ width: 13, entities: [door(6, 6, 0)] }) });
+            return { ...w, docs: { seed: seedOf(w) }, opened: openedForeignRoom(w, w.at(1)) };
+        };
+        const connect = (w) => w.go({ op: 'connect', from: [w.at(1), 0], to: [w.at(3), 0] });
+        const without = (rooms, more = []) => rooms.map((r, i) => (i !== 1 ? r : { ...r, source: { record: { ...r.source.record,
+            entities: [...r.source.record.entities.filter((e) => e.type !== 'teleporter'), ...more] } } }));
+        const doorsNow = (w, i = 1) => indexOfRoom(seedOf(w).rooms[i]).exits.map((e) => [e.x / 16, e.y / 16, e.to]);
+        const SAID = '"r1" was saved with your own change to its door at (3,4). The door in "r3" still leads to "r1".';
+
+        it('left alone in the room: the world\'s door counts, connected or removed, and nothing is said', () => {
+            const w = start();
+            connect(w);
+            expect(foldForeignRoom(w, w.opened, returned(w, EDIT))).toEqual({ what: 'saved', said: [] });
+            expect([doorsNow(w), doorsNow(w, 3)]).toEqual([[[3, 4, 3]], [[6, 6, 1]]]);
+            const v = start();
+            v.go({ op: 'disconnect', room: v.at(1), exitIndex: 0 });
+            v.go({ op: 'remove-room', room: v.at(2) });
+            expect(foldForeignRoom(v, v.opened, returned(v, EDIT))).toEqual({ what: 'saved', said: [] });
+            expect(doorsNow(v)).toEqual([]);
+        });
+
+        it.each([['moved', [door(5, 5, 2)], [[5, 5, 2]]], ['changed', [door(3, 4, 0)], [[3, 4, 0]]], ['deleted', [], []]])(
+            '%s in the room: the room\'s counts, and it is said when the world had connected it', (_what, more, want) => {
+                const w = start();
+                connect(w);
+                expect(foldForeignRoom(w, w.opened, without(returned(w), more))).toEqual({ what: 'saved', said: [SAID] });
+                expect(doorsNow(w)).toEqual(want);
+                const v = start();
+                v.go({ op: 'disconnect', room: v.at(1), exitIndex: 0 });
+                expect(foldForeignRoom(v, v.opened, without(returned(v), more)).said).toEqual([]);
+                expect(doorsNow(v)).toEqual(want);
+            });
+    });
+
     it('a room that comes back without an edit is not written, whatever happened to the world', () => {
         const w = open(order, 1);
         // ⛓ the opened room itself got a door meanwhile: an unedited copy must not take it away again
@@ -143,7 +225,7 @@ describe.each(ORDERS)('parts %s, %s', (...order) => {
 });
 
 describe('what the world refuses', () => {
-    it('a door to a room that was added in the frame\'s own list, also when the world has that number', () => {
+    it('a door to a number that names no room, also when the world has got that number', () => {
         const w = open(['seed', 'mz'], 0);
         const before = canonicalJson(w.session.record());
         expect(foldForeignRoom(w, w.opened, returned(w, [door(3, 4, 5)]))).toMatchObject({ what: 'refused', said: [] });
@@ -154,8 +236,56 @@ describe('what the world refuses', () => {
 
     it('a room without a level in it', () => {
         const w = open(['seed', 'mz'], 0);
-        expect(foldForeignRoom(w, w.opened, null)).toMatchObject({ what: 'refused' });
-        expect(foldForeignRoom(w, w.opened, { source: { embed: 'x' } }).why).toContain('embed');
+        expect(foldForeignRoom(w, w.opened, [null])).toMatchObject({ what: 'refused' });
+        expect(foldForeignRoom(w, w.opened, [{ source: { embed: 'x' } }]).why).toContain('embed');
     });
 });
 
+/** ⛔ MUTANTS: the room read by its old number; `numbers` not turned back; `leftOut` not said; an added room's number passed through. */
+describe('the frame\'s own list changed while the room was open there', () => {
+    const REMOVE_0 = { op: 'remove-room', room: 0 };
+    const add = (at) => ({ op: 'add-room', record: roomOf({ width: 15 }), name: 'new', at });
+
+    it.each([
+        ['REMOVE of an earlier room', [REMOVE_0]], ['ADD in front', [add(0)]], ['a move', [{ op: 'reorder', order: [1, 0, 2, 3, 4] }]],
+    ])('%s, no edit: the room comes back unchanged', (_what, change) => {
+        const w = open(['seed', 'mz'], 1);
+        const ops = w.session.ops().length;
+        const [rooms, how] = closedInFrame(w, { change });
+        expect(how.numbers).not.toBe(null);
+        expect(foldForeignRoom(w, w.opened, rooms, how)).toEqual({ what: 'unchanged', said: [] });
+        expect(w.session.ops()).toHaveLength(ops);
+    });
+
+    it.each([['before', 1], ['after', 0]])('its new door made %s the change leads to the room it was made for, also when the world moved too', (_when, list) => {
+        const w = open(['mz', 'seed'], 1);
+        const to = list === 1 ? 2 : 3; // r3, by its number at that moment
+        const [rooms, how] = closedInFrame(w, { change: [REMOVE_0], list, edits: [door(3, 4, to)] });
+        w.go({ op: 'reorder', part: 'seed', order: [3, 0, 1, 2, 4] });
+        expect(foldForeignRoom(w, w.opened, rooms, how)).toEqual({ what: 'saved', said: [] });
+        expect(w.names()).toEqual(['r3', 'r0', 'r1', 'r2', 'home']);
+        expect(refsOf(seedOf(w).rooms[2]).doors).toEqual([0]);
+    });
+
+    it('a door to a room removed there: the world says what is missing, and why', () => {
+        const w = open(['seed', 'mz'], 1);
+        const [rooms, how] = closedInFrame(w, { edits: [door(3, 4, 2), button(6, 4, 2), pit(2)], change: [{ op: 'remove-room', room: 2 }], list: 0 });
+        const done = foldForeignRoom(w, w.opened, rooms, how);
+        expect(done.said.sort()).toEqual([
+            '"r1" was saved without its button at (6,4), because "r2" was removed in the frame.',
+            '"r1" was saved without its door at (3,4), because "r2" was removed in the frame.',
+            '"r1" was saved without the room its pits lead to, because "r2" was removed in the frame.',
+        ]);
+        expect(refsOf(seedOf(w).rooms[1])).toEqual({ doors: [], pits: [], buttons: [] });
+    });
+
+    it.each([['at the end', undefined, 5], ['in front', 0, 0]])('a door to a room added there %s: left out and said, and the rest is saved', (_where, at, to) => {
+        const w = open(['seed', 'mz'], 1);
+        const added = { op: 'add-room', record: roomOf({ width: 15 }), name: 'new', ...(at === undefined ? {} : { at }) };
+        const [rooms, how] = closedInFrame(w, { change: [added], list: 1, edits: [door(3, 4, to), ...EDIT] });
+        expect(foldForeignRoom(w, w.opened, rooms, how)).toEqual({
+            what: 'saved', said: ['"r1" was saved without its door at (3,4), because "new" is only in the frame\'s own list.'],
+        });
+        expect(refsOf(seedOf(w).rooms[1])).toEqual({ doors: [], pits: [], buttons: [-1] });
+    });
+});

@@ -16,13 +16,13 @@ const testWorldRoomComesBack = (tc) => inMazeLab(tc, {
   rowId: ROW_ID, libraryId: 'world_room_back', name: 'world room row: a corridor', rows: ['#######', '#......', '#######'],
   item: { x: 4, y: 1, name: 'In the corridor' }, exit: { x: 6, y: 1 },
 }, async ({ library, doc }) => {
-  // ⛓ "second" has a door to "third", so a REMOVE of "first" moves both numbers. The game starts in "home", so the others can go
-  const { zip, levels, wait, load, openSeedling, tiles, paint, closeSeedling, download, levelSetIn } = await worldRig(tc, { library, doc },
+  // ⛓ "second" has a door to "third" (and "third" one to "home"), so a REMOVE of "first" moves the numbers. The game starts in "home", so the others can go
+  const { zip, levels, wait, load, openSeedling, tiles, paint, clickAt, framed, closeSeedling, download, levelSetIn } = await worldRig(tc, { library, doc },
     ({ emptyLevel, buildLevelSet, stampLevelSetIdentity }) => {
-      const door = { type: 'teleporter', x: 64, y: 64, attrs: { to: '2', playerx: '32', playery: '32', sign: '0' } };
+      const doorTo = (to) => ({ type: 'teleporter', x: 64, y: 64, attrs: { to: String(to), playerx: '32', playery: '32', sign: '0' } });
       const { set } = buildLevelSet(NAMES.map((name, level) => {
         const record = emptyLevel({ level });
-        return level === 1 ? { ...record, entities: [...(record.entities ?? []), door] } : record;
+        return level === 1 || level === 2 ? { ...record, entities: [...(record.entities ?? []), doorTo(level + 1)] } : record;
       }), { setId: 'world-room-back' });
       const home = NAMES.indexOf('home');
       return stampLevelSetIdentity({
@@ -57,7 +57,7 @@ const testWorldRoomComesBack = (tc) => inMazeLab(tc, {
   tc.assertEqual('…and the open room keeps its edit', painted, tiles());
   if (!await closeSeedling('a REMOVE before it: the room is closed')) return;
   tc.assertEqual('a REMOVE before it: the room that was opened is written, and its door leads to the same room',
-    JSON.stringify([['second', 'painted', 1], ['third', 'plain', null], ['home', 'plain', null]]),
+    JSON.stringify([['second', 'painted', 1], ['third', 'plain', 2], ['home', 'plain', null]]),
     JSON.stringify(await roomsNow('a REMOVE before it: the world is downloaded', painted)));
 
   /* ── 2. the room is opened after a REMOVE, and that REMOVE is undone ── */
@@ -67,7 +67,7 @@ const testWorldRoomComesBack = (tc) => inMazeLab(tc, {
   if (painted === null || !await press('editSetUndo', all, 'the REMOVE is undone')) return;
   if (!await closeSeedling('an UNDO: the room is closed')) return;
   tc.assertEqual('an UNDO: the room that was opened is written, and its door leads to the same room',
-    JSON.stringify([['first', 'plain', null], ['second', 'painted', 2], ['third', 'plain', null], ['home', 'plain', null]]),
+    JSON.stringify([['first', 'plain', null], ['second', 'painted', 2], ['third', 'plain', 3], ['home', 'plain', null]]),
     JSON.stringify(await roomsNow('an UNDO: the world is downloaded', painted)));
 
   /* ── 3. the open room itself is removed ── */
@@ -89,7 +89,7 @@ const testWorldRoomComesBack = (tc) => inMazeLab(tc, {
   tc.assertEqual('its own REMOVE, one edit: another room is refused with the same words', JSON.stringify([keep, keep]), JSON.stringify(refusals()));
   if (!await closeSeedling('its own REMOVE: the room is closed')) return;
   tc.assertEqual('its own REMOVE: the lab says that nothing was saved', '"second" is no longer in this world, so its edits were not saved.', status());
-  tc.assertEqual('its own REMOVE: no room is written', JSON.stringify([['first', 'plain', null], ['third', 'plain', null], ['home', 'plain', null]]),
+  tc.assertEqual('its own REMOVE: no room is written', JSON.stringify([['first', 'plain', null], ['third', 'plain', 2], ['home', 'plain', null]]),
     JSON.stringify(await roomsNow('its own REMOVE: the world is downloaded', painted)));
 
   /* ── 4. a room without edits is removed ── */
@@ -97,6 +97,29 @@ const testWorldRoomComesBack = (tc) => inMazeLab(tc, {
   if (!await closeSeedling('no edit: the room is closed')) return;
   tc.reportCondition(`no edit: the lab names the room that came back ("${status()}")`,
     status().startsWith('"first" (no longer in this world) came back UNCHANGED — '));
+
+  /* ── 5. the open room's door is connected in the world, and deleted in the room. ⛔ MUTANT: the sentence said before the set's render ── */
+  if (!await load(zip, 'the lab holds the first world for the last time')) return;
+  const map = doc().getElementById('editSetMapView');
+  if (map.checked) map.click(); // the strip: one cell for each room, so a click needs no map geometry
+  if (!await openSeedling(1, 'its own door: the room opens')) return;
+  const w = framed();
+  const tool = w.document.getElementById('genEditTool');
+  tool.value = 'remove';
+  tool.dispatchEvent(new w.Event('change', { bubbles: true }));
+  const { width, height } = w.__editorEdit.level;
+  clickAt(w.document.getElementById('canvas'), 4.5 / width, 4.5 / height);
+  if (!await wait(() => w.__editorEdit.edits === 1, 'its own door: it is deleted in the room')) return;
+  const identity = () => doc().getElementById('editSetIdentity').textContent;
+  const before = identity();
+  doc().getElementById('editSetGesture').click();
+  for (const room of [1, 2]) clickAt(doc().getElementById('editSetOverview'), (room + 0.5) / all, 0.5);
+  if (!await wait(() => identity() !== before, 'its own door: "second" and "third" are connected in the world')) return;
+  const picked = doc().getElementById('editSetExitList');
+  tc.reportCondition(`its own door: it is the one picked in the exit list ("${picked.value}")`, picked.value !== '' && picked.options.length === 1);
+  if (!await closeSeedling('its own door: the room is closed')) return;
+  tc.assertEqual('its own door: the lab says what still leads to the room',
+    '"second" was saved with your own change to its door at (4,4). The door in "third" still leads to "second".', status());
 });
 
 registerTest({

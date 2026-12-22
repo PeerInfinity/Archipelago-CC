@@ -61,10 +61,21 @@ export function newOpeningId() {
     return `opening-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${minted}`;
 }
 
-/** Is this a report of an opening: `{id, state}`, and with `refused` a `reason`? */
+/**
+ * ⛓ **THE ROOMS OF A DOCUMENT CAN MOVE WHILE A PANEL WAITS** (⚖ the maintainer 2026-12-21), so a report may also carry:
+ *   `numbers`  for each room number of the document that was handed over, that room's number now, or null once it is gone.
+ *              Absent: no room moved. The record beside it has the numbers of NOW.
+ *   `gone`     true: the room the panel asked for was removed there (`open`: it is still open with edits; `left`: it ended so).
+ *   `leftOut`  with `closed`: `[{kind, tile, name}]`, what CLOSE left out of the room because the room it led to was removed.
+ * All three are absent in the reports of an older page, and an older host doesn't look at them.
+ *
+ * Is this a report of an opening: `{id, state}`, and with `refused` a `reason`?
+ */
 export function isOpeningReport(value) {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
         && typeof value.id === 'string' && value.id !== '' && OPENING_STATES.includes(value.state)
+        && (value.numbers === undefined || Array.isArray(value.numbers))
+        && (value.leftOut === undefined || Array.isArray(value.leftOut))
         && (value.state === OPENING_REFUSED ? OPENING_REFUSAL_REASONS.includes(value.reason) : value.reason === undefined);
 }
 
@@ -73,8 +84,24 @@ export function createOpeningKeeper() {
     let current = null;
     /** Is the room session of that opening still the one on screen? Stays true after a `release`. */
     let standing = false;
+    /** `() => numbers`, or null: which number each room of the document as it was taken has now. */
+    let follow = null;
+    const numbersNow = () => {
+        const numbers = follow?.() ?? null;
+        return numbers?.some((now, was) => now !== was) ? numbers : null;
+    };
+    const numberNow = (room) => { const numbers = numbersNow(); return numbers === null ? room : (numbers[room] ?? null); };
+    /** What a report says beside `{id, state}`. Taken once more when the room ends: the document may change after that. */
+    const beside = () => {
+        const numbers = numbersNow();
+        return { ...(numbers ? { numbers } : {}), ...(numberNow(current.room) === null ? { gone: true } : {}) };
+    };
     const waits = () => current !== null && (current.state === OPENING_HELD || current.state === OPENING_OPEN);
     return {
+        /** The page took a document, any document: `fn` answers its numbers, from the numbers it came with. */
+        follow(fn) { follow = fn; },
+        /** What number has room `room` of that document now? null: it is gone. */
+        numberNow,
         /** A load was TAKEN. `opening` is its `{id, room}`, or null for a load nobody waits on. */
         begin(opening) {
             current = opening ? { id: opening.id, room: opening.room, state: OPENING_HELD } : null;
@@ -82,13 +109,16 @@ export function createOpeningKeeper() {
         },
         /** A room session opened. Only the room the host asked for, and only the first time, is the host's. */
         roomOpened(room) {
-            if (current?.state !== OPENING_HELD || room !== current.room) return;
+            if (current?.state !== OPENING_HELD || room !== numberNow(current.room)) return;
             current.state = OPENING_OPEN;
             standing = true;
         },
-        /** The open room session ended. `closed` is the CLOSE button's word, said after its fold worked. */
-        roomEnded({ closed = false } = {}) {
-            if (current?.state === OPENING_OPEN) current.state = closed ? OPENING_CLOSED : OPENING_LEFT;
+        /** The open room session ended. `closed` is the CLOSE button's word, said after its fold worked; `leftOut` goes with it. */
+        roomEnded({ closed = false, leftOut = [] } = {}) {
+            if (current?.state === OPENING_OPEN) {
+                current.ended = { ...beside(), ...(leftOut.length > 0 ? { leftOut } : {}) };
+                current.state = closed ? OPENING_CLOSED : OPENING_LEFT;
+            }
             standing = false;
         },
         /** The host stopped waiting (its panel closed, its world was replaced). Another id changes nothing. */
@@ -102,11 +132,11 @@ export function createOpeningKeeper() {
          * panel is gone: only while its room is still open here with edits (`edits`, unwritten ones), so none are lost.
          */
         blocksAnother: (edits) => waits() || (standing && edits > 0),
-        /** The room it waits for, or null when nobody waits. */
-        waitingRoom: () => (waits() ? current.room : null),
+        /** The number the room it waits for has now, or null when nobody waits or that room is gone. */
+        waitingRoom: () => (waits() ? numberNow(current.room) : null),
         /** Did the last opening end in a save? */
         savedByClose: () => current?.state === OPENING_CLOSED,
-        /** What every announce carries: `{id, state}`, or null. */
-        report: () => (current ? { id: current.id, state: current.state } : null),
+        /** What every announce carries: `{id, state}` and what the rooms' numbers did, or null. */
+        report: () => (current ? { id: current.id, state: current.state, ...(waits() ? beside() : current.ended) } : null),
     };
 }

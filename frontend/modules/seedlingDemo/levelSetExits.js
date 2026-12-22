@@ -857,7 +857,7 @@ export function removeExitFromRoomXml(xml, exitIndex) {
 const attrsOfEntity = (e) => (e?.attrs !== null && typeof e?.attrs === 'object'
     && !Array.isArray(e.attrs) ? e.attrs : {});
 
-const isExitEntity = (e) => {
+export const isExitEntity = (e) => {
     const a = attrsOfEntity(e);
     return EXIT_ELEMENTS.includes(e?.type) && a.to !== undefined && a.to !== '';
 };

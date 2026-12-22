@@ -352,7 +352,8 @@ describe('⛓ the links the render emits', () => {
         //   481 → 482: edit-room-warn (2026-12-20): maze-lab.md's link to the APWorld editor's warnings after a save
         //   482 → 484: pull tool (2026-12-20): maze.md → maze-lab.md (1 doc), and maze-lab.md's pull tool → its own § (1 same-doc)
         //   484 → 486: new-loop-resets1 (2026-12-21): playback-and-debugging.md's bullet on the Bot's loops and jta.md's walks that span resets → loop-recording.md § A new loop
-        expect(checked).toBe(486);
+        //   486 → 488: lab-maze-wrong-room (2026-12-21): seedling-editor.md § A room stays open when the set around it changes, linked from maze-lab (1 doc) and from its own keys paragraph (1 same-doc)
+        expect(checked).toBe(488);
     });
 
     it('tags each link with the kind that produced it', () => {

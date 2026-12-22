@@ -30,8 +30,8 @@
  *     its key target — so the DOM's own focus is the router and there is no
  *     second one. ⛔ A keydown stopper on that canvas is what keeps the two
  *     views from both answering one press (see `mountWatchSetEditor`).
- *     And a renumbering op CLOSES OR DISCARDS an open room session, by
- *     `renumberDecision`, printed either way.
+ *     A renumbering op leaves an open room session with edits open, and it
+ *     goes along to its new number (`procgenCore/setRoomFollow.js`).
  *  3. **THE OVERLAY IS A THIRD DOCUMENT.** The LOAD box sniffs one by shape and
  *     the identity line prints `overlay_id` beside `set_id`, because a page that
  *     forgets to carry the overlay through a reload silently loses every
@@ -263,7 +263,7 @@ export const linkScanBound = (record) => linkScanBoundOf(linkScanCost(record), L
 
 export {
     OVERVIEW, addRoomMapping, exitArrowShapes, freeEdgesOf, gateabilityOf, moveOrder,
-    overlayLocationCount, overviewLayout, removeRoomMapping, renumberDecision, reorderMapping,
+    overlayLocationCount, overviewLayout, removeRoomMapping, reorderMapping,
     roomCentre,
 } from '../procgenCore/setEditorCore.js';
 

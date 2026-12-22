@@ -29,7 +29,7 @@ import { assertShape } from './editorView.js';
 import {
     OVERVIEW, SetEditorCoreError, addRoomMapping, exitArrowShapes, freeEdgesOf, gateabilityOf,
     inertRulesOf, moveOrder, overlayLocationCount, overviewLayout, removeRoomMapping,
-    renumberDecision, reorderMapping, reportOver, roomCentre, roomRowsOf, ruleTargetKeys,
+    openRoomAfterChange, reorderMapping, reportOver, roomCentre, roomRowsOf, ruleTargetKeys,
     ruleTargetsOver,
 } from './setEditorCore.js';
 
@@ -180,44 +180,30 @@ describe('⛓⛓ MOVE is ONE `reorder`, and its `order` is pinned in BOTH readin
     });
 });
 
-describe('⛓⛓⛓ §20.11 #2 — a RENUMBERING closes or DISCARDS an open room session', () => {
-    /**
-     * ⛓⛓⛓ MUTANT: the decision is `none` for every renumbering (the room
-     * session is left open). It would not be visible until the WRITE-BACK, and
-     * then a room replacement would land on a room the reader never opened.
-     */
-    it('⛔⛔ a room session WITH edits is DISCARDED, loudly, naming how many went', () => {
-        const d = renumberDecision({ room: 1, ops: 3 }, reorderMapping([0, 2, 1, 3]), 'MOVE DOWN');
-        expect(d.action).toBe('discard');
-        expect(d.warning).toMatch(/DISCARDED/);
-        expect(d.warning).toMatch(/3 unwritten edit\(s\)/);
+describe('what a change of the set means for the open room', () => {
+    it('⛔ a room WITH edits stays, moved or gone, and nothing is said', () => {
+        const stays = { end: false, note: null };
+        expect(openRoomAfterChange({ room: 1 }, { room: 2, ops: 3 }, 'MOVE DOWN')).toEqual(stays);
+        expect(openRoomAfterChange({ room: 1 }, { room: 1, ops: 3, gone: true }, 'REMOVE')).toEqual(stays);
     });
 
-    it('⛓ a room session with ZERO ops is silently REOPENED on the room\'s new index', () => {
-        const d = renumberDecision({ room: 1, ops: 0 }, reorderMapping([0, 2, 1, 3]), 'MOVE DOWN');
-        expect(d).toMatchObject({ action: 'reopen', room: 2 });
-        expect(d.warning).toMatch(/moved to index 2/);
+    it('a room without edits goes along and it is said; gone, it ends and it is said', () => {
+        expect(openRoomAfterChange({ room: 1 }, { room: 2, ops: 0 }, 'MOVE DOWN'))
+            .toEqual({ end: false, note: expect.stringMatching(/moved to index 2/) });
+        expect(openRoomAfterChange({ room: 1 }, { room: 1, ops: 0, gone: true }, 'UNDO'))
+            .toEqual({ end: true, note: expect.stringMatching(/room 1 was closed — UNDO removed that room/) });
+        expect(openRoomAfterChange({ room: 3 }, { room: 3, ops: 0 }, 'MOVE UP')).toEqual({ end: false, note: null });
+        expect(openRoomAfterChange(null, { room: 3, ops: 0 }, 'MOVE UP')).toEqual({ end: false, note: null });
+        expect(openRoomAfterChange({ room: 3 }, null, 'MOVE UP')).toEqual({ end: false, note: null });
     });
 
-    it('⛓ …and one whose index did NOT move is reopened with nothing to say', () => {
-        const d = renumberDecision({ room: 3, ops: 0 }, reorderMapping([0, 2, 1, 3]), 'MOVE');
-        expect(d).toEqual({ action: 'reopen', room: 3, warning: null });
-    });
-
-    it('⛓ no open session is `none`', () => {
-        expect(renumberDecision(null, reorderMapping([0, 1]), 'MOVE').action).toBe('none');
-    });
-
-    it('⛓⛓ the ONE decision function serves all THREE renumbering ops', () => {
+    it('⛓ the number maps of the three renumbering ops', () => {
         // add-room at the end shifts nothing; at 0 it shifts everything.
         expect(addRoomMapping(0)(0)).toBe(1);
         expect(addRoomMapping(4)(0)).toBe(0);
         // remove-room DELETES its own room and pulls the rest down.
         expect(removeRoomMapping(1)(1)).toBe(null);
         expect(removeRoomMapping(1)(2)).toBe(1);
-        expect(renumberDecision({ room: 1, ops: 0 }, removeRoomMapping(1), 'REMOVE').action)
-            .toBe('discard');
-        // …and a reorder that drops the room off the end is the same discard.
         expect(reorderMapping([0, 1])(5)).toBe(null);
     });
 });

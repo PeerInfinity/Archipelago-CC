@@ -764,7 +764,7 @@ describe('⛓⛓⛓ the moved half is RE-EXPORTED — the same function object, 
 
     it('⛓ the roster is not vacuous — it holds the names §22.3 named', () => {
         for (const name of ['moveOrder', 'reorderMapping', 'addRoomMapping', 'removeRoomMapping',
-            'renumberDecision', 'OVERVIEW', 'overviewLayout', 'roomCentre', 'exitArrowShapes',
+            'OVERVIEW', 'overviewLayout', 'roomCentre', 'exitArrowShapes',
             'freeEdgesOf', 'gateabilityOf', 'overlayLocationCount']) {
             expect(MOVED, name).toContain(name);
         }

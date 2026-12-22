@@ -70,7 +70,7 @@ import {
     SET_OP_KINDS as SEEDLING_SET_OP_KINDS, SeedlingSetAdapterError, SeedlingSetDeriveRefusal,
     closeRoomSession as seedlingCloseRoomSession, createSeedlingSetAdapter,
     deriveAtlasOf as seedlingDeriveAtlasOf, downloadSet as seedlingDownloadSet,
-    exitsOfRoom as seedlingExitsOfRoom, readSetCell as seedlingReadSetCell, renumberRoomRecord,
+    exitsOfRoom as seedlingExitsOfRoom, readSetCell as seedlingReadSetCell, mergeRoomDoors, renumberRoomRecord,
     setRecord as seedlingSetRecord, stampedSetOf, validateForDownload as seedlingValidateForDownload,
     whatLinksHere as seedlingWhatLinksHere,
 } from '../seedlingDemo/seedlingSetAdapter.js';
@@ -665,6 +665,7 @@ function seedlingPartDescriptor(id, seedDeps, substrateIdFor) {
         levelOfRoom: (room) => (['record', 'xml'].includes(roomSourceKind(room?.source))
             ? coreLevelRecord(roomRecordOf(room, seedDeps)) : null),
         renumberRoom: renumberRoomRecord,
+        mergeDoors: mergeRoomDoors,
         emptyOverlay: emptySeedlingOverlay,
         idOf: (doc) => doc?.set_id ?? null,
         ruleKeys: { exit: seedlingExitRuleKey, location: seedlingLocationRuleKey },
