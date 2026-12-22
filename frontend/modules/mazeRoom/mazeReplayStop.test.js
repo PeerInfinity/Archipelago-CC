@@ -89,6 +89,25 @@ describe.each([['ticked', false], ['instant', true]])('a replay, %s', (_name, in
             expect(outcome()).toEqual(want);
         }
     });
+    it('was refused before, and stops at the exit now: only this stop is shown', () => {
+        enter(room((w) => setTile(w, 1, 0, TILE_WALL)));
+        replay([moveEntry('N')], { instant });
+        expect(panel._queueRefusal).toContain('blocked: wall');
+        replay([], { instant }); // a step would clear it
+        expect([panel.message, panel._queueRefusal]).toEqual([APART, null]);
+    });
+    it.each([['no such exit, the player beside where it was', 'back', 3], ['an exit of the same id, the player on it', 'x', 1]])('a step took the player to another room, with %s: the first room\'s exit counts', (_n, id, x) => {
+        const other = room((w) => { w.entrance = { x, y: 1 }; w.exits = new Map([[id, { exit_id: id, x: 1, y: 1, side: 'W', exitName: 'back', targetRegion: 'A' }]]); });
+        enter(room((w) => w.exits.set('y', { exit_id: 'y', x: 1, y: 0, side: 'N', exitName: 'shut before', targetRegion: 'C' })));
+        const { publish } = panel.apis.dispatcher;
+        panel.apis.dispatcher.publish = (event, data) => {
+            publish(event, data);
+            if (event === 'user:regionMove' && data.targetRegion === 'C') panel.applyLoadedRegion({ region_id: 'C', world: other, arrivedFrom: null });
+        };
+        replay([moveEntry('N'), moveEntry('E'), moveEntry('E')], { instant });
+        // the load ends a ticked replay without a word, as before
+        expect([outcome(), panel.currentRegionId]).toEqual([[['A>C'], 0, instant ? APART : null], 'C']);
+    });
     it('names an exit this room has not: as before, nobody moves and it counts as done', () => {
         enter(room());
         replay([moveEntry('E')], { instant, departureExitId: 'elsewhere' });
