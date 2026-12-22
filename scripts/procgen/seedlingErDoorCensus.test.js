@@ -135,7 +135,7 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
         // it stands beside (the map's return spawns). Its stairs rows are L16's own three stairs: departure side, so a
         // coupled shuffle (which retargets where a door leads, never where it stands) recomputes nothing for it.
         expect(c.exposure.rows.find((r) => r.fn === 'doorwaysBesideLanding').stairsLandings)
-            .toEqual(['L16 stairsdown@112,64 -> L17', 'L16 stairsup@16,64 -> L15', 'L16 stairsup@352,80 -> L18']);
+            .toEqual(['L16 stairsdown@128,112 -> L17', 'L16 stairsup@16,64 -> L15', 'L16 stairsup@352,80 -> L18']);
     });
 
     // History of `gated`: rules-certifier-tail charged L54 r1c8 -> L53 r14c9 and L91 -> L89 r1c10 with Swim (+2);

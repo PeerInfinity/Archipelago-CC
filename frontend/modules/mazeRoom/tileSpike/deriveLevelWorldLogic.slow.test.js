@@ -84,8 +84,8 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         expect(lines.length).toBeGreaterThan(0);
         expect(accepted.map((a) => `${a.label} | ${a.by}`).sort()).toEqual([
             // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): `level_0__r2c13 → level_0__r1c6 | Progressive Swim` went with r1c6 (15 -> 14).
-            // ⛓ rules-er-arrival-charges (32 -> 33): the freed L17 → L16 r3c7 stairs; every AP way into L17 needs the cut.
-            'level_17 → level_16__r3c7 (landing 3,3) | L16 flag 0: rope@32,16 cleared',
+            // ⛓ rules-l16-stairs-moved (33 -> 32): the freed L17 → L16 stairs land outside the arrow lane, so that crossing is no
+            //   longer stricter than its AP rule and its accepted row goes.
             'level_39__r25c9 → level_39__r0c9 | L39 flag 8: wandlock@144,592 cleared',
             'level_39__r25c9 → level_39__r2c11 | L39 flag 8: wandlock@144,592 cleared',
             'level_57 @ Level 057 - Tentacled Beast | Progressive Swim',

@@ -90,7 +90,7 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
     // unreachable. Now everything is — and the gate is real: without Sword, Spear or Fire exactly that set stays cut
     // off. The completion condition is constant, so the goal is untouched. L18 (session tile-primitives-grow-l18) is
     // entered only from r4c21, so it joins that set.
-    const RESTORED_REGIONS = ['level_16__r1c9', 'level_16__r3c7', 'level_16__r4c21', 'level_17',
+    const RESTORED_REGIONS = ['level_16__r1c9', 'level_16__r4c21',
         'level_18__r1c1', 'level_18__r7c10'];
     // ⛓ Each item held at the HIGHEST count the preset's rules name (a count Map; a Set holds one of each): L0's
     // islands r1c6 / r2c13 / r4c16 are reached only by the waterfall climb, Has(Progressive Swim, 2) (session
@@ -285,56 +285,39 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
         expect(RULES.game_info['1'].completion_condition).toEqual({ type: 'item_check', item: 'The Seed' });
     });
 
-    // ⚖ user 2026-10-21 (memory feedback_l16_arrowtrap_from_l17_refusal_is_correct): L16 from L17 with the arrow trap
-    // ARMED must refuse — it is silenced only from the L15 side; logic never expects tanking a hit. Held by MECHANICS:
-    // L17's stairs land in the lane (r3c7), so that arrival reaches nothing whatever the player carries but the cut,
-    // while from r1c1 any of the three strikes cuts the rope and opens the lane.
-    it('⚖ L16 from L17 refuses while the trap is armed; from the L15 side any strike opens it', () => {
-        const EVERY = ['Progressive Sword', 'Ghost Spear', 'Fire', 'Progressive Swim'];
-        expect(nativeReachUnder(enteredAt(l16(), 'level_16__r3c7'), EVERY).cells.size).toBe(0);
-        expect(nativeReachUnder(enteredAt(l16(), 'level_16__r3c7'), [ROPE]).cells.size).toBeGreaterThan(0);
+    // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): L16's stairs stand outside the arrow lane, behind three walls, and
+    // L17's stairs land beside them in r1c1. The landing is walked from with the trap ARMED and nothing held; the lane itself
+    // is still shut from there until a strike cuts the rope (⚖ 2026-10-21: logic never expects tanking a hit).
+    it('⚖ L16 from L17 lands outside the armed lane: both stairs are reached with nothing; the lane opens on a strike', () => {
+        const bare = nativeReachUnder(enteredAt(l16(), 'level_16__r1c1'), []).cells;
+        for (const [x, y] of [[7, 7], [8, 7]]) expect(bare.has(`${x},${y}`), `${x},${y}`).toBe(true);
+        expect(bare.has('7,3')).toBe(false);
         // Fire, the action the rope added (Sword and Spear: the slow tier's full lattice, every witness replayed).
-        const plan = crosses(l16(), 'level_16__r1c1', 'level_16__r3c7', ['Fire']);
+        const plan = crosses(l16(), 'level_16__r1c1', 'level_16__r1c9', ['Fire']);
         expect(plan).not.toBeNull();
         expect(plan).toContain('USE:fire');
-        expect(crosses(l16(), 'level_16__r1c1', 'level_16__r3c7', ['Progressive Swim'])).toBeNull();
+        expect(crosses(l16(), 'level_16__r1c1', 'level_16__r1c9', ['Progressive Swim'])).toBeNull();
     });
 
-    // ⚖ The same rule at the CROSSING (asked by seedling-js-planning-8): the certifier prices L17's stairs down as taken
-    // only when the arrival in L16 is not a hit, so `level_17 -> level_16__r3c7` derives as exactly the cut — no walk
-    // through the armed lane at any inventory of real items.
-    // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways"): the AP rules free the stairs in both
-    // directions, because a player who holds down is back in L17 before the volley (`arrivalTurnsRound`). The certifier
-    // does not count that turn-round: it treats the armed arrival as shut. From L17 the stricter crossing is implied (every AP way into L17
-    // needs the cut, ⚖ "Accept if implied"); at L16's own arrival it says so by name, once per set of real items.
-    it('⚖ the L17 → L16 crossing derives as the cut alone; the freed AP rule is accepted there and named at L16\'s armed arrival', () => {
-        const L17 = { native: true, regions: ['level_17'], atlas: ATLAS };
+    // The same at the CROSSING: the certifier derives both directions of the stairs as free, the AP rules are free, and
+    // nothing is reported, accepted or skipped for them. MUTANT: the old charge back on either is named.
+    it('⚖ the L17 ↔ L16 stairs derive as free both ways, as the AP rules have them', () => {
+        const CUT = { rule: 'Has', args: { item_name: ROPE } };
         const exitTo = (rules, from, to) => rules.regions['1'][from].exits.find((e) => e.connected_region === to);
-        const { problems, accepted, lines } = certifyPlaythroughMaze(RULES, HELPERS, L17);
-        // Priced from where the game lands L17 (session tile-primitives-pit-sinks-landings: landing-rooted arrivals).
-        expect(lines).toContain(`level_17->level_16__r3c7<@3,3=${JSON.stringify([[ROPE]])}`);
-        expect(exitTo(RULES, 'level_17', 'level_16__r3c7').access_rule).toEqual({ rule: 'True_' });
-        expect(exitTo(RULES, 'level_16__r3c7', 'level_17').access_rule).toEqual({ rule: 'True_' });
-        expect(problems).toEqual([]);
-        expect(accepted).toEqual([{ label: 'level_17 → level_16__r3c7 (landing 3,3)', source: 'level_17', by: ROPE }]);
-        const arrival = certifyPlaythroughMaze(RULES, HELPERS, { native: true, regions: ['level_16__r3c7'], atlas: ATLAS }).problems;
-        expect([...arrival].sort()).toEqual(OPEN_TURN_ROUNDS.filter((row) => row.startsWith('level_17 ')).sort());
-
-        const cut = { rule: 'Has', args: { item_name: ROPE } };
-        const charged = structuredClone(RULES);
-        exitTo(charged, 'level_17', 'level_16__r3c7').access_rule = cut;
-        const strict = certifyPlaythroughMaze(charged, HELPERS, L17);
-        expect([strict.problems, strict.accepted]).toEqual([[], []]);
-        expect(certifyPlaythroughMaze(charged, HELPERS, { native: true, regions: ['level_16__r3c7'], atlas: ATLAS }).problems).toEqual([]);
-        // …and with the way down charged too, the armed point is not ADMITTED at L17's landing (3,3) at all: a free crossing
-        // back is then skipped by name, never compared (⚖ "Accept if implied"'s stronger case).
-        exitTo(charged, 'level_16__r3c7', 'level_17').access_rule = cut;
-        exitTo(charged, 'level_17', 'level_16__r3c7').access_rule = { rule: 'True_' };
-        const unadmitted = certifyPlaythroughMaze(charged, HELPERS, L17);
-        expect(unadmitted.problems).toEqual([]);
-        expect(unadmitted.accepted).toEqual([]);
-        // ⛓ tile-maze-obstacle-memory: 1 of 2 → 2 of 4 — L17's remembered chest adds its own name to the axis, and no rule reads it.
-        expect(unadmitted.skipped).toContainEqual({ label: 'level_17 → level_16__r3c7 (landing 3,3)', points: 2, of: 4 });
+        const run = (rules, region) => certifyPlaythroughMaze(rules, HELPERS, { native: true, regions: [region], atlas: ATLAS });
+        const STAIRS = [['level_17', 'level_16__r1c1'], ['level_16__r1c1', 'level_17']];
+        for (const [from, to] of STAIRS) {
+            expect(exitTo(RULES, from, to).access_rule).toEqual({ rule: 'True_' });
+            const { problems, accepted, lines } = run(RULES, from);
+            expect([problems, accepted]).toEqual([[], []]);
+            const mine = lines.filter((l) => l.startsWith(`${from}->${to}<`));
+            expect(mine.length).toBeGreaterThan(0);
+            for (const l of mine) expect(l).toMatch(/=\[\[\]\]$/);
+            const charged = structuredClone(RULES);
+            exitTo(charged, from, to).access_rule = CUT;
+            const strict = run(charged, from);
+            expect([...strict.problems, ...strict.accepted.map((a) => a.label)].some((l) => l.startsWith(`${from} → ${to}`)), from).toBe(true);
+        }
     });
 
     it('every wired door is reached empty-handed from its region\'s arrival (the atlas: True_)', () => {
@@ -363,18 +346,15 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
             ['level_15__r1c5 -> level_14', true],
             ['level_15__r1c9 -> level_16__r1c1', true],
             ['level_16__r1c1 -> level_15__r1c9', true],
-            ['level_17 -> level_16__r3c7', true],
+            ['level_16__r1c1 -> level_17', true],
+            ['level_17 -> level_16__r1c1', true],
         ]);
         // ⛓ L16's ways down to L17 (session tile-primitives-grow-levels): every one is free but the pit at (13,4),
         // which the other pits wall in — an exit tile ends a walk. The AP destination is one, and the certifier
-        // prices it as the Or. Since rules-rope-events the rope lane splits L16: the seven pits are r1c9's, the
-        // stairs (7,4) r3c7's, and L17's stairs land in r3c7.
+        // prices it as the Or. Since rules-rope-events the rope lane splits L16: the seven pits are r1c9's. The stairs
+        // (8,7) are r1c1's, outside the lane (rules-l16-stairs-moved).
         const pits = priced.filter(pit);
         expect(pits).toHaveLength(7);
         expect(pits.filter(([, free]) => !free).map(([, , at]) => at)).toEqual(['13,4']);
-        // ⛓ The stairs stand in the lane (slice tile-primitives-arrow-rope): from r3c7's own arrival — L17's landing —
-        // they are taken only with the cut (the lane's arrival reaches nothing while armed).
-        expect(doorsAt(l16(), 'level_16__r3c7', []).map(([n, free]) => [n, free])).toEqual([['level_16__r3c7 -> level_17', false]]);
-        expect(doorsAt(l16(), 'level_16__r3c7', [ROPE]).map(([n, free]) => [n, free])).toEqual([['level_16__r3c7 -> level_17', true]]);
     });
 });
