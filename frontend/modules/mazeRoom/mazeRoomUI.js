@@ -3309,12 +3309,12 @@ export class MazeRoomUI {
         // the dispatched event so gameState skips a duplicate path
         // entry (the queue already enqueued the original regionMove).
         const fromLoop = this._loopsDrivenAction != null;
+        const visit = this._visitRecording;
         dispatcher.publish('user:regionMove', this._exitMoveData(exit, { sourceRegion, fromLoop }), { initialTarget: 'bottom' });
 
-        // Finalize the region-visit recording with the departure exit
-        // id and hand it to savedQueueStore (always-on; replaces the
-        // bestPaths-style "only-on-loops-driven-completion" capture).
-        this._finalizeVisitOnExit(exit.exit_id ?? exit.exitName ?? null);
+        // When the move loaded a room here, that room's visit is open by now, and it stays open. (The visit is
+        // compared, not the region: an exit can lead back to its own room.)
+        if (this._visitRecording === visit) this._finalizeVisitOnExit(exit.exit_id ?? exit.exitName ?? null);
 
         // Hand control back to the loops queue. Clear the queue-driven
         // marker BEFORE publishing completion so any re-entrant flows
@@ -3533,6 +3533,15 @@ export class MazeRoomUI {
     }
 
     /**
+     * The queue's walk did one entry: its row is done. Not in the room the walk's exit has just loaded: its queue is
+     * empty, and a cursor behind the end of the queue refuses every key pressed there.
+     */
+    _advanceWalkedEntry() {
+        const q = this._mazeQueue;
+        if (q && q.cursor < q.length) q.advance();
+    }
+
+    /**
      * Visualizer ticked — mirror its player_pos into the panel's
      * state so the canvas redraws show the bot moving. (What is
      * held and what is taken comes from stateManager's snapshots,
@@ -3610,7 +3619,7 @@ export class MazeRoomUI {
             // verb done so the icon row drains in lockstep. No
             // executor invocation — the side effects already happened
             // via the visualizer.
-            this._mazeQueue?.advance();
+            this._advanceWalkedEntry();
             // Phase 2e: every tile-step is a turn — tick hazards. The
             // autopather doesn't currently plan around hazards (v1
             // limitation), so if a delegated walk ends in a doomed
@@ -3648,7 +3657,7 @@ export class MazeRoomUI {
                 });
                 this._loopsDrivenCost += cost;
             }
-            this._mazeQueue?.advance();
+            this._advanceWalkedEntry();
             this._tickAndCheckHazards();
             if (!this._loopsDrivenAction) {
                 this._pendingFreshLocationCheck = null;

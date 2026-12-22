@@ -31,7 +31,7 @@ import {
 } from './savedQueueStore.js';
 import { BlockAnnotationTracker, itemKey } from './blockAnnotations.js';
 import { hashRulesData } from '../shared/rulesHash.js';
-import { isLoopModePlanningSource } from './loopModeExemptions.js';
+import { isLoopModePlanningSource, isPanelMove } from './loopModeExemptions.js';
 import {
   DEFAULT_TIME_DRAIN_PER_SECOND,
   DEFAULT_REGION_COST,
@@ -484,6 +484,9 @@ export class LoopState {
         // summary recording can store the departure without loops needing
         // its own dispatcher receiver.
         exitName: data?.exitName,
+        // Who sent the move, for `isPanelMove`.
+        source: data?.source,
+        fromLoop: data?.fromLoop,
       });
       this._handleBotWake_regionChanged(data?.newRegion, { fromReset: data?.fromReset });
       this._handleDelegatedWake_regionChanged(data);
@@ -1519,6 +1522,9 @@ export class LoopState {
       if (modeBlock && (blockMode === 'manual' || blockMode === 'record')) {
         if (blockMode === 'record') {
           this._recordingBlock = { region: modeBlock.region, instance: modeBlock.instance };
+          // Whatever the substrate's recorder still holds is of an earlier visit: gone, so what it holds at the
+          // exit is of this one.
+          this._takeRecording(modeBlock.region);
           // Coarse-only capture starts fresh at every park (M3b).
           this._liveCaptureBuffer = [];
           // Annotations are deltas FROM BLOCK START, so the tracker starts
@@ -2125,9 +2131,31 @@ export class LoopState {
     this._summaryCostedActions = [];
     if (!this._recordingBlock) return;
     // Drain the substrate's stash so it can't be pulled by a later block.
-    const substrate = this._lookupSubstrateId(this._recordingBlock.region);
-    try { substrateRegistry?.get?.(substrate)?.takeLastRecording?.(); } catch { /* ignore */ }
+    this._takeRecording(this._recordingBlock.region);
     this._recordingBlock = null;
+  }
+
+  /** What the recorder of the region's substrate holds, taken out of it; null without one. */
+  _takeRecording(region) {
+    try {
+      return substrateRegistry?.get?.(this._lookupSubstrateId(region))?.takeLastRecording?.() ?? null;
+    } catch { return null; }
+  }
+
+  /**
+   * The player left a Record block by a panel (`isPanelMove`), not by the game's own way out: the recording ends
+   * inside the room, so nothing is saved, the block stays on Record, and the panel says so. Only a substrate with a
+   * recorder of its own: any other records the exit too, however it was taken.
+   * @returns {boolean} whether that is so
+   */
+  _dropRecordingLeftByPanel(block, data) {
+    if (!block || !isPanelMove(data) || this._captureShapeForRegion(block.region) !== 'fine') return false;
+    this._recordingBlock = block;
+    this._discardActiveRecording();
+    this.eventBus?.publish?.('loops:recordingNotSaved', {
+      region: block.region, instance: block.instance, why: this._loopSupportFor(block.region)?.recordingNotSavedWhy,
+    });
+    return true;
   }
 
   /**
@@ -3509,7 +3537,7 @@ export class LoopState {
       // regionMove the segment-completer walks to stays untouched).
       const recordingBlock = this._recordingBlock;
       this._recordingBlock = null;
-      if (recordingBlock) {
+      if (recordingBlock && !this._dropRecordingLeftByPanel(recordingBlock, data)) {
         // The crossed exit, or the one the queue meant to cross. A summary
         // recording needs it to replay the departure (M5); resolve it
         // BEFORE _completeManualRegionSegment moves the cursor past the
@@ -3543,6 +3571,7 @@ export class LoopState {
     // Mismatch — disable playback until the next loop reset. A Record in
     // progress is DISCARDED (M2 ruling: wrong exit = Manual's wrong-region
     // semantics, recording thrown away).
+    this._dropRecordingLeftByPanel(this._recordingBlock, data);
     this._discardActiveRecording();
     this._queuePausedUntilReset = true;
     if (this.eventBus?.publish) {

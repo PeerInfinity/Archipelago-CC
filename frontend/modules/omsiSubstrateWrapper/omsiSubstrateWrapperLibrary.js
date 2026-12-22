@@ -511,6 +511,7 @@ export const substrateRegistryEntry = Object.freeze({
         playback: true,
         requiresLoopMode: true,
         executeVia: 'solver',
+        recordingNotSavedWhy: 'you left by a panel, not inside the game',
         // Instant-policy pass, slice 1. Declaring this lights up BOTH
         // per-block checkboxes at once — Playback's (loopBlockBuilder gates
         // it on `instant` + a non-summary shape) and Bot's (omsi already
