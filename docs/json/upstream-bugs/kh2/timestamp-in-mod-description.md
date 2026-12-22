@@ -45,5 +45,7 @@ This exists in upstream Archipelago. It has not been reported or changed upstrea
 ## Shipping
 
 The fork's fixed `worlds/kh2/OpenKH.py` is overlaid onto vanilla worlds by the JSON Tools installer's opt-in
-`upstream_fixes` component (`--upstream-fixes`). The rules export add-on (`upstream_rules_addon`) does not change world
-files: on a vanilla Archipelago its Kingdom Hearts 2 exports still contain the time.
+`upstream_fixes` component (`--upstream-fixes`). Without it, exports on a vanilla install still contain the time.
+
+The rules export add-on (`upstream_rules_addon`) does not need the fix: it makes its document before the game writes
+the mod, so the description is not in it.
