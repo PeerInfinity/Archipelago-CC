@@ -187,12 +187,19 @@ export const thingsSerializer = (serialize) => (world, extractedRules, ...rest) 
     return out;
 };
 
-/** The registry entry's `deserializeWorld`: the engine's deserializer, then `things` copied onto the world. */
-export const thingsDeserializer = (deserialize) => (payload, ...rest) => {
+/**
+ * The registry entry's `deserializeWorld`: the engine's deserializer, then `things` copied onto the world.
+ * `keeps`: which of them; all by default.
+ */
+export const thingsDeserializer = (deserialize, keeps = () => true) => (payload, ...rest) => {
     const world = deserialize(payload, ...rest);
-    if (Array.isArray(payload?.things) && payload.things.length) world.things = copyThings(payload.things);
+    const things = Array.isArray(payload?.things) ? payload.things.filter(keeps) : [];
+    if (things.length) world.things = copyThings(things);
     return world;
 };
+
+/** The one kind of thing a placed copy of a room keeps, and the one the maze lab shows. */
+export const isCharacter = (thing) => thing?.kind === 'character';
 
 /**
  * ⛓ The round trip's re-seat (`mazeRegionRoundTrip.save`): a saved payload's things kept on cells that are still

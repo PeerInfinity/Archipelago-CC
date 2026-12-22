@@ -34,7 +34,7 @@ import {
     validateTileGridLibraryEntry,
     tileGridLibraryEntryRefusal,
 } from './mazeLibraryEntry.js';
-import { mazePlacementLoss } from './mazeLostParts.js';
+import { placedRoomLoss, readPlacedRoom } from './mazePlacedRoom.js';
 import { mazeRegionLoss, readMazeWorld, writeMazeWorld } from './mazeWorldLoss.js';
 import { LOSS_PLACES, libraryEntryLossSentence } from '../procgenPipeline/libraryEntryLoss.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
@@ -56,7 +56,7 @@ import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import {
     MAZE_CONTENT_ROLES, MAZE_DEFAULT_CONTENT_PACK, presentingPlaceFromRules, presentingRegionCore,
 } from './mazeContent.js';
-import { thingsRegionCore } from './mazeThings.js';
+import { thingsRegionCore, thingsSerializer } from './mazeThings.js';
 import {
     HAZARD_PLAN_FIELD, HAZARDS_KEY, hazardRegionParams, hazardsRegionCore, placePlannedHazards,
 } from './mazeHazardsGen.js';
@@ -128,11 +128,7 @@ const losses = new WeakMap();
 function libraryEntryLoss(entry) {
     const { payload } = entry;
     if (!losses.has(payload)) {
-        losses.set(payload, mazePlacementLoss(payload, {
-            place: tileGridDeserializer,
-            write: writeMazeWorld,
-            read: readMazeWorld,
-        }));
+        losses.set(payload, placedRoomLoss(payload));
     }
     return losses.get(payload);
 }
@@ -350,13 +346,14 @@ export const substrateRegistryEntry = Object.freeze({
     // rng-free-instantiate constraint, which is why v1 uses captured positions
     // rather than fresh placeFromRules even though open-q 5 confirmed the latter
     // works). See mazeLibraryEntry.js and substrate-registry.md.
+    // ⚖ the maintainer 2026-12-22 — with the room's characters, objects and notes, which the engine's serializer doesn't know.
     captureLibraryEntry: (region, meta) => captureTileGridLibraryEntry(region, meta, {
-        serialize: tileGridSerializer,
+        serialize: thingsSerializer(tileGridSerializer),
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
     instantiateLibraryEntry: (entry, ctx) => instantiateTileGridLibraryEntry(withNothingLost(entry), ctx, {
-        deserialize: tileGridDeserializer,
+        deserialize: readPlacedRoom,
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
@@ -367,7 +364,7 @@ export const substrateRegistryEntry = Object.freeze({
     // region descriptor (buildSphereLibraryRegion branches on region shape). See
     // mazeLibraryEntry.js.
     instantiateLibraryEntryForSpecs: (entry, ctx) => instantiateTileGridLibraryEntryForSpecs(withNothingLost(entry), ctx, {
-        deserialize: tileGridDeserializer,
+        deserialize: readPlacedRoom,
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
