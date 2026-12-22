@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { LoopModeRunner, appendContinuation } from './loopModeRunner.js';
+import { ANSWER_WAIT_MS, LoopModeRunner, appendContinuation } from './loopModeRunner.js';
 
 // Menu --GameStart--> Overworld (Gate)
 function makeGame({ costsLoaded = true, loopMode = true, substrate = () => false } = {}) {
@@ -406,6 +406,73 @@ describe('LoopModeRunner — a substrate that plans its own loops', () => {
         runner.start();
         expect(() => runner.stop()).not.toThrow();
         expect(runner.isActive()).toBe(false);
+    });
+
+    // MYSTERY-BOT-WAITS (⚖ the maintainer 2026-12-22, 71e1527d): the page's answer that came as a loop ended won the case.
+    describe('⛓ an answer owed (owesAnswer): the next plan waits for it, ANSWER_WAIT_MS at most', () => {
+        const rigOwes = () => {
+            const { game, runner } = makeGame();
+            const snap = { inventory: {}, checkedLocations: [] };
+            const asked = [];
+            let plans = 0;
+            runner._d.getSnapshot = () => snap;
+            runner._d.substrateLoopPlanner = () => ({
+                substrateId: 'fake',
+                planLoop: (ctx) => {
+                    plans += 1;
+                    return ctx.checkedLocations.includes('Goal') ? { kind: 'done', path: [], reason: 'won', lines: [] }
+                        : { kind: 'checks', path: PATH, reason: 'Chose: act', lines: [], key: `k${plans}` };
+                },
+                owesAnswer: (ctx) => { asked.push([...ctx.checkedLocations]); return owing && !ctx.checkedLocations.includes('Goal'); },
+            });
+            let owing = true;
+            return { game, runner, snap, asked, plans: () => plans, setOwing: (v) => { owing = v; } };
+        };
+
+        it('the answer arrives during the wait: the next plan sees it, and no second loop is played', () => {
+            const t = rigOwes();
+            t.runner.start();
+            expect(t.plans()).toBe(1);
+            t.game.publish('loopState:loopReset');                    // the loop ends (its mana spent)
+            vi.advanceTimersByTime(1000);
+            expect(t.plans()).toBe(1);                                // still owed: not planned yet
+            expect(t.asked.length).toBeGreaterThan(1);                // asked again while waiting
+            t.snap.checkedLocations = ['Goal'];                       // the page's answer: the goal is checked
+            vi.advanceTimersByTime(200);
+            expect(t.plans()).toBe(2);
+            expect(t.game.statuses.at(-1)).toMatch(/^finished/);
+            expect(t.game.loopState.restartFromStart).toHaveBeenCalledTimes(1);
+        });
+
+        it('owed past ANSWER_WAIT_MS: it plans as before, the answer still owed', () => {
+            const t = rigOwes();
+            t.runner.start();
+            t.game.publish('loopState:loopReset');
+            vi.advanceTimersByTime(ANSWER_WAIT_MS - 200);
+            expect(t.plans()).toBe(1);
+            vi.advanceTimersByTime(400);
+            expect(t.plans()).toBe(2);
+            expect(t.game.loopState.restartFromStart).toHaveBeenCalledTimes(2);
+        });
+
+        it('nothing owed: the next plan comes at once, as without the hook', () => {
+            const t = rigOwes();
+            t.setOwing(false);
+            t.runner.start();
+            t.game.publish('loopState:loopReset');
+            vi.advanceTimersByTime(0);
+            expect(t.plans()).toBe(2);
+        });
+
+        it('a stop during the wait ends it: nothing is planned after', () => {
+            const t = rigOwes();
+            t.runner.start();
+            t.game.publish('loopState:loopReset');
+            vi.advanceTimersByTime(300);
+            t.runner.stop();
+            vi.advanceTimersByTime(ANSWER_WAIT_MS * 2);
+            expect(t.plans()).toBe(1);
+        });
     });
 
     it('⛓ with no substrate planner (null) the plan is planNextLoop\'s, exactly as before', () => {
