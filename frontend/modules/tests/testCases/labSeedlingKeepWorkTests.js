@@ -76,7 +76,8 @@ export async function inSeedlingLab(tc, rowId, body) {
         return wait(() => ed().edits === n + 1, label);
       },
       undo: async (label, n = 0) => { at('genEditUndo').click(); return wait(() => ed().edits === n, label); },
-      close: async (label) => { at('editRoomClose').click(); return wait(() => ed()?.set?.openRoom === null, label); },
+      /** …and its own save has landed: it must not come between the two looks of a refusal. */
+      close: async (label) => { at('editRoomClose').click(); return wait(() => ed()?.set?.openRoom === null && win().__labLibrary?.inFlight === 0, label); },
       /** The lab panel's own SEND, with `value` in its box. */
       send: (value) => {
         const root = lab().getRootElement();
@@ -92,8 +93,11 @@ export async function inSeedlingLab(tc, rowId, body) {
         made: at('source').value === 'generate' ? [win().__editorGenerate?.step, win().__editorGenerate?.seed, win().__editorGenerated?.edits, win().__editorGenerated?.level] : null,
       }),
     };
+    /** No save on its way, and no draft waiting: `state` counts the saves. */
+    const quiet = (label) => wait(() => !win().__labLibrary || (win().__labLibrary.inFlight === 0 && !win().__labLibrary.draftPending), `${label}: nothing is being saved`);
     /** `press` is refused with `text` on the status line, and nothing else moved. `panel`: what the lab panel says to its SEND. */
     ui.refused = async (label, press, text, panel = null) => {
+      await quiet(label);
       const before = ui.state();
       at('status').textContent = '';
       press();
@@ -118,6 +122,7 @@ export async function inSeedlingLab(tc, rowId, body) {
 
     /** `press` asks `text`; Cancel, and nothing moved. */
     ui.cancelled = async (label, press, text) => {
+      await quiet(label);
       const before = ui.state();
       answers(false);
       press();
@@ -456,7 +461,7 @@ const testSeedlingLabKeepsRooms = (tc) => inSeedlingLab(tc, REOPEN_ROW, async (u
   /* ── 2. the room on screen after CLOSE ── */
   if (!await ui.paint('room 0 has one edit again')) return;
   tc.assertEqual('the paint tool is up', 'paint', at('genEditTool').value);
-  if (!await ui.close('room 0 is closed') || !await wait(() => win().__labLibrary.inFlight === 0, '…and CLOSE has saved')) return;
+  if (!await ui.close('room 0 is closed')) return;
   tc.assertEqual('…CLOSE puts the tool down', 'off', at('genEditTool').value);
   const strokeRefused = (text) => () => {
     ui.fire('genEditTool', 'paint');
@@ -694,7 +699,8 @@ const testSeedlingLabClosedRoomLoadsEdits = (tc) => inSeedlingLab(tc, FILE_ROW, 
 
   /* ── 2. a file whose edits really don't fit: refused, and the closed room stays closed ── */
   if (!await closed('a broken file')) return;
-  const before = ui.state();
+  tc.assertEqual('…three CLOSEs so far, one save each and no other', 'close,close,close', win().__labLibrary.saves.map((x) => x.why).join());
+  const before = ui.state(); // ⛓ after `closed`: its save has landed
   at('status').textContent = '';
   ui.loadBox({ ...level3, edits: [...level3.edits, { op: 'no-such-edit' }] });
   await wait(() => ui.status().startsWith('the payload\'s edit list would not fold — '), 'a broken file is refused');

@@ -224,6 +224,7 @@ const testSavesAfterEditIsLeft = (tc) => inSeedlingLab(tc, LATE_ROW, async (ui) 
 
   /* ── 3. what was saved ── */
   for (const [name, rooms] of [[MINE, 4], [LATE, 5], [FLUSHED, 4]]) {
+    win().__labLibrary.recent = null; // ⛓ the list of before is still shown while this one is read, and a press during that lists every set twice
     at('editLoadRecent').click();
     const rows = () => [...at('editRecentList').children].filter((r) => r.textContent.includes(name));
     if (!await wait(() => win().__labLibrary.recent?.length === 3 && rows().length === 1, `${name}: "Recent sets" lists it once, among three`)) return;
