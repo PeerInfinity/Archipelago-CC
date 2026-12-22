@@ -16,7 +16,7 @@ import Utils
 from .analyzer import analyze_rule, reset_analyze_rule_counter
 from .analyzer.cache import clear_caches as clear_analyzer_caches, closure_func_identity_cache
 from .games import get_game_export_handler, clear_handler_cache
-from .rule_repair import RuleSources, repair_incomplete_rules
+from .rule_repair import RuleSources, reread_rules
 from . import format_fallback
 # The import failure, kept AS TEXT: when it is set, a rule_builder/both export
 # falls back to AST format and says why (format_fallback.py).
@@ -1445,12 +1445,34 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
             except Exception as e:
                 logger.warning(f"Error in post_process_data for {game_name}: {e}")
 
-    # Last, with the finished rules and helpers: read again what is visibly incomplete
-    with profiler.section("repair_incomplete_rules"):
+    # Last, with the finished rules and helpers: read the rules again from the game's own functions
+    with profiler.section("reread_rules"):
         for player in multiworld.player_ids:
-            repair_incomplete_rules(export_data, rule_sources, player)
+            reread_rules(export_data, rule_sources, player, multiworld.worlds[player],
+                         lambda player=player: _player_file_size(export_data, multiworld, player))
 
     return export_data
+
+def _player_file_size(export_data: Dict[str, Any], multiworld, player: int) -> int:
+    """
+    The bytes of the player's own rules file, if the export were written as it is now, in the default format.
+
+    The settings for format and indentation don't count, so that they don't decide which rules a file has.
+    """
+    slot = str(player)
+    data = cleanup_export_data(make_serializable({
+        key: {slot: part[slot]} if key in PLAYER_SPECIFIC_KEYS + ['helpers'] and slot in part else part
+        for key, part in export_data.items()}))
+    if convert_rules_file_to_rule_builder is not None:
+        try:
+            data = convert_rules_file_to_rule_builder(data)[0]
+        except Exception as e:  # export_game_rules writes the unconverted form then, and says so
+            logger.debug(f"The size of player {player}'s file is that of the unconverted form: {e}")
+    game = multiworld.game[player]
+    ordered = create_ordered_export_data(data, game_name=game, player_id=slot,
+                                         game_directory=world_directory_of(multiworld.worlds[player], game))
+    return len(_dump_with_compact_sidecar_tiles(apply_field_exclusions(ordered)).encode('utf-8'))
+
 
 def _make_rule_dict_serializable(obj: Any, to_dict: Any = None) -> Any:
     """

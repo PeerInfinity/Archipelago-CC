@@ -34,8 +34,9 @@ import {
     validateTileGridLibraryEntry,
     tileGridLibraryEntryRefusal,
 } from './mazeLibraryEntry.js';
-import { mazePlacementLoss } from './mazeLostParts.js';
+import { placedRoomLoss, readPlacedRoom } from './mazePlacedRoom.js';
 import { mazeRegionLoss, readMazeWorld, writeMazeWorld } from './mazeWorldLoss.js';
+import { mazeSaveLeavesOut, writeSavedMazeRoom } from './mazeSavedRoom.js';
 import { LOSS_PLACES, libraryEntryLossSentence } from '../procgenPipeline/libraryEntryLoss.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import {
@@ -48,6 +49,7 @@ import { drawMazeCompositeRegion } from './mazeCompositeMap.js';
 import {
     mazeDisplayRegionOf, mazeLayoutGraph, mazeLocationTiles, mazeRegionExtent,
 } from './mazeRegionMapHooks.js';
+import { tilePacksOfRooms } from './mazeTilePacks.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { TILE_GRID_SIDECAR_FIELDS, tileGridApLocationNames, tileGridApExitNames } from './mazeSerializer.js';
 import { mazeCapacityAt } from './mazeLocationCapacity.js';
@@ -128,11 +130,7 @@ const losses = new WeakMap();
 function libraryEntryLoss(entry) {
     const { payload } = entry;
     if (!losses.has(payload)) {
-        losses.set(payload, mazePlacementLoss(payload, {
-            place: tileGridDeserializer,
-            write: writeMazeWorld,
-            read: readMazeWorld,
-        }));
+        losses.set(payload, placedRoomLoss(payload));
     }
     return losses.get(payload);
 }
@@ -292,6 +290,7 @@ export const substrateRegistryEntry = Object.freeze({
         record: true,
         playback: true,
         instant: true,
+        recordingNotSavedWhy: 'you left without walking through its door',
     }),
 
     // Cross-substrate sharing: participates in the shared-mana channel
@@ -350,13 +349,16 @@ export const substrateRegistryEntry = Object.freeze({
     // rng-free-instantiate constraint, which is why v1 uses captured positions
     // rather than fresh placeFromRules even though open-q 5 confirmed the latter
     // works). See mazeLibraryEntry.js and substrate-registry.md.
+    // ⚖ the maintainer 2026-12-22 — with the room's characters, objects and notes, which the engine's serializer doesn't know,
+    // and with the rugs and pillars the finished file would give it.
     captureLibraryEntry: (region, meta) => captureTileGridLibraryEntry(region, meta, {
-        serialize: tileGridSerializer,
+        serialize: writeSavedMazeRoom,
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
+    librarySaveLeavesOut: mazeSaveLeavesOut,
     instantiateLibraryEntry: (entry, ctx) => instantiateTileGridLibraryEntry(withNothingLost(entry), ctx, {
-        deserialize: tileGridDeserializer,
+        deserialize: readPlacedRoom,
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
@@ -367,7 +369,7 @@ export const substrateRegistryEntry = Object.freeze({
     // region descriptor (buildSphereLibraryRegion branches on region shape). See
     // mazeLibraryEntry.js.
     instantiateLibraryEntryForSpecs: (entry, ctx) => instantiateTileGridLibraryEntryForSpecs(withNothingLost(entry), ctx, {
-        deserialize: tileGridDeserializer,
+        deserialize: readPlacedRoom,
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
@@ -381,6 +383,8 @@ export const substrateRegistryEntry = Object.freeze({
     // What a placed copy would lose (⚖ the maintainer 2026-12-19): asked by both growth modes and the APWorld Editor, which
     // pass over the room and say why. Both hooks above throw the same sentence when nobody asked.
     libraryEntryLoss,
+    // The packs of a room's special tiles: the world's file names those it doesn't name anyway, so they have pictures.
+    tilePacksOf: (payload) => tilePacksOfRooms([payload]),
     // The same question for a room already in the world (⚖ the maintainer 2026-12-19): asked by the pipeline's Compile and its
     // "Save to library", which stop.
     regionLoss: mazeRegionLoss,

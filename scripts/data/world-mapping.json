@@ -1,18 +1,18 @@
 {
   "A Hat in Time": {
-    "exporter_path": "exporter/games/official/ahit.py",
-    "exporter_size": 18681,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "A Hat in Time",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "A Hat in Time.yaml",
     "world_directory": "ahit"
   },
   "A Link to the Past": {
     "exporter_path": "exporter/games/official/alttp.py",
-    "exporter_size": 14313,
+    "exporter_size": 6306,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "A Link to the Past",
@@ -110,12 +110,12 @@
     "world_directory": "adventure"
   },
   "Aquaria": {
-    "exporter_path": "exporter/games/official/aquaria.py",
-    "exporter_size": 1889,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Aquaria",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Aquaria.yaml",
     "world_directory": "aquaria"
@@ -209,12 +209,12 @@
     "world_directory": "bumpstik"
   },
   "Castlevania - Circle of the Moon": {
-    "exporter_path": "exporter/games/official/cvcotm.py",
-    "exporter_size": 4058,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Castlevania - Circle of the Moon",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Castlevania - Circle of the Moon.yaml",
     "world_directory": "cvcotm"
@@ -242,12 +242,12 @@
     "world_directory": "celeste_open_world"
   },
   "Celeste 64": {
-    "exporter_path": "exporter/games/official/celeste64.py",
-    "exporter_size": 4171,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Celeste 64",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Celeste 64.yaml",
     "world_directory": "celeste64"
@@ -363,12 +363,12 @@
     "world_directory": "codingadventure_worldgen"
   },
   "DLCQuest": {
-    "exporter_path": "exporter/games/official/dlcquest.py",
-    "exporter_size": 1203,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "DLCQuest",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "DLCQuest.yaml",
     "world_directory": "dlcquest"
@@ -440,12 +440,12 @@
     "world_directory": "earthbound"
   },
   "Factorio": {
-    "exporter_path": "exporter/games/official/factorio.py",
-    "exporter_size": 9050,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Factorio",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Factorio.yaml",
     "world_directory": "factorio"
@@ -473,12 +473,12 @@
     "world_directory": "ff1"
   },
   "Final Fantasy Mystic Quest": {
-    "exporter_path": "exporter/games/official/ffmq.py",
-    "exporter_size": 14321,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Final Fantasy Mystic Quest",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Final Fantasy Mystic Quest.yaml",
     "world_directory": "ffmq"
@@ -495,12 +495,12 @@
     "world_directory": "heretic"
   },
   "Hero Core": {
-    "exporter_path": "exporter/games/unofficial/herocore.py",
-    "exporter_size": 4284,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Hero Core",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Hero Core.yaml",
     "world_directory": "herocore"
@@ -583,34 +583,34 @@
     "world_directory": "kh1"
   },
   "Kingdom Hearts 2": {
-    "exporter_path": "exporter/games/official/kh2.py",
-    "exporter_size": 20862,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Kingdom Hearts 2",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Kingdom Hearts 2.yaml",
     "world_directory": "kh2"
   },
   "Kirby's Dream Land 3": {
-    "exporter_path": "exporter/games/official/kdl3.py",
-    "exporter_size": 10312,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Kirby's Dream Land 3",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Kirby's Dream Land 3.yaml",
     "world_directory": "kdl3"
   },
   "Landstalker - The Treasures of King Nole": {
-    "exporter_path": "exporter/games/official/landstalker.py",
-    "exporter_size": 3639,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Landstalker - The Treasures of King Nole",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Landstalker - The Treasures of King Nole.yaml",
     "world_directory": "landstalker"
@@ -627,12 +627,12 @@
     "world_directory": "lingo"
   },
   "Links Awakening DX": {
-    "exporter_path": "exporter/games/official/ladx.py",
-    "exporter_size": 7468,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Links Awakening DX",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Links Awakening DX.yaml",
     "world_directory": "ladx"
@@ -781,12 +781,12 @@
     "world_directory": "oot"
   },
   "Old School Runescape": {
-    "exporter_path": "exporter/games/official/osrs.py",
-    "exporter_size": 1028,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Old School Runescape",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Old School Runescape.yaml",
     "world_directory": "osrs"
@@ -803,12 +803,12 @@
     "world_directory": "overcooked2"
   },
   "Paint": {
-    "exporter_path": "exporter/games/official/paint.py",
-    "exporter_size": 2734,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Paint",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Paint.yaml",
     "world_directory": "paint"
@@ -847,12 +847,12 @@
     "world_directory": "procgen_maze_worldgen"
   },
   "Raft": {
-    "exporter_path": "exporter/games/official/raft.py",
-    "exporter_size": 6659,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Raft",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Raft.yaml",
     "world_directory": "raft"
@@ -891,12 +891,12 @@
     "world_directory": "smz3"
   },
   "Satisfactory": {
-    "exporter_path": "exporter/games/official/satisfactory.py",
-    "exporter_size": 42784,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Satisfactory",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Satisfactory.yaml",
     "world_directory": "satisfactory"
@@ -1001,12 +1001,12 @@
     "world_directory": "stardew_valley"
   },
   "Subnautica": {
-    "exporter_path": "exporter/games/official/subnautica.py",
-    "exporter_size": 2205,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Subnautica",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Subnautica.yaml",
     "world_directory": "subnautica"
@@ -1023,12 +1023,12 @@
     "world_directory": "sm64ex"
   },
   "Super Mario Land 2": {
-    "exporter_path": "exporter/games/official/marioland2.py",
-    "exporter_size": 98626,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Super Mario Land 2",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Super Mario Land 2.yaml",
     "world_directory": "marioland2"
@@ -1100,23 +1100,23 @@
     "world_directory": "toem_rule_builder_worldgen"
   },
   "TUNIC": {
-    "exporter_path": "exporter/games/official/tunic.py",
-    "exporter_size": 3136,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "TUNIC",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "TUNIC.yaml",
     "world_directory": "tunic"
   },
   "Terraria": {
-    "exporter_path": "exporter/games/official/terraria.py",
-    "exporter_size": 17280,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Terraria",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Terraria.yaml",
     "world_directory": "terraria"
@@ -1133,45 +1133,45 @@
     "world_directory": "tloz"
   },
   "The Messenger": {
-    "exporter_path": "exporter/games/official/messenger.py",
-    "exporter_size": 15551,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "The Messenger",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "The Messenger.yaml",
     "world_directory": "messenger"
   },
   "The Wind Waker": {
-    "exporter_path": "exporter/games/official/tww.py",
-    "exporter_size": 7149,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "The Wind Waker",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "The Wind Waker.yaml",
     "world_directory": "tww"
   },
   "The Witness": {
-    "exporter_path": "exporter/games/official/witness.py",
-    "exporter_size": 27507,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "The Witness",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "The Witness.yaml",
     "world_directory": "witness"
   },
   "Timespinner": {
-    "exporter_path": "exporter/games/official/timespinner.py",
-    "exporter_size": 2258,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Timespinner",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Timespinner.yaml",
     "world_directory": "timespinner"
@@ -1221,12 +1221,12 @@
     "world_directory": "upstream_rules_addon"
   },
   "VVVVVV": {
-    "exporter_path": "exporter/games/official/v6.py",
-    "exporter_size": 3868,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "VVVVVV",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "VVVVVV.yaml",
     "world_directory": "v6"
@@ -1254,12 +1254,12 @@
     "world_directory": "yachtdice"
   },
   "Yoshi's Island": {
-    "exporter_path": "exporter/games/official/yoshisisland.py",
-    "exporter_size": 9413,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Yoshi's Island",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Yoshi's Island.yaml",
     "world_directory": "yoshisisland"

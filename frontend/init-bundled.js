@@ -204,7 +204,9 @@ import './modules/tests/testCases/mazeObstacleEventTests.js';
 import './modules/tests/testCases/mazePanelPullTests.js';
 import './modules/tests/testCases/mazeWalkStartTests.js';
 import './modules/tests/testCases/mazeLeaveEndsWalkTests.js';
+import './modules/tests/testCases/mazeRecordLeftByPanelTests.js';
 import './modules/tests/testCases/mazeCrossGateTests.js';
+import './modules/tests/testCases/mazeQueueExploreTests.js';
 import './modules/tests/testCases/seedlingJsRuntimeTests.js';
 import './modules/tests/testCases/taswBlockModeTests.js';
 import './modules/tests/testCases/actionNodesTests.js';
@@ -245,6 +247,8 @@ import './modules/tests/testCases/labEditLevelPickerTests.js';
 import './modules/tests/testCases/labSeedlingKeepWorkTests.js';
 import './modules/tests/testCases/labSeedlingLastGapsTests.js';
 import './modules/tests/testCases/labOpenRoomStaysTests.js';
+import './modules/tests/testCases/labMazeWorldRoomTests.js';
+import './modules/tests/testCases/labMazeRoomPageThingsTests.js';
 import './modules/tests/testCases/solverRouteTilesTests.js';
 
 // Signal that test cases have been pre-imported

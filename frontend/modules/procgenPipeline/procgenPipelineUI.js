@@ -31,6 +31,7 @@ import {
 } from './sphereSteps.js';
 import { sphereWorldProblem, unwinnableWorldSentence } from './spherePlanner.js';
 import { sphereFillInLine } from './libraryFillIn.js';
+import { leftOutSentence } from './libraryEntryLoss.js';
 // The top-down pipeline steps live in their own shared runner (same pattern as
 // sphereSteps): layout → realise (streamed) → finalize → compile.
 import {
@@ -1459,8 +1460,10 @@ export class ProcgenPipelineUI {
             this.warning = '';
             const persisted = this._saveWorkingLibraryToLocalStorage();
             const total = this.workingLibrary.entries.length;
+            const leftOut = leftOutSentence(sub.librarySaveLeavesOut?.(region) ?? []);
             this.message = `Captured "${entry.entry_id}" → working library `
-                + `(${total} entr${total === 1 ? 'y' : 'ies'})${persisted ? '' : ' — in this page only, NOT saved'}.`;
+                + `(${total} entr${total === 1 ? 'y' : 'ies'})${persisted ? '' : ' — in this page only, NOT saved'}.`
+                + (leftOut && ` ${leftOut}`);
             this.render();
         } catch (e) {
             this.warning = `Capture failed: ${e.message}`;

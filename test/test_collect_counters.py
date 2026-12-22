@@ -178,12 +178,14 @@ def test_two_copies_of_an_item_outside_the_seed_are_measured(rule):
     assert find(build(rule, pool=("1 Coin", "Key")))[0] == {}
 
 
-def test_a_counter_named_like_a_real_item_is_left_out():
-    """The app ignores a directly collected item that is also an additive counter, so this would lose the Key."""
+def test_a_counter_named_like_a_real_item_is_no_counter():
+    """The app ignores a directly collected item that is also an additive counter, so this would lose the Key. It is
+    exported as an item that is handed out, beside which the app still counts the Keys that are found."""
     def feeds_the_key(held, name, sign, state):
         if name == "5 Coins":
             held["Key"] += sign
-    assert export(build(feeds_the_key)) == {}
+    assert find(build(feeds_the_key))[0] == {}
+    assert export(build(feeds_the_key)) == {"5 Coins": {"base_item": "5 Coins", "items": [{"name": "Key", "level": 1}]}}
 
 
 def test_a_counter_named_like_an_event_is_left_out():
@@ -286,3 +288,62 @@ def test_a_world_without_its_own_collect_is_not_probed(monkeypatch):
     import exporter.games.base.collect_counters as module
     monkeypatch.setattr(module, "_Probe", None)
     assert find(build()) == ({}, {})
+
+
+# ---------------------------------------------------------------- items that hand out other items
+CHAIN = ["Key", "5 Coins"]
+
+
+def chain(held, name, sign, state=None):
+    """Copy N of 1 Coin hands out item N of the chain."""
+    if name == "1 Coin":
+        copy = held[name] - (1 if sign > 0 else 0)
+        if copy < len(CHAIN):
+            held[CHAIN[copy]] += sign
+
+
+def handed_out(world, known=()):
+    from exporter.games.base.collect_counters import find_handed_out_items
+    return find_handed_out_items(world, known)
+
+
+def test_an_item_that_hands_out_others_is_exported_with_them():
+    expected = {"1 Coin": {"base_item": "1 Coin", "items": [{"name": "Key", "level": 1}, {"name": "5 Coins", "level": 2}]}}
+    assert handed_out(build(chain)) == expected
+    assert export(build(chain)) == expected
+    assert handed_out(build(chain), known=["1 Coin"]) == {}
+
+
+def test_another_name_for_an_item():
+    def alias(held, name, sign, state):
+        if name == "5 Coins":
+            held["Key"] += sign
+    assert handed_out(build(alias)) == {"5 Coins": {"base_item": "5 Coins", "items": [{"name": "Key", "level": 1}]}}
+
+
+def two_at_once(held, name, sign, state):
+    if name == "1 Coin":
+        held["Key"] += sign
+        held["5 Coins"] += sign
+
+
+def two_of_one(held, name, sign, state):
+    if name == "1 Coin":
+        held["Key"] += 2 * sign
+
+
+@pytest.mark.parametrize("on_change", [two_at_once, two_of_one, coins, None])
+def test_what_is_no_single_item_is_not_handed_out(on_change):
+    assert handed_out(build(on_change)) == {}
+
+
+def test_the_items_made_to_look_leave_the_world_as_it_was():
+    def create_item(self, name):
+        self.made += 1
+        self.random.random()
+        return make_item(name)
+    world = build(chain, create_item=create_item)
+    world.made = 0
+    before = world.random.getstate()
+    assert handed_out(world)
+    assert world.made == 0 and world.random.getstate() == before

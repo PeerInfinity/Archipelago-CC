@@ -83,14 +83,12 @@ no guess: the page turns it back into a call of `can_x`.
 
 ```python
 HELPER_MODULES = ['worlds.alttp.StateHelpers', 'worlds.alttp.Shops']
-AUTO_EXPORT_DISCOVERED_HELPERS = True
-HELPERS_TO_EXPORT_WHITELIST = {'can_use_bombs', 'can_shoot_arrows', 'has_sword', ...}
 ```
 
-### Example: TUNIC
+### Example: Overcooked! 2
 
 ```python
-HELPERS_TO_PRESERVE = {'has_combat_reqs', 'check_combat_reqs', 'has_required_stats', ...}
+HELPERS_TO_PRESERVE = {'has_requirements_for_level_star', 'has_requirements_for_level_access'}
 ```
 
 ## Rule Analysis Configuration
@@ -106,7 +104,9 @@ These attributes configure the AST and bytecode analyzers.
 | `PERMISSIVE_LOGIC_OPTION_VALUES` | `List[str]` | `[]` | Option values that indicate permissive logic is active. |
 | `KNOWN_OPTION_NAMES` | `Set[str]` | `set()` | Option names recognized during bytecode analysis. |
 
-### Example: ALttP
+### Example
+
+No handler sets these at the moment. For A Link to the Past they would be:
 
 ```python
 KNOWN_ITEMS_FOR_BYTECODE_ANALYSIS = {'Moon Pearl', 'Magic Mirror', 'Pegasus Boots', ...}
@@ -161,7 +161,10 @@ These attributes handle games with accumulating items (e.g., coins).
 | `ACCUMULATOR_ITEM_GROUP` | `Optional[str]` | `None` | Item group name for accumulator items. |
 | `ACCUMULATOR_ITEM_TYPE` | `Optional[str]` | `None` | Item type for accumulator items. |
 
-### Example: DLCQuest
+### Example
+
+No handler sets these at the moment: a counter that the world's own `collect()` adds up is found without them
+(`exporter/games/base/collect_counters.py`). For the coins of DLCQuest they would be:
 
 ```python
 ACCUMULATOR_RULES = [
@@ -190,7 +193,9 @@ These attributes affect how the frontend evaluates rules at runtime.
 USE_AUTO_INDIRECT_CONDITIONS = True  # Needed for can_buy_unlimited checking shop regions
 ```
 
-### Example: Witness / DLCQuest
+### Example
+
+No handler sets these two at the moment.
 
 ```python
 ADD_SPHERE_ITEMS_UPFRONT = True
@@ -208,7 +213,8 @@ Beyond class attributes, handlers can override these methods for custom behavior
 | `get_item_data(world)` | Customize item data export (e.g., add virtual event items). |
 | `get_game_info(world)` | Add game-specific metadata to the export. |
 | `get_helper_definitions(world)` | Add custom helper definitions beyond auto-discovery. |
-| `get_progression_mapping(world)` | Export progressive item mappings, and the counters the world's own `collect()` adds up (`type: "additive"`, found by `exporter/games/base/collect_counters.py`; a counter that does not simply add up is left out). |
+| `get_progression_mapping(world)` | Export progressive item mappings, and the counters the world's own `collect()` adds up (`type: "additive"`, found by `exporter/games/base/collect_counters.py`; a counter that does not simply add up is left out), and the items for which `collect()` hands out another item. |
+| `postprocess_regions(multiworld, player)` | Called before the regions are read and before the sphere log is made. By default it lists the regions that the world connected without adding them to the multiworld; call `super()` to keep that. |
 | `should_preserve_as_helper(func_name)` | Return True to keep a specific function as a helper call. |
 | `get_collection_length(name)` | Return known collection lengths for binary op optimization. |
 | `clear_discovered_helpers()` | Reset caches between player exports. |
