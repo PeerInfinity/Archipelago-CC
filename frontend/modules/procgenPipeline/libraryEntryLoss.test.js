@@ -7,16 +7,13 @@ import { describe, expect, it } from 'vitest';
 
 import { applyRulesDocOp } from '../apworldEditor/rulesDocOps.js';
 import { rulesEditAdapter } from '../apworldEditor/rulesEditAdapter.js';
-import { nodePackIo } from '../contentPacks/nodePackIo.js';
 import { foldEdits } from '../procgenCore/editCore.js';
 import { room } from '../mazeRoom/mazeDerivationStatus.fixture.js';
 import { applyEditOp } from '../mazeRoom/mazeRoomEditor.js';
 import { deserializeMazeWorld, serializeMazeEntities } from '../mazeRoom/mazeRoomEngine.js';
-import { oneRoomLibrary } from '../mazeRoom/mazeHandRule.fixtures.js';
 import { substrateRegistryEntry as MAZE } from '../mazeRoom/mazeRoomLibrary.js';
 import { LOSS_PLACES, libraryEntryLossSentence, noRoomSuitsSentence } from './libraryEntryLoss.js';
-import { prepareRunFromState, runPresetHeadless } from './presetRun.js';
-import { parseRegionLibrary } from './regionLibraryLoader.js';
+import { grow, pack, payload } from './roomPack.fixture.js';
 
 const BUTTONS = { buttons: [{ x: 2, y: 5, id: 'b' }], buttonLib: { b: { kind: 'button', holds: 'T' } } };
 const TRAPS = { traps: [{ x: 4, y: 0, id: 't', lane: [{ x: 4, y: 5 }] }], trapLib: { t: { kind: 'arrow_trap', active: 'T', fires: 'unless_active' } } };
@@ -35,35 +32,6 @@ const PULL = (() => {
 })();
 const PILLAR = { wall: true };
 const LIES = { hand_rules: [{ id: 'h', at: { x: 5, y: 3 }, opens_from: null, covers: [], rule: { rule: 'True_' } }] };
-
-/** An open room with a door on every side and two places for items, plus `extra`. */
-function payload(extra = {}) {
-    // a room that isn't plain has a wall more, by which it is found again in a world
-    const { wall = Object.keys(extra).length > 0, ...fields } = extra;
-    const p = room(['###X###', '#.....#', '#.L.L.#', 'X..P..X', '#.....#', `${wall ? '##' : '#.'}....#`, '###X###'], {}, fields);
-    const side = { '3,0': 'N', '0,3': 'W', '6,3': 'E', '3,6': 'S' };
-    for (const e of p.exits) e.side = side[`${e.x},${e.y}`];
-    return p;
-}
-
-/** A pack of `rooms` (`{name: extra fields}`). */
-function pack(rooms) {
-    const docs = Object.entries(rooms).map(([name, extra]) => [name, oneRoomLibrary('my_rooms', payload(extra))]);
-    const doc = docs[0][1];
-    doc.name = 'My rooms';
-    doc.entries = docs.map(([name, d], i) => ({ ...d.entries[0], entry_id: `room_${i}`, name }));
-    return parseRegionLibrary(JSON.stringify(doc), { restamp: true }).library;
-}
-
-const grow = async (mode, library, { count = 3, maze = 3, seed = 1 } = {}) => {
-    const items = { key_red: 1, key_blue: 1, victory: 1 };
-    const state = {
-        mode, params: { seed, regionWidth: 7, regionHeight: 7, sphereCount: 2, fillerCount: 0, maxItemsPerRegion: 1, startSubstrate: 'maze' }, substrateMode: 'quotas',
-        substrateQuotas: maze ? { maze } : {}, substrateMix: {}, scenario: { items, obstacles: {} },
-    };
-    const { rulesJson } = await runPresetHeadless(await prepareRunFromState(state, { io: nodePackIo(), resolvedLibraries: [{ library, count, source: 'adhoc' }] }));
-    return rulesJson;
-};
 
 /** The pack's rooms in a world, by their inside: the plain room is open, the other has its one wall. */
 function fromPack(world) {

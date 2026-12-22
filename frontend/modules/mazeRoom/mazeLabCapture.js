@@ -28,12 +28,13 @@
  * named rows: `mazeRegionRoundTrip`'s re-stamp takes the edited payload's key over the document's, and a subset would
  * come back as a diff.
  *
- * ⛔ IMPORTS: engine + serializer only (both outside this file's slice; called, never edited).
+ * ⛔ IMPORTS: the engine, the serializers and the things' own file, never a page.
  */
 
 import { extractPathsAndObstacles, hasItemActions, serializeMazeEntities } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { interiorExitCount } from './mazeLibraryEntry.js';
+import { savedThingsSerializer } from './mazeThings.js';
 
 const ACTION_LIB = 'action_lib';
 
@@ -228,9 +229,12 @@ export function carryArrivalTiles(world, payload) {
 
 /**
  * ⛓ The capture's serializer: (2), plus (3) a room with interior exits' level-world fields, else (5) its blocks, buttons,
- * button actions and traps and (4) its authored gates; then (6) every exit's landing tile.
+ * button actions and traps and (4) its authored gates; then (6) every exit's landing tile; then (8) the
+ * characters, objects and notes (⚖ the maintainer 2026-12-22: nothing vanishes), as they stand.
  */
-export function captureSerialize(world, extracted, ...rest) {
+export const captureSerialize = savedThingsSerializer(capturedRoom);
+
+function capturedRoom(world, extracted, ...rest) {
     const payload = captureSerializeCore(world, extracted, ...rest);
     const levelWorld = levelWorldFields(world);
     if (levelWorld) {

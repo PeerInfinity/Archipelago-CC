@@ -22,7 +22,7 @@
  * stale the day a ninth op arrives. ⚠ `group` never reaches here — `editCore`
  * intercepts it — so the adapter's `apply` really does see only atomic ops.
  *
- * **The comparison.** `equal` is `procgenMaze.worldsEqual`, which is
+ * **The comparison.** `equal` is `procgenMaze.worldsEqual` (and the same things, `mazeLabThings.js`), which is
  * `mazeLab.applyEdit`'s own test extracted (slice A1) rather than re-spelled:
  * *did the WORLD change, not what the editor called it* (trap 263).
  *
@@ -68,6 +68,7 @@ import { tileKindDirsAt, tileKindGateId, tileKindPassAt } from './mazeSerializer
 import { ONE_WAY_PASS, kindTurningOf } from './mazeTileKinds.js';
 import { pressRefusalBy, roomLoadError, setRoomLoadError } from './mazePressRefusal.js';
 import { pullPartAt } from './mazeHazardFeatures.js';
+import { applyBesideThings, finishThings, removedCharactersText, sameThings } from './mazeLabThings.js';
 import { cloneWorld, worldsEqual } from './procgenMaze.js';
 
 /**
@@ -278,7 +279,7 @@ export function createMazeEditAdapter({ locationNameFormat = undefined, tileKind
          */
         apply(record, op) {
             const next = cloneWorld(record);
-            const res = applyEditOp(next, op, optsNow());
+            const res = applyBesideThings(next, op, (world) => applyEditOp(world, op, optsNow()));
             if (!res.ok) {
                 // ⛓ the editor's own sentence, with no prefix (⚖ the maintainer 2026-12-16, fc7f67d7 "Drop the prefix")
                 return { ok: false, description: res.description, reason: res.reason };
@@ -295,7 +296,11 @@ export function createMazeEditAdapter({ locationNameFormat = undefined, tileKind
          * ⛔ Not asked in `apply`: undo replays every edit through that, and a paste may pass through a broken middle step.
          */
         pressRefusal,
-        equal: worldsEqual,
+        /** ⚖ the maintainer 2026-12-22 — an edit that left a character no tile says that it went. */
+        pressNote: removedCharactersText,
+        /** ⛓ A paste or a CLEAR seats the things once, when it is finished. */
+        finishGroup: finishThings,
+        equal: (a, b) => worldsEqual(a, b) && sameThings(a, b),
         bounds: (record) => ({ w: record.width, h: record.height }),
         // ⛓ LEDGE-1 — with the declared kinds, so a turned one-way kind's dirs ride the descriptor (`readMazeCell`).
         readCell: (record, x, y) => readMazeCell(record, x, y, { tileKinds: optsNow().tileKinds ?? null }),
