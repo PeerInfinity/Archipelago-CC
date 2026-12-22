@@ -178,6 +178,35 @@ describe('every way in: one reset, one move, one end, and the maze is new', () =
             });
         }
     }
+    for (const way of Object.keys(WAYS)) {
+        it(`${way}: the player's own walk in A, taken out of the room by the new loop, is ended once`, () => {
+            gs.setCurrentRegion('A');
+            load('A');
+            panel._visualizer.walkToTile({ x: 6, y: 2 });
+            panel._visualizer.play();
+            vi.advanceTimersByTime(700);
+            const walker = panel._visualizer;
+            const found = [];
+            const real = walker.endWalk.bind(walker);
+            vi.spyOn(walker, 'endWalk').mockImplementation(() => {
+                found.push(walker.isRunning() || walker.getState().target !== null);
+                real();
+            });
+            const left = vi.spyOn(panel, '_endWalkOfTheRoomLeft');
+            const leaving = [];
+            const under = panel._endWalkUnderWay.bind(panel);
+            vi.spyOn(panel, '_endWalkUnderWay').mockImplementation(() => {
+                leaving.push(walker.isRunning() || walker.getState().target !== null);
+                under();
+            });
+            WAYS[way]();
+            vi.advanceTimersByTime(20000);
+            expect(left).toHaveBeenCalled(); // the room was left, and the leaving asked
+            // The new loop ends it and leaving finds nothing; at the queue's end the completed move to B leaves first, and ends it.
+            const byLeaving = way === 'auto-restart at the queue\'s end';
+            expect([found.filter(Boolean), leaving.filter(Boolean)]).toEqual([[true], byLeaving ? [true] : []]);
+        });
+    }
     it('an own walk in the bar, an Explore and a replay are over too', () => {
         panel._directExploreActive = true;
         panel._replayDriver = setInterval(() => {}, 100);
@@ -193,6 +222,38 @@ describe('a walk the queue drives', () => {
         expect([loops.isProcessing, loops.currentActionIndex]).toEqual([true, 0]);
         vi.advanceTimersByTime(20000);
         expect([log.filter((n) => n.startsWith('answered')), loops.livePlayRegion(), at()]).toEqual([[], 'S', 'S S 1']); // it reached the start room's own block
+    });
+    it('Restart: the new loop has ended it before the room is left, so leaving finds nothing to end or answer', () => {
+        walk();
+        const found = [];
+        const real = panel._endWalkUnderWay.bind(panel);
+        vi.spyOn(panel, '_endWalkUnderWay').mockImplementation(() => {
+            found.push({ walks: panel._visualizer.isWalking(), target: panel._visualizer.getState().target, driven: panel._loopsDrivenAction ?? null });
+            real();
+        });
+        loops.restartFromStart();
+        expect(found.length).toBeGreaterThan(0); // the load of the start room asks
+        for (const f of found) expect(f).toEqual({ walks: false, target: null, driven: null });
+        expect(log.filter((n) => n.startsWith('answered'))).toEqual([]);
+    });
+    it('Restart: the new loop\'s own walk is not ended by the room it left; it goes on through its exit and is answered', () => {
+        walk();
+        const entry = substrateRegistry.get('maze'); // the start room's block is the Bot's: the queue hands its walk to the panel
+        substrateRegistry.clear();
+        substrateRegistry.register({ ...entry, sharing: { mana: { loopActionDelegation: true } } });
+        loops.setBlockMode('S', 1, 'bot');
+        gs.maxMana = 5000; // the walk to the exit costs less
+        const found = [];
+        const real = panel._endWalkUnderWay.bind(panel);
+        vi.spyOn(panel, '_endWalkUnderWay').mockImplementation(() => {
+            found.push(!!panel._loopsDrivenAction || panel._visualizer.isRunning());
+            real();
+        });
+        loops.restartFromStart();
+        vi.advanceTimersByTime(20000);
+        expect(log.filter((n) => n.startsWith('move') || n.startsWith('answered') || n === 'loops:substrateActionBegan'))
+            .toEqual(['move S', 'loops:substrateActionBegan', 'move A', 'answered true']);
+        expect([at(), found.filter(Boolean)]).toEqual(['A A 1', []]);
     });
     it('Clear Queue: it answers nothing, and the queue stays empty and stopped', () => {
         walk();
