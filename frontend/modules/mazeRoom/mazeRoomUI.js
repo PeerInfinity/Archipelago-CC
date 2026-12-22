@@ -3378,6 +3378,15 @@ export class MazeRoomUI {
      * held and what is taken comes from stateManager's snapshots,
      * see _subscribeToSnapshotUpdates.)
      */
+    /**
+     * The queue's walk did one entry: its row is done. Not in the room the walk's exit has just loaded: its queue is
+     * empty, and a cursor behind the end of the queue refuses every key pressed there.
+     */
+    _advanceWalkedEntry() {
+        const q = this._mazeQueue;
+        if (q && q.cursor < q.length) q.advance();
+    }
+
     _onVisualizerChange() {
         const vState = this._visualizer?.getState();
         let stepHappened = false;
@@ -3450,7 +3459,7 @@ export class MazeRoomUI {
             // verb done so the icon row drains in lockstep. No
             // executor invocation — the side effects already happened
             // via the visualizer.
-            this._mazeQueue?.advance();
+            this._advanceWalkedEntry();
             // Phase 2e: every tile-step is a turn — tick hazards. The
             // autopather doesn't currently plan around hazards (v1
             // limitation), so if a delegated walk ends in a doomed
@@ -3488,7 +3497,7 @@ export class MazeRoomUI {
                 });
                 this._loopsDrivenCost += cost;
             }
-            this._mazeQueue?.advance();
+            this._advanceWalkedEntry();
             this._tickAndCheckHazards();
             if (!this._loopsDrivenAction) {
                 this._pendingFreshLocationCheck = null;
