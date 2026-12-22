@@ -136,7 +136,7 @@ import { setRoomLoadError } from './mazePressRefusal.js';
 import { placeableTileKinds } from './mazeRoomEditor.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { placedTileKindDrift } from './mazeTileKinds.js';
-import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
+import { createLabPictures, drawRoomExtras } from './mazeLabExtras.js';
 import { HAZARD_TOOLS, HAZARD_TOOL_LABELS } from './mazeLabHazardTools.js';
 import { drawEntryGates, drawLabFeatures, drawSelectedExit, featureCellsOf } from './mazeLabFeatureDraw.js';
 import {
@@ -402,6 +402,12 @@ export function main() {
     let labTileKinds = null;
     let labTileArt = null;
     let labPackNote = '';
+    /** What the open room and the small pictures draw special tiles from; the packs loaded for a room add no tile to place. */
+    const labPictures = createLabPictures({
+        io: () => ({ ...browserPackIo(), decode: browserDecoder(), rasterise: browserRasteriser() }),
+        chosen: () => ({ packs: params?.packs ?? [], tileArt: labTileArt, tileKinds: labTileKinds }),
+        redraw: () => { setUi?.render(); render(); },
+    });
     const labEditAdapter = createMazeEditAdapter({ tileKinds: () => labTileKinds });
     const setRoomEditAdapter = createMazeEditAdapter({ tileKinds: () => labTileKinds, loadError: setRoomLoadError });
     /**
@@ -983,11 +989,9 @@ export function main() {
             latched: shownFrame()?.latched ?? null,
         }));
         // ⛓ CONTENT SETS TILE-3 — the placed tile kinds, beside drawWorld (the panel's own pass), by the declared kinds
-        //   of `?packs=` (none loaded: every placed kind is undeclared and draws the placeholder). Nothing without one.
-        drawMazeTileKinds(ctx, w, {
-            tilePx: TILE_PX, playerPos: shownFrame()?.player ?? null, fogEnabled: false, isTileVisible: () => true,
-            tileArt: labTileArt, tileKinds: labTileKinds ?? {},
-        });
+        //   of `?packs=`, else by its own pack (`mazeTilePacks.js`; not installed: the placeholder). Nothing without one.
+        //   Then the room's characters.
+        drawRoomExtras(ctx, w, { tilePx: TILE_PX, playerPos: shownFrame()?.player ?? null, ...labPictures.art() });
         // ⛓ F2 lab-maze-derived-view-copy (⚖ the maintainer R5 "with every feature drawn") — the features `drawWorld` has no art
         //   for (entry gates, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
         //   ⛔ Not in `drawWorld`: that is the panel's draw too. Draw only (⚖ design-13 D13-4).
@@ -3353,7 +3357,8 @@ export function main() {
                     deps: worldDeps,
                     rulesSchema,
                     parseOel: parseOelLevel,
-                    drawMazeStill: makeDrawRoomStill(),
+                    drawMazeStill: makeDrawRoomStill({ art: labPictures.art }),
+                    mazeStillKey: labPictures.stillKey,
                     compileOptions: worldCompileOptions(),
                     gameName: heldWorld.name ?? 'World',
                 })
@@ -3361,7 +3366,8 @@ export function main() {
                     rulesSchema,
                     exportDerivations: ensureExportRuns(),
                     openedForWorld: () => heldForWorld,
-                    drawRoomStill: makeDrawRoomStill(),
+                    drawRoomStill: makeDrawRoomStill({ art: labPictures.art }),
+                    stillKey: labPictures.stillKey,
                     blankSize: () => ({
                         width: Number($('editSetNewW').value),
                         height: Number($('editSetNewH').value),

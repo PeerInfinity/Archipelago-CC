@@ -1279,6 +1279,17 @@ describe('⛓⛓⛓ W4 — the REPORT rows a world can only answer PER PART', ()
      * a report must still derive for themselves — which is what makes a
      * `derivedParts`-less call produce the SAME rows at the OLD price.
      */
+    it('the small pictures\' key is the page\'s, in a set and for the maze rooms of a world', () => {
+        const stillKey = (cell) => ({ of: cell.payload });
+        const cell = { part: 'mz', payload: {} };
+        expect(mazeSetBindings({ stillKey }).stillKey(cell).of).toBe(cell.payload);
+        expect(mazeSetBindings({}).stillKey(cell)).toBe(cell.payload);
+        const h = w4Session();
+        const o = { parts: h.parts, deps: h.deps, parseOel: parseOelLevel };
+        expect(worldSetBindings({ ...o, mazeStillKey: stillKey }).stillKey(cell).of).toBe(cell.payload);
+        expect(worldSetBindings(o).stillKey(cell)).toBe(cell.payload);
+    });
+
     it('the per-part rows cost the report NOTHING to derive, and say the same thing', () => {
         const h = w4Session();
         let derives = 0;

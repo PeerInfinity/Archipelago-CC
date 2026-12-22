@@ -46,9 +46,10 @@ import {
     WORLD_FIELDS, exitsOfWorldRoom, isWorldSetRefusal, partAt, partRecordOf, partSpans,
     validateWorldForDownload, worldAdapterFns,
 } from '../procgenCore/worldSetAdapter.js';
-import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { slotName } from './mazeLibraryEntry.js';
 import { drawWorld, plainView } from './mazeRoomRender.js';
+import { drawRoomExtras } from './mazeLabExtras.js';
+import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { MazeAtlasDerivationError, deriveExportAtlasOf, emptyMazeOverlay } from './mazeAtlasDerivation.js';
 import { interiorExitCount } from './mazeLibraryEntry.js';
 import {
@@ -217,7 +218,7 @@ export function sniffSetDocument(doc) {
  * ⛓⛓⛓ **THE STILL — `drawWorld` ON THE PAYLOAD'S OWN WORLD.**
  *
  * ⚖ THE ONE-RENDERER LAW: `mountSetEditor` blits what it is handed and the page
- * draws its own substrate. ⛔ **THROUGH `deserializeMazeWorld`, NEVER
+ * draws its own substrate. ⛔ **THROUGH `deserializeMazeWorldWithKinds`, NEVER
  * `deserializeMazeLevel`** — the two spellings are `procgenMaze.js:270-281`'s
  * own warning (§27.1 #3): the LIBRARY payload carries AP-canonical exit and
  * location names and the LAB payload does not.
@@ -241,18 +242,21 @@ export function sniffSetDocument(doc) {
  * cell. ⛔ Never `TILE_PX`: that is the EDIT canvas's 20 px, and at 11 tiles it
  * would draw 220 px into a 96 px box.
  *
- * @param {{cellPx?: number}} [o]
+ * ⛓ With its special tiles and characters, as the open room shows them (⚖ the maintainer 2026-12-22, item 5).
+ *
+ * @param {{cellPx?: number, art?: Function}} [o] `art()`: `drawRoomExtras`' pictures, read at every draw
  * @returns {(canvas: object, cell: object, index: number) => string|null}
  */
-export function makeDrawRoomStill({ cellPx = OVERVIEW.cellPx } = {}) {
+export function makeDrawRoomStill({ cellPx = OVERVIEW.cellPx, art = () => ({}) } = {}) {
     return function drawRoomStill(canvas, cell) {
-        const world = deserializeMazeWorld(cell.payload);
+        const world = deserializeMazeWorldWithKinds(cell.payload);
         const tilePx = Math.max(1, Math.floor(cellPx / Math.max(world.width, world.height)));
         canvas.width = world.width * tilePx;
         canvas.height = world.height * tilePx;
         const ctx = canvas.getContext('2d');
         if (!ctx) return 'this canvas has no 2D context, so the room has no still';
         drawWorld(ctx, world, plainView({ tilePx }));
+        drawRoomExtras(ctx, world, { tilePx, ...art() });
         return null;
     };
 }
@@ -360,7 +364,7 @@ const refuseInterior = (entries) => {
  * written into the entry while the room is open. Only room 0 goes back to the host.
  */
 export function mazeSetBindings({
-    rulesSchema = null, drawRoomStill = null, blankSize = null, exportDerivations = null, openedForWorld = () => null,
+    rulesSchema = null, stillKey = (cell) => cell.payload, drawRoomStill = null, blankSize = null, exportDerivations = null, openedForWorld = () => null,
 } = {}) {
     return {
         adapterFns: {
@@ -464,7 +468,7 @@ export function mazeSetBindings({
         linkBound: () => ({ ok: true, why: null }),
         isRefusal: isMazeSetRefusal,
         rulesSchema,
-        stillKey: (cell) => cell.payload,
+        stillKey,
         /**
          * ⛓⛓ **EVERY MAZE ROOM IS `record`-EQUIVALENT, BY CONSTRUCTION**
          * (EDITOR v3 E3a, trap 722). A region-library ENTRY carries its whole
@@ -841,8 +845,8 @@ const SEEDLING_LOCATIONS = (parseOel) => Object.freeze({
 });
 
 /** ⛓ …and the maze's, taken from `mazeSetBindings` — the ONE authority there. */
-const MAZE_UI = (rulesSchema) => {
-    const b = mazeSetBindings({ rulesSchema });
+const MAZE_UI = (rulesSchema, stillKey) => {
+    const b = mazeSetBindings({ rulesSchema, stillKey });
     return Object.freeze({
         exits: Object.freeze({
             valueOf: b.exits.valueOf,
@@ -860,8 +864,8 @@ const MAZE_UI = (rulesSchema) => {
 };
 
 /** ⛓ The UI half for one part descriptor, by its KIND. */
-function partUi(part, { rulesSchema, parseOel }) {
-    if (part.kind === 'region-library') return MAZE_UI(rulesSchema);
+function partUi(part, { rulesSchema, parseOel, mazeStillKey }) {
+    if (part.kind === 'region-library') return MAZE_UI(rulesSchema, mazeStillKey);
     return Object.freeze({
         exits: SEEDLING_EXITS,
         locations: SEEDLING_LOCATIONS(parseOel),
@@ -887,17 +891,18 @@ function partUi(part, { rulesSchema, parseOel }) {
  * @param {object} o.deps          its `deps`, keyed by part id
  * @param {object} [o.rulesSchema]
  * @param {Function} [o.drawMazeStill] `makeDrawRoomStill()` — the maze's painter
+ * @param {Function} [o.mazeStillKey] its rooms' `stillKey` (`createLabPictures`)
  * @param {Function} o.parseOel
  * @param {object} [o.compileOptions] the maze row's `gridFor` and any injected
  *   `sidecarBuilders` (W2 §8.5) — the page builds it, this file threads it
  * @param {string} [o.gameName]
  */
 export function worldSetBindings({
-    parts = [], deps = {}, rulesSchema = null, drawMazeStill = null, parseOel = null,
+    parts = [], deps = {}, rulesSchema = null, drawMazeStill = null, mazeStillKey = undefined, parseOel = null,
     compileOptions = {}, gameName = 'World',
 } = {}) {
     const byId = new Map(parts.map((p) => [p.id, p]));
-    const ui = new Map(parts.map((p) => [p.id, partUi(p, { rulesSchema, parseOel })]));
+    const ui = new Map(parts.map((p) => [p.id, partUi(p, { rulesSchema, parseOel, mazeStillKey })]));
     const uiOf = (id) => ui.get(id) ?? null;
     const partOfCell = (cell) => byId.get(cell?.part) ?? null;
 
