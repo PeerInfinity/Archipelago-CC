@@ -2467,8 +2467,8 @@ export function main() {
     };
 
     /**
-     * Shows a room that was just loaded. In EDIT the arm is mounted again, as a mode switch does it: the tool holds the
-     * session it was mounted on, and `adopt` has made a new one.
+     * Shows a room that was just loaded. In EDIT the arm is mounted again, as a mode switch does it, so the armed tool, a
+     * marked area and the clip of the room before don't come along.
      */
     const renderLoaded = () => (params.source === SOURCES.EDIT ? mount(SOURCES.EDIT, 'a room was loaded') : render());
 
