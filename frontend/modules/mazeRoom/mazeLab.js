@@ -1107,6 +1107,9 @@ export function applyDirective(state, spec, index) {
         baseRecord: record,
         edits: Object.freeze([]),
         keptTemplates: Object.freeze([...state.keptTemplates, template]),
+        // The solve that kept it is a solve of this room (⚖ the maintainer 2026-12-22); the things seated since block nothing.
+        certification: out.solve.certification,
+        certified: true,
         beforeAttempt: Object.freeze({ state, attempt: recorded }),
     });
 }

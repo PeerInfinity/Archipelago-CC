@@ -225,7 +225,8 @@ const testAttemptUndo = (tc) => inRoomPage(tc, async ({ lab, at, said, level, wa
     const painted = JSON.stringify(level());
     const again = await attempt(`${label}, again`);
     tc.assertEqual(`${label}: the same ATTEMPT lands at the same place`, JSON.stringify(landed), JSON.stringify(again));
-    tc.reportCondition(`${label}: the wall is there straight after KEPT`, tileAt(spot) === 1);
+    tc.reportCondition(`${label}: the wall is there straight after KEPT, and the room is certified`,
+      tileAt(spot) === 1 && /(^| )CERTIFIED — the oracle walked \d+ step/.test(state().identity));
     source('edit');
     await wait(() => tileAt(spot) === 1 && at('editNote').textContent === 'no manual edits since the last ATTEMPT.', `${label}: …and in EDIT, where the note says what is counted`);
 

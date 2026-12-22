@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-    agreementWithPayload, applyEdits, generateStep, generateWithDirectives, labPayload, loadPayload, paletteFor, projectSession, savedLevelOf, undoEdit,
+    agreementWithPayload, applyEdits, certifyInto, describeState, generateStep, generateWithDirectives, labPayload, loadPayload, paletteFor, planFrames,
+    projectSession, savedLevelOf, solveState, undoEdit,
 } from './mazeLab.js';
 import { ATTEMPT_UNDO_TEXTS, arrive, attemptOn, noEditsText, redoOn, undoOn } from './mazeLabAttemptUndo.js';
 
@@ -128,6 +129,32 @@ describe.each(Object.entries(ROOMS))('a room %s', (_name, room) => {
         const back = undo(keep(press(room(), setTile(P, 'wall')), on(Q)));
         expect(tile(redo(back), Q)).toBe(1);
         expect(redoOn(then(undo(keep(press(room(), setTile(P, 'wall')), on(Q)))))).toBe(null);
+    });
+
+    it('the certificate is that of the room on screen: the ATTEMPT\'s own solve, then the one before it', () => {
+        const start = room();
+        const solved = { ...start, state: certifyInto(start.state, start.session) };
+        const line = (at) => describeState(at.state).split('  ·  ').find((s) => s.includes('CERTIFIED'));
+        const before = solved.state.certification.steps;
+        // a column of walls with its gap at the far end; then the oracle's walk of this room, step by step in the engine
+        const column = [0, 1, 2, 3, 4, 5].map((y) => on([3, y]));
+        const kept = column.reduce((at, spec) => keep(at, spec), solved);
+        const { steps } = kept.state.certification;
+        const frames = planFrames(kept.state, solveState(kept.state));
+        expect(frames).toHaveLength(steps + 1);
+        const goal = [...kept.state.record.exits.values()][0];
+        expect(frames.at(-1).player).toMatchObject({ x: goal.x, y: goal.y });
+        expect(steps).toBeGreaterThan(before);
+        expect(line(kept)).toBe(`CERTIFIED — the oracle walked ${steps} step(s) to the goal`);
+        expect(kept.state.certified).toBe(true);
+        expect(refuse(kept).state.certification).toBe(kept.state.certification);
+        let back = press(refuse(kept), setTile(P, 'wall'));
+        expect(line(back)).toMatch(/^UNCERTIFIED/);
+        for (let i = 0; i <= column.length; i += 1) back = undo(back);
+        expect(back.state.certified).toBe(true);
+        expect(line(back)).toBe(`CERTIFIED — the oracle walked ${before} step(s) to the goal`);
+        const plain = undo(keep(room(), on(Q)));
+        expect(line(plain)).toMatch(/^UNCERTIFIED/);
     });
 
     it('UNDO after "CLEAR the directives": the room and the lines from before the ATTEMPT', () => {

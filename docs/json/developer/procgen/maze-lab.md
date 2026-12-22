@@ -50,6 +50,7 @@ ATTEMPT treats a kept template's tiles as built on. RESET, STEP, RUN-ALL and WAL
 UNDO takes back a kept ATTEMPT first, then the edits made before it, in every room (⚖ the maintainer 2026-12-22). `mazeLabAttemptUndo.js` holds this for the page:
 
 - A kept ATTEMPT's room is a new base with an empty edit list, so the edit count and the download's name count the edits since then. The state before it hangs on the new one (`beforeAttempt`), and UNDO on the empty list goes back to it whole: room, edits, directive list, trace and certificate. The same ATTEMPT pressed again lands at the same place.
+- The certificate after a kept ATTEMPT is that ATTEMPT's own solve; an edit after it makes the room uncertified, UNDO brings the earlier certificate back, and a refused ATTEMPT leaves it alone.
 - REDO brings the remembered room back, then the edits made after the ATTEMPT. A new edit, another ATTEMPT, "CLEAR the directives" or a change of the roster ends it.
 - A refused ATTEMPT adds its line to the directive list and changes nothing else; UNDO and REDO of the edits go on.
 - A new or loaded room has no state before it, and the saved file never has one: after a load UNDO starts afresh.
