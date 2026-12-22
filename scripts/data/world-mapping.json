@@ -110,12 +110,12 @@
     "world_directory": "adventure"
   },
   "Aquaria": {
-    "exporter_path": "exporter/games/official/aquaria.py",
-    "exporter_size": 1889,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Aquaria",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Aquaria.yaml",
     "world_directory": "aquaria"
@@ -1100,12 +1100,12 @@
     "world_directory": "toem_rule_builder_worldgen"
   },
   "TUNIC": {
-    "exporter_path": "exporter/games/official/tunic.py",
-    "exporter_size": 3136,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "TUNIC",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "TUNIC.yaml",
     "world_directory": "tunic"
@@ -1155,12 +1155,12 @@
     "world_directory": "tww"
   },
   "The Witness": {
-    "exporter_path": "exporter/games/official/witness.py",
-    "exporter_size": 27507,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "The Witness",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "The Witness.yaml",
     "world_directory": "witness"

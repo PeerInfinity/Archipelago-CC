@@ -85,10 +85,10 @@ no guess: the page turns it back into a call of `can_x`.
 HELPER_MODULES = ['worlds.alttp.StateHelpers', 'worlds.alttp.Shops']
 ```
 
-### Example: TUNIC
+### Example: Overcooked! 2
 
 ```python
-HELPERS_TO_PRESERVE = {'has_combat_reqs', 'check_combat_reqs', 'has_required_stats', ...}
+HELPERS_TO_PRESERVE = {'has_requirements_for_level_star', 'has_requirements_for_level_access'}
 ```
 
 ## Rule Analysis Configuration
@@ -190,7 +190,7 @@ These attributes affect how the frontend evaluates rules at runtime.
 USE_AUTO_INDIRECT_CONDITIONS = True  # Needed for can_buy_unlimited checking shop regions
 ```
 
-### Example: Witness / DLCQuest
+### Example: DLCQuest
 
 ```python
 ADD_SPHERE_ITEMS_UPFRONT = True
@@ -208,7 +208,8 @@ Beyond class attributes, handlers can override these methods for custom behavior
 | `get_item_data(world)` | Customize item data export (e.g., add virtual event items). |
 | `get_game_info(world)` | Add game-specific metadata to the export. |
 | `get_helper_definitions(world)` | Add custom helper definitions beyond auto-discovery. |
-| `get_progression_mapping(world)` | Export progressive item mappings, and the counters the world's own `collect()` adds up (`type: "additive"`, found by `exporter/games/base/collect_counters.py`; a counter that does not simply add up is left out). |
+| `get_progression_mapping(world)` | Export progressive item mappings, and the counters the world's own `collect()` adds up (`type: "additive"`, found by `exporter/games/base/collect_counters.py`; a counter that does not simply add up is left out), and the items for which `collect()` hands out another item. |
+| `postprocess_regions(multiworld, player)` | Called before the regions are read and before the sphere log is made. By default it lists the regions that the world connected without adding them to the multiworld; call `super()` to keep that. |
 | `should_preserve_as_helper(func_name)` | Return True to keep a specific function as a helper call. |
 | `get_collection_length(name)` | Return known collection lengths for binary op optimization. |
 | `clear_discovered_helpers()` | Reset caches between player exports. |
