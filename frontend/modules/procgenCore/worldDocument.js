@@ -306,13 +306,22 @@ export function renumberWorldLinks(links, partId, mapOldToNew) {
 const ordersExactly = (order, keys) => Array.isArray(order) && order.length === keys.length
     && new Set(order).size === keys.length && keys.every((id) => order.includes(id));
 
+/** ⚖ the maintainer 2026-12-22 — why this world's `part_order` can't be followed, or null. No button makes such a file: it was changed by hand, or damaged. */
+export function partOrderRefusal(world) {
+    const keys = Object.keys(world?.parts ?? {});
+    const order = world?.part_order;
+    if (order === undefined || ordersExactly(order, keys)) return null;
+    const says = Array.isArray(order) && order.length > 0 && order.every((id) => typeof id === 'string') ? order.join(', ') : JSON.stringify(order);
+    return `this world's "part_order" must name each of its parts exactly once. Its parts are ${keys.join(', ')}; the list says ${says}.`;
+}
+
 /**
  * The part ids this world declares, in ITS order — which is the order the composite grid concatenates them in, the
  * order the merge walks, and what makes the first one the start.
  *
  * ⛓ `part_order` is that order. ⛔ The order of the KEYS is not: the document library writes them sorted, and
  * JavaScript lists a key like "1" first whatever it was given. Without the field (a world made before it) the keys are
- * all there is. ⛔ A list that does not name exactly the parts is not followed; `worldErrors` refuses it.
+ * all there is. ⛔ A list that does not name exactly the parts is not followed; `partOrderRefusal` names it, and such a file isn't loaded.
  * ⛔ Every reader of the order asks HERE.
  */
 export function partIdsOf(world) {
@@ -392,6 +401,8 @@ export function worldErrors(world, { docs = null, roomCounts = null } = {}) {
             + 'doc_id?}} — the parts are what a world IS');
         return errors;
     }
+    const orderRefusal = partOrderRefusal(world);
+    if (orderRefusal) errors.push(orderRefusal);
     const ids = partIdsOf(world);
     for (const id of ids) {
         try {

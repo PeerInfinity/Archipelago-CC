@@ -87,10 +87,16 @@ describe('emptyWorld — the manifest, the overlays and no links', () => {
         expect(worldErrors(old)).toEqual([]);
     });
 
-    it('a list that does not name exactly the parts is not followed', () => {
-        for (const part_order of [null, 'seed', [], ['seed'], ['seed', 'seed'], ['seed', 'other'], ['seed', 'mz', 'other'], ['seed', 'mz', 'mz'], [0, 1], { 0: 'seed', length: 2 }]) {
-            expect(partIdsOf({ ...emptyWorld(PARTS()), part_order })).toEqual(IDS);
-        }
+    /** ⚖ the maintainer 2026-12-22, word for word. ⛔ MUTANT: a list with a part named twice followed → rooms of the other part are gone. */
+    it.each([
+        [['seed', 'seed'], 'seed, seed'], [['seed'], 'seed'], [['seed', 'other'], 'seed, other'], [['seed', 'mz', 'mz'], 'seed, mz, mz'],
+        [[], '[]'], [[0, 1], '[0,1]'], [null, 'null'], ['seed', '"seed"'], [{ 0: 'seed', length: 2 }, '{"0":"seed","length":2}'],
+    ])('the list %j does not name exactly the parts: it is refused by name, and not followed', (part_order, says) => {
+        const world = { ...emptyWorld(PARTS()), part_order };
+        expect(partIdsOf(world)).toEqual(IDS);
+        expect(worldErrors(world)).toEqual([
+            `this world's "part_order" must name each of its parts exactly once. Its parts are seed, mz; the list says ${says}.`,
+        ]);
     });
 
     it('refuses a part with no overlay, a duplicate id, an unknown kind and no parts at all', () => {

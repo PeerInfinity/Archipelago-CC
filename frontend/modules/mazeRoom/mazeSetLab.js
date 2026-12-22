@@ -36,7 +36,7 @@ import { classifyDocument } from '../presets/documentBundle.js';
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
 import { OVERVIEW, inertRulesOf, overlayLocationCount, ownReportText } from '../procgenCore/setEditorCore.js';
 import { deriveWorldAtlasOf, worldRulesJsonOf } from '../procgenCore/worldDerivation.js';
-import { partIdsOf } from '../procgenCore/worldDocument.js';
+import { partIdsOf, partOrderRefusal } from '../procgenCore/worldDocument.js';
 /**
  * ⛓ THE MAZE FLAVOUR'S NAME, from the module that DEFINES it — never the
  * literal `'maze'` typed here (W1 §7.1 #2's rule, one substrate over: a literal
@@ -586,6 +586,8 @@ export function worldPartDescriptors({
     const parts = [];
     const deps = {};
     const seen = new Set();
+    const orderRefusal = partOrderRefusal(world);
+    if (orderRefusal) errors.push(orderRefusal);
     for (const id of partIdsOf(world)) {
         const row = world.parts[id];
         if (seen.has(row?.kind)) {
