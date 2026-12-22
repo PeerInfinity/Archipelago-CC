@@ -2,9 +2,12 @@
  * The characters, objects and notes of a room open in the maze lab (⚖ the maintainer 2026-12-22): kept, moved off what is
  * built, taken by the eraser, and back where they were on UNDO.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createEditSession, group, rectClearOps, rectCopy, rectPasteOps } from '../procgenCore/editCore.js';
+import { parseRegionLibrary } from '../procgenPipeline/regionLibraryLoader.js';
 import { payload } from '../procgenPipeline/roomPack.fixture.js';
+import { derivedRoomCopyOf } from './mazeDerivedCopy.js';
 import { createMazeEditAdapter } from './mazeEditAdapter.js';
 import { oneRoomLibrary } from './mazeHandRule.fixtures.js';
 import { freeWorldCells } from './mazeLabThings.js';
@@ -12,7 +15,7 @@ import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { MazeRoomEditor, PALETTE_TYPES, applyEditOp } from './mazeRoomEditor.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
-import { MAZE_CAPTURE_DEPS, closeRoomSession, createMazeSetAdapter, createSetSession, setRecord } from './mazeSetAdapter.js';
+import { MAZE_CAPTURE_DEPS, closeRoomSession, createMazeSetAdapter, createSetSession, downloadLibrary, setRecord } from './mazeSetAdapter.js';
 import { freeFloorCells } from './mazeThings.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 
@@ -66,6 +69,42 @@ describe('a room is read and closed with its things', () => {
         expect(closeRoomSession(set, room, 0).applied).toBe(false);
         expect(saved(set).things).toEqual(things);
         expect(libraryRoomOf(room.record()).things).toEqual(things);
+    });
+
+    it('the downloaded set, opened again, has every thing, also one on a taken tile', () => {
+        const things = KINDS.map((kind, i) => thing(`t${i}`, kind, 2 + i, 1));
+        const p = payload({ things });
+        p.tiles[p.width + 3] = 1; // under the object
+        const { library } = downloadLibrary(setOf(p));
+        const again = parseRegionLibrary(JSON.stringify(library));
+        expect(again.errors).toEqual([]);
+        expect(again.library.entries[0].payload.things).toEqual(things);
+    });
+
+    it('a room that moved while it was open is written with its things where it is now', () => {
+        const p = payload({ things: [thing('a', 'character', 2, 1)] });
+        const set = setOf(p);
+        const library = structuredClone(set.record().library);
+        library.entries.push({ ...structuredClone(library.entries[0]), entry_id: 'second', payload: { ...structuredClone(library.entries[0].payload), things: [thing('b', 'object', 2, 1)] } });
+        const two = createSetSession(createMazeSetAdapter(), setRecord(library));
+        const room = open(library.entries[0].payload);
+        expect(room.apply(wall(2, 1)).ok).toBe(true);
+        const moved = two.apply({ op: 'reorder', order: [1, 0] });
+        expect(moved.ok, moved.description).toBe(true);
+        closeRoomSession(two, room, 1);
+        const [first, second] = two.record().library.entries.map((e) => e.payload.things);
+        expect(first).toEqual([thing('b', 'object', 2, 1)]);
+        expect(second.map((t) => [t.id, t.x === 2 && t.y === 1])).toEqual([['a', false]]);
+    });
+
+    it('"Make an editable copy" of a Seedling room keeps them', () => {
+        const doc = JSON.parse(readFileSync(new URL('../../presets/seedling_atlas_maze/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
+        const [regionId, { playable_payload: p }] = Object.entries(doc.preset_sidecars['1']).find(([, s]) => freeFloorCells(s.playable_payload).length >= KINDS.length);
+        const cells = freeFloorCells(p);
+        const things = KINDS.map((kind, i) => thing(`t${i}`, kind, cells[i].x, cells[i].y));
+        const copy = derivedRoomCopyOf({ ...p, things }, { regionId });
+        expect(copy.ok, JSON.stringify(copy.losses)).toBe(true);
+        expect(copy.entry.payload.things).toEqual(things);
     });
 
     it('a thing of a new region has no tile yet: the saved room gives it a free one', () => {
@@ -225,11 +264,7 @@ describe('the ways back into a world: the pipeline, the APWorld Editor and the M
         for (const ops of [[], [wall(5, 1)]]) expect(back(payload({ things }), ops, deps).things).toEqual(things);
     });
 
-    it('LIMIT, as before: an object or a note without a free tile is not in the world\'s room', () => {
-        for (const kind of ['object', 'info']) expect(back(crowded([thing('a', kind, 2, 1)]), [wall(2, 1)])).not.toHaveProperty('things');
-    });
-
-    it('an object that waits unseen under a special tile: the save is refused, with its name and its tile', () => {
+    it('an object left under a special tile by a page that didn\'t check at CLOSE: the save is refused, with its name and its tile', () => {
         expect(() => back(crowded([thing('a', 'object', 2, 1)]), [{ op: 'setTileKind', x: 2, y: 1, kind: 'my:rug' }]))
             .toThrow('places the tile kind "my:rug" on (2,1), where the region\'s thing "The a" stands: a tile kind goes on an empty floor cell. Place it elsewhere.');
     });

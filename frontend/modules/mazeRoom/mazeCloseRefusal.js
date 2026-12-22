@@ -23,6 +23,8 @@ export const CLOSE_REFUSAL_TEXTS = Object.freeze({
     /** ⚖ the maintainer 2026-12-20: a sentence of its own, without `notClosed`. */
     linkedFromPart: (room, exit, part) => `Room ${room} was not closed: exit ${exit} was deleted, but a link from part "${part}" `
         + 'leads to it. Remove that link or undo the deletion.',
+    /** ⚖ the maintainer 2026-12-22, 639edeb2, question 2 = A: a room that goes back into a world. */
+    noFreeTile: (name) => `No free tile is left for "${name}". Free a floor tile first.`,
     tooManyPositions: () => "Its blocks can be pushed into too many different positions to work out the room's rules. "
         + 'Remove a block, or undo your last edits. Then close the room.',
     noRule: (obstacle) => `The obstacle ${obstacle} has no rule that can be used in a room with blocks. Erase it, or undo `
@@ -79,6 +81,7 @@ export function worldLinkToDeletedExit(links, { part, room, entry, world }) {
  */
 export function mazeCloseRefusalText(error, { record, room, world, shown = room }) {
     const opening = CLOSE_REFUSAL_TEXTS.notClosed(shown, record?.library?.entries?.[room]?.entry_id);
+    if (error?.loss?.noTileFor !== undefined) return `${opening} ${CLOSE_REFUSAL_TEXTS.noFreeTile(error.loss.noTileFor)}`;
     if (error?.loss) return `${opening} ${closedRoomLossSentence(error.loss)}`;
     return `${opening} ${reasonOf(String(error?.message ?? error), { record, room, world, shown })}`;
 }

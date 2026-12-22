@@ -89,6 +89,11 @@ describe('what a room is refused for', () => {
         const found = partsOf(extra());
         expect(found === null ? null : [...found].sort()).toEqual(parts);
     });
+    it.each([['an object', VASE, 'objects'], ['a note', NOTE, 'notes']])('%s that waits under a wall for a free tile', (_, t, part) => {
+        const p = payload({ things: [t] });
+        p.tiles[t.y * p.width + t.x] = 1;
+        expect(lossOf(p)?.parts).toEqual([part]);
+    });
     it('a placed copy is never given such a tile or thing', () => {
         for (const extra of [WATER(), LEDGE(), { things: [VASE, NOTE] }]) {
             const world = readPlacedRoom(payload(extra));

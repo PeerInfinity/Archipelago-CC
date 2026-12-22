@@ -146,6 +146,13 @@ export function placeThings(payload, things, regionId) {
     return seatThings(freeFloorCells(payload), things, regionId).filter((t) => t !== null);
 }
 
+/** The things of a payload that no free cell is left for: `placeThings` would leave them out. */
+export function thingsWithoutCell(payload) {
+    const things = payload?.things ?? [];
+    const seated = seatThings(freeFloorCells(payload), things, null);
+    return things.filter((_, i) => seated[i] === null);
+}
+
 /** Does the thing have a tile? One of a new region has none until its room is written. */
 export const hasTile = (t) => Number.isInteger(t?.x) && Number.isInteger(t?.y);
 

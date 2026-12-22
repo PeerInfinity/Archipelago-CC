@@ -602,8 +602,8 @@ export function main() {
     let heldOriginal = null;
     let pendingOriginal = null;
     /**
-     * pipeline-edit-lost-parts — room 0 as the host sent it, when its load said that the closed room goes into a generated
-     * world (`destination`); else null. Held, replaced and dropped with `heldOriginal`.
+     * pipeline-edit-lost-parts — `{destination, payload}`: room 0 as the host sent it, when its load said which kind of
+     * world the closed room goes back into; else null. Held, replaced and dropped with `heldOriginal`.
      */
     let heldForWorld = null;
     let pendingDestination = null;
@@ -3470,7 +3470,8 @@ export function main() {
         // ⛓ F2 — the host's original rides THIS load only; any other load drops the one held before
         heldOriginal = pendingOriginal;
         pendingOriginal = null;
-        heldForWorld = pendingDestination === null ? null : structuredClone(res.library.entries[0]?.payload ?? null);
+        const sent = pendingDestination === null ? null : res.library.entries[0]?.payload;
+        heldForWorld = sent ? { destination: pendingDestination, payload: structuredClone(sent) } : null;
         pendingDestination = null;
         setSource = how;
         try {

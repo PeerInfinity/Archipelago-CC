@@ -59,7 +59,7 @@ import {
     setRecord as mazeSetRecord, validateForDownload, whatLinksHere,
 } from './mazeSetAdapter.js';
 import { CLOSE_REFUSAL_TEXTS, mazeCloseRefusalText, worldLinkToDeletedExit } from './mazeCloseRefusal.js';
-import { addedPartsLoss } from './mazeWorldLoss.js';
+import { closedRoomLoss } from './mazeWorldLoss.js';
 /**
  * ⛓⛓ EDITOR INTEGRATION W4 — **SEEDLING'S DOCUMENT HALF, AND ONLY THAT.** See
  * the WORLD section's docblock: `mazeRoom/` is under no `bindingContract` rule
@@ -359,8 +359,8 @@ const refuseInterior = (entries) => {
 };
 
 /**
- * `openedForWorld`: room 0 as the host sent it, when the host puts the closed room into a generated world
- * (`labProtocol.LAB_DESTINATIONS`), else null. The room is compared with THAT, not with the set's entry: a hand rule is
+ * `openedForWorld`: `{destination, payload}`, room 0 as the host sent it, when the host puts the closed room back into a
+ * world (`labProtocol.LAB_DESTINATIONS`), else null. The room is compared with THAT, not with the set's entry: a hand rule is
  * written into the entry while the room is open. Only room 0 goes back to the host.
  */
 export function mazeSetBindings({
@@ -385,7 +385,7 @@ export function mazeSetBindings({
             },
             closeRoomSession: (set, open, room) => {
                 const opened = room === 0 ? openedForWorld() : null;
-                return closeRoomSession(set, open, room, opened ? { lossOf: (payload) => addedPartsLoss(payload, opened) } : {});
+                return closeRoomSession(set, open, room, opened ? { lossOf: (payload) => closedRoomLoss(payload, opened) } : {});
             },
             closeRefusalText,
             download: (session) => {
