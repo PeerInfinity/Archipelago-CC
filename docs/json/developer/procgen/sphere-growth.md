@@ -65,7 +65,7 @@ An atlas entry differs from a library entry in ways that are all consequences of
 
 - It is placed **at most once** per world (two copies of the starting house would duplicate its location identity), and the placed region takes the **map's own name**.
 - Its access rules are **authored**, carried in with the entry, and the driver's gate is **AND-composed** onto them rather than replacing them — overwriting would hand the player a route the real game charges for.
-- Surplus exits are **pruned** (a real region has more ways out than a cell has sides) and the arrival is retargeted to the projection's own entrance tile, because the grid-mirror tile is very likely a wall.
+- Surplus exits are **pruned** (a real region has more ways out than a cell has sides) and the arrival is retargeted to the projection's own entrance tile, because the grid-mirror tile is very likely a wall. The back-exit stands on that tile, so if it is the last free tile beside an exit this world uses, the arrival moves to the nearest free tile that closes no used exit (`arrivalClosingNoExit`, `mazeLibraryEntry.js`). In a room without such a tile it stays, and the generator's `stats.atlasNotes` says so.
 - It offers exactly the locations the map was marked with, and they keep their in-game names.
 - **An atlas region hosts no children.** Its exits are gated by the map's own rules, and the planner assigns child gates before the entry is fit-selected, so it cannot know whether an ungated exit will be available — declining keeps the stratification invariant exact.
 

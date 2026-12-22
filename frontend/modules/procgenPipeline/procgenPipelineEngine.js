@@ -6256,7 +6256,7 @@ function keepAuthoredRule(entry, pipelineRule) {
  * retained exit. Draws no rng. Returns { region, notes }.
  */
 function buildSphereAtlasRegion(sourceId, entry, {
-    region_id, exitPlans, locations, neededSides, held = null,
+    region_id, exitPlans, locations, neededSides, held = null, arrivalIsExit = false,
 }) {
     const adapter = getAdapter(entry.substrate);
     if (typeof adapter.instantiateAtlasEntryForSpecs !== 'function') {
@@ -6275,6 +6275,7 @@ function buildSphereAtlasRegion(sourceId, entry, {
         exitRules,
         locationSpecs: locations.map((l) => ({ item: l.item })),
         fillerItem: LIBRARY_SLOT_FILLER_ITEM,
+        arrivalIsExit,
         ...(held ? { held } : {}),
     });
 
@@ -6309,7 +6310,7 @@ function buildSphereAtlasRegion(sourceId, entry, {
     // out loud if any other path ever reaches it.
     const byTile = new Map();
     for (const ex of [...getRegionExits(region).values(),
-        ...(entry.entrance_tile ? [{ exit_id: '<driver back-exit>', ...entry.entrance_tile }] : [])]) {
+        ...(entry.entrance_tile ? [{ exit_id: '<driver back-exit>', ...region.entrance }] : [])]) {
         const key = `${ex.x},${ex.y}`;
         if (byTile.has(key)) {
             throw new Error(
@@ -7107,7 +7108,7 @@ function* realiseOneSphereNode(grid, node, tree, rng, {
         const placed = atlasSource.instantiate({
             region_id, regionSize, exitPlans, locations, entranceSide,
             entryGate: node.gate, entryGateCounts: node.gateCounts, regionParams,
-            atlasEntryId: node.atlasEntry, ...heldSpec,
+            atlasEntryId: node.atlasEntry, arrivalIsExit: assumeBidirectional && parentNode != null, ...heldSpec,
         });
         region = placed.region;
         if (stats && placed.notes.length > 0) {
