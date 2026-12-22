@@ -271,6 +271,20 @@ def one_fraction_or_another(state):
     return share
 
 
+def either_side_adds(state, first):
+    total = 0.1 * state.count("C", P) + 0.2 * state.count("B", P)
+    if state.has("A", P) == first:
+        total += 0.3 * state.count("D", P)
+    return total
+
+
+def less_and_less(state):
+    total = 1.7
+    for item in "ABCD":
+        total -= 0.3 * state.count(item, P)
+    return total
+
+
 def imports_inside(state):
     from math import ceil as up
     import itertools as it
@@ -369,6 +383,9 @@ READABLE = {
     **{f"tenths from the other side, {n}": lambda state, n=n: n / 10 - 0.1 <= tenths(state) - 0.1 for n in range(1, 9)},
     **{f"a choice of fractions, {n}": lambda state, n=n: one_fraction_or_another(state) * 10 >= n
        for n in range(1, 11)},
+    **{f"fractions added on the {first} side, {n}": lambda state, n=n, first=first:
+       either_side_adds(state, first) * 10 >= n for n in range(1, 9) for first in (True, False)},
+    **{f"fractions taken away, {n}": lambda state, n=n: less_and_less(state) * 10 >= n for n in range(-9, 17, 3)},
     "a sum of fractions less another": lambda state: 1 - tenths(state) - (0.2 * state.count("C", P) + 0.1) > 0.3,
     "a fraction of a sum": lambda state: (state.count("C", P) + state.count("B", P)) * 0.7 >= 2.1,
     "doubled, then a fraction": lambda state: state.count("C", P) * 2 * 0.35 >= 2.1,
@@ -389,6 +406,15 @@ def test_one_reader_gives_the_same_rules_as_a_new_one_for_each():
     reader = BuiltRuleReader(P)
     for rule in [*READABLE.values(), *READABLE.values()]:
         assert reader.read(rule) == BuiltRuleReader(P).read(rule)
+
+
+def test_turning_a_condition_twice_gives_it_back():
+    from exporter.analyzer.built_rules.values import both, either, has, negate
+    a, b, c = has("A"), has("B"), has("C")
+    mixed = either(negate(a), negate(b), both(negate(c), a))
+    assert negate(negate(mixed)) is mixed
+    # one negation is less than two
+    assert negate(both(a, b)).node == {"type": "not", "condition": both(a, b).node}
 
 
 def test_no_negation_is_left_where_none_is_needed():

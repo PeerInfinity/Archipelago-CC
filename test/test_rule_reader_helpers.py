@@ -291,6 +291,7 @@ class Collector(World):
         held[item.name] += change
         if item.name.endswith("Bone") and (not before or not held[item.name]):
             held["bones"] += change
+            held["weight"] += change * (3 if item.name == "Red Bone" else 5)
         if item.name == "Coin":
             held["purse"] = held["Coin"] * held["Coin"]
         return True
@@ -311,6 +312,16 @@ def test_a_counter_of_different_items_is_a_sum_over_them():
                      "one": {"type": "state_method", "method": "has_from_list_unique",
                              "args": [constant(["Blue Bone", "Red Bone"]), constant(1)]}} or \
         rules["one"] == {"type": "or", "conditions": both["conditions"]}
+
+
+def test_first_copies_can_count_differently():
+    from test.test_rule_reader import answer as full_answer
+    for need in (3, 4, 6):
+        rule = read({"a": lambda state: state.prog_items[1]["weight"] >= need}, Collector())[0]["a"]
+        for red, blue in ((0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1)):
+            state = CollectionState(Collector().multiworld)
+            state.prog_items[1].update({"Red Bone": red, "Blue Bone": blue})
+            assert bool(full_answer(rule, state)) == (3 * bool(red) + 5 * bool(blue) >= need), (need, red, blue)
 
 
 def test_a_counter_the_page_does_not_follow_is_not_read():
@@ -416,6 +427,24 @@ def test_a_fault_while_reading_costs_only_the_new_rules(caplog):
         return MB
     done = reread_rules(data, sources, 1, None, file_size)
     assert done["failed"] == 1 and json.dumps(data) == before and "failed, all are kept" in caplog.text
+
+
+def test_a_fault_while_the_new_rules_are_in_place(monkeypatch):
+    def broken(*_):
+        raise KeyError("no table")
+    monkeypatch.setattr(rule_repair, "helper_table", broken)
+    data, sources = export(LONG, {"a": UNREADABLE})
+    before = json.dumps(data)
+    assert reread_rules(data, sources, 1, None, lambda: MB)["failed"] == 1 and json.dumps(data) == before
+
+
+def ItemCheck(state, player):
+    return state.has("Fins", player)
+
+
+def test_a_helper_never_has_the_name_of_a_rule_of_the_page():
+    assert "ItemCheck" in rule_repair.PAGE_RULES
+    assert read({"a": lambda state: ItemCheck(state, 1)})[0]["a"] == helper("ItemCheck__2")
 
 
 def test_such_a_file_has_an_end_too(monkeypatch, caplog):
