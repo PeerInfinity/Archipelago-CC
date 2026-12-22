@@ -2837,8 +2837,8 @@ function execWand(run, perTick, resolved, ctx) {
  * With no wand or no stand the obstacle keeps no row and the refusal is today's, with a gate sentence that says which
  * (`obstacleGateFor`). OFF: nothing here is read. `SEEDLING_LAVATRAP_WAND=1` / `withLavaTrapWand(enabled, fn)`.
  */
-export const LAVATRAP_WAND = { enabled: globalThis.process?.env?.SEEDLING_LAVATRAP_WAND === '1' };
-export const LAVATRAP_WAND_DEFAULT = false;
+export const LAVATRAP_WAND = { enabled: globalThis.process?.env?.SEEDLING_LAVATRAP_WAND !== '0' };
+export const LAVATRAP_WAND_DEFAULT = true;
 /** The stands one application may play on the run before it refuses. */
 export const LAVATRAP_WAND_TRIES = 6;
 
