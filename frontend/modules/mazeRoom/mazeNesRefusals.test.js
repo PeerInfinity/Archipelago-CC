@@ -292,6 +292,32 @@ describe('the NES view comes up at a region load: a walk ends once, with one ans
         refusedOnce('S');
     });
 
+    /** The real queue walks in S, in the JS view; the NES setting; then `leave`, or its own way out. How the queue was answered, and where it stands. */
+    async function queueLeaves(leave) {
+        settings.view = 'js';
+        await enter('S');
+        startQueue();
+        await settle(700);
+        expect([p._visualizer.isRunning(), loops._delegatedAction?.sourceRegion, at() === '1,2']).toEqual([true, 'S', false]);
+        settings.view = 'nes';
+        heard.length = 0;
+        leave?.();
+        await settle(30000);
+        const progress = loops.getActionQueue().map((a) => loops.actionQueueManager.getProgress(a.pathIndex));
+        return [of('gameState:regionChanged').map((d) => d.newRegion), of('loops:substrateActionCompleted').map((d) => d.completed), loops.currentActionIndex, progress];
+    }
+
+    it('the queue\'s walk goes out by the exit its block wants: that block is done, and the next one is refused by name', async () => {
+        expect(await queueLeaves()).toEqual([['A'], [true, false], 1, [100, 0]]);
+        refusedOnce('A');
+    });
+
+    // Loops does not settle the block from a region change today: in the JS view the walk goes on in the new room, and the queue waits.
+    it.each([['to another room', { targetRegion: 'B' }], ['to the room its block wants', { targetRegion: 'A', exitName: 'to A' }]])('another panel moves the player %s: the block it walked is answered once and refused, and the queue stops at it', async (_n, to) => {
+        expect(await queueLeaves(() => move(to))).toEqual([[to.targetRegion], [false], 0, [0, 0]]);
+        refusedOnce('S');
+    });
+
     it('the queue\'s walk, its own room loaded again: that load ends it with today\'s answer, the NES view adds none', async () => {
         const drive = () => { gs.setLoopModeActive(true); loops.currentAction = { ...MOVES[0], pathIndex: 0 }; loops.isProcessing = true; loops._beginDelegatedAction(); };
         expect(await overtaken(drive, () => move({ targetRegion: 'S' }))).toEqual([1, 1]);
