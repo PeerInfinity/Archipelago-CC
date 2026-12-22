@@ -648,7 +648,8 @@ registerTest({
  * "SAVE TO LIBRARY" ON A ROOM OF A NEW WORLD KEEPS ITS RUGS AND PILLARS (⚖ the maintainer 2026-12-22). The world is grown with
  * the furniture pack and the biome "Randomly placed tiles". Both of the panel's buttons are pressed where a person finds them:
  * every maze room's in "Capture to library", and one room's own row. Each entry must hold the tiles and the rugs and pillars of
- * the compiled file, and the world must compile the same afterwards. The person's working library and settings are put back.
+ * the compiled file, and the world must compile the same afterwards. Then the same with the ledges pack: the ledge
+ * is left out, and the panel says so. The person's working library and settings are put back.
  */
 async function procgenPipelineSavedRoomKeepsItsRugs(testController) {
     const tc = testController;
@@ -706,6 +707,25 @@ async function procgenPipelineSavedRoomKeepsItsRugs(testController) {
         panel._invalidateFrom(4);
         await panel._runSphereStepNext();
         tc.reportCondition('the world compiles the same after the saves', JSON.stringify(compiled()) === document1);
+
+        /* ── a room with a ledge: the rugs and pillars stay, the ledge is left out, and the line says so ── */
+        panel.workingLibrary.entries = [];
+        panel.params = { ...panel.params, exists: ['furniture', 'ledges'] };
+        panel._stepState = null;
+        await panel._runGeneration();
+        const isLedge = (k) => k.kind.endsWith('/ledge');
+        const [ledgeId, ledgeRoom] = Object.entries(compiled()?.preset_sidecars['1'] ?? {})
+            .find(([, r]) => r.substrate === 'maze' && r.playable_payload.tileKinds?.some(isLedge)) ?? [];
+        tc.reportCondition(`premise: a room with a ledge (${ledgeId})`, !!ledgeId);
+        if (!ledgeId) return tc.getOverallResult();
+        saveIn([...root().querySelectorAll('.procgen-pipeline-library-capture .procgen-pipeline-library-row')]
+            .find((r) => r.textContent.startsWith(`${ledgeId} (maze)`)))?.click();
+        const line = `Captured "${ledgeId}" → working library (1 entry). Its one-way steps are left out: `
+            + 'a room with them can\'t be used in a generated world.';
+        await tc.pollForCondition(() => root()?.textContent.includes(line), 'the line is on the panel', 5000, 50);
+        tc.reportCondition(`the panel shows the line (${panel.warning || panel.message})`, !!root()?.textContent.includes(line));
+        tc.assertEqual('the entry has the room\'s other special tiles', JSON.stringify(ledgeRoom.playable_payload.tileKinds.filter((k) => !isLedge(k))),
+            JSON.stringify(panel.workingLibrary.entries[0]?.payload.tileKinds ?? []));
     } catch (error) {
         tc.reportCondition(`Test error: ${error.message}`, false);
     } finally {

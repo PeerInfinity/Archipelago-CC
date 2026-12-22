@@ -19,7 +19,8 @@ import { BLOCKED_PASS, DEFAULT_TERRAIN_PASS, TILE_KINDS_FIELD, tileKindsDeserial
 import { readMazeWorld, writeMazeWorld } from './mazeWorldLoss.js';
 
 const ONLY_A_LOOK = Object.freeze([DEFAULT_TERRAIN_PASS, BLOCKED_PASS]);
-const isOnlyALook = (kind) => ONLY_A_LOOK.includes(kind?.pass ?? DEFAULT_TERRAIN_PASS);
+/** May a placed copy keep a special tile with this `pass`? A room with one it can't keep is refused. */
+export const isOnlyALook = (kind) => ONLY_A_LOOK.includes(kind?.pass ?? DEFAULT_TERRAIN_PASS);
 
 const readWithParts = tileKindsDeserializer(thingsDeserializer(tileGridDeserializer, isCharacter));
 

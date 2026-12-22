@@ -19,9 +19,10 @@ import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
 import { openPipelineRoom } from './pipelineRoomEdit.js';
-import { META_TRIAL_STATE, SHIPPED_PRESETS } from './presetDefs.js';
+import { CONCEPT_TRIAL_STATE, META_TRIAL_STATE, SHIPPED_PRESETS } from './presetDefs.js';
 import { compileGridRun, prepareRunFromState, runPresetHeadless } from './presetRun.js';
 import { growMazeAsync, rebuildEnvelopeFromRulesJson, serializeRegionEntry } from './procgenPipelineEngine.js';
+import { ProcgenPipelineUI } from './procgenPipelineUI.js';
 import { parseRegionLibrary } from './regionLibraryLoader.js';
 import * as sphere from './sphereSteps.js';
 import * as spiral from './spiralSteps.js';
@@ -35,14 +36,28 @@ for (const rel of REGISTRY_LIBRARIES) {
 const MAZE = substrateRegistry.get('maze');
 const SOURCE = 'frontend/presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 
-const stateOf = (id) => structuredClone(id === 'meta' ? META_TRIAL_STATE : SHIPPED_PRESETS.find((p) => p.id === `shipped:${id}`).state);
+const STATES = { meta: META_TRIAL_STATE, swim: CONCEPT_TRIAL_STATE };
+const stateOf = (id) => structuredClone(STATES[id] ?? SHIPPED_PRESETS.find((p) => p.id === `shipped:${id}`).state);
+
+/** The committed packs, and the test pack `wet` (a pool that needs an item). */
+function packIo() {
+    const disk = nodePackIo();
+    const wet = join(ROOT, 'frontend/modules/packStructure/fixtures/packs/wet');
+    return {
+        base: disk.base,
+        readJson: async (url) => {
+            const [, file] = String(url).split('/packs/wet/');
+            return file ? JSON.parse(readFileSync(join(wet, file), 'utf8')) : disk.readJson(url);
+        },
+    };
+}
 
 /** A world up to the step before Compile, and `write()`, which compiles it (as often as asked). */
 async function worldOf(id, params) {
     const state = stateOf(id);
     state.params = { ...state.params, exists: ['furniture'], mazeBiome: 'scattered', ...params };
     const { mode, run } = await prepareRunFromState(state, {
-        io: nodePackIo(), ...(state.mode === 'topDown' ? { topDownSource: JSON.parse(readFileSync(join(ROOT, SOURCE), 'utf8')) } : {}),
+        io: packIo(), ...(state.mode === 'topDown' ? { topDownSource: JSON.parse(readFileSync(join(ROOT, SOURCE), 'utf8')) } : {}),
     });
     if (mode === 'sphereGrowth') {
         const env = await sphere.runToStep(sphere.newEnvelope(run.config), 'regions');
@@ -206,4 +221,75 @@ describe('a saved room of a new world, later', () => {
         }
         expect(rooms).toBeGreaterThan(0);
     }, 60_000);
+});
+
+describe('ledges and pools are left out of a saved room, and the line says so (⚖ the maintainer 2026-12-22)', () => {
+    const press = (region, persisted = true) => {
+        const panel = {
+            workingLibrary: { entries: [] }, warning: '', message: '', render() {}, _saveWorkingLibraryToLocalStorage: () => persisted,
+        };
+        ProcgenPipelineUI.prototype._captureRegionToLibrary.call(panel, region);
+        expect(panel.warning).toBe('');
+        return { line: panel.message, entry: panel.workingLibrary.entries[0] };
+    };
+    const lineOf = (region, end = '') => `Captured "${region.region_id}" → working library (1 entry)${end}.`;
+    const passesOf = (payload) => new Set((payload.tileKinds ?? []).map((k) => k.pass ?? 'walkable'));
+    const isLook = (k) => ['walkable', 'blocked'].includes(k.pass ?? 'walkable');
+    /** Everything but the tiles and the special tiles: the locks and one-way steps of the ones left out must be gone too. */
+    const restOf = (entry) => { const { tiles, tileKinds, ...rest } = entry.payload; return JSON.parse(JSON.stringify({ ...entry, payload: rest })); };
+    const TAIL = " are left out: a room with them can't be used in a generated world.";
+    const LINES = { ledge: ` Its one-way steps${TAIL}`, pool: ` Its tiles that need an item${TAIL}`, both: ` Its one-way steps and tiles that need an item${TAIL}`, none: '' };
+    const seen = { ledge: 0, pool: 0, both: 0, none: 0 };
+    let worlds;
+    beforeAll(async () => {
+        const made = [
+            ['maze-sphere-demo', { exists: ['furniture', 'ledges'], seed: 1 }], ['tile-kinds-demo', { exists: ['furniture', 'ledges'] }],
+            ...[1, 2, 3, 4].map((seed) => ['swim', { exists: ['furniture', 'wet', 'ledges'], seed, regionWidth: 14, regionHeight: 11 }]),
+            ...[1, 2, 3, 4].map((seed) => ['swim', { exists: ['furniture', 'wet'], seed }]),
+        ];
+        worlds = [];
+        for (const [id, params] of made) {
+            // eslint-disable-next-line no-await-in-loop
+            const world = await worldOf(id, params);
+            // eslint-disable-next-line no-await-in-loop
+            worlds.push({ world, file: await world.write() });
+        }
+    }, 60_000);
+
+    it('the line, the places and the rest of the room; the entry can be used, and with what was left out it could not', () => {
+        for (const { world, file } of worlds) {
+            for (const region of mazeRooms(world.grid)) {
+                const finished = fileRoom(file, region);
+                const passes = passesOf(finished);
+                const what = passes.has('one-way') ? (passes.has('needs') ? 'both' : 'ledge') : passes.has('needs') ? 'pool' : 'none';
+                seen[what] += 1;
+                const { line, entry } = press(region);
+                expect(line).toBe(lineOf(region) + LINES[what]);
+                expect(entry.payload.tileKinds ?? []).toEqual((finished.tileKinds ?? []).filter(isLook));
+                expect([...entry.payload.tiles]).toEqual([...finished.tiles]);
+                expect(restOf(entry)).toEqual(restOf(plainSave(region)));
+                expect(MAZE.libraryEntryLoss(entry)).toBeNull();
+                const whole = { ...entry, payload: { ...entry.payload, ...roomOf(finished) } };
+                for (const k of Object.keys(whole.payload)) if (whole.payload[k] === null) delete whole.payload[k];
+                expect(MAZE.libraryEntryLoss(whole) === null, region.region_id).toBe(what === 'none');
+            }
+        }
+        for (const [what, n] of Object.entries(seen)) expect(n, what).toBeGreaterThan(0);
+    });
+    it('the sentence comes last, also after "NOT saved"', () => {
+        const region = mazeRooms(worlds[1].world.grid).find((r) => passesOf(fileRoom(worlds[1].file, r)).has('one-way'));
+        expect(press(region, false).line).toBe(lineOf(region, ' — in this page only, NOT saved') + LINES.ledge);
+    });
+    it('loaded from the finished file a room keeps its ledges, and nothing new is said', () => {
+        const { file } = worlds[0];
+        const env = rebuildEnvelopeFromRulesJson(JSON.parse(JSON.stringify(file)), { itemLib: DEFAULT_ITEMS, obstacleLib: DEFAULT_OBSTACLES });
+        let ledges = 0;
+        for (const region of mazeRooms(env.grow.grid)) {
+            const { line, entry } = press(region);
+            expect(line).toBe(lineOf(region));
+            expect(entry.payload.tileKinds).toEqual(fileRoom(file, region).tileKinds);
+            if (passesOf(entry.payload).has('one-way')) ledges += 1;
+        }
+        expect(ledges).toBeGreaterThan(0);
+    });
 });

@@ -35,7 +35,8 @@ import {
     tileGridLibraryEntryRefusal,
 } from './mazeLibraryEntry.js';
 import { placedRoomLoss, readPlacedRoom } from './mazePlacedRoom.js';
-import { mazeRegionLoss, readMazeWorld, writeMazeWorld, writeSavedMazeRoom } from './mazeWorldLoss.js';
+import { mazeRegionLoss, readMazeWorld, writeMazeWorld } from './mazeWorldLoss.js';
+import { mazeSaveLeavesOut, writeSavedMazeRoom } from './mazeSavedRoom.js';
 import { LOSS_PLACES, libraryEntryLossSentence } from '../procgenPipeline/libraryEntryLoss.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import {
@@ -354,6 +355,7 @@ export const substrateRegistryEntry = Object.freeze({
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
+    librarySaveLeavesOut: mazeSaveLeavesOut,
     instantiateLibraryEntry: (entry, ctx) => instantiateTileGridLibraryEntry(withNothingLost(entry), ctx, {
         deserialize: readPlacedRoom,
         extract: tileGridPathExtractor,

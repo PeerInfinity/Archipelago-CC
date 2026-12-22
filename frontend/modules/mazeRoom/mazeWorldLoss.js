@@ -6,23 +6,18 @@
 import { tileGridDeserializer, tileGridSerializer } from '../shared/procgen/adapterPrimitives.js';
 import { captureSerialize, namesOnlyExtraction } from './mazeLabCapture.js';
 import { mazePlacementLoss } from './mazeLostParts.js';
-import { savedThingsSerializer, thingsDeserializer, thingsSerializer, thingsWithoutCell } from './mazeThings.js';
+import { thingsDeserializer, thingsSerializer, thingsWithoutCell } from './mazeThings.js';
 import { tileKindsDeserializer } from './mazeTileKinds.js';
-import { finishedRoom, tileKindsSerializer } from './mazeTileKindsGen.js';
+import { tileKindsSerializer } from './mazeTileKindsGen.js';
 
-const seatThings = thingsSerializer(tileGridSerializer);
+/** The engine's serializer, then each thing given its tile. */
+export const seatThings = thingsSerializer(tileGridSerializer);
 
 /**
  * ⛓ CONTENT SETS S2 — the engine's serializer, then each thing given a free floor cell and written as `things`.
  * ⛓ CONTENT SETS GEN-1 — OUTERMOST: with a plan, the kinds placed under the law after the things are seated.
  */
 export const writeMazeWorld = tileKindsSerializer(seatThings);
-/**
- * "Save to library": the room as the finished file would hold it now, with its things kept as a room saved on its own
- * keeps them. A room of a new world has only a plan for its rugs and pillars until its file is written.
- */
-export const writeSavedMazeRoom = (world, extractedRules) => savedThingsSerializer(tileGridSerializer)(
-    finishedRoom(seatThings)(world, extractedRules).room, extractedRules);
 /** The engine's deserializer, then the region's `things` and placed tile kinds copied back. */
 export const readMazeWorld = tileKindsDeserializer(thingsDeserializer(tileGridDeserializer));
 

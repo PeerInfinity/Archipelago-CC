@@ -30,6 +30,13 @@ export function libraryEntryLossSentence(entry, loss, place) {
 /** The same, for a room the maze lab was asked to close: the sentence before it names the room. */
 export const closedRoomLossSentence = (loss) => `It can't be used ${LOSS_PLACES.world.where}: ${lossReason(loss, LOSS_PLACES.world)}.`;
 
+/**
+ * What "Save to library" left out of a room, or '' (⚖ the maintainer 2026-12-22). `parts`: the substrate's answer (registry
+ * field `librarySaveLeavesOut`).
+ */
+export const leftOutSentence = (parts) => (parts.length > 0
+    ? `Its ${listOf(parts)} are left out: a room with them can't be used ${LOSS_PLACES.world.where}.` : '');
+
 /** How many rooms the stop text names one by one. */
 const NAMED_ROOMS = 3;
 
