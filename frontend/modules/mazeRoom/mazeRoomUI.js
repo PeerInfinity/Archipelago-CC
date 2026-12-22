@@ -505,6 +505,11 @@ export class MazeRoomUI {
         // The Playback Bot's current walkTo target, until its leg finishes or
         // sticks (`_reportBotWalk`).
         this._botWalkTarget = null;
+        // Who gave the walker its last goal: 'explore' (the button), 'bot', 'queue', or null once ▶ took over (`_playByHand`).
+        this._goalsFrom = null;
+        // The Playback Bot's leg `{target, world, region}` until it is walked or stuck: ▶ and Explore may take the walker
+        // meanwhile, and the Bot, which asks for a goal only once, goes on with it (`_botWalk`).
+        this._botLeg = null;
 
         // Section folds (maze-panel-s1-relayout). collapsedSections: ids the
         // user folded; expandedSections: ids the user opened. An id in
@@ -894,6 +899,45 @@ export class MazeRoomUI {
         return this._visualizer?.[cmd]?.(...args);
     }
 
+    /**
+     * ▶, Step and Instant of the panel's own bar. After an Explore or a leg of the Playback Bot the walker waits to be told
+     * its next goal; the press makes it pick its own again. A walk under way goes on as it is.
+     */
+    _playByHand(cmd, ...args) {
+        if (!this._inputBlockedByRulesPending()) this._takeOwnGoals();
+        return this._visualizerWalk(cmd, ...args);
+    }
+
+    /** The same commands from the Playback Bot: its leg goes on, also when ▶ or Explore had the walker meanwhile. */
+    _botWalk(cmd, ...args) {
+        if (!this._inputBlockedByRulesPending() && !this._loopsDrivenAction && this._goalsFrom !== 'bot') {
+            const leg = this._botLeg;
+            // a leg belongs to its room: the same exit or cell elsewhere is another one
+            if (leg && leg.world === this.world && leg.region === this.currentRegionId) this._handleWalkToCommand(leg.target);
+            else this._takeOwnGoals();
+        }
+        return this._visualizerWalk(cmd, ...args, { by: 'bot' });
+    }
+
+    _takeOwnGoals() {
+        const walker = this._visualizer;
+        if (!walker || this._loopsDrivenAction || walker.isWalking()) return;
+        if (this._goalsFrom !== 'explore' && this._goalsFrom !== 'bot') return;
+        this._goalsFrom = null;
+        walker.pickOwnGoals();
+    }
+
+    /** Stop, the panel's or the Playback Bot's: an Explore is over; any other walk only pauses. */
+    _stopWalk() {
+        if (this._directExploreActive) this._endDirectExplore();
+        else this._visualizer?.stop();
+    }
+
+    _endDirectExplore() {
+        this._directExploreActive = false;
+        this._visualizer?.endWalk();
+    }
+
     /** Say why an input did nothing: under the queue's icon row, and on the message line. */
     _refuseForRulesPending() {
         const changed = this._queueRefusal !== RULES_PENDING_REFUSAL || this.message !== RULES_PENDING_REFUSAL;
@@ -922,7 +966,7 @@ export class MazeRoomUI {
             halted = true;
         }
         if (this._directExploreActive) {
-            this._directExploreActive = false;
+            this._endDirectExplore();
             halted = true;
         }
         const v = this._visualizer;
@@ -936,6 +980,7 @@ export class MazeRoomUI {
             this._publishLoopsCompleted(false);
             halted = true;
         }
+        this._botLeg = null; // nothing of the Bot's is taken up again either
         if (this._botWalkTarget) {
             const target = this._botWalkTarget;
             this._botWalkTarget = null;
@@ -1286,6 +1331,7 @@ export class MazeRoomUI {
         // trailing locationCheck verb (for location targets) drains
         // on completion. Queue stays read-only while loops drives.
         this._populateLoopsDrivenQueue(action, startPos, target);
+        this._goalsFrom = 'queue';
         visualizer.walkToTile({ x: target.x, y: target.y, name: target.name ?? null });
         // walkToTile only plans the path; the caller is responsible
         // for starting the clock so _tick actually fires. Without
@@ -2629,6 +2675,7 @@ export class MazeRoomUI {
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         if (!this.world) { this._visualizer?.reset(); return; }
         this._botWalkTarget = null;
+        this._botLeg = null;
         // silent: told now, the panel would take the jump for a step, and a loop block would pay mana for it
         this._visualizer?.reset({ silent: true });
         this._resetPlayer({ walkerStartsOver: true });
@@ -2886,6 +2933,8 @@ export class MazeRoomUI {
         // Set BEFORE walkToTile: an unreachable tile sets the visualizer stuck
         // synchronously, and _onVisualizerChange reports it to the bot then.
         this._botWalkTarget = { ...target };
+        this._botLeg = { target: { ...target }, world, region: this.currentRegionId };
+        this._goalsFrom = 'bot';
         this._visualizer.walkToTile({ x: tile.x, y: tile.y, name: target.name ?? null, by: 'bot' });
         return true;
     }
@@ -2900,11 +2949,12 @@ export class MazeRoomUI {
         if (!this._playbackController) {
             this._playbackController = {
                 // sdc-maze-cover-input: the clock commands move the player, so they do nothing while pending.
-                play:    (rateHz) => this._visualizerWalk('play', rateHz, { by: 'bot' }),
-                stop:    () => this._visualizer?.stop(),
-                step:    () => this._visualizerWalk('step', { by: 'bot' }),
-                instant: () => this._visualizerWalk('instant', { by: 'bot' }),
+                play:    (rateHz) => this._botWalk('play', rateHz),
+                stop:    () => this._stopWalk(),
+                step:    () => this._botWalk('step'),
+                instant: () => this._botWalk('instant'),
                 reset:   () => {
+                    this._botLeg = null;
                     this._agreedRoom = null; // the walker starts over, and the player with it, wherever either stood
                     this._visualizer?.freshStart();
                 },
@@ -3551,6 +3601,7 @@ export class MazeRoomUI {
      */
     _reportBotWalk(vState) {
         const target = this._botWalkTarget;
+        if (this._goalsFrom === 'bot' && vState && (vState.stuck || !vState.target)) this._botLeg = null;
         if (!target || !vState) return;
         if (!vState.stuck) {
             if (!vState.target) this._botWalkTarget = null;
@@ -3612,6 +3663,7 @@ export class MazeRoomUI {
             const moves = stepsToActions(path.steps);
             this._appendEntries(moves);
         }
+        this._goalsFrom = 'queue';
         this._visualizer.walkToTile({ x: next.x, y: next.y, name: null });
         this._ensureVisualizerPlaying();
     }
@@ -3623,10 +3675,10 @@ export class MazeRoomUI {
                 actions: {
                     // sdc-maze-cover-input: the bar's walk buttons are refused while pending (the visualizer walks
                     // the region and picks things up).
-                    instant: () => this._visualizerWalk('instant'),
-                    step:    () => this._visualizerWalk('step'),
-                    play:    (rateHz) => this._visualizerWalk('play', rateHz),
-                    stop:    () => this._visualizer?.stop(),
+                    instant: () => this._playByHand('instant'),
+                    step:    () => this._playByHand('step'),
+                    play:    (rateHz) => this._playByHand('play', rateHz),
+                    stop:    () => this._stopWalk(),
                     reset:   () => this._onPlaybackResetClick(),
                     setRate: (rateHz) => this._visualizer?.setRate(rateHz),
                 },
@@ -4635,6 +4687,8 @@ export class MazeRoomUI {
         if (next?.alreadyComplete) {
             this._directExploreActive = false;
             this.message = 'Explore complete: no reachable un-seen tiles.';
+            // The clock that ran for the last leg has nothing left to do; one that runs for another walk goes on.
+            if (this._visualizer?.isRunning() && !this._visualizer.isWalking()) this._visualizer.stop();
             this.render();
             return;
         }
@@ -4643,6 +4697,7 @@ export class MazeRoomUI {
             this.render();
             return;
         }
+        this._goalsFrom = 'explore';
         this._visualizer.walkToTile({ x: next.x, y: next.y, name: null });
         // walkToTile plans the path; we have to start the clock so
         // _tick actually fires through the plan.

@@ -174,7 +174,7 @@ export class MazeRoomVisualizer {
         // via walkToTile, we suppress the greedy _pickAndPlan fallback
         // so the visualizer sits idle between legs instead of wandering
         // off to whatever's alphabetically next. Cleared on
-        // reset/freshStart; intentionally persists across setWorld
+        // reset/freshStart and by `pickOwnGoals`; intentionally persists across setWorld
         // continuations so a cross-region bot run stays in control.
         this._externallyControlled = false;
         // Who started the walk under way, as its start said (`by`): 'bot', or null for the player or nobody.
@@ -357,6 +357,19 @@ export class MazeRoomVisualizer {
         this._plan = [];
         this._planIdx = 0;
         this.stop();
+    }
+
+    /**
+     * The walker chooses where to go again, after somebody else did (`walkToTile`): their goal and plan go, and so does a
+     * "stuck" they left. Its own "stuck" and "Done." stay.
+     */
+    pickOwnGoals() {
+        if (!this._externallyControlled) return;
+        this._externallyControlled = false;
+        this._target = null;
+        this._plan = [];
+        this._planIdx = 0;
+        this._stuck = false;
     }
 
     step({ by = null } = {}) {

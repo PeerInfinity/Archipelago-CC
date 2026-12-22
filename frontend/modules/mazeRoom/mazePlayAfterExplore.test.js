@@ -1,0 +1,390 @@
+/**
+ * EXPLORE, THEN PLAY (⚖ the maintainer 2026-12-21): once an Explore or a leg of the Playback Bot has ended or was stopped,
+ * Explore and ▶ can be pressed again, "Running…" is gone, and ▶ does what it always does: the room's items, then its exits.
+ * The real panel and walker, without a page; the in-app row `maze-play-after-explore` presses the buttons.
+ */
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { installRafShim, uninstallRafShim, makeWired } from '../loops/testHarness.js';
+import eventBus from '../../app/core/eventBus.js';
+import { createGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
+import { MazeRoomUI } from './mazeRoomUI.js';
+import { _testOnly_resetModuleState } from './index.js';
+import { createWorld } from './mazeRoomEngine.js';
+
+// the bar's buttons without a page: what the panel wires to each
+vi.mock('../shared/playbackControlBar.js', () => ({ PlaybackControlBar: class {
+    constructor({ actions }) { this.actions = actions; }
+    setRunning() {} setStatus() {} getElement() { return null; } destroy() {}
+} }));
+
+beforeAll(installRafShim);
+afterAll(uninstallRafShim);
+
+const at = () => `${p.state.player_pos.x},${p.state.player_pos.y}`;
+/** A 9x5 open room, entrance 1,2, a check on 0,0 and an exit on 8,2. */
+const room = (to) => Object.assign(createWorld(9, 5, {
+    entrance: { x: 1, y: 2 },
+    exits: [{ exit_id: 'E', x: 8, y: 2, side: 'E', exitName: `to ${to}`, targetRegion: to }],
+}), { items: new Map([['0,0', 'sword']]), itemLocationNames: new Map([['0,0', `chest before ${to}`]]) });
+
+let p, gs, worlds, told, checks, failed, offs;
+function move({ targetRegion, arrivedFrom = null }) {
+    const world = worlds[targetRegion];
+    if (world) p.applyLoadedRegion({ region_id: targetRegion, world, arrivedFrom });
+    gs.setCurrentRegion(targetRegion);
+}
+const on = (event, handler) => { eventBus.subscribe(event, handler, 'test'); offs.push(() => eventBus.unsubscribe(event, handler, 'test')); };
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    _testOnly_resetModuleState();
+    _testOnly_resetGameStateSingleton();
+    [told, checks, failed, offs] = [[], [], [], []];
+    for (const [event, module] of [['gameState:regionChanged', 'gameState'], ['loops:substrateActionBegan', 'loops'],
+        ['loops:substrateActionCompleted', 'mazeRoom'], ['playback:walkFailed', 'mazeRoom']]) eventBus.registerPublisher(event, module);
+    gs = createGameStateSingleton({ subscribe: () => () => {}, unsubscribe: () => {}, publish: (e, d) => { if (e === 'gameState:regionChanged') eventBus.publish(e, d, 'gameState'); } });
+    on('playback:walkFailed', (d) => failed.push(d.reason));
+    MazeRoomUI.moduleApis = { dispatcher: { publish: (e, d) => { if (e === 'user:regionMove') { told.push(d.targetRegion); move(d); } } } };
+    p = new MazeRoomUI(null, {});
+    p.render = () => {};
+    // nobody answers a check here, so none stays open
+    p._visualizer._onLocationCheck = (name) => { checks.push(name); return false; };
+    worlds = { A: room('B'), B: room('C') };
+    move({ targetRegion: 'A' });
+});
+afterEach(() => { for (const off of offs) off(); p.destroy(); MazeRoomUI.moduleApis = undefined; vi.useRealTimers(); vi.restoreAllMocks(); });
+
+const run = (ms) => vi.advanceTimersByTime(ms);
+const until = (done, ms = 60000) => { for (let t = 0; t < ms && !done(); t += 50) run(50); expect(done()).toBe(true); };
+/** The bar's buttons, as `_renderPlaybackBar` wires and greys them, and its text. */
+const bar = (name, ...args) => {
+    vi.stubGlobal('document', { createElement: () => ({}) });
+    p._renderPlaybackBar();
+    vi.unstubAllGlobals();
+    p._playbackBar.actions[name](...args);
+};
+const PRESS = { '▶': () => bar('play', 4), Step: () => { for (let i = 0; i < 40 && !told.length; i++) bar('step'); }, Instant: () => bar('instant') };
+const stop = () => bar('stop');
+/** Explore can be pressed, ▶ can be pressed, and the text. */
+const shown = () => { const v = p._visualizer.getState(); return [!p._directExploreActive, !v.running && !v.waiting, p._buildPlaybackStatus(v)]; };
+const IDLE = [true, true, 'Idle. Press Step or Play to walk the region.'];
+/** The exit is seen already, so Explore has no reason to go there; `more` cells are seen too. */
+const explore = (more = []) => {
+    p.fogEnabled = true;
+    p.seenTilesByRegion.set(p._seenSetKey(), new Set(['8,2', at(), ...more]));
+    p._onExploreButtonClick();
+};
+const bot = () => p.getPlaybackController();
+const botTo = (name) => { bot().walkTo({ kind: 'exit', name }); bot().play(4); };
+const wallsAround = (put) => { const { x, y } = p.state.player_pos; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = (y + b) * 9 + x + a; if (p.world.tiles[i] !== undefined) p.world.tiles[i] = put; } };
+/** Somewhere on the way: not at the entrance, not out. */
+const onTheWay = () => { until(() => !['1,2', '2,2'].includes(at())); expect(told).toEqual([]); };
+
+const ENDS = {
+    'nothing is left': () => { explore(); until(() => !p._directExploreActive); },
+    'Stop': () => { explore(); onTheWay(); stop(); },
+    'the Bot\'s Stop': () => { explore(); onTheWay(); bot().stop(); },
+    'the room is loaded again': () => { explore(); onTheWay(); move({ targetRegion: 'A' }); },
+    'the player left and came back': () => { explore(); onTheWay(); move({ targetRegion: 'Menu' }); move({ targetRegion: 'A' }); },
+    'a new loop': () => { explore(); onTheWay(); p._directExploreActive = false; p._endWalkOfTheOldLoop(); },
+    'the rules are pending': () => { explore(); onTheWay(); p._haltInputDrivers(); },
+    'it waited for Archipelago, then Stop': () => { p._visualizer._openChecks.add('open'); explore(); until(() => p._visualizer.isWaiting()); stop(); },
+    'it waited for Archipelago, then the answer': () => { p._visualizer._openChecks.add('open'); explore(); until(() => p._visualizer.isWaiting()); p._visualizer.settleCheck('open'); until(() => !p._directExploreActive); },
+};
+
+describe('an Explore is over', () => {
+    describe.each(Object.entries(ENDS))('because %s', (_why, end) => {
+        it('Explore and ▶ can be pressed, and nothing runs', () => {
+            end();
+            expect(shown()).toEqual(IDLE);
+            const here = at();
+            run(5000);
+            expect(at()).toBe(here);
+        });
+        it.each(Object.entries(PRESS))('%s fetches the room\'s item and goes out', (_name, press) => {
+            end();
+            [checks.length, told.length] = [0, 0];
+            const taken = p._visualizer._checkedLocations.has('chest before B');
+            press();
+            until(() => told.length > 0);
+            expect([told[0], taken || checks[0] === 'chest before B']).toEqual(['B', true]);
+        });
+    });
+
+    it('stuck: the text stays, and ▶ walks', () => {
+        explore();
+        onTheWay();
+        wallsAround(1);
+        until(() => p._visualizer.isStuck());
+        wallsAround(0);
+        expect(shown()).toEqual([true, true, 'Stuck — reset to retry.']);
+        PRESS['▶']();
+        until(() => told.length > 0);
+        expect(told[0]).toBe('B');
+    });
+
+    it('Explore goes on after Stop when it is pressed again', () => {
+        explore();
+        onTheWay();
+        stop();
+        const seen = p._seenTilesForCurrentRegion().size;
+        p._onExploreButtonClick();
+        until(() => !p._directExploreActive);
+        expect([p._seenTilesForCurrentRegion().size > seen, told, shown()]).toEqual([true, [], IDLE]);
+    });
+
+    it('↺ after Stop only resets', () => {
+        explore();
+        onTheWay();
+        stop();
+        bar('reset');
+        run(5000);
+        expect([at(), p._directExploreActive]).toEqual(['1,2', false]);
+    });
+
+    it('↺ under an Explore: it goes on, as before', () => {
+        explore();
+        onTheWay();
+        bar('reset');
+        run(1000);
+        expect([p._directExploreActive, p._visualizer.isWalking()]).toEqual([true, true]);
+    });
+});
+
+describe('what goes on as before', () => {
+    it('an Explore with nothing left, pressed under a ▶: the ▶ walks on', () => {
+        PRESS['▶']();
+        run(300);
+        explore([...Array(45).keys()].map((i) => `${i % 9},${Math.floor(i / 9)}`));
+        expect(p._directExploreActive).toBe(false);
+        until(() => told.length > 0);
+        expect(told[0]).toBe('B');
+    });
+
+    it.each([['Step', () => bar('step')], ['Instant', () => bar('instant')]])('%s under an Explore pushes the Explore on', (_n, press) => {
+        explore();
+        onTheWay();
+        press();
+        expect(p._visualizer.isExternallyControlled()).toBe(true);
+        until(() => !p._directExploreActive);
+        expect(told).toEqual([]);
+    });
+
+    it('a ▶ that got stuck by itself stays stuck until a reset', () => {
+        PRESS['▶']();
+        run(300);
+        wallsAround(1);
+        until(() => p._visualizer.isStuck());
+        wallsAround(0);
+        const here = at();
+        PRESS['▶']();
+        run(5000);
+        expect([at(), shown()[2]]).toEqual([here, 'Stuck — reset to retry.']);
+    });
+
+    it('the same when an Explore came before it', () => {
+        explore();
+        onTheWay();
+        stop();
+        PRESS['▶']();
+        run(300);
+        wallsAround(1);
+        until(() => p._visualizer.isStuck());
+        wallsAround(0);
+        const here = at();
+        PRESS['▶']();
+        run(5000);
+        expect([at(), shown()[2]]).toEqual([here, 'Stuck — reset to retry.']);
+    });
+
+    it('the same for the walk of a Bot without a goal, after its reset', () => {
+        botTo('to B');
+        bot().reset();
+        bot().play(4);
+        run(300);
+        wallsAround(1);
+        until(() => p._visualizer.isStuck());
+        wallsAround(0);
+        const here = at();
+        PRESS['▶']();
+        run(5000);
+        expect([at(), shown()[2]]).toEqual([here, 'Stuck — reset to retry.']);
+    });
+
+    it('"Done." stays "Done.", also when Explore was pressed and stopped after it', () => {
+        worlds.A.exits.clear();
+        move({ targetRegion: 'A' });
+        PRESS['▶']();
+        until(() => p._visualizer.isCompleted());
+        const here = at();
+        PRESS['▶']();
+        run(3000);
+        expect([at(), shown()[2]]).toEqual([here, 'Done.']);
+        explore();
+        stop();
+        PRESS['▶']();
+        expect(shown()[2]).toBe('Done.');
+    });
+});
+
+describe('the Playback Bot', () => {
+    it.each(Object.entries(PRESS))('stopped on its leg, then %s in the panel: the item, then out', (_name, press) => {
+        botTo('to B');
+        onTheWay();
+        bot().stop();
+        expect(shown().slice(0, 2)).toEqual([true, true]);
+        press();
+        until(() => told.length > 0);
+        expect([checks[0], told[0]]).toEqual(['chest before B', 'B']);
+    });
+
+    it('with a list: Stop, then its own Play goes on to its goal and picks no other', () => {
+        botTo('to B');
+        onTheWay();
+        bot().stop();
+        bot().play(4);
+        until(() => told.length > 0);
+        expect([checks, told[0]]).toEqual([[], 'B']);
+    });
+
+    it('with a list: a leg that is walked is waited after, and Play alone picks no goal', () => {
+        bot().walkTo({ kind: 'tile', region: 'A', x: 3, y: 2 });
+        bot().play(4);
+        until(() => at() === '3,2' && !p._visualizer.getState().target);
+        run(3000);
+        bot().play(4);
+        run(3000);
+        expect([at(), checks, told]).toEqual(['3,2', [], []]);
+    });
+
+    // It asks for a goal once and not again, so the panel keeps it.
+    it.each([['▶', () => { PRESS['▶'](); run(300); stop(); }], ['Explore', () => { explore(); run(600); stop(); }]])(
+        'with a list: Stop, %s and Stop in the panel, then its Play: its goal and no other', (_n, between) => {
+            botTo('to B');
+            onTheWay();
+            bot().stop();
+            between();
+            expect(told).toEqual([]);
+            checks.length = 0;
+            bot().play(4);
+            expect([p._visualizer.getState().target?.name, p._visualizer.startedBy()]).toEqual(['to B', 'bot']);
+            until(() => told.length > 0);
+            expect([checks, told[0]]).toEqual([[], 'B']);
+        });
+
+    it('its goal is not walked in another room, not even to an exit of the same name', () => {
+        worlds.B.exits = new Map([['F', { ...worlds.B.exits.get('E'), exit_id: 'F', exitName: 'to B' }]]);
+        botTo('to B');
+        onTheWay();
+        bot().stop();
+        PRESS['▶']();
+        until(() => told.length > 0);
+        stop();
+        expect(p.currentRegionId).toBe('B');
+        const walkTo = vi.spyOn(p._visualizer, 'walkToTile');
+        bot().play(4);
+        run(300);
+        expect([walkTo.mock.calls, p._visualizer.getState().target?.kind]).toEqual([[], 'item']);
+    });
+
+    it('nor in another world with a room of the same name', () => {
+        botTo('to B');
+        onTheWay();
+        bot().stop();
+        PRESS['▶']();
+        run(300);
+        stop();
+        worlds.A = room('B');
+        move({ targetRegion: 'A' });
+        const walkTo = vi.spyOn(p._visualizer, 'walkToTile');
+        bot().play(4);
+        run(300);
+        expect(walkTo.mock.calls).toEqual([]);
+    });
+
+    it('nor once it is walked', () => {
+        bot().walkTo({ kind: 'tile', region: 'A', x: 3, y: 2 });
+        bot().play(4);
+        until(() => at() === '3,2' && !p._visualizer.getState().target);
+        bot().stop();
+        PRESS['▶']();
+        run(300);
+        stop();
+        const walkTo = vi.spyOn(p._visualizer, 'walkToTile');
+        bot().play(4);
+        run(300);
+        expect(walkTo.mock.calls).toEqual([]);
+    });
+
+    it.each([['the rules are pending', () => p._haltInputDrivers()], ['↺', () => bar('reset')], ['its own reset', () => bot().reset()]])(
+        'nor after %s', (_n, end) => {
+            botTo('to B');
+            onTheWay();
+            bot().stop();
+            PRESS['▶']();
+            run(300);
+            stop();
+            end();
+            const walkTo = vi.spyOn(p._visualizer, 'walkToTile');
+            bot().play(4);
+            run(300);
+            expect(walkTo.mock.calls).toEqual([]);
+        });
+
+    it('without a list: its Play after an Explore walks the room like ▶', () => {
+        explore();
+        onTheWay();
+        stop();
+        bot().play(4);
+        expect(p._visualizer.startedBy()).toBe('bot');
+        until(() => told.length > 0);
+        expect(told[0]).toBe('B');
+    });
+});
+
+describe('the Loops queue', () => {
+    let loops, answers;
+    beforeEach(() => {
+        loops = makeWired({ startRegion: 'A' }).loopState;
+        loops.eventBus = { publish: (e, d) => eventBus.publish(e, d, 'loops'), subscribe: (e, h) => on(e, h) };
+        loops._setupEventListeners();
+        answers = [];
+        on('loops:substrateActionCompleted', (d) => { answers.push(d.completed); loops._handleSubstrateActionCompleted(d); });
+    });
+    afterEach(() => loops.stopTimeDrain());
+    const queue = (action) => { loops.currentAction = { sourceRegion: 'A', ...action }; loops.isProcessing = true; loops._beginDelegatedAction(); };
+    const EXPLORE = { type: 'customAction', actionName: 'explore' };
+
+    it('its Explore: Stop pauses it and ▶ takes it on, as before', () => {
+        p.fogEnabled = true;
+        p.seenTilesByRegion.set('A', new Set(['8,2', '1,2']));
+        queue(EXPLORE);
+        onTheWay();
+        stop();
+        expect([p._loopsDrivenAction?.actionName, !!p._visualizer.getState().target]).toEqual(['explore', true]);
+        PRESS['▶']();
+        until(() => answers.length > 0);
+        expect([answers, told]).toEqual([[true], []]);
+    });
+
+    it('its Explore still goes for an exit it has not seen', () => {
+        p.fogEnabled = true;
+        p.seenTilesByRegion.set('A', new Set([...Array(45).keys()].map((i) => `${i % 9},${Math.floor(i / 9)}`).filter((k) => k !== '8,2')));
+        queue(EXPLORE);
+        until(() => told.length > 0);
+        expect([told[0], answers]).toEqual(['B', [true]]);
+    });
+
+    it.each([['in one piece', (k) => k !== '4,2'], ['in several', (k) => ['8,2', '1,2'].includes(k)]])('a walk of the queue that ended, %s, leaves ▶ as it was: it picks no goal', (_n, seen) => {
+        p.fogEnabled = true;
+        p.seenTilesByRegion.set('A', new Set([...Array(45).keys()].map((i) => `${i % 9},${Math.floor(i / 9)}`).filter(seen)));
+        queue(EXPLORE);
+        until(() => answers.length > 0);
+        expect([answers, p._loopsDrivenAction]).toEqual([[true], null]);
+        stop();
+        const here = at();
+        PRESS['▶']();
+        run(3000);
+        expect([at(), told]).toEqual([here, []]);
+    });
+});
