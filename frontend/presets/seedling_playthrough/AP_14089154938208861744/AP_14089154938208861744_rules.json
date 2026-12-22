@@ -32781,6 +32781,7 @@
         "progression_balancing": 50,
         "randomize_items": false,
         "seals_required": 16,
+        "shuffle_staircases": false,
         "start_hints": [],
         "start_inventory": {},
         "start_location_hints": [],
@@ -32823,6 +32824,11 @@
           "range_end": 23,
           "default": 16,
           "display_name": "Seals Required"
+        },
+        "shuffle_staircases": {
+          "type": "toggle",
+          "default": false,
+          "display_name": "Shuffle Staircases"
         },
         "use_canonical_options": {
           "type": "toggle",
