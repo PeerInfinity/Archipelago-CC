@@ -1072,6 +1072,7 @@ export function applyDirective(state, spec, index) {
          */
         rowBase: { directive: index + 1, step: state.step, try: null },
     });
+    const made = (state.edits ?? []).map((e) => ({ op: e.op }));
     const recorded = Object.freeze({
         template: base.name,
         instance: template.instance,
@@ -1086,26 +1087,38 @@ export function applyDirective(state, spec, index) {
         at: out.at,
         anchorsOffered: out.anchorsOffered,
         anchorsWalked: out.anchorsWalked,
+        /** The edits it was tried on, made since the last kept one: a file has no other record of the order. Absent when none. */
+        ...(made.length ? { edits: Object.freeze(made) } : {}),
     });
-    const kept = out.outcome === 'KEPT';
-    // The template may stand where a character, object or note stood: they are seated as after an edit.
-    const record = kept ? finishThings(state.record, out.record, { ops: [] }) : out.record;
-    // A room with things: the new base has the edits in it, and folded again an old "Erase entity" would take a character
-    // that has moved there since. Kept nothing: the base and the edits stay, so UNDO still brings an erased one back.
-    const withThings = [state.record, state.baseRecord].some((r) => r?.things?.length);
-    return Object.freeze({
+    const tried = {
         ...state,
-        record,
-        /** ⛓ SLICE A2 — a DIRECTIVE is not an EDIT: it moves the base the edit
-         *  fold starts from, exactly as a ladder rung does. */
-        baseRecord: withThings && !kept ? state.baseRecord : record,
-        ...(withThings && kept ? { edits: Object.freeze([]) } : {}),
         trace: Object.freeze([...(state.trace ?? []), ...out.rows]),
-        keptTemplates: out.outcome === 'KEPT'
-            ? Object.freeze([...state.keptTemplates, template])
-            : state.keptTemplates,
         directives: Object.freeze([...(state.directives ?? []), recorded]),
+    };
+    // Nothing was built: the room, its base and its edits stay, and so does UNDO.
+    if (out.outcome !== 'KEPT') return Object.freeze(tried);
+    // The template may stand where a character, object or note stood: they are seated as after an edit.
+    const record = finishThings(state.record, out.record, { ops: [] });
+    return Object.freeze({
+        ...tried,
+        record,
+        /** ⛓ SLICE A2 — a DIRECTIVE is not an EDIT: it moves the base the edit fold starts from, exactly as a ladder rung
+         *  does. The new base has the edits in it, so the list starts again; UNDO on the empty list goes back to `state`. */
+        baseRecord: record,
+        edits: Object.freeze([]),
+        keptTemplates: Object.freeze([...state.keptTemplates, template]),
+        beforeAttempt: Object.freeze({ state, attempt: recorded }),
     });
+}
+
+/**
+ * The state before the last kept ATTEMPT, whole: room, edits, directives, trace, kept templates and certificate; or null.
+ * ⛔ It hangs on the room's own state, never on the page: a new or loaded room has none, so UNDO can't bring back a room
+ * the person has left. The roster is a setting of the panel and stays as it is now.
+ */
+export function stateBeforeAttempt(state) {
+    const before = state.beforeAttempt?.state;
+    return before ? Object.freeze({ ...before, roster: state.roster }) : null;
 }
 
 /**
@@ -1126,7 +1139,13 @@ export function generateWithDirectives({
         seed, biome, step, bounds, budget, width, height, roster, skeleton, areas, require,
         elements,
     });
-    (directed ?? []).forEach((spec, i) => { state = applyDirective(state, spec, i); });
+    (directed ?? []).forEach((spec, i) => {
+        // Each on the edits it was made on (`applyDirective`'s `edits`). A refused one's come again, with the next or at the end.
+        const from = spec?.edits?.length ? applyEdits(state, spec.edits) : state;
+        const out = applyDirective(from, spec, i);
+        state = out.beforeAttempt === from.beforeAttempt
+            ? Object.freeze({ ...state, trace: out.trace, directives: out.directives }) : out;
+    });
     return state;
 }
 
@@ -1463,14 +1482,14 @@ const editOpOf = (edit) => (edit && typeof edit.op === 'object' && edit.op ? edi
  * all write it).
  *
  * ⚠ A GROUP IS ONE ENTRY, so undoing a stroke, a paste or a flood removes the
- * whole thing. ⚠ At ZERO edits it returns the state unchanged, so a page can
- * call it unconditionally and a readout cannot claim an undo that did not
- * happen. Uncertified stays uncertified — the oracle has still not been asked
+ * whole thing. ⚠ At ZERO edits it goes back to the state before the last kept
+ * ATTEMPT; with none it returns the state unchanged, so a page can call it
+ * unconditionally and a readout cannot claim an undo that did not happen. Uncertified stays uncertified — the oracle has still not been asked
  * about the world now on screen.
  */
 export function undoEdit(state) {
     const edits = state.edits ?? [];
-    if (edits.length === 0) return state;
+    if (edits.length === 0) return stateBeforeAttempt(state) ?? state;
     const out = foldEdits(mazeEditAdapter, state.baseRecord ?? state.record,
         edits.slice(0, -1).map((e) => e.op));
     return withEdits(state, { ...out, certified: null });
