@@ -110,10 +110,11 @@ export function mazeCompositeStackOf(region, source = null, registry = substrate
     return effectiveContentStack({ substrateIds: id ? [id] : [], exists, content, registry });
 }
 
-/** The packs whose special tiles this world's rooms brought along (`worldContent.TILE_PACKS_KEY`). No source: none. */
+/** The packs whose special tiles this world's rooms brought along (`worldContent.documentTilePacksOf`); null: any, as nothing says. */
 function tilePacksOfSource(source) {
     const slot = slotOf(source);
-    return source?.rules && slot !== null ? documentTilePacksOf(source.rules, slot) : [];
+    const unclear = slot === null && Object.keys(source?.rules?.procgen_metadata ?? {}).length > 0; // whose room is it?
+    return unclear ? [] : documentTilePacksOf(source?.rules, slot);
 }
 
 /** …and their pictures, one load per pack. */
@@ -414,7 +415,7 @@ export function drawMazeCompositeRegion(ctx, region, {
         const declared = heldKinds !== undefined ? heldKinds : tileKindsForStack(stack);
         const packs = tilePacksOfSource(source);
         // tiles of other packs are drawn once this stack is known, also when it brings nothing or doesn't load
-        if (declared === undefined && packs.length > 0) artCache.get(stack.join(',')).awaited = true;
+        if (declared === undefined && packs?.length !== 0) artCache.get(stack.join(',')).awaited = true;
         if (declared !== undefined) {
             drawMazeTileKinds(ctx, world, {
                 tilePx, offX, offY, playerPos: null, fogEnabled: false, isTileVisible: () => true, tileArt, tileKinds: declared,

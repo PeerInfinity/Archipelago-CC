@@ -146,7 +146,7 @@ describe('the views', () => {
             log = ctx.__log;
         };
         draw();
-        if (rules.procgen_metadata[1].tilePacks) {
+        if (rules.procgen_metadata?.[1]?.tilePacks !== undefined || !rules.procgen_metadata?.[1]) {
             // the map draws itself again when a named pack is there
             await vi.waitFor(() => expect(boxes(log) + pictures(log)).toBe(region.playable_payload.tileKinds.size));
         } else {
@@ -160,6 +160,19 @@ describe('the views', () => {
         const unnamed = await cell(world([RUG]));
         expect([boxes(named), boxes(unnamed)]).toEqual([0, 1]);
         expect([pictures(named), pictures(unnamed)]).toEqual([1, 0]);
+    });
+    it.each([
+        ['the document has no block', {}],
+        ['only another player has one', { procgen_metadata: { 2: { tilePacks: ['meta'] } } }],
+    ])('%s: the rug is drawn from its own pack, on the map and in the panel', async (_, rules) => {
+        const { region } = world([RUG]);
+        const log = await cell({ region, rules });
+        expect([boxes(log), pictures(log)]).toEqual([0, 1]);
+        const panel = new MazeRoomUI(null, {});
+        panel.render = vi.fn();
+        panel.setTileArtSourceForTests(io());
+        panel._loadedRules = () => ({ rules, player: '1' });
+        await vi.waitFor(() => expect(panel._tilePackArt(RUG.kind)?.tileArt).toBeTruthy());
     });
     it('a pack that isn\'t installed costs its own tiles only', async () => {
         const all = await cell(world([RUG, MAT], ['furniture', 'gone']), ['gone']);
@@ -188,6 +201,7 @@ describe('the views', () => {
         expect(panel._tilePackArt(RUG.kind).tileArt).toBeTruthy();
         expect(Object.keys(panel._declaredTileKinds())).toContain(RUG.kind);
         expect(panel._tilePackArt(MAT.kind)).toBe(null);
+        rules.procgen_metadata[2] = {}; // a block without the key: its rooms brought nothing along
         panel._loadedRules = () => ({ rules, player: '2' });
         expect(panel._tilePackArt(RUG.kind)).toBe(null);
     });

@@ -635,9 +635,14 @@ export function tilePacksToRecord(sidecars, meta, registry = substrateRegistry) 
 /** The slots whose list was called unreadable: the views read it at every draw, and it is said once. */
 const unreadable = new WeakSet();
 
-/** The packs a document records for player `p`. It is for pictures only, so a list that is none is ignored, by name. */
+/**
+ * The packs a document records for player `p`. It is for pictures only, so a list that is none is ignored, by name.
+ * `null`: the player has no `procgen_metadata` block, so nothing says which packs its rooms brought along (the APWorld
+ * Editor makes no block for it), and a view takes each special tile's picture from the tile's own pack.
+ */
 export function documentTilePacksOf(doc, player) {
-    const meta = doc?.procgen_metadata?.[String(player)];
+    const meta = doc?.procgen_metadata?.[String(player)] ?? null;
+    if (meta === null) return null;
     try {
         return [...assertPackListParam(TILE_PACKS_KEY, meta?.[TILE_PACKS_KEY])];
     } catch (err) {

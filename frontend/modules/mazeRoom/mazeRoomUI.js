@@ -4756,7 +4756,7 @@ export class MazeRoomUI {
      * (`worldContent.TILE_PACKS_KEY`), each loaded on its own, so one that isn't installed costs only its own tiles.
      */
     _tilePackArt(kind) {
-        let packs = [];
+        let packs = null; // as in the lab: from the tile's own pack
         try {
             const { rules, player } = this._loadedRules();
             if (rules && player !== null && player !== undefined) packs = documentTilePacksOf(rules, player);
