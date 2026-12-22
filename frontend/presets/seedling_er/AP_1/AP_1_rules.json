@@ -2056,10 +2056,7 @@
             "name": "level_16__r3c7 -> level_98__r3c3",
             "connected_region": "level_98__r3c3",
             "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "L16 flag 0: rope@32,16 cleared"
-              }
+              "rule": "True_"
             },
             "er": {
               "group": "stairsdown",
@@ -14191,42 +14188,31 @@
             "name": "level_98__r3c3 -> level_16__r3c7",
             "connected_region": "level_16__r3c7",
             "access_rule": {
-              "rule": "And",
+              "rule": "Or",
               "children": [
                 {
-                  "rule": "Or",
-                  "children": [
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Progressive Sword"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Wand"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Progressive Shield",
-                        "count": 2
-                      }
-                    }
-                  ]
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
                 },
                 {
                   "rule": "Has",
                   "args": {
-                    "item_name": "L16 flag 0: rope@32,16 cleared"
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Wand"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield",
+                    "count": 2
                   }
                 }
               ]
@@ -14431,10 +14417,7 @@
             "name": "level_100__r2c3 -> level_5__r1c1",
             "connected_region": "level_5__r1c1",
             "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
+              "rule": "True_"
             },
             "er": {
               "group": "stairsdown",
