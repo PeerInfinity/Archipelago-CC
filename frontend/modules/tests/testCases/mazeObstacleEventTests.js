@@ -309,6 +309,11 @@ async function struckPolesStayLit(tc) {
             await tc.pollForCondition(() => checked(p.name), `"${p.name}" is collected`, 10000, 100);
             tc.assertEqual(`${p.name}: the event is held once`, 1, Number(sm.getSnapshot()?.inventory?.[p.name] ?? 0));
             tc.assertEqual(`${p.name}: its place in this room is checked too`, true, checked(creditOf.get(p.name) ?? p.name));
+            // back AT ONCE: the way to a later pole may run over the button that lights this one, so a later visit proves less
+            const back = await visit(p);
+            await tc.pollForCondition(() => back.externalInventory?.has(p.name), `the panel holds "${p.name}"`, 10000, 100);
+            tc.assertEqual(`straight back: ${p.name}: its darktraps are gone`, p.sides, sidesThrough(back, p.id));
+            tc.assertEqual(`straight back: ${p.name}: reported once in all`, 1, count(p.name));
         }
         const stands = async (when, arrive) => {
             for (const p of poles) {
