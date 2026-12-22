@@ -56,7 +56,7 @@ async function mutantOf(from, to) {
 function playCells(world, at, inventory) {
     const w = { ...world, items: new Map(), entrance: at };
     const first = createState(w);
-    first.inventory = new Set(inventory);
+    first.inventory = inventory instanceof Map ? inventory : new Set(inventory);
     const inputs = [...new Set([...worldInputs(w), INPUT_WAIT])];
     const seen = new Set([mazeVisitedKey(first)]);
     const cells = new Set([key(at)]);
@@ -242,6 +242,45 @@ describe('heldToPlay', () => {
         // ⛔ MUTANT: only the engine's own item sets are kept, no longer way looked for
         const { heldToPlay: short } = await mutantOf('if (reaches(set, at)) kept.push(set);', '');
         expect(both(wayRound('door_red'), short).is('B')).toEqual(NEVER);
+    });
+
+    it('an entry gate on the longer way asks for a count: the rule keeps it', async () => {
+        const gated = (rule) => {
+            const p = wayRound();
+            p.obstacleLib.two = { id: 'two', name: 'two', kind: 'gate', clear_set_type: 'rule', clear_rule: rule };
+            p.entry_gates = [{ x: 1, y: 2, dir: 'S', gate: 'two' }];
+            return p;
+        };
+        const twoKeys = { rule: 'Has', args: { item_name: 'Key', count: 2 } };
+        const r = both(gated(twoKeys));
+        expect([r.was('B'), r.is('B')]).toEqual([TRUE, twoKeys]);
+        expect(playCells(r.world, r.world.entrance, new Map([['Key', 2]])).has('0,5')).toBe(true);
+        expect(playCells(r.world, r.world.entrance, new Map([['Key', 1]])).has('0,5')).toBe(false);
+        expect(both(gated({ rule: 'Or', children: [twoKeys, has('Sword')] })).is('B')).toEqual({ rule: 'Or', children: [twoKeys, has('Sword')] });
+        // ⛔ MUTANT: the count is lost
+        const { heldToPlay: lost } = await mutantOf('makeHasRule(n, c)', 'makeHasRule(n)');
+        expect(both(gated(twoKeys), lost).is('B')).toEqual(has('Key'));
+    });
+
+    it('a counted lock beside a button is refused by name when the room is saved; a hazard is saved, held to play', async () => {
+        const counted = (p) => {
+            withPocket(p);
+            p.obstacleLib.two = { id: 'two', name: 'two', kind: 'gate', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'Key', count: 2 } } };
+            p.obstacles = p.obstacles.map((o) => (o.id === 'D' ? { ...o, id: 'two' } : o));
+        };
+        const inspection = await inspectRegionRoom(DOC, P, ROOM);
+        const library = clone(inspection.session.record);
+        counted(library.entries[0].payload);
+        const { op, error } = await buildSidecarOp({ saved: { library, overlay: {} }, inspection });
+        expect(op).toBeUndefined();
+        expect(error).toMatch(/needs 2× 'Key'/);
+
+        const { doc } = await saved((p) => {
+            withPocket(p);
+            const { x, y } = p.entrance;
+            p.hazards = [{ shape: 'linear', length: 3, tiles: [0, 1, 2].map((i) => ({ x: x + i, y: y - 1 })), cycleLength: 4 }];
+        });
+        expect(brokenPromises(doc)).toEqual([]);
     });
 
     it('a room without a block, button or strike item comes back as it is, whatever its rules', async () => {

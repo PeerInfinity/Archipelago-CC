@@ -13,6 +13,8 @@
  *
  * ⛓ The search's bounds never refuse a room here: a set play's walk can't finish within its cap counts as not reached, and
  *   past `BLOCK_WORLD_MAX_ITEMS` items only the rule's own smallest sets are kept (each stricter, never looser).
+ * ⛓ COUNTS: the engine's search never tries an ENTRY GATE's items, so a gate asking for two keys gets this far. An item is
+ *   tried at the highest count the room asks for, and the rule names that count.
  *
  * A room without a block, button or strike item has no state besides the player's place, so stepping back adds nothing: it
  * comes back as it is.
@@ -30,15 +32,19 @@ import { hazardReachCells } from './mazeHazardRule.js';
 import { makeAndRule, makeHasRule, makeOrRule } from '../shared/rulesJsonBuilder.js';
 
 const cellKey = (p) => `${p.x},${p.y}`;
-const within = (small, big) => small.every((i) => big.includes(i));
+/** An item set is a list of `[name, count]`. `big` holds everything `small` does. */
+const within = (small, big) => small.every(([n, c]) => big.some(([m, d]) => m === n && d >= c));
 
-/** The item sets of a rule the block-world search wrote (`Or` of `And`s of `Has`), as it wrote them: already the smallest. */
+/**
+ * The item sets of a rule the block-world search wrote (`Or` of `And`s of `Has`), as it wrote them: already the smallest. It
+ * writes no count and no other kind: an obstacle that asks for one is refused by the engine before a rule exists.
+ */
 function setsOf(rule) {
     switch (rule.rule) {
         case 'True_': return [[]];
         case 'False_': return [];
-        case 'Has': return [[rule.args.item_name]];
-        case 'And': return [rule.children.map((c) => c.args.item_name)];
+        case 'Has': return [[[rule.args.item_name, 1]]];
+        case 'And': return [rule.children.map((c) => [c.args.item_name, 1])];
         case 'Or': return rule.children.flatMap(setsOf);
         default: throw new Error(`mazePlayStart: the block-world search wrote a rule of kind "${rule.rule}"`);
     }
@@ -60,7 +66,7 @@ export function heldToPlay(world, extracted) {
     const reaches = (set, target) => {
         const k = JSON.stringify([...set].sort());
         if (!cells.has(k)) {
-            const r = hazardReachCells(world, world.entrance, new Set(set), []);
+            const r = hazardReachCells(world, world.entrance, new Map(set), []);
             cells.set(k, r.capped ? new Set() : r.cells);
         }
         return cells.get(k).has(target);
@@ -68,9 +74,9 @@ export function heldToPlay(world, extracted) {
     const targets = [...extracted.exits, ...extracted.locations];
     if (targets.every((t) => setsOf(t.access_rule).every((s) => reaches(s, cellKey(t.position))))) return extracted;
 
-    const named = new Set(askedItems(world).items.keys());
-    for (const t of targets) for (const n of ruleItemCounts(t.access_rule).keys()) named.add(n);
-    const items = [...named].sort();
+    const named = new Map(askedItems(world).items);
+    for (const t of targets) for (const n of ruleItemCounts(t.access_rule).keys()) if (!named.has(n)) named.set(n, 1);
+    const items = [...named].sort(([a], [b]) => (a < b ? -1 : 1));
     const hold = (t) => {
         const engine = setsOf(t.access_rule);
         const at = cellKey(t.position);
@@ -86,7 +92,7 @@ export function heldToPlay(world, extracted) {
         }
         // a rule of the engine's kept beside a smaller set found here would be said twice
         const least = kept.filter((s) => !kept.some((o) => o !== s && o.length < s.length && within(o, s)));
-        return { ...t, access_rule: least.length === 0 ? { rule: 'False_' } : makeOrRule(least.map((s) => makeAndRule(s.map((i) => makeHasRule(i))))) };
+        return { ...t, access_rule: least.length === 0 ? { rule: 'False_' } : makeOrRule(least.map((s) => makeAndRule(s.map(([n, c]) => makeHasRule(n, c))))) };
     };
     return { ...extracted, exits: extracted.exits.map(hold), locations: extracted.locations.map(hold) };
 }
