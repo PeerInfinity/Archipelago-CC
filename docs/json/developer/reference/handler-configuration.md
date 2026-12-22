@@ -79,7 +79,9 @@ of that name (`exporter/analyzer/custom_rules.py`), so the page needs no knowled
 enemy check: without a body it stays a call. `can_x` is still written as `{"type": "capability"}`, which is
 no guess: the page turns it back into a call of `can_x`.
 
-### Example: ALttP
+### Example
+
+No handler sets `HELPER_MODULES` at the moment, since the modules are found by themselves. It would be:
 
 ```python
 HELPER_MODULES = ['worlds.alttp.StateHelpers', 'worlds.alttp.Shops']
