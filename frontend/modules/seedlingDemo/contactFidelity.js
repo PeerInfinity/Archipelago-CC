@@ -2986,7 +2986,7 @@ export const CONTACT_FIDELITY = {
      * its only static bodies are three LavaTraps, which `totalEnemies()` does not count, so their deaths move no count.
      * OFF: byte-identical. `SEEDLING_PLACED_GRENADE_LEAVES_COUNT=0|1`.
      */
-    placedGrenadeLeavesCount: false,
+    placedGrenadeLeavesCount: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
