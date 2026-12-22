@@ -153,11 +153,9 @@ describe('edited on this page', () => {
 });
 
 describe('ATTEMPT and a new room (the GENERATE panel) after a load', () => {
+    const attemptAt = (state, x, y) => applyDirective(state, { template: 'wall-segment', params: { ori: 'h', len: 1 }, anchor: { tx: x, ty: y }, bound: 1 }, 0);
     /** ATTEMPT of a one-tile wall at (x, y), as the page takes it. */
-    const attempt = (state, x, y) => {
-        const next = applyDirective(state, { template: 'wall-segment', params: { ori: 'h', len: 1 }, anchor: { tx: x, ty: y }, bound: 1 }, 0);
-        return page(next).state();
-    };
+    const attempt = (state, x, y) => page(attemptAt(state, x, y)).state();
     const outcome = (state) => state.directives.at(-1).outcome;
     /** The page's model of a loaded room has a goal of its seed's; this room with a seed that lets (2,1) take a wall. */
     const loadFor = (p) => {
@@ -171,6 +169,7 @@ describe('ATTEMPT and a new room (the GENERATE panel) after a load', () => {
     const refused = (state) => {
         const out = attempt(state, 0, 0);
         expect(outcome(out)).not.toBe('KEPT');
+        expect(attemptAt(state, 0, 0).record).toBe(state.record);
         return out;
     };
     const kept = (state) => {
@@ -235,7 +234,7 @@ describe('ATTEMPT and a new room (the GENERATE panel) after a load', () => {
     it('without things the edits stay on the state, as before', () => {
         const s = page(loadPayload(payload()));
         s.press(wall(2, 1));
-        const out = applyDirective(s.state(), { template: 'wall-segment', params: { ori: 'h', len: 1 }, anchor: { tx: 4, ty: 1 }, bound: 1 }, 0);
+        const out = attemptAt(s.state(), 4, 1);
         expect(out.edits).toEqual(s.state().edits);
     });
 

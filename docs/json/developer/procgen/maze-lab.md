@@ -33,6 +33,18 @@ Edits go through `mazeEditAdapter.js`, which describes the maze in the terms the
 
 A loaded payload is taken as it stands: it is its own base with no edit list, since its `level` already has the edits applied.
 
+### Characters, objects and notes
+
+A room's `things` stay with it on the single-room page and in a set's open room (⚖ the maintainer 2026-12-22). They stand on plain floor and block nothing. Characters are drawn; objects and notes are kept but not drawn. `mazeLabThings.js` holds the rules for both pages:
+
+- An edit that takes a thing's tile moves it to a free one, and UNDO puts it back. With no free tile left a character goes, and the status line says so; an object or a note stays in the data at its old position until a tile is freed.
+- "Erase entity" takes a character and says so. It leaves objects and notes.
+- Copying an area doesn't copy them, and CLEAR leaves them.
+
+On the single-room page `mazeLab.loadPayload` reads `things` through every way in, and `mazeLab.savedLevelOf` writes them into the payload's `level`, which leaves the field out when there are none. `serializeMazeLevel` itself doesn't write them, because it also feeds the fingerprint of recorded walks (`mazeWorldDigest`).
+
+ATTEMPT treats a kept template's tiles as built on. In a room with things it then starts from a new base without an edit list, so earlier edits can't be undone; a refused ATTEMPT changes nothing. RESET, STEP, RUN-ALL and WALL MAZE make a new room, without the old room's things (`mazeLabRoomThings.test.js`).
+
 ### An edit that would make a room the lab can't open again
 
 Such an edit is refused when it is made, in the `edit` mode and in a set's open room alike (⚖ the maintainer 2026-12-20). `mazePressRefusal.js` is the maze adapter's `pressRefusal` ([Editing core](./editing-core.md)): after a finished press it asks the loader of the place the room belongs to about the room's own save: the single-room page's (`deserializeMazeLevel`), or a set's (`deserializeMazeWorldWithKinds`, which also opens a room with no exit yet). Only a new failure refuses: a room that already did not load takes every press, so it can be repaired. The status line says one of five sentences, in this order when a press has several causes. A cause is named only when this press made it.

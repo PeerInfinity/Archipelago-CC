@@ -1915,13 +1915,13 @@ export const URL_GRAMMAR = frz({
                 {
                     "file": "frontend/modules/mazeRoom/mazeLab.js",
                     "fn": "readLabParams",
-                    "line": 503,
+                    "line": 505,
                     "role": "read"
                 },
                 {
                     "file": "frontend/modules/mazeRoom/mazeLab.js",
                     "fn": "readPresetLinkParams",
-                    "line": 475,
+                    "line": 477,
                     "role": "read"
                 }
             ],
@@ -1930,7 +1930,7 @@ export const URL_GRAMMAR = frz({
                 {
                     "file": "frontend/modules/mazeRoom/mazeLab.js",
                     "fn": "writeLabParams",
-                    "line": 650,
+                    "line": 652,
                     "role": "write"
                 }
             ],
