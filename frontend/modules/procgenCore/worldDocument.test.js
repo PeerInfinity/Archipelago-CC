@@ -23,6 +23,7 @@ import {
 import { addRoomMapping, removeRoomMapping, reorderMapping } from './setEditorCore.js';
 import { emptyOverlay as emptySeedlingOverlay } from '../seedlingDemo/seedlingSetOverlay.js';
 import { emptyMazeOverlay } from '../mazeRoom/mazeAtlasDerivation.js';
+import { stableStringify, stampIdentity } from './contentIdentity.js';
 
 const PARTS = () => [
     { id: 'seed', kind: 'level-set', overlay: emptySeedlingOverlay(), substrate: 'flash_seedling' },
@@ -64,6 +65,38 @@ describe('emptyWorld — the manifest, the overlays and no links', () => {
 
     it('DECLARATION ORDER is the part order — the composite grid concatenates in it', () => {
         expect(partIdsOf(emptyWorld([...PARTS()].reverse()))).toEqual(['mz', 'seed']);
+    });
+
+    /** ⛔ MUTANTS: the order read off the keys → the library's text sorts them, and "1" comes before "b" whatever was given. */
+    it('the order is the document\'s own: it survives sorted keys, and ids that look like numbers', () => {
+        const [one, two] = PARTS();
+        for (const ids of [['seed', 'mz'], ['mz', 'seed'], ['b', '1'], ['2', '1'], ['1', '0']]) {
+            const world = emptyWorld([{ ...one, id: ids[0] }, { ...two, id: ids[1] }]);
+            expect(partIdsOf(world)).toEqual(ids);
+            expect(partIdsOf(JSON.parse(stableStringify(world)))).toEqual(ids);
+            expect(worldErrors(world)).toEqual([]);
+        }
+    });
+
+    it('two orders are two worlds; a world from before the list has the order of its keys', () => {
+        const idOf = (parts) => stampIdentity(emptyWorld(parts), { idKey: 'world_id', defaultBase: 'world' }).world_id;
+        expect(idOf(PARTS())).not.toBe(idOf([...PARTS()].reverse()));
+        expect(idOf(PARTS())).toBe(idOf(PARTS()));
+        const { part_order: _none, ...old } = emptyWorld(PARTS());
+        expect(partIdsOf(old)).toEqual(Object.keys(old.parts));
+        expect(worldErrors(old)).toEqual([]);
+    });
+
+    /** ⚖ the maintainer 2026-12-22, word for word. ⛔ MUTANT: a list with a part named twice followed → rooms of the other part are gone. */
+    it.each([
+        [['seed', 'seed'], 'seed, seed'], [['seed'], 'seed'], [['seed', 'other'], 'seed, other'], [['seed', 'mz', 'mz'], 'seed, mz, mz'],
+        [[], '[]'], [[0, 1], '[0,1]'], [null, 'null'], ['seed', '"seed"'], [{ 0: 'seed', length: 2 }, '{"0":"seed","length":2}'],
+    ])('the list %j does not name exactly the parts: it is refused by name, and not followed', (part_order, says) => {
+        const world = { ...emptyWorld(PARTS()), part_order };
+        expect(partIdsOf(world)).toEqual(IDS);
+        expect(worldErrors(world)).toEqual([
+            `this world's "part_order" must name each of its parts exactly once. Its parts are seed, mz; the list says ${says}.`,
+        ]);
     });
 
     it('refuses a part with no overlay, a duplicate id, an unknown kind and no parts at all', () => {

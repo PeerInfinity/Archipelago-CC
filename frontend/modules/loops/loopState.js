@@ -2181,10 +2181,12 @@ export class LoopState {
     this.stopProcessing();
 
     const controller = substrateRegistry?.get?.(this._lookupSubstrateId(region))?.getPlaybackController?.();
+    const refusal = this._replayRefusal();
     if (typeof controller?.replayActions === 'function') {
       try {
         controller.replayActions(saved.actions, {
           onComplete: () => { /* reserved for future UI */ },
+          onRefused: refusal.onRefused,
           // Recorded actions exclude the region-departure move, so the
           // substrate uses this to cross the recorded exit after the interior
           // replay drains (textAdventure issues the closing regionMove; maze
@@ -2205,6 +2207,7 @@ export class LoopState {
         log('warn', '[LoopState] playback replayActions threw:', err);
       }
     }
+    if (refusal.refused) return;
 
     if (this.eventBus?.publish) {
       this.eventBus.publish('loopState:manualEntered', {
@@ -3066,6 +3069,7 @@ export class LoopState {
     // replay support, or replay errors all silently fall through to
     // manual-mode semantics (banner + wake-on-exit are the same).
     const saved = this._lookupSavedQueue(action.sourceRegion, action.queueRef?.recordedAt);
+    const refusal = this._replayRefusal();
     if (saved) {
       const substrate = this._lookupSubstrateId(action.sourceRegion);
       const controller = substrate
@@ -3075,6 +3079,7 @@ export class LoopState {
         try {
           controller.replayActions(saved.actions, {
             onComplete: () => { /* reserved for future UI */ },
+            onRefused: refusal.onRefused,
             instant,
             // See `_handlePlaybackReplayEntry` — the envelope rides along so a
             // substrate can refuse a stale recording before step 0.
@@ -3085,6 +3090,7 @@ export class LoopState {
         }
       }
     }
+    if (refusal.refused) return;
 
     if (this.eventBus?.publish) {
       this.eventBus.publish('loopState:manualEntered', {
@@ -3098,6 +3104,33 @@ export class LoopState {
         },
       });
     }
+  }
+
+  /**
+   * The `onRefused(reason)` a replay is given: the substrate cannot play the recording, now or any more. The park is
+   * given up (nobody is asked to play it by hand, and Start runs the block again) and the queue stops with the reason.
+   * It may be told during the call or later; once this park is over it does nothing. A substrate that never calls it
+   * keeps the block parked, as ever.
+   */
+  _replayRefusal() {
+    const parked = this.currentAction;
+    const refusal = { refused: false };
+    refusal.onRefused = (reason) => {
+      if (!this._manualActionEntered || this.currentAction !== parked) return;
+      refusal.refused = true;
+      this._manualActionEntered = false;
+      this._manualRegionName = null;
+      this._boundReplayCheckedIndex = -1;
+      this._discardActiveRecording();
+      this._refuseAtSubstrate(reason);
+    };
+    return refusal;
+  }
+
+  /** The queue stops at the current entry because its substrate says `reason`; a Step lands paused, as at any stop. */
+  _refuseAtSubstrate(reason) {
+    this._refuseCurrentAction({ reason, code: null, substrate: this._lookupSubstrateId(this.currentAction?.sourceRegion) });
+    if (this._stepMode) this._pauseAfterStep();
   }
 
   // -------------------- Bot-backed queue execution --------------------
@@ -3953,13 +3986,26 @@ export class LoopState {
    * ActionCompleted subscription. Advances the queue when the
    * substrate finished cleanly; stops processing when the substrate
    * was interrupted (typically by an out-of-mana reset that already
-   * cleared the path).
+   * cleared the path). With a `reason` the substrate REFUSED the walk: the
+   * queue stops by name, and whoever drives it is told as of any Bot block
+   * that failed (`retry: false`: trying again cannot help).
    */
   _handleSubstrateActionCompleted(data) {
     if (!this._delegatedAction) return;
     const completed = data?.completed === true;
+    const action = this._delegatedAction;
     this._delegatedAction = null;
 
+    if (!completed && typeof data?.reason === 'string' && data.reason) {
+      this._refuseAtSubstrate(data.reason);
+      this.eventBus?.publish?.('loopState:botWalkFailed', {
+        region: action.sourceRegion ?? null,
+        action,
+        reason: data.reason,
+        ...(data.retry === false ? { retry: false } : {}),
+      });
+      return;
+    }
     if (!completed) {
       // Reset interrupted the walk. The substrate's _fireLoopReset
       // already cleared the path via gameState.triggerLoopReset; the
