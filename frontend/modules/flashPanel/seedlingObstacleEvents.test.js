@@ -12,6 +12,7 @@ import {
     parseSolidId, poleKillsOf, poleLightReaches, POLE_LIGHT_ARM, rowVerdict, ruleItemNames,
     deriveInRoomPoleEvents, inRoomPolesOf, poleThrustStances, BUTTON_GATE_KIND, IN_ROOM_POLE_GATE_KIND,
     deriveRopeEvents, ropeEventCondition, ropeEventName, ropeLaneCharges, ropePeerEffect, ropesOf, ropeVerdict, encounterLockSides,
+    eventCreditAt,
 } from './seedlingObstacleEvents.js';
 import { patchedMapDocument } from '../seedlingDemo/seedlingSetPatches.js';
 import { buildLevelWorld, combatCensusOf, rectsOverlap } from '../seedlingDemo/levelWorld.js';
@@ -750,6 +751,28 @@ describe('a pole only its own room\'s Spear lights (deriveInRoomPoleEvents / pol
         expect(deriveInRoomPoleEvents([pole], { ...ctx, kills: () => null }).skipped[0]).toMatch(/kills no body/);
         expect(() => deriveInRoomPoleEvents([pole], { ...ctx, existing: [{ fields: { event_id: 'flag:L63:7' } }] }))
             .toThrow(/already another event/);
+    });
+
+    // ⛓ rules-near-side-fixes: the cut's CREDITS (a second place to earn the flag) and the doors it FREED
+    it('a cut\'s credits become CREDIT rows of the same item and flag; its freed doors carry no gate; its unlanded ones are listed', () => {
+        const pole = { level: 101, type: 'lightpole', x: 144, y: 64, tag: 0 };
+        const NAME = 'L101 flag 0: lightpole@144,64 cleared';
+        const cut = () => ({
+            place: { region_id: 'level_101', sub_region: 'r4c2', side: 'level_101__r4c2' }, reach: SPEAR, gates: [],
+            freed: [{ region_id: 'level_101', exit_id: 'out_stairsup_144_96', why: 'w' }],
+            unlanded: [{ region_id: 'level_102', exit_id: 'out_x', why: 'u' }],
+            credits: [{ region_id: 'level_101', sub_region: 'r4c9', side: 'level_101__r4c9' }],
+        });
+        const out = deriveInRoomPoleEvents([pole], { kills: () => ({ bodies: ['darktrap@160,80'], why: 'lit' }), cut, arm: SPEAR,
+            action: { verb: POLE_LIGHT_ARM.verb, item: POLE_LIGHT_ARM.item } });
+        expect(out.exitGates).toEqual([]);
+        expect(out.freed).toEqual([{ region_id: 'level_101', exit_id: 'out_stairsup_144_96', why: 'w', event: NAME }]);
+        expect(out.unlanded).toEqual([{ region_id: 'level_102', exit_id: 'out_x', why: 'u', event: NAME }]);
+        expect(out.credits).toEqual([eventCreditAt(out.events[0], cut().credits[0], SPEAR)]);
+        expect(out.credits[0]).toEqual({
+            region_id: 'level_101', sub_region: 'r4c9', name: `${NAME} (from level_101__r4c9)`, item: NAME, access_rule: SPEAR,
+            fields: { ...out.events[0].fields, side: 'level_101__r4c9', across: [], credit_of: NAME },
+        });
     });
 
     it('deriveButtonEvents: a gate marked arm: false costs the event alone (the cross-room presses\' doors keep the Or)', () => {

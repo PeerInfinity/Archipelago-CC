@@ -198,7 +198,7 @@ export function gateEvents(world) {
         for (const ev of entry.events) {
             if (!byEvent.has(ev.name)) {
                 byEvent.set(ev.name, { event: ev.name, side: ev.side, cells: [], ...(ev.rule ? { rule: ev.rule } : {}), ...(ev.probe ? { probe: ev.probe } : {}),
-                    ...(ev.opens_from ? { opens_from: ev.opens_from } : {}) });
+                    ...(ev.opens_from ? { opens_from: ev.opens_from } : {}), ...(ev.raised_from ? { raised_from: ev.raised_from } : {}) });
             }
             byEvent.get(ev.name).cells.push(cell);
         }
@@ -218,6 +218,9 @@ const PROBE_STEP = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] 
  * `seedlingObstacleEvents.encounterLockSides`) opens from the neighbours its room is cleared from, each by its own way: `true`
  * = the cell's clearance (a side that walks up to every body), a rule = the arms that pass a Solid (a side that reaches a
  * body only ACROSS the shut lock). A neighbour it does not name (a side that cannot clear the room) never opens it.
+ * ⛓ RAISED FROM ONE SIDE (slice rules-near-side-fixes, ⚖ the maintainer 2026-12-21 "Fix the maze"): a one-sided Solid that is no
+ * lock (`raised_from`: the AP chest, opened only from the line under it, `APChest.as:75`) opens from that neighbour only, by the
+ * cell's clearance, as a probe does.
  */
 export function eventAdjacentCell(world, reach, t, set) {
     const inv = inventoryOf(set);
@@ -227,7 +230,7 @@ export function eventAdjacentCell(world, reach, t, set) {
     const ownLib = t.rule ? { own: { clear_set_type: 'rule', clear_rule: t.rule } } : null;
     const clearedBy = (rule) => isObstacleCleared('own', inv, { own: { clear_set_type: 'rule', clear_rule: rule } });
     const steps = t.opens_from ? Object.keys(PROBE_STEP).filter((d) => d in t.opens_from)
-        : t.probe ? [t.probe] : ['N', 'E', 'S', 'W'];
+        : t.probe ? [t.probe] : t.raised_from ? [t.raised_from] : ['N', 'E', 'S', 'W'];
     for (const cell of t.cells) {
         const cellCleared = ownLib ? isObstacleCleared('own', inv, ownLib) : isObstacleCleared(world.obstacles.get(cell), inv, world.obstacleLib);
         const [x, y] = cell.split(',').map(Number);
@@ -376,7 +379,7 @@ export function regionTargets(world) {
         out.push({
             id: `event:${g.event}@${g.cells[0]}`, kind: 'location', event: g.event, locationName: g.event, x, y,
             side: g.side, adjacent: true, cells: g.cells, ...(g.rule ? { rule: g.rule } : {}), ...(g.probe ? { probe: g.probe } : {}),
-            ...(g.opens_from ? { opens_from: g.opens_from } : {}),
+            ...(g.opens_from ? { opens_from: g.opens_from } : {}), ...(g.raised_from ? { raised_from: g.raised_from } : {}),
         });
     }
     for (const exit of world.exits.values()) out.push({ id: `exit:${exit.exit_id}`, kind: 'exit', x: exit.x, y: exit.y });

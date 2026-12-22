@@ -175,7 +175,7 @@ A bot costs what live play of the same content costs, by capture shape:
 
 ## Resets
 
-A wrong region change while a block is parked (a non-target exit, or the player taking the controls from a bot) pauses the queue until reset (`_queuePausedUntilReset`). A loop-reset teleport is different and must never be treated as a wrong exit.
+A wrong region change while a block is parked (a non-target exit, or the player taking the controls from a bot) pauses the queue until reset (`_queuePausedUntilReset`). The exit the queue wanted lets it go on with its next entry. A walk the maze does for a Bot block follows the same rules (⚖ the maintainer 2026-12-21, b4fa8211; `_handleDelegatedWake_regionChanged`): `gameState:regionChanged` carries `fromLoop` for the walk's own crossings, and any other move settles the block. An `explore` entry wants no exit, so every move pauses it. A loop-reset teleport is different and must never be treated as a wrong exit.
 
 ### A new loop
 

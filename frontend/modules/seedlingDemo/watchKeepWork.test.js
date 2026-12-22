@@ -8,8 +8,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpening.js';
+import { createEditSession } from '../procgenCore/editCore.js';
 import { goneWithEditsText } from '../procgenCore/setRoomTexts.js';
-import { BY_EDIT, BY_OWN, BY_SEND, BY_SOURCE, NOTHING_HELD, keepWorkVerdict } from './watchKeepWork.js';
+import {
+    BY_EDIT, BY_OWN, BY_REMAKE, BY_ROOM, BY_SEND, BY_SOURCE, NOTHING_HELD, ROOM_CLOSED_TEXT, keepWorkVerdict, refusingWhenClosed,
+} from './watchKeepWork.js';
 import { handoverRefusalOf } from './watchSetIdentity.js';
 
 const VIEWER = readFileSync(fileURLToPath(new URL('./watchViewer.js', import.meta.url)), 'utf8');
@@ -157,13 +160,81 @@ describe('an overlay by SEND', () => {
     });
 });
 
+describe('a room of the held set opened over an edited level', () => {
+    it('asks, with both numbers', () => {
+        expect(keepWorkVerdict({ by: BY_ROOM, room: 0 }, { ...SET, editedLevel: 3 })).toEqual({ ask: 'Level 3 has unsaved edits. Discard them and open room 0?' });
+    });
+});
+
+/** `MADE`: GENERATE holds a level with unsaved edits and nothing else; `BOTH`: the person's changed set is kept as well. */
+describe('a generated level with unsaved edits', () => {
+    const MADE = { ...NOTHING_HELD, generated: true };
+    const BOTH = { ...MADE, heldSetId: 'mine', unsaved: true, setOps: 1, elsewhere: true };
+    const ASK = { ask: 'The generated level has unsaved edits. Discard them and go on?' };
+    const text = (head, press) => `The ${head}, because the generated level has unsaved edits. Download the level or undo its edits, then press ${press} again.`;
+
+    it.each([['alone', MADE], ['beside a changed set', BOTH]])('the menu and the buttons that make the level anew ask: %s', (_n, held) => {
+        for (const source of ['edit', 'replay']) expect(keepWorkVerdict({ by: BY_SOURCE, source }, held)).toEqual(ASK);
+        expect(keepWorkVerdict({ by: BY_REMAKE }, held)).toEqual(ASK);
+        // ⚖ 909ccc05: these two show the level with its edits, as their buttons do
+        for (const source of ['solve', 'manual']) expect(keepWorkVerdict({ by: BY_SOURCE, source }, held)).toBe(null);
+    });
+
+    it.each([
+        ['a set by SEND', { by: BY_SEND, what: 'levelset', setId: 'theirs' }, text('set was not loaded', 'SEND')],
+        ['an overlay by SEND', { by: BY_SEND, what: 'overlay' }, text('overlay was not loaded', 'SEND')],
+        ['a level by SEND', { by: BY_SEND, what: 'level' }, text('level was not loaded', 'SEND')],
+        ['Edit ▸', { by: BY_EDIT, what: 'levelset', setId: 'theirs' }, text('room was not opened', 'Edit ▸')],
+    ])('%s is refused', (_n, asked, refuse) => {
+        expect(keepWorkVerdict(asked, MADE)).toEqual({ refuse, reason: REFUSED_UNSAVED_WORK });
+        expect(keepWorkVerdict(asked, { ...BOTH, unsaved: false, setOps: 0 })).toEqual({ refuse, reason: REFUSED_UNSAVED_WORK });
+    });
+
+    it('a changed set is named first, where it is in the way too', () => {
+        expect(refusal({ by: BY_SEND, what: 'levelset', setId: 'theirs' }, BOTH)).toMatch(/this lab still holds unsaved work\. Set SOURCE to EDIT/);
+        expect(refusal({ by: BY_SEND, what: 'overlay' }, BOTH)).toMatch(/the set in this lab has changes/);
+        expect(refusal({ by: BY_EDIT, what: 'levelset', setId: 'theirs' }, BOTH)).toMatch(/^the HAND-OVER was REFUSED/);
+        expect(refusal({ by: BY_SEND, what: 'level' }, BOTH)).toBe(text('level was not loaded', 'SEND'));
+    });
+});
+
+describe('a room that CLOSE has ended', () => {
+    const op = (tile) => ({ op: 'tile', tile });
+    const shared = Object.freeze({
+        name: 'toy', apply: (_r, o) => ({ ok: true, record: o.tile, description: 'painted' }), describe: () => 'painted', equal: (a, b) => a === b,
+        writeOps: () => [], readCell: () => null, bounds: () => ({ w: 1, h: 1 }),
+    });
+
+    it('refuses a finished press with the sentence, and takes it while the room is open', () => {
+        let closed = false;
+        const session = createEditSession(refusingWhenClosed(shared, () => closed), 'a');
+        expect(session.apply(op('b')).applied).toBe(true);
+        closed = true;
+        expect(session.apply(op('c'))).toMatchObject({ ok: false, description: 'This room is closed. Press OPEN to edit it again.' });
+        expect([session.record(), session.ops().length]).toEqual(['b', 1]);
+        closed = false;
+        expect(session.apply(op('c')).applied).toBe(true);
+    });
+
+    it('leaves another session on the shared adapter alone', () => {
+        refusingWhenClosed(shared, () => true);
+        expect(createEditSession(shared, 'a').apply(op('b')).applied).toBe(true);
+        expect('pressRefusal' in shared).toBe(false);
+    });
+
+    it('the page asks before UNDO and REDO, which ask no adapter', () => {
+        expect(VIEWER.match(/if \(refuseOnClosedRoom\(\)\) return;/g)).toHaveLength(2);
+        expect(ROOM_CLOSED_TEXT).toBe('This room is closed. Press OPEN to edit it again.');
+    });
+});
+
 describe('nothing to lose: everything goes on', () => {
     const asks = [{ by: BY_SOURCE }, { by: BY_SEND, what: 'level' }, { by: BY_EDIT, what: 'levelset', setId: 'theirs' }, { by: BY_SEND, what: 'levelset', setId: 'theirs' },
-        { by: BY_OWN, what: 'levelset' }, { by: BY_OWN, what: 'overlay' }, { by: BY_OWN, what: 'level' }];
+        { by: BY_OWN, what: 'levelset' }, { by: BY_OWN, what: 'overlay' }, { by: BY_OWN, what: 'level' }, { by: BY_ROOM, room: 0 }, { by: BY_REMAKE }];
     it.each([
         ['nothing held', NOTHING_HELD], ['a saved set, no room open', SET], ['a room open without edits, or undone to none', { ...ROOM, roomEdits: 0 }],
     ])('%s', (_n, held) => {
-        for (const ask of asks) expect(refusal(ask, held)).toBe(null);
+        for (const ask of asks) expect(keepWorkVerdict(ask, held)).toBe(null);
     });
 });
 

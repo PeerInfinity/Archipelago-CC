@@ -73,6 +73,14 @@ describe('routeCarry — every flag the route cleared before the leg, that its r
         expect(ids(routeCarry({ goal: loc('L40 flag 12'), flags, collected, reads }))).not.toContain('flag:L40:12');
     });
 
+    it('⛓ rules-near-side-fixes: a CREDIT goal (another name, the same event item) never carries its own event; MUTANT: by name alone it would', () => {
+        const withItem = flags.map((f) => ({ ...f, item: f.name }));
+        const credit = { ...loc('L40 flag 12 (from r9)') };
+        const credited = new Map([...collected, ['L40 flag 12 (from r9)', 40]]);
+        expect(ids(routeCarry({ goal: credit, goalItem: 'L40 flag 12', flags: withItem, collected: credited, reads }))).not.toContain('flag:L40:12');
+        expect(ids(routeCarry({ goal: credit, flags: withItem, collected: credited, reads }))).toContain('flag:L40:12');
+    });
+
     it('⛓ MUTANT (reads): ignoring the room\'s reads would carry another level\'s flag', () => {
         const mutant = routeCarry({ goal: loc('BK2'), flags, collected, reads: new Set(flags.map((f) => f.eventId)) });
         expect(ids(mutant)).toContain('flag:L41:0');
@@ -160,8 +168,17 @@ describe('⛓ the committed playthrough\'s list: OFF byte-identical, ON adds exa
         const embedded = (rules.sphere_log ?? []).filter((e) => e.type === 'state_update');
         const log = embedded.length ? embedded : generateSphereLog(rules).filter((e) => e.type === 'state_update');
         const collected = collectionRows(log);
-        const flags = gameStateEventsOf(rules, '1').map((e) => ({ ...stagedFlagOf({ ...e, kind: 'game_state' }), name: e.name }))
-            .filter((f) => !f.why).map((f) => ({ ...f, row: collected.get(f.name) ?? null }));
+        // ⛓ rules-near-side-fixes: an event's CREDIT (`credit_of`) is the same flag: its row is the earliest of its places,
+        //   and a credit's leg never carries its own event (its goal's item).
+        const locs = Object.values(rules.regions['1']).flatMap((r) => r.locations ?? []);
+        const itemOf = new Map(locs.map((l) => [l.name, l.item?.name ?? null]));
+        const firstRow = (name) => {
+            const rows = [name, ...locs.filter((l) => l.credit_of === name).map((l) => l.name)].map((n) => collected.get(n))
+                .filter((r) => Number.isInteger(r));
+            return rows.length ? Math.min(...rows) : null;
+        };
+        const flags = gameStateEventsOf(rules, '1').map((e) => ({ ...stagedFlagOf({ ...e, kind: 'game_state' }), name: e.name, item: e.item }))
+            .filter((f) => !f.why).map((f) => ({ ...f, row: firstRow(f.name) }));
         const byItem = new Map([...otherEventsOf(rules, '1'), ...gameStateEventsOf(rules, '1').map((e) => ({ ...e, kind: 'game_state' }))]
             .map((e) => [e.item, e]));
         const regions = atlasRoomRegions(rules).map(({ region }) => [region, rules.preset_sidecars['1'][region].playable_payload]);
@@ -174,7 +191,8 @@ describe('⛓ the committed playthrough\'s list: OFF byte-identical, ON adds exa
             }
             return reads.get(level);
         };
-        const raw = off.map((l) => [l, routeCarry({ goal: l.goal, sphere: l.sphere, flags, collected, reads: readsOf(l.level) })]);
+        const raw = off.map((l) => [l, routeCarry({ goal: l.goal, goalItem: l.goal.kind === 'location' ? itemOf.get(l.goal.name) : undefined,
+            sphere: l.sphere, flags, collected, reads: readsOf(l.level) })]);
         derived = raw.map(([l, c]) => withRouteCarry(l, c)).filter((l) => l.carriedFlags);
         // the MUTANT below: every route flag a leg reads carried, its natural staging NOT subtracted
         unsubtracted = raw.filter(([l, c]) => !l.skip && c.length > 0).map(([l]) => l.key);

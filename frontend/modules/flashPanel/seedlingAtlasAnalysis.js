@@ -26,7 +26,7 @@ import { contactRect } from '../seedlingDemo/combat.js';
 import { spearHitRect, pressRectTouches } from '../seedlingDemo/presses.js';
 import { swingHits } from '../seedlingDemo/combatVerbs.js';
 import { DARKTRAP_LIGHT_DEATH } from '../seedlingDemo/enemyDamage.js';
-import { LAVATRAP_PULL } from './seedlingPlaythroughOverlay.js';
+import { LAVATRAP_PULL, overlayOpeningSide } from './seedlingPlaythroughOverlay.js';
 
 import {
     buildSeedlingRegionGrid,
@@ -359,8 +359,15 @@ export function seedlingEventTiles(level, events) {
         })();
         // ⛓ A one-sided lock (`probe`: BossLock tests the key only on a player below it) is opened from that side only.
         // ⛓ An encounter lock (`opens_from`, session tile-encounter-kill-arms) from the neighbours whose side clears its room.
+        // ⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21 "Fix the maze"): a one-sided Solid the OVERLAY rules (the AP chest,
+        // `overlayOpeningSide`: the line under it, `APChest.as:75`) is raised from that one neighbour, with the cell's own
+        // clearance: `raised_from: <side>`. Not `probe`: that marks a KEY-side lock, which the lab edits as a lock
+        // (`mazeMechanisms.isLockRecord`), a placed library room keeps (`mazeLibraryEntry.withoutEventNames`) and the engine
+        // latches from its stand cell (`sidedOpeners`). Not `opens_from`: that is an ENCOUNTER lock's side grades, which the lab
+        // reads as a one-sided lock (`mazeFeatureEditHalf`). A chest is none of these, so it keeps its own key.
+        const raised = sem?.probe || ev.opens_from ? null : overlayOpeningSide(entity);
         return { name: ev.name, side: ev.side, mode: ev.mode, tiles, ...(ev.rule ? { rule: ev.rule } : {}), ...(sem?.probe ? { probe: sem.probe } : {}),
-            ...(ev.opens_from ? { opens_from: ev.opens_from } : {}) };
+            ...(ev.opens_from ? { opens_from: ev.opens_from } : {}), ...(raised ? { raised_from: raised } : {}) };
     });
 }
 

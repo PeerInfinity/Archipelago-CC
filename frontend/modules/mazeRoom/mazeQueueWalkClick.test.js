@@ -1,0 +1,293 @@
+// The player moves while the Loops queue walks a maze (⚖ the maintainer 2026-12-21, b4fa8211): the wanted exit lets the queue go on,
+// any other way out pauses it until the next loop. Real LoopState, gate, gameState module, maze panel and walker on one bus;
+// procgenPlayer is played by `move`: the gate, then the room, then the region.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import eventBus from '../../app/core/eventBus.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import * as gameStateModule from '../gameState/index.js';
+import { getGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
+import { LoopState } from '../loops/loopState.js';
+import { makeStubStateManager } from '../loops/testHarness.js';
+import { MazeRoomUI } from './mazeRoomUI.js';
+import { substrateRegistryEntry as mazeProcgenEntry } from './mazeRoomLibrary.js';
+import { _testOnly_resetModuleState } from './index.js';
+import { moveEntry } from './mazeKeys.js';
+import { createWorld, SHARED_WORLD_ALPHABET } from './mazeRoomEngine.js';
+
+/** A 9x5 open room, entrance 1,2. `exits`: exit id to `[x, y, the region behind it]`. */
+const room = (exits, more = {}) => Object.assign(createWorld(9, 5, { entrance: { x: 1, y: 2 }, manaEnabled: true,
+    exits: Object.entries(exits).map(([id, [x, y, to]]) => ({ exit_id: id, x, y, side: 'E', exitName: `to ${to}`, targetRegion: to })) }), more);
+const EXITS_OF_A = { E: [8, 2, 'B'], S: [1, 4, 'C'] };
+/** One level world of two regions: A is its west part, A2 its east part. */
+const level = () => room(EXITS_OF_A, { sharedWorld: { regions: ['A', 'A2'], links: { 'A>A2': 'to A2', 'A2>A': 'to A' },
+    rows: Array(5).fill([0, 0, 0, 0, 0, 1, 1, 1, 1].map((r) => SHARED_WORLD_ALPHABET[r]).join('')) } });
+
+let gs, ls, p, worlds, substrateOf, receive, log, offs;
+const bus = {
+    publish: (event, data) => { eventBus.registerPublisher(event, 'test'); eventBus.publish(event, data, 'test'); },
+    subscribe: (event, handler) => { eventBus.subscribe(event, handler, 'test'); offs.push([event, handler]); },
+    unsubscribe: (event, handler) => eventBus.unsubscribe(event, handler, 'test'),
+};
+const publicFunction = (module, name, fn) => { centralRegistry.publicFunctions.get(module)?.delete(name); centralRegistry.registerPublicFunction(module, name, fn); };
+
+/** One `user:regionMove`, as the app plays it. */
+function move(data) {
+    const { sourceRegion, targetRegion } = data;
+    const verdict = ls.evaluateActionGate({ kind: 'move', regionName: sourceRegion, data });
+    log.push(`${data.fromLoop ? 'walk' : data.fromReset ? 'reset' : 'click'} ${sourceRegion}>${targetRegion}${verdict.allowed ? '' : ` refused: ${verdict.reason}`}`);
+    if (!verdict.allowed) return;
+    const world = worlds[targetRegion];
+    const sameWorld = !data.fromReset && world === worlds[sourceRegion] && targetRegion !== sourceRegion;
+    if (world) p.applyLoadedRegion({ region_id: targetRegion, world, arrivedFrom: null, ...(sameWorld ? { sameWorld } : {}) });
+    receive['user:regionMove'](data);
+}
+/** What the Regions and the Exits panel send for a click on an exit (`regionBlockBuilder.js`, `regions/index.js`). */
+const click = (to) => move({ sourceRegion: gs.getCurrentRegion(), targetRegion: to, exitName: `to ${to}`, updatePath: true, source: 'regionsModule:exitClicked' });
+
+beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', (f) => setTimeout(() => f(Date.now()), 16));
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+    _testOnly_resetModuleState();
+    _testOnly_resetGameStateSingleton();
+    [log, offs, receive, substrateOf] = [[], [], {}, {}];
+    substrateRegistry.clear();
+    substrateRegistry.register({ ...mazeProcgenEntry, getPlaybackController: () => p.getPlaybackController() });
+    const noop = () => {};
+    await gameStateModule.register({ registerDispatcherReceiver: (_m, event, fn) => { receive[event] = fn; }, registerEventBusPublisher: noop,
+        registerPublicFunction: noop, registerDispatcherSender: noop, registerSettingsSchema: noop, registerEventBusSubscriberIntent: noop });
+    await gameStateModule.initialize('gameState', 0, { getEventBus: () => bus, getDispatcher: () => ({ publishToNextModule: noop }) });
+    gs = getGameStateSingleton();
+    worlds = { A: room(EXITS_OF_A), B: room({ E: [8, 2, 'D'] }), C: room({ W: [8, 2, 'A'] }), D: room({ W: [8, 2, 'B'] }) };
+    publicFunction('procgenPlayer', 'getRegionInfo', (r) => (substrateOf[r] || worlds[r] ? { substrate: substrateOf[r] ?? 'maze', manaEnabled: true } : null));
+    publicFunction('procgenPlayer', 'getResolvedStartRegion', () => 'A');
+    ls = new LoopState();
+    const dispatcher = { publish: (event, data) => { if (event === 'user:regionMove') move(data); }, publishToNextModule: noop };
+    MazeRoomUI.moduleApis = { dispatcher };
+    ls.setDependencies({ eventBus: bus, stateManager: makeStubStateManager(), dispatcher, gameState: { getState: () => gs, getPath: () => gs.getPath(),
+        getCurrentRegion: () => gs.getCurrentRegion(), getCurrentMana: () => gs.getCurrentMana(), getMaxMana: () => gs.getMaxMana(),
+        refillMana: () => gs.refillMana(), getQueueEndRegion: () => gs.getLastRegionInPath() } });
+    eventBus.registerPublisher('loops:substrateActionCompleted', 'mazeRoom');
+    bus.subscribe('loops:substrateActionBegan', (d) => log.push(`handed over ${d.action.sourceRegion}`));
+    bus.subscribe('loops:substrateActionCompleted', (d) => log.push(`answered ${d.completed}`));
+    bus.subscribe('loopState:queuePausedUntilReset', (d) => log.push(`paused: ${d.reason}, ${d.actualRegion} for ${d.expectedRegion}`));
+    gs.setStartRegions(['A']);
+    gs.setCurrentRegion('A');
+    gs.isLoopModeActive = true;
+    gs.maxMana = gs.currentMana = 1e6;
+    p = new MazeRoomUI(null, {});
+    p.render = noop;
+});
+afterEach(() => {
+    ls.stopProcessing();
+    ls.stopTimeDrain();
+    p.destroy();
+    for (const [event, handler] of offs) eventBus.unsubscribe(event, handler, 'test');
+    MazeRoomUI.moduleApis = undefined;
+    substrateRegistry.clear();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+});
+
+const run = (ms) => vi.advanceTimersByTime(ms);
+/** The queue A → B → D, the player in A. */
+function queue({ mode = 'bot', explore = false } = {}) {
+    p.applyLoadedRegion({ region_id: 'A', world: worlds.A, arrivedFrom: null });
+    if (explore) {
+        p.fogEnabled = true;
+        p._computeVisibleAt = (c) => new Set([`${c.x},${c.y}`]);
+        p.seenTilesByRegion.set(p._seenSetKey(), new Set(['1,2']));
+        gs.addCustomAction('explore', {});
+    }
+    gs.updatePath('B', 'to B', 'A');
+    gs.updatePath('D', 'to D', 'B');
+    ls.setBlockMode('A', 1, mode);
+    ls.setBlockMode('B', 1, 'bot');
+}
+/** The queue started, and its walk in A some cells on the way. */
+function underWay(options) {
+    queue(options);
+    ls.startProcessing();
+    run(500);
+    expect([gs.getCurrentRegion(), !!ls._delegatedAction, !!p._loopsDrivenAction, p._visualizer.isWalking(), p.state.player_pos.x > 1]).toEqual(['A', true, true, true, true]);
+    expect(log).toEqual(['handed over A']);
+    log.length = 0;
+}
+const queueState = () => [gs.getCurrentRegion(), ls.getProcessingState(), ls.currentActionIndex, ls._queuePausedUntilReset];
+const mazeState = () => [!!p._loopsDrivenAction, p._visualizer.isRunning(), p._visualizer.getState().target];
+const IDLE_MAZE = [false, false, null];
+
+describe.each([['a plain maze', false], ['a maze whose level world two regions share', true]])('a click while the queue walks %s', (_n, shared) => {
+    beforeEach(() => { if (shared) worlds.A = worlds.A2 = level(); });
+
+    it('no click: the walk takes the player through, its own crossings are no click', () => {
+        underWay();
+        run(30000);
+        expect(log).toEqual([...(shared ? ['walk A>A2', 'walk A2>B'] : ['walk A>B']), 'answered true', 'handed over B', 'walk B>D', 'answered true']);
+        expect(queueState()).toEqual(['D', 'completed', 2, false]);
+    });
+
+    it('the wanted exit: the queue goes on with its next entry, and the maze says nothing', () => {
+        underWay();
+        click('B');
+        expect([ls.currentActionIndex, log, mazeState()]).toEqual([1, ['click A>B'], IDLE_MAZE]);
+        run(30000);
+        expect(log).toEqual(['click A>B', 'handed over B', 'walk B>D', 'answered true']);
+        expect(queueState()).toEqual(['D', 'completed', 2, false]);
+    });
+
+    it.each([['another exit', 'C'], ['the menu', 'Menu'], ...(shared ? [['a door inside the level', 'A2']] : [])])('%s: the queue pauses until the next loop, and the player stays', (_way, to) => {
+        underWay();
+        click(to);
+        const after = [`click A>${to}`, `paused: botUnexpectedRegion, ${to} for B`];
+        expect([log, queueState(), mazeState()]).toEqual([after, [to, 'idle', 0, true], IDLE_MAZE]);
+        run(30000);
+        expect([log, queueState(), mazeState()]).toEqual([after, [to, 'idle', 0, true], IDLE_MAZE]);
+    });
+
+    it.each(['B', 'C', 'Menu'])('an Explore entry wants no exit: %s pauses the queue', (to) => {
+        underWay({ explore: true });
+        click(to);
+        run(30000);
+        expect([log, queueState(), mazeState()]).toEqual([[`click A>${to}`, `paused: botUnexpectedRegion, ${to} for A`], [to, 'idle', 0, true], IDLE_MAZE]);
+    });
+
+    it('"Trim Path" up to the room the walk is in moves nobody: the walk goes on', () => {
+        underWay();
+        gs.trimPath('A', 1);
+        expect([!!ls._delegatedAction, ...mazeState().slice(0, 2), ls._queuePausedUntilReset]).toEqual([true, true, true, false]);
+        run(30000);
+        expect([gs.getCurrentRegion(), log.filter((l) => l.startsWith('answered'))]).toEqual(['B', ['answered true']]);
+    });
+
+    it('Restart after the pause: the new loop walks from the start', () => {
+        underWay();
+        click('C');
+        ls.restartFromStart();
+        run(30000);
+        expect(queueState()).toEqual(['D', 'completed', 2, false]);
+    });
+
+    it.each([['Manual', 'manual'], ['Record', 'record']])('a %s block: the wanted exit goes on, another pauses, as ever', (_mode, mode) => {
+        queue({ mode });
+        ls.startProcessing();
+        run(500);
+        click(shared ? 'A2' : 'C');
+        expect(queueState().slice(2)).toEqual([0, true]);
+        ls.restartFromStart();
+        run(500);
+        click('B');
+        run(30000);
+        expect(queueState()).toEqual(['D', 'completed', 2, false]);
+    });
+});
+
+it('in a shared level world, after the walk itself crossed into A2: the door back to A is another exit too', () => {
+    worlds.A = worlds.A2 = level();
+    underWay();
+    for (let i = 0; i < 100 && gs.getCurrentRegion() === 'A'; i++) run(50);
+    expect([gs.getCurrentRegion(), !!ls._delegatedAction]).toEqual(['A2', true]);
+    click('A');
+    expect([queueState(), mazeState()]).toEqual([['A', 'idle', 0, true], IDLE_MAZE]);
+});
+
+it('in a shared level world, the wanted exit is a door to its other part: the queue goes on there, from where the player stands', () => {
+    worlds.A = worlds.A2 = Object.assign(room({ ...EXITS_OF_A, T: [8, 0, 'A2'] }), { sharedWorld: level().sharedWorld });
+    p.applyLoadedRegion({ region_id: 'A', world: worlds.A, arrivedFrom: null });
+    gs.updatePath('A2', 'to A2', 'A');
+    gs.updatePath('B', 'to B', 'A2');
+    ls.setBlockMode('A', 1, 'bot');
+    ls.setBlockMode('A2', 1, 'bot');
+    ls.startProcessing();
+    run(500);
+    expect([gs.getCurrentRegion(), !!p._loopsDrivenAction]).toEqual(['A', true]);
+    const at = { ...p.state.player_pos };
+    log.length = 0;
+    click('A2');
+    expect([ls.currentActionIndex, log, mazeState(), p.state.player_pos]).toEqual([1, ['click A>A2'], IDLE_MAZE, at]);
+    run(30000);
+    expect([log.filter((l) => !l.startsWith('walk A')), log.at(-2), queueState()]).toEqual([['click A>A2', 'handed over A2', 'answered true'], 'walk A2>B', ['B', 'completed', 2, false]]);
+});
+
+// The crossing, its room load and the answer are one synchronous call: a click can come between only from inside it.
+describe.each([['a maze', true], ['no maze: its load is still awaited', false]])('a click from inside the walk\'s own crossing, into %s', (_n, maze) => {
+    beforeEach(() => { if (!maze) { delete worlds.B; worlds.C = room({ W: [8, 2, 'A'] }); } });
+    const inside = (act) => { let done = false; bus.subscribe('gameState:regionChanged', (d) => { if (!done && d.newRegion === 'B') { done = true; act(); } }); };
+
+    it('the queue pauses, and the maze\'s late answer counts for nothing', () => {
+        underWay();
+        inside(() => click('C'));
+        run(30000);
+        expect(log).toEqual(['walk A>B', 'click B>C', 'paused: botUnexpectedRegion, C for B', 'answered true']);
+        expect(queueState()).toEqual(['C', 'idle', 0, true]);
+    });
+
+    it('nor for the queue that Restart starts right after', () => {
+        underWay();
+        inside(() => { click('C'); ls.restartFromStart(); log.push('restarted'); });
+        for (let i = 0; i < 400 && !log.includes('answered true'); i++) run(16);
+        expect([log.slice(-2), ls.currentActionIndex, gs.getCurrentRegion()]).toEqual([['restarted', 'answered true'], 0, 'A']);
+        run(500);
+        expect([log.at(-1), ls.currentActionIndex, !!ls._delegatedAction, !!p._loopsDrivenAction]).toEqual(['handed over A', 0, true, true]);
+    });
+});
+
+it('the walk\'s own way out into a room that is no maze: its last move stays on the list, as done', () => {
+    delete worlds.B;
+    underWay();
+    const moves = p._mazeQueue.length;
+    for (let i = 0; i < 100 && !log.includes('answered true'); i++) run(50);
+    expect([log, p._mazeQueue.length, p._mazeQueue.isExhausted()]).toEqual([['walk A>B', 'answered true'], moves, true]);
+});
+
+it('the move of a reset is never a wrong exit', () => {
+    underWay();
+    gs.setCurrentRegion('C', { fromReset: true });
+    expect([log, ls._queuePausedUntilReset]).toEqual([[], false]);
+});
+
+it('the wanted exit leads to another game: its entry starts and is not touched by the maze', () => {
+    const controller = { walkTo: vi.fn(), stop: vi.fn() };
+    substrateRegistry.register({ id: 'other', label: 'Other', loopSupport: { executeVia: 'solver', queueActions: ['regionMove'], manual: true }, getPlaybackController: () => controller });
+    delete worlds.B;
+    substrateOf.B = 'other';
+    underWay();
+    click('B');
+    expect(mazeState()).toEqual(IDLE_MAZE);
+    run(5000);
+    expect([controller.walkTo.mock.calls.length, controller.stop.mock.calls.length, ls._botExecutedAction?.sourceRegion, queueState()]).toEqual([1, 0, 'B', ['B', 'running', 1, false]]);
+    expect(log).toEqual(['click A>B']);
+});
+
+it('Step: the wanted exit is the one entry, and the queue stands paused after it', () => {
+    queue();
+    ls.step();
+    run(500);
+    log.length = 0;
+    click('B');
+    run(30000);
+    expect([log, queueState()]).toEqual([['click A>B'], ['B', 'paused', 1, false]]);
+});
+
+it.each(['B', 'C'])('a Playback block with a recording: a click on %s is refused, and the replay goes on', (to) => {
+    vi.spyOn(ls, '_lookupBoundRecording').mockReturnValue({ actions: Array.from({ length: 6 }, () => moveEntry('E')) /* the move out is not recorded */, departureExitId: 'E' });
+    queue({ mode: 'playback' });
+    ls.startProcessing();
+    run(700);
+    expect([ls._manualActionEntered, p.state.player_pos.x > 1, !!ls._delegatedAction]).toEqual([true, true, false]);
+    click(to);
+    run(30000);
+    expect(log).toEqual([`click A>${to} refused: notStarted`, 'walk A>B', 'handed over B', 'walk B>D', 'answered true']);
+    expect(queueState()).toEqual(['D', 'completed', 2, false]);
+});
+
+it('another world is loaded under the walk: nothing answers, and no pause outlives it', () => {
+    underWay();
+    gs.setStartRegions(['Menu']);
+    gs.reset();
+    ls.resetForNewRules();
+    run(30000);
+    expect([log.filter((l) => l.startsWith('answered')), ls._queuePausedUntilReset, mazeState()]).toEqual([[], false, IDLE_MAZE]);
+});

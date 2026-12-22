@@ -4,8 +4,9 @@
  * is priced (`certifyInternalOnly.test.js`), so the fresh-arrival excuse is not the only judge of a state a player reaches
  * by walking. The pins:
  *   - a walk-in row is labelled `(walk-in from <root>)`, its line `<~<root>`, and it judges a real state: L11's chest, which
- *     the maze opens from r0c2's side (the line under it, `Chest.as:61-65`) and AP binds in r4c2, comes back LOOSER (it is
- *     one of the fixture's OPEN_WALK_INS, reported, not excused);
+ *     AP binds in r4c2, is priced from r0c2's walk-in. It came back LOOSER (the maze opened it from r0c2's side) until slice
+ *     rules-near-side-fixes gave the maze the game's side (the line UNDER it, `APChest.as:75`): it now derives `[[Swim]]`,
+ *     round by the water to the cell below, and agrees with AP (no OPEN_WALK_INS row of L11 is left);
  *   - the mutant `walkIns: false` (a rooted member priced from its own arrival only, as before F3) loses those rows;
  *   - walk-in rows never reach the derived-rule rows (`rows`): the table reads one arrival per element, and a walk-in is a
  *     check, not a rule — so the rows with and without walk-ins are the same.
@@ -24,11 +25,11 @@ const certify = (opts = {}) => certifyPlaythroughMaze(RULES, HELPERS, { native: 
 describe('a rooted member is priced from its siblings\' walk-ins too', () => {
     const on = certify();
     const off = certify({ walkIns: false });
-    it('L11 r4c2 is priced from r0c2\'s walk-in, and its chest comes back LOOSER (reported by name)', () => {
+    it('L11 r4c2 is priced from r0c2\'s walk-in: its chest needs the Swim from there (opened from below), as AP says', () => {
         expect(L11).toEqual(['level_11__r0c2', 'level_11__r4c2']);
         expect(on.problems).toEqual(OPEN_WALK_INS.filter((row) => row.startsWith('level_11__')));
-        expect(on.problems).toHaveLength(1);
-        expect(on.lines.some((l) => l.startsWith('level_11__r4c2@L11 flag 0: chest@32,48 cleared<~level_11__r0c2='))).toBe(true);
+        expect(on.problems).toEqual([]);
+        expect(on.lines).toContain('level_11__r4c2@L11 flag 0: chest@32,48 cleared<~level_11__r0c2=[["Progressive Swim"]]');
     });
     it('the mutant walkIns: false drops every walk-in row', () => {
         expect(off.problems).toEqual([]);

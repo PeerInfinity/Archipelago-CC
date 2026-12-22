@@ -810,7 +810,10 @@ export function inRoomPolesOf(map) {
  *     (`{place: {region_id, sub_region?, side}, reach, gates}`: where a stance stands and what reaching it costs, and
  *     the barrier's doors with their `arm`), and each gate `Has(<event>)`, or `Or(Has(<event>), ctx.arm)` on a door
  *     whose side holds a stance;
- *   - an `event_id` another derivation already minted → REFUSED by name (one flag, two meanings).
+ *   - an `event_id` another derivation already minted → REFUSED by name (one flag, two meanings);
+ *   - ⛓ rules-near-side-fixes: `cut.credits` (places) → a CREDIT each (`eventCreditAt`, at `cut.reach`), returned as `credits`;
+ *     `cut.freed` (doors the cut found owe no gate, with why) → no gate, returned as `freed`; `cut.unlanded` (doors that
+ *     would be free but are kept gated, see the writer) → returned as `unlanded`, for the report.
  *
  * @param {object[]} poles `inRoomPolesOf(map)`
  * @param {object} ctx
@@ -829,6 +832,9 @@ export function deriveInRoomPoleEvents(poles, ctx) {
     const exitGates = [];
     const skipped = [];
     const refused = [];
+    const credits = [];
+    const freed = [];
+    const unlanded = [];
     for (const p of poles) {
         const what = `L${p.level} ${p.type}@${p.x},${p.y} {${p.level},${p.tag}}`;
         const kills = ctx.kills(p);
@@ -854,6 +860,10 @@ export function deriveInRoomPoleEvents(poles, ctx) {
                 across: [],
             },
         });
+        // ⛓ rules-near-side-fixes: a second place to earn it (`cut.credits`, `eventCreditAt`), and the doors the cut freed.
+        for (const place of cut.credits ?? []) credits.push(eventCreditAt(events[events.length - 1], place, cut.reach ?? null));
+        for (const f of cut.freed ?? []) freed.push({ ...f, event: name });
+        for (const f of cut.unlanded ?? []) unlanded.push({ ...f, event: name });
         const has = { rule: 'Has', args: { item_name: name } };
         const or = { rule: 'Or', children: [has, ctx.arm] };
         // ⛓ RULES l63-pole-crossings: a door whose side holds only a second arm's stances (`armRule`) costs that.
@@ -867,7 +877,33 @@ export function deriveInRoomPoleEvents(poles, ctx) {
     }
     exitGates.sort((a, b) => a.region_id.localeCompare(b.region_id, 'en', { numeric: true })
         || a.exit_id.localeCompare(b.exit_id, 'en', { numeric: true }));
-    return { events, exitGates, skipped };
+    return { events, exitGates, skipped, credits, freed, unlanded };
+}
+
+/**
+ * ⛓⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21, "All three") — **ONE EVENT, A SECOND PLACE TO EARN IT.** An event
+ * the game also sets from another sub-region than the one its location stands in (L60's lock, cleared by the Spear
+ * from across it; L101's pole, lit by a thrust from the pocket it seals) gets a SECOND location there, a CREDIT: its own
+ * name (`<event> (from <side>)` — an AP location name is unique), the SAME event item (`item`, so every rule that names
+ * the event reads either), the same flag (`event_id`, `event_kind`, `obstacle`, `action`), its own `side` and rule, and
+ * `credit_of` naming the event's first location. The writers decide where (`playthroughLockEvents`,
+ * `playthroughInRoomPoleEvents`); this only shapes the row. Readers: the compiler mints the item once per event and
+ * counts it per location (`regionAtlasCompiler`), the event collector collects a flag's locations together
+ * (`SeedlingEventCollector`), the certifier judges an event by any of its places (`certifyPlaythroughMaze`), the maze
+ * preset keeps a credit while it keeps its event (`neededEvents`).
+ * @param {{name:string, item?:string, fields:object}} primary the event's first location (a layer row)
+ * @param {{region_id:string, sub_region?:string, side:string}} place where the credit stands
+ * @param {object} rule what earning it there costs (a rules.json rule)
+ */
+export function eventCreditAt(primary, place, rule) {
+    return {
+        region_id: place.region_id,
+        ...(place.sub_region === undefined ? {} : { sub_region: place.sub_region }),
+        name: `${primary.name} (from ${place.side})`,
+        item: primary.item ?? primary.name,
+        access_rule: rule,
+        fields: { ...primary.fields, side: place.side, across: [], credit_of: primary.name },
+    };
 }
 
 /**

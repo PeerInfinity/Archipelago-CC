@@ -104,6 +104,17 @@ describe('⛓ 1. each hook on a small level', () => {
             .toEqual(['Chest B', 'Button pressed']);
     });
 
+    it('⛓ rules-near-side-fixes: an event CREDIT (`credit_of`) sits on its event\'s tile, right after it', () => {
+        const rules = { regions: { 1: {
+            r: { locations: [{ name: 'Lock A cleared' }] },
+            s: { locations: [{ name: 'Lock A cleared (from s)', credit_of: 'Lock A cleared' }] },
+        } } };
+        expect(H.mazeLocationTiles({ region_id: 'r', playable_payload: SMALL }, { rules, playerId: 1 })).toEqual([
+            { location: 'Lock A cleared', x: 0, y: 3, kind: 'event' },
+            { location: 'Lock A cleared (from s)', x: 0, y: 3, kind: 'event' },
+        ]);
+    });
+
     it('exit sides: the written side, else the border the door is on (a corner by its further axis), interior none', () => {
         const ext = { w: 5, h: 4 };
         const sides = SMALL.exits.map((e) => H.mazeExitSide(e, ext));

@@ -179,6 +179,7 @@ export class LoopState {
     // its tile-by-tile execution and publish
     // loops:substrateActionCompleted.
     this._delegatedAction = null;
+    this._delegatedRegion = null; // where that walk is: its own crossings move it
     // Step button: when true, the queue stops (transitions to paused)
     // after the next action completes — including substrate-delegated
     // walks (whole logical action) and out-of-mana resets (reset is
@@ -485,6 +486,7 @@ export class LoopState {
         exitName: data?.exitName,
       });
       this._handleBotWake_regionChanged(data?.newRegion, { fromReset: data?.fromReset });
+      this._handleDelegatedWake_regionChanged(data);
     });
 
     // Cache raw rules data for the customQueue action's saved-queue
@@ -1684,6 +1686,7 @@ export class LoopState {
    */
   _beginDelegatedAction() {
     this._delegatedAction = this.currentAction;
+    this._delegatedRegion = this.currentAction?.sourceRegion ?? null;
     this._lastFrameTime = null;
     this.eventBus?.publish('loops:substrateActionBegan', {
       action: this.currentAction,
@@ -3312,16 +3315,37 @@ export class LoopState {
       return;
     }
     this._stopBotExecutedAction();
+    this._pauseForUnexpectedRegion(action, newRegion);
+  }
+
+  /** The player is somewhere the Bot block did not want them: the queue pauses until the next loop. */
+  _pauseForUnexpectedRegion(action, newRegion) {
     this.stopProcessing();
     this._queuePausedUntilReset = true;
-    if (this.eventBus?.publish) {
-      this.eventBus.publish('loopState:queuePausedUntilReset', {
-        actualRegion: newRegion,
-        expectedRegion: action.type === 'regionMove'
-          ? action.destinationRegion
-          : action.sourceRegion,
-        reason: 'botUnexpectedRegion',
-      });
+    this.eventBus?.publish?.('loopState:queuePausedUntilReset', {
+      actualRegion: newRegion,
+      expectedRegion: action.type === 'regionMove'
+        ? action.destinationRegion
+        : action.sourceRegion,
+      reason: 'botUnexpectedRegion',
+    });
+  }
+
+  /**
+   * The same for a walk a substrate panel does for the queue (`_delegatedAction`, the maze): a move that is not the
+   * walk's own (`fromLoop`) settles the block here, by the rules of `_handleBotWake_regionChanged`. The panel drops its
+   * walk without an answer. The walk's own crossings, into another region of a shared level world too, are followed
+   * and answered by the panel. An event that names the region the player is in ("Trim Path" up to here) is no move.
+   */
+  _handleDelegatedWake_regionChanged({ newRegion, fromReset, fromLoop } = {}) {
+    const action = this._delegatedAction;
+    if (!action || !newRegion || fromReset || newRegion === this._delegatedRegion) return;
+    if (fromLoop) {
+      this._delegatedRegion = newRegion;
+    } else if (action.type === 'regionMove' && newRegion === action.destinationRegion) {
+      this._handleSubstrateActionCompleted({ completed: true });
+    } else {
+      this._pauseForUnexpectedRegion(action, newRegion);
     }
   }
 

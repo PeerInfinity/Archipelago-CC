@@ -781,6 +781,12 @@
             "_comment": "maze-explore-then-play: a generated maze world, Loop mode off, the real buttons: Explore and Stop, Explore to its end, the Playback Bot's Play and Stop; each time Explore and Play can be pressed again and Play walks the room and goes out. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-queue-walk-exit-click",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-walk-click1: the same world with mana and loop costs, Loop mode on: while the Loops queue walks the first room, an exit is clicked on its line in the Regions panel and on its card in the Exits panel. The exit the queue wants: it goes on to its end; another: it pauses until the next loop and the player stays. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
@@ -1501,6 +1507,18 @@
             "_comment": "lab-leave-set-view (⚖ the maintainer 2026-12-21). The hosted Seedling lab on the row's own library database (asserted absent). A person's set, its open room and an edited level against the SOURCE and SIDE menus and the panel's SEND: refused, asked or kept, with the approved sentences. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
         },
         {
+            "id": "seedling-lab-keeps-rooms",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-leave-set-view (⚖ the maintainer 2026-12-21). The hosted Seedling lab on the row's own library database (asserted absent). The open room opened again is refused while it has edits; a closed room takes no stroke; a room opened over an edited level asks; a changed set is under Recent sets though another was loaded in the same moment. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
+        },
+        {
+            "id": "seedling-lab-keeps-generated",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-leave-set-view (⚖ the maintainer 2026-12-21). The hosted Seedling lab on the row's own library database (asserted absent). An edited level in GENERATE: the menus, STEP, RUN-ALL, RESET and CLEAR ask, SEND and Edit ▸ are refused; downloaded or undone, everything goes on. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
+        },
+        {
             "id": "seedling-lab-open-room-stays",
             "enabled": true,
             "category": "Seedling JS lab",
@@ -2080,7 +2098,7 @@
             "id": "apworld-a-ready-made-room-that-loses-an-event-warns",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "LOST-EVENT-WARNING-1. A ready-made room over L101 of seedling_playthrough_maze (L101 and its neighbours only), through the real form: the replacement lands, the warning stands beside the block and in the status line, Undo takes both away. LOST-ROOM-WARNING-1: the line about the level's other regions, which have no room now, stands above it in both places."
+            "_comment": "LOST-EVENT-WARNING-1. A ready-made room over L112 of seedling_playthrough_maze (L112, its neighbours and the regions whose rules ask for the event only), through the real form: the replacement lands, the warning stands beside the block and in the status line, Undo takes both away. LOST-ROOM-WARNING-1: the line about the level's other regions, which have no room now, stands above it in both places."
         },
         {
             "id": "apworld-a-ready-made-room-whose-rule-goes-too-does-not-warn",

@@ -3,7 +3,7 @@
 // drop its edits, and an UNDO brings it back; CLOSE writes it at its number of now. Then the same for a room a waiting panel asked
 // for. The cases themselves are `procgenCore/setEditorView.test.js` and `procgenLab/labOpeningRoundTrip.test.js`; what the rows show is
 // that both pages are wired. ⛔ MUTANTS: `setRoomNow` / `roomNow` answer the old number → CLOSE writes the neighbour; `opening.follow`
-// not called → the panel reads the neighbour; `overGoneText` not asked → the refusal says "CLOSE it first"; the panel's document
+// not called → the panel reads the neighbour; `followRoomNote` not called → the refused download names the old number; `overGoneText` not asked → the refusal says "CLOSE it first"; the panel's document
 // taken back with its number of the hand-over → the neighbour opens; Seedling only: `copied` not handed on → PASTE names another room;
 // `changedHere` always false → the panel's changed set does not come back; always true → a set with a wrong stamp is taken.
 //
@@ -29,12 +29,27 @@ async function openRoomStays(tc, lab) {
   /** One press in the set, and where the room is afterwards. */
   const press = async (id, now, label, count = all) => {
     at(id).click();
-    return wait(() => rooms() === count && set().openRoom === now && !set().openRoomGone && edits() === 1, label);
+    if (!await wait(() => rooms() === count && set().openRoom === now && !set().openRoomGone && edits() === 1, label)) return false;
+    tc.assertEqual('…and the refused download names its number of now', `⛔ NOT DOWNLOADED — room ${now} is open with 1 unwritten edit(s).`, at('editSetNote').textContent.split(' Press CLOSE')[0]);
+    return true;
   };
-  if (!await lab.open(0, 'room 0 is open') || !await lab.edit('it has one edit')
-    || !await press('editSetRowUp_1', 1, 'the next room moves in front of it: it stays open with its edit, as room 1')
+  if (!await lab.open(0, 'room 0 is open') || !await lab.edit('it has one edit')) return null;
+  at('editDownloadSet').click();
+  if (!await press('editSetRowUp_1', 1, 'the next room moves in front of it: it stays open with its edit, as room 1')
     || !await press('editSetRowRemove_0', 0, 'that room is removed: it stays open with its edit, as room 0', all - 1)
     || !await press('editSetUndo', 1, 'the REMOVE is undone')) return null;
+
+  /* OPEN of another room is refused by the room's number: on the note line in the Seedling lab, on the status line in the maze lab. No change of the set leaves an old number there */
+  const shown = () => `${lab.status()} ${at('editSetNote').textContent}`;
+  for (const [id, was, now, count = all] of [
+    ['editSetRowUp_1', 1, 0], ['editSetUndo', 0, 1], ['editSetRowDown_1', 1, 2], ['editSetUndo', 2, 1], ['editSetRowRemove_0', 1, 0, all - 1], ['editSetUndo', 0, 1],
+  ]) {
+    at(`editSetRowOpen_${was === 0 ? 1 : 0}`).click();
+    if (!await wait(() => shown().includes(`room ${was} is open with 1 unwritten edit(s). CLOSE it`), `room ${was} is open: another one is refused`)) return null;
+    at(id).click();
+    if (!await wait(() => rooms() === count && set().openRoom === now && edits() === 1, `${id}: it is room ${now}`)) return null;
+    tc.assertEqual('…and its old number is no longer shown', false, shown().includes(`room ${was} is open with`));
+  }
 
   /* its own REMOVE */
   at('editSetRowRemove_1').click();
@@ -47,7 +62,9 @@ async function openRoomStays(tc, lab) {
   lab.source('generate');
   await wait(() => lab.status() === overGoneText('source', gone), 'the SOURCE menu is refused, with the sentence');
   tc.assertEqual('…and the menu and the edit are as before', `${menu}/1`, `${at('source').value}/${edits()}`);
-  if (!await press('editSetUndo', 1, 'the REMOVE is undone: the room is back, with its edit')) return null;
+  at('editDownloadSet').click(); // ⛓ refused with the sentence for a room that is gone: that line stays
+  at('editSetUndo').click();
+  if (!await wait(() => rooms() === all && set().openRoom === 1 && !set().openRoomGone && edits() === 1, 'the REMOVE is undone: the room is back, with its edit')) return null;
   return lab.close('CLOSE');
 }
 
