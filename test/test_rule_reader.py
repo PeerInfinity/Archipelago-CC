@@ -273,7 +273,10 @@ def one_fraction_or_another(state):
 
 def either_side_adds(state, first):
     total = 0.1 * state.count("C", P) + 0.2 * state.count("B", P)
-    if state.has("A", P) == first:
+    if state.has("A", P):
+        if first:
+            total += 0.3 * state.count("D", P)
+    elif not first:
         total += 0.3 * state.count("D", P)
     return total
 
