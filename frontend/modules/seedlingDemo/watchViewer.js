@@ -4107,6 +4107,11 @@ const workKept = () => {
 let workHeld = workKept;
 const installWorkHeld = (fn) => { workHeld = fn; };
 const keepWork = (asked) => keepWorkVerdict(asked, workHeld());
+/** The question before `asked` drops an edited level: true when there is none, or it was answered OK. */
+const mayDrop = (asked) => {
+    const ask = keepWork(asked)?.ask;
+    return !ask || window.confirm(ask);
+};
 /** A refusal, on the status line: where a waiting panel's sentence points too. */
 function sayRefused(text) {
     const status = document.getElementById('status');
@@ -10019,7 +10024,7 @@ async function runEditor(params, lifetime) {
             return false;
         }
         const setId = setSession.record().set.set_id;
-        if (!openBase({ kind: 'set-room', set_id: setId, room: index })) return false;
+        if (!openBase({ kind: 'set-room', set_id: setId, room: index }, [], null, () => mayDrop({ by: BY_ROOM, room: index }))) return false;
         if (openRoom !== null) opening.roomEnded();
         const held = { session: setSession, adapter: setAdapter };
         roomFollow = followRoom({
@@ -10548,8 +10553,7 @@ async function runEditor(params, lifetime) {
     /** ⚖ the maintainer 2026-12-21 — a pasted level ENDS the set's open room, once it is open itself: CLOSE would write it there. */
     const openPasted = (tag, edits = []) => {
         // ⛓ Asked only once the level can open: a broken one is refused without a question
-        const mayOpen = () => { const ask = keepWork({ by: BY_OWN, what: 'level' })?.ask; return !ask || window.confirm(ask); };
-        if (refuseOverRoom('level') || !openBase(tag, edits, null, mayOpen)) return false;
+        if (refuseOverRoom('level') || !openBase(tag, edits, null, () => mayDrop({ by: BY_OWN, what: 'level' }))) return false;
         pastedRoom = true;
         if (openRoom !== null) {
             discardRoom();
