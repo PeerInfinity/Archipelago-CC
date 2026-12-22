@@ -395,7 +395,7 @@ Groups are this document's own § headings, matched to a field by the section th
 
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `loopBot` | {onStop, planLoop} | — | — | — | — | — | — | — | — | — | — |
+| `loopBot` | {onStop, owesAnswer, planLoop} | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport` | 8 keys | 8 keys | 9 keys | 5 keys | 5 keys | 9 keys | 7 keys | 8 keys | 9 keys | 9 keys | 8 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |

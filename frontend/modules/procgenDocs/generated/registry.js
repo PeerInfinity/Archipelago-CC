@@ -6608,10 +6608,11 @@ export const REGISTRY = frz({
                 {
                     "id": "action_nodes",
                     "present": true,
-                    "short": "{onStop, planLoop}",
+                    "short": "{onStop, owesAnswer, planLoop}",
                     "type": "object",
                     "value": [
                         "onStop",
+                        "owesAnswer",
                         "planLoop"
                     ]
                 },
