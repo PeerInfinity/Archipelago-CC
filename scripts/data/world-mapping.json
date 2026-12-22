@@ -495,12 +495,12 @@
     "world_directory": "heretic"
   },
   "Hero Core": {
-    "exporter_path": "exporter/games/unofficial/herocore.py",
-    "exporter_size": 4284,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Hero Core",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Hero Core.yaml",
     "world_directory": "herocore"
@@ -605,12 +605,12 @@
     "world_directory": "kdl3"
   },
   "Landstalker - The Treasures of King Nole": {
-    "exporter_path": "exporter/games/official/landstalker.py",
-    "exporter_size": 3639,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Landstalker - The Treasures of King Nole",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Landstalker - The Treasures of King Nole.yaml",
     "world_directory": "landstalker"
@@ -781,12 +781,12 @@
     "world_directory": "oot"
   },
   "Old School Runescape": {
-    "exporter_path": "exporter/games/official/osrs.py",
-    "exporter_size": 1028,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Old School Runescape",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Old School Runescape.yaml",
     "world_directory": "osrs"
@@ -1001,12 +1001,12 @@
     "world_directory": "stardew_valley"
   },
   "Subnautica": {
-    "exporter_path": "exporter/games/official/subnautica.py",
-    "exporter_size": 2205,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Subnautica",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Subnautica.yaml",
     "world_directory": "subnautica"
@@ -1023,12 +1023,12 @@
     "world_directory": "sm64ex"
   },
   "Super Mario Land 2": {
-    "exporter_path": "exporter/games/official/marioland2.py",
-    "exporter_size": 98626,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Super Mario Land 2",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Super Mario Land 2.yaml",
     "world_directory": "marioland2"
@@ -1166,12 +1166,12 @@
     "world_directory": "witness"
   },
   "Timespinner": {
-    "exporter_path": "exporter/games/official/timespinner.py",
-    "exporter_size": 2258,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Timespinner",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Timespinner.yaml",
     "world_directory": "timespinner"
@@ -1221,12 +1221,12 @@
     "world_directory": "upstream_rules_addon"
   },
   "VVVVVV": {
-    "exporter_path": "exporter/games/official/v6.py",
-    "exporter_size": 3868,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "VVVVVV",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "VVVVVV.yaml",
     "world_directory": "v6"
