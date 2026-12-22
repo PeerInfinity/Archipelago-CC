@@ -103,7 +103,7 @@ const {
     deriveTalkEvents, crossRoomPrerequisitesOf,
     poleKillsOf, POLE_LIGHT_ARM, POLE_GHOST_ARM, poleThrustStances, poleSwingStances, inRoomPolesOf, deriveInRoomPoleEvents,
     ropesOf, ropeVerdict, deriveRopeEvents, ropeEventCondition, ropeEventName, ropeLaneCharges, encounterLockSides,
-    refuseAliasedEvents,
+    refuseAliasedEvents, eventCreditAt, ENCOUNTER_DIRS,
 } = await imp('frontend/modules/flashPanel/seedlingObstacleEvents.js');
 // ⛓ rules-spinner-alias-guards (b): the map's tag -1 writers and the alias slot each clears (one derivation).
 const { aliasWritersOf } = await imp('frontend/modules/seedlingDemo/outOfBandAliases.js');
@@ -2909,7 +2909,7 @@ export function playthroughLockEvents(doc, { existing = [] } = {}) {
         .map(([k]) => k.split(',').map(Number));
     const openersOf = (lock, regionId) => tilesOf(lock, regionId)
         .flatMap(([x, y]) => regionAnalyses.get(regionId).latches?.get(`latch:${x},${y}`) ?? []);
-    return deriveLockEvents(projection, {
+    const derived = deriveLockEvents(projection, {
         existing,
         lockOf: (name, regionId) => [...locksOfRegion(regionId).values()].find((l) => l.name === name),
         place: (lock, regionId) => {
@@ -2949,6 +2949,42 @@ export function playthroughLockEvents(doc, { existing = [] } = {}) {
         },
         action: (cls) => ({ verb: FLAG_ACTIONS[cls]?.action ?? null, item: FLAG_ACTIONS[cls]?.item ?? null }),
     });
+    return { ...derived, credits: encounterLockCredits(derived.events) };
+}
+
+/**
+ * ⛓⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21, "All three": L60) — **AN ENCOUNTER LOCK'S EVENT, EARNED ACROSS IT.**
+ * A latched encounter lock whose room a side clears only ACROSS the shut lock (`encounterLocksOf`: verdict `across`, with
+ * `through.event` — a side clears it too and its tag records the clear) is cleared from that side by the arms that pass a
+ * Solid (`throughCondition`; the game: L60 from r5c9, the Ghost Spear alone, tick 479 of the slice rules-strict-walkins).
+ * The flag it records is the same one, so the event gets a CREDIT (`eventCreditAt`) in the sub-region the across side's
+ * player stands in (the cell behind each step into the lock), at those arms, when that is not the event's own place.
+ * The same grades the maze reads (`playthroughEncounterLockOpeners`). Read off the census, never a level list; a step
+ * whose stand cell no sub-region holds is refused by name.
+ */
+function encounterLockCredits(events) {
+    const credits = [];
+    for (const ev of events) {
+        const o = ev.fields.obstacle;
+        const level = levelOf(o.level);
+        const row = level && encounterLocksOf(level).find((r) => r.tag === o.tag && r.cls === o.class && r.x === o.x && r.y === o.y);
+        if (!row?.through?.event) continue;
+        const rule = analyzerOptions.resolveCondition(throughCondition(row.through));
+        if (!rule) throw new Error(`encounter lock credits: ${ev.name}'s across-the-cut arms do not resolve to items`);
+        const subs = new Set();
+        for (const side of row.sides.filter((s) => s.verdict === 'across')) {
+            for (const { tile: [tx, ty], dir } of side.steps) {
+                const [dx, dy] = ENCOUNTER_DIRS[dir];
+                const sub = analyzerSubRegionAt(ev.region_id, o.level, [tx - dx, ty - dy]);
+                if (sub === null) throw new Error(`encounter lock credits: ${ev.name}'s across step from (${tx - dx},${ty - dy}) stands in no sub-region`);
+                subs.add(sub);
+            }
+        }
+        for (const sub of [...subs].filter((s) => s !== ev.sub_region).sort()) {
+            credits.push(eventCreditAt(ev, { region_id: ev.region_id, sub_region: sub, side: apRegionName(ev.region_id, sub) }, rule));
+        }
+    }
+    return credits;
 }
 
 /**
@@ -3154,9 +3190,111 @@ export function playthroughInRoomPoleEvents(doc, { existing = [], departures = d
                 throw new Error(`in-room pole events: ${eventName}'s pockets disagree on where it is lit `
                     + `[${places.map((x) => x.side).join(', ')}]`);
             }
-            return { place: places[0], reach: B.arm, gates: pockets.flatMap((v) => v.doors) };
+            // ⛓⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21, "All three": L101) — the pocket's doors and its stances,
+            // read against the REST of the pocket's sub-region (`pocketSeal`).
+            const place = places[0];
+            const has = { rule: 'Has', args: { item_name: eventName } };
+            // ⛔ LANDED ONLY WITH A CREDIT (the brief's restriction: a rule outside the licensed rows does not land). A door is
+            // freed only on a pocket that also gets a credit — the witnessed class, L101: lit from inside the pocket, placed
+            // in another sub-region. A pocket whose own sub-region already holds the event (L65's, placed beyond it in r0c8)
+            // passes the same test unwitnessed: its doors keep their gates and are listed as `unlanded`.
+            const gates = [];
+            const freed = [];
+            const unlanded = [];
+            const credits = [];
+            for (const v of pockets) {
+                const seal = pocketSeal(B, regionIdFor(p.level), v, place, has);
+                for (const g of v.doors) {
+                    const why = seal.doorFree(g);
+                    if (why && seal.credit) freed.push({ region_id: g.region_id, exit_id: g.exit_id, why });
+                    else gates.push(g);
+                    if (why && !seal.credit) unlanded.push({ region_id: g.region_id, exit_id: g.exit_id, why });
+                }
+                if (seal.credit) credits.push(seal.credit);
+            }
+            return { place, reach: B.arm, gates, freed, unlanded, credits };
         },
     });
+}
+
+/** Does `rule` imply `want` (both rules.json rules, read structurally: `And` needs every child, `Or` any)? Sound, not complete. */
+export function sealImplies(rule, want) {
+    if (!rule || !want) return false;
+    if (want.rule === 'True_') return true;
+    if (want.rule === 'And') return want.children.every((w) => sealImplies(rule, w));
+    if (rule.rule === 'And' && rule.children.some((c) => sealImplies(c, want))) return true;
+    if (rule.rule === 'Or') return rule.children.length > 0 && rule.children.every((c) => sealImplies(c, want));
+    if (want.rule === 'Or') return want.children.some((w) => sealImplies(rule, w));
+    return rule.rule === 'Has' && want.rule === 'Has' && rule.args.item_name === want.args.item_name
+        && (rule.args.count ?? 1) >= (want.args.count ?? 1);
+}
+
+/**
+ * ⛓⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21, "All three": the L101 stairs free, the pole creditable from r4c9) —
+ * **WHAT A POCKET'S DOORS AND STANCES COST, AGAINST THE REST OF ITS SUB-REGION.** The barrier's door gates
+ * (`deriveInRoomPoleEvents`) are charged on the AP region, which can be more than the pocket: L101's pocket (the L102 stairs,
+ * tiles (9,4)–(9,6)) is part of r4c9, whose other part lies beyond the DarkTrap. The game: arriving at the pocket and
+ * walking back to the stairs crosses no barrier (slice rules-strict-walkins, 2/2, nothing held, the pole unlit), and a
+ * thrust from the pocket lights the pole (tick 18). The gate is still owed wherever the rest of the sub-region could be
+ * reached by it, so it is dropped only when that rest is shut by the rules themselves:
+ *   - a door INTO the pocket (arriving in it) is free when every way OUT of the sub-region that does not stand in the
+ *     pocket — its internal crossings, its `out_` doors beyond, its locations — already costs what crossing the barrier
+ *     from the pocket costs (the door's own gate; `sealImplies`): nothing beyond is cheaper than lighting the pole first;
+ *   - a door OUT of the pocket is free when every way INTO the sub-region that does not land in the pocket comes with
+ *     the event: its rule implies the door's gate, or it is an internal crossing from the event's own place that implies
+ *     the event's reach (so the event was earnable where it came from). A landing beyond the barrier is no such way;
+ *   - a CREDIT (`eventCreditAt`) stands in the pocket's sub-region, at the arm, when the pocket holds a thrust stance, that
+ *     sub-region is not the event's place, and the second condition holds for `Has(<event>)` (no one stands beyond in
+ *     it without having earned the event already: the far part holds no stance).
+ * Read off the atlas's own rows (internal crossings, doors, locations), never a level list. ⚠ The compile may still
+ * rewrite those rows (gates AND onto them; a derived-rule table row replaces one): the premise is read here, not
+ * re-checked on the compiled rules — the slice's census reads the compiled crossings (L101: r4c2 <-> r4c9 unchanged).
+ * @returns {{doorFree:(door:object) => string|null, credit:object|null}}
+ */
+export function pocketSeal(B, regionId, v, place, has) {
+    const region = B.regionOf(regionId);
+    const sub = v.sub;
+    const inPocket = (tile) => Array.isArray(tile) && v.tiles.has(B.key(tile));
+    const T = { rule: 'True_' };
+    const outDoors = new Set((region.exits ?? []).filter((e) => e.exit_id.startsWith('out_') && inPocket(e.entrance_tile))
+        .map((e) => `${regionId}/${e.exit_id}`));
+    // The rest of the sub-region: the ways in that do not land in the pocket, and the ways out (and locations) not in it.
+    const waysIn = [];
+    const waysOut = [];
+    if (sub !== null) {
+        for (const r of region.subgraph?.internal_exits ?? []) {
+            for (const [from, to] of [[r.from, r.to], ...(r.bidirectional ? [[r.to, r.from]] : [])]) {
+                if (to === sub && from !== sub) waysIn.push({ what: `${from} -> ${to}`, from, rule: r.access_rule ?? T });
+                if (from === sub && to !== sub) waysOut.push({ what: `${from} -> ${to}`, rule: r.access_rule ?? T });
+            }
+        }
+        for (const e of region.exits ?? []) {
+            if (e.sub_region !== sub || inPocket(e.entrance_tile)) continue;
+            if (e.exit_id.startsWith('in_')) waysIn.push({ what: `the landing ${e.exit_id}`, from: null, rule: T });
+            else waysOut.push({ what: `the door ${e.exit_id}`, rule: e.access_rule ?? T });
+        }
+        for (const loc of region.locations ?? []) {
+            if (inPocket(loc.tile) || B.subRegionAt(regionId, region.map_ref, loc.tile) !== sub) continue;
+            waysOut.push({ what: `the location ${loc.name}`, rule: loc.access_rule ?? T });
+        }
+    }
+    const placedHere = place.region_id === regionId;
+    const credited = (gate) => (sub === null ? ['the pocket stands in no sub-region'] : waysIn
+        .filter((w) => !sealImplies(w.rule, gate) && !(placedHere && w.from === place.sub_region && sealImplies(w.rule, B.arm)))
+        .map((w) => `${w.what} enters ${sub} without the event`));
+    const shut = (gate) => (sub === null ? ['the pocket stands in no sub-region'] : waysOut
+        .filter((w) => !sealImplies(w.rule, gate)).map((w) => `${w.what} leaves ${sub} for less than ${JSON.stringify(gate)}`));
+    const gateOf = (g) => (!g.arm ? has : { rule: 'Or', children: [has, g.armRule ?? B.arm] });
+    const doorFree = (g) => {
+        const gate = gateOf(g);
+        const out = outDoors.has(`${g.region_id}/${g.exit_id}`);
+        const blockers = out ? credited(gate) : shut(gate);
+        return blockers.length > 0 ? null
+            : out ? `every way into ${sub} beyond the pocket brings the event` : `everything of ${sub} beyond the pocket costs ${JSON.stringify(gate)}`;
+    };
+    const credit = v.pocketStances.length > 0 && sub !== null && !(placedHere && place.sub_region === sub) && credited(has).length === 0
+        ? { region_id: regionId, sub_region: sub, side: apRegionName(regionId, sub) } : null;
+    return { doorFree, credit };
 }
 
 /**
@@ -3423,6 +3561,15 @@ export function playthroughBlockCrossingCases(doc) {
  * for a pole, its STANCES (`poleThrustStances`): those in the pocket, those beyond the barrier (the tiles the
  * pocket's landings reach once it is cleared and not before), and the sub-regions they stand in.
  */
+/** The analyzer's sub-region holding a level tile, or null (a cell no component holds). */
+function analyzerSubRegionAt(regionId, n, [x, y]) {
+    const grid = gridFor(levelOf(n));
+    const { indexOf, components } = regionAnalyses.get(regionId).componentsResult;
+    const gx = x - (grid.origin?.x ?? 0);
+    const gy = y - (grid.origin?.y ?? 0);
+    const i = gx >= 0 && gy >= 0 && gx < grid.width && gy < grid.height ? indexOf[gy * grid.width + gx] : -1;
+    return i >= 0 ? components[i].id : null;
+}
 function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
     const regionOf = (id) => doc.regions.find((r) => r.region_id === id);
     const conns = (doc.vanilla_layout?.connections ?? []);
@@ -3433,15 +3580,7 @@ function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
     };
     const tileOf = ({ x, y }) => [Math.floor(x / TILE), Math.floor(y / TILE)];
     const key = ([x, y]) => `${x},${y}`;
-    /** The analyzer's sub-region holding a level tile, or null (a cell no component holds). */
-    const subRegionAt = (regionId, n, [x, y]) => {
-        const grid = gridFor(levelOf(n));
-        const { indexOf, components } = regionAnalyses.get(regionId).componentsResult;
-        const gx = x - (grid.origin?.x ?? 0);
-        const gy = y - (grid.origin?.y ?? 0);
-        const i = gx >= 0 && gy >= 0 && gx < grid.width && gy < grid.height ? indexOf[gy * grid.width + gx] : -1;
-        return i >= 0 ? components[i].id : null;
-    };
+    const subRegionAt = analyzerSubRegionAt;
     // ⛓ darktrap-events: the bodies a cleared target removes besides itself (a lit pole's darktraps), from the
     // model's own rows: its press responders (which entity is a `LightPole`) and its combat census (the bodies,
     // their centres and contact rects). null = the target removes nothing but itself.
@@ -3537,7 +3676,7 @@ function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
                 ...(outside.length !== 1 ? [`its doors connect [${outside.join(', ')}], not one region`] : []),
                 ...(subs.length > 1 ? [`it spans sub-regions [${subs.join(', ')}]`] : []),
             ];
-            return { side: sd, exits, outside, why };
+            return { side: sd, exits, outside, subs, why };
         });
         const name = (v) => `the side of [${v.side.deps.map((d) => `${d.region_id}/${d.exit_id}`).join(', ')}]`;
         const pockets = verdicts.filter((v) => v.why.length === 0);
@@ -3565,6 +3704,10 @@ function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
                 const arm = (here, on) => (!pole ? {} : here.length > 0 ? { arm: true }
                     : swings.some(on) ? { arm: true, armRule: ghostArm } : { arm: false });
                 return {
+                    // ⛓ rules-near-side-fixes: the pocket's own tiles and its ONE sub-region (a pocket stays in one), for
+                    // the writer's question whether the barrier stands between the pocket and the rest of that sub-region.
+                    tiles: v.side.tiles,
+                    sub: v.subs[0] ?? null,
                     doors: [
                         ...v.side.deps.map((d) => ({ ...d, ...arm(pocketStances, onPocket) })),
                         ...v.exits.map((e) => ({ region_id: e.region_id, exit_id: e.exit_id, ...arm(farStances, onFar) })),
@@ -3740,7 +3883,10 @@ export function playthroughEventLayer(doc) {
     const poles = playthroughInRoomPoleEvents(doc, { existing: [...obstacle.events, ...locks.events, ...buttons.events] });
     // ⛓ RULES watcher-event: the gated solid's OWN event needs the prerequisite too (its flag cannot clear first).
     const talks = playthroughTalkEvents(doc, { existing: [...obstacle.events, ...locks.events, ...buttons.events, ...poles.events] });
-    const priorEvents = withEventGates([...obstacle.events, ...locks.events, ...buttons.events, ...poles.events], talks.eventGates);
+    // ⛓ rules-near-side-fixes: an event's CREDITS (a second place to earn it, `eventCreditAt`) follow its own row; they share
+    // its flag, so a talk's event gate reaches them too.
+    const priorEvents = withEventGates([...obstacle.events, ...locks.events, ...locks.credits, ...buttons.events, ...poles.events,
+        ...poles.credits], talks.eventGates);
     // ⛓ RULES l63-pole-crossings: a struck block's crossing costs the events that clear the bodies it would stop at.
     const blocks = playthroughBlockCrossings(doc, { events: [...priorEvents, ...talks.events] });
     return {
@@ -4160,6 +4306,12 @@ function main() {
         + `${quiet ? '' : buttons.exitGates.map((g) => `\n  gated ${g.region_id}/${g.exit_id}`).join('')}`
         + `${quiet ? '' : buttons.internalExitGates.map((g) => `\n  gated ${g.region_id} ${g.from} -> ${g.to} (in-room press): ${JSON.stringify(g.rule)}`).join('')}`
         + `${buttons.skipped.length ? `; ${buttons.skipped.length} skipped: ${buttons.skipped.join('; ')}` : ''}`);
+    console.log(`${locks.credits.length + poles.credits.length} event credit(s) (a second place to earn an event), `
+        + `${poles.freed.length} pocket door(s) the barrier does not stand behind`
+        + `${quiet ? '' : [...locks.credits, ...poles.credits].map((e) => `\n  ${e.fields.event_id} ${e.name} rule ${JSON.stringify(e.access_rule)}`).join('')}`
+        + `${quiet ? '' : poles.freed.map((f) => `\n  free ${f.region_id}/${f.exit_id} (${f.event}): ${f.why}`).join('')}`
+        + `; ${poles.unlanded.length} more not landed (no credit on their pocket)`
+        + `${quiet ? '' : poles.unlanded.map((f) => `\n  NOT LANDED ${f.region_id}/${f.exit_id} (${f.event}): ${f.why}`).join('')}`);
     console.log(`${poles.events.length} in-room pole event(s), ${poles.exitGates.length} crossing(s) through the bodies they kill gated`
         + `${quiet ? '' : poles.events.map((e) => `\n  ${e.fields.event_id} ${e.name} @ ${e.fields.side}`).join('')}`
         + `${quiet ? '' : poles.exitGates.map((g) => `\n  gated ${g.region_id}/${g.exit_id}: ${JSON.stringify(g.rule)}`).join('')}`

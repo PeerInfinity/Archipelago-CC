@@ -39,6 +39,10 @@ export function gameStateEventsOf(rules, playerId = '1') {
     for (const [region, reg] of Object.entries(rules?.regions?.[String(playerId)] ?? {})) {
         for (const loc of reg?.locations ?? []) {
             if (loc?.event_kind !== GAME_STATE_EVENT_KIND) continue;
+            // ⛓ rules-near-side-fixes: an event's CREDIT (`credit_of`, a second place to earn the same flag) is not a second
+            //   event. The route breaks the event at its own location, as before the credits; earning it from the credit's
+            //   side in play is a later slice's question.
+            if (loc.credit_of !== undefined) continue;
             out.push({
                 name: loc.name,
                 item: loc.item?.name ?? loc.name,

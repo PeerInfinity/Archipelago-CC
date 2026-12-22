@@ -294,8 +294,10 @@ function bindWorldEvents(builder, events, local, inGrid) {
             // A one-sided lock names the side it opens from (`probe`, BossLock.as `update`: a line below the lock).
             // ⛓ An encounter lock names the neighbours its room is cleared from, and with what (`opens_from`, session
             // tile-encounter-kill-arms: `true` = the cell's clearance, else the rule of the arms that pass a Solid).
+            // ⛓ A one-sided Solid that is no lock (the AP chest) names the one neighbour its event is raised from (`raised_from`,
+            // slice rules-near-side-fixes: `APChest.as:75`, the line under it); its closed sides are its entry gates, as before.
             const own = (e) => ({ ...(evs.length > 1 && e.rule ? { rule: e.rule } : {}), ...(e.probe ? { probe: e.probe } : {}),
-                ...(e.opens_from ? { opens_from: e.opens_from } : {}) });
+                ...(e.opens_from ? { opens_from: e.opens_from } : {}), ...(e.raised_from ? { raised_from: e.raised_from } : {}) });
             const entry = { ...base, id, name: `${base.name}: ${evs.map((e) => e.name).join(' + ')}`, events: evs.map((e) => ({ name: e.name, side: e.side, ...own(e) })) };
             if (names.length > 0 && base.struck_by) {
                 entry.clear_set = [names.map((n) => n.args.item_name)];

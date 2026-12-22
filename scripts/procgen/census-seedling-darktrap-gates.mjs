@@ -383,6 +383,15 @@ export async function darkTrapGateCensus() {
 
     // Where an event of an affected region is collected under the gated partition.
     function eventSources(R, v, loc, ev, pieceName, regionId, notes, variant) {
+        // ⛓ rules-near-side-fixes: an event CREDIT (`credit_of`) is its event's second place, minted for ONE side (`side`):
+        // it stays at that side's piece. Spreading it over every stance piece, as an event's own place is, would re-home it
+        // onto the event's place and read as a move the variant did not cause.
+        if (loc.credit_of !== undefined) {
+            const own = String(loc.side ?? '').split('__')[1];
+            const here = own && v.subs.includes(own) ? [{ region: pieceName(regionId, own), rule: loc.access_rule }] : [];
+            notes.push(`${variant} ${loc.name}: an event credit — kept at its own side ${here.length ? own : '(its sub-region is gone)'}`);
+            return here;
+        }
         const at = (tile) => {
             const gx = tile[0] - (R.L.grid.origin?.x ?? 0);
             const gy = tile[1] - (R.L.grid.origin?.y ?? 0);

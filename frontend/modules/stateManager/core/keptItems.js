@@ -12,6 +12,7 @@
  * @module stateManager/core/keptItems
  */
 
+import { forEachTiedOnce } from './creditTies.js';
 import { autoCollectsEvent } from './eventKinds.js';
 
 /** The item `location` gives THIS player, or null. An item without an id is null too: the server never returns one. */
@@ -64,6 +65,7 @@ export function takeOfflineInLogic(sm) {
   if (!sm.offlineToTake?.length) return false;
   let added = false;
   sm.offlineToTake = sm.offlineToTake.filter(({ name, location, item, event }) => {
+    if (event && sm.checkedLocations.has(name)) return false; // its event's other place was taken in (creditTies.js)
     if (!sm.knownReachableRegions.has(location.region) || !sm.isLocationAccessible(location)) return true;
     sm._addItemToInventory(item, 1);
     if (event) sm.checkedLocations.add(name);
@@ -120,12 +122,13 @@ export function captureCarry(sm) {
   const less = (name) => { if (items.has(name)) items.set(name, items.get(name) - 1); };
   for (const name of sm.rules.starting_items?.[sm.playerId] ?? []) less(name);
   const checked = new Set(sm.checkedLocations);
+  const collected = [];
   for (const map of [sm.eventLocations, sm.localItemLocations]) {
     for (const location of map?.values() ?? []) {
-      if (!autoCollectsEvent(location) || !checked.delete(location.name)) continue;
-      less(location.item?.name);
+      if (autoCollectsEvent(location) && checked.delete(location.name)) collected.push(location);
     }
   }
+  forEachTiedOnce(sm, collected, (location) => less(location.item?.name)); // an event's credits hold no second copy
   return { world: worldKey(sm), items, checked, kept: new Map(sm.keptItems ?? []) };
 }
 

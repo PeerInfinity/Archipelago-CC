@@ -372,6 +372,9 @@ export function gameStateEventsOf(regions) {
     for (const [region, reg] of Object.entries(regions)) {
         for (const loc of reg.locations ?? []) {
             if (loc.event_kind !== 'game_state') continue;
+            // ⛓ rules-near-side-fixes: an event's CREDIT (`credit_of`) is not a second event; the walk breaks the event at
+            //   its own location, as before the credits (`eventRoute.gameStateEventsOf` reads the same way).
+            if (loc.credit_of !== undefined) continue;
             out.push({ name: loc.name, item: loc.item?.name ?? loc.name, region, rule: loc.access_rule ?? null,
                 eventId: loc.event_id ?? null, obstacle: loc.obstacle ?? null, side: loc.side ?? region,
                 across: loc.across ?? [] });

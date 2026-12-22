@@ -134,10 +134,11 @@ export const LATCH_EVENT_PLAYED = true;
 /**
  * S11 (engine 0.11.0; ⚖ the maintainer 2026-12-15 248d671d Q1 "Rocks, chest gates and locks stay open after you leave a
  * room and come back"): the keys of one entry of an obstacle's `events`. `name` is the AP event; `probe` is the side a
- * key-side lock opens from (the maze's `sidedOpeners`); `side` and `opens_from` are provenance `step` never reads (the
- * entry gates carry them). A `rule` of its own (a stacked cell) and a second event on one obstacle are refused by name.
+ * key-side lock opens from (the maze's `sidedOpeners`); `side`, `opens_from` and `raised_from` (the AP chest's one opening
+ * side, slice rules-near-side-fixes) are provenance `step` never reads (the entry gates carry them). A `rule` of its own (a
+ * stacked cell) and a second event on one obstacle are refused by name.
  */
-const OBSTACLE_EVENT_KEYS = new Set(['name', 'probe', 'side', 'opens_from']);
+const OBSTACLE_EVENT_KEYS = new Set(['name', 'probe', 'side', 'opens_from', 'raised_from']);
 
 /**
  * S9: obstacle kinds that are a plain gate for the ROM: a `door` (the atlas lock a button's token opens) is a
