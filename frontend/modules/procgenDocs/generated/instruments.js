@@ -64,7 +64,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 68,
-            "count": 108,
+            "count": 109,
             "id": "check"
         },
         {
@@ -269,13 +269,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 557,
+        "blockStyle": 558,
         "browser": 241,
-        "cited": 304,
-        "files": 579,
+        "cited": 305,
+        "files": 580,
         "lineStyle": 22,
-        "withDocblock": 579,
-        "withFlags": 511
+        "withDocblock": 580,
+        "withFlags": 512
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -3773,6 +3773,70 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "check-seedling-ap-placement — **AP'S PLACEMENT, DELIVERED INTO THE LIVE ARTIFACT, AND THE ROOM MEASURED** (EDITOR INTEGRATION slice H7/H8; plan §17.1.4, §17.2).",
             "path": "scripts/procgen/check-seedling-ap-placement.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "positive"
+            ],
+            "browser": false,
+            "category": "check",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "certify",
+                "first",
+                "out",
+                "seeds",
+                "shards"
+            ],
+            "file": "check-seedling-apworld-shuffle.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg",
+                        "positive"
+                    ],
+                    "name": "certify"
+                },
+                {
+                    "how": [
+                        "arg",
+                        "positive"
+                    ],
+                    "name": "first"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg",
+                        "positive"
+                    ],
+                    "name": "seeds"
+                },
+                {
+                    "how": [
+                        "arg",
+                        "positive"
+                    ],
+                    "name": "shards"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "check-seedling-apworld-shuffle — **THE SAMPLE CHECK OF THE APWORLD'S STAIRCASE SHUFFLE** (slice rules-er-apworld-shuffle; ⚖ the maintainer 2026-12-22 \"Sample in CI\"): generate N seeds of the world with `shuffle_staircases` on and check each one with the tools that exist.",
+            "path": "scripts/procgen/check-seedling-apworld-shuffle.mjs"
         },
         {
             "argvHelpers": [
@@ -8318,6 +8382,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "make",
             "citedBy": [
+                "docs/json/developer/procgen/flash.md",
                 "docs/json/developer/procgen/gotchas.md",
                 "docs/json/developer/procgen/maze.md",
                 "docs/json/developer/procgen/pipeline-presets.md",
