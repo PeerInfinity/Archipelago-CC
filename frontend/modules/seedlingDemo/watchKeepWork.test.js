@@ -11,7 +11,7 @@ import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpeni
 import { createEditSession } from '../procgenCore/editCore.js';
 import { goneWithEditsText } from '../procgenCore/setRoomTexts.js';
 import {
-    BY_EDIT, BY_OWN, BY_REMAKE, BY_ROOM, BY_SEND, BY_SOURCE, NOTHING_HELD, ROOM_CLOSED_TEXT, keepWorkVerdict, refusingWhenClosed,
+    BY_EDIT, BY_OWN, BY_REMAKE, BY_ROOM, BY_SEND, BY_SOURCE, NOTHING_HELD, ROOM_CLOSED_TEXT, ROOM_ENDED_TEXT, keepWorkVerdict, refusingWhenOver,
 } from './watchKeepWork.js';
 import { handoverRefusalOf } from './watchSetIdentity.js';
 
@@ -225,33 +225,37 @@ describe('a generated level with unsaved edits', () => {
     });
 });
 
-describe('a room that CLOSE has ended', () => {
+describe('a room that is over, on the canvas', () => {
     const op = (tile) => ({ op: 'tile', tile });
     const shared = Object.freeze({
         name: 'toy', apply: (_r, o) => ({ ok: true, record: o.tile, description: 'painted' }), describe: () => 'painted', equal: (a, b) => a === b,
         writeOps: () => [], readCell: () => null, bounds: () => ({ w: 1, h: 1 }),
     });
 
-    it('refuses a finished press with the sentence, and takes it while the room is open', () => {
-        let closed = false;
-        const session = createEditSession(refusingWhenClosed(shared, () => closed), 'a');
+    it.each([
+        ['closed', 'This room is closed. Press OPEN to edit it again.'],
+        ['ended', 'This room is no longer open. Press OPEN on a room of the set to edit it.'],
+    ])('%s: refuses a finished press with its sentence, and takes it while the room is open', (how, text) => {
+        let over = null;
+        const session = createEditSession(refusingWhenOver(shared, () => over), 'a');
         expect(session.apply(op('b')).applied).toBe(true);
-        closed = true;
-        expect(session.apply(op('c'))).toMatchObject({ ok: false, description: 'This room is closed. Press OPEN to edit it again.' });
+        over = how;
+        expect(session.apply(op('c'))).toMatchObject({ ok: false, reason: `room-${how}`, description: text });
         expect([session.record(), session.ops().length]).toEqual(['b', 1]);
-        closed = false;
+        over = null;
         expect(session.apply(op('c')).applied).toBe(true);
     });
 
     it('leaves another session on the shared adapter alone', () => {
-        refusingWhenClosed(shared, () => true);
+        refusingWhenOver(shared, () => 'ended');
         expect(createEditSession(shared, 'a').apply(op('b')).applied).toBe(true);
         expect('pressRefusal' in shared).toBe(false);
     });
 
     it('the page asks before UNDO and REDO, which ask no adapter', () => {
-        expect(VIEWER.match(/if \(refuseOnClosedRoom\(\)\) return;/g)).toHaveLength(2);
-        expect(ROOM_CLOSED_TEXT).toBe('This room is closed. Press OPEN to edit it again.');
+        expect(VIEWER.match(/if \(refuseOnRoomOver\(\)\) return;/g)).toHaveLength(2);
+        expect([ROOM_CLOSED_TEXT, ROOM_ENDED_TEXT]).toEqual(['This room is closed. Press OPEN to edit it again.',
+            'This room is no longer open. Press OPEN on a room of the set to edit it.']);
     });
 });
 

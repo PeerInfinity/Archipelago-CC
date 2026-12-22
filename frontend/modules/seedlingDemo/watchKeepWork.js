@@ -48,13 +48,17 @@ const TAKES_THE_LEVEL = Object.freeze(['solve', 'manual']);
 
 /** ⚖ the maintainer 2026-12-21 — an edit on a room that CLOSE has ended: it would reach no set. */
 export const ROOM_CLOSED_TEXT = 'This room is closed. Press OPEN to edit it again.';
+/** ⚖ the maintainer 2026-12-22 — the room was removed, or another set came over it, and its picture is still there. */
+export const ROOM_ENDED_TEXT = 'This room is no longer open. Press OPEN on a room of the set to edit it.';
+/** How the room on the canvas ended (`roomOver`), and what a press on it is told. */
+export const ROOM_OVER_TEXT = Object.freeze({ closed: ROOM_CLOSED_TEXT, ended: ROOM_ENDED_TEXT });
 /**
- * `adapter` for the EDIT view's own session, with every finished press refused while `isClosed()`. ⛔ A new object: the adapter
- * given is left as it was. ⚠ UNDO and REDO don't ask an adapter (`editCore`), so the page asks before those two itself.
+ * `adapter` for the EDIT view's own session, with every finished press refused while `roomOver()` names an end. ⛔ A new object: the
+ * adapter given is left as it was. ⚠ UNDO and REDO don't ask an adapter (`editCore`), so the page asks before those two itself.
  */
-export const refusingWhenClosed = (adapter, isClosed) => ({
+export const refusingWhenOver = (adapter, roomOver) => ({
     ...adapter,
-    pressRefusal: () => (isClosed() ? { reason: 'room-closed', description: ROOM_CLOSED_TEXT } : null),
+    pressRefusal: () => (roomOver() === null ? null : { reason: `room-${roomOver()}`, description: ROOM_OVER_TEXT[roomOver()] }),
 });
 
 /** What the page holds when there is nothing to lose. */

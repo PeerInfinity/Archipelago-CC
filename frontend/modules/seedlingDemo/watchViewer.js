@@ -321,7 +321,7 @@ import { loadJSZipBrowser } from '../presets/loadJSZipBrowser.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import {
-    BY_EDIT, BY_OWN, BY_REMAKE, BY_ROOM, BY_SEND, BY_SOURCE, NOTHING_HELD, ROOM_CLOSED_TEXT, keepWorkVerdict, refusingWhenClosed, writeEarlySaves, writeLateSaves,
+    BY_EDIT, BY_OWN, BY_REMAKE, BY_ROOM, BY_SEND, BY_SOURCE, NOTHING_HELD, ROOM_OVER_TEXT, keepWorkVerdict, refusingWhenOver, writeEarlySaves, writeLateSaves,
 } from './watchKeepWork.js';
 import { WATCH_SET_ATLAS, isSetSaveDownload, labSetIdentity } from './watchSetIdentity.js';
 import { statusLineAtTake } from './watchSaveLine.js';
@@ -4103,6 +4103,7 @@ let lateSaves = null;
 const holdLateSaves = (saving) => {
     const late = saving.finally(() => { if (lateSaves === late) lateSaves = null; });
     lateSaves = late;
+    late.catch(() => {}); // ⛓ nobody may be waiting for it
 };
 /** What the page holds while EDIT is not the view: the kept set, or a panel's document with set edits nobody saved. */
 const workKept = () => {
@@ -9253,20 +9254,24 @@ async function runEditor(params, lifetime) {
         }
         if (openRoom !== null) opening.roomEnded();
     });
-    /** ⛓ CLOSE ended the room on the canvas, and nothing was opened since. ⛔ Set by CLOSE only: a room can end in other ways. */
-    let roomClosed = false;
-    const adapter = refusingWhenClosed(createSeedlingEditAdapter({
+    /**
+     * ⛓ How the set's room on the canvas ended, when nothing was opened since: `closed` by CLOSE, `ended` in any other way (it was
+     * removed, another set came over it); else null. ⛔ Written where the room ends (`discardRoom`), never read off the base: a room
+     * from the LOAD box has the same base and no open room, and takes edits.
+     */
+    let roomOver = null;
+    const adapter = refusingWhenOver(createSeedlingEditAdapter({
         schema: null,
         levelSource: levelSourceFromAtlas(atlas),
         vanillaSetId,
         parseOel: parseOelLevel,
         levelSetSource: (id) => (setRoomSource ? setRoomSource(id) : null),
-    }), () => roomClosed);
-    /** ⛓ UNDO and REDO on a closed room: refused as a press is. */
-    const refuseOnClosedRoom = () => {
-        if (!roomClosed) return false;
+    }), () => roomOver);
+    /** ⛓ UNDO and REDO on a room that is over: refused as a press is. */
+    const refuseOnRoomOver = () => {
+        if (roomOver === null) return false;
         $('status').className = 'bad';
-        $('status').textContent = ROOM_CLOSED_TEXT;
+        $('status').textContent = ROOM_OVER_TEXT[roomOver];
         return true;
     };
     /**
@@ -9825,9 +9830,9 @@ async function runEditor(params, lifetime) {
             return false;
         }
         const next = createEditSession(adapter, record, { base: tag });
-        // ⛓ A closed room refuses presses, and the edits a file brings are none. ⛔ Put back: a load that fails leaves the room closed
-        const wasClosed = roomClosed;
-        roomClosed = false;
+        // ⛓ A room that is over refuses presses, and the edits a file brings are none. ⛔ Put back: a load that fails leaves it over
+        const wasOver = roomOver;
+        roomOver = null;
         try {
             for (const op of edits) {
                 const res = next.apply(op);
@@ -9839,13 +9844,13 @@ async function runEditor(params, lifetime) {
                 }
             }
         } finally {
-            roomClosed = wasClosed;
+            roomOver = wasOver;
         }
         if (!mayOpen()) return false;
         session = next;
         baseTag = tag;
         pastedRoom = false;
-        roomClosed = false;
+        roomOver = null;
         editorUi?.destroy();
         editorUi = mountEditor();
         keptOps = [];
@@ -9995,7 +10000,7 @@ async function runEditor(params, lifetime) {
                 id: UNDO_COMMAND_ID,
                 label: 'UNDO the last edit',
                 run: () => {
-                    if (refuseOnClosedRoom()) return;
+                    if (refuseOnRoomOver()) return;
                     const n = session.ops().length;
                     if (!session.undo()) return;
                     redraw(`UNDO — ${n - 1} edit(s) remain`);
@@ -10008,7 +10013,7 @@ async function runEditor(params, lifetime) {
                 id: REDO_COMMAND_ID,
                 label: 'REDO the last undone edit',
                 run: () => {
-                    if (refuseOnClosedRoom()) return;
+                    if (refuseOnRoomOver()) return;
                     if (!session.redo()) {
                         $('status').className = 'bad';
                         $('status').textContent = 'nothing to REDO — no edit has been undone '
@@ -10116,15 +10121,18 @@ async function runEditor(params, lifetime) {
     /** ⛓ The open room's record as the last set change left it. */
     let shownRoom = null;
 
-    /** ⛓ Drop the room session without writing it back — the DISCARD half of §20.11 #2. `closed`: CLOSE folded it first. */
-    const discardRoom = ({ closed = false, leftOut = [] } = {}) => {
-        if (openRoom !== null) opening.roomEnded({ closed, leftOut });
+    /** ⛓ Drop the room session without writing it back — the DISCARD half of §20.11 #2. `closed`: CLOSE folded it first. `replaced`: another level is on the canvas already. */
+    const discardRoom = ({ closed = false, leftOut = [], replaced = false } = {}) => {
+        if (openRoom === null) return;
+        opening.roomEnded({ closed, leftOut });
         openRoom = null;
         roomFollow = null;
-        if (closed) {
-            roomClosed = true;
-            editorUi.setMode('off');
-        }
+        if (replaced) return;
+        roomOver = closed ? 'closed' : 'ended';
+        // ⛓ The tool goes down with the room. ⛔ Nobody disarmed it, so the line that says what ended the room stays
+        const { className, textContent } = $('status');
+        editorUi.setMode('off');
+        Object.assign($('status'), { className, textContent });
     };
 
     /**
@@ -10237,7 +10245,7 @@ async function runEditor(params, lifetime) {
         }
         // ⛓ B3: the OLD session's pending draft is written before the session changes under it.
         libraryWriter?.flush();
-        if (openRoom !== null) opening.roomEnded();
+        discardRoom();
         setSession = createSetSession(setAdapter, record, { base });
         opening.follow(followNumbers(setSession, setAdapter));
         // ⛓ F3 — a host hand-over whose named version this library confirmed (`hostLoad`) continues that lineage
@@ -10252,8 +10260,6 @@ async function runEditor(params, lifetime) {
             $('editLibraryStatus').className = 'note';
         }
         setRoomSource = setSessionRoomSource(setSession);
-        openRoom = null;
-        roomFollow = null;
         markSetSaved();
         // ⛓ A host's document taken again after a source switch may hold set edits nobody saved: they stay unsaved
         if (fromHost && peekHostSetDocument()?.savedHash) setSessionSavedHash = peekHostSetDocument().savedHash;
@@ -10635,7 +10641,7 @@ async function runEditor(params, lifetime) {
         if (refuseOverRoom('level') || !openBase(tag, edits, null, () => mayDrop({ by: BY_OWN, what: 'level' }))) return false;
         pastedRoom = true;
         if (openRoom !== null) {
-            discardRoom();
+            discardRoom({ replaced: true });
             setNote('');
             setUi?.render();
         }

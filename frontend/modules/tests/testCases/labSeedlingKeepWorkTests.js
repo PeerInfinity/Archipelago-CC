@@ -8,7 +8,7 @@
 import { registerTest } from '../testRegistry.js';
 import { labPanelInstances, openLabRoomEditor } from '../../procgenLab/labRoomEditor.js';
 import { LEVEL_OVER_EDITS_TEXT, LOAD_OVER_EDITS_TEXT, OVERLAY_OVER_EDITS_TEXT, SEND_NOT_LOADED_TEXT, SOURCE_OVER_EDITS_TEXT } from '../../procgenLab/labOpeningTexts.js';
-import { DISCARD_GENERATED_TEXT, ROOM_CLOSED_TEXT, OVERLAY_OVER_SET_TEXT, SET_OVER_WORK_ELSEWHERE_TEXT, SET_OVER_WORK_TEXT, BY_EDIT, NOTHING_HELD, keepWorkVerdict } from '../../seedlingDemo/watchKeepWork.js';
+import { DISCARD_GENERATED_TEXT, ROOM_CLOSED_TEXT, ROOM_ENDED_TEXT, OVERLAY_OVER_SET_TEXT, SET_OVER_WORK_ELSEWHERE_TEXT, SET_OVER_WORK_TEXT, BY_EDIT, NOTHING_HELD, keepWorkVerdict } from '../../seedlingDemo/watchKeepWork.js';
 import { ensureRoomEditorHost } from '../../procgenPipeline/regionEditors.js';
 import { freshLabPage } from './labEditPlayItTests.js';
 import { dbNameOf, endRowDb, startRowDb } from './labLibraryPlayTests.js';
@@ -408,7 +408,8 @@ const ROOM_0_NOTE = '⛔ room 0 is open with 1 unwritten edit(s). CLOSE it into 
   + 'go nowhere — a room session is the only place they live until then.';
 
 // ⛔ MUTANTS: `openRoomAt` refusing only for another room → the edit is gone; `BY_ROOM` answering null → the level is replaced without a question;
-// `roomClosed` never set → the closed room takes the stroke; `earlySaves` written as the set of now → "Recent sets" lacks the first set.
+// `roomOver` never `closed` → the closed room takes the stroke; never `ended` in `discardRoom` → the removed room and the one under another set
+// take it; `openPasted` without `replaced` → the pasted room is refused; the status line not put back → REMOVE says DISARMED; `earlySaves` written as the set of now → "Recent sets" lacks the first set.
 const testSeedlingLabKeepsRooms = (tc) => inSeedlingLab(tc, REOPEN_ROW, async (ui) => {
   const { wait, ed, at, win, makeSet } = ui;
   const [mine, theirs] = [makeSet('keeps-rooms-mine'), makeSet('keeps-rooms-theirs')];
@@ -457,29 +458,47 @@ const testSeedlingLabKeepsRooms = (tc) => inSeedlingLab(tc, REOPEN_ROW, async (u
   tc.assertEqual('the paint tool is up', 'paint', at('genEditTool').value);
   if (!await ui.close('room 0 is closed') || !await wait(() => win().__labLibrary.inFlight === 0, '…and CLOSE has saved')) return;
   tc.assertEqual('…CLOSE puts the tool down', 'off', at('genEditTool').value);
-  const stroke = () => {
+  const strokeRefused = (text) => () => {
     ui.fire('genEditTool', 'paint');
     const box = at('canvas').getBoundingClientRect();
     for (const t of [...at('genEditTerrain').options].map((o) => o.value)) {
       ui.fire('genEditTerrain', t);
       at('canvas').dispatchEvent(new (win().MouseEvent)('click', { bubbles: true, clientX: box.left + 0.6 * box.width, clientY: box.top + 0.6 * box.height }));
-      if (at('status').textContent === ROOM_CLOSED_TEXT) break;
+      if (at('status').textContent === text) break;
     }
   };
-  await ui.refused('a stroke on the closed room', stroke, ROOM_CLOSED_TEXT);
-  await ui.refused('UNDO on it', () => at('genEditUndo').click(), ROOM_CLOSED_TEXT);
+  /** `button`: UNDO or REDO, the one this room has something for. */
+  const isOver = async (label, text, button) => {
+    tc.assertEqual(`${label}: the tool is down`, 'off', at('genEditTool').value);
+    await ui.refused(`${label}: a stroke`, strokeRefused(text), text);
+    await ui.refused(`${label}: ${button}`, () => at(`genEdit${button}`).click(), text);
+    ui.fire('genEditTool', 'off'); // the stroke took it up
+  };
+  await isOver('the closed room', ROOM_CLOSED_TEXT, 'Undo');
   if (!await ui.openRoom(0, 'room 0 is open after CLOSE') || !await ui.paint('…and can be edited') || !await ui.undo('…and undone')) return;
 
-  /* ── 3. a room that ended without CLOSE is as it was before ── */
+  /* ── 3. a room that ended without CLOSE ── */
   const rooms = ed().set.rooms;
-  if (!await ui.openRoom(2, 'the last room is open')) return;
+  const removed = (label) => wait(() => ed().set.rooms === rooms - 1 && ed().set.openRoom === null, label);
+  if (!await ui.openRoom(2, 'the last room is open') || !await ui.paint('…and can be edited') || !await ui.undo('…and undone')) return;
   at('editSetRowRemove_2').click();
-  if (!await wait(() => ed().set.rooms === rooms - 1 && ed().set.openRoom === null, 'it is removed') || !await ui.paint('its picture still takes a stroke')) return;
-  if (!await ui.openRoom(0, 'room 0 is open once more')) return;
+  if (!await removed('it is removed')) return;
+  tc.reportCondition(`…and the status line speaks of no tool ("${ui.status()}")`, !ui.status().includes('DISARMED'));
+  await isOver('the removed room', ROOM_ENDED_TEXT, 'Redo');
+  at('editSetUndo').click();
+  if (!await wait(() => ed().set.rooms === rooms, 'UNDO: it is back in the list')) return;
+  await isOver('the room that is back in the list', ROOM_ENDED_TEXT, 'Redo');
+  if (!await ui.openRoom(2, 'OPEN on it') || !await ui.paint('…and it can be edited') || !await ui.close('…and closed')) return;
+  at('editSetRowRemove_2').click();
+  if (!await removed('the closed room is removed')) return;
+  await isOver('closed, then removed', ROOM_CLOSED_TEXT, 'Undo');
+  if (!await ui.openRoom(0, 'room 0 is open once more') || !await ui.paint('…and can be edited') || !await ui.undo('…and undone')) return;
   ui.loadBox(theirs);
-  if (!await holds(theirs, 'another set is loaded over a room without edits') || !await ui.paint('its picture still takes a stroke too')) return;
+  if (!await holds(theirs, 'another set is loaded over a room without edits')) return;
+  await isOver('the room under another set', ROOM_ENDED_TEXT, 'Redo');
+  if (!await ui.openRoom(0, 'a room of that set is open')) return;
   ui.loadBox({ base: { kind: 'set-room', set_id: theirs.set_id, room: 1 }, edits: [] });
-  if (!await wait(() => ed().base.room === 1 && ed().edits === 0, 'a room of the set comes through the LOAD box') || !await ui.paint('…and can be edited') || !await ui.undo('…and undone')) return;
+  if (!await wait(() => ed().base.room === 1 && ed().edits === 0 && ed().set.openRoom === null, 'a room of the set comes through the LOAD box, over the open one') || !await ui.paint('…and can be edited') || !await ui.undo('…and undone')) return;
 
   /* ── 4. a room opened over an edited level ── */
   if (!await ui.openRoom(1, 'room 1 is open') || !await ui.close('room 1 is closed')) return;
@@ -501,7 +520,7 @@ registerTest({
   id: REOPEN_ROW,
   name: 'Seedling lab: a room\'s edits are not lost by opening it again, nor made on a closed room',
   description: 'lab-leave-set-view (⚖ the maintainer 2026-12-21): the hosted Seedling lab on the row\'s own database (asserted absent). The open room opened again is refused while it '
-    + 'has edits; a closed room takes no stroke; a room opened over an edited level asks; a changed set is under "Recent sets" though another was loaded in the same moment.',
+    + 'has edits; a closed room takes no stroke, nor does one that was removed or that another set came over; a room opened over an edited level asks; a changed set is under "Recent sets" though another was loaded in the same moment.',
   testFunction: testSeedlingLabKeepsRooms,
   category: 'Seedling JS lab',
   enabled: false, // off by default — runs only in the test-substrates mode
