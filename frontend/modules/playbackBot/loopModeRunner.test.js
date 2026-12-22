@@ -174,6 +174,19 @@ describe('LoopModeRunner', () => {
             expect(game.statuses).toContain('waiting: the Bot block in Overworld stopped — no walk');
         });
 
+    it.each([[{}, false], [{ retry: true }, false], [{ retry: false }, true]])('a refused walk with %j: trying again cannot help only at `retry: false`, and then the run ends by name', (more, ends) => {
+        const { game, runner } = makeGame();
+        const failed = runner._d.onFailed = vi.fn();
+        runner.start();
+        game.publish('loopState:botWalkFailed', { region: 'Overworld', reason: 'no legs', ...more });
+        vi.advanceTimersByTime(10000);
+        expect([runner.isActive(), game.loopState.restartFromStart.mock.calls.length]).toEqual([!ends, ends ? 1 : 2]);
+        expect(game.statuses.includes('stopped — the Bot block in Overworld: no legs')).toBe(ends);
+        expect(game.statuses.includes('waiting: the Bot block in Overworld stopped — no legs')).toBe(!ends);
+        expect(failed.mock.calls).toEqual(ends ? [[{ kind: 'failed', reason: 'no legs' }]] : []);
+        expect(runner._d.onFinished).not.toHaveBeenCalled();
+    });
+
     it('a game\'s own mana-out ends the loop once: at `loopState:loopReset`, not at the reset before the move', () => {
         const { game, runner } = makeGame();
         runner.start();

@@ -919,6 +919,12 @@
             "_comment": "nes-maze-rom S18 (⚖ the maintainer 2026-12-20 4d84b897): the app moves the player while the NES view shows, on a small world made in memory: into the room the console is in (a fresh room, the pushed block is back) and into another one with no exit named. App, panel and console agree on region and cell each time, and the console's next exit is one move, from the room it is in. Rides `fast`."
         },
         {
+            "id": "nes-maze-app-goes-with-the-console",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S19 (⚖ the maintainer 2026-12-21 5dddbe40, 662fd934): on a small world made in memory, Load state and Reset move the app's player to the console's room by one move each, Build ROM starts the new console in the player's room with none, and a walk of the Playback Bot is refused once with the reason. App, panel and console agree on the region each time. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",
@@ -1459,6 +1465,12 @@
             "_comment": "lab-maze-wrong-room (⚖ the maintainer 2026-12-20, 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), a world of Seedling rooms and a maze room. A Seedling room is painted in the real Seedling page while another room is removed, while that REMOVE is undone, and while it is removed itself; the downloaded world shows which room was written and where its door leads. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-world-room-is-saved",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-quick-repair (⚖ the maintainer 2026-12-22). The hosted maze lab on the row's own library database (asserted absent), a world of Seedling rooms and a maze room. A Seedling room painted in the real Seedling page and closed is the page's only change: the world is under Recent sets and opens from there with the edit. A room that comes back unchanged, or was removed, saves nothing. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-open-room-stays",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1517,6 +1529,12 @@
             "enabled": true,
             "category": "Seedling JS lab",
             "_comment": "lab-leave-set-view (⚖ the maintainer 2026-12-21). The hosted Seedling lab on the row's own library database (asserted absent). An edited level in GENERATE: the menus, STEP, RUN-ALL, RESET and CLEAR ask, SEND and Edit ▸ are refused; downloaded or undone, everything goes on. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
+        },
+        {
+            "id": "seedling-lab-closed-room-loads-edits",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-quick-repair (⚖ the maintainer 2026-12-22). The hosted Seedling lab on the row's own library database (asserted absent). With a closed room on the screen, a room of the set (LOAD box) and an original level (file) load with their edits; a file whose edits do not fit is refused and the closed room stays closed; a level by SEND loads. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
         },
         {
             "id": "seedling-lab-open-room-stays",

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { withDeclineIdleReask } from './declineIdleReask.js';
 import { budgetedAnswer, totemAsks, totemRig } from './declineIdleReaskRig.js';
+import { withHeldRetryContinue } from './heldRetryContinue.js';
 // ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
 // and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
 import { withDashWindowRefill } from './solverBot.js';
@@ -51,13 +52,28 @@ describe('⛓ the recorded refusals', () => {
         expect(on.row).toMatchObject({ kind: 'continuation', unheld: 5, end: 'solved' });
     }, SLOW);
 
-    it('the re-arrival: OFF cut at 642, then the retry\'s refusal fails it by name; ON solves hitless at +24', () => {
+    // ⛓ seedling-held-retry-continue: recorded with the retry as a second request, so it runs with that switch off
+    it('the re-arrival, the retry its own request: OFF cut at 642, then the retry\'s refusal fails it by name; ON solves hitless at +24', () => {
         // +8 and +16 are scripted: measured with the solver they refuse like the first ask, at 3203 units (~96 s) each
-        const on = measure(true, reArrival, { scripted: (n) => n === 2 || n === 3 });
+        const on = withHeldRetryContinue(false, () => measure(true, reArrival, { scripted: (n) => n === 2 || n === 3 }));
         // the first two asks are OFF's whole story (the same requests): cut, then a dashless refusal with the full pass cut
         expect(on.asks.slice(0, 2)).toEqual([[0, 640, 642, null, null], [0, 2560, 2561, null, null]]);
         expect(on.asks.filter((a) => a[1] === 640).map((a) => a[0])).toEqual([0, 8, 16, 24]);
         expect(on.asks.at(-1)).toEqual([24, 2560, 2008, 1889, 0]);
+        expect(on.rig.solver.planning).toBe(true);
+        expect(on.row).toMatchObject({ kind: 'fresh', unheld: 0, end: 'solved' });
+    }, SLOW);
+
+    it('the re-arrival, the first ask running on into its retry: one ask per moment, the same refusal and the same solve at +24', () => {
+        // +8 and +16 are scripted, as above
+        const on = withHeldRetryContinue(true, () => measure(true, reArrival, { scripted: (n) => n === 1 || n === 2 }));
+        expect(on.asks.map((a) => a.slice(0, 2))).toEqual([[0, 640], [8, 640], [16, 640], [24, 640]]);
+        // cut at the RETRY's budget (2560), not at its own
+        expect(on.asks[0]).toEqual([0, 640, 2561, null, null]);
+        const [, , work, ticks, hits] = on.asks.at(-1);
+        expect([ticks, hits]).toEqual([1889, 0]);
+        expect(work).toBeGreaterThan(640);
+        expect(work).toBeLessThanOrEqual(2560);
         expect(on.rig.solver.planning).toBe(true);
         expect(on.row).toMatchObject({ kind: 'fresh', unheld: 0, end: 'solved' });
     }, SLOW);

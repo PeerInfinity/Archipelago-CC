@@ -81,7 +81,8 @@ function house(service) {
 }
 const ticks = (rt, n) => { for (let t = 0; t < n && ![WALK_STATES.DONE, WALK_STATES.FAILED].includes(rt.playback.state); t += 1) rt.tick(); };
 /** The request minus what a retry may change (its budget and its passes). */
-const held = ({ budgetWork, passes, ...rest }) => rest;
+// ⛓ seedling-held-retry-continue — the first ask's `continueBudgetWork` is a budget too (the retry drops it)
+const held = ({ budgetWork, passes, continueBudgetWork, ...rest }) => rest;
 const boots = (rt) => rt.events.filter((e) => e.type === 'boot');
 /** The walker said it declined with `why` and walks instead (the existing decline path). */
 const declinedWalking = (rt, why) => rt.events.some((e) => e.type === 'walk' && (e.message ?? '').includes(`the solver declined — ${why}; walking instead`));

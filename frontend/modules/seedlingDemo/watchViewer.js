@@ -9811,14 +9811,21 @@ async function runEditor(params, lifetime) {
             return false;
         }
         const next = createEditSession(adapter, record, { base: tag });
-        for (const op of edits) {
-            const res = next.apply(op);
-            if (!res.ok) {
-                $('status').className = 'bad';
-                $('status').textContent = `the payload's edit list would not fold — `
-                    + `${res.description}`;
-                return false;
+        // ⛓ A closed room refuses presses, and the edits a file brings are none. ⛔ Put back: a load that fails leaves the room closed
+        const wasClosed = roomClosed;
+        roomClosed = false;
+        try {
+            for (const op of edits) {
+                const res = next.apply(op);
+                if (!res.ok) {
+                    $('status').className = 'bad';
+                    $('status').textContent = `the payload's edit list would not fold — `
+                        + `${res.description}`;
+                    return false;
+                }
             }
+        } finally {
+            roomClosed = wasClosed;
         }
         if (!mayOpen()) return false;
         session = next;

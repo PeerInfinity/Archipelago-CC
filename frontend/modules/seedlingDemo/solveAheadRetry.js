@@ -27,13 +27,17 @@ export function createAheadRetry({ orderPasses = (passes) => passes } = {}) {
         plan(request, handle) {
             const cut = handle.result;
             if (!budgetCut(cut) || !budgetLimited(request.budgetWork)) return null;
+            // ⛓ seedling-held-retry-continue — a continued answer has had its retry: the live path gives up or plays, as after one
+            if (cut?.continued) return null;
             const asked = request.passes ?? ANYTIME_PASSES;
             const answered = handle.answered ?? 0;
             if (expiryAction({ provisional: cut, retries: 0, unanswered: answered < asked.length }) !== 'retry') return null;
             const passes = orderPasses(passesAfter(asked, answered), cut);
             if (passes.length === 0) return null;
             const budget = request.budgetWork * SOLVE_RETRY_BUDGET_FACTOR;
-            return { request: { ...request, passes, budgetWork: budget },
+            // eslint-disable-next-line no-unused-vars -- ⛓ seedling-held-retry-continue: the retry is not continued again
+            const { continueBudgetWork: _continue, ...asked0 } = request;
+            return { request: { ...asked0, passes, budgetWork: budget },
                 held: { retries: 1, budget, budgets: [request.budgetWork, budget], passes, best: betterAnswer(null, cut) ? cut : null } };
         },
         /**

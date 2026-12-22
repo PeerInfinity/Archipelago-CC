@@ -229,7 +229,8 @@ export function predictWasmRequest(prev, plan, goal, { levelSource, records, cap
     const request = arrivalSolveRequest({ staging, solverGoal: mapped.goal, levelSource, records, name: `wasm-${goal.kind}-${goal.level}`,
         scratchPersistence: true, capabilities });
     // the engine's own additions (`startSolve`): the passes and the work budgets, as the room before was asked
-    for (const k of ['passes', 'budgetWork', 'upgradeWindowWork']) if (k in prev) request[k] = prev[k];
+    // ⛓ seedling-held-retry-continue — and the first ask's `continueBudgetWork` (the JS page's), as the room before
+    for (const k of ['passes', 'budgetWork', 'upgradeWindowWork', 'continueBudgetWork']) if (k in prev) request[k] = prev[k];
     return { request, run: R };
 }
 

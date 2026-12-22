@@ -199,7 +199,9 @@ describe('jsRuntimeSolveService — the budget, the retry, and no stale plan', (
             await sleep(5);
         }
         const s = rt.playback.solverStats;
-        expect(s).toMatchObject({ solves: 0, declines: 0, expiries: 2, retries: 1, played: 0, backstops: 0, fallbacks: [] });
+        // ⛓ seedling-held-retry-continue (ON): the first ask's `walk` trip runs on into its retry (4 units) in the same
+        // answer, which is cut again: ONE cut answer, counted as the retry (`continues`), no second ask
+        expect(s).toMatchObject({ solves: 0, declines: 0, expiries: 1, retries: 0, continues: 1, played: 0, backstops: 0, fallbacks: [] });
         expect(rt.playback.state).toBe(WALK_STATES.FAILED);
         // ⛓ RECALIBRATE — the WORKER asks the fine sites too: the first trip is the core `walk` site; the failure names
         // both budgets, then the refusal (`wasmPlayback.expiryFailure`, the wasm page's own words).
