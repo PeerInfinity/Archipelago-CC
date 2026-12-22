@@ -1,0 +1,732 @@
+
+ RUN  v4.0.15 scratch/mut
+
+ ✓ frontend/modules/mazeRoom/tileSpike/certifyEventCredits.test.js (7 tests) 19353ms
+     ✓ L60: the certifier finds nothing open (the walk-in reaches the credit), and the same rules without it reopen the row  560ms
+     ✓ L101: the certifier finds nothing open (the walk-in reaches the credit), and the same rules without it reopen the row  1141ms
+     ✓ L62, L63: the struck pole is judged at its credit, agreeing with the Spear; the same rules without it name the pole's event  16298ms
+     ✓ a credit ADDS a place: holding the event is possible where EITHER place's rule held (the Or), never only the credit's  1285ms
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js
+[centralRegistry] CentralRegistry initialized
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js
+[stateManagerProxy] [stateManagerProxy] Failed to initialize worker: ReferenceError: Worker is not defined
+    at StateManagerProxy.initializeWorker (scratch/mut/frontend/modules/stateManager/stateManagerProxy.js:253:25)
+    at new StateManagerProxy (scratch/mut/frontend/modules/stateManager/stateManagerProxy.js:121:10)
+    at scratch/mut/frontend/modules/stateManager/stateManagerProxySingleton.js:64:36
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at VitestModuleEvaluator._runInlinedModule (file://node_modules/vitest/dist/module-evaluator.js:205:4)
+    at VitestModuleRunner.directRequest (file://node_modules/vite/dist/node/module-runner.js:1146:59)
+    at VitestModuleRunner.cachedRequest (file://node_modules/vite/dist/node/module-runner.js:1053:73)
+    at scratch/mut/frontend/modules/mazeRoom/mazeRoomUI.js:23:1
+    at VitestModuleEvaluator._runInlinedModule (file://node_modules/vitest/dist/module-evaluator.js:205:4)
+    at VitestModuleRunner.directRequest (file://node_modules/vite/dist/node/module-runner.js:1146:59)
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js
+[discoveryState] [DiscoveryState] Constructed
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L0 flag 1: breakablerock@288,176 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L0 flag 1: breakablerock@288,176 cleared: reported once on hand play, replay and the visualizer's walk
+[settingsManager] Error loading settings from ./settings/settings.json: TypeError: Failed to parse URL from ./settings/settings.json
+    at node:internal/deps/undici/undici:15503:13
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at SettingsManager._loadSettingsFromServer (scratch/mut/frontend/app/core/settingsManager.js:220:24) {
+  [cause]: TypeError: Invalid URL
+      at new URL (node:internal/url:818:25)
+      at new Request (node:internal/deps/undici/undici:10065:25)
+      at fetch (node:internal/deps/undici/undici:10794:25)
+      at fetch (node:internal/deps/undici/undici:15501:10)
+      at fetch (node:internal/bootstrap/web/exposed-window-or-worker:75:12)
+      at SettingsManager._loadSettingsFromServer (scratch/mut/frontend/app/core/settingsManager.js:220:30)
+      at SettingsManager.ensureLoaded (scratch/mut/frontend/app/core/settingsManager.js:263:33)
+      at SettingsManager.getSetting (scratch/mut/frontend/app/core/settingsManager.js:461:16)
+      at MazeRoomUI._refreshViewSetting (scratch/mut/frontend/modules/mazeRoom/mazeRoomUI.js:2166:41)
+      at MazeRoomUI._subscribeToViewSetting (scratch/mut/frontend/modules/mazeRoom/mazeRoomUI.js:2160:14) {
+    code: 'ERR_INVALID_URL',
+    input: './settings/settings.json'
+  }
+}
+[settingsManager] Using default fallback settings.
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L0 flag 4: breakablerock@80,112 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L11 flag 0: chest@32,48 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'isConnected' not found for module 'client'
+[stateManagerProxy] [stateManagerProxy] Worker not available.
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L12 flag 4: bosslock@416,240 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L12 flag 5: bosslock@432,240 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L12 flag 10: shieldlocknorm@288,704 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L12 flag 11: bosslock@112,192 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L12 flag 3: bosslock@80,656 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L12 flag 7: magicallock@32,864 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L12 flag 12: bosslock@32,864 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L16 flag 0: rope@32,16 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L18 flag 0: lock@144,112 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L19 flag 1: bosslock@48,32 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L20 flag 0: shieldlocknorm@176,16 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L20 flag 4: lock@32,80 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L24 flag 0: burnabletree@32,128 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L25 flag 0: chest@96,96 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'isConnected' not found for module 'client'
+[stateManagerProxy] [stateManagerProxy] Worker not available.
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L26 flag 0: rocklock@112,208 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L28 flag 0: rope@160,64 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L30 flag 0: bosslock@64,32 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'isConnected' not found for module 'client'
+[stateManagerProxy] [stateManagerProxy] Worker not available.
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L30 flag 2: bosslock@224,208 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L31 flag 0: bosslock@192,432 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L39 flag 8: wandlock@144,592 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'isConnected' not found for module 'client'
+[stateManagerProxy] [stateManagerProxy] Worker not available.
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L38 flag 1: chest@144,112 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'isConnected' not found for module 'client'
+[stateManagerProxy] [stateManagerProxy] Worker not available.
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L40 flag 7: wandlock@208,128 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L40 flag 1: wandlock@176,80 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L40 flag 8: bosslock@480,352 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L40 flag 12: wandlock@480,560 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L48 flag 1: bosslock@48,144 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L53 flag 2: lock@144,208 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L58 flag 1: yeti@56,56 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'isConnected' not found for module 'client'
+[stateManagerProxy] [stateManagerProxy] Worker not available.
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L60 flag 0: lock@128,80 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L63 flag 1: lightpole@64,88 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'isConnected' not found for module 'client'
+[stateManagerProxy] [stateManagerProxy] Worker not available.
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L62 flag 0: lightpole@120,200 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'isConnected' not found for module 'client'
+[stateManagerProxy] [stateManagerProxy] Worker not available.
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L63 flag 7: lightpole@112,272 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L63 flag 6: lightpole@48,272 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L65 flag 0: lightpole@128,168 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L68 flag 0: bosslock@16,32 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L71 flag 2: shieldlock@288,256 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L99 flag 0: lock@80,96 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L101 flag 0: lightpole@144,64 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L112 flag 1: rocklock@112,16 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L113 flag 0: finaldoor@112,0 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > L114 flag 0: watcher@72,72 cleared: reported once on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'isConnected' not found for module 'client'
+[stateManagerProxy] [stateManagerProxy] Worker not available.
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > ⛓ an event credit (rules-near-side-fixes): its event, opened from the credit's own region > L60 flag 0: lock@128,80 cleared (from level_60__r5c9): reported once, under the event's name, on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > ⛓ an event credit (rules-near-side-fixes): its event, opened from the credit's own region > L62 flag 0: lightpole@120,200 cleared (from level_62): reported once, under the event's name, on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > ⛓ an event credit (rules-near-side-fixes): its event, opened from the credit's own region > L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1): reported once, under the event's name, on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'isConnected' not found for module 'client'
+[stateManagerProxy] [stateManagerProxy] Worker not available.
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > ⛓ an event credit (rules-near-side-fixes): its event, opened from the credit's own region > L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9): reported once, under the event's name, on hand play, replay and the visualizer's walk
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > what is not reported > an event already held, on any drive
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > what is not reported > a step the engine refuses (no item), and a bump
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > what is not reported > anything while the NES view is up
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > what is not reported > anything in a world with no AP state (no playback inventory)
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > a rock, pole or rope made in the lab has no event: it opens, reports nothing, and is shut on the next visit > rock, hand
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > a rock, pole or rope made in the lab has no event: it opens, reports nothing, and is shut on the next visit > rock, replay
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > a rock, pole or rope made in the lab has no event: it opens, reports nothing, and is shut on the next visit > rock, visualizer
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > a rock, pole or rope made in the lab has no event: it opens, reports nothing, and is shut on the next visit > pole, hand
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > a rock, pole or rope made in the lab has no event: it opens, reports nothing, and is shut on the next visit > pole, replay
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > a rock, pole or rope made in the lab has no event: it opens, reports nothing, and is shut on the next visit > pole, visualizer
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > a rock, pole or rope made in the lab has no event: it opens, reports nothing, and is shut on the next visit > rope, hand
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > a rock, pole or rope made in the lab has no event: it opens, reports nothing, and is shut on the next visit > rope, replay
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > a rock, pole or rope made in the lab has no event: it opens, reports nothing, and is shut on the next visit > rope, visualizer
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > order and shape > two events on one cell (level 12 flags 7 and 12): one step reports what it opened, each once
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > order and shape > a 4-cell obstacle (level 113's final door) walked across reports once
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > order and shape > an opening step that also leaves the room reports first, then moves (hand)
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > order and shape > an opening step that also leaves the room reports first, then moves (replay)
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > order and shape > an opening step that also leaves the room reports first, then moves (visualizer)
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > a collected event reaches a walk in flight, so its own snapshots keep the obstacle open
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > a recording made while the rock was shut > a strike replays the same on the open rock
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+
+stderr | frontend/modules/mazeRoom/mazeObstacleEvents.test.js > a recording made while the rock was shut > a recorded BUMP into it now walks in: the replay stops by name and does not go on
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'gateSubstrateAction' not found for module 'loops'
+[centralRegistry] Public function 'getActiveSubstrate' not found for module 'procgenPlayer'
+[mazeRoom] Replay stopped at action 3 (cross N → level_0__r6c5): cross N → level_0__r6c5 refused: the player is in "level_0__r6c5", not "level_0__r7c6"
+
+ ✓ frontend/modules/mazeRoom/mazeObstacleEvents.test.js (92 tests) 1123ms
+ ❯ frontend/modules/flashPanel/seedlingObstacleEvents.test.js (60 tests | 1 failed) 80ms
+     ✓ event_id is flag:L<level>:<tag> and parses back; the name is the agreed display name 2ms
+     ✓ inside + stuck held, outside cleared → gate 0ms
+     ✓ the box walks out → skipped 0ms
+     ✓ a clear that ADDS the solid (a FallRock) → refused: AP has no Not(event) 0ms
+     ✓ a flag that leaves the box inside → refused 0ms
+     ✓ no flag → refused 0ms
+     ✓ stacked: stuck with this flag cleared but free once ALL are → gate 0ms
+     ✓ a refused row fails the whole derivation by name 0ms
+     ✓ one event per flag (8), every one game_state with the structured fields 1ms
+     ✓ one gate per landing edge (9), the stacked L83→L12 landing needs BOTH events 0ms
+     ✓ arrivals unreachable in play are still gated, never dropped (L1→L0, L115→L113 ×2) 0ms
+     ✓ a one-sided lock → ONE game_state event at its open side + its return priced as the event 0ms
+     ✓ nothing projected (a two-sided lock, a non-separator) → nothing minted 0ms
+     ✓ two locks side by side (L12's red pair) → two events, one return Or-ed over them 0ms
+     ✓ an event the obstacle census already minted is REUSED, never duplicated; a disagreeing one is refused by name 0ms
+     ✓ a projected row naming no lock event is refused by name 0ms
+     ✓ ruleItemNames reads Has, HasAny/HasAll and nesting 0ms
+     ✓ the side the body stands in CLEARS; the far side, out of every arm's reach, CANNOT 1ms
+     ✓ a body the across-the-cut reach covers, or a chaser whose runRange covers the side, is reached ACROSS 1ms
+     ✓ a body no arm that passes a Solid hurts is never reached across (RULES l60-l71-killlock) 0ms
+     ✓ a body whose own solid fills its tile stands in the side of a 4-neighbour 0ms
+     ✓ a lock with no counted body clears from every side; a side the flood never reaches is not a side 0ms
+       ✓ without it the tile flood joins the two sides round the cut (the old reading) 0ms
+       ✓ with it the cut makes two sides, and each step names the side its start cell's points are in 1ms
+       ✓ a chaser wakes on a reachable centre within its runRange, never on a tile corner no centre reaches 1ms
+     ✓ a CLEAR of a target priced free on the button's account → one event in the TARGET's flag, sitting at the BUTTON 1ms
+     ✓ a clear that ADDS the solid (a FallRock arm), a cosmetic target, or one priced without the button → skipped by name 0ms
+     ✓ a press that SETS the flag opening its target is refused by name (it would need NOT(event)) 0ms
+     ✓ an event already minted with the same id is reused, never duplicated; one that disagrees is refused 0ms
+     ✓ persistenceEffect reads the model's response: despawn / lock-despawn with tSet < 0 open, arm closes, else nothing 0ms
+     ✓ the census over the map: only room >= 0 buttons (a same-room self-latch stays as today), each with its write and targets 2ms
+     ✓ the census: every room == -1 ButtonRoom with a tset and a tag; the write is its OWN tag, cleared; targets share its tset 2ms
+     ✓ one event in the BUTTON's flag at the button, its gates on the INTERNAL crossings; no exit gate 1ms
+     ✓ ⛓ tile-lay-l40-latches: a target no crossing passes through still MINTS its press's event, with NO gate; a non-lock target is skipped by its effect 0ms
+     ✓ two DIFFERENT in-room pressers on one flag are refused by name (one ButtonRoom writes one tag) 0ms
+     ✓ a CROSS-ROOM target no crossing passes through is still skipped by name (its gates() is the one that throws) 0ms
+     ✓ the census reads the room off the level set and keeps only the SPEAKING writer of the tag 5ms
+     ✓ one event at the WRITER, in its own flag; the crossings on the gated solid and the solid's own event need it 1ms
+     ✓ refused by name: no writer, several writers, no gated solid, no crossing on it, an id already minted 0ms
+     ✓ L58: the speaking Yeti writes {58,1} in its own room, and the tag-1 portal there reads it through its own tag 1ms
+     ✓ control: the Watcher row is unchanged by the generalisation (the named room, the writer's own tag, every finaldoor) 0ms
+     ✓ one row PER writer: a second speaking Yeti mints its own flag in its own room; a silent one writes nothing 1ms
+     ✓ refused by name: no speaking Yeti anywhere, and an INVERTED portal the talk would close 5ms
+     ✓ the event sits at the Yeti and gates the portal's own crossing 0ms
+     ✓ a pole whose clear KILLS bodies opens like a solid: ONE event in the POLE's flag at the button, each gate Or(event, the in-room arm) 0ms
+     × ctx.credits: each place the pole is struck from is a CREDIT of the button's event, at its own rule and deed; the event's own place is none 20ms
+     ✓ a pole that kills nothing (or no ctx.kills at all) stays skipped as cosmetic; a SET that would light it is refused 0ms
+     ✓ poleLightReaches is levelRun.darkTrapsNow's band: MIN within radiusMin reaches (the bob sweeps it), else not 0ms
+     ✓ poleKillsOf over the map: the two Dungeon 6 poles and what they kill; an inverted pole or a non-pole kills nothing 8ms
+     ✓ the vanilla map holds three ropes, each with its tset group 1ms
+     ✓ a peer's effect: shoot=1 SILENCES, shoot=0 ARMS, a rock on a button HOLDS, a rock on a door CLOSES, a pulser ARMS 0ms
+     ✓ L16 and L28 are minted, one event each keyed on the ROPE's own tag; L39 is refused by name 6ms
+     ✓ the CONTROL: a rope with no tag, or with no peer, is refused; the event condition names the event 0ms
+     ✓ the lane runs down its column through a breakable rock to the first wall; a door in it stays open 0ms
+     ✓ …but a door in the lane with a neighbour OUTSIDE it is refused by name (the pocket would leak) 0ms
+     ✓ inRoomPolesOf: every tagged pole no cross-room press writes — the two Dungeon 6 presses' poles are left out 1ms
+     ✓ poleThrustStances: L63's pole@112,272 is reached from the trap's NORTH side only (the probe), never from the trap's own tile 9ms
+     ✓ ONE event in the pole's flag where the cut places it; Has(event) on a door with no stance, Or(event, arm) on one with 1ms
+     ✓ a cut's credits become CREDIT rows of the same item and flag; its freed doors carry no gate; its unlanded ones are listed 0ms
+     ✓ deriveButtonEvents: a gate marked arm: false costs the event alone (the cross-room presses' doors keep the Or) 0ms
+ ❯ scripts/procgen/seedlingPlaythroughObstacleEvents.test.js (24 tests | 3 failed) 50780ms
+     ✓ the generator's census (the delivered set) is the fidelity fixture's, row for row 2ms
+     × the committed rules carry exactly the fresh derivation's events, each an AP event in the open side 20ms
+     ✓ the rope cuts: L16 (silences three arrow traps) and L28 (drops the rock that holds the button); L39 refused 5ms
+     ✓ the L16 lanes gate every way from the L17 arrival's pocket to the rest of L16, and west <-> east, on the cut 1ms
+     ✓ every census landing edge is gated (stacked: both events; moot edges too), and nothing else is 2ms
+     ✓ rules lock-events: exactly the derived returns ask a lock event, inside the lock's own level; only L71's shield lock reuses an obstacle event 6ms
+     ✓ rules l38-button-event: the L38 press is ONE event in L39's flag at the button, gating exactly the plug's two crossings 1ms
+     ✓ rules l20-button-latch: L20's in-room press is ONE event in the BUTTON's flag at the button; its lock's two internal crossings cost it 2ms
+     ✓ rules darktrap-events: the L61/L63 presses light L63's/L62's poles — events in the POLE's flag at the button, gating exactly the darktrap pockets' doors on Or(event, Ghost Spear) 3ms
+     ✓ rules l63-darktrap: the in-room poles of L63, L65 and L101 are events where a stance lights them; the doors with no stance cost the event alone 2ms
+     × every event a second place earns has a CREDIT there: L60 and L101 from the near side, L62's and L63's pole where it stands 1ms
+     × rules-pole-credits: EVERY pole another room's button lights is credited in its own room, and no other pole is one 5ms
+     ✓ rules-near-side-fixes: a pocket door is freed only with a credit — L65's pocket passes the test unwitnessed and keeps its gates 0ms
+     ✓ rules watcher-event: the Watcher's talk is ONE event in L114's flag, gating the FinalDoor's event and its two crossings 1ms
+     ✓ rules yeti-event: the L58 Yeti's talk is ONE event in L58's flag 1, on its own island, gating the portal to L46 1ms
+     ✓ the L0↔L1 binding: the door in the house's doorway costs the rock under it 0ms
+     ✓ world_generator → Generate.py: the seed-1 export carries every event and every field back 5ms
+     ✓ the census fires on the kill-locks whose door pocket no inventory clears the room from, and names why the rest do not 0ms
+     ✓ L99: the west pocket wakes one lavarunner of three (the 1 px flood's centres), so only the lower floor clears 1ms
+     ✓ each fired lock is a lock event on the side that clears it, and only the pocket's crossing asks for it 1ms
+     ✓ an across side pays the arms that pass a Solid: the census names them, never a level 0ms
+     ✓ L60: the pocket crosses on the room's cleared lock OR the Spear; the room's own crossing is unchanged 7ms
+     ✓ L71: no side clears the room by walking, so each crossing pays the Spear and no event is minted 0ms
+     ✓ L26: the pocket's crossing is the weapon AND the room's cleared lock; the room's own is the weapon alone 0ms
+ ❯ frontend/modules/mazeRoom/tileSpike/certifyEventLocations.test.js (26 tests | 1 failed) 30361ms
+     ✓ the AP layer carries the producer's event and gate, equal to seedling_playthrough (never hand-coded) 2ms
+     ✓ the world's rock carries the event: carried, it is open (struck on an earlier visit) 1ms
+     ✓ certifies: L1 lands on the rock only once it is broken, and the event is priced by the strike  2006ms
+     ✓ a mutant event rule (True_) is caught  1611ms
+     ✓ the AP layer equals seedling_playthrough on the gate and the event 0ms
+     ✓ the tree's cells open on the Fire or the event 0ms
+     ✓ certifies with no problem: the event priced from beside the tree, the landing in it only once burnt  9533ms
+     ✓ mutants are caught: the gate dropped (the game lands IN the tree), and the event made free  16918ms
+     ✓ all four body cells carry one gate: (Seal×16 and the talk) or the event 0ms
+     ✓ certifies: the event is priced at Seal×16 and the talk, from every landing 151ms
+     ✓ the far side's return costs the event (internalExitRules), equal to seedling_playthrough 0ms
+     ✓ the world's crossing tile carries that rule, not the atlas row's CanReachRegion (which the search cannot price) 0ms
+     ✓ certifies: the return needs the event, the event is priced from beside the lock 7ms
+     ✓ a mutant return without the event is caught 6ms
+     ✓ the AP layer carries the event and both gates, equal to seedling_playthrough 0ms
+     ✓ the press is priced free in L38; L39's world opens its target by it, and both crossings cost it 55ms
+     ✓ a press NO world opens by is named on the rows that need it (its target and doors stripped from the worlds) 31ms
+     ✓ over the whole atlas, only a target the press removes is laid, with its pocket doors — no lightpole target 2ms
+     × a produced event is carried whether or not a kept rule names it (L63's in-room poles without L65) 12ms
+     ✓ ... and is carried, named, once a kept rule needs it (L65 listed: its doors cost the poles) 3ms
+       ✓ keeps an event named only inside a HasAll, a HasAny list, or a count map; drops the unnamed 8ms
+       ✓ to a fixpoint: an event needed only by a dropped event goes too; a produced one stays 3ms
+       ✓ keeps an event named under Not's condition, args.rules or a Compare side (designer review: not only `children`) 0ms
+       ✓ refuses an unknown kind nested under a rule-valued arg too 0ms
+       ✓ refuses a kind whose items it cannot read (HasGroup) 0ms
+     ✓ refuses BY NAME a kept event that needs an event of a level not in the compile 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  scripts/procgen/seedlingPlaythroughObstacleEvents.test.js > the playthrough's obstacle events > the committed rules carry exactly the fresh derivation's events, each an AP event in the open side
+AssertionError: expected [ …(48) ] to deeply equal [ …(46) ]
+
+- Expected
++ Received
+
+@@ -36,11 +36,13 @@
+    "L53 flag 2: lock@144,208 cleared",
+    "L58 flag 1: yeti@56,56 cleared",
+    "L60 flag 0: lock@128,80 cleared",
+    "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+    "L62 flag 0: lightpole@120,200 cleared",
++   "L62 flag 0: lightpole@120,200 cleared (from level_62)",
+    "L63 flag 1: lightpole@64,88 cleared",
++   "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)",
+    "L63 flag 6: lightpole@48,272 cleared",
+    "L63 flag 7: lightpole@112,272 cleared",
+    "L65 flag 0: lightpole@128,168 cleared",
+    "L68 flag 0: bosslock@16,32 cleared",
+    "L71 flag 2: shieldlock@288,256 cleared",
+
+ ❯ scripts/procgen/seedlingPlaythroughObstacleEvents.test.js:73:53
+     71|             ...poles.events, ...poles.credits],
+     72|             talks.eventGates), ...talks.events, ...ropes.events];
+     73|         expect(committed.map((e) => e.name).sort()).toEqual(all.map((e…
+       |                                                     ^
+     74|         for (const ev of all) {
+     75|             const c = committed.find((x) => x.name === ev.name);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  scripts/procgen/seedlingPlaythroughObstacleEvents.test.js > the playthrough's obstacle events > every event a second place earns has a CREDIT there: L60 and L101 from the near side, L62's and L63's pole where it stands
+AssertionError: expected [ [ 'flag:L60:0', …(2) ], …(1) ] to deeply equal [ [ 'flag:L60:0', …(2) ], …(3) ]
+
+- Expected
++ Received
+
+@@ -8,30 +8,10 @@
+        },
+        "rule": "Has",
+      },
+    ],
+    [
+-     "flag:L63:1",
+-     "level_63__r0c1",
+-     {
+-       "args": {
+-         "item_name": "Ghost Spear",
+-       },
+-       "rule": "Has",
+-     },
+-   ],
+-   [
+-     "flag:L62:0",
+-     "level_62",
+-     {
+-       "args": {
+-         "item_name": "Ghost Spear",
+-       },
+-       "rule": "Has",
+-     },
+-   ],
+-   [
+      "flag:L101:0",
+      "level_101__r4c9",
+      {
+        "args": {
+          "item_name": "Ghost Spear",
+
+ ❯ scripts/procgen/seedlingPlaythroughObstacleEvents.test.js:299:87
+    297|         const SPEAR = { rule: 'Has', args: { item_name: 'Ghost Spear' …
+    298|         const credits = [...locks.credits, ...buttons.credits, ...pole…
+    299|         expect(credits.map((c) => [c.fields.event_id, c.fields.side, c…
+       |                                                                                       ^
+    300|             ['flag:L60:0', 'level_60__r5c9', SPEAR],
+    301|             ['flag:L63:1', 'level_63__r0c1', SPEAR], ['flag:L62:0', 'l…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  scripts/procgen/seedlingPlaythroughObstacleEvents.test.js > the playthrough's obstacle events > rules-pole-credits: EVERY pole another room's button lights is credited in its own room, and no other pole is one
+AssertionError: expected [] to deeply equal [ 'L62:0', 'L63:1' ]
+
+- Expected
++ Received
+
+- [
+-   "L62:0",
+-   "L63:1",
+- ]
++ []
+
+ ❯ scripts/procgen/seedlingPlaythroughObstacleEvents.test.js:326:107
+    324|         expect(pressed.map((p) => `L${p.level} (${p.x / 16 | 0},${p.y …
+    325|         expect(inRoomPolesOf(map).filter((p) => writes.includes(`L${p.…
+    326|         expect(buttons.credits.map((c) => `L${c.fields.obstacle.level}…
+       |                                                                                                           ^
+    327|         for (const c of buttons.credits) expect(levelOf(c.fields.side)…
+    328|         // no part of a pole's room holds a stance and earns nothing
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  frontend/modules/flashPanel/seedlingObstacleEvents.test.js > a cross-room press that LIGHTS a pole (deriveButtonEvents ctx.kills / ctx.inRoom) — RULES darktrap-events > ctx.credits: each place the pole is struck from is a CREDIT of the button's event, at its own rule and deed; the event's own place is none
+AssertionError: expected [] to deeply equal [ { region_id: 'level_62', …(5) } ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "access_rule": {
+-       "args": {
+-         "item_name": "Ghost Spear",
+-       },
+-       "rule": "Has",
+-     },
+-     "fields": {
+-       "across": [],
+-       "action": {
+-         "item": "hasSpear",
+-         "verb": "lit by a Spear thrust",
+-       },
+-       "credit_of": "L62 flag 0: lightpole@120,200 cleared",
+-       "event_id": "flag:L62:0",
+-       "event_kind": "game_state",
+-       "obstacle": {
+-         "class": "lightpole",
+-         "level": 62,
+-         "tag": 0,
+-         "x": 120,
+-         "y": 200,
+-       },
+-       "side": "level_62__a",
+-     },
+-     "item": "L62 flag 0: lightpole@120,200 cleared",
+-     "name": "L62 flag 0: lightpole@120,200 cleared (from level_62__a)",
+-     "region_id": "level_62",
+-     "sub_region": "a",
+-   },
+- ]
++ []
+
+ ❯ frontend/modules/flashPanel/seedlingObstacleEvents.test.js:589:29
+    587|         const out = run([at('level_62__a', { sub_region: 'a' }), at('l…
+    588|         expect(out.events.map((e) => e.name)).toEqual([NAME]);
+    589|         expect(out.credits).toEqual([{
+       |                             ^
+    590|             region_id: 'level_62', sub_region: 'a', name: `${NAME} (fr…
+    591|             fields: { ...out.events[0].fields, side: 'level_62__a', ac…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  frontend/modules/mazeRoom/tileSpike/certifyEventLocations.test.js > eventLayerFor > a produced event is carried whether or not a kept rule names it (L63's in-room poles without L65)
+AssertionError: expected [ …(2) ] to deeply equal [ …(4) ]
+
+- Expected
++ Received
+
+  [
+-   "L62 flag 0: lightpole@120,200 cleared",
+-   "L63 flag 1: lightpole@64,88 cleared",
+    "L63 flag 6: lightpole@48,272 cleared",
+    "L63 flag 7: lightpole@112,272 cleared",
+  ]
+
+ ❯ frontend/modules/mazeRoom/tileSpike/certifyEventLocations.test.js:265:50
+    263|         const PRESSED = { 'L62 flag 0: lightpole@120,200 cleared': 'le…
+    264|         const struck = layer.world.filter((w) => w.mode === 'pole');
+    265|         expect(struck.map((w) => w.name).sort()).toEqual([...L63_POLES…
+       |                                                  ^
+    266|         for (const [name, side] of Object.entries(PRESSED)) {
+    267|             expect(struck.find((w) => w.name === name)).toMatchObject(…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  3 failed | 2 passed (5)
+      Tests  5 failed | 204 passed (209)
+   Start at  19:50:44
+   Duration  108.45s (transform 16.20s, setup 889ms, import 93.25s, tests 101.70s, environment 0ms)
+

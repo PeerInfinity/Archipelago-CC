@@ -1,0 +1,13 @@
+before seed 1: PASS  swept 94/94  digest 49d826d364da5ef9  goal The Seed@Level 115 - The Seed  (64.8s)
+before seed 2: PASS  swept 94/94  digest e7efd13f76d4845b  goal The Seed@Level 115 - The Seed  (54.2s)
+before seed 3: PASS  swept 94/94  digest 18fcbfd352a26a94  goal The Seed@Level 115 - The Seed  (38.0s)
+before seed 4: PASS  swept 94/94  digest 1674d1a1fcc35812  goal The Seed@Level 115 - The Seed  (41.2s)
+before seed 5: PASS  swept 94/94  digest 6067feff5b53cd50  goal The Seed@Level 115 - The Seed  (46.6s)
+before seed 6: PASS  swept 94/94  digest 46cfd53077124f8d  goal The Seed@Level 115 - The Seed  (50.6s)
+after seed 1: PASS  swept 96/96  digest 7c7054e0a4537918  goal The Seed@Level 115 - The Seed  (64.0s)
+after seed 2: PASS  swept 96/96  digest 599057b3a5be9985  goal The Seed@Level 115 - The Seed  (56.7s)
+after seed 3: PASS  swept 96/96  digest 245e68f4db363dae  goal The Seed@Level 115 - The Seed  (39.8s)
+after seed 4: PASS  swept 96/96  digest 9bab4892a14d4418  goal The Seed@Level 115 - The Seed  (46.4s)
+after seed 5: PASS  swept 96/96  digest 47dc434cd6732dd1  goal The Seed@Level 115 - The Seed  (57.0s)
+after seed 6: PASS  swept 96/96  digest 96770b3a4e9743d9  goal The Seed@Level 115 - The Seed  (71.7s)
+6/6 seed(s) pass; 0 fail; wall 335.5s

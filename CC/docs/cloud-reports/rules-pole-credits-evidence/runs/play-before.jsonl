@@ -1,0 +1,25 @@
+{"maze":"before","when":"before","pole":"lightpole@120,200","darktraps":"(7,13) stands","struck_this_visit":0,"reports":0,"held":0,"checked":[]}
+{"maze":"before","when":"struck","pole":"lightpole@120,200","darktraps":"(7,13) gone","struck_this_visit":1,"reports":0,"held":0,"checked":[]}
+{"maze":"before","when":"second strike (the panel says: \"Cut lightpole@120,200 with spear.\")","pole":"lightpole@120,200","darktraps":"(7,13) gone","struck_this_visit":1,"reports":0,"held":0,"checked":[]}
+{"maze":"before","when":"came straight back","pole":"lightpole@120,200","darktraps":"(7,13) stands","struck_this_visit":0,"reports":0,"held":0,"checked":[]}
+{"maze":"before","when":"before","pole":"lightpole@64,88","darktraps":"(5,4) stands (4,6) stands","struck_this_visit":0,"reports":0,"held":0,"checked":[]}
+{"maze":"before","when":"struck","pole":"lightpole@64,88","darktraps":"(5,4) gone (4,6) gone","struck_this_visit":1,"reports":0,"held":0,"checked":[]}
+{"maze":"before","when":"came straight back","pole":"lightpole@64,88","darktraps":"(5,4) stands (4,6) stands","struck_this_visit":0,"reports":0,"held":0,"checked":[]}
+{"maze":"before","when":"before","pole":"lightpole@48,272","darktraps":"(2,17) stands","struck_this_visit":0,"reports":0,"held":0,"checked":[]}
+{"maze":"before","when":"struck","pole":"lightpole@48,272","darktraps":"(2,17) gone","struck_this_visit":1,"reports":1,"held":1,"checked":["L63 flag 6: lightpole@48,272 cleared"]}
+{"maze":"before","when":"came straight back","pole":"lightpole@48,272","darktraps":"(2,17) gone","struck_this_visit":0,"reports":1,"held":1,"checked":["L63 flag 6: lightpole@48,272 cleared"]}
+{"maze":"before","when":"before","pole":"lightpole@112,272","darktraps":"(8,17) stands","struck_this_visit":0,"reports":0,"held":0,"checked":[]}
+{"maze":"before","when":"struck","pole":"lightpole@112,272","darktraps":"(8,17) gone","struck_this_visit":1,"reports":1,"held":1,"checked":["L63 flag 7: lightpole@112,272 cleared"]}
+{"maze":"before","when":"came straight back","pole":"lightpole@112,272","darktraps":"(8,17) gone","struck_this_visit":0,"reports":1,"held":1,"checked":["L63 flag 7: lightpole@112,272 cleared"]}
+{"maze":"before","when":"came back","pole":"lightpole@120,200","darktraps":"(7,13) gone","struck_this_visit":0,"reports":1,"held":1,"checked":["L62 flag 0: lightpole@120,200 cleared"]}
+{"maze":"before","when":"came back","pole":"lightpole@64,88","darktraps":"(5,4) stands (4,6) stands","struck_this_visit":0,"reports":0,"held":0,"checked":[]}
+{"maze":"before","when":"came back","pole":"lightpole@48,272","darktraps":"(2,17) gone","struck_this_visit":0,"reports":1,"held":1,"checked":["L63 flag 6: lightpole@48,272 cleared"]}
+{"maze":"before","when":"came back","pole":"lightpole@112,272","darktraps":"(8,17) gone","struck_this_visit":0,"reports":1,"held":1,"checked":["L63 flag 7: lightpole@112,272 cleared"]}
+{"maze":"before","when":"Reset Player","pole":"lightpole@120,200","darktraps":"(7,13) gone","struck_this_visit":0,"reports":1,"held":1,"checked":["L62 flag 0: lightpole@120,200 cleared"]}
+{"maze":"before","when":"Reset Player","pole":"lightpole@64,88","darktraps":"(5,4) stands (4,6) stands","struck_this_visit":0,"reports":0,"held":0,"checked":[]}
+{"maze":"before","when":"Reset Player","pole":"lightpole@48,272","darktraps":"(2,17) gone","struck_this_visit":0,"reports":1,"held":1,"checked":["L63 flag 6: lightpole@48,272 cleared"]}
+{"maze":"before","when":"Reset Player","pole":"lightpole@112,272","darktraps":"(8,17) gone","struck_this_visit":0,"reports":1,"held":1,"checked":["L63 flag 7: lightpole@112,272 cleared"]}
+{"maze":"before","when":"new loop","pole":"lightpole@120,200","darktraps":"(7,13) gone","struck_this_visit":0,"reports":1,"held":1,"checked":["L62 flag 0: lightpole@120,200 cleared"]}
+{"maze":"before","when":"new loop","pole":"lightpole@64,88","darktraps":"(5,4) stands (4,6) stands","struck_this_visit":0,"reports":0,"held":0,"checked":[]}
+{"maze":"before","when":"new loop","pole":"lightpole@48,272","darktraps":"(2,17) gone","struck_this_visit":0,"reports":1,"held":1,"checked":["L63 flag 6: lightpole@48,272 cleared"]}
+{"maze":"before","when":"new loop","pole":"lightpole@112,272","darktraps":"(8,17) gone","struck_this_visit":0,"reports":1,"held":1,"checked":["L63 flag 7: lightpole@112,272 cleared"]}

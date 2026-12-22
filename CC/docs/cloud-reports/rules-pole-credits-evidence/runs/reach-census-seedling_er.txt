@@ -1,0 +1,3 @@
+base/seedling_er_AP_1.json -> frontend/presets/seedling_er/AP_1/AP_1_rules.json
+item sets: 1500 (set 0 empty, set 1 whole pool; pool items 19); checks old/new at the whole pool: 48/48 of 48/48 non-event locations; event locations 46/48
+sets losing a check: 0; gaining a check: 0; losing a region: 0; gaining a region: 0

@@ -1,0 +1,6 @@
+[PROGRESS 1/1] maze-struck-poles-stay-lit FAILED 14.2s
+  FAILED maze-struck-poles-stay-lit 14.2s  [1 error log(s)]
+  full results (every row's conditions, logs, timestamps): scratch/base/test-results/in-app-tests/test-results-2026-12-22T19-51-11.json
+PW DEBUG: ===== 1 IN-APP TEST(S) FAILED =====
+  FAILED: maze-struck-poles-stay-lit after 14.2s
+    condition: the game has poles of both kinds

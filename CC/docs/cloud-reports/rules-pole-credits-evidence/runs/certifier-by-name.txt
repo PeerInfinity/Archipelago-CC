@@ -1,0 +1,86 @@
+== option OFF, vanilla
+  problems: before 22, after 22; gone []; new []
+  accepted: before 33, after 33; gone []; new []
+  threw: before 0, after 0; gone []; new []
+   - level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r0c19) holding [L12 flag 11: bosslock@112,192 cleared,Yellow Key]: derived false, atlas true
+   - level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r0c37) holding [L12 flag 11: bosslock@112,192 cleared,L12 flag 4: bosslock@416,240 cleared,Red Key,Yellow Key]: derived false, atlas true
+   - level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r40c4) holding [Fire,Green Key,L12 flag 11: bosslock@112,192 cleared,Yellow Key]: derived false, atlas true
+   - level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r42c28) holding [Fire,L12 flag 11: bosslock@112,192 cleared,L12 flag 12: bosslock@32,864 cleared,L12 flag 4: bosslock@416,240 cleared,L12 flag 7: magicallock@32,864 cleared,Red Key,Wand,Yellow Key]: deriv
+   - level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r43c21) holding [L12 flag 10: shieldlocknorm@288,704 cleared,L12 flag 11: bosslock@112,192 cleared,Progressive Shield,Yellow Key]: derived false, atlas true
+   - level_12__r13c6 → level_5__r1c1 holding []: derived false, atlas true
+   - level_17 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Swim]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire,Ghost Spear]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire,Progressive Swim]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Ghost Spear,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Ghost Spear,Progressive Swim]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Ghost Spear,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Ghost Spear]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Progressive Swim]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding []: AP enters, but the arrival stands in an armed lane
+== option OFF, ER
+  problems: before 13, after 13; gone []; new []
+  accepted: before 33, after 33; gone []; new []
+  threw: before 0, after 0; gone []; new []
+   - level_98__r3c3 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Swim]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Fire,Ghost Spear]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Fire,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Fire,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Ghost Spear,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Ghost Spear,Progressive Swim]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Ghost Spear,Progressive Swim]: derived false, atlas true
+   - level_98__r3c3 → level_16__r3c7 holding [Ghost Spear,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Ghost Spear]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Progressive Sword]: AP enters, but the arrival stands in an armed lane
+== option ON, vanilla
+  problems: before 22, after 22; gone []; new []
+  accepted: before 39, after 39; gone []; new []
+  threw: before 0, after 0; gone []; new []
+   - level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r0c19) holding [L12 flag 11: bosslock@112,192 cleared,Yellow Key]: derived false, atlas true
+   - level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r0c37) holding [L12 flag 11: bosslock@112,192 cleared,L12 flag 4: bosslock@416,240 cleared,Red Key,Yellow Key]: derived false, atlas true
+   - level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r40c4) holding [Fire,Green Key,L12 flag 11: bosslock@112,192 cleared,Yellow Key]: derived false, atlas true
+   - level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r42c28) holding [Fire,L12 flag 11: bosslock@112,192 cleared,L12 flag 12: bosslock@32,864 cleared,L12 flag 4: bosslock@416,240 cleared,L12 flag 7: magicallock@32,864 cleared,Red Key,Wand,Yellow Key]: deriv
+   - level_12__r13c6 → level_5__r1c1 (walk-in from level_12__r43c21) holding [L12 flag 10: shieldlocknorm@288,704 cleared,L12 flag 11: bosslock@112,192 cleared,Progressive Shield,Yellow Key]: derived false, atlas true
+   - level_12__r13c6 → level_5__r1c1 holding []: derived false, atlas true
+   - level_17 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Swim]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire,Ghost Spear]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire,Progressive Swim]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Fire]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Ghost Spear,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Ghost Spear,Progressive Swim]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Ghost Spear,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Ghost Spear]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Progressive Swim]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding [Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_17 → level_16__r3c7 holding []: AP enters, but the arrival stands in an armed lane
+== option ON, ER
+  problems: before 13, after 13; gone []; new []
+  accepted: before 39, after 39; gone []; new []
+  threw: before 0, after 0; gone []; new []
+   - level_98__r3c3 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Swim]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Fire,Ghost Spear,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Fire,Ghost Spear]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Fire,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Fire,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Ghost Spear,Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Ghost Spear,Progressive Swim]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Ghost Spear,Progressive Swim]: derived false, atlas true
+   - level_98__r3c3 → level_16__r3c7 holding [Ghost Spear,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Ghost Spear]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Progressive Swim,Progressive Sword]: AP enters, but the arrival stands in an armed lane
+   - level_98__r3c3 → level_16__r3c7 holding [Progressive Sword]: AP enters, but the arrival stands in an armed lane
