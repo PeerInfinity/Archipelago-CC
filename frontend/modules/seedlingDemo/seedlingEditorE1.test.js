@@ -51,8 +51,9 @@ const cell = (r, x, y) => adapter.readCell(r, x, y);
  * ⛓ fidelity leveltiles: 476f8944… → da7beaf5…; L3's two tile rows (⚖ the maintainer 2026-12-20) are the only cause (the derived `vanillaRecordSet`).
  * ⛓ fidelity leveltiles: da7beaf5… → 9367f137…; L37's four tile rows (the same ruling) are the only cause.
  * ⛓ rules-l16-stairs-moved: 9367f137… → 6cd1f341…; L16's moved stairs, its three walls and L17's landing (⚖ the maintainer 2026-12-22) are the only cause.
+ * ⛓ rules-l0-rock-west: 6cd1f341… → 3bb1fd96…; L0's east rock, one tile left (⚖ the maintainer 2026-12-22), is the only cause.
  */
-const IDENTITY_DIGEST = '6cd1f3413b603769866363521366cd1841c4fee548194aa83cced9c9ffad789c';
+const IDENTITY_DIGEST = '3bb1fd96a7c311ac25fa0de44880616ae11afe9cd43d30bbd709c500a7d35e68';
 
 describe('⛓⛓⛓ IDENTITY — load/fold/save is byte-identical to main', () => {
     it('the vanilla 116, the record set and a pre-E1 op list digest exactly as on main', () => {
