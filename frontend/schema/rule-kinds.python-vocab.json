@@ -115,7 +115,6 @@
    "count_check",
    "count_item",
    "count_true",
-   "counts",
    "dict_lambda_lookup",
    "error",
    "f_string",
@@ -193,7 +192,6 @@
    "Has",
    "HasAll",
    "HasAny",
-   "ItemCheck",
    "List",
    "Or",
    "True_"
