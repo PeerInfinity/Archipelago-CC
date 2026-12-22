@@ -9,9 +9,9 @@ import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpeni
 import { LEVEL_OVER_EDITS, NOT_LOADED, SET_OVER_EDITS } from '../procgenCore/labProtocol.js';
 import { LAB_MODULES } from './labModules.js';
 
-/** The room ended without CLOSE. `reopen: false` where the panel has no Edit ▸ for that room any more. */
-export function leftWithoutCloseText(name, { reopen = true } = {}) {
-    return `"${name}" was left without CLOSE, so nothing was saved.${reopen ? ' Press Edit ▸ to open it again.' : ''}`;
+/** The room ended without CLOSE, or `gone`: with it, after it was removed. `reopen: false` where the panel has no Edit ▸ for that room any more. */
+export function leftWithoutCloseText(name, { reopen = true, gone = false } = {}) {
+    return `"${name}" was ${gone ? 'removed in the lab' : 'left without CLOSE'}, so nothing was saved.${reopen ? ' Press Edit ▸ to open it again.' : ''}`;
 }
 
 /** The lab did not open the room, by `labOpening`'s reason. */
@@ -39,6 +39,11 @@ export const LEVEL_OVER_EDITS_TEXT = 'The level was not loaded, because a room w
 export const OVERLAY_OVER_EDITS_TEXT = 'The overlay was not loaded, because a room with edits is still open. CLOSE it first.';
 /** ⚖ the maintainer 2026-12-21 — either lab's SOURCE menu over a room that is open with edits. The menu goes back. */
 export const SOURCE_OVER_EDITS_TEXT = 'The source was not changed, because a room with edits is still open. CLOSE it first.';
+/**
+ * ⚖ the maintainer 2026-12-21 (a6417b4b) — the four above for an open room that was REMOVED from its set, where CLOSE would drop
+ * the edits: the first part, then `gone`, the room's own sentence (`setRoomTexts.goneWithEditsText`).
+ */
+export const overGoneText = (what, gone) => `The ${what} was not ${what === 'source' ? 'changed' : 'loaded'}. ${gone}`;
 /** ⚖ the maintainer 2026-12-21 — the lab panel, for a SEND the lab did not take. */
 export const SEND_NOT_LOADED_TEXT = 'The lab did not load this. Its status line says why.';
 

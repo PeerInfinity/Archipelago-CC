@@ -127,6 +127,9 @@ const obstacleLibOf = (payload) => (payload?.obstacleLib
     ? { ...DEFAULT_OBSTACLES, ...payload.obstacleLib }
     : DEFAULT_OBSTACLES);
 
+/** ⛓ The one-room document again, when rooms were added or moved in the lab (`labRoomEditor`'s `oneRoom`): `save` reads the first. */
+const oneRoom = (record, room) => ({ ...record, library: { ...record.library, entries: [record.library.entries[room]] } });
+
 /**
  * ⛓⛓ **THE DOCUMENT THE MAZE LAB'S SET ARM WANTS: A ONE-ENTRY REGION
  * LIBRARY.** `labRoomEditor` hands the page whatever `open` returns as
@@ -162,7 +165,7 @@ function open({ regionId, payload, mapDocument = null }, { captureDeps = null } 
     return {
         // ⛓ Spread into `roomEditor.open()` beside `onSave` — `labRoomEditor`'s
         //   own two words for "this document, that room".
-        session: { record: library, room: 0, ...originalBeside(entry, regionId, payload, mapDocument) },
+        session: { record: library, room: 0, oneRoom, ...originalBeside(entry, regionId, payload, mapDocument) },
         /**
          * ⛓⛓ **WHAT THE SAVE WOULD CARRY FOR A SESSION NOBODY TOUCHED** — the
          * hub's BASELINE (`apworldEditor/regionRoundTrip.js`). The maze SET

@@ -70,7 +70,7 @@ import {
     SET_OP_KINDS as SEEDLING_SET_OP_KINDS, SeedlingSetAdapterError, SeedlingSetDeriveRefusal,
     closeRoomSession as seedlingCloseRoomSession, createSeedlingSetAdapter,
     deriveAtlasOf as seedlingDeriveAtlasOf, downloadSet as seedlingDownloadSet,
-    exitsOfRoom as seedlingExitsOfRoom, readSetCell as seedlingReadSetCell,
+    exitsOfRoom as seedlingExitsOfRoom, readSetCell as seedlingReadSetCell, mergeRoomDoors, renumberRoomRecord,
     setRecord as seedlingSetRecord, stampedSetOf, validateForDownload as seedlingValidateForDownload,
     whatLinksHere as seedlingWhatLinksHere,
 } from '../seedlingDemo/seedlingSetAdapter.js';
@@ -81,7 +81,7 @@ import {
     SeedlingSetOverlayError, emptyOverlay as emptySeedlingOverlay,
     exitRuleKey as seedlingExitRuleKey, locationRuleKey as seedlingLocationRuleKey,
 } from '../seedlingDemo/seedlingSetOverlay.js';
-import { roomRecordOf, roomSourceKind } from '../seedlingDemo/levelSetValidator.js';
+import { coreLevelRecord, roomRecordOf, roomSourceKind } from '../seedlingDemo/levelSetValidator.js';
 import { SEEDLING_ATLAS_GAME, labAtlasDoor } from '../seedlingDemo/seedlingAtlasDerivation.js';
 /**
  * ⛓⛓ **THE SEEDLING LINK-SCAN BOUND IS IMPORTED, NOT RE-DERIVED.** `LINK_SCAN`
@@ -661,6 +661,11 @@ function seedlingPartDescriptor(id, seedDeps, substrateIdFor) {
          * set stamped in place: the stamp happens at the download.
          */
         handoverOf: (set) => stampedSetOf({ set }),
+        /** ⛓ …and what the room that comes back needs (`mazeForeignRoom.js`): its level, and its room numbers put right. */
+        levelOfRoom: (room) => (['record', 'xml'].includes(roomSourceKind(room?.source))
+            ? coreLevelRecord(roomRecordOf(room, seedDeps)) : null),
+        renumberRoom: renumberRoomRecord,
+        mergeDoors: mergeRoomDoors,
         emptyOverlay: emptySeedlingOverlay,
         idOf: (doc) => doc?.set_id ?? null,
         ruleKeys: { exit: seedlingExitRuleKey, location: seedlingLocationRuleKey },

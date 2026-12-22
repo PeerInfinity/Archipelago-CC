@@ -8,7 +8,7 @@
  */
 import { REFUSED_ROOM_OPEN, REFUSED_UNSAVED_WORK } from '../procgenCore/labOpening.js';
 import { LEVEL_OVER_EDITS, NOT_LOADED } from '../procgenCore/labProtocol.js';
-import { LEVEL_OVER_EDITS_TEXT, LOAD_OVER_EDITS_TEXT, OVERLAY_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT } from '../procgenLab/labOpeningTexts.js';
+import { LEVEL_OVER_EDITS_TEXT, LOAD_OVER_EDITS_TEXT, OVERLAY_OVER_EDITS_TEXT, SOURCE_OVER_EDITS_TEXT, overGoneText } from '../procgenLab/labOpeningTexts.js';
 import { discardForLoadPrompt, discardForSourcePrompt } from './watchEditLevel.js';
 import { handoverRefusalOf } from './watchSetIdentity.js';
 
@@ -33,7 +33,7 @@ const overLevel = (by, what, level) => (level === null ? null : {
 });
 
 /** What the page holds when there is nothing to lose. */
-export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, openRoom: null, hostRoomOpen: false, editedLevel: null, setOps: 0, elsewhere: false });
+export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, gone: null, openRoom: null, hostRoomOpen: false, editedLevel: null, setOps: 0, elsewhere: false });
 
 /** What arrives: the SOURCE or SIDE menu, a panel's Edit ▸, the lab panel's SEND, or a load button of the page's own. */
 export const BY_SOURCE = 'source';
@@ -43,7 +43,8 @@ export const BY_OWN = 'own';
 
 /**
  * @param {{by: string, what?: 'levelset'|'overlay'|'level', setId?: string|null}} asked
- * @param {typeof NOTHING_HELD} held  `roomEdits`: the open room's unwritten edits; `unsaved`: the set differs from its last save;
+ * @param {typeof NOTHING_HELD} held  `roomEdits`: the open room's unwritten edits; `gone`: the sentence about that room
+ *   once it is gone from the set, else null; `unsaved`: the set differs from its last save;
  *   `editedLevel`: the number of a level on the canvas that is no room of the set and has edits nobody downloaded, or null;
  *   `setOps`: the set's edits, saved or not (an overlay starts a new list, so a download doesn't free it);
  *   `elsewhere`: the page shows another view than EDIT
@@ -52,6 +53,10 @@ export const BY_OWN = 'own';
  */
 export function keepWorkVerdict({ by, what = null, setId = null }, held = NOTHING_HELD) {
     const roomOpen = held.roomEdits > 0;
+    // ⛓ "CLOSE it first" would drop the edits of a room that was removed. ⛔ `unsaved-work`: the word that sends another panel here
+    if (roomOpen && held.gone) {
+        return { refuse: by === BY_EDIT ? held.gone : overGoneText(by === BY_SOURCE ? 'source' : WHAT[what], held.gone), reason: REFUSED_UNSAVED_WORK };
+    }
     if (by === BY_SOURCE) {
         if (roomOpen) return { refuse: SOURCE_OVER_EDITS_TEXT, reason: REFUSED_ROOM_OPEN };
         return held.editedLevel !== null ? { ask: discardForSourcePrompt(held.editedLevel) } : null;

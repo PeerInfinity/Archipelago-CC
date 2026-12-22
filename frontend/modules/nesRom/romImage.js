@@ -87,7 +87,10 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // 0.14.0 (S17, ⚖ the maintainer 2026-12-20 a8132c46): PULLS: a step or a WAIT that a trap takes ends on the trap's cell, a
     // pass arms it; a step's crossing is the one of the cell it ENDS on. The pull table (header 0x46) and overlay kind 8; the
     // dots turn as the lanes do. Data format 7 still; the mirror gains pull_armed. A 0.13.0 release knows neither: refused.
-    engine_version: ['0.14.0'],
+    // 0.15.0 (S20, ⚖ the maintainer 2026-12-21): ROPES and LIGHT POLES: a STRUCK button (flag bit 1) is down while its rock is
+    // broken or its event item is carried. Data format 7 and the mirror still. A 0.14.0 release would press it by standing on
+    // the rope's cell: refused.
+    engine_version: ['0.15.0'],
     mapper: [4],
 });
 

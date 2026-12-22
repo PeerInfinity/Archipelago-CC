@@ -17,7 +17,7 @@ const WAIT = 20000;
 const BOOT_WAIT = 60000; // the page boots in the frame, or its GENERATE view solves a level
 
 /** The hosted Seedling lab in EDIT on the row's database, with what a person does there. Puts everything back. */
-async function inSeedlingLab(tc, rowId, body) {
+export async function inSeedlingLab(tc, rowId, body) {
   const dbName = dbNameOf(rowId);
   const lab = () => labPanelInstances().find((p) => p.substrate === 'seedling') ?? null;
   const win = () => lab()?.iframe?.contentWindow ?? null;

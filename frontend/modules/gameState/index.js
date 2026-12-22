@@ -83,6 +83,7 @@ export async function register(registrationApi) {
     registrationApi.registerEventBusPublisher('gameState:regionChanged');
     registrationApi.registerEventBusPublisher('gameState:pathUpdated');
     registrationApi.registerEventBusPublisher('gameState:manaChanged');
+    registrationApi.registerEventBusPublisher('gameState:manaEmpty');
     registrationApi.registerEventBusPublisher('gameState:xpChanged');
     registrationApi.registerEventBusPublisher('gameState:loopReset');
     registrationApi.registerEventBusPublisher('gameState:loopModeChanged');

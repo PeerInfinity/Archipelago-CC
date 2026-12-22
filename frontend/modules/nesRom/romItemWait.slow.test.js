@@ -14,7 +14,10 @@ import { rel } from './scroll.testkit.js';
 
 const rules = playthroughRules();
 
-/** A rig one event before an opening, or null: from each start in turn, with one and then four more of every item. */
+/** The most of one item a rule of the level asks for (16 Seals at the final door). */
+const mostAsked = (own) => Math.max(1, ...[...JSON.stringify(own.preset_sidecars).matchAll(/"count":(\d+)/g)].map((m) => Number(m[1])));
+
+/** A rig one event before an opening, or null: from each start in turn, with one, then five, then as many of every item as a rule asks. */
 function atOpening(level) {
     const base = levelRules(rules, level);
     const start = base.regions['1'].Menu.exits[0].connected_region;
@@ -26,7 +29,7 @@ function atOpening(level) {
         const rig = createRig(world, { gateMode: 0, exits: 'vanilla-arrive' });
         rig.boot();
         const items = world.built.packed.manifest.items.filter((i) => !i.event);
-        for (const copies of [1, 4]) {
+        for (const copies of [1, 4, Math.max(0, mostAsked(base) - 5)]) {
             for (const i of items) for (let k = 0; k < copies; k++) rig.grant(i.id);
             const walk = walkToOpening(t, rig.model);
             if (!walk) continue;

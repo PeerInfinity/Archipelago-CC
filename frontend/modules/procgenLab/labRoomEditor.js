@@ -205,8 +205,11 @@ const refuse = (why, more = {}) => ({ ok: false, why, ...more, isOpen: () => fal
  * @param {string} opts.arm        that page's `?source=` for its SET arm
  * @param {number} opts.room       0-based index into the document's rooms
  * @param {object} opts.record     the SET document to hand in
- * @param {(record:object)=>void} opts.onSave  called ONCE, on the page's CLOSE of this opening
- * @param {()=>void} [opts.onLeft]  called ONCE instead, when the room ended any other way
+ * @param {(record:object, how:{numbers:Array<number|null>|null, leftOut:object[]})=>void} opts.onSave  called ONCE, on the
+ *   page's CLOSE of this opening. `how`: `labOpening`'s `numbers` (null: no room moved) and `leftOut`
+ * @param {(record:object, room:number)=>object} [opts.oneRoom]  a host that handed over ONE room and reads the first room of
+ *   what comes back: makes that document again when rooms were added or moved there. `room`: its number in `record`
+ * @param {(how:{gone:boolean})=>void} [opts.onLeft]  called ONCE instead, when the room ended any other way. `gone`: it was removed there
  * @param {(reason:string, page:string)=>void} [opts.onRefused]  called ONCE instead, when the page did not take the document
  * @param {{lineageId: string, parent: string}} [opts.library]  F3: the library version this edit continues
  *   (a Lab sets version the game is playing); the page checks it in its own library before using it
@@ -224,6 +227,7 @@ const refuse = (why, more = {}) => ({ ok: false, why, ...more, isOpen: () => fal
  */
 export function openLabRoomEditor({
     page, arm, room = 0, record, onSave, onLeft = () => {}, onRefused = () => {}, bus = null, transport = null, library = null, original = null, destination = null,
+    oneRoom = null,
 } = {}) {
     const theBus = bus ?? APP_BUS;
     if (!SUBSTRATES.includes(page)) {
@@ -341,7 +345,7 @@ export function openLabRoomEditor({
         if (known.openId === opening.id) known.openId = null;
         call?.();
     };
-    const left = () => finish(() => onLeft());
+    const left = (report = null) => finish(() => onLeft({ gone: report?.gone === true }));
 
     /** One report of the page's opening. `record` only with an envelope: that is where a save's document is. */
     const judge = (report, record = null) => {
@@ -360,14 +364,18 @@ export function openLabRoomEditor({
         if (report.state === OPENING_REFUSED) {
             finish(() => onRefused(report.reason, page));
         } else if (report.state === OPENING_LEFT) {
-            left();
+            left(report);
         } else if (report.state === OPENING_CLOSED) {
             if (known.openId === opening.id) known.openId = null;
             // ⛔ `stateChanged` comes first and carries no record: the envelope behind it is the save
-            if (record) finish(() => onSave(record));
+            if (record) {
+                const { numbers = null, leftOut = [] } = report;
+                finish(() => onSave(numbers && oneRoom ? oneRoom(record, numbers[room]) : record, { numbers, leftOut }));
+            }
         } else if (report.state === OPENING_OPEN) {
             phase = 'open';
-            known.openId = opening.id;
+            // ⛓ A removed room is the page's to answer for: "CLOSE that one first", said here, would drop its edits
+            known.openId = report.gone ? null : opening.id;
         } else if (report.state === OPENING_HELD && record && !navigated) {
             // ⛓ The page holds the document: ask for our room. ⚠ ONCE
             navigated = true;
@@ -399,7 +407,7 @@ export function openLabRoomEditor({
         else left();
     };
 
-    known.waiting.set(opening.id, left);
+    known.waiting.set(opening.id, () => left());
     theBus.subscribe(LAB_EVENTS.levelChanged, onLevel, MODULE_ID);
     theBus.subscribe(LAB_EVENTS.stateChanged, onState, MODULE_ID);
     theBus.subscribe(LAB_EVENTS.ready, onReady, MODULE_ID);

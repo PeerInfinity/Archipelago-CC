@@ -50,6 +50,7 @@ import {
 // is not a dependency on the menu panel's wiring.
 import { SKIP_MENU_DEFAULT, skipsStart } from '../menuPanel/menuPanelEngine.js';
 import { strictQueueRefusal } from './strictQueueActions.js';
+import { runNewLoop } from './newLoop.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 
 /**
@@ -441,21 +442,10 @@ export class LoopState {
     this.eventBus.subscribe('loops:substrateActionCompleted', (data) => {
       this._handleSubstrateActionCompleted(data);
     });
-    // Phase 6h followup: when the substrate-driven path triggers a
-    // loop reset (out-of-mana, fired via gameState.triggerLoopReset),
-    // the queue's per-action progress tracking is now stale — the
-    // explore action that drained the player's mana might be at 73%
-    // progress. Reset it so a subsequent Start runs the queue from
-    // action 0 with clean progress, mirroring the loops-queue's own
-    // _resetLoop. Path is preserved (the queue stays); only progress
-    // and the action cursor reset.
-    // …and release any Manual/Record/Playback park the reset invalidated
-    // (arc D slice 4b). Progress alone is not enough: the park's flags and
-    // its stopProcessing() survive, and nothing else on this seam undoes
-    // them. See _releaseParkForReset.
+    // A game's own new loop (its mana ran out, `fireLoopResetTeleport`): the queue starts over here, before the move
+    // to the start, so nothing parked reads that move as play. It goes on in `announceForeignNewLoop`, after it.
     this.eventBus.subscribe('gameState:loopReset', () => {
-      this._resetActionsProgress();
-      this._releaseParkForReset();
+      if (!this._startingNewLoop) this._resetQueueForForeignLoop();
     });
 
     // Manual mode wake handlers. Active only while a manual entry is
@@ -467,7 +457,7 @@ export class LoopState {
     // because the regionChanged event is the authoritative "player
     // is now in region X" signal — it fires after gameState's
     // handler completes, so currentRegion reflects the move.
-    this.eventBus.subscribe('gameState:manaChanged', () => {
+    this.eventBus.subscribe('gameState:manaEmpty', () => {
       this._handleManualWake_mana();
     });
     this.eventBus.subscribe('gameState:regionChanged', (data) => {
@@ -582,7 +572,7 @@ export class LoopState {
       // Duration is TIME PARKED, independent of what that time cost — a
       // zero-rate region still accrues seconds. Counted BEFORE the charge,
       // because charging can end the park: deductMana fires
-      // gameState:manaChanged synchronously, whose wake runs the depletion
+      // gameState:manaEmpty synchronously, whose wake runs the depletion
       // reset (refilling the pool and discarding any in-progress capture).
       // Nothing may be touched after the charge on this path.
       this._summaryDrainSeconds += seconds;
@@ -892,8 +882,9 @@ export class LoopState {
   /**
    * Remove an action from the queue by index
    * @param {number} index - Index of action to remove in the current action queue
+   * @param {boolean} [options.keepStopped] - do not start a queue that is not running
    */
-  removeAction(index) {
+  removeAction(index, { keepStopped = false } = {}) {
     if (!this.actionQueueManager) {
       log('error', '[LoopState] Cannot remove action: actionQueueManager not available');
       return false;
@@ -936,7 +927,7 @@ export class LoopState {
     });
 
     // Restart processing if stopped and there are actions to process
-    if (!this.isProcessing && updatedQueue.length > 0 && !this.isPaused) {
+    if (!keepStopped && !this.isProcessing && updatedQueue.length > 0 && !this.isPaused) {
       // If we removed all actions up to current index, reset to beginning
       if (this.currentActionIndex >= updatedQueue.length) {
         this.currentActionIndex = 0;
@@ -948,9 +939,9 @@ export class LoopState {
   }
   /**
    * Clear the queue and start a new loop (⚖ the maintainer 2026-12-21, ec8e1eb8, 7d9421b6). Stops processing, clears
-   * ALL path entries (including regionMoves) and the progress/completion tracking, then `_newLoop()`: the reset the
-   * Restart button does, and the player to the loop start. An empty queue is a new loop too. Emits a single queue
-   * update. `newLoop: false` (the Playback Bot, whose own Restart follows) moves the player without the reset.
+   * ALL path entries (including regionMoves) and the progress/completion tracking, then `_resetLoop()`: the new loop
+   * the Restart button starts too. An empty queue is a new loop too. Emits a single queue
+   * update. `newLoop: false` (the Playback Bot, whose own Restart follows) empties the queue and no more.
    *
    * Distinct from `restartFromStart()`, which preserves the queue
    * and runs it again.
@@ -1000,20 +991,13 @@ export class LoopState {
       this.gameState.trimPath?.();
     }
 
-    if (newLoop) this._newLoop();
-    else this._movePlayerToLoopStart();
+    if (newLoop) this._resetLoop();
 
     // Emit single queue update with the now-empty queue
     const queue = this.getActionQueue();
     this.eventBus.publish('loopState:queueUpdated', {
       queue: queue,
     });
-  }
-
-  /** A new loop, as Clear Queue, "Rebuild" and Restart start one: the reset, then the player at the loop start. */
-  _newLoop() {
-    this._resetLoop();
-    this._movePlayerToLoopStart();
   }
 
   /**
@@ -1032,18 +1016,33 @@ export class LoopState {
    * when the declared start is skipped, else the declared start).
    * `restart: true`: procgenPlayer marks the region load as the start arrival, so a substrate with its own
    * start position lands the player there rather than at a door.
+   *
+   * `always`: a new loop sends the move to a player who stands there too, for the room it loads anew. Nobody changes
+   * rooms then, so no game's panel comes to the front for it (`isStartReload`, read by `loops.isFocusLocked`).
+   * @returns {boolean} whether the move was sent
    */
-  _movePlayerToLoopStart() {
+  _movePlayerToLoopStart({ always = false } = {}) {
     const target = this._resolveLoopStartRegion();
     const from = this.gameState?.getCurrentRegion?.() ?? null;
-    if (!target || !this.dispatcher?.publish || from === target) return;
-    this.dispatcher.publish('user:regionMove', {
-      sourceRegion: from,
-      targetRegion: target,
-      fromReset: true,
-      updatePath: false,
-      restart: true,
-    }, { initialTarget: 'bottom' });
+    if (!target || !this.dispatcher?.publish || (from === target && !always)) return false;
+    this._startReload = from === target;
+    try {
+      this.dispatcher.publish('user:regionMove', {
+        sourceRegion: from,
+        targetRegion: target,
+        fromReset: true,
+        updatePath: false,
+        restart: true,
+      }, { initialTarget: 'bottom' });
+    } finally {
+      this._startReload = false;
+    }
+    return true;
+  }
+
+  /** Is the start region being loaded again under a player who already stands there? */
+  isStartReload() {
+    return this._startReload === true;
   }
 
   /**
@@ -1211,6 +1210,7 @@ export class LoopState {
    * Stop processing the current action
    */
   stopProcessing() {
+    this._goOnAfterForeignLoop = null; // whoever stops the queue at a new loop keeps it stopped
     if (!this.isProcessing) {
       return;
     }
@@ -1330,7 +1330,7 @@ export class LoopState {
         const needsReset = this._shouldResetOnResume(queue);
 
         if (needsReset) {
-          // Reset loop to refill mana and reset action progress
+          // The finished queue runs again: a new loop
           this._resetLoop();
         }
 
@@ -2800,7 +2800,7 @@ export class LoopState {
    * Charge one live-play action's cost: same cost model and XP award as
    * the generic executor (_advanceActionProgress), so live play, Record,
    * and Playback share one economy. Depletion is handled by the existing
-   * mana wake (gameState:manaChanged → _handleManualWake_mana →
+   * mana wake (gameState:manaEmpty → _handleManualWake_mana →
    * _resetLoop), which fires synchronously from deductMana.
    */
   _chargeLiveAction(actionShape, times = 1) {
@@ -2812,9 +2812,9 @@ export class LoopState {
    * path shared by live-play charges, the M5 time drain, and the M5
    * summary replay, so all three keep one economy.
    *
-   * CALLER BEWARE: deductMana fires gameState:manaChanged SYNCHRONOUSLY,
-   * whose wake can run the depletion reset (refilling the pool, snapping
-   * the queue to index 0 and discarding any capture). Anything a caller
+   * CALLER BEWARE: deductMana fires gameState:manaEmpty SYNCHRONOUSLY,
+   * whose wake can run a whole new loop (every game reset, the pool full,
+   * the queue at index 0, the player at the start). Anything a caller
    * does after this must tolerate that, or check for it.
    */
   _spendMana(region, cost) {
@@ -3428,10 +3428,12 @@ export class LoopState {
         this._noteSummaryCostedAction(move);
       }
       this._chargeLiveAction(move);
-      // The charge may have depleted mana: deductMana fires manaChanged
-      // synchronously, whose wake runs _resetLoop (mana-out mid-Record
-      // discards, M2 ruling). The park state is gone — stop here.
-      if (!this._manualActionEntered) return;
+      // The charge may have depleted mana, and gameState says so
+      // (manaEmpty) once this region change was told: its wake runs
+      // _resetLoop (mana-out mid-Record discards, M2 ruling). The block
+      // stays parked for it — stop here.
+      const gs = this._gs();
+      if (!this._manualActionEntered || (gs?.getCurrentMana?.() <= 0 && !gs.noManaDepletionReset)) return;
     }
     // Per-region manual mode scans from the current action INCLUSIVE
     // (the cursor may be parked on the leaving regionMove itself);
@@ -3528,7 +3530,7 @@ export class LoopState {
     // The no-depletion-reset debug flag suppresses this reset exactly
     // like the generic timer's _maybeResetForOOM — mana runs negative
     // (manaDebt) instead.
-    if (gs.noManaDepletionReset) return;
+    if (gs.noManaDepletionReset || this._startingNewLoop) return;
     this._resetLoop();
     if (this.autoRestartQueue && !this._stepMode) this.resumeProcessing();
   }
@@ -3772,7 +3774,7 @@ export class LoopState {
     this.currentActionIndex++;
 
     // Get updated queue
-    const queue = this.getActionQueue();
+    let queue = this.getActionQueue();
     
     // Loop to find the next valid, runnable action, skipping checked locations
     while (this.currentActionIndex < queue.length) {
@@ -3819,10 +3821,12 @@ export class LoopState {
       // effects, live-play drains, delegated walks), so the only honest
       // question is what this pass actually burned — by loops' spends or
       // by a substrate drawing on the pool itself (see _passWasFree).
+      // Asked BEFORE the new loop, which fills the mana.
       const freePass = this._passWasFree();
       if (this.autoRestartQueue && !freePass) {
-        this.currentActionIndex = 0;
-        this._resetActionsProgress();
+        // The end of the queue starts a new loop (⚖ the maintainer 2026-12-21, 6dbfdb3c).
+        this._resetLoop();
+        queue = this.getActionQueue(); // auto-remove may have taken finished actions out
       } else {
         if (freePass && this.autoRestartQueue) {
           log('warn',
@@ -4300,88 +4304,37 @@ export class LoopState {
   }
 
   /**
-   * Release a Manual / Record / Playback park that a SUBSTRATE-DRIVEN loop
-   * reset just invalidated, and restart the queue (arc D slice 4b).
-   *
-   * `gameState:loopReset` is published only by `gameState.triggerLoopReset`,
-   * i.e. exclusively by resourceChannels' `fireLoopResetTeleport` — the
-   * substrate-driven out-of-mana flow. The loops-internal flow is
-   * `_resetLoop`, which publishes `loopState:loopReset` instead. Until this
-   * slice the two disagreed: `_resetLoop` clears the park, this seam ran
-   * `_resetActionsProgress()` alone, and FOUR pieces of park state survived a
-   * reset that had just teleported the player out of the parked region —
-   *
-   *   - `_manualActionEntered` / `_manualRegionName`: a park pointing at a
-   *     region the player is no longer in. A Manual block was recoverable by
-   *     hand (walk back, cross the expected exit — the wake still listens),
-   *     which is why this went unnoticed. Nobody walks for Playback.
-   *   - `isProcessing`: both park entries call `stopProcessing()`, so the
-   *     frame loop is DEAD, not dormant. (`_resumeFrameLoopIfProcessing`, the
-   *     M6 bot-park cure, bails on `!isProcessing` — the bot park never stops
-   *     processing, so it needed only the animation frame back.)
-   *   - `_boundReplayCheckedIndex`: the per-index guard in `_processFrame`
-   *     that stops a Playback block re-resolving its recording every frame.
-   *     Left stale, a retry that re-enters the block WITHOUT an intervening
-   *     manual wake (which clears it at `_handleManualWake_regionMove`'s match
-   *     branch) falls through to the bot/generic executor — a silent teleport
-   *     across an exit that was never replayed, worse than the hang. The
-   *     in-app leg routes through a manual wake and so does not witness this
-   *     one; blockModes.test.js does.
-   *   - `_queuePausedUntilReset`, whose contract is literally "until the next
-   *     loop reset".
-   *
-   * With those cleared the queue re-drives from index 0 (which
-   * `_resetActionsProgress` has just snapped to) and re-parks wherever the
-   * reset's teleport actually left the player — the generic queue-restart
-   * retry, and the only way a replay bigger than one run continues at all.
-   *
-   * THE RESUME IS UNCONDITIONAL, matching `_handleBotWake_regionChanged`'s
-   * `fromReset` branch (M6) rather than `_maybeResetForOOM`, which honours
-   * `autoRestartQueue`. RULED 2026-07-25 (loop-recording.md,
-   * "`autoRestartQueue` governs the resets loops OWNS"): the flag governs a
-   * depletion reset loops itself owns. This one belongs to the SUBSTRATE —
-   * it has already happened, the fork has already restarted and the player
-   * has already been teleported, so declining to resume prevents nothing and
-   * only desynchronises the queue from a running game (and, because
-   * `livePlayRegion()` is null while paused, makes the strict gate answer
-   * `paused` to the player's own hand-play). Nor does an "in-flight replay
-   * or bot walk is implicit consent" carve-out help: on these substrates
-   * Manual and Record span runs exactly as Playback and Bot do, so the
-   * exemption would swallow the rule.
-   *
-   * `resumeProcessing()` (not `startProcessing()`) because the cursor is
-   * already at 0 and the resume path skips the `processingStarted` publish —
-   * the same call the successful manual wake makes.
-   *
-   * Ordering: this runs BEFORE the reset's `fromReset` teleport dispatch
-   * (`fireLoopResetTeleport` calls `triggerLoopReset()` first). That is safe
-   * because the resume schedules a requestAnimationFrame, which cannot run
-   * until the synchronous reset+teleport has finished. It is also why the fix
-   * lives here rather than in the manual wake's `fromReset` branch: a reset
-   * whose teleport target IS the current region fires no `regionChanged` at
-   * all (`gameState.setCurrentRegion` publishes only on a change), so a
-   * Playback block on the start region would never be released there.
-   *
-   * A Record capture in flight is DISCARDED, as `_resetLoop` already does
-   * (M2 ruling: mana-out mid-Record discards) — the visit it belongs to
-   * cannot be honestly finished from the region the player was teleported to.
-   *
-   * Bot parks are untouched: they never set `_manualActionEntered`, and
-   * `_handleBotWake_regionChanged` releases them on the teleport that follows.
+   * The queue's part of a new loop that a GAME started (`gameState:loopReset` from `fireLoopResetTeleport`), before the
+   * player is moved. What was under way is remembered for `announceForeignNewLoop`:
+   *   - a Manual / Record / Playback park (it stopped the frame loop): the queue runs again from the first action. A
+   *     replay bigger than one run goes on this way. An in-progress Record capture is discarded (M2 ruling).
+   *   - a walk Loops waits for (a Bot block's): the frame loop, dormant under it, starts again. The move alone does not
+   *     wake it when the player already stands at the start (no `gameState:regionChanged`).
+   * Unconditional, whatever `autoRestartQueue` says: that flag governs the resets Loops OWNS (ruled 2026-07-25,
+   * loop-recording.md); this reset has happened, and the queue must not fall behind the running game. A queue that was
+   * stopped or paused stays so.
    */
-  _releaseParkForReset() {
-    if (!this._manualActionEntered) return;
-    this._discardActiveRecording();
-    this._manualActionEntered = false;
-    this._manualRegionName = null;
-    this._boundReplayCheckedIndex = -1;
-    this._queuePausedUntilReset = false;
-    this.resumeProcessing();
+  _resetQueueForForeignLoop() {
+    this._goOnAfterForeignLoop = this._manualActionEntered ? () => this.resumeProcessing()
+      : (this._botExecutedAction || this._delegatedAction) ? () => this._resumeFrameLoopIfProcessing() : null;
+    this._stopBotExecutedAction();
+    this._resetQueueState();
+  }
+
+  /**
+   * The end of a new loop a game started, after its move to the start: the one `loopState:loopReset`, then go on. With
+   * Loop mode off there is no loop to announce (a maze walk that ran out of mana): Loop Stats and the banner stay as they are.
+   */
+  announceForeignNewLoop({ moved = false } = {}) {
+    if (this._gs()?.isLoopModeActive) this._publishLoopReset(moved);
+    const goOn = this._goOnAfterForeignLoop;
+    this._goOnAfterForeignLoop = null;
+    goOn?.();
   }
 
   /**
    * Full reset for when new rules/preset are loaded.
-   * Unlike _resetLoop() which just resets mana and action progress for a loop iteration,
+   * Unlike _resetLoop(), a new loop in the same world,
    * this clears all accumulated state (XP, explore states, etc.) that is preset-specific.
    */
   resetForNewRules() {
@@ -4428,32 +4381,36 @@ export class LoopState {
   }
 
   /**
-   * Reset the loop: refill mana, reset action progress, reset to first action.
-   * Does NOT modify pause state — the caller decides whether to pause or continue.
+   * A NEW LOOP, however Loops starts one (Restart, Clear Queue, "Rebuild", Hard Reset, a finished queue run again,
+   * auto-restart at the queue's end, out of mana): `runNewLoop` holds the order. Does NOT modify the pause state, and
+   * starts nothing: the caller decides whether the queue runs.
    */
   _resetLoop() {
-    // Stop an in-flight bot walk — the reset teleports the player to
-    // the start region; a bot still steering toward a stale target
-    // would fight the fresh loop.
+    // Stop an in-flight bot walk — a bot still steering toward a stale target would fight the fresh loop.
     this._stopBotExecutedAction();
+    runNewLoop({
+      reset: () => {
+        this._startingNewLoop = true;
+        try {
+          this._gs()?.triggerLoopReset();
+        } finally {
+          this._startingNewLoop = false;
+        }
+        this._resetQueueState();
+        this._queueCompleted = false;
+      },
+      move: () => this._movePlayerToLoopStart({ always: true }),
+      announce: (moved) => this._publishLoopReset(moved),
+    });
+  }
 
-    // Restore mana to full via gameState (fires gameState:manaChanged).
-    const gs = this._gs();
-    if (gs) gs.refillMana();
-
-    // Reset action progress tracking
+  /** The queue back at its first action, with nothing done, parked, awaited or being recorded. */
+  _resetQueueState() {
     this._resetActionsProgress();
-
-    // Reset to first action
-    const queue = this.getActionQueue();
-    this.currentActionIndex = 0;
-    this.currentAction = queue.length > 0 ? queue[0] : null;
-    this._queueCompleted = false;
-    // Clear manual-mode flags: a fresh loop starts at index 0, and
-    // any prior "paused-until-reset" condition is the user's signal
-    // that this reset is the unlock. The per-region manual CHECKBOX
-    // states (manualRegionStates) deliberately survive — matching
-    // resumes from the top with the checkboxes intact.
+    this.currentAction = this.getActionQueue()[0] ?? null;
+    this._delegatedAction = null;
+    // The per-region manual CHECKBOX states (manualRegionStates) deliberately survive: the queue resumes from the top
+    // with the checkboxes intact.
     this._manualActionEntered = false;
     this._manualRegionName = null;
     this._queuePausedUntilReset = false;
@@ -4461,13 +4418,17 @@ export class LoopState {
     this._discardActiveRecording();
     this._boundReplayCheckedIndex = -1;
     this.lastActionRefusal = null;
+  }
 
-    // Notify loop reset
+  /** `moved`: the player was sent to the loop start for it. */
+  _publishLoopReset(moved) {
+    const gs = this._gs();
     this.eventBus.publish('loopState:loopReset', {
       mana: {
         current: gs ? gs.currentMana : 100,
         max: gs ? gs.maxMana : 100,
       },
+      moved,
     });
   }
 
@@ -4510,8 +4471,9 @@ export class LoopState {
    * Remove completed actions from the queue.
    * Removes locationCheck actions for already-checked locations,
    * and explore actions for fully-explored regions (all locations and exits discovered).
+   * `keepStopped` (a new loop): a queue that is not running is not started by it.
    */
-  removeCompletedActions() {
+  removeCompletedActions({ keepStopped = false } = {}) {
     if (!this.actionQueueManager) return;
 
     const queue = this.getActionQueue();
@@ -4547,7 +4509,7 @@ export class LoopState {
 
     // Remove in reverse order (indices are already sorted descending)
     for (const index of indicesToRemove) {
-      this.removeAction(index);
+      this.removeAction(index, { keepStopped });
     }
   }
 
@@ -4625,28 +4587,30 @@ export class LoopState {
   }
 
   /**
-   * Restart the queue from index 0 in a new loop (`_newLoop()`): refills mana, resets action
+   * Restart the queue from index 0 in a new loop (`_resetLoop()`): refills mana, resets action
    * progress, snaps to the first action, clears _queueCompleted and takes the player to the
    * loop start (⚖ the maintainer 2026-12-21, 7d9421b6), then either auto-starts processing or
    * lands paused based on autoStart.
    *
    * Distinct from:
    *   - clearQueue() — a new loop too, but the queue is emptied.
-   *   - _resetLoop() — internal mutation primitive (mana refill,
-   *     progress reset, index 0); used here and by the OOM reset path.
+   *   - _resetLoop() — the new loop itself; it starts nothing.
    *
    * @param {Object} [options]
    * @param {boolean} [options.autoStart=true] - When true, unpauses
    *   and starts processing if the queue is non-empty (Restart button
    *   semantics). When false, lands paused — used by the Step button's
    *   Reset variant in completed/waiting state.
+   * @param {boolean} [options.newLoop=true] - false: a new loop has just
+   *   begun (the Playback Bot, after a mana-out), so only its queue starts.
    */
-  restartFromStart({ autoStart = true } = {}) {
+  restartFromStart({ autoStart = true, newLoop = true } = {}) {
     if (this.isProcessing) {
       this.stopProcessing();
     }
 
-    this._newLoop();
+    if (newLoop) this._resetLoop();
+    else this._resetQueueState();
 
     // _resetLoop publishes loopState:loopReset (which refreshes mana
     // and progress-bar DOM), but the action-item rendering (cost/index
@@ -4654,6 +4618,7 @@ export class LoopState {
     // doesn't need manual DOM patch-up at every caller.
     this.eventBus.publish('loopState:queueUpdated', {
       queue: this.getActionQueue(),
+      ...(newLoop ? {} : { loopStart: true }),
     });
 
     if (autoStart) {

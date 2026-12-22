@@ -805,12 +805,12 @@ describe('the same room loaded again is a new room', () => {
             if (who === 'the player\'s own ▶') expect(p._visualizer.isRunning()).toBe(true);
         });
 
-        it('another room loaded under a ▶: it goes on there', () => {
+        it('another room loaded under a ▶: that walk is over', () => {
             const { p, move } = underWay(WALKS['the player\'s own ▶']);
             move({ sourceRegion: 'A', targetRegion: 'B' });
             oneRoom(p);
             vi.advanceTimersByTime(20000);
-            expect(told.map((d) => d.targetRegion)).toEqual(['B', 'Menu']);
+            expect([told.map((d) => d.targetRegion), at(p.state), p._visualizer.isRunning()]).toEqual([['B'], '1,2', false]);
         });
 
         it('a ▶ that left through the exit itself, to a room that is no maze, goes on when the player comes back', () => {

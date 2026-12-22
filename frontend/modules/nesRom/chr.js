@@ -245,7 +245,8 @@ export function locationBlockedRecipe(what) {
 
 /**
  * A gate's look. A plain logic gate has none (the maze paints no tile for one; mazeRoomRender §5), unless it is on an
- * exit (`on === 'exit'`) or a location cell (`on === 'location'`): then the blocked fills above.
+ * exit (`on === 'exit'`) or a location cell (`on === 'location'`): then the blocked fills above. S20 (⚖ the maintainer
+ * 2026-12-21): a rule gate that names the event opening it (`opened_by`) is a door, and has the shut exit's look.
  */
 function gateRecipe(def, frames, what, on = null) {
     if (isConceptGate(def)) {
@@ -256,6 +257,7 @@ function gateRecipe(def, frames, what, on = null) {
     if (def?.clear_set_type === 'rule') {
         if (on === 'exit') return exitBlockedRecipe(what);
         if (on === 'location') return locationBlockedRecipe(what);
+        if (def.opened_by && !def.struck_by) return exitBlockedRecipe(what); // S20: a door an event of another place opens
         return null;
     }
     return colourRecipe('bg', def?.color ?? DEFAULT_DOOR_COLOUR, firstLetter(def?.symbol), what);

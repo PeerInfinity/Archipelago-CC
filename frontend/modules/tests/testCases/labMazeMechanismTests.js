@@ -143,7 +143,7 @@ export async function inMazeLab(tc, spec, body) {
       const n = savedCount();
       doc().getElementById('editRoomClose').click();
       tc.reportCondition(`${label}: room 0 closed`, !!await tc.pollForCondition(() => S()?.openRoom === null, `${label}: room 0 closed`, WAIT, 100));
-      await savedAfter(n, `${label}: the close was filed`);
+      return savedLibraryOf(await savedAfter(n, `${label}: the close was filed`));
     };
     const box = () => doc()?.getElementById('labSetFeatureTools');
     const arm = (kind) => box()?.querySelector(`button[data-feature="${kind}"]`)?.click();

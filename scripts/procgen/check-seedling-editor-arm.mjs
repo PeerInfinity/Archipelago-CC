@@ -2054,7 +2054,9 @@ try {
 
     /**
      * ⛓⛓⛓ **§20.11 #2 — A RENUMBERING WITH AN OPEN ROOM SESSION.** Zero ops:
-     * silently reopened on the new index. WITH ops: DISCARDED, loudly.
+     * reopened on the new index, and said. WITH ops: it stays open with them
+     * (⚖ the maintainer 2026-12-21; until then it was DISCARDED), and CLOSE
+     * writes it at its number of now.
      */
     await page.selectOption('#editSetRoom', '2');
     await page.click('#editSetOpen');
@@ -2108,7 +2110,7 @@ try {
     await page.waitForTimeout(500);
     const roomOps = await page.evaluate(() => window.__editorEdit.edits);
     check(roomOps > 0,
-        '⛓ …and the open room really does hold an edit now, so the DISCARD row below is not '
+        '⛓ …and the open room really does hold an edit now, so the STAYS OPEN row below is not '
         + 'vacuous', `${roomOps} room edit(s)`);
     /**
      * ⛓⛓⛓ **A REFUSED BUNDLE PRESS IS OBSERVABLE NOW** (EDITOR v3 E6b, curing
@@ -2154,13 +2156,49 @@ try {
         + refusedBundle.note.slice(0, 120));
     await page.click('#editSetRowUp_3');
     await page.waitForTimeout(600);
-    const discarded = await setRead();
-    check(/DISCARDED/.test(discarded.setNote) && /unwritten edit/.test(discarded.setNote)
-        && discarded.edit.set.openRoom === null,
-        '⛔⛔⛔ **A ROOM SESSION HOLDING EDITS IS DISCARDED BY A RENUMBERING, LOUDLY, NAMING '
-        + 'HOW MANY WENT** — §20.11 #2\'s ruling. ⛔ Not written back: a press on MOVE UP would '
-        + 'otherwise become a `replace-room` nobody asked for, inside the reorder\'s own '
-        + 'group', discarded.setNote.slice(0, 180));
+    const stayed = await setRead();
+    check(stayed.edit.set.openRoom === 2 && stayed.edit.set.openRoomGone === false
+        && stayed.edit.baseKind === 'set-room' && stayed.edit.edits === roomOps
+        && stayed.identity.includes(`ROOM 2 open with ${roomOps} edit(s)`)
+        && !/DISCARDED/.test(stayed.setNote),
+        '⛓⛓⛓ **A ROOM SESSION HOLDING EDITS STAYS OPEN OVER A RENUMBERING** (⚖ the maintainer '
+        + '2026-12-21) — with its edits, and under its number of now, 3 → 2. ⛔ MUTANT: '
+        + '`openRoomAfterChange` ends a room with edits, as it did before the ruling',
+        `room ${stayed.edit.set.openRoom} · ${stayed.edit.edits} edit(s) · ${stayed.identity}`);
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('Control+z');
+    await page.waitForTimeout(500);
+    const stayedUndo = await setRead();
+    check(stayedUndo.edit.edits === roomOps - 1 && stayedUndo.edit.set.openRoom === 2
+        && stayedUndo.edit.set.edits === stayed.edit.set.edits,
+        '⛓⛓ …**AND ITS UNDO STILL TAKES BACK ITS OWN EDIT**, and no change of the set',
+        `room ${roomOps} → ${stayedUndo.edit.edits}, set ${stayedUndo.edit.set.edits}`);
+    await clickCell(roomCell);
+    await page.waitForTimeout(500);
+    await page.click('#editRoomClose');
+    await page.waitForTimeout(500);
+    const stayedClosed = await setRead();
+    await page.evaluate(() => { delete globalThis.__editorSetOut; delete globalThis.__editorSetOverlayOut; });
+    await page.click('#editDownloadSet');
+    await page.waitForFunction(() => window.__editorSetOut, null, { timeout: 30000 });
+    const stayedOut = await page.evaluate(() => window.__editorSetOut);
+    // ⛓ a later row waits for these two: it must not find this press's
+    await page.evaluate(() => { delete globalThis.__editorSetOut; delete globalThis.__editorSetOverlayOut; });
+    const changedCells = D2_SET.rooms.flatMap((room, n) => {
+        const was = room.source.record;
+        const now = stayedOut.rooms[n].source.record;
+        const b = adapter.bounds(was);
+        return Array.from({ length: b.w * b.h }, (_, i) => [i % b.w, Math.floor(i / b.w)])
+            .filter(([x, y]) => json(adapter.readCell(was, x, y)) !== json(adapter.readCell(now, x, y)))
+            .map(([x, y]) => [n, x, y]);
+    });
+    check(stayedClosed.edit.set.openRoom === null
+        && stayedClosed.edit.set.edits === stayed.edit.set.edits + 1
+        && json(changedCells) === json([[2, roomCell.tx, roomCell.ty]]),
+        '⛓⛓⛓ **AND CLOSE WRITES IT INTO THE ROOM IT WAS OPENED FROM, AT ITS NUMBER OF NOW** — '
+        + 'ONE set op, and the downloaded set differs from the pasted one in the painted cell '
+        + 'of room 2 alone (the edit was made while that room was number 3)',
+        `${stayedClosed.edit.set.edits} set edit(s) · changed cells [room, x, y] ${json(changedCells)}`);
 
     /* ══ CLAIM 23 — THE TWO-CLICK EXIT GESTURE ═════════════════════ */
 

@@ -430,6 +430,11 @@
             "category": "JtA substrate"
         },
         {
+            "id": "jta-new-loop-every-button",
+            "enabled": true,
+            "category": "JtA substrate"
+        },
+        {
             "id": "jta-game-reset-triggers-loop-reset",
             "enabled": true,
             "category": "JtA substrate"
@@ -519,6 +524,11 @@
         },
         {
             "id": "omsi-out-of-mana-loop-reset",
+            "enabled": true,
+            "category": "Omsi substrate"
+        },
+        {
+            "id": "omsi-new-loop-every-button",
             "enabled": true,
             "category": "Omsi substrate"
         },
@@ -653,6 +663,11 @@
             "category": "Maze consumable tiles"
         },
         {
+            "id": "maze-new-loop-every-way-in",
+            "enabled": true,
+            "category": "Maze consumable tiles"
+        },
+        {
             "id": "maze-record-playback-crosses-exit",
             "enabled": true,
             "category": "Maze block modes"
@@ -752,6 +767,12 @@
             "enabled": true,
             "category": "Maze crossing gate",
             "_comment": "maze-walk-start: Seedling level 36 in the Maze panel: real key presses, then the real play button. The walk goes on from where the player stands, one cell at most between two draws; Stop after more keys moves nobody. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-restart-ends-the-walk",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-leave-ends-walk: a generated maze world that starts at Menu, Loop mode off: the real play button, then the real Restart button, and the player stays at Menu until the exit there is clicked; the same with Explore; a walk left alone goes on through its own exits. Loads its own rules. JS view only. Rides `fast`."
         },
         {
             "id": "maze-seedling-art-static-room",
@@ -872,6 +893,12 @@
             "enabled": true,
             "category": "NES Maze view",
             "_comment": "nes-maze-rom S17 (⚖ the maintainer 2026-12-20 a8132c46): a pull (LavaTrap) in both views on a small world made in memory. Without the key the trap pulls nobody; with it its dots are orange on the NES canvas, a passing step arms the trap, a wait beside it ends on its cell, and so does a step into its reach; places and AP state are the same in both views. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-rope",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S20 (⚖ the maintainer 2026-12-21): a rope in both views on a small world made in memory. It refuses the step, a strike with the spear cuts it (gone from the NES canvas), its event is in the AP state once, and it is open on the next visit and in the other view after the switch, both ways round. Rides `fast`."
         },
         {
             "id": "nes-maze-follows-the-player",
@@ -1414,6 +1441,18 @@
             "_comment": "lab-world-reload (⚖ the maintainer 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), a world of a level set and a maze library. Each Seedling room is opened in the real Seedling page, painted and closed; the downloaded world loads again and every room opens with its edit. The same after a change in the maze room only. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-world-room-comes-back",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-wrong-room (⚖ the maintainer 2026-12-20, 2026-12-21). The hosted maze lab on the row's own library database (asserted absent), a world of Seedling rooms and a maze room. A Seedling room is painted in the real Seedling page while another room is removed, while that REMOVE is undone, and while it is removed itself; the downloaded world shows which room was written and where its door leads. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-open-room-stays",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-wrong-room (⚖ the maintainer 2026-12-21). The hosted maze lab on the row's own library database (asserted absent). A room with an edit stays open while the rooms around it move, are removed and come back; its own REMOVE is said and refuses what would drop the edit; CLOSE writes it at its number of now, also for a waiting panel. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-export-worker",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1454,6 +1493,12 @@
             "enabled": true,
             "category": "Seedling JS lab",
             "_comment": "lab-leave-set-view (⚖ the maintainer 2026-12-21). The hosted Seedling lab on the row's own library database (asserted absent). A person's set, its open room and an edited level against the SOURCE and SIDE menus and the panel's SEND: refused, asked or kept, with the approved sentences. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
+        },
+        {
+            "id": "seedling-lab-open-room-stays",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-maze-wrong-room (⚖ the maintainer 2026-12-21). The hosted Seedling lab on the row's own library database (asserted absent). A room with an edit stays open while the rooms around it move, are removed and come back; its own REMOVE is said and refuses what would drop the edit; CLOSE writes it at its number of now, also for a waiting panel. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
         },
         {
             "id": "seedling-js-runtime-lab-apworld-door-after-bundle-measured",

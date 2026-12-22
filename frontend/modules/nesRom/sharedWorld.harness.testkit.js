@@ -35,6 +35,8 @@ export const S11_FEATURES = [...S10_FEATURES, 'obstacle_events'];
 export const S15_FEATURES = [...S11_FEATURES, 'arrow_traps'];
 /** S17's pulls (engine 0.14.0): the engine's world features now. */
 export const S17_FEATURES = [...S15_FEATURES, 'pulls'];
+/** S20's ropes and light poles (engine 0.15.0). */
+export const S20_FEATURES = [...S17_FEATURES, 'struck_tokens'];
 export const packS11 = (rules) => packS9(rules, S11_FEATURES);
 
 const PLAYTHROUGH = fileURLToPath(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url));
@@ -61,6 +63,9 @@ export const s11Levels = (rules) => newLevels(S11_FEATURES, S10_FEATURES, rules)
 export const s15Levels = (rules) => newLevels(S15_FEATURES, S11_FEATURES, rules);
 /** The levels pulls make playable (S17). */
 export const s17Levels = (rules) => newLevels(S17_FEATURES, S15_FEATURES, rules);
+/** The levels with a rope, a light pole or a door another place's event opens (S20) that the engine plays. */
+export const s20Levels = (rules = playthroughRules()) => newLevels(S20_FEATURES, [], rules).filter((L) => Object.entries(rules.preset_sidecars['1'])
+    .some(([n, s]) => n.split('__')[0] === L && Object.values(s.playable_payload?.obstacleLib ?? {}).some((e) => e.activates || e.opened_by)));
 function newLevels(have, had, rules = playthroughRules()) {
     const sc = rules.preset_sidecars['1'];
     const levels = [...new Set(Object.keys(sc).map((n) => n.split('__')[0]))];
@@ -146,7 +151,7 @@ function withMemberEntrances(t, input, ids) {
  * the largest count a rule asks). A successful move's crossing (packed `cross`, the region id) must be
  * `sharedWorldCrossing` of the region the state is in; the BFS follows it (the region changes, nothing else does).
  */
-export function sharedDifferential(packed, { cap = 400000 } = {}) {
+export function sharedDifferential(packed, { cap = 400000, only = () => true } = {}) {
     const { bytes, input, ids } = packed;
     const t = withMemberEntrances(unpackWorld(bytes), input, ids);
     const regionName = new Map([...ids.regions].map(([n, id]) => [id, n]));
@@ -164,6 +169,7 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
             if (worldOfRegion(input.rooms, input.carrier, region) === world) entrances.push(id);
         }
         for (const held of inventories(maxes)) {
+            if (!only(held, maxes)) continue;
             n.subsets++;
             const counts = new Uint8Array(t.itemCount + 1);
             for (const [nm, c] of held) counts[ids.items.get(nm)] = c;
@@ -217,9 +223,9 @@ export function sharedDifferential(packed, { cap = 400000 } = {}) {
                     if (c) { n.crossings++; if (c.exitName === null) n.nullLinkCrossings++; }
                     if (pk.blocks.join('.') !== s.blocks.join('.')) {
                         n.pushes++;
-                        // a step that pushes a block AND crosses or lands on an exit (levelRules turns an outward exit into a location)
+                        // a step that pushes a block AND crosses or lands on an exit
                         if (pk.cross) n.pushCrossings++;
-                        if (pk.exit || (pk.loc && /^(Away|Goal) @ /.test(checkName.get(pk.loc)))) n.pushExits++;
+                        if (pk.exit) n.pushExits++;
                     }
                     if (pk.latched.join('.') !== s.latched.join('.')) n.latches++;
                     const next = { room: pk.cross || s.room, x: pk.x, y: pk.y, turn: 0, facing: pk.facing, broken: pk.broken, blocks: pk.blocks, latched: pk.latched, armed: pk.armed };

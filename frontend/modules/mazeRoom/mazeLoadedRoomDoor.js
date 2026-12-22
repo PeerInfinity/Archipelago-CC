@@ -299,13 +299,14 @@ export function openLoadedRoomInLab(panel, {
         page: decl.page,
         arm: decl.arm,
         room: opened.session.room,
+        oneRoom: opened.session.oneRoom,
         record: asPanelDocument(opened.session.record, carrier.regionId),
         // ⛓ F2 — a VIEW-ONLY room's ORIGINAL, beside the document (absent for every other room)
         ...(opened.session.original ? { original: opened.session.original } : {}),
         bus,
         transport,
         // ⛓ Nothing was saved, so the room being played stays as it is
-        onLeft: () => done({ ok: false, regionId, why: leftWithoutCloseText(regionId, { reopen: false }) }),
+        onLeft: ({ gone }) => done({ ok: false, regionId, why: leftWithoutCloseText(regionId, { reopen: false, gone }) }),
         onRefused: (why, page) => done({ ok: false, regionId, why: notOpenedText(regionId, page, why) }),
         onSave(saved) {
             let next;

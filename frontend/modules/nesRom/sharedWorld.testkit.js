@@ -4,17 +4,17 @@
  *
  *   `levelRules(rules, level)`  a committed Seedling level (seedling_playthrough_maze) as a world of its own: the level's
  *     regions (a shared world's carrier and members, or a one-room level), their AP locations, the links between them;
- *     every exit that LEAVES the level becomes a location on its tile (`Goal @ x,y` holding the goal item for the tile
- *     `goalExit` names, else `Away @ x,y` holding the filler `Away`), and every item the level's rules name that no
- *     location of the level holds is an AP item with no copy in the pool (the host grants it: planner ruling 2026-12-14
- *     Q4 (a)). Nothing is pinned from the preset's bytes: tests read the level's shape from it.
+ *     every exit that LEAVES the level stays an exit (S20), to one small room `Elsewhere` that holds the goal (`GOAL_SPOT`)
+ *     and leads back, and every item the level's rules name that no location of the level holds is an AP item with no copy
+ *     in the pool (the host grants it: planner ruling 2026-12-14 Q4 (a)). Nothing is pinned from the preset's bytes: tests read the level's shape from it.
  *   `SHARED_GADGET`             this slice's own fixture (`sharedGadgetRules()`), below.
  */
 import { withoutMemory } from '../mazeRoom/mazeObstacleMemory.js';
 import { makeRulesJsonScaffold } from '../shared/rulesJsonBuilder.js';
 
 export const GOAL_ITEM = 'Goal';
-export const AWAY_ITEM = 'Away';
+export const GOAL_SPOT = 'Goal spot';
+const ELSEWHERE = 'Elsewhere';
 
 /** Every item name a rule tree names (`Has` / `Count`-like nodes carrying `item_name`). */
 function ruleItems(rule, out = new Set()) {
@@ -24,17 +24,21 @@ function ruleItems(rule, out = new Set()) {
     return out;
 }
 
-/** The item names a maze payload's mechanisms need: gate rules, clear sets, actions. */
+/** The item names a maze payload's mechanisms need: gate rules, clear sets, actions, and (S20) the events that keep a struck
+ * obstacle open. Never a token: what a button holds, or a rope or a pole activates. */
 export function payloadItemNames(payload) {
     const out = new Set();
+    const tokens = [...Object.values(payload.buttonLib ?? {}).map((b) => b.holds), ...Object.values(payload.obstacleLib ?? {}).map((e) => e.activates)];
     for (const e of Object.values(withoutMemory(payload).obstacleLib ?? {})) { // the converter drops the maze page's marks
         if (e.clear_set_type === 'rule') ruleItems(e.clear_rule, out);
         else for (const combo of e.clear_set ?? []) for (const n of combo) out.add(n);
+        if (e.struck_by) for (const n of [e.event, e.opened_by]) if (n) out.add(n);
     }
     for (const a of Object.values(payload.action_lib ?? {})) {
         if (a.item) out.add(a.item);
         if (a.rule) ruleItems(a.rule, out);
     }
+    for (const n of tokens) out.delete(n);
     return out;
 }
 
@@ -61,52 +65,52 @@ export function levelRegions(rules, level, player = '1') {
 }
 
 /**
- * A committed level as a world of its own (see the header). `goalExit` = `"x,y"` of the outward exit tile that holds the
- * goal (default: the last outward exit in payload order). Returns the rules.json plus `{ level, carrier, regions,
+ * A committed level as a world of its own (see the header). The game starts, and the way back from `Elsewhere` arrives, at the
+ * level's entrance; `arrival` = `{ x, y, start: a region of the level }` names another cell and its region. Returns the rules.json plus `{ level, carrier, regions,
  * granted }` (`granted` = the item names to grant before the start: those the level needs and does not hold).
  */
-export function levelRules(rules, level, { goalExit = null, player = '1' } = {}) {
+export function levelRules(rules, level, { arrival = null, player = '1' } = {}) {
     const { names, carrier } = levelRegions(rules, level, player);
     if (!carrier) throw new Error(`levelRules: level ${level} has no payload`);
     const sc = rules.preset_sidecars[player];
     const payload = structuredClone(sc[carrier].playable_payload);
     const members = new Set(names);
-    const outward = (payload.exits ?? []).filter((e) => !members.has(e.targetRegion));
-    const goalTile = goalExit ?? (outward.length ? `${outward[outward.length - 1].x},${outward[outward.length - 1].y}` : null);
+    const back = arrival?.start ?? carrier;
     const exitRegion = (e) => names.find((n) => (rules.regions[player][n]?.exits ?? []).some((x) => x.name === (e.exitName ?? e.exit_id)));
-    const added = [];
-    for (const e of outward) {
-        const goal = `${e.x},${e.y}` === goalTile;
-        const name = `${goal ? 'Goal' : 'Away'} @ ${e.x},${e.y}`;
-        added.push({ region: exitRegion(e), name, item: goal ? GOAL_ITEM : AWAY_ITEM, x: e.x, y: e.y });
-    }
-    payload.exits = (payload.exits ?? []).filter((e) => members.has(e.targetRegion));
-    payload.items = [...(payload.items ?? []), ...added.map((a) => ({ x: a.x, y: a.y, id: a.item, locationName: a.name }))];
-    payload.itemLib = { ...(payload.itemLib ?? {}), [GOAL_ITEM]: { kind: 'item' }, [AWAY_ITEM]: { kind: 'item' } };
+    const outward = []; // [region, exit name]
+    payload.exits = (payload.exits ?? []).map((e) => {
+        if (members.has(e.targetRegion)) return e;
+        const name = `out ${e.x},${e.y}`;
+        outward.push([exitRegion(e), name]);
+        const { arrivalTile, ...kept } = e; // a cell of the room it led to
+        return { ...kept, targetRegion: ELSEWHERE, exitName: name, exit_id: name };
+    });
 
     const out = makeRulesJsonScaffold({ gameName: `Seedling ${level}`, gameDirectory: 'seedling_level', worldClassName: 'SeedlingLevel' });
-    const regions = { Menu: { name: 'Menu', exits: [{ name: 'GameStart', connected_region: carrier }], locations: [] } };
+    const regions = { Menu: { name: 'Menu', exits: [{ name: 'GameStart', connected_region: back }], locations: [] } };
     let id = 1;
     const held = new Set();
     for (const n of names) {
         const src = rules.regions[player][n];
         regions[n] = {
             name: n,
-            exits: (src.exits ?? []).filter((x) => members.has(x.connected_region)).map((x) => structuredClone(x)),
+            exits: [...(src.exits ?? []).filter((x) => members.has(x.connected_region)).map((x) => structuredClone(x)),
+                ...outward.filter(([region]) => region === n).map(([, name]) => ({ name, connected_region: ELSEWHERE }))],
             locations: [
                 ...(src.locations ?? []).map((l) => (l.id === null || l.id === undefined
                     ? { name: l.name, id: null, item: { name: l.item.name, player: 1 } } // an event location: kept as one
                     : { name: l.name, id: id++, item: { name: l.item.name, player: 1 } })),
-                ...added.filter((a) => a.region === n).map((a) => ({ name: a.name, id: id++, item: { name: a.item, player: 1 } })),
             ],
         };
         for (const l of regions[n].locations) held.add(l.item.name); // an event location's item too (its pickup gives it)
     }
+    regions[ELSEWHERE] = { name: ELSEWHERE, exits: [{ name: 'back', connected_region: back }],
+        locations: [{ name: GOAL_SPOT, id: id++, item: { name: GOAL_ITEM, player: 1 } }] };
+    held.add(GOAL_ITEM);
     out.regions[player] = regions;
     const needed = payloadItemNames(payload);
     const granted = [...needed].filter((n) => !held.has(n) && !n.startsWith('sw_')).sort();
-    const tokens = new Set(Object.values(payload.buttonLib ?? {}).map((b) => b.holds));
-    const itemNames = [...new Set([...held, ...granted])].filter((n) => !tokens.has(n)).sort();
+    const itemNames = [...new Set([...held, ...granted])].sort();
     out.items[player] = Object.fromEntries(itemNames.map((n, i) => [n, { name: n, id: 1000 + i, groups: [], advancement: true }]));
     const pool = {};
     for (const r of Object.values(regions)) for (const l of r.locations) if (l.id !== null) pool[l.item.name] = (pool[l.item.name] ?? 0) + 1;
@@ -115,6 +119,9 @@ export function levelRules(rules, level, { goalExit = null, player = '1' } = {})
     const sidecars = {};
     for (const n of names) sidecars[n] = n === carrier ? { substrate: 'maze', shared_world: sc[n].shared_world, playable_payload: payload } : structuredClone(sc[n]);
     if (sidecars[carrier].shared_world === undefined) delete sidecars[carrier].shared_world;
+    sidecars[ELSEWHERE] = { substrate: 'maze', playable_payload: { width: 5, height: 3, tiles: [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1],
+        entrance: { x: 2, y: 1 }, exits: [{ exit_id: 'back', x: 1, y: 1, exitName: 'back', targetRegion: back, ...(arrival ? { arrivalTile: { x: arrival.x, y: arrival.y } } : {}) }],
+        obstacles: [], items: [{ x: 3, y: 1, id: GOAL_ITEM, locationName: GOAL_SPOT }], obstacleLib: {}, itemLib: { [GOAL_ITEM]: { kind: 'item' } } } };
     out.preset_sidecars = { [player]: sidecars };
     return Object.assign(out, { level, carrier, levelRegions: names, granted });
 }
