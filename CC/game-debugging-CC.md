@@ -158,7 +158,7 @@ cat playwright-analysis.txt
 **Example debugging session:**
 ```bash
 # Fix exporter issue
-vim exporter/games/ahit.py
+vim exporter/games/official/alttp.py
 
 # Regenerate data
 source .venv/bin/activate
