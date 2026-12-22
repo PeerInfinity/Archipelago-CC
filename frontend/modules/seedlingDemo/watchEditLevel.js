@@ -54,6 +54,11 @@ export function discardForLoadPrompt(here) {
     return `Level ${here} has unsaved edits. Discard them and load this level?`;
 }
 
+/** ⚖ the maintainer 2026-12-21, exactly as approved: the same question for a room of the held set. */
+export function discardForRoomPrompt(here, room) {
+    return `Level ${here} has unsaved edits. Discard them and open room ${room}?`;
+}
+
 /**
  * The address bar after level `level` opened: `level` set, every other key kept (`iframeId`/`hostOrigin` included).
  * The caller hands it to `history.replaceState`, so a pick adds no history entry.
