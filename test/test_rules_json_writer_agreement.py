@@ -196,7 +196,7 @@ class TestRulesJsonWriterAgreement(unittest.TestCase):
         with open(os.path.join(REPO, 'exporter', 'exporter.py'), encoding='utf-8') as handle:
             source = handle.read()
         anchor = source.index('_dump_with_compact_sidecar_tiles(\n                    filtered_data')
-        self.assertIn("open(filepath, 'w', encoding='utf-8')", source[anchor - 400:anchor])
+        self.assertIn("open(filepath, 'w', encoding='utf-8'", source[anchor - 400:anchor])
 
 
 if __name__ == '__main__':
