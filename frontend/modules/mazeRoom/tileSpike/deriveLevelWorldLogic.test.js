@@ -304,9 +304,9 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
     // only when the arrival in L16 is not a hit, so `level_17 -> level_16__r3c7` derives as exactly the cut — no walk
     // through the armed lane at any inventory of real items.
     // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways"): the AP rules free the stairs in both
-    // directions, because a player who holds down is back in L17 before the volley (`arrivalTurnsRound`). The maze does not
-    // model that turn-round: its armed arrival stays shut. From L17 the stricter crossing is implied (every AP way into L17
-    // needs the cut, ⚖ "Accept if implied"); at L16's own arrival the maze says so by name, once per set of real items.
+    // directions, because a player who holds down is back in L17 before the volley (`arrivalTurnsRound`). The certifier
+    // does not count that turn-round: it treats the armed arrival as shut. From L17 the stricter crossing is implied (every AP way into L17
+    // needs the cut, ⚖ "Accept if implied"); at L16's own arrival it says so by name, once per set of real items.
     it('⚖ the L17 → L16 crossing derives as the cut alone; the freed AP rule is accepted there and named at L16\'s armed arrival', () => {
         const L17 = { native: true, regions: ['level_17'], atlas: ATLAS };
         const exitTo = (rules, from, to) => rules.regions['1'][from].exits.find((e) => e.connected_region === to);

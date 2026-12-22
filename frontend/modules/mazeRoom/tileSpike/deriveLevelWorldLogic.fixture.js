@@ -78,9 +78,12 @@ export const OPEN_WALK_INS = Object.freeze([]);
 /**
  * ⛓ `OPEN_TURN_ROUNDS` (slice rules-er-arrival-charges; ⚖ the maintainer 2026-12-21, L5 "No new tiles", L16 "Free both ways"): the
  * AP rules free two staircase arrivals, L12 → L5's water and L17 → L16's armed lane, because a player without the item is back
- * out of the door before the drown or the volley (`arrivalTurnsRound`). The maze does not project that turn-round: its arrival
- * cell stays shut, so both crossings are STRICTER in the maze. Harmless: the AP region they reach gives nothing without the
- * charge (`unsealedTurnRounds` holds that on every compile). The L16 r3c7 → L17 [Fire] walk-in row above is CLOSED by the same
+ * out of the door before the drown or the volley (`arrivalTurnsRound`). The certifier does not count that turn-round: it
+ * treats the arrival cell as shut, so it reports both crossings as STRICTER rows. No check depends on them: the AP region they
+ * reach gives nothing without the charge (`unsealedTurnRounds` holds that on every compile).
+ * ⚠ In PLAY the maze refuses neither crossing: at L5 the player steps back onto the stairs, as in the game; at L16 with the rope
+ * uncut every step is refused, the one back to the stairs too, so the player is stuck. No preset reaches that today (every AP
+ * way into L17 needs the cut; `seedling_er` has no maze regions); a maze preset with shuffled stairs must fix it first. The L16 r3c7 → L17 [Fire] walk-in row above is CLOSED by the same
  * slice: the AP rule no longer names the cut.
  * L12's one world asks its door from r13c6 and from each sibling's walk-in, at the smallest inventory that gets there; L17's is
  * refused at every subset of the lane's items, because no real item silences the trap from inside the lane.

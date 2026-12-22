@@ -78,7 +78,7 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         // ⛓ tile-weapon-effect: the last Wand-only reach (L77 r18c6 → r15c6) closed too (the fixture's OPEN_ARM_PRIME note).
         // ⛓ rules-checker-fixes F2: OPEN_L63 closed (the fixture's note). F3 (walk-ins) shows seven LOOSER rows, pinned OPEN by
         //   name (the fixture's OPEN_WALK_INS note: reported, not excused).
-        // ⛓ rules-er-arrival-charges: that last walk-in row closed, and the two freed staircase arrivals the maze keeps shut are open
+        // ⛓ rules-er-arrival-charges: that last walk-in row closed, and the two freed staircase arrivals the certifier does not count are open
         //   by name instead (the fixture's OPEN_TURN_ROUNDS note), all STRICTER.
         expect([...problems].sort()).toEqual([...OPEN_ROWS].sort());
         expect(lines.length).toBeGreaterThan(0);

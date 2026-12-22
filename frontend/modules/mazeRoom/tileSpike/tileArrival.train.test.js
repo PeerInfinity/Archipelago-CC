@@ -35,7 +35,7 @@ describe('tile-arrival-fix — train pins', () => {
             native: true, atlas: ATLAS, permissive: playthroughPermissiveLocations(), landings: playLandings(),
         });
         // ⛓ rules-checker-fixes F3: the walk-in rows are the fixture's (reported, not excused), counted apart.
-        // ⛓ rules-er-arrival-charges: so are the freed staircase arrivals the maze keeps shut (OPEN_TURN_ROUNDS).
+        // ⛓ rules-er-arrival-charges: so are the freed staircase arrivals the certifier does not count (OPEN_TURN_ROUNDS).
         const open = problems.filter((p) => OPEN_ROWS.includes(p));
         expect([...open].sort()).toEqual([...OPEN_ROWS].sort());
         expect(problems.length - open.length).toBe(EXPLAINED_PROBLEMS.length);

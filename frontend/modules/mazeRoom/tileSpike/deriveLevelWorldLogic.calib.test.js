@@ -37,7 +37,7 @@ const PERMISSIVE = playthroughPermissiveLocations();
 // ⛓ tile-encounter-kill-arms: `OPEN_L53` and `OPEN_L60` closed (deriveLevelWorldLogic.fixture.js's CLOSED_* note).
 // ⛓ tile-weapon-effect: the two Wand-only reaches tile-k-arm-prime named are closed (the fixture's OPEN_ARM_PRIME note).
 // ⛓ rules-checker-fixes F2: OPEN_L63 closed too (the fixture's note). F3: the walk-in rows are open by name (OPEN_WALK_INS).
-// ⛓ rules-er-arrival-charges: + the freed staircase arrivals the maze keeps shut (OPEN_TURN_ROUNDS), many to a level: compared sorted.
+// ⛓ rules-er-arrival-charges: + the freed staircase arrivals the certifier does not count (OPEN_TURN_ROUNDS), many to a level: compared sorted.
 const OPEN = [...OPEN_ROWS].sort();
 
 const SIDECARS = RULES.preset_sidecars['1'];
