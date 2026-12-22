@@ -63,3 +63,55 @@ describe('the NES view\'s end of the remembered places (S14)', () => {
         expect(view.statusEl.textContent).not.toContain('remembered');
     });
 });
+
+describe('an automatic walk on the NES view (S21)', () => {
+    /** A view with a console that can only be driven: what the walk presses and the frames are the drive's own tests'. */
+    function viewed() {
+        const drive = { pressing: false, asked: [], run: () => true, whenReady: (fn) => drive.asked.push(fn) };
+        const calls = [], view = Object.create(NesMazeView.prototype);
+        const session = { drive: null, startDrive: () => { session.drive = drive; return drive; }, endDrive: () => { session.drive = null; calls.push('end'); } };
+        Object.assign(view, { session, walk: null, running: false, getDispatcher: () => ({ publish: (...args) => published.push(args) }), _say: (t) => calls.push(t), draw: () => calls.push('draw'), _renderStatus: () => {},
+            start() { this.running = true; calls.push('start'); }, stop() { this.running = false; } });
+        return { view, drive, calls };
+    }
+    afterEach(() => { published.length = 0; });
+
+    it('what a step of the walk sets off goes to the walk, and nothing is published twice; else the view publishes', () => {
+        const { view, drive } = viewed(), told = [], CHECK = { locationName: 'Spot', regionName: 'B' };
+        const adapter = view._app();
+        view.startWalk({ check: (c) => told.push(c), move: (m) => told.push(m) });
+        adapter.checkLocation(CHECK); // no press under way: not the walk's doing
+        expect([told.length, published.length]).toEqual([0, 1]);
+        drive.pressing = true;
+        adapter.checkLocation(CHECK);
+        expect(adapter.moveRegion(MOVE)).toBe('B');
+        expect([told, published.length]).toEqual([[CHECK, MOVE], 1]);
+        view.endWalk();
+        adapter.moveRegion(MOVE);
+        expect([told.length, published.length]).toEqual([2, 2]);
+    });
+
+    it('a walk that needs its next press starts a paused console and says nothing; without a walk nothing starts', () => {
+        const { view, drive, calls } = viewed(), fn = () => {};
+        view.whenReady(fn);
+        expect([view.running, calls]).toEqual([false, []]);
+        view.startWalk({});
+        view.whenReady(fn);
+        expect([view.running, calls, drive.asked]).toEqual([true, ['start'], [fn]]);
+    });
+
+    it('the console is closed under a walk: the walk is told once, after it is over', () => {
+        const { view } = viewed(), at = [];
+        view.startWalk({ gone: () => at.push([view.walk, view.session]) });
+        view._endSession();
+        view._endSession();
+        expect(at).toEqual([[null, null]]);
+    });
+
+    it('an Instant draws once, when the ROM is at rest', () => {
+        const { view, calls } = viewed();
+        view.startWalk({});
+        expect(view.instant()).toBe(true);
+        expect(calls).toEqual(['draw']);
+    });
+});
