@@ -4,6 +4,7 @@ limit on what is read (``rule_repair.py``). Every rule here is made up.
 import json
 import logging
 import os
+import random
 import subprocess
 import sys
 from collections import Counter
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from BaseClasses import CollectionState
+from BaseClasses import CollectionState, Item, ItemClassification, MultiWorld
 from exporter import rule_repair
 from exporter.rule_repair import MAX_GROWTH_BYTES, RuleSources, largest_allowed, reread_rules
 
@@ -20,8 +21,14 @@ from exporter.rule_repair import MAX_GROWTH_BYTES, RuleSources, largest_allowed,
 class World:
     """A world: its options differ per player."""
     game = "Made Up"
+    item_name_to_id = {"Muscle": 1, "Glove": 2, "Fins": 3, "Boat": 4, "Air": 5, "Red Bone": 6, "Blue Bone": 7,
+                       "Coin": 8, **{f"Item {n}": 10 + n for n in range(20)}}
+    item_name_groups = {"Bones": {"Red Bone", "Blue Bone"}}
 
     def __init__(self, player=1, need=2):
+        self.multiworld = MultiWorld(1)
+        self.multiworld.worlds = {1: self}
+        self.random = random.Random(1)
         self.player, self.need = player, need
         self.logic = Logic(self)
 
@@ -266,6 +273,78 @@ def test_two_players_with_different_options():
         # the same as when the player is alone
         assert read({"a": lambda state, w=world: w.logic.lifts(state, 1)}, world, player=player)[1] == \
             data["helpers"][str(player)]
+
+
+# ---------------------------------------------------------------- what the world keeps on the state
+class Collector(World):
+    """Counts different bones, all coins, and the most coins ever had."""
+
+    def __init__(self):
+        super().__init__()
+        self.multiworld.itempool = [Item(name, ItemClassification.progression, n, 1) for n, name in enumerate(
+            ["Red Bone", "Red Bone", "Blue Bone", "Coin", "Coin", "Coin"])]
+
+    def count(self, state, item, change):
+        held = state.prog_items[1]
+        before = held[item.name]
+        held[item.name] += change
+        if item.name.endswith("Bone") and (not before or not held[item.name]):
+            held["bones"] += change
+        if item.name == "Coin":
+            held["purse"] = held["Coin"] * held["Coin"]
+        return True
+
+    def collect(self, state, item):
+        return self.count(state, item, 1)
+
+    def remove(self, state, item):
+        return self.count(state, item, -1)
+
+
+def test_a_counter_of_different_items_is_a_sum_over_them():
+    rules, _ = read({"has": lambda state: state.has("bones", 1, 2), "one": lambda state: state.has("bones", 1),
+                     "count": lambda state: state.count("bones", 1) >= 2,
+                     "table": lambda state: state.prog_items[1]["bones"] >= 2}, Collector())
+    both = {"type": "and", "conditions": [check("Blue Bone"), check("Red Bone")]}
+    assert rules == {"has": both, "count": both, "table": both,
+                     "one": {"type": "state_method", "method": "has_from_list_unique",
+                             "args": [constant(["Blue Bone", "Red Bone"]), constant(1)]}} or \
+        rules["one"] == {"type": "or", "conditions": both["conditions"]}
+
+
+def test_a_counter_the_page_does_not_follow_is_not_read():
+    rule = {"a": lambda state: state.prog_items[1]["purse"] >= 4}
+    assert read(rule, Collector())[0]["a"] == check("Old")
+    # one that the file explains is
+    followed = {"progression_mapping": {"1": {"purse": {"type": "additive", "items": {"Coin": 1}}}}}
+    assert read(rule, Collector(), **followed)[0]["a"]["type"] in ("item_check", "compare")
+
+
+def test_an_item_group_is_counted_by_its_items():
+    rules, _ = read({"a": lambda state: state.count_group("Bones", 1) >= 2,
+                     "b": lambda state: state.count_group("Nothing", 1) >= 2}, World())
+    assert "count_group" not in str(rules["a"]) and "Blue Bone" in str(rules["a"]) and rules["b"] == check("Old")
+
+
+def cached(state, player):
+    if player not in state.answers:
+        state.answers[player] = state.has("Fins", player)
+    return state.answers[player]
+
+
+def test_a_cache_on_the_state_starts_empty(monkeypatch):
+    monkeypatch.setattr(CollectionState, "init_mixin", lambda self, multiworld: setattr(self, "answers", {}),
+                        raising=False)
+    monkeypatch.setattr(CollectionState, "additional_init_functions", [CollectionState.init_mixin])
+    rules, helpers = read({"a": lambda state: cached(state, 1), "b": lambda state: cached(state, 1)}, Collector())
+    assert rules == {"a": helper("cached"), "b": helper("cached")} and helpers == {"cached": check("Fins")}
+
+    # but what items change is no cache
+    def collect(self, state, item):
+        state.answers[item.name] = True
+        return True
+    monkeypatch.setattr(Collector, "collect", collect)
+    assert read({"a": lambda state: cached(state, 1)}, Collector())[0]["a"] == check("Old")
 
 
 # ---------------------------------------------------------------- the size limit

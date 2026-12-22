@@ -14,7 +14,7 @@ from collections import Counter
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 from .analyzer.built_rules import BuiltRuleReader, Unreadable
-from .analyzer.built_rules.named import NamedFunctions, helper_table
+from .analyzer.built_rules.named import NamedFunctions, helper_table, texts
 from .analyzer.rule_completeness import PAGE_HELPERS, PAGE_RULES, RuleCompleteness
 
 logger = logging.getLogger(__name__)
@@ -79,6 +79,8 @@ class RuleRereading:
         self.had_helpers = str(player) in (export_data.get('helpers') or {})
         self.old_helpers = self.own('helpers')
         self.regions = self.own('regions')
+        # What the page can count beside items: progressive items and counters it follows
+        self.resolved = texts([self.own('progression_mapping'), self.own('game_info')])
         self.found: Counter = Counter()
         self.spots = self.find_spots(sources)
         self._old_size: Optional[int] = None
@@ -125,7 +127,7 @@ class RuleRereading:
         rules that are too large for certain. `allowed` is asked only when it can matter.
         """
         named = NamedFunctions(self.world)
-        reader = BuiltRuleReader(self.player, named)
+        reader = BuiltRuleReader(self.player, named, self.world, self.resolved)
         rules: List[Tuple[Spot, Any]] = []
         done: Counter = Counter()
         size = bodies = 0

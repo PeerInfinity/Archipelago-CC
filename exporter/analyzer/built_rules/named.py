@@ -61,11 +61,11 @@ class NamedFunctions:
         for i, a in enumerate(given):
             if a is STATE:
                 parts.append('state')
-            elif is_plain(a):
+            elif is_plain(a) and not isinstance(a, type):
                 parts.append((type(a).__name__, repr(a.value) if is_option(a) else repr(a)))
             elif type(a) in CONTAINERS + (dict,) or in_reader(a):
                 return None  # it depends on the state, was made on the way, or can't be shown
-            elif i == 0 and args and '.' in func.__qualname__ and not isinstance(a, type) \
+            elif not isinstance(a, type) and i == 0 and args and '.' in func.__qualname__ \
                     and not self.is_the_worlds(a):
                 return None  # a method of one object of many: the name alone doesn't say whose
             else:

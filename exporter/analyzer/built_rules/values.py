@@ -55,11 +55,53 @@ class Num(Sym):
 
 
 class Counted:
-    """A counting node, such as the number of one item."""
-    __slots__ = ('node', 'size', 'item')
+    """A counting node, such as the number of one item. `whole`: always a whole number."""
+    __slots__ = ('node', 'size', 'item', 'whole')
 
-    def __init__(self, node: Dict[str, Any], size: int = 1, item: Optional[str] = None):
-        self.node, self.size, self.item = node, size, item
+    def __init__(self, node: Dict[str, Any], size: int = 1, item: Optional[str] = None, whole: bool = True):
+        self.node, self.size, self.item, self.whole = node, size, item, whole
+
+
+class Maybe:
+    """An element that is in its collection only where `guard` is true."""
+    __slots__ = ('guard', 'value')
+
+    def __init__(self, guard: Any, value: Any):
+        self.guard, self.value = guard, value
+
+
+def full_node(value: Any) -> Dict[str, Any]:
+    """A number, whether it depends on the state or not, as one node."""
+    num = to_num(value)
+    if not num.terms:
+        return constant_node(num.const)
+    node = num_node(num)
+    return node if num.const == 0 else {'type': 'binary_op', 'left': node, 'op': '+', 'right': constant_node(num.const)}
+
+
+def is_whole(value: Any) -> bool:
+    """Is it always a whole number? Those can be added in any order; fractions are rounded at every step."""
+    num = to_num(value)
+    return isinstance(num.const, int) and all(
+        isinstance(f, int) and (isinstance(t, Cond) or t.whole) for f, t in num.terms)
+
+
+def plus(a: Any, b: Any, sign: int = 1) -> Any:
+    """`a + b` or `a - b`."""
+    if (is_whole(a) and is_whole(b)) or not (isinstance(a, Sym) or isinstance(b, Sym)):
+        return simple(add(to_num(a), to_num(b), sign))
+    if not isinstance(b, Sym) and b == 0:
+        return a
+    if not isinstance(a, Sym) and a == 0 and sign == 1:
+        return b
+    return opaque({'type': 'binary_op', 'left': full_node(a), 'op': '+' if sign == 1 else '-',
+                   'right': full_node(b)}, [a, b], False)
+
+
+def opaque(node: Dict[str, Any], of: List[Any], whole: bool) -> 'Num':
+    """A number worked out by `node` from the values `of`, which is not looked into any more."""
+    size = 1 + sum(1 + sum(_size(t) for _, t in to_num(v).terms) for v in of)
+    return Num(0, [(1, Counted(node, size, None, whole))])
 
 
 def _size(term: Any) -> int:
@@ -123,7 +165,9 @@ def _without_opposites(kind: str, parts: List[Cond]) -> Any:
     result: List[Cond] = []
     for part in parts:
         if part.node['type'] == other:
-            kept = [n for n in part.node['conditions'] if n not in opposite]
+            kept = [n for n in part.node['conditions'] if n not in opposite and not (
+                n['type'] == 'not' and n['condition']['type'] == kind  # `a or b or (not (a or b) and c)`
+                and all(c in nodes for c in n['condition']['conditions']))]
             if not kept:
                 return None
             if len(kept) < len(part.node['conditions']):
@@ -146,6 +190,15 @@ def negate(value: Any) -> Any:
         return not value
     if value.node['type'] == 'not':
         return Cond(value.node['condition'], value.size - 1)
+    kind = value.node['type']
+    if kind in ('and', 'or'):
+        parts = _parts(kind, value)
+        if 2 * sum(p.node['type'] == 'not' for p in parts) >= len(parts):
+            # `not (not a or not b)` is `a and b`; only where fewer negations are left than before
+            other = 'or' if kind == 'and' else 'and'
+            turned = [t for p in parts for t in _parts(other, negate(p))]
+            return Cond({'type': other, 'conditions': [t.node for t in turned]}, 1 + sum(t.size for t in turned),
+                        parts=turned)
     return Cond({'type': 'not', 'condition': value.node}, value.size + 1)
 
 
@@ -216,7 +269,7 @@ def simple(value: Any) -> Any:
 
 def num_node(num: Num) -> Dict[str, Any]:
     """The terms of `num` as one node (without its constant)."""
-    result = None
+    parts = []
     for factor, term in num.terms:
         if isinstance(term, Cond):
             node = {'type': 'conditional', 'test': term.node, 'if_true': constant_node(factor),
@@ -225,13 +278,23 @@ def num_node(num: Num) -> Dict[str, Any]:
             node = term.node
         else:
             node = {'type': 'binary_op', 'left': term.node, 'op': '*', 'right': constant_node(factor)}
-        result = node if result is None else {'type': 'binary_op', 'left': result, 'op': '+', 'right': node}
-    assert result is not None
-    return result
+        parts.append(node)
+    return _sum(parts)
+
+
+def _sum(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """A long sum as a tree: hundreds of levels are too deep for the writer."""
+    if len(parts) == 1:
+        return parts[0]
+    cut = len(parts) // 2 if len(parts) > 16 else len(parts) - 1
+    return {'type': 'binary_op', 'left': _sum(parts[:cut]), 'op': '+', 'right': _sum(parts[cut:])}
 
 
 def compare(left: Any, op: str, right: Any) -> Any:
     """`left op right` for numbers of which at least one depends on the state."""
+    if not (is_whole(left) and is_whole(right)):  # as it is written: to move a part to the other side can round it
+        return Cond({'type': 'compare', 'left': full_node(left), 'op': op, 'right': full_node(right)},
+                    2 + sum(1 + _size(t) for v in (left, right) for _, t in to_num(v).terms))
     diff = add(to_num(left), to_num(right), -1)
     bound = -diff.const
     if not diff.terms:

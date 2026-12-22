@@ -3,9 +3,12 @@ the export (``rule_completeness.py``, ``rule_repair.py``).
 
 Every rule here is made up. Each one that can be read is compared with the real Python rule over many inventories.
 """
+import dataclasses
 import functools
 import itertools
 import logging
+import math
+import operator
 import re
 from collections import Counter
 from pathlib import Path
@@ -49,13 +52,17 @@ def answer(node, state):
     if kind == "state_method":
         args = [answer(a, state) for a in node["args"]]
         return getattr(state, node["method"])(args[0], P, *args[1:])
+    if kind == "helper":
+        return {"int": int, "min": min, "max": max, "sqrt": math.sqrt, "floor": math.floor, "ceil": math.ceil}[
+            node["name"]](*[answer(a, state) for a in node["args"]])
     if kind == "count_true":
         return sum(answer(n, state) for n in node["conditions"]) >= node["count"]
     if kind == "conditional":
         return answer(node["if_true" if answer(node["test"], state) else "if_false"], state)
     left, right = answer(node["left"], state), answer(node["right"], state)
-    return {"+": lambda: left + right, "*": lambda: left * right, "==": lambda: left == right,
-            ">=": lambda: left >= right, ">": lambda: left > right}[node["op"]]()
+    return {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv, "//": operator.floordiv,
+            "%": operator.mod, "**": operator.pow, "==": operator.eq, "!=": operator.ne, ">=": operator.ge,
+            ">": operator.gt, "<=": operator.le, "<": operator.lt}[node["op"]](left, right)
 
 
 # ---------------------------------------------------------------- rules that can be read
@@ -158,6 +165,115 @@ def grows_its_list(state):
     return len(fresh_list(state)) == 1 and state.has_all(names, P)
 
 
+class Purse:
+    """An object made inside a rule."""
+    worth = 2
+
+    def __init__(self, state, items):
+        self.state, self.items = state, items
+        self.total = 0
+        self.__secret = 1
+        for item in items:
+            if state.has(item, P):
+                self.total += self.worth
+
+    def __call__(self, need):
+        return self.total >= need + self.__secret
+
+    def __contains__(self, item):
+        return self.state.has(item, P)
+
+    def __getitem__(self, item):
+        return self.state.count(item, P)
+
+    def __len__(self):
+        return self.state.count("C", P)
+
+
+class BigPurse(Purse):
+    worth = 3
+
+    def __init__(self, state):
+        super().__init__(state, "AB")
+        self.total += state.count("C", P)
+
+
+@dataclasses.dataclass
+class Price:
+    item: str
+    amount: int = 2
+
+    def paid(self, state):
+        return state.count(self.item, P) >= self.amount
+
+
+def list_of_what_you_have(state, need):
+    have = []
+    for item in "ABCD":
+        if state.has(item, P):
+            have.append(item)
+    if state.has("C", P, 3):
+        have += ["C2", "C3"]
+    return len(have) >= need
+
+
+def takes_one_out(state):
+    left = ["A", "B", "C"]
+    if state.has("A", P):
+        left.remove("A")
+    return all(state.has(k, P) for k in left)
+
+
+def set_of_what_you_have(state):
+    have = {"A"}
+    if state.has("A", P):
+        have.add("A")
+    if state.has("B", P):
+        have.add("B")
+    if state.has("C", P):
+        have.add("B")
+    return len(have) >= 2
+
+
+def key_on_both_sides(state):
+    found = {}
+    if state.has("A", P):
+        found["n"] = 1
+    else:
+        found["n"] = state.count("C", P)
+    found["n"] += 1
+    return found["n"] >= 3
+
+
+def tenths(state):
+    total = 0.1
+    for item in "ABCD":
+        total += 0.1 * state.count(item, P)
+    return total
+
+
+def imports_inside(state):
+    from math import ceil as up
+    import itertools as it
+    return state.count("C", P) >= up(1.2) and len(list(it.__name__)) == 9
+
+
+def counts_down_a_list(state):
+    names, found = ["A", "B", "C"], False
+    while names:
+        found = state.has(names[-1], P) or found
+        names = names[:-1]
+    return found
+
+
+def not_both(state):
+    if not state.has("A", P):
+        return False
+    if not state.has("B", P):
+        return False
+    return True
+
+
 late = []
 for level in (1, 2, 3):
     late.append(lambda state: state.has("C", P, level))
@@ -199,6 +315,42 @@ READABLE = {
     "either but not both": lambda state: state.has("A", P) != state.has("B", P),
     "a filtered list": lambda state: any(state.has(k, P) for k in "ABCD" if k not in "AC"),
     "a fresh list each time": grows_its_list,
+    "the state's own table": lambda state: state.prog_items[P]["C"] >= 2,
+    "the state's own table, asked nicely": lambda state: not state.prog_items[P].get("C", 0),
+    "a list that depends on the state": lambda state: len([k for k in "AB" if state.has(k, P)]) < 2,
+    "whether such a list has anything": lambda state: not [k for k in "AB" if state.has(k, P)],
+    "a list with one sure element": lambda state: bool([k for k in "AB" if k == "A" or state.has(k, P)]),
+    "an element of what you have": lambda state: "B" in [k for k in "AB" if state.has(k, P)],
+    "all of what you have": lambda state: all(state.has(k, P, 2) for k in [k for k in "BC" if state.has(k, P)]),
+    "any of what you have": lambda state: any(state.has(k, P, 2) for k in [k for k in "BC" if state.has(k, P)]),
+    "a sum over what you have": lambda state: sum(n for k, n in {"A": 2, "B": 3}.items() if state.has(k, P)) >= 3,
+    **{f"{n} of a list built up": lambda state, n=n: list_of_what_you_have(state, n) for n in range(1, 7)},
+    "an element taken out": takes_one_out,
+    "a set has each element once": set_of_what_you_have,
+    "a key set on both sides": key_on_both_sides,
+    "an object made on the way": lambda state: Purse(state, "ABD")(3),
+    "an object with a parent": lambda state: BigPurse(state).total >= 5,
+    "an object that contains": lambda state: "A" in Purse(state, ""),
+    "an object with elements": lambda state: Purse(state, "")["C"] > 1,
+    "the truth of an object with a length": lambda state: not Purse(state, ""),
+    "a data class": lambda state: Price("C").paid(state) or Price("B", 1).paid(state),
+    "importing inside": imports_inside,
+    "a while loop": counts_down_a_list,
+    "none missing": not_both,
+    "some missing": lambda state: not not_both(state),
+    "a rest": lambda state: state.count("C", P) % 2 == 1,
+    "whole parts": lambda state: (state.count("C", P) + state.count("B", P)) // 2 >= 2,
+    "a square": lambda state: state.count("C", P) ** 2 > 3,
+    "a product": lambda state: state.count("C", P) * state.count("B", P) == 4,
+    "at most": lambda state: min(state.count("C", P), 2) + state.count("B", P) >= 3,
+    "at least": lambda state: max(state.count("C", P), state.count("B", P), 1) == 1,
+    "a root": lambda state: math.sqrt(state.count("C", P)) > 1.5,
+    "rounded": lambda state: int(state.count("C", P) / 2) == 1 and math.ceil(state.count("C", P) / 2) == 2,
+    **{f"tenths, {n}": lambda state, n=n: tenths(state) >= n / 10 for n in range(1, 9)},
+    **{f"tenths from the other side, {n}": lambda state, n=n: n / 10 - 0.1 <= tenths(state) - 0.1 for n in range(1, 9)},
+    "a fraction of a sum": lambda state: (state.count("C", P) + state.count("B", P)) * 0.7 >= 2.1,
+    "doubled, then a fraction": lambda state: state.count("C", P) * 2 * 0.35 >= 2.1,
+    "a number is not None": lambda state: state.count("C", P) is not None and state.has("A", P),
 }
 
 
@@ -215,6 +367,18 @@ def test_one_reader_gives_the_same_rules_as_a_new_one_for_each():
     reader = BuiltRuleReader(P)
     for rule in [*READABLE.values(), *READABLE.values()]:
         assert reader.read(rule) == BuiltRuleReader(P).read(rule)
+
+
+def test_no_negation_is_left_where_none_is_needed():
+    """The world generator loses some of them."""
+    assert BuiltRuleReader(P).read(not_both) == {"type": "and", "conditions": [check("A"), check("B")]}
+
+
+def test_a_long_sum_is_no_deep_one():
+    def depth(node):
+        return 1 + max(map(depth, node.values())) if isinstance(node, dict) else 0
+    node = BuiltRuleReader(P).read(lambda state: sum(n * state.count(f"Item {n}", P) for n in range(1, 300)) >= 9)
+    assert depth(node) < 30
 
 
 def test_reaching_a_place():
@@ -254,6 +418,39 @@ def tries(state):
         return True
 
 
+def asserts(state):
+    assert state.has("A", P)
+    return True
+
+
+def sets_a_key_sometimes(state):
+    found = {}
+    if state.has("A", P):
+        found["A"] = 1
+    return len(found) == 1
+
+
+class Watching:
+    def __setattr__(self, name, value):
+        super().__setattr__(name, not value)
+
+    def __init__(self, state):
+        self.seen = state.has("A", P)
+
+
+class Doubling:
+    def __init__(self, half):
+        self.half = half
+
+    @property
+    def half(self):
+        return self._half
+
+    @half.setter
+    def half(self, value):
+        self._half = 2 * value
+
+
 def asks_itself(state):
     return state.has("A", P) and asks_itself(state)
 
@@ -268,10 +465,18 @@ REFUSED = {
     "a comparison of an object": lambda state: trap == 1,
     "a change of the game's data": lambda state: hits.append(1) or True,
     "another player": lambda state: not state.has("A", 2),
-    "the state's own tables": lambda state: not state.prog_items[P]["A"],
     "None compared": lambda state: runs_off_the_end(state) != False,  # noqa: E712
     "a wrapped function": functools.lru_cache(lambda state: True),
-    "a list that depends on the state": lambda state: len([k for k in "AB" if state.has(k, P)]) < 2,
+    "an element of a list that depends on the state": lambda state: [k for k in "AB" if state.has(k, P)][0] == "A",
+    "numbering such a list": lambda state: any(n > 0 for n, k in enumerate([k for k in "AB" if state.has(k, P)])),
+    "the pairs of such a list": lambda state: any(b for a, b in zip([k for k in "AB" if state.has(k, P)], [0, 1])),
+    "a division by a count": lambda state: 6 // state.count("C", P) > 2,
+    "a division by a negative number": lambda state: state.count("C", P) // -2 > -2,
+    "an unknown attribute of the state": lambda state: state.stale[P],
+    "an assert that can fail": asserts,
+    "a key set on one side only": sets_a_key_sometimes,
+    "an object that watches its attributes": lambda state: Watching(state).seen,
+    "an object with a property it sets": lambda state: Doubling(2).half == 2,
     "a name that depends on the state": lambda state: not state.has("A" if state.has("B", P) else "C", P),
 }
 

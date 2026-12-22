@@ -1,16 +1,28 @@
 """Walking a rule's statements and expressions."""
 
 import ast
+import types
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..custom_rules import Unreadable
-from .calls import CallReader, Closure, Frame
-from .plain import BINARY, COMPARE, KEYS, NUMBER_COMPARE, is_option, is_plain, plain
+from .calls import CallReader, Closure, Frame, Made, ProgItems
+from .plain import BINARY, COMPARE, CONTAINERS, KEYS, NUMBER_COMPARE, OP_TEXT, is_option, is_plain, plain
 from .values import (
-    Cond, MISSING, Num, POISON, Poison, STATE, Sym, TooLarge, add, answer_like, both, choose, compare,
-    constant_node, either, negate, simple, to_num)
+    Cond, MISSING, Maybe, Num, POISON, Poison, STATE, Sym, TooLarge, add, answer_like, both, choose, compare,
+    constant_node, either, full_node, is_whole, negate, opaque, plus, simple, to_num)
 
 MAX_STEPS = 200_000
+WRAPPED = types.WrapperDescriptorType
+
+
+def known_key(key: Any) -> bool:
+    """Whether looking `key` up runs no code of the game: its == and hash are Python's own."""
+    if type(key) is tuple:
+        return all(known_key(k) for k in key)
+    if is_plain(key):
+        return True
+    return all(isinstance(getattr(type(key), n), WRAPPED) or getattr(type(key), n).__module__ == 'enum'
+               for n in ('__eq__', '__hash__') if getattr(type(key), n))
 
 
 class BuiltRuleReader(CallReader):
@@ -36,35 +48,42 @@ class BuiltRuleReader(CallReader):
             if live is False:
                 return
             if live is not True:
-                self.branch(live, frame, lambda rest=body[i:]: self.block(rest, frame), None)
+                self.branch(live, frame, lambda rest=body[i:]: self.block(rest, frame), None,
+                            frame.broke is False and frame.skipped is False)
                 return
             self.statement(statement, frame)
 
-    def enter(self, side: Callable[[], Any]) -> Any:
+    def enter(self, side: Callable[[], Any], test: Any = None) -> Any:
         self.entered += 1
         self.branches.append(self.entered)
+        self.tests.append(test)
         result = side()
         self.branches.pop()
+        self.tests.pop()
         return result
 
     def branch(self, test: Any, frame: Frame, yes: Optional[Callable[[], None]],
-               no: Optional[Callable[[], None]]) -> None:
-        """Walk both sides of a question to the state and join what they leave behind."""
+               no: Optional[Callable[[], None]], left: bool = False) -> None:
+        """
+        Walk both sides of a question to the state and join what they leave behind.
+
+        `left`: where the answer is no, the function has returned already, so its variables no longer matter.
+        """
         def flags() -> Tuple[Any, Any, Any, Any]:
             return frame.returned, frame.broke, frame.skipped, frame.value
         before, old = dict(frame.env), flags()
         ends = []
-        for side in (yes, no):
+        for side, on in ((yes, test), (no, negate(test))):
             frame.env.clear()
             frame.env.update(before)
             frame.returned = frame.broke = frame.skipped = False
             frame.value = MISSING
             if side is not None:
-                self.enter(side)
+                self.enter(side, on)
             ends.append((dict(frame.env), flags()))
         (env_yes, now_yes), (env_no, now_no) = ends
         # What a side that returned leaves in its variables no longer matters (after break it does)
-        gone_yes, gone_no = now_yes[0] is True, now_no[0] is True
+        gone_yes, gone_no = now_yes[0] is True, now_no[0] is True or left
         frame.env.clear()
         for name in {**env_yes, **env_no}:
             a, b = env_yes.get(name, MISSING), env_no.get(name, MISSING)
@@ -103,14 +122,38 @@ class BuiltRuleReader(CallReader):
         elif isinstance(s, ast.AugAssign) and isinstance(s.target, ast.Name):
             old, value = self.lookup(s.target.id, frame), self.eval(s.value, frame)
             if isinstance(old, (list, set, dict)):
-                self.change(old)
                 if type(old) is not list or not isinstance(s.op, ast.Add):
                     raise Unreadable('a change of a collection')
-                old.extend(self.items(value))
+                self.call(old.extend, [value], {})
             else:
                 frame.env[s.target.id] = self.binary(old, s.op, value)
+        elif isinstance(s, ast.AugAssign) and isinstance(s.target, (ast.Attribute, ast.Subscript)):
+            load = ast.parse(ast.unparse(s.target), mode='eval').body
+            self.assign(s.target, self.binary(self.eval(load, frame), s.op, self.eval(s.value, frame)), frame)
+        elif isinstance(s, ast.Assert):
+            if self.truth(self.eval(s.test, frame)) is not True:
+                raise Unreadable('an assert that can fail')
+        elif isinstance(s, (ast.Import, ast.ImportFrom)):
+            self.bring_in(s, frame)
         elif isinstance(s, ast.For):
             self.loop(s, frame)
+        elif isinstance(s, ast.While) and not s.orelse:
+            outer = frame.broke, frame.skipped
+            frame.broke = frame.skipped = False
+            while True:
+                test = self.truth(self.eval(s.test, frame))
+                if test is False:
+                    break
+                if test is not True:
+                    raise Unreadable('a while loop that depends on the state')
+                self.block(s.body, frame)
+                frame.skipped = False
+                stop = either(frame.returned, frame.broke)
+                if stop is True:
+                    break
+                if stop is not False:
+                    raise Unreadable('a while loop that depends on the state')
+            frame.broke, frame.skipped = outer
         elif isinstance(s, ast.Break):
             frame.broke = True
         elif isinstance(s, ast.Continue):
@@ -131,14 +174,19 @@ class BuiltRuleReader(CallReader):
                 self.assign(s.target, item, frame)
                 self.block(s.body, frame)
             return step
-        for item in self.items(self.eval(s.iter, frame)):
+        for item in self.items(self.eval(s.iter, frame), maybe=True):
             live = negate(either(frame.returned, frame.broke))
+            left = frame.broke is False and not isinstance(item, Maybe)
+            if isinstance(item, Maybe):
+                live, item = both(live, item.guard), item.value
+                if live is False:
+                    continue
             if live is False:
                 break
             if live is True:
                 one(item)()
             else:
-                self.branch(live, frame, one(item), None)
+                self.branch(live, frame, one(item), None, left)
             frame.skipped = False
         if s.orelse:
             rest = negate(frame.broke)
@@ -187,11 +235,37 @@ class BuiltRuleReader(CallReader):
             for t, v in zip(target.elts, values):
                 self.assign(t, v, frame)
         elif isinstance(target, ast.Subscript):
-            owner, key = self.eval(target.value, frame), self.eval(target.slice, frame)
+            owner = self.eval(target.value, frame, filling=True)
+            key = self.eval(target.slice, frame)
             if type(owner) is not dict:
                 raise Unreadable('a change of a collection')
-            self.change(owner)
-            owner[plain(key, 'a key')] = value
+            guard = self.guard_of(owner)
+            plain(key, 'a key')
+            waiting = self.partial.get(id(owner), {})
+            if guard is not True and key not in owner:
+                # so far only on one side of a question; the other side usually follows
+                where, old = waiting.get(key, (False, value))
+                where, value = either(where, guard), choose(guard, value, old)
+                if value is POISON:
+                    raise Unreadable('a collection that depends on the state')
+                if where is not True:
+                    self.partial.setdefault(id(owner), {})[key] = (where, value)
+                    return
+            elif guard is not True:
+                value = choose(guard, value, owner[key])
+                if value is POISON:
+                    raise Unreadable('a collection that depends on the state')
+            waiting.pop(key, None)
+            owner[key] = value
+        elif isinstance(target, ast.Attribute):
+            owner = self.eval(target.value, frame)
+            if not isinstance(owner, Made) or owner.cls.__setattr__ is not object.__setattr__ \
+                    or hasattr(getattr(owner.cls, target.attr, None), '__set__'):
+                raise Unreadable("a change of the game's own data")
+            name, guard = self.mangled(target.attr, frame), self.guard_of(owner)
+            if guard is not True:
+                value = choose(guard, value, owner.values.get(name, MISSING))
+            owner.values[name] = value
         else:
             raise Unreadable('assignment to something other than a name')
 
@@ -201,14 +275,17 @@ class BuiltRuleReader(CallReader):
                        {a.arg: self.eval(d, frame) for a, d in zip(node.args.kwonlyargs, node.args.kw_defaults)
                         if d is not None})
 
-    def eval(self, node: ast.expr, frame: Frame) -> Any:
+    def eval(self, node: ast.expr, frame: Frame, filling: bool = False) -> Any:
         self.steps += 1
         if self.steps > MAX_STEPS:
             raise TooLarge('too many steps')
         method = getattr(self, f'eval_{type(node).__name__}', None)
         if method is None:
             raise Unreadable(f'{type(node).__name__} expression')
-        return method(node, frame)
+        value = method(node, frame)
+        if not filling and self.partial.get(id(value)):
+            raise Unreadable('a collection that depends on the state')
+        return value
 
     def eval_Constant(self, node: ast.Constant, frame: Frame) -> Any:
         return node.value
@@ -217,13 +294,24 @@ class BuiltRuleReader(CallReader):
         return self.lookup(node.id, frame)
 
     def eval_Attribute(self, node: ast.Attribute, frame: Frame) -> Any:
-        return self.attribute(self.eval(node.value, frame), node.attr)
+        return self.attribute(self.eval(node.value, frame), self.mangled(node.attr, frame))
 
     def eval_Lambda(self, node: ast.Lambda, frame: Frame) -> Any:
         return self.closure(node, frame)
 
     def eval_Call(self, node: ast.Call, frame: Frame) -> Any:
         func = self.eval(node.func, frame)
+        if func is globals and not node.args and not node.keywords:
+            where: Any = frame
+            while where.func is None:
+                where = where.parent
+            return where.func.__globals__
+        if func is super and not node.args and not node.keywords:
+            where = frame
+            while where.func is None:
+                where = where.parent
+            first = where.func.__code__.co_varnames[0]
+            return self.call(func, [self.lookup('__class__', where), self.lookup(first, where)], {})
         args: List[Any] = []
         for a in node.args:
             if isinstance(a, ast.Starred):
@@ -248,10 +336,11 @@ class BuiltRuleReader(CallReader):
         rest = ast.BoolOp(node.op, node.values[1:])
         if isinstance(test, bool):
             return result if test is stop else self.eval_BoolOp(rest, frame)
-        other = self.enter(lambda: self.eval_BoolOp(rest, frame))
+        other = self.enter(lambda: self.eval_BoolOp(rest, frame), negate(test) if stop else test)
         joined = choose(test, result, other) if stop else choose(test, other, result)
-        if joined is POISON or isinstance(result, Num) or isinstance(other, Num):
-            raise Unreadable('and/or of values that are not answers')
+        if joined is POISON:  # which value it is can't be said, but whether it counts as true can
+            truth = (either if stop else both)(test, self.truth(other))
+            return Cond(truth.node, truth.size, True) if isinstance(truth, Cond) else truth
         if isinstance(result, Cond) and not result.soft and answer_like(other):
             # `a or b` and `a and b` of answers need no "not a"
             short = either(test, self.truth(other)) if stop else both(test, self.truth(other))
@@ -263,8 +352,8 @@ class BuiltRuleReader(CallReader):
         test = self.truth(self.eval(node.test, frame))
         if isinstance(test, bool):
             return self.eval(node.body if test else node.orelse, frame)
-        yes = self.enter(lambda: self.eval(node.body, frame))
-        no = self.enter(lambda: self.eval(node.orelse, frame))
+        yes = self.enter(lambda: self.eval(node.body, frame), test)
+        no = self.enter(lambda: self.eval(node.orelse, frame), negate(test))
         result = choose(test, yes, no)
         if result is POISON:
             raise Unreadable('a choice with no rule node')
@@ -282,14 +371,26 @@ class BuiltRuleReader(CallReader):
         return self.binary(self.eval(node.left, frame), node.op, self.eval(node.right, frame))
 
     def binary(self, left: Any, op: ast.operator, right: Any) -> Any:
+        if isinstance(op, (ast.BitOr, ast.BitAnd)) and all(type(v) in (bool, Cond) and not getattr(v, 'soft', False)
+                                                            for v in (left, right)):
+            return either(left, right) if isinstance(op, ast.BitOr) else both(left, right)
         if isinstance(left, Sym) or isinstance(right, Sym):
             left, right = (v.value if is_option(v) and is_plain(v) else v for v in (left, right))
             if isinstance(op, (ast.Add, ast.Sub)):
-                return simple(add(to_num(left), to_num(right), 1 if isinstance(op, ast.Add) else -1))
+                return plus(left, right, 1 if isinstance(op, ast.Add) else -1)
             if isinstance(op, ast.Mult) and not (isinstance(left, Sym) and isinstance(right, Sym)):
                 number, factor = (left, right) if isinstance(left, Sym) else (right, left)
-                return simple(add(Num(0, []), to_num(number), to_num(factor).const))
-            raise Unreadable('arithmetic on the state')
+                number, factor = to_num(number), to_num(factor).const
+                if (type(factor) is int and is_whole(number)) or (
+                        number.const == 0 and len(number.terms) == 1 and number.terms[0][0] == 1):
+                    return simple(add(Num(0, []), number, factor))
+            if type(op) not in OP_TEXT:
+                raise Unreadable('arithmetic on the state')
+            if isinstance(op, (ast.Div, ast.FloorDiv, ast.Mod)) and (isinstance(right, Sym) or right <= 0):
+                raise Unreadable('a division by the state')
+            whole = isinstance(op, (ast.Mult, ast.FloorDiv, ast.Mod)) and is_whole(left) and is_whole(right)
+            return opaque({'type': 'binary_op', 'left': full_node(left), 'op': OP_TEXT[type(op)],
+                           'right': full_node(right)}, [left, right], whole)
         sets = (set, frozenset, KEYS)
         if isinstance(op, (ast.BitOr, ast.BitAnd, ast.Sub)) and type(left) in sets and type(right) in sets:
             a, b = (frozenset(plain(v, 'a set')) for v in (left, right))
@@ -299,7 +400,10 @@ class BuiltRuleReader(CallReader):
         if isinstance(op, ast.Add) and type(left) is type(right) and type(left) in (list, tuple):
             return self.own(left + right)
         if isinstance(op, ast.Mult) and any(type(v) in (str, list, tuple) for v in (left, right)):
-            raise Unreadable('a repeated text or list')
+            many, one = (left, right) if type(left) in (str, list, tuple) else (right, left)
+            if type(one) not in (int, bool) or len(many) * one > 5_000:
+                raise Unreadable('a repeated text or list')
+            return self.own(many * one)
         return BINARY[type(op)](plain(left, 'arithmetic'), plain(right, 'arithmetic'))
 
     def eval_Compare(self, node: ast.Compare, frame: Frame) -> Any:
@@ -313,9 +417,10 @@ class BuiltRuleReader(CallReader):
             left = right
         return both(*results)
 
-    @staticmethod
-    def compare_one(left: Any, op: ast.cmpop, right: Any) -> Any:
+    def compare_one(self, left: Any, op: ast.cmpop, right: Any) -> Any:
         if isinstance(op, (ast.Is, ast.IsNot)):
+            if (left is None and isinstance(right, Num)) or (right is None and isinstance(left, Num)):
+                return isinstance(op, ast.IsNot)  # a number is never None
             for v in (left, right):
                 if isinstance(v, (Num, Poison)) or (isinstance(v, Cond) and v.soft):
                     raise Unreadable('is')
@@ -323,13 +428,24 @@ class BuiltRuleReader(CallReader):
                 if isinstance(left, Cond) or isinstance(right, Cond):
                     raise Unreadable('is')
             return (left is right) is isinstance(op, ast.Is)
+        if isinstance(op, (ast.In, ast.NotIn)) and type(right) in (list, tuple, set) \
+                and any(isinstance(v, Maybe) for v in right):
+            plain(left, 'in')  # compared below by Python's own ==
+            found = either(*[(v.guard if plain(v.value, 'in') == left else False) if isinstance(v, Maybe)
+                             else plain(v, 'in') == left for v in right])
+            return found if isinstance(op, ast.In) else negate(found)
+        if isinstance(op, (ast.In, ast.NotIn)):
+            inside = self.special(right, '__contains__')
+            if inside is not None:
+                found = self.truth(self.call(inside, [left], {}))
+                return found if isinstance(op, ast.In) else negate(found)
         if isinstance(left, Sym) or isinstance(right, Sym):
             if type(op) not in COMPARE:
                 raise Unreadable('in')
             left, right = (v.value if is_option(v) and is_plain(v) else v for v in (left, right))
             return compare(left, COMPARE[type(op)], right)
         plain(left, 'comparison')
-        plain(right, 'comparison')
+        plain(list(right) if type(right) is dict and isinstance(op, (ast.In, ast.NotIn)) else right, 'comparison')
         if isinstance(op, (ast.In, ast.NotIn)):
             return (left in right) is isinstance(op, ast.In)
         result = NUMBER_COMPARE[COMPARE[type(op)]](left, right)
@@ -339,13 +455,41 @@ class BuiltRuleReader(CallReader):
 
     def eval_Subscript(self, node: ast.Subscript, frame: Frame) -> Any:
         owner = self.eval(node.value, frame)
+        if isinstance(owner, ProgItems):
+            key = self.eval(node.slice, frame)
+            if owner.player is not None:
+                return self.held(key)
+            if key != self.player:
+                raise Unreadable('a question about another player')
+            return ProgItems(key)
+        item = self.special(owner, '__getitem__')
+        if item is not None and not isinstance(node.slice, ast.Slice):
+            return self.call(item, [self.eval(node.slice, frame)], {})
+        if isinstance(owner, str) and type(owner) is not str:
+            owner = self.text(owner)
+        if isinstance(owner, dict) and type(owner) is not dict and type(owner).__getitem__ is dict.__getitem__:
+            key = plain(self.eval(node.slice, frame), 'a key')
+            if key in owner:  # a missing key would add it
+                return dict.__getitem__(owner, key)
+            raise Unreadable(f'a missing element of {type(owner).__name__}')
         if type(owner) not in (list, tuple, str, dict, range):
             raise Unreadable(f'an element of {type(owner).__name__}')
+        if type(owner) in CONTAINERS and any(isinstance(v, Maybe) for v in owner):
+            raise Unreadable('a collection that depends on the state')
         if isinstance(node.slice, ast.Slice):
             cut = slice(*[None if p is None else plain(self.eval(p, frame), 'a slice')
                           for p in (node.slice.lower, node.slice.upper, node.slice.step)])
             return self.own(owner[cut]) if isinstance(owner, list) else owner[cut]
-        key = plain(self.eval(node.slice, frame), 'an index')
+        key = self.eval(node.slice, frame)
+        if type(owner) is dict:
+            try:
+                hash(key)
+            except TypeError as e:
+                raise Unreadable('an index') from e
+            if not known_key(key):
+                raise Unreadable(f'an index of {type(key).__name__}')
+        else:
+            plain(key, 'an index')
         if type(owner) is dict and key not in owner:
             raise Unreadable('a missing key')
         return owner[key]
@@ -399,16 +543,24 @@ class BuiltRuleReader(CallReader):
             if i == len(node.generators):
                 result.append(self.eval(node.elt, inner))
                 return
-            for item in self.items(self.eval(node.generators[i].iter, where)):
+            for item in self.items(self.eval(node.generators[i].iter, where), maybe=True):
+                guard: Any = True
+                if isinstance(item, Maybe):
+                    guard, item = item.guard, item.value
                 self.assign(node.generators[i].target, item, inner)
                 for test in node.generators[i].ifs:
-                    answer = self.truth(self.eval(test, inner))
-                    if answer is False:
+                    guard = both(guard, self.truth(self.eval(test, inner)))
+                    if guard is False:
                         break
-                    if answer is not True:
-                        raise Unreadable('a collection that depends on the state')
-                else:
+                if guard is False:
+                    continue
+                before = len(result)
+                if guard is True:
                     step(i + 1, inner)
+                else:
+                    self.enter(lambda: step(i + 1, inner), guard)
+                    result[before:] = [Maybe(both(guard, v.guard), v.value) if isinstance(v, Maybe) else Maybe(guard, v)
+                                       for v in result[before:]]
         step(0, frame)
         return result
 
@@ -416,6 +568,13 @@ class BuiltRuleReader(CallReader):
         return self.own(self._comprehension(node, frame))
 
     eval_GeneratorExp = eval_ListComp
+
+    def eval_DictComp(self, node: ast.DictComp, frame: Frame) -> Any:
+        pairs = ast.ListComp(ast.Tuple([node.key, node.value], ast.Load()), node.generators)
+        done = self._comprehension(pairs, frame)
+        if any(isinstance(v, Maybe) for v in done):
+            raise Unreadable('a collection that depends on the state')
+        return self.own({plain(k, 'a key'): v for k, v in done})
 
     def eval_SetComp(self, node: ast.SetComp, frame: Frame) -> Any:
         return self.own(set(plain(self._comprehension(node, frame), 'a set')))

@@ -81,7 +81,10 @@ def assigned_names(node: Any) -> Set[str]:
             return
         if isinstance(n, (ast.Lambda, ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
             return
-        if isinstance(n, (ast.Global, ast.Nonlocal, ast.Import, ast.ImportFrom, ast.ClassDef, ast.AsyncFunctionDef,
+        if isinstance(n, (ast.Import, ast.ImportFrom)):
+            names.update((a.asname or a.name.split('.')[0]) for a in n.names)
+            return
+        if isinstance(n, (ast.Global, ast.Nonlocal, ast.ClassDef, ast.AsyncFunctionDef,
                           ast.Yield, ast.YieldFrom, ast.Await, ast.NamedExpr)):
             raise Unreadable(f'{type(n).__name__} in a rule')
         if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load):
