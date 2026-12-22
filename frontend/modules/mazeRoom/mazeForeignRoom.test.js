@@ -25,9 +25,9 @@ const refsOf = (room) => {
 };
 
 /** A world of five Seedling rooms called r0 to r3 and home, and room `local` handed out. */
-const open = (order, local) => {
+const open = (order, local, { old = false } = {}) => {
     const rooms = [0, 1, 2, 3, 4].map((i) => roomOf({ width: 10 + i }));
-    const w = seedlingWorld({ order, rooms, home: 4 });
+    const w = seedlingWorld({ order, rooms, home: 4, old });
     const at = (n) => w.spans().find((s) => s.part.id === 'seed').offset + n;
     const go = (op) => {
         const r = w.session.apply(op);
@@ -254,6 +254,17 @@ describe('the world\'s record is a new one only when the room was written', () =
         const before = w.session.record();
         expect(foldForeignRoom(w, w.opened, rooms).what).toBe(what);
         expect(w.session.record() === before).toBe(same);
+    });
+
+    /** ⛓ Such a world gets the order of its parts with its next save (`mazeLibraryMembers.test.js`), and an unchanged CLOSE is none. ⛔ MUTANT: the field written at the CLOSE. */
+    it('a world from before it kept the order of its parts: unchanged too', () => {
+        const w = open(['seed', 'mz'], 0, { old: true });
+        const before = w.session.record();
+        expect('part_order' in before.world).toBe(false);
+        expect(foldForeignRoom(w, w.opened, returned(w)).what).toBe('unchanged');
+        expect(w.session.record() === before).toBe(true);
+        expect(foldForeignRoom(w, w.opened, returned(w, EDIT)).what).toBe('saved');
+        expect('part_order' in w.session.record().world).toBe(false);
     });
 });
 
