@@ -2557,6 +2557,12 @@
             "_comment": "leave-lab-without-close (the maintainer, 2026-12-20): the REAL maze lab, shared by the pipeline and the APWorld Editor. The pipeline's room open with one edit: the lab's own Load and the editor's Edit are refused with the approved sentences, CLOSE still saves the edit. The editor's room: a source switch and another document each leave it, nothing is saved, and the lab loads again. Runs in fast."
         },
         {
+            "id": "procgen-pipeline-saved-room-keeps-its-rugs",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "save-to-library-rugs (the maintainer, 2026-12-22): Maze demo (sphere growth) with the furniture pack and Randomly placed tiles. Both Save to library buttons are clicked; each entry holds the tiles, rugs and pillars of the compiled file, and the world compiles the same afterwards. Runs in fast."
+        },
+        {
             "id": "procgen-pipeline-lab-pages-report-the-opening",
             "enabled": true,
             "category": "procgenPipeline",
