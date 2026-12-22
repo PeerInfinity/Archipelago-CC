@@ -161,7 +161,10 @@ These attributes handle games with accumulating items (e.g., coins).
 | `ACCUMULATOR_ITEM_GROUP` | `Optional[str]` | `None` | Item group name for accumulator items. |
 | `ACCUMULATOR_ITEM_TYPE` | `Optional[str]` | `None` | Item type for accumulator items. |
 
-### Example: DLCQuest
+### Example
+
+No handler sets these at the moment: a counter that the world's own `collect()` adds up is found without them
+(`exporter/games/base/collect_counters.py`). For the coins of DLCQuest they would be:
 
 ```python
 ACCUMULATOR_RULES = [
@@ -190,7 +193,9 @@ These attributes affect how the frontend evaluates rules at runtime.
 USE_AUTO_INDIRECT_CONDITIONS = True  # Needed for can_buy_unlimited checking shop regions
 ```
 
-### Example: DLCQuest
+### Example
+
+No handler sets these two at the moment.
 
 ```python
 ADD_SPHERE_ITEMS_UPFRONT = True

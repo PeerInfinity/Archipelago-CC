@@ -11,7 +11,7 @@ by name.
 import json
 from pathlib import Path
 
-from exporter.games.official.dlcquest import DLCQuestGameExportHandler
+from exporter.games.base import GenericGameExportHandler
 from world_generator.extractors import extract_items
 
 
@@ -20,10 +20,18 @@ DLCQUEST = ROOT / "frontend/presets/dlcquest/AP_14089154938208861744/AP_14089154
 LEGACY = {"advancement", "useful", "trap"}
 
 
+class CoinHandler(GenericGameExportHandler):
+    ACCUMULATOR_RULES = [
+        {"pattern": r"^(\d+) coins?$", "extract_value": True, "target": " coins"},
+        {"pattern": r"^(\d+) coins? freemium$", "extract_value": True, "target": " coins freemium"}]
+    PROG_ITEMS_INIT = {" coins": 0, " coins freemium": 0}
+    ACCUMULATOR_ITEM_GROUP = ACCUMULATOR_ITEM_TYPE = "coins"
+
+
 def _post_processed():
     data = {"regions": {"1": {"Shore": {"locations": [{"name": "Behind Tree coins", "item": {"name": "60 coins"}}]}}},
             "items": {"1": {}}}
-    return DLCQuestGameExportHandler().post_process_data(data)["items"]["1"]
+    return CoinHandler().post_process_data(data)["items"]["1"]
 
 
 def test_accumulator_items_are_progression_by_classification():

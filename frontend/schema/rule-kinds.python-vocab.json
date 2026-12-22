@@ -185,15 +185,9 @@
    "WrapperRule"
   ],
   "exporter.games_emit_rb": [
-   "AST_all_of",
-   "And",
    "Constant",
    "False_",
-   "Has",
-   "HasAll",
-   "HasAny",
    "List",
-   "Or",
    "True_"
   ],
   "rule_builder.default_rules": [
