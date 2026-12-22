@@ -508,7 +508,7 @@ registerTest({
 });
 
 /** One painted tile on GENERATE's level, once the page is idle again. */
-const paintMadeIn = (tc, { wait, win, at, fire }) => async (label) => {
+export const paintMadeIn = (tc, { wait, win, at, fire }) => async (label) => {
   const made = () => win().__editorGenerate;
   const n = made().edits;
   fire('genEditTool', 'paint');

@@ -199,8 +199,8 @@ import {
     DIRECTED_ANCHOR_TRIES, applyDirective, describeKeptKind, directedCost, displayStaging,
     ELEMENTS_CONTROL_DEFAULT, ELEMENTS_CONTROL_LIST, elementsAskSpelling, elementsControlValue,
     elementsFromControl,
-    generateStep, generationRows, ladderCost, paletteWithTerrains, readGenerateParams,
-    skeletonCatalogue, terrainsSpelling, tileAtPoint, writeGenerateParams,
+    generateStep, generationRows, ladderCost, paletteWithTerrains, payloadStep, readGenerateParams,
+    saysItsStep, skeletonCatalogue, terrainsSpelling, tileAtPoint, writeGenerateParams,
 } from './watchGenerate.js';
 // ⛓ SLICE 7: the ONE formatter/normalizer for a skeleton spec — the identity
 // line, the URL bar and this form all spell a room the same way.
@@ -7361,6 +7361,8 @@ async function runGenerate(params, lifetime) {
             generator: 'frontend/modules/seedlingDemo/watchViewer.js (SOURCE = GENERATE)',
             seed,
             biome,
+            // ⛓ Where the ladder stands; `bounds` below can't say it at step 0 (`payloadStep`)
+            step: state.step,
             // ⛓ SLICE 4: an IDENTITY field beside seed and biome — see
             // `agreementWithPayload`. The CLI's payload carries the same one.
             roster: state.roster,
@@ -8153,7 +8155,8 @@ async function runGenerate(params, lifetime) {
         return changedControls.length === 0 ? null : changedControls.join(', ');
     }
 
-    async function goTo(target, why) {
+    /** `through`: past a step that kept nothing, as STEP goes when it is pressed again. */
+    async function goTo(target, why, { through = false } = {}) {
         busy(true);
         try {
             if (step >= target) {
@@ -8190,7 +8193,7 @@ async function runGenerate(params, lifetime) {
                     $('status').textContent += `  ·  SATURATED — ${bounds.saturationK} `
                         + 'consecutive step(s) kept nothing, so the loop stopped short of '
                         + `the target of ${bounds.obstacleTarget}`;
-                    break;
+                    if (!through) break;
                 }
             }
         } finally {
@@ -8872,8 +8875,10 @@ async function runGenerate(params, lifetime) {
 
     await show('the SKELETON');
 
-    if (gp.run || payload) {
-        await goTo(bounds.obstacleTarget, payload ? '?gen= reproduction' : 'RUN-ALL (?run=1)');
+    const loadTo = payload ? payloadStep(payload, bounds) : bounds.obstacleTarget;
+    const onScreen = saysItsStep(payload) && loadTo === 0; // the skeleton, shown above
+    if ((gp.run || payload) && !onScreen) {
+        await goTo(loadTo, payload ? '?gen= reproduction' : 'RUN-ALL (?run=1)', { through: saysItsStep(payload) });
     }
     /**
      * ── ⛓⛓⛓ THE PAYLOAD'S DIRECTIVES, REPLAYED (slice 5, re-channelled 12) ─

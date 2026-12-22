@@ -126,7 +126,7 @@ describe('testBatches', () => {
         expect(batchNeedsWebgpu('seedling-lab')).toBe(false);
         // The 11 rows moved (⚖ the maintainer 2026-12-08), by name, and only they — plus the rows added to the category
         // since: lab-edit-level-picker's (⚖ the maintainer 2026-12-10 f9883018), lab-leave-set-view's and lab-maze-wrong-room's (2026-12-21),
-        // lab-quick-repair's (2026-12-22).
+        // lab-quick-repair's and lab-last-gaps' (2026-12-22).
         const rows = substrateRows();
         expect(rows.filter((r) => testInBatch(r, 'seedling-lab')).map((r) => r.id).sort()).toEqual([
             'seedling-js-runtime-lab-apworld-door-after-bundle-measured',
@@ -145,6 +145,7 @@ describe('testBatches', () => {
             'seedling-lab-keeps-rooms',
             'seedling-lab-keeps-work',
             'seedling-lab-library-leave-warning-navigation',
+            'seedling-lab-made-level-loads-again',
             'seedling-lab-open-room-stays',
         ]);
         // Most lab rows are factory-built (the literal-registration pin above cannot

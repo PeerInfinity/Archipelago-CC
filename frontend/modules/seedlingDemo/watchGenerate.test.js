@@ -34,7 +34,7 @@ import {
     displaySolve, displayStaging, elementsAskSpelling, elementsControlValue, elementsFromControl,
     formatDirectives, generateStep, generateWithDirectives,
     generationRows, keptTemplatesOf, ladderCost, paletteFor, parseDirective, parseDirectives,
-    readGenerateParams, skeletonCatalogue, stepFromParams, tileAtPoint, writeGenerateParams,
+    payloadStep, readGenerateParams, skeletonCatalogue, stepFromParams, tileAtPoint, writeGenerateParams,
 } from './watchGenerate.js';
 import { atlasOf, terrainAt } from './procgenLevel.js';
 // ⛓ CONSTRUCTIVE SLICE 11 — the ONE edit fold, driven from this file too.
@@ -627,6 +627,38 @@ describe('?gen= — REPRODUCE the payload, then compare', () => {
         expect(a.agrees).toBe(false);
         expect(a.differences).toEqual(['level', 'trace']);
         expect(a.why).toMatch(/determinism finding across the two runtimes/);
+    });
+
+    /**
+     * ⛓ lab-last-gaps — a file made at any step comes back at that step. ⛔ MUTANTS: `payloadStep` reading the target → step 0 comes back as
+     * the last step; the check without `step` → a reproduction at another step whose level happens to be the same is not named.
+     */
+    it.each([0, 1, 3])('stops at the step the file was made at (%i), whatever the form asked for', (step) => {
+        const recipe = { seed: 9, biome: 'pre-sword', bounds: { obstacleTarget: 3 } };
+        const s = generateStep({ ...recipe, step });
+        const payload = { seed: 9, biome: 'pre-sword', step: s.step, bounds: s.bounds, level: s.record, trace: s.trace };
+        const back = generateStep({ ...recipe, bounds: payload.bounds, step: payloadStep(payload, payload.bounds) });
+        expect(back.step).toBe(step);
+        expect(agreementWithPayload(payload, back)).toMatchObject({ agrees: true, differences: [] });
+    });
+
+    it('names a step that differs, and asks nothing of a file that has none', () => {
+        const s = generateStep({ seed: 9, biome: 'pre-sword', step: 1 });
+        const payload = { seed: 9, biome: 'pre-sword', level: s.record, trace: s.trace };
+        expect(agreementWithPayload({ ...payload, step: 2 }, s).differences).toEqual(['step']);
+        for (const step of [undefined, null, -1, 1.5, '2']) {
+            expect(agreementWithPayload({ ...payload, step }, s).agrees).toBe(true);
+            expect(payloadStep({ step }, { obstacleTarget: 6 })).toBe(6);
+        }
+    });
+
+    it('a directive on the skeleton is replayed on the skeleton, not on a finished ladder', () => {
+        const base = generateStep({ seed: 1, biome: 'pre-sword', step: 0, bounds: { obstacleTarget: 6 } });
+        const made = applyDirective(base, { template: base.palette.templates[0].name }, 0);
+        const payload = { seed: 1, biome: 'pre-sword', step: made.step, bounds: made.bounds, directives: made.directives, level: made.record, trace: made.trace };
+        const back = generateWithDirectives({ seed: 1, biome: 'pre-sword', bounds: payload.bounds, step: payloadStep(payload, payload.bounds), directed: payload.directives });
+        expect(made.step).toBe(0);
+        expect(agreementWithPayload(payload, back)).toMatchObject({ agrees: true, differences: [] });
     });
 
     it('refuses a payload that is not an object, without a stack trace', () => {
