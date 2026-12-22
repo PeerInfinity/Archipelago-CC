@@ -4093,7 +4093,7 @@ const installSetArmSnapshot = (fn) => { setArmSnapshot = fn; };
  */
 /**
  * ⛓⛓ ⚖ the maintainer 2026-12-21 — **THE PERSON'S OWN SET, KEPT WHILE ANOTHER VIEW IS UP**: `{session, overlay, savedHash, library,
- * draftDue}`, or null. EDIT fills it when it is left and takes it back when it is entered. ⛔ It is the live set SESSION, never the
+ * early}`, or null (`early`: its saves the library's writer had not loaded for). EDIT fills it when it is left and takes it back when it is entered. ⛔ It is the live set SESSION, never the
  * document: an edited set's stamp is older than its contents, and `validateLevelSet` refuses that. So it has its undo too.
  * ⛔ Beside `hostSetDocument`, not in it: that one is a panel's document whose room is still open.
  */
@@ -9214,7 +9214,7 @@ async function runEditor(params, lifetime) {
         // ⛓ Asked before `roomEnded`: a room a panel still waits for comes back with the panel's document, not from here
         if (setSession && !opening.waits()) {
             keptSet = { session: setSession, overlay: heldOverlay, savedHash: setSessionSavedHash, library: librarySession,
-                draftDue: libraryLoad !== null && libraryWriter === null };
+                early: earlySaves };
         }
         if (openRoom !== null) opening.roomEnded();
     });
@@ -10112,6 +10112,8 @@ async function runEditor(params, lifetime) {
     let libraryLoad = null;
     let librarySession = { lineageId: null, parent: null };
     let libraryOrigin = null;
+    /** ⛓ The saves that wait for the writer to load (`writeEarlySaves`). */
+    let earlySaves = [];
     const libraryRecord = () => setSession?.record() ?? null;
     const withLibrary = () => (libraryLoad ??= import('./watchLibrary.js').then((m) => {
         if (!lifetime.alive()) return null;
@@ -10132,6 +10134,9 @@ async function runEditor(params, lifetime) {
                 ]),
             },
         });
+        const early = earlySaves;
+        earlySaves = [];
+        if (!writeEarlySaves(early, libraryWriter, setSession)) libraryWriter.startSession(librarySession, libraryRecord);
         return libraryWriter;
     }));
     const libraryChanged = (why) => {
@@ -10140,14 +10145,9 @@ async function runEditor(params, lifetime) {
             libraryWriter.changed(why);
             return;
         }
-        // ⛓ The first save: the record at THIS moment is what a save point saves, so it is held until the
-        // writer has loaded (an edit's draft reads the record when it fires, as always).
-        const at = setSession.record();
-        withLibrary().then((w) => {
-            if (!w) return;
-            if (why === 'op') w.changed(why);
-            else w.changed(why, at);
-        });
+        // ⛓ The first saves: held until the writer has loaded, each with the set it was made for
+        earlySaves.push({ of: setSession, library: librarySession, why, at: setSession.record() });
+        withLibrary();
     };
     const takeLevelSet = (set, overlay = null, { fromHost = false } = {}) => {
         if (!fromHost && (refuseWhileHostRoomOpen() || refuseOverRoom('levelset'))) return false;
@@ -10368,8 +10368,11 @@ async function runEditor(params, lifetime) {
         setSessionSavedHash = kept.savedHash;
         setRoomSource = setSessionRoomSource(setSession);
         showHeldSet();
-        // ⛓ Its first save was still loading the writer when EDIT was left, and that save was dropped
-        if (kept.draftDue) libraryChanged('op');
+        // ⛓ EDIT was left while its first saves still waited for the writer
+        if (kept.early.length > 0) {
+            earlySaves = kept.early;
+            withLibrary();
+        }
     };
 
     /**
