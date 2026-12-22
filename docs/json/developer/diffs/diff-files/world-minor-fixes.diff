@@ -1,3 +1,16 @@
+diff --git a/worlds/kh2/OpenKH.py b/worlds/kh2/OpenKH.py
+index 07d728347..998e292d0 100644
+--- a/worlds/kh2/OpenKH.py
++++ b/worlds/kh2/OpenKH.py
+@@ -478,7 +478,7 @@ def patch_kh2(self, output_directory):
+ 
+     self.mod_yml["title"] = f"Archipelago Seed - {self.multiworld.get_file_safe_player_name(self.player)}"
+     self.mod_yml["originalAuthor"] = "JaredWeakStrike"
+-    self.mod_yml["description"] = f"Seed {self.multiworld.seed_name} was generated for {self.multiworld.get_file_safe_player_name(self.player)} - Player {self.player} at {curr_timestamp} UTC. Have fun! \nCredit to delilahisdidi for the icons!"
++    self.mod_yml["description"] = f"Seed {self.multiworld.seed_name} was generated for {self.multiworld.get_file_safe_player_name(self.player)} - Player {self.player}. Have fun! \nCredit to delilahisdidi for the icons!"
+ 
+     openkhmod = {
+         "TrsrList.yml": yaml.dump(self.formattedTrsr, line_break="\n"),
 diff --git a/worlds/landstalker/Hints.py b/worlds/landstalker/Hints.py
 index 366925c64..54a430c58 100644
 --- a/worlds/landstalker/Hints.py

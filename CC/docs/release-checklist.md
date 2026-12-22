@@ -47,7 +47,7 @@ The merge guide categorizes each fork-modified file and explains how to handle c
 - **`README.md` / `.gitignore`** — resolve to ours by hand: `.gitattributes` says `merge=ours`, but no clone configures that driver (merge guide Category 1)
 - **`conftest.py`** — add/add with upstream's own root conftest since 0.6.8 (merge guide Category 7)
 - **Test files** — accept upstream, reapply from `test-files.diff` and `test-rule-builder-fork.diff`
-- **Bug fixes** (`alttp/Rules.py`, `landstalker/Hints.py`, `lufia2ac/Options.py`) — check if upstream fixed independently; if not, reapply from diff files
+- **Bug fixes** (`alttp/Rules.py`, `kh2/OpenKH.py`, `landstalker/Hints.py`, `lufia2ac/Options.py`) — check if upstream fixed independently; if not, reapply from diff files
 - **`settings.py`** — must keep fork modifications (`skip_required_files`)
 - **`BaseClasses.py`, `Utils.py`** — should match upstream (monkey patches handle fork functionality)
 - **`Main.py`** — carries two fork fixes (`core-files.diff`): stable sphere order, and JSON Tools artifacts kept out of the hostable `.zip`

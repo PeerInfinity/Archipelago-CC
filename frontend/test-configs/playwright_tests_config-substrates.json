@@ -787,6 +787,12 @@
             "_comment": "maze-exit-needs-step: a generated maze world, Loop mode off: the Playback Bot is sent through an exit and straight back; the player steps off the exit they stand on and on again, and is back, once. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-queue-explore-stays",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-queue-explore-ends: the world of maze-queue-walk-exit-click, Loop mode on, an unseen exit three steps from the entrance: an Explore block and a second one, then an Explore and a move out, by the Loops panel's Start button. The Explore stays in the room, and the queue runs to its end. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-queue-walk-exit-click",
             "enabled": true,
             "category": "Maze crossing gate",
@@ -1507,6 +1513,24 @@
             "_comment": "lab-maze-wrong-room (⚖ the maintainer 2026-12-21). The hosted maze lab on the row's own library database (asserted absent). A room with an edit stays open while the rooms around it move, are removed and come back; its own REMOVE is said and refuses what would drop the edit; CLOSE writes it at its number of now, also for a waiting panel. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-world-room-things",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "maze-keep-rugs-characters (⚖ the maintainer 2026-12-20 and 2026-12-22). The hosted maze lab on the row's own library database (asserted absent). A world's room with rugs (one of a pack that isn't installed), a character and an object is drawn, also in the small picture; for the Procgen Pipeline and the APWorld Editor in turn, CLOSE is refused while the object has no free tile and goes through once one is freed. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-room-page-things",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "maze-room-page-things (⚖ the maintainer 2026-12-22). The hosted maze lab, single-room page: meta_trial region_1_3 opened by name is drawn with its character; a wall moves it, Erase entity takes it and says so, UNDO brings it back; the downloaded file uploaded again gives the same room; RESET makes a room without it; a room sent by the panel keeps its character, and an ATTEMPT on the last free tile takes it, with the sentence. Frame put back. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-paint-after-load",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "maze-room-page-things. The hosted maze lab, single-room page, in EDIT: after Open, Load from box, Upload, SEND and a box loaded twice, one press paints one tile of the loaded room as one edit, Download has it once, and UNDO right after a load has nothing to undo. Frame put back. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-export-worker",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1570,7 +1594,7 @@
             "id": "seedling-lab-made-level-loads-again",
             "enabled": true,
             "category": "Seedling JS lab",
-            "_comment": "lab-last-gaps (⚖ the maintainer 2026-12-22). The hosted Seedling lab on the row's own library database (asserted absent). A generated level at the first, second and last step with an edit, with a directed attempt, and past a step that kept nothing comes back by SEND at its own step, with its edits. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
+            "_comment": "lab-last-gaps (⚖ the maintainer 2026-12-22). The hosted Seedling lab on the row's own library database (asserted absent). A generated level at the first, second and last step with an edit, with a directed attempt, and past a step that kept nothing comes back by SEND at its own step, with its edits; UNDO can be pressed at once after SEND and ?gen= when the file has an edit, and only then. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
         },
         {
             "id": "seedling-lab-keeps-made-in-edit",
@@ -2567,6 +2591,12 @@
             "enabled": true,
             "category": "procgenPipeline",
             "_comment": "leave-lab-without-close (the maintainer, 2026-12-20): the REAL maze lab, shared by the pipeline and the APWorld Editor. The pipeline's room open with one edit: the lab's own Load and the editor's Edit are refused with the approved sentences, CLOSE still saves the edit. The editor's room: a source switch and another document each leave it, nothing is saved, and the lab loads again. Runs in fast."
+        },
+        {
+            "id": "procgen-pipeline-saved-room-keeps-its-rugs",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "save-to-library-rugs (the maintainer, 2026-12-22): Maze demo (sphere growth) with the furniture pack and Randomly placed tiles. Both Save to library buttons are clicked; each entry holds the tiles, rugs and pillars of the compiled file, and the world compiles the same afterwards. Runs in fast."
         },
         {
             "id": "procgen-pipeline-lab-pages-report-the-opening",
