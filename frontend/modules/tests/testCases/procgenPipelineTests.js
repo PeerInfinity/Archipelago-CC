@@ -699,8 +699,8 @@ async function procgenPipelineSavedRoomKeepsItsRugs(testController) {
         const [id, room] = rooms.find(([, s]) => s.playable_payload.tileKinds?.length);
         panel._removeCapturedEntry(id);
         panel.message = '';
-        const own = [...root().querySelectorAll('button')].filter((b) => b.textContent === 'Save to library ▸'
-            && !b.closest('.procgen-pipeline-library-capture') && b.parentElement.textContent.includes(id));
+        const { index } = panel._stepState.tree.nodes.find((n) => n.region_id === id); // the row is labelled by it: "#0 w1"
+        const own = [...root().querySelectorAll(`.procgen-pipeline-region-substrate[data-index="${index}"]`)].map((sel) => saveIn(sel.parentElement));
         tc.assertEqual('the room has one row of its own', 1, own.length);
         await press(id, room, own[0], 'the room\'s own row');
 

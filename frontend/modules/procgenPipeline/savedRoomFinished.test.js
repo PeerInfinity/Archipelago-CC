@@ -87,6 +87,16 @@ const plainSave = (region) => captureTileGridLibraryEntry(region, {}, {
     serialize: savedThingsSerializer(tileGridSerializer), extract: tileGridPathExtractor, substrate: 'maze',
 });
 
+/** The room as the pipeline's Edit sends it to the lab, and the live region that comes back when it is closed with `payload`. */
+const openedPayload = async (region) => structuredClone((await openPipelineRoom(region)).ctx.payload);
+function closedWith(region, payload) {
+    const world = MAZE.deserializeWorld(payload);
+    return {
+        ...region, playable_payload: world, exits: world.exits, entrance: world.entrance,
+        extracted_rules: MAZE.extractPathsAndObstacles(world, { regionId: region.region_id }),
+    };
+}
+
 /** `pillars`: whether the law lets one stand in this world (the grid and spiral demos' rooms are narrow corridors). */
 const WORLDS = [
     ['sphere growth', 'maze-sphere-demo', {}, true],
@@ -142,16 +152,11 @@ describe('a saved room of a new world, later', () => {
         let rugs = 0;
         for (const region of mazeRooms(world.grid)) {
             // eslint-disable-next-line no-await-in-loop
-            const opened = await openPipelineRoom(region);
-            const payload = structuredClone(opened.ctx.payload);
+            const payload = await openedPayload(region);
             const taken = new Set([...(payload.tileKinds ?? []), ...payload.items, ...payload.exits, ...(payload.obstacles ?? []), payload.entrance]
                 .map((p) => p.y * payload.width + p.x));
             payload.tiles[[...payload.tiles].findIndex((t, i) => t === 0 && !taken.has(i))] = 1;
-            const edited = MAZE.deserializeWorld(payload);
-            const now = {
-                ...region, playable_payload: edited, exits: edited.exits, entrance: edited.entrance,
-                extracted_rules: MAZE.extractPathsAndObstacles(edited, { regionId: region.region_id }),
-            };
+            const now = closedWith(region, payload);
             const saved = save(now).payload;
             expect(roomOf(saved)).toEqual(roomOf(serializeRegionEntry(now).playable_payload));
             expect(saved.tileKinds).toEqual(fileRoom(file, region).tileKinds);
@@ -291,5 +296,13 @@ describe('ledges and pools are left out of a saved room, and the line says so (â
             if (passesOf(entry.payload).has('one-way')) ledges += 1;
         }
         expect(ledges).toBeGreaterThan(0);
+    });
+    it('a room opened with Edit and closed has its ledges as fixed parts: saved with them, nothing said, refused in a new world', async () => {
+        const { world, file } = worlds[0];
+        const region = mazeRooms(world.grid).find((r) => passesOf(fileRoom(file, r)).has('one-way'));
+        const { line, entry } = press(closedWith(region, await openedPayload(region)));
+        expect(line).toBe(lineOf(region));
+        expect(entry.payload.tileKinds).toEqual(fileRoom(file, region).tileKinds);
+        expect(MAZE.libraryEntryLoss(entry)).not.toBeNull();
     });
 });
