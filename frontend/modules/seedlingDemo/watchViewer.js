@@ -6610,6 +6610,16 @@ async function runGenerate(params, lifetime) {
     let state = null;
     let lastPayload = null;
     /**
+     * ⛓ THE LEVEL SOMEBODY HAS AS A FILE, as text: the last download, or the one `?gen=` or a SEND brought in. ⚖ the maintainer 2026-12-21: the edits
+     * in it are not unsaved. ⛓ The LEVEL and not its edit list: the same list on another seed's level is other work.
+     */
+    let keptLevel = null;
+    installWorkHeld(() => ({
+        ...workKept(),
+        generated: (state?.edits ?? []).length > 0 && JSON.stringify(state.record) !== keptLevel,
+    }));
+    lifetime.onRetire(() => installWorkHeld(workKept));
+    /**
      * ⛓⛓⛓ SLICE 6 — THE ARMED CLICK. ⛓⛓ SLICE 11 GAVE IT A SECOND KIND, AND
      * **EDITOR v3 C1 GAVE THE WHOLE THING TO `editorView`.**
      *
@@ -7961,6 +7971,8 @@ async function runGenerate(params, lifetime) {
         }
     };
 
+    /** ⛓ `readForm`'s answer when the person keeps the edited level: nothing was taken from the form. */
+    const CANCELLED = Symbol('cancelled');
     /**
      * ⛔ READ THE FORM, AND RESET THE LADDER IF ITS IDENTITY CHANGED.
      *
@@ -7973,6 +7985,7 @@ async function runGenerate(params, lifetime) {
      * whole finding was a control that edited a value nobody read).
      */
     function readForm() {
+        const owned = [payloadDropped, payload];
         /**
          * ⛔ AND THE PAYLOAD STOPS OWNING THE URL HERE, AT THE FIRST PRESS.
          *
@@ -8071,6 +8084,11 @@ async function runGenerate(params, lifetime) {
             params: elementsIsHead ? readElementParams(elementsValue) : {},
             list: urlElementList,
         });
+        // ⚖ the maintainer 2026-12-21: asked once the form is known to be good, and before anything of it is taken
+        if (!mayDrop({ by: BY_REMAKE })) {
+            [payloadDropped, payload] = owned;
+            return CANCELLED;
+        }
         const changedControls = [];
         if (nextSeed !== seed) changedControls.push('seed');
         if (nextBiome !== biome) changedControls.push('biome');
@@ -8394,6 +8412,7 @@ async function runGenerate(params, lifetime) {
      * construction without it — which is what re-running the ladder is.
      */
     $('genDirectivesClear').onclick = async () => {
+        if (!mayDrop({ by: BY_REMAKE })) return;
         busy(true);
         try {
             const n = state.directives.length;
@@ -8467,7 +8486,8 @@ async function runGenerate(params, lifetime) {
      */
     const pressForm = () => {
         try {
-            return { ok: true, changed: readForm() };
+            const changed = readForm();
+            return { ok: changed !== CANCELLED, changed };
         } catch (e) {
             $('status').className = 'bad';
             $('status').textContent = `⛔ the form was REFUSED — ${e.message}`;
@@ -8706,6 +8726,7 @@ async function runGenerate(params, lifetime) {
         a.download = `generated-s${seed}-${biome}-c${step}.json`;
         a.click();
         URL.revokeObjectURL(a.href);
+        keptLevel = JSON.stringify(lastPayload.level);
     };
 
     // ── the skeleton, before anything is drawn ───────────────────────────
@@ -8915,6 +8936,7 @@ async function runGenerate(params, lifetime) {
         await new Promise((r) => requestAnimationFrame(r));
         if (!lifetime.alive()) return;
         state = editStates(state, payload.edits);
+        keptLevel = JSON.stringify(state.record);
         certified = null;
         const out = await show(`?gen= — ${state.edits.length} manual edit(s) replayed`);
         if (!out.drew) return;
@@ -12173,7 +12195,7 @@ function wireSourceSelector(params, onSwitch) {
     showSourceFor(params);
     // ⚖ the maintainer 2026-12-21: not over a room with edits, and an edited level is asked about. Refused or cancelled, both menus go back: the address still names this arm.
     const change = (source, side) => {
-        const kept = keepWork({ by: BY_SOURCE });
+        const kept = keepWork({ by: BY_SOURCE, source });
         if (!kept || (kept.ask && window.confirm(kept.ask))) return onSwitch(source, side);
         showSourceFor(readParams());
         if (kept.refuse) sayRefused(kept.refuse);
