@@ -100,6 +100,11 @@ describe('LAVATRAP_WAND — the one-trap room, the survey\'s own boot', () => {
         expect(a.rows).toEqual([]);
     });
 
+    it('OFF without the wand: the table\'s sentence too, no gate', () => {
+        const a = askRoom(77, { on: false, items: { hasWand: false } });
+        expect(a.answer.message).toBe(off.answer.message);
+    });
+
     it('ON with a wall on every line to the trap: today\'s refusal, naming the missing stand', () => {
         const tiles = [[5, 12], [7, 12], [6, 11], [6, 13]].map(([x, y]) => [x, y, WALL]);
         const a = askRoom(77, { tiles });

@@ -2821,7 +2821,7 @@ function execWand(run, perTick, resolved, ctx) {
  * verb's own check on every tick, never the hit ledger's. A plain wand shot takes 0.5 of `hitsMax` 3 behind 30 i-frames,
  * the death is `play("die")` and a removal: no Explosion, no tag (a new visit builds the trap again).
  *
- *   · WHO: a run that holds the wand and not the Dark Suit (with the suit the tongue is a ferry, not a wall).
+ *   · WHO: a run that holds the wand. With the Dark Suit the tongue is a ferry and the planner names no trap at all.
  *   · WHERE (`lavaTrapStands`, cheap geometry only, memoised per tick): plannable cells of the two lattices in line with a
  *     live trap, outside every live trap's disc by the walk's tolerance, whose shot — the model's own, previewed against
  *     the live solids and the other traps — first stops on that trap. The trap the frontier named comes first, then any
@@ -2892,7 +2892,7 @@ export function lavaTrapStands(run) {
     const opts = solverPlanOpts(run, new Set());
     const stands = [];
     for (const trap of traps) {
-        const { x: cx, y: cy, r } = trap.disc;
+        const { x: cx, y: cy } = trap.disc;
         // the shot's farthest reach along its line: its spawn offset, then its whole flight
         const v = wandShotVelocity(RIGHT);
         const reach = wandShotSpawn(RIGHT, 0, 0).x + createWandShot('reach', 0, 0, v).lifeMax * v.vx + trap.rect.w;
@@ -2901,7 +2901,7 @@ export function lavaTrapStands(run) {
             for (let y = lo(cy); y <= cy + reach; y += pitch) {
                 for (let x = lo(cx); x <= cx + reach; x += pitch) {
                     const [dx, dy] = [cx - x, cy - y];
-                    if (Math.min(Math.abs(dx), Math.abs(dy)) > trap.rect.w || Math.hypot(dx, dy) < r) continue;
+                    if (Math.min(Math.abs(dx), Math.abs(dy)) > trap.rect.w) continue;
                     if (!outsideDiscs(traps, { x, y }, DEFAULT_TOLERANCE)) continue;
                     const direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? RIGHT : LEFT) : (dy > 0 ? DOWN : UP);
                     if (!wandShotStopsOn(run, { x, y }, direction, trap, traps)) continue;
@@ -2937,7 +2937,6 @@ function lavaTrapStandLattice(run, s) {
 /** Why this run has no `trapshot` for a lava trap (a gate row for the refusal), or null when it has one. */
 function lavaTrapGate(run) {
     const inv = run.progress('inventory') ?? {};
-    if (inv.hasDarkSuit) return { gate: 'FERRY', why: 'this run holds the Dark Suit, so the tongue carries and does not kill' };
     if (!inv.hasWand) {
         return { gate: 'ITEM', why: 'its tongue reaches 32 px and kills without the Dark Suit; the wand shoots it dead from '
             + 'outside that reach, and this run does not hold the wand (LAVATRAP_WAND)' };
@@ -7226,8 +7225,7 @@ export function exitAimFor(world, index, opts = {}) {
 export function obstacleGateFor(run, obstacle) {
     // ⛓ hammer-phase LAVATRAP-WAND (OFF: null, as before): why this run has no shot at the trap
     if (LAVATRAP_WAND.enabled && isLavaTrapObstacle(obstacle)) {
-        const g = lavaTrapGate(run);
-        return g?.gate === 'FERRY' ? null : g;
+        return lavaTrapGate(run);
     }
     if (obstacle?.kind !== 'solid') return null;
     if (obstacle.tag === 'finaldoor') {
