@@ -440,12 +440,12 @@
     "world_directory": "earthbound"
   },
   "Factorio": {
-    "exporter_path": "exporter/games/official/factorio.py",
-    "exporter_size": 9050,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Factorio",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Factorio.yaml",
     "world_directory": "factorio"
@@ -473,12 +473,12 @@
     "world_directory": "ff1"
   },
   "Final Fantasy Mystic Quest": {
-    "exporter_path": "exporter/games/official/ffmq.py",
-    "exporter_size": 14321,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Final Fantasy Mystic Quest",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Final Fantasy Mystic Quest.yaml",
     "world_directory": "ffmq"
@@ -594,12 +594,12 @@
     "world_directory": "kh2"
   },
   "Kirby's Dream Land 3": {
-    "exporter_path": "exporter/games/official/kdl3.py",
-    "exporter_size": 10312,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Kirby's Dream Land 3",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Kirby's Dream Land 3.yaml",
     "world_directory": "kdl3"
@@ -627,12 +627,12 @@
     "world_directory": "lingo"
   },
   "Links Awakening DX": {
-    "exporter_path": "exporter/games/official/ladx.py",
-    "exporter_size": 7468,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Links Awakening DX",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Links Awakening DX.yaml",
     "world_directory": "ladx"
@@ -847,12 +847,12 @@
     "world_directory": "procgen_maze_worldgen"
   },
   "Raft": {
-    "exporter_path": "exporter/games/official/raft.py",
-    "exporter_size": 6659,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Raft",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Raft.yaml",
     "world_directory": "raft"
@@ -1254,12 +1254,12 @@
     "world_directory": "yachtdice"
   },
   "Yoshi's Island": {
-    "exporter_path": "exporter/games/official/yoshisisland.py",
-    "exporter_size": 9413,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Yoshi's Island",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Yoshi's Island.yaml",
     "world_directory": "yoshisisland"
