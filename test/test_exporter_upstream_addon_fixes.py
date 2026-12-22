@@ -47,10 +47,8 @@ def test_folder_discovery_registers_a_handler_per_handler_module():
     names = set()
     for subdir in games.HANDLER_DIRECTORIES:
         names |= set(_listdir_modules(subdir))
-    # Every registered handler is one of the scanned modules, and there are many. The floor was 40 until
-    # js-helpers-removal (2026-11-29) deleted 12 game handlers (44 → 32).
-    assert set(discovered) <= names
-    assert len(discovered) >= 30, len(discovered)
+    # A module without a handler, or one that fails to import, would be missing here (discovery only warns)
+    assert names and set(discovered) == names
 
 
 def test_zero_handlers_is_not_silent(monkeypatch, caplog):

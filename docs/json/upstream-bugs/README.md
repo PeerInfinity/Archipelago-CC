@@ -22,7 +22,7 @@ Each page opens with a "Live upstream as of `<sha>`" line, which says whether th
 
 | Bug | Status | Description |
 |-----|--------|-------------|
-| [Belt Speed Dead Code](./satisfactory/belt-speed-dead-code.md) | Workaround in fork | Belt speed rule callable never invoked with `(state)`, always evaluates truthy |
+| [Belt Speed Dead Code](./satisfactory/belt-speed-dead-code.md) | No effect on the export | Belt speed rule callable never invoked with `(state)`, always evaluates truthy |
 
 ### APWorld Manager
 

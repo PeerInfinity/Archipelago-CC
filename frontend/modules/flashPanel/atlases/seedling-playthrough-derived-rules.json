@@ -8,8 +8,8 @@
   "witnessMd5": "2e4e3caad3c894a7e8877f255ae2de56"
  },
  "counts": {
-  "rows": 99,
-  "regions": 47,
+  "rows": 100,
+  "regions": 48,
   "excluded": 2
  },
  "excluded": [
@@ -438,6 +438,20 @@
    "atlas": {
     "region_id": "level_14",
     "exit_id": "out_stairsdown_32_64"
+   },
+   "rule": {
+    "rule": "True_"
+   }
+  },
+  {
+   "key": "level_17|@Level 017 - Chest",
+   "kind": "location",
+   "region": "level_17",
+   "name": "Level 017 - Chest",
+   "arrival": "landing 3,3",
+   "atlas": {
+    "region_id": "level_17",
+    "location": "Level 017 - Chest"
    },
    "rule": {
     "rule": "True_"

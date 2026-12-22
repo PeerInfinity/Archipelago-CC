@@ -25,6 +25,16 @@ PAGE_NAMES = frozenset({
     'regions', 'locations', 'items', 'groups', 'dungeons', 'hat_type_to_item'})
 # Names the exporter itself writes for something the page resolves from the attribute that follows
 EXPORTER_NAMES = frozenset({'multiworld', 'options', 'logic'})
+# Rule kinds the page answers before it looks for a helper of that name (ruleBuilderEvaluator.js). Most are Rule
+# Builder rules, which the exporter knows from Rule Builder itself; these are the others.
+PAGE_RULES = frozenset({
+    'AST_all_of', 'AST_any_of', 'AST_block', 'AST_count_true', 'AST_dict_lambda_lookup', 'AST_function_call',
+    'AST_location_rule_ref', 'AST_placement_lookup', 'AST_placement_search', 'AST_prog_item_count',
+    'AST_weighted_count_true', 'Attribute', 'Constant', 'Count', 'CountCheck', 'CountGroupUnique',
+    'EntranceAccessRule', 'ItemCheck', 'List', 'Name', 'StateMethod', 'Tuple', 'WorldAttribute', 'bool',
+    'unique_count', 'weighted_sum'})
+# Kinds that say the analyzer found no form for a part of the rule; the page answers none of them
+UNREADABLE_KINDS = frozenset({'error', 'setting_in', 'unknown'})
 
 _YES_NO = frozenset({'item_check', 'and', 'or', 'not', 'compare', 'can_reach'})
 
@@ -59,6 +69,20 @@ class RuleCompleteness:
     def missing(self, rule: Any) -> Optional[str]:
         """What the rule lacks, in words; None if nothing is visibly missing."""
         return self._missing(rule, ())
+
+    def unreadable(self, rule: Any) -> bool:
+        """Has a part of the rule, or of a helper it calls, no form that the page can read?"""
+        seen: Set[str] = set()
+        todo = [rule]
+        while todo:
+            for node in _nodes(todo.pop()):
+                name = node.get('name')
+                if node.get('type') in UNREADABLE_KINDS:
+                    return True
+                if node.get('type') == 'helper' and name in self.helpers and name not in seen:
+                    seen.add(name)
+                    todo.append(self.helpers[name])
+        return False
 
     def _missing(self, rule: Any, params: Iterable[str]) -> Optional[str]:
         nodes = list(_nodes(rule))

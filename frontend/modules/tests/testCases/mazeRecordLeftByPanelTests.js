@@ -1,0 +1,171 @@
+/**
+ * In-app: a maze on Record, and which visit gets saved (⚖ the maintainer 2026-12-21).
+ *
+ *   maze-record-left-by-panel — Loop mode, the maze on Record, a recording of an earlier visit still unsaved. The player takes some
+ *     steps by real key presses and clicks an exit in the Exits panel (the one the queue wants) or the Regions panel (another one):
+ *     nothing is saved, the block stays on Record, and the Loops panel says so. Then the same room by its door: that visit is saved.
+ *
+ *   maze-record-after-bot-block — a Bot block walks the first maze into the second one, which is on Record. Real key presses walk
+ *     it to its door: it is saved with those steps.
+ *
+ * Both load the world of `maze-queue-walk-exit-click`, set the discovery mode, the Exits panel's click setting, "Show all regions" and
+ * the queue themselves, and put them back; what they saved is removed.
+ */
+import { registerTest } from '../testRegistry.js';
+import { getPanelInstance } from '../../mazeRoom/index.js';
+import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { getGameStateSingleton } from '../../gameState/singleton.js';
+import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import { buildContext } from '../../tutorials/tutorialContext.js';
+import discoveryStateSingleton from '../../discovery/singleton.js';
+import { getSavedQueues, clearForRegion } from '../../loops/savedQueueStore.js';
+import { loopWorld, ROOM, WANTED, OTHER, QUEUE_END } from './mazeLeaveEndsWalkTests.js';
+
+const KEY = { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' };
+/** The keys from the entrance of each room through its door; the last one is the door itself and is no recorded step. */
+const WAY = { [ROOM]: 'RDDLL', [WANTED.to]: 'DDRRRDDD' };
+
+/** Load the world, Loop mode on, the panels open; `play(rig)`; then everything back as it was. */
+async function inLoopWorld(tc, name, play) {
+    const gs = getGameStateSingleton();
+    const ctx = buildContext({ eventBus: tc.eventBus });
+    const p = () => getPanelInstance();
+    const loops = () => centralRegistry.getPublicFunction('loops', 'getLoopState')?.();
+    const loopMode = async (on) => {
+        if (gs.isLoopModeActive !== on) tc.eventBus.publish('loops:setLoopMode', { action: on ? 'enable' : 'disable', activatePanel: false }, 'tests');
+        return tc.pollForCondition(() => gs.isLoopModeActive === on, `Loop mode ${on ? 'on' : 'off'}`, 10000, 25);
+    };
+    const showAll = () => document.querySelector('#show-all-regions');
+    const setShowAll = (on) => { const box = showAll(); if (box && box.checked !== on) { box.checked = on; box.dispatchEvent(new Event('change')); } };
+    let [allShown, autoRestart, hash] = [false, null, null];
+
+    const rig = {
+        gs, p, loops,
+        open: (panelId) => tc.eventBus.publish('ui:activatePanel', { panelId }, 'tests'),
+        press: (keys) => { for (const k of keys) p().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: KEY[k], bubbles: true })); },
+        saved: (room) => getSavedQueues(hash, room, 'maze').map((s) => `${s.actions.reduce((n, a) => n + (a.loops ?? 1), 0)} steps, out by ${s.departureExitId}`).join('; ') || 'nothing',
+        said: () => { const el = document.querySelector('#loop-feedback-banner'); return el && el.style.display !== 'none' ? el.textContent : ''; },
+        /** A new loop with both rooms queued, `modes` for them, and the queue started. True once it waits for the player in `at`. */
+        start: async (what, modes, at) => {
+            const L = loops();
+            L.clearQueue();
+            const home = await tc.pollForCondition(() => p()?.currentRegionId === ROOM && gs.getCurrentRegion() === ROOM && p().externalInventory !== null, `${what}: the player is in ${ROOM}`, 15000, 25);
+            tc.reportCondition(`${what}: the player is in ${ROOM}`, !!home);
+            if (!home) return false;
+            gs.updatePath(WANTED.to, WANTED.name, ROOM);
+            gs.updatePath(QUEUE_END.to, QUEUE_END.name, WANTED.to);
+            L.setBlockMode(ROOM, 1, modes[0]);
+            L.setBlockMode(WANTED.to, 1, modes[1]);
+            L.startProcessing();
+            const waits = await tc.pollForCondition(() => L.livePlayRegion() === at && p().currentRegionId === at && gs.getCurrentRegion() === at, `${what}: the queue waits for the player in ${at}`, 15000, 25);
+            tc.reportCondition(`${what}: the queue waits for the player in ${at}`, !!waits);
+            return !!waits;
+        },
+    };
+    try {
+        await ctx.setSetting(MAZE_VIEW_SETTING, 'js');
+        await ctx.setSetting('moduleSettings.exits.clickActions', { enabled: true, exit: { 'path.takeExit': 'now' } });
+        await loopMode(false); // so that Loop mode on says the load is through
+        const rules = await loopWorld();
+        rules.preset_sidecars['1'][WANTED.to].playable_payload.items = []; // steps only
+        const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: name }, 'tests');
+        await loaded;
+        await tc.stateManager.pingWorker('after-rules-load', 5000);
+        const ready = await tc.pollForCondition(() => gs.isLoopModeActive, 'the load is through, Loop mode is on', 15000, 25);
+        tc.reportCondition('the load is through, Loop mode is on', !!ready);
+        if (!ready) return tc.getOverallResult();
+        await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
+        for (const [region, data] of tc.stateManager.getStaticData().regions) {
+            discoveryStateSingleton.discoverRegion(region);
+            for (const exit of data.exits ?? []) discoveryStateSingleton.discoverExit(region, exit.name);
+        }
+        for (const id of ['mazeRoomPanel', 'regionsPanel', 'exitsPanel', 'loopsPanel']) rig.open(id);
+        await tc.pollForCondition(() => !!p() && !!showAll() && !!document.querySelector('#loop-feedback-banner'), 'the panels are there', 15000, 25);
+        allShown = !!showAll()?.checked;
+        setShowAll(false); // ticked, a click shows the region behind the exit
+        autoRestart = loops().autoRestartQueue;
+        loops().setAutoRestartQueue(false);
+        gs.maxMana = gs.currentMana = 5000; // no walk here runs out
+        hash = loops()._rulesHash();
+        for (const room of [ROOM, WANTED.to]) clearForRegion(hash, room, 'maze');
+        await play(rig);
+    } catch (error) {
+        tc.reportCondition(`error-free: ${error.message}`, false);
+    } finally {
+        if (autoRestart !== null) loops()?.setAutoRestartQueue(autoRestart);
+        loops()?.clearQueue();
+        if (hash !== null) for (const room of [ROOM, WANTED.to]) clearForRegion(hash, room, 'maze');
+        p()?._visualizer?.stop();
+        setShowAll(allShown);
+        await loopMode(false);
+        await ctx.restoreSettings();
+        ctx.dispose();
+    }
+    return tc.getOverallResult();
+}
+
+const leftByPanel = (tc) => inLoopWorld(tc, 'maze-record-left-by-panel', async ({ gs, loops, open, press, saved, said, start }) => {
+    const find = {
+        'the Exits panel': (exit) => [...document.querySelectorAll('.exit-card[data-exit]')].find((el) => JSON.parse(decodeURIComponent(el.dataset.exit)).name === exit.name),
+        'the Regions panel': (exit) => [...document.querySelectorAll('.regions-panel-container .exit-wrapper')].find((el) => el.textContent.includes(exit.name) && el.textContent.includes(exit.to)),
+    };
+    // A visit nobody saves: the room on Manual, walked to its door.
+    if (!await start('an earlier visit', ['manual', 'manual'], ROOM)) return;
+    press(WAY[ROOM]);
+    tc.assertEqual('the earlier visit went out by the door, and nothing is saved', `${WANTED.to}, nothing`, `${gs.getCurrentRegion()}, ${saved(ROOM)}`);
+
+    for (const [panel, exit] of [['the Exits panel', WANTED], ['the Regions panel', OTHER]]) {
+        const what = `${panel}, ${exit.name}`;
+        if (!await start(what, ['record', 'manual'], ROOM)) return;
+        press(WAY[ROOM].slice(0, 2));
+        open(panel === 'the Exits panel' ? 'exitsPanel' : 'regionsPanel');
+        if (panel === 'the Regions panel') tc.eventBus.publish('ui:navigateToRegion', { regionName: ROOM }, 'commonUI'); // a registered publisher of it
+        const shown = await tc.pollForValue(() => find[panel](exit), `${what} is shown`, 15000, 50);
+        tc.reportCondition(`${what} is shown`, !!shown);
+        if (!shown) return;
+        shown.click();
+        const told = await tc.pollForCondition(() => gs.getCurrentRegion() === exit.to && said() !== '', `${what}: the player is in ${exit.to} and is told`, 4000, 20);
+        tc.reportCondition(`${what}: the player is in ${exit.to} and is told`, !!told);
+        tc.assertEqual(`${what}: the line`, `Recording of ${ROOM} not saved: you left without walking through its door.`, said());
+        tc.assertEqual(`${what}: nothing is saved, the room stays on Record`, 'nothing, record', `${saved(ROOM)}, ${loops().getBlockMode(ROOM, 1)}`);
+        tc.assertEqual(`${what}: the queue ${exit === WANTED ? 'goes on' : 'is paused until the next loop'}`, exit !== WANTED, loops()._queuePausedUntilReset);
+    }
+
+    if (!await start('by the door', ['record', 'manual'], ROOM)) return;
+    press(WAY[ROOM]);
+    tc.assertEqual('by the door: this visit is saved, the room is on Playback', `${WAY[ROOM].length - 1} steps, out by ${WANTED.name}, playback`, `${saved(ROOM)}, ${loops().getBlockMode(ROOM, 1)}`);
+});
+
+const afterBotBlock = (tc) => inLoopWorld(tc, 'maze-record-after-bot-block', async ({ gs, p, loops, press, saved, start }) => {
+    const room = WANTED.to;
+    if (!await start('a Bot block walks in', ['bot', 'record'], room)) return;
+    const at = () => `${p().state.player_pos.x},${p().state.player_pos.y}`;
+    const from = at();
+    press(WAY[room][0]);
+    const to = `${from.split(',')[0]},${Number(from.split(',')[1]) + 1}`;
+    tc.assertEqual('the first key press moves the player', to, at());
+    press(WAY[room].slice(1));
+    tc.assertEqual('the keys lead out by the door', QUEUE_END.to, gs.getCurrentRegion());
+    tc.assertEqual('the room is saved with those steps', `${WAY[room].length - 1} steps, out by ${QUEUE_END.name}, playback`, `${saved(room)}, ${loops().getBlockMode(room, 1)}`);
+});
+
+registerTest({
+    id: 'maze-record-left-by-panel',
+    name: 'Maze on Record: left by a panel nothing is saved, left by its door the visit is',
+    description: 'A generated maze world in Loop mode, the first room on Record, an earlier visit still unsaved. An exit clicked in the Exits panel or '
+        + 'the Regions panel saves nothing: the room stays on Record, and the Loops panel says so. By its door the visit is saved.',
+    testFunction: leftByPanel,
+    category: 'Maze crossing gate',
+    enabled: false,
+});
+
+registerTest({
+    id: 'maze-record-after-bot-block',
+    name: 'Maze on Record after a Bot block: the keys work, and the visit is saved as played',
+    description: 'A generated maze world in Loop mode. A Bot block walks the first maze into the second, which is on Record; key presses walk it to its '
+        + 'door, and it is saved with those steps.',
+    testFunction: afterBotBlock,
+    category: 'Maze crossing gate',
+    enabled: false,
+});

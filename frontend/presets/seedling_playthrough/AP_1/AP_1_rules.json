@@ -1167,10 +1167,7 @@
             "name": "level_12__r13c6 -> level_5__r1c1",
             "connected_region": "level_5__r1c1",
             "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
+              "rule": "True_"
             }
           }
         ],
@@ -1933,10 +1930,7 @@
             "name": "level_16__r3c7 -> level_17",
             "connected_region": "level_17",
             "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "L16 flag 0: rope@32,16 cleared"
-              }
+              "rule": "True_"
             }
           }
         ],
@@ -1962,10 +1956,7 @@
             "name": "level_17 -> level_16__r3c7",
             "connected_region": "level_16__r3c7",
             "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "L16 flag 0: rope@32,16 cleared"
-              }
+              "rule": "True_"
             }
           }
         ],
