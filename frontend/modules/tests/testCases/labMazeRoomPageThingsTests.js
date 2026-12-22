@@ -12,6 +12,7 @@ import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 const WAIT = 20000;
 const ROW = 'maze-lab-room-page-things';
 const PAINT_ROW = 'maze-lab-paint-after-load';
+const ATTEMPT_ROW = 'maze-lab-attempt-undo';
 const PRESET = 'meta_trial';
 const REGION = 'region_1_3';
 /** A corridor whose tiles all hold a key; the character stands in the nook below it, the only free tile. */
@@ -186,6 +187,74 @@ const testPaintAfterLoad = (tc) => inRoomPage(tc, async ({ lab, at, said, level,
   tc.assertEqual('…its edits are part of the room, and are not made again', 0, state().edits);
   at('labUndo').click();
   await wait(() => said().startsWith('nothing to undo') && level().tiles[SPOT.y * 7 + SPOT.x] === 0, '…and UNDO has nothing to undo');
+});
+
+// ⛓ maze-lab-attempt-undo (⚖ the maintainer 2026-12-22) — UNDO takes back an ATTEMPT, then the edits before it, by the page's own
+// buttons, in a room without things and in one with a character. The cases are `mazeRoom/mazeLabAttemptUndo.test.js`. ⛔ MUTANTS: the
+// ATTEMPT press adopts the state with its old edits → "the wall is there" reds; the tool mounted on `session` itself → "the next
+// press" reds; `undoOn` without the state before → "UNDO takes the ATTEMPT back" reds.
+const testAttemptUndo = (tc) => inRoomPage(tc, async ({ lab, at, said, level, wait, paint, clickCell, source, download, state }) => {
+  const W = 9;
+  const tileAt = ({ x, y }) => level().tiles[y * W + x];
+  const attempt = async (label) => {
+    source('generate');
+    const button = () => at('labRoster').querySelector('button[data-template="wall-segment"]');
+    if (!await wait(() => button() !== null, `${label}: the wall template is offered`)) return null;
+    for (const [key, value] of [['ori', 'h'], ['len', '1']]) button().parentElement.querySelector(`select[data-key="${key}"]`).value = value;
+    const before = state().directives.length;
+    button().click();
+    if (!await wait(() => state().directives.length === before + 1 && state().directives.at(-1).outcome === 'KEPT', `${label}: an ATTEMPT is kept`)) return null;
+    return state().directives.at(-1).at;
+  };
+  for (const [label, things] of [['without things', []], ['with a character', [{ ...GUARD, x: 1, y: 1 }]]]) {
+    lab.box.value = JSON.stringify({ seed: 6, level: { ...plainRoom(W), things } });
+    lab.sendButton.click();
+    if (!await wait(() => level().width === W && state().edits === 0 && state().directives.length === 0 && (level().things ?? []).length === things.length, `${label}: the room is loaded`)) return;
+    const first = JSON.stringify(level());
+
+    const landed = await attempt(label);
+    if (!landed) return;
+    const spot = { x: landed.tx, y: landed.ty };
+    source('edit');
+    at('labUndo').click();
+    if (!await wait(() => JSON.stringify(level()) === first && state().directives.length === 0 && said().startsWith('took back the ATTEMPT'), `${label}: UNDO takes the ATTEMPT back, and says so`)) return;
+
+    paint('wall', spot);
+    paint('floor', spot);
+    if (!await wait(() => state().edits === 2 && tileAt(spot) === 0, `${label}: wall and floor painted where it stood`)) return;
+    const painted = JSON.stringify(level());
+    const again = await attempt(`${label}, again`);
+    tc.assertEqual(`${label}: the same ATTEMPT lands at the same place`, JSON.stringify(landed), JSON.stringify(again));
+    tc.reportCondition(`${label}: the wall is there straight after KEPT`, tileAt(spot) === 1);
+    source('edit');
+    await wait(() => tileAt(spot) === 1 && at('editNote').textContent === 'no manual edits since the last ATTEMPT.', `${label}: …and in EDIT, where the note says what is counted`);
+
+    const free = [{ x: 4, y: 4 }, { x: 6, y: 4 }].find((c) => c.x !== spot.x || c.y !== spot.y);
+    at('labPalette').querySelector('button[data-type="wall"]').click();
+    at('labUndo').click();
+    if (!await wait(() => JSON.stringify(level()) === painted && state().edits === 2, `${label}: UNDO takes it back again, the two edits stay`)) return;
+    at('labRedo').click();
+    await wait(() => tileAt(spot) === 1 && state().edits === 0 && said().startsWith('brought back the ATTEMPT'), `${label}: REDO brings it back`);
+    at('labUndo').click();
+    clickCell(free);
+    await wait(() => state().edits === 3 && tileAt(free) === 1 && tileAt(spot) === 0, `${label}: the next press of the armed tool goes into the room on screen`);
+    const { edits, level: saved, ...rest } = JSON.parse(await download() ?? '{}');
+    tc.assertEqual(`${label}: …and into the file`, `3/${JSON.stringify(level())}`, `${edits?.length}/${JSON.stringify(saved)}`);
+    tc.reportCondition(`${label}: …which holds no earlier state`, !JSON.stringify(rest).includes('beforeAttempt'));
+    for (let i = 0; i < 3; i += 1) at('labUndo').click();
+    await wait(() => JSON.stringify(level()) === first && state().edits === 0, `${label}: three more UNDOs give the first room`);
+  }
+});
+
+registerTest({
+  id: ATTEMPT_ROW,
+  name: 'Maze lab: UNDO takes back an ATTEMPT, then the edits before it',
+  description: 'maze-lab-attempt-undo (⚖ the maintainer 2026-12-22): the hosted maze lab, single-room page, a room without things and one with a '
+    + 'character. A kept ATTEMPT is taken back by UNDO and brought back by REDO; its wall stands where a wall and floor were painted '
+    + 'before; the armed tool paints the room on screen afterwards; the file holds that room; more UNDOs give the first room. Frame put back.',
+  testFunction: testAttemptUndo,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
 });
 
 registerTest({

@@ -1525,6 +1525,12 @@
             "_comment": "maze-room-page-things. The hosted maze lab, single-room page, in EDIT: after Open, Load from box, Upload, SEND and a box loaded twice, one press paints one tile of the loaded room as one edit, Download has it once, and UNDO right after a load has nothing to undo. Frame put back. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-attempt-undo",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "maze-lab-attempt-undo. The hosted maze lab, single-room page, a room without things and one with a character: UNDO takes back a kept ATTEMPT and then the edits before it, REDO brings it back, its wall stands where a wall and floor were painted before, the armed tool then paints the room on screen, and the file holds that room. Frame put back. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-export-worker",
             "enabled": true,
             "category": "Lab sets: maze",
