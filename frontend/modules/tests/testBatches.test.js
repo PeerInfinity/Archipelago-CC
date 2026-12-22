@@ -139,6 +139,8 @@ describe('testBatches', () => {
             'seedling-js-runtime-lab-library-running-version-held',
             'seedling-js-runtime-lab-rules-alone-plays',
             'seedling-js-runtime-lab-sets-list-loads-version',
+            'seedling-lab-keeps-generated',
+            'seedling-lab-keeps-rooms',
             'seedling-lab-keeps-work',
             'seedling-lab-library-leave-warning-navigation',
             'seedling-lab-open-room-stays',
