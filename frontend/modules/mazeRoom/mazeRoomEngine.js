@@ -3602,7 +3602,24 @@ export function generateMaze(config) {
 // shared/procgen/spatialPrimitives.js. They're imported at the top
 // of this file.
 
-function pickReachableFloorTile(world, rng, excluded) {
+/**
+ * Is (x, y) the last free tile beside a way out? Then a locked check there shuts it: a player who arrives on that
+ * exit without the item can't step off and on again to leave. A tile is free when it is floor, no way out itself and
+ * holds no obstacle. The entrance counts as a way out because the way back becomes an exit on that tile only after
+ * the placement (`insertBackExit`). The placer can't tell a start room, which gets none, so a check may move there too.
+ */
+function shutsWayOut(world, x, y) {
+    const wayOut = (cx, cy) => isExit(world, cx, cy) || isEntrance(world, cx, cy);
+    const beside = (cx, cy) => INPUTS.map((input) => [cx + DELTAS[input].dx, cy + DELTAS[input].dy]);
+    return beside(x, y).some(([ex, ey]) => wayOut(ex, ey) && !beside(ex, ey).some(([nx, ny]) => (
+        !(nx === x && ny === y) && isFloor(world, nx, ny) && !wayOut(nx, ny) && !getObstacle(world, nx, ny))));
+}
+
+/**
+ * One draw over the free reachable tiles. A `locked` check whose drawn tile would shut a way out (`shutsWayOut`) goes
+ * to the next tile in the same list that shuts none, from the end on to the start; when every tile shuts one it stays.
+ */
+function pickReachableFloorTile(world, rng, excluded, { locked = false } = {}) {
     const width = world.width;
     // ⛓ The reachable list as tile indices, in discovery order (see
     // `reachableTiles`): each reachable tile once, so the ONE draw below is
@@ -3630,12 +3647,16 @@ function pickReachableFloorTile(world, rng, excluded) {
     for (const cell of order) if (isCandidate(cell)) count++;
     if (count === 0) return null;
     let pick = Math.floor(rng.next() * count);
-    for (const cell of order) {
-        if (!isCandidate(cell)) continue;
-        if (pick === 0) return { x: cell % width, y: Math.floor(cell / width) };
-        pick--;
+    const tileOf = (cell) => ({ x: cell % width, y: Math.floor(cell / width) });
+    const drawn = order.findIndex((cell) => isCandidate(cell) && pick-- === 0);
+    const tile = tileOf(order[drawn]);
+    if (!locked || !shutsWayOut(world, tile.x, tile.y)) return tile;
+    for (let i = 1; i < order.length; i++) {
+        const cell = order[(drawn + i) % order.length];
+        const next = tileOf(cell);
+        if (isCandidate(cell) && !shutsWayOut(world, next.x, next.y)) return next;
     }
-    return null;
+    return tile;
 }
 
 // Single-key gate pairs the placer tries to realise via the cut-vertex
@@ -4016,7 +4037,7 @@ export function placeFromRules(world, input = {}) {
             ...placed_logic_gates.map((g) => g.position),
             ...placed_items.map((p) => p.position),
         ];
-        const tile = pickReachableFloorTile(world, rng, excluded);
+        const tile = pickReachableFloorTile(world, rng, excluded, { locked: !isTrueRule(rule) });
         if (!tile) continue;
 
         const item_id = itemByLocation[location_id];
