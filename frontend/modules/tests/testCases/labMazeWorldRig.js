@@ -53,9 +53,10 @@ export async function worldRig(tc, { library, doc }, levelsOf) {
     upload.dispatchEvent(new (win().Event)('change', { bubbles: true }));
     return wait(() => loadNote().textContent.startsWith('LOADED the world') && set()?.world != null && set().mounted, label);
   };
-  const openSeedling = (room, label) => {
+  /** `local`: its number in the level set, when the level set isn't the world's first part. */
+  const openSeedling = (room, label, local = room) => {
     doc().getElementById(`editSetRowOpen_${room}`).click();
-    return wait(() => framed()?.__editorEdit?.set?.openRoom === room && !framed().document.getElementById('editRoomClose').disabled
+    return wait(() => framed()?.__editorEdit?.set?.openRoom === local && !framed().document.getElementById('editRoomClose').disabled
       && panel().iframe.getBoundingClientRect().width > 0 && framed().document.getElementById('canvas').getBoundingClientRect().width > 0, label, FRAME_WAIT);
   };
   const tiles = () => JSON.stringify(framed().__editorEdit.level.layers);

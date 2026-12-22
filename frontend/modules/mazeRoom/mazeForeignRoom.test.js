@@ -241,6 +241,21 @@ describe('what the world refuses', () => {
     });
 });
 
+/** ⛓ The page saves the world when its record is another object than before (`mazeLabView.takeForeignRoom`). */
+describe('the world\'s record is a new one only when the room was written', () => {
+    it.each([
+        ['with an edit', (w) => returned(w, EDIT), 'saved', false], ['unchanged', (w) => returned(w), 'unchanged', true],
+        ['refused', () => [null], 'refused', true], ['refused by the set', (w) => returned(w, [door(3, 4, 5)]), 'refused', true],
+        ['removed meanwhile', (w) => { w.go({ op: 'remove-room', room: w.at(0) }); return returned(w, EDIT); }, 'gone', true],
+    ])('%s', (_how, back, what, same) => {
+        const w = open(['seed', 'mz'], 0);
+        const rooms = back(w);
+        const before = w.session.record();
+        expect(foldForeignRoom(w, w.opened, rooms).what).toBe(what);
+        expect(w.session.record() === before).toBe(same);
+    });
+});
+
 /** ⛔ MUTANTS: the room read by its old number; `numbers` not turned back; `leftOut` not said; an added room's number passed through. */
 describe('the frame\'s own list changed while the room was open there', () => {
     const REMOVE_0 = { op: 'remove-room', room: 0 };

@@ -2997,6 +2997,7 @@ export function main() {
     /** ⛓ …and the return leg: the room that was handed out, from the returned document, into the room that was opened. */
     const takeForeignRoom = (opened, returned, how) => {
         const label = foreignLabel();
+        const before = setSession.record();
         const done = foldForeignRoom(foreignRoom.held, opened, returned?.set?.rooms ?? returned?.rooms ?? [], how);
         closeForeignRoom();
         if (done.what === 'refused') say(`⛔ the room came back and was REFUSED — ${done.why}`, true);
@@ -3011,6 +3012,8 @@ export function main() {
         // ⛓ after the set's render: its exit list has a line of its own when the picked door is gone, and it stood over this one
         if (done.said?.length > 0) say(done.said.join(' '), true);
         render();
+        // ⛓ The save point of any other CLOSE. ⛔ Asked of the record and not of `done.what`, which is also `saved` when only a door was left out
+        if (setSession.record() !== before) libraryChanged('close');
     };
 
     /** ⛓ …and when it ended without a save: nothing is written to this world. */

@@ -12,23 +12,25 @@ import { worldRig } from './labMazeWorldRig.js';
 const ROW_ID = 'maze-lab-world-room-comes-back';
 const NAMES = Object.freeze(['first', 'second', 'third', 'home']);
 
+/** ⛓ Four rooms: "second" has a door to "third" (and "third" one to "home"), so a REMOVE of "first" moves the numbers. The game starts in "home", so the others can go */
+const namedRooms = (setId) => ({ emptyLevel, buildLevelSet, stampLevelSetIdentity }) => {
+  const doorTo = (to) => ({ type: 'teleporter', x: 64, y: 64, attrs: { to: String(to), playerx: '32', playery: '32', sign: '0' } });
+  const { set } = buildLevelSet(NAMES.map((name, level) => {
+    const record = emptyLevel({ level });
+    return level === 1 || level === 2 ? { ...record, entities: [...(record.entities ?? []), doorTo(level + 1)] } : record;
+  }), { setId });
+  const home = NAMES.indexOf('home');
+  return stampLevelSetIdentity({
+    ...set, rooms: set.rooms.map((r, i) => ({ ...r, name: NAMES[i] })), start: { ...set.start, level: home }, menu_rooms: [home],
+  });
+};
+
 const testWorldRoomComesBack = (tc) => inMazeLab(tc, {
   rowId: ROW_ID, libraryId: 'world_room_back', name: 'world room row: a corridor', rows: ['#######', '#......', '#######'],
   item: { x: 4, y: 1, name: 'In the corridor' }, exit: { x: 6, y: 1 },
 }, async ({ library, doc }) => {
-  // ⛓ "second" has a door to "third" (and "third" one to "home"), so a REMOVE of "first" moves the numbers. The game starts in "home", so the others can go
   const { zip, levels, wait, load, openSeedling, tiles, paint, clickAt, framed, closeSeedling, download, levelSetIn } = await worldRig(tc, { library, doc },
-    ({ emptyLevel, buildLevelSet, stampLevelSetIdentity }) => {
-      const doorTo = (to) => ({ type: 'teleporter', x: 64, y: 64, attrs: { to: String(to), playerx: '32', playery: '32', sign: '0' } });
-      const { set } = buildLevelSet(NAMES.map((name, level) => {
-        const record = emptyLevel({ level });
-        return level === 1 || level === 2 ? { ...record, entities: [...(record.entities ?? []), doorTo(level + 1)] } : record;
-      }), { setId: 'world-room-back' });
-      const home = NAMES.indexOf('home');
-      return stampLevelSetIdentity({
-        ...set, rooms: set.rooms.map((r, i) => ({ ...r, name: NAMES[i] })), start: { ...set.start, level: home }, menu_rooms: [home],
-      });
-    });
+    namedRooms('world-room-back'));
   const status = () => doc().getElementById('status')?.textContent ?? '';
   const rowCount = () => doc().querySelectorAll('[id^="editSetRowRemove_"]').length;
   const all = levels.rooms.length + 1; // the maze's one room comes after them
@@ -118,8 +120,11 @@ const testWorldRoomComesBack = (tc) => inMazeLab(tc, {
   const picked = doc().getElementById('editSetExitList');
   tc.reportCondition(`its own door: it is the one picked in the exit list ("${picked.value}")`, picked.value !== '' && picked.options.length === 1);
   if (!await closeSeedling('its own door: the room is closed')) return;
-  tc.assertEqual('its own door: the lab says what still leads to the room',
-    '"second" was saved with your own change to its door at (4,4). The door in "third" still leads to "second".', status());
+  const kept = '"second" was saved with your own change to its door at (4,4). The door in "third" still leads to "second".';
+  tc.assertEqual('its own door: the lab says what still leads to the room', kept, status());
+  const writer = () => doc().defaultView.__labLibrary;
+  await wait(() => writer().saves.at(-1).why === 'close' && writer().inFlight === 0, 'its own door: the CLOSE is saved');
+  tc.assertEqual('…and that line still stands', kept, status());
 });
 
 registerTest({
@@ -130,6 +135,72 @@ registerTest({
     + 'that REMOVE is undone, and while it is removed itself; the downloaded world shows which room was written and where its door leads. '
     + 'Frame put back; world reloaded; database deleted.',
   testFunction: testWorldRoomComesBack,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+const SAVED_ROW = 'maze-lab-world-room-is-saved';
+
+// ⛔ MUTANTS: `takeForeignRoom` without its save → nothing is under "Recent sets"; a save after every CLOSE → the unchanged and the removed
+// room write one too. ⛓ A room the world refuses can't be made by hand: `mazeForeignRoom.test.js` holds that nothing changes then.
+const testWorldRoomIsSaved = (tc) => inMazeLab(tc, {
+  rowId: SAVED_ROW, libraryId: 'world_room_saved', name: 'saved room row: a corridor', rows: ['#######', '#......', '#######'],
+  item: { x: 4, y: 1, name: 'In the corridor' }, exit: { x: 6, y: 1 },
+}, async ({ library, doc }) => {
+  const { zip, wait, load, openSeedling, tiles, paint, closeSeedling } = await worldRig(tc, { library, doc }, namedRooms('world-room-saved'));
+  const at = (id) => doc().getElementById(id);
+  const writer = () => doc().defaultView.__labLibrary ?? null;
+  const said = () => at('status').textContent;
+  const line = () => at('editLibraryStatus').textContent;
+  const landed = () => (writer()?.saves ?? []).filter((s) => s.status === 'saved').length;
+  const saved = (n, label) => wait(() => landed() === n && writer().inFlight === 0 && !writer().draftPending, label);
+  const none = async (label, n, says) => {
+    if (!await closeSeedling(`${label}: the room is closed`)) return;
+    tc.reportCondition(`${label}: the lab says so ("${said()}")`, says(said()));
+    // ⛓ A save starts in the CLOSE itself, so one that was wrongly made is in flight here or has landed
+    tc.assertEqual(`${label}: nothing is saved`, `${n}/0/${n}`, `${landed()}/${writer().inFlight}/${writer().saves.length}`);
+  };
+  const paintIn = async (room, label) => await openSeedling(room, `${label}: the room opens`) ? paint(`${label}: it has one edit`) : null;
+
+  /* ── 1. the page's first change is a room that came back ── */
+  if (!await load(zip, 'the lab holds the world')) return;
+  tc.assertEqual('nothing was saved on this page yet', null, writer());
+  const painted = await paintIn(1, 'the first change');
+  if (painted === null || !await closeSeedling('the first change: the room is closed')) return;
+  const back = said();
+  tc.reportCondition(`the first change: the lab says what came back ("${back}")`, back.startsWith('room 1 came back from the ') && back.endsWith('ONE `replace-room`'));
+  if (!await saved(1, 'the first change: the world is saved')) return;
+  tc.assertEqual('…and that line still stands', back, said());
+  tc.reportCondition(`…and the library's own line says that it saved ("${line()}")`, /^(Saved: version 1 of |Draft saved)/.test(line()));
+
+  /* ── 2. "Recent sets" has it, with the edit ── */
+  at('labSetRecent').click();
+  if (!await wait(() => writer().recent?.length === 1, '"Recent sets" lists one set')) return;
+  at('labSetLoadNote').textContent = '';
+  at('labSetRecentList').querySelector('button').click();
+  if (!await wait(() => at('labSetLoadNote').textContent.startsWith('LOADED the world'), '…and the world opens from there')) return;
+  // ⛓ The library keeps the parts in the order of their names, so the maze's one room comes first there
+  if (!await openSeedling(2, 'opened again: the room opens', 1)) return;
+  tc.assertEqual('…with its edit', painted, tiles());
+
+  /* ── 3. closed without a change ── */
+  await none('unchanged', 1, (t) => t.startsWith('room 2 came back UNCHANGED — '));
+  if (!await load(zip, 'the lab holds the first world again')) return;
+
+  /* ── 4. the opened room itself is gone ── */
+  if (await paintIn(0, 'removed') === null) return;
+  at('editSetRowRemove_0').click();
+  if (!await saved(2, 'its REMOVE is saved, as ever')) return;
+  await none('removed', 2, (t) => t === '"first" is no longer in this world, so its edits were not saved.');
+});
+
+registerTest({
+  id: SAVED_ROW,
+  name: 'Maze lab: a world is saved when its Seedling room comes back with an edit',
+  description: 'lab-quick-repair (⚖ the maintainer 2026-12-22): the hosted maze lab on the row\'s own database (asserted absent), a world of Seedling rooms and a maze room. '
+    + 'A Seedling room is painted in the real Seedling page and closed, and nothing else is changed: the world is under "Recent sets" and opens from there with the edit. '
+    + 'A room that comes back unchanged, or was removed from the world, saves nothing. Frame put back; world reloaded; database deleted.',
+  testFunction: testWorldRoomIsSaved,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
