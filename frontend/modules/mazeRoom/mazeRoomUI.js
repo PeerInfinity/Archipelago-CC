@@ -3373,12 +3373,6 @@ export class MazeRoomUI {
     }
 
     /**
-     * Visualizer ticked — mirror its player_pos into the panel's
-     * state so the canvas redraws show the bot moving. (What is
-     * held and what is taken comes from stateManager's snapshots,
-     * see _subscribeToSnapshotUpdates.)
-     */
-    /**
      * The queue's walk did one entry: its row is done. Not in the room the walk's exit has just loaded: its queue is
      * empty, and a cursor behind the end of the queue refuses every key pressed there.
      */
@@ -3387,6 +3381,12 @@ export class MazeRoomUI {
         if (q && q.cursor < q.length) q.advance();
     }
 
+    /**
+     * Visualizer ticked — mirror its player_pos into the panel's
+     * state so the canvas redraws show the bot moving. (What is
+     * held and what is taken comes from stateManager's snapshots,
+     * see _subscribeToSnapshotUpdates.)
+     */
     _onVisualizerChange() {
         const vState = this._visualizer?.getState();
         let stepHappened = false;
