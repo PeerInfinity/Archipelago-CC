@@ -397,6 +397,27 @@ def test_a_large_file_is_better_than_one_with_a_rule_that_cannot_be_read(caplog)
     assert changed == [] and same and done["too large with every rule"] == 1
 
 
+def test_rules_of_today_with_tuples_as_keys():
+    """As in Yacht Dice: the rules are cleaned only when the file is written."""
+    old = {"type": "constant", "value": {("Dice", 2): 1}}
+    data, sources = export(LONG, {"a": old})
+    done = reread_rules(data, sources, 1, None, lambda: MB)
+    assert done["read"] == 2 and not done["failed"]
+
+
+def test_a_fault_while_reading_costs_only_the_new_rules(caplog):
+    data, sources = export(LONG, {"a": UNREADABLE})
+    before, asked = json.dumps(data), []
+
+    def file_size():
+        asked.append(json.dumps(data))
+        if len(asked) == 2:
+            raise ValueError("no size")
+        return MB
+    done = reread_rules(data, sources, 1, None, file_size)
+    assert done["failed"] == 1 and json.dumps(data) == before and "failed, all are kept" in caplog.text
+
+
 def test_such_a_file_has_an_end_too(monkeypatch, caplog):
     monkeypatch.setattr(rule_repair, "MAX_GROWTH_BYTES", 10)
     assert sized(LONG, {"": 5, "ab": 900}, {"a": UNREADABLE})[0] == ["a", "b"]

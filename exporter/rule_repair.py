@@ -266,7 +266,10 @@ class RuleRereading:
 
 
 def _length(value: Any) -> int:
-    return len(json.dumps(value, separators=(',', ':'), default=str))
+    try:
+        return len(json.dumps(value, separators=(',', ':'), default=str))
+    except TypeError:
+        return len(repr(value))  # today's rules are not cleaned yet: Yacht Dice has tuples as keys
 
 
 def reread_rules(export_data: Dict[str, Any], sources: RuleSources, player: int, world: Any = None,
@@ -278,7 +281,14 @@ def reread_rules(export_data: Dict[str, Any], sources: RuleSources, player: int,
     no size limit. Returns what was done, counted.
     """
     rereading = RuleRereading(export_data, sources, player, world, file_size)
-    reading = rereading.choose()
+    try:
+        reading = rereading.choose()
+    except Exception:
+        # The export goes on with the rules it has: a fault here must not cost the player the whole file
+        logger.exception(f"Reading the rules of player {player} from the game's own code failed, all are kept")
+        rereading.undo()
+        rereading.found['failed'] += 1
+        return rereading.found
     done = rereading.found
     if reading is not None:
         rereading.put(reading.rules, reading.helpers)
