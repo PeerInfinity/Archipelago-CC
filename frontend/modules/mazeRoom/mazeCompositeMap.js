@@ -60,8 +60,10 @@ import {
     CONCEPT_ART_CLEARED_ALPHA, drawArrowTraps, drawBlockSink, drawConsumableTile, drawLiveMarkers,
 } from './mazeRoomRender.js';
 import {
-    RECORDED_EXISTS_KEY, browserPackIo, documentContentOf, documentWorldSettingsOf, effectiveContentStack,
+    RECORDED_EXISTS_KEY, browserPackIo, documentContentOf, documentTilePacksOf, documentWorldSettingsOf, effectiveContentStack,
 } from '../procgenPipeline/worldContent.js';
+import { createTilePacks } from './mazeTilePacks.js';
+import { MAZE_CONTENT_ROLES } from './mazeContent.js';
 import { browserDecoder, browserRasteriser } from '../artLibrary/artLibrary.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 
@@ -108,6 +110,15 @@ export function mazeCompositeStackOf(region, source = null, registry = substrate
     return effectiveContentStack({ substrateIds: id ? [id] : [], exists, content, registry });
 }
 
+/** The packs whose special tiles this world's rooms brought along (`worldContent.TILE_PACKS_KEY`). No source: none. */
+function tilePacksOfSource(source) {
+    const slot = slotOf(source);
+    return source?.rules && slot !== null ? documentTilePacksOf(source.rules, slot) : [];
+}
+
+/** …and their pictures, one load per pack. */
+const tilePacks = createTilePacks({ io: () => currentArtIo(), contentRoles: MAZE_CONTENT_ROLES });
+
 /** stack key → `{ status: 'loading'|'ready'|'failed'|'unavailable', loaded, error, waiters }`. */
 const artCache = new Map();
 let artIo = null;
@@ -143,13 +154,15 @@ function tileArtForStack(stack, requestRedraw, contentRoles) {
                 const waiters = [...entry.waiters];
                 entry.waiters.clear();
                 // ⛓ TILE-3: a stack that declares tile kinds redraws too (a placed kind's base is known now).
-                if (loaded.tileArt || Object.keys(loaded.tileKinds ?? {}).length) for (const redraw of waiters) redraw();
+                if (loaded.tileArt || Object.keys(loaded.tileKinds ?? {}).length || entry.awaited) for (const redraw of waiters) redraw();
             }, (err) => {
                 if (artCache.get(key) !== entry) return;
                 console.error(`[mazeCompositeMap] the art did not load (drawn in the maze's own colours): ${err.message}`);
                 entry.status = 'failed';
                 entry.error = err.message;
+                const waiters = entry.awaited ? [...entry.waiters] : [];
                 entry.waiters.clear();
+                for (const redraw of waiters) redraw();
             });
         }
     }
@@ -210,6 +223,7 @@ export async function mazeCompositeArtSettled(stack) {
 export function setMazeCompositeArtIoForTests(io) {
     artIo = io;
     artCache.clear();
+    tilePacks.clear();
 }
 
 /** TEST SEAM: forget every load (the io stays). */
@@ -396,10 +410,15 @@ export function drawMazeCompositeRegion(ctx, region, {
     //   stack's declared kinds (a host may pass them as `geom.tileKinds`, as `geom.tileArt`). A world with none draws
     //   nothing here.
     if (world.tileKinds instanceof Map && world.tileKinds.size > 0 && !world.atlas) {
-        const declared = heldKinds !== undefined ? heldKinds : tileKindsForStack(mazeCompositeStackOf(region, source, registry));
+        const stack = mazeCompositeStackOf(region, source, registry);
+        const declared = heldKinds !== undefined ? heldKinds : tileKindsForStack(stack);
+        const packs = tilePacksOfSource(source);
+        // tiles of other packs are drawn once this stack is known, also when it brings nothing or doesn't load
+        if (declared === undefined && packs.length > 0) artCache.get(stack.join(',')).awaited = true;
         if (declared !== undefined) {
             drawMazeTileKinds(ctx, world, {
                 tilePx, offX, offY, playerPos: null, fogEnabled: false, isTileVisible: () => true, tileArt, tileKinds: declared,
+                packArt: (kind) => tilePacks.of(kind, { packs, stack, redraw: requestRedraw }),
             });
         }
     }

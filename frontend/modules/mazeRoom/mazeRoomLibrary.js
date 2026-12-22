@@ -48,6 +48,7 @@ import { drawMazeCompositeRegion } from './mazeCompositeMap.js';
 import {
     mazeDisplayRegionOf, mazeLayoutGraph, mazeLocationTiles, mazeRegionExtent,
 } from './mazeRegionMapHooks.js';
+import { tilePacksOfRooms } from './mazeTilePacks.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { TILE_GRID_SIDECAR_FIELDS, tileGridApLocationNames, tileGridApExitNames } from './mazeSerializer.js';
 import { mazeCapacityAt } from './mazeLocationCapacity.js';
@@ -378,6 +379,8 @@ export const substrateRegistryEntry = Object.freeze({
     // What a placed copy would lose (⚖ the maintainer 2026-12-19): asked by both growth modes and the APWorld Editor, which
     // pass over the room and say why. Both hooks above throw the same sentence when nobody asked.
     libraryEntryLoss,
+    // The packs of a room's special tiles: the world's file names those it doesn't name anyway, so they have pictures.
+    tilePacksOf: (payload) => tilePacksOfRooms([payload]),
     // The same question for a room already in the world (⚖ the maintainer 2026-12-19): asked by the pipeline's Compile and its
     // "Save to library", which stop.
     regionLoss: mazeRegionLoss,

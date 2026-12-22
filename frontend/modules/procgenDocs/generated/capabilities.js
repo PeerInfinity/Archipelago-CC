@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 128,
+        "fields": 129,
         "fieldsRead": 42,
-        "fieldsUnread": 83,
+        "fieldsUnread": 84,
         "statements": 32,
         "substrates": 11
     },
@@ -6360,6 +6360,7 @@ export const CAPABILITIES = frz({
         "sidecarFields",
         "spiralContentConfigKey",
         "spiralItemCapacity",
+        "tilePacksOf",
         "validateLibraryEntry",
         "victoryItem",
         "zoneConfigFromSlot",
