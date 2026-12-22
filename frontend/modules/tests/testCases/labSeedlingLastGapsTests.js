@@ -157,7 +157,8 @@ registerTest({
 const LATE_ROW = 'seedling-lab-saves-after-edit-is-left';
 
 // ⛔ MUTANTS: the late writer not made → the changed set is under no "Recent sets"; the returned EDIT not waiting for it → its next save opens
-// a second entry; the saves copied instead of taken → one change is saved twice.
+// a second entry; the saves copied instead of taken → one change is saved twice; an outdated reading of
+// "Recent sets" that still writes → a double press lists every set twice.
 const testSavesAfterEditIsLeft = (tc) => inSeedlingLab(tc, LATE_ROW, async (ui) => {
   const { wait, win, at, ed, makeSet } = ui;
   const [MINE, LATE, FLUSHED] = ['late-save-first', 'late-save-again', 'late-save-with-writer'];
@@ -224,10 +225,13 @@ const testSavesAfterEditIsLeft = (tc) => inSeedlingLab(tc, LATE_ROW, async (ui) 
 
   /* ── 3. what was saved ── */
   for (const [name, rooms] of [[MINE, 4], [LATE, 5], [FLUSHED, 4]]) {
-    win().__labLibrary.recent = null; // ⛓ the list of before is still shown while this one is read, and a press during that lists every set twice
+    win().__labLibrary.recent = null; // ⛓ the list of before is still shown while this one is read
     at('editLoadRecent').click();
+    at('editLoadRecent').click(); // ⚖ the maintainer 2026-12-22: each set once, however often it is pressed
     const rows = () => [...at('editRecentList').children].filter((r) => r.textContent.includes(name));
     if (!await wait(() => win().__labLibrary.recent?.length === 3 && rows().length === 1, `${name}: "Recent sets" lists it once, among three`)) return;
+    await new Promise((r) => setTimeout(r, 500)); // the other press's reading has ended too
+    tc.assertEqual('…pressed twice, each set is there once', '3/1', `${at('editRecentList').children.length}/${rows().length}`);
     rows()[0].querySelector('button').click();
     if (!await holds(name, rooms, '…and it opens with its new rooms')) return;
   }
