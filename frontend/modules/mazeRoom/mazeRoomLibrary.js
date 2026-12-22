@@ -36,6 +36,7 @@ import {
 } from './mazeLibraryEntry.js';
 import { placedRoomLoss, readPlacedRoom } from './mazePlacedRoom.js';
 import { mazeRegionLoss, readMazeWorld, writeMazeWorld } from './mazeWorldLoss.js';
+import { mazeSaveLeavesOut, writeSavedMazeRoom } from './mazeSavedRoom.js';
 import { LOSS_PLACES, libraryEntryLossSentence } from '../procgenPipeline/libraryEntryLoss.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import {
@@ -57,7 +58,7 @@ import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import {
     MAZE_CONTENT_ROLES, MAZE_DEFAULT_CONTENT_PACK, presentingPlaceFromRules, presentingRegionCore,
 } from './mazeContent.js';
-import { savedThingsSerializer, thingsRegionCore } from './mazeThings.js';
+import { thingsRegionCore } from './mazeThings.js';
 import {
     HAZARD_PLAN_FIELD, HAZARDS_KEY, hazardRegionParams, hazardsRegionCore, placePlannedHazards,
 } from './mazeHazardsGen.js';
@@ -348,12 +349,14 @@ export const substrateRegistryEntry = Object.freeze({
     // rng-free-instantiate constraint, which is why v1 uses captured positions
     // rather than fresh placeFromRules even though open-q 5 confirmed the latter
     // works). See mazeLibraryEntry.js and substrate-registry.md.
-    // ⚖ the maintainer 2026-12-22 — with the room's characters, objects and notes, which the engine's serializer doesn't know.
+    // ⚖ the maintainer 2026-12-22 — with the room's characters, objects and notes, which the engine's serializer doesn't know,
+    // and with the rugs and pillars the finished file would give it.
     captureLibraryEntry: (region, meta) => captureTileGridLibraryEntry(region, meta, {
-        serialize: savedThingsSerializer(tileGridSerializer),
+        serialize: writeSavedMazeRoom,
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
+    librarySaveLeavesOut: mazeSaveLeavesOut,
     instantiateLibraryEntry: (entry, ctx) => instantiateTileGridLibraryEntry(withNothingLost(entry), ctx, {
         deserialize: readPlacedRoom,
         extract: tileGridPathExtractor,

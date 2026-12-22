@@ -645,6 +645,116 @@ registerTest({
 });
 
 /**
+ * "SAVE TO LIBRARY" ON A ROOM OF A NEW WORLD KEEPS ITS RUGS AND PILLARS (⚖ the maintainer 2026-12-22). The world is grown with
+ * the furniture pack and the biome "Randomly placed tiles". Both of the panel's buttons are pressed where a person finds them:
+ * every maze room's in "Capture to library", and one room's own row. Each entry must hold the tiles and the rugs and pillars of
+ * the compiled file, and the world must compile the same afterwards. Then the same with the ledges pack: the ledge
+ * is left out, and the panel says so. The person's working library and settings are put back.
+ */
+async function procgenPipelineSavedRoomKeepsItsRugs(testController) {
+    const tc = testController;
+    const KEPT = ['mode', 'params', 'scenario', 'substrateMix', 'substrateQuotas', 'substrateMode', 'regionLibraries'];
+    let panel = null;
+    let before = null;
+    try {
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'procgenPipelinePanel' });
+        panel = await tc.pollForValue(() => document.querySelector(PANEL_SELECTOR)?.__panel ?? null, 'the Procgen Pipeline panel', 8000, 50);
+        tc.reportCondition('the Procgen Pipeline panel is mounted', !!panel);
+        if (!panel) return tc.getOverallResult();
+        before = {
+            library: panel.workingLibrary.entries, collapsed: [...panel.collapsedSections],
+            settings: Object.fromEntries(KEPT.map((k) => [k, panel[k]])),
+        };
+        panel.workingLibrary.entries = [];
+        panel._applyPreset('shipped:maze-sphere-demo');
+        panel.params = { ...panel.params, exists: ['furniture'], mazeBiome: 'scattered' };
+        panel.collapsedSections.clear();
+        await panel._runGeneration();
+        const compiled = () => panel._stepState?.compile?.rulesJson ?? null;
+        tc.reportCondition(`Run all compiled the world (${panel.message})`, !!compiled());
+        if (!compiled()) return tc.getOverallResult();
+        const document1 = JSON.stringify(compiled());
+        const rooms = Object.entries(compiled().preset_sidecars['1']).filter(([, s]) => s.substrate === 'maze');
+        const kinds = rooms.flatMap(([, s]) => (s.playable_payload.tileKinds ?? []).map((k) => k.kind));
+        tc.reportCondition(`premise: the file has rugs and pillars (${kinds.length} in ${rooms.length} rooms)`,
+            kinds.some((k) => k.endsWith('/rug')) && kinds.some((k) => k.endsWith('/pillar')));
+
+        const root = () => document.querySelector(PANEL_SELECTOR);
+        const saveIn = (row) => [...(row?.querySelectorAll('button') ?? [])].find((b) => b.textContent === 'Save to library ▸') ?? null;
+        const look = (p) => JSON.stringify([p.width, p.height, [...p.tiles], p.tileKinds ?? null]);
+        const press = async (id, room, button, where) => {
+            tc.reportCondition(`${where}: ${id} has its button`, !!button);
+            button?.click();
+            const said = await tc.pollForCondition(() => panel.message?.startsWith(`Captured "${id}"`), `${id} is saved`, 5000, 50);
+            tc.reportCondition(`${where}: ${id} is saved (${panel.warning || panel.message})`, !!said);
+            const entry = panel.workingLibrary.entries.find((e) => e.entry_id === id);
+            tc.assertEqual(`${where}: ${id} holds what the finished file holds`, look(room.playable_payload), entry ? look(entry.payload) : 'no entry');
+        };
+        for (const [id, room] of rooms) {
+            const row = [...root().querySelectorAll('.procgen-pipeline-library-capture .procgen-pipeline-library-row')]
+                .find((r) => r.textContent.startsWith(`${id} (maze)`));
+            await press(id, room, saveIn(row), 'Capture to library');
+        }
+        /* ── the other button, in the room's own row ── */
+        const [id, room] = rooms.find(([, s]) => s.playable_payload.tileKinds?.length);
+        panel._removeCapturedEntry(id);
+        panel.message = '';
+        const { index } = panel._stepState.tree.nodes.find((n) => n.region_id === id); // the row is labelled by it: "#0 w1"
+        const own = [...root().querySelectorAll(`.procgen-pipeline-region-substrate[data-index="${index}"]`)].map((sel) => saveIn(sel.parentElement));
+        tc.assertEqual('the room has one row of its own', 1, own.length);
+        await press(id, room, own[0], 'the room\'s own row');
+
+        panel._invalidateFrom(4);
+        await panel._runSphereStepNext();
+        tc.reportCondition('the world compiles the same after the saves', JSON.stringify(compiled()) === document1);
+
+        /* ── a room with a ledge: the rugs and pillars stay, the ledge is left out, and the line says so ── */
+        panel.workingLibrary.entries = [];
+        panel.params = { ...panel.params, exists: ['furniture', 'ledges'] };
+        panel._stepState = null;
+        await panel._runGeneration();
+        const isLedge = (k) => k.kind.endsWith('/ledge');
+        const [ledgeId, ledgeRoom] = Object.entries(compiled()?.preset_sidecars['1'] ?? {})
+            .find(([, r]) => r.substrate === 'maze' && r.playable_payload.tileKinds?.some(isLedge)) ?? [];
+        tc.reportCondition(`premise: a room with a ledge (${ledgeId})`, !!ledgeId);
+        if (!ledgeId) return tc.getOverallResult();
+        saveIn([...root().querySelectorAll('.procgen-pipeline-library-capture .procgen-pipeline-library-row')]
+            .find((r) => r.textContent.startsWith(`${ledgeId} (maze)`)))?.click();
+        const line = `Captured "${ledgeId}" → working library (1 entry). Its one-way steps are left out: `
+            + 'a room with them can\'t be used in a generated world.';
+        await tc.pollForCondition(() => root()?.textContent.includes(line), 'the line is on the panel', 5000, 50);
+        tc.reportCondition(`the panel shows the line (${panel.warning || panel.message})`, !!root()?.textContent.includes(line));
+        tc.assertEqual('the entry has the room\'s other special tiles', JSON.stringify(ledgeRoom.playable_payload.tileKinds.filter((k) => !isLedge(k))),
+            JSON.stringify(panel.workingLibrary.entries[0]?.payload.tileKinds ?? []));
+    } catch (error) {
+        tc.reportCondition(`Test error: ${error.message}`, false);
+    } finally {
+        if (panel && before) {
+            panel.workingLibrary.entries = before.library;
+            panel._saveWorkingLibraryToLocalStorage();
+            Object.assign(panel, before.settings);
+            panel.collapsedSections = new Set(before.collapsed);
+            panel.result = null;
+            panel._stepState = null;
+            panel.message = '';
+            panel.warning = '';
+            panel.render();
+        }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'procgen-pipeline-saved-room-keeps-its-rugs',
+    name: 'Procgen Pipeline: "Save to library" on a room of a new world keeps the rugs and pillars the finished world has',
+    description: 'Maze demo (sphere growth) with the furniture pack and "Randomly placed tiles". Both "Save to library" buttons are '
+               + 'clicked; each entry equals the compiled file\'s room (tiles, rugs, pillars), and the world compiles the same afterwards.',
+    testFunction: procgenPipelineSavedRoomKeepsItsRugs,
+    category: 'procgenPipeline',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/**
  * …AND BOTH LAB PAGES THEMSELVES, each in a frame of this row's own with the real door in front (a lab page as a host does the
  * same): the room opens INSIDE the host's navigate, also the largest one there is; a source switched away and back is `left`, and
  * the room that comes back is the page's own; a second Edit ▸ is refused and the first still saves; a broken document and a
