@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { classifyDocument } from '../presets/documentBundle.js';
 import { createAtlasCache, hookCtxFor, putAtlases } from '../procgenCore/atlasCache.js';
-import { computeContentHash } from '../procgenCore/contentIdentity.js';
+import { computeContentHash, stableStringify } from '../procgenCore/contentIdentity.js';
 import { createDocumentLibrary } from '../procgenCore/documentLibrary.js';
 import { createMemoryBackend } from '../procgenCore/documentLibraryMemory.js';
 import { loadAtlasSchema, loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
@@ -137,6 +137,38 @@ describe('what a maze version holds (`librarySaveOf`)', () => {
         expect(Object.values(world.parts).map((p) => p.doc_id)).not.toEqual(Object.values(session.record().world.parts).map((p) => p.doc_id));
         const bound = bindWorldParts({ world, parts, members: members.map((m) => ({ kind: m.role, doc: m.doc })) });
         expect(bound.errors).toEqual([]);
+    });
+
+    /**
+     * ⛓ lab-last-gaps — the library writes a document with its keys SORTED, and "mz" sorts before "seed".
+     * ⛔ MUTANTS: `partIdsOf` reading the keys → the maze part comes first, and with it another start; the stamp without `part_order` → an old world
+     * loses its order at its first save.
+     */
+    const throughTheLibrary = (doc) => JSON.parse(stableStringify(doc));
+    const partsInOrder = (world, record) => armOf({ ...record, world }, CTX).parts.map((p) => p.id);
+    const savedWorld = (record, kind = 'version') => librarySaveOf(record, kind, CTX).members.find((m) => m.role === 'set').doc;
+
+    it.each(['version', 'draft'])('a WORLD saved as a %s keeps the order of its parts, its rooms and its start', (kind) => {
+        const record = w4Record();
+        const back = throughTheLibrary(savedWorld(record, kind));
+        expect(Object.keys(back.parts)).toEqual(['mz', 'seed']); // ⛓ the control: the keys alone have lost it
+        expect(partsInOrder(back, record)).toEqual(['seed', 'mz']);
+        const rulesOf = (world) => librarySaveOf({ ...record, world }, 'version', CTX).members.find((m) => m.role === 'rules').doc;
+        expect(rulesOf(back).start_regions).toEqual(rulesOf(record.world).start_regions);
+        expect(Object.keys(rulesOf(back).regions['1'])).toEqual(Object.keys(rulesOf(record.world).regions['1']));
+    });
+
+    it('a WORLD from before the order was kept gets it with its first save, and a second save without an edit is the same world', () => {
+        const record = w4Record();
+        const { part_order: _none, ...old } = record.world;
+        const held = { ...record, world: old };
+        const first = savedWorld(held);
+        expect(first.part_order).toEqual(Object.keys(old.parts));
+        expect(held.world.part_order).toBe(undefined); // the open world is not written to
+        expect(savedWorld(held)).toEqual(first);
+        // ⛓ opened again from the library and saved once more: still the same world
+        const again = throughTheLibrary(first);
+        expect(savedWorld({ ...record, world: again }).world_id).toBe(first.world_id);
     });
 
     it('a draft (an edit): the stamped documents, unvalidated, and no rules', () => {

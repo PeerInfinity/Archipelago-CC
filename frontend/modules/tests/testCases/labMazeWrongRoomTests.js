@@ -142,7 +142,7 @@ registerTest({
 const SAVED_ROW = 'maze-lab-world-room-is-saved';
 
 // ⛔ MUTANTS: `takeForeignRoom` without its save → nothing is under "Recent sets"; a save after every CLOSE → the unchanged and the removed
-// room write one too. ⛓ A room the world refuses can't be made by hand: `mazeForeignRoom.test.js` holds that nothing changes then.
+// room write one too; `partIdsOf` reading the keys → the world opens with the maze part first. ⛓ A room the world refuses can't be made by hand: `mazeForeignRoom.test.js` holds that nothing changes then.
 const testWorldRoomIsSaved = (tc) => inMazeLab(tc, {
   rowId: SAVED_ROW, libraryId: 'world_room_saved', name: 'saved room row: a corridor', rows: ['#######', '#......', '#######'],
   item: { x: 4, y: 1, name: 'In the corridor' }, exit: { x: 6, y: 1 },
@@ -179,12 +179,12 @@ const testWorldRoomIsSaved = (tc) => inMazeLab(tc, {
   at('labSetLoadNote').textContent = '';
   at('labSetRecentList').querySelector('button').click();
   if (!await wait(() => at('labSetLoadNote').textContent.startsWith('LOADED the world'), '…and the world opens from there')) return;
-  // ⛓ The library keeps the parts in the order of their names, so the maze's one room comes first there
-  if (!await openSeedling(2, 'opened again: the room opens', 1)) return;
+  // ⛓ The library writes the parts sorted by name; the world's own order says that the level set still comes first
+  if (!await openSeedling(1, 'opened again: the room has its number, and opens')) return;
   tc.assertEqual('…with its edit', painted, tiles());
 
   /* ── 3. closed without a change ── */
-  await none('unchanged', 1, (t) => t.startsWith('room 2 came back UNCHANGED — '));
+  await none('unchanged', 1, (t) => t.startsWith('room 1 came back UNCHANGED — '));
   if (!await load(zip, 'the lab holds the first world again')) return;
 
   /* ── 4. the opened room itself is gone ── */

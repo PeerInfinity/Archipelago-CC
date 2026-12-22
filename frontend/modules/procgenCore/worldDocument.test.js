@@ -23,6 +23,7 @@ import {
 import { addRoomMapping, removeRoomMapping, reorderMapping } from './setEditorCore.js';
 import { emptyOverlay as emptySeedlingOverlay } from '../seedlingDemo/seedlingSetOverlay.js';
 import { emptyMazeOverlay } from '../mazeRoom/mazeAtlasDerivation.js';
+import { stableStringify, stampIdentity } from './contentIdentity.js';
 
 const PARTS = () => [
     { id: 'seed', kind: 'level-set', overlay: emptySeedlingOverlay(), substrate: 'flash_seedling' },
@@ -64,6 +65,32 @@ describe('emptyWorld — the manifest, the overlays and no links', () => {
 
     it('DECLARATION ORDER is the part order — the composite grid concatenates in it', () => {
         expect(partIdsOf(emptyWorld([...PARTS()].reverse()))).toEqual(['mz', 'seed']);
+    });
+
+    /** ⛔ MUTANTS: the order read off the keys → the library's text sorts them, and "1" comes before "b" whatever was given. */
+    it('the order is the document\'s own: it survives sorted keys, and ids that look like numbers', () => {
+        const [one, two] = PARTS();
+        for (const ids of [['seed', 'mz'], ['mz', 'seed'], ['b', '1'], ['2', '1'], ['1', '0']]) {
+            const world = emptyWorld([{ ...one, id: ids[0] }, { ...two, id: ids[1] }]);
+            expect(partIdsOf(world)).toEqual(ids);
+            expect(partIdsOf(JSON.parse(stableStringify(world)))).toEqual(ids);
+            expect(worldErrors(world)).toEqual([]);
+        }
+    });
+
+    it('two orders are two worlds; a world from before the list has the order of its keys', () => {
+        const idOf = (parts) => stampIdentity(emptyWorld(parts), { idKey: 'world_id', defaultBase: 'world' }).world_id;
+        expect(idOf(PARTS())).not.toBe(idOf([...PARTS()].reverse()));
+        expect(idOf(PARTS())).toBe(idOf(PARTS()));
+        const { part_order: _none, ...old } = emptyWorld(PARTS());
+        expect(partIdsOf(old)).toEqual(Object.keys(old.parts));
+        expect(worldErrors(old)).toEqual([]);
+    });
+
+    it('a list that does not name exactly the parts is not followed', () => {
+        for (const part_order of [null, 'seed', [], ['seed'], ['seed', 'seed'], ['seed', 'other'], ['seed', 'mz', 'other'], ['seed', 'mz', 'mz'], [0, 1], { 0: 'seed', length: 2 }]) {
+            expect(partIdsOf({ ...emptyWorld(PARTS()), part_order })).toEqual(IDS);
+        }
     });
 
     it('refuses a part with no overlay, a duplicate id, an unknown kind and no parts at all', () => {

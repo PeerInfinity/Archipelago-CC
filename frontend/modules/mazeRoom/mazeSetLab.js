@@ -36,6 +36,7 @@ import { classifyDocument } from '../presets/documentBundle.js';
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
 import { OVERVIEW, inertRulesOf, overlayLocationCount, ownReportText } from '../procgenCore/setEditorCore.js';
 import { deriveWorldAtlasOf, worldRulesJsonOf } from '../procgenCore/worldDerivation.js';
+import { partIdsOf } from '../procgenCore/worldDocument.js';
 /**
  * ⛓ THE MAZE FLAVOUR'S NAME, from the module that DEFINES it — never the
  * literal `'maze'` typed here (W1 §7.1 #2's rule, one substrate over: a literal
@@ -198,7 +199,7 @@ export function sniffSetDocument(doc) {
         return {
             kind: null,
             why: 'this is a WORLD document — it NAMES its parts '
-                + `(${Object.keys(doc?.parts ?? {}).map((id) => `\`${id}\``).join(', ') || 'none'}) `
+                + `(${partIdsOf(doc).map((id) => `\`${id}\``).join(', ') || 'none'}) `
                 + 'and holds no rooms of its own, so there is nothing here to edit. Load the '
                 + 'BUNDLE it travels in (a `.zip` carrying `world.json` beside the `level-set` '
                 + 'and the `region-library` it names) through Upload, or hand the page '
@@ -585,7 +586,8 @@ export function worldPartDescriptors({
     const parts = [];
     const deps = {};
     const seen = new Set();
-    for (const [id, row] of Object.entries(world?.parts ?? {})) {
+    for (const id of partIdsOf(world)) {
+        const row = world.parts[id];
         if (seen.has(row?.kind)) {
             errors.push(`this world declares a SECOND \`${row.kind}\` part ("${id}") — a bundle `
                 + 'carries at most one member of each kind, so `lab.html` can hold only one '
@@ -1207,6 +1209,8 @@ export function worldDownloadMembers(session, parts, { validate = true } = {}) {
         {
             ...record.world,
             parts: declared,
+            // ⛓ A world made before the field gets it with its first stamp, from the order it has now
+            part_order: partIdsOf(record.world),
             overlays,
             provenance: { ...(record.world.provenance ?? {}) },
         },
