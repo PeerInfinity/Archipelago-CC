@@ -328,9 +328,6 @@
    "AST_count_true": {
     "capability": "pure"
    },
-   "AST_counts": {
-    "capability": "inventory"
-   },
    "AST_dict_lambda_lookup": {
     "capability": "pure"
    },
@@ -592,7 +589,6 @@
   ],
   "world_generator.rb": [
    "ASTRule",
-   "AST_counts",
    "AST_error",
    "AST_f_string",
    "AST_formatted_value",
@@ -629,7 +625,6 @@
   "world_generator.rb_map_without_handler": [],
   "helper_codegen.ast": [
    "capability",
-   "counts",
    "error",
    "generic_helper",
    "placement_search",
@@ -642,7 +637,6 @@
   ],
   "helper_codegen.rb": [
    "ASTRule",
-   "AST_counts",
    "AST_error",
    "AST_generic_helper",
    "AST_location_rule_ref",
@@ -700,5 +694,5 @@
    "weighted_sum"
   ]
  },
- "gap_ceiling": 106
+ "gap_ceiling": 103
 }
