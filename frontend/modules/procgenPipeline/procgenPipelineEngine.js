@@ -7436,7 +7436,8 @@ function resolveBatchSize(spheresPerBatch, waves) {
  * Realise ONE batch's regions onto the carried grid: place the new nodes'
  * cells, then realise in index order from the LOWEST host that gained a child
  * this batch to the end. New nodes (>= prevCount) are placed; earlier nodes in
- * the range are RE-realised in place (a re-realised host moves its positional
+ * the range (and from the room an append takes the goal out of, when that is
+ * earlier) are RE-realised in place (a re-realised host moves its positional
  * maze exit tiles, desyncing descendants — so the tail rebuilds top-down). The
  * childless root is deferred until it gains a child. `placed` (a Set of node
  * indices on the grid) is carried across batches and drives replace-vs-place.
@@ -7466,6 +7467,9 @@ export function* realiseSphereBatchGen(grid, nodes, tree, rng, {
     });
     let realiseStart = prevCount;
     for (const h of touchedPriorHosts) realiseStart = Math.min(realiseStart, h);
+    // An append marks the room its goal leaves (`appendSphere`); built again, the room is a new one without the mark.
+    const oldGoal = nodes.findIndex((n, i) => i < prevCount && n.cell && grid.getRegion(n.cell)?.holds_old_goal);
+    if (oldGoal >= 0) realiseStart = Math.min(realiseStart, oldGoal);
     const realiseOpts = {
         total, regionSize, itemLib, obstacleLib, regionParams, consumableTileOpts,
         assumeBidirectional, childrenByParent, stats, librarySources, spherePlan, startingItems,

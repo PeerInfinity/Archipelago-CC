@@ -285,3 +285,68 @@ describe('loaded worlds that still stop, with the error they had before', () => 
         await expect(append(env, ['key_green'])).rejects.toThrow(NO_LIST);
     });
 });
+
+describe('an append moves the goal: it is never left in its old room too', () => {
+    const itemsIn = (env, region) => Object.values(env.compile.rulesJson.regions['1']).filter((r) => !region || r.name === region)
+        .flatMap((r) => r.locations ?? []).map((l) => l.item?.name).filter(Boolean);
+    const goalRooms = (env) => env.grow.grid.allRegions()
+        .filter((r) => r.extracted_rules.locations.some((l) => l.item === env.config.victoryItem)).map((r) => r.region_id);
+    const indexOfRoom = (env, id) => env.nodes.findIndex((n) => env.grow.grid.getRegion(n.cell)?.region_id === id);
+    /** The first room built before the old goal's room counted: the lowest room that gained a child. */
+    const lowestTouched = (env, before) => Math.min(before, ...env.nodes.slice(before).map((n) => n.parent));
+    const opened = {
+        'just generated': async (live) => live,
+        'loaded from its file': (live) => load(fileOf(live)),
+    };
+
+    for (const [how, openWorld] of Object.entries(opened)) {
+        for (const first of [['key_purple', 'key_orange'], ['key_purple', 'key_orange', 'key_green', 'key_red']]) {
+            it(`${how}: ${first.length} items at once, then one more: one goal room, the planned spheres`, async () => {
+                const env = await findWorld('the old goal room comes before the rooms the append touches', {}, async (live) => {
+                    const e = await openWorld(live);
+                    await append(e, first);
+                    const [old] = goalRooms(e);
+                    const [oldIndex, before] = [indexOfRoom(e, old), e.nodes.length];
+                    const built = await append(e, ['key_blue']);
+                    if (oldIndex >= lowestTouched(e, before)) return null;
+                    expect(built[0]).toBe(oldIndex);
+                    return e;
+                });
+                expect(goalRooms(env).length).toBe(1);
+                expect(itemsIn(env).filter((i) => i === env.config.victoryItem).length).toBe(1);
+                expect(sphereWorldProblem(env.compile)).toBeNull();
+            });
+        }
+
+        it(`${how}: the old goal room keeps its other items, once each`, async () => {
+            const { env, old, others } = await findWorld('an untouched old goal room holds another item', {}, async (live) => {
+                const e = await openWorld(live);
+                await append(e, ['key_purple', 'key_orange', 'key_green', 'key_red']);
+                const [room] = goalRooms(e);
+                const [oldIndex, before] = [indexOfRoom(e, room), e.nodes.length];
+                const held = itemsIn(e, room).filter((i) => i !== e.config.victoryItem);
+                await append(e, ['key_blue']);
+                return held.length && oldIndex < lowestTouched(e, before) ? { env: e, old: room, others: held } : null;
+            });
+            expect(itemsIn(env, old).sort()).toEqual(others.sort());
+            expect(goalRooms(env)).not.toContain(old);
+        });
+    }
+
+    it('nothing more is built again when the old goal room is among the touched ones anyway', async () => {
+        const { first, lowest } = await findWorld('the old goal room is touched anyway', {}, async (e) => {
+            await append(e, ['key_purple', 'key_orange']);
+            const [oldIndex, before] = [indexOfRoom(e, goalRooms(e)[0]), e.nodes.length];
+            const built = await append(e, ['key_blue']);
+            const touched = lowestTouched(e, before);
+            return oldIndex > touched ? { first: built[0], lowest: touched } : null;
+        });
+        expect(first).toBe(lowest);
+    });
+
+    it('a top-down-sphere world whose old goal room is not touched still stops', async () => {
+        const file = JSON.parse(readFileSync(new URL('../../presets/procgen_topdown/AP_4/AP_4_rules.json', import.meta.url), 'utf8'));
+        const env = await load(file);
+        await expect(append(env, ['key_green'])).rejects.toThrow(/reading 'find'/);
+    });
+});
