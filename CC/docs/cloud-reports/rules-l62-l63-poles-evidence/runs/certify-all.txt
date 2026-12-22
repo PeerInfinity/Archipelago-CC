@@ -1,0 +1,9 @@
+
+Lall
+  problems old 22 new 22; accepted old 33 new 33
+  + line level_62@L62 flag 0: lightpole@120,200 cleared=[["Ghost Spear"]]
+  + line level_62@L62 flag 0: lightpole@120,200 cleared<@7,5=[["Ghost Spear"]]
+  + line level_63__r0c1@L63 flag 1: lightpole@64,88 cleared=[["Ghost Spear"]]
+  + line level_63__r0c1@L63 flag 1: lightpole@64,88 cleared<@4,1=[["Ghost Spear"]]
+  + line level_63__r0c1@L63 flag 1: lightpole@64,88 cleared<~level_63__r10c2=[["Ghost Spear"]]
+  + line level_63__r0c1@L63 flag 1: lightpole@64,88 cleared<~level_63__r6c9=[]

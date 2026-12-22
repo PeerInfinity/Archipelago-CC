@@ -1,0 +1,153 @@
+# box lock: TAKEN by rules-l62-l63-poles play.mjs (browser, pid 2450) — head cb1f205ed, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L62-fire r1 21261ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=dark traps=standing tf=0 jumps 
+ROW L62-sword r1 21492ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=dark traps=standing tf=0 jumps 
+ROW L62-button r1 23965ms hits 1 before@0:L63 flag=dark traps=undefined tf=0 | back@296:L62 flag=LIT traps=gone tf=1 jumps 166>L62
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L62-ghost-door r1 33916ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=LIT traps=gone tf=1 | back@544:L62 flag=LIT traps=gone tf=1 jumps 402>L61 414>L62
+ROW L62-control-door r1 34399ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | back@540:L62 flag=dark traps=standing tf=0 jumps 398>L61 410>L62
+ROW L62-spear-death r1 34476ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=LIT traps=gone tf=1 | back@585:L62 flag=LIT traps=gone tf=1 jumps 393>L62
+ROW L62-control-death r1 35188ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | back@587:L62 flag=dark traps=standing tf=0 jumps 395>L62
+ROW L62-wand r1 15448ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=dark traps=standing tf=0 jumps 
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L62-spear-door r1 40894ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=LIT traps=gone tf=1 | back@544:L62 flag=LIT traps=gone tf=1 | through@710:L62 flag=LIT traps=gone tf=1 jumps 402>L61 414>L62
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63a-button r1 21350ms hits 0 before@0:L61 flag=dark traps=undefined tf=00 | back@287:L63 flag=LIT traps=gone/gone tf=11 jumps 157>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63a-fire r1 16327ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=dark traps=standing/standing tf=00 jumps 
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63a-sword r1 14824ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=dark traps=standing/standing tf=00 jumps 
+ROW L63a-control-door r1 26141ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | back@348:L63 flag=dark traps=standing/standing tf=00 jumps 207>L62 218>L63
+ROW L63a-ghost-door r1 27414ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=dark traps=standing/standing tf=00 | back@351:L63 flag=dark traps=standing/standing tf=00 jumps 210>L62 221>L63
+ROW L63a-control-death r1 29428ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | back@411:L63 flag=dark traps=standing/standing tf=00 jumps 219>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63a-spear-death r1 29642ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=LIT traps=gone/gone tf=11 | back@408:L63 flag=LIT traps=gone/gone tf=11 jumps 216>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63a-wand r1 18800ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=dark traps=standing/standing tf=00 jumps 
+ROW L63a-spear-door r1 39118ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=LIT traps=gone/gone tf=11 | back@351:L63 flag=LIT traps=gone/gone tf=11 | through@528:L63 flag=LIT traps=gone/gone tf=11 jumps 210>L62 221>L63
+ROW L63b-fire r1 18821ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=dark traps=standing tf=0 jumps 
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L62-twice-door r1 61888ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=LIT traps=gone tf=1 | back@544:L62 flag=LIT traps=gone tf=1 | second@804:L62 flag=dark traps=gone tf=1 | back2@1088:L62 flag=dark traps=gone tf=1 jumps 402>L61 414>L62 946>L61 958>L62
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63b-control-death r1 37201ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | back@459:L63 flag=dark traps=standing tf=0 jumps 267>L63
+ROW L63b-control-door r1 37974ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | back@423:L63 flag=dark traps=standing tf=0 jumps 281>L61 293>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63b-ghost-door r1 37975ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=LIT traps=gone tf=1 | back@420:L63 flag=LIT traps=gone tf=1 jumps 278>L61 290>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63b-sword r1 26049ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=dark traps=standing tf=0 jumps 
+ROW L63a-twice-door r1 57624ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=LIT traps=gone/gone tf=11 | back@351:L63 flag=LIT traps=gone/gone tf=11 | second@522:L63 flag=dark traps=gone/gone tf=11 | back2@702:L63 flag=dark traps=gone/gone tf=11 jumps 210>L62 221>L63 561>L62 572>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63b-wand r1 26702ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=dark traps=standing tf=0 jumps 
+ROW L63b-spear-death r1 46976ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=LIT traps=gone tf=1 | back@460:L63 flag=LIT traps=gone tf=1 jumps 268>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63c-fire r1 22215ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=dark traps=standing tf=0 jumps 
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63b-spear-door r1 51844ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=LIT traps=gone tf=1 | back@420:L63 flag=LIT traps=gone tf=1 | through@522:L63 flag=LIT traps=gone tf=1 jumps 278>L61 290>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63c-control-death r1 37514ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | back@376:L63 flag=dark traps=standing tf=0 jumps 184>L63
+ROW L63c-control-door r1 34176ms hits 0 before@0:L63 flag=dark traps=standing tf=0 | back@278:L63 flag=dark traps=standing tf=0 jumps 136>L65 148>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63c-ghost-door r1 35512ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=LIT traps=gone tf=1 | back@346:L63 flag=LIT traps=gone tf=1 jumps 204>L65 216>L63
+ROW L63c-sword r1 17062ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=dark traps=standing tf=0 jumps 
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63c-wand r1 15975ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=dark traps=standing tf=0 jumps 
+ROW L63b-twice-door r1 71596ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=LIT traps=gone tf=1 | back@420:L63 flag=LIT traps=gone tf=1 | second@630:L63 flag=dark traps=gone tf=1 | back2@840:L63 flag=dark traps=gone tf=1 jumps 278>L61 290>L63 698>L61 710>L63
+ROW L63c-spear-death r1 31427ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=LIT traps=gone tf=1 | back@387:L63 flag=LIT traps=gone tf=1 jumps 195>L63
+ROW L63c-spear-door r1 31283ms hits 0 before@25:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=LIT traps=gone tf=1 | back@346:L63 flag=LIT traps=gone tf=1 | through@381:L63 flag=LIT traps=gone tf=1 jumps 204>L65 216>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L62-button r2 22835ms hits 1 before@0:L63 flag=dark traps=undefined tf=0 | back@296:L62 flag=LIT traps=gone tf=1 jumps 166>L62
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L62-fire r2 17721ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=dark traps=standing tf=0 jumps 
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63c-twice-door r1 45056ms hits 0 before@25:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=LIT traps=gone tf=1 | back@346:L63 flag=LIT traps=gone tf=1 | second@516:L63 flag=dark traps=gone tf=1 | back2@697:L63 flag=dark traps=gone tf=1 jumps 204>L65 216>L63 555>L65 567>L63
+ROW L62-control-death r2 33465ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | back@587:L62 flag=dark traps=standing tf=0 jumps 395>L62
+ROW L62-sword r2 16348ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=dark traps=standing tf=0 jumps 
+ROW L62-control-door r2 32007ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | back@540:L62 flag=dark traps=standing tf=0 jumps 398>L61 410>L62
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L62-ghost-door r2 30786ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=LIT traps=gone tf=1 | back@544:L62 flag=LIT traps=gone tf=1 jumps 402>L61 414>L62
+ROW L62-spear-death r2 30718ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=LIT traps=gone tf=1 | back@585:L62 flag=LIT traps=gone tf=1 jumps 393>L62
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L62-wand r2 18283ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=dark traps=standing tf=0 jumps 
+ROW L62-spear-door r2 38552ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=LIT traps=gone tf=1 | back@544:L62 flag=LIT traps=gone tf=1 | through@710:L62 flag=LIT traps=gone tf=1 jumps 402>L61 414>L62
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63a-button r2 21132ms hits 0 before@0:L61 flag=dark traps=undefined tf=00 | back@287:L63 flag=LIT traps=gone/gone tf=11 jumps 157>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63a-fire r2 14832ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=dark traps=standing/standing tf=00 jumps 
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63a-control-door r2 25513ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | back@348:L63 flag=dark traps=standing/standing tf=00 jumps 207>L62 218>L63
+ROW L63a-control-death r2 28098ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | back@411:L63 flag=dark traps=standing/standing tf=00 jumps 219>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63a-ghost-door r2 24988ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=dark traps=standing/standing tf=00 | back@351:L63 flag=dark traps=standing/standing tf=00 jumps 210>L62 221>L63
+ROW L63a-sword r2 15333ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=dark traps=standing/standing tf=00 jumps 
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63a-wand r2 15380ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=dark traps=standing/standing tf=00 jumps 
+ROW L63a-spear-death r2 26764ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=LIT traps=gone/gone tf=11 | back@408:L63 flag=LIT traps=gone/gone tf=11 jumps 216>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L62-twice-door r2 55133ms hits 0 before@124:L62 flag=dark traps=standing tf=0 | after@260:L62 flag=LIT traps=gone tf=1 | back@544:L62 flag=LIT traps=gone tf=1 | second@804:L62 flag=dark traps=gone tf=1 | back2@1088:L62 flag=dark traps=gone tf=1 jumps 402>L61 414>L62 946>L61 958>L62
+ROW L63a-spear-door r2 33926ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=LIT traps=gone/gone tf=11 | back@351:L63 flag=LIT traps=gone/gone tf=11 | through@528:L63 flag=LIT traps=gone/gone tf=11 jumps 210>L62 221>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63b-fire r2 16774ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=dark traps=standing tf=0 jumps 
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63b-control-death r2 30043ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | back@459:L63 flag=dark traps=standing tf=0 jumps 267>L63
+ROW L63b-control-door r2 26799ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | back@423:L63 flag=dark traps=standing tf=0 jumps 281>L61 293>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63a-twice-door r2 44309ms hits 0 before@35:L63 flag=dark traps=standing/standing tf=00 | after@171:L63 flag=LIT traps=gone/gone tf=11 | back@351:L63 flag=LIT traps=gone/gone tf=11 | second@522:L63 flag=dark traps=gone/gone tf=11 | back2@702:L63 flag=dark traps=gone/gone tf=11 jumps 210>L62 221>L63 561>L62 572>L63
+ROW L63b-sword r2 18600ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=dark traps=standing tf=0 jumps 
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63b-ghost-door r2 28780ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=LIT traps=gone tf=1 | back@420:L63 flag=LIT traps=gone tf=1 jumps 278>L61 290>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63b-spear-death r2 31203ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=LIT traps=gone tf=1 | back@460:L63 flag=LIT traps=gone tf=1 jumps 268>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63b-wand r2 17933ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=dark traps=standing tf=0 jumps 
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63b-spear-door r2 34675ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=LIT traps=gone tf=1 | back@420:L63 flag=LIT traps=gone tf=1 | through@522:L63 flag=LIT traps=gone tf=1 jumps 278>L61 290>L63
+ROW L63c-fire r2 15794ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=dark traps=standing tf=0 jumps 
+ROW L63c-control-death r2 26626ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | back@376:L63 flag=dark traps=standing tf=0 jumps 184>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63c-control-door r2 23879ms hits 0 before@0:L63 flag=dark traps=standing tf=0 | back@278:L63 flag=dark traps=standing tf=0 jumps 136>L65 148>L63
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L63c-ghost-door r2 24885ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=LIT traps=gone tf=1 | back@346:L63 flag=LIT traps=gone tf=1 jumps 204>L65 216>L63
+ROW L63c-sword r2 13434ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=dark traps=standing tf=0 jumps 
+ROW L63c-spear-death r2 24478ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=LIT traps=gone tf=1 | back@387:L63 flag=LIT traps=gone tf=1 jumps 195>L63
+ROW L63c-wand r2 13236ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=dark traps=standing tf=0 jumps 
+ROW L63c-spear-door r2 24401ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=LIT traps=gone tf=1 | back@346:L63 flag=LIT traps=gone tf=1 | through@381:L63 flag=LIT traps=gone tf=1 jumps 204>L65 216>L63
+ROW L63b-twice-door r2 50245ms hits 0 before@74:L63 flag=dark traps=standing tf=0 | after@210:L63 flag=LIT traps=gone tf=1 | back@420:L63 flag=LIT traps=gone tf=1 | second@630:L63 flag=dark traps=gone tf=1 | back2@840:L63 flag=dark traps=gone tf=1 jumps 278>L61 290>L63 698>L61 710>L63
+ROW L63c-twice-door r2 34183ms hits 0 before@26:L63 flag=dark traps=standing tf=0 | after@162:L63 flag=LIT traps=gone tf=1 | back@346:L63 flag=LIT traps=gone tf=1 | second@517:L63 flag=dark traps=gone tf=1 | back2@697:L63 flag=dark traps=gone tf=1 jumps 204>L65 216>L63 555>L65 567>L63

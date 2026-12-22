@@ -1,0 +1,142 @@
+diff --git a/frontend/modules/flashPanel/seedlingObstacleEvents.js b/frontend/modules/flashPanel/seedlingObstacleEvents.js
+index cb0019e0..bce36e19 100644
+--- a/frontend/modules/flashPanel/seedlingObstacleEvents.js
++++ b/frontend/modules/flashPanel/seedlingObstacleEvents.js
+@@ -502,6 +502,7 @@ export function deriveButtonEvents(rows, ctx) {
+     const skipped = [];
+     const refused = [];
+     const reused = new Set();
++    const credits = [];
+     for (const { presser: p, write, targets } of rows) {
+         const who = `L${p.level} buttonroom@${p.x},${p.y} -> {${write.level},${write.tag}}`;
+         if (targets.length === 0) { skipped.push(`${who}: no entity of L${write.level} carries tag ${write.tag}`); continue; }
+@@ -566,6 +567,10 @@ export function deriveButtonEvents(rows, ctx) {
+                     },
+                 });
+             }
++            if (events.has(id) && !mine) for (const at of ctx.credits?.(t, eventName) ?? []) {
++                const credit = eventCreditAt(events.get(id), at, ctx.creditRule);
++                credits.push({ ...credit, fields: { ...credit.fields, action: ctx.creditAction } });
++            }
+             const has = { rule: 'Has', args: { item_name: eventName } };
+             const other = ctx.inRoom?.(t) ?? null;
+             const rule = other ? { rule: 'Or', children: [has, other] } : has;
+@@ -592,7 +597,7 @@ export function deriveButtonEvents(rows, ctx) {
+         || a.exit_id.localeCompare(b.exit_id, 'en', { numeric: true }));
+     internalExitGates.sort((a, b) => a.region_id.localeCompare(b.region_id, 'en', { numeric: true })
+         || a.from.localeCompare(b.from, 'en', { numeric: true }) || a.to.localeCompare(b.to, 'en', { numeric: true }));
+-    return { events: [...events.values()].sort(byId), exitGates, internalExitGates, skipped, reused: [...reused].sort() };
++    return { events: [...events.values()].sort(byId), exitGates, internalExitGates, skipped, reused: [...reused].sort(), credits };
+ }
+ 
+ /**
+diff --git a/frontend/modules/mazeRoom/tileSpike/certifyPlaythroughMaze.js b/frontend/modules/mazeRoom/tileSpike/certifyPlaythroughMaze.js
+index 3078a5fe..be70946b 100644
+--- a/frontend/modules/mazeRoom/tileSpike/certifyPlaythroughMaze.js
++++ b/frontend/modules/mazeRoom/tileSpike/certifyPlaythroughMaze.js
+@@ -308,6 +308,9 @@ export function certifyPlaythroughMaze(rules, helpers, {
+             .filter((l) => l.event && (l.item?.name ?? l.name) === item).map((l) => ({ at, rule: l.access_rule ?? { rule: 'True_' } })));
+         return places.some((c) => c.at === name) ? places : [{ at: name, rule }, ...places];
+     };
++    /** The region's location an obstacle's event is: its own row, or (the event's first place is another world's) its credit here. */
++    const locationHere = (name, event) => (REGIONS[name].locations ?? []).find((l) => l.name === event)
++        ?? (REGIONS[name].locations ?? []).find((l) => l.credit_of === event);
+     /** A CREDIT whose event's own location stands in the same world is priced by that location's rows (`creditPlacesOf`). */
+     const pricedAsCredit = (world, l) => l.credit_of !== undefined
+         && (world.sharedWorld?.regions ?? []).some((at) => (REGIONS[at]?.locations ?? []).some((x) => x.name === l.credit_of));
+@@ -702,7 +705,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
+                     perExitOf(perExit, to).push({ name: t.exitName, minimal: t.minimal });
+                     continue;
+                 }
+-                const loc = (REGIONS[name].locations ?? []).find((l) => l.name === t.locationName);
++                const loc = locationHere(name, t.locationName);
+                 if (!loc) { problems.push(`${label}: no AP location of that name`); continue; }
+                 const v = row(label, loc.access_rule ?? { rule: 'True_' }, t.minimal, loc.event ? (loc.item?.name ?? loc.name) : null,
+                     permissiveWhy(name, loc.name));
+@@ -979,7 +982,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
+                 perExitOf(perExit, to).push({ name: t.exitName, minimal: t.minimal });
+                 continue;
+             }
+-            const loc = (REGIONS[name].locations ?? []).find((l) => l.name === t.locationName);
++            const loc = locationHere(name, t.locationName);
+             if (!loc) { problems.push(`${label}: no AP location of that name`); continue; }
+             // Two events on ONE cell (L12's magical lock on its boss lock) each open by their own `rule` (session
+             // tile-primitives-sphere-order-2), so a stacked event is priced like any other.
+@@ -1011,7 +1014,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
+         }
+         const priced = new Set(out.targets.map((t) => t.locationName).filter(Boolean));
+         for (const l of REGIONS[name].locations ?? []) {
+-            if (priced.has(l.name) || pricedAsCredit(world, l)) continue;
++            if (priced.has(l.name) || priced.has(l.credit_of) || pricedAsCredit(world, l)) continue;
+             const item = l.item?.name ?? l.name;
+             const elsewhere = boundIn.get(item);
+             const why = unproducible.has(item) ? ` — the maze world cannot produce it (${unproducible.get(item)})`
+diff --git a/scripts/procgen/make-seedling-playthrough-maze.mjs b/scripts/procgen/make-seedling-playthrough-maze.mjs
+index 3f7c853d..5cd3b3b6 100644
+--- a/scripts/procgen/make-seedling-playthrough-maze.mjs
++++ b/scripts/procgen/make-seedling-playthrough-maze.mjs
+@@ -365,7 +365,10 @@ export function eventLayerFor(atlas, levels, { minted = [], rooms = atlas } = {}
+     for (const e of out.world.filter((w) => w.mode === 'press')) {
+         if (!atlas.regions.some((r) => r.map_ref === e.obstacle.level && keep.has(r.region_id))) continue;
+         if (e.obstacle.class === 'lightpole') {
+-            out.world.push({ name: e.name, side: null, mode: 'lit', obstacle: e.obstacle, rule: null });
++            // a pole with a credit in its own level: the thrust raises the event there (mode 'pole'), and the press still lights it.
++            const credit = layer.events.find((c) => c.fields.credit_of === e.name && keep.has(c.region_id));
++            out.world.push(credit ? { name: e.name, side: credit.fields.side, mode: 'pole', obstacle: e.obstacle, rule: credit.access_rule }
++                : { name: e.name, side: null, mode: 'lit', obstacle: e.obstacle, rule: null });
+             continue;
+         }
+         if (!opens(e.obstacle)) continue;
+diff --git a/scripts/procgen/make-seedling-playthrough-rules.mjs b/scripts/procgen/make-seedling-playthrough-rules.mjs
+index 100e330d..67d10a6d 100644
+--- a/scripts/procgen/make-seedling-playthrough-rules.mjs
++++ b/scripts/procgen/make-seedling-playthrough-rules.mjs
+@@ -3178,6 +3178,11 @@ export function playthroughButtonEvents(doc, { existing = [], departures = depar
+         // A pole's doors carry their `arm` (⛓ RULES l63-darktrap: the Spear way only where a stance stands).
+         // ⛓ RULES l20-button-latch: an in-room latch's gates are the internal crossings through its target.
+         gates: (t, eventName) => (t.inRoom ? latch.gates(t) : B.barrierCut(t, eventName).pockets.flatMap((v) => v.doors)),
++        // a pole a press lights is lit by the room's own thrust too: the same flag, a second place (`strikeSubs`).
++        credits: (t, eventName) => (t.inRoom || !killsOf(t) ? [] : B.barrierCut(t, eventName).strikeSubs.map((sub) => ({
++            region_id: regionIdFor(t.level), ...(sub === undefined ? {} : { sub_region: sub }), side: apRegionName(regionIdFor(t.level), sub) }))),
++        creditRule: B.arm,
++        creditAction: { verb: POLE_LIGHT_ARM.verb, item: POLE_LIGHT_ARM.item },
+     });
+ }
+ 
+@@ -3798,7 +3803,15 @@ function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
+                 + `${pockets.length === 0 ? 'none' : 'every one'} of them is a pocket (${verdicts.map((v) => `${name(v)}: `
+                 + `${v.why.join('; ') || 'pocket'}`).join(' · ')}) — the crossing is internal: an atlas split, not a gate`);
+         }
++        // The sub-regions (undefined = the whole region) where EVERY piece the barrier leaves holds a thrust stance: standing
++        // there with the arm lights the pole from whichever piece the player is in.
++        const split = Boolean(region.subgraph?.sub_regions);
++        const subOf = (k) => (split ? subRegionAt(regionId, t.level, k.split(',').map(Number)) : undefined);
++        const pieces = [...sides.map((sd) => sd.tiles), ...(sides.length === 1 ? [sides[0].beyond] : [])];
++        const strikeSubs = [...new Set(stances.map((st) => subOf(key(st.tile))))].filter((sub) => sub !== null
++            && pieces.every((tiles) => ![...tiles].some((k) => subOf(k) === sub) || stances.some((st) => tiles.has(key(st.tile)) && subOf(key(st.tile)) === sub)));
+         return {
++            strikeSubs,
+             pockets: pockets.map((v) => {
+                 const pocketStances = stances.filter((st) => v.side.tiles.has(key(st.tile)));
+                 const farStances = stances.filter((st) => v.side.beyond.has(key(st.tile)));
+@@ -3997,7 +4010,7 @@ export function playthroughEventLayer(doc) {
+     const talks = playthroughTalkEvents(doc, { existing: [...obstacle.events, ...locks.events, ...buttons.events, ...poles.events] });
+     // ⛓ rules-near-side-fixes: an event's CREDITS (a second place to earn it, `eventCreditAt`) follow its own row; they share
+     // its flag, so a talk's event gate reaches them too.
+-    const priorEvents = withEventGates([...obstacle.events, ...locks.events, ...locks.credits, ...buttons.events, ...poles.events,
++    const priorEvents = withEventGates([...obstacle.events, ...locks.events, ...locks.credits, ...buttons.events, ...buttons.credits, ...poles.events,
+         ...poles.credits], talks.eventGates);
+     // ⛓ RULES l63-pole-crossings: a struck block's crossing costs the events that clear the bodies it would stop at.
+     const blocks = playthroughBlockCrossings(doc, { events: [...priorEvents, ...talks.events] });
+@@ -4437,9 +4450,9 @@ function main() {
+         + `${quiet ? '' : buttons.exitGates.map((g) => `\n  gated ${g.region_id}/${g.exit_id}`).join('')}`
+         + `${quiet ? '' : buttons.internalExitGates.map((g) => `\n  gated ${g.region_id} ${g.from} -> ${g.to} (in-room press): ${JSON.stringify(g.rule)}`).join('')}`
+         + `${buttons.skipped.length ? `; ${buttons.skipped.length} skipped: ${buttons.skipped.join('; ')}` : ''}`);
+-    console.log(`${locks.credits.length + poles.credits.length} event credit(s) (a second place to earn an event), `
++    console.log(`${locks.credits.length + buttons.credits.length + poles.credits.length} event credit(s) (a second place to earn an event), `
+         + `${poles.freed.length} pocket door(s) the barrier does not stand behind`
+-        + `${quiet ? '' : [...locks.credits, ...poles.credits].map((e) => `\n  ${e.fields.event_id} ${e.name} rule ${JSON.stringify(e.access_rule)}`).join('')}`
++        + `${quiet ? '' : [...locks.credits, ...buttons.credits, ...poles.credits].map((e) => `\n  ${e.fields.event_id} ${e.name} rule ${JSON.stringify(e.access_rule)}`).join('')}`
+         + `${quiet ? '' : poles.freed.map((f) => `\n  free ${f.region_id}/${f.exit_id} (${f.event}): ${f.why}`).join('')}`
+         + `; ${poles.unlanded.length} more not landed (no credit on their pocket)`
+         + `${quiet ? '' : poles.unlanded.map((f) => `\n  NOT LANDED ${f.region_id}/${f.exit_id} (${f.event}): ${f.why}`).join('')}`);

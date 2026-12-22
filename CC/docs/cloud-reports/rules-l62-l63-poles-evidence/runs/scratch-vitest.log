@@ -1,0 +1,167 @@
+
+ RUN  v4.0.15 <scratch copy>/
+
+ ✓ frontend/modules/flashPanel/seedlingObstacleEvents.test.js (59 tests) 136ms
+ ❯ scripts/procgen/seedlingPlaythroughObstacleEvents.test.js (23 tests | 2 failed) 73035ms
+     ✓ the generator's census (the delivered set) is the fidelity fixture's, row for row 2ms
+     × the committed rules carry exactly the fresh derivation's events, each an AP event in the open side 16ms
+     ✓ the rope cuts: L16 (silences three arrow traps) and L28 (drops the rock that holds the button); L39 refused 1ms
+     ✓ the L16 lanes gate every way from the L17 arrival's pocket to the rest of L16, and west <-> east, on the cut 1ms
+     ✓ every census landing edge is gated (stacked: both events; moot edges too), and nothing else is 3ms
+     ✓ rules lock-events: exactly the derived returns ask a lock event, inside the lock's own level; only L71's shield lock reuses an obstacle event 5ms
+     ✓ rules l38-button-event: the L38 press is ONE event in L39's flag at the button, gating exactly the plug's two crossings 1ms
+     ✓ rules l20-button-latch: L20's in-room press is ONE event in the BUTTON's flag at the button; its lock's two internal crossings cost it 2ms
+     ✓ rules darktrap-events: the L61/L63 presses light L63's/L62's poles — events in the POLE's flag at the button, gating exactly the darktrap pockets' doors on Or(event, Ghost Spear) 2ms
+     ✓ rules l63-darktrap: the in-room poles of L63, L65 and L101 are events where a stance lights them; the doors with no stance cost the event alone 2ms
+     ✓ rules-near-side-fixes: L60 and L101 are earned from the near side too (a CREDIT each), and only they 1ms
+     ✓ rules-near-side-fixes: a pocket door is freed only with a credit — L65's pocket passes the test unwitnessed and keeps its gates 0ms
+     ✓ rules watcher-event: the Watcher's talk is ONE event in L114's flag, gating the FinalDoor's event and its two crossings 1ms
+     ✓ rules yeti-event: the L58 Yeti's talk is ONE event in L58's flag 1, on its own island, gating the portal to L46 2ms
+     ✓ the L0↔L1 binding: the door in the house's doorway costs the rock under it 0ms
+     × world_generator → Generate.py: the seed-1 export carries every event and every field back 2ms
+     ✓ the census fires on the kill-locks whose door pocket no inventory clears the room from, and names why the rest do not 0ms
+     ✓ L99: the west pocket wakes one lavarunner of three (the 1 px flood's centres), so only the lower floor clears 1ms
+     ✓ each fired lock is a lock event on the side that clears it, and only the pocket's crossing asks for it 1ms
+     ✓ an across side pays the arms that pass a Solid: the census names them, never a level 0ms
+     ✓ L60: the pocket crosses on the room's cleared lock OR the Spear; the room's own crossing is unchanged 1ms
+     ✓ L71: no side clears the room by walking, so each crossing pays the Spear and no event is minted 0ms
+     ✓ L26: the pocket's crossing is the weapon AND the room's cleared lock; the room's own is the weapon alone 0ms
+ ✓ frontend/modules/mazeRoom/mazeLightpoles.test.js (9 tests) 45ms
+ ❯ frontend/modules/mazeRoom/tileSpike/certifyEventLocations.test.js (26 tests | 1 failed) 38391ms
+     ✓ the AP layer carries the producer's event and gate, equal to seedling_playthrough (never hand-coded) 3ms
+     ✓ the world's rock carries the event: carried, it is open (struck on an earlier visit) 1ms
+     ✓ certifies: L1 lands on the rock only once it is broken, and the event is priced by the strike  1947ms
+     ✓ a mutant event rule (True_) is caught  1790ms
+     ✓ the AP layer equals seedling_playthrough on the gate and the event 0ms
+     ✓ the tree's cells open on the Fire or the event 0ms
+     ✓ certifies with no problem: the event priced from beside the tree, the landing in it only once burnt  11704ms
+     ✓ mutants are caught: the gate dropped (the game lands IN the tree), and the event made free  22582ms
+     ✓ all four body cells carry one gate: (Seal×16 and the talk) or the event 0ms
+     ✓ certifies: the event is priced at Seal×16 and the talk, from every landing 232ms
+     ✓ the far side's return costs the event (internalExitRules), equal to seedling_playthrough 0ms
+     ✓ the world's crossing tile carries that rule, not the atlas row's CanReachRegion (which the search cannot price) 0ms
+     ✓ certifies: the return needs the event, the event is priced from beside the lock 9ms
+     ✓ a mutant return without the event is caught 6ms
+     ✓ the AP layer carries the event and both gates, equal to seedling_playthrough 0ms
+     ✓ the press is priced free in L38; L39's world opens its target by it, and both crossings cost it 59ms
+     ✓ a press NO world opens by is named on the rows that need it (its target and doors stripped from the worlds) 30ms
+     ✓ over the whole atlas, only a target the press removes is laid, with its pocket doors — no lightpole target 2ms
+     × a produced event is carried whether or not a kept rule names it (L63's in-room poles without L65) 11ms
+     ✓ ... and is carried, named, once a kept rule needs it (L65 listed: its doors cost the poles) 7ms
+       ✓ keeps an event named only inside a HasAll, a HasAny list, or a count map; drops the unnamed 0ms
+       ✓ to a fixpoint: an event needed only by a dropped event goes too; a produced one stays 0ms
+       ✓ keeps an event named under Not's condition, args.rules or a Compare side (designer review: not only `children`) 0ms
+       ✓ refuses an unknown kind nested under a rule-valued arg too 0ms
+       ✓ refuses a kind whose items it cannot read (HasGroup) 0ms
+     ✓ refuses BY NAME a kept event that needs an event of a level not in the compile 1ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  frontend/modules/mazeRoom/mazeObstacleEvents.test.js [ frontend/modules/mazeRoom/mazeObstacleEvents.test.js ]
+Error: registerBackend: duplicate id 'empty'
+ ❯ registerBackend frontend/modules/shared/procgen/mazeAlgorithms/registry.js:33:15
+     31|     }
+     32|     if (registry.has(backend.id)) {
+     33|         throw new Error(`registerBackend: duplicate id '${backend.id}'…
+       |               ^
+     34|     }
+     35|     registry.set(backend.id, backend);
+ ❯ frontend/modules/mazeRoom/mazeAlgorithms/empty.js:26:16
+ ❯ frontend/modules/mazeRoom/mazeAlgorithms/index.js:16:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  scripts/procgen/seedlingPlaythroughObstacleEvents.test.js > the playthrough's obstacle events > the committed rules carry exactly the fresh derivation's events, each an AP event in the open side
+AssertionError: expected [ …(48) ] to deeply equal [ …(46) ]
+
+- Expected
++ Received
+
+@@ -36,11 +36,13 @@
+    "L53 flag 2: lock@144,208 cleared",
+    "L58 flag 1: yeti@56,56 cleared",
+    "L60 flag 0: lock@128,80 cleared",
+    "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+    "L62 flag 0: lightpole@120,200 cleared",
++   "L62 flag 0: lightpole@120,200 cleared (from level_62)",
+    "L63 flag 1: lightpole@64,88 cleared",
++   "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)",
+    "L63 flag 6: lightpole@48,272 cleared",
+    "L63 flag 7: lightpole@112,272 cleared",
+    "L65 flag 0: lightpole@128,168 cleared",
+    "L68 flag 0: bosslock@16,32 cleared",
+    "L71 flag 2: shieldlock@288,256 cleared",
+
+ ❯ scripts/procgen/seedlingPlaythroughObstacleEvents.test.js:71:53
+     69|         const all = [...withEventGates([...derived.events, ...locks.ev…
+     70|             talks.eventGates), ...talks.events, ...ropes.events];
+     71|         expect(committed.map((e) => e.name).sort()).toEqual(all.map((e…
+       |                                                     ^
+     72|         for (const ev of all) {
+     73|             const c = committed.find((x) => x.name === ev.name);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  scripts/procgen/seedlingPlaythroughObstacleEvents.test.js > the playthrough's obstacle events > world_generator → Generate.py: the seed-1 export carries every event and every field back
+AssertionError: expected [ …(46) ] to deeply equal [ …(48) ]
+
+- Expected
++ Received
+
+@@ -36,13 +36,11 @@
+    "L53 flag 2: lock@144,208 cleared",
+    "L58 flag 1: yeti@56,56 cleared",
+    "L60 flag 0: lock@128,80 cleared",
+    "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+    "L62 flag 0: lightpole@120,200 cleared",
+-   "L62 flag 0: lightpole@120,200 cleared (from level_62)",
+    "L63 flag 1: lightpole@64,88 cleared",
+-   "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)",
+    "L63 flag 6: lightpole@48,272 cleared",
+    "L63 flag 7: lightpole@112,272 cleared",
+    "L65 flag 0: lightpole@128,168 cleared",
+    "L68 flag 0: bosslock@16,32 cleared",
+    "L71 flag 2: shieldlock@288,256 cleared",
+
+ ❯ scripts/procgen/seedlingPlaythroughObstacleEvents.test.js:369:48
+    367|     it('world_generator → Generate.py: the seed-1 export carries every…
+    368|         const back = eventsOf(EXPORT);
+    369|         expect(back.map((e) => e.name).sort()).toEqual(eventsOf(RULES)…
+       |                                                ^
+    370|         for (const c of eventsOf(RULES)) {
+    371|             const b = back.find((x) => x.name === c.name);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  frontend/modules/mazeRoom/tileSpike/certifyEventLocations.test.js > eventLayerFor > a produced event is carried whether or not a kept rule names it (L63's in-room poles without L65)
+AssertionError: expected [ …(4) ] to deeply equal [ …(2) ]
+
+- Expected
++ Received
+
+  [
++   "L62 flag 0: lightpole@120,200 cleared",
++   "L63 flag 1: lightpole@64,88 cleared",
+    "L63 flag 6: lightpole@48,272 cleared",
+    "L63 flag 7: lightpole@112,272 cleared",
+  ]
+
+ ❯ frontend/modules/mazeRoom/tileSpike/certifyEventLocations.test.js:262:88
+    260|         expect(layer.events.map((e) => e.name)).toEqual(expect.arrayCo…
+    261|             'L63 flag 1: lightpole@64,88 cleared', 'L62 flag 0: lightp…
+    262|         expect(layer.world.filter((w) => w.mode === 'pole').map((w) =>…
+       |                                                                                        ^
+    263|         expect(layer.world.filter((w) => w.mode === 'lit').map((w) => …
+    264|             'L62 flag 0: lightpole@120,200 cleared in L62', 'L63 flag …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  3 failed | 2 passed (5)
+      Tests  3 failed | 114 passed (117)
+   Start at  18:57:33
+   Duration  126.63s (transform 6.87s, setup 790ms, import 92.13s, tests 111.61s, environment 1ms)
+

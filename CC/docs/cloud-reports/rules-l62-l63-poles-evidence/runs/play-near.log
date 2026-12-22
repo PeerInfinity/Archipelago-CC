@@ -1,0 +1,3 @@
+# box lock: TAKEN by rules-l62-l63-poles play.mjs (browser, pid 4694) — head cb1f205ed, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+ROW L63a-ghost-near-door r2 18147ms hits 0 before@61:L63 flag=dark traps=standing/standing tf=00 | after@197:L63 flag=LIT traps=gone/gone tf=11 | back@396:L63 flag=LIT traps=gone/gone tf=11 jumps 255>L62 266>L63
+ROW L63a-ghost-near-door r1 18212ms hits 0 before@61:L63 flag=dark traps=standing/standing tf=00 | after@197:L63 flag=LIT traps=gone/gone tf=11 | back@396:L63 flag=LIT traps=gone/gone tf=11 jumps 255>L62 266>L63

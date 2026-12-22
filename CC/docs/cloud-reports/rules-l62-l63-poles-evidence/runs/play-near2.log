@@ -1,0 +1,17 @@
+# box lock: TAKEN by rules-l62-l63-poles play.mjs (browser, pid 5078) — head cb1f205ed, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+ROW L62-near-sword r2 26115ms hits 0 before@10:L62 flag=dark traps=standing tf=0 | after@146:L62 flag=dark traps=standing tf=0 jumps 
+ROW L62-near-wand r2 26124ms hits 0 before@10:L62 flag=dark traps=standing tf=0 | after@146:L62 flag=dark traps=standing tf=0 jumps 
+ROW L62-near-fire r2 26346ms hits 0 before@10:L62 flag=dark traps=standing tf=0 | after@146:L62 flag=dark traps=standing tf=0 jumps 
+ROW L62-near-spear r2 26368ms hits 0 before@10:L62 flag=dark traps=standing tf=0 | after@146:L62 flag=LIT traps=gone tf=1 jumps 
+ROW L62-near-fire r1 26723ms hits 0 before@10:L62 flag=dark traps=standing tf=0 | after@146:L62 flag=dark traps=standing tf=0 jumps 
+ROW L62-near-spear r1 26872ms hits 0 before@10:L62 flag=dark traps=standing tf=0 | after@146:L62 flag=LIT traps=gone tf=1 jumps 
+ROW L62-near-wand r1 27001ms hits 0 before@10:L62 flag=dark traps=standing tf=0 | after@146:L62 flag=dark traps=standing tf=0 jumps 
+ROW L62-near-sword r1 27543ms hits 0 before@10:L62 flag=dark traps=standing tf=0 | after@146:L62 flag=dark traps=standing tf=0 jumps 

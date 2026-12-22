@@ -1,0 +1,13 @@
+
+L61+62+63
+  problems old 0 new 10; accepted old 26 new 26
+  + problem new:  level_62 @ L62 flag 0: lightpole@120,200 cleared: no AP location of that name
+  + problem new:  level_62: location L62 flag 0: lightpole@120,200 cleared (from level_62) is not priced
+  + problem new:  level_62 @ L62 flag 0: lightpole@120,200 cleared (landing 7,5): no AP location of that name
+  + problem new:  level_62: location L62 flag 0: lightpole@120,200 cleared (from level_62) is not priced (landing 7,5)
+  + problem new:  level_63__r0c1 @ L63 flag 1: lightpole@64,88 cleared: no AP location of that name
+  + problem new:  level_63__r0c1: location L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1) is not priced
+  + problem new:  level_63__r0c1 @ L63 flag 1: lightpole@64,88 cleared (landing 4,1): no AP location of that name
+  + problem new:  level_63__r0c1: location L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1) is not priced (landing 4,1)
+  + problem new:  level_63__r0c1 @ L63 flag 1: lightpole@64,88 cleared (walk-in from level_63__r10c2): no AP location of that name
+  + problem new:  level_63__r0c1 @ L63 flag 1: lightpole@64,88 cleared (walk-in from level_63__r6c9): no AP location of that name

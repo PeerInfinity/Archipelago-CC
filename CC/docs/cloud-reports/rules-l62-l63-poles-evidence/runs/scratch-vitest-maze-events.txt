@@ -1,0 +1,13 @@
+     × is placed: five pick-ups, the rest opened by a step 8ms
+     ✓ L63 flag 1: lightpole@64,88 cleared: reported once on hand play, replay and the visualizer's walk 4ms
+     ✓ L62 flag 0: lightpole@120,200 cleared: reported once on hand play, replay and the visualizer's walk 1ms
+     ✓ L63 flag 7: lightpole@112,272 cleared: reported once on hand play, replay and the visualizer's walk 1ms
+     ✓ L63 flag 6: lightpole@48,272 cleared: reported once on hand play, replay and the visualizer's walk 2ms
+     × L62 flag 0: lightpole@120,200 cleared (from level_62): reported once, under the event's name, on hand play, replay and the visualizer's walk 3ms
+     ✓ L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1): reported once, under the event's name, on hand play, replay and the visualizer's walk 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  frontend/modules/mazeRoom/mazeObstacleEvents.test.js > every event of the Seedling playthrough maze > is placed: five pick-ups, the rest opened by a step
+AssertionError: expected [ …(4) ] to have a length of 5 but got 4
+ FAIL  frontend/modules/mazeRoom/mazeObstacleEvents.test.js > ⛓ an event credit (rules-near-side-fixes): its event, opened from the credit's own region > L62 flag 0: lightpole@120,200 cleared (from level_62): reported once, under the event's name, on hand play, replay and the visualizer's walk
+AssertionError: hand: expected [] to deeply equal [ [ 'check', …(3) ] ]
+      Tests  2 failed | 76 passed (78)

@@ -1,0 +1,36 @@
+== seedling_playthrough
+LOCATION level_62 :: L62 flag 0: lightpole@120,200 cleared (from level_62)
+  old null
+  new {"access_rule": {"args": {"item_name": "Ghost Spear"}, "rule": "Has"}, "across": [], "action": {"item": "hasSpear", "verb": "lit by a Spear thrust"}, "credit_of": "L62 flag 0: lightpole@120,200 cleared", "event": true, "event_id": "flag:L62:0", "event_kind": "game_state", "id": null, "item": {"advancement": true, "name": "L62 flag 0: lightpole@120,200 cleared", "player": 1, "type": "Event"}, "locked": true, "name": "L62 flag 0: lightpole@120,200 cleared (from level_62)", "obstacle": {"class": "lightpole", "level": 62, "tag": 0, "x": 120, "y": 200}, "side": "level_62"}
+LOCATION level_63__r0c1 :: L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)
+  old null
+  new {"access_rule": {"args": {"item_name": "Ghost Spear"}, "rule": "Has"}, "across": [], "action": {"item": "hasSpear", "verb": "lit by a Spear thrust"}, "credit_of": "L63 flag 1: lightpole@64,88 cleared", "event": true, "event_id": "flag:L63:1", "event_kind": "game_state", "id": null, "item": {"advancement": true, "name": "L63 flag 1: lightpole@64,88 cleared", "player": 1, "type": "Event"}, "locked": true, "name": "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)", "obstacle": {"class": "lightpole", "level": 63, "tag": 1, "x": 64, "y": 88}, "side": "level_63__r0c1"}
+ITEM L62 flag 0: lightpole@120,200 cleared: old {"classification": "progression", "event": true, "groups": ["Event"], "id": null, "max_count": 1, "name": "L62 flag 0: lightpole@120,200 cleared", "type": "Event"} pool 1
+  new {"classification": "progression", "event": true, "groups": ["Event"], "id": null, "max_count": 2, "name": "L62 flag 0: lightpole@120,200 cleared", "type": "Event"} pool 2
+ITEM L63 flag 1: lightpole@64,88 cleared: old {"classification": "progression", "event": true, "groups": ["Event"], "id": null, "max_count": 1, "name": "L63 flag 1: lightpole@64,88 cleared", "type": "Event"} pool 1
+  new {"classification": "progression", "event": true, "groups": ["Event"], "id": null, "max_count": 2, "name": "L63 flag 1: lightpole@64,88 cleared", "type": "Event"} pool 2
+== 4 change(s)
+== seedling_er
+LOCATION level_62 :: L62 flag 0: lightpole@120,200 cleared (from level_62)
+  old null
+  new {"access_rule": {"args": {"item_name": "Ghost Spear"}, "rule": "Has"}, "across": [], "action": {"item": "hasSpear", "verb": "lit by a Spear thrust"}, "credit_of": "L62 flag 0: lightpole@120,200 cleared", "event": true, "event_id": "flag:L62:0", "event_kind": "game_state", "id": null, "item": {"advancement": true, "name": "L62 flag 0: lightpole@120,200 cleared", "player": 1, "type": "Event"}, "locked": true, "name": "L62 flag 0: lightpole@120,200 cleared (from level_62)", "obstacle": {"class": "lightpole", "level": 62, "tag": 0, "x": 120, "y": 200}, "side": "level_62"}
+LOCATION level_63__r0c1 :: L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)
+  old null
+  new {"access_rule": {"args": {"item_name": "Ghost Spear"}, "rule": "Has"}, "across": [], "action": {"item": "hasSpear", "verb": "lit by a Spear thrust"}, "credit_of": "L63 flag 1: lightpole@64,88 cleared", "event": true, "event_id": "flag:L63:1", "event_kind": "game_state", "id": null, "item": {"advancement": true, "name": "L63 flag 1: lightpole@64,88 cleared", "player": 1, "type": "Event"}, "locked": true, "name": "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)", "obstacle": {"class": "lightpole", "level": 63, "tag": 1, "x": 64, "y": 88}, "side": "level_63__r0c1"}
+ITEM L62 flag 0: lightpole@120,200 cleared: old {"classification": "progression", "event": true, "groups": ["Event"], "id": null, "max_count": 1, "name": "L62 flag 0: lightpole@120,200 cleared", "type": "Event"} pool 1
+  new {"classification": "progression", "event": true, "groups": ["Event"], "id": null, "max_count": 2, "name": "L62 flag 0: lightpole@120,200 cleared", "type": "Event"} pool 2
+ITEM L63 flag 1: lightpole@64,88 cleared: old {"classification": "progression", "event": true, "groups": ["Event"], "id": null, "max_count": 1, "name": "L63 flag 1: lightpole@64,88 cleared", "type": "Event"} pool 1
+  new {"classification": "progression", "event": true, "groups": ["Event"], "id": null, "max_count": 2, "name": "L63 flag 1: lightpole@64,88 cleared", "type": "Event"} pool 2
+== 4 change(s)
+== seedling_playthrough_maze
+LOCATION level_62 :: L62 flag 0: lightpole@120,200 cleared (from level_62)
+  old null
+  new {"access_rule": {"args": {"item_name": "Ghost Spear"}, "rule": "Has"}, "across": [], "action": {"item": "hasSpear", "verb": "lit by a Spear thrust"}, "credit_of": "L62 flag 0: lightpole@120,200 cleared", "event": true, "event_id": "flag:L62:0", "event_kind": "game_state", "id": null, "item": {"advancement": true, "name": "L62 flag 0: lightpole@120,200 cleared", "player": 1, "type": "Event"}, "locked": true, "name": "L62 flag 0: lightpole@120,200 cleared (from level_62)", "obstacle": {"class": "lightpole", "level": 62, "tag": 0, "x": 120, "y": 200}, "side": "level_62"}
+LOCATION level_63__r0c1 :: L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)
+  old null
+  new {"access_rule": {"args": {"item_name": "Ghost Spear"}, "rule": "Has"}, "across": [], "action": {"item": "hasSpear", "verb": "lit by a Spear thrust"}, "credit_of": "L63 flag 1: lightpole@64,88 cleared", "event": true, "event_id": "flag:L63:1", "event_kind": "game_state", "id": null, "item": {"advancement": true, "name": "L63 flag 1: lightpole@64,88 cleared", "player": 1, "type": "Event"}, "locked": true, "name": "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)", "obstacle": {"class": "lightpole", "level": 63, "tag": 1, "x": 64, "y": 88}, "side": "level_63__r0c1"}
+ITEM L62 flag 0: lightpole@120,200 cleared: old {"classification": "progression", "event": true, "groups": ["Event"], "id": null, "max_count": 1, "name": "L62 flag 0: lightpole@120,200 cleared", "type": "Event"} pool 1
+  new {"classification": "progression", "event": true, "groups": ["Event"], "id": null, "max_count": 2, "name": "L62 flag 0: lightpole@120,200 cleared", "type": "Event"} pool 2
+ITEM L63 flag 1: lightpole@64,88 cleared: old {"classification": "progression", "event": true, "groups": ["Event"], "id": null, "max_count": 1, "name": "L63 flag 1: lightpole@64,88 cleared", "type": "Event"} pool 1
+  new {"classification": "progression", "event": true, "groups": ["Event"], "id": null, "max_count": 2, "name": "L63 flag 1: lightpole@64,88 cleared", "type": "Event"} pool 2
+== 4 change(s)
