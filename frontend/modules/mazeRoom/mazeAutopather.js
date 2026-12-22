@@ -296,9 +296,10 @@ const OFF_AND_ON = Object.freeze([[INPUT_N, INPUT_S], [INPUT_S, INPUT_N], [INPUT
  * player does by hand. An exit is taken by stepping onto it.
  *
  * It goes to a neighbour the player can enter and come straight back from, and that is no exit to another room. An exit to
- * the SAME room will do: the first step takes it. Of those it takes the one that touches the fewest of: a check not made
- * yet, a mana tile, a consumable tile, a moving hazard, the line into another region of a shared level; then the shorter
- * plan; then the first in `OFF_AND_ON`. Where a hazard would hit the player, it waits one turn first if that helps.
+ * the SAME room will do: the first step takes it. Of those it takes one where no moving hazard hits the player, before
+ * anything else; then the one that touches the fewest of: a check not made yet, a mana tile, a consumable tile, the line
+ * into another region of a shared level; then the shorter plan; then the first in `OFF_AND_ON`. Where a hazard would hit
+ * the player, it waits one turn first if that helps.
  *
  * It reads the world and the state as they are now and changes neither, so no walk has to be under way.
  *
@@ -348,10 +349,11 @@ export function planOffAndOn(world, state, { inventory, clearanceOpts, checked =
             check ? !checked?.has(check) : !!getItem(world, x, y),
             !!world.manaTiles?.has(key),
             !!world.consumableTiles?.has(key),
-            way.hit,
             !!sharedWorldCrossing(world, region, x, y),
         ].filter(Boolean).length;
-        if (!best || touches < best.touches || (touches === best.touches && inputs.length < best.inputs.length)) best = { touches, inputs };
+        const rank = [Number(way.hit), touches, inputs.length];
+        const differs = best ? rank.findIndex((n, i) => n !== best.rank[i]) : 0;
+        if (!best || (differs >= 0 && rank[differs] < best.rank[differs])) best = { rank, inputs };
     }
     return best?.inputs ?? NO_STEP_OFF;
 }

@@ -99,6 +99,11 @@ describe('planOffAndOn: which neighbour', () => {
         expect(plan(room({ ...only, hazards: [sweep('1,1', N)] }))).toEqual(['WAIT', 'N', 'S']);
         // one there at every turn, so waiting doesn't help either: the other neighbour
         expect(plan(room({ hazards: [sweep('1,1', N), sweep('3,1', N, 1)] }))).toEqual(['S', 'N']);
+        // that one even with a check and mana on it: a hit is worse than all of those
+        const dear = room({ walls: [E, W], hazards: [sweep('1,1', N), sweep('3,1', N, 1)] });
+        check(dear, S);
+        setManaTile(dear, 2, 3, 5);
+        expect(plan(dear)).toEqual(['S', 'N']);
         // a turn later it leaves as the player comes: no wait
         expect(plan(room({ ...only, hazards: [sweep('1,1', N, 1)] }))).toEqual(['N', 'S']);
         // two hazards, one there at every turn: nothing helps, and the walk goes
