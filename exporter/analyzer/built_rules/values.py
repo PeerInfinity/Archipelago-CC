@@ -102,6 +102,12 @@ def is_whole(value: Any) -> bool:
         isinstance(f, int) and (isinstance(t, Cond) or t.whole) for f, t in num.terms)
 
 
+def never_negative(value: Any) -> bool:
+    """Is it for certain 0 or more? Known are answers and numbers of an item, and what only adds those up."""
+    num = to_num(value)
+    return num.const >= 0 and all(f >= 0 and (isinstance(t, Cond) or t.item is not None) for f, t in num.terms)
+
+
 def plus(a: Any, b: Any, sign: int = 1) -> Any:
     """`a + b` or `a - b`."""
     if (is_whole(a) and is_whole(b)) or not (isinstance(a, Sym) or isinstance(b, Sym)):
