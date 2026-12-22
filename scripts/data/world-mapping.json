@@ -1,11 +1,11 @@
 {
   "A Hat in Time": {
-    "exporter_path": "exporter/games/official/ahit.py",
-    "exporter_size": 18681,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "A Hat in Time",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "A Hat in Time.yaml",
     "world_directory": "ahit"
@@ -209,12 +209,12 @@
     "world_directory": "bumpstik"
   },
   "Castlevania - Circle of the Moon": {
-    "exporter_path": "exporter/games/official/cvcotm.py",
-    "exporter_size": 4058,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Castlevania - Circle of the Moon",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Castlevania - Circle of the Moon.yaml",
     "world_directory": "cvcotm"
@@ -242,12 +242,12 @@
     "world_directory": "celeste_open_world"
   },
   "Celeste 64": {
-    "exporter_path": "exporter/games/official/celeste64.py",
-    "exporter_size": 4171,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Celeste 64",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Celeste 64.yaml",
     "world_directory": "celeste64"
@@ -803,12 +803,12 @@
     "world_directory": "overcooked2"
   },
   "Paint": {
-    "exporter_path": "exporter/games/official/paint.py",
-    "exporter_size": 2734,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Paint",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Paint.yaml",
     "world_directory": "paint"
@@ -1111,12 +1111,12 @@
     "world_directory": "tunic"
   },
   "Terraria": {
-    "exporter_path": "exporter/games/official/terraria.py",
-    "exporter_size": 17280,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Terraria",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Terraria.yaml",
     "world_directory": "terraria"
@@ -1144,12 +1144,12 @@
     "world_directory": "messenger"
   },
   "The Wind Waker": {
-    "exporter_path": "exporter/games/official/tww.py",
-    "exporter_size": 7149,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "The Wind Waker",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "The Wind Waker.yaml",
     "world_directory": "tww"
