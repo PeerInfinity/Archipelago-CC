@@ -108,7 +108,8 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
     it('(A) the producer\'s link readers are scanned, none unmeasured; the stairs-exposed ones are named', () => {
         // ⛓ tile-fire-breaks-rocks: + `buildRockFireSides` / `doorLandingTiles` (the flame-stance census, `rockFireSides`).
         expect(c.scan.readers).toEqual(['arrivalSolidCensus', 'buildLevelWorld', 'buildRockFireSides', 'censusFallsOntoDoors',
-            'deriveAtlas', 'doorLandingTiles', 'gameLandings', 'poleKillsOf', 'returnSpawnTable']);
+            'deriveAtlas', 'doorLandingTiles', 'gameLandings', 'poleKillsOf', 'returnSpawnTable',
+            'turnRoundWalk']); // ⛓ rules-er-arrival-charges: the walk back out of a charged arrival's door
         expect(c.exposure.unmeasured).toEqual([]);
         const exposed = c.exposure.rows.filter((r) => r.stairsLandings.length).map((r) => `${r.fn}:${r.reads}`);
         // ⛓ tile-fire-breaks-rocks: `rockFireRaw` (the flame-stance census) reads every landing INTO a rock level (its isolated-landing arm: L3's L11
@@ -126,7 +127,9 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
             'derivePlaythroughLayer:deriveAtlas', 'pitChainsFor:censusFallsOntoDoors',
             'playthroughBlockStoppers:poleKillsOf', 'barrierAnalysis:poleKillsOf', 'barrierAnalysis:buildLevelWorld', 'barrierAnalysis:gameLandings',
             'playthroughRopeEvents:gameLandings', 'RETURN_SPAWNS:returnSpawnTable', 'arrivalSpawnFor:returnSpawnTable',
-            'playthroughLandingGates:returnSpawnTable',
+            // ⛓ rules-er-arrival-charges: the landing gates look up each arrival's own landing row for `arrivalTurnsRound` (ARRIVAL-side:
+            // whatever staircase the doc connects to it), whose walk (`turnRoundWalk`) reads only the landed room.
+            'playthroughLandingGates:gameLandings', 'playthroughLandingGates:returnSpawnTable',
         ]);
         // ⛓ RULES l16-l17-trap-transition: `doorwaysBesideLanding` pairs a rope-lane landing with the door of the SAME level
         // it stands beside (the map's return spawns). Its stairs rows are L16's own three stairs: departure side, so a
@@ -139,13 +142,14 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
     // rules-l16-l17-trap-transition closed L16 r3c7 -> L17 until the rope is cut (+1, DEPARTURE-owned: the event is L16's own).
     // ⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21): L101's stairs are free both ways (-2), and the LANDING one,
     //   L102 r5c9 -> L101 r4c9, was the landing-event row that goes (gatedLandingEvent 17 -> 16).
+    // ⛓ rules-er-arrival-charges: L12 -> L5 (terrain), L17 -> L16 (event) and L16 -> L17 are free (-3).
     it('(B) the gated cross-level AP exits are counted; the ones on a stairs doorway are named, each conjunct owned by rule', () => {
-        expect(c.gates).toMatchObject({ crossLevel: 320, gated: 64, gatedLandingEvent: 16, gatedLandingTerrain: 15 });
+        expect(c.gates).toMatchObject({ crossLevel: 320, gated: 61, gatedLandingEvent: 15, gatedLandingTerrain: 14 });
         expect(c.gates.apExitsWithNoConnection).toEqual([]);
         expect(c.gates.stairsRows.map((r) => `${r.apExit} ${r.owners.map((o) => o.owner).join('+')}`)).toEqual([
-            'level_12__r13c6 -> level_5__r1c1 LANDING/terrain',
-            'level_16__r3c7 -> level_17 DEPARTURE',
-            'level_17 -> level_16__r3c7 LANDING',
+            // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L5 "No new tiles", L16 "Free both ways"): the two LANDING rows
+            //   (L12 -> L5's water, L17 -> L16's armed lane) and the lane's way back down are gone: those arrivals turn round and
+            //   cost nothing, so no staircase of the pool carries a rule that belongs to where it lands.
             // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates): L98 splits (r3c3 holds every door; r2c4 a door-less pocket),
             //   so its stairs leave from level_98__r3c3; the same rule, Or(Shield×2, Ghost Spear, Sword, Wand).
             'level_98__r3c3 -> level_99__r7c5 DEPARTURE',   // ⛓ rules-k-pursuit-resume: L99's stairs member re-keyed r2c7 -> r7c5

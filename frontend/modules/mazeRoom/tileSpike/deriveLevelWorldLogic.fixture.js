@@ -72,10 +72,35 @@ export const SAMPLE = ['level_14', 'level_15__r1c5', 'level_15__r1c9', 'level_15
  * L101 from r4c9 by one Spear thrust, tick 18), so the RULES gained a CREDIT there (`seedlingObstacleEvents.eventCreditAt`, the
  * same event item), and the certifier asks an event's row whether the walk reaches ANY of its places. L16 stays: a comparison
  * artefact (the AP rule names the rope-cut event the walk itself produces).
+ * ⛓ rules-er-arrival-charges: that last row is CLOSED (the AP rule is free now), so none is left.
  */
-export const OPEN_WALK_INS = Object.freeze([
-    'level_16__r3c7 → level_17 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false',
+export const OPEN_WALK_INS = Object.freeze([]);
+/**
+ * ⛓ `OPEN_TURN_ROUNDS` (slice rules-er-arrival-charges; ⚖ the maintainer 2026-12-21, L5 "No new tiles", L16 "Free both ways"): the
+ * AP rules free two staircase arrivals, L12 → L5's water and L17 → L16's armed lane, because a player without the item is back
+ * out of the door before the drown or the volley (`arrivalTurnsRound`). The maze does not project that turn-round: its arrival
+ * cell stays shut, so both crossings are STRICTER in the maze. Harmless: the AP region they reach gives nothing without the
+ * charge (`unsealedTurnRounds` holds that on every compile). The L16 r3c7 → L17 [Fire] walk-in row above is CLOSED by the same
+ * slice: the AP rule no longer names the cut.
+ * L12's one world asks its door from r13c6 and from each sibling's walk-in, at the smallest inventory that gets there; L17's is
+ * refused at every subset of the lane's items, because no real item silences the trap from inside the lane.
+ */
+const LANE_ITEMS = ['Fire', 'Ghost Spear', 'Progressive Swim', 'Progressive Sword'];
+const laneSubsets = LANE_ITEMS.reduce((all, item) => all.flatMap((s) => [s, [...s, item]]), [[]]);
+export const OPEN_TURN_ROUNDS = Object.freeze([
+    'level_12__r13c6 → level_5__r1c1 holding []: derived false, atlas true',
+    ...[
+        ['r0c19', 'L12 flag 11: bosslock@112,192 cleared,Yellow Key'],
+        ['r0c37', 'L12 flag 11: bosslock@112,192 cleared,L12 flag 4: bosslock@416,240 cleared,Red Key,Yellow Key'],
+        ['r40c4', 'Fire,Green Key,L12 flag 11: bosslock@112,192 cleared,Yellow Key'],
+        ['r42c28', 'Fire,L12 flag 11: bosslock@112,192 cleared,L12 flag 12: bosslock@32,864 cleared,L12 flag 4: bosslock@416,240 cleared,'
+            + 'L12 flag 7: magicallock@32,864 cleared,Red Key,Wand,Yellow Key'],
+        ['r43c21', 'L12 flag 10: shieldlocknorm@288,704 cleared,L12 flag 11: bosslock@112,192 cleared,Progressive Shield,Yellow Key'],
+    ].map(([from, held]) => `level_12__r13c6 → level_5__r1c1 (walk-in from level_12__${from}) holding [${held}]: derived false, atlas true`),
+    ...laneSubsets.map((held) => `level_17 → level_16__r3c7 holding [${held.join(',')}]: AP enters, but the arrival stands in an armed lane`),
 ]);
+/** Every row the preset's certifier reports today, by name: a test filters this to the regions it certifies. */
+export const OPEN_ROWS = Object.freeze([...OPEN_WALK_INS, ...OPEN_TURN_ROUNDS]);
 export const CLOSED_L53 = 'level_53__r9c10 @ L53 flag 2: lock@144,208 cleared (from level_53__r14c9) holding [Ghost Spear]: derived true, atlas false';
 export const CLOSED_L60 = 'level_60__r5c9 → level_60__r5c0 holding [Ghost Spear,Progressive Swim]: derived false, atlas true';
 /**

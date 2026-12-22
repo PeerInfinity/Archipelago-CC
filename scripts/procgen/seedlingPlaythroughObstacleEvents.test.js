@@ -96,17 +96,14 @@ describe('the playthrough\'s obstacle events', () => {
         expect(ropes.refused[0]).toMatch(/^L39 rope@96,384 \{39,9\}: pulser@64,96 arms/);
     });
 
-    it('the L16 lanes gate every way out of the L17 arrival\'s pocket, and west <-> east, on the cut', () => {
+    it('the L16 lanes gate every way from the L17 arrival\'s pocket to the rest of L16, and west <-> east, on the cut', () => {
         const regions = RULES.regions['1'];
         const has = { rule: 'Has', args: { item_name: 'L16 flag 0: rope@32,16 cleared' } };
-        // L17's stairs land IN the lane: the departure costs the cut (no tank-a-hit, ⚖ 2026-10-21)
-        expect(regions.level_17.exits.find((x) => x.connected_region === 'level_16__r3c7').access_rule).toEqual(has);
-        // ⚖ 2026-11-10: closed in EITHER direction — the way back out through the same doorway costs the cut too
-        expect(regions.level_16__r3c7.exits.find((x) => x.connected_region === 'level_17').access_rule).toEqual(has);
-        expect(ropes.exitGates).toEqual([
-            { region_id: 'level_17', exit_id: 'out_stairsup_32_48', rule: has },
-            { region_id: 'level_16', exit_id: 'out_stairsdown_112_64', rule: has },
-        ]);
+        // ⚖ the maintainer 2026-12-21, "Free both ways": L17's stairs land IN the lane, but a player who holds down is back in
+        // L17 before the volley (`arrivalTurnsRound`), so the stairs are free in both directions. The no-hit ruling stands.
+        expect(regions.level_17.exits.find((x) => x.connected_region === 'level_16__r3c7').access_rule).toEqual({ rule: 'True_' });
+        expect(regions.level_16__r3c7.exits.find((x) => x.connected_region === 'level_17').access_rule).toEqual({ rule: 'True_' });
+        expect(ropes.exitGates).toEqual([]);
         // the pairing is the game's return-spawn table, read off the landing: one door for a stairs landing, and the
         // gate rows of L16 name no other door (its falls into L17 stand outside the lane and are nobody's partner)
         expect(doorwaysBesideLanding({ from: 17, door: 'stairsup@32,48', level: 16 }))

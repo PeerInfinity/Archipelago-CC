@@ -58,7 +58,7 @@
 import { describe, it, expect } from 'vitest';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
-import { RULES, ATLAS, SAMPLE, PERMISSIVE, OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
+import { RULES, ATLAS, SAMPLE, PERMISSIVE, OPEN_ROWS } from './deriveLevelWorldLogic.fixture.js';
 
 
 /** A copy of the preset with one AP exit's rule replaced — the closure comparison's mutant controls. */
@@ -78,10 +78,14 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         // ⛓ tile-weapon-effect: the last Wand-only reach (L77 r18c6 → r15c6) closed too (the fixture's OPEN_ARM_PRIME note).
         // ⛓ rules-checker-fixes F2: OPEN_L63 closed (the fixture's note). F3 (walk-ins) shows seven LOOSER rows, pinned OPEN by
         //   name (the fixture's OPEN_WALK_INS note: reported, not excused).
-        expect([...problems].sort()).toEqual([...OPEN_WALK_INS].sort());
+        // ⛓ rules-er-arrival-charges: that last walk-in row closed, and the two freed staircase arrivals the maze keeps shut are open
+        //   by name instead (the fixture's OPEN_TURN_ROUNDS note), all STRICTER.
+        expect([...problems].sort()).toEqual([...OPEN_ROWS].sort());
         expect(lines.length).toBeGreaterThan(0);
         expect(accepted.map((a) => `${a.label} | ${a.by}`).sort()).toEqual([
             // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): `level_0__r2c13 → level_0__r1c6 | Progressive Swim` went with r1c6 (15 -> 14).
+            // ⛓ rules-er-arrival-charges (32 -> 33): the freed L17 → L16 r3c7 stairs; every AP way into L17 needs the cut.
+            'level_17 → level_16__r3c7 (landing 3,3) | L16 flag 0: rope@32,16 cleared',
             'level_39__r25c9 → level_39__r0c9 | L39 flag 8: wandlock@144,592 cleared',
             'level_39__r25c9 → level_39__r2c11 | L39 flag 8: wandlock@144,592 cleared',
             'level_57 @ Level 057 - Tentacled Beast | Progressive Swim',
@@ -172,6 +176,8 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         //   L40's flag-7 row 192/512 → 1,152/3,072: the lure gates add Wand and Shield 0/1/2 to L40's axis (×6). L54's two rows
         //   1/3 → 16/48: its lure gates add Sword, Ghost Spear, Wand and Shield ×1 to the Swim axis (×16). L93 → L98 is
         //   L98's landing member's new name (L98 split in two; level_98 → level_98__r3c3), still 4/12. Measured at CI 655922372d.
+        // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways", L5 "No new tiles"): three rows go — the L16 ↔ L17
+        //   stairs and L12 → L5 are free, so L17's landing (3,3) and L5's (1,2) are admitted with nothing and compared at every point.
         expect(skipped.map((k) => `${k.label} | ${k.points}/${k.of}${k.partial ? ' (problem)' : ''}${k.why ? ` [${k.why}]` : ''}`)).toEqual([
             // ⛓ tile-door-sink (⚖ design-15 / rules-17 "N4"): door sinks moved entrances off their doors onto the game landing
             //   beside them, and a landing on the entrance folds into it, so 6 rows lose their "(landing x,y)" label (same
@@ -190,7 +196,6 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_3__r0c4 → level_111 (landing 1,4) | 16/32',
             'level_3__r0c4 → level_2 (landing 1,4) | 16/32',
             'level_3__r0c4 → level_4 (landing 1,4) | 16/32',
-            'level_5__r1c1 → level_12__r13c6 (landing 1,2) | 1/2',
             'level_11__r4c2 @ L11 flag 0: chest@32,48 cleared | 2/4 [own event]',
             'level_12__r0c19 @ L12 flag 4: bosslock@416,240 cleared | 10800/262144 [own event]',
             'level_12__r0c19 @ L12 flag 5: bosslock@432,240 cleared | 10800/262144 [own event]',
@@ -204,8 +209,6 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_12__r42c28 @ L12 flag 12: bosslock@32,864 cleared (landing 2,54) | 3600/262144 [own event]',
             'level_12__r42c28 → level_83 (landing 2,54) | 23400/262144',
             'level_16__r1c1 @ L16 flag 0: rope@32,16 cleared | 14/32 [own event]',
-            'level_17 @ Level 017 - Chest (landing 3,3) | 2/4',
-            'level_17 → level_16__r3c7 (landing 3,3) | 2/4',
             'level_18__r1c1 @ L18 flag 0: lock@144,112 cleared | 40/96 [own event]',
             'level_20__r1c4 @ L20 flag 0: shieldlocknorm@176,16 cleared | 4/16 [own event]',
             'level_24 @ L24 flag 0: burnabletree@32,128 cleared (landing 3,8) | 2/4',

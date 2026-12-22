@@ -138,11 +138,6 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_12__r13c6 -> level_5__r1c1", player),
-        Has('Progressive Swim', 1)
-    )
-
-    world.set_rule(
         multiworld.get_entrance("level_12__r40c4 -> level_12__r0c19", player),
         Has('Green Key', 1)
     )
@@ -234,16 +229,6 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_16__r3c7 -> level_16__r1c9", player),
-        Has('L16 flag 0: rope@32,16 cleared', 1)
-    )
-
-    world.set_rule(
-        multiworld.get_entrance("level_16__r3c7 -> level_17", player),
-        Has('L16 flag 0: rope@32,16 cleared', 1)
-    )
-
-    world.set_rule(
-        multiworld.get_entrance("level_17 -> level_16__r3c7", player),
         Has('L16 flag 0: rope@32,16 cleared', 1)
     )
 

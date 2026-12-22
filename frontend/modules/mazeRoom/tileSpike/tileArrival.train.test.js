@@ -24,7 +24,7 @@ import { ATLAS, G, REPO, RULES, SIDECARS, playLandings } from '../tileArrival.fi
 import { evaluateRuleAgainstInventory } from '../../shared/procgen/library.js';
 import { EXPLAINED_PROBLEMS } from '../../../../scripts/procgen/probe-seedling-derived-rules.mjs';
 import { playthroughPermissiveLocations } from '../../../../scripts/procgen/make-seedling-playthrough-maze.mjs';
-import { OPEN_WALK_INS } from './deriveLevelWorldLogic.fixture.js';
+import { OPEN_ROWS } from './deriveLevelWorldLogic.fixture.js';
 
 const HELPERS = JSON.parse(readFileSync(join(REPO, 'frontend/modules/mazeRoom/tileSpike/maze_tiles.helpers.json'), 'utf8'));
 const REGIONS = RULES.regions['1'];
@@ -34,10 +34,11 @@ describe('tile-arrival-fix — train pins', () => {
         const { problems } = certifyPlaythroughMaze(RULES, HELPERS, {
             native: true, atlas: ATLAS, permissive: playthroughPermissiveLocations(), landings: playLandings(),
         });
-        // ⛓ rules-checker-fixes F3: the walk-in rows are the fixture's OPEN_WALK_INS (reported, not excused), counted apart.
-        const walkIns = problems.filter((p) => p.includes('(walk-in from '));
-        expect([...walkIns].sort()).toEqual([...OPEN_WALK_INS].sort());
-        expect(problems.length - walkIns.length).toBe(EXPLAINED_PROBLEMS.length);
+        // ⛓ rules-checker-fixes F3: the walk-in rows are the fixture's (reported, not excused), counted apart.
+        // ⛓ rules-er-arrival-charges: so are the freed staircase arrivals the maze keeps shut (OPEN_TURN_ROUNDS).
+        const open = problems.filter((p) => OPEN_ROWS.includes(p));
+        expect([...open].sort()).toEqual([...OPEN_ROWS].sort());
+        expect(problems.length - open.length).toBe(EXPLAINED_PROBLEMS.length);
         for (const x of EXPLAINED_PROBLEMS) expect(problems.some((p) => p.startsWith(`${x.label} holding`)), x.label).toBe(true);
     }, 3_600_000);
 
