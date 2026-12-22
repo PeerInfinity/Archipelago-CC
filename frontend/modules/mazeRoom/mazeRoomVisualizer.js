@@ -372,6 +372,11 @@ export class MazeRoomVisualizer {
         this._stuck = false;
     }
 
+    /** "Done." was about the walker's own goals: somebody else has one more (the Explore button). */
+    leaveDone() {
+        this._completed = false;
+    }
+
     /** The other way round: whoever the walker walks for tells it where to go next. True when that is new. */
     awaitGoal() {
         if (this._externallyControlled || this._stuck || this._completed) return false;

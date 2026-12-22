@@ -14,6 +14,7 @@ import {
     armedTraps,
     sharedWorldCrossing,
     INPUT_WAIT,
+    posKey,
 } from './mazeRoomEngine.js';
 import {
     DEFAULT_ITEMS, DEFAULT_OBSTACLES, isObstacleCleared,
@@ -241,6 +242,9 @@ const SEEDLING_MARKER_ALPHA = 0.8;
  * round trip, and short enough that a bot or a loop queue whose answer was lost says so while somebody still looks.
  */
 const SERVER_ANSWER_WAIT_MS = 10000;
+
+/** The message line while the Explore button walks. */
+const EXPLORING = 'Exploring…';
 
 export class MazeRoomUI {
     static moduleApis = null;
@@ -498,6 +502,8 @@ export class MazeRoomUI {
         this._tileArtContentOverride = null;
         this._seedlingLayerStats = { builds: 0, hits: 0 };
         this.seenTilesByRegion = new Map(); // regionId -> Set<posKey>
+        // The same tiles for a whole level that several regions share: world -> Set<posKey> (`_seenInLevel`).
+        this._seenByLevel = new WeakMap();
         // Direct-explore button state: set true while a user-initiated
         // explore is walking, false otherwise. Mutually exclusive with
         // _loopsDrivenAction so the two chains don't fight.
@@ -933,6 +939,7 @@ export class MazeRoomUI {
 
     /** Stop, the panel's or the Playback Bot's: an Explore is over; any other walk only pauses. */
     _stopWalk() {
+        if (this.message === EXPLORING) this.message = '';
         if (this._directExploreActive) this._endDirectExplore();
         else this._visualizer?.stop();
     }
@@ -1531,9 +1538,8 @@ export class MazeRoomUI {
         });
     }
 
-    _resolveExploreTarget() {
+    _resolveExploreTarget(seenTiles = this.seenTilesByRegion.get(this._seenSetKey())) {
         if (!this.fogEnabled) return { alreadyComplete: true };
-        const seenTiles = this.seenTilesByRegion.get(this._seenSetKey());
         if (!seenTiles || seenTiles.size === 0) {
             // No fog state yet — the panel hasn't initialized the
             // seen-set for this region (shouldn't happen in normal
@@ -1569,6 +1575,23 @@ export class MazeRoomUI {
         }
         const last = result.steps[result.steps.length - 1];
         return { x: last.x, y: last.y, name: null };
+    }
+
+    /**
+     * The Explore button's next goal (⚖ the maintainer 2026-12-22): the nearest tile nobody has seen in the whole level, never an
+     * exit, so it stays in the room. When none is left, the nearest tile beside an exit not seen yet, which shows it.
+     */
+    _resolveButtonExploreTarget() {
+        const seen = this._seenInLevel();
+        if (!seen) return { alreadyComplete: true };
+        const exits = [...this.world.exits.values()];
+        const isExitTile = new Set(exits.map((e) => posKey(e.x, e.y)));
+        const next = this._resolveExploreTarget({ has: (k) => seen.has(k) || isExitTile.has(k) });
+        if (!next.alreadyComplete) return next;
+        const beside = new Set(exits.filter((e) => !seen.has(posKey(e.x, e.y)))
+            .flatMap((e) => [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([dx, dy]) => posKey(e.x + dx, e.y + dy)))
+            .filter((k) => !isExitTile.has(k)));
+        return beside.size ? this._resolveExploreTarget({ has: (k) => !beside.has(k) }) : next;
     }
 
     /**
@@ -1916,6 +1939,17 @@ export class MazeRoomUI {
     }
 
     /**
+     * What the fog shows, and what the Explore button counts as seen: this region's tiles and, in a level that several
+     * regions share, those seen from its other regions (⚖ the maintainer 2026-12-22). For reading only. Discovery and the Loops
+     * queue's Explore go by the region's own set.
+     */
+    _seenInLevel() {
+        const own = this.seenTilesByRegion.get(this._seenSetKey()) ?? null;
+        const level = this.world?.sharedWorld ? this._seenByLevel.get(this.world) : null;
+        return level ? { has: (k) => level.has(k) || !!own?.has(k) } : own;
+    }
+
+    /**
      * Compute the set of tiles visible from `pos`: the tile itself
      * plus 4-coord-adjacent tiles (regardless of walls). Out-of-
      * bounds neighbors are skipped. The user requested coord-only
@@ -1950,6 +1984,11 @@ export class MazeRoomUI {
     _expandFogVisibility(visibleTiles) {
         const seen = this._seenTilesForCurrentRegion();
         if (!seen || !this.world) return;
+        if (this.world.sharedWorld) {
+            const level = this._seenByLevel.get(this.world) ?? new Set();
+            for (const k of visibleTiles) level.add(k);
+            this._seenByLevel.set(this.world, level);
+        }
         const newlyAdded = [];
         for (const k of visibleTiles) {
             if (!seen.has(k)) {
@@ -1985,11 +2024,11 @@ export class MazeRoomUI {
      * Returns true when the tile at (x, y) should be drawn in full;
      * false when fog of war should black it out. With fog disabled
      * every tile is "visible." With fog enabled, only tiles in the
-     * current region's seen-set show.
+     * current region's seen-set show, and in a shared level those seen from its other regions.
      */
     _isTileVisibleForRender(x, y) {
         if (!this.fogEnabled) return true;
-        const seen = this.seenTilesByRegion.get(this._seenSetKey());
+        const seen = this._seenInLevel();
         if (!seen) return false;
         return seen.has(`${x},${y}`);
     }
@@ -4669,7 +4708,7 @@ export class MazeRoomUI {
         // case neither has run.
         if (!this.state?.player_pos) return;
         this._directExploreActive = true;
-        this.message = 'Exploring…';
+        this.message = EXPLORING;
         this.render();
         this._chainDirectExplore();
     }
@@ -4681,7 +4720,7 @@ export class MazeRoomUI {
      */
     _chainDirectExplore() {
         if (!this._directExploreActive) return;
-        const next = this._resolveExploreTarget();
+        const next = this._resolveButtonExploreTarget();
         if (next?.alreadyComplete && this._visualizer?.hasOpenCheck?.()) {
             this._visualizer.waitForAp({
                 resume: () => this._chainDirectExplore(),
@@ -4703,6 +4742,7 @@ export class MazeRoomUI {
             return;
         }
         this._goalsFrom = 'explore';
+        this._visualizer.leaveDone();
         this._visualizer.walkToTile({ x: next.x, y: next.y, name: null });
         // walkToTile plans the path; we have to start the clock so
         // _tick actually fires through the plan.
@@ -4829,7 +4869,7 @@ export class MazeRoomUI {
             ruleEvaluator: this._currentRuleEvaluator(),
             fogEnabled: this.fogEnabled,
             isTileVisible: (x, y) => this._isTileVisibleForRender(x, y),
-            seenTiles: this.seenTilesByRegion.get(this._seenSetKey()) ?? null,
+            seenTiles: this._seenInLevel(),
             isExitVisible: (exit) => this._isExitVisibleToUI(exit),
             isLocationVisible: (name) => this._isLocationVisibleToUI(name),
             isConsumableCollected: (x, y) => this._visualizer
