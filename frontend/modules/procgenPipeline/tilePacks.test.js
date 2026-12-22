@@ -174,6 +174,18 @@ describe('the views', () => {
         panel._loadedRules = () => ({ rules, player: '1' });
         await vi.waitFor(() => expect(panel._tilePackArt(RUG.kind)?.tileArt).toBeTruthy());
     });
+    it('a host that hands in the art without the kinds: the rug is drawn as soon as they are known', async () => {
+        const { region } = world([RUG]);
+        setMazeCompositeArtIoForTests(io());
+        let log = [];
+        const draw = () => {
+            const ctx = recordingContext();
+            drawMazeCompositeRegion(ctx, region, { offX: 0, offY: 0, tilePx: 16, tileArt: null, requestRedraw: draw });
+            log = ctx.__log;
+        };
+        draw();
+        await vi.waitFor(() => expect([boxes(log), pictures(log)]).toEqual([0, 1]));
+    });
     it('a pack that isn\'t installed costs its own tiles only', async () => {
         const all = await cell(world([RUG, MAT], ['furniture', 'gone']), ['gone']);
         expect([boxes(all), pictures(all)]).toEqual([1, 1]);

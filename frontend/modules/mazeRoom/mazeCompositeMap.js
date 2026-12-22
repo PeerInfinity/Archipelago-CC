@@ -268,8 +268,8 @@ export function drawMazeCompositeRegion(ctx, region, {
     // ⛓ TIDY-1: the theme's art, or null (every kind below then draws its own shape, as before the art seam).
     // ⛓ TILE-1: a host that already holds the seam's `tileArt` (or null) may pass it as `geom.tileArt` instead of the
     //   load (`mazeTileFallback.test.js` draws both views from one stub this way).
-    const tileArt = heldArt !== undefined ? heldArt : world.atlas ? null : tileArtForStack(mazeCompositeStackOf(region, source, registry), requestRedraw,
-        registry?.get?.(compositeMapIdOf(region))?.contentRoles ?? null);
+    const loadStack = (stack) => tileArtForStack(stack, requestRedraw, registry?.get?.(compositeMapIdOf(region))?.contentRoles ?? null);
+    const tileArt = heldArt !== undefined ? heldArt : world.atlas ? null : loadStack(mazeCompositeStackOf(region, source, registry));
     // ⛓ TILE-1: every kind through the one chain (`mazeTileArt.drawMazeTile`): the art, else the `own` shape.
     const tile = (thing, x, y, own) => drawMazeTile(ctx, tileArt, thing, offX + x * tilePx, offY + y * tilePx, tilePx, { own });
     const obsLib = world.obstacleLib ?? DEFAULT_OBSTACLES;
@@ -412,6 +412,7 @@ export function drawMazeCompositeRegion(ctx, region, {
     //   nothing here.
     if (world.tileKinds instanceof Map && world.tileKinds.size > 0 && !world.atlas) {
         const stack = mazeCompositeStackOf(region, source, registry);
+        if (heldArt !== undefined && heldKinds === undefined) loadStack(stack); // art handed in without its kinds: they load here
         const declared = heldKinds !== undefined ? heldKinds : tileKindsForStack(stack);
         const packs = tilePacksOfSource(source);
         // tiles of other packs are drawn once this stack is known, also when it brings nothing or doesn't load
