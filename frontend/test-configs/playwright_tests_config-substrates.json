@@ -1507,6 +1507,12 @@
             "_comment": "lab-leave-set-view (⚖ the maintainer 2026-12-21). The hosted Seedling lab on the row's own library database (asserted absent). An edited level in GENERATE: the menus, STEP, RUN-ALL, RESET and CLEAR ask, SEND and Edit ▸ are refused; downloaded or undone, everything goes on. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
         },
         {
+            "id": "seedling-lab-closed-room-loads-edits",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-quick-repair (⚖ the maintainer 2026-12-22). The hosted Seedling lab on the row's own library database (asserted absent). With a closed room on the screen, a room of the set (LOAD box) and an original level (file) load with their edits; a file whose edits do not fit is refused and the closed room stays closed; a level by SEND loads. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
+        },
+        {
             "id": "seedling-lab-open-room-stays",
             "enabled": true,
             "category": "Seedling JS lab",
