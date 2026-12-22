@@ -2166,6 +2166,8 @@ export class MazeRoomUI {
         // broken, the queue, the replay, the fog and the visit recording, and
         // only the region changes. Anything else is an ordinary entry below.
         if (payload?.sameWorld === true && payload.world && payload.world === this.world && this.state) {
+            // A walk's own crossing has set the panel's region before it: with another one here, somebody else moved the player.
+            if (this._loopsDrivenAction && (payload.region_id ?? this.currentRegionId) !== this.currentRegionId) this._dropQueueWalk();
             this.currentRegionId = payload.region_id ?? this.currentRegionId;
             this.message = `Crossed into ${this.currentRegionId}`;
             this._visualizer?.setRegion?.(this.currentRegionId);
@@ -2723,12 +2725,22 @@ export class MazeRoomUI {
     }
 
     /**
-     * The player left the room, and not by the walk's own way out: the walk is over (⚖ the maintainer 2026-12-21). Two walks
-     * go on: the Playback Bot's, which leaves the menu on purpose, and the Loops queue's, which Loops decides about.
+     * The player left the room, and not by the walk's own way out: the walk is over (⚖ the maintainer 2026-12-21). Only the
+     * Playback Bot's goes on, which leaves the menu on purpose. The Loops queue is not answered: it hears of the move itself
+     * (`_handleDelegatedWake_regionChanged`), and a `false` from here would stop it also at the exit it wanted.
      */
     _endWalkOfTheRoomLeft() {
-        if (this._loopsDrivenAction || this._visualizer?.startedBy() === 'bot') return;
-        this._endWalkUnderWay();
+        if (this._loopsDrivenAction) this._dropQueueWalk();
+        else if (this._visualizer?.startedBy() !== 'bot') this._endWalkUnderWay();
+    }
+
+    /** The queue's walk ends and nobody is answered. One that is going through its own exit is not dropped: it answers. */
+    _dropQueueWalk() {
+        if (this._visualizer?.isAwaitingRegionLoad()) return;
+        this._directExploreActive = false; // an Explore by hand that the queue's walk took over
+        this._clearLoopsDrivenTracking();
+        this._clearPendingEntries();
+        this._visualizer?.endWalk();
     }
 
     /**
