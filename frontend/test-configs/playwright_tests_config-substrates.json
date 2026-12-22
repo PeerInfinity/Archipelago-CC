@@ -913,6 +913,12 @@
             "_comment": "nes-maze-rom S18 (⚖ the maintainer 2026-12-20 4d84b897): the app moves the player while the NES view shows, on a small world made in memory: into the room the console is in (a fresh room, the pushed block is back) and into another one with no exit named. App, panel and console agree on region and cell each time, and the console's next exit is one move, from the room it is in. Rides `fast`."
         },
         {
+            "id": "nes-maze-app-goes-with-the-console",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S19 (⚖ the maintainer 2026-12-21 5dddbe40, 662fd934): on a small world made in memory, Load state and Reset move the app's player to the console's room by one move each, Build ROM starts the new console in the player's room with none, and a walk of the Playback Bot is refused once with the reason. App, panel and console agree on the region each time. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",
