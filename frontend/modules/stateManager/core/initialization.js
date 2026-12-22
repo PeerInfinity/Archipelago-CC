@@ -25,6 +25,7 @@
  * @module stateManager/core/initialization
  */
 
+import { buildCreditTies } from './creditTies.js';
 import { getGameLogic } from '../../shared/gameLogic/gameLogicRegistry.js';
 import { PlayerIdUtils } from '../../shared/playerIdUtils.js';
 import {
@@ -410,6 +411,8 @@ function loadLocations(sm, selectedPlayerId, progress = null) {
       });
     }
   }
+
+  sm.creditTies = buildCreditTies(sm.locations);
 
   sm._logDebug(
     `Processed ${sm.locations.size} locations into Map`

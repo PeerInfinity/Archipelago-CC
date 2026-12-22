@@ -61,7 +61,7 @@ const on = (event, handler) => { eventBus.subscribe(event, handler, 'test'); off
 const PUBLISHERS = {
     gameState: ['gameState:regionChanged', 'gameState:loopReset', 'gameState:manaChanged'],
     loops: ['loops:substrateActionBegan', 'loops:actionRefused', 'loopState:botWalkFailed', 'loopState:loopReset', 'loopState:queueCompleted',
-        'loopState:actionCompleted', 'loopState:manualEntered', 'loopState:pauseStateChanged'],
+        'loopState:actionCompleted', 'loopState:manualEntered', 'loopState:pauseStateChanged', 'loopState:queuePausedUntilReset'],
     mazeRoom: ['loops:substrateActionCompleted', PLAYBACK_WALK_FAILED_EVENT],
     playbackBot: ['playbackBot:loopRunFailed'],
 };
@@ -284,12 +284,11 @@ describe('the NES view comes up at a region load: a walk ends once, with one ans
         expect([p.message, p._queueRefusal].includes(RULES_PENDING_REFUSAL)).toBe(false); // the JS view keeps no word of it
     });
 
-    it('the queue\'s walk, which leaving does not end: the NES view ends it and answers the queue once', async () => {
+    it('the queue\'s walk: leaving the room drops it with no answer (Loops hears of the move itself), and the NES view has none to give', async () => {
         const drive = () => { gs.setLoopModeActive(true); loops.currentAction = { ...MOVES[0], pathIndex: 0 }; loops.isProcessing = true; loops._beginDelegatedAction(); };
         const load = () => p.applyLoadedRegion({ region_id: 'B', world: worlds.B, arrivedFrom: null });
-        expect(await overtaken(drive, load)).toEqual([0, 1]);
-        expect(of('loops:substrateActionCompleted')).toEqual([{ completed: false, reason: NES_NEEDS_JS, retry: false }]);
-        refusedOnce('S');
+        expect(await overtaken(drive, load)).toEqual([1, 1]);
+        expect([of('loops:substrateActionCompleted'), count('loops:actionRefused'), said(), p._loopsDrivenAction]).toEqual([[], 0, [], null]);
     });
 
     /** The real queue walks in S, in the JS view; the NES setting; then `leave`, or its own way out. How the queue was answered, and where it stands. */
@@ -312,10 +311,16 @@ describe('the NES view comes up at a region load: a walk ends once, with one ans
         refusedOnce('A');
     });
 
-    // Loops does not settle the block from a region change today: in the JS view the walk goes on in the new room, and the queue waits.
-    it.each([['to another room', { targetRegion: 'B' }], ['to the room its block wants', { targetRegion: 'A', exitName: 'to A' }]])('another panel moves the player %s: the block it walked is answered once and refused, and the queue stops at it', async (_n, to) => {
-        expect(await queueLeaves(() => move(to))).toEqual([[to.targetRegion], [false], 0, [0, 0]]);
-        refusedOnce('S');
+    it('another panel moves the player to another room: the queue pauses until the next loop, and the NES view refuses nothing', async () => {
+        expect(await queueLeaves(() => move({ targetRegion: 'B' }))).toEqual([['B'], [], 0, [0, 0]]);
+        expect(of('loopState:queuePausedUntilReset').map((d) => [d.reason, d.actualRegion, d.expectedRegion])).toEqual([['botUnexpectedRegion', 'B', 'A']]);
+        expect([count('loops:actionRefused'), said(), loops.isProcessing, loops._delegatedAction, p._loopsDrivenAction, p._visualizer.isRunning()]).toEqual([0, [], false, null, null, false]);
+    });
+
+    it('another panel moves the player to the room its block wants: that block is done, and the next one is refused by name', async () => {
+        expect(await queueLeaves(() => move({ targetRegion: 'A', exitName: 'to A' }))).toEqual([['A'], [false], 1, [100, 0]]);
+        expect(count('loopState:queuePausedUntilReset')).toBe(0);
+        refusedOnce('A');
     });
 
     it('the queue\'s walk, its own room loaded again: that load ends it with today\'s answer, the NES view adds none', async () => {

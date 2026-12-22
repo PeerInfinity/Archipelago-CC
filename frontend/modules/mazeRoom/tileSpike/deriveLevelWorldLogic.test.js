@@ -255,7 +255,10 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
                     ...SPHERE53_WEAPON_GATED, ...SPHERE56_WEAPON_GATED, ...SPHERE8_WEAPON_GATED, ...SPHERE85_WEAPON_GATED,
                     ...SPHERE910_WEAPON_GATED, ...SPHERE102_WEAPON_GATED, ...SPHERE116_WEAPON_GATED, ...SPHERE122_WEAPON_GATED, ...UNENTERED].sort(),
                 unchecked: ['L0 flag 1: breakablerock@288,176 cleared', 'L0 flag 4: breakablerock@80,112 cleared',
-                    'L101 flag 0: lightpole@144,64 cleared', 'L112 flag 1: rocklock@112,16 cleared', 'L113 flag 0: finaldoor@112,0 cleared',
+                    'L101 flag 0: lightpole@144,64 cleared',
+                    // ⛓ rules-near-side-fixes: the two event CREDITS cost the Ghost Spear, which this inventory lacks (+ L60's below)
+                    'L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)',
+                    'L112 flag 1: rocklock@112,16 cleared', 'L113 flag 0: finaldoor@112,0 cleared',
                     'L114 flag 0: watcher@72,72 cleared', ROPE,
                     // ⛓ rules-l26-rocklock-pocket: two of the three encounter-lock events (their rooms' clears) are weapon-gated here
                     'L18 flag 0: lock@144,112 cleared',
@@ -264,7 +267,7 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
                     'L40 flag 12: wandlock@480,560 cleared', 'L40 flag 1: wandlock@176,80 cleared', 'L40 flag 7: wandlock@208,128 cleared',
                     'L40 flag 8: bosslock@480,352 cleared',
                     'L48 flag 1: bosslock@48,144 cleared', 'L53 flag 2: lock@144,208 cleared',
-                    'L58 flag 1: yeti@56,56 cleared', 'L63 flag 6: lightpole@48,272 cleared',
+                    'L58 flag 1: yeti@56,56 cleared', 'L60 flag 0: lock@128,80 cleared (from level_60__r5c9)', 'L63 flag 6: lightpole@48,272 cleared',
                     'L63 flag 7: lightpole@112,272 cleared', 'L65 flag 0: lightpole@128,168 cleared', 'L68 flag 0: bosslock@16,32 cleared', 'L71 flag 2: shieldlock@288,256 cleared',
                     // ⛓ rules-l99-sided-killlock: L99's kill-lock event, earned on the lower floor (behind its weapon-gated arrivals)
                     'L99 flag 0: lock@80,96 cleared',

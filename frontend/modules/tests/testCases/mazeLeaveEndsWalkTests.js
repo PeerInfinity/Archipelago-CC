@@ -1,5 +1,5 @@
 /**
- * In-app: leaving a room ends its walk (⚖ the maintainer 2026-12-21).
+ * In-app: leaving a room ends its walk, and what the Loops queue makes of it (⚖ the maintainer 2026-12-21).
  *
  *   maze-restart-ends-the-walk — a committed generated maze world that starts at Menu, Loop mode off. The real ▶ button, then the
  *     real Restart button of the Menu panel: the player stays at Menu until the real exit button there is clicked. Then ▶ again,
@@ -7,6 +7,12 @@
  *     as with ▶. Explore comes last: once it has run, ▶ picks no goal of its own until a reset.
  *
  * The row loads its own world and puts back the view setting and the Play section's fold.
+ *
+ *   maze-queue-walk-exit-click — the same world with mana in every room and loop costs, Loop mode on. The queue walks the first
+ *     room, and an exit is clicked: on its line in the Regions panel and on its card in the Exits panel. The exit the queue
+ *     wants: the queue goes on to its end. Another one: it pauses until the next loop, and the player stays there.
+ *
+ * It sets the discovery mode, the Exits panel's click setting, "Show all regions", the queue and the walk's speed itself, and puts them back.
  */
 import { registerTest } from '../testRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
@@ -14,6 +20,10 @@ import { getPanelInstance } from '../../mazeRoom/index.js';
 import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { moveToRegion } from '../../omsiSubstrateWrapper/test-helpers.js';
+import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import { buildContext } from '../../tutorials/tutorialContext.js';
+import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
+import discoveryStateSingleton from '../../discovery/singleton.js';
 
 const PRESET_PATH = './presets/procgen_maze/AP_3/AP_3_rules.json';
 const ROOM = 'region_2_2';
@@ -97,6 +107,142 @@ registerTest({
     description: 'A generated maze world that starts at Menu. The real play button, then the real Restart button: the player stays at Menu until the '
         + 'exit there is clicked. The same with Explore. A walk that goes out through an exit by itself goes on in the next room.',
     testFunction: restartEndsTheWalk,
+    category: 'Maze crossing gate',
+    enabled: false,
+});
+
+/** The queue out of ROOM, and an exit of ROOM it does not want. Each of the two names is on one exit of the world only: the Exits panel has a card per name. */
+const WANTED = { name: 'exit_2', to: 'region_2_3' };
+const OTHER = { name: 'exit_3', to: 'region_1_2' };
+const QUEUE_END = { name: 'exit_0', to: 'region_2_4' };
+/** Steps a second (a walk starts at 4): slow until the click has landed; then quick, for a walk that should be over. */
+const [SLOW, QUICK] = [1, 20];
+
+/** The preset as the pipeline's Loop mode option writes it, mana in every maze and loop costs, with the queue's way open. */
+async function loopWorld() {
+    const rules = await (await fetch(PRESET_PATH)).json();
+    for (const room of Object.values(rules.preset_sidecars['1'])) room.playable_payload.manaEnabled = true;
+    // The second room of the queue without its two doors: the player has no keys, and the walk through it is not the question.
+    rules.preset_sidecars['1'][WANTED.to].playable_payload.obstacles = [];
+    rules.regions['1'][WANTED.to].exits.find((exit) => exit.name === QUEUE_END.name).access_rule = { rule: 'True_' };
+    const regions = Object.fromEntries(Object.keys(rules.regions['1']).map((name) => [name, { moveCost: 1, xpEffect: 'cost' }]));
+    rules.loop_costs = { 1: { version: '1.0', generatedFrom: 'maze-queue-walk-exit-click', regions, locations: {}, defaultRegionCost: 1, defaultLocationCost: 1 } };
+    return rules;
+}
+
+async function queueWalkExitClick(tc) {
+    const gs = getGameStateSingleton();
+    const ctx = buildContext({ eventBus: tc.eventBus });
+    const p = () => getPanelInstance();
+    const loops = () => centralRegistry.getPublicFunction('loops', 'getLoopState')?.();
+    const open = (panelId) => tc.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
+    const loopMode = async (on) => {
+        if (gs.isLoopModeActive !== on) tc.eventBus.publish('loops:setLoopMode', { action: on ? 'enable' : 'disable', activatePanel: false }, 'tests');
+        return tc.pollForCondition(() => gs.isLoopModeActive === on, `Loop mode ${on ? 'on' : 'off'}`, 10000, 25);
+    };
+    const answers = [];
+    const onAnswer = (d) => answers.push(d.completed);
+    const showAll = () => document.querySelector('#show-all-regions');
+    const setShowAll = (on) => { const box = showAll(); if (box && box.checked !== on) { box.checked = on; box.dispatchEvent(new Event('change')); } };
+    let [allShown, autoRestart] = [false, null];
+
+    const card = (exit) => [...document.querySelectorAll('.exit-card[data-exit]')].find((el) => JSON.parse(decodeURIComponent(el.dataset.exit)).name === exit.name);
+    const line = (exit) => [...document.querySelectorAll('.regions-panel-container .exit-wrapper')]
+        .find((el) => el.textContent.includes(exit.name) && el.textContent.includes(exit.to));
+    const PANELS = { 'the Regions panel': ['regionsPanel', line], 'the Exits panel': ['exitsPanel', card] };
+
+    /** A new loop, the queue started, its walk some steps on the way in ROOM; then the click. */
+    const clickMidWalk = async (panel, exit) => {
+        const [panelId, find] = PANELS[panel];
+        const L = loops();
+        const what = `${panel}, ${exit.name}`;
+        L.clearQueue();
+        const home = await tc.pollForCondition(() => p()?.currentRegionId === ROOM && gs.getCurrentRegion() === ROOM && p().externalInventory !== null, `the player is in ${ROOM}`, 15000, 25);
+        if (!home) { tc.reportCondition(`${what}: the player is in ${ROOM}`, false); return false; }
+        gs.updatePath(WANTED.to, WANTED.name, ROOM);
+        gs.updatePath(QUEUE_END.to, QUEUE_END.name, WANTED.to);
+        for (const v of resolveQueueBlocks(L.getActionQueue()).visits) L.setBlockMode(v.name, v.instance, 'bot');
+        open(panelId);
+        if (panelId === 'regionsPanel') tc.eventBus.publish('ui:navigateToRegion', { regionName: ROOM }, 'commonUI'); // a registered publisher of it
+        const shown = await tc.pollForValue(() => find(exit), `${what} is shown`, 15000, 50);
+        if (!shown) { tc.reportCondition(`${what} is shown`, false); return false; }
+        const from = `${p().state.player_pos.x},${p().state.player_pos.y}`;
+        answers.length = 0;
+        L.startProcessing();
+        await tc.pollForCondition(() => !!p()._loopsDrivenAction, `${what}: the walk is handed over`, 15000, 5);
+        p()._visualizer.setRate(SLOW);
+        const walking = await tc.pollForCondition(() => !!L._delegatedAction && p()._visualizer.isWalking() && `${p().state.player_pos.x},${p().state.player_pos.y}` !== from,
+            `${what}: the queue walks`, 15000, 10);
+        tc.reportCondition(`${what}: the queue walks ${ROOM}`, !!walking && gs.getCurrentRegion() === ROOM);
+        if (!walking) return false;
+        find(exit)?.click();
+        const through = await tc.pollForCondition(() => gs.getCurrentRegion() === exit.to, `${what}: the click takes the player to ${exit.to}`, 5000, 5);
+        tc.reportCondition(`${what}: the click takes the player to ${exit.to}`, !!through);
+        p()._visualizer.setRate(QUICK);
+        return !!through;
+    };
+    const said = () => { const L = loops(); return `in ${gs.getCurrentRegion()}, ${L.getProcessingState()}, entry ${L.currentActionIndex} of ${L.getActionQueue().length}, paused until reset: ${L._queuePausedUntilReset}, answers: ${answers.join(' ')}`; };
+
+    tc.eventBus.subscribe('loops:substrateActionCompleted', onAnswer, 'tests');
+    try {
+        await ctx.setSetting(MAZE_VIEW_SETTING, 'js');
+        await ctx.setSetting('moduleSettings.exits.clickActions', { enabled: true, exit: { 'path.takeExit': 'now' } });
+        // Loop mode off first, so that Loop mode on says the load is through: Loops turns it on last, with the world's own costs.
+        await loopMode(false);
+        const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: await loopWorld(), selectedPlayerId: '1', sourceName: 'maze-queue-walk-exit-click' }, 'tests');
+        await loaded;
+        await tc.stateManager.pingWorker('after-rules-load', 5000);
+        const ready = await tc.pollForCondition(() => gs.isLoopModeActive, 'the load is through, Loop mode is on', 15000, 25);
+        tc.reportCondition('the load is through, Loop mode is on', !!ready);
+        if (!ready) return tc.getOverallResult();
+        await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
+        for (const [name, region] of tc.stateManager.getStaticData().regions) {
+            discoveryStateSingleton.discoverRegion(name);
+            for (const exit of region.exits ?? []) discoveryStateSingleton.discoverExit(name, exit.name);
+        }
+        for (const id of ['mazeRoomPanel', 'regionsPanel', 'exitsPanel']) open(id);
+        await tc.pollForCondition(() => !!p() && !!showAll(), 'the panels are there', 15000, 25);
+        allShown = !!showAll()?.checked;
+        setShowAll(false); // ticked, a click shows the region behind the exit
+        autoRestart = loops().autoRestartQueue;
+        loops().setAutoRestartQueue(false);
+        gs.maxMana = gs.currentMana = 5000; // no walk here runs out
+
+        for (const panel of Object.keys(PANELS)) {
+            if (await clickMidWalk(panel, WANTED)) {
+                await tc.pollForCondition(() => loops().getProcessingState() === 'completed', `${panel}: the queue ends`, 15000, 25);
+                tc.assertEqual(`${panel}, the wanted exit: the queue goes on to its end, and one walk answers`,
+                    `in ${QUEUE_END.to}, completed, entry 2 of 2, paused until reset: false, answers: true`, said());
+            }
+            if (await clickMidWalk(panel, OTHER)) {
+                await new Promise((resolve) => { setTimeout(resolve, 2000); }); // at this speed the old walk would be out long ago
+                tc.assertEqual(`${panel}, another exit: the queue is paused until the next loop, the player stays, nobody answers`,
+                    `in ${OTHER.to}, idle, entry 0 of 2, paused until reset: true, answers: `, said());
+                tc.reportCondition('no walk is left in the maze', !p()._loopsDrivenAction && !p()._visualizer.isRunning());
+            }
+        }
+    } catch (error) {
+        tc.reportCondition(`error-free: ${error.message}`, false);
+    } finally {
+        tc.eventBus.unsubscribe?.('loops:substrateActionCompleted', onAnswer, 'tests');
+        if (autoRestart !== null) loops()?.setAutoRestartQueue(autoRestart);
+        loops()?.clearQueue();
+        p()?._visualizer?.stop(); // the next start sets the speed
+        setShowAll(allShown);
+        await loopMode(false);
+        await ctx.restoreSettings();
+        ctx.dispose();
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'maze-queue-walk-exit-click',
+    name: 'Maze: a click on an exit while the Loops queue walks the room',
+    description: 'A generated maze world in Loop mode. The queue walks the first room, and an exit is clicked in the Regions panel and in the Exits panel. '
+        + 'The exit the queue wants: it goes on to its end. Another exit: it pauses until the next loop, and the player stays there.',
+    testFunction: queueWalkExitClick,
     category: 'Maze crossing gate',
     enabled: false,
 });

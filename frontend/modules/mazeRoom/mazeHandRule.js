@@ -82,7 +82,12 @@ export const HAND_RULE_VERIFIER_VERSION = 6;
  * last measured against; part of every stamp key (design-16 E-a). `mazeHandRule.test.js` holds it equal to the live
  * `engineMd5()`, so an engine change re-records it here and every stamp made before goes stale.
  */
-export const HAND_RULE_ENGINE_MD5 = '8934cb32587176e62843ea8bb37d21f7';
+// ⛓ rules-near-side-fixes (2026-12-21): 8934cb32… → bed98efe…, `tileSpike/deriveTileLogic.js` reads an event's `raised_from` (the AP
+//   chest's one opening side). No verdict can change on a payload that was checked before: no stored room carries the key, and a
+//   payload that does is a new payload (its stamp key differs anyway), so HAND_RULE_VERIFIER_VERSION stays.
+// ⛓ rules-near-side-fixes Part 2: bed98efe… → c3d08d8e…, `tileSpike/certifyPlaythroughMaze.js` judges an event's row at any of its
+//   places (an event's CREDIT, `credit_of`). The hand-rule check does not call the certifier, so no stored verdict can move.
+export const HAND_RULE_ENGINE_MD5 = 'c3d08d8ecbc40798ea7890e77250bb79';
 
 /** ⛓ The payload field. */
 export const HAND_RULES_FIELD = 'hand_rules';

@@ -876,6 +876,7 @@ const PIN = Object.freeze({
             "badges",
             "destroy",
             "map",
+            "noteOnOpenRoom",
             "render",
             "report",
             "rows",
@@ -1132,17 +1133,18 @@ describe('⛔⛔ EDITOR v3 E2b — the lift is BYTE-INERT on Seedling, and it is
         })).toThrow(/`document` is required/);
         expect(runScript(seedlingHarness()).surface).toEqual(PIN.surface);
         /**
-         * ⛔⛔ **AND THE PIN'S SURFACE HAS MOVED THREE TIMES, ALL ON PURPOSE**
+         * ⛔⛔ **AND THE PIN'S SURFACE HAS GROWN, EACH TIME ON PURPOSE**
          * (EDITOR v3 E6b's `badges`; EDITOR INTEGRATION W4's `substrates`;
-         * Seedling editor E3's `map`, the MAP's readout — `null` on the strip).
-         * Both are ADDITIONS — every accessor the pre-lift capture had is still
+         * Seedling editor E3's `map`, the MAP's readout — `null` on the strip;
+         * lab-leave-set-view's `noteOnOpenRoom`, the page's way to the note line).
+         * All are ADDITIONS — every accessor the pre-lift capture had is still
          * here, in the same spelling — so what the pin still catches is a
          * REMOVAL or a RENAME, which is what it was captured to catch. ⛓ Said
          * here rather than silently re-captured: a pin edited without a
          * sentence is a pin that stopped being a control.
          */
         expect(PIN.surface).toEqual([
-            'applySet', 'armedExit', 'badges', 'destroy', 'map', 'render', 'report', 'rows',
+            'applySet', 'armedExit', 'badges', 'destroy', 'map', 'noteOnOpenRoom', 'render', 'report', 'rows',
             'runReport', 'selectRoom', 'selected', 'substrates', 'view',
         ]);
     });
@@ -2762,6 +2764,47 @@ describe('a room open with edits while the set changes', () => {
         expect(textOf(h, 'editSetIdentity')).toContain('ROOM 6 open with 1 edit(s)');
         click(h, 'editRoomClose');
         expect(h.session.ops().map((o) => o.op)).toEqual(['add-room', 'replace-room']);
+    });
+
+    /**
+     * ⚖ the maintainer 2026-12-21 (909ccc05). ⛔ MUTANTS: `followRoomNote` not called → the old number stays; its test for the line shown
+     * dropped → another note is overwritten; its test for the session dropped → a note about a room that was closed changes.
+     */
+    it.each([['editDownloadSet', 'NOT DOWNLOADED'], ['editDownloadBundle', 'NOT BUNDLED']])('%s refused: the line follows the room\'s number', (button, head) => {
+        const { h } = mounted();
+        const room = h.openReal(3);
+        room.apply(WALL);
+        h.ui.render();
+        click(h, button);
+        const first = textOf(h, 'editSetNote');
+        expect(first).toMatch(new RegExp(`^⛔ ${head} — room 3 is open with 1 unwritten edit\\(s\\)\\.`));
+        const at = (n) => expect(textOf(h, 'editSetNote')).toBe(first.replace('room 3', `room ${n}`));
+        for (const [press, now] of [
+            ['editSetAddRoom', 3], ['editSetRowUp_3', 2], ['editSetRowDown_2', 3],
+            // the new room, which no door leads to, goes in front of the open one and is removed there
+            ['editSetRowUp_6', 3], ['editSetRowUp_5', 3], ['editSetRowUp_4', 4], ['editSetRowRemove_3', 3], ['editSetUndo', 4], ['editSetUndo', 3],
+        ]) {
+            click(h, press);
+            at(now);
+        }
+    });
+
+    it('a note that is not about the open room, and one about a room that was closed, stay as they are', () => {
+        const { h } = mounted();
+        h.openReal(3).apply(WALL);
+        h.ui.render();
+        click(h, 'editDownloadSet');
+        const note = h.doc.getElementById('editSetNote');
+        note.textContent = 'room 3 is open with something else';
+        click(h, 'editSetRowUp_3');
+        expect(note.textContent).toBe('room 3 is open with something else');
+        click(h, 'editDownloadSet');
+        const said = note.textContent;
+        expect(said).toMatch(/room 2 is open with/);
+        h.dropRoom();
+        h.openReal(2).apply(WALL);
+        click(h, 'editSetRowUp_2');
+        expect(note.textContent).toBe(said);
     });
 
     it('its ADD undone: it can not come back, and the line says so', () => {

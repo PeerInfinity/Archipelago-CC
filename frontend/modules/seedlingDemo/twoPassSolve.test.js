@@ -281,6 +281,33 @@ describe('the GAME-sourced arm, and the refusal to substitute', () => {
     });
 });
 
+describe('⛓ fidelity SURVEY HIT-AVOID — `prefix`, the idle ticks the runs were already advanced through', () => {
+    it('reaches every pass\'s solveSegment: the walk starts with the idle ticks and replays to the same end', async () => {
+        const { t, base, makeRun } = harnessFor('r8-solve-8');
+        const idle = 3;
+        const later = (p) => { const run = makeRun(p); for (let i = 0; i < idle; i += 1) run.advance(new Set()); return run; };
+        const r = await twoPassSolve({
+            makeRun: later, goals: [{ kind: 'reach-exit', exit: { x: 96, y: 192 } }],
+            name: 'probe-2pass-l8-prefix', boot: t.boot, persistence: base,
+            prefix: Array.from({ length: idle }, () => new Set()),
+        });
+        expect(r.out.perTick.slice(0, idle).every((k) => k.size === 0)).toBe(true);
+        expect(r.out.perTick.length).toBeGreaterThan(idle);
+        const run = makeRun(base);
+        for (const k of r.out.perTick) run.advance(k);
+        expect(run.level).not.toBe(t.boot.level);
+    });
+
+    it('without it, an advanced run is refused by name (the solver owns the segment from tick 0)', async () => {
+        const { t, base, makeRun } = harnessFor('r8-solve-8');
+        const later = (p) => { const run = makeRun(p); run.advance(new Set()); return run; };
+        await expect(twoPassSolve({
+            makeRun: later, goals: [{ kind: 'reach-exit', exit: { x: 96, y: 192 } }],
+            name: 'probe-2pass-l8-no-prefix', boot: t.boot, persistence: base,
+        })).rejects.toThrow(/must be fresh/);
+    });
+});
+
 describe('the sentinel, and the loop\'s own shape checks', () => {
     it('⛔ no emitted tape may carry the PENDING sentinel', () => {
         expect(assertNoPendingRows([{ level: 5, tag: 0, at: 424 }])).toHaveLength(1);

@@ -408,7 +408,11 @@ function computeEntryIssues(player, region, entry, docRegion) {
     }
     const docExits = (Array.isArray(docRegion.exits) ? docRegion.exits : [])
         .map((e) => e?.name).filter((n) => typeof n === 'string');
+    // ⛓ rules-near-side-fixes: an event's CREDIT (`credit_of`, a second place to earn the same flag) is no check of its own.
+    //   Its event fires at its own location, and every runtime reads that one (`runtimeEventsOf` skips credits), so no payload
+    //   carries a credit and none is asked to.
     const docLocations = (Array.isArray(docRegion.locations) ? docRegion.locations : [])
+        .filter((l) => l?.credit_of === undefined)
         .map((l) => l?.name).filter((n) => typeof n === 'string');
     const exitSpellings = (name) => apExitNameCandidates(region, name);
 

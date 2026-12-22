@@ -75,6 +75,7 @@
 import { initializeGameLogic, getGameLogic } from '../../shared/gameLogic/gameLogicRegistry.js';
 import { DEFAULT_PLAYER_ID } from '../../shared/playerIdUtils.js';
 import { buildSubstitutionMaps, getDisplayName } from '../../shared/nameSubstitutions.js';
+import { forEachTiedOnce } from './creditTies.js';
 import { autoCollectsEvent } from './eventKinds.js';
 import { beginKeptItems, dropKept, takeReceivedItem } from './keptItems.js';
 import { recountProgItems, resetProgItems } from './inventoryManager.js';
@@ -1141,21 +1142,23 @@ export function applyRuntimeState(sm, payload) {
   // every item an ID-less location gave. Un-check the ones the reachability pass collects, so it
   // collects them again; re-add the ones it never collects (a `game_state` event: the game set it).
   if (isFullReset && payload.rederiveIdlessLocations && sm.checkedLocations) {
+    const kept = [];
     for (const locMap of [sm.eventLocations, sm.localItemLocations]) {
       for (const loc of locMap?.values() || []) {
         if (!sm.checkedLocations.has(loc.name)) continue;
         // One predicate for both maps (sdc-alttp-vanilla-goal): a local item location marked `event_kind: 'goal'`
         // is never collected on reach, so un-checking it here would lose a goal the player already checked.
-        if (autoCollectsEvent(loc)) {
-          sm.checkedLocations.delete(loc.name);
-        } else if (loc.item?.name) {
-          sm._addItemToInventory(loc.item.name, 1);
-          if (sm.gameStateModule && typeof sm.logicModule?.processEventItem === 'function') {
-            sm.gameStateModule = sm.logicModule.processEventItem(sm.gameStateModule, loc.item.name) || sm.gameStateModule;
-          }
-        }
+        if (autoCollectsEvent(loc)) sm.checkedLocations.delete(loc.name);
+        else if (loc.item?.name) kept.push(loc);
       }
     }
+    // An event and its credits are all checked, but the event's item is one (creditTies.js).
+    forEachTiedOnce(sm, kept, (loc) => {
+      sm._addItemToInventory(loc.item.name, 1);
+      if (sm.gameStateModule && typeof sm.logicModule?.processEventItem === 'function') {
+        sm.gameStateModule = sm.logicModule.processEventItem(sm.gameStateModule, loc.item.name) || sm.gameStateModule;
+      }
+    });
   }
 
   // 3. Clear pathfinding cache and related structures

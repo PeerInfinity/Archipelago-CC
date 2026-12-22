@@ -250,7 +250,10 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_57 @ Level 057 - Tentacled Beast (landing 6,4) | 10/24',
             'level_57 → level_58__r4c1 (landing 6,4) | 10/24',
             'level_58__r4c1 → level_57 (landing 3,6) | 18/32',
-            'level_60__r5c0 @ L60 flag 0: lock@128,80 cleared | 44/144 [own event]',
+            // ⛓ rules-near-side-fixes: 44 → 56. The lock's CREDIT (r5c9, the Ghost Spear) makes the event's rule the Or of its
+            //   places, so 12 points that held the event without Swim + a weapon are no longer impossible: they are own-event
+            //   skips now (certifyEventCredits.test.js pins that move; the row's total of dropped points is the same).
+            'level_60__r5c0 @ L60 flag 0: lock@128,80 cleared | 56/144 [own event]',
             'level_62 → level_61__r0c7 (landing 7,5) | 4/16',
             'level_62 → level_61__r0c10 (landing 7,5) | 4/16',
             'level_62 → level_64 (landing 7,5) | 4/16',

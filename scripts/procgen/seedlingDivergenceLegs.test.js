@@ -231,9 +231,11 @@ describe('the committed playthrough\'s leg list', () => {
         //   are behind the chest now (a crossing).
         // ⛓ rules-remerge-axe (rules-axe-arc-build, the SpinningAxe spin-direction gates, re-merged onto main 88a2e6bd7a): 42 -> 41 (staged
         //   35 -> 34) — L71's in_L76_0_80 leg to the L72 door goes (above).
-        expect(gated.length).toBe(41);
+        // ⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21, "All three"): 41 -> 39 (staged 34 -> 32) — L101's stairs are
+        //   free both ways, so L102's arrival through in_L101_144_96 is no longer gated by flag:L101:0: its two legs go.
+        expect(gated.length).toBe(39);
         expect(gated.every((l) => (l.stagedEvents?.length > 0) !== Boolean(l.skip))).toBe(true);
-        expect(gated.filter((l) => l.stagedEvents).length).toBe(34); // l63-pole-crossings: 40 -> 37 (+ 2 skips gone); l112-owl-rocklock: 37 -> 35; l16-l17-trap-transition: 35 -> 37; ap-chest-solid: 37 -> 35; remerge-axe: 35 -> 34
+        expect(gated.filter((l) => l.stagedEvents).length).toBe(32); // l63-pole-crossings: 40 -> 37 (+ 2 skips gone); l112-owl-rocklock: 37 -> 35; l16-l17-trap-transition: 35 -> 37; ap-chest-solid: 37 -> 35; remerge-axe: 35 -> 34; near-side-fixes: 34 -> 32
         expect(gated.filter((l) => l.skip).every((l) => /^goal-is-a-staged-event: /.test(l.skip))).toBe(true);
         const plain = legs.filter((l) => !l.arrive.events && !l.goalEvents);
         expect(plain.every((l) => !('stagedEvents' in l) && !('skip' in l))).toBe(true);
@@ -321,23 +323,27 @@ describe('the committed playthrough\'s leg list', () => {
         //   door enters r26c13: its 12 pits and the Chest (x 2 arrivals) become link legs (~> r35c20), 26 door legs go; the
         //   stair, teleporter and Totem 160,640 legs and L98's six re-key (r26c13 -> r35c20, level_98 -> level_98__r3c3).
         //   No leg gained or lost a goal event.
+        // ⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21, "All three"): 65 -> 64 goal-event legs. flag:L101:0's one leg
+        //   (r4c9 -> its L102 stairs) goes: the stairs are free now. Ids shift by +1 from 464 (L60 r5c9's L61 arrival gains a leg
+        //   to the L60 lock's CREDIT) and by +2 from 697 (L101 r4c9's L102 arrival, to the L101 pole's credit). No other leg
+        //   gained or lost a goal event.
         expect(by).toEqual({
             'flag:L0:4': [45], 'flag:L0:1': [95, 106, 117, 128, 139, 150, 161], 'flag:L24:0': [178],
             'flag:L16:0': [204, 206, 208, 210, 212, 214, 216],
-            'flag:L62:0': [478, 483, 488, 493, 498, 529], 'flag:L63:1': [480, 485, 490, 495, 500, 504, 509, 514, 519],
-            'flag:L63:6': [532, 534], 'flag:L63:7': [535],
-            'flag:L71:2': [569, 571], 'flag:L12:7+flag:L12:12': [587], 'flag:L101:0': [695],
-            'flag:L112:1': [739, 740, 746, 747, 753, 754, 760, 761, 767, 768],
-            'flag:L114:0': [741, 742, 743, 748, 749, 750, 755, 756, 757, 762, 763, 769, 770],
-            'flag:L113:0': [778, 779, 780, 781],
+            'flag:L62:0': [479, 484, 489, 494, 499, 530], 'flag:L63:1': [481, 486, 491, 496, 501, 505, 510, 515, 520],
+            'flag:L63:6': [533, 535], 'flag:L63:7': [536],
+            'flag:L71:2': [570, 572], 'flag:L12:7+flag:L12:12': [588],
+            'flag:L112:1': [741, 742, 748, 749, 755, 756, 762, 763, 769, 770],
+            'flag:L114:0': [743, 744, 745, 750, 751, 752, 757, 758, 759, 764, 765, 771, 772],
+            'flag:L113:0': [780, 781, 782, 783],
         });
         // staged through the arrival's own channel: every goal event is in stagedEvents, after the arrival's
         for (const l of goal) expect(l.stagedEvents.slice(-l.goalEvents.length).map((e) => e.eventId), l.key).toEqual(l.goalEvents);
         // the Watcher's talk (`flag:L114:0`) is in another level than the FinalDoor's L113: otherLevel
-        expect(legs[757].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
+        expect(legs[759].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
         // the Or: no Ghost Spear at sphere 5.x, so the lit pole stages; L63's pole for an L62 exit is otherLevel
-        expect(legs[478].sphere.inventory).not.toContain('Ghost Spear');
-        expect(legs[480].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);
+        expect(legs[479].sphere.inventory).not.toContain('Ghost Spear');
+        expect(legs[481].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);
         // a goal that needs no event keeps no goalEvents key at all (its row is byte-identical)
         expect(legs.filter((l) => !l.goalEvents).every((l) => !('goalEvents' in l))).toBe(true);
     });
@@ -375,7 +381,7 @@ describe('the committed playthrough\'s leg list', () => {
             .map((l) => ({ ...l, stagedEvents: l.stagedEvents.filter((e) => !l.goalEvents?.includes(e.eventId)) }));
         const pressed = arrivalStaged.filter((l) => l.stagedEvents.some((e) => PRESS.has(e.eventId)));
         expect([...new Set(pressed.map((l) => `${l.level},${l.arrive.x},${l.arrive.y}`))].sort())
-            .toEqual(['102,176,96', '115,64,128', '115,80,128', '16,112,48', '17,48,48', '38,144,16', '39,144,608']); // + L17 (48,48): l16-l17-trap-transition
+            .toEqual(['115,64,128', '115,80,128', '16,112,48', '17,48,48', '38,144,16', '39,144,608']); // + L17 (48,48): l16-l17-trap-transition; - L102 (176,96): rules-near-side-fixes (L101's stairs are free)
         for (const l of pressed) expect(inside(l, []), l.key).toBeNull();
         const byArrival = new Map(arrivalStaged.filter((l) => !pressed.includes(l))
             .map((l) => [`${l.level},${l.arrive.x},${l.arrive.y}`, l]));

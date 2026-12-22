@@ -1848,16 +1848,6 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_101__r4c9 -> level_102__r5c9", player),
-        Has('L101 flag 0: lightpole@144,64 cleared', 1)
-    )
-
-    world.set_rule(
-        multiworld.get_entrance("level_102__r5c9 -> level_101__r4c9", player),
-        HasAny('L101 flag 0: lightpole@144,64 cleared', 'Ghost Spear')
-    )
-
-    world.set_rule(
         multiworld.get_entrance("level_108__r2c0 -> level_108__r5c8", player),
         Has('Dark Suit', 1)
     )
@@ -2098,6 +2088,11 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
+        multiworld.get_location("L60 flag 0: lock@128,80 cleared (from level_60__r5c9)", player),
+        Has('Ghost Spear', 1)
+    )
+
+    world.set_rule(
         multiworld.get_location("L63 flag 7: lightpole@112,272 cleared", player),
         Has('Ghost Spear', 1)
     )
@@ -2154,6 +2149,11 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_location("L101 flag 0: lightpole@144,64 cleared", player),
+        Has('Ghost Spear', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_location("L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)", player),
         Has('Ghost Spear', 1)
     )
 

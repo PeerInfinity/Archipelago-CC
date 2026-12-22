@@ -22,8 +22,12 @@ import { RULES, WAREHOUSE } from './tileArrival.fixture.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
 
-const EVENTS = Object.entries(RULES.regions['1'])
-    .flatMap(([region, v]) => (v.locations ?? []).filter((l) => l.event_kind === 'game_state').map((l) => ({ name: l.name, region })));
+const GAME_STATE = Object.entries(RULES.regions['1'])
+    .flatMap(([region, v]) => (v.locations ?? []).filter((l) => l.event_kind === 'game_state').map((l) => ({ ...l, region })));
+// ⛓ rules-near-side-fixes: an event CREDIT (`credit_of`) is a second AP place of an event, never a maze place of its own: the
+// maze raises the event under its own name, whichever side opens it. The credits are driven below, as their event.
+const EVENTS = GAME_STATE.filter((l) => l.credit_of === undefined).map(({ name, region }) => ({ name, region }));
+const CREDITS = GAME_STATE.filter((l) => l.credit_of !== undefined);
 const REAL_ITEMS = Object.values(RULES.items['1']).filter((i) => !i.event);
 
 /** name -> { world, group } (the group from what the maze holds, not from a list here). */
@@ -158,6 +162,26 @@ describe('every event of the Seedling playthrough maze', () => {
                 // a pick-up cell: the ordinary unforced check, never forced
                 expect(checksOf(ev.name), how).toEqual(isPickup ? [] : [['check', ev.name, true, true]]);
                 expect(published(ev.name), how).toEqual(isPickup ? ['system:locationCheck'] : []);
+                expect(log.filter(([kind, n]) => kind === 'check' && n !== ev.name), how).toEqual([]);
+            }
+        });
+    }
+});
+
+describe('⛓ an event credit (rules-near-side-fixes): its event, opened from the credit\'s own region', () => {
+    it('the committed maze carries the credits the rules carry', () => expect(CREDITS.length).toBeGreaterThan(0));
+
+    for (const credit of CREDITS) {
+        it(`${credit.name}: reported once, under the event's name, on hand play, replay and the visualizer's walk`, () => {
+            const ev = { name: credit.credit_of, region: credit.region };
+            expect(PLACES.has(ev.name)).toBe(true);
+            const inventory = inventoryWithout([ev.name]);
+            const plan = planOpening(ev, inventory);
+            expect(plan).not.toBeNull();
+            for (const [how, drive] of Object.entries(DRIVES)) {
+                log = [];
+                drive(panelAt(PLACES.get(ev.name).world, ev.region, plan.start, inventory), plan.inputs);
+                expect(checksOf(ev.name), how).toEqual([['check', ev.name, true, true]]);
                 expect(log.filter(([kind, n]) => kind === 'check' && n !== ev.name), how).toEqual([]);
             }
         });

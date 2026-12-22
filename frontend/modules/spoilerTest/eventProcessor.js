@@ -39,6 +39,7 @@
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
+import { buildCreditTies } from '../stateManager/core/creditTies.js';
 import { findUncreditedSphereZeroItems } from '../stateManager/core/sphereZeroCredit.js';
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import settingsManager from '../../app/core/settingsManager.js';
@@ -973,6 +974,16 @@ export class EventProcessor {
     if (!stateManager) {
       this.logCallback('error', 'stateManager not available');
       throw new Error('stateManager not available');
+    }
+
+    // An event and its credits are checked together, but the log has a step for each: the later step finds its place
+    // checked, and there is nothing left to do (the worker's replay passes over it too).
+    if (buildCreditTies(stateManager.getStaticData()?.locations ?? new Map()).has(locationName)) {
+      const snapshot = await stateManager.getFullSnapshot();
+      if (snapshot?.checkedLocations?.includes(locationName)) {
+        this.logCallback('info', `"${locationName}" was checked together with its event.`);
+        return null;
+      }
     }
 
     try {

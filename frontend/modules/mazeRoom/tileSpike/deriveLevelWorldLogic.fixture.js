@@ -62,15 +62,19 @@ export const SAMPLE = ['level_14', 'level_15__r1c5', 'level_15__r1c9', 'level_15
  * L60's lock opened by the Spear across it, the CLOSED_L60 grade below), and L16 r3c7 → L17 holding Fire, where the AP rule
  * names the rope-cut event the walk produces (the comparison judges AP at the bare point). AP is the stricter side in all seven.
  * The rows, their witnesses and their sources: the slice's report. Pinned here by name so a new one is a diff.
+ * ⛓ rules-near-side-fixes Part 1 (⚖ the maintainer 2026-12-21 "Fix the maze"): the four CHEST rows are CLOSED. The game opens a
+ * chest only from the line UNDER it (`APChest.as:75`; slice rules-strict-walkins: GAME NO from the near side, 2 pages + vanilla
+ * each), so the maze was the wrong side: its chest event now carries `raised_from: 'S'` from the overlay's `chest` row
+ * (`overlayOpeningSide`), and `eventAdjacentCell` raises it from the cell below only. Those walk-ins now derive L11 r0c2
+ * `[[Swim]]` (round by the water to the cell below) and L25 r2c7 / r3c2 and L38 r0c9 `[]` (never), as AP binds them.
+ * ⛓ rules-near-side-fixes Part 2 (⚖ the maintainer 2026-12-21 "All three"): the L60 and L101 rows are CLOSED the other way — the
+ * game earns both events from the near side too (slice rules-strict-walkins: L60 from r5c9 with the Ghost Spear alone, tick 479;
+ * L101 from r4c9 by one Spear thrust, tick 18), so the RULES gained a CREDIT there (`seedlingObstacleEvents.eventCreditAt`, the
+ * same event item), and the certifier asks an event's row whether the walk reaches ANY of its places. L16 stays: a comparison
+ * artefact (the AP rule names the rope-cut event the walk itself produces).
  */
 export const OPEN_WALK_INS = Object.freeze([
-    'level_11__r4c2 @ L11 flag 0: chest@32,48 cleared (walk-in from level_11__r0c2) holding []: derived true, atlas false',
     'level_16__r3c7 → level_17 (walk-in from level_16__r1c1) holding [Fire]: derived true, atlas false',
-    'level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r2c7) holding []: derived true, atlas false',
-    'level_25__r7c6 @ L25 flag 0: chest@96,96 cleared (walk-in from level_25__r3c2) holding [Ghost Spear]: derived true, atlas false',
-    'level_38__r8c9 @ L38 flag 1: chest@144,112 cleared (walk-in from level_38__r0c9) holding []: derived true, atlas false',
-    'level_60__r5c0 @ L60 flag 0: lock@128,80 cleared (walk-in from level_60__r5c9) holding [Ghost Spear]: derived true, atlas false',
-    'level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared (walk-in from level_101__r4c9) holding [Ghost Spear]: derived true, atlas false',
 ]);
 export const CLOSED_L53 = 'level_53__r9c10 @ L53 flag 2: lock@144,208 cleared (from level_53__r14c9) holding [Ghost Spear]: derived true, atlas false';
 export const CLOSED_L60 = 'level_60__r5c9 → level_60__r5c0 holding [Ghost Spear,Progressive Swim]: derived false, atlas true';

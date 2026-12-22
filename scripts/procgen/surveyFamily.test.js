@@ -154,7 +154,7 @@ describe('the arm\'s reach, named rather than assumed', () => {
         expect(calls).toEqual(['familyOf(res.refusal, res.replay)']);
         // …and `replay` is null unless the step solved — the survey's own line
         expect(src).toMatch(/let replay = null;/);
-        expect(src).toMatch(/if \(solved\) \{\n\s+const run = makeRun\(solved\.persistence\);/);
+        expect(src).toMatch(/if \(solved\) replay = replayOf\(solved\.persistence, /);
     });
 });
 
