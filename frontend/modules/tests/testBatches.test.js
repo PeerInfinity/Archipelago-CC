@@ -148,6 +148,7 @@ describe('testBatches', () => {
             'seedling-lab-library-leave-warning-navigation',
             'seedling-lab-made-level-loads-again',
             'seedling-lab-open-room-stays',
+            'seedling-lab-saves-after-edit-is-left',
         ]);
         // Most lab rows are factory-built (the literal-registration pin above cannot
         // read them), so the registration side is held here: no lab*.js file still

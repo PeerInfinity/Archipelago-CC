@@ -133,3 +133,17 @@ export function writeEarlySaves(early, writer, now) {
     }
     return of === null || of === now;
 }
+
+/**
+ * …and when EDIT was left before the writer had loaded: the same saves, by a writer of no view. ⛔ It reads each save's own set session, never what
+ * is on screen. ⛓ The list is EMPTIED here: the EDIT the person comes back to shares it, so each save is written once, by whoever takes it first.
+ * @param {(first: object) => object} writerFor  a writer for the first save's set, without a status line
+ * @returns {Promise<void>}  done once the last one has an answer: only then does its library entry have a number to go on with
+ */
+export async function writeLateSaves(early, writerFor) {
+    const taken = early.splice(0);
+    if (taken.length === 0) return;
+    const writer = writerFor(taken[0]);
+    writeEarlySaves(taken, writer, null);
+    await writer.keep(taken.at(-1).of.record()); // ⛓ now, not after the draft's delay; a record already on its way isn't sent twice
+}

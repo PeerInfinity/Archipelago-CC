@@ -153,3 +153,91 @@ registerTest({
   testFunction: testKeepsMadeInEdit,
   ...ENTRY,
 });
+
+const LATE_ROW = 'seedling-lab-saves-after-edit-is-left';
+
+// ⛔ MUTANTS: the late writer not made → the changed set is under no "Recent sets"; the returned EDIT not waiting for it → its next save opens
+// a second entry; the saves copied instead of taken → one change is saved twice.
+const testSavesAfterEditIsLeft = (tc) => inSeedlingLab(tc, LATE_ROW, async (ui) => {
+  const { wait, win, at, ed, makeSet } = ui;
+  const [MINE, LATE, FLUSHED] = ['late-save-first', 'late-save-again', 'late-save-with-writer'];
+  const saves = () => win().__labLibrary?.saves ?? [];
+  // ⛓ by its name: the stamp in a set's id is another one once it was saved with a change
+  const holds = (name, rooms, label) => wait(() => ed()?.set?.set_id.startsWith(name) && ed().set.rooms === rooms, label);
+  const landed = (n, label) => wait(() => saves().length === n && saves().every((s) => s.status === 'saved') && win().__labLibrary.inFlight === 0, label);
+  /** A room added, and in the same moment another view: the writer had no time to load for this EDIT. */
+  const addAndLeave = (label) => {
+    at('editSetAddRoom').click();
+    ui.sourceTo('replay');
+    return ui.arrives('replay', label);
+  };
+  const back = async (label) => { ui.sourceTo('edit'); return ui.arrives('edit', label); };
+
+  /* the library's worker, whose saves can be held back */
+  const Real = win().Worker;
+  const held = [];
+  let holding = false;
+  win().Worker = class extends Real {
+    postMessage(msg, ...rest) {
+      if (holding && msg.type === 'save') held.push(() => super.postMessage(msg, ...rest));
+      else super.postMessage(msg, ...rest);
+    }
+  };
+  ui.answers(false);
+
+  /* ── 1. left, saved, and back ── */
+  ui.loadBox(makeSet(MINE));
+  if (!await holds(MINE, 2, 'the lab holds a set')) return;
+  tc.reportCondition('the library\'s writer has not loaded yet', !win().__labLibrary);
+  if (!await addAndLeave('a room is added, and REPLAY is up') || !await landed(1, 'the changed set is saved all the same')) return;
+  const line = at('editLibraryStatus')?.textContent ?? '';
+  tc.assertEqual('…and nothing is said about it in this view', '', line);
+  if (!await back('EDIT is back') || !await holds(MINE, 3, '…with the changed set')) return;
+  at('editLoadRecent').click();
+  await wait(() => win().__labLibrary.recent?.length === 1, '"Recent sets" lists one set');
+  tc.assertEqual('…and coming back saved nothing more', 1, saves().length);
+  at('editSetAddRoom').click();
+  if (!await landed(2, 'the next change is saved')) return;
+  tc.assertEqual('…into the same entry', saves()[0].lineage_id, saves()[1].lineage_id);
+
+  /* ── 2. EDIT back while the first save of a set is running, and left once more: with no writer up when it was left, and with one ── */
+  const leftTwice = async (name, before) => {
+    ui.loadBox(makeSet(name));
+    if (!await holds(name, 2, `${name}: it is loaded`)) return false;
+    holding = true;
+    if (!await addAndLeave(`${name}: a room is added, and REPLAY is up`) || !await wait(() => held.length === 1, '…its save is running')) return false;
+    if (!await back('…EDIT is back while it runs') || !await holds(name, 3, '…with that set')) return false;
+    if (!await addAndLeave('…one more room, and REPLAY again')) return false;
+    tc.assertEqual('…the second save waits for the first', 1, held.length);
+    holding = false;
+    held.splice(0).forEach((go) => go());
+    if (!await landed(before + 2, '…both are saved, each once')) return false;
+    const entries = saves().map((s) => s.lineage_id);
+    tc.assertEqual('…into one entry', entries[before], entries[before + 1]);
+    tc.reportCondition('…of its own', !entries.slice(0, before).includes(entries[before]));
+    return await back('…EDIT is back') && holds(name, 4, '…with both rooms');
+  };
+  ui.sourceTo('replay');
+  if (!await ui.arrives('replay', 'REPLAY is up') || !await back('an EDIT that has saved nothing yet') || !await leftTwice(LATE, 2)) return;
+  at('editSetAddRoom').click();
+  if (!await landed(5, 'one more change: the writer is up') || !await leftTwice(FLUSHED, 5)) return;
+
+  /* ── 3. what was saved ── */
+  for (const [name, rooms] of [[MINE, 4], [LATE, 5], [FLUSHED, 4]]) {
+    at('editLoadRecent').click();
+    const rows = () => [...at('editRecentList').children].filter((r) => r.textContent.includes(name));
+    if (!await wait(() => win().__labLibrary.recent?.length === 3 && rows().length === 1, `${name}: "Recent sets" lists it once, among three`)) return;
+    rows()[0].querySelector('button').click();
+    if (!await holds(name, rooms, '…and it opens with its new rooms')) return;
+  }
+  tc.assertEqual('no question was asked', 0, ui.asked.length);
+});
+
+registerTest({
+  id: LATE_ROW,
+  name: 'Seedling lab: a changed set is saved although EDIT was left in the same moment',
+  description: 'lab-last-gaps (⚖ the maintainer 2026-12-22): the hosted Seedling lab on the row\'s own database (asserted absent). A set is changed and the view with it, before the library\'s '
+    + 'writer has loaded: the set is under "Recent sets" once, and a person who comes back while the save runs goes on in the same entry.',
+  testFunction: testSavesAfterEditIsLeft,
+  ...ENTRY,
+});

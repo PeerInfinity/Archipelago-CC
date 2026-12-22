@@ -321,7 +321,7 @@ import { loadJSZipBrowser } from '../presets/loadJSZipBrowser.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import {
-    BY_EDIT, BY_OWN, BY_REMAKE, BY_ROOM, BY_SEND, BY_SOURCE, NOTHING_HELD, ROOM_CLOSED_TEXT, keepWorkVerdict, refusingWhenClosed, writeEarlySaves,
+    BY_EDIT, BY_OWN, BY_REMAKE, BY_ROOM, BY_SEND, BY_SOURCE, NOTHING_HELD, ROOM_CLOSED_TEXT, keepWorkVerdict, refusingWhenClosed, writeEarlySaves, writeLateSaves,
 } from './watchKeepWork.js';
 import { WATCH_SET_ATLAS, isSetSaveDownload, labSetIdentity } from './watchSetIdentity.js';
 import { statusLineAtTake } from './watchSaveLine.js';
@@ -4098,6 +4098,12 @@ const installSetArmSnapshot = (fn) => { setArmSnapshot = fn; };
  * ⛔ Beside `hostSetDocument`, not in it: that one is a panel's document whose room is still open.
  */
 let keptSet = null;
+/** ⛓ The saves of an EDIT that was left, while they are on their way into the library; else null. The next EDIT's writer waits for them. */
+let lateSaves = null;
+const holdLateSaves = (saving) => {
+    const late = saving.finally(() => { if (lateSaves === late) lateSaves = null; });
+    lateSaves = late;
+};
 /** What the page holds while EDIT is not the view: the kept set, or a panel's document with set edits nobody saved. */
 const workKept = () => {
     const [set, savedHash] = keptSet ? [keptSet.session.record().set, keptSet.savedHash] : [hostSetDocument?.set, hostSetDocument?.savedHash];
@@ -10160,16 +10166,13 @@ async function runEditor(params, lifetime) {
     let librarySession = { lineageId: null, parent: null };
     let libraryOrigin = null;
     /** ⛓ The saves that wait for the writer to load (`writeEarlySaves`). */
-    let earlySaves = [];
+    const earlySaves = [];
     const libraryRecord = () => setSession?.record() ?? null;
-    const withLibrary = () => (libraryLoad ??= import('./watchLibrary.js').then((m) => {
-        if (!lifetime.alive()) return null;
-        libraryWriter = m.createLabLibrary({
-            lifetime,
+    const withLibrary = () => (libraryLoad ??= import('./watchLibrary.js').then(async (m) => {
+        // ⛓ The set may be on its way into the library from before: it goes on in that entry, so it waits until the entry has its number
+        while (lateSaves !== null) await lateSaves.catch(() => {}); // ⛓ failed: its writer has said so
+        const writerFor = (own) => m.createLabLibrary({
             schemas: { rulesSchema, levelSetSchema, atlasSchema },
-            getRecord: libraryRecord,
-            statusEl: $('editLibraryStatus'),
-            session: librarySession,
             // ⛓ The next EDIT goes on in the same lineage
             onLanded: noteLanded,
             // the app's storage banner on a full disk: named HERE, so the shared writer imports nothing of the app
@@ -10180,10 +10183,19 @@ async function runEditor(params, lifetime) {
                     import('../storagePanel/quotaNotice.js'),
                 ]),
             },
+            ...own,
         });
-        const early = earlySaves;
-        earlySaves = [];
-        if (!writeEarlySaves(early, libraryWriter, setSession)) libraryWriter.startSession(librarySession, libraryRecord);
+        if (!lifetime.alive()) {
+            // ⚖ the maintainer 2026-12-21 (a changed set is always under "Recent sets"): EDIT was left, and nobody took these saves back
+            holdLateSaves(writeLateSaves(earlySaves, ({ of, library }) => writerFor({
+                lifetime: { on() {}, onRetire() {} }, getRecord: () => of.record(), statusEl: null, session: library, // no view's
+            })));
+            return null;
+        }
+        const writer = writerFor({ lifetime, getRecord: libraryRecord, statusEl: $('editLibraryStatus'), session: librarySession });
+        libraryWriter = writer;
+        lifetime.onRetire(() => { writer.flush(); holdLateSaves(writer.landing()); });
+        if (!writeEarlySaves(earlySaves.splice(0), libraryWriter, setSession)) libraryWriter.startSession(librarySession, libraryRecord);
         return libraryWriter;
     }));
     const libraryChanged = (why) => {
@@ -10417,7 +10429,7 @@ async function runEditor(params, lifetime) {
         showHeldSet();
         // ⛓ EDIT was left while its first saves still waited for the writer
         if (kept.early.length > 0) {
-            earlySaves = kept.early;
+            earlySaves.push(...kept.early.splice(0)); // ⛔ taken: that EDIT's own load must not write them too
             withLibrary();
         }
     };

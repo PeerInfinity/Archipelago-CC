@@ -455,7 +455,7 @@ const testSeedlingLabKeepsRooms = (tc) => inSeedlingLab(tc, REOPEN_ROW, async (u
   /* ── 2. the room on screen after CLOSE ── */
   if (!await ui.paint('room 0 has one edit again')) return;
   tc.assertEqual('the paint tool is up', 'paint', at('genEditTool').value);
-  if (!await ui.close('room 0 is closed')) return;
+  if (!await ui.close('room 0 is closed') || !await wait(() => win().__labLibrary.inFlight === 0, '…and CLOSE has saved')) return;
   tc.assertEqual('…CLOSE puts the tool down', 'off', at('genEditTool').value);
   const stroke = () => {
     ui.fire('genEditTool', 'paint');

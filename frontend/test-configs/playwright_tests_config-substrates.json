@@ -1549,6 +1549,12 @@
             "_comment": "lab-last-gaps (⚖ the maintainer 2026-12-22). The hosted Seedling lab on the row's own library database (asserted absent). A level painted in GENERATE and opened in EDIT is not dropped without a question at any way out; only the OEL download frees it. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
         },
         {
+            "id": "seedling-lab-saves-after-edit-is-left",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-last-gaps (⚖ the maintainer 2026-12-22). The hosted Seedling lab on the row's own library database (asserted absent). A set changed in the same moment as the view is saved once, and coming back while the save runs goes on in the same entry. The library's worker holds back a save. No game. Database deleted. Batch seedling-lab (on push)."
+        },
+        {
             "id": "seedling-lab-open-room-stays",
             "enabled": true,
             "category": "Seedling JS lab",
