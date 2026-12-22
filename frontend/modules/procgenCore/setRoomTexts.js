@@ -30,6 +30,11 @@ export const onlyInFrameText = (name, ref, other) => savedWithout(name, ref, oth
 export const ownDoorText = (name, { tile: { tx, ty } }, other) => `${q(name)} was saved with your own change to its door at (${tx},${ty}). `
     + `The door in ${q(other)} still leads to ${q(name)}.`;
 
+/** ⚖ the maintainer 2026-12-22 — the frame's set had more changes than its open room, and a world takes only the room. */
+const OTHERS_NOT_TAKEN = 'Your other changes to its set were not taken into this world.';
+/** …after the line about the room; `came`: did the room itself come back? */
+export const othersNotTakenText = (came) => (came ? `Only the room came back. ${OTHERS_NOT_TAKEN}` : OTHERS_NOT_TAKEN);
+
 /** An open room with edits that is no longer there, wherever the lab would else say "CLOSE first": what keeps the edits, and what CLOSE does. */
 export const goneWithEditsText = (name, edits, where, canReturn = true) => `${q(name)} is no longer in this ${where}, but it is still open with `
     + `${edits} edit(s). ${canReturn ? `To keep them, undo ${where} changes until it is back.` : `They can't be saved in this ${where} any more.`} CLOSE drops them.`;

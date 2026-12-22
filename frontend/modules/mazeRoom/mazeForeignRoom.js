@@ -9,7 +9,7 @@
  */
 import { canonicalJson } from '../procgenCore/editCore.js';
 import { roomBookOf } from '../procgenCore/setEditorCore.js';
-import { goneRoomLabel, goneWithEditsText, onlyInFrameText, ownDoorText, removedInFrameText, roomGoneText, savedWithoutText } from '../procgenCore/setRoomTexts.js';
+import { goneRoomLabel, goneWithEditsText, onlyInFrameText, othersNotTakenText, ownDoorText, removedInFrameText, roomGoneText, savedWithoutText } from '../procgenCore/setRoomTexts.js';
 import { partAt, partNamed } from '../procgenCore/worldSetAdapter.js';
 
 const WHERE = 'world';
@@ -28,6 +28,7 @@ export function openedForeignRoom(held, index) {
     return Object.freeze({
         part: part.id, local, token: book.tokens()[index], tokens: Object.freeze(partTokens(held, part.id)),
         sent: part.levelOfRoom(held.session.record().parts[part.id].rooms[local]),
+        sentSet: held.session.record().parts[part.id],
     });
 }
 
@@ -50,6 +51,25 @@ export function foreignRoomLabel(held, opened) {
 export function foreignGoneText(held, opened, edits) {
     if (edits === 0 || foreignRoomNow(held, opened) !== null) return null;
     return goneWithEditsText(roomBookOf(held.session, held.adapter).nameOf(opened.token), edits, WHERE);
+}
+
+/** A set and its overlay, to compare: without the ids and stamps the page writes, and without the level of room `at`. */
+const besideRoom = ({ set_id: _id, schema_version: _v, provenance: _p, rooms, ...set }, { overlay_id: _oid, schema_version: _ov, provenance: _op, ...overlay }, at) => (
+    canonicalJson({ set, overlay, rooms: rooms.map((room, i) => (i === at ? { ...room, source: null } : room)) }));
+
+/**
+ * What the page adds when the frame's set changed in more than the opened room, which a world doesn't take; else null.
+ * ⛔ Compared with the set that was HANDED OVER, not with the world's of now: the world's own changes are none of the frame's.
+ * ⛓ The opened room's level is left out whole, so a door of it that the frame's list connected counts for the other room only.
+ * @param {{set: object, overlay: object}|null} returned  the record the frame handed back, with `how.numbers` as in `foldForeignRoom`
+ * @param {{what: string}} done  what `foldForeignRoom` answered
+ */
+export function othersNotTaken(held, opened, returned, done, { numbers = null } = {}) {
+    if (!returned?.set) return null;
+    const none = held.parts.find((p) => p.id === opened.part).emptyOverlay();
+    const at = numbers ? numbers[opened.local] : opened.local;
+    if (besideRoom(returned.set, returned.overlay ?? none, at) === besideRoom(opened.sentSet, none, opened.local)) return null;
+    return othersNotTakenText(done.what !== 'refused' && foreignRoomNow(held, opened) !== null);
 }
 
 /**

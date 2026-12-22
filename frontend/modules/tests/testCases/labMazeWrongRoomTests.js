@@ -13,7 +13,7 @@ const ROW_ID = 'maze-lab-world-room-comes-back';
 const NAMES = Object.freeze(['first', 'second', 'third', 'home']);
 
 /** ⛓ Four rooms: "second" has a door to "third" (and "third" one to "home"), so a REMOVE of "first" moves the numbers. The game starts in "home", so the others can go */
-const namedRooms = (setId) => ({ emptyLevel, buildLevelSet, stampLevelSetIdentity }) => {
+export const namedRooms = (setId) => ({ emptyLevel, buildLevelSet, stampLevelSetIdentity }) => {
   const doorTo = (to) => ({ type: 'teleporter', x: 64, y: 64, attrs: { to: String(to), playerx: '32', playery: '32', sign: '0' } });
   const { set } = buildLevelSet(NAMES.map((name, level) => {
     const record = emptyLevel({ level });
@@ -147,7 +147,7 @@ const testWorldRoomIsSaved = (tc) => inMazeLab(tc, {
   rowId: SAVED_ROW, libraryId: 'world_room_saved', name: 'saved room row: a corridor', rows: ['#######', '#......', '#######'],
   item: { x: 4, y: 1, name: 'In the corridor' }, exit: { x: 6, y: 1 },
 }, async ({ library, doc }) => {
-  const { zip, wait, load, openSeedling, tiles, paint, closeSeedling } = await worldRig(tc, { library, doc }, namedRooms('world-room-saved'));
+  const { zip, zipWith, upload, loadNote, set, wait, load, openSeedling, tiles, paint, closeSeedling } = await worldRig(tc, { library, doc }, namedRooms('world-room-saved'));
   const at = (id) => doc().getElementById(id);
   const writer = () => doc().defaultView.__labLibrary ?? null;
   const said = () => at('status').textContent;
@@ -192,6 +192,14 @@ const testWorldRoomIsSaved = (tc) => inMazeLab(tc, {
   at('editSetRowRemove_0').click();
   if (!await saved(2, 'its REMOVE is saved, as ever')) return;
   await none('removed', 2, (t) => t === '"first" is no longer in this world, so its edits were not saved.');
+
+  /* ── 5. a file whose own order of the parts is wrong ── */
+  const held = set().world;
+  upload(await zipWith({ part_order: ['seed', 'seed'] }));
+  await wait(() => loadNote().textContent !== '', 'a world whose list of parts is wrong: the lab answers');
+  tc.assertEqual('…it is not loaded, and the lab says why', '⛔ NOT LOADED — this world\'s "part_order" must name each of its parts exactly once. '
+    + 'Its parts are seed, mz; the list says seed, seed.', loadNote().textContent);
+  tc.assertEqual('…and the world of before is still held', JSON.stringify(held), JSON.stringify(set().world));
 });
 
 registerTest({

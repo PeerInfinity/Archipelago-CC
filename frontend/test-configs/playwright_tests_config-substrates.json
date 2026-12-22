@@ -1459,6 +1459,12 @@
             "_comment": "lab-quick-repair (⚖ the maintainer 2026-12-22). The hosted maze lab on the row's own library database (asserted absent), a world of Seedling rooms and a maze room. A Seedling room painted in the real Seedling page and closed is the page's only change: the world is under Recent sets and opens from there with the edit. A room that comes back unchanged, or was removed, saves nothing. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-world-says-what-stays-behind",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-last-gaps (⚖ the maintainer 2026-12-22). The hosted maze lab on the row's own library database (asserted absent), a world of Seedling rooms and a maze room. After CLOSE in the real Seedling page the lab says when the frame's other set changes were not taken, and says nothing when there were none. No game. World reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-open-room-stays",
             "enabled": true,
             "category": "Lab sets: maze",
