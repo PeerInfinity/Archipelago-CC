@@ -31,7 +31,19 @@ Edits go through `mazeEditAdapter.js`, which describes the maze in the terms the
 
 **Warning:** a pasted `setButton` keeps its resolved index and the engine allows duplicates, so a copied gadget gives two cells the same door; and a paste that carries the entrance moves it. The page counts both in a clip and says so before the paste lands.
 
-A loaded payload is taken as it stands: it is its own base with no edit list, since its `level` already has the edits applied.
+A loaded payload is taken as it stands: it is its own base with no edit list, since its `level` already has the edits applied. A load makes a new session, so in the `edit` mode the page mounts the arm again (`renderLoaded`), as a mode switch does.
+
+### Characters, objects and notes
+
+A room's `things` stay with it on the single-room page and in a set's open room (⚖ the maintainer 2026-12-22). They stand on plain floor and block nothing. Characters are drawn; objects and notes are kept but not drawn. `mazeLabThings.js` holds the rules for both pages:
+
+- An edit that takes a thing's tile moves it to a free one, and UNDO puts it back. With no free tile left a character goes, and the status line says so; an object or a note stays in the data at its old position until a tile is freed.
+- "Erase entity" takes a character and says so. It leaves objects and notes.
+- Copying an area doesn't copy them, and CLEAR leaves them.
+
+On the single-room page `mazeLab.loadPayload` reads `things` through every way in, and `mazeLab.savedLevelOf` writes them into the payload's `level`, which leaves the field out when there are none. `serializeMazeLevel` itself doesn't write them, because it also feeds the fingerprint of recorded walks (`mazeWorldDigest`).
+
+ATTEMPT treats a kept template's tiles as built on. In a room with things it then starts from a new base without an edit list, so earlier edits can't be undone; a refused ATTEMPT changes nothing. RESET, STEP, RUN-ALL and WALL MAZE make a new room, without the old room's things (`mazeLabRoomThings.test.js`).
 
 ### An edit that would make a room the lab can't open again
 

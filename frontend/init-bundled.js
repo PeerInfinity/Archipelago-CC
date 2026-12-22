@@ -248,6 +248,7 @@ import './modules/tests/testCases/labSeedlingKeepWorkTests.js';
 import './modules/tests/testCases/labSeedlingLastGapsTests.js';
 import './modules/tests/testCases/labOpenRoomStaysTests.js';
 import './modules/tests/testCases/labMazeWorldRoomTests.js';
+import './modules/tests/testCases/labMazeRoomPageThingsTests.js';
 import './modules/tests/testCases/solverRouteTilesTests.js';
 
 // Signal that test cases have been pre-imported

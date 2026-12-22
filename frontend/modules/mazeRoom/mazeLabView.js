@@ -117,7 +117,7 @@ import {
     labPayload, labReadoutIdentity, labUrlFields,
     convertedFromOfState, levelOfPayload, loadPayload, openEditSession, planFrames, projectSession,
     readLabParams,
-    serializeMazeLevel, skeletonCatalogue, stepFromParams, withConvertedFrom, writeLabParams,
+    savedLevelOf, skeletonCatalogue, stepFromParams, withConvertedFrom, writeLabParams,
     DEFAULT_WALL_MAZE_BIOME, WALL_MAZE_KNOBS, generateWallMaze, wallMazeOfState, wallMazeStatsLine,
 } from './mazeLab.js';
 import { describePresetLink, openPresetRegion } from './mazeLabPreset.js';
@@ -130,13 +130,14 @@ import { seedlingLinkFor, seedlingOriginOf } from './mazeSeedlingLink.js';
  * substrate's own BOUNDS sentences, and the renderer.
  */
 import { REDO_COMMAND_ID, UNDO_COMMAND_ID, mountEditorView } from '../procgenCore/editorView.js';
-import { describeOps } from '../procgenCore/editCore.js';
+import { besides, describeOps } from '../procgenCore/editCore.js';
 import { createMazeEditAdapter } from './mazeEditAdapter.js';
 import { setRoomLoadError } from './mazePressRefusal.js';
 import { placeableTileKinds } from './mazeRoomEditor.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { placedTileKindDrift } from './mazeTileKinds.js';
 import { createLabPictures, drawRoomExtras } from './mazeLabExtras.js';
+import { removedCharactersText } from './mazeLabThings.js';
 import { HAZARD_TOOLS, HAZARD_TOOL_LABELS } from './mazeLabHazardTools.js';
 import { drawEntryGates, drawLabFeatures, drawSelectedExit, featureCellsOf } from './mazeLabFeatureDraw.js';
 import {
@@ -1253,6 +1254,7 @@ export function main() {
                 if (select.value === '') continue;
                 values[key] = domain.find((v) => String(v) === select.value);
             }
+            const before = state.record;
             try {
                 adopt(applyDirective(state, {
                     template: t.name,
@@ -1261,9 +1263,11 @@ export function main() {
                     bound: DIRECTED_ANCHOR_TRIES,
                 }, (state.directives ?? []).length));
                 const d = state.directives[state.directives.length - 1];
-                say(`${d.instance}: ${d.outcome}`
+                const said = `${d.instance}: ${d.outcome}`
                     + (d.at ? ` at (${d.at.tx},${d.at.ty})` : '')
-                    + (d.outcome === 'KEPT' ? ` — ${describeKeptKind(d)}` : ''),
+                    + (d.outcome === 'KEPT' ? ` — ${describeKeptKind(d)}` : '');
+                const gone = removedCharactersText(before, state.record, null);
+                say(gone === null ? said : besides(said, gone),
                 d.outcome !== 'KEPT');
                 lastSolve = null;
                 clearPlay();
@@ -2455,6 +2459,12 @@ export function main() {
         say(describePresetLink(link));
     };
 
+    /**
+     * Shows a room that was just loaded. In EDIT the arm is mounted again, as a mode switch does it: the tool holds the
+     * session it was mounted on, and `adopt` has made a new one.
+     */
+    const renderLoaded = () => (params.source === SOURCES.EDIT ? mount(SOURCES.EDIT, 'a room was loaded') : render());
+
     /** The LOAD area's "open a preset room" line: the same route as the URL, and the bar says so on success. */
     const openPresetFromBox = async () => {
         const q = new URLSearchParams(window.location.search);
@@ -2475,7 +2485,7 @@ export function main() {
         clearPlay();
         payloadCheck = null;
         window.history.replaceState(null, '', `${window.location.pathname}?${q}`);
-        render();
+        renderLoaded();
     };
 
     /** ⛓ Answers for the panel's SEND: undefined, or `{refused}` when the box held no level this page can read. */
@@ -2507,7 +2517,7 @@ export function main() {
             say(e.message, true);
             refused = { refused: REFUSED_DOCUMENT };
         }
-        render();
+        if (refused) render(); else renderLoaded();
         return refused;
     };
 
@@ -5339,7 +5349,7 @@ export function main() {
                     },
                 }
                 : null,
-            level: requireRefusal() ? null : serializeMazeLevel(state.record),
+            level: requireRefusal() ? null : savedLevelOf(state.record),
             trace: state.trace ?? [],
             payload: requireRefusal() ? null : labPayload(state),
             payloadCheck,
