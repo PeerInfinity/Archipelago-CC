@@ -632,7 +632,6 @@
    "counts",
    "error",
    "generic_helper",
-   "location_rule_ref",
    "placement_search",
    "player_id",
    "set_comprehension",
@@ -701,5 +700,5 @@
    "weighted_sum"
   ]
  },
- "gap_ceiling": 107
+ "gap_ceiling": 106
 }

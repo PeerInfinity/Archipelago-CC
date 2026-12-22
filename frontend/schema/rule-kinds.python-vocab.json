@@ -133,7 +133,6 @@
    "lambda",
    "list",
    "location_check",
-   "location_rule_ref",
    "map",
    "max",
    "method_call",
@@ -197,10 +196,7 @@
    "ItemCheck",
    "List",
    "Or",
-   "StateMethod",
-   "True_",
-   "unique_count",
-   "weighted_sum"
+   "True_"
   ],
   "rule_builder.default_rules": [
    "ASTRule",
