@@ -1466,6 +1466,7 @@ async function solveOneStep(step) {
     const { createRunForStaging, solveStaging, stagingFromTape } =
         await import(join(MODULE, 'tapeRunner.js'));
     const { SHIPPED_RNG } = await import(join(MODULE, 'wasmArrival.js'));
+    const { HIT_AVOID_PASS, HIT_AVOID_MAX_DELAY } = await import(join(MODULE, 'jsRuntimeSolver.js'));
 
     const boot = bootFor(step);
     const base = parseTape(committedTape(boot.source));
@@ -1755,23 +1756,72 @@ async function solveOneStep(step) {
     // ⛔ THE VERDICT IS READ OFF A **REPLAY** OF THE EMITTED INPUTS, not off
     // the solving pass — the r8-l18 precedent. A solve that "worked" and a
     // walk that reproduces it are different artifacts.
-    let replay = null;
-    if (solved) {
-        const run = makeRun(solved.persistence);
+    const replayOf = (persistence, perTick, equips) => {
+        const run = makeRun(persistence);
         // ⛓ Swim U5: a segment's own slot selections are applied at their
         // ticks, as `Bot.as` applies a tape's `equips` beside the grants.
-        const equipsAt = new Map((solved.out.equips ?? []).map((e) => [e.t, e.slot]));
-        solved.out.perTick.forEach((held, t) => {
+        const equipsAt = new Map((equips ?? []).map((e) => [e.t, e.slot]));
+        perTick.forEach((held, t) => {
             if (equipsAt.has(t)) run.equipNow(equipsAt.get(t));
             run.advance(held);
         });
-        replay = {
+        return {
             hits: run.playerHits.length,
             deaths: run.playerDeaths.length,
             endLevel: run.level,
             transitions: (run.transitions ?? []).map((t) => `${t.from}->${t.to}@${t.t}`),
             earnedClears: (run.earnedClears ?? []).map((c) => `{${c.level},${c.tag}}`),
         };
+    };
+    let replay = null;
+    if (solved) replay = replayOf(solved.persistence, solved.out.perTick, solved.out.equips);
+
+    /**
+     * ⛓ fidelity SURVEY HIT-AVOID — **THE PAGE'S LATER-START TRY, ASKED OF THE SURVEY TOO** (⚖ the maintainer
+     * 2026-12-22: "Survey uses hit-avoid"). The page's solve (`solveAnytime`) re-runs a hit-taking plan's search from a
+     * start 1 … `HIT_AVOID_MAX_DELAY` ticks later, the player standing still, and ships the first hitless plan
+     * (`HIT_AVOID_PASS`, `jsRuntimeSolver.js`). The survey drove only the two-pass loop, so it reported hits the page
+     * never takes (L22's wallflyer: 205 ticks, one hit; one idle tick first, hitless). Same switch, same bound, same
+     * stop: a later start is tried only while standing still is itself unhit, and the first hitless, deathless replay
+     * wins. Its ticks count from the original start (the idle ticks are the walk's first ticks). The row keeps the
+     * hit-taking answer in `hitAvoid` (`delay`, `tries`, `ticksBefore`, `hitsBefore`), so the change is never silent.
+     * ⚠ A step whose solve DECLARED a clear is not retried (`why: 'declared'`): its declarations' ticks were measured
+     * against the undelayed walk. ⛔ It only ever ADDS a hitless answer; a step it cannot fix keeps its hit and its
+     * `hitAvoid` row says why. `SEEDLING_HIT_AVOID_PASS=0` turns it off with the page's.
+     */
+    let hitAvoid = null;
+    if (solved && replay.hits > 0 && HIT_AVOID_PASS.enabled) {
+        const t1 = Date.now();
+        hitAvoid = { delay: null, tries: 0, ticksBefore: solved.out.perTick.length, hitsBefore: replay.hits };
+        if ((solved.declarations ?? []).length > 0) hitAvoid.why = 'declared';
+        else {
+            const idle = makeRun(solved.persistence);
+            const hits0 = idle.playerHits.length;
+            const deaths0 = idle.playerDeaths.length;
+            for (let delay = 1; delay <= HIT_AVOID_MAX_DELAY && hitAvoid.delay === null; delay += 1) {
+                idle.advance(new Set());
+                if (idle.playerHits.length > hits0 || idle.playerDeaths.length > deaths0) { hitAvoid.why = 'standing still is hit'; break; }
+                hitAvoid.tries += 1;
+                const later = (p) => { const r = makeRun(p); for (let i = 0; i < delay; i += 1) r.advance(new Set()); return r; };
+                let alt = null;
+                try {
+                    // eslint-disable-next-line no-await-in-loop
+                    alt = await twoPassSolve({ makeRun: later, goals, name: `survey-step-${step.step}-hit-avoid-${delay}`,
+                        boot: staging.boot, dashMode: DASH_MODE, persistence: solved.persistence, log: () => {},
+                        prefix: Array.from({ length: delay }, () => new Set()),
+                        ...(DISABLE ? { disable: DISABLE } : {}) });
+                } catch { continue; }
+                if ((alt.declarations ?? []).length > 0 || alt.persistence.length !== solved.persistence.length) continue;
+                // `out.perTick` starts with the idle ticks (`solveSegment`'s `prefix`), and its equips count from there.
+                const { perTick, equips } = alt.out;
+                const r = replayOf(solved.persistence, perTick, equips);
+                if (r.hits > 0 || r.deaths > 0) continue;
+                hitAvoid.delay = delay;
+                solved = { ...solved, out: alt.out, passes: alt.passes };
+                replay = r;
+            }
+        }
+        hitAvoid.ms = Date.now() - t1;
     }
 
     if (solved) {
@@ -1800,6 +1850,7 @@ async function solveOneStep(step) {
                 ? { droppedInheritedFlags: droppedInherited.map((r) => `{${r.level},${r.tag}}${r.at !== undefined ? `@${r.at}` : ''}`) } : {}),
         },
         withCommittedDeclarations: withCommitted,
+        ...(hitAvoid ? { hitAvoid } : {}),
         goals: step.goals,
         ...(skipped.length ? { skipped } : {}),
         views,

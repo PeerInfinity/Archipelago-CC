@@ -151,6 +151,12 @@ export async function twoPassSolve({
      * the `gameTick` await.
      */
     disable,
+    /**
+     * ⛓ fidelity SURVEY HIT-AVOID — FORWARDED to every pass's `solveSegment` (its `prefix`: the key sets `makeRun`'s
+     * runs were already advanced through), never defaulted: absent, no key, byte-inert. The survey's later-start try
+     * passes the idle ticks; the returned `out.perTick` then starts with them.
+     */
+    prefix,
 }) {
     if (typeof makeRun !== 'function') {
         fail('twoPassSolve needs `makeRun(persistence)` — a FRESH run per pass. Re-using '
@@ -201,7 +207,7 @@ export async function twoPassSolve({
         // before committing it, and (HAMMER-PHASE B3) the fight fallback rewind the
         // pass to a press kill's first tick (`solveSegment`'s docblock).
         const solvePass = () => withEscapeCrossPassScope(escapeScope, () => solveSegment({ run: runFor(passRows),
-            goals, name, boot, dashMode, forkRun: () => runFor(passRows),
+            goals, name, boot, dashMode, forkRun: () => runFor(passRows), ...(prefix === undefined ? {} : { prefix }),
             ...(passDisable === undefined ? {} : { disable: passDisable }) }));
         try {
             try {
