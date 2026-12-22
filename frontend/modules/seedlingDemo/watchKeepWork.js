@@ -25,13 +25,17 @@ export const OVERLAY_OVER_SET_TEXT = 'The overlay was not loaded, because the se
 /** ⚖ the maintainer 2026-12-21 — a level with unsaved edits, and something sent or opened over it. */
 const overLevelText = (head, level, press) => `The ${head}, because ${level} has unsaved edits. Download the level or undo its edits, `
     + `then press ${press} again.`;
+/** ⚖ the maintainer 2026-12-22 — the same for a level from GENERATE that EDIT holds: no file but the OEL brings that one back, so the sentence names its button. */
+const overMadeLevelText = (head, level, press) => `The ${head}, because ${level} has unsaved edits. Press "Download the ROOM as OEL", `
+    + `then press ${press} again.`;
 const WHAT = Object.freeze({ levelset: 'set', overlay: 'overlay', level: 'level' });
 /** The refusal of `what` over the edited level, EDIT's or GENERATE's, or null when there is none. */
 const overLevel = (by, what, held) => {
     if (held.editedLevel === null && !held.generated) return null;
     const level = held.generated ? 'the generated level' : `level ${held.editedLevel}`;
+    const say = held.levelMade && !held.generated ? overMadeLevelText : overLevelText;
     return {
-        refuse: by === BY_EDIT ? overLevelText('room was not opened', level, 'Edit ▸') : overLevelText(`${WHAT[what]} was not loaded`, level, 'SEND'),
+        refuse: by === BY_EDIT ? say('room was not opened', level, 'Edit ▸') : say(`${WHAT[what]} was not loaded`, level, 'SEND'),
         reason: REFUSED_UNSAVED_WORK,
     };
 };
@@ -54,7 +58,7 @@ export const refusingWhenClosed = (adapter, isClosed) => ({
 });
 
 /** What the page holds when there is nothing to lose. */
-export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, gone: null, openRoom: null, hostRoomOpen: false, editedLevel: null, generated: false, setOps: 0, elsewhere: false });
+export const NOTHING_HELD = Object.freeze({ heldSetId: null, unsaved: false, roomEdits: 0, gone: null, openRoom: null, hostRoomOpen: false, editedLevel: null, levelMade: false, generated: false, setOps: 0, elsewhere: false });
 
 /** What arrives: the SOURCE or SIDE menu, a panel's Edit ▸, the lab panel's SEND, a load button of the page's own, a room of the held set to open, or a button of GENERATE's that makes the level anew. */
 export const BY_SOURCE = 'source';
@@ -69,7 +73,7 @@ export const BY_REMAKE = 'remake';
  * @param {typeof NOTHING_HELD} held  `roomEdits`: the open room's unwritten edits; `gone`: the sentence about that room
  *   once it is gone from the set, else null; `unsaved`: the set differs from its last save;
  *   `editedLevel`: the number of a level on the canvas that is no room of the set and has edits nobody downloaded, or null;
- *   `generated`: GENERATE's level has edits nobody downloaded;
+ *   `levelMade`: that level came from GENERATE's "Open in editor"; `generated`: GENERATE's level has edits nobody downloaded;
  *   `setOps`: the set's edits, saved or not (an overlay starts a new list, so a download doesn't free it);
  *   `elsewhere`: the page shows another view than EDIT
  * @returns {null|{ask: string}|{refuse: string, reason: string, sendWhy?: string}}  `reason`: `labOpening`'s word for the host;

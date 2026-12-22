@@ -142,6 +142,7 @@ describe('testBatches', () => {
             'seedling-js-runtime-lab-sets-list-loads-version',
             'seedling-lab-closed-room-loads-edits',
             'seedling-lab-keeps-generated',
+            'seedling-lab-keeps-made-in-edit',
             'seedling-lab-keeps-rooms',
             'seedling-lab-keeps-work',
             'seedling-lab-library-leave-warning-navigation',

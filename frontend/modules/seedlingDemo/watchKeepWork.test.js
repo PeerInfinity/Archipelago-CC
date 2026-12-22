@@ -118,6 +118,33 @@ describe('a level with unsaved edits, and something sent or opened over it', () 
     });
 });
 
+/** ⚖ the maintainer 2026-12-22: EDIT's LOAD box refuses the payload of such a level, so the sentence names the button that keeps it. */
+describe('a level from GENERATE that EDIT holds, with unsaved edits', () => {
+    const MADE = Object.freeze({ ...NOTHING_HELD, editedLevel: 900, levelMade: true });
+    const REST = 'because level 900 has unsaved edits. Press "Download the ROOM as OEL", then press';
+    it.each([
+        ['a level by SEND', { by: BY_SEND, what: 'level' }, `The level was not loaded, ${REST} SEND again.`],
+        ['a set by SEND', { by: BY_SEND, what: 'levelset', setId: 'theirs' }, `The set was not loaded, ${REST} SEND again.`],
+        ['an overlay by SEND', { by: BY_SEND, what: 'overlay' }, `The overlay was not loaded, ${REST} SEND again.`],
+        ['a panel\'s Edit ▸', { by: BY_EDIT, what: 'levelset', setId: 'theirs' }, `The room was not opened, ${REST} Edit ▸ again.`],
+    ])('%s is refused, and the button is named', (_n, asked, text) => {
+        expect(keepWorkVerdict(asked, MADE)).toEqual({ refuse: text, reason: REFUSED_UNSAVED_WORK });
+        expect(keepWorkVerdict(asked, { ...MADE, editedLevel: null })).toBe(null);
+    });
+
+    it('the button is called so on the page', () => {
+        const html = readFileSync(fileURLToPath(new URL('./watch.html', import.meta.url)), 'utf8');
+        expect(html).toContain('<button id="editDownloadOel">Download the ROOM as OEL</button>');
+    });
+
+    it('the questions are those of any level', () => {
+        for (const asked of [{ by: BY_SOURCE }, { by: BY_OWN, what: 'level' }, { by: BY_ROOM, room: 0 }]) {
+            expect(keepWorkVerdict(asked, MADE)).toEqual(keepWorkVerdict(asked, { ...MADE, levelMade: false }));
+            expect(keepWorkVerdict(asked, MADE).ask).toMatch(/^Level 900 has unsaved edits\. Discard them and /);
+        }
+    });
+});
+
 describe('a set over a changed set, in another view than EDIT', () => {
     const KEPT = Object.freeze({ ...SET, unsaved: true, elsewhere: true });
     it('by SEND: the way out starts at the SOURCE menu', () => {

@@ -1531,6 +1531,12 @@
             "_comment": "lab-last-gaps (⚖ the maintainer 2026-12-22). The hosted Seedling lab on the row's own library database (asserted absent). A generated level at the first, second and last step with an edit, with a directed attempt, and past a step that kept nothing comes back by SEND at its own step, with its edits. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
         },
         {
+            "id": "seedling-lab-keeps-made-in-edit",
+            "enabled": true,
+            "category": "Seedling JS lab",
+            "_comment": "lab-last-gaps (⚖ the maintainer 2026-12-22). The hosted Seedling lab on the row's own library database (asserted absent). A level painted in GENERATE and opened in EDIT is not dropped without a question at any way out; only the OEL download frees it. No game. Frame put back; database deleted. Batch seedling-lab (on push)."
+        },
+        {
             "id": "seedling-lab-open-room-stays",
             "enabled": true,
             "category": "Seedling JS lab",

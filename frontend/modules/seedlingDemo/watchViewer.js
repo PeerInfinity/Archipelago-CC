@@ -8708,6 +8708,8 @@ async function runGenerate(params, lifetime) {
         if (!state?.record) return;
         editHandover = {
             record: state.record,
+            // ⛓ The edits are part of the record there, so EDIT can't count them: it is told whether anybody has them as a file
+            unkept: workHeld().generated,
             base: {
                 kind: 'generate',
                 seed,
@@ -9303,6 +9305,7 @@ async function runEditor(params, lifetime) {
         hostRoomOpen: opening.waits(),
         // ⛓ `roomDirty` is the level box's own test, so a downloaded edit doesn't count. A room opened FROM the set is never "a level"
         editedLevel: session && (baseTag?.kind !== 'set-room' || pastedRoom) && roomDirty() ? session.record().level : null,
+        levelMade: baseTag?.kind === 'generate',
         setOps: setSession?.ops().length ?? 0,
     }));
     lifetime.onRetire(() => installWorkHeld(workKept));
@@ -9840,6 +9843,7 @@ async function runEditor(params, lifetime) {
         editorUi?.destroy();
         editorUi = mountEditor();
         keptOps = [];
+        unkeptBase = false;
         syncLevelBox();
         return true;
     };
@@ -9862,8 +9866,13 @@ async function runEditor(params, lifetime) {
      */
     const walkLevels = [...atlasLevels].sort((a, b) => a - b);
     let keptOps = [];
-    const roomDirty = () => (session ? roomDirtyOf(session.ops(), keptOps) : false);
-    const markRoomKept = () => { keptOps = session ? session.ops() : []; };
+    /** ⛓ The level came from GENERATE with edits nobody downloaded. They are in its record, so UNDO can't take them back. */
+    let unkeptBase = false;
+    const roomDirty = () => (session ? unkeptBase || roomDirtyOf(session.ops(), keptOps) : false);
+    const markRoomKept = () => {
+        keptOps = session ? session.ops() : [];
+        unkeptBase = false;
+    };
     function syncLevelBox() {
         const level = session?.record().level;
         $('editLevel').value = Number.isInteger(level) ? String(level) : '';
@@ -10489,6 +10498,7 @@ async function runEditor(params, lifetime) {
         window.__editorEdit = { status: 'refused', base: null, edits: 0 };
         return;
     }
+    unkeptBase = handed?.unkept === true;
     editorUi.palette.setType(DEFAULT_PLACE_TYPE);
     editorUi.setMode('off');
     wireLevelBox();
@@ -10769,7 +10779,9 @@ async function runEditor(params, lifetime) {
     lifetime.on($('editDownload'), 'click', () => {
         download(`edit-${baseTag?.kind ?? 'room'}-${session.record().level}.json`,
             `${JSON.stringify(payloadNow(), null, 2)}\n`, 'application/json');
-        markRoomKept(); // ⚖ 594d8e4c: a room download keeps the edits (the level box asks only if edited since)
+        // ⚖ 594d8e4c: a room download keeps the edits (the level box asks only if edited since). ⛔ Not for a level from GENERATE
+        // (⚖ the maintainer 2026-12-22): the LOAD box refuses its payload, so nothing would bring the edits back
+        if (baseTag?.kind !== 'generate') markRoomKept();
     });
     lifetime.on($('editDownloadOel'), 'click', () => {
         // ⛓ E2 — an OEL is what the game loads, so a room its loader dies on is not written.
