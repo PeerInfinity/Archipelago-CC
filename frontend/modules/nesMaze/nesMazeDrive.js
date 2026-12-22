@@ -34,7 +34,7 @@ const BUTTON = Object.freeze({ N: 'UP', E: 'RIGHT', S: 'DOWN', W: 'LEFT' });
 const MOVE = new Map([[INPUT_N, 'N'], [INPUT_E, 'E'], [INPUT_S, 'S'], [INPUT_W, 'W']]);
 const TURN = new Map(Object.keys(BUTTON).map((d) => [turnInput(d), d]));
 /** The mirror's fields a drive reads. A release without one of them cannot be driven. */
-const FIELDS = Object.freeze(['inputs', 'refusals', 'inventory', 'menu_open', 'sel_action',
+export const FIELDS = Object.freeze(['inputs', 'refusals', 'inventory', 'menu_open', 'sel_action',
     'broken', 'latched', 'push_hold', 'held_press', 'blocks', 'pull_armed']);
 /** Frames a press may stay unread before it is called lost (measured: at most 5 in a scroll, S21). */
 const READ_FRAMES = 40;

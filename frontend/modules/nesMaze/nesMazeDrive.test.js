@@ -15,7 +15,7 @@ import { pullFixtureRules } from '../nesRom/pullWorld.testkit.js';
 import { EXIT_NAMES, WAYS, refusedExitRules } from '../nesRom/refusedExit.testkit.js';
 import { buildRomImage } from '../nesRom/romImage.js';
 import { bigRoom, pictureRules, rng } from '../nesRom/scroll.testkit.js';
-import { READY_FRAMES } from './nesMazeDrive.js';
+import { FIELDS, READY_FRAMES } from './nesMazeDrive.js';
 import { createNesMazeSession } from './nesMazeSession.js';
 
 await loadJsnes();
@@ -271,6 +271,10 @@ describe('waiting for the ROM, and an Instant', () => {
         w.frames(READY_FRAMES + 1);
         expect(told).toEqual(['an answer is out']);
         w.s.host.acked = acked;
+    });
+
+    it('the committed engine release has every field the drive reads', () => {
+        expect(FIELDS.filter((f) => L.debug_mirror.fields[f] === undefined)).toEqual([]);
     });
 
     it('a release whose mirror lacks a field: said at once', () => {
