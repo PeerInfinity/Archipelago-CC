@@ -119,7 +119,6 @@ The vanilla placement system is implemented in:
 - `scripts/vanilla-alttp/vanilla_patches.py` - Monkey patches for item pool and dungeon fill
 - `scripts/vanilla-alttp/test_vanilla_patches.py` - Test harness verifying 226/226 placements across multiple seeds
 - `scripts/vanilla-alttp/generate_incremental_yamls.py` - Generates the vanilla-full YAML template
-- `exporter/games/alttp.py` - Consolidates bottle counts in exported data
 
 ### Key Features
 - Places 226 items in vanilla locations via YAML plando

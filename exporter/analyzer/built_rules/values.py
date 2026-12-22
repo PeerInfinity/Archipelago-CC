@@ -71,12 +71,16 @@ class Counted:
 
 
 class Maybe:
-    """An element that is in its collection only where `guard` is true."""
-    __slots__ = ('guard', 'value', 'number')
+    """
+    An element that is in its collection only where `guard` is true.
+
+    `put_in`: the branch of the walk that added it. For as long as the walk is inside, the element is there.
+    """
+    __slots__ = ('guard', 'value', 'number', 'put_in')
     _numbers = itertools.count()
 
-    def __init__(self, guard: Any, value: Any):
-        self.guard, self.value, self.number = guard, value, next(self._numbers)
+    def __init__(self, guard: Any, value: Any, put_in: Optional[int] = None):
+        self.guard, self.value, self.number, self.put_in = guard, value, next(self._numbers), put_in
 
 
 def in_order(values: Iterable[Any]) -> List[Any]:
