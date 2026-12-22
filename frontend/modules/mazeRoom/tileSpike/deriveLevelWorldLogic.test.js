@@ -132,7 +132,7 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
             unchecked: allLocations.filter((l) => !got.has(l)).sort(),
         };
     };
-    it('the rope cut is an event location in r1c1 (Sword | Spear | Fire), and it restores L17 and its Seal', () => {
+    it('the rope cut is an event location in r1c1 (Sword | Spear | Fire), and it opens the lane to r1c9 and r4c21', () => {
         const event = RULES.regions['1'].level_16__r1c1.locations.find((l) => l.name === ROPE);
         expect(event).toMatchObject({ event: true, locked: true, item: { name: ROPE } });
         expect(event.access_rule.children.map((c) => c.args.item_name).sort()).toEqual(['Fire', 'Ghost Spear', 'Progressive Sword']);
@@ -272,7 +272,8 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
                     'L63 flag 7: lightpole@112,272 cleared', 'L65 flag 0: lightpole@128,168 cleared', 'L68 flag 0: bosslock@16,32 cleared', 'L71 flag 2: shieldlock@288,256 cleared',
                     // ⛓ rules-l99-sided-killlock: L99's kill-lock event, earned on the lower floor (behind its weapon-gated arrivals)
                     'L99 flag 0: lock@80,96 cleared',
-                    'Level 017 - Chest', 'Level 019 - Boss Key 0', 'Level 019 - Shieldspire',
+                    // ⛓ rules-l16-stairs-moved: - Level 017 - Chest (L17 hangs off L16 r1c1 now, not off the lane the cut opens)
+                    'Level 019 - Boss Key 0', 'Level 019 - Shieldspire',
                     'Level 032 - Bob Boss', 'Level 032 - Times', 'Level 039 - Totem Part 72,40', 'Level 040 - Boss Key 2', 'Level 040 - Chest',
                     'Level 040 - Totem Part 160,640', 'Level 040 - Totem Part 64,144', 'Level 041 - Totem Part 240,144',
                     'Level 042 - Totem Part 184,152', 'Level 043 - Totem of Lacste', 'Level 043 - Wand',
@@ -310,7 +311,7 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
             expect(exitTo(RULES, from, to).access_rule).toEqual({ rule: 'True_' });
             const { problems, accepted, lines } = run(RULES, from);
             expect([problems, accepted]).toEqual([[], []]);
-            const mine = lines.filter((l) => l.startsWith(`${from}->${to}<`));
+            const mine = lines.filter((l) => /^[<=]/.test(l.slice(`${from}->${to}`.length)) && l.startsWith(`${from}->${to}`));
             expect(mine.length).toBeGreaterThan(0);
             for (const l of mine) expect(l).toMatch(/=\[\[\]\]$/);
             const charged = structuredClone(RULES);
