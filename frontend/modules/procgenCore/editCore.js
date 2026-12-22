@@ -226,6 +226,12 @@ export const ADAPTER_OPTIONAL_MEMBERS = Object.freeze({
      */
     pressRefusal: 'function',
     /**
+     * ⛓ maze-keep-rugs-characters — `pressNote(before, after, op)` → a sentence, or `null`: what a finished press did
+     * besides what it was asked for. `session.apply` says it after the press's own sentence, for a whole group too, whose
+     * sentence only counts its ops. It changes none of them. ⛔ Asked where `pressRefusal` is, after it.
+     */
+    pressNote: 'function',
+    /**
      * ⛓ `roomParts(record)` → `[{part, count}]`, a SET adapter's rooms part by part, in number order. Only for a set made
      * of several documents (a world): absent, all rooms are one list of `bounds(record).w`.
      */
@@ -598,6 +604,9 @@ export function applyOne(adapter, record, op, { depth = 0 } = {}) {
     };
 }
 
+/** ⛓ Two sentences in a row; a group's own line has no full stop. */
+const besides = (said, note) => `${said}${/[.!?]$/.test(said) ? '' : '.'} ${note}`;
+
 /**
  * ⛓ THE ADAPTER'S ANSWER ABOUT A FINISHED PRESS (`pressRefusal`), in a refusal's shape, or null. ⛔ Never a silent pass: a
  * check that throws or answers anything else is a defect of the named adapter, as a malformed `apply` result is.
@@ -789,6 +798,7 @@ export function createEditSession(adapter, baseRecord, { base = null, certified 
             }
             const refused = pressRefusalOf(adapter, record, res.record, res.op ?? op);
             if (refused) return Object.freeze({ ok: false, applied: false, ...refused });
+            const note = adapter.pressNote?.(record, res.record, res.op ?? op) ?? null;
             record = res.record;
             ops = Object.freeze([...ops, res.op ?? op]);
             undone = Object.freeze([]);
@@ -797,7 +807,7 @@ export function createEditSession(adapter, baseRecord, { base = null, certified 
                 ok: true,
                 applied: true,
                 op: res.op ?? op,
-                description: res.description,
+                description: note === null ? res.description : besides(res.description, note),
                 /**
                  * ⛓⛓⛓ **THE ADAPTER'S `value`, FORWARDED** — trap 857, closed
                  * (EDITOR INTEGRATION B-b). `applyOne` returns the adapter's

@@ -56,7 +56,7 @@ import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import {
     MAZE_CONTENT_ROLES, MAZE_DEFAULT_CONTENT_PACK, presentingPlaceFromRules, presentingRegionCore,
 } from './mazeContent.js';
-import { thingsRegionCore, thingsSerializer } from './mazeThings.js';
+import { savedThingsSerializer, thingsRegionCore } from './mazeThings.js';
 import {
     HAZARD_PLAN_FIELD, HAZARDS_KEY, hazardRegionParams, hazardsRegionCore, placePlannedHazards,
 } from './mazeHazardsGen.js';
@@ -348,7 +348,7 @@ export const substrateRegistryEntry = Object.freeze({
     // works). See mazeLibraryEntry.js and substrate-registry.md.
     // ⚖ the maintainer 2026-12-22 — with the room's characters, objects and notes, which the engine's serializer doesn't know.
     captureLibraryEntry: (region, meta) => captureTileGridLibraryEntry(region, meta, {
-        serialize: thingsSerializer(tileGridSerializer),
+        serialize: savedThingsSerializer(tileGridSerializer),
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),

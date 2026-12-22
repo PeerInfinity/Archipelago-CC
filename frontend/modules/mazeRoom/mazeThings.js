@@ -143,22 +143,31 @@ export function freeFloorCells(payload) {
  */
 export function placeThings(payload, things, regionId) {
     if (!Array.isArray(things) || !things.length) return [];
-    const free = freeFloorCells(payload);
-    const freeKey = (x, y) => free.findIndex((c) => c.x === x && c.y === y);
-    const placed = [];
-    const pending = [];
-    for (const t of things) {
-        const at = Number.isInteger(t?.x) && Number.isInteger(t?.y) ? freeKey(t.x, t.y) : -1;
-        if (at >= 0) { free.splice(at, 1); placed.push(t); } else pending.push(t);
-    }
-    for (const t of pending) {
-        if (!free.length) continue;
+    return seatThings(freeFloorCells(payload), things, regionId).filter((t) => t !== null);
+}
+
+/** Does the thing have a tile? One of a new region has none until its room is written. */
+export const hasTile = (t) => Number.isInteger(t?.x) && Number.isInteger(t?.y);
+
+/**
+ * `placeThings`' rule on a list of free cells: for each of `things`, in order, the thing on its cell, or null where no
+ * cell is left. A thing on a cell of its own that is free is the same object.
+ */
+export function seatThings(cells, things, regionId) {
+    const free = [...cells];
+    const out = things.map((t) => {
+        const at = hasTile(t) ? free.findIndex((c) => c.x === t.x && c.y === t.y) : -1;
+        if (at < 0) return null;
+        free.splice(at, 1);
+        return t;
+    });
+    things.forEach((t, i) => {
+        if (out[i] !== null || !free.length) return;
         const [cell] = free.splice(hashIndex(`${regionId ?? ''}:${t.concept}`, free.length), 1);
         const { id, x: _x, y: _y, ...rest } = t;
-        placed.push({ id, x: cell.x, y: cell.y, ...rest });
-    }
-    const order = new Map(things.map((t, i) => [t.id, i]));
-    return placed.sort((a, b) => order.get(a.id) - order.get(b.id));
+        out[i] = { id, x: cell.x, y: cell.y, ...rest };
+    });
+    return out;
 }
 
 const copyThings = (things) => JSON.parse(JSON.stringify(things));
@@ -184,6 +193,20 @@ export const thingsSerializer = (serialize) => (world, extractedRules, ...rest) 
     const out = serialize(world, extractedRules, ...rest);
     const placed = placeThings(out, world?.things, extractedRules?.region_id);
     if (placed.length) out.things = copyThings(placed);
+    return out;
+};
+
+/**
+ * The serializer of a room that is saved on its own (the maze lab, "Save to library"): `things` as they stand, also one
+ * whose tile is taken, so a room saved without a change is the same room and nothing vanishes from it (⚖ the maintainer
+ * 2026-12-22). Only a thing of a new region, which has no tile yet, is given the one a finished file gives it.
+ */
+export const savedThingsSerializer = (serialize) => (world, extractedRules, ...rest) => {
+    const out = serialize(world, extractedRules, ...rest);
+    const things = world?.things ?? [];
+    const given = things.every(hasTile) ? [] : placeThings(out, things, extractedRules?.region_id);
+    const saved = things.map((t) => (hasTile(t) ? t : given.find((g) => g.id === t.id))).filter(Boolean);
+    if (saved.length) out.things = copyThings(saved);
     return out;
 };
 
