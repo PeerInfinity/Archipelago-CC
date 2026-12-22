@@ -151,7 +151,8 @@ const plainRoom = (w) => ({ width: w, height: 5, tiles: Array(w * 5).fill(0), en
 const SPOT = Object.freeze({ x: 3, y: 2 });
 
 // ⛓ The room loaded while EDIT is open is the one that is painted (it was not: the tool kept the session of the room before). ⛔ MUTANTS:
-// `renderLoaded()` → `render()` in either loader → its ways red; the tool mounted twice → the status of the press reds.
+// `renderLoaded()` → `render()` in either loader → its ways red; the tool mounted twice → the status of the press
+// reds; `loadPayload` keeps the file's edits → "not made again" reds.
 const testPaintAfterLoad = (tc) => inRoomPage(tc, async ({ lab, at, said, level, wait, paint, upload, download, open, state }) => {
   const box = (room) => {
     at('labText').value = JSON.stringify(room);
@@ -165,7 +166,6 @@ const testPaintAfterLoad = (tc) => inRoomPage(tc, async ({ lab, at, said, level,
     ['Open', 8, open], ['Load from box', 7, () => box(plainRoom(7))], ['Upload', 9, () => upload(JSON.stringify(plainRoom(9)))],
     ['SEND', 10, () => send(plainRoom(10))], ['Load from box, twice', 7, () => { box(plainRoom(7)); box(plainRoom(7)); }],
   ];
-  let file = null;
   for (const [way, width, load] of ways) {
     load();
     if (!await wait(() => level().width === width && state().edits === 0, `${way}: the room is loaded`)) return;
@@ -176,14 +176,16 @@ const testPaintAfterLoad = (tc) => inRoomPage(tc, async ({ lab, at, said, level,
     // the press's own words: a second tool on the canvas would say "already wall"
     if (!await wait(() => state().edits === 1 && level().tiles[SPOT.y * width + SPOT.x] === 1 && said() === `Set tile (${SPOT.x},${SPOT.y}) to wall.`,
       `${way}: one press paints the tile, as one edit`)) return;
-    file = await download();
-    const { edits, level: saved } = JSON.parse(file ?? '{}');
+    const { edits, level: saved } = JSON.parse(await download() ?? '{}');
     tc.assertEqual(`${way}: …and Download has it once`, '1/1', `${edits?.length}/${saved?.tiles.filter((t, i) => t === 1 && i === SPOT.y * width + SPOT.x).length}`);
   }
-  upload(file);
-  if (!await wait(() => state().edits === 0 && said().startsWith('loaded a 7x5'), 'the last file, uploaded: the room is loaded')) return;
+  paint('floor', SPOT);
+  if (!await wait(() => state().edits === 2, 'the tile is floor again, as a second edit')) return;
+  upload(await download());
+  if (!await wait(() => said().startsWith('loaded a 7x5'), 'the file with both edits, uploaded')) return;
+  tc.assertEqual('…its edits are part of the room, and are not made again', 0, state().edits);
   at('labUndo').click();
-  await wait(() => said().startsWith('nothing to undo') && level().tiles[SPOT.y * 7 + SPOT.x] === 1, '…and UNDO doesn\'t take the edit that is part of it');
+  await wait(() => said().startsWith('nothing to undo') && level().tiles[SPOT.y * 7 + SPOT.x] === 0, '…and UNDO has nothing to undo');
 });
 
 registerTest({
