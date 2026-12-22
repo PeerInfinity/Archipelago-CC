@@ -316,9 +316,6 @@
    "AST_block": {
     "capability": "pure"
    },
-   "AST_call": {
-    "capability": "helpers"
-   },
    "AST_capability": {
     "capability": "helpers"
    },
@@ -595,7 +592,6 @@
   ],
   "world_generator.rb": [
    "ASTRule",
-   "AST_call",
    "AST_counts",
    "AST_error",
    "AST_f_string",
@@ -636,7 +632,6 @@
    "counts",
    "error",
    "generic_helper",
-   "location_rule_ref",
    "placement_search",
    "player_id",
    "set_comprehension",
@@ -705,5 +700,5 @@
    "weighted_sum"
   ]
  },
- "gap_ceiling": 108
+ "gap_ceiling": 106
 }
