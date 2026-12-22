@@ -31,6 +31,7 @@ import { l25Sets } from './fidelityL25ApItem.js';
 import { createManualSession } from './watchManual.js';
 import { createSolveAhead, FAILED_PROBLEMS_KEPT, sameProblem } from './solveAheadCore.js';
 import { createAheadRetry } from './solveAheadRetry.js';
+import { withHeldRetryContinue } from './heldRetryContinue.js';
 import { adoptAt, cutAtOnce, cutRefusal, handTimers, heldService, MOMENTS, namedRefusal } from './solveAheadRetryRig.js';
 import { createSolveHandover } from '../flashPanel/seedlingSolveHandover.js';
 
@@ -353,7 +354,8 @@ describe('⛓ a recorded ask of level 61, cut at 640 and solved at 2560', () => 
         expect(r.tick().failed).toMatch(/exceeded the backstop/);
     });
 
-    it('the REAL solver: the room that adopts the ahead retry plays the plan of its own held retry, key for key', () => {
+    // ⛓ seedling-held-retry-continue: a held retry exists only with the continue OFF (ON, the first ask runs on: the next row)
+    it('the REAL solver: the room that adopts the ahead retry plays the plan of its own held retry, key for key', () => withHeldRetryContinue(false, () => {
         const levelSource = l25Sets(ROOT).deliveredSource;
         // DETOUR_LAZY_VIAS solves this ask inside the first budget, and this row needs the retry
         const solve = (request) => withDetourLazyVias(false, () => budgetedAnswer(request, levelSource).result);
@@ -380,5 +382,37 @@ describe('⛓ a recorded ask of level 61, cut at 640 and solved at 2560', () => 
         expect(play(a.service)).toEqual(expected);
         expect(a.ahead.asked.map((x) => x.request.budgetWork)).toEqual([SOLVER_BUDGET_WORK, SOLVER_BUDGET_WORK * 4]);
         expect(live.asked).toEqual([]);
-    }, 60000);
+    }), 60000);
+
+    it('⛓ seedling-held-retry-continue ON: the same ask runs on into its retry — ONE ask, the held retry\'s plan key for key', () => {
+        const levelSource = l25Sets(ROOT).deliveredSource;
+        // as above: DETOUR_LAZY_VIAS solves this ask inside the first budget, and this row needs the cut
+        const solve = (request) => withDetourLazyVias(false, () => budgetedAnswer(request, levelSource).result);
+        const play = (service) => {
+            const r = level61(service);
+            const keys = [];
+            for (let i = 0; i < 4000; i += 1) {
+                const out = r.tick();
+                if (out?.held) keys.push([...out.held].sort().join('+'));
+                else if (!out?.solving) throw new Error(`no plan: ${JSON.stringify(out)}`);
+                if (out?.held && r.solver.remaining === 0) break;
+            }
+            return { keys, work: r.solver.stats.lastSolve.keys, stats: r.solver.stats };
+        };
+        const run = (on) => withHeldRetryContinue(on, () => {
+            const own = heldService();
+            const start = own.start.bind(own);
+            const results = [];
+            own.start = (request, opts) => { const h = start(request, opts); own.release((q) => { const x = solve(q); results.push(x); return x; }); return h; };
+            return { ...play(own), asked: own.asked.map((x) => x.request.budgetWork), results };
+        });
+        const off = run(false);
+        const on = run(true);
+        expect(off.asked).toEqual([SOLVER_BUDGET_WORK, SOLVER_BUDGET_WORK * 4]);
+        expect(on.asked).toEqual([SOLVER_BUDGET_WORK]);
+        expect(on.results[0].continued).toMatchObject({ budget: SOLVER_BUDGET_WORK * 4 });
+        expect(on.stats).toMatchObject({ retries: 0 });
+        expect(on.keys).toEqual(off.keys);
+        expect(on.work).toBe(off.work);
+    }, 120000);
 });
