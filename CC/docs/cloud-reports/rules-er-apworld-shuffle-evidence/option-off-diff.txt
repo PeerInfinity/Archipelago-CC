@@ -1,0 +1,4 @@
+sphere log: identical byte for byte
+spoiler: identical once 'Shuffle Staircases:              No' is taken out
+rules: identical once options.shuffle_staircases, option_definitions.shuffle_staircases is taken out
+.archipelago: identical once the package's embedded rules file's options.shuffle_staircases, the package's embedded rules file's option_definitions.shuffle_staircases, the package's embedded rules file's option_effects[shuffle_staircases] is taken out

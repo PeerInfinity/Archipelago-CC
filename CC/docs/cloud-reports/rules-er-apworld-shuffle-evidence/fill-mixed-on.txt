@@ -1,0 +1,39 @@
+2 OK 0 {} 0.07 2.32 
+3 OK 1 {'the start reaches fewer locations than without the shuffle': 1} 0.20 2.69 
+4 OK 2 {'the start reaches fewer locations than without the shuffle': 2} 0.06 2.28 
+5 OK 0 {} 0.05 2.40 
+6 OK 1 {'the start reaches fewer locations than without the shuffle': 1} 0.06 2.47 
+7 OK 2 {'the start reaches fewer locations than without the shuffle': 2} 0.06 2.76 
+8 OK 10 {'the start reaches fewer locations than without the shuffle': 10} 0.08 2.03 
+9 OK 14 {'the start reaches fewer locations than without the shuffle': 14} 0.09 2.10 
+10 OK 1 {'the start reaches fewer locations than without the shuffle': 1} 0.06 2.36 
+11 OK 4 {'the start reaches fewer locations than without the shuffle': 4} 0.06 2.52 
+12 OK 0 {} 0.05 2.18 
+13 OK 5 {'the start reaches fewer locations than without the shuffle': 5} 0.07 2.73 
+14 OK 21 {'the start reaches fewer locations than without the shuffle': 21} 0.12 2.14 
+15 OK 8 {'the start reaches fewer locations than without the shuffle': 8} 0.08 2.05 
+16 OK 9 {'the start reaches fewer locations than without the shuffle': 9} 0.09 2.52 
+17 OK 2 {'the start reaches fewer locations than without the shuffle': 2} 0.06 2.61 
+18 OK 0 {} 0.06 2.33 
+19 OK 3 {'the start reaches fewer locations than without the shuffle': 3} 0.07 2.51 
+20 OK 16 {'the start reaches fewer locations than without the shuffle': 16} 0.32 2.27 
+21 OK 2 {'the start reaches fewer locations than without the shuffle': 2} 0.06 2.78 
+22 OK 11 {'the start reaches fewer locations than without the shuffle': 11} 0.08 2.50 
+23 OK 3 {'the start reaches fewer locations than without the shuffle': 3} 0.07 2.66 
+24 OK 2 {'the start reaches fewer locations than without the shuffle': 2} 0.06 2.82 
+25 OK 0 {} 0.06 2.64 
+26 OK 23 {'the start reaches fewer locations than without the shuffle': 23} 0.13 3.05 
+27 OK 1 {'the start reaches fewer locations than without the shuffle': 1} 0.05 2.64 
+28 OK 2 {'the start reaches fewer locations than without the shuffle': 2} 0.06 2.24 
+29 OK 0 {} 0.05 2.42 
+30 OK 9 {'the start reaches fewer locations than without the shuffle': 9} 0.08 2.29 
+31 OK 11 {'the start reaches fewer locations than without the shuffle': 11} 0.08 2.30 
+32 OK 1 {'the start reaches fewer locations than without the shuffle': 1} 0.05 2.09 
+33 OK 8 {'the start reaches fewer locations than without the shuffle': 8} 0.07 2.18 
+34 OK 3 {'the start reaches fewer locations than without the shuffle': 3} 0.07 2.26 
+35 OK 9 {'the start reaches fewer locations than without the shuffle': 9} 0.07 2.46 
+36 OK 16 {'the start reaches fewer locations than without the shuffle': 16} 0.11 2.18 
+37 OK 1 {'the start reaches fewer locations than without the shuffle': 1} 0.05 2.53 
+38 OK 1 {'the start reaches fewer locations than without the shuffle': 1} 0.27 2.47 
+39 OK 10 {'the start reaches fewer locations than without the shuffle': 10} 0.08 2.36 
+40 OK 3 {'the start reaches fewer locations than without the shuffle': 3} 0.06 2.56 
