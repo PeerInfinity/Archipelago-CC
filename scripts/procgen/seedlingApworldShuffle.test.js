@@ -1,7 +1,7 @@
 /**
  * ⛓⛓ rules-er-apworld-shuffle (⚖ the maintainer 2026-12-22) — **THE POOL THE APWORLD SHUFFLES IS THE ER MODE'S OWN, AND THE
  * SAMPLE CHECK SEES WHAT IT IS FOR.** The pool (`staircaseShuffleEffect`) against the classification the committed `seedling_er` carries (its hooks' own); the parts
- * of `check-seedling-apworld-shuffle.mjs` that read a generated seed, on a hand-made layout, each with its mutant. The shuffle
+ * of `sweep-seedling-apworld-shuffle.mjs` that read a generated seed, on a hand-made layout, each with its mutant. The shuffle
  * itself is Python's: `test/test_seedling_staircase_shuffle.py`.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 import {
     connectionProblems, excuse, layoutOf, plainRule, ruleDifferences, shuffleEffectOf, spoilerPairs,
-} from './check-seedling-apworld-shuffle.mjs';
+} from './sweep-seedling-apworld-shuffle.mjs';
 import { compileMatching, cyclicMatching, staircaseContext } from './seedlingErStaircaseRules.js';
 import { IN_SCOPE_CLASSES, OPPOSITE } from './seedlingErDoorCensus.js';
 import { apExitNamesByEndpoint } from '../../frontend/modules/procgenPipeline/entranceRandomizationReach.js';

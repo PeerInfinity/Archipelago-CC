@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-seedling-apworld-shuffle — **THE SAMPLE CHECK OF THE APWORLD'S STAIRCASE SHUFFLE** (slice rules-er-apworld-shuffle;
+ * sweep-seedling-apworld-shuffle — **THE SAMPLE CHECK OF THE APWORLD'S STAIRCASE SHUFFLE** (slice rules-er-apworld-shuffle;
  * ⚖ the maintainer 2026-12-22 "Sample in CI"): generate N seeds of the world with `shuffle_staircases` on and check each one
  * with the tools that exist. Nothing checks a seed when it is loaded, so this sample is the guard.
  *
@@ -17,8 +17,11 @@
  *
  * One line per seed. Exit 0 only when no seed has a problem that is not excused by name; 1 otherwise; 2 on a bad flag.
  * It reads the committed `seedling_playthrough` world and AP_1: a stale one shows as a rule difference.
+ * It needs Archipelago's Python packages (`requirements.txt`), so it is no `check-*.mjs`: those are gates of the headless JS job.
+ * About 7 s a seed, and 100 s more for a certified one (4 cores), after 25 s of setup.
  *
- * Run: node scripts/procgen/check-seedling-apworld-shuffle.mjs [--seeds=6] [--first=2] [--shards=4] [--certify=<how many of the seeds; default all>] [--out=<dir for the json and each seed's files>]
+ * Run: node scripts/procgen/sweep-seedling-apworld-shuffle.mjs [--seeds=12] [--first=2] [--certify=3] [--shards=4] [--out=<dir for the json and each seed's files>]
+ *   `--certify`: how many of the seeds, from the first, also go through the certifier.
  */
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -209,10 +212,10 @@ const positive = (name, value) => {
 };
 
 async function main() {
-    const seeds = positive('seeds', arg('seeds', '6'));
+    const seeds = positive('seeds', arg('seeds', '12'));
     const first = positive('first', arg('first', '2'));
     const shards = positive('shards', arg('shards', '4'));
-    const certified = positive('certify', arg('certify', String(seeds)));
+    const certified = positive('certify', arg('certify', '3'));
     const keep = arg('out', '');
     if (!seeds || !shards) { console.error('--seeds and --shards take at least 1'); process.exit(2); }
     const vanilla = JSON.parse(readFileSync(AP1, 'utf8'));
@@ -292,7 +295,7 @@ async function main() {
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
-    if (keep) writeFileSync(resolve(keep, 'check-seedling-apworld-shuffle.json'), `${JSON.stringify({ setup, results }, null, 1)}\n`);
+    if (keep) writeFileSync(resolve(keep, 'sweep-seedling-apworld-shuffle.json'), `${JSON.stringify({ setup, results }, null, 1)}\n`);
     const bad = results.filter((r) => r.problems.length);
     console.log(bad.length || setup.length ? `FAIL: ${bad.length} of ${results.length} seed(s) with a problem${bad.length ? ` (${bad.map((r) => r.seed).join(', ')})` : ''}` : `ALL CHECKS PASSED: ${results.length} seed(s)`);
     process.exitCode = bad.length || setup.length ? 1 : 0;

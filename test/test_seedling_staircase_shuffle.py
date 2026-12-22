@@ -2,7 +2,7 @@
 generic entrance randomizer re-joins the staircases, in pairs, while the option is on.
 
 The pool's origin (the entrance-shuffle classifier) is held on the JS side, ``scripts/procgen/seedlingApworldShuffle.test.js``;
-the rules over many seeds by ``scripts/procgen/check-seedling-apworld-shuffle.mjs``.
+the rules over many seeds by ``scripts/procgen/sweep-seedling-apworld-shuffle.mjs``.
 """
 
 import copy

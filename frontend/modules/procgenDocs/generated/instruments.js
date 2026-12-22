@@ -64,7 +64,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 68,
-            "count": 109,
+            "count": 108,
             "id": "check"
         },
         {
@@ -249,7 +249,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
-            "count": 7,
+            "count": 8,
             "id": "sweep"
         },
         {
@@ -3773,70 +3773,6 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "check-seedling-ap-placement — **AP'S PLACEMENT, DELIVERED INTO THE LIVE ARTIFACT, AND THE ROOM MEASURED** (EDITOR INTEGRATION slice H7/H8; plan §17.1.4, §17.2).",
             "path": "scripts/procgen/check-seedling-ap-placement.mjs"
-        },
-        {
-            "argvHelpers": [
-                "arg",
-                "positive"
-            ],
-            "browser": false,
-            "category": "check",
-            "citedBy": [
-                "docs/json/developer/procgen/flash.md"
-            ],
-            "docblockStyle": "block",
-            "documentedFlags": [
-                "certify",
-                "first",
-                "out",
-                "seeds",
-                "shards"
-            ],
-            "file": "check-seedling-apworld-shuffle.mjs",
-            "flags": [
-                {
-                    "how": [
-                        "arg",
-                        "positive"
-                    ],
-                    "name": "certify"
-                },
-                {
-                    "how": [
-                        "arg",
-                        "positive"
-                    ],
-                    "name": "first"
-                },
-                {
-                    "how": [
-                        "arg"
-                    ],
-                    "name": "out"
-                },
-                {
-                    "how": [
-                        "arg",
-                        "positive"
-                    ],
-                    "name": "seeds"
-                },
-                {
-                    "how": [
-                        "arg",
-                        "positive"
-                    ],
-                    "name": "shards"
-                }
-            ],
-            "inheritedFlags": [
-                {
-                    "from": "argvHelp.js",
-                    "name": "help"
-                }
-            ],
-            "oneLiner": "check-seedling-apworld-shuffle — **THE SAMPLE CHECK OF THE APWORLD'S STAIRCASE SHUFFLE** (slice rules-er-apworld-shuffle; ⚖ the maintainer 2026-12-22 \"Sample in CI\"): generate N seeds of the world with `shuffle_staircases` on and check each one with the tools that exist.",
-            "path": "scripts/procgen/check-seedling-apworld-shuffle.mjs"
         },
         {
             "argvHelpers": [
@@ -25473,6 +25409,70 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "⛔⛔⛔ **RETIRED — PROCGEN ELEMENTS arc 3, slice 4c (2026-08-17).** ⚖ The user retired the three door TEMPLATES into the room-aware ELEMENTS, and this instrument's SUBJECT went with them: its whole question is *does a WIDER anchor walk recover discharges the one-anchor bound was losing* — and `discharge` is a property …",
             "path": "scripts/procgen/sweep-seedling-anchor-search.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "positive"
+            ],
+            "browser": false,
+            "category": "sweep",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "certify",
+                "first",
+                "out",
+                "seeds",
+                "shards"
+            ],
+            "file": "sweep-seedling-apworld-shuffle.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg",
+                        "positive"
+                    ],
+                    "name": "certify"
+                },
+                {
+                    "how": [
+                        "arg",
+                        "positive"
+                    ],
+                    "name": "first"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg",
+                        "positive"
+                    ],
+                    "name": "seeds"
+                },
+                {
+                    "how": [
+                        "arg",
+                        "positive"
+                    ],
+                    "name": "shards"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "sweep-seedling-apworld-shuffle — **THE SAMPLE CHECK OF THE APWORLD'S STAIRCASE SHUFFLE** (slice rules-er-apworld-shuffle; ⚖ the maintainer 2026-12-22 \"Sample in CI\"): generate N seeds of the world with `shuffle_staircases` on and check each one with the tools that exist.",
+            "path": "scripts/procgen/sweep-seedling-apworld-shuffle.mjs"
         },
         {
             "argvHelpers": [
