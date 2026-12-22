@@ -9218,13 +9218,22 @@ async function runEditor(params, lifetime) {
         }
         if (openRoom !== null) opening.roomEnded();
     });
-    const adapter = createSeedlingEditAdapter({
+    /** ⛓ CLOSE ended the room on the canvas, and nothing was opened since. ⛔ Set by CLOSE only: a room can end in other ways. */
+    let roomClosed = false;
+    const adapter = refusingWhenClosed(createSeedlingEditAdapter({
         schema: null,
         levelSource: levelSourceFromAtlas(atlas),
         vanillaSetId,
         parseOel: parseOelLevel,
         levelSetSource: (id) => (setRoomSource ? setRoomSource(id) : null),
-    });
+    }), () => roomClosed);
+    /** ⛓ UNDO and REDO on a closed room: refused as a press is. */
+    const refuseOnClosedRoom = () => {
+        if (!roomClosed) return false;
+        $('status').className = 'bad';
+        $('status').textContent = ROOM_CLOSED_TEXT;
+        return true;
+    };
     /**
      * ⛓ THE SET ADAPTER'S OWN DEPENDENCIES, all injected — the OEL parser, the
      * tile size the derivation measures in, the semantics table's classifier and
@@ -9793,6 +9802,7 @@ async function runEditor(params, lifetime) {
         session = next;
         baseTag = tag;
         pastedRoom = false;
+        roomClosed = false;
         editorUi?.destroy();
         editorUi = mountEditor();
         keptOps = [];
@@ -9936,6 +9946,7 @@ async function runEditor(params, lifetime) {
                 id: UNDO_COMMAND_ID,
                 label: 'UNDO the last edit',
                 run: () => {
+                    if (refuseOnClosedRoom()) return;
                     const n = session.ops().length;
                     if (!session.undo()) return;
                     redraw(`UNDO — ${n - 1} edit(s) remain`);
@@ -9948,6 +9959,7 @@ async function runEditor(params, lifetime) {
                 id: REDO_COMMAND_ID,
                 label: 'REDO the last undone edit',
                 run: () => {
+                    if (refuseOnClosedRoom()) return;
                     if (!session.redo()) {
                         $('status').className = 'bad';
                         $('status').textContent = 'nothing to REDO — no edit has been undone '
@@ -10056,6 +10068,10 @@ async function runEditor(params, lifetime) {
         if (openRoom !== null) opening.roomEnded({ closed, leftOut });
         openRoom = null;
         roomFollow = null;
+        if (closed) {
+            roomClosed = true;
+            editorUi.setMode('off');
+        }
     };
 
     /**
