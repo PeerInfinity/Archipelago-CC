@@ -66,3 +66,38 @@ registerTest({
   testFunction: testSaysWhatStaysBehind,
   ...ENTRY,
 });
+
+const DOORS_ROW = 'maze-lab-world-door-lists-after-close';
+
+// ⛔ MUTANT: `takeForeignRoom` without `fillDoorSelects` → the lists of the box that connects two parts still offer the deleted door.
+const testDoorListsAfterClose = (tc) => inWorld(tc, DOORS_ROW, 'world_door_lists', async ({ zip, load, wait, openSeedling, closeSeedling, clickAt, framed, at }) => {
+  const DOOR = 'out_teleporter_64_64';
+  const offered = (id) => [...at(id).options].map((o) => o.value);
+  if (!await load(zip, 'the lab holds the world')) return;
+  for (const [room, exit] of [['labDoorFromRoom', 'labDoorFromExit'], ['labDoorToRoom', 'labDoorToExit']]) {
+    at(room).value = '1';
+    at(room).dispatchEvent(new (at(room).ownerDocument.defaultView.Event)('change', { bubbles: true }));
+    if (!await wait(() => offered(exit).includes(DOOR), `${exit} offers the door of "second"`)) return;
+  }
+  if (!await openSeedling(1, '"second" opens')) return;
+  const w = framed();
+  const tool = w.document.getElementById('genEditTool');
+  tool.value = 'remove';
+  tool.dispatchEvent(new w.Event('change', { bubbles: true }));
+  const { width, height } = w.__editorEdit.level;
+  clickAt(w.document.getElementById('canvas'), 4.5 / width, 4.5 / height);
+  if (!await wait(() => w.__editorEdit.edits === 1, 'its door is deleted in the room') || !await closeSeedling('the room is closed')) return;
+  for (const [room, exit] of [['labDoorFromRoom', 'labDoorFromExit'], ['labDoorToRoom', 'labDoorToExit']]) {
+    tc.assertEqual(`${room} still names "second"`, '1', at(room).value);
+    tc.reportCondition(`${exit} no longer offers it (${offered(exit).join(', ') || 'nothing'})`, !offered(exit).includes(DOOR));
+  }
+});
+
+registerTest({
+  id: DOORS_ROW,
+  name: 'Maze lab: the lists for connecting two parts of a world know the doors of a room that came back',
+  description: 'lab-last-gaps (⚖ the maintainer 2026-12-22): the hosted maze lab on the row\'s own database (asserted absent), a world of Seedling rooms and a maze room. '
+    + 'A door deleted in the real Seedling page is gone from both exit lists right after CLOSE, without picking the room again.',
+  testFunction: testDoorListsAfterClose,
+  ...ENTRY,
+});

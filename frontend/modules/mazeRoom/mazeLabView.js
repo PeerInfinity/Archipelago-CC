@@ -3013,6 +3013,7 @@ export function main() {
         if (done.said.length > 0) line = done.said.join(' ');
         if (others !== null) line = `${line}${line.endsWith('.') ? '' : '.'} ${others}`;
         if (done.said.length > 0 || others !== null) say(line, true);
+        fillDoorSelects(); // ⛓ the room may have come back with other doors
         render();
         // ⛓ The save point of any other CLOSE. ⛔ Asked of the record and not of `done.what`, which is also `saved` when only a door was left out
         if (setSession.record() !== before) libraryChanged('close');
