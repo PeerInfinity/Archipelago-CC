@@ -31,15 +31,26 @@ const PLAN_LIMIT = 20000;
 
 const regionNow = () => getGameStateSingleton()?.getCurrentRegion?.() ?? null;
 
-/** event name -> { region, world, kind } for every game-state event the maze can open. */
+/**
+ * `${region}|${event name}` -> { name, region, world, kind } for every game-state event the maze can open, at each of its AP
+ * places: the event's own region, and a credit's (`credit_of`: the pole a button in another room also lights). A place
+ * stands in its own region's world, so the button and the pole of one event are two places.
+ */
 function eventPlaces(rules, warehouse) {
-    const regionOf = new Map();
+    const regionsOf = new Map();
     for (const [region, entry] of Object.entries(rules.regions['1'])) {
-        for (const l of entry.locations ?? []) if (l.event_kind === 'game_state') regionOf.set(l.name, region);
+        for (const l of entry.locations ?? []) {
+            if (l.event_kind !== 'game_state') continue;
+            const event = l.credit_of ?? l.name;
+            regionsOf.set(event, [...(regionsOf.get(event) ?? []), region]);
+        }
     }
     const out = new Map();
     const put = (name, world, kind) => {
-        if (regionOf.has(name) && !out.has(name)) out.set(name, { name, region: regionOf.get(name), world, kind });
+        for (const region of regionsOf.get(name) ?? []) {
+            const key = `${region}|${name}`;
+            if (warehouse.get(region)?.world === world && !out.has(key)) out.set(key, { name, region, world, kind });
+        }
     };
     for (const world of new Set([...warehouse.keys()].map((r) => warehouse.get(r)?.world).filter((w) => w?.obstacles))) {
         for (const name of world.itemLocationNames?.values() ?? []) put(name, world, 'pick-up cell');
@@ -170,13 +181,14 @@ async function obstaclesStayOpen(tc) {
     for (const place of places.values()) kinds.set(place.kind, [...(kinds.get(place.kind) ?? []), place]);
     tc.assertEqual('the maze has all six kinds of obstacle event', 6, kinds.size);
     tc.assertEqual('nothing is collected by being reachable', '[]',
-        JSON.stringify([...places.keys()].filter((n) => checked(n))));
+        JSON.stringify([...places.values()].map((p) => p.name).filter((n) => checked(n))));
 
     const opened = [];
     for (const [kind, candidates] of kinds) {
         candidates.sort((a, b) => a.world.width * a.world.height - b.world.width * b.world.height);
         let done = null;
         for (const place of candidates) {
+            if (checked(place.name)) continue; // opened already, at its other place
             const here = await enter(place.region);
             if (!here) return fail(`the player could enter ${place.region}`);
             const plan = planOpening(here, place.name);
@@ -228,6 +240,110 @@ registerTest({
     description: 'On the Seedling playthrough maze, opens one obstacle of each kind with real key presses, leaves, comes '
                + 'back and finds it open on a fresh visit; then saves, loads the rules again (nothing held) and loads the save.',
     testFunction: obstaclesStayOpen,
+    category: 'Seedling atlas maze',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/** How many sides of the obstacle `id` the engine lets a player step through, from `state` with what the panel holds. */
+function sidesThrough(panel, id, state = createState(panel.world)) {
+    const { world, externalInventory } = panel;
+    let open = 0;
+    for (const [key, at] of world.obstacles) {
+        if (at !== id) continue;
+        const [x, y] = key.split(',').map(Number);
+        for (const [input, [dx, dy]] of Object.entries(FROM_DIR)) {
+            if (!isFloor(world, x + dx, y + dy)) continue;
+            if (step(world, { ...state, player_pos: { x: x + dx, y: y + dy } }, input, externalInventory)) open += 1;
+        }
+    }
+    return open;
+}
+
+/**
+ * ⛓ rules-pole-credits (⚖ the maintainer 2026-12-22 "Fix it"): a pole a button in ANOTHER room also lights, struck where it
+ * stands, is remembered like any other pole. Every pole of the game, read off the live world; the two groups (its event's
+ * own place is elsewhere / here) go through the same steps and must answer the same.
+ */
+async function struckPolesStayLit(tc) {
+    const fail = (what) => { tc.assertEqual(what, true, false); return tc.getOverallResult(); };
+    if (!await loadPreset(tc)) return fail('the maze panel stands in the start region');
+    const home = regionNow();
+    const rules = await (await fetch(PRESET_PATH)).json();
+    await giveEveryItem(tc, rules);
+    const warehouse = centralRegistry.getPublicFunction('procgenPlayer', 'getWarehouse')();
+    const creditOf = new Map(Object.values(rules.regions['1']).flatMap((r) => r.locations ?? [])
+        .filter((l) => l.credit_of).map((l) => [l.credit_of, l.name]));
+    const poles = [...eventPlaces(rules, warehouse).values()].flatMap((place) => {
+        const pole = Object.values(place.world.obstacleLib).find((o) => o.kind === 'pole' && o.event === place.name);
+        if (!pole || (pole.side && pole.side !== place.region)) return [];
+        const own = (rules.regions['1'][place.region].locations ?? []).some((l) => l.name === place.name);
+        return [{ ...place, id: pole.id, elsewhere: !own }];
+    });
+    const both = [poles.filter((p) => p.elsewhere).length, poles.filter((p) => !p.elsewhere).length];
+    tc.log(`poles: ${both[0]} also lit by a button elsewhere, ${both[1]} lit only in their own room`);
+    tc.assertEqual('the game has poles of both kinds', true, both[0] > 0 && both[1] > 0);
+
+    // every report of an event, whoever makes it: the state manager's check, counted by name
+    const sm = tc.stateManager;
+    const reports = [];
+    const ownCheck = Object.getOwnPropertyDescriptor(sm, 'checkLocation');
+    const real = sm.checkLocation;
+    sm.checkLocation = function counted(name, ...rest) { reports.push(name); return real.call(this, name, ...rest); };
+    const count = (name) => reports.filter((n) => n === name).length;
+    const checked = (name) => new Set(sm.getSnapshot()?.checkedLocations ?? []).has(name);
+    const visit = async (p) => {
+        await enterRegion(tc, home === p.region ? 'level_13' : home);
+        const panel = await enterRegion(tc, p.region);
+        if (!panel) throw new Error(`the player could not enter ${p.region}`);
+        return panel;
+    };
+    try {
+        for (const p of poles) {
+            const panel = await visit(p);
+            tc.assertEqual(`${p.name}: its darktraps are shut before`, 0, sidesThrough(panel, p.id));
+            const plan = planOpening(panel, p.name);
+            if (!plan) return fail(`${p.name}: a strike can be walked to from the arrival`);
+            tc.assertEqual(`${p.name}: the presses that strike it all run`, null, pressPlan(panel, plan));
+            p.sides = sidesThrough(panel, p.id, panel.state);
+            tc.assertEqual(`${p.name}: struck, its darktraps are gone`, true, p.sides > 0);
+            await tc.pollForCondition(() => checked(p.name), `"${p.name}" is collected`, 10000, 100);
+            tc.assertEqual(`${p.name}: the event is held once`, 1, Number(sm.getSnapshot()?.inventory?.[p.name] ?? 0));
+            tc.assertEqual(`${p.name}: its place in this room is checked too`, true, checked(creditOf.get(p.name) ?? p.name));
+        }
+        const stands = async (when, arrive) => {
+            for (const p of poles) {
+                const panel = await arrive(p);
+                await tc.pollForCondition(() => panel.externalInventory?.has(p.name), `the panel holds "${p.name}"`, 10000, 100);
+                tc.assertEqual(`${when}: ${p.name}: nothing was struck in this visit`, 0, panel.state.broken?.length ?? 0);
+                tc.assertEqual(`${when}: ${p.name}: its darktraps are gone`, p.sides, sidesThrough(panel, p.id));
+                tc.assertEqual(`${when}: ${p.name}: reported once in all`, 1, count(p.name));
+            }
+        };
+        await stands('back in the room', visit);
+        await stands('after Reset Player', async (p) => {
+            const panel = await visit(p);
+            const plan = planTo(panel, (s, t) => !isExit(panel.world, t.player_pos.x, t.player_pos.y));
+            tc.assertEqual(`${p.name}: one step away from the arrival`, null, plan ? pressPlan(panel, plan) : 'no step');
+            panel._onResetPlayerClick();
+            return panel;
+        });
+        centralRegistry.getPublicFunction('gameState', 'triggerLoopReset')();
+        await sm.pingWorker('after-loop-reset', 5000);
+        await stands('in a new loop', visit);
+    } finally {
+        if (ownCheck) Object.defineProperty(sm, 'checkLocation', ownCheck); else delete sm.checkLocation;
+    }
+    if (!await loadPreset(tc)) return fail('the rules loaded again');
+    tc.assertEqual('a fresh load holds none of them', '[]', JSON.stringify(poles.map((p) => p.name).filter(checked)));
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'maze-struck-poles-stay-lit',
+    name: 'Maze: a light pole struck in its own room stays lit, also when a button in another room lights it',
+    description: 'On the Seedling playthrough maze, strikes every light pole with real key presses, leaves and comes back: each '
+               + 'event is reported once and the darktraps are gone, also after Reset Player and in a new loop.',
+    testFunction: struckPolesStayLit,
     category: 'Seedling atlas maze',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

@@ -326,7 +326,7 @@ describe('L43 — clean; its locations wait for five Totem Shards', () => {
  * ⛓ SPHERE 6.1 (session tile-primitives-lightpoles, ⚖ 2026-10-28 "L64 + every pole", "Rope-shaped, stances"): L64, and every LightPole
  * whose light kills a DarkTrap is laid in its level's world — the DarkTraps one obstacle (their `hit()` is empty), opened by a Spear
  * thrust from one of the pole's STANCES (`struck_from`, the rules' own `poleThrustStances`: a pole's bob box is no cell) or by the event
- * that lights it. L62's is lit from L63's ButtonRoom (`opened_by`); L63's flags 6/7 are lit in their own room, so their events are now
+ * that lights it. L62's is lit from L63's ButtonRoom too (⛓ rules-pole-credits: and earned by a thrust in L62, so it is its own `event`); L63's flags 6/7 are lit in their own room, so their events are now
  * produced and carried (⛔ overturns sphere-order-7's "the in-room poles are not carried"). L62 is ONE region, and the rules price its
  * pocket's doors (the L64 landing) on Or(the press, Ghost Spear): the certifier prices a landing only at inventories an AP crossing that
  * lands there admits.
@@ -359,8 +359,9 @@ describe('L61–L64 — the poles are laid; the press lights L62\'s, L63\'s in-r
         const rules = compile(LV);
         const e = pole(rules, 'level_62', 'pole_120_200');
         // ⛓ RULES l63-pole-crossings: and by a Ghost Sword swing from its own stances (`POLE_GHOST_ARM`).
-        expect(e).toMatchObject({ kind: 'pole', at: '7,13', opened_by: F0, struck_by: ['spear', 'ghostsword'], clear_set: [['lit_120_200']] });
-        expect(e.event).toBeUndefined();
+        expect(e).toMatchObject({ kind: 'pole', at: '7,13', event: F0, side: 'level_62', struck_by: ['spear', 'ghostsword'], clear_set: [['lit_120_200']] });
+        // ⛓ rules-pole-credits: the thrust earns the press's event here (its CREDIT), so the pole carries it as its own.
+        expect(e.opened_by).toBeUndefined();
         expect(e.struck_from.spear).toEqual(['8,10,S', '8,11,S', '7,12,E', '7,12,N', '8,12,W', '8,12,S', '7,14,N']);
         expect(rules.preset_sidecars['1'].level_62.playable_payload.obstacles.filter((o) => o.id === 'pole_120_200')).toEqual([{ x: 7, y: 13, id: 'pole_120_200' }]);
         const out = certify(LV);
@@ -375,12 +376,12 @@ describe('L61–L64 — the poles are laid; the press lights L62\'s, L63\'s in-r
         const rules = compile(LV);
         expect(pole(rules, 'level_63__r0c1', 'pole_48_272')).toMatchObject({ at: '2,17', event: F6 });
         expect(pole(rules, 'level_63__r0c1', 'pole_112_272')).toMatchObject({ at: '8,17', event: F7 });
-        expect(pole(rules, 'level_63__r0c1', 'pole_64_88')).toMatchObject({ at: '4,6', opened_by: F1 });
+        expect(pole(rules, 'level_63__r0c1', 'pole_64_88')).toMatchObject({ at: '4,6', event: F1, side: 'level_63__r0c1' });
         const out = certify(LV);
         expect(line(out, `level_63__r10c2@${F6}=`)).toBe(SPEAR);
         expect(line(out, `level_63__r6c9@${F7}<level_63__r0c1=`)).toBe(SPEAR);
         const names = Object.values(rules.regions['1']).flatMap((r) => (r.locations ?? []).map((l) => l.name));
-        expect(names.filter((n) => /lightpole/.test(n)).sort()).toEqual([F0, F1, F6, F7].sort());
+        expect(names.filter((n) => /lightpole/.test(n)).sort()).toEqual([F0, F1, F6, F7, `${F0} (from level_62)`, `${F1} (from level_63__r0c1)`].sort());
     }, 180_000);
 
     it('a mutant without the pole (its DarkTrap gone) is caught: the world walks L62 → L64 empty-handed', () => {
