@@ -458,7 +458,26 @@ def test_the_limit_itself():
     assert largest_allowed(10) == 10 + MAX_GROWTH_BYTES and largest_allowed(5 * MB) == 10 * MB
 
 
-def test_the_file_size_is_that_of_the_written_file(tmp_path):
+def test_the_parts_of_a_rule_have_the_order_of_the_export():
+    """An export sorts them, so a rule that was read again differs only where it says something else."""
+    from exporter.exporter import sort_rule_for_consistency
+    data, sources = export({"a": lambda state: state.has("D", 1) and (state.has("C", 1) or state.has("B", 1))}, {})
+    reread_rules(data, sources, 1)
+    rule = data["regions"]["1"]["Cave"]["locations"][0]["access_rule"]
+    assert rule == sort_rule_for_consistency(rule)
+    assert [json.dumps(part).count('"or"') for part in rule["conditions"]] == [1, 0]
+    assert [part["item"] for part in rule["conditions"][0]["conditions"]] == ["B", "C"]
+
+
+@pytest.fixture
+def rules_are_saved(monkeypatch):
+    """The exporter writes no file where the settings don't say so, as in CI."""
+    from worlds.json_tools_installer.json_tools_settings import get_json_tools_settings
+    monkeypatch.setattr(get_json_tools_settings(), "save_rules_json", True)
+    monkeypatch.setattr(get_json_tools_settings(), "use_tracking_mode_config", False)
+
+
+def test_the_file_size_is_that_of_the_written_file(tmp_path, rules_are_saved):
     from exporter.exporter import _player_file_size, export_game_rules, prepare_export_data
     from test.general import setup_multiworld
     from worlds import AutoWorldRegister
@@ -486,7 +505,7 @@ def test_the_same_file_whatever_the_hash_seed():
     assert len(outputs) == 1 and "can_dive__2" in outputs.pop()
 
 
-def test_a_whole_export_keeps_a_helper_and_the_page_format_too(tmp_path):
+def test_a_whole_export_keeps_a_helper_and_the_page_format_too(tmp_path, rules_are_saved):
     from exporter.exporter import export_game_rules
     from test.general import setup_multiworld
     from worlds import AutoWorldRegister

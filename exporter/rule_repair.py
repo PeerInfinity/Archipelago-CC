@@ -129,6 +129,7 @@ class RuleRereading:
         Counted is the text without spaces, which is far shorter than what is written, so a stop here is only for
         rules that are too large for certain. `allowed` is asked only when it can matter.
         """
+        from .exporter import sort_rule_for_consistency
         named = NamedFunctions(self.world)
         reader = BuiltRuleReader(self.player, named, self.world, self.resolved)
         rules: List[Tuple[Spot, Any]] = []
@@ -164,6 +165,8 @@ class RuleRereading:
                       for key, part in self.export_data.items() if key not in ('regions', 'helpers')]
             helpers = helper_table(named, regions, others, self.old_helpers, self.reserved_names())
         self.undo()
+        # The parts of a rule in the order that the rest of the export has. The calls have their final names now
+        rules = [(spot, sort_rule_for_consistency(new)) for spot, new in rules]
         longer = sum(_length(new) for _, new in rules) + _length(helpers) \
             > sum(_length(spot.today) for spot, _ in rules) + _length(self.old_helpers)
         return Reading(rules, helpers, done, longer)
