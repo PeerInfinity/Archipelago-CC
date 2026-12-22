@@ -134,6 +134,8 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         const captureMoves = [];
         const levelWorldOnPlain = [];
         const authoredGatesOnPlain = [];
+        const thingsMove = [];
+        let thingsKept = 0;
         const levelWorldMoves = [];
         const arrivalsMove = [];
         let arrivalsKept = 0;
@@ -190,7 +192,11 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
                         // ⛓ F3 — (4) the authored-gate branch writes on NO committed room: a room without interior exits
                         //   either holds no gate or its tile kinds already wrote them (the five `tile_kinds_demo` rooms)
                         if (!interior) {
-                            const plain = captureSerialize(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
+                            // the capture keeps the room's characters, objects and notes as they stand; set aside for the comparison
+                            const { things = [], ...plain } = captureSerialize(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
+                            const had = entry.playable_payload.things ?? [];
+                            if (JSON.stringify(things) !== JSON.stringify(had)) thingsMove.push(key);
+                            thingsKept += had.length;
                             const core = captureSerializeCore(world, extracted ?? namesOnlyExtraction(world, { regionId: region }));
                             if (authoredEntryGates(world, core) !== null || JSON.stringify(plain) !== JSON.stringify(core)) {
                                 authoredGatesOnPlain.push(key);
@@ -300,6 +306,8 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         expect(arrivalsMove).toEqual([]);
         expect(arrivalsKept).toBeGreaterThan(0);
         expect(authoredGatesOnPlain).toEqual([]);
+        expect(thingsMove).toEqual([]);
+        expect(thingsKept).toBeGreaterThan(0);
         // ⛓ F3 (⚖ design-15 condition 1) — 0 of the 126 derived rooms carry the mark, captured or closed, and 0 committed
         //   region libraries or atlas pools do (the F1-era and every other committed capture)
         expect(nativeMarked).toEqual([]);

@@ -11,7 +11,7 @@ const ENTRY = { category: 'Seedling JS lab', enabled: false }; // off by default
 const STEP_ROW = 'seedling-lab-made-level-loads-again';
 
 // ⛔ MUTANTS: `payloadStep` reading the form's target → a file of step 0 comes back as the last step; the load stopping at a step that kept
-// nothing → a file made past one comes back short, and DIFFERS.
+// nothing → a file made past one comes back short, and DIFFERS; no `updateEditButtons` after the replayed edits → UNDO is dead after the load.
 const testMadeLevelLoadsAgain = (tc) => inSeedlingLab(tc, STEP_ROW, async (ui) => {
   const { wait, win, at } = ui;
   const made = () => win().__editorGenerate;
@@ -20,6 +20,19 @@ const testMadeLevelLoadsAgain = (tc) => inSeedlingLab(tc, STEP_ROW, async (ui) =
   const paint = paintMadeIn(tc, ui);
   const press = async (id, step, label) => { at(id).click(); return wait(() => made().step === step && made().edits === 0 && idle(), label, BOOT_WAIT); };
   /** What is on the screen, downloaded and sent back: the same step, edits, directives and level, and the page says so. */
+  const live = () => ['genEditUndo', 'genEditRedo', 'genEditSolve'].filter((id) => !at(id).disabled).join();
+  /** ⚖ the maintainer 2026-12-22: UNDO can be pressed at once when the loaded file has an edit, and only then. */
+  const undoes = async (label) => {
+    const edited = file().edits.length > 0;
+    tc.assertEqual(`${label}: UNDO can be pressed ${edited ? 'at once' : 'by nobody: no edit'}, and there is nothing to REDO`, `${edited}/false`,
+      `${!at('genEditUndo').disabled}/${!at('genEditRedo').disabled}`);
+    if (!edited) return true;
+    tc.reportCondition('…and SOLVE can be pressed', !at('genEditSolve').disabled);
+    at('genEditUndo').click();
+    if (!await wait(() => made().edits === 0 && idle(), '…a press takes the edit back')) return false;
+    tc.assertEqual('…then UNDO is grey and REDO is not', 'genEditRedo,genEditSolve', live());
+    return true;
+  };
   const comesBack = async (label) => {
     const sent = file();
     at('genDownload').click(); // its edits are kept, so SEND is free
@@ -31,17 +44,42 @@ const testMadeLevelLoadsAgain = (tc) => inSeedlingLab(tc, STEP_ROW, async (ui) =
       `${now.step}/${now.edits.length}/${now.directives.length}`);
     tc.assertEqual('…the same level', JSON.stringify(sent.level), JSON.stringify(now.level));
     tc.assertEqual('…and the page finds no difference', '', made().payloadCheck.differences.join());
-    return true;
+    return undoes(label);
+  };
+  /** The same file by `?gen=`: the address names it, and the frame's own `fetch` answers for it. */
+  const comesByGen = async (label, sent) => {
+    const FILE = '/__made-level-loads-again.json';
+    const real = win().fetch;
+    win().fetch = (url, ...rest) => (String(url).endsWith(FILE) ? Promise.resolve(new (win().Response)(JSON.stringify(sent))) : real.call(win(), url, ...rest));
+    try {
+      ui.answers(true);
+      ui.sourceTo('edit');
+      if (!await ui.arrives('edit', `${label}: EDIT is up`)) return false;
+      const q = new URLSearchParams(win().location.search);
+      q.set('gen', FILE);
+      win().history.replaceState(null, '', `${win().location.pathname}?${q}`);
+      win().__editorGenerate = null;
+      ui.sourceTo('generate');
+      if (!await wait(() => made()?.payloadCheck && idle(), `${label}: it is loaded`, BOOT_WAIT)) return false;
+      tc.assertEqual(`${label}: at its step, with its edits`, `${sent.step}/${sent.edits.length}`, `${file().step}/${file().edits.length}`);
+      return await undoes(label);
+    } finally {
+      win().fetch = real;
+    }
   };
 
   ui.sourceTo('generate');
   if (!await ui.arrives('generate', 'GENERATE is up') || !await wait(idle, 'nothing runs', BOOT_WAIT)) return;
   const last = Number(at('genCount').value);
   ui.answers(true);
-  if (!await press('genReset', 0, 'the skeleton') || !await paint('step 0 has one edit') || !await comesBack('step 0')) return;
+  if (!await press('genReset', 0, 'the skeleton') || !await paint('step 0 has one edit')) return;
+  const first = file();
+  if (!await comesBack('step 0')) return;
   tc.assertEqual('…and the form still asks for as many obstacles', String(last), at('genCount').value);
   if (!await press('genReset', 0, 'RESET after the load') || !await comesBack('step 0 after RESET, no edit')) return;
-  if (!await press('genStep', 1, 'step 1') || !await paint('step 1 has one edit') || !await comesBack('step 1')) return;
+  if (!await press('genStep', 1, 'step 1') || !await paint('step 1 has one edit')) return;
+  const second = file();
+  if (!await comesBack('step 1')) return;
   ui.fire('genCount', String(last)); // a file of step 1 asks for one obstacle
   if (!await press('genRunAll', last, 'the last step') || !await paint('the last step has one edit') || !await comesBack('the last step')) return;
 
@@ -59,14 +97,21 @@ const testMadeLevelLoadsAgain = (tc) => inSeedlingLab(tc, STEP_ROW, async (ui) =
     if (step < 6 && ui.status().includes('SATURATED')) short += 1;
   }
   tc.reportCondition(`a step on the way kept nothing (${short})`, short > 0);
-  await comesBack('past it');
+  if (!await comesBack('past it')) return;
+
+  /* the same files, named by the address */
+  if (!await comesByGen('?gen= at step 0', first) || !await comesByGen('?gen= at step 1', second)) return;
+  /* a file whose level isn't the one its edits make: DIFFERS, and the buttons are right all the same */
+  if (!await comesByGen('?gen= of another level', { ...first, level: second.level }) || !await comesByGen('?gen= without an edit', { ...second, edits: [] })) return;
+  tc.reportCondition('…both are said to differ', made().payloadCheck.differences.includes('level'));
 });
 
 registerTest({
   id: STEP_ROW,
   name: 'Seedling lab: a generated level comes back at the step it was made at',
   description: 'lab-last-gaps (⚖ the maintainer 2026-12-22): the hosted Seedling lab on the row\'s own database (asserted absent). A level of GENERATE at the first, second and last step, '
-    + 'each with an edit, one with a directed attempt and one past a step that kept nothing are downloaded and sent back by the panel\'s SEND: the same step, edits and level, and no DIFFERS.',
+    + 'each with an edit, one with a directed attempt and one past a step that kept nothing are downloaded and sent back by the panel\'s SEND: the same step, edits and level, and no DIFFERS. By SEND and by ?gen=, UNDO '
+    + 'can be pressed at once when the file has an edit, takes it back, and stays grey when it has none.',
   testFunction: testMadeLevelLoadsAgain,
   ...ENTRY,
 });
@@ -157,7 +202,8 @@ registerTest({
 const LATE_ROW = 'seedling-lab-saves-after-edit-is-left';
 
 // ⛔ MUTANTS: the late writer not made → the changed set is under no "Recent sets"; the returned EDIT not waiting for it → its next save opens
-// a second entry; the saves copied instead of taken → one change is saved twice.
+// a second entry; the saves copied instead of taken → one change is saved twice; an outdated reading of
+// "Recent sets" that still writes → a double press lists every set twice.
 const testSavesAfterEditIsLeft = (tc) => inSeedlingLab(tc, LATE_ROW, async (ui) => {
   const { wait, win, at, ed, makeSet } = ui;
   const [MINE, LATE, FLUSHED] = ['late-save-first', 'late-save-again', 'late-save-with-writer'];
@@ -224,10 +270,13 @@ const testSavesAfterEditIsLeft = (tc) => inSeedlingLab(tc, LATE_ROW, async (ui) 
 
   /* ── 3. what was saved ── */
   for (const [name, rooms] of [[MINE, 4], [LATE, 5], [FLUSHED, 4]]) {
-    win().__labLibrary.recent = null; // ⛓ the list of before is still shown while this one is read, and a press during that lists every set twice
+    win().__labLibrary.recent = null; // ⛓ the list of before is still shown while this one is read
     at('editLoadRecent').click();
+    at('editLoadRecent').click(); // ⚖ the maintainer 2026-12-22: each set once, however often it is pressed
     const rows = () => [...at('editRecentList').children].filter((r) => r.textContent.includes(name));
     if (!await wait(() => win().__labLibrary.recent?.length === 3 && rows().length === 1, `${name}: "Recent sets" lists it once, among three`)) return;
+    await new Promise((r) => setTimeout(r, 500)); // the other press's reading has ended too
+    tc.assertEqual('…pressed twice, each set is there once', '3/1', `${at('editRecentList').children.length}/${rows().length}`);
     rows()[0].querySelector('button').click();
     if (!await holds(name, rooms, '…and it opens with its new rooms')) return;
   }

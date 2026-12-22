@@ -70,13 +70,13 @@ import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
 import { COPY_PRESS, viewOnlyKindOf } from './mazeDerivedCopy.js';
 import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
-import { reseatThings } from './mazeThings.js';
+import { reseatThings, savedThingsSerializer } from './mazeThings.js';
 import { looserRulesOf } from './mazeRoomPromises.js';
 import { ONE_WAY_PASS, TILE_KINDS_FIELD, deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 
 /** ⛓ The three deps the capture path takes — the maze's own, in one place. */
 const CAPTURE_DEPS = Object.freeze({
-    serialize: serializeMazeWorld,
+    serialize: savedThingsSerializer(serializeMazeWorld),
     extract: extractPathsAndObstacles,
     substrate: 'maze',
 });
@@ -270,10 +270,10 @@ function savePayload(saved, { regionId, payload, captureDeps }) {
     }
     const kept = viewOnlySave(saved, { regionId, payload, ...(captureDeps ? { captureDeps } : {}) });
     if (kept) return kept;
-    // ⛓ CONTENT SETS S2 — the region's `things` (not a tile, so the lab never sees them): `restamp` carries the
-    //   document's back, and `reseatThings` keeps each on its cell while that is still free floor, moving one the
-    //   edit covered by the hash rule (none where no cell is free). A re-derive (an unedited save) moves nothing.
-    refuseTileKindOnThing(edited, payload, regionId);
+    // ⛓ CONTENT SETS S2 — the region's `things`, which the lab keeps and moves off what is built (`mazeLabThings.js`).
+    //   `reseatThings` gives each the cell a finished file would: its own while that is free floor (none where no cell is
+    //   free). An unedited save moves nothing.
+    refuseTileKindOnThing(edited, regionId);
     const next = reseatThings(restamp(edited, payload), regionId);
     // ⛓ CONTENT SETS PASS-2 — the save carries the placed kinds' baked copies, and a needs kind's derived gate is
     //   checked by name here (`mazeTileKinds.withTileKinds`: on its cell, a rule obstacle, the concept's rule) before
@@ -353,9 +353,10 @@ function restamp(edited, original) {
     //   a serializer that stops emitting a second field cannot lose it silently.
     // ⛓ CONTENT SETS TILE-3 — EXCEPT the placed tile kinds: the LAB owns them (it shows and edits them), so an edit
     //   that removed the last one saves a payload with no `tileKinds`, and copying the document's back would undo it.
+    //   The same for its `things`: the lab's eraser takes a character.
     const gatesMerged = ownsGates(original, edited);
     for (const [k, v] of Object.entries(original ?? {})) {
-        if (!(k in next) && k !== TILE_KINDS_FIELD && !(k === ENTRY_GATES && gatesMerged)) next[k] = v;
+        if (!(k in next) && k !== TILE_KINDS_FIELD && k !== 'things' && !(k === ENTRY_GATES && gatesMerged)) next[k] = v;
     }
     // ⛓⛓ CONTENT SETS PASS-3 — ENTRY GATES, MERGED. The lab's library capture (`serializeMazeWorld`) keeps a world's
     //   `entry_gates` only when a placed one-way kind owns some, so the edit carries exactly ITS kinds' gates and none
@@ -381,12 +382,12 @@ const oneWayCells = (payload) => new Set((payload?.[TILE_KINDS_FIELD] ?? []).fil
 const ownsGates = (original, edited) => oneWayCells(original).size > 0 || oneWayCells(edited).size > 0;
 
 /**
- * ⛓ CONTENT SETS TILE-3 — **A PLACED KIND MAY NOT COVER A THING.** The lab never sees the region's `things` (they come
- * back from the document), so it cannot refuse a press onto a thing's cell; the save does, by name, rather than
- * `reseatThings` silently moving the thing off the kind.
+ * ⛓ CONTENT SETS TILE-3 — **A PLACED KIND MAY NOT COVER A THING.** The lab moves a thing off a kind placed on its cell, so
+ * one is left there only in a room without a free cell; the save says so by name, rather than `reseatThings` silently
+ * dropping it.
  */
-function refuseTileKindOnThing(edited, original, regionId) {
-    const things = new Map((original?.things ?? []).map((t) => [tileKey(t), t]));
+function refuseTileKindOnThing(edited, regionId) {
+    const things = new Map((edited?.things ?? []).map((t) => [tileKey(t), t]));
     for (const k of edited?.[TILE_KINDS_FIELD] ?? []) {
         const t = things.get(tileKey(k));
         if (t) {

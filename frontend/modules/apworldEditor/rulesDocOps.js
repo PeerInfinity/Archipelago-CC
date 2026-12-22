@@ -74,6 +74,7 @@
 
 import { DEFAULT_PLAYER_ID } from '../shared/playerIdUtils.js';
 import { makeExit, makeTrueRule } from '../shared/rulesJsonBuilder.js';
+import { TILE_PACKS_KEY, tilePacksToRecord } from '../procgenPipeline/worldContent.js';
 import { LOSS_PLACES, libraryEntryLossSentence } from '../procgenPipeline/libraryEntryLoss.js';
 import { entranceRandomizationProblems } from '../procgenCore/entranceRandomizationCheck.js';
 import {
@@ -413,8 +414,36 @@ export function applyRulesDocOp(doc, op) {
      * From here on the caller's object and the record share nothing.
      */
     const resolved = carried(op);
-    const res = dispatchRulesDocOp(doc, resolved);
+    const res = withTilePacks(doc, dispatchRulesDocOp(doc, resolved), resolved);
     return res.ok ? { ...res, op: res.op ?? resolved } : res;
+}
+
+/** The ops that put a whole document or a whole key down as it was handed in: nothing beside it is worked out. */
+const VERBATIM_OPS = new Set(['set-key', 'replace-document', 'clear']);
+
+/**
+ * The packs whose pictures the slot's rooms need (`worldContent.TILE_PACKS_KEY`), worked out again when an op changed one of
+ * them, so UNDO, a shorter fold, takes it back. A slot without a `procgen_metadata` block gets none: that block is
+ * what says the slot was generated. The list is for pictures only, so it never stops an edit: where it can't be worked
+ * out (something else in the slot is malformed, or a substrate isn't registered) it stays as it was.
+ */
+function withTilePacks(before, res, op) {
+    if (!res.ok || VERBATIM_OPS.has(op.op)) return res;
+    let { doc } = res;
+    for (const [p, sidecars] of Object.entries(doc.preset_sidecars ?? {})) {
+        const meta = doc.procgen_metadata?.[p];
+        if (!meta || sidecars === before.preset_sidecars?.[p]) continue;
+        let packs = null;
+        try {
+            packs = tilePacksToRecord(sidecars, meta);
+        } catch (err) {
+            console.warn(`apworld: player ${p}'s \`${TILE_PACKS_KEY}\` list could not be worked out and stays as it was: ${err.message}`);
+        }
+        if (packs === null || JSON.stringify(packs) === JSON.stringify(meta[TILE_PACKS_KEY] ?? [])) continue;
+        const { [TILE_PACKS_KEY]: _was, ...rest } = meta;
+        doc = setPath(doc, ['procgen_metadata', p], packs.length > 0 ? { ...rest, [TILE_PACKS_KEY]: packs } : rest);
+    }
+    return { ...res, doc };
 }
 
 /** ⛓ The dispatch, over an op this module already owns a private copy of. */

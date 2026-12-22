@@ -40,6 +40,16 @@ import { DEFAULT_MANA_STRATEGY, availableTasks, planNextLoop } from './loopDrive
 const RETRY_MS = 1000;
 
 /**
+ * ⛓ AN ANSWER OWED (MYSTERY-BOT-WAITS; ⚖ the maintainer 2026-12-22, 71e1527d, "A: bot waits"). A substrate that asked
+ * its game for something outside the queue (`loopBot.owesAnswer`: the mystery page solving a question) may get the
+ * answer just as a loop ends; planned at once, the next loop was played after the case was already won (CI: 8 of 60
+ * Count at Ten runs). So when a loop ends, the runner waits while the answer is owed, `ANSWER_WAIT_MS` at most (then
+ * plans as before), asking again every `ANSWER_POLL_MS` after a flush of the worker's snapshot.
+ */
+export const ANSWER_WAIT_MS = 5000;
+const ANSWER_POLL_MS = 100;
+
+/**
  * The queue `existing` with the continuation `rest` appended (AN-3b): each appended move's `instanceNumber` follows the
  * moves already in the path, and each appended custom action takes the instance of the last move into its region (a
  * continuation is planned on its own, so its numbers start from 1). Pure.
@@ -112,6 +122,7 @@ export class LoopModeRunner {
      * @param {() => {substrateId: string, planLoop: Function}|null} [deps.substrateLoopPlanner]  a substrate's own plan
      * @param {() => object|null} [deps.getSnapshot]       the latest state snapshot (inventory, checkedLocations)
      * @param {(lines: string[], plan: object) => void} [deps.onReasoning]   a substrate plan's reasoning lines
+     * @param {() => number} [deps.now]                    the clock of the answer wait (default Date.now)
      */
     constructor(deps) {
         this._d = deps;
@@ -186,6 +197,36 @@ export class LoopModeRunner {
     }
 
     _status(text) { this._d.onStatus?.(text); }
+
+    /**
+     * `then()` once the substrate's game owes no answer (`owesAnswer`), or after `ANSWER_WAIT_MS`: see the constant.
+     * A substrate without the hook, or one owing nothing, goes on at once (synchronously).
+     */
+    _whenAnswered(then) {
+        const d = this._d;
+        const substrate = d.substrateLoopPlanner?.() ?? null;
+        if (typeof substrate?.owesAnswer !== 'function') { then(); return; }
+        const now = d.now ?? Date.now;
+        const owes = () => {
+            try {
+                return substrate.owesAnswer({ checkedLocations: d.getSnapshot?.()?.checkedLocations ?? [] }) === true;
+            } catch {
+                return false;
+            }
+        };
+        const until = now() + ANSWER_WAIT_MS;
+        const step = () => {
+            if (!this._active) return;
+            if (!owes() || now() >= until) { then(); return; }
+            this._timer = setTimeout(() => {
+                this._timer = null;
+                const flush = d.flush?.();
+                if (flush && typeof flush.then === 'function') flush.then(step, step);
+                else step();
+            }, ANSWER_POLL_MS);
+        };
+        step();
+    }
 
     /**
      * How the queue plays a region: 'plain' (no substrate — the queue's entries run as they are), 'playback' (a
@@ -453,8 +494,9 @@ export class LoopModeRunner {
             // worker's snapshot holds this loop's check — planned at once, the same check came round again.
             const next = () => { this._timer = setTimeout(() => { this._timer = null; this._runLoop(); }, 0); };
             const flush = d.flush?.();
-            if (flush && typeof flush.then === 'function') flush.then(next, next);
-            else next();
+            const answered = () => this._whenAnswered(next);
+            if (flush && typeof flush.then === 'function') flush.then(answered, answered);
+            else answered();
         };
         // A substrate plan whose queue ends with mana left may CONTINUE the loop (`_continuation`), after the worker's
         // snapshot has settled (the last act's item arrives a moment after its check). Every other plan ends here.

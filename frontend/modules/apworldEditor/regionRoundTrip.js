@@ -326,7 +326,8 @@ export async function inspectRegionRoom(doc, player, name) {
     return {
         ok: true,
         substrate,
-        session: opened.session,
+        // the lab checks the room before it closes it, where the substrate has something to check
+        session: rt.checksDestination ? { ...opened.session, destination: 'apworld-editor' } : opened.session,
         /**
          * ⛓ The value the editor's save would carry for a session nobody
          * touched. Kept on the inspection because it IS the baseline the two

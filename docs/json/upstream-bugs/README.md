@@ -22,13 +22,19 @@ Each page opens with a "Live upstream as of `<sha>`" line, which says whether th
 
 | Bug | Status | Description |
 |-----|--------|-------------|
-| [Belt Speed Dead Code](./satisfactory/belt-speed-dead-code.md) | Workaround in fork | Belt speed rule callable never invoked with `(state)`, always evaluates truthy |
+| [Belt Speed Dead Code](./satisfactory/belt-speed-dead-code.md) | No effect on the export | Belt speed rule callable never invoked with `(state)`, always evaluates truthy |
 
 ### APWorld Manager
 
 | Bug | Status | Description |
 |-----|--------|-------------|
 | [flake8 F821 Errors](./apworld-manager/flake8.md) | Not fixed (silasary package) | `md_app.py` references Kivy classes without importing them |
+
+### Kingdom Hearts 2
+
+| Bug | Status | Description |
+|-----|--------|-------------|
+| [Time in the Mod's Description](./kh2/timestamp-in-mod-description.md) | Fixed in fork | The description of the generated mod contains the date and time, so two JSON exports of one seed differ |
 
 ### Landstalker
 

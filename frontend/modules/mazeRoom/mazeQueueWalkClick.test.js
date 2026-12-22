@@ -13,7 +13,7 @@ import { MazeRoomUI } from './mazeRoomUI.js';
 import { substrateRegistryEntry as mazeProcgenEntry } from './mazeRoomLibrary.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { moveEntry } from './mazeKeys.js';
-import { createWorld, SHARED_WORLD_ALPHABET } from './mazeRoomEngine.js';
+import { createWorld, SHARED_WORLD_ALPHABET, TILE_WALL } from './mazeRoomEngine.js';
 
 /** A 9x5 open room, entrance 1,2. `exits`: exit id to `[x, y, the region behind it]`. */
 const room = (exits, more = {}) => Object.assign(createWorld(9, 5, { entrance: { x: 1, y: 2 }, manaEnabled: true,
@@ -290,4 +290,85 @@ it('another world is loaded under the walk: nothing answers, and no pause outliv
     ls.resetForNewRules();
     run(30000);
     expect([log.filter((l) => l.startsWith('answered')), ls._queuePausedUntilReset, mazeState()]).toEqual([[], false, IDLE_MAZE]);
+});
+
+describe('an Explore block stays in its room (⚖ the maintainer 2026-12-22)', () => {
+    /** The room A with its blocks: the player sees its cell and the four beside it. `seen`: cells seen before. */
+    function blocks(list, { seen = [] } = {}) {
+        p.fogEnabled = true;
+        p._computeVisibleAt = ({ x, y }) => new Set([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => `${x + a},${y + b}`));
+        p.applyLoadedRegion({ region_id: 'A', world: worlds.A, arrivedFrom: null });
+        for (const k of seen) p._seenTilesForCurrentRegion().add(k);
+        for (const b of list) { if (b === 'explore') gs.addCustomAction('explore', {}); else gs.updatePath(b, `to ${b}`, gs.getLastRegionInPath()); }
+        ls.setBlockMode('A', 1, 'bot');
+        ls.setBlockMode('B', 1, 'bot');
+    }
+    const cells = () => [...Array(45).keys()].map((i) => `${i % 9},${Math.floor(i / 9)}`);
+    /** Only a corner and the two exits are unseen, and an exit is the nearest of them. */
+    const EXIT_FIRST = { seen: cells().filter((k) => !['1,4', '8,2', '8,0'].includes(k)) };
+    const unseen = () => cells().filter((k) => !p.seenTilesByRegion.get('A').has(k));
+    const play = (ms = 60000) => { ls.startProcessing(); run(ms); };
+    const EXPLORED = ['handed over A', 'answered true'];
+
+    it('the last block: everything is seen, the exits too, and the player is still in the room', () => {
+        blocks(['explore'], EXIT_FIRST);
+        play();
+        expect([log, queueState(), unseen()]).toEqual([EXPLORED, ['A', 'completed', 1, false], []]);
+    });
+    it('only an exit is unseen: it stops beside it', () => {
+        blocks(['explore'], { seen: cells().filter((k) => k !== '8,2') });
+        play();
+        expect([log, p.state.player_pos, unseen()]).toEqual([EXPLORED, { x: 7, y: 2 }, []]);
+    });
+    it.each([['a move', ['explore', 'B'], ['walk A>B', 'answered true'], 'B'], ['a second Explore', ['explore', 'explore'], ['answered true'], 'A']])('the block after it, %s, runs', (_n, list, after, end) => {
+        blocks(list, EXIT_FIRST);
+        play();
+        expect([log, queueState()]).toEqual([[...EXPLORED, 'handed over A', ...after], [end, 'completed', 2, false]]);
+    });
+    it('the next loop: it explores again what is still unseen, and stays', () => {
+        blocks(['explore', 'explore']);
+        play();
+        p.seenTilesByRegion.set('A', new Set(EXIT_FIRST.seen));
+        log.length = 0;
+        ls.restartFromStart({ autoStart: true });
+        run(60000);
+        expect([log.filter((l) => !l.startsWith('reset')), queueState(), unseen()]).toEqual([[...EXPLORED, ...EXPLORED], ['A', 'completed', 2, false], []]);
+    });
+    it('where every exit is seen it walks as before: to the nearest unseen tiles of the room', () => {
+        const goals = () => {
+            const list = [];
+            const walkTo = p._visualizer.walkToTile.bind(p._visualizer);
+            p._visualizer.walkToTile = (g) => { list.push(`${g.x},${g.y}`); walkTo(g); };
+            p._onLoopsSubstrateActionBegan({ action: { type: 'customAction', actionName: 'explore', sourceRegion: 'A' } });
+            run(60000);
+            delete p._visualizer.walkToTile;
+            return list;
+        };
+        blocks([], { seen: ['8,2', '1,4'] });
+        const now = goals();
+        blocks([]);
+        p.seenTilesByRegion.set('A', new Set(['8,2', '1,4', '1,2', '0,2', '2,2', '1,1', '1,3']));
+        p._resolveButtonExploreTarget = () => p._resolveExploreTarget();
+        expect([now.length > 3, goals()]).toEqual([true, now]);
+    });
+    it('out of mana: a new loop, and the queue stops at the block', () => {
+        worlds.A.manaEnabled = true; // `createWorld` takes no such option
+        blocks(['explore', 'B']);
+        play(500);
+        expect([log, p.state.player_pos.x !== 1 || p.state.player_pos.y !== 2]).toEqual([['handed over A'], true]);
+        gs.currentMana = 1.5 * p._perTileMoveCost();
+        run(60000);
+        expect([log.filter((l) => !l.startsWith('reset')), queueState(), p.state.player_pos]).toEqual([['handed over A', 'answered false'], ['A', 'idle', 0, false], { x: 1, y: 2 }]);
+    });
+    it('a hazard that moves up and down in front of the exit: it waits for it, is not hit, and stays', () => {
+        worlds.A.hazards = [{ id: 'h', shape: 'linear', tiles: [0, 1, 2, 3, 4].map((y) => ({ x: 6, y })), cycleLength: 8, phase: 0 }];
+        for (const y of [0, 1, 3, 4]) worlds.A.tiles[y * 9 + 5] = TILE_WALL; // the way east is the row 2
+        const hit = vi.spyOn(p, '_fireHazardTeleport');
+        const phases = new Set();
+        const tick = p._tickAndCheckHazards.bind(p);
+        p._tickAndCheckHazards = () => { tick(); phases.add(worlds.A.hazards[0].phase); };
+        blocks(['explore', 'B']);
+        play();
+        expect([log, hit.mock.calls.length, phases.size]).toEqual([[...EXPLORED, 'handed over A', 'walk A>B', 'answered true'], 0, 8]);
+    });
 });
