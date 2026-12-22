@@ -8952,6 +8952,9 @@ async function runGenerate(params, lifetime) {
         state = editStates(state, payload.edits);
         keptLevel = JSON.stringify(state.record);
         certified = null;
+        // ⛓ UNDO and SOLVE turn over with the edits (`goTo`'s `busy(false)` came before them, and step 0 has none). Here, so that
+        //   every way on from this line has them right: nothing runs, and this arm still owns the buttons.
+        updateEditButtons();
         const out = await show(`?gen= — ${state.edits.length} manual edit(s) replayed`);
         if (!out.drew) return;
     }
