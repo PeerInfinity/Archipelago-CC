@@ -28,6 +28,7 @@ import * as StatePersistenceModule from './core/statePersistence.js';
 import * as LocationCheckingModule from './core/locationChecking.js';
 import * as RuleEvaluatorModule from './core/ruleEvaluator.js';
 import * as BatchUpdateModule from './core/batchUpdateManager.js';
+import { TiedCheckedSet, tiedPlaces } from './core/creditTies.js';
 
 // Create module-level logger
 const moduleLogger = createUniversalLogger('stateManager');
@@ -129,7 +130,10 @@ export class StateManager {
     this.settings = null;
     this.startRegions = null;
 
-    // Checked locations tracking
+    // Event name <-> its credits, built with the locations (core/creditTies.js)
+    this.creditTies = new Map();
+
+    // Checked locations tracking (an accessor: see `set checkedLocations`)
     this.checkedLocations = new Set();
     // this.serverProvidedUncheckedLocations = new Set(); // Removed
 
@@ -156,6 +160,16 @@ export class StateManager {
     this.originalExitOrder = [];
 
     this.logger.info('StateManager', 'Instance created with injected logger.');
+  }
+
+  /** The checked location names: always a TiedCheckedSet, so an event and its credits are checked together. */
+  get checkedLocations() {
+    return this._checkedLocations;
+  }
+
+  /** Every whole-set replacement (a connect, a loaded save) passes here, and is tied like a single check. */
+  set checkedLocations(names) {
+    this._checkedLocations = new TiedCheckedSet(names, (name) => tiedPlaces(this, name));
   }
 
   /**

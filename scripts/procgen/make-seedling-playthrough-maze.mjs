@@ -261,7 +261,8 @@ export function neededEvents(layer, produced) {
         for (const g of layer.internalExitGates ?? []) ruleNames(g.rule, needed);
         for (const g of layer.exitGates) ruleNames(g.rule, needed);
         const before = events.length;
-        events = events.filter((e) => produced(e.name) || needed.has(e.name));
+        // ⛓ rules-near-side-fixes: an event's CREDIT (a second place to earn its item, `eventCreditAt`) is kept with its item.
+        events = events.filter((e) => produced(e.item ?? e.name) || needed.has(e.item ?? e.name));
         dropped = events.length < before;
     }
     return events;

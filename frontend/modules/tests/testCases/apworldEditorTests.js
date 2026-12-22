@@ -11256,19 +11256,21 @@ export async function apworldALibraryFetchFailurePrintsItsSentence(testControlle
 }
 
 /**
- * ⛓ LOST-EVENT-WARNING-1 — **A READY-MADE ROOM OVER L101 TAKES ITS EVENT WITH IT, AND THE BLOCK SAYS SO** (⚖ the
+ * ⛓ LOST-EVENT-WARNING-1 — **A READY-MADE ROOM OVER L112 TAKES ITS EVENT WITH IT, AND THE BLOCK SAYS SO** (⚖ the
  * maintainer 2026-12-16, 14503ae4-fbc1-460f-8a2b-9755d26cc179: "The replacement still goes through"). The row opens the
  * committed maze document itself, presses the real form, reads the warning beside the block and in the status line, and
- * undoes its one replacement. The rule that asks for the event stands on ANOTHER region: a ready-made room brings its own
+ * undoes its one replacement. The rules that ask for the event stand on ANOTHER region: a ready-made room brings its own
  * region's rules (library-room-rules1).
- * ⛓ LOST-ROOM-WARNING-1 — L101's room is also the room of the level's other regions, so a second line says they have none
+ * ⛓ rules-near-side-tt-fix: L101's pole event was the example until slice rules-near-side-fixes made its two stairs free,
+ * so no rule asks for it; L112's rock lock is, as in the vitest twin (`apworldEditor/lostEvents.test.js`).
+ * ⛓ LOST-ROOM-WARNING-1 — L112's room is also the room of the level's other regions, so a second line says they have none
  * now, ABOVE the event's line in both places (⚖ the maintainer 2026-12-16, c486f3d3-7625-49cc-818b-982b3ade4ffd).
- * ⛓ Only L101's rooms and, as plain regions, the ones its exits lead to are opened (through the editor's hand-off
- * door): the editor redraws every region on every edit, and all 262 cost seconds per redraw, near the 8 s waits here.
+ * ⛓ Only L112's rooms and, as plain regions, the ones its exits lead to and the ones whose rules ask for the event (read
+ * from the document, `rulesAskingFor`) are opened (through the editor's hand-off door): the editor redraws every region on every edit, and all 262 cost seconds per redraw, near the 8 s waits here.
  */
 export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController) {
-    await readyMadeRoomOverAnEvent(testController, { level: 'level_101__', region: 'level_101__r0c6',
-        event: 'L101 flag 0: lightpole@144,64 cleared', asker: 'level_101__r4c9', asking: 'level_101__r4c9 -> level_102__r5c9', warns: true });
+    await readyMadeRoomOverAnEvent(testController, { level: 'level_112__', region: 'level_112__r0c7',
+        event: 'L112 flag 1: rocklock@112,16 cleared', warns: true });
     return testController.getOverallResult();
 }
 
@@ -11278,11 +11280,17 @@ export async function apworldAReadyMadeRoomThatLosesAnEventWarns(testController)
  */
 export async function apworldAReadyMadeRoomWhoseRuleGoesTooDoesNotWarn(testController) {
     await readyMadeRoomOverAnEvent(testController, { level: 'level_19__', region: 'level_19__r1c1',
-        event: 'L19 flag 1: bosslock@48,32 cleared', asker: 'level_19__r1c1', asking: 'level_19__r1c1 -> level_19__r3c3', warns: false });
+        event: 'L19 flag 1: bosslock@48,32 cleared', warns: false });
     return testController.getOverallResult();
 }
 
-async function readyMadeRoomOverAnEvent(testController, { level: prefix, region, event, asker, asking, warns }) {
+/** The exits and locations whose rule asks for `event`, read from the raw regions: never through the module under test. */
+const rulesAskingFor = (regions, event) => Object.entries(regions).flatMap(([region, r]) =>
+    [['exit', r.exits], ['location', r.locations]].flatMap(([kind, rows]) => (rows ?? [])
+        .filter((row) => JSON.stringify(row.access_rule ?? null).includes(JSON.stringify(event)))
+        .map((row) => ({ region, kind, name: row.name, to: row.connected_region ?? null }))));
+
+async function readyMadeRoomOverAnEvent(testController, { level: prefix, region, event, warns }) {
     const warningOf = () => sidecarBlockFor(region)?.querySelector('.apworld-sidecar-lost-events')?.textContent ?? null;
     const linesOf = () => [...(sidecarBlockFor(region)
         ?.querySelectorAll('.apworld-sidecar-lost-rooms, .apworld-sidecar-lost-events') ?? [])].map((el) => el.textContent);
@@ -11290,7 +11298,9 @@ async function readyMadeRoomOverAnEvent(testController, { level: prefix, region,
     try {
         const full = await (await fetch('./presets/seedling_playthrough_maze/AP_1/AP_1_rules.json')).json();
         const level = Object.keys(full.regions['1']).filter((r) => r.startsWith(prefix));
-        const keep = new Set([...level, ...level.flatMap((r) => full.regions['1'][r].exits.map((e) => e.connected_region))]);
+        const asks = rulesAskingFor(full.regions['1'], event);
+        const keep = new Set([...level, ...level.flatMap((r) => full.regions['1'][r].exits.map((e) => e.connected_region)),
+            ...asks.flatMap((a) => [a.region, a.to]).filter(Boolean)]);
         const exitsKept = (r) => r.exits.filter((e) => keep.has(e.connected_region));
         const small = { ...full,
             regions: { ...full.regions, 1: Object.fromEntries([...keep].map((r) => [r,
@@ -11302,7 +11312,7 @@ async function readyMadeRoomOverAnEvent(testController, { level: prefix, region,
         const panel = await openHub(testController);
         if (!panel) return testController.getOverallResult();
         panel._adoptHandoffRules(small, 'the lost-event row');
-        testController.assertEqual('identity: the hub holds the level and its neighbours', JSON.stringify([...keep].sort()),
+        testController.assertEqual('identity: the hub holds the level, its neighbours and the regions that ask', JSON.stringify([...keep].sort()),
             JSON.stringify(Object.keys(panel.rulesDoc.regions['1']).sort()));
         testController.reportCondition('the panel loaded rules.schema.json',
             await testController.pollForCondition(() => !!panel._rulesSchema, 'the panel loaded rules.schema.json', 8000, 50));
@@ -11313,8 +11323,12 @@ async function readyMadeRoomOverAnEvent(testController, { level: prefix, region,
         const room = panel.rulesDoc.preset_sidecars['1'][region];
         testController.reportCondition('the unreplaced room gives the event',
             substrateRegistry.get(own).apLocationNamesOf(room.playable_payload).includes(event));
-        testController.reportCondition('…and a rule asks for it', JSON.stringify(panel.rulesDoc.regions['1'][asker].exits
-            .find((e) => e.name === asking)?.access_rule ?? null).includes(event));
+        const askedHere = rulesAskingFor(panel.rulesDoc.regions['1'], event);
+        testController.reportCondition('…and a rule asks for it', askedHere.length > 0);
+        const byRow = (rows) => JSON.stringify(rows.map((a) => JSON.stringify(a)).sort());
+        testController.assertEqual('…the cut document keeps every rule that asks', byRow(asks), byRow(askedHere));
+        const elsewhere = askedHere.filter((a) => a.region !== region);
+        testController.assertEqual('…a rule of ANOTHER region asks exactly where the warning is due', String(warns), String(elsewhere.length > 0));
         // …and it is the room of the level's other regions, which have none of their own
         const slot = panel.rulesDoc.preset_sidecars['1'];
         const sharers = level.filter((r) => r !== region && !slot[r].playable_payload
@@ -11332,14 +11346,12 @@ async function readyMadeRoomOverAnEvent(testController, { level: prefix, region,
             sharers.slice(0, 3).every((r) => roomLine.includes(`"${r}"`)));
         const want = describeLostEvents(lostEvents(before, panel.rulesDoc, '1'));
         if (warns) {
-            testController.reportCondition('the second names the event and the rule that asks for it',
-                String(want).includes(`"${event}"`) && String(want).includes(`exit "${asking}"`));
+            testController.reportCondition('the second names the event and the rules that ask for it',
+                String(want).includes(`"${event}"`) && elsewhere.every((a) => String(want).includes(`${a.kind} "${a.name}"`)));
             testController.assertEqual('…and stands beside the block', String(want), String(warningOf()));
         } else {
             testController.assertEqual('the rule that asked for the event went with the old room', 'false',
-                String(JSON.stringify(panel.rulesDoc.regions['1']).includes(event)
-                    && Object.values(panel.rulesDoc.regions['1']).some((r) => [...(r.exits ?? []), ...(r.locations ?? [])]
-                        .some((e) => JSON.stringify(e.access_rule ?? null).includes(event)))));
+                String(rulesAskingFor(panel.rulesDoc.regions['1'], event).length > 0));
             testController.assertEqual('…so no line speaks of the event', 'null', String(warningOf()));
         }
         const wanted = warns ? [roomLine, want] : [roomLine];
@@ -11444,7 +11456,7 @@ const R5A_TESTS = [
         'APWorld hub: a failed served-pack fetch prints its sentence in the form and records nothing',
         apworldALibraryFetchFailurePrintsItsSentence],
     ['apworld-a-ready-made-room-that-loses-an-event-warns',
-        'APWorld hub: a ready-made room over L101 loses an event rules still ask for: it lands, and the block and the status line say so',
+        'APWorld hub: a ready-made room over L112 loses an event rules still ask for: it lands, and the block and the status line say so',
         apworldAReadyMadeRoomThatLosesAnEventWarns],
     ['apworld-a-ready-made-room-whose-rule-goes-too-does-not-warn',
         'APWorld hub: over L19 the only rule that asked for the lost event goes with the old room: no event line, the rooms\' line stays',

@@ -65,15 +65,17 @@ describe('the playthrough\'s obstacle events', () => {
 
     it('the committed rules carry exactly the fresh derivation\'s events, each an AP event in the open side', () => {
         const committed = eventsOf(RULES);
-        const all = [...withEventGates([...derived.events, ...locks.events, ...buttons.events, ...poles.events], talks.eventGates), ...talks.events,
-            ...ropes.events];
+        // ⛓ rules-near-side-fixes: an event's CREDITS (a second place to earn it) ride with it, holding ITS item.
+        const all = [...withEventGates([...derived.events, ...locks.events, ...locks.credits, ...buttons.events, ...poles.events, ...poles.credits],
+            talks.eventGates), ...talks.events, ...ropes.events];
         expect(committed.map((e) => e.name).sort()).toEqual(all.map((e) => e.name).sort());
         for (const ev of all) {
             const c = committed.find((x) => x.name === ev.name);
             expect(c.region, ev.name).toBe(ev.fields.side);
             for (const f of FIELDS) expect(c[f], `${ev.name} ${f}`).toEqual(ev.fields[f]);
-            expect(c).toMatchObject({ id: null, locked: true, event: true, item: { name: ev.name, type: 'Event' } });
-            expect(RULES.items['1'][ev.name]).toMatchObject({ id: null, event: true, groups: ['Event'] });
+            const item = ev.item ?? ev.name;
+            expect(c).toMatchObject({ id: null, locked: true, event: true, item: { name: item, type: 'Event' } });
+            expect(RULES.items['1'][item]).toMatchObject({ id: null, event: true, groups: ['Event'] });
             expect(c.access_rule).toEqual(ev.access_rule ?? { rule: 'True_' });
         }
     });
@@ -275,13 +277,43 @@ describe('the playthrough\'s obstacle events', () => {
         // L65's column is lit from both sides: Or both ways (ANDed with L63's on the shared door)
         expect(exit('level_65__r0c8', 'level_63__r6c9')).toEqual([{ rule: 'And', children: [swing('flag:L63:7'), or('flag:L65:0')] }]);
         expect(exit('level_63__r6c9', 'level_65__r0c8')).toEqual([{ rule: 'And', children: [or('flag:L63:7'), or('flag:L65:0')] }]);
-        // L101's landing lights it, the far side does not: in = the Spear way, out (after crossing from beyond) = the
-        // event, lit from r4c2
-        expect(exit('level_102__r5c9', 'level_101__r4c9')).toEqual([or('flag:L101:0')]);
-        expect(exit('level_101__r4c9', 'level_102__r5c9')).toEqual([has('flag:L101:0')]);
+        // L101's landing lights it, the far side does not. ⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21 "All three"): the
+        // stairs are FREE both ways — the pocket's sub-region r4c9 is entered beyond the DarkTrap only from r4c2 holding the
+        // Spear (where the event is earned), and everything of it beyond costs the Spear too (`pocketSeal`) — and the pocket
+        // earns the event itself (a CREDIT in r4c9, below).
+        expect(exit('level_102__r5c9', 'level_101__r4c9')).toEqual([{ rule: 'True_' }]);
+        expect(exit('level_101__r4c9', 'level_102__r5c9')).toEqual([{ rule: 'True_' }]);
         // nothing else asks for them
-        expect(gatesOf(RULES, new Set(Object.values(ev).map((e) => e.name))).length).toBe(6);
+        expect(gatesOf(RULES, new Set(Object.values(ev).map((e) => e.name))).length).toBe(4);
         expect(poles.skipped.every((x) => /its light kills no body/.test(x))).toBe(true);
+    });
+
+    // ⛓⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21 "All three"). The game earns two events from a second sub-region too
+    // (slice rules-strict-walkins: L60 from r5c9 with the Ghost Spear alone, tick 479; L101 from r4c9 by one Spear thrust,
+    // tick 18), so each gets a CREDIT there: its own name, the SAME item and flag. Derived (an across side's stand cells; a
+    // pocket's thrust stances), never listed — and exactly these two.
+    it('rules-near-side-fixes: L60 and L101 are earned from the near side too (a CREDIT each), and only they', () => {
+        const SPEAR = { rule: 'Has', args: { item_name: 'Ghost Spear' } };
+        const credits = [...locks.credits, ...poles.credits];
+        expect(credits.map((c) => [c.fields.event_id, c.fields.side, c.access_rule])).toEqual([
+            ['flag:L60:0', 'level_60__r5c9', SPEAR], ['flag:L101:0', 'level_101__r4c9', SPEAR]]);
+        const own = [...locks.events, ...poles.events];
+        for (const c of credits) {
+            const ev = own.find((e) => e.name === c.fields.credit_of);
+            expect(c.name).toBe(`${ev.name} (from ${c.fields.side})`);
+            expect(c.item).toBe(ev.name);
+            for (const f of ['event_id', 'event_kind', 'obstacle', 'action']) expect(c.fields[f], f).toEqual(ev.fields[f]);
+            expect(c.fields.side).not.toBe(ev.fields.side);
+            // committed: one item, counted once per place
+            expect(RULES.items['1'][ev.name]).toMatchObject({ max_count: 2 });
+            expect(RULES.itempool_counts['1'][ev.name]).toBe(2);
+        }
+    });
+
+    it('rules-near-side-fixes: a pocket door is freed only with a credit — L65\'s pocket passes the test unwitnessed and keeps its gates', () => {
+        expect(poles.freed.map((f) => `${f.region_id}/${f.exit_id}`).sort()).toEqual(['level_101/out_stairsup_144_96', 'level_102/out_stairsdown_160_96']);
+        expect(poles.unlanded.map((f) => `${f.event} ${f.region_id}/${f.exit_id}`).sort()).toEqual([
+            'L65 flag 0: lightpole@128,168 cleared level_63/out_teleporter_128_304', 'L65 flag 0: lightpole@128,168 cleared level_65/out_teleporter_128_0']);
     });
 
     it('rules watcher-event: the Watcher\'s talk is ONE event in L114\'s flag, gating the FinalDoor\'s event and its two crossings', () => {
@@ -343,7 +375,7 @@ describe('the playthrough\'s obstacle events', () => {
             expect(b.region).toBe(c.region);
             for (const f of FIELDS) expect(b[f], `${c.name} ${f}`).toEqual(c[f]);
             expect(b).toMatchObject({ id: null, event: true, locked: true });
-            expect(EXPORT.items['1'][c.name]).toMatchObject({ id: null, event: true });
+            expect(EXPORT.items['1'][c.item.name]).toMatchObject({ id: null, event: true });
         }
     });
 });
@@ -434,6 +466,9 @@ describe('encounter locks a side cannot clear — RULES rocklock-pocket', () => 
         expect(JSON.stringify(forth)).not.toContain('cleared');
         expect(back).toEqual({ rule: 'And', children: [...forth.children, { rule: 'Or', children: [has(event), has('Ghost Spear')] }] });
         expect(eventsOf(RULES).find((e) => e.name === event)).toMatchObject({ region: 'level_60__r5c0', event_kind: 'game_state' });
+        // ⛓ rules-near-side-fixes: and its CREDIT across the lock, where the Spear clears the room through it
+        expect(eventsOf(RULES).find((e) => e.credit_of === event)).toMatchObject({ region: 'level_60__r5c9', item: { name: event },
+            access_rule: has('Ghost Spear') });
     });
 
     it('L71: no side clears the room by walking, so each crossing pays the Spear and no event is minted', () => {

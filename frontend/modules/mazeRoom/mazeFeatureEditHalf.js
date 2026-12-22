@@ -168,7 +168,8 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
     one_sided_lock: half({
         fields: [{
             lib: 'obstacleLib',
-            /* ⛓ each entry `{name, side, probe?, opens_from?, rule?, local?}`; `local`: a name of the room's own, no AP event
+            /* ⛓ each entry `{name, side, probe?, opens_from?, raised_from?, rule?, local?}`; `raised_from` (the AP chest's one
+             * opening side) marks no lock, so it does not match here; `local`: a name of the room's own, no AP event
              * (a placed library room's, `mazeLibraryEntry.withoutEventNames`, or a lock made in the maze lab,
              * `mazeMechanisms`). */
             keys: ['events'],

@@ -2086,7 +2086,7 @@
             "id": "apworld-a-ready-made-room-that-loses-an-event-warns",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "LOST-EVENT-WARNING-1. A ready-made room over L101 of seedling_playthrough_maze (L101 and its neighbours only), through the real form: the replacement lands, the warning stands beside the block and in the status line, Undo takes both away. LOST-ROOM-WARNING-1: the line about the level's other regions, which have no room now, stands above it in both places."
+            "_comment": "LOST-EVENT-WARNING-1. A ready-made room over L112 of seedling_playthrough_maze (L112, its neighbours and the regions whose rules ask for the event only), through the real form: the replacement lands, the warning stands beside the block and in the status line, Undo takes both away. LOST-ROOM-WARNING-1: the line about the level's other regions, which have no room now, stands above it in both places."
         },
         {
             "id": "apworld-a-ready-made-room-whose-rule-goes-too-does-not-warn",

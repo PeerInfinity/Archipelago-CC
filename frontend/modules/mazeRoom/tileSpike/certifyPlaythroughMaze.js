@@ -275,6 +275,8 @@ export function certifyPlaythroughMaze(rules, helpers, {
                 continue;
             }
             if (!l.event || bound.has(l.name) || !l.obstacle) continue;
+            // ⛓ rules-near-side-fixes: a CREDIT (`credit_of`) is produced wherever its event is; its own name is never bound.
+            if (l.credit_of !== undefined) continue;
             // ⛓ A TALK is produced as a location on its NPC's talk circle (session tile-primitives-sphere-order-8): an item
             // cell like a press's. Calling it unproducible misnamed L113's finaldoor row (slice rules-certifier-tail).
             if (l.action?.verb === 'talk' && pressed.has(l.name)) continue;
@@ -286,10 +288,29 @@ export function certifyPlaythroughMaze(rules, helpers, {
     // ⛓ An inventory holding an EVENT whose location's own rule it fails is no AP state: the event was collected
     // when that rule held, and items only grow (the rule is read optimistically, so this skips no real state).
     // L24 → L12 r40c4 holding the tree's event without the Fire: the world walks through, AP says Fire — nobody does.
+    // ⛓ rules-near-side-fixes: an event earned in two places (a CREDIT, `credit_of`) is held rightly when EITHER place's rule held.
     const eventRule = new Map();
     for (const r of Object.values(REGIONS)) {
-        for (const l of r.locations ?? []) if (l.event) eventRule.set(l.item?.name ?? l.name, l.access_rule ?? { rule: 'True_' });
+        for (const l of r.locations ?? []) {
+            if (!l.event) continue;
+            const item = l.item?.name ?? l.name;
+            const rule = l.access_rule ?? { rule: 'True_' };
+            eventRule.set(item, eventRule.has(item) ? anyOf([eventRule.get(item), rule]) : rule);
+        }
     }
+    /**
+     * ⛓ rules-near-side-fixes — an event's PLACES in `world`: `{at, rule}` per location of its item among the world's
+     * members (its own and its credits, `credit_of`). A world with no shared members has the one place it is asked at.
+     */
+    const creditPlacesOf = (world, name, item, rule) => {
+        const members = world.sharedWorld?.regions ?? [name];
+        const places = members.flatMap((at) => (REGIONS[at]?.locations ?? [])
+            .filter((l) => l.event && (l.item?.name ?? l.name) === item).map((l) => ({ at, rule: l.access_rule ?? { rule: 'True_' } })));
+        return places.some((c) => c.at === name) ? places : [{ at: name, rule }, ...places];
+    };
+    /** A CREDIT whose event's own location stands in the same world is priced by that location's rows (`creditPlacesOf`). */
+    const pricedAsCredit = (world, l) => l.credit_of !== undefined
+        && (world.sharedWorld?.regions ?? []).some((at) => (REGIONS[at]?.locations ?? []).some((x) => x.name === l.credit_of));
     const impossible = (inv) => {
         const held = pointCounts(inv);
         return inv.some((i) => eventRule.has(i) && !optimistic(eventRule.get(i), held));
@@ -649,7 +670,12 @@ export function certifyPlaythroughMaze(rules, helpers, {
             // An EVENT location is asked without the event in hand: holding it, it was collected already (no question).
             const row = (label, atlas, minimal, event = null, permissiveEntry = null) => {
                 const derived = ruleFromMinimalSets(minimal);
-                const { asked, levels } = rowItems(out, atlas);
+                // ⛓ rules-near-side-fixes: an EVENT is earned at any of its places — its own location and its CREDITS
+                // (`credit_of`, the same item, `seedlingObstacleEvents.eventCreditAt`) — so its row asks whether the walk from
+                // `via` reaches ONE of them that its rule admits. One place (every event without a credit): the old question.
+                const places = event === null ? [{ at: name, rule: atlas }] : creditPlacesOf(world, name, event, atlas);
+                const askedRule = anyOf(places.map((c) => c.rule));
+                const { asked, levels } = rowItems(out, askedRule);
                 const fence = fencePermissive(permissiveEntry, derived, asked, levels);
                 const stricterOk = fence.excuse;
                 const own = event === null ? notHere : (inv) => inv.includes(event) || Boolean(notHere?.(inv));
@@ -657,7 +683,8 @@ export function certifyPlaythroughMaze(rules, helpers, {
                 const fresh = admittedFresh(world.sharedWorld.regions, via, asked);
                 const skip = fresh === null ? own : Object.assign((inv) => Boolean(own?.(inv)), { unadmittedFresh: fresh.unadmittedFresh });
                 return compareRow(label, via, asked, levels, (inv) => holds(derived, inv),
-                    (inv) => closure.reaches(via, name, inv) && holds(atlas, inv), skip, `${explain(atlas)}${fence.why}`, stricterOk);
+                    (inv) => places.some((c) => closure.reaches(via, c.at, inv) && holds(c.rule, inv)), skip,
+                    `${explain(askedRule)}${fence.why}`, stricterOk);
             };
             const exitTo = new Map(REGIONS[name].exits.map((e) => [e.name, e.connected_region]));
             const byTarget = new Map();
@@ -695,7 +722,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
         }
         if (walkIn) return; // its own arrival's pricing (`priceFrom`) names an unpriced location
         for (const l of REGIONS[name].locations ?? []) {
-            if (!priced.has(l.name)) problems.push(`${name}: location ${l.name} is not priced`);
+            if (!priced.has(l.name) && !pricedAsCredit(world, l)) problems.push(`${name}: location ${l.name} is not priced`);
         }
     };
 
@@ -984,7 +1011,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
         }
         const priced = new Set(out.targets.map((t) => t.locationName).filter(Boolean));
         for (const l of REGIONS[name].locations ?? []) {
-            if (priced.has(l.name)) continue;
+            if (priced.has(l.name) || pricedAsCredit(world, l)) continue;
             const item = l.item?.name ?? l.name;
             const elsewhere = boundIn.get(item);
             const why = unproducible.has(item) ? ` — the maze world cannot produce it (${unproducible.get(item)})`

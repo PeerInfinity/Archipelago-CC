@@ -118,8 +118,10 @@ describe('a ready-made room over every room that gives an event', () => {
             .toEqual(new Set(READY_MADE.map((m) => m.entry.entry_id)));
     });
 
-    it('warns at L19 and at L101 for every ready-made room', () => {
-        for (const region of ['level_19__r1c1', 'level_101__r0c6']) {
+    // ⛓ rules-near-side-fixes: L101's pole event is asked by no rule now (its two stairs are free), so L112's rock lock,
+    //   one event asked from another region (L113, by two exits), stands where L101 stood.
+    it('warns at L19 and at L112 for every ready-made room', () => {
+        for (const region of ['level_19__r1c1', 'level_112__r0c7']) {
             const here = placed.filter((x) => x.region === region);
             expect(here.map((x) => x.made.entry.entry_id)).toEqual(READY_MADE.map((m) => m.entry.entry_id));
             expect(new Set(here.map((x) => describeLostEvents(x.lost))).size).toBe(1);
@@ -174,8 +176,8 @@ describe('a Generate with a ready-made room, which brings its own rules', () => 
         expect(answers.quieter).toBeGreaterThan(0);
     });
 
-    it('L19: silent, for the one rule that asked went with the old room; L101: another region still asks', () => {
-        for (const [region, line] of [['level_19__r1c1', false], ['level_101__r0c6', true]]) {
+    it('L19: silent, for the one rule that asked went with the old room; L112: another region still asks', () => {
+        for (const [region, line] of [['level_19__r1c1', false], ['level_112__r0c7', true]]) {
             for (const made of READY_MADE) {
                 const res = generateWith(made, region);
                 expect(res.ok, res.error).toBe(true);
@@ -435,9 +437,10 @@ describe('the words', () => {
     // ⚖ the maintainer 2026-12-16T21:05:48Z (f0db5ddb-20ef-45f7-acc9-5d88c5d7a2d3): this form too, with the same limits
     // and endings as the two above.
     it('one event, several rules', () => {
-        expect(over('level_101__r0c6')).toBe('⚠ The old room gave the event "L101 flag 0: lightpole@144,64 cleared", and '
-            + 'nothing gives it now. 2 rules still ask for it: exit "level_101__r4c9 -> level_102__r5c9", exit '
-            + '"level_102__r5c9 -> level_101__r4c9". Those ways may stay shut in play.');
+        // ⛓ rules-near-side-fixes: L101's pole was this example until its two stairs went free; L112's rock lock now.
+        expect(over('level_112__r0c7')).toBe('⚠ The old room gave the event "L112 flag 1: rocklock@112,16 cleared", and '
+            + 'nothing gives it now. 2 rules still ask for it: exit "level_113 -> level_112__r0c7", exit '
+            + '"level_113 -> level_112__r0c7 #2". Those ways may stay shut in play.');
     });
 
     // ⚖ the maintainer 2026-12-16T21:50:34Z (c486f3d3-7625-49cc-818b-982b3ade4ffd): the three variants below — "And 1

@@ -130,13 +130,14 @@ describe('the barrier cut reads the departure from the doc\'s connections', () =
             // E1's repro threw here ("the atlas has no connection level_102/out_stairsdown_160_96 -> level_101").
             const btn0 = P.playthroughButtonEvents(doc0).exitGates;
             expect(diff(btn0, P.playthroughButtonEvents(doc).exitGates)).toEqual({ gone: [], added: [] });
-            const before = P.playthroughInRoomPoleEvents(doc0).exitGates;
-            const after = P.playthroughInRoomPoleEvents(doc).exitGates;
-            expect(moved(before, after)).toEqual({ gone: [dep(POCKET_STAIR)], added: [dep(d)] });
-            // Only the pocket's departure moved: every other gate of the layer is the same row.
+            // The pocket's departure is one of the barrier's doors: since slice rules-near-side-fixes it is FREED (everything
+            // of r4c9 beyond the pocket already costs the pole), so it moves in `freed`, and the gated rest stays put.
+            const p0 = P.playthroughInRoomPoleEvents(doc0), p1 = P.playthroughInRoomPoleEvents(doc);
+            expect(moved(p0.exitGates, p1.exitGates)).toEqual({ gone: [], added: [] });
+            expect(moved(p0.freed, p1.freed)).toEqual({ gone: [dep(POCKET_STAIR)], added: [dep(d)] });
+            // No gate of the layer moved: the departure is free on either side of the swap.
             const layer = diff(P.playthroughEventLayer(doc0).exitGates, P.playthroughEventLayer(doc).exitGates);
-            expect(layer.gone.map((s) => s.split(' ')[0])).toEqual([dep(POCKET_STAIR)]);
-            expect(layer.added.map((s) => s.split(' ')[0])).toEqual([dep(d)]);
+            expect(layer).toEqual({ gone: [], added: [] });
             expect(diff(P.playthroughRopeEvents(doc0).exitGates, P.playthroughRopeEvents(doc).exitGates)).toEqual({ gone: [], added: [] });
         });
     }

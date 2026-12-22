@@ -163,12 +163,16 @@ describe('the vanilla arm\'s map — seedling_playthrough, every name accounted 
 });
 
 describe('⛓ OBSTACLE EVENTS — a game-state event is the map\'s THIRD class (neither a pickup nor a refusal)', () => {
-    const gameState = [...locationsOf(PT).values()].filter((l) => l.event_kind === 'game_state').map((l) => l.name).sort();
+    const gameStateAll = [...locationsOf(PT).values()].filter((l) => l.event_kind === 'game_state');
+    const gameState = gameStateAll.filter((l) => l.credit_of === undefined).map((l) => l.name).sort();
+    const credits = gameStateAll.filter((l) => l.credit_of !== undefined);
 
-    it('BOUND: entries + refusals + events = every location; the events are exactly the rules\' game_state ones', () => {
+    // ⛓ rules-near-side-fixes: an event CREDIT (`credit_of`) is the map's FOURTH class, `credits`.
+    it('BOUND: entries + refusals + events + credits = every location; the events are exactly the rules\' game_state ones', () => {
         expect(gameState.length).toBeGreaterThan(0);
         expect(MAP.events.map((e) => e.location).sort()).toEqual(gameState);
-        expect(MAP.entries.length + MAP.refused.length + MAP.events.length).toBe(locationsOf(PT).size);
+        expect(MAP.credits.map((e) => e.location).sort()).toEqual(credits.map((l) => l.name).sort());
+        expect(MAP.entries.length + MAP.refused.length + MAP.events.length + MAP.credits.length).toBe(locationsOf(PT).size);
         for (const e of MAP.events) {
             const loc = locationsOf(PT).get(e.location);
             expect(e).toMatchObject({ eventId: loc.event_id, level: loc.obstacle.level, tag: loc.obstacle.tag, side: loc.side });
@@ -188,6 +192,22 @@ describe('⛓ OBSTACLE EVENTS — a game-state event is the map\'s THIRD class (
                 presser: { level: 38, class: 'buttonroom', x: 32, y: 48 } } });
         // every event is a goal (none refused at the map) — whether the solver executes it is the mapping's question
         for (const e of MAP.events) expect(resolveSeedlingAtlasGoal({ kind: 'location', name: e.location }, MAP, {}).goal?.event).toBeTruthy();
+    });
+
+    it('⛓ rules-near-side-fixes — a CREDIT walks to its event\'s flag from its OWN side; the collector never lists it', () => {
+        expect(credits.length).toBeGreaterThan(0);
+        const { events } = runtimeEventsOf(PT);
+        for (const loc of credits) {
+            const c = MAP.credits.find((e) => e.location === loc.name);
+            const ev = MAP.events.find((e) => e.location === loc.credit_of);
+            expect(c).toMatchObject({ creditOf: loc.credit_of, eventId: ev.eventId, level: ev.level, tag: ev.tag, side: loc.side });
+            expect(c.side).not.toBe(ev.side);
+            const r = resolveSeedlingAtlasGoal({ kind: 'location', name: loc.name }, MAP, {});
+            expect(r.goal).toEqual(atlasEventGoal(c, MAP.regions.get(loc.side).level, loc.name));
+            expect(r.goal.event).toEqual(resolveSeedlingAtlasGoal({ kind: 'location', name: ev.location }, MAP, {}).goal.event);
+            expect(events.filter((e) => e.location === loc.name)).toEqual([]);
+            expect(events.filter((e) => e.eventId === ev.eventId)).toHaveLength(1);
+        }
     });
 
     it('⛓ EVENT GOALS — an event record with no obstacle cell is refused BY NAME at the map (none is guessed)', () => {
@@ -210,10 +230,10 @@ describe('⛓ OBSTACLE EVENTS — a game-state event is the map\'s THIRD class (
         expect(map.entries.map((e) => e.location)).not.toContain(loc.name);
         expect(map.refused.find((r) => r.location === loc.name)?.why).toMatch(/kind "some_future_kind".*not bound as a pickup/);
         expect(resolveSeedlingAtlasGoal({ kind: 'location', name: loc.name }, map, {}).goal).toBeUndefined();
-        expect(map.entries.length + map.refused.length + map.events.length).toBe(locationsOf(rules).size);
+        expect(map.entries.length + map.refused.length + map.events.length + map.credits.length).toBe(locationsOf(rules).size);
         // and a kindless event is not the playback map's at all
         expect(runtimeEventsOf({ regions: { 1: { R: { locations: [{ name: 'logic', id: null, event: true }] } } } }))
-            .toEqual({ events: [], refused: [] });
+            .toEqual({ events: [], credits: [], refused: [] });
     });
 });
 

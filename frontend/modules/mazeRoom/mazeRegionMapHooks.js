@@ -78,26 +78,53 @@ function rulesLocationNames(rules, playerId) {
     return set;
 }
 
+const creditCache = new WeakMap();
+/**
+ * ⛓ rules-near-side-fixes — event name → the names of its CREDITS (`credit_of`, a second AP place of the same event),
+ * from the slot's rules; empty without rules. A credit has no maze place of its own: the maze raises its event.
+ */
+function rulesCreditsOf(rules, playerId) {
+    const regions = rules?.regions?.[String(playerId)];
+    if (!regions || typeof regions !== 'object') return new Map();
+    let map = creditCache.get(regions);
+    if (!map) {
+        map = new Map();
+        for (const r of Object.values(regions)) {
+            for (const l of r?.locations ?? []) {
+                if (typeof l?.credit_of === 'string' && typeof l?.name === 'string') map.set(l.credit_of, [...(map.get(l.credit_of) ?? []), l.name]);
+            }
+        }
+        creditCache.set(regions, map);
+    }
+    return map;
+}
+
 /**
  * ⛓ `compositeMap.locationTiles(region, ctx)` → `[{location, x, y, kind}]` in the level's tiles: each placed item's
  * `locationName` at its tile (`kind: 'item'`), then each placed rope's `event` and each atlas obstacle's `events[].name`
  * at that obstacle's tile, then each button's latched event at the button (`kind: 'event'`).
  * With `ctx.rules`, only names the slot's rules list as locations (any region: a shared level's payload carries
  * every member's items), so a square always selects a real location. One tile per name (the first).
+ * ⛓ rules-near-side-fixes: an event's CREDITS (the rules' `credit_of`) sit on their event's tile, after it.
  * @param {{region_id, playable_payload}} region
  * @param {{rules?, playerId?}} [ctx]
  */
 export function mazeLocationTiles(region, { rules = null, playerId = null } = {}) {
     const p = region?.playable_payload ?? null;
     const known = rulesLocationNames(rules, playerId);
+    const credits = rulesCreditsOf(rules, playerId);
     const out = [];
     const seen = new Set();
-    const push = (location, x, y, kind) => {
+    const pushOne = (location, x, y, kind) => {
         if (typeof location !== 'string' || location === '' || seen.has(location)) return;
         if (!Number.isInteger(x) || !Number.isInteger(y)) return;
         if (known && !known.has(location)) return;
         seen.add(location);
         out.push({ location, x, y, kind });
+    };
+    const push = (location, x, y, kind) => {
+        pushOne(location, x, y, kind);
+        if (kind === 'event') for (const c of credits.get(location) ?? []) pushOne(c, x, y, kind);
     };
     for (const it of Array.isArray(p?.items) ? p.items : []) push(it?.locationName, it?.x, it?.y, 'item');
     const lib = p?.obstacleLib ?? {};

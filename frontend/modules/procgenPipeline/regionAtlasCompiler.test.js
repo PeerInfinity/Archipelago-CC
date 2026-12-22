@@ -1133,3 +1133,29 @@ describe('compileRegionAtlas — internal exit gates', () => {
         expect(() => compileFixture({ internalExitGates: [g, g] })).toThrow(/two internal exit gates/);
     });
 });
+
+// ⛓⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21, "All three") — an event's CREDIT: a second location holding the SAME
+// event item (`fields.credit_of`, `seedlingObstacleEvents.eventCreditAt`), minted once and counted once per location.
+describe('derived events — a CREDIT holds its event\'s own item', () => {
+    const EV = 'L9 flag 0: lock@0,0 cleared';
+    const own = { region_id: 'overworld_south', sub_region: 'shore', name: EV, fields: { event_id: 'flag:L9:0', event_kind: 'game_state' } };
+    const credit = (over = {}) => ({ region_id: 'overworld_south', sub_region: 'island', name: `${EV} (from overworld_south__island)`, item: EV,
+        access_rule: { rule: 'Has', args: { item_name: 'Progressive Swim' } }, fields: { event_id: 'flag:L9:0', event_kind: 'game_state', credit_of: EV }, ...over });
+
+    it('two locations, one item: counted twice, both holding it', () => {
+        const { rules } = compileFixture({ events: [own, credit()] });
+        const locs = Object.values(regionsOf(rules)).flatMap((r) => r.locations).filter((l) => l.item?.name === EV);
+        expect(locs.map((l) => l.name)).toEqual([EV, `${EV} (from overworld_south__island)`]);
+        expect(locs[1]).toMatchObject({ event: true, locked: true, id: null, credit_of: EV, event_id: 'flag:L9:0' });
+        expect(regionsOf(rules).overworld_south__island.locations.some((l) => l.credit_of === EV)).toBe(true);
+        expect(rules.items['1'][EV]).toMatchObject({ id: null, event: true, max_count: 2 });
+        expect(rules.itempool_counts['1'][EV]).toBe(2);
+    });
+
+    it('a credit of an event this compile did not mint, or of another flag, is refused; a plain reuse of the item still collides', () => {
+        expect(() => compileFixture({ events: [credit()] })).toThrow(/did not mint/);
+        expect(() => compileFixture({ events: [own, credit({ fields: { event_id: 'flag:L9:1', credit_of: EV } })] })).toThrow(/did not mint/);
+        const { fields, ...plain } = credit();
+        expect(() => compileFixture({ events: [own, { ...plain, fields: { event_id: 'flag:L9:0' } }] })).toThrow(/collides with another item/);
+    });
+});
