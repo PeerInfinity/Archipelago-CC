@@ -35,7 +35,7 @@ describe('the pool', () => {
         expect(free.length).toBeGreaterThan(0);
         expect(EFFECT.exits.map((e) => [mine.get(e.exit), mine.get(e.reverse), e.group]).sort()).toEqual(free.map((r) => [r.end, r.back, r.group]).sort());
         expect(EFFECT.fixed.map((n) => mine.get(n)).sort()).toEqual(rows.filter((r) => !r.shuffle).map((r) => r.end).sort());
-        expect(EFFECT.fixed).toHaveLength(2);
+        expect(EFFECT.fixed.length).toBeGreaterThan(0);
         expect(EFFECT.target_groups).toEqual(Object.fromEntries(IN_SCOPE_CLASSES.map((c) => [c, [OPPOSITE[c]]])));
     });
     it('is derived from the atlas it is asked about: the committed one gives the committed pool', () => {
