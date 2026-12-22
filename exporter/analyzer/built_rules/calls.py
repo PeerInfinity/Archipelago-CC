@@ -18,7 +18,7 @@ from .plain import CONTAINERS, KEYS, NATIVE, PLAIN_METHODS, core_behaviour, is_o
 from .source import assigned_names, function_node
 from .values import (
     Cond, Counted, MISSING, Maybe, Num, POISON, STATE, Sym, TooLarge, add, answer_like, both, choose, compare,
-    either, full_node, has, has_from_list_unique, is_whole, method_node, negate, opaque, plus, simple, to_num)
+    either, full_node, has, has_from_list_unique, in_order, is_whole, method_node, negate, opaque, plus, simple, to_num)
 
 logger = logging.getLogger(__name__)
 
@@ -126,13 +126,13 @@ class CallReader:
     # -- answers ------------------------------------------------------------------------------
     def truth(self, value: Any) -> Any:
         if isinstance(value, Cond):
-            return Cond(value.node, value.size)
+            return value.as_soft(False)
         if isinstance(value, Num):
             return compare(value, '!=', 0)
         if isinstance(value, (types.FunctionType, types.MethodType, Closure, StateMethod)):
             return True
         if type(value) in CONTAINERS and value and all(isinstance(v, Maybe) for v in value):
-            return either(*[v.guard for v in value])
+            return either(*[v.guard for v in in_order(value)])
         if type(value) in CONTAINERS or type(value) is dict:
             return bool(value)
         if in_reader(value) and not isinstance(value, Made):
@@ -564,7 +564,8 @@ class CallReader:
                 return self.own([Maybe(compare(end, '>', i), i) for i in range(first, self.most(end))])
             if name == 'len' and len(args) == 1 and type(args[0]) in CONTAINERS \
                     and any(isinstance(v, Maybe) for v in args[0]):
-                values = [(v.guard, v.value) if isinstance(v, Maybe) else (True, v) for v in args[0]]
+                values = [(v.guard, v.value) if isinstance(v, Maybe) else (True, v)
+                          for v in in_order(args[0])]
                 if type(args[0]) not in (list, tuple):  # a set has each of them once
                     once: Dict[Any, Any] = {}
                     for guard, v in values:

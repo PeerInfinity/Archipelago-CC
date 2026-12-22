@@ -9,7 +9,7 @@ from .calls import CallReader, Closure, Frame, Made, ProgItems
 from .plain import BINARY, COMPARE, CONTAINERS, KEYS, NUMBER_COMPARE, OP_TEXT, is_option, is_plain, plain
 from .values import (
     Cond, MISSING, Maybe, Num, POISON, Poison, STATE, Sym, TooLarge, add, answer_like, both, choose, compare,
-    constant_node, either, full_node, is_whole, negate, opaque, plus, simple, to_num)
+    constant_node, either, full_node, in_order, is_whole, negate, opaque, plus, simple, to_num)
 
 MAX_STEPS = 200_000
 WRAPPED = types.WrapperDescriptorType
@@ -340,12 +340,12 @@ class BuiltRuleReader(CallReader):
         joined = choose(test, result, other) if stop else choose(test, other, result)
         if joined is POISON:  # which value it is can't be said, but whether it counts as true can
             truth = (either if stop else both)(test, self.truth(other))
-            return Cond(truth.node, truth.size, True) if isinstance(truth, Cond) else truth
+            return truth.as_soft(True) if isinstance(truth, Cond) else truth
         if isinstance(result, Cond) and not result.soft and answer_like(other):
             # `a or b` and `a and b` of answers need no "not a"
             short = either(test, self.truth(other)) if stop else both(test, self.truth(other))
             soft = other is None or getattr(other, 'soft', False)
-            return Cond(short.node, short.size, soft) if isinstance(short, Cond) else short
+            return short.as_soft(soft) if isinstance(short, Cond) else short
         return joined
 
     def eval_IfExp(self, node: ast.IfExp, frame: Frame) -> Any:
@@ -432,7 +432,7 @@ class BuiltRuleReader(CallReader):
                 and any(isinstance(v, Maybe) for v in right):
             plain(left, 'in')  # compared below by Python's own ==
             found = either(*[(v.guard if plain(v.value, 'in') == left else False) if isinstance(v, Maybe)
-                             else plain(v, 'in') == left for v in right])
+                             else plain(v, 'in') == left for v in in_order(right)])
             return found if isinstance(op, ast.In) else negate(found)
         if isinstance(op, (ast.In, ast.NotIn)):
             inside = self.special(right, '__contains__')

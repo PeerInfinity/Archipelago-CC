@@ -6,6 +6,7 @@ Every rule here is made up. Each one that can be read is compared with the real 
 import dataclasses
 import functools
 import itertools
+import json
 import logging
 import math
 import operator
@@ -15,9 +16,9 @@ from pathlib import Path
 
 import pytest
 
-from BaseClasses import CollectionState, MultiWorld, Region
+from BaseClasses import CollectionState, Item, ItemClassification, MultiWorld, Region
 from exporter.analyzer.built_rules import BuiltRuleReader, Unreadable
-from exporter.analyzer.rule_completeness import PAGE_HELPERS, PAGE_NAMES, PAGE_RULES, RuleCompleteness, unread_params
+from exporter.analyzer.rule_completeness import PAGE_HELPERS, PAGE_NAMES, PAGE_RULES, RuleCompleteness, UNREADABLE_KINDS, unread_params
 from exporter.rule_repair import RuleSources, reread_rules
 
 P = 1
@@ -252,6 +253,24 @@ def tenths(state):
     return total
 
 
+def weights_until_enough(state, need):
+    total = 0.0
+    for item, weight in (("C", 0.35), ("B", 0.2), ("A", 0.15), ("D", 0.1)):
+        for _ in range(state.count(item, P)):
+            total += weight
+            if total >= need:
+                return True
+    return False
+
+
+def one_fraction_or_another(state):
+    if state.has("A", P):
+        share = 0.3 * state.count("C", P) + 0.1
+    else:
+        share = 0.1 * state.count("B", P) + 0.2 * state.count("C", P)
+    return share
+
+
 def imports_inside(state):
     from math import ceil as up
     import itertools as it
@@ -348,6 +367,9 @@ READABLE = {
     "rounded": lambda state: int(state.count("C", P) / 2) == 1 and math.ceil(state.count("C", P) / 2) == 2,
     **{f"tenths, {n}": lambda state, n=n: tenths(state) >= n / 10 for n in range(1, 9)},
     **{f"tenths from the other side, {n}": lambda state, n=n: n / 10 - 0.1 <= tenths(state) - 0.1 for n in range(1, 9)},
+    **{f"a choice of fractions, {n}": lambda state, n=n: one_fraction_or_another(state) * 10 >= n
+       for n in range(1, 11)},
+    "a sum of fractions less another": lambda state: 1 - tenths(state) - (0.2 * state.count("C", P) + 0.1) > 0.3,
     "a fraction of a sum": lambda state: (state.count("C", P) + state.count("B", P)) * 0.7 >= 2.1,
     "doubled, then a fraction": lambda state: state.count("C", P) * 2 * 0.35 >= 2.1,
     "a number is not None": lambda state: state.count("C", P) is not None and state.has("A", P),
@@ -379,6 +401,22 @@ def test_a_long_sum_is_no_deep_one():
         return 1 + max(map(depth, node.values())) if isinstance(node, dict) else 0
     node = BuiltRuleReader(P).read(lambda state: sum(n * state.count(f"Item {n}", P) for n in range(1, 300)) >= 9)
     assert depth(node) < 30
+
+
+class Everything:
+    """A world with two C and one of the other letters."""
+    def __init__(self):
+        self.multiworld = MultiWorld(1)
+        self.multiworld.itempool = [Item(k, ItemClassification.progression, 1, P) for k in "ABCCD"]
+        self.item_name_to_id = dict.fromkeys("ABCD", 1)
+
+
+@pytest.mark.parametrize("need", [n / 20 for n in range(1, 40)])
+def test_a_loop_as_long_as_a_count(need):
+    """As in Overcooked! 2, where the weights are fractions."""
+    node = BuiltRuleReader(P, None, Everything()).read(lambda state: weights_until_enough(state, need))
+    for items in (i for i in INVENTORIES if i["B"] < 2 and i["C"] < 3):
+        assert answer(node, Inventory(items)) == weights_until_enough(Inventory(items), need), items
 
 
 def test_reaching_a_place():
@@ -558,6 +596,17 @@ def test_an_incomplete_rule(sign):
     completeness = RuleCompleteness(HELPERS)
     for _ in range(2):  # the second answer comes from what it remembers
         assert sign in completeness.missing(INCOMPLETE[sign])
+
+
+def test_the_kinds_without_a_readable_form():
+    registry = json.loads((FRONTEND.parent.parent / "schema" / "rule-kinds.json").read_text())
+    assert UNREADABLE_KINDS == set(registry["known_gaps"]["js.ast"])
+    error = {"type": "error", "message": "?"}
+    completeness = RuleCompleteness({**HELPERS, "bad": {"params": [], "body": {"type": "not", "condition": error}},
+                                     "calls_bad": helper("bad")})
+    for rule in (error, {"type": "and", "conditions": [check("A"), error]}, helper("calls_bad")):
+        assert completeness.unreadable(rule)
+    assert not any(completeness.unreadable(rule) for rule in COMPLETE)
 
 
 def test_the_page_answers_the_kinds_listed_for_it():

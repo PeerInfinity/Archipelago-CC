@@ -1,13 +1,16 @@
 """Values that depend on the state, and how `and`, `or`, `not`, sums and comparisons join them into rule nodes."""
 
+import itertools
 import math
 from functools import partial
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from ..custom_rules import Unreadable
 from .plain import NUMBER_COMPARE, is_plain
 
 MAX_NODES = 3_000
+# Fractions are added one after the other, so each is one level deeper in the file
+MAX_STEPS_IN_A_ROW = 100
 
 
 class TooLarge(Unreadable):
@@ -35,13 +38,18 @@ class Sym:
 
 class Cond(Sym):
     """A yes/no answer. `soft`: where it is "no", Python may have None instead of False."""
-    __slots__ = ('node', 'size', 'soft', 'parts')
+    __slots__ = ('node', 'size', 'soft', 'parts', 'opposite')
 
-    def __init__(self, node: Dict[str, Any], size: int, soft: bool = False, parts: Optional[List['Cond']] = None):
+    def __init__(self, node: Dict[str, Any], size: int, soft: bool = False, parts: Optional[List['Cond']] = None,
+                 opposite: Optional['Cond'] = None):
         if size > MAX_NODES:
             raise TooLarge('the rule grows too large')
         self.node, self.size, self.soft = node, size, soft
         self.parts = parts  # of an `and` or `or`, where they are known
+        self.opposite = opposite  # what this was turned from, so that turning it again gives the same node
+
+    def as_soft(self, soft: bool) -> 'Cond':
+        return self if self.soft is soft else Cond(self.node, self.size, soft, self.parts, self.opposite)
 
 
 class Num(Sym):
@@ -64,10 +72,18 @@ class Counted:
 
 class Maybe:
     """An element that is in its collection only where `guard` is true."""
-    __slots__ = ('guard', 'value')
+    __slots__ = ('guard', 'value', 'number')
+    _numbers = itertools.count()
 
     def __init__(self, guard: Any, value: Any):
-        self.guard, self.value = guard, value
+        self.guard, self.value, self.number = guard, value, next(self._numbers)
+
+
+def in_order(values: Iterable[Any]) -> List[Any]:
+    """The elements of a collection that can have a Maybe among them; those of a set in an order of their own."""
+    if isinstance(values, (list, tuple)):
+        return list(values)
+    return sorted(values, key=lambda v: (1, v.number, '') if isinstance(v, Maybe) else (0, 0, str(v)))
 
 
 def full_node(value: Any) -> Dict[str, Any]:
@@ -92,10 +108,20 @@ def plus(a: Any, b: Any, sign: int = 1) -> Any:
         return simple(add(to_num(a), to_num(b), sign))
     if not isinstance(b, Sym) and b == 0:
         return a
-    if not isinstance(a, Sym) and a == 0 and sign == 1:
-        return b
-    return opaque({'type': 'binary_op', 'left': full_node(a), 'op': '+' if sign == 1 else '-',
-                   'right': full_node(b)}, [a, b], False)
+    # Fractions: each part is added after the ones before it, as the game does
+    left, right = in_steps(to_num(a)), to_num(b)
+    if len(right.terms) == 1 and right.const == 0:
+        return Num(0, left + [(right.terms[0][0] * sign, right.terms[0][1])])
+    if not right.terms:
+        return Num(right.const * sign, left)
+    return Num(0, left + [(sign, Counted(full_node(b), 1 + sum(_size(t) for _, t in right.terms), None, is_whole(b)))])
+
+
+def in_steps(num: 'Num') -> List[Tuple[Any, Any]]:
+    """The terms of a number, with its constant as the last of them."""
+    if num.const == 0:
+        return list(num.terms)
+    return [*num.terms, (1, Counted(constant_node(num.const), 1, None, isinstance(num.const, int)))]
 
 
 def opaque(node: Dict[str, Any], of: List[Any], whole: bool) -> 'Num':
@@ -148,7 +174,7 @@ def _join(kind: str, values: List[Any]) -> Any:
     if not parts:
         return not absorbing
     if len(parts) == 1:
-        return Cond(parts[0].node, parts[0].size)
+        return parts[0].as_soft(False)
     return Cond({'type': kind, 'conditions': [p.node for p in parts]}, 1 + sum(p.size for p in parts), parts=parts)
 
 
@@ -188,6 +214,8 @@ def either(*values: Any) -> Any:
 def negate(value: Any) -> Any:
     if isinstance(value, bool):
         return not value
+    if value.opposite is not None:
+        return value.opposite
     if value.node['type'] == 'not':
         return Cond(value.node['condition'], value.size - 1)
     kind = value.node['type']
@@ -198,7 +226,7 @@ def negate(value: Any) -> Any:
             other = 'or' if kind == 'and' else 'and'
             turned = [t for p in parts for t in _parts(other, negate(p))]
             return Cond({'type': other, 'conditions': [t.node for t in turned]}, 1 + sum(t.size for t in turned),
-                        parts=turned)
+                        parts=turned, opposite=value.as_soft(False))
     return Cond({'type': 'not', 'condition': value.node}, value.size + 1)
 
 
@@ -279,7 +307,14 @@ def num_node(num: Num) -> Dict[str, Any]:
         else:
             node = {'type': 'binary_op', 'left': term.node, 'op': '*', 'right': constant_node(factor)}
         parts.append(node)
-    return _sum(parts)
+    if is_whole(Num(0, num.terms)):
+        return _sum(parts)
+    if len(parts) > MAX_STEPS_IN_A_ROW:
+        raise TooLarge('a sum of too many fractions')
+    result = parts[0]
+    for part in parts[1:]:
+        result = {'type': 'binary_op', 'left': result, 'op': '+', 'right': part}
+    return result
 
 
 def _sum(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -339,26 +374,51 @@ def choose(test: Any, yes: Any, no: Any) -> Any:
             result = either(both(test, yes or False), both(negate(test), no or False)) \
                 if yes is not True and no is not False else \
                 (either(test, no or False) if yes is True else both(test, yes or False))
-            return Cond(result.node, result.size, soft) if isinstance(result, Cond) else (
+            return result.as_soft(soft) if isinstance(result, Cond) else (
                 result if not soft else POISON)
         return None
     if _number_like(yes) and _number_like(no):
+        if not (is_whole(yes) and is_whole(no)):
+            return _choose_fraction(test, yes, no)
         low = to_num(no)
         diff = add(to_num(yes), low, -1)
         gated: List[Tuple[Any, Any]] = [(diff.const, test)] if diff.const else []
-        for factor, term in diff.terms:
-            if isinstance(term, Cond):
-                inner = both(test, term)
-                if isinstance(inner, Cond):
-                    gated.append((factor, inner))
-            else:
-                gated.append((factor, Counted({'type': 'conditional', 'test': test.node, 'if_true': term.node,
-                                                'if_false': constant_node(0)}, 2 + test.size + term.size)))
-        return simple(add(low, Num(0, gated)))
+        return simple(add(low, Num(0, gated + _where(test, diff.terms))))
     if type(yes) is type(no) and is_plain(yes) and is_plain(no) and not isinstance(yes, (list, dict, set)) \
             and yes == no:
         return yes
     return POISON
+
+
+def _where(test: Any, terms: List[Tuple[Any, Any]]) -> List[Tuple[Any, Any]]:
+    """The terms, each 0 where `test` is not true."""
+    gated: List[Tuple[Any, Any]] = []
+    for factor, term in terms:
+        if isinstance(term, Cond):
+            inner = both(test, term)
+            if inner is not False:
+                gated.append((factor, inner))
+        elif term.node['type'] == 'constant':
+            gated.append((factor * term.node['value'], test))
+        else:
+            gated.append((factor, Counted({'type': 'conditional', 'test': test.node, 'if_true': term.node,
+                                            'if_false': constant_node(0)},
+                                           2 + test.size + term.size, None, term.whole)))
+    return gated
+
+
+def _choose_fraction(test: Any, yes: Any, no: Any) -> Any:
+    """The same for fractions. Mostly one side has gone on adding where the other stopped."""
+    a, b = in_steps(to_num(yes)), in_steps(to_num(no))
+    same = 0
+    while same < min(len(a), len(b)) and a[same][0] == b[same][0] and _same(a[same][1], b[same][1]):
+        same += 1
+    if same == len(b):
+        return Num(0, b + _where(test, a[same:]))
+    if same == len(a):
+        return Num(0, a + _where(negate(test), b[same:]))
+    return opaque({'type': 'conditional', 'test': test.node, 'if_true': full_node(yes), 'if_false': full_node(no)},
+                  [test, yes, no], False)
 
 
 def answer_like(value: Any) -> bool:

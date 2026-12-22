@@ -33,6 +33,8 @@ PAGE_RULES = frozenset({
     'AST_weighted_count_true', 'Attribute', 'Constant', 'Count', 'CountCheck', 'CountGroupUnique',
     'EntranceAccessRule', 'ItemCheck', 'List', 'Name', 'StateMethod', 'Tuple', 'WorldAttribute', 'bool',
     'unique_count', 'weighted_sum'})
+# Kinds that say the analyzer found no form for a part of the rule; the page answers none of them
+UNREADABLE_KINDS = frozenset({'error', 'setting_in', 'unknown'})
 
 _YES_NO = frozenset({'item_check', 'and', 'or', 'not', 'compare', 'can_reach'})
 
@@ -67,6 +69,20 @@ class RuleCompleteness:
     def missing(self, rule: Any) -> Optional[str]:
         """What the rule lacks, in words; None if nothing is visibly missing."""
         return self._missing(rule, ())
+
+    def unreadable(self, rule: Any) -> bool:
+        """Has a part of the rule, or of a helper it calls, no form that the page can read?"""
+        seen: Set[str] = set()
+        todo = [rule]
+        while todo:
+            for node in _nodes(todo.pop()):
+                name = node.get('name')
+                if node.get('type') in UNREADABLE_KINDS:
+                    return True
+                if node.get('type') == 'helper' and name in self.helpers and name not in seen:
+                    seen.add(name)
+                    todo.append(self.helpers[name])
+        return False
 
     def _missing(self, rule: Any, params: Iterable[str]) -> Optional[str]:
         nodes = list(_nodes(rule))

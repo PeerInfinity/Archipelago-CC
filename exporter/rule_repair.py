@@ -5,7 +5,8 @@ While the regions are processed, RuleSources remembers which function each rule 
 finished (after the helpers and the game's own exporter file), `reread_rules` puts in what BuiltRuleReader reads,
 with the game's named functions kept as helpers. A rule the reader can't read stays as it is.
 
-If that makes the player's file too large (`largest_allowed`), only the visibly incomplete rules are read again.
+If that makes the player's file too large (`largest_allowed`), only the visibly incomplete rules are read again,
+unless that would leave a rule the page can't read: large and right is better than small and wrong.
 """
 
 import json
@@ -25,8 +26,8 @@ Place = Tuple[int, str, str, str]
 # notices. Beyond both, a game gets a slow download and nothing for it.
 MAX_GROWTH_FACTOR = 2
 MAX_GROWTH_BYTES = 1_000_000
-# Only ends a runaway: the largest file known has 17 MB
-MAX_INCOMPLETE_BYTES = 100_000_000
+# Only ends a runaway. It is counted without spaces; the largest file known has 17 MB with them
+RUNAWAY_BYTES = 20_000_000
 
 
 def largest_allowed(size: int) -> int:
@@ -77,11 +78,13 @@ class RuleRereading:
         self.export_data, self.player, self.world = export_data, player, world
         self.file_size = file_size
         self.had_helpers = str(player) in (export_data.get('helpers') or {})
+        self.no_helpers = 'helpers' not in export_data
         self.old_helpers = self.own('helpers')
         self.regions = self.own('regions')
         # What the page can count beside items: progressive items and counters it follows
         self.resolved = texts([self.own('progression_mapping'), self.own('game_info')])
         self.found: Counter = Counter()
+        self.completeness = RuleCompleteness(self.old_helpers, self.own('world'), sources.find_helper.get(player))
         self.spots = self.find_spots(sources)
         self._old_size: Optional[int] = None
 
@@ -90,7 +93,7 @@ class RuleRereading:
 
     def find_spots(self, sources: RuleSources) -> List[Spot]:
         known = sources.of(self.player)
-        completeness = RuleCompleteness(self.old_helpers, self.own('world'), sources.find_helper.get(self.player))
+        completeness = self.completeness
         spots = []
         for region_name, region in self.regions.items():
             for kind in ('locations', 'exits'):
@@ -184,8 +187,10 @@ class RuleRereading:
                 spot.data['access_rule'] = spot.today
         if self.had_helpers:
             self.export_data['helpers'][str(self.player)] = self.old_helpers
-        else:
-            (self.export_data.get('helpers') or {}).pop(str(self.player), None)
+        elif 'helpers' in self.export_data:
+            self.export_data['helpers'].pop(str(self.player), None)
+            if not self.export_data['helpers'] and self.no_helpers:
+                del self.export_data['helpers']
 
     def size_with(self, reading: Reading) -> int:
         assert self.file_size is not None
@@ -205,33 +210,59 @@ class RuleRereading:
     def choose(self) -> Optional[Reading]:
         """Every rule, or only the incomplete ones where every rule makes the file too large; None for no rule."""
         if self.file_size is None:
-            return self.read(self.spots, lambda: MAX_INCOMPLETE_BYTES)
-        first = largest_allowed
-        every = self.read(self.spots, lambda: first(self.old_size()))
+            return self.read(self.spots, lambda: RUNAWAY_BYTES)
+        every = self.read(self.spots, lambda: largest_allowed(self.old_size()))
         size = None
         if every is not None:
             if not every.longer:
                 return every
             size = self.size_with(every)
-            if size <= first(self.old_size()):
+            if size <= largest_allowed(self.old_size()):
                 return every
         # Too large next to the file without any reading. What counts is the file with the incomplete rules read
-        incomplete = self.read([s for s in self.spots if s.missing], lambda: MAX_INCOMPLETE_BYTES)
+        incomplete = self.read([s for s in self.spots if s.missing], lambda: RUNAWAY_BYTES)
         if incomplete is None:
             logger.warning(f"No rule of player {self.player} is read from the game's own code: even the incomplete "
-                           f"ones alone take more than {MAX_INCOMPLETE_BYTES:,} bytes")
+                           f"ones alone take more than {RUNAWAY_BYTES:,} bytes")
             return None
         base = self.size_with(incomplete)
-        if every is None and first(base) > first(self.old_size()):
-            every = self.read(self.spots, lambda: first(base))
+        if every is None and largest_allowed(base) > largest_allowed(self.old_size()):
+            every = self.read(self.spots, lambda: largest_allowed(base))
             size = None if every is None else self.size_with(every)
-        if every is not None and size is not None and size <= first(base):
+        if every is not None and size is not None and size <= largest_allowed(base):
             return every
+        needed = self.needed(every, incomplete)
+        if needed is not None:
+            return needed
+        larger = f'{size:,}' if size else f'over {largest_allowed(base):,}'
         logger.info(f"Player {self.player}: only the incomplete rules are read from the game's own code. With every "
-                    f"rule the file would have {f'{size:,}' if size else 'over ' + format(first(base), ',')} bytes "
-                    f"instead of {base:,}")
+                    f"rule the file would have {larger} bytes instead of {base:,}")
         incomplete.done['too large with every rule'] += 1
         return incomplete
+
+    def needed(self, every: Optional[Reading], incomplete: Reading) -> Optional[Reading]:
+        """Every rule in spite of its size, if the page can't read some rule otherwise."""
+        read = {id(spot.data) for spot, _ in incomplete.rules}
+        lost = [spot for spot in self.spots if id(spot.data) not in read
+                and (spot.missing or self.completeness.unreadable(spot.today))]
+        if not lost:
+            return None
+        if every is None:
+            every = self.read(self.spots, lambda: RUNAWAY_BYTES)
+        if every is None:
+            logger.warning(f"Player {self.player}: {len(lost)} rules can't be read by the page, such as that of "
+                           f"{lost[0].label}. Reading every rule from the game's own code takes more than "
+                           f"{RUNAWAY_BYTES:,} bytes")
+            return None
+        read = {id(spot.data) for spot, _ in every.rules}
+        cured = [spot for spot in lost if id(spot.data) in read]
+        if not cured:
+            return None
+        logger.info(f"Player {self.player}: every rule is read from the game's own code although the file gets "
+                    f"large. Otherwise {len(cured)} rules can't be read by the page, such as that of "
+                    f"{cured[0].label}")
+        every.done['large, but needed'] += 1
+        return every
 
 
 def _length(value: Any) -> int:

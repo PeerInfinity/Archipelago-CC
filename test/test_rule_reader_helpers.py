@@ -112,6 +112,7 @@ def check(item, count=1):
 
 
 LOST = helper("nowhere")
+UNREADABLE = {"type": "not", "condition": {"type": "error", "message": "no form for this"}}
 
 
 def export(rules, old_rules=None, helpers=None, player=1, **other):
@@ -361,7 +362,7 @@ def sized(rules, sizes, old_rules=None, helpers=None):
         return sizes[changed]
     done = reread_rules(data, sources, 1, None, file_size)
     changed = [s["name"] for s in data["regions"]["1"]["Cave"]["locations"] if s["access_rule"] != check("Old")
-               and s["access_rule"] != LOST]
+               and s["access_rule"] not in (LOST, UNREADABLE)]
     return changed, done, asked, json.dumps(data) == before
 
 
@@ -385,6 +386,26 @@ def test_the_limit_is_that_of_the_file_with_the_incomplete_rules_read():
     assert changed == ["a"] and done["too large with every rule"] == 1
 
 
+def test_a_large_file_is_better_than_one_with_a_rule_that_cannot_be_read(caplog):
+    sizes = {"": MB, "ab": 9 * MB, "b": 9 * MB}
+    with caplog.at_level(logging.INFO):
+        changed, done, _, _ = sized(LONG, sizes, {"a": UNREADABLE})
+    assert changed == ["a", "b"] and done["large, but needed"] == 1 and "'a' in 'Cave'" in caplog.text
+    # a rule that can't be read either way doesn't count
+    both_ways = {"a": lambda state: cannot_be_read(state, 1), "b": LONG["b"]}
+    changed, done, _, same = sized(both_ways, sizes, {"a": UNREADABLE})
+    assert changed == [] and same and done["too large with every rule"] == 1
+
+
+def test_such_a_file_has_an_end_too(monkeypatch, caplog):
+    monkeypatch.setattr(rule_repair, "MAX_GROWTH_BYTES", 10)
+    assert sized(LONG, {"": 5, "ab": 900}, {"a": UNREADABLE})[0] == ["a", "b"]
+    monkeypatch.setattr(rule_repair, "RUNAWAY_BYTES", 20)
+    with caplog.at_level(logging.WARNING):
+        assert sized(LONG, {"": 5}, {"a": UNREADABLE})[3]
+    assert "can't be read by the page" in caplog.text
+
+
 def test_no_size_is_asked_for_where_the_rules_got_shorter():
     long = {"type": "and", "conditions": [check("A very long name of an item indeed")] * 20}
     assert sized(LONG, {}, {"a": long, "b": long})[::2] == (["a", "b"], [])
@@ -406,7 +427,7 @@ def test_reading_stops_when_the_rules_are_too_long(monkeypatch):
 
 def test_only_a_runaway_leaves_incomplete_rules_unread(monkeypatch, caplog):
     monkeypatch.setattr(rule_repair, "MAX_GROWTH_BYTES", 10)
-    monkeypatch.setattr(rule_repair, "MAX_INCOMPLETE_BYTES", 20)
+    monkeypatch.setattr(rule_repair, "RUNAWAY_BYTES", 20)
     with caplog.at_level(logging.WARNING):
         assert sized(LONG, {"": 5}, {"a": LOST})[3]
     assert "even the incomplete" in caplog.text
