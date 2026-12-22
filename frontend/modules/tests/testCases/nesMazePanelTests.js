@@ -69,10 +69,11 @@
  *     published, from the room it is in.
  */
 import { registerTest } from '../testRegistry.js';
+import { PLAYBACK_WALK_FAILED_EVENT } from '../../procgenCore/playbackEvents.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import {
-    MAZE_VIEW_SETTING, MAZE_NES_FALLBACK_CLASS, MAZE_VIEW_PENDING_CLASS, MAZE_NES_SECTIONS,
+    MAZE_VIEW_SETTING, MAZE_NES_FALLBACK_CLASS, MAZE_VIEW_PENDING_CLASS, MAZE_NES_SECTIONS, NES_NEEDS_JS, NES_VIEW_REFUSAL,
 } from '../../mazeRoom/mazeRoomUI.js';
 import { romFileName, fetchEngineRelease, checkNesBuildable, NesRomRefusal } from '../../nesMaze/nesMazeRom.js';
 import { evaluateRuleWithInventory } from '../../shared/procgen/library.js';
@@ -930,12 +931,11 @@ async function rememberedRockAndChest(tc) {
             if (!await walkKeys(tc, first, 'leaves again', [...out, [RIGHT, '2,1']])) return;
             await settingsManager.updateSetting(MAZE_VIEW_SETTING, second, { persist: false });
             getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: LEFT, bubbles: true }));
-            const other = await upIn(second, second === 'js' ? '5,4' : '1,1'); // the JS view stands in B, a new console at the world's start
+            const other = await upIn(second, '5,4'); // where the load put the player, a new console too (S19)
             getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: LEFT, bubbles: true }));
             tc.reportCondition(`${first} to ${second}: the other view is up`, !!other);
             if (!other) return;
-            const route = second === 'js' ? [...toRockFromExit, ...overRocks, ...out, ...back, ...bySide] : [...toRock, ...overRocks];
-            if (!await walkKeys(tc, second, 'the same places are open in the other view', route)) return;
+            if (!await walkKeys(tc, second, 'the same places are open in the other view', [...toRockFromExit, ...overRocks, ...out, ...back, ...bySide])) return;
             same(`${second}: the list is the same`, [...ROCK_PLACES, CHEST_PLACE]);
             await tc.stateManager.pingWorker('after-walk', 5000);
             const snap = snapshotOf(tc);
@@ -1068,15 +1068,15 @@ async function ropeCut(tc) {
             }
             if (!await walkKeys(tc, first, 'walks through it and leaves by the exit', [...through.slice(2), out])) return;
             if (!await walkKeys(tc, first, 'comes back: the rope is still cut', [aside, [RIGHT, '6,1'], ...fromExit, ...through.slice(2), out, aside])) return;
-            // the other view from the next region load on: the JS view stands on the exit's cell, a new console at the world's start
+            // the other view from the next region load on: on the exit's cell, a new console too (S19)
             await settingsManager.updateSetting(MAZE_VIEW_SETTING, second, { persist: false });
             getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: RIGHT, bubbles: true }));
-            const other = await upIn(second, second === 'js' ? '6,1' : '1,1');
+            const other = await upIn(second, '6,1');
             getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: RIGHT, bubbles: true }));
             await padReleased(tc, getPanelInstance());
             tc.reportCondition(`${first} to ${second}: the other view is up`, !!other);
             if (!other) return;
-            if (!await walkKeys(tc, second, 'the rope is cut in the other view too', second === 'js' ? fromExit : through)) return;
+            if (!await walkKeys(tc, second, 'the rope is cut in the other view too', fromExit)) return;
             await tc.stateManager.pingWorker('after-rope', 5000);
             tc.assertEqual(`${first}, then ${second}: the event was made once`, 'true 1', event());
             said[first] = JSON.stringify([...checkedSet(snapshotOf(tc))].sort());
@@ -1141,6 +1141,79 @@ async function followsThePlayer(tc) {
     return tc.getOverallResult();
 }
 
+async function appGoesWithTheConsole(tc) {
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const { moveToRegion } = await import('../../omsiSubstrateWrapper/test-helpers.js');
+    const gs = getGameStateSingleton();
+    const rules = crossGateRules(), rooms = rules.preset_sidecars['1'];
+    const cell = ({ x, y }) => `${x},${y}`;
+    const [start, outStart, door] = [rooms.A.playable_payload.entrance, rooms.Out.playable_payload.entrance, rooms.A.playable_payload.exits[0]].map(cell);
+    await withView(tc, 'nes', async () => {
+        await loadFresh(tc, rules, 'nes-maze-app-goes-with-the-console');
+        const panel = await nesViewFor(tc, rules.game_name);
+        const up = panel && await tc.pollForCondition(() => placeIn(panel) === start, 'the player stands on the start', 20000, 50);
+        tc.reportCondition('the NES view is up', !!up);
+        if (!up) return;
+        const view = panel._nesView;
+        const agreed = async (what, region, at) => {
+            const ok = await tc.pollForCondition(() => !view.building && gs.getCurrentRegion() === region && panel.currentRegionId === region
+                && view.session?.region() === region && placeIn(panel) === at, what, 20000, 50);
+            tc.reportCondition(`${what}: app, panel and console are in ${region}, the console at ${at} (app ${gs.getCurrentRegion()}, `
+                + `panel ${panel.currentRegionId}, console ${view.session?.region()} ${placeIn(panel)})`, !!ok);
+            return !!ok;
+        };
+        const toOut = async (what, from) => {
+            const loaded = romLoadsRoom(tc, panel, what);
+            moveToRegion('Out', from);
+            const ready = await loaded();
+            return await agreed(what, 'Out', outStart) && ready;
+        };
+        const { dispatcher } = panel.apis, { publish } = dispatcher;
+        const moves = [];
+        dispatcher.publish = function (event, data, ...rest) {
+            if (event === 'user:regionMove') moves.push(`${data.sourceRegion} > ${data.targetRegion} by ${data.exitName}`);
+            return publish.call(this, event, data, ...rest);
+        };
+        /** Press a button of the NES view: the console goes to `region`, and the app is moved there by `told`. */
+        const press = async (what, button, region, at, told) => {
+            moves.length = 0;
+            button.click();
+            if (!await agreed(what, region, at)) return false;
+            await tc.pollForCondition(() => false, 'half a second for a second move', 500, 100);
+            tc.assertEqual(`${what}: the moves the app hears`, JSON.stringify(told), JSON.stringify(moves));
+            return true;
+        };
+        const walks = [];
+        const heard = (data) => walks.push(data);
+        tc.eventBus.subscribe(PLAYBACK_WALK_FAILED_EVENT, heard, 'tests');
+        try {
+            if (!await toOut('moved into another room', 'A')) return;
+            view.saveButton.click();
+            tc.reportCondition('a state is saved there', !!view.saved);
+            if (!await walkKeys(tc, 'nes', 'leaves by the exit', [[LEFT, door]])) return;
+            if (!await agreed('after the exit', 'B', door)) return;
+            if (!await press('Load state', view.loadButton, 'Out', outStart, ['B > Out by null'])) return;
+            if (!await press('Reset', view.resetButton, 'A', start, ['Out > A by null'])) return;
+            if (!await toOut('moved away again', 'A')) return;
+            const old = view.session;
+            if (!await press('Build ROM', view.buildButton, 'Out', outStart, [])) return;
+            tc.reportCondition('it is a new console', view.session !== old);
+
+            const js = cell(panel.state.player_pos), bot = panel.getPlaybackController();
+            bot.walkTo({ kind: 'exit', name: 'Out -> B' });
+            bot.play(20);
+            await tc.pollForCondition(() => false, 'a second for a walk', 1000, 100);
+            tc.assertEqual('the bot is told once that the walk needs the JS view', JSON.stringify([NES_NEEDS_JS]), JSON.stringify(walks.map((d) => d.reason)));
+            tc.assertEqual('the NES view says so', NES_VIEW_REFUSAL, view.messageEl.textContent);
+            tc.reportCondition('and nothing has walked', cell(panel.state.player_pos) === js && !panel._visualizer.isRunning() && gs.getCurrentRegion() === 'Out');
+        } finally {
+            dispatcher.publish = publish;
+            tc.eventBus.unsubscribe(PLAYBACK_WALK_FAILED_EVENT, heard, 'tests');
+        }
+    });
+    return tc.getOverallResult();
+}
+
 const ROWS = [
     ['nes-maze-ap3-tape-victory', 'Maze NES view: procgen_maze AP_3 played to victory from its tape, items from the AP state', ap3TapeVictory,
         'view = nes; loads procgen_maze AP_3 fresh; the Maze panel builds its ROM in the browser and replays the committed sphere tape '
@@ -1187,6 +1260,9 @@ const ROWS = [
     ['nes-maze-follows-the-player', 'Maze NES view: the console goes where another panel moves the player', followsThePlayer,
         'On a small world made in memory: the app moves the player into the room the console is in (a fresh room, the pushed block back), then into another '
         + 'one with no exit named; app, panel and console agree on region and cell, and the console\'s next exit is one move from the right room.'],
+    ['nes-maze-app-goes-with-the-console', 'Maze NES view: after Reset, Load state and Build ROM the app and the console are in the same room', appGoesWithTheConsole,
+        'On a small world made in memory: Load state and Reset move the app\'s player to the console\'s room, by one move each; a new ROM starts in the '
+        + 'player\'s room; and the Playback Bot\'s walk is refused once, by name, with nothing walked.'],
 ];
 for (const [id, name, testFunction, description] of ROWS) {
     registerTest({ id, name, description, testFunction, category: 'NES Maze view', enabled: false });
