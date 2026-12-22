@@ -1501,6 +1501,12 @@
             "_comment": "maze-room-page-things (⚖ the maintainer 2026-12-22). The hosted maze lab, single-room page: meta_trial region_1_3 opened by name is drawn with its character; a wall moves it, Erase entity takes it and says so, UNDO brings it back; the downloaded file uploaded again gives the same room; RESET makes a room without it; a room sent by the panel keeps its character, and an ATTEMPT on the last free tile takes it, with the sentence. Frame put back. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-paint-after-load",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "maze-room-page-things. The hosted maze lab, single-room page, in EDIT: after Open, Load from box, Upload, SEND and a box loaded twice, one press paints one tile of the loaded room as one edit, Download has it once, and UNDO right after a load has nothing to undo. Frame put back. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-export-worker",
             "enabled": true,
             "category": "Lab sets: maze",

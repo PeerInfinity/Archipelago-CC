@@ -2459,6 +2459,12 @@ export function main() {
         say(describePresetLink(link));
     };
 
+    /**
+     * Shows a room that was just loaded. In EDIT the arm is mounted again, as a mode switch does it: the tool holds the
+     * session it was mounted on, and `adopt` has made a new one.
+     */
+    const renderLoaded = () => (params.source === SOURCES.EDIT ? mount(SOURCES.EDIT, 'a room was loaded') : render());
+
     /** The LOAD area's "open a preset room" line: the same route as the URL, and the bar says so on success. */
     const openPresetFromBox = async () => {
         const q = new URLSearchParams(window.location.search);
@@ -2479,7 +2485,7 @@ export function main() {
         clearPlay();
         payloadCheck = null;
         window.history.replaceState(null, '', `${window.location.pathname}?${q}`);
-        render();
+        renderLoaded();
     };
 
     /** ⛓ Answers for the panel's SEND: undefined, or `{refused}` when the box held no level this page can read. */
@@ -2511,7 +2517,7 @@ export function main() {
             say(e.message, true);
             refused = { refused: REFUSED_DOCUMENT };
         }
-        render();
+        if (refused) render(); else renderLoaded();
         return refused;
     };
 

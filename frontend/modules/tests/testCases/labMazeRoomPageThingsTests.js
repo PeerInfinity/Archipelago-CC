@@ -11,6 +11,7 @@ import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 
 const WAIT = 20000;
 const ROW = 'maze-lab-room-page-things';
+const PAINT_ROW = 'maze-lab-paint-after-load';
 const PRESET = 'meta_trial';
 const REGION = 'region_1_3';
 /** A corridor whose tiles all hold a key; the character stands in the nook below it, the only free tile. */
@@ -24,7 +25,8 @@ const NOOK = Object.freeze({
   },
 });
 
-async function testRoomPageThings(tc) {
+/** The hosted maze lab's single-room page, loaded for the row: `body` gets the drivers; the frame is put back on its boot `src`. */
+async function inRoomPage(tc, body) {
   const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
   tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
   if (!lab) return tc.getOverallResult();
@@ -71,6 +73,11 @@ async function testRoomPageThings(tc) {
     at('labUpload').files = files.files;
     at('labUpload').dispatchEvent(new (win().Event)('change', { bubbles: true }));
   };
+  const open = () => {
+    at('labPresetName').value = PRESET;
+    at('labPresetRegion').value = REGION;
+    at('labPresetOpen').click();
+  };
   /** What a press of Download writes. */
   const download = async () => {
     const { URL: url } = win();
@@ -87,50 +94,7 @@ async function testRoomPageThings(tc) {
     if (!await wait(() => win().location.search.includes('source=edit') && win().document.readyState === 'complete' && level() !== null
       && at('canvas').getBoundingClientRect().width > 0, 'the single-room page is on screen, in EDIT')) return tc.getOverallResult();
 
-    at('labPresetName').value = PRESET;
-    at('labPresetRegion').value = REGION;
-    at('labPresetOpen').click();
-    if (!await wait(() => things().length === 1 && drawn(things()[0]), `${PRESET} ${REGION}, opened by name, is drawn with its character`)) return tc.getOverallResult();
-    const [who] = things();
-    // ⛓ A room loaded while EDIT is open is edited only after the mode was changed and changed back (older than this row).
-    source('generate');
-    source('edit');
-    if (!await wait(() => !at('editPanel').hidden && things().length === 1, 'the room is open in EDIT')) return tc.getOverallResult();
-
-    paint('wall', who);
-    if (!await wait(() => things().length === 1 && (things()[0].x !== who.x || things()[0].y !== who.y) && drawn(things()[0]),
-      'a wall on its tile moves it to another one, where it is drawn')) return tc.getOverallResult();
-    const [moved] = things();
-    tc.reportCondition('…and no longer drawn where it was', !drawn(who));
-
-    paint('erase', moved);
-    await wait(() => things().length === 0 && said().includes(`Erased character "${who.name}" at (${moved.x},${moved.y}).`), '"Erase entity" takes it, with the sentence');
-    at('labUndo').click();
-    await wait(() => things().length === 1 && drawn(moved), 'UNDO brings it back');
-
-    const file = await download();
-    const saved = JSON.parse(file ?? '{}').level;
-    tc.assertEqual('the downloaded file holds it on its new tile', JSON.stringify([moved]), JSON.stringify(saved?.things));
-
-    source('generate');
-    if (!await wait(() => !at('generatePanel').hidden, 'the GENERATE panel is open')) return tc.getOverallResult();
-    at('labReset').click();
-    await wait(() => things().length === 0 && !Object.hasOwn(level(), 'things'), 'RESET makes another room, without it');
-    source('edit');
-
-    upload(file);
-    await wait(() => JSON.stringify(level()) === JSON.stringify(saved) && drawn(moved), 'the file uploaded again gives the same room, the character drawn');
-
-    lab.box.value = JSON.stringify(NOOK);
-    lab.sendButton.click();
-    if (!await wait(() => things()[0]?.name === GUARD.name && drawn(GUARD), 'a room sent by the panel is drawn with its character')) return tc.getOverallResult();
-    source('generate');
-    const attempt = () => at('labRoster').querySelector('button[data-template="wall-segment"]');
-    if (!await wait(() => attempt() !== null, 'the wall template is offered')) return tc.getOverallResult();
-    for (const [key, value] of [['ori', 'h'], ['len', '1']]) attempt().parentElement.querySelector(`select[data-key="${key}"]`).value = value;
-    attempt().click();
-    await wait(() => things().length === 0 && said().includes(`KEPT at (${GUARD.x},${GUARD.y})`)
-      && said().endsWith(`. The character "${GUARD.name}" was removed: no free tile is left for it.`), 'an ATTEMPT on the last free tile takes it, with the sentence');
+    await body({ lab, at, said, level, things, wait, drawn, clickCell, paint, source, upload, download, open, state: () => win().__mazeLab });
   } catch (e) {
     tc.reportCondition(`the row ran without throwing: ${e.message}`, false);
   } finally {
@@ -141,6 +105,87 @@ async function testRoomPageThings(tc) {
   return tc.getOverallResult();
 }
 
+const testRoomPageThings = (tc) => inRoomPage(tc, async ({ lab, at, said, level, things, wait, drawn, paint, source, upload, download, open }) => {
+  open();
+  if (!await wait(() => things().length === 1 && drawn(things()[0]), `${PRESET} ${REGION}, opened by name, is drawn with its character`)) return;
+  const [who] = things();
+
+  paint('wall', who);
+  if (!await wait(() => things().length === 1 && (things()[0].x !== who.x || things()[0].y !== who.y) && drawn(things()[0]),
+    'a wall on its tile moves it to another one, where it is drawn')) return;
+  const [moved] = things();
+  tc.reportCondition('…and no longer drawn where it was', !drawn(who));
+
+  paint('erase', moved);
+  await wait(() => things().length === 0 && said().includes(`Erased character "${who.name}" at (${moved.x},${moved.y}).`), '"Erase entity" takes it, with the sentence');
+  at('labUndo').click();
+  await wait(() => things().length === 1 && drawn(moved), 'UNDO brings it back');
+
+  const file = await download();
+  const saved = JSON.parse(file ?? '{}').level;
+  tc.assertEqual('the downloaded file holds it on its new tile', JSON.stringify([moved]), JSON.stringify(saved?.things));
+
+  source('generate');
+  if (!await wait(() => !at('generatePanel').hidden, 'the GENERATE panel is open')) return;
+  at('labReset').click();
+  await wait(() => things().length === 0 && !Object.hasOwn(level(), 'things'), 'RESET makes another room, without it');
+  source('edit');
+
+  upload(file);
+  await wait(() => JSON.stringify(level()) === JSON.stringify(saved) && drawn(moved), 'the file uploaded again gives the same room, the character drawn');
+
+  lab.box.value = JSON.stringify(NOOK);
+  lab.sendButton.click();
+  if (!await wait(() => things()[0]?.name === GUARD.name && drawn(GUARD), 'a room sent by the panel is drawn with its character')) return;
+  source('generate');
+  const attempt = () => at('labRoster').querySelector('button[data-template="wall-segment"]');
+  if (!await wait(() => attempt() !== null, 'the wall template is offered')) return;
+  for (const [key, value] of [['ori', 'h'], ['len', '1']]) attempt().parentElement.querySelector(`select[data-key="${key}"]`).value = value;
+  attempt().click();
+  await wait(() => things().length === 0 && said().includes(`KEPT at (${GUARD.x},${GUARD.y})`)
+    && said().endsWith(`. The character "${GUARD.name}" was removed: no free tile is left for it.`), 'an ATTEMPT on the last free tile takes it, with the sentence');
+});
+
+/** A room of this row's own: one floor, `w` tiles wide. */
+const plainRoom = (w) => ({ width: w, height: 5, tiles: Array(w * 5).fill(0), entrance: { x: 0, y: 2 }, exits: [{ exit_id: 'exit_0', x: w - 1, y: 2 }], obstacles: [], items: [] });
+const SPOT = Object.freeze({ x: 3, y: 2 });
+
+// ⛓ The room loaded while EDIT is open is the one that is painted (it was not: the tool kept the session of the room before). ⛔ MUTANTS:
+// `renderLoaded()` → `render()` in either loader → its ways red; the tool mounted twice → the status of the press reds.
+const testPaintAfterLoad = (tc) => inRoomPage(tc, async ({ lab, at, said, level, wait, paint, upload, download, open, state }) => {
+  const box = (room) => {
+    at('labText').value = JSON.stringify(room);
+    at('labLoad').click();
+  };
+  const send = (room) => {
+    lab.box.value = JSON.stringify(room);
+    lab.sendButton.click();
+  };
+  const ways = [
+    ['Open', 8, open], ['Load from box', 7, () => box(plainRoom(7))], ['Upload', 9, () => upload(JSON.stringify(plainRoom(9)))],
+    ['SEND', 10, () => send(plainRoom(10))], ['Load from box, twice', 7, () => { box(plainRoom(7)); box(plainRoom(7)); }],
+  ];
+  let file = null;
+  for (const [way, width, load] of ways) {
+    load();
+    if (!await wait(() => level().width === width && state().edits === 0, `${way}: the room is loaded`)) return;
+    const loaded = JSON.stringify(level());
+    at('labUndo').click();
+    await wait(() => said().startsWith('nothing to undo') && JSON.stringify(level()) === loaded, `${way}: UNDO has nothing to undo, and the room stays`);
+    paint('wall', SPOT);
+    // the press's own words: a second tool on the canvas would say "already wall"
+    if (!await wait(() => state().edits === 1 && level().tiles[SPOT.y * width + SPOT.x] === 1 && said() === `Set tile (${SPOT.x},${SPOT.y}) to wall.`,
+      `${way}: one press paints the tile, as one edit`)) return;
+    file = await download();
+    const { edits, level: saved } = JSON.parse(file ?? '{}');
+    tc.assertEqual(`${way}: …and Download has it once`, '1/1', `${edits?.length}/${saved?.tiles.filter((t, i) => t === 1 && i === SPOT.y * width + SPOT.x).length}`);
+  }
+  upload(file);
+  if (!await wait(() => state().edits === 0 && said().startsWith('loaded a 7x5'), 'the last file, uploaded: the room is loaded')) return;
+  at('labUndo').click();
+  await wait(() => said().startsWith('nothing to undo') && level().tiles[SPOT.y * 7 + SPOT.x] === 1, '…and UNDO doesn\'t take the edit that is part of it');
+});
+
 registerTest({
   id: ROW,
   name: 'Maze lab: the single-room page draws a room\'s character, moves, erases and saves it',
@@ -149,6 +194,17 @@ registerTest({
     + 'again, gives the same room; RESET makes a room without it; a room sent by the panel keeps its character, and an ATTEMPT on the last '
     + 'free tile takes it, with the sentence. Frame put back.',
   testFunction: testRoomPageThings,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+registerTest({
+  id: PAINT_ROW,
+  name: 'Maze lab: a room loaded while EDIT is open is the room that is painted',
+  description: 'maze-room-page-things: the hosted maze lab, single-room page, in EDIT. A preset room opened by name, a room from the box, an '
+    + 'uploaded file and a room sent by the panel, and a box loaded twice: UNDO has nothing to undo, one press paints one tile as one edit, '
+    + 'and Download has it once; UNDO after loading the saved file leaves its edit. Frame put back.',
+  testFunction: testPaintAfterLoad,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });

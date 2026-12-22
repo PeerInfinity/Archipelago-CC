@@ -31,7 +31,7 @@ Edits go through `mazeEditAdapter.js`, which describes the maze in the terms the
 
 **Warning:** a pasted `setButton` keeps its resolved index and the engine allows duplicates, so a copied gadget gives two cells the same door; and a paste that carries the entrance moves it. The page counts both in a clip and says so before the paste lands.
 
-A loaded payload is taken as it stands: it is its own base with no edit list, since its `level` already has the edits applied.
+A loaded payload is taken as it stands: it is its own base with no edit list, since its `level` already has the edits applied. A load makes a new session, so in the `edit` mode the page mounts the arm again (`renderLoaded`), as a mode switch does.
 
 ### Characters, objects and notes
 
