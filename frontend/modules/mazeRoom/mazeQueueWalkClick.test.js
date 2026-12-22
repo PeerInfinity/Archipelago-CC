@@ -283,6 +283,22 @@ it.each(['B', 'C'])('a Playback block with a recording: a click on %s is refused
     expect(queueState()).toEqual(['D', 'completed', 2, false]);
 });
 
+it.each([['ticked', false], ['Instant', true]])('a Playback block whose steps end away from the exit stays parked; set to Manual, it is left by hand and the queue goes on (%s)', (_n, instant) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(ls, '_lookupBoundRecording').mockReturnValue({ actions: [moveEntry('E')], departureExitId: 'E' });
+    vi.spyOn(ls, '_currentBlockIsInstant').mockReturnValue(instant);
+    queue({ mode: 'playback' });
+    ls.startProcessing();
+    run(60000);
+    expect([log, p.message]).toEqual([[], 'Replay stopped at the exit: the player isn\'t next to "to B".']);
+    expect([gs.getCurrentRegion(), ls.currentActionIndex, ls._manualActionEntered, p.state.player_pos]).toEqual(['A', 0, true, { x: 2, y: 2 }]);
+    ls.setBlockMode('A', 1, 'manual');
+    for (let i = 0; i < 6; i++) p._handleKeydown({ key: 'ArrowRight', preventDefault() {} });
+    run(30000);
+    expect(log[0]).toMatch(/A>B$/);
+    expect(queueState()).toEqual(['D', 'completed', 2, false]);
+});
+
 it('another world is loaded under the walk: nothing answers, and no pause outlives it', () => {
     underWay();
     gs.setStartRegions(['Menu']);

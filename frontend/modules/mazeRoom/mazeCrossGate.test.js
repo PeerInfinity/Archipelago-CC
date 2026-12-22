@@ -14,6 +14,7 @@ import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
+import { moveEntry } from './mazeKeys.js';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { createState, deserializeMazeWorld } from './mazeRoomEngine.js';
@@ -291,7 +292,8 @@ describe('replays', () => {
             vi.useFakeTimers();
             gs.setLoopModeActive(true);
             standAt(LANE.chest);
-            panel._replaySavedActions([{ ...cross(), params: { ...cross().params, boundary: `5,${LANE.chest}` } }],
+            // the crossing, then one cell down: beside the exit
+            panel._replaySavedActions([{ ...cross(), params: { ...cross().params, boundary: `5,${LANE.chest}` } }, moveEntry('S')],
                 { instant, departureExitId: 'B -> Out' });
             vi.advanceTimersByTime(1000);
             expect(gateAsked).toEqual([]);

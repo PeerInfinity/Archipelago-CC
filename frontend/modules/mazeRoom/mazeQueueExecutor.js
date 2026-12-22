@@ -40,6 +40,7 @@ import {
     whyBlocked,
 } from './mazeRoomEngine.js';
 import { serializeMazeLevel } from './procgenMaze.js';
+import { validateMove } from '../shared/procgen/contentModules/hazardRuntime.js';
 import {
     ACTION_MOVE,
     ACTION_WAIT,
@@ -49,6 +50,7 @@ import {
     ACTION_CROSS,
     MAZE_SUBSTRATE,
     describeMazeAction,
+    moveEntry,
 } from './mazeKeys.js';
 
 /** Direction letter to the engine input constant. */
@@ -229,6 +231,31 @@ export function executeMazeEntry(world, state, entry, { inventoryOverride, clear
         return { next: state, reason: null };
     }
     return { next: null, reason: `unknown maze action type '${actionType}'` };
+}
+
+/**
+ * A recording holds the steps inside the room, not the one onto the exit it left by. From the state its replay ends in: how
+ * does the player get onto that exit (⚖ the maintainer 2026-12-22: a replay that ends elsewhere stops there)? Asked of the
+ * same call the queue makes, plus the panel's hazard question; nothing is changed. `opts` as for `executeMazeEntry`.
+ *
+ *   'on'       the player stands on it
+ *   'leaves'   the move `entry` puts them onto it
+ *   'blocked'  it is the next cell, but no move gets there now (a lock, a hazard, a block, a one-way side)
+ *   'apart'    it is not next to the player
+ */
+export function wayOntoExit(world, state, exit, opts = {}) {
+    const from = state.player_pos;
+    const isIt = (cell) => cell?.x === exit.x && cell?.y === exit.y;
+    if (isIt(from)) return { way: 'on', entry: null };
+    let near = false;
+    for (const dir of Object.keys(MOVE_DIR_TO_INPUT)) {
+        const aim = intendedTileFor(from, dir);
+        near ||= isIt(aim);
+        if (!validateMove(world.hazards, from, aim)) continue;
+        const entry = moveEntry(dir);
+        if (isIt(executeMazeEntry(world, state, entry, opts).next?.player_pos)) return { way: 'leaves', entry };
+    }
+    return { way: near ? 'blocked' : 'apart', entry: null };
 }
 
 // ---------------------------------------------------------------------------

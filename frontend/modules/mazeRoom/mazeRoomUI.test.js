@@ -59,6 +59,7 @@ function makeWorld({
     return {
         width,
         height,
+        tiles: new Int8Array(width * height), // all floor
         entrance,
         exits: new Map(exits.map((e) => [e.exit_id, e])),
         items: new Map(items.map((i) => [`${i.x},${i.y}`, i.id])),
@@ -553,13 +554,13 @@ describe('MazeRoomUI — M2 Playback departure crossing', () => {
         });
     });
 
-    // Region A with a single east exit at (7,3); player enters at (4,3).
+    // Region A with a single east exit at (7,3); player enters beside it, at (6,3).
     function panelAtExitRegion() {
         const panel = new MazeRoomUI(null, {});
         panel.applyLoadedRegion({
             region_id: 'A',
             world: makeWorld({
-                entrance: { x: 4, y: 3 },
+                entrance: { x: 6, y: 3 },
                 exits: [
                     { exit_id: 'east_id', x: 7, y: 3, side: 'E', exitName: 'east_to_b', targetRegion: 'B' },
                 ],

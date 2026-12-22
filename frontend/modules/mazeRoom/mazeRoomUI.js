@@ -78,6 +78,7 @@ import {
     projectActions,
     refuseReplayPreconditions,
     stampRecordingPreconditions,
+    wayOntoExit,
 } from './mazeQueueExecutor.js';
 // ⛓ CONSTRUCTIVE-MODE slice 3 (⚖ kickoff §3.5): the canvas draw, the tile
 // size and the palette left this file so `mazeRoom/lab.html` can draw the
@@ -3159,7 +3160,16 @@ export class MazeRoomUI {
         // recorded departure exit, or Playback stalls one tile short and the
         // parked loops block never departs. Cross it in the completion.
         const onReplayComplete = () => {
-            if (departureExitId) this._crossRecordedDeparture(departureExitId);
+            if (departureExitId) {
+                // Not where the exit can be stepped onto: the replay stops here and the block stays parked (`_abortReplay`).
+                const exit = this._recordedExit(departureExitId);
+                const why = exit ? this._cannotLeaveBy(exit) : null;
+                if (why !== null) {
+                    this._stopReplayAtExit(why);
+                    return;
+                }
+                this._crossRecordedDeparture(departureExitId);
+            }
             if (typeof onComplete === 'function') {
                 try { onComplete(); } catch { /* best-effort UI signal */ }
             }
@@ -3236,16 +3246,37 @@ export class MazeRoomUI {
         if (!departureExitId || !this.world) return false;
         const dispatcher = this.apis?.dispatcher;
         if (!dispatcher?.publish) return false;
-        const exits = this.world.exits;
-        const exit = exits?.get?.(departureExitId)
-            ?? [...(exits?.values?.() ?? [])].find(
-                (e) => e.exit_id === departureExitId || e.exitName === departureExitId);
-        if (!exit?.targetRegion) {
+        const exit = this._recordedExit(departureExitId);
+        if (!exit) {
             console.warn('[mazeRoom] playback departure: no target region for exit', departureExitId);
             return false;
         }
         dispatcher.publish('user:regionMove', this._exitMoveData(exit, { fromLoop: true }), { initialTarget: 'bottom' });
         return true;
+    }
+
+    /** The exit of this room a recording left by, when it leads to a region; else null. */
+    _recordedExit(departureExitId) {
+        const exits = this.world?.exits;
+        const exit = exits?.get?.(departureExitId)
+            ?? [...(exits?.values?.() ?? [])].find(
+                (e) => e.exit_id === departureExitId || e.exitName === departureExitId);
+        return exit?.targetRegion ? exit : null;
+    }
+
+    /**
+     * ⚖ the maintainer 2026-12-22: a replay leaves by the recorded exit only from where the player can step onto it (or stands
+     * on it). Null when so; else why not, for the player.
+     */
+    _cannotLeaveBy(exit) {
+        const evaluateRule = this._currentRuleEvaluator();
+        const { way } = wayOntoExit(this.world, this.state, exit, {
+            inventoryOverride: this.externalInventory ?? undefined,
+            clearanceOpts: evaluateRule ? { evaluateRule } : undefined,
+        });
+        const name = `"${exit.exitName ?? exit.exit_id}"`;
+        if (way === 'apart') return `the player isn't next to ${name}.`;
+        return way === 'blocked' ? `${name} is blocked.` : null;
     }
 
     _resolveWalkToTile(target, world) {
@@ -5370,6 +5401,15 @@ export class MazeRoomUI {
         const label = describeMazeAction(out?.entry) || `action ${index}`;
         this._queueRefusal = reason;
         this.message = `Replay stopped at action ${index} (${label}): ${reason}`;
+        // eslint-disable-next-line no-console
+        console.warn(`[mazeRoom] ${this.message}`);
+        this.render();
+    }
+
+    /** The recorded steps are done, but the player cannot leave from here: as `_abortReplay`, no move and no completion. */
+    _stopReplayAtExit(why) {
+        this._stopReplay();
+        this.message = `Replay stopped at the exit: ${why}`;
         // eslint-disable-next-line no-console
         console.warn(`[mazeRoom] ${this.message}`);
         this.render();
