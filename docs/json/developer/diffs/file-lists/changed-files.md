@@ -51,6 +51,12 @@ worlds/alttp/__init__.py
 worlds/ff1/__init__.py
 ```
 
+## `worlds/kh2/` (1 files)
+
+```
+worlds/kh2/OpenKH.py
+```
+
 ## `worlds/landstalker/` (1 files)
 
 ```
