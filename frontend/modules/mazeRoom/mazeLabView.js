@@ -117,7 +117,7 @@ import {
     labPayload, labReadoutIdentity, labUrlFields,
     convertedFromOfState, levelOfPayload, loadPayload, openEditSession, planFrames, projectSession,
     readLabParams,
-    serializeMazeLevel, skeletonCatalogue, stepFromParams, withConvertedFrom, writeLabParams,
+    savedLevelOf, skeletonCatalogue, stepFromParams, withConvertedFrom, writeLabParams,
     DEFAULT_WALL_MAZE_BIOME, WALL_MAZE_KNOBS, generateWallMaze, wallMazeOfState, wallMazeStatsLine,
 } from './mazeLab.js';
 import { describePresetLink, openPresetRegion } from './mazeLabPreset.js';
@@ -5339,7 +5339,7 @@ export function main() {
                     },
                 }
                 : null,
-            level: requireRefusal() ? null : serializeMazeLevel(state.record),
+            level: requireRefusal() ? null : savedLevelOf(state.record),
             trace: state.trace ?? [],
             payload: requireRefusal() ? null : labPayload(state),
             payloadCheck,

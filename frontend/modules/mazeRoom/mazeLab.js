@@ -105,7 +105,7 @@ import {
 import {
     DEFAULT_MAZE_BUDGET, MAZE_DEFAULTS, MAZE_PALETTE, MAZE_SKELETON_KINDS, assertMazeBudget,
     deserializeMazeLevel, generateMazeLevel, mazeCostRecords, mazeModel, mazeOracle,
-    requireOutcome, serializeMazeLevel, startStateFor, worldsEqual,
+    requireOutcome, serializeMazeLevel, startStateFor,
 } from './procgenMaze.js';
 /**
  * ⛓⛓⛓ S1 — **THE PAGE REPLAYS A WALK THROUGH THE SUBSTRATE'S OWN EXECUTOR.**
@@ -118,6 +118,7 @@ import {
 import { moveEntry } from './mazeKeys.js';
 import { executeMazeEntry, expandEntries, isExitRefused, isRefused } from './mazeQueueExecutor.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { savedThingsSerializer, thingsDeserializer } from './mazeThings.js';
 import { roomLoadError } from './mazePressRefusal.js';
 import { SEED_MAX, rngFor } from './procgenRng.js';
 /**
@@ -1388,7 +1389,7 @@ export function applyEdit(state, editor, tx, ty) {
  */
 export function applyEditOpToState(state, op) {
     const res = applyOne(mazeEditAdapter, state.record, op);
-    if (!res.ok || worldsEqual(state.record, res.record)) {
+    if (!res.ok || mazeEditAdapter.equal(state.record, res.record)) {
         return { state, result: res };
     }
     const edits = [...(state.edits ?? []).map((e) => e.op), res.op ?? op];
@@ -1709,6 +1710,14 @@ export function planCells(state, solved) {
  * ══════════════════════════════════════════════════════════════════════ */
 
 /**
+ * A level as this page saves and loads it: the generator's own form, then the room's characters, objects and notes as they
+ * stand (⚖ the maintainer 2026-12-22), absent when it has none. ⛔ Not in the level functions themselves: they also feed
+ * `mazeWorldDigest`, the fingerprint of recorded walks, and a thing changes no walk.
+ */
+export const savedLevelOf = savedThingsSerializer(serializeMazeLevel);
+const loadedLevelOf = thingsDeserializer(deserializeMazeLevel, (t) => t !== null && typeof t === 'object');
+
+/**
  * ⛓⛓ WHAT DOWNLOAD WRITES AND UPLOAD READS.
  *
  * ⛔ THE `level` FIELD IS `serializeMazeLevel`'s AND IS BYTE-COMPATIBLE WITH
@@ -1786,7 +1795,7 @@ export function labPayload(state) {
          */
         certified: state.certified ?? null,
         summary: state.summary,
-        level: serializeMazeLevel(state.record),
+        level: savedLevelOf(state.record),
         trace: state.trace ?? [],
         /**
          * ⛓⛓ MAZE PASTED ROOM LINK — **WHICH MAP THIS ROOM'S LEVEL NUMBER INDEXES, written only when this page was
@@ -1984,7 +1993,7 @@ export function agreementWithPayload(payload, state) {
      *  chose and comparing it would report a wording change as a divergence. */
     cmp('edits', (payload.edits ?? []).map((e) => e.op),
         (state.edits ?? []).map((e) => e.op));
-    cmp('level', payload.level, serializeMazeLevel(state.record));
+    cmp('level', payload.level, savedLevelOf(state.record));
     cmp('trace', payload.trace, state.trace);
     return {
         checked: true,
@@ -2049,7 +2058,7 @@ function isSidecarEnvelope(payload) {
 }
 
 export function loadPayload(payload, { biome = DEFAULT_MAZE_BIOME } = {}) {
-    const world = deserializeMazeLevel(levelOfPayload(payload));
+    const world = loadedLevelOf(levelOfPayload(payload));
     const seed = Number.isInteger(payload?.seed) ? payload.seed : 1;
     const sidecar = isSidecarEnvelope(payload);
     const paletteName = sidecar ? biome : (payload?.biome ?? biome);
