@@ -601,6 +601,58 @@ export function documentWorldSettingsOf(doc, player) {
     };
 }
 
+/* ── The packs whose pictures a world's rooms brought along ────────────── */
+
+/**
+ * The `procgen_metadata[p]` key for the packs whose special tiles stand in the player's rooms although the world names them
+ * neither under `exists` nor `content`: a room from a room pack brings its rugs along (⚖ the maintainer 2026-12-20). For
+ * drawing only, and worked out from the rooms at every write. ⛔ No world setting: the generator never reads it, and it is
+ * in none of the lists above, so no later room changes because of it.
+ */
+export const TILE_PACKS_KEY = 'tilePacks';
+
+/**
+ * What player `p`'s rooms need under that key: sorted, `[]` when nothing. Each substrate answers for its own rooms
+ * (registry field `tilePacksOf`); a pack its pictures come from anyway is left out. `null`: a room's substrate isn't
+ * registered here, so nobody can say what it needs.
+ */
+export function tilePacksToRecord(sidecars, meta, registry = substrateRegistry) {
+    const out = new Set();
+    for (const { substrate, playable_payload: payload } of Object.values(sidecars ?? {})) {
+        if (!payload) continue;
+        const entry = registry.get(substrate);
+        if (!entry) return null;
+        const packs = entry.tilePacksOf?.(payload) ?? [];
+        if (packs.length === 0) continue;
+        const named = effectiveContentStack({
+            substrateIds: [substrate], exists: meta?.[RECORDED_EXISTS_KEY], content: meta?.[RECORDED_CONTENT_KEY], registry,
+        });
+        for (const id of packs) if (!named.includes(id)) out.add(id);
+    }
+    return [...out].sort();
+}
+
+/** The slots whose list was called unreadable: the views read it at every draw, and it is said once. */
+const unreadable = new WeakSet();
+
+/**
+ * The packs a document records for player `p`. It is for pictures only, so a list that is none is ignored, by name.
+ * `null`: the player has no `procgen_metadata` block, so nothing says which packs its rooms brought along (the APWorld
+ * Editor makes no block for it), and a view takes each special tile's picture from the tile's own pack.
+ */
+export function documentTilePacksOf(doc, player) {
+    const meta = doc?.procgen_metadata?.[String(player)] ?? null;
+    if (meta === null) return null;
+    try {
+        return [...assertPackListParam(TILE_PACKS_KEY, meta?.[TILE_PACKS_KEY])];
+    } catch (err) {
+        if (unreadable.has(meta)) return [];
+        unreadable.add(meta);
+        console.warn(`[worldContent] player ${player}'s \`${TILE_PACKS_KEY}\` list is unreadable, so its tiles are drawn without it: ${err.message}`);
+        return [];
+    }
+}
+
 /* ── ⛓⛓ CONTENT SETS C4 — the process-level cache of DEFAULT packs ─────── */
 
 /** Loaded default packs by id (the `loadPackStack` row: `{ id, pack, base, layers }`). */
