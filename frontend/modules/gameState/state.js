@@ -308,7 +308,18 @@ export class GameState {
                 current: this.currentMana,
                 max: this.maxMana,
             });
+            this._emitManaEmpty();
         }
+    }
+
+    /**
+     * Said apart, once every listener has heard the empty pool: a new loop started from it fills the pool again. And not
+     * in the middle of a region change (leaving a block by hand can cost the last mana): the new loop moves the player to
+     * the start, and a game that hears of the old move after that would think it was left.
+     */
+    _emitManaEmpty() {
+        if (this.currentMana > 0 || this._tellingRegionChange) return;
+        this.eventBus.publish('gameState:manaEmpty', { current: this.currentMana, max: this.maxMana });
     }
 
     /**
@@ -481,11 +492,8 @@ export class GameState {
      * progress tracking so the next Start runs from action 0 with
      * clean progress.
      *
-     * Used by the substrate-driven path (TA / maze direct play in
-     * non-loop-mode, plus loops-queue substrate delegation when mana
-     * runs out mid-walk). The loops queue's existing _resetLoop has
-     * its own queue-replay-based teleport semantics and stays
-     * unchanged.
+     * Step 1 of every new loop (`loops/newLoop.js` holds the order): Loops' own
+     * and a game's. Alone it moves nobody and sends no `loopState:loopReset`.
      */
     triggerLoopReset() {
         this._fillPool();
@@ -552,11 +560,19 @@ export class GameState {
 
             // Publish event about region change
             if (this.eventBus) {
-                this.eventBus.publish('gameState:regionChanged', {
-                    oldRegion,
-                    newRegion: regionName,
-                    ...extra,
-                });
+                const mana = this.currentMana;
+                const outer = this._tellingRegionChange;
+                this._tellingRegionChange = true;
+                try {
+                    this.eventBus.publish('gameState:regionChanged', {
+                        oldRegion,
+                        newRegion: regionName,
+                        ...extra,
+                    });
+                } finally {
+                    this._tellingRegionChange = outer;
+                }
+                if (this.currentMana < mana) this._emitManaEmpty(); // a listener charged for the move
             }
         }
     }

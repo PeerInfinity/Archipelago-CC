@@ -1,7 +1,7 @@
 /**
  * What a new loop sends (⚖ the maintainer 2026-12-20, 7d9421b6-cb82-4dc2-9ea9-d12dd09843d9: a new loop takes the player to
- * the start): Restart, Clear Queue and "Rebuild" each publish exactly ONE reset move to the loop start, and none when the
- * player stands there. The queue's own first move (`Menu` → the first room) is another matter, counted apart.
+ * the start): Restart, Clear Queue and "Rebuild" each publish exactly ONE reset move to the loop start, also when the
+ * player stands there (⚖ the maintainer 2026-12-21, 0abe1df1): that loads its room anew. The queue's own first move (`Menu` → the first room) is another matter, counted apart.
  * The real LoopState and GameState; in the maze world the real procgenPlayer too.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -80,10 +80,15 @@ for (const [name, rules, start] of [['a plain world', PLAIN, 'Menu'], ['a maze w
         expect(w.gs.getCurrentRegion()).toBe(start);
         expect(w.loads).toEqual(rules === MAZE ? [FIRST] : []);
       });
-      it(`${press} at the start: no move`, async () => {
+      it(`${press} at the start: the same one move, and it is told as a reload while it is sent`, async () => {
         const w = await world(rules, start);
+        const during = [];
+        const { publish } = w.loopState.dispatcher;
+        w.loopState.dispatcher.publish = (...a) => { during.push(w.loopState.isStartReload()); publish(...a); };
         act(w);
-        expect([w.moves, w.loads]).toEqual([[], []]);
+        expect(w.moves).toEqual([{ sourceRegion: start, targetRegion: start, fromReset: true, updatePath: false, restart: true }]);
+        expect(w.loads).toEqual(rules === MAZE ? [FIRST] : []);
+        expect([during, w.loopState.isStartReload()]).toEqual([[true], false]);
       });
     }
     it('the queue\'s own first move is separate: one, from Menu, not a reset', async () => {

@@ -52,7 +52,7 @@
 
 import { OPENING_HELD, OPENING_REFUSED, REFUSED_DOCUMENT, REFUSED_ROOM, REFUSED_ROOM_OPEN, createOpeningKeeper } from './labOpening.js';
 import {
-    LAB_EVENTS, addressedTo, assertLevelChanged, assertLoad, assertNavigate,
+    LAB_EVENTS, NOT_LOADED, SET_OVER_EDITS, addressedTo, assertLevelChanged, assertLoad, assertNavigate,
     assertOpenInApworldEditor, assertReady, assertRelease, assertRequestState, assertSelectTile,
     assertStateChanged,
 } from './labProtocol.js';
@@ -70,7 +70,8 @@ import {
  *                  (the page's OWN summary object's fields — never re-derived here)
  *   `payload()`  → the full level payload object, or null before the first draw
  *   `load(payloadObject)`  → the page's ONE reconstruction. Answers (or a promise of) `{refused: <reason>}` when
- *                  the document was NOT taken, a reason of `labOpening.OPENING_REFUSAL_REASONS`
+ *                  the document was NOT taken, a reason of `labOpening.OPENING_REFUSAL_REASONS`; for SEND, `sendWhy` may name the
+ *                  word of `labProtocol.SEND_REFUSED_WHYS`. A second argument holds what came beside the document (`send`: SEND was pressed)
  *   `roomOpenRefused(payloadObject)` → optional: the page's own words when a second host's room is refused here
  *   `roomEdits()` → optional: the unwritten edits of the room open on the page
  *   `ownRoomEdits()` → optional: the unwritten edits of a room the PERSON opened there; any refuse a host's room too
@@ -152,6 +153,11 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
         announce({ force: true });
     };
 
+    /** ⚖ the maintainer 2026-12-21: a document of the panel's SEND that was not taken. The panel shows it for THAT press. */
+    const answerPress = (data, why) => {
+        if (data.send !== undefined) announceState(opening.report(), { sendRefused: data.send, sendRefusedWhy: why });
+    };
+
     /** Openings released while their document was still on its way in: nobody waits for them when it is held. */
     const releasedEarly = new Set();
 
@@ -189,19 +195,18 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
         // ⛓ F2 — and the optional `original` the same way, ONLY when sent
         const beside = {
             ...(data.library ? { library: data.library } : {}), ...(data.original ? { original: data.original } : {}),
-            ...(data.destination ? { destination: data.destination } : {}),
+            ...(data.destination ? { destination: data.destination } : {}), ...(data.send !== undefined ? { send: data.send } : {}),
         };
         let answer;
         try {
             answer = await (Object.keys(beside).length ? page.load(data.payload, beside) : page.load(data.payload));
         } catch (e) {
+            answerPress(data, NOT_LOADED);
             refuseLoad(data, REFUSED_DOCUMENT);
             throw e;
         }
         if (answer?.refused) {
-            // ⚖ the maintainer 2026-12-21: SEND over the person's own room with edits. The panel shows it for THAT press
-            const pressed = answer.refused === REFUSED_ROOM_OPEN && data.send !== undefined;
-            if (pressed) announceState(opening.report(), { sendRefused: data.send });
+            answerPress(data, answer.sendWhy ?? (answer.refused === REFUSED_ROOM_OPEN ? SET_OVER_EDITS : NOT_LOADED));
             refuseLoad(data, answer.refused);
             return;
         }

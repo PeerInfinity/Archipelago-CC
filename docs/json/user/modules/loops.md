@@ -11,8 +11,17 @@ The Loops panel runs **Loop mode**, which turns a world into an incremental game
 ## Mana and experience
 
 - Each loop starts with a full **Mana** bar: 100, plus 10 for each item you have received (some kinds of zone add more). Every action spends mana while it runs; the bar shows what is left.
-- When the mana reaches 0, the loop resets: mana refills, and the queue goes back to its first action. With **Auto-restart when queue complete** off, the queue then waits for you to press **Resume**.
+- When the mana reaches 0, a new loop starts: you go back to the start region, mana refills, and the queue goes back to its first action. With **Auto-restart when queue complete** off, the queue then waits for you to press **Resume**.
 - Each region gains **experience** as you spend mana in it. Every level makes that region's actions 5% cheaper (the **+N%** beside the level). Experience survives resets.
+
+## A new loop
+
+A new loop starts when the mana reaches 0, and when you press **Restart** or **Clear Queue**. You go back to the start region,
+collected mana tiles in a maze are there again, and games such as Journey to Ascension and Idle Loops start their own run again:
+what you did in the current run is lost, as when the mana runs out. Journey to Ascension keeps its perks and maximum energy; Idle
+Loops keeps what you explored and its skills. Experience, discovered places and checked locations stay.
+
+A walk you started yourself in a maze ends when a new loop starts, also in the start region.
 
 ## The queue
 
@@ -56,7 +65,7 @@ The line under the mana bar says what is running: *Action N of M: …* with its 
 Click **▼ Controls** to unfold the rest:
 
 - **Speed** — how fast actions run (100× to start with). **Instant** finishes each action at once.
-- **Auto-restart when queue complete** — keep looping on its own after each reset.
+- **Auto-restart when queue complete** — keep looping on its own after each reset. A new loop also starts each time the queue ends.
 - **Auto-resume on new action** — a finished queue carries on as soon as you add an action.
 - **Auto-remove completed actions** — drop actions from the list once they have run.
 - **Keep this panel focused** — stop the game panels coming to the front while the queue runs.

@@ -193,6 +193,7 @@ import './modules/tests/testCases/omsiScheduleTests.js';
 import './modules/tests/testCases/omsiUnlockTests.js';
 import './modules/tests/testCases/omsiRegionSplitTests.js';
 import './modules/tests/testCases/mazeConsumableTileTests.js';
+import './modules/tests/testCases/newLoopResetsTests.js';
 import './modules/tests/testCases/mazeTileArtTests.js';
 import './modules/tests/testCases/mazeRoomPanelTests.js';
 import './modules/tests/testCases/mazeThingTests.js';
@@ -235,10 +236,12 @@ import './modules/tests/testCases/labMazeMechanismTests.js';
 import './modules/tests/testCases/labMazeHazardTests.js';
 import './modules/tests/testCases/labMazeOwnWorkTests.js';
 import './modules/tests/testCases/labMazeWorldReloadTests.js';
+import './modules/tests/testCases/labMazeWrongRoomTests.js';
 import './modules/tests/testCases/labMazeExportWorkerTests.js';
 import './modules/tests/testCases/labEditPlayItTests.js';
 import './modules/tests/testCases/labEditVersionLineageTests.js';
 import './modules/tests/testCases/labEditLevelPickerTests.js';
+import './modules/tests/testCases/labSeedlingKeepWorkTests.js';
 import './modules/tests/testCases/solverRouteTilesTests.js';
 
 // Signal that test cases have been pre-imported

@@ -65,6 +65,7 @@ export const TEST_CASE_FILES = [
   './testCases/omsiUnlockTests.js',
   './testCases/omsiRegionSplitTests.js',
   './testCases/mazeConsumableTileTests.js',
+  './testCases/newLoopResetsTests.js',
   './testCases/mazeTileArtTests.js',
   './testCases/mazeRoomPanelTests.js',
   './testCases/mazeThingTests.js',
@@ -122,6 +123,7 @@ export const TEST_CASE_FILES = [
   './testCases/labMazeHazardTests.js',
   './testCases/labMazeOwnWorkTests.js',
   './testCases/labMazeWorldReloadTests.js',
+  './testCases/labMazeWrongRoomTests.js',
   // ⛓ lab-maze-export-worker: the maze lab's export in its worker (REPORT pending → finished, Cancel), after the hand-rule row, before the routes row.
   './testCases/labMazeExportWorkerTests.js',
   // ⛓ document library B7: Edit ▸ close → "Play it" (starts a game and closes it, J4), before the routes row.
@@ -130,6 +132,7 @@ export const TEST_CASE_FILES = [
   './testCases/labEditVersionLineageTests.js',
   // ⛓ lab-edit-level-picker: the EDIT arm's level box (no game started), after F3's row, before the routes row.
   './testCases/labEditLevelPickerTests.js',
+  './testCases/labSeedlingKeepWorkTests.js',
   // ⛓ region-tiles-solver-path: the playthrough routes row, LAST (it leaves a JS page on the vanilla map; see the file).
   './testCases/solverRouteTilesTests.js',
   //'./testCases/manualTests.js',

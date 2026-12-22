@@ -1,5 +1,5 @@
 /**
- * In-app rows for the ActionNodes runtime (slices AN-2, AN-1b), category "ActionNodes", in batch `fast`.
+ * In-app rows for the ActionNodes runtime (slices AN-2, AN-1b), category "ActionNodes", in batch `mystery`.
  *
  * Every row loads the committed example preset itself, sets its own queue, speed and flags, and puts them back. The
  * numbers it checks (prices, results, which item a check holds, the exits and what is discovered) are read from the
@@ -333,8 +333,8 @@ async function resetRestoresBoosts(tc) {
         await tc.pollForCondition(() => runtime().held.get(item) === 1, 'the runtime saw the boost', 5000, 50);
         const base = (kind) => Object.fromEntries(Object.keys(block[kind]).map((id) => [id, boost[kind]?.[id] ?? 0]));
         for (const [label, reset] of [
-            ['loopState:loopReset (Loops\' own reset)', () => loopStateSingleton._resetLoop()],
-            ['gameState:loopReset (the substrate reset)', () => gs().triggerLoopReset()],
+            ['a whole new loop (Restart, Clear Queue)', () => loopStateSingleton._resetLoop()],
+            ['gameState:loopReset alone (what the games reset on)', () => gs().triggerLoopReset()],
         ]) {
             reset();
             const snap = ledger();

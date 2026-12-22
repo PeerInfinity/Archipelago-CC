@@ -290,7 +290,7 @@ describe('LoopState — clearQueue (Phase 6g)', () => {
     expect(gs.getPath()).toEqual([]);
   });
 
-  it('starts a new loop: mana full, one loopState:loopReset after the queue is empty, then the player at the start; XP stays', () => {
+  it('starts a new loop: mana full, the player at the start, then one loopState:loopReset with the queue empty; XP stays', () => {
     gs.setStartRegions(['Menu']);
     gs.updatePath('region_0_0', null, 'Menu');
     gs.setCurrentRegion('region_0_0');
@@ -307,12 +307,12 @@ describe('LoopState — clearQueue (Phase 6g)', () => {
 
     loopState.clearQueue();
 
-    expect(seen).toEqual(['reset, queue 0', 'user:regionMove Menu']);
+    expect(seen).toEqual(['user:regionMove Menu', 'reset, queue 0']);
     expect(gs.getCurrentMana()).toBe(gs.getMaxMana());
     expect(gs.getRegionXP('region_0_0').xp).toBeGreaterThan(0);
   });
 
-  it('an empty queue is a new loop too; `newLoop: false` moves the player and resets nothing', () => {
+  it('an empty queue is a new loop too; `newLoop: false` only empties the queue', () => {
     gs.setStartRegions(['Menu']);
     const resets = () => bus.events.filter((e) => e.name === 'loopState:loopReset').length;
     gs.deductMana(40);
@@ -321,9 +321,12 @@ describe('LoopState — clearQueue (Phase 6g)', () => {
 
     gs.setCurrentRegion('region_1_0');
     gs.deductMana(40);
+    dispatcher.calls.length = 0;
+    gs.updatePath('region_0_0', null, 'region_1_0');
     loopState.clearQueue({ newLoop: false });
+    expect(gs.getPath()).toEqual([]);
     expect([resets(), gs.getCurrentMana()]).toEqual([1, gs.getMaxMana() - 40]);
-    expect(dispatcher.calls.filter((c) => c.eventName === 'user:regionMove').map((c) => c.eventData.targetRegion)).toEqual(['Menu']);
+    expect(dispatcher.calls.filter((c) => c.eventName === 'user:regionMove').map((c) => c.eventData.targetRegion)).toEqual([]);
   });
 
   it('releases a parked block and a queue paused until the reset', () => {
@@ -365,7 +368,7 @@ describe('LoopState — clearQueue (Phase 6g)', () => {
     expect(teleport).toBeDefined();
   });
 
-  it('does NOT teleport when already at the loop start region', () => {
+  it('at the loop start region already: the move is sent all the same, for the room it loads anew', () => {
     setResolvedStart('region_0_0');
     gs.setStartRegions(['Menu']);
     gs.setCurrentRegion('region_0_0');
@@ -375,7 +378,7 @@ describe('LoopState — clearQueue (Phase 6g)', () => {
     const teleport = dispatcher.calls.find(
       (c) => c.eventName === 'user:regionMove',
     );
-    expect(teleport).toBeUndefined();
+    expect(teleport.eventData).toMatchObject({ sourceRegion: 'region_0_0', targetRegion: 'region_0_0', fromReset: true, restart: true });
   });
 });
 

@@ -125,7 +125,7 @@ describe('testBatches', () => {
         expect(listOnPushBatches()).toContain('seedling-lab');
         expect(batchNeedsWebgpu('seedling-lab')).toBe(false);
         // The 11 rows moved (⚖ the maintainer 2026-12-08), by name, and only they — plus the rows added to the category
-        // since: lab-edit-level-picker's (⚖ the maintainer 2026-12-10 f9883018).
+        // since: lab-edit-level-picker's (⚖ the maintainer 2026-12-10 f9883018), lab-leave-set-view's (2026-12-21).
         const rows = substrateRows();
         expect(rows.filter((r) => testInBatch(r, 'seedling-lab')).map((r) => r.id).sort()).toEqual([
             'seedling-js-runtime-lab-apworld-door-after-bundle-measured',
@@ -139,6 +139,7 @@ describe('testBatches', () => {
             'seedling-js-runtime-lab-library-running-version-held',
             'seedling-js-runtime-lab-rules-alone-plays',
             'seedling-js-runtime-lab-sets-list-loads-version',
+            'seedling-lab-keeps-work',
             'seedling-lab-library-leave-warning-navigation',
         ]);
         // Most lab rows are factory-built (the literal-registration pin above cannot
@@ -201,6 +202,17 @@ describe('testBatches', () => {
         expect(listOnPushBatches()).toContain('incremental');
         expect(batchNeedsWebgpu('incremental')).toBe(false);
         expect(substrateRows().some((r) => testInBatch(r, 'incremental'))).toBe(true);
+    });
+
+    it('mystery claims the Mystery mode and Action Nodes rows, on push, no WebGPU (split from fast, 2026-12-21)', () => {
+        const rows = substrateRows();
+        for (const category of ['Mystery mode', 'ActionNodes']) {
+            expect(categoryInBatch(category, 'mystery'), category).toBe(true);
+            expect(categoryInBatch(category, 'fast'), category).toBe(false);
+            expect(rows.some((r) => r.category === category && testInBatch(r, 'mystery')), category).toBe(true);
+        }
+        expect(listOnPushBatches()).toContain('mystery');
+        expect(batchNeedsWebgpu('mystery')).toBe(false);
     });
 
     it('the Region Map: its Seedling rows in playback-bot (on push), its one classic-world smoke row in fast (js-19 e2)', () => {

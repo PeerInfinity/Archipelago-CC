@@ -13,6 +13,10 @@
  * means the target room's own `entrance`. Two exits landing on the same cell
  * share one entrance. The start entrance is `Menu → GameStart`'s room at its
  * `entrance` cell, the cell `createState` puts the player on.
+ * ⛓ S18 (⚖ the maintainer 2026-12-20 4d84b897, "Follow the player"): every region also has the entrance the maze panel
+ * uses for a move that names no exit (`ownEntrance`), so the host can put the player where that view does.
+ * How many: an id is 16 bits and an entry 4 bytes, so the data slot is full long before the ids are; a world over it is
+ * refused by its size (`romImage`), never cut.
  *
  * Every exit's `vanilla_entrance` is the entrance its own target resolves to:
  * the ROM's no-host table (spec §8).
@@ -51,6 +55,11 @@ export function startRoom(regions) {
  * @param {object} regions               rules.json `regions[player]`
  * @returns {{ exits: [{name, ap_name, region, x, y, target, entrance}], entrances: [{name, region, x, y}], start: string }}
  */
+/** Where a move into `region` that names no exit lands: the maze panel's `mazeSpawn` with no arrival. `{ x, y }`. */
+export function ownEntrance(world, region) {
+    return mazeSpawn(world, null, region).spawnAt ?? world.entrance;
+}
+
 /**
  * Where an exit of region `room` (its tile `exitEntry`) lands: the maze panel's `mazeSpawn` over procgenPlayer's
  * `arrivedFromFor`, as play asks it. `{ x, y }`.
@@ -106,7 +115,7 @@ export function buildExitTable(rooms, regions, carrier = null) {
     const startWorld = rooms.get(c(s));
     if (!startWorld) throw new Error(`nesRom exitTable: start region ${s} is not a maze room`);
     // the panel's first load: mazeSpawn with no arrival (a shared world's member starts on its own entrance)
-    const startCell = mazeSpawn(startWorld, null, s).spawnAt ?? startWorld.entrance;
+    const startCell = ownEntrance(startWorld, s);
     const start = addEntrance(s, startCell.x, startCell.y);
 
     const exits = [];
@@ -134,6 +143,8 @@ export function buildExitTable(rooms, regions, carrier = null) {
                 entrance: addEntrance(target, cell.x, cell.y) });
         }
         for (const m of members) {
+            const own = ownEntrance(world, m);
+            addEntrance(m, own.x, own.y);
             for (const x of regions?.[m]?.exits ?? []) {
                 if (tiles.has(`${m}|${x.name}`)) continue;
                 // a link between two members of one shared world is a crossing (no tile)

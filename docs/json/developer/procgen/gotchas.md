@@ -138,9 +138,9 @@ The simulation prices every region as if it were coarse; what reaches the block 
 
 **Note:** maze is coarse even though it has a recorder and declares `sharing.mana`, because it sets `sharing.mana.loopActionDelegation` and hands the loop action back to the host (`mazeRoomUI._perTileMoveCost` divides the region's `moveCost` by `longestShortestPath`). Text adventure also declares `sharing.mana` but has no recorder. The start region's move is free by rule (`START_REGION_MOVE_COST` in `loopCostDefaults.js`), and `loopState._calculateActionCost` applies that rule itself, whatever the block says.
 
-### Two reset flows
+### A bare `triggerLoopReset()` is only the first third of a new loop
 
-Loop mode resets through `gameState.triggerLoopReset()` (`gameState:loopReset`, substrate-driven) and `loopState._resetLoop()` (`loopState:loopReset`, loops-internal). Anything added to one must be checked against the other; see [Two reset flows](./loop-recording.md#two-reset-flows). Automated multi-run walks also need `autoRestartQueue` on: [`autoRestartQueue` governs the resets loops owns](./loop-recording.md#autorestartqueue-governs-the-resets-loops-owns).
+`gameState.triggerLoopReset()` fills the mana and resets the games. It moves nobody, and a parked queue does not go on. A whole new loop is `loopState.restartFromStart()` / `clearQueue()`, or `resourceChannels.fireLoopResetTeleport()` for a game; see [A new loop](./loop-recording.md#a-new-loop). Automated multi-run walks also need `autoRestartQueue` on: [`autoRestartQueue` governs the resets loops owns](./loop-recording.md#autorestartqueue-governs-the-resets-loops-owns).
 
 ## Level sets and room editors
 

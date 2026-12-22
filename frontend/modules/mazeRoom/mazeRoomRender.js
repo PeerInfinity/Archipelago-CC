@@ -56,7 +56,7 @@
  *   isConsumableCollected (x,y)=>boolean|null  null = nothing tracks them (the
  *                                  panel closes its region id into this; the
  *                                  page has no regions at all)
- *   broken                string[]|null  ITEM ACTIONS: `state.broken` — the posKeys
+ *   broken                string[]|null  ITEM ACTIONS: `state.broken` — the posKeys (an obstacle's `at`)
  *                                  of obstacles struck down this visit, drawn as
  *                                  open floor; null = none (every other world)
  *   facing                'N'|'E'|'S'|'W'|null  ITEM ACTIONS: `state.facing`, drawn
@@ -655,6 +655,33 @@ export function drawMazePlayer(ctx, view) {
 }
 
 /**
+ * ⛓ AN OPEN OBSTACLE IS DRAWN OPEN (slice maze-open-obstacle-drawn; ⚖ the maintainer 2026-12-21 "Draw them open", "Fix them
+ * too"): the inventory an obstacle's clearance is drawn for is the one `step` asks — the EFFECTIVE inventory: what the
+ * player holds plus the tokens of held or latched buttons, cut ropes and struck poles. A view with no player has no
+ * stance to derive a hold from: what is held, alone.
+ */
+function clearanceInventory(world, view) {
+    const carried = view.inventory ?? new Set();
+    if (!view.playerPos) return carried;
+    return effectiveInventory(world, carried, view.playerPos, view.blocks ?? undefined, view.broken ?? undefined, view.latched ?? undefined);
+}
+
+/**
+ * Is the obstacle on `key` open and drawn as plain FLOOR? Struck this visit — read at its canonical cell (`at`), as the
+ * engine's `shutObstacleAt` does, so every cell of a cut rope opens — or a rope-shaped one (an item action strikes
+ * it, `struck_by`, and its cut `activates` a token: a rope, a pole) that is cleared because it was cut on an earlier visit
+ * (⚖ the maintainer 2026-12-21 "Plain floor"). Every other cleared obstacle (a colored door, a button's lock, a rock whose
+ * event is held) keeps the dashed outline. Held equal to `step` by
+ * `mazeOpenObstacleDrawn.test.js`; composed here because the engine does not export the question.
+ */
+function openAsFloor(obstacleId, key, broken, clearInv, obstacleLib, clearOpts) {
+    const entry = obstacleId ? obstacleLib[obstacleId] : null;
+    if (!entry) return false;
+    if (broken?.has(entry.at ?? key)) return true;
+    return Array.isArray(entry.struck_by) && !!entry.activates && isObstacleCleared(obstacleId, clearInv, obstacleLib, clearOpts);
+}
+
+/**
  * DRAW ONE MAZE WORLD onto a 2D context.
  *
  * ⛔ The body below is `MazeRoomUI._drawWorld`'s, moved, with every `this.*`
@@ -723,6 +750,7 @@ export function drawWorld(ctx, world, view) {
     const checkedLocations = view.checkedLocations ?? new Set();
     // ITEM ACTIONS: a struck-down obstacle is not drawn at all — it is floor now.
     const broken = Array.isArray(view.broken) && view.broken.length > 0 ? new Set(view.broken) : null;
+    const clearInv = clearanceInventory(w, view);
 
     // §5 rendering pass — exits, entrance border, combo-list
     // obstacles, items, and gate borders, in an order that gets
@@ -736,11 +764,12 @@ export function drawWorld(ctx, world, view) {
             // don't even render before the blackout.
             if (view.fogEnabled && !view.isTileVisible(x, y)) continue;
             const artOwned = spriteCells?.has(key) ?? false;
-            const obstacleId = broken?.has(key) ? undefined : w.obstacles.get(key);
+            const placedId = w.obstacles.get(key);
+            const obstacleId = openAsFloor(placedId, key, broken, clearInv, obstacleLib, clearOpts) ? undefined : placedId;
             const obstacle = obstacleId ? obstacleLib[obstacleId] : null;
             const isLogicGate = obstacle?.clear_set_type === 'rule';
             const gateClosed = isLogicGate
-                && !isObstacleCleared(obstacleId, currentInv, obstacleLib, clearOpts);
+                && !isObstacleCleared(obstacleId, clearInv, obstacleLib, clearOpts);
             const exit = exitAt.get(key);
             const isExit = !!exit;
             const isEntrance = (x === w.entrance.x && y === w.entrance.y);
@@ -798,7 +827,7 @@ export function drawWorld(ctx, world, view) {
                 // combo_list obstacles (colored doors) don't use
                 // the rule engine — clearOpts is harmless here
                 // but unnecessary; pass it for symmetry.
-                const cleared = isObstacleCleared(obstacleId, currentInv, obstacleLib, clearOpts);
+                const cleared = isObstacleCleared(obstacleId, clearInv, obstacleLib, clearOpts);
                 if (cleared) {
                     ctx.save();
                     ctx.globalAlpha = 0.4;

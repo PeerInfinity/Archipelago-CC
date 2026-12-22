@@ -13,7 +13,7 @@ Inspired by idle games like [Idle Loops](https://stopsign.github.io/idleLoops/),
 1. You start each loop in the Menu region with full mana — the [Menu panel](../modules/menuPanel.md) is that region's substrate, and its Restart is how you return there outside loop mode
 2. Queue actions: move to regions, explore undiscovered areas, check locations
 3. Actions execute automatically, each consuming mana based on its cost
-4. When mana runs out, the loop resets: mana refills, position resets, queue restarts
+4. When mana runs out, a new loop starts: mana refills, you are back at the start, the queue restarts, and every game in the world starts its own run again
 5. Checked locations and earned XP persist across loops
 
 ### Action Types
@@ -69,7 +69,7 @@ Mana is the core resource that limits what you can accomplish in a single loop.
 - **Mana per item**: Each inventory item adds 10 to your max mana
 - **Max mana formula**: `100 + (itemCount * 10)`, plus any bonus a substrate in the world adds
 - Mana is consumed continuously as actions execute (not all at once)
-- When mana hits 0, the loop resets
+- When mana hits 0, a new loop starts
 - On reset, mana refills to its current maximum
 
 As you check locations and receive items, your max mana grows, letting you do more per loop.
@@ -142,7 +142,7 @@ default) that first hop is taken automatically at load, exactly as
 | **Restart** | Start a new loop (refill mana, back to the start region) and run the queue from the beginning |
 | **Speed slider** | Adjust game speed (0.5x to 1000x, default 100x; the number box beside it takes 0.1x to 1000x) |
 | **Instant mode** | Global: timer actions complete in one frame (disables speed slider). Same outcome as normal speed, only faster: an action the pool cannot pay for drains what is left into region XP, does not complete, and the loop resets. Distinct from the per-block **Instant** checkbox described under [Block Modes](#playing-a-substrate-region-block-modes) |
-| **Auto-restart** | Keep the queue running instead of stopping when a loop reset interrupts it. Applies to resets **loops itself causes** — running the pool dry. A reset the underlying game causes (Journey to Ascension, Idle Loops) always continues, because the game has already restarted and stopping would only strand the queue behind it |
+| **Auto-restart** | Keep the queue running: at its end a new loop starts and it runs again, and a loop reset does not stop it. Applies to resets **loops itself causes** — running the pool dry. A reset the underlying game causes (Journey to Ascension, Idle Loops) always continues, because the game has already restarted and stopping would only strand the queue behind it |
 | **Auto-resume** | Automatically resume processing when new actions are added after queue completion |
 | **Auto-remove** | Remove completed location checks and fully-explored explore actions from the queue |
 | **Clear queue** | Remove all queued actions and start a new loop (refill mana, back to the start region) |
@@ -155,10 +155,17 @@ add that would begin the queue in another region is refused in one place (`gameS
 click (`loops:clickIgnored`). A map's "Extend the path from its end" walks the whole way from the start, Action Nodes plans from it, and Start
 (or Step on a queue that hasn't run) takes the player there first; Resume moves nobody. Outside Loop mode none of this applies.
 
+### What a new loop does
+
+**Restart**, **Clear queue**, **Hard Reset**, running a finished queue again, **Auto-restart** at the queue's end and
+running out of mana all start a new loop, and they all do the same: the mana is full, collected mana and consumable tiles
+in a maze are there again, games with a run of their own (Journey to Ascension, Idle Loops) start it again, a walk under
+way ends, and the start region is loaded anew, also when you already stand there. Then `loopState:loopReset` goes out.
+The order is in [Loop Recording: A new loop](../developer/procgen/loop-recording.md#a-new-loop).
+
 ### Where a reset puts you
 
-**Clear queue**, **Restart** and a reset from running the pool dry (`fireLoopResetTeleport`, the
-maze and text-adventure legs) teleport the player to the **loop start** — where
+Every new loop teleports the player to the **loop start** — where
 the LOAD put the player — by ONE rule (`LoopState._resolveLoopStartRegion`, public
 as `loops.getLoopStartRegion`; the mana-out leg asks it rather than keeping a
 copy):
@@ -545,7 +552,9 @@ The loops module uses a dispatcher-based event system:
 | `loopState:progressUpdated` | LoopState | Frame-by-frame progress tick |
 | `loopState:actionCompleted` | LoopState | Single action finished |
 | `loopState:queueCompleted` | LoopState | All actions in queue finished |
-| `loopState:loopReset` | LoopState | Loop reset (mana refilled) |
+| `gameState:manaEmpty` | GameState | The mana is at 0, said after `gameState:manaChanged` |
+| `gameState:loopReset` | GameState | A new loop begins: mana refilled, every game resets |
+| `loopState:loopReset` | LoopState | The new loop is ready: `moved` when the player was sent to the start; `paused: true` for new rules, which are no new loop |
 | `loopState:pauseStateChanged` | LoopState | Processing state transition |
 | `loopState:speedChanged` | LoopState | Game speed adjusted |
 | `gameState:loopModeChanged` | GameState | Loop mode toggled on/off |

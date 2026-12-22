@@ -139,9 +139,9 @@ describe('_passManaSpent — the pass tally', () => {
 
     tick(loopState); // completes + wraps
 
-    // The wrap's _resetActionsProgress starts the next pass's tally fresh.
+    // The wrap is a new loop: the next pass's tally starts fresh, and the 50 it cost are back.
     expect(loopState._passManaSpent).toBe(0);
-    expect(gs.currentMana).toBe(50);
+    expect(gs.currentMana).toBe(gs.maxMana);
   });
 
   it('startProcessing zeroes the tally; resumeProcessing preserves it', () => {
