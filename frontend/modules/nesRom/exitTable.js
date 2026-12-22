@@ -50,11 +50,6 @@ export function startRoom(regions) {
     return start.connected_region;
 }
 
-/**
- * @param {Map<string, object>} rooms   room name → deserialized maze world
- * @param {object} regions               rules.json `regions[player]`
- * @returns {{ exits: [{name, ap_name, region, x, y, target, entrance}], entrances: [{name, region, x, y}], start: string }}
- */
 /** Where a move into `region` that names no exit lands: the maze panel's `mazeSpawn` with no arrival. `{ x, y }`. */
 export function ownEntrance(world, region) {
     return mazeSpawn(world, null, region).spawnAt ?? world.entrance;

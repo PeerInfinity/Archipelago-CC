@@ -89,36 +89,8 @@ export const withoutLanes = (t) => ({ ...t, rooms: t.rooms.map((r) => ({ ...r, o
 
 const stateKey = (s) => [s.room, s.x, s.y, s.facing, s.broken, s.blocks, s.latched].join('|');
 
-/**
- * A level as the app plays it: its outward exits are exits again (into a small room with the goal, whose own exit leads
- * back to `arrival`: `{ x, y, start }`, `start` = the region that cell is in; absent: the level's entrance).
- */
-export function levelWithExits(playthrough, level, arrival = null) {
-    const rules = levelRules(playthrough, level);
-    const sc = rules.preset_sidecars['1'], regions = rules.regions['1'];
-    const carrier = Object.keys(sc).find((n) => sc[n].playable_payload);
-    const p = sc[carrier].playable_payload, was = playthrough.preset_sidecars['1'][carrier].playable_payload;
-    const back = arrival?.start ?? carrier;
-    for (const r of Object.values(regions)) for (const l of [...r.locations]) {
-        const m = /^(Goal|Away) @ (\d+),(\d+)$/.exec(l.name);
-        if (!m) continue;
-        const x = Number(m[2]), y = Number(m[3]), name = `out ${x},${y}`;
-        r.locations = r.locations.filter((o) => o !== l);
-        p.items = p.items.filter((i) => i.locationName !== l.name);
-        p.exits.push({ ...structuredClone(was.exits.find((e) => e.x === x && e.y === y)), targetRegion: 'Elsewhere', exitName: name, exit_id: name });
-        r.exits.push({ name, connected_region: 'Elsewhere' });
-    }
-    regions.Elsewhere = { name: 'Elsewhere', exits: [{ name: 'back', connected_region: back }],
-        locations: [{ name: 'Goal spot', id: 999, item: { name: 'Goal', player: 1 } }] };
-    sc.Elsewhere = { substrate: 'maze', playable_payload: { width: 5, height: 3, tiles: [1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1], entrance: { x: 2, y: 1 },
-        exits: [{ exit_id: 'back', x: 1, y: 1, exitName: 'back', targetRegion: back, ...(arrival ? { arrivalTile: { x: arrival.x, y: arrival.y } } : {}) }],
-        obstacles: [], items: [{ x: 3, y: 1, id: 'Goal', locationName: 'Goal spot' }], obstacleLib: {}, itemLib: { Goal: { kind: 'item' } } } };
-    if (arrival?.start) regions.Menu.exits[0].connected_region = arrival.start;
-    delete p.itemLib.Away;
-    delete rules.items['1'].Away;
-    delete rules.itempool_counts['1'].Away;
-    return rules;
-}
+/** A level with its real exits, the way back from outside arriving at `arrival` (sharedWorld.testkit.js `levelRules`). */
+export const levelWithExits = (playthrough, level, arrival = null) => levelRules(playthrough, level, { arrival });
 
 /**
  * Every different step the lanes have to do with, found by a full search of the model from `m`'s state (its room; exits

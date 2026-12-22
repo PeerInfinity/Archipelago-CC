@@ -21,7 +21,7 @@ import { buildWorld, createRig, mulberry32 } from '../../../scripts/nesrom/nesMa
 import { jsCross, jsInput } from '../../../scripts/nesrom/jsReference.mjs';
 import { planLeg } from '../../../scripts/nesrom/sphereWalk.mjs';
 import { decodeRomArt, romScreen } from './romScreen.testkit.js';
-import { EVENT, levelRules, sharedGadgetRules } from './sharedWorld.testkit.js';
+import { EVENT, GOAL_SPOT, levelRules, sharedGadgetRules } from './sharedWorld.testkit.js';
 import { playthroughRules, s9Levels } from './sharedWorld.harness.testkit.js';
 
 const rel = loadEngineRelease();
@@ -270,15 +270,15 @@ describe('S9 on the ROM: a latch event persists; a per-visit latch does not (bot
 });
 
 describe('S9 on the ROM: L15 (the level wrapper, Q4 (a)) and every newly playable level', () => {
-    it('L15: the host grants the level\'s items, then its route to the chest and the (9,1) exit plays to the goal', () => {
-        const rules = levelRules(playthroughRules(), 'level_15', { goalExit: '9,1' });
+    it('L15: the host grants the level\'s items, then its route to the chest and out of the level plays to the goal', () => {
+        const rules = levelRules(playthroughRules(), 'level_15');
         expect(rules.granted.length).toBeGreaterThan(0);
         const w = buildWorld({ engine: rel.engine, layout: L, rules });
         const rig = createRig(w, { gateMode: 0, exits: 'vanilla-arrive' });
         rig.boot();
         for (const nm of rules.granted) rig.grant(w.built.packed.ids.items.get(nm));
-        const chest = Object.values(rules.regions['1']).flatMap((r) => r.locations).find((l) => l.item.name !== 'Goal' && l.item.name !== 'Away');
-        for (const target of [chest.name, 'Goal @ 9,1']) {
+        const chest = Object.values(rules.regions['1']).flatMap((r) => r.locations).find((l) => l.item.name !== 'Goal');
+        for (const target of [chest.name, GOAL_SPOT]) {
             const at = { room: rig.js.room, x: rig.js.state.player_pos.x, y: rig.js.state.player_pos.y };
             const leg = planLeg(rig.rooms, at, target, rig.held(), w.built.packed.input.carrier);
             expect(leg, target).not.toBe(null);

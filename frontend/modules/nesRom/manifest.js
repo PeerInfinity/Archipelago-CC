@@ -36,6 +36,7 @@
  */
 import { canonicalJson, crc32, sha1, utf8 } from './hash.js';
 import { clearanceRule } from './ruleBytecode.js';
+import { obstacleRule, strikes, struckButtons } from './strikeTokens.js';
 import { buildExitTable } from './exitTable.js';
 import { sharedWorldOwnerAt, sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
 import { otherPlayersItemId } from '../procgenCore/placedMazeItems.js';
@@ -113,6 +114,10 @@ export function worldTokens(rooms, items, events = new Set()) {
             out.add(token);
         }
         for (const o of sidedOpeners(world)) out.add(openedToken(o.event));
+        for (const { at, token } of struckButtons(world)) { // S20
+            if (Object.hasOwn(items, token) || events.has(token)) throw new Error(`nesRom manifest: room ${room} obstacle at ${at} activates "${token}", which is also an item (not packed)`);
+            out.add(token);
+        }
     }
     return [...out].sort();
 }
@@ -131,7 +136,9 @@ export function openEvents(rooms) {
     for (const world of rooms.values()) {
         for (const name of world.places ?? []) out.add(name);
         for (const id of new Set(world.obstacles?.values() ?? [])) {
-            for (const ev of world.obstacleLib?.[id]?.events ?? []) out.add(ev.name);
+            const entry = world.obstacleLib?.[id];
+            if (entry?.event) out.add(entry.event); // S20: a rope's or a pole's own
+            for (const ev of entry?.events ?? []) out.add(ev.name);
         }
     }
     return [...out].sort();
@@ -151,6 +158,13 @@ export function latchEvents(rooms) {
     return [...out].sort();
 }
 
+/** S20: the events of other places that keep a struck obstacle open (its `opened_by`), sorted. */
+function latchesFromElsewhere(rooms) {
+    const out = new Set();
+    for (const world of rooms.values()) for (const { entry } of strikes(world)) if (!entry.event && entry.opened_by) out.add(entry.opened_by);
+    return [...out].sort();
+}
+
 export const hex32 = (n) => `0x${(n >>> 0).toString(16).padStart(8, '0')}`;
 
 /**
@@ -162,7 +176,7 @@ export function obstacleGates(rooms) {
         const list = [];
         for (const [pk, obstacleId] of world.obstacles) {
             const [x, y] = pk.split(',').map(Number);
-            const rule = clearanceRule(world.obstacleLib?.[obstacleId], `room ${room} obstacle ${obstacleId}`);
+            const rule = obstacleRule(world, obstacleId, `room ${room} obstacle ${obstacleId}`);
             list.push({ x, y, obstacleId, rule, key: canonicalJson(rule) });
         }
         out.set(room, list);
@@ -227,7 +241,9 @@ export function buildManifest(input, opts = {}) {
     // Q2 (a)) are local items after the AP items: the AP snapshot carries the event by name, as it carries an item, and
     // the host sends it through the ring. Never an AP item, a location, a loc bit or a menu entry (manifest `event`).
     // S11: every opener event is one, also when AP lists it among its items: its item is never drawn or listed.
-    const events = openers.filter((n) => !cells.has(n));
+    // S20: so is the event of ANOTHER place that keeps a pole struck (`opened_by`), when AP does not list it and no room here
+    // reports it: striking the pole reports nothing.
+    const events = [...new Set([...openers.filter((n) => !cells.has(n)), ...latchesFromElsewhere(rooms).filter((n) => !Object.hasOwn(items, n))])];
     const itemTable = assignIds([...new Set([...Object.keys(items), ...events])], prev?.items);
     const eventSet = new Set(events);
     const itemIds = idMap(itemTable);

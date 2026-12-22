@@ -97,6 +97,11 @@ export const BLOCK_WALK = 1;
 /** v4: one button of a room's list: u16 cell, u8 token (1-based), u8 flags (bit 0 = latch), u8 event item id (0 = none), v7 u16 check (0 = none). */
 export const BUTTON_ENTRY_BYTES = 7;
 export const BUTTON_LATCH = 1;
+/**
+ * S20 (engine 0.15.0, format 7 still): flag bit 1 = a STRUCK button, a rope or a light pole: it is down while its rock is
+ * broken or its event item is carried, whatever stands on it, latches nothing and has no look. The check field is its rock's index.
+ */
+export const BUTTON_STRUCK = 2;
 /** v4: the most blocks and buttons (v7: buttons and key-side locks together) a room may carry (the engine's per-visit state; packWorld refuses more, by name). */
 export const MAX_ROOM_BLOCKS = 16;
 /** v7: one key-side lock of a room's list: u16 stand cell, u16 gate id (its clearance), u8 token, u8 event item id, u16 check. */

@@ -5,7 +5,7 @@
  * Each marked place gets a name nobody else knows, `remembered: <place>`, and is then played as an obstacle with an event
  * is (S11): a manifest location with no cell (`opens: 'memory'`, with its `place`), and an event item that holds it open.
  * Neither is an AP location or item: a host gives them to the page's list (`nesMazeSession.js`) and to nothing else.
- *   a ROCK    opens by its item too, and its breaking reports the place. Cells that share a library entry are split.
+ *   a ROCK    opens by its item too, and its breaking reports the place (a rope or a pole: as its own `event`, S20). Cells that share a library entry are split.
  *   a CHEST   reports when it is stepped onto (`world.chestPlaces`, cell → name; no obstacle, so no look), and its marked
  *             side gates ask for the place's item.
  * A ROM with no host gives itself the item, so it remembers until it is switched off, as with events.
@@ -43,11 +43,11 @@ export function readRoomWithPlaces(payload, region) {
     for (const o of p.obstacles ?? []) {
         const entry = p.obstacleLib[o.id];
         if (!marked(o.id) || !entry.struck_by) continue;
-        if (entry.events?.length) throw new Error(`nesRom: room ${region} obstacle ${o.id} is remembered and has an event`);
+        if (entry.events?.length || entry.event || entry.opened_by) throw new Error(`nesRom: room ${region} obstacle ${o.id} is remembered and has an event`);
         const cell = entry.at ?? `${o.x},${o.y}`; // where the maze records it broken
         const name = nameAt(cell);
         places.add(name);
-        o.id = add(`${o.id}~remembered ${cell}`, { ...entry, ...openedBy(entry, name), events: [{ name }] });
+        o.id = add(`${o.id}~remembered ${cell}`, { ...entry, ...openedBy(entry, name), ...(entry.activates ? { event: name } : { events: [{ name }] }) });
     }
     for (const g of p.entry_gates ?? []) {
         if (!marked(g.gate)) continue;
