@@ -507,6 +507,20 @@ registerTest({
   enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+/** One painted tile on GENERATE's level, once the page is idle again. */
+const paintMadeIn = (tc, { wait, win, at, fire }) => async (label) => {
+  const made = () => win().__editorGenerate;
+  const n = made().edits;
+  fire('genEditTool', 'paint');
+  const box = at('canvas').getBoundingClientRect();
+  for (const t of [...at('genEditTerrain').options].map((o) => o.value)) {
+    fire('genEditTerrain', t);
+    at('canvas').dispatchEvent(new (win().MouseEvent)('click', { bubbles: true, clientX: box.left + 0.45 * box.width, clientY: box.top + 0.45 * box.height }));
+    if (await tc.pollForCondition(() => made().edits > n, `${label}: ${t}`, 700, 25)) break;
+  }
+  return wait(() => made().edits === n + 1 && !at('genRunAll').disabled && !at('genReset').disabled, label);
+};
+
 const MADE_ROW = 'seedling-lab-keeps-generated';
 const overMade = (head, press) => `The ${head}, because the generated level has unsaved edits. Download the level or undo its edits, then press ${press} again.`;
 
@@ -518,17 +532,7 @@ const testSeedlingLabKeepsGenerated = (tc) => inSeedlingLab(tc, MADE_ROW, async 
   const made = () => win().__editorGenerate;
   const idle = () => !at('genRunAll').disabled && !at('genReset').disabled;
   const toGenerate = async (label) => { ui.sourceTo('generate'); return await ui.arrives('generate', label) && wait(idle, `${label}, and nothing runs`, BOOT_WAIT); };
-  const paintMade = async (label) => {
-    const n = made().edits;
-    ui.fire('genEditTool', 'paint');
-    const box = at('canvas').getBoundingClientRect();
-    for (const t of [...at('genEditTerrain').options].map((o) => o.value)) {
-      ui.fire('genEditTerrain', t);
-      at('canvas').dispatchEvent(new (win().MouseEvent)('click', { bubbles: true, clientX: box.left + 0.45 * box.width, clientY: box.top + 0.45 * box.height }));
-      if (await tc.pollForCondition(() => made().edits > n, `${label}: ${t}`, 700, 25)) break;
-    }
-    return wait(() => made().edits === n + 1 && idle(), label);
-  };
+  const paintMade = paintMadeIn(tc, ui);
 
   /* ── 1. what would make the level anew, or leave it ── */
   if (!await toGenerate('GENERATE is up') || !await paintMade('the level has one edit')) return;
@@ -622,6 +626,82 @@ registerTest({
   description: 'lab-leave-set-view (⚖ the maintainer 2026-12-21): the hosted Seedling lab on the row\'s own database (asserted absent). Over an edited level in GENERATE the SOURCE and SIDE menus, '
     + 'STEP, RUN-ALL, RESET and CLEAR ask, SEND and Edit ▸ are refused; downloaded or undone, everything goes on; with a changed set beside it both can be kept.',
   testFunction: testSeedlingLabKeepsGenerated,
+  category: 'Seedling JS lab',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+const FILE_ROW = 'seedling-lab-closed-room-loads-edits';
+
+// ⛔ MUTANTS: `openBase` replays the edits with the closed room still closed → a file with edits is refused; the room not closed again after a
+// load that failed → it takes the stroke. ⛓ SEND is a control: it opens GENERATE anew and never met the closed room.
+const testSeedlingLabClosedRoomLoadsEdits = (tc) => inSeedlingLab(tc, FILE_ROW, async (ui) => {
+  const { wait, win, ed, at, makeSet } = ui;
+  const mine = makeSet('closed-loads-mine');
+  const copy = (value) => JSON.parse(JSON.stringify(value));
+  const file = () => copy({ base: ed().base, edits: ed().editList });
+  /** Room 0 opened and closed: the closed room is on the screen. */
+  const closed = async (label) => await ui.openRoom(0, `${label}: room 0 is open`) && ui.close(`${label}: room 0 is closed`);
+  const holdsEdit = (from) => ed()?.edits === 1 && JSON.stringify(ed().editList) === JSON.stringify(from.edits) && ed().set.openRoom === null;
+
+  /* ── 0. three files with one edit each: a level GENERATE made, an original level, a room of a set ── */
+  ui.sourceTo('generate');
+  const idle = () => !at('genRunAll').disabled && !at('genReset').disabled;
+  if (!await ui.arrives('generate', 'GENERATE is up') || !await wait(idle, 'nothing runs', BOOT_WAIT)) return;
+  at('genReset').click();
+  if (!await wait(() => win().__editorGenerate.step === 0 && idle(), 'its first step is up')
+    || !await paintMadeIn(tc, ui)('the generated level has one edit')) return;
+  const made = copy(win().__editorGenerated);
+  ui.answers(true);
+  ui.sourceTo('edit');
+  if (!await ui.arrives('edit', 'back in EDIT')) return;
+  ui.fire('editLevel', '3');
+  if (!await wait(() => ed()?.base?.kind === 'atlas' && ed().base.level === 3 && ed().edits === 0, 'level 3 is open') || !await ui.paint('level 3 has one edit')) return;
+  const level3 = file();
+  if (!await ui.undo('it is undone')) return;
+  ui.loadBox(mine);
+  if (!await wait(() => ed()?.set?.set_id === mine.set_id, 'the lab holds a set') || !await ui.openRoom(1, 'room 1 is open') || !await ui.paint('room 1 has one edit')) return;
+  const room1 = file();
+  if (!await ui.undo('it is undone too')) return;
+
+  /* ── 1. after CLOSE, each loads with its edit, and can be edited ── */
+  if (!await closed('a room of the set')) return;
+  ui.loadBox(room1);
+  if (!await wait(() => ed()?.base?.kind === 'set-room' && ed().base.room === 1 && holdsEdit(room1), 'a room of the set, in the LOAD box: it is open with its edit')
+    || !await ui.undo('…and the edit can be undone')) return;
+  if (!await closed('an original level')) return;
+  ui.loadFile(JSON.stringify(level3), 'level3.json');
+  if (!await wait(() => ed()?.base?.kind === 'atlas' && ed().base.level === 3 && holdsEdit(level3), 'an original level, as a file: it is open with its edit')
+    || !await ui.undo('…and the edit can be undone')) return;
+
+  /* ── 2. a file whose edits really don't fit: refused, and the closed room stays closed ── */
+  if (!await closed('a broken file')) return;
+  const before = ui.state();
+  at('status').textContent = '';
+  ui.loadBox({ ...level3, edits: [...level3.edits, { op: 'no-such-edit' }] });
+  await wait(() => ui.status().startsWith('the payload\'s edit list would not fold — '), 'a broken file is refused');
+  tc.reportCondition(`…for what is wrong in it ("${ui.status()}")`, ui.status().includes('no-such-edit'));
+  tc.assertEqual('…and everything is as before', before, ui.state());
+  await ui.refused('a stroke on the closed room', () => {
+    ui.fire('genEditTool', 'paint');
+    const box = at('canvas').getBoundingClientRect();
+    for (const t of [...at('genEditTerrain').options].map((o) => o.value)) {
+      ui.fire('genEditTerrain', t);
+      at('canvas').dispatchEvent(new (win().MouseEvent)('click', { bubbles: true, clientX: box.left + 0.6 * box.width, clientY: box.top + 0.6 * box.height }));
+      if (ui.status() === ROOM_CLOSED_TEXT || ed().edits > 0) break;
+    }
+  }, ROOM_CLOSED_TEXT);
+
+  /* ── 3. by SEND ── */
+  ui.send(made);
+  await wait(() => win().__watch?.source === 'generate' && win().__editorGenerate?.edits === 1 && ui.panelNote().startsWith('SENT'), 'a level by SEND: it is there with its edit', BOOT_WAIT);
+});
+
+registerTest({
+  id: FILE_ROW,
+  name: 'Seedling lab: after CLOSE a file with edits loads, and one that is broken leaves the room closed',
+  description: 'lab-quick-repair (⚖ the maintainer 2026-12-22): the hosted Seedling lab on the row\'s own database (asserted absent). With a closed room on the screen, a room of the '
+    + 'set (LOAD box) and an original level (file) load with their edits; a file whose edits do not fit is refused, and the closed room still takes no stroke; a level by SEND loads.',
+  testFunction: testSeedlingLabClosedRoomLoadsEdits,
   category: 'Seedling JS lab',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
