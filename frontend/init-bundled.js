@@ -205,6 +205,7 @@ import './modules/tests/testCases/mazePanelPullTests.js';
 import './modules/tests/testCases/mazeWalkStartTests.js';
 import './modules/tests/testCases/mazeLeaveEndsWalkTests.js';
 import './modules/tests/testCases/mazeCrossGateTests.js';
+import './modules/tests/testCases/mazeQueueExploreTests.js';
 import './modules/tests/testCases/seedlingJsRuntimeTests.js';
 import './modules/tests/testCases/taswBlockModeTests.js';
 import './modules/tests/testCases/actionNodesTests.js';

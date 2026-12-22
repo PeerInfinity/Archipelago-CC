@@ -1547,7 +1547,7 @@ export class MazeRoomUI {
             return null;
         }
         if (action.type === 'customAction' && action.actionName === 'explore') {
-            return this._resolveExploreTarget();
+            return this._resolveButtonExploreTarget();
         }
         return null;
     }
@@ -1618,8 +1618,9 @@ export class MazeRoomUI {
     }
 
     /**
-     * The Explore button's next goal (⚖ the maintainer 2026-12-22): the nearest tile nobody has seen in the whole level, never an
-     * exit, so it stays in the room. When none is left, the nearest tile beside an exit not seen yet, which shows it.
+     * The next goal of an Explore, the button's and the Loops queue's (⚖ the maintainer 2026-12-22, both): the nearest tile
+     * nobody has seen in the whole level, never an exit, so it stays in the room. When none is left, the nearest tile beside
+     * an exit not seen yet, which shows it.
      */
     _resolveButtonExploreTarget() {
         const seen = this._seenInLevel();
@@ -2710,7 +2711,7 @@ export class MazeRoomUI {
         // Direct Explore button — sidesteps the loops queue and the
         // substrate-handled-completion protocol so the explore mechanic
         // itself can be tested in isolation. Clicking kicks off the
-        // same _resolveExploreTarget + walkToTile chain the queue would
+        // same _resolveButtonExploreTarget + walkToTile chain the queue would
         // drive, but completion just clears the local flag instead of
         // publishing loops:substrateActionCompleted. Disabled when no
         // world is loaded or when an explore is already running.
@@ -3739,7 +3740,7 @@ export class MazeRoomUI {
     }
 
     _chainExploreOrComplete() {
-        const next = this._resolveExploreTarget();
+        const next = this._resolveButtonExploreTarget();
         if (next?.alreadyComplete && this._visualizer?.hasOpenCheck?.()) {
             const action = this._loopsDrivenAction;
             this._visualizer.waitForAp({

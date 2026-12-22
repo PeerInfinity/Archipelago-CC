@@ -199,7 +199,7 @@ describe('MazeRoomUI: obstacle memory', () => {
         const explored = () => {
             enter('level_17');
             panel.state = { ...panel.state, player_pos: { x: 7, y: 1 } };
-            panel._resolveExploreTarget = () => ({ x: 8, y: 1 });
+            panel._resolveButtonExploreTarget = () => ({ x: 8, y: 1 });
             panel._ensureVisualizerPlaying = () => {};
             panel._chainExploreOrComplete();
             return panel._mazeQueue.getEntries().map((e) => e.actionId);
