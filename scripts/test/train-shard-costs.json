@@ -28,6 +28,11 @@
         "run": 49132803786,
         "job": 151139638584,
         "ms": 78378
+      },
+      "frontend/modules/seedlingDemo/hammerLavatrapWand.train.test.js": {
+        "run": 51033173932,
+        "job": 157562157838,
+        "ms": 1292
       }
     }
   },
@@ -103,6 +108,7 @@
     "frontend/modules/seedlingDemo/hammerKeylockTurret.train.test.js": 13,
     "frontend/modules/seedlingDemo/hammerNewLocks.train.test.js": 13,
     "frontend/modules/mazeRoom/mazeExportDerived.train.test.js": 7,
-    "scripts/procgen/extract-seedling-map.train.test.js": 0
+    "scripts/procgen/extract-seedling-map.train.test.js": 0,
+    "frontend/modules/seedlingDemo/hammerLavatrapWand.train.test.js": 1
   }
 }
