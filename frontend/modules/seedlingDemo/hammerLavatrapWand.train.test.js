@@ -3,12 +3,13 @@
  * the survey's own boot. OFF: refused at the first trap. ON: every trap is shot dead from outside every live trap's reach
  * with no hit, and the ask then stops where the room's kill-lock is asked for, inside the page's 640 units. The lock stays
  * shut in the model because the placed grenade is never counted out (`levelRun.stepPlacedGrenadesNow`): when that count
- * changes, this row's last expectation is the one that moves.
+ * changes, this row's last expectation is the one that moves. With no blade the runners reach the stands: refused by name.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { askRoom, bootRun } from './hammerLavatrapWandRows.js';
 import { ENEMY_CLASSES } from './combat.js';
+import { LAVATRAP_WAND_TRIES } from './solverBot.js';
 
 describe('LAVATRAP_WAND — the three-trap room', () => {
     let on;
@@ -30,5 +31,16 @@ describe('LAVATRAP_WAND — the three-trap room', () => {
         expect(on.answer.work).toBeLessThanOrEqual(640);
         expect(on.answer.message).toMatch(/kill work order/);
         expect(on.answer.message).not.toMatch(/lavatrap/);
+    });
+
+    it('ON with no blade: a stand a runner reaches or closes on is refused, rewound and the next one tried, to the bound', () => {
+        const a = askRoom(78, { items: { hasSword: false, hasDarkSword: false, hasSpear: false } });
+        expect(a.answer.ok).toBe(false);
+        expect(a.answer.message).toMatch(/no safe stand to shoot a lava trap from/);
+        expect(a.rows.length % LAVATRAP_WAND_TRIES).toBe(0);
+        expect(new Set(a.rows.map((r) => r.verdict))).toEqual(new Set(['refused']));
+        expect(new Set(a.rows.map((r) => r.t))).toEqual(new Set([0]));
+        expect(a.rows.some((r) => /the player was HIT/.test(r.why))).toBe(true);
+        expect(a.rows.some((r) => /has no strike for it/.test(r.why))).toBe(true);
     });
 });

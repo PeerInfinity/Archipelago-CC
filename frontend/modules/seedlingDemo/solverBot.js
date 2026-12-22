@@ -3071,7 +3071,7 @@ function execLavaTrap(run, perTick, resolved, ctx) {
             row.why = String(e.message).split('\n')[0].slice(-240);
             // ⛔ a refusal raised after the anytime deadline tripped is the deadline's: passed on unrewound
             if (!ctx.rewind || (activeDeadline !== null && activeDeadline.tripped.size > 0)) throw e;
-            whys.push(`(${s.x},${s.y}) at ${s.trap}: ${row.why}`);
+            whys.push(row.why.split(' -> ').at(-1));
             run = ctx.rewind.to(t0).run;
         }
     }
