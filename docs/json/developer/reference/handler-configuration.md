@@ -83,8 +83,6 @@ no guess: the page turns it back into a call of `can_x`.
 
 ```python
 HELPER_MODULES = ['worlds.alttp.StateHelpers', 'worlds.alttp.Shops']
-AUTO_EXPORT_DISCOVERED_HELPERS = True
-HELPERS_TO_EXPORT_WHITELIST = {'can_use_bombs', 'can_shoot_arrows', 'has_sword', ...}
 ```
 
 ### Example: TUNIC
@@ -106,7 +104,9 @@ These attributes configure the AST and bytecode analyzers.
 | `PERMISSIVE_LOGIC_OPTION_VALUES` | `List[str]` | `[]` | Option values that indicate permissive logic is active. |
 | `KNOWN_OPTION_NAMES` | `Set[str]` | `set()` | Option names recognized during bytecode analysis. |
 
-### Example: ALttP
+### Example
+
+No handler sets these at the moment. For A Link to the Past they would be:
 
 ```python
 KNOWN_ITEMS_FOR_BYTECODE_ANALYSIS = {'Moon Pearl', 'Magic Mirror', 'Pegasus Boots', ...}

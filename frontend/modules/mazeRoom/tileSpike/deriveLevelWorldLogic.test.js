@@ -15,6 +15,7 @@ import { deserializeMazeWorld, createState, step, sharedWorldOwnerAt } from '../
 import { nativeReachUnder, enteredAt } from './deriveLevelWorldLogic.js';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
+import { OPEN_TURN_ROUNDS } from './deriveLevelWorldLogic.fixture.js';
 import { evaluateRuleAgainstInventory } from '../../shared/procgen/library.js';
 
 const RULES = JSON.parse(readFileSync(
@@ -301,32 +302,39 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
 
     // ⚖ The same rule at the CROSSING (asked by seedling-js-planning-8): the certifier prices L17's stairs down as taken
     // only when the arrival in L16 is not a hit, so `level_17 -> level_16__r3c7` derives as exactly the cut — no walk
-    // through the armed lane at any inventory of real items. Mutant: an AP rule of True_ there is caught as stricter.
-    it('⚖ the L17 → L16 crossing derives as the cut alone; an AP rule that lets it through armed is caught', () => {
+    // through the armed lane at any inventory of real items.
+    // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways"): the AP rules free the stairs in both
+    // directions, because a player who holds down is back in L17 before the volley (`arrivalTurnsRound`). The certifier
+    // does not count that turn-round: it treats the armed arrival as shut. From L17 the stricter crossing is implied (every AP way into L17
+    // needs the cut, ⚖ "Accept if implied"); at L16's own arrival it says so by name, once per set of real items.
+    it('⚖ the L17 → L16 crossing derives as the cut alone; the freed AP rule is accepted there and named at L16\'s armed arrival', () => {
         const L17 = { native: true, regions: ['level_17'], atlas: ATLAS };
-        const { problems, lines } = certifyPlaythroughMaze(RULES, HELPERS, L17);
-        expect(problems).toEqual([]);
+        const exitTo = (rules, from, to) => rules.regions['1'][from].exits.find((e) => e.connected_region === to);
+        const { problems, accepted, lines } = certifyPlaythroughMaze(RULES, HELPERS, L17);
         // Priced from where the game lands L17 (session tile-primitives-pit-sinks-landings: landing-rooted arrivals).
         expect(lines).toContain(`level_17->level_16__r3c7<@3,3=${JSON.stringify([[ROPE]])}`);
-        const loose = structuredClone(RULES);
-        loose.regions['1'].level_17.exits.find((e) => e.connected_region === 'level_16__r3c7').access_rule = { rule: 'True_' };
-        // ⛓ Two contexts (⚖ user 2026-10-23 "Both contexts", session tile-primitives-gated-tiles). In L13–L17 every AP
-        // route into L17 needs the cut. ⛓ RULES l16-l17-trap-transition (⚖ user 2026-11-10): the stairs are closed in
-        // BOTH directions until the cut, so the one edge that puts a player on L17's landing (3,3) costs it too — the
-        // armed point is not ADMITTED there at all (skipped by name, counted), where it used to be compared and
-        // accepted as implied (⚖ "Accept if implied").
-        const inPreset = certifyPlaythroughMaze(loose, HELPERS, L17);
-        expect(inPreset.problems).toEqual([]);
-        expect(inPreset.accepted).toEqual([]);
+        expect(exitTo(RULES, 'level_17', 'level_16__r3c7').access_rule).toEqual({ rule: 'True_' });
+        expect(exitTo(RULES, 'level_16__r3c7', 'level_17').access_rule).toEqual({ rule: 'True_' });
+        expect(problems).toEqual([]);
+        expect(accepted).toEqual([{ label: 'level_17 → level_16__r3c7 (landing 3,3)', source: 'level_17', by: ROPE }]);
+        const arrival = certifyPlaythroughMaze(RULES, HELPERS, { native: true, regions: ['level_16__r3c7'], atlas: ATLAS }).problems;
+        expect([...arrival].sort()).toEqual(OPEN_TURN_ROUNDS.filter((row) => row.startsWith('level_17 ')).sort());
+
+        const cut = { rule: 'Has', args: { item_name: ROPE } };
+        const charged = structuredClone(RULES);
+        exitTo(charged, 'level_17', 'level_16__r3c7').access_rule = cut;
+        const strict = certifyPlaythroughMaze(charged, HELPERS, L17);
+        expect([strict.problems, strict.accepted]).toEqual([[], []]);
+        expect(certifyPlaythroughMaze(charged, HELPERS, { native: true, regions: ['level_16__r3c7'], atlas: ATLAS }).problems).toEqual([]);
+        // …and with the way down charged too, the armed point is not ADMITTED at L17's landing (3,3) at all: a free crossing
+        // back is then skipped by name, never compared (⚖ "Accept if implied"'s stronger case).
+        exitTo(charged, 'level_16__r3c7', 'level_17').access_rule = cut;
+        exitTo(charged, 'level_17', 'level_16__r3c7').access_rule = { rule: 'True_' };
+        const unadmitted = certifyPlaythroughMaze(charged, HELPERS, L17);
+        expect(unadmitted.problems).toEqual([]);
+        expect(unadmitted.accepted).toEqual([]);
         // ⛓ tile-maze-obstacle-memory: 1 of 2 → 2 of 4 — L17's remembered chest adds its own name to the axis, and no rule reads it.
-        expect(inPreset.skipped).toContainEqual({ label: 'level_17 → level_16__r3c7 (landing 3,3)', points: 2, of: 4 });
-        expect(RULES.regions['1'].level_16__r3c7.exits.find((e) => e.connected_region === 'level_17').access_rule)
-            .toEqual({ rule: 'Has', args: { item_name: ROPE } });
-        // …and once L17 has a way in without the cut (as L18 will give it), the same rule is the exact problem.
-        loose.regions['1'].Menu.exits.push({ name: 'Menu -> level_17', connected_region: 'level_17', access_rule: { rule: 'True_' } });
-        // (A start edge makes L17's entrance an arrival again; the landing (3,3) reaches it both ways, so one search.)
-        expect(certifyPlaythroughMaze(loose, HELPERS, L17).problems)
-            .toEqual(['level_17 → level_16__r3c7 holding []: derived false, atlas true']);
+        expect(unadmitted.skipped).toContainEqual({ label: 'level_17 → level_16__r3c7 (landing 3,3)', points: 2, of: 4 });
     });
 
     it('every wired door is reached empty-handed from its region\'s arrival (the atlas: True_)', () => {

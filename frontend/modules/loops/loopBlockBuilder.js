@@ -112,16 +112,8 @@ export class LoopBlockBuilder {
     return regionBlock;
   }
 
-  /**
-   * Builds the header element for a region block
-   * @param {string} regionName - Name of the region
-   * @param {boolean} isExpanded - Whether the region is expanded
-   * @returns {HTMLElement} The header element
-   */
-  buildHeader(regionName, isExpanded, instanceNumber = 1) {
-    const headerEl = document.createElement('div');
-    headerEl.className = 'loop-region-header';
-
+  /** A block's name as its header shows it: '???' for a region that may not be named yet, "(2)" on a second visit. */
+  blockName(regionName, instanceNumber = 1) {
     // Determine display name based on discovery state
     const isDiscoveryModeActive = this.loopUI.isDiscoveryModeActive || false;
     const discoverySettings = this.loopUI.discoverySettings || {};
@@ -134,6 +126,20 @@ export class LoopBlockBuilder {
     // Suffix on revisits so the user can tell two blocks for the same
     // region apart at a glance. First-visit blocks render unchanged.
     const displayName = instanceNumber > 1 ? `${baseName} (${instanceNumber})` : baseName;
+    return { displayName, showAsPlaceholder };
+  }
+
+  /**
+   * Builds the header element for a region block
+   * @param {string} regionName - Name of the region
+   * @param {boolean} isExpanded - Whether the region is expanded
+   * @returns {HTMLElement} The header element
+   */
+  buildHeader(regionName, isExpanded, instanceNumber = 1) {
+    const headerEl = document.createElement('div');
+    headerEl.className = 'loop-region-header';
+
+    const { displayName, showAsPlaceholder } = this.blockName(regionName, instanceNumber);
 
     // Calculate XP data for the region
     const xpData = loopState.getRegionXP(regionName);

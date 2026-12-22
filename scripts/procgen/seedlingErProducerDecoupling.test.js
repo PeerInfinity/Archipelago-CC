@@ -94,6 +94,9 @@ describe('departuresLandingAt — the shared reader', () => {
 
 // ── 1. ROPE (playthroughRopeEvents): E1 defect 1 ─────────────────────────────
 describe('rope events gate the departure whose connection lands in the lane', () => {
+    // ⛓ rules-er-arrival-charges: the lane's one staircase arrival turns round and costs nothing, on every layout; the gate a
+    // landing that does NOT turn round gets is asked with the condition refused, so the departure derivation stays pinned.
+    const turnRound = () => ({ fits: false });
     const LANE_STAIR = 'L17:out_stairsup_32_48'; // lands on L16 (7,3), in arrowtrap@112,32's lane
     const cases = [
         ['E1 swap: L5 stairs into the lane', 'L5:out_stairsup_80_16'],
@@ -101,17 +104,19 @@ describe('rope events gate the departure whose connection lands in the lane', ()
     ];
     for (const [name, d] of cases) {
         it(name, () => {
-            const before = P.playthroughRopeEvents(doc0).exitGates;
+            const before = P.playthroughRopeEvents(doc0, { turnRound }).exitGates;
             const doc = coupledSwap(d, rev.get(LANE_STAIR));
-            const after = P.playthroughRopeEvents(doc).exitGates;
+            const after = P.playthroughRopeEvents(doc, { turnRound }).exitGates;
             expect(moved(before, after)).toEqual({ gone: [dep(LANE_STAIR)], added: [dep(d)] });
+            expect(P.playthroughRopeEvents(doc0).exitGates).toEqual([]);
+            expect(P.playthroughRopeEvents(doc).exitGates).toEqual([]);
             // The doc's event-layer gates are unchanged by a swap whose stairs reach no obstacle/barrier landing.
             expect(diff(P.playthroughEventLayer(doc0).exitGates, P.playthroughEventLayer(doc).exitGates)).toEqual({ gone: [], added: [] });
         });
     }
     it('MUTANT: the vanilla departure leaves the real arrival UNGATED', () => {
         const doc = coupledSwap('L5:out_stairsup_80_16', rev.get(LANE_STAIR));
-        const after = P.playthroughRopeEvents(doc, { departures: P.vanillaDepartureOf }).exitGates;
+        const after = P.playthroughRopeEvents(doc, { departures: P.vanillaDepartureOf, turnRound }).exitGates;
         expect(after.map((g) => `${g.region_id}/${g.exit_id}`)).not.toContain(dep('L5:out_stairsup_80_16'));
         expect(after.map((g) => `${g.region_id}/${g.exit_id}`)).toContain(dep(LANE_STAIR));
     });

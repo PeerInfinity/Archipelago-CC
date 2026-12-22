@@ -49,14 +49,15 @@ export function plainSeedlingSet(rooms, { link = false, home = 0, overlay = empt
     return { set, adapter, session };
 }
 
-/** A world session: Seedling rooms (`rooms`, three empty ones by default) and the demo pack's first three, parts in `order`. */
-export function seedlingWorld({ rooms = [roomOf(), roomOf(), roomOf()], order = ['seed', 'mz'], home = 0 } = {}) {
+/** A world session: Seedling rooms (`rooms`, three empty ones by default) and the demo pack's first three, parts in `order`. `old`: from before a world kept that order. */
+export function seedlingWorld({ rooms = [roomOf(), roomOf(), roomOf()], order = ['seed', 'mz'], home = 0, old = false } = {}) {
     const docs = { seed: levelSetOf(rooms, { home }), mz: { ...MAZE_PACK, entries: MAZE_PACK.entries.slice(0, 3) } };
     const rows = {
         seed: { id: 'seed', kind: 'level-set', overlay: emptySeedlingOverlay(), substrate: 'flash_seedling', doc_id: docs.seed.set_id },
         mz: { id: 'mz', kind: 'region-library', overlay: emptyMazeOverlay(), substrate: 'maze', doc_id: docs.mz.library_id },
     };
-    const world = emptyWorld(order.map((id) => rows[id]));
+    const { part_order, ...rest } = emptyWorld(order.map((id) => rows[id]));
+    const world = old ? rest : { ...rest, part_order };
     const { parts } = worldPartDescriptors({ world, tileSize: TILE_SIZE, parseOel: parseOelLevel, tileTypeForPlacement, substrateIdFor });
     const adapter = createWorldSetAdapter({ parts });
     const session = createEditSession(adapter, worldRecord(world, docs));

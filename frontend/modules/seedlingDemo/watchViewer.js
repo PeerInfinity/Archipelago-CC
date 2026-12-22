@@ -199,8 +199,8 @@ import {
     DIRECTED_ANCHOR_TRIES, applyDirective, describeKeptKind, directedCost, displayStaging,
     ELEMENTS_CONTROL_DEFAULT, ELEMENTS_CONTROL_LIST, elementsAskSpelling, elementsControlValue,
     elementsFromControl,
-    generateStep, generationRows, ladderCost, paletteWithTerrains, readGenerateParams,
-    skeletonCatalogue, terrainsSpelling, tileAtPoint, writeGenerateParams,
+    generateStep, generationRows, ladderCost, paletteWithTerrains, payloadStep, readGenerateParams,
+    saysItsStep, skeletonCatalogue, terrainsSpelling, tileAtPoint, writeGenerateParams,
 } from './watchGenerate.js';
 // ⛓ SLICE 7: the ONE formatter/normalizer for a skeleton spec — the identity
 // line, the URL bar and this form all spell a room the same way.
@@ -321,7 +321,7 @@ import { loadJSZipBrowser } from '../presets/loadJSZipBrowser.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { stampAtlasIdentity, validateRegionAtlas } from '../procgenPipeline/regionAtlasValidator.js';
 import {
-    BY_EDIT, BY_OWN, BY_REMAKE, BY_ROOM, BY_SEND, BY_SOURCE, NOTHING_HELD, ROOM_CLOSED_TEXT, keepWorkVerdict, refusingWhenClosed, writeEarlySaves,
+    BY_EDIT, BY_OWN, BY_REMAKE, BY_ROOM, BY_SEND, BY_SOURCE, NOTHING_HELD, ROOM_OVER_TEXT, keepWorkVerdict, refusingWhenOver, writeEarlySaves, writeLateSaves,
 } from './watchKeepWork.js';
 import { WATCH_SET_ATLAS, isSetSaveDownload, labSetIdentity } from './watchSetIdentity.js';
 import { statusLineAtTake } from './watchSaveLine.js';
@@ -4098,6 +4098,13 @@ const installSetArmSnapshot = (fn) => { setArmSnapshot = fn; };
  * ⛔ Beside `hostSetDocument`, not in it: that one is a panel's document whose room is still open.
  */
 let keptSet = null;
+/** ⛓ The saves of an EDIT that was left, while they are on their way into the library; else null. The next EDIT's writer waits for them. */
+let lateSaves = null;
+const holdLateSaves = (saving) => {
+    const late = saving.finally(() => { if (lateSaves === late) lateSaves = null; });
+    lateSaves = late;
+    late.catch(() => {}); // ⛓ nobody may be waiting for it
+};
 /** What the page holds while EDIT is not the view: the kept set, or a panel's document with set edits nobody saved. */
 const workKept = () => {
     const [set, savedHash] = keptSet ? [keptSet.session.record().set, keptSet.savedHash] : [hostSetDocument?.set, hostSetDocument?.savedHash];
@@ -7361,6 +7368,8 @@ async function runGenerate(params, lifetime) {
             generator: 'frontend/modules/seedlingDemo/watchViewer.js (SOURCE = GENERATE)',
             seed,
             biome,
+            // ⛓ Where the ladder stands; `bounds` below can't say it at step 0 (`payloadStep`)
+            step: state.step,
             // ⛓ SLICE 4: an IDENTITY field beside seed and biome — see
             // `agreementWithPayload`. The CLI's payload carries the same one.
             roster: state.roster,
@@ -8153,7 +8162,8 @@ async function runGenerate(params, lifetime) {
         return changedControls.length === 0 ? null : changedControls.join(', ');
     }
 
-    async function goTo(target, why) {
+    /** `through`: past a step that kept nothing, as STEP goes when it is pressed again. */
+    async function goTo(target, why, { through = false } = {}) {
         busy(true);
         try {
             if (step >= target) {
@@ -8190,7 +8200,7 @@ async function runGenerate(params, lifetime) {
                     $('status').textContent += `  ·  SATURATED — ${bounds.saturationK} `
                         + 'consecutive step(s) kept nothing, so the loop stopped short of '
                         + `the target of ${bounds.obstacleTarget}`;
-                    break;
+                    if (!through) break;
                 }
             }
         } finally {
@@ -8705,6 +8715,8 @@ async function runGenerate(params, lifetime) {
         if (!state?.record) return;
         editHandover = {
             record: state.record,
+            // ⛓ The edits are part of the record there, so EDIT can't count them: it is told whether anybody has them as a file
+            unkept: workHeld().generated,
             base: {
                 kind: 'generate',
                 seed,
@@ -8872,8 +8884,10 @@ async function runGenerate(params, lifetime) {
 
     await show('the SKELETON');
 
-    if (gp.run || payload) {
-        await goTo(bounds.obstacleTarget, payload ? '?gen= reproduction' : 'RUN-ALL (?run=1)');
+    const loadTo = payload ? payloadStep(payload, bounds) : bounds.obstacleTarget;
+    const onScreen = saysItsStep(payload) && loadTo === 0; // the skeleton, shown above
+    if ((gp.run || payload) && !onScreen) {
+        await goTo(loadTo, payload ? '?gen= reproduction' : 'RUN-ALL (?run=1)', { through: saysItsStep(payload) });
     }
     /**
      * ── ⛓⛓⛓ THE PAYLOAD'S DIRECTIVES, REPLAYED (slice 5, re-channelled 12) ─
@@ -9240,20 +9254,24 @@ async function runEditor(params, lifetime) {
         }
         if (openRoom !== null) opening.roomEnded();
     });
-    /** ⛓ CLOSE ended the room on the canvas, and nothing was opened since. ⛔ Set by CLOSE only: a room can end in other ways. */
-    let roomClosed = false;
-    const adapter = refusingWhenClosed(createSeedlingEditAdapter({
+    /**
+     * ⛓ How the set's room on the canvas ended, when nothing was opened since: `closed` by CLOSE, `ended` in any other way (it was
+     * removed, another set came over it); else null. ⛔ Written where the room ends (`discardRoom`), never read off the base: a room
+     * from the LOAD box has the same base and no open room, and takes edits.
+     */
+    let roomOver = null;
+    const adapter = refusingWhenOver(createSeedlingEditAdapter({
         schema: null,
         levelSource: levelSourceFromAtlas(atlas),
         vanillaSetId,
         parseOel: parseOelLevel,
         levelSetSource: (id) => (setRoomSource ? setRoomSource(id) : null),
-    }), () => roomClosed);
-    /** ⛓ UNDO and REDO on a closed room: refused as a press is. */
-    const refuseOnClosedRoom = () => {
-        if (!roomClosed) return false;
+    }), () => roomOver);
+    /** ⛓ UNDO and REDO on a room that is over: refused as a press is. */
+    const refuseOnRoomOver = () => {
+        if (roomOver === null) return false;
         $('status').className = 'bad';
-        $('status').textContent = ROOM_CLOSED_TEXT;
+        $('status').textContent = ROOM_OVER_TEXT[roomOver];
         return true;
     };
     /**
@@ -9298,6 +9316,7 @@ async function runEditor(params, lifetime) {
         hostRoomOpen: opening.waits(),
         // ⛓ `roomDirty` is the level box's own test, so a downloaded edit doesn't count. A room opened FROM the set is never "a level"
         editedLevel: session && (baseTag?.kind !== 'set-room' || pastedRoom) && roomDirty() ? session.record().level : null,
+        levelMade: baseTag?.kind === 'generate',
         setOps: setSession?.ops().length ?? 0,
     }));
     lifetime.onRetire(() => installWorkHeld(workKept));
@@ -9811,9 +9830,9 @@ async function runEditor(params, lifetime) {
             return false;
         }
         const next = createEditSession(adapter, record, { base: tag });
-        // ⛓ A closed room refuses presses, and the edits a file brings are none. ⛔ Put back: a load that fails leaves the room closed
-        const wasClosed = roomClosed;
-        roomClosed = false;
+        // ⛓ A room that is over refuses presses, and the edits a file brings are none. ⛔ Put back: a load that fails leaves it over
+        const wasOver = roomOver;
+        roomOver = null;
         try {
             for (const op of edits) {
                 const res = next.apply(op);
@@ -9825,16 +9844,17 @@ async function runEditor(params, lifetime) {
                 }
             }
         } finally {
-            roomClosed = wasClosed;
+            roomOver = wasOver;
         }
         if (!mayOpen()) return false;
         session = next;
         baseTag = tag;
         pastedRoom = false;
-        roomClosed = false;
+        roomOver = null;
         editorUi?.destroy();
         editorUi = mountEditor();
         keptOps = [];
+        unkeptBase = false;
         syncLevelBox();
         return true;
     };
@@ -9857,8 +9877,13 @@ async function runEditor(params, lifetime) {
      */
     const walkLevels = [...atlasLevels].sort((a, b) => a - b);
     let keptOps = [];
-    const roomDirty = () => (session ? roomDirtyOf(session.ops(), keptOps) : false);
-    const markRoomKept = () => { keptOps = session ? session.ops() : []; };
+    /** ⛓ The level came from GENERATE with edits nobody downloaded. They are in its record, so UNDO can't take them back. */
+    let unkeptBase = false;
+    const roomDirty = () => (session ? unkeptBase || roomDirtyOf(session.ops(), keptOps) : false);
+    const markRoomKept = () => {
+        keptOps = session ? session.ops() : [];
+        unkeptBase = false;
+    };
     function syncLevelBox() {
         const level = session?.record().level;
         $('editLevel').value = Number.isInteger(level) ? String(level) : '';
@@ -9975,7 +10000,7 @@ async function runEditor(params, lifetime) {
                 id: UNDO_COMMAND_ID,
                 label: 'UNDO the last edit',
                 run: () => {
-                    if (refuseOnClosedRoom()) return;
+                    if (refuseOnRoomOver()) return;
                     const n = session.ops().length;
                     if (!session.undo()) return;
                     redraw(`UNDO — ${n - 1} edit(s) remain`);
@@ -9988,7 +10013,7 @@ async function runEditor(params, lifetime) {
                 id: REDO_COMMAND_ID,
                 label: 'REDO the last undone edit',
                 run: () => {
-                    if (refuseOnClosedRoom()) return;
+                    if (refuseOnRoomOver()) return;
                     if (!session.redo()) {
                         $('status').className = 'bad';
                         $('status').textContent = 'nothing to REDO — no edit has been undone '
@@ -10096,15 +10121,18 @@ async function runEditor(params, lifetime) {
     /** ⛓ The open room's record as the last set change left it. */
     let shownRoom = null;
 
-    /** ⛓ Drop the room session without writing it back — the DISCARD half of §20.11 #2. `closed`: CLOSE folded it first. */
-    const discardRoom = ({ closed = false, leftOut = [] } = {}) => {
-        if (openRoom !== null) opening.roomEnded({ closed, leftOut });
+    /** ⛓ Drop the room session without writing it back — the DISCARD half of §20.11 #2. `closed`: CLOSE folded it first. `replaced`: another level is on the canvas already. */
+    const discardRoom = ({ closed = false, leftOut = [], replaced = false } = {}) => {
+        if (openRoom === null) return;
+        opening.roomEnded({ closed, leftOut });
         openRoom = null;
         roomFollow = null;
-        if (closed) {
-            roomClosed = true;
-            editorUi.setMode('off');
-        }
+        if (replaced) return;
+        roomOver = closed ? 'closed' : 'ended';
+        // ⛓ The tool goes down with the room. ⛔ Nobody disarmed it, so the line that says what ended the room stays
+        const { className, textContent } = $('status');
+        editorUi.setMode('off');
+        Object.assign($('status'), { className, textContent });
     };
 
     /**
@@ -10146,16 +10174,13 @@ async function runEditor(params, lifetime) {
     let librarySession = { lineageId: null, parent: null };
     let libraryOrigin = null;
     /** ⛓ The saves that wait for the writer to load (`writeEarlySaves`). */
-    let earlySaves = [];
+    const earlySaves = [];
     const libraryRecord = () => setSession?.record() ?? null;
-    const withLibrary = () => (libraryLoad ??= import('./watchLibrary.js').then((m) => {
-        if (!lifetime.alive()) return null;
-        libraryWriter = m.createLabLibrary({
-            lifetime,
+    const withLibrary = () => (libraryLoad ??= import('./watchLibrary.js').then(async (m) => {
+        // ⛓ The set may be on its way into the library from before: it goes on in that entry, so it waits until the entry has its number
+        while (lateSaves !== null) await lateSaves.catch(() => {}); // ⛓ failed: its writer has said so
+        const writerFor = (own) => m.createLabLibrary({
             schemas: { rulesSchema, levelSetSchema, atlasSchema },
-            getRecord: libraryRecord,
-            statusEl: $('editLibraryStatus'),
-            session: librarySession,
             // ⛓ The next EDIT goes on in the same lineage
             onLanded: noteLanded,
             // the app's storage banner on a full disk: named HERE, so the shared writer imports nothing of the app
@@ -10166,10 +10191,19 @@ async function runEditor(params, lifetime) {
                     import('../storagePanel/quotaNotice.js'),
                 ]),
             },
+            ...own,
         });
-        const early = earlySaves;
-        earlySaves = [];
-        if (!writeEarlySaves(early, libraryWriter, setSession)) libraryWriter.startSession(librarySession, libraryRecord);
+        if (!lifetime.alive()) {
+            // ⚖ the maintainer 2026-12-21 (a changed set is always under "Recent sets"): EDIT was left, and nobody took these saves back
+            holdLateSaves(writeLateSaves(earlySaves, ({ of, library }) => writerFor({
+                lifetime: { on() {}, onRetire() {} }, getRecord: () => of.record(), statusEl: null, session: library, // no view's
+            })));
+            return null;
+        }
+        const writer = writerFor({ lifetime, getRecord: libraryRecord, statusEl: $('editLibraryStatus'), session: librarySession });
+        libraryWriter = writer;
+        lifetime.onRetire(() => { writer.flush(); holdLateSaves(writer.landing()); });
+        if (!writeEarlySaves(earlySaves.splice(0), libraryWriter, setSession)) libraryWriter.startSession(librarySession, libraryRecord);
         return libraryWriter;
     }));
     const libraryChanged = (why) => {
@@ -10211,7 +10245,7 @@ async function runEditor(params, lifetime) {
         }
         // ⛓ B3: the OLD session's pending draft is written before the session changes under it.
         libraryWriter?.flush();
-        if (openRoom !== null) opening.roomEnded();
+        discardRoom();
         setSession = createSetSession(setAdapter, record, { base });
         opening.follow(followNumbers(setSession, setAdapter));
         // ⛓ F3 — a host hand-over whose named version this library confirmed (`hostLoad`) continues that lineage
@@ -10226,8 +10260,6 @@ async function runEditor(params, lifetime) {
             $('editLibraryStatus').className = 'note';
         }
         setRoomSource = setSessionRoomSource(setSession);
-        openRoom = null;
-        roomFollow = null;
         markSetSaved();
         // ⛓ A host's document taken again after a source switch may hold set edits nobody saved: they stay unsaved
         if (fromHost && peekHostSetDocument()?.savedHash) setSessionSavedHash = peekHostSetDocument().savedHash;
@@ -10403,7 +10435,7 @@ async function runEditor(params, lifetime) {
         showHeldSet();
         // ⛓ EDIT was left while its first saves still waited for the writer
         if (kept.early.length > 0) {
-            earlySaves = kept.early;
+            earlySaves.push(...kept.early.splice(0)); // ⛔ taken: that EDIT's own load must not write them too
             withLibrary();
         }
     };
@@ -10484,6 +10516,7 @@ async function runEditor(params, lifetime) {
         window.__editorEdit = { status: 'refused', base: null, edits: 0 };
         return;
     }
+    unkeptBase = handed?.unkept === true;
     editorUi.palette.setType(DEFAULT_PLACE_TYPE);
     editorUi.setMode('off');
     wireLevelBox();
@@ -10608,7 +10641,7 @@ async function runEditor(params, lifetime) {
         if (refuseOverRoom('level') || !openBase(tag, edits, null, () => mayDrop({ by: BY_OWN, what: 'level' }))) return false;
         pastedRoom = true;
         if (openRoom !== null) {
-            discardRoom();
+            discardRoom({ replaced: true });
             setNote('');
             setUi?.render();
         }
@@ -10764,7 +10797,9 @@ async function runEditor(params, lifetime) {
     lifetime.on($('editDownload'), 'click', () => {
         download(`edit-${baseTag?.kind ?? 'room'}-${session.record().level}.json`,
             `${JSON.stringify(payloadNow(), null, 2)}\n`, 'application/json');
-        markRoomKept(); // ⚖ 594d8e4c: a room download keeps the edits (the level box asks only if edited since)
+        // ⚖ 594d8e4c: a room download keeps the edits (the level box asks only if edited since). ⛔ Not for a level from GENERATE
+        // (⚖ the maintainer 2026-12-22): the LOAD box refuses its payload, so nothing would bring the edits back
+        if (baseTag?.kind !== 'generate') markRoomKept();
     });
     lifetime.on($('editDownloadOel'), 'click', () => {
         // ⛓ E2 — an OEL is what the game loads, so a room its loader dies on is not written.

@@ -233,9 +233,11 @@ describe('the committed playthrough\'s leg list', () => {
         //   35 -> 34) — L71's in_L76_0_80 leg to the L72 door goes (above).
         // ⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21, "All three"): 41 -> 39 (staged 34 -> 32) — L101's stairs are
         //   free both ways, so L102's arrival through in_L101_144_96 is no longer gated by flag:L101:0: its two legs go.
-        expect(gated.length).toBe(39);
+        // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways"): 39 -> 36 (staged 32 -> 29) — the L16 ↔ L17
+        //   stairs are free both ways, so neither L16 r3c7's arrival (one leg) nor L17's through in_L16_112_64 (two) is gated by flag:L16:0.
+        expect(gated.length).toBe(36);
         expect(gated.every((l) => (l.stagedEvents?.length > 0) !== Boolean(l.skip))).toBe(true);
-        expect(gated.filter((l) => l.stagedEvents).length).toBe(32); // l63-pole-crossings: 40 -> 37 (+ 2 skips gone); l112-owl-rocklock: 37 -> 35; l16-l17-trap-transition: 35 -> 37; ap-chest-solid: 37 -> 35; remerge-axe: 35 -> 34; near-side-fixes: 34 -> 32
+        expect(gated.filter((l) => l.stagedEvents).length).toBe(29); // er-arrival-charges: 32 -> 29; l63-pole-crossings: 40 -> 37 (+ 2 skips gone); l112-owl-rocklock: 37 -> 35; l16-l17-trap-transition: 35 -> 37; ap-chest-solid: 37 -> 35; remerge-axe: 35 -> 34; near-side-fixes: 34 -> 32
         expect(gated.filter((l) => l.skip).every((l) => /^goal-is-a-staged-event: /.test(l.skip))).toBe(true);
         const plain = legs.filter((l) => !l.arrive.events && !l.goalEvents);
         expect(plain.every((l) => !('stagedEvents' in l) && !('skip' in l))).toBe(true);
@@ -327,9 +329,10 @@ describe('the committed playthrough\'s leg list', () => {
         //   (r4c9 -> its L102 stairs) goes: the stairs are free now. Ids shift by +1 from 464 (L60 r5c9's L61 arrival gains a leg
         //   to the L60 lock's CREDIT) and by +2 from 697 (L101 r4c9's L102 arrival, to the L101 pole's credit). No other leg
         //   gained or lost a goal event.
+        // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways"): the SAME legs by key and id, 64 -> 57
+        //   goal-event legs — flag:L16:0's seven (L17's pit arrivals back up its own stairs) go: the stairs are free now.
         expect(by).toEqual({
             'flag:L0:4': [45], 'flag:L0:1': [95, 106, 117, 128, 139, 150, 161], 'flag:L24:0': [178],
-            'flag:L16:0': [204, 206, 208, 210, 212, 214, 216],
             'flag:L62:0': [479, 484, 489, 494, 499, 530], 'flag:L63:1': [481, 486, 491, 496, 501, 505, 510, 515, 520],
             'flag:L63:6': [533, 535], 'flag:L63:7': [536],
             'flag:L71:2': [570, 572], 'flag:L12:7+flag:L12:12': [588],
@@ -381,7 +384,7 @@ describe('the committed playthrough\'s leg list', () => {
             .map((l) => ({ ...l, stagedEvents: l.stagedEvents.filter((e) => !l.goalEvents?.includes(e.eventId)) }));
         const pressed = arrivalStaged.filter((l) => l.stagedEvents.some((e) => PRESS.has(e.eventId)));
         expect([...new Set(pressed.map((l) => `${l.level},${l.arrive.x},${l.arrive.y}`))].sort())
-            .toEqual(['115,64,128', '115,80,128', '16,112,48', '17,48,48', '38,144,16', '39,144,608']); // + L17 (48,48): l16-l17-trap-transition; - L102 (176,96): rules-near-side-fixes (L101's stairs are free)
+            .toEqual(['115,64,128', '115,80,128', '38,144,16', '39,144,608']); // - L16 (112,48) and L17 (48,48): er-arrival-charges (the stairs are free both ways); - L102 (176,96): rules-near-side-fixes (L101's stairs are free)
         for (const l of pressed) expect(inside(l, []), l.key).toBeNull();
         const byArrival = new Map(arrivalStaged.filter((l) => !pressed.includes(l))
             .map((l) => [`${l.level},${l.arrive.x},${l.arrive.y}`, l]));

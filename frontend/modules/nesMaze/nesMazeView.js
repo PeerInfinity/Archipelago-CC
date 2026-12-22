@@ -47,11 +47,21 @@ export const NES_KEY_MAP = Object.freeze({
 });
 export const keyButton = (key) => NES_KEY_MAP[key] ?? NES_KEY_MAP[String(key).toLowerCase()] ?? null;
 
+/** S19: Load state in loop mode, a state saved in another room. */
+export const otherRoomRefusal = (region) => `Not loaded: in loop mode you stay in the loop's room, and this state was saved in ${region}.`;
+
 export class NesMazeView {
-    /** @param {{ getDispatcher: () => object|null, ownKeys?: boolean }} opts */
+    /**
+     * `getPlace`: where the host's player is (their region and cell), or null. `getResetPlace`: where the host's own Reset
+     * Player puts them; null, or a place in another region: their region's own entrance. Read in loop mode only.
+     * @param {{ getDispatcher: () => object|null, getPlace?: () => ({ region: string, x: number, y: number }|null),
+     *   getResetPlace?: () => ({ region: string, x: number, y: number }|null), ownKeys?: boolean }} opts
+     */
     constructor(opts = {}) {
         if (typeof opts.getDispatcher !== 'function') throw new Error('NesMazeView: needs getDispatcher()');
         this.getDispatcher = opts.getDispatcher;
+        this.getPlace = opts.getPlace ?? (() => null);
+        this.getResetPlace = opts.getResetPlace ?? (() => null);
         this.ownKeys = opts.ownKeys !== false;
         this.lastRefusal = null;
         this.session = null;
@@ -69,7 +79,7 @@ export class NesMazeView {
         this.message = '';
         this.refusal = false;
         this.building = false;
-        this.followNext = null; // S18: a place heard of during a build
+        this.placeIsOld = false; // a world was loaded, and no region of it yet: the host's place is the old world's
         this._destroyed = false;
         this._unsubs = [];
         this._build();
@@ -142,7 +152,7 @@ export class NesMazeView {
         };
         on('stateManager:rawJsonDataLoaded', (payload) => {
             this.rulesPayload = payload; // a build that is running sees it is out of date and starts again (`buildRom`)
-            this.followNext = null;
+            this.placeIsOld = true;
             if (this.session) {
                 this._endSession();
                 this._say('A new world was loaded: press Build ROM to play it.');
@@ -192,18 +202,36 @@ export class NesMazeView {
                 // the dispatcher chain runs synchronously: the app's answer is where it has the player now
                 return getGameStateSingleton()?.getCurrentRegion?.() ?? null;
             },
+            // S19: a move that names no exit, as the maze panel's own Reset Player publishes it
+            putPlayer: (region) => {
+                const from = getGameStateSingleton()?.getCurrentRegion?.() ?? null;
+                if (from === region) return;
+                dispatcher?.publish?.('user:regionMove', { sourceRegion: from, targetRegion: region, exitName: null }, { initialTarget: 'bottom' });
+            },
+            // S19 (⚖ the maintainer 2026-12-21 918109fe): in loop mode the room is the loop's
+            staysAt: () => {
+                const gs = getGameStateSingleton();
+                if (gs?.isLoopModeActive !== true) return null;
+                const region = gs.getCurrentRegion(), at = this.getResetPlace();
+                return at?.region === region ? at : { region };
+            },
             goal: () => this._say('Goal reached.'),
         };
     }
 
     /**
      * ⛓ S18 (⚖ the maintainer 2026-12-20 4d84b897): a region load put the player at `{ region, x, y }`: the console goes there
-     * too, unless the load was its own exit's (`nesMazeSession.follow`). During a build it is kept for the new console. With
-     * neither, nothing: a new ROM starts at the world's start.
+     * too, unless the load was its own exit's (`nesMazeSession.follow`). With no console, nothing: a new one asks for the place.
      */
     follow(at) {
-        if (this.session) this.session.follow(at);
-        else if (this.building) this.followNext = at;
+        this.placeIsOld = false;
+        this.session?.follow(at);
+    }
+
+    /** S19: where a new ROM starts: the player's place, or null (the world's start) when the app has them nowhere in the maze. */
+    _startPlace() {
+        const at = this.placeIsOld ? null : this.getPlace();
+        return at && at.region === getGameStateSingleton()?.getCurrentRegion?.() ? at : null;
     }
 
     /**
@@ -240,7 +268,6 @@ export class NesMazeView {
         this.buildButton.disabled = true;
         this._endSession();
         this.lastRefusal = null;
-        this.followNext = null;
         this._say('Building the ROM…');
         try {
             const rom = await this._buildLoaded();
@@ -252,7 +279,9 @@ export class NesMazeView {
             });
             const snap = stateManagerProxySingleton.getLatestStateSnapshot?.();
             if (snap) this.session.applySnapshot(snap);
-            if (this.followNext) this.session.follow(this.followNext);
+            // S19 (⚖ the maintainer 2026-12-21 5dddbe40): in the player's room; a tape's presses start at the world's start
+            const at = grantMode === 'live' ? this._startPlace() : null;
+            if (at) this.session.follow(at);
             this._setDownload(rom);
             this._say(`Built ${rom.fileName} (${rom.built.manifest.game}, rom_id ${rom.built.manifest.rom_id}).`);
             if (autoplay) this.start();
@@ -326,7 +355,7 @@ export class NesMazeView {
     }
     loadState() {
         if (!this.session || !this.saved) return;
-        this.session.loadState(this.saved);
+        if (!this.session.loadState(this.saved)) { this._say(otherRoomRefusal(this.saved.room), true); return; }
         this.draw();
         this._say(`State loaded (frame ${this.saved.frames}).`);
         this._renderStatus();

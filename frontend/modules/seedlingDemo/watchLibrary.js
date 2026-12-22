@@ -305,6 +305,8 @@ export function createLabLibrary({ lifetime, schemas, getRecord, statusEl, sessi
             return send({ type: 'start', lineageId, parent });
         },
         flush,
+        /** The answer to the last record sent (`null` with none on its way, or after a failed one). */
+        landing: () => sent?.done ?? Promise.resolve(null),
         /**
          * Save exactly `rec` as the draft NOW, in place of a pending one: `true` once it is in the library. A record
          * already on its way (a CLOSE, the last draft) is not sent twice.

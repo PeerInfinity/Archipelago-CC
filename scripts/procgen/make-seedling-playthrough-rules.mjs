@@ -89,7 +89,9 @@ const TT = await imp('scripts/procgen/seedlingTrapTongueGuard.js');
 const KG = await imp('scripts/procgen/seedlingChaserPursuitGuard.js');
 const { seedlingModelOracles, modelFloodTiles, modelFloodPoints, refuseUnboundMembers, seedlingArrivalSpawn } = await imp('frontend/modules/seedlingDemo/seedlingModelOracles.js');
 const { returnSpawnTable, returnKey } = await imp('frontend/modules/flashPanel/seedlingReturnSpawns.js');
-const { lethalTerrainUnder, arrivalIsLethal } = await imp('frontend/modules/seedlingDemo/seedlingLethalArrivals.js');
+// ⛓ rules-er-arrival-charges: the entrance pool's classes (E1's), so an arrival's membership is read, never typed.
+const { IN_SCOPE_CLASSES, OPPOSITE } = await import('./seedlingErDoorCensus.js');
+const { lethalTerrainUnder, arrivalIsLethal, turnRoundWalk } = await imp('frontend/modules/seedlingDemo/seedlingLethalArrivals.js');
 
 const { patchedMapDocument, SEEDLING_SET_PATCHES } = await imp('frontend/modules/seedlingDemo/seedlingSetPatches.js');
 const { arrivalSolidCensus, gameLandings } = await imp('frontend/modules/seedlingDemo/fidelityArrival.js');
@@ -550,6 +552,113 @@ export function doorwaysBesideLanding(landing) {
 export function vanillaDepartureOf(_doc, landing) {
     const door = parseSolidId(landing.door);
     return [{ region_id: regionIdFor(landing.from), exit_id: outExitId({ type: door.cls, x: door.x, y: door.y }) }];
+}
+
+/**
+ * ⛓⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21: L5 "No new tiles", L16 "Free both ways") — **AN ARRIVAL THAT CAN
+ * TURN ROUND COSTS NOTHING.** Entrance randomization re-joins staircases, and a generic randomizer moves only the exits,
+ * so a rule a staircase carries for the place it LANDS on stays behind on the wrong exit. This is the condition under which
+ * an arrival charge G may be dropped (with G's twin on the door back), whatever departure leads there:
+ *
+ *   SEALED   the arrival's sub-region holds nothing for less than G: every location in it, and every way out of it other than
+ *            the DOOR BACK (its internal crossings, its other `out_` doors), costs at least G (`sealImplies`). So standing
+ *            there without G grants the logic exactly one thing, the sub-region itself, and nothing in the rules asks for that.
+ *   DOOR     the landing stands beside exactly ONE door (`doorwaysBesideLanding`, the game's return-spawn pair), in the same
+ *            sub-region. In a COUPLED layout that door leads back to where the player came from, so the way out grants
+ *            nothing either.
+ *   BACK     the player really gets out: the physics model, with no item, takes that door before the hazard hits or kills
+ *            (`turnRoundWalk`: L16 `down` t6, before the volley; L5 `up` t8, before the drown at t31), so the no-hit ruling
+ *            stands (⚖ 2026-10-21: the logic never expects a hit). A player who idles in L5's water instead loses nothing: a
+ *            death there is `Game.restartLevel`, a `new Game` on the SAME arrival, and every life starts the same walk.
+ *
+ * Why it is sound: without G, the freed state adds {the sub-region} to what the rules reach and no way on from it; with G,
+ * nothing changes. SEALED is read off the atlas rows here and RE-CHECKED on the compiled rules, where gates, events and the
+ * derived-rule table have landed (`unsealedTurnRounds`, which every caller of the compile refuses on).
+ *
+ * ⛔ APPLIED ONLY INSIDE THE STAIRCASE POOL (`inPool`): the landing's own door and the door back are both staircases of
+ * opposite classes, E1's `IN_SCOPE_CLASSES` / `OPPOSITE`. An arrival outside it (a screen edge, a pit) that fits the condition
+ * keeps its charge and is listed (`turnRoundsOutsidePool`): the ruling names staircases only.
+ *
+ * @param {object} doc the atlas
+ * @param {{from:number, door:string, level:number, x:number, y:number}} landing a `gameLandings` row
+ * @param {object} charge G, a rules.json rule
+ * @returns {{fits:boolean, inPool:boolean, why:string, region_id:string, sub_region:string|null, door:object|null}}
+ */
+export function arrivalTurnsRound(doc, landing, charge, { levelSource = levelSourceFromAtlas(MAP), walk = turnRoundWalk } = {}) {
+    const region_id = regionIdFor(landing.level);
+    const region = doc.regions.find((r) => r.region_id === region_id);
+    const own = parseSolidId(landing.door);
+    const arrival = (region?.exits ?? []).find((e) => e.exit_id === inExitId(landing.from, { x: own.x, y: own.y }));
+    const beside = doorwaysBesideLanding(landing);
+    const doorOf = (d) => (levelOf(landing.level)?.entities ?? []).find((e) => LINK_TAGS.includes(e.type) && outExitId(e) === d.exit_id);
+    const door = beside.length === 1 ? beside[0] : null;
+    const entity = door && doorOf(door);
+    const inPool = Boolean(entity) && IN_SCOPE_CLASSES.includes(own.cls) && OPPOSITE[own.cls] === entity.type;
+    const sub = arrival?.sub_region ?? null;
+    const no = (why) => ({ fits: false, inPool, why, region_id, sub_region: sub, door });
+    if (!arrival) return no('the atlas has no arrival exit for it');
+    if (!door) return no(`it stands beside ${beside.length} doors, not one`);
+    const back = region.exits.find((e) => e.exit_id === door.exit_id);
+    if (!back || (back.sub_region ?? null) !== sub) return no(`its door back ${door.exit_id} is not in its own sub-region`);
+    const T = { rule: 'True_' };
+    const cheap = [];
+    for (const r of region.subgraph?.internal_exits ?? []) {
+        for (const [from, to] of [[r.from, r.to], ...(r.bidirectional ? [[r.to, r.from]] : [])]) {
+            if (from === sub && to !== sub && !sealImplies(r.access_rule ?? T, charge)) cheap.push(`the crossing ${from} -> ${to}`);
+        }
+    }
+    for (const e of region.exits) {
+        if (!e.exit_id.startsWith('out_') || e.exit_id === door.exit_id || (e.sub_region ?? null) !== sub) continue;
+        if (!sealImplies(e.access_rule ?? T, charge)) cheap.push(`the door ${e.exit_id}`);
+    }
+    for (const l of region.locations ?? []) {
+        if ((l.sub_region ?? null) === sub && !sealImplies(l.access_rule ?? T, charge)) cheap.push(`the location ${l.name}`);
+    }
+    if (cheap.length) return no(`${cheap.join(', ')} cost(s) less than ${JSON.stringify(charge)}`);
+    const out = walk(levelOf(landing.level), landing.x, landing.y, entity, { levelSource });
+    if (!out) return no('no held direction takes its door back before the hazard hits or kills');
+    return { ...no(`sealed at ${JSON.stringify(charge)}; \`${out.keys}\` is back out of ${door.exit_id} at t${out.t}, unhurt`), fits: true };
+}
+/** The arrivals the last compile freed (`arrivalTurnsRound`, in the pool), and those outside the pool it only lists. */
+export const turnRounds = [];
+export const turnRoundsOutsidePool = [];
+/** Ask the condition for one charged landing and file the answer; true = the charge is dropped. `writer` names the asker;
+ *  `turnRound` is the condition (a test hands one that never fits: the charges come back, the mutant). */
+function freesArrival(doc, landing, charge, writer, turnRound = arrivalTurnsRound) {
+    const v = turnRound(doc, landing, charge);
+    if (!v.fits) return false;
+    const row = { writer, landing, charge, ...v };
+    (v.inPool ? turnRounds : turnRoundsOutsidePool).push(row);
+    return v.inPool;
+}
+/** Forget a writer's rows (each writer is run more than once in a process: the census, the maze, every layout). */
+function forgetTurnRounds(writer) {
+    for (const list of [turnRounds, turnRoundsOutsidePool]) {
+        const keep = list.filter((r) => r.writer !== writer);
+        list.splice(0, list.length, ...keep);
+    }
+}
+/**
+ * ⛓ rules-er-arrival-charges — SEALED, on the COMPILED rules: every way out of a freed arrival's AP region but its door back,
+ * and every location (events included) in it, still costs the dropped charge. One line per breach, naming the staircase
+ * arrival, so a room edit that opens a way past the hazard stops the build instead of shipping it.
+ */
+export function unsealedTurnRounds(rules, rows = turnRounds) {
+    const regions = rules.regions?.['1'] ?? rules.regions;
+    const names = apExitNamesByEndpoint(rules);
+    const out = [];
+    for (const r of rows) {
+        const name = apRegionName(r.region_id, r.sub_region ?? undefined);
+        const back = names.get(`${r.door.region_id}/${r.door.exit_id}`);
+        const T = { rule: 'True_' };
+        const cheap = [...(regions[name]?.exits ?? []).filter((e) => e.name !== back), ...(regions[name]?.locations ?? [])]
+            .filter((e) => !sealImplies(e.access_rule ?? T, r.charge));
+        if (!regions[name]) out.push(`${name}: the freed arrival's region is not in the rules`);
+        for (const e of cheap) {
+            out.push(`${name} (the arrival from L${r.landing.from} ${r.landing.door}) is free, but "${e.name}" costs less than ${JSON.stringify(r.charge)}`);
+        }
+    }
+    return out;
 }
 /**
  * ⛓ RULES l55-waterfall — **AN ALL-WATER LEVEL IS FLOORED BY ITS ENTRY GATE.**
@@ -3792,16 +3901,18 @@ export function playthroughTalkEvents(doc, { existing = [] } = {}) {
  *   - RULE: the rope's own cut condition (`SEM.entitySemantics`'s rope row), resolved as every crossing is.
  * One gate IS here: a game LANDING on a charged lane cell (or a door the lane leaves open) stands in the armed lane on
  * arrival, so its departure costs the cut too (`exitGates`, as a landing inside an obstacle costs its event) — ⚖ the
- * user 2026-10-21: logic never expects tanking a hit. (L17's stairs land on L16's (7,3), in `arrowtrap@112,32`'s lane.)
- * ⚖ The user 2026-11-10: the doorway is closed in EITHER direction until the cut, so the door the landing stands beside
- * (`doorwaysBesideLanding`: the same doorway, walked back out) costs the cut as well.
+ * user 2026-10-21: logic never expects tanking a hit. The door that landing stands beside (`doorwaysBesideLanding`) costs the
+ * cut as well. ⛓⛓ UNLESS it is a staircase that can turn round (`arrivalTurnsRound`; ⚖ the maintainer 2026-12-21, L16 "Free
+ * both ways", which REPLACES the ruling of 2026-11-10 for these stairs): L17's stairs land on L16's (7,3), in
+ * `arrowtrap@112,32`'s lane, and a player who holds down is back in L17 at t6, before the volley. So L16 r3c7 <-> L17 is free
+ * both ways, while every way from r3c7 to the rest of L16 keeps the cut (the lane charges, priced by the analyzer).
  * Refused ropes are printed by name; a rope event NAME in the rules that this mints nowhere is refused (`main`).
  *
  * `place` (optional) answers PLACE without this run's analysis (`regionAnalyses`, filled by `buildPlaythroughAtlas`):
  * the maze preset (`make-seedling-playthrough-maze.mjs`, session tile-primitives-arrow-rope) places the rope by the
  * atlas's PERSISTED partition instead — the same rule, the one sub-region the rope's tile borders.
  */
-export function playthroughRopeEvents(doc, { place = null, departures = departuresLandingAt } = {}) {
+export function playthroughRopeEvents(doc, { place = null, departures = departuresLandingAt, turnRound = arrivalTurnsRound } = {}) {
     const regionOf = (id) => doc.regions.find((r) => r.region_id === id);
     const derived = deriveRopeEvents(ROPES, {
         level: (n) => levelOf(n),
@@ -3835,22 +3946,23 @@ export function playthroughRopeEvents(doc, { place = null, departures = departur
         },
     });
     const exitGates = [];
+    forgetTurnRounds('rope');
     for (const row of derived.minted) {
         const level = levelOf(row.level);
         const lane = new Set(ropeChargesFor(level, gridFor(level, {})).filter((c) => c.condition.event === ropeEventName(row))
             .map((c) => `${c.tile[0]},${c.tile[1]}`));
+        const cut = { rule: 'Has', args: { item_name: ropeEventName(row) } };
         for (const L of gameLandings(MAP).filter((g) => g.level === row.level)) {
             if (!lane.has(`${Math.floor(L.x / TILE)},${Math.floor(L.y / TILE)}`)) continue;
+            // ⛓⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways"): a staircase arrival that can turn
+            // round before the volley costs nothing, and neither does its door back.
+            if (freesArrival(doc, L, cut, 'rope', turnRound)) continue;
             // ⛓ ER E4a: gate every departure whose doc CONNECTION lands in the lane (`departuresLandingAt`), not the
             // landing's vanilla door — a retargeted arrival would otherwise go ungated (the permissive direction).
-            for (const dep of departures(doc, L, 'rope events')) {
-                exitGates.push({ ...dep, rule: { rule: 'Has', args: { item_name: ropeEventName(row) } } });
-            }
-            // ⛓ RULES l16-l17-trap-transition (⚖ the user, 2026-11-10: closed "in either direction" until the cut):
-            // and the way back OUT through the same doorway (`doorwaysBesideLanding`), whatever the doc connects it to.
-            for (const dep of doorwaysBesideLanding(L)) {
-                exitGates.push({ ...dep, rule: { rule: 'Has', args: { item_name: ropeEventName(row) } } });
-            }
+            for (const dep of departures(doc, L, 'rope events')) exitGates.push({ ...dep, rule: cut });
+            // An arrival that is NOT freed stands in the armed lane: the way back OUT through the same doorway
+            // (`doorwaysBesideLanding`) costs the cut as well, whatever the doc connects it to.
+            for (const dep of doorwaysBesideLanding(L)) exitGates.push({ ...dep, rule: cut });
         }
     }
     return { ...derived, exitGates };
@@ -3988,17 +4100,24 @@ export const lethalLandings = [];
  * each direction the graph wires: the landing is where the runtime binding puts the player
  * (`seedlingRegionBinding.resolveArrivalSpawn`: the game's return spawn for the landing tile, else this
  * generator's arrival spawn). When the physics model says an item-less arrival there dies IDLE on lethal
- * terrain (⚖ game truth first: no walk-off exemption), the DEPARTURE door is gated (`exitGates`) on that terrain's own transcription cost. A
+ * terrain (⚖ game truth first: no walk-off exemption; ⛓ but a STAIRCASE arrival that turns round, `arrivalTurnsRound`, is
+ * free: L5's water from L12, ⚖ the maintainer 2026-12-21), the DEPARTURE door is gated (`exitGates`) on that terrain's own transcription cost. A
  * gate the departure's own rule already requires is not written twice. The arrival-side mirror of
  * `chargeSealedDoor`: never the whole approach path, only the cell the game puts the body on.
  * Run after `buildPlaythroughAtlas(…)` and `setPlaythroughLandingAtlas(…)` on the document it returned.
  */
-export function playthroughLandingGates(doc, { levelSource = levelSourceFromAtlas(MAP) } = {}) {
+export function playthroughLandingGates(doc, { levelSource = levelSourceFromAtlas(MAP), turnRound = arrivalTurnsRound } = {}) {
     lethalLandings.length = 0;
     const exitOf = new Map(doc.regions.flatMap((r) => (r.exits ?? []).map((e) => [`${r.region_id}|${e.exit_id}`, { region: r, exit: e }])));
     const verdicts = new Map();
     const gates = [];
     const legs = [];
+    forgetTurnRounds('landing');
+    // ⛓ rules-er-arrival-charges: an arrival exit's own game landing (`in_L<from>_<x>_<y>`); a pit or a warp has none.
+    const landingOf = new Map(gameLandings(MAP).map((L) => {
+        const door = parseSolidId(L.door);
+        return [`${regionIdFor(L.level)}|${inExitId(L.from, { x: door.x, y: door.y })}`, L];
+    }));
     for (const c of doc.vanilla_layout?.connections ?? []) {
         legs.push({ from: c.from, to: c.to, oneWay: c.one_way === true });
         if (c.one_way !== true) legs.push({ from: c.to, to: c.from, oneWay: false });
@@ -4033,6 +4152,11 @@ export function playthroughLandingGates(doc, { levelSource = levelSourceFromAtla
         }
         if (ruleImplies(dep.exit.access_rule, rule)) {
             lethalLandings.push({ where, gated: false, why: `the departure already requires ${JSON.stringify(rule)}` });
+            continue;
+        }
+        const landing = landingOf.get(`${leg.to[0]}|${leg.to[1]}`);
+        if (landing && landing.x === spawn.x && landing.y === spawn.y && freesArrival(doc, landing, rule, 'landing', turnRound)) {
+            lethalLandings.push({ where, gated: false, why: `a staircase arrival that turns round: ${turnRounds.at(-1).why}` });
             continue;
         }
         gates.push({ region_id: dep.region.region_id, exit_id: dep.exit.exit_id, rule });
@@ -4156,7 +4280,7 @@ function applyBossLocationOptions(rules) {
  * @param {object|null} [o.roomsAtlas] ER: the AUTHORED atlas `doc` re-wires — the play-time references (`atlas_ref`,
  *   `region_atlas`) name its rooms (`compileRegionAtlas` `roomsAtlasId`, which refuses a doc whose rooms differ)
  * @param {string} [o.gameName] the compiled game's name (default `Seedling Playthrough`; an ER world is its own game)
- * @returns {{rules, report, layer, landingGates, ropes, override, disagrees, uncharged, stray, rulesText}}
+ * @returns {{rules, report, layer, landingGates, ropes, override, disagrees, uncharged, stray, strayRockEvents, unsealed, rulesText}}
  */
 export function compilePlaythroughRules(doc, { table = DERIVED_TABLE, rekey = null, roomsAtlas = null, gameName = GAME_NAME } = {}) {
     movedArrivalSpawns.length = 0;
@@ -4215,7 +4339,10 @@ export function compilePlaythroughRules(doc, { table = DERIVED_TABLE, rekey = nu
     // ⛓ tile-fire-breaks-rocks §4: every rock event the rock rulings credit is an event location this run made.
     const strayRockEvents = unmintedRockEvents(creditedRockEvents(), layer.events.map((e) => e.name));
 
-    return { rules, report, layer, landingGates, ropes, override, disagrees, uncharged, stray, strayRockEvents, rulesText };
+    // ⛓ rules-er-arrival-charges: a freed staircase arrival is sound only while its region stays sealed in the rules that ship.
+    const unsealed = unsealedTurnRounds(rules);
+
+    return { rules, report, layer, landingGates, ropes, override, disagrees, uncharged, stray, strayRockEvents, unsealed, rulesText };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
@@ -4232,7 +4359,7 @@ function main() {
     if (!result.ok) process.exit(1);
 
     const compiled = compilePlaythroughRules(doc);
-    const { layer, landingGates, ropes, override, disagrees, uncharged, stray, strayRockEvents, rulesText, report } = compiled;
+    const { layer, landingGates, ropes, override, disagrees, uncharged, stray, strayRockEvents, unsealed, rulesText, report } = compiled;
     const { obstacle, locks, buttons, poles, talks } = layer;
     if (disagrees.length) {
         for (const d of disagrees) console.error(`ERROR: ${TBL.composedDisagreeMessage(d)}`);
@@ -4252,6 +4379,10 @@ function main() {
     }
     if (strayRockEvents.length) {
         console.error(`ERROR: ${strayRockEvents[0]}`);
+        process.exit(1);
+    }
+    if (unsealed.length) {
+        for (const u of unsealed) console.error(`ERROR: ${u}`);
         process.exit(1);
     }
 
@@ -4328,6 +4459,11 @@ function main() {
     console.log(`${landingGates.length} landing edge(s) gated on the lethal terrain they land on; `
         + `${lethalLandings.filter((l) => !l.gated).length} lethal-terrain landing(s) not gated`
         + `${quiet ? '' : lethalLandings.map((l) => `\n  ${l.gated ? 'GATED' : 'not gated'} ${l.where}: ${l.why}`).join('')}`);
+    const turned = (r) => `L${r.landing.from} ${r.landing.door} -> ${apRegionName(r.region_id, r.sub_region ?? undefined)}: ${r.why}`;
+    console.log(`${turnRounds.length} staircase arrival(s) free because they turn round`
+        + `${quiet ? '' : turnRounds.map((r) => `\n  FREE ${turned(r)}`).join('')}`
+        + `; ${turnRoundsOutsidePool.length} charged arrival(s) outside the staircase pool fit too (kept charged)`
+        + `${quiet ? '' : turnRoundsOutsidePool.map((r) => `\n  KEPT ${turned(r)}`).join('')}`);
     console.log(`${necessaryDoorsCharged.length} departure(s) charged what every way onto their tile pays`
         + `${quiet ? '' : necessaryDoorsCharged.map((m) => `\n  ${m}`).join('')}`);
     console.log(`${pocketDoorsCharged.length} departure(s) charged the solids that alone open their pocket`

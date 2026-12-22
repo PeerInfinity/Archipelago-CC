@@ -476,6 +476,14 @@ describe('⛓⛓⛓ W4 — a WORLD arriving at the maze lab', () => {
             .toMatch(/part "a" declares kind "region-atlas"/);
     });
 
+    it('a `part_order` that is not a list of the parts is refused, and nothing else is said about the world', () => {
+        const world = w4World();
+        expect(worldPartDescriptors({ world, ...w4Deps() }).errors).toEqual([]);
+        expect(worldPartDescriptors({ world: { ...world, part_order: ['seed', 'seed'] }, ...w4Deps() }).errors).toEqual([
+            'this world\'s "part_order" must name each of its parts exactly once. Its parts are seed, mz; the list says seed, seed.',
+        ]);
+    });
+
     /**
      * ⛔⛔ MUTANT: parts bound BY POSITION rather than by `doc_id`. Both
      * documents are of the kind their part declares, so a positional binder

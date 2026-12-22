@@ -497,6 +497,8 @@ export function register(registrationApi) {
   // event-bus row; the substrate's runtime applies the results).
   registrationApi.registerEventBusPublisher('loops:actionRefused');
   registrationApi.registerEventBusPublisher('loop:actionCompleted');
+  // A Record block was left by a click in a panel: its recording is not saved, and the Loops panel says so.
+  registrationApi.registerEventBusPublisher('loops:recordingNotSaved');
   // N4: a summary Playback applied (a substrate that earns from play earns the recorded visit)
   registrationApi.registerEventBusPublisher('loops:summaryApplied');
   // bulletml N5: every mana spend with its region and substrate (Noiz2sa trains from it)
