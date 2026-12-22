@@ -270,6 +270,16 @@ describe('the Explore button stays in the room', () => {
             expect([p.currentRegionId, right.filter((k) => !shownTiles().includes(k))]).toEqual(['A', []]);
         });
 
+        it('out into another room and back: what the other region saw is still shown', () => {
+            press('EEEEEE');
+            const before = shownTiles();
+            expect([p.currentRegionId, before.includes('8,2')]).toEqual(['A2', true]);
+            press('E');
+            expect(p.currentRegionId).toBe('B');
+            move({ targetRegion: 'A' });
+            expect([p.currentRegionId, before.filter((k) => !shownTiles().includes(k))]).toEqual(['A', []]);
+        });
+
         it('fog off and on again: the same picture', () => {
             press('EEEEEE');
             const before = shownTiles();
