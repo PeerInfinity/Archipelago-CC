@@ -193,7 +193,7 @@ const testPaintAfterLoad = (tc) => inRoomPage(tc, async ({ lab, at, said, level,
 // buttons, in a room without things and in one with a character. The cases are `mazeRoom/mazeLabAttemptUndo.test.js`. ⛔ MUTANTS: the
 // ATTEMPT press adopts the state with its old edits → "the wall is there" reds; the tool mounted on `session` itself → "the next
 // press" reds; `undoOn` without the state before → "UNDO takes the ATTEMPT back" reds.
-const testAttemptUndo = (tc) => inRoomPage(tc, async ({ lab, at, said, level, wait, paint, clickCell, source, download, state }) => {
+const testAttemptUndo = (tc) => inRoomPage(tc, async ({ at, said, level, wait, paint, clickCell, source, download, state }) => {
   const W = 9;
   const tileAt = ({ x, y }) => level().tiles[y * W + x];
   const attempt = async (label) => {
@@ -207,8 +207,8 @@ const testAttemptUndo = (tc) => inRoomPage(tc, async ({ lab, at, said, level, wa
     return state().directives.at(-1).at;
   };
   for (const [label, things] of [['without things', []], ['with a character', [{ ...GUARD, x: 1, y: 1 }]]]) {
-    lab.box.value = JSON.stringify({ seed: 6, level: { ...plainRoom(W), things } });
-    lab.sendButton.click();
+    at('labText').value = JSON.stringify({ seed: 6, level: { ...plainRoom(W), things } });
+    at('labLoad').click();
     if (!await wait(() => level().width === W && state().edits === 0 && state().directives.length === 0 && (level().things ?? []).length === things.length, `${label}: the room is loaded`)) return;
     const first = JSON.stringify(level());
 
