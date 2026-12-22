@@ -1200,6 +1200,8 @@ function frontierExecutorRow(strategy) {
     if (strategy === 'approach' && CONTACT_FIDELITY.sealDoorApproach) return execApproach;
     // ⛓ fidelity RULESREF — registered only while `CONTACT_FIDELITY.spearBridgeVerb` is on.
     if (strategy === 'bridge' && CONTACT_FIDELITY.spearBridgeVerb) return execBridge;
+    // ⛓ hammer-phase LAVATRAP-WAND — registered only while `LAVATRAP_WAND` is on.
+    if (strategy === 'trapshot' && LAVATRAP_WAND.enabled) return execLavaTrap;
     // ⛓ SEEDLING FIDELITY WAND — registered only while `WAND_VERB` is on.
     return strategy === 'wand' && WAND_VERB.enabled ? execWand : undefined;
 }
@@ -1273,7 +1275,7 @@ export const DISABLE_RUNGS = Object.freeze(['dodge', 'pull', 'time', 'bait', 'ki
     'arrow-lane']);
 
 /** The verbs `frontierExecutor` registers beside the table's rows (each behind its own switch). */
-const FRONTIER_EXTRA_VERBS = Object.freeze(['bait', 'approach', 'bridge', 'wand']);
+const FRONTIER_EXTRA_VERBS = Object.freeze(['bait', 'approach', 'bridge', 'wand', 'trapshot']);
 
 /**
  * The `disable` vocabulary: the executor table's OWN keys (enumerable and switch-gated) plus the frontier extras,
@@ -2811,6 +2813,274 @@ function execWand(run, perTick, resolved, ctx) {
 }
 
 /**
+ * ⛓⛓ hammer-phase LAVATRAP-WAND (`LAVATRAP_WAND`, OFF) — **A LAVA TRAP THAT BARS THE WAY IS SHOT DEAD FROM OUTSIDE ITS
+ * REACH.** ⚖ The maintainer, 2026-12-22: *"A: start now (Recommended)"* (behind an OFF switch until measured).
+ *
+ * The game (`Enemies/LavaTrap.as`): the tongue launches at a player within `chompRange` 32 and reels them in to `die()`
+ * without the Dark Suit; the model holds that reach as a hazard DISC and steps no tongue, so "outside the disc" is this
+ * verb's own check on every tick, never the hit ledger's. A plain wand shot takes 0.5 of `hitsMax` 3 behind 30 i-frames,
+ * the death is `play("die")` and a removal: no Explosion, no tag (a new visit builds the trap again).
+ *
+ *   · WHO: a run that holds the wand and not the Dark Suit (with the suit the tongue is a ferry, not a wall).
+ *   · WHERE (`lavaTrapStands`, cheap geometry only, memoised per tick): plannable cells of the two lattices in line with a
+ *     live trap, outside every live trap's disc by the walk's tolerance, whose shot — the model's own, previewed against
+ *     the live solids and the other traps — first stops on that trap. The trap the frontier named comes first, then any
+ *     other: the named one may only be shootable once another is gone.
+ *   · HOW (`execLavaTrap`): stands nearest first, each one played on the run — the ladder's own walk (`ctx.walkTo`), the
+ *     turn, a press every `KILL_PRESS_CADENCE` — until the run's census no longer holds the trap. A live chaser with a
+ *     clear line that could be on the player within one wand window is met by the kill-lock arm's `guardedChaserDwell`,
+ *     sword in hand. A hit, a death or a tick inside a disc refuses the stand; it is rewound and the next one is tried,
+ *     up to `LAVATRAP_WAND_TRIES`. Then the loop asks the frontier again.
+ *
+ * With no wand or no stand the obstacle keeps no row and the refusal is today's, with a gate sentence that says which
+ * (`obstacleGateFor`). OFF: nothing here is read. `SEEDLING_LAVATRAP_WAND=1` / `withLavaTrapWand(enabled, fn)`.
+ */
+export const LAVATRAP_WAND = { enabled: globalThis.process?.env?.SEEDLING_LAVATRAP_WAND === '1' };
+export const LAVATRAP_WAND_DEFAULT = false;
+/** The stands one application may play on the run before it refuses. */
+export const LAVATRAP_WAND_TRIES = 6;
+
+/** Run `fn` with `LAVATRAP_WAND` set to `enabled`, restoring the previous value. */
+export function withLavaTrapWand(enabled, fn) {
+    return withSwitch(LAVATRAP_WAND, enabled, fn);
+}
+
+/** The switch's instrument, written only with it ON and read by nothing that decides: one row per stand played. */
+export const LAVATRAP_WAND_COUNTS = { rows: [] };
+export function resetLavaTrapWandCounts() {
+    LAVATRAP_WAND_COUNTS.rows = [];
+}
+
+const isLavaTrapObstacle = (o) => o?.kind === 'proximity-hazard' && o.tag === 'lavatrap';
+
+/** The live lava traps: the census body and the disc the planner avoids (a removed trap is in neither). */
+function liveLavaTraps(run) {
+    const discs = new Map(run.world.proximityHazards.filter((h) => h.tag === 'lavatrap')
+        .map((h) => [`${h.tag}@${h.x},${h.y}`, h.disc]));
+    return (run.world.combat?.enemies ?? []).filter((e) => e.tag === 'lavatrap')
+        .map((e) => ({ id: `${e.tag}@${e.x},${e.y}`, rect: contactRect(e), disc: discs.get(`${e.tag}@${e.x},${e.y}`) }))
+        .filter((t) => t.disc);
+}
+
+/** Does a plain shot fired from `at` facing `direction` first stop on `trap`? The model's shot, stepped. */
+function wandShotStopsOn(run, at, direction, trap, traps) {
+    const spawn = wandShotSpawn(direction, at.x, at.y);
+    const shot = createWandShot('preview', spawn.x, spawn.y, wandShotVelocity(direction), { fire: false });
+    const opts = run.liveGeometryOpts();
+    let first = null;
+    const hitAt = (x, y, s) => {
+        const box = wandShotRect({ ...s, x, y });
+        const t = traps.find((o) => rectsOverlap(box, o.rect));
+        if (t) first = t.id;
+        else if (run.world.collidesSolid(box, opts)) first = 'solid';
+        return first === null ? null : { kind: 'other', id: first };
+    };
+    for (let i = 0; first === null && i <= shot.lifeMax + 1 && !shot.removed && shot.anim !== 'die'; i += 1) {
+        stepWandShot(shot, { tick: i, hitAt });
+    }
+    return first === trap.id;
+}
+
+const outsideDiscs = (traps, at, pad = 0) => traps.every((t) => Math.hypot(at.x - t.disc.x, at.y - t.disc.y) >= t.disc.r + pad);
+
+/** The stands (see `LAVATRAP_WAND`), nearest the player first within a trap (then y, x), by live trap. */
+const LAVATRAP_STANDS = new WeakMap();
+export function lavaTrapStands(run) {
+    const memo = LAVATRAP_STANDS.get(run);
+    if (memo && memo.t === run.ticksCompleted && memo.level === run.level) return memo.stands;
+    const traps = liveLavaTraps(run);
+    const opts = solverPlanOpts(run, new Set());
+    const stands = [];
+    for (const trap of traps) {
+        const { x: cx, y: cy, r } = trap.disc;
+        // the shot's farthest reach along its line: its spawn offset, then its whole flight
+        const v = wandShotVelocity(RIGHT);
+        const reach = wandShotSpawn(RIGHT, 0, 0).x + createWandShot('reach', 0, 0, v).lifeMax * v.vx + trap.rect.w;
+        for (const pitch of [TILE_SIZE, FINE_LATTICE]) {
+            const lo = (c) => Math.floor((c - reach) / pitch) * pitch + pitch / 2;
+            for (let y = lo(cy); y <= cy + reach; y += pitch) {
+                for (let x = lo(cx); x <= cx + reach; x += pitch) {
+                    const [dx, dy] = [cx - x, cy - y];
+                    if (Math.min(Math.abs(dx), Math.abs(dy)) > trap.rect.w || Math.hypot(dx, dy) < r) continue;
+                    if (!outsideDiscs(traps, { x, y }, DEFAULT_TOLERANCE)) continue;
+                    const direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? RIGHT : LEFT) : (dy > 0 ? DOWN : UP);
+                    if (!wandShotStopsOn(run, { x, y }, direction, trap, traps)) continue;
+                    if (plannerObstacleAt(run.world, x, y, null, { ...opts, lattice: pitch }) !== null) continue;
+                    stands.push({ trap: trap.id, x, y, direction, pitch, d: Math.hypot(x - run.state.x, y - run.state.y) });
+                }
+            }
+        }
+    }
+    stands.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
+    LAVATRAP_STANDS.set(run, { t: run.ticksCompleted, level: run.level, stands });
+    return stands;
+}
+
+/** The lattice a corridor reaches `s` on in the world as it is (the run's, then the 8 px one), or null; asked once a tick. */
+function lavaTrapStandReached(run, s) {
+    if (s.lattice === undefined) s.lattice = lavaTrapStandLattice(run, s);
+    return s.lattice;
+}
+function lavaTrapStandLattice(run, s) {
+    for (const lattice of [DEFAULT_LATTICE, FINE_LATTICE]) {
+        try {
+            const end = planWaypoints(run.world, run.state, { x: s.x, y: s.y }, null,
+                solverPlanOpts(run, new Set(), { lattice })).at(-1);
+            if (!end || (end.x === s.x && end.y === s.y)) return lattice;
+        } catch (e) {
+            if (!(e instanceof BotDriverV2Error)) throw e;
+        }
+    }
+    return null;
+}
+
+/** Why this run has no `trapshot` for a lava trap (a gate row for the refusal), or null when it has one. */
+function lavaTrapGate(run) {
+    const inv = run.progress('inventory') ?? {};
+    if (inv.hasDarkSuit) return { gate: 'FERRY', why: 'this run holds the Dark Suit, so the tongue carries and does not kill' };
+    if (!inv.hasWand) {
+        return { gate: 'ITEM', why: 'its tongue reaches 32 px and kills without the Dark Suit; the wand shoots it dead from '
+            + 'outside that reach, and this run does not hold the wand (LAVATRAP_WAND)' };
+    }
+    if (lavaTrapStands(run).some((s) => lavaTrapStandReached(run, s) !== null)) return null;
+    return { gate: 'STAND', why: 'no reachable cell outside every live lava trap\'s reach has a clear wand line to one '
+        + `(${lavaTrapStands(run).length} cell(s) in line, none reached) (LAVATRAP_WAND)` };
+}
+
+/** RESOLVE the `trapshot` work order: the stands of the named trap, then the others'. */
+function resolveLavaTrapStrategy(run, obstacle) {
+    const all = lavaTrapStands(run);
+    const stands = [...all.filter((s) => s.trap === obstacle.id), ...all.filter((s) => s.trap !== obstacle.id)];
+    if (stands.length === 0) return null;
+    return { strategy: 'trapshot', postCondition: 'gone', trap: obstacle.id, stance: null, stands,
+        rejected: [{ option: 'walk past', why: `${obstacle.id}'s tongue latches inside its disc and kills without the suit` }] };
+}
+
+/** One stand, played on the run: walk, turn, shoot until the census no longer holds the trap. */
+function lavaTrapAttempt(run, perTick, s, ctx) {
+    const from = perTick.length;
+    const what = `${ctx.what} -> ${s.trap} from (${s.x},${s.y})`;
+    const refuse = (why) => {
+        throw new SolverRefusal(`${what}: ${why} (LAVATRAP_WAND)`,
+            { goal: ctx.goal, obstacle: { kind: 'proximity-hazard', tag: 'lavatrap', id: s.trap }, perTick: [...perTick] });
+    };
+    const hits0 = run.ledger('playerHits').length;
+    const deaths0 = run.ledger('playerDeaths').length;
+    const alive = () => (run.world.combat?.enemies ?? []).some((e) => `${e.tag}@${e.x},${e.y}` === s.trap);
+    const dying = () => (run.wandKillLavaTraps ?? []).some((w) => w.id === s.trap && w.dying);
+    const check = () => {
+        if (run.ledger('playerHits').length !== hits0 || run.ledger('playerDeaths').length !== deaths0) {
+            const h = run.ledger('playerHits').at(-1);
+            refuse(`the player was HIT at run tick ${run.ticksCompleted} (${h?.source ?? 'death'}${h?.id ? ` ${h.id}` : ''})`);
+        }
+        if (!outsideDiscs(liveLavaTraps(run), run.state)) refuse(`the player is inside a live trap's reach at run tick ${run.ticksCompleted}`);
+    };
+    const step = (keys) => {
+        perTick.push(keys);
+        const { transition } = run.advance(keys);
+        if (transition) refuse(`the run crossed to level ${transition.to_level}`);
+        check();
+    };
+    const NO = new Set();
+    const settle = () => {
+        for (let i = 0; run.state.vx !== 0 || run.state.vy !== 0; i += 1) {
+            if (i > BURN_SETTLE_MAX) refuse('the stand never came to rest');
+            step(NO);
+        }
+    };
+    const prior = run.progress('primary');
+    const wand = run.progress('inventorySlots').indexOf(INVENTORY_ITEM_IDS.wand);
+    if (wand < 0) refuse('the inventory has no Wand slot');
+    const select = (slot) => { if (run.progress('primary') !== slot) ctx.equip(slot); };
+    const takeStand = () => {
+        select(prior);
+        if (!hasArrived(run.state, s, DEFAULT_TOLERANCE)) {
+            ctx.walkTo(ctx.goal, s.lattice < DEFAULT_LATTICE ? fineStance(s) : { x: s.x, y: s.y }, { what: `${what} stand` });
+            check();
+        }
+        if (!alive()) return;
+        settle();
+        // `Player.direction` is written from the velocity: one held tick turns, then the stand is taken again
+        if (run.direction !== s.direction) { step(new Set([FACING_KEYS[s.direction]])); settle(); }
+        const traps = liveLavaTraps(run);
+        const trap = traps.find((t) => t.id === s.trap);
+        if (run.direction !== s.direction || !trap || !wandShotStopsOn(run, run.state, s.direction, trap, traps)) {
+            refuse(`from (${run.state.x},${run.state.y}) facing ${run.direction} a shot does not reach it`);
+        }
+    };
+    /** The nearest live chaser with a clear line that one wand window could bring onto the player. */
+    const closing = () => {
+        const solids = new Map();
+        return (run.entities('chasers') ?? []).filter((c) => !c.dying && !c.destroy && ENEMY_CLASSES[c.tag]?.hitbox)
+            .map((c) => ({ c, d: Math.hypot(c.x - run.state.x, c.y - run.state.y) }))
+            .filter(({ c, d }) => d <= SLASH_REACH + ENEMY_CLASSES[c.tag].hitbox.w / 2
+                + (ENEMY_CLASSES[c.tag].speed ?? 0) * (WAND_WINDOW.endTick + 1))
+            .filter(({ c }) => chaserLineClear(run, c, solids.get(c.id) ?? run.world.solidBoxesForMover(run.liveGeometryOpts(), c.id), run.state))
+            .sort((a, b) => a.d - b.d || (a.c.id < b.c.id ? -1 : 1))[0]?.c ?? null;
+    };
+    const guard = (c) => {
+        select(prior);
+        const policy = strikePolicyFor(run, { dashMode: ctx.dashMode ?? DEFAULT_DASH_MODE });
+        if (policy === null) refuse(`${c.id} closes on the stand and this run has no strike for it`);
+        // the dwell's own checks are its hits; the disc is asked here, on each tick's state before the policy decides
+        const strike = { decide: (...a) => { check(); return policy.decide(...a); }, get strikes() { return policy.strikes; } };
+        guardedChaserDwell(run, perTick, { id: c.id, bound: chaserKillCeiling(run, c), strike, contacts: new Set(),
+            what: `${what}: ${c.id} by press`, ctx, lockId: null, dyingGrace: killWindowTicks(c.tag) + HOLD_SLACK });
+        check();
+        guards += 1;
+    };
+    let guards = 0;
+    let shots = 0;
+    let next = 0;
+    // six landed hits; as many again may be spent on a body that crosses the line
+    const most = 2 * 2 * ENEMY_CLASSES.lavatrap.kill.hits;
+    takeStand();
+    while (alive()) {
+        const c = closing();
+        if (c) { guard(c); takeStand(); continue; }
+        // a trap already playing its death is not shot again: its removal is waited out
+        if (run.ticksCompleted < next || dying()) { step(NO); continue; }
+        if (shots >= most) refuse(`${shots} shots did not kill it`);
+        select(wand);
+        next = run.ticksCompleted + KILL_PRESS_CADENCE;
+        shots += 1;
+        step(new Set(['primary']));
+    }
+    select(prior);
+    return { verb: 'trapshot', target: s.trap, from, ticks: perTick.length - from, stance: { x: s.x, y: s.y }, shots, guards };
+}
+
+/** Executor: the `trapshot` verb — the resolved stands in order, each refused one rewound (see `LAVATRAP_WAND`). */
+function execLavaTrap(run, perTick, resolved, ctx) {
+    const t0 = perTick.length;
+    const whys = [];
+    let tries = 0;
+    for (const s of resolved.stands) {
+        if (tries >= LAVATRAP_WAND_TRIES || (tries > 0 && (!ctx.rewind || deadlineReached('trapshot')))) break;
+        const lattice = lavaTrapStandReached(run, s);
+        if (lattice === null) continue;
+        tries += 1;
+        const row = { trap: s.trap, t: t0, stand: { x: s.x, y: s.y }, verdict: 'refused' };
+        LAVATRAP_WAND_COUNTS.rows.push(row);
+        try {
+            const record = lavaTrapAttempt(run, perTick, { ...s, lattice }, ctx);
+            Object.assign(row, { verdict: 'killed', ticks: record.ticks, shots: record.shots, guards: record.guards });
+            return { ...record, tries };
+        } catch (e) {
+            if (!(e instanceof SolverRefusal) || e instanceof PendingDeclaration || e?.undeclaredKillLock) throw e;
+            row.why = String(e.message).split('\n')[0].slice(-240);
+            // ⛔ a refusal raised after the anytime deadline tripped is the deadline's: passed on unrewound
+            if (!ctx.rewind || (activeDeadline !== null && activeDeadline.tripped.size > 0)) throw e;
+            whys.push(`(${s.x},${s.y}) at ${s.trap}: ${row.why}`);
+            run = ctx.rewind.to(t0).run;
+        }
+    }
+    throw new SolverRefusal(`${ctx.what}: no safe stand to shoot a lava trap from — ${tries} played, each hit or refused: `
+        + `${whys.join(' | ') || 'none reached'} (LAVATRAP_WAND)`,
+    { goal: ctx.goal, obstacle: { kind: 'proximity-hazard', tag: 'lavatrap', id: resolved.trap }, perTick: [...perTick] });
+}
+
+/**
  * ⛓⛓⛓ SEEDLING FIDELITY WATCHER — the `talk` verb's bounds. A stance is a tile
  * centre at least `TALK_STANCE_MARGIN` px OUTSIDE the talk circle (so the walk
  * to it cannot overshoot into it and open the dialogue mid-drive) and no more
@@ -3758,6 +4028,8 @@ function refineStrategy(run, strategy, obstacle) {
         if (WAND_TARGET_TAGS.includes(obstacle?.tag) && obstacle?.kind === 'solid') return 'wand';
         if (strategy === 'wand' && obstacle?.tag === 'wandlock') strategy = 'hold';
     }
+    // ⛓ hammer-phase LAVATRAP-WAND (OFF: no row, as the table has none): a lava trap this run can shoot from a stand
+    if (LAVATRAP_WAND.enabled && isLavaTrapObstacle(obstacle)) return lavaTrapGate(run) === null ? 'trapshot' : null;
     if (strategy !== 'hold') return strategy;
     // ⛓ hammer-phase NEW-LOCKS (`ROCKLOCK_KILL`, OFF: no `solid:rocklock` row, so this is never reached): the instance's
     // own opener — a kill-lock is `kill`; a group rocklock has no verb here (`obstacleGateFor` names its gate).
@@ -3887,6 +4159,8 @@ function resolveObstacleStrategy(run, strategy, obstacle, contacts, aim, allowTe
     if (strategy === 'brave') return resolveBraveStrategy(run, obstacle, contacts);
     // ⛓ CRUSHER — reached only while `CRUSHER_BAIT` registers the verb (`frontierExecutor`).
     if (strategy === 'bait') return resolveBaitStrategy(run, obstacle, aim, allowTeleporter);
+    // ⛓ LAVATRAP-WAND — reached only while `LAVATRAP_WAND` registers the verb (`frontierExecutor`).
+    if (strategy === 'trapshot') return resolveLavaTrapStrategy(run, obstacle);
     // ⛓ WAND — reached only while `WAND_VERB` registers the verb (`frontierExecutor`).
     if (strategy === 'wand') return resolveWandStrategy(run, obstacle, contacts, blocked);
     // ⛓ fidelity SEALDOOR D2 — reached only while `sealDoorApproach` registers the verb (`frontierExecutor`).
@@ -6950,6 +7224,11 @@ export function exitAimFor(world, index, opts = {}) {
  *    cannot reach because it reads the activator roster.
  */
 export function obstacleGateFor(run, obstacle) {
+    // ⛓ hammer-phase LAVATRAP-WAND (OFF: null, as before): why this run has no shot at the trap
+    if (LAVATRAP_WAND.enabled && isLavaTrapObstacle(obstacle)) {
+        const g = lavaTrapGate(run);
+        return g?.gate === 'FERRY' ? null : g;
+    }
     if (obstacle?.kind !== 'solid') return null;
     if (obstacle.tag === 'finaldoor') {
         return {
