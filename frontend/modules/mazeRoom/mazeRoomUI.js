@@ -507,8 +507,8 @@ export class MazeRoomUI {
         this._botWalkTarget = null;
         // Who gave the walker its last goal: 'explore' (the button), 'bot', 'queue', or null once ▶ took over (`_playByHand`).
         this._goalsFrom = null;
-        // The Playback Bot's leg `{target, world, region}` until it is walked or stuck: ▶ and Explore may take the walker
-        // meanwhile, and the Bot, which asks for a goal only once, goes on with it (`_botWalk`).
+        // The Playback Bot's last leg `{target, world, region, over}`, until its reset or ↺: ▶ and Explore may take the walker
+        // meanwhile, and the Bot, which asks for a goal only once, goes on with it unless it is `over` (`_botWalk`).
         this._botLeg = null;
 
         // Section folds (maze-panel-s1-relayout). collapsedSections: ids the
@@ -908,13 +908,17 @@ export class MazeRoomUI {
         return this._visualizerWalk(cmd, ...args);
     }
 
-    /** The same commands from the Playback Bot: its leg goes on, also when ▶ or Explore had the walker meanwhile. */
+    /**
+     * The same commands from the Playback Bot: its leg goes on, also when ▶ or Explore had the walker meanwhile. A Bot that
+     * gives goals never has the walker pick one: between two legs it waits. One that gave none plays the room as ▶ does.
+     */
     _botWalk(cmd, ...args) {
         if (!this._inputBlockedByRulesPending() && !this._loopsDrivenAction && this._goalsFrom !== 'bot') {
             const leg = this._botLeg;
             // a leg belongs to its room: the same exit or cell elsewhere is another one
-            if (leg && leg.world === this.world && leg.region === this.currentRegionId) this._handleWalkToCommand(leg.target);
-            else this._takeOwnGoals();
+            if (leg && !leg.over && leg.world === this.world && leg.region === this.currentRegionId) this._handleWalkToCommand(leg.target);
+            else if (!leg) this._takeOwnGoals();
+            else if (this._visualizer?.awaitGoal()) this._goalsFrom = 'bot';
         }
         return this._visualizerWalk(cmd, ...args, { by: 'bot' });
     }
@@ -980,7 +984,7 @@ export class MazeRoomUI {
             this._publishLoopsCompleted(false);
             halted = true;
         }
-        this._botLeg = null; // nothing of the Bot's is taken up again either
+        if (this._botLeg) this._botLeg.over = true; // nothing of the Bot's is taken up again either
         if (this._botWalkTarget) {
             const target = this._botWalkTarget;
             this._botWalkTarget = null;
@@ -1005,6 +1009,7 @@ export class MazeRoomUI {
             // the boot rules), so the panel keeps its own copy.
             this._cachedRulesPlayer = playerOfRawPayload(payload);
             if (this._seedlingArt?.status !== 'loading') this._seedlingArt = null;
+            this._botLeg = null;
             this._unbindStaleRegion(payload?.rawJsonData ?? null, this._cachedRulesPlayer);
         };
         eventBus.subscribe('stateManager:rawJsonDataLoaded', handler, 'mazeRoom');
@@ -3601,7 +3606,7 @@ export class MazeRoomUI {
      */
     _reportBotWalk(vState) {
         const target = this._botWalkTarget;
-        if (this._goalsFrom === 'bot' && vState && (vState.stuck || !vState.target)) this._botLeg = null;
+        if (this._goalsFrom === 'bot' && vState && (vState.stuck || !vState.target) && this._botLeg) this._botLeg.over = true;
         if (!target || !vState) return;
         if (!vState.stuck) {
             if (!vState.target) this._botWalkTarget = null;

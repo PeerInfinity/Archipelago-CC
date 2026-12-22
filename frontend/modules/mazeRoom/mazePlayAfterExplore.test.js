@@ -10,6 +10,7 @@ import { createGameStateSingleton, _testOnly_resetGameStateSingleton } from '../
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { createWorld } from './mazeRoomEngine.js';
+import { PlaybackBotUI } from '../playbackBot/playbackBotUI.js';
 
 // the bar's buttons without a page: what the panel wires to each
 vi.mock('../shared/playbackControlBar.js', () => ({ PlaybackControlBar: class {
@@ -284,7 +285,7 @@ describe('the Playback Bot', () => {
         const walkTo = vi.spyOn(p._visualizer, 'walkToTile');
         bot().play(4);
         run(300);
-        expect([walkTo.mock.calls, p._visualizer.getState().target?.kind]).toEqual([[], 'item']);
+        expect([walkTo.mock.calls, p._visualizer.getState().target]).toEqual([[], null]);
     });
 
     it('nor in another world with a room of the same name', () => {
@@ -342,6 +343,107 @@ describe('the Playback Bot', () => {
     });
 });
 
+// The Bot with a list never has the walker pick a goal: it could walk out of the room it was sent to.
+describe('the real Playback Bot with a list, its leg walked', () => {
+    let list;
+    /** The Bot walks to the check of A; `count` says whether it hears that the check counts. */
+    const walked = async (count) => {
+        list = new PlaybackBotUI({
+            getSphereData: () => [{ sphereIndex: 0, fractionalIndex: 1, locations: ['chest before B'] }],
+            getStaticData: () => ({ regions: new Map([['A', { locations: [{ name: 'chest before B' }] }]]) }),
+            getActiveController: () => bot(),
+        });
+        list.onRegionMove({ targetRegion: 'A' });
+        list.play();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect([at(), checks]).toEqual(['0,0', ['chest before B']]);
+        if (count) {
+            list.onLocationCheck({ locationName: 'chest before B' });
+            await vi.advanceTimersByTimeAsync(0);
+            expect(list.getStatusText()).toBe('finished — 1 location visited');
+        }
+        list.stop();
+    };
+    const BETWEEN = {
+        '▶ and Stop': () => { PRESS['▶'](); run(600); stop(); },
+        'Explore and Stop': () => { explore(); run(600); stop(); },
+        '▶, still walking': () => { PRESS['▶'](); run(600); },
+    };
+    const cases = [];
+    for (const [state, count] of [['the check unanswered', false], ['the list finished', true]]) {
+        for (const between of Object.keys(BETWEEN)) for (const press of ['play', 'step', 'instant']) cases.push([state, between, press, count]);
+    }
+    it.each(cases)('%s, %s in the panel, then its %s: no step', async (_state, between, press, count) => {
+        await walked(count);
+        const chest = at();
+        BETWEEN[between]();
+        const here = at();
+        expect(here).not.toBe(chest);
+        list[press]();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect([at(), told]).toEqual([here, []]);
+    });
+
+    it('and ▶ in the panel walks on after that', async () => {
+        await walked(false);
+        BETWEEN['▶ and Stop']();
+        list.play();
+        await vi.advanceTimersByTimeAsync(1000);
+        list.stop();
+        PRESS['▶']();
+        until(() => told.length > 0);
+        expect(told[0]).toBe('B');
+    });
+
+    it('also when the rules were pending meanwhile', () => {
+        botTo('to B');
+        onTheWay();
+        p._haltInputDrivers();
+        PRESS['▶']();
+        run(300);
+        stop();
+        const here = at();
+        bot().play(4);
+        run(3000);
+        expect([at(), told]).toEqual([here, []]);
+    });
+
+    it('the ▶ that got stuck by itself stays stuck', () => {
+        botTo('to B');
+        onTheWay();
+        bot().stop();
+        p._haltInputDrivers();
+        PRESS['▶']();
+        run(300);
+        wallsAround(1);
+        until(() => p._visualizer.isStuck());
+        wallsAround(0);
+        const here = at();
+        bot().play(4);
+        PRESS['▶']();
+        run(3000);
+        expect([at(), shown()[2]]).toEqual([here, 'Stuck — reset to retry.']);
+    });
+
+    it.each([['↺', () => bar('reset')], ['its reset', () => bot().reset()], ['another rules file', () => {
+        eventBus.registerPublisher('stateManager:rawJsonDataLoaded', 'test');
+        p._subscribeToRulesData();
+        const rawJsonData = { preset_sidecars: { 1: { A: {} } } };
+        eventBus.publish('stateManager:rawJsonDataLoaded', { rawJsonData, selectedPlayerInfo: { playerId: '1' } }, 'test');
+    }]])('until %s: then its Play walks the room like ▶', (_n, end) => {
+        botTo('to B');
+        onTheWay();
+        bot().stop();
+        PRESS['▶']();
+        run(300);
+        stop();
+        end();
+        bot().play(4);
+        until(() => told.length > 0);
+        expect([checks, told[0]]).toEqual([['chest before B'], 'B']);
+    });
+});
+
 describe('the Loops queue', () => {
     let loops, answers;
     beforeEach(() => {
@@ -361,8 +463,10 @@ describe('the Loops queue', () => {
         queue(EXPLORE);
         onTheWay();
         stop();
-        expect([p._loopsDrivenAction?.actionName, !!p._visualizer.getState().target]).toEqual(['explore', true]);
+        const { target } = p._visualizer.getState();
+        expect([p._loopsDrivenAction?.actionName, !!target]).toEqual(['explore', true]);
         PRESS['▶']();
+        expect(p._visualizer.getState().target).toEqual(target);
         until(() => answers.length > 0);
         expect([answers, told]).toEqual([[true], []]);
     });

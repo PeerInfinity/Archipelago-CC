@@ -372,6 +372,14 @@ export class MazeRoomVisualizer {
         this._stuck = false;
     }
 
+    /** The other way round: whoever the walker walks for tells it where to go next. True when that is new. */
+    awaitGoal() {
+        if (this._externallyControlled || this._stuck || this._completed) return false;
+        this._externallyControlled = true;
+        this.endWalk();
+        return true;
+    }
+
     step({ by = null } = {}) {
         // Single-step regardless of clock state.
         this._startedBy = by;
