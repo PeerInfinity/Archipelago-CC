@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "atlas_id": "seedling-26b2a4a2",
+  "atlas_id": "seedling-570f47e8",
   "game": "seedling",
   "name": "Seedling — the honest playthrough (rules v1)",
   "description": "GENERATED — do not edit. One region per level for all 116 levels, sub-regions and their crossing rules computed by the Phase-5a reachability analyzer over seedlingSemantics' transcription, with seedlingPlaythroughOverlay supplying the item rulings the transcription refuses and the physics model's own pixel masks supplying the building outlines. Every link is ONE-WAY, because the game has exactly one transition primitive and it is a one-way jump. Regenerate with scripts/procgen/make-seedling-playthrough-rules.mjs.",
-  "provenance": { "generator": "region-marking-tool", "content_hash": "26b2a4a2" },
+  "provenance": { "generator": "region-marking-tool", "content_hash": "570f47e8" },
   "tile_space": { "tile_size": 16, "map_source": "ogmo-extract", "map_document": "seedling-map.json" },
   "regions": [
     {
@@ -1295,11 +1295,11 @@
           "sub_region": "r1c1"
         },
         {
-          "exit_id": "out_stairsdown_112_64",
+          "exit_id": "out_stairsdown_128_112",
           "kind": "teleporter",
-          "exit_tiles": [[7,4]],
-          "entrance_tile": [7,4],
-          "sub_region": "r3c7"
+          "exit_tiles": [[8,7]],
+          "entrance_tile": [8,7],
+          "sub_region": "r1c1"
         },
         {
           "exit_id": "out_stairsup_352_80",
@@ -1360,9 +1360,9 @@
         {
           "exit_id": "in_L17_32_48",
           "kind": "teleporter",
-          "exit_tiles": [[7,3]],
-          "entrance_tile": [7,3],
-          "sub_region": "r3c7"
+          "exit_tiles": [[7,7]],
+          "entrance_tile": [7,7],
+          "sub_region": "r1c1"
         },
         {
           "exit_id": "in_L18_16_16",
@@ -1375,25 +1375,11 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r1c1","r1c9","r3c7","r4c21"],
+        "sub_regions": ["r1c1","r1c9","r4c21"],
         "internal_exits": [
           {
             "from": "r1c1",
             "to": "r1c9",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": { "rule": "Has", "args": { "item_name": "L16 flag 0: rope@32,16 cleared" } }
-          },
-          {
-            "from": "r1c1",
-            "to": "r3c7",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": { "rule": "Has", "args": { "item_name": "L16 flag 0: rope@32,16 cleared" } }
-          },
-          {
-            "from": "r1c9",
-            "to": "r3c7",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "L16 flag 0: rope@32,16 cleared" } }
@@ -1411,9 +1397,6 @@
               ]
             }
           }
-        ],
-        "pruned_sub_regions": [
-          { "sub_region": "r6c8", "index": 4 }
         ]
       }
     },
@@ -1425,7 +1408,7 @@
       "substrate": "flash_seedling",
       "exits": [
         {
-          "exit_id": "in_L16_112_64",
+          "exit_id": "in_L16_128_112",
           "kind": "teleporter",
           "exit_tiles": [[3,3]],
           "entrance_tile": [3,3]
@@ -9341,8 +9324,8 @@
         "one_way": true
       },
       {
-        "from": ["level_16","out_stairsdown_112_64"],
-        "to": ["level_17","in_L16_112_64"],
+        "from": ["level_16","out_stairsdown_128_112"],
+        "to": ["level_17","in_L16_128_112"],
         "one_way": true
       },
       {

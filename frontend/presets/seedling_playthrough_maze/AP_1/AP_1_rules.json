@@ -1717,18 +1717,15 @@
             }
           },
           {
-            "name": "level_16__r1c1 -> level_16__r3c7",
-            "connected_region": "level_16__r3c7",
+            "name": "level_16__r1c1 -> level_15__r1c9",
+            "connected_region": "level_15__r1c9",
             "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "L16 flag 0: rope@32,16 cleared"
-              }
+              "rule": "True_"
             }
           },
           {
-            "name": "level_16__r1c1 -> level_15__r1c9",
-            "connected_region": "level_15__r1c9",
+            "name": "level_16__r1c1 -> level_17",
+            "connected_region": "level_17",
             "access_rule": {
               "rule": "True_"
             }
@@ -1821,16 +1818,6 @@
             }
           },
           {
-            "name": "level_16__r1c9 -> level_16__r3c7",
-            "connected_region": "level_16__r3c7",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "L16 flag 0: rope@32,16 cleared"
-              }
-            }
-          },
-          {
             "name": "level_16__r1c9 -> level_16__r4c21",
             "connected_region": "level_16__r4c21",
             "access_rule": {
@@ -1903,39 +1890,6 @@
         ],
         "locations": []
       },
-      "level_16__r3c7": {
-        "name": "level_16__r3c7",
-        "exits": [
-          {
-            "name": "level_16__r3c7 -> level_16__r1c1",
-            "connected_region": "level_16__r1c1",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "L16 flag 0: rope@32,16 cleared"
-              }
-            }
-          },
-          {
-            "name": "level_16__r3c7 -> level_16__r1c9",
-            "connected_region": "level_16__r1c9",
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "L16 flag 0: rope@32,16 cleared"
-              }
-            }
-          },
-          {
-            "name": "level_16__r3c7 -> level_17",
-            "connected_region": "level_17",
-            "access_rule": {
-              "rule": "True_"
-            }
-          }
-        ],
-        "locations": []
-      },
       "level_16__r4c21": {
         "name": "level_16__r4c21",
         "exits": [
@@ -1953,8 +1907,8 @@
         "name": "level_17",
         "exits": [
           {
-            "name": "level_17 -> level_16__r3c7",
-            "connected_region": "level_16__r3c7",
+            "name": "level_17 -> level_16__r1c1",
+            "connected_region": "level_16__r1c1",
             "access_rule": {
               "rule": "True_"
             }
@@ -15913,7 +15867,7 @@
   },
   "region_atlas": {
     "1": {
-      "atlas_id": "seedling-09fbe2fb",
+      "atlas_id": "seedling-3261ca25",
       "game": "seedling",
       "map_document": "seedling-map.json"
     }
@@ -23220,7 +23174,7 @@
         "playable_payload": {
           "width": 25,
           "height": 9,
-          "tiles": [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,0,1,0,0,0,1,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,1,0,1,0,0,0,1,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+          "tiles": [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,0,1,0,0,0,1,1,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,1,0,1,0,1,0,0,0,1,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
           "entrance": {
             "x": 2,
             "y": 4
@@ -23242,15 +23196,15 @@
               }
             },
             {
-              "exit_id": "level_16__r3c7 -> level_17",
-              "x": 7,
-              "y": 4,
+              "exit_id": "level_16__r1c1 -> level_17",
+              "x": 8,
+              "y": 7,
               "side": null,
-              "exitName": "level_16__r3c7 -> level_17",
+              "exitName": "level_16__r1c1 -> level_17",
               "targetRegion": "level_17",
               "targetExitId": null,
               "isTeleporter": true,
-              "atlas_exit_id": "out_stairsdown_112_64",
+              "atlas_exit_id": "out_stairsdown_128_112",
               "arrivalTile": {
                 "x": 3,
                 "y": 3
@@ -23436,7 +23390,7 @@
             {
               "x": 7,
               "y": 5,
-              "id": "rock_7_5"
+              "id": "rock_sword_spear"
             },
             {
               "x": 4,
@@ -23451,25 +23405,15 @@
           ],
           "items": [],
           "obstacleLib": {
-            "rock_7_5": {
-              "id": "rock_7_5",
-              "name": "rock (sword or spear or fire)",
+            "rock_sword_spear": {
+              "id": "rock_sword_spear",
+              "name": "rock (sword or spear)",
               "kind": "rock",
               "clear_set": [],
               "struck_by": [
                 "sword",
-                "spear",
-                "fire"
+                "spear"
               ],
-              "struck_from": {
-                "fire": [
-                  "8,6,N",
-                  "8,6,E",
-                  "8,6,S",
-                  "8,6,W"
-                ]
-              },
-              "at": "7,5",
               "color": "#7a6a55",
               "memory": true
             },
@@ -23554,18 +23498,6 @@
                 ]
               ],
               "color": "#3a7"
-            },
-            "rock_sword_spear": {
-              "id": "rock_sword_spear",
-              "name": "rock (sword or spear)",
-              "kind": "rock",
-              "clear_set": [],
-              "struck_by": [
-                "sword",
-                "spear"
-              ],
-              "color": "#7a6a55",
-              "memory": true
             },
             "atlas_gate_0": {
               "id": "atlas_gate_0",
@@ -23957,14 +23889,6 @@
                 {
                   "x": 6,
                   "y": 5
-                },
-                {
-                  "x": 6,
-                  "y": 6
-                },
-                {
-                  "x": 6,
-                  "y": 7
                 }
               ]
             },
@@ -23989,14 +23913,6 @@
                 {
                   "x": 7,
                   "y": 5
-                },
-                {
-                  "x": 7,
-                  "y": 6
-                },
-                {
-                  "x": 7,
-                  "y": 7
                 }
               ]
             },
@@ -24084,18 +24000,17 @@
             "regions": [
               "level_16__r1c1",
               "level_16__r1c9",
-              "level_16__r3c7",
               "level_16__r4c21"
             ],
             "rows": [
               ".........................",
               ".AAAAA...BBBBBBB.........",
               ".AAA.A...BBBBBBB.........",
-              ".AAA.A.C..BBBBBB.BBB.....",
-              ".AAA.A.C..BBBBBBBBB..DDD.",
-              ".AAA.A....BBBBBBBB.B.DDD.",
-              ".AAA.A....BBBBBB.B.B.DDD.",
-              ".AAAAA....BBBBBB.BBB.DDD.",
+              ".AAA.A....BBBBBB.BBB.....",
+              ".AAA.A....BBBBBBBBB..CCC.",
+              ".AAA.A....BBBBBBBB.B.CCC.",
+              ".AAA.A....BBBBBB.B.B.CCC.",
+              ".AAAAAAAA.BBBBBB.BBB.CCC.",
               "........................."
             ],
             "entrances": {
@@ -24107,10 +24022,6 @@
                 "x": 9,
                 "y": 1
               },
-              "level_16__r3c7": {
-                "x": 7,
-                "y": 3
-              },
               "level_16__r4c21": {
                 "x": 22,
                 "y": 6
@@ -24119,10 +24030,6 @@
             "links": {
               "level_16__r1c1>level_16__r1c9": "level_16__r1c1 -> level_16__r1c9",
               "level_16__r1c9>level_16__r1c1": "level_16__r1c9 -> level_16__r1c1",
-              "level_16__r1c1>level_16__r3c7": "level_16__r1c1 -> level_16__r3c7",
-              "level_16__r3c7>level_16__r1c1": "level_16__r3c7 -> level_16__r1c1",
-              "level_16__r1c9>level_16__r3c7": "level_16__r1c9 -> level_16__r3c7",
-              "level_16__r3c7>level_16__r1c9": "level_16__r3c7 -> level_16__r1c9",
               "level_16__r1c9>level_16__r4c21": "level_16__r1c9 -> level_16__r4c21"
             }
           },
@@ -24136,10 +24043,6 @@
         }
       },
       "level_16__r1c9": {
-        "substrate": "maze",
-        "shared_world": "level_16"
-      },
-      "level_16__r3c7": {
         "substrate": "maze",
         "shared_world": "level_16"
       },
@@ -24159,18 +24062,18 @@
           },
           "exits": [
             {
-              "exit_id": "level_17 -> level_16__r3c7",
+              "exit_id": "level_17 -> level_16__r1c1",
               "x": 2,
               "y": 3,
               "side": null,
-              "exitName": "level_17 -> level_16__r3c7",
-              "targetRegion": "level_16__r3c7",
+              "exitName": "level_17 -> level_16__r1c1",
+              "targetRegion": "level_16__r1c1",
               "targetExitId": null,
               "isTeleporter": true,
               "atlas_exit_id": "out_stairsup_32_48",
               "arrivalTile": {
                 "x": 7,
-                "y": 3
+                "y": 7
               }
             }
           ],
@@ -87634,6 +87537,7 @@
             "L0 flag 1: breakablerock@288,176 cleared",
             "L0 flag 4: breakablerock@80,112 cleared",
             "L16 flag 0: rope@32,16 cleared",
+            "Level 017 - Chest",
             "Level 036 - Chest"
           ],
           "new_accessible_regions": [
@@ -87643,6 +87547,7 @@
             "level_12__r0c19",
             "level_15__r1c9",
             "level_16__r1c1",
+            "level_17",
             "level_33",
             "level_35",
             "level_36",
@@ -87763,15 +87668,12 @@
           },
           "new_accessible_locations": [
             "L18 flag 0: lock@144,112 cleared",
-            "Level 017 - Chest",
             "Level 019 - Boss Key 0",
             "Level 019 - Shieldspire"
           ],
           "new_accessible_regions": [
             "level_16__r1c9",
-            "level_16__r3c7",
             "level_16__r4c21",
-            "level_17",
             "level_18__r1c1",
             "level_18__r7c10",
             "level_19__r1c5",
@@ -87787,6 +87689,27 @@
     {
       "type": "state_update",
       "sphere_index": "1.4",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "Seal": 1
+            },
+            "resolved_items": {
+              "Seal": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "Level 017 - Chest"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "1.5",
       "player_data": {
         "1": {
           "new_inventory_details": {
@@ -87829,27 +87752,6 @@
     {
       "type": "state_update",
       "sphere_index": "2.2",
-      "player_data": {
-        "1": {
-          "new_inventory_details": {
-            "base_items": {
-              "Seal": 1
-            },
-            "resolved_items": {
-              "Seal": 1
-            }
-          },
-          "new_accessible_locations": [],
-          "new_accessible_regions": [],
-          "sphere_locations": [
-            "Level 017 - Chest"
-          ]
-        }
-      }
-    },
-    {
-      "type": "state_update",
-      "sphere_index": "2.3",
       "player_data": {
         "1": {
           "new_inventory_details": {
@@ -87903,7 +87805,7 @@
     },
     {
       "type": "state_update",
-      "sphere_index": "2.4",
+      "sphere_index": "2.3",
       "player_data": {
         "1": {
           "new_inventory_details": {

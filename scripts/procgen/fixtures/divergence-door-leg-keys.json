@@ -204,9 +204,14 @@
   "level_15__r1c5 <- in_L14_32_64 -> exit:out_stairsup_32_64",
   "level_15__r1c9 <- in_L16_16_64 -> exit:out_stairsdown_144_16",
   "level_16__r1c1 <- in_L15_144_16 -> exit:out_stairsup_16_64",
+  "level_16__r1c1 <- in_L15_144_16 -> exit:out_stairsdown_128_112",
   "level_16__r1c1 <- in_L15_144_16 -> location:L16 flag 0: rope@32,16 cleared",
-  "level_16__r3c7 <- in_L17_32_48 -> exit:out_stairsdown_112_64",
+  "level_16__r1c1 <- in_L17_32_48 -> exit:out_stairsup_16_64",
+  "level_16__r1c1 <- in_L17_32_48 -> exit:out_stairsdown_128_112",
+  "level_16__r1c1 <- in_L17_32_48 -> location:L16 flag 0: rope@32,16 cleared",
   "level_16__r4c21 <- in_L18_16_16 -> exit:out_stairsup_352_80",
+  "level_17 <- in_L16_128_112 -> exit:out_stairsup_32_48",
+  "level_17 <- in_L16_128_112 -> location:Level 017 - Chest",
   "level_17 <- in_pit_L16_7_2 -> exit:out_stairsup_32_48",
   "level_17 <- in_pit_L16_7_2 -> location:Level 017 - Chest",
   "level_17 <- in_pit_L16_8_2 -> exit:out_stairsup_32_48",
@@ -221,8 +226,6 @@
   "level_17 <- in_pit_L16_9_3 -> location:Level 017 - Chest",
   "level_17 <- in_pit_L16_8_4 -> exit:out_stairsup_32_48",
   "level_17 <- in_pit_L16_8_4 -> location:Level 017 - Chest",
-  "level_17 <- in_L16_112_64 -> exit:out_stairsup_32_48",
-  "level_17 <- in_L16_112_64 -> location:Level 017 - Chest",
   "level_18__r1c1 <- in_L16_352_80 -> exit:out_stairsdown_16_16",
   "level_18__r1c1 <- in_L16_352_80 -> location:L18 flag 0: lock@144,112 cleared",
   "level_18__r7c10 <- in_L19_0_144 -> exit:out_teleporter_176_112",
@@ -790,6 +793,7 @@
  ],
  "rerecorded": [
   "tile-door-sink: ORDER only, the same 782 keys: 'level_87__r0c23 <- in_L93_112_272 -> exit:out_teleporter_368_0' moves from #605 to after level_87__r1c3's legs (#630); the regenerated L87 sidecars list r1c3 before r0c23",
-  "rules-near-side-fixes (782 -> 784: each event CREDIT is a location on the walking side, so level_60__r5c9 <- in_L61_0_160 and level_101__r4c9 <- in_L102_160_96 each gain a location leg to its credit (L60 flag 0 / L101 flag 0 \"(from …)\"); nothing goes, order kept)"
+  "rules-near-side-fixes (782 -> 784: each event CREDIT is a location on the walking side, so level_60__r5c9 <- in_L61_0_160 and level_101__r4c9 <- in_L102_160_96 each gain a location leg to its credit (L60 flag 0 / L101 flag 0 \"(from …)\"); nothing goes, order kept)",
+  "rules-l16-stairs-moved (784 -> 787: L16's stairs down stand in level_16__r1c1 now, tile (8,7), and level_16__r3c7 is gone, so its one leg goes; the two arrivals of r1c1 share its three goals: + r1c1 <- in_L15_144_16 -> out_stairsdown_128_112, r1c1 <- in_L17_32_48 -> out_stairsup_16_64 / the rope / out_stairsdown_128_112; L17's two legs from them re-key in_L16_112_64 -> in_L16_128_112; order kept)"
  ]
 }

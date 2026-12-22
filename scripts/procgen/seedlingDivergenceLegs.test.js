@@ -331,22 +331,24 @@ describe('the committed playthrough\'s leg list', () => {
         //   gained or lost a goal event.
         // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways"): the SAME legs by key and id, 64 -> 57
         //   goal-event legs — flag:L16:0's seven (L17's pit arrivals back up its own stairs) go: the stairs are free now.
+        // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): the SAME legs by key, every id from 479 on shifted by +3 —
+        //   L16's stairs stand in r1c1 now, so its two arrivals share the room and its three goals (3 legs more; r3c7 is gone).
         expect(by).toEqual({
             'flag:L0:4': [45], 'flag:L0:1': [95, 106, 117, 128, 139, 150, 161], 'flag:L24:0': [178],
-            'flag:L62:0': [479, 484, 489, 494, 499, 530], 'flag:L63:1': [481, 486, 491, 496, 501, 505, 510, 515, 520],
-            'flag:L63:6': [533, 535], 'flag:L63:7': [536],
-            'flag:L71:2': [570, 572], 'flag:L12:7+flag:L12:12': [588],
-            'flag:L112:1': [741, 742, 748, 749, 755, 756, 762, 763, 769, 770],
-            'flag:L114:0': [743, 744, 745, 750, 751, 752, 757, 758, 759, 764, 765, 771, 772],
-            'flag:L113:0': [780, 781, 782, 783],
+            'flag:L62:0': [482, 487, 492, 497, 502, 533], 'flag:L63:1': [484, 489, 494, 499, 504, 508, 513, 518, 523],
+            'flag:L63:6': [536, 538], 'flag:L63:7': [539],
+            'flag:L71:2': [573, 575], 'flag:L12:7+flag:L12:12': [591],
+            'flag:L112:1': [744, 745, 751, 752, 758, 759, 765, 766, 772, 773],
+            'flag:L114:0': [746, 747, 748, 753, 754, 755, 760, 761, 762, 767, 768, 774, 775],
+            'flag:L113:0': [783, 784, 785, 786],
         });
         // staged through the arrival's own channel: every goal event is in stagedEvents, after the arrival's
         for (const l of goal) expect(l.stagedEvents.slice(-l.goalEvents.length).map((e) => e.eventId), l.key).toEqual(l.goalEvents);
         // the Watcher's talk (`flag:L114:0`) is in another level than the FinalDoor's L113: otherLevel
-        expect(legs[759].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
+        expect(legs[762].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
         // the Or: no Ghost Spear at sphere 5.x, so the lit pole stages; L63's pole for an L62 exit is otherLevel
-        expect(legs[479].sphere.inventory).not.toContain('Ghost Spear');
-        expect(legs[481].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);
+        expect(legs[482].sphere.inventory).not.toContain('Ghost Spear');
+        expect(legs[484].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);
         // a goal that needs no event keeps no goalEvents key at all (its row is byte-identical)
         expect(legs.filter((l) => !l.goalEvents).every((l) => !('goalEvents' in l))).toBe(true);
     });
@@ -501,7 +503,7 @@ describe('⛓ the committed leg list\'s DOOR-LESS sub-region legs (§5.126) — 
     it('L16\'s r1c9 (the seven pits into L17) is walked from BOTH arrivals across the rope link, its cut staged', () => {
         const l16 = legs.filter((l) => l.region === 'level_16__r1c9');
         expect(l16.map((l) => l.goal.exit_id).filter((x, i, a) => a.indexOf(x) === i).length).toBe(7);
-        expect([...new Set(l16.map((l) => l.arrive.via))]).toEqual(['in_L15_144_16 ~> level_16__r1c1', 'in_L17_32_48 ~> level_16__r3c7']);
+        expect([...new Set(l16.map((l) => l.arrive.via))]).toEqual(['in_L15_144_16 ~> level_16__r1c1', 'in_L17_32_48 ~> level_16__r1c1']);
         for (const l of l16) expect(l.stagedEvents, l.key).toEqual([{ eventId: 'flag:L16:0', level: 16, tag: 0, otherLevel: false }]);
     });
 
