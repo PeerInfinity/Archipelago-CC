@@ -92,6 +92,10 @@ async function testRoomPageThings(tc) {
     at('labPresetOpen').click();
     if (!await wait(() => things().length === 1 && drawn(things()[0]), `${PRESET} ${REGION}, opened by name, is drawn with its character`)) return tc.getOverallResult();
     const [who] = things();
+    // ⛓ A room loaded while EDIT is open is edited only after the mode was changed and changed back (older than this row).
+    source('generate');
+    source('edit');
+    if (!await wait(() => !at('editPanel').hidden && things().length === 1, 'the room is open in EDIT')) return tc.getOverallResult();
 
     paint('wall', who);
     if (!await wait(() => things().length === 1 && (things()[0].x !== who.x || things()[0].y !== who.y) && drawn(things()[0]),
