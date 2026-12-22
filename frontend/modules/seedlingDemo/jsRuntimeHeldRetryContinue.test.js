@@ -38,6 +38,8 @@ import { createJsRuntime } from './jsRuntimeCore.js';
 import { WALK_STATES } from './jsRuntimeWalker.js';
 import { expiryFailure, SOLVE_RETRY_BUDGET_FACTOR } from './wasmPlayback.js';
 import { DECLINE_IDLE_REASK } from './declineIdleReask.js';
+import { BULB_SHOVE_COUNTS } from './bulbShove.js';
+import { PIT_LANDING_PICK_COUNTS } from './pitLandingPick.js';
 
 describe('(a) the switch', () => {
     it('ships ON, its env name is in the one table, and its wrapper restores the value, also on a throw', () => {
@@ -167,6 +169,18 @@ describe('(d) THE EQUIVALENCE — a continued attempt answers what the held retr
             { passes: ANYTIME_PASSES }));
         expect(off.continued).toBeUndefined();
         expect(same(off)).toEqual(same(cut));
+        // THE SHARES: a rung share that ran out in this request before the trip (the bulb shove's pool, the pit siblings'
+        // share) would stay that small in a continued pass: that trip does not continue, and the answer is the plain cut.
+        // A count raised before the request does not count (the counts are module-wide).
+        for (const [counts, key] of [[BULB_SHOVE_COUNTS, 'shareStops'], [PIT_LANDING_PICK_COUNTS, 'starved']]) {
+            counts[key] += 1;
+            let raised = false;
+            const clock = () => { if (!raised) { raised = true; counts[key] += 1; } return 0; };
+            const ran = solveAnytime({ ...request, budgetWork: small, continueBudgetWork: big }, { passes: ANYTIME_PASSES, clock });
+            expect(raised).toBe(true);
+            expect(ran.continued).toBeUndefined();
+            expect(same(ran)).toEqual(same(cut));
+        }
     }, 300_000);
 });
 

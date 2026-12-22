@@ -24,6 +24,12 @@
  *    `continueBudgetWork`, so the pass and every pass after it run as the held retry's request would have run them. The
  *    answer carries `continued`, and the page counts it as the retry already spent. A trip at `sword-dash` keeps
  *    today's rule (the pass may still return its partial dash schedule, which the page plays): no continue there.
+ *    Nor at a trip after a rung's share ran out in the request (the bulb shove's pool, `shareStops`; the pit siblings'
+ *    share, `starved`): both are sized once per request from the units then left, so a continued pass keeps the small
+ *    first-ask share where the held retry sizes it from its 4× budget. MEASURED (90 recorded asks over 11 levels): two
+ *    L74 asks the retry solves hitless (128 t, 139 t) re-arrived when continued, both with the shove's pool run out
+ *    before the trip; sized as for the retry, both solve as before. ⚖ The maintainer, 2026-12-21: *"Yes, please start
+ *    this now."* to building this rule and measuring it again.
  *    MEASURED with the mark: the 36 L40 asks 4877 -> 4139 s, the same route on all 36 (30 byte-identical; 4 differ in
  *    work only: the bulb shove's pool is sized from what the pass had left at its first ask, smaller in a continued
  *    attempt than in a fresh retry — kept, the simplest build). L22's retries are all cut at `sword-dash`: unchanged.

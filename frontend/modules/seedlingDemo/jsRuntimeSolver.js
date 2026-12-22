@@ -94,6 +94,7 @@ import { expiryAction, expiryFailure, SOLVE_RETRY_BUDGET_FACTOR } from './wasmPl
 import { takeHeldRetry } from './solveAheadCore.js';
 // ⛓ PIT HITLESS COST (inside `PIT_LANDING_PICK`, ON by default): a pass whose pit rung was starved by its share is a budget cut
 import { PIT_LANDING_PICK, PIT_LANDING_PICK_COUNTS } from './pitLandingPick.js';
+import { BULB_SHOVE_COUNTS } from './bulbShove.js';
 import { HELD_RETRY_CONTINUE } from './heldRetryContinue.js';
 
 /** Refutations of one goal's plans before the goal FAILS, by name (§2.2 step 5). */
@@ -921,6 +922,11 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         && continueBudgetWork > budgetWork;
     let continued = null;
     let continuedAt = 0;
+    // ⛓ seedling-held-retry-continue, THE SHARES: a rung share sized once per request from the units then left (the bulb
+    // shove's pool, the pit siblings' share) that already ran out in this request would stay that small in a continued
+    // pass, where the held retry's fresh request sizes it from its own 4× budget: such a trip does not continue
+    const shareStops0 = BULB_SHOVE_COUNTS.shareStops;
+    const starvedAll0 = PIT_LANDING_PICK_COUNTS.starved;
     // ⛓ hammer-phase F1-REFUSAL (`REFUSAL_STAND_BOMBS`, OFF ⇒ never armed): watch the ladder's strikes for a lobber
     const lobberWatch = REFUSAL_STAND_BOMBS.enabled ? armStrikeStandLobber() : null;
     for (let i = 0; i < passes.length; i += 1) {
@@ -933,6 +939,7 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         // retry's first. A `sword-dash` trip keeps its rule (the pass may still return a partial dash plan the page plays).
         const extend = mayContinue && continued === null && best?.ok !== true ? (site) => {
             if (site === 'sword-dash' || continued !== null) return null;
+            if (BULB_SHOVE_COUNTS.shareStops !== shareStops0 || PIT_LANDING_PICK_COUNTS.starved !== starvedAll0) return null;
             continued = { pass: p.pass, site, kept: work.units - w0 - 1, budget: continueBudgetWork };
             continuedAt = i;
             work.rebase(w0);
