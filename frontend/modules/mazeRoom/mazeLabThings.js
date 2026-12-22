@@ -34,6 +34,12 @@ export function freeWorldCells(world) {
 /** Is this the eraser's own op? A paste and CLEAR empty a tile with the same op, and leave a character where it is. */
 const erases = (op) => (op?.ops ? op.ops.some(erases) : op?.op === 'clearEntity' && op.thingsFirst === true);
 
+/** `things` on the free tiles of `world`: a character without one is left out, an object or a note stays where it was. */
+function seatedIn(world, things) {
+    const seated = seatThings(freeWorldCells(world), things, null);
+    return things.map((t, i) => seated[i] ?? (isCharacter(t) ? null : t)).filter(Boolean);
+}
+
 /**
  * One edit of `world` (the edit's own copy). `edit` sees the room without its things, so none is in its way; afterwards
  * each stands on a free tile. The eraser takes a character first, together with whatever else is on its tile; a place where
@@ -49,12 +55,23 @@ export function applyBesideThings(world, op, edit) {
     if (!res.ok) return res;
     if (sunk) setSink(world, op.x, op.y, true);
     const staying = things.filter((t) => t !== erased);
-    const seated = seatThings(freeWorldCells(world), staying, null);
-    const kept = staying.map((t, i) => seated[i] ?? (isCharacter(t) ? null : t)).filter(Boolean);
+    const kept = seatedIn(world, staying);
     if (kept.length) world.things = kept;
     if (!erased) return res;
     const said = THING_TEXTS.erased(erased.name, op.x, op.y);
     return { ...res, description: !sunk && res.description.startsWith('Erased ') ? `${said} ${res.description}` : said };
+}
+
+/**
+ * The room a paste, a CLEAR or a stroke leaves. Its small edits each seat the things, and may cover the last free tile
+ * before they free another; so the things are seated again as they stood in front of it, once, on the finished room.
+ */
+export function finishThings(before, after, op) {
+    if (!before.things?.length) return after;
+    const erased = new Set(op.ops.filter(erases).map((o) => `${o.x},${o.y}`));
+    const { things: _things, ...room } = after;
+    const kept = seatedIn(room, before.things.filter((t) => !(isCharacter(t) && erased.has(`${t.x},${t.y}`))));
+    return kept.length ? { ...room, things: kept } : room;
 }
 
 /** What an edit says beside its own sentence: the characters that went because no tile was free, or null. */

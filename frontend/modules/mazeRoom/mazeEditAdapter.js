@@ -68,7 +68,7 @@ import { tileKindDirsAt, tileKindGateId, tileKindPassAt } from './mazeSerializer
 import { ONE_WAY_PASS, kindTurningOf } from './mazeTileKinds.js';
 import { pressRefusalBy, roomLoadError, setRoomLoadError } from './mazePressRefusal.js';
 import { pullPartAt } from './mazeHazardFeatures.js';
-import { applyBesideThings, removedCharactersText, sameThings } from './mazeLabThings.js';
+import { applyBesideThings, finishThings, removedCharactersText, sameThings } from './mazeLabThings.js';
 import { cloneWorld, worldsEqual } from './procgenMaze.js';
 
 /**
@@ -298,6 +298,8 @@ export function createMazeEditAdapter({ locationNameFormat = undefined, tileKind
         pressRefusal,
         /** ⚖ the maintainer 2026-12-22 — an edit that left a character no tile says that it went. */
         pressNote: removedCharactersText,
+        /** ⛓ A paste or a CLEAR seats the things once, when it is finished. */
+        finishGroup: finishThings,
         equal: (a, b) => worldsEqual(a, b) && sameThings(a, b),
         bounds: (record) => ({ w: record.width, h: record.height }),
         // ⛓ LEDGE-1 — with the declared kinds, so a turned one-way kind's dirs ride the descriptor (`readMazeCell`).

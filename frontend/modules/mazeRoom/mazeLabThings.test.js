@@ -3,12 +3,14 @@
  * built, taken by the eraser, and back where they were on UNDO.
  */
 import { describe, expect, it } from 'vitest';
-import { createEditSession, rectClearOps, rectCopy, rectPasteOps } from '../procgenCore/editCore.js';
+import { createEditSession, group, rectClearOps, rectCopy, rectPasteOps } from '../procgenCore/editCore.js';
 import { payload } from '../procgenPipeline/roomPack.fixture.js';
 import { createMazeEditAdapter } from './mazeEditAdapter.js';
 import { oneRoomLibrary } from './mazeHandRule.fixtures.js';
 import { freeWorldCells } from './mazeLabThings.js';
-import { MazeRoomEditor, PALETTE_TYPES } from './mazeRoomEditor.js';
+import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
+import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
+import { MazeRoomEditor, PALETTE_TYPES, applyEditOp } from './mazeRoomEditor.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
 import { MAZE_CAPTURE_DEPS, closeRoomSession, createMazeSetAdapter, createSetSession, setRecord } from './mazeSetAdapter.js';
 import { freeFloorCells } from './mazeThings.js';
@@ -132,6 +134,31 @@ describe('an edit that takes a thing\'s tile', () => {
         expect(nameless.apply(wall(2, 1)).description).toContain('The character "something" was removed');
     });
 
+    it.each(KINDS)('a paste over a full room frees a tile after it covers the last one: the %s moves there, unsaid', (kind) => {
+        // the only free tiles are the thing's own (2,1); the paste walls it first, then opens (3,1)
+        const p = crowded([thing('a', kind, 2, 1)]);
+        const s = open(p);
+        const res = s.apply(group('paste', [wall(2, 1), floor(3, 1)]));
+        expect(res.description).toBe('paste (2 op(s))');
+        expect(at(s)).toEqual({ a: '3,1' });
+        s.undo();
+        expect(s.record().things).toEqual(p.things);
+        s.redo();
+        expect(at(s)).toEqual({ a: '3,1' });
+    });
+
+    it('a paste that covers a tile for a moment leaves its character there', () => {
+        const s = open(payload({ things: [thing('a', 'character', 2, 1)] }));
+        s.apply(group('paste', [wall(2, 1), wall(3, 1), floor(2, 1)]));
+        expect(at(s)).toEqual({ a: '2,1' });
+    });
+
+    it('a stroke of the eraser takes each character it presses on, and moves no other', () => {
+        const s = open(payload({ things: [thing('a', 'character', 2, 1), thing('b', 'character', 4, 1), thing('c', 'object', 5, 1)] }));
+        s.apply(group('erase', [press(2, 1), press(3, 1), press(5, 1)]));
+        expect(at(s)).toEqual({ b: '4,1', c: '5,1' });
+    });
+
     it.each(['object', 'info'])('no free tile: the %s waits where it was, unsaid, and moves when a tile is freed', (kind) => {
         const p = crowded([thing('a', kind, 2, 1), thing('b', kind, 4, 1)]);
         const s = open(p);
@@ -178,5 +205,39 @@ describe('"Erase entity"', () => {
         const s = open(payload({ things: [thing('a', kind, 2, 1)] }));
         expect(s.apply(press(2, 1)).applied).toBe(false);
         expect(at(s)).toEqual({ a: '2,1' });
+    });
+});
+
+describe('the ways back into a world: the pipeline, the APWorld Editor and the Maze Room panel', () => {
+    /** The room opened from a world, `ops` made in the lab, closed and saved: the world's room. */
+    const back = (p, ops, deps) => {
+        const ctx = { regionId: 'r', payload: p, ...(deps ? { captureDeps: deps } : {}) };
+        const { session } = mazeRegionRoundTrip.open(ctx, deps ? { captureDeps: deps } : {});
+        const set = createSetSession(createMazeSetAdapter(), setRecord(session.record));
+        const room = open(session.record.entries[0].payload);
+        for (const op of ops) expect(room.apply(op).ok).toBe(true);
+        closeRoomSession(set, room, 0);
+        return mazeRegionRoundTrip.savePayload(set.record(), ctx).payload;
+    };
+
+    it.each([['the pipeline and the APWorld Editor', undefined], ['the Maze Room panel', LAB_CAPTURE_DEPS]])('%s: every kind comes back, edited elsewhere or not', (_who, deps) => {
+        const things = KINDS.map((kind, i) => thing(`t${i}`, kind, 2 + i, 1));
+        for (const ops of [[], [wall(5, 1)]]) expect(back(payload({ things }), ops, deps).things).toEqual(things);
+    });
+
+    it('LIMIT, as before: an object or a note without a free tile is not in the world\'s room', () => {
+        for (const kind of ['object', 'info']) expect(back(crowded([thing('a', kind, 2, 1)]), [wall(2, 1)])).not.toHaveProperty('things');
+    });
+
+    it('an object that waits unseen under a special tile: the save is refused, with its name and its tile', () => {
+        expect(() => back(crowded([thing('a', 'object', 2, 1)]), [{ op: 'setTileKind', x: 2, y: 1, kind: 'my:rug' }]))
+            .toThrow('places the tile kind "my:rug" on (2,1), where the region\'s thing "The a" stands: a tile kind goes on an empty floor cell. Place it elsewhere.');
+    });
+
+    it('the Maze Room panel\'s own editor edits the live room and leaves its things on it', () => {
+        const p = payload({ things: KINDS.map((kind, i) => thing(`t${i}`, kind, 2 + i, 1)) });
+        const world = deserializeMazeWorldWithKinds(structuredClone(p));
+        for (const op of [wall(5, 1), press(3, 1), { op: 'setItem', x: 1, y: 1, id: 'key_red' }]) applyEditOp(world, op);
+        expect(world.things).toEqual(p.things);
     });
 });

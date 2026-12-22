@@ -232,6 +232,12 @@ export const ADAPTER_OPTIONAL_MEMBERS = Object.freeze({
      */
     pressNote: 'function',
     /**
+     * ⛓ maze-keep-rugs-characters — `finishGroup(before, after, op)` → the record a whole group leaves, for what can only
+     * be decided once its last op is done: `before` is the record in front of the group, `after` the one its ops led to,
+     * `op` the resolved group. Asked by `applyOne`, so UNDO, REDO and every replay get the same record. It changes neither.
+     */
+    finishGroup: 'function',
+    /**
      * ⛓ `roomParts(record)` → `[{part, count}]`, a SET adapter's rooms part by part, in number order. Only for a set made
      * of several documents (a world): absent, all rooms are one list of `bounds(record).w`.
      */
@@ -596,10 +602,11 @@ export function applyOne(adapter, record, op, { depth = 0 } = {}) {
         working = res.record;
         resolved.push(res.op ?? op.ops[i]);
     }
+    const whole = Object.freeze({ op: GROUP_OP, label: op.label, ops: Object.freeze(resolved) });
     return {
         ok: true,
-        op: Object.freeze({ op: GROUP_OP, label: op.label, ops: Object.freeze(resolved) }),
-        record: working,
+        op: whole,
+        record: adapter.finishGroup ? adapter.finishGroup(record, working, whole) : working,
         description: `${op.label} (${resolved.length} op(s))`,
     };
 }
