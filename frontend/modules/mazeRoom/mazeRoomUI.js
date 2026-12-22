@@ -3149,12 +3149,12 @@ export class MazeRoomUI {
         // the dispatched event so gameState skips a duplicate path
         // entry (the queue already enqueued the original regionMove).
         const fromLoop = this._loopsDrivenAction != null;
+        const visit = this._visitRecording;
         dispatcher.publish('user:regionMove', this._exitMoveData(exit, { sourceRegion, fromLoop }), { initialTarget: 'bottom' });
 
-        // Finalize the region-visit recording with the departure exit
-        // id and hand it to savedQueueStore (always-on; replaces the
-        // bestPaths-style "only-on-loops-driven-completion" capture).
-        this._finalizeVisitOnExit(exit.exit_id ?? exit.exitName ?? null);
+        // When the move loaded a room here, that room's visit is open by now, and it stays open. (The visit is
+        // compared, not the region: an exit can lead back to its own room.)
+        if (this._visitRecording === visit) this._finalizeVisitOnExit(exit.exit_id ?? exit.exitName ?? null);
 
         // Hand control back to the loops queue. Clear the queue-driven
         // marker BEFORE publishing completion so any re-entrant flows
