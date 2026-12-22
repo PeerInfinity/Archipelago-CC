@@ -2490,6 +2490,20 @@ if (!host) {
     check(json(droppedLevel) === json(nodeDropped.record),
         'and the ?gen=-free link reproduces the level the press produced, byte for byte',
         `step ${backFromDrop.gen.step}`);
+
+    // ⛓ lab-last-gaps — a payload says its own step: one made at the skeleton comes back as the skeleton, whatever the form asked for
+    for (const step of [0, 1]) {
+        const at = generateWithDirectives({ seed: 3, biome: 'pre-sword', step, edits: [{ op: 'paint', tx: 5, ty: 5, terrain: 'wall' }] });
+        servedPayload = { seed: at.seed, biome: at.biome, step: at.step, bounds: at.bounds, budget: at.budget, directives: at.directives, edits: at.edits,
+            skeleton: at.skeleton, level: at.record, trace: at.trace };
+        await load(`gen=${PAYLOAD_ROUTE}`);
+        await reproduced();
+        const back = await page.evaluate(() => ({ gen: window.__editorGenerate, level: window.__editorGenerated.level, step: window.__editorGenerated.step }));
+        check(back.gen.step === step && back.step === step && back.gen.edits === 1 && json(back.level) === json(at.record)
+            && back.gen.payloadCheck.agrees === true,
+        `a payload of step ${step} with an edit comes back at step ${step}, with its edit`,
+        `step ${back.gen.step}, ${back.gen.edits} edit(s), differs in ${json(back.gen.payloadCheck.differences)}`);
+    }
 } else {
     // ⚠ NAMED, not skipped silently: with `--host=` the caller's server has
     // no route to serve the payload at, so this claim has no vehicle.

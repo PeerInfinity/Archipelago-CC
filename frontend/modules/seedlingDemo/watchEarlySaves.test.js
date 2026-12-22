@@ -5,7 +5,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { writeEarlySaves } from './watchKeepWork.js';
+import { noteLanded } from '../mazeRoom/mazeKeepOwnWork.js';
+import { writeEarlySaves, writeLateSaves } from './watchKeepWork.js';
 import { createLabLibrary, SEEDLING_LIBRARY_PROFILE } from './watchLibrary.js';
 import { DRAFT_DEBOUNCE_MS } from './watchLibraryCore.js';
 
@@ -67,5 +68,52 @@ describe('saves made before the writer has loaded', () => {
         a.rec = 'A3';
         await load(early, a);
         expect(sent).toEqual(['draft A3 → entry-1']);
+    });
+});
+
+/** ⛔ MUTANTS: the list copied instead of emptied → written twice; `at` or the set on screen read → the wrong record; no wait for the answer → a new entry. */
+describe('saves of an EDIT that was left before the writer had loaded', () => {
+    beforeEach(() => { vi.useFakeTimers(); sent.length = 0; entry = null; minted = 0; });
+    afterEach(() => vi.useRealTimers());
+    const writers = [];
+    const writerFor = ({ of, library }) => {
+        writers.push(createLabLibrary({ lifetime: { on() {}, onRetire() {} }, schemas: {}, getRecord: () => of.record(), statusEl: null, session: library, onLanded: noteLanded, profile }));
+        return writers.at(-1);
+    };
+
+    it('the set is saved at once, as it is now, and nothing follows', async () => {
+        const a = setOf('A1');
+        const early = [save(a, 'op'), save(a, 'op')];
+        a.rec = 'A3';
+        await writeLateSaves(early, writerFor);
+        expect([sent, early]).toEqual([['draft A3 → entry-1'], []]);
+        await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_MS + 1);
+        expect(sent).toHaveLength(1);
+    });
+
+    it('two sets and a CLOSE: each record once, in its own entry', async () => {
+        const [a, b] = [setOf('A2'), setOf('B1', 'entry-of-b')];
+        await writeLateSaves([save(a, 'close', 'A1'), save(a, 'op'), save(b, 'close')], writerFor);
+        expect(sent).toEqual(['version A1 → entry-1', 'draft A2 → entry-1', 'version B1 → entry-of-b']);
+    });
+
+    it('once it is done, the EDIT the person comes back to goes on in the same entry', async () => {
+        const a = setOf('A1');
+        await writeLateSaves([save(a, 'op')], writerFor);
+        expect(a.library.lineageId).toBe('entry-1');
+        a.rec = 'A2';
+        await load([save(a, 'op')], a);
+        expect(sent).toEqual(['draft A1 → entry-1', 'draft A2 → entry-1']);
+    });
+
+    it('taken back before the writer was there: nothing is left to write, and no writer is made', async () => {
+        const a = setOf('A1');
+        const shared = [save(a, 'op')];
+        const taken = shared.splice(0);
+        writers.length = 0;
+        await writeLateSaves(shared, writerFor);
+        expect([sent, writers]).toEqual([[], []]);
+        await load(taken, a);
+        expect(sent).toEqual(['draft A1 → entry-1']);
     });
 });

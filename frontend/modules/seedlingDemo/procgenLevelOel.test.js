@@ -40,7 +40,8 @@ import { describe, it, expect } from 'vitest';
 
 import { parseOelLevel } from '../../../scripts/procgen/seedlingOgmo.js';
 import { seedlingSource } from '../../../scripts/procgen/seedlingSource.js';
-import { recordToOel, escapeXmlAttr, ProcgenOelError } from './procgenLevelOel.js';
+import { recordToOel, escapeXmlAttr, parseOelLevel as parsePageOel, ProcgenOelError } from './procgenLevelOel.js';
+import { EDIT_OPS, applyEdits } from './watchEdit.js';
 
 const VANILLA_REFS = JSON.parse(readFileSync(
     fileURLToPath(new URL('./fixtures/seedling-vanilla-room-refs.json', import.meta.url)), 'utf8',
@@ -222,6 +223,36 @@ const HAVE_CHECKOUT = SEEDLING !== null && existsSync(join(SEEDLING, 'assets', '
  */
 const roomOf = (r) => JSON.stringify({
     width: r.width, height: r.height, layers: r.layers, entities: r.entities,
+});
+
+/** ⛓ lab-last-gaps — for a level from GENERATE the OEL is the only file that keeps the edits, so none may get lost in it. */
+describe('every edit a person can make is in the OEL', () => {
+    const at = { tx: 3, ty: 4 };
+    const HOW = {
+        paint: [{ op: 'paint', ...at, terrain: 'water' }],
+        erase: [{ op: 'paint', ...at, terrain: 'water' }, { op: 'erase', ...at }],
+        place: [{ op: 'place', ...at, type: 'button', attrs: { tset: 2, tag: '-1' } }],
+        attrs: [{ op: 'place', ...at, type: 'button' }, { op: 'attrs', ...at, attrs: { tset: '5' } }],
+        remove: [{ op: 'place', ...at, type: 'button' }, { op: 'place', tx: 5, ty: 5, type: 'spinner' }, { op: 'remove', ...at }],
+        nodes: [{ op: 'place', ...at, type: 'ropestart' }, { op: 'nodes', ...at, nodes: [{ x: 96, y: 64 }] }],
+        resize: [{ op: 'resize', width: 14, height: 12 }],
+    };
+    /** By value: an OEL attribute is text, and an empty attribute list is no attribute. */
+    const valuesOf = ({ width, height, layers, entities }) => ({
+        width, height, layers: layers.map(({ name, set, tiles }) => ({ name, set: set ?? null, tiles })),
+        entities: entities.map(({ type, x, y, attrs = {}, nodes = [] }) => ({
+            type, x, y, nodes, attrs: Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k, String(v)])),
+        })),
+    });
+
+    it.each(EDIT_OPS)('%s', (op) => {
+        expect(HOW[op], `no sample for the op "${op}"`).toBeDefined();
+        expect(HOW[op].at(-1).op).toBe(op);
+        const before = applyEdits(emptyLevel({ level: 900 }), HOW[op].slice(0, -1));
+        const edited = applyEdits(before, HOW[op].slice(-1));
+        expect(valuesOf(edited)).not.toEqual(valuesOf(before)); // the edit is one
+        expect(valuesOf(parsePageOel(recordToOel(edited)))).toEqual(valuesOf(edited));
+    });
 });
 
 describe('⛓⛓⛓ THE VANILLA ROUND TRIP — all 116 rooms', () => {
