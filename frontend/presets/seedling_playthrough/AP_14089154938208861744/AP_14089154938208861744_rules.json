@@ -6427,7 +6427,42 @@
             }
           }
         ],
-        "locations": []
+        "locations": [
+          {
+            "name": "L62 flag 0: lightpole@120,200 cleared (from level_62)",
+            "id": null,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Ghost Spear"
+              }
+            },
+            "item": {
+              "name": "L62 flag 0: lightpole@120,200 cleared",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true,
+            "event_id": "flag:L62:0",
+            "event_kind": "game_state",
+            "obstacle": {
+              "level": 62,
+              "tag": 0,
+              "class": "lightpole",
+              "x": 120,
+              "y": 200
+            },
+            "action": {
+              "verb": "lit by a Spear thrust",
+              "item": "hasSpear"
+            },
+            "side": "level_62",
+            "across": [],
+            "credit_of": "L62 flag 0: lightpole@120,200 cleared"
+          }
+        ]
       },
       "level_63__r0c1": {
         "name": "level_63__r0c1",
@@ -6523,6 +6558,40 @@
             },
             "side": "level_63__r0c1",
             "across": []
+          },
+          {
+            "name": "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)",
+            "id": null,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Ghost Spear"
+              }
+            },
+            "item": {
+              "name": "L63 flag 1: lightpole@64,88 cleared",
+              "player": 1,
+              "advancement": true,
+              "type": "None"
+            },
+            "locked": true,
+            "event": true,
+            "event_id": "flag:L63:1",
+            "event_kind": "game_state",
+            "obstacle": {
+              "level": 63,
+              "tag": 1,
+              "class": "lightpole",
+              "x": 64,
+              "y": 88
+            },
+            "action": {
+              "verb": "lit by a Spear thrust",
+              "item": "hasSpear"
+            },
+            "side": "level_63__r0c1",
+            "across": [],
+            "credit_of": "L63 flag 1: lightpole@64,88 cleared"
           }
         ]
       },
@@ -12614,7 +12683,7 @@
         "classification": "progression",
         "event": true,
         "type": "Event",
-        "max_count": 1
+        "max_count": 2
       },
       "L62 flag 0: lightpole@120,200 cleared": {
         "name": "L62 flag 0: lightpole@120,200 cleared",
@@ -12625,7 +12694,7 @@
         "classification": "progression",
         "event": true,
         "type": "Event",
-        "max_count": 1
+        "max_count": 2
       },
       "L63 flag 7: lightpole@112,272 cleared": {
         "name": "L63 flag 7: lightpole@112,272 cleared",
@@ -12790,8 +12859,8 @@
       "L53 flag 2: lock@144,208 cleared": 1,
       "L58 flag 1: yeti@56,56 cleared": 1,
       "L60 flag 0: lock@128,80 cleared": 2,
-      "L62 flag 0: lightpole@120,200 cleared": 1,
-      "L63 flag 1: lightpole@64,88 cleared": 1,
+      "L62 flag 0: lightpole@120,200 cleared": 2,
+      "L63 flag 1: lightpole@64,88 cleared": 2,
       "L63 flag 6: lightpole@48,272 cleared": 1,
       "L63 flag 7: lightpole@112,272 cleared": 1,
       "L65 flag 0: lightpole@128,168 cleared": 1,
@@ -12888,7 +12957,9 @@
       "L60 flag 0: lock@128,80 cleared": "L60 flag 0: lock@128,80 cleared",
       "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)": "L60 flag 0: lock@128,80 cleared",
       "L63 flag 1: lightpole@64,88 cleared": "L63 flag 1: lightpole@64,88 cleared",
+      "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)": "L63 flag 1: lightpole@64,88 cleared",
       "L62 flag 0: lightpole@120,200 cleared": "L62 flag 0: lightpole@120,200 cleared",
+      "L62 flag 0: lightpole@120,200 cleared (from level_62)": "L62 flag 0: lightpole@120,200 cleared",
       "L63 flag 7: lightpole@112,272 cleared": "L63 flag 7: lightpole@112,272 cleared",
       "L63 flag 6: lightpole@48,272 cleared": "L63 flag 6: lightpole@48,272 cleared",
       "Level 064 - Ghostspear": "Ghost Spear",

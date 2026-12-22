@@ -170,14 +170,31 @@ describe('`uncredited`: what the rules do not count on', () => {
     });
 });
 
-describe('L62, the one committed room whose verdict moved (its light pole: stricter → derives)', () => {
+// ⛓ rules-pole-credits (⚖ the maintainer 2026-12-22 "Fix it"): L62's pole reports its own event now, like every other pole of
+//   the game, so its verdict is `stricter` like theirs: a copy's rules ask for the strike, also of a player who holds the event
+//   from an earlier visit (or from the button). The pole that only another place's event opens is exact, as before.
+describe('L62, whose light pole a button elsewhere also lights', () => {
     const corpus = seedlingDerivedRooms();
     const l62 = corpus.find((pp) => pp.level === 62);
     const arrivals = corpus.flatMap((pp) => pp.exits).filter((e) => e.targetRegion === 'level_62' && e.arrivalTile).map((e) => e.arrivalTile);
-    it('its rules are exact from each real arrival, over every list of its items', () => {
+    const EVENT = 'L62 flag 0: lightpole@120,200 cleared';
+    const names = ['Ghost Spear', 'Ghost Sword Fusion', SWORD, EVENT];
+    it('from each real arrival, over every list of its items: never looser, and stricter only for the event held without the Spear', () => {
         expect(new Set(arrivals.map((a) => `${a.x},${a.y}`)).size).toBe(5);
-        const names = ['Ghost Spear', 'Ghost Sword Fusion', SWORD, 'L62 flag 0: lightpole@120,200 cleared'];
-        expect(compare(l62, names, arrivals)).toEqual({ looser: [], stricter: [] });
+        const { looser, stricter } = compare(l62, names, arrivals);
+        expect(looser).toEqual([]);
+        expect(stricter.length).toBeGreaterThan(0);
+        expect(stricter.filter((row) => !row.includes(EVENT) || row.includes('Ghost Spear'))).toEqual([]);
+        expect(carriesUncredited(l62, 'pole')).toBe(true);
+    });
+    it('were its pole only `opened_by` the other place\'s event, its rules would be exact', () => {
+        const lit = structuredClone(l62);
+        const pole = Object.values(lit.obstacleLib).find((o) => o.kind === 'pole');
+        expect(pole.event).toBe(EVENT);
+        pole.opened_by = pole.event;
+        delete pole.event;
+        expect(compare(lit, names, arrivals)).toEqual({ looser: [], stricter: [] });
+        expect(carriesUncredited(lit, 'pole')).toBe(false);
     });
 });
 

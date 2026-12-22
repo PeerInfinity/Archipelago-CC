@@ -263,7 +263,11 @@ export function certifyPlaythroughMaze(rules, helpers, {
     const opened = new Set();
     for (const sc of Object.values(SIDECARS)) {
         for (const it of sc.playable_payload?.items ?? []) pressed.add(it.locationName);
-        for (const entry of Object.values(sc.playable_payload?.obstacleLib ?? {})) if (entry.opened_by) opened.add(entry.opened_by);
+        for (const entry of Object.values(sc.playable_payload?.obstacleLib ?? {})) {
+            if (entry.opened_by) opened.add(entry.opened_by);
+            // ⛓ rules-pole-credits: a pole struck in its own room carries the press's event as its own, and it opens by it too.
+            if (entry.kind === 'pole' && entry.event) opened.add(entry.event);
+        }
     }
     const unproducible = new Map();
     const unconsumed = new Map();
@@ -308,6 +312,12 @@ export function certifyPlaythroughMaze(rules, helpers, {
             .filter((l) => l.event && (l.item?.name ?? l.name) === item).map((l) => ({ at, rule: l.access_rule ?? { rule: 'True_' } })));
         return places.some((c) => c.at === name) ? places : [{ at: name, rule }, ...places];
     };
+    /**
+     * ⛓ rules-pole-credits — the region's location an obstacle's event is: its own row or, where the event's first place is
+     * another level's (a pole a button elsewhere also lights), its CREDIT here (`credit_of`): the place that cut earns it.
+     */
+    const locationHere = (name, event) => (REGIONS[name].locations ?? []).find((l) => l.name === event)
+        ?? (REGIONS[name].locations ?? []).find((l) => l.credit_of === event);
     /** A CREDIT whose event's own location stands in the same world is priced by that location's rows (`creditPlacesOf`). */
     const pricedAsCredit = (world, l) => l.credit_of !== undefined
         && (world.sharedWorld?.regions ?? []).some((at) => (REGIONS[at]?.locations ?? []).some((x) => x.name === l.credit_of));
@@ -702,7 +712,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
                     perExitOf(perExit, to).push({ name: t.exitName, minimal: t.minimal });
                     continue;
                 }
-                const loc = (REGIONS[name].locations ?? []).find((l) => l.name === t.locationName);
+                const loc = locationHere(name, t.locationName);
                 if (!loc) { problems.push(`${label}: no AP location of that name`); continue; }
                 const v = row(label, loc.access_rule ?? { rule: 'True_' }, t.minimal, loc.event ? (loc.item?.name ?? loc.name) : null,
                     permissiveWhy(name, loc.name));
@@ -979,7 +989,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
                 perExitOf(perExit, to).push({ name: t.exitName, minimal: t.minimal });
                 continue;
             }
-            const loc = (REGIONS[name].locations ?? []).find((l) => l.name === t.locationName);
+            const loc = locationHere(name, t.locationName);
             if (!loc) { problems.push(`${label}: no AP location of that name`); continue; }
             // Two events on ONE cell (L12's magical lock on its boss lock) each open by their own `rule` (session
             // tile-primitives-sphere-order-2), so a stacked event is priced like any other.
@@ -1011,7 +1021,7 @@ export function certifyPlaythroughMaze(rules, helpers, {
         }
         const priced = new Set(out.targets.map((t) => t.locationName).filter(Boolean));
         for (const l of REGIONS[name].locations ?? []) {
-            if (priced.has(l.name) || pricedAsCredit(world, l)) continue;
+            if (priced.has(l.name) || priced.has(l.credit_of) || pricedAsCredit(world, l)) continue;
             const item = l.item?.name ?? l.name;
             const elsewhere = boundIn.get(item);
             const why = unproducible.has(item) ? ` — the maze world cannot produce it (${unproducible.get(item)})`

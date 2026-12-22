@@ -31,7 +31,7 @@
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { ROUND_TRIP_RULES, roundTripRulesOf } from '../procgenCore/roundTripRules.js';
-import { deriveRegionRules, regionRoundTripOf, sameRule, sidecarOf } from './regionRoundTrip.js';
+import { deriveRegionRules, isEventCredit, regionRoundTripOf, sameRule, sidecarOf } from './regionRoundTrip.js';
 
 /** ⛓ The four answers, one spelling. */
 export const RULE_AGREEMENT = Object.freeze({
@@ -91,6 +91,7 @@ export async function regionRuleAgreement(doc, player, name) {
         ['location', region.locations ?? [], d.locations],
     ]) {
         for (const e of list) {
+            if (isEventCredit(e) && !derived.has(e.name)) continue; // the document's own line, not an endpoint of the room
             endpoints += 1;
             if (isGated(e.access_rule)) gated += 1;
             const payload = derived.get(e.name);
