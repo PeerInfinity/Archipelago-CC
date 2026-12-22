@@ -26,7 +26,7 @@ import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
 
 const PRESET_PATH = './presets/procgen_maze/AP_3/AP_3_rules.json';
-const ROOM = 'region_2_2';
+export const ROOM = 'region_2_2';
 /** Longer than the walk needed to take the player out of Menu before (about 1.5 s at 4 steps a second). */
 const STAY_MS = 4000;
 
@@ -112,14 +112,14 @@ registerTest({
 });
 
 /** The queue out of ROOM, and an exit of ROOM it does not want. Each of the two names is on one exit of the world only: the Exits panel has a card per name. */
-const WANTED = { name: 'exit_2', to: 'region_2_3' };
-const OTHER = { name: 'exit_3', to: 'region_1_2' };
-const QUEUE_END = { name: 'exit_0', to: 'region_2_4' };
+export const WANTED = { name: 'exit_2', to: 'region_2_3' };
+export const OTHER = { name: 'exit_3', to: 'region_1_2' };
+export const QUEUE_END = { name: 'exit_0', to: 'region_2_4' };
 /** Steps a second (a walk starts at 4): slow until the click has landed; then quick, for a walk that should be over. */
 const [SLOW, QUICK] = [1, 20];
 
 /** The preset as the pipeline's Loop mode option writes it, mana in every maze and loop costs, with the queue's way open. */
-async function loopWorld() {
+export async function loopWorld() {
     const rules = await (await fetch(PRESET_PATH)).json();
     for (const room of Object.values(rules.preset_sidecars['1'])) room.playable_payload.manaEnabled = true;
     // The second room of the queue without its two doors: the player has no keys, and the walk through it is not the question.

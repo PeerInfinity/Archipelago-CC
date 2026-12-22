@@ -781,6 +781,18 @@
             "_comment": "maze-walk-click1: the same world with mana and loop costs, Loop mode on: while the Loops queue walks the first room, an exit is clicked on its line in the Regions panel and on its card in the Exits panel. The exit the queue wants: it goes on to its end; another: it pauses until the next loop and the player stays. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-record-left-by-panel",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-record-exit1: the same world, Loop mode on, the first room on Record with an earlier visit unsaved: an exit clicked in the Exits panel or the Regions panel saves nothing, the room stays on Record and the Loops panel says so; by its door the visit is saved. Loads its own rules, sets its own settings, removes what it saved. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-record-after-bot-block",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-record-exit1: the same world: a Bot block walks the first maze into the second, on Record; key presses walk it to its door and it is saved with those steps. Loads its own rules, sets its own settings, removes what it saved. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
