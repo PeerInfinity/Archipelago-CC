@@ -59,7 +59,7 @@ import {
     recordedConceptsOf,
     reRollSphereRegion,
     getRegionExits,
-    parentExitIdTowardChild,
+    parentExitIdTowardChild, sphereTreeMatchesGrid, dropRebuiltExitsPlaced,
 } from './procgenPipelineEngine.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { recordedContentOf } from './worldContent.js';
@@ -1051,6 +1051,9 @@ export async function appendSphere(env, { items = [], truncateToWave = null, see
     if (!victory) {
         throw new Error('appendSphere: source world has no victory/completion item to relocate');
     }
+
+    // A loaded world whose rooms or exits were moved since stops below, as one saved after the move does.
+    if (!sphereTreeMatchesGrid(env.grow.grid, env.nodes)) dropRebuiltExitsPlaced(env.grow.grid);
 
     // 1. Decide how many leading waves to KEEP (K). Explicit override wins;
     //    otherwise auto: revert a goal-only final sphere (drop it), else keep all.

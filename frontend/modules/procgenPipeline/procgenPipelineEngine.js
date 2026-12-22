@@ -5291,6 +5291,58 @@ export function parentExitIdTowardChild(parentRegion, node) {
 }
 
 /**
+ * Whether every node of a sphere tree still stands where the tree says: its region at its cell, its parent's exit on
+ * its side, and that link either adjacent on the side or flagged a teleporter. False once a room or an exit was moved
+ * by hand: the tree doesn't flag the links a move turns into teleporters, so rooms built again after it lose them.
+ */
+export function sphereTreeMatchesGrid(grid, nodes) {
+    return nodes.every((node) => {
+        if (!node.cell) return true;
+        if (grid.getRegion(node.cell)?.region_id !== nodeRegionId(node)) return false;
+        const parent = node.parent == null ? null : nodes[node.parent];
+        if (!parent?.cell) return true;
+        const parentRegion = grid.getRegion(parent.cell);
+        if (!parentRegion || parentExitIdTowardChild(parentRegion, node) == null) return false;
+        return !!node.isTeleporter || linkIsAdjacentOnSide(grid, parent.cell, node.side, node.cell);
+    });
+}
+
+/**
+ * Give each rebuilt region the `exits_placed` list its generator gave it: one row per exit that leads to a child in
+ * the tree (teleporter children too, never a back-exit), in the region's own order, with a tile only where the
+ * substrate stores exits as tiles. `exits_placed_rebuilt` marks these regions for `dropRebuiltExitsPlaced`.
+ */
+function restoreExitsPlaced(grid, nodes) {
+    const childExits = new Map();
+    for (const node of nodes) {
+        const parent = node.parent == null ? null : nodes[node.parent];
+        if (!node.cell || !parent?.cell) continue;
+        const parentRegion = grid.getRegion(parent.cell);
+        if (!childExits.has(parentRegion)) childExits.set(parentRegion, new Set());
+        childExits.get(parentRegion).add(parentExitIdTowardChild(parentRegion, node));
+    }
+    for (const region of grid.allRegions()) {
+        const exits = getRegionExits(region);
+        // By the exit's key, as `parentExitIdTowardChild` answers: a loaded record needn't carry its own id.
+        const entries = exits instanceof Map ? [...exits.entries()] : (exits ?? []).map((e) => [e.exit_id, e]);
+        region.exits_placed = entries.filter(([id]) => childExits.get(region)?.has(id)).map(([id, e]) => ({
+            exit_id: id,
+            side: e.side,
+            ...(carriesExitTiles(region.substrate) ? { tile_position: { x: e.x, y: e.y } } : {}),
+        }));
+        region.exits_placed_rebuilt = true;
+    }
+}
+
+/**
+ * Take the lists `restoreExitsPlaced` gave away again, when a room or an exit was moved after the file was opened: an
+ * append then stops, as it does for a file saved after such a move, instead of building rooms whose links are lost.
+ */
+export function dropRebuiltExitsPlaced(grid) {
+    for (const region of grid.allRegions()) if (region.exits_placed_rebuilt) delete region.exits_placed;
+}
+
+/**
  * ⛓⛓ **WHY THIS DOCUMENT CANNOT BE APPENDED TO, OR `null` WHEN IT CAN.** Pure,
  * cheap (it deserializes nothing — it only asks each placed node's adapter
  * whether it declares the two functions the rebuild calls), and it is the
@@ -5466,6 +5518,9 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
             grid.setTeleporter(parent.cell, exitId, node.cell);
         }
     }
+    // A `top-down-sphere` world gets no list, so an append to it stops: once loaded it doesn't match its own sphere
+    // plan, before anything is appended (why is not known yet), and an append past that point comes out wrong.
+    if (meta.driver === 'sphere-growth' && sphereTreeMatchesGrid(grid, nodes)) restoreExitsPlaced(grid, nodes);
     const root = nodes.find((n) => n.parent == null);
     const startCell = root?.cell
         ?? { gx: grid.minX + Math.floor(grid.width / 2), gy: grid.minY + Math.floor(grid.height / 2) };
