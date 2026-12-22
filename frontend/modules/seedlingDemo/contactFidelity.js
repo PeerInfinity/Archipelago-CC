@@ -2975,8 +2975,10 @@ export const CONTACT_FIDELITY = {
      * ON: `levelRun.assertChaserRemovalIsDeclared` takes every removed placed grenade out of the count and is asked at
      * the grenade's own removal, and `solverBot.countedBodiesLeft` drops the removed grenade.
      * NOT this key's: the FinalBoss's runtime grenades (in no census; `assertGrenadeRemovalOpensNothing`), and the
-     * kill-lock ledgers of a spinner's, a drill's, a wallflyer's or a static body's death, which count neither a
-     * removed chaser nor a removed grenade out (no room of the atlas mixes one with a placed grenade and a kill lock).
+     * kill-lock ledgers of the other deaths, which still count a removed placed grenade: a spinner's, a drill's, a
+     * wallflyer's and a static body's (DarkTrap, SandTrap, Turret, LavaTrap; by sword, wand, arrow, light or suit).
+     * L78, the one atlas room with both a placed grenade and a `tset == -1` lock, holds no spinner, drill or wallflyer;
+     * its only static bodies are three LavaTraps, which `totalEnemies()` does not count, so their deaths move no count.
      * OFF: byte-identical. `SEEDLING_PLACED_GRENADE_LEAVES_COUNT=0|1`.
      */
     placedGrenadeLeavesCount: false,
