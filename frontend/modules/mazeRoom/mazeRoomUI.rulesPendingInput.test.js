@@ -366,6 +366,7 @@ describe('a walk that waits for Archipelago (its goal cannot be reached yet) whe
   }
   const told = (ev) => busPublished.filter((p) => p.ev === ev).map((p) => p.data);
 
+  // ⚖ the maintainer 2026-12-22 d485cf79 ("Yes, say it there too"): before, a waiting walk ended and the bot was told nothing.
   it('the bot\'s: it is told once, by name', () => {
     const panel = waitingPanel();
     const target = { kind: 'exit', name: 'out' };
